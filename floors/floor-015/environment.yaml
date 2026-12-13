@@ -1,0 +1,165 @@
+# 第 15 層全感官環境規格（Floor 15 Sensory Environment Spec）
+# 對齊 lore/STRATA_BIBLE.md 第二幕《邊境開拓與高空奇觀》（直徑 8.6 km、鋼鐵可見度 20%、峽灣晴雨交替）
+# 全層核心物理系統：12 小時一輪、漲落 18 公尺的內陸鹹水潮汐循環與鋼柱聲學水位計
+floor: 15
+zone_id: "floor-015-tidal-salt-fjord"
+zone_name: "潮汐鹽峽與懸索渡口（布萊恩港、白殼鹽灘與沉潮海閘）"
+strata_act: 2
+steel_visibility_percent: 20
+human_curator: "@Lun8211"
+ai_assisted: true
+ai_role: "依第二幕氣候與 README/boss.md 潮汐物理數值對齊生成完整全感官參數，經層主人工審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 97.8
+  air_density_kg_m3: 1.17
+  saltwater_density_kg_m3: 1032
+  salt_corrosion_durability_multiplier: 1.20 # 未塗防鏽油之一般鐵刃在鹽霧／海水區耐久損耗提高 20%
+
+climate:
+  base_temp_c:
+    day: 16.5
+    night: 8.5
+  humidity_percent: 78
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [5.0, 10.5]
+    gust_character: "西來峽灣海風夾帶細微鹽霧，穿過 650 公尺主峽谷時加速；東岸斷崖棧道與懸索渡口陣風可達 10-14 m/s，超過 14 m/s 時渡口吊籠停駛"
+  weather_cycle:
+    - state: "crisp_fjord_sun"
+      probability: 0.42
+      note: "晴朗銳光，退潮鹽殼反射刺眼白光，視野極遠"
+    - state: "squall_showers"
+      probability: 0.28
+      note: "峽灣短促驟雨，快速沖融表層鹽霜並讓懸崖木棧道轉為極滑"
+    - state: "brine_valley_fog"
+      probability: 0.20
+      note: "冷海水遇暖石崖升起鹹濕谷霧，底谷與西南鹽沼能見度降至 18-30 m"
+    - state: "gale_overcast"
+      probability: 0.10
+      note: "低沉鉛灰雲層伴隨 14 m/s 強側風，鐵索主纜發出持續低頻嗡鳴"
+
+lighting:
+  sky_dome_ceiling_height_m: 385
+  sunlight_kelvin_noon: 5500
+  sunset_kelvin: 2800
+  night_ambient_source: "人工星幕、懸崖主城防風防鏽油燈與東西渡口塔頂的琥珀色信號燈；雙擺潮鐘樓在急漲警戒期亮起紅銅警燈"
+  steel_castle_visibility: "晴朗正午抬頭可在峽灣北口雲隙看見第 16 層底盤的鋼骨結構陰影；最低潮水位低於 0.5 m 時，底谷鋼柱潮穴完全裸露六根直徑 8 m 的防鏽鋼桁架柱與青銅鉚釘列（全塔鋼鐵可見度 20%）"
+
+tide_system:
+  # 本層核心記憶點（Signature Hook）：純物理水文與建築機關，無魔法
+  cycle_duration_hours: 12.0
+  water_level_m_range: [0.0, 18.0]
+  phases:
+    - state: "low_tide"
+      duration_hours: 4.0
+      water_level_m: [0.0, 1.5]
+      note: "白殼鹽灘、古石道、風蝕精鋼礦脈、鋼柱潮穴與沉潮海閘塔底門完全開放"
+    - state: "rising_surge"
+      duration_hours: 1.0
+      water_level_m: [1.5, 16.5]
+      rise_rate_m_per_min: 0.30
+      tidal_bore_height_m: 1.2
+      note: "湧潮白浪牆衝入峽谷，25 分鐘內灌滿底谷主道，未登避潮石龕極易被捲走"
+    - state: "high_tide"
+      duration_hours: 6.0
+      water_level_m: [16.5, 18.0]
+      note: "底谷全淹成碧藍鹽海，通行完全仰賴高空鐵索吊籠與東岸斷崖棧道"
+    - state: "ebbing_drain"
+      duration_hours: 1.0
+      water_level_m: [16.5, 1.5]
+      note: "退水急洩，地面殘留極滑鹽泥與滯留水窪甲獸"
+  bronze_bell_warnings_min_before_surge: [45, 20, 5]
+  bell_audible_range_m:
+    downwind: 3500
+    upwind: 1800
+  canon_beta_vs_release_diff:
+    phase_shift_minutes: 18            # 正式版較封測版偏移 18 分鐘
+    labyrinth_venturi_advance_min: 9.25 # 迷宮北口峽道收窄，實際漲潮較主城鐘聲提早 9 分 15 秒灌入底門
+  acoustic_steel_pillar_gauge:
+    low_tide_hz: 68
+    pre_surge_hz: 132
+    note: "空心鋼桁架柱受潮水拍擊產生的基頻隨浸水深度變化，盲眼測潮人海因茨據此精準報時"
+
+sensory_details:
+  olfactory_scents:
+    - source: "索橋鎮布萊恩港（主懸索渡口）"
+      intensity: 0.65
+      note: "鹹澀海風、松脂防腐木、絞盤防鏽機油與鍛造街的熱炭鐵鏽味混合"
+    - source: "白殼鹽灘（低潮期）"
+      intensity: 0.78
+      note: "濃烈日曬結晶鹽、潮濕海藻、黑泥腥味與裸露鋼柱上的濕潤青銅鏽味"
+    - source: "東岸採鹽村索爾特崖"
+      intensity: 0.60
+      note: "煙燻鹽漬海魚、日曬粗鹽筐與韌革鞣製槽的微澀皮脂氣息"
+    - source: "海霧鹽沼"
+      intensity: 0.72
+      note: "陰冷鹹霧、腐殖水草與礁霧蜥黏液的微刺鼻礦物腥氣"
+  tactile_surfaces:
+    - material: "索橋鎮防滑玄武岩板"
+      friction: 0.76
+      temperature_feel: "終年偏涼，表面佈滿細白鹽霜，雨後顯得沉黑微黏"
+      footstep_feedback: "堅硬厚重，靴底常沾附細鹽粒發出細微砂礫摩擦聲"
+    - material: "白殼鹽灘乾結晶鹽殼"
+      friction: 0.68
+      temperature_feel: "正午微溫刺手，邊緣銳利如碎玻璃"
+      footstep_feedback: "每一步都伴隨清脆『喀滋』碎裂聲；重擊或重甲踩踏會直接破殼下陷"
+    - material: "白殼鹽灘底層濕鹽泥"
+      friction: 0.34
+      temperature_feel: "冰冷黏稠，迅速滲入鞋縫"
+      footstep_feedback: "鞋底產生吸吮阻力且極易側滑，高速劍技突進容易煞車不及"
+    - material: "底谷古石板路（濕鹽苔）"
+      friction: 0.24
+      temperature_feel: "冰涼滑膩"
+      footstep_feedback: "全層最危險的天然滑道，沒穿防滑粗麻縛鞋幾乎無法急停"
+    - material: "礁霧蜥分泌鹹液地"
+      friction: 0.22
+      temperature_feel: "冰冷膠滑"
+      footstep_feedback: "踏入即大幅失衡，翻滾距離失控"
+    - material: "東岸斷崖松脂木棧道與鐵索吊橋"
+      friction: 0.62
+      temperature_feel: "微黏帶松脂味，海風吹過時木板冰涼"
+      footstep_feedback: "吊橋隨陣風與步伐規律晃動，鍛鋼主索傳來低頻金屬震動"
+  soundscape_layers:
+    ambient_bed: "峽灣深處永不停歇的海水拍崖聲、高空鐵索受風拉緊的低沉嗡鳴，以及偶爾劃過峽谷的海鳥長啼"
+    midground_events:
+      - "雙擺青銅潮鐘樓的單響／雙響／連響報時（全城節拍器與生死警訊）"
+      - "主懸索渡口水車絞盤的齒輪喀嗒聲與吊籠滑輪滾過鋼索的尖嘯"
+      - "低潮期玩家踩碎結晶鹽殼的連續『喀滋』脆響"
+      - "鋼柱潮穴內潮水撞擊 8 公尺空心鋼桁架的空洞金屬共鳴"
+      - "防鏽鍛造街的打鐵聲與武器浸入鹽浴槽淬火時的刺耳白煙嘶鳴"
+    spatial_acoustics: "主峽灣兩岸 650 m 垂直岩壁形成清晰延遲約 1.9 秒的谷間回音；鋼柱潮穴與沉潮海閘塔內具強烈金屬與濕石長殘響，鐘聲與鎖鏈拖地聲會沿著水面遠距傳導"
+
+sub_zones:
+  - zone_id: "floor-015-brinehold"
+    name: "主城：索橋鎮・布萊恩港（+32m 懸崖台地）"
+    temp_offset_c: 1.0
+    humidity_percent: 72
+    note: "安全圈；風勢平穩，可俯瞰整條潮汐峽灣與懸索渡口"
+  - zone_id: "floor-015-crustflat"
+    name: "白殼鹽灘與鋼柱潮穴（0m 底谷）"
+    temp_offset_c: -2.0
+    humidity_percent: 88
+    note: "受 tide_system 直接控制；僅低潮 4 小時可步行進入"
+  - zone_id: "floor-015-cliffline-walk"
+    name: "東岸斷崖棧道與鐵索吊橋群"
+    temp_offset_c: -1.5
+    wind_speed_factor: 1.4
+    note: "滿潮期繞行北上的必經崖道，強側風與濕滑木板交織"
+  - zone_id: "floor-015-brine-mist-fen"
+    name: "海霧鹽沼（西南濕地）"
+    temp_offset_c: -1.0
+    humidity_percent: 94
+    note: "常年鹹霧低能見度，出產沼澤韌革與高空水晶砂"
+  - zone_id: "floor-015-sunken-sluice"
+    name: "沉潮海閘塔（北端迷宮與 Boss 廳）"
+    temp_offset_c: -3.5
+    humidity_percent: 92
+    note: "漲潮較主城提早 9 分 15 秒灌入底門；頂層 Boss 廳隨階段切換 0.2m → 0.9m → 4.2m 三段水位"
+
+world_flag_hooks:
+  - flag: "flag_f015_salt_convoy_canyon_route"
+    effect: "索橋鎮防鏽油與醃漬料理售價永久下調 15%；但白殼鹽灘低潮期怪物巡邏密度永久上升 25%"
+  - flag: "flag_f015_cableway_reinforced"
+    effect: "主懸索渡口吊籠運行速度永久提升 25%，停駛強風門檻放寬至 16 m/s，並新增滿潮夜間固定班次；渡口滑輪音效轉為更沉穩的低頻滾動聲"
