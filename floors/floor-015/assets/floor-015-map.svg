@@ -1,0 +1,234 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620" role="img" aria-label="Floor 15 Tidal Salt-Fjord and Cable Crossings 8.6 km Spatial Topology Map">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B13"/>
+      <stop offset="55%" stop-color="#0B1424"/>
+      <stop offset="100%" stop-color="#0F1C30"/>
+    </linearGradient>
+    <radialGradient id="discGrad" cx="48%" cy="48%" r="54%">
+      <stop offset="0%" stop-color="#15243A"/>
+      <stop offset="72%" stop-color="#0E192A"/>
+      <stop offset="100%" stop-color="#09101C"/>
+    </radialGradient>
+    <linearGradient id="fjordWater" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0B3B5C" stop-opacity="0.92"/>
+      <stop offset="50%" stop-color="#14567A" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#0C3552" stop-opacity="0.92"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#38BDF8" stroke-opacity="0.06" stroke-width="0.8"/>
+    </pattern>
+    <clipPath id="floorDiscClip">
+      <circle cx="345" cy="330" r="236"/>
+    </clipPath>
+  </defs>
+
+  <!-- Canvas & Frame -->
+  <rect width="960" height="620" fill="url(#bg)"/>
+  <rect width="960" height="620" fill="url(#grid)"/>
+  <rect x="10" y="10" width="940" height="600" rx="10" fill="none" stroke="#C9A96E" stroke-opacity="0.45" stroke-width="1.2"/>
+  <rect x="16" y="16" width="928" height="588" rx="6" fill="none" stroke="#38BDF8" stroke-opacity="0.16" stroke-width="0.8"/>
+
+  <!-- Header -->
+  <text x="34" y="44" fill="#E8CE96" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="2">AINCRAD CARTOGRAPHY  //  ACT II · FLOOR 015 TOPOLOGY</text>
+  <text x="34" y="68" fill="#F3EFE6" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="19" font-weight="700">第 15 層：潮汐鹽峽與懸索渡口（Ø 8.6 km · 約 58.1 km²）</text>
+  <text x="926" y="44" text-anchor="end" fill="#7DD3FC" font-family="Consolas, monospace" font-size="11">STEEL VISIBILITY: 20%  |  TIDE RANGE: 0m ↔ +18m</text>
+  <line x1="34" y1="80" x2="926" y2="80" stroke="#C9A96E" stroke-opacity="0.32" stroke-width="1"/>
+
+  <!-- Outer Steel Rim & Measurement Rings -->
+  <circle cx="345" cy="330" r="248" fill="none" stroke="#C9A96E" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="4 4"/>
+  <circle cx="345" cy="330" r="236" fill="url(#discGrad)" stroke="#C9A96E" stroke-opacity="0.8" stroke-width="2"/>
+
+  <!-- Floor Geography Clipped Inside 8.6 km Disc -->
+  <g clip-path="url(#floorDiscClip)">
+    <!-- Subtle Elevation Contours -->
+    <ellipse cx="215" cy="340" rx="110" ry="165" fill="none" stroke="#94A3B8" stroke-opacity="0.14" stroke-width="1"/>
+    <ellipse cx="485" cy="330" rx="100" ry="155" fill="none" stroke="#94A3B8" stroke-opacity="0.14" stroke-width="1"/>
+
+    <!-- Southwest Brine-Mist Fen (Wetland) -->
+    <path d="M 145 415 Q 200 390 250 435 Q 275 495 220 545 Q 150 535 125 465 Z" fill="#163E4A" fill-opacity="0.72" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="5 3"/>
+
+    <!-- Central N-S Tidal Salt-Fjord Channel (0m Low Tide / +18m High Tide) -->
+    <path d="M 326 90
+             C 320 145, 305 190, 294 250
+             C 282 315, 292 385, 310 450
+             C 322 495, 332 540, 340 570
+             L 402 570
+             C 408 525, 404 465, 396 410
+             C 386 340, 398 275, 386 205
+             C 376 155, 368 125, 364 90 Z"
+          fill="url(#fjordWater)" stroke="#7DD3FC" stroke-opacity="0.75" stroke-width="1.8"/>
+
+    <!-- Low-Tide Ancient Salt Causeway (Dashed Sand/Gold Line Along Fjord Floor) -->
+    <path d="M 345 520 C 338 455, 336 395, 342 335 C 348 275, 344 215, 346 142"
+          fill="none" stroke="#F2DCAC" stroke-opacity="0.82" stroke-width="2.2" stroke-dasharray="6 4"/>
+
+    <!-- East Cliffline Walk (High-Tide Bypass 3.1 km) -->
+    <path d="M 465 322 C 492 275, 494 225, 458 188 C 430 162, 405 162, 394 176"
+          fill="none" stroke="#E8CE96" stroke-width="2" stroke-dasharray="3 3"/>
+
+    <!-- West Access Road (Town -> Fen) -->
+    <path d="M 225 360 Q 208 405 195 445" fill="none" stroke="#CBD5E1" stroke-opacity="0.65" stroke-width="1.6"/>
+
+    <!-- Shelter Alcoves (+20m) along Fjord Cliffs -->
+    <g fill="#FDE68A" stroke="#070B13" stroke-width="1">
+      <rect x="289" y="255" width="7" height="7" rx="1"/>
+      <rect x="292" y="388" width="7" height="7" rx="1"/>
+      <rect x="387" y="268" width="7" height="7" rx="1"/>
+      <rect x="388" y="405" width="7" height="7" rx="1"/>
+    </g>
+
+    <!-- Steel Anchor: Rivet-Pillar Hollow (6x 8m Steel Truss Pillars at Lowest Tide) -->
+    <g transform="translate(345, 392)">
+      <ellipse cx="0" cy="0" rx="34" ry="20" fill="#0B1522" fill-opacity="0.82" stroke="#D94B5F" stroke-width="1.3" stroke-dasharray="3 2"/>
+      <circle cx="-18" cy="-5" r="3.5" fill="#94A3B8" stroke="#F2DCAC" stroke-width="0.9"/>
+      <circle cx="0" cy="-8" r="3.5" fill="#94A3B8" stroke="#F2DCAC" stroke-width="0.9"/>
+      <circle cx="18" cy="-5" r="3.5" fill="#94A3B8" stroke="#F2DCAC" stroke-width="0.9"/>
+      <circle cx="-14" cy="7" r="3.5" fill="#94A3B8" stroke="#F2DCAC" stroke-width="0.9"/>
+      <circle cx="4" cy="9" r="3.5" fill="#94A3B8" stroke="#F2DCAC" stroke-width="0.9"/>
+      <circle cx="20" cy="6" r="3.5" fill="#94A3B8" stroke="#F2DCAC" stroke-width="0.9"/>
+    </g>
+
+    <!-- Hidden Submerged Quench-Vault (West crevice of Rivet-Pillar Hollow) -->
+    <path d="M 311 392 L 282 398" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="2 2"/>
+    <polygon points="274,398 280,392 286,398 280,404" fill="#F59E0B" stroke="#070B13" stroke-width="1"/>
+
+    <!-- Main 650m Triple Cableway (West Town <-> East Village) -->
+    <g stroke="#38BDF8" stroke-width="1.4">
+      <line x1="258" y1="316" x2="452" y2="316"/>
+      <line x1="258" y1="322" x2="452" y2="322" stroke="#F2DCAC" stroke-width="2"/>
+      <line x1="258" y1="328" x2="452" y2="328"/>
+    </g>
+    <!-- Cable Cage Icon -->
+    <rect x="336" y="315" width="16" height="14" rx="2" fill="#1E293B" stroke="#F2DCAC" stroke-width="1.2"/>
+
+    <!-- Major Settlements & Landmarks -->
+    <!-- Main Town: Brinehold (+32m West Cliff) -->
+    <g transform="translate(226, 322)">
+      <polygon points="0,-24 22,-12 22,12 0,24 -22,12 -22,-12" fill="#1E293B" stroke="#E8CE96" stroke-width="2"/>
+      <circle cx="0" cy="0" r="6" fill="#38BDF8"/>
+    </g>
+
+    <!-- East Village: Saltledge -->
+    <g transform="translate(466, 322)">
+      <circle cx="0" cy="0" r="14" fill="#1B2B40" stroke="#7DD3FC" stroke-width="1.8"/>
+      <circle cx="0" cy="0" r="4.5" fill="#E8CE96"/>
+    </g>
+
+    <!-- North Outpost: Anchorpost (+22m) -->
+    <g transform="translate(390, 184)">
+      <rect x="-11" y="-11" width="22" height="22" rx="3" fill="#1B2B40" stroke="#E8CE96" stroke-width="1.6"/>
+      <circle cx="0" cy="0" r="4" fill="#38BDF8"/>
+    </g>
+
+    <!-- Labyrinth: Sunken Sluice Tower & Boss Room -->
+    <g transform="translate(345, 126)">
+      <polygon points="0,-20 18,-6 14,16 -14,16 -18,-6" fill="#2B1218" stroke="#D94B5F" stroke-width="2"/>
+      <circle cx="0" cy="-2" r="5" fill="#F8B4BE"/>
+    </g>
+  </g>
+
+  <!-- Map Labels (Unclipped for Crisp Legibility) -->
+  <g font-family="Microsoft JhengHei UI, Segoe UI, sans-serif">
+    <!-- Labyrinth & Boss -->
+    <text x="345" y="102" text-anchor="middle" fill="#F8B4BE" font-size="11.5" font-weight="700">沉潮海閘塔（迷宮 / 48m Boss 廳）</text>
+
+    <!-- Anchorpost -->
+    <text x="412" y="182" fill="#F2DCAC" font-size="11" font-weight="700">北岬前哨：錨石站</text>
+    <text x="412" y="196" fill="#9FD8F0" font-family="Consolas, monospace" font-size="9.5">ELEV +22m · 前線整補</text>
+
+    <!-- Cliffline Walk -->
+    <text x="488" y="246" fill="#E8CE96" font-size="10.5">東岸斷崖棧道</text>
+    <text x="488" y="260" fill="#94A3B8" font-size="9.5">3.1km（滿潮繞行）</text>
+
+    <!-- Main Town -->
+    <text x="196" y="294" text-anchor="end" fill="#F3EFE6" font-size="12" font-weight="700">主城：索橋鎮・布萊恩港</text>
+    <text x="196" y="309" text-anchor="end" fill="#7DD3FC" font-family="Consolas, monospace" font-size="9.5">Brinehold · ELEV +32m</text>
+    <text x="196" y="323" text-anchor="end" fill="#A6B4C8" font-size="9.5">轉移門 / 雙擺潮鐘樓 / 鍛造街</text>
+
+    <!-- Cableway Label -->
+    <rect x="285" y="290" width="122" height="19" rx="3" fill="#070B13" fill-opacity="0.88" stroke="#38BDF8" stroke-opacity="0.5" stroke-width="0.8"/>
+    <text x="346" y="303" text-anchor="middle" fill="#BAE6FD" font-size="9.5" font-weight="600">主懸索渡口 650m · 6 吊籠</text>
+
+    <!-- East Village -->
+    <text x="486" y="320" fill="#F3EFE6" font-size="11.5" font-weight="700">東岸採鹽村：索爾特崖</text>
+    <text x="486" y="334" fill="#9FD8F0" font-size="9.5">Saltledge · 雲帆商隊鹽倉</text>
+
+    <!-- Crustflat -->
+    <text x="345" y="358" text-anchor="middle" fill="#F2DCAC" font-size="10.5" font-weight="700">白殼鹽灘（低潮 4h）</text>
+
+    <!-- Rivet-Pillar Hollow -->
+    <text x="345" y="427" text-anchor="middle" fill="#F8B4BE" font-size="10.5" font-weight="700">鋼柱潮穴（6×8m 防鏽鋼柱）</text>
+
+    <!-- Hidden Vault -->
+    <text x="270" y="388" text-anchor="end" fill="#FDE68A" font-size="9.8" font-weight="600">隱藏：沉鐵淬火室</text>
+    <text x="270" y="401" text-anchor="end" fill="#CBD5E1" font-size="8.8">最低潮 40 分鐘露口</text>
+
+    <!-- Brine-Mist Fen -->
+    <text x="195" y="472" text-anchor="middle" fill="#7DD3FC" font-size="11" font-weight="700">海霧鹽沼</text>
+    <text x="195" y="486" text-anchor="middle" fill="#94A3B8" font-size="9.2">能見度 18–30m · 沼澤韌革</text>
+  </g>
+
+  <!-- Compass Rose & Scale Bar -->
+  <g transform="translate(82, 134)">
+    <circle cx="0" cy="0" r="24" fill="#0B1424" stroke="#C9A96E" stroke-opacity="0.55" stroke-width="1"/>
+    <polygon points="0,-19 4,-4 0,-8 -4,-4" fill="#E8CE96"/>
+    <polygon points="0,19 4,4 0,8 -4,4" fill="#64748B"/>
+    <line x1="-16" y1="0" x2="16" y2="0" stroke="#64748B" stroke-width="0.9"/>
+    <text x="0" y="-28" text-anchor="middle" fill="#E8CE96" font-family="Consolas, monospace" font-size="10" font-weight="700">N</text>
+    <text x="0" y="38" text-anchor="middle" fill="#94A3B8" font-family="Consolas, monospace" font-size="9">WIND W → E</text>
+  </g>
+  <g transform="translate(46, 574)">
+    <line x1="0" y1="0" x2="110" y2="0" stroke="#E8CE96" stroke-width="2"/>
+    <line x1="0" y1="-5" x2="0" y2="5" stroke="#E8CE96" stroke-width="1.5"/>
+    <line x1="55" y1="-3" x2="55" y2="3" stroke="#E8CE96" stroke-width="1.2"/>
+    <line x1="110" y1="-5" x2="110" y2="5" stroke="#E8CE96" stroke-width="1.5"/>
+    <text x="0" y="16" fill="#CBD5E1" font-family="Consolas, monospace" font-size="9.5">0 km</text>
+    <text x="55" y="16" text-anchor="middle" fill="#CBD5E1" font-family="Consolas, monospace" font-size="9.5">1.0 km</text>
+    <text x="110" y="16" text-anchor="end" fill="#CBD5E1" font-family="Consolas, monospace" font-size="9.5">2.0 km</text>
+  </g>
+
+  <!-- Right Spec & Legend Panel -->
+  <rect x="632" y="102" width="294" height="480" rx="8" fill="#0B1424" fill-opacity="0.92" stroke="#C9A96E" stroke-opacity="0.4" stroke-width="1.1"/>
+  <text x="652" y="128" fill="#E8CE96" font-family="Consolas, monospace" font-size="11" font-weight="700" letter-spacing="1.2">LEGEND &amp; SPATIAL SPECS</text>
+  <line x1="652" y1="138" x2="906" y2="138" stroke="#C9A96E" stroke-opacity="0.28" stroke-width="1"/>
+
+  <g font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="11" fill="#E2E8F0">
+    <!-- Legend Items -->
+    <polygon points="662,158 670,163 670,172 662,177 654,172 654,163" fill="#1E293B" stroke="#E8CE96" stroke-width="1.6"/>
+    <text x="684" y="172">安全圈主城 / 衛星聚落與前哨</text>
+
+    <polygon points="662,190 671,197 668,208 656,208 653,197" fill="#2B1218" stroke="#D94B5F" stroke-width="1.6"/>
+    <text x="684" y="203">迷宮塔與守層 Boss 廳（僅低潮入）</text>
+
+    <line x1="652" y1="229" x2="674" y2="229" stroke="#F2DCAC" stroke-width="2.2" stroke-dasharray="5 3"/>
+    <text x="684" y="233">低潮 4h 開放：白殼鹽灘古石道</text>
+
+    <line x1="652" y1="258" x2="674" y2="258" stroke="#38BDF8" stroke-width="2.2"/>
+    <text x="684" y="262">滿潮 6h 命脈：650m 高空鐵索吊籠</text>
+
+    <line x1="652" y1="287" x2="674" y2="287" stroke="#E8CE96" stroke-width="2" stroke-dasharray="3 3"/>
+    <text x="684" y="291">滿潮繞行線：東岸斷崖木棧道</text>
+
+    <rect x="658" y="310" width="9" height="9" rx="1" fill="#FDE68A" stroke="#070B13"/>
+    <text x="684" y="319">避潮石龕（海拔 +20m 緊急逃生梯）</text>
+
+    <circle cx="662" cy="345" r="5" fill="#94A3B8" stroke="#D94B5F" stroke-width="1.5"/>
+    <text x="684" y="349">20% 鋼鐵視覺錨點（8m 空心鋼柱）</text>
+
+    <polygon points="662,369 668,375 662,381 656,375" fill="#F59E0B"/>
+    <text x="684" y="379">隱藏鍛爐：沉鐵淬火室（最低潮 40m）</text>
+  </g>
+
+  <!-- Key Metrics Box -->
+  <line x1="652" y1="402" x2="906" y2="402" stroke="#38BDF8" stroke-opacity="0.25" stroke-width="1"/>
+  <text x="652" y="424" fill="#7DD3FC" font-family="Consolas, monospace" font-size="10.5" font-weight="700" letter-spacing="1">FLOOR 015 NAVIGATION BRIEF</text>
+  <g font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.5" fill="#CBD5E1">
+    <text x="652" y="448">• 建議等級：Lv. 26–30（Act II 特色層）</text>
+    <text x="652" y="470">• 潮汐週期：12h 循環（低潮 4h / 滿潮 6h）</text>
+    <text x="652" y="492">• 迷宮風險：北口較主城提早 9m15s 湧潮</text>
+    <text x="652" y="514">• 地面陷阱：鹽苔古道 friction 0.24</text>
+    <text x="652" y="536">• 跨層連結：F008 雲帆商隊 / F014 試作刃</text>
+    <text x="652" y="562" fill="#E8CE96" font-family="Consolas, monospace" font-size="9.5">KEEPER: @Lun8211  ·  LICENSE: CC BY-SA 4.0</text>
+  </g>
+</svg>

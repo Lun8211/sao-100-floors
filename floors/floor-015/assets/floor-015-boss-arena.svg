@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="580" viewBox="0 0 960 580" role="img" aria-label="Floor 15 Boss Arena Tactical Plan for Crassus the Tide-Breaker">
+  <defs>
+    <linearGradient id="bg3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B13"/>
+      <stop offset="100%" stop-color="#111927"/>
+    </linearGradient>
+    <radialGradient id="arenaFloor" cx="50%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#16354D"/>
+      <stop offset="68%" stop-color="#0E2235"/>
+      <stop offset="100%" stop-color="#091320"/>
+    </radialGradient>
+    <pattern id="grid3" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#C9A96E" stroke-opacity="0.06" stroke-width="0.8"/>
+    </pattern>
+  </defs>
+
+  <rect width="960" height="580" fill="url(#bg3)"/>
+  <rect width="960" height="580" fill="url(#grid3)"/>
+  <rect x="10" y="10" width="940" height="560" rx="10" fill="none" stroke="#C9A96E" stroke-opacity="0.45" stroke-width="1.2"/>
+
+  <!-- Header -->
+  <text x="34" y="42" fill="#E8CE96" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="2">FLOOR 015 BOSS TACTICAL BLUEPRINT  //  SUNKEN SLUICE CHAMBER</text>
+  <text x="34" y="66" fill="#F3EFE6" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="18.5" font-weight="700">守層 Boss 廳：沉潮海蝕石閘廳（Ø 48 m · 挑高 24 m）</text>
+  <text x="926" y="42" text-anchor="end" fill="#F8B4BE" font-family="Consolas, monospace" font-size="11">BOSS: CRASSUS (5 HP BARS) · RAID: 30</text>
+  <line x1="34" y1="78" x2="926" y2="78" stroke="#C9A96E" stroke-opacity="0.32" stroke-width="1"/>
+
+  <!-- ================= LEFT: 48m CIRCULAR ARENA BLUEPRINT ================= -->
+  <!-- Center = (315, 326), Radius = 200px (24m => 8.33 px/m) -->
+  <!-- Outer Chamber Wall -->
+  <circle cx="315" cy="326" r="208" fill="#182232" stroke="#C9A96E" stroke-opacity="0.7" stroke-width="2.2"/>
+  <circle cx="315" cy="326" r="196" fill="url(#arenaFloor)" stroke="#7DD3FC" stroke-opacity="0.45" stroke-width="1.2"/>
+
+  <!-- Trigger Line (16m from center => r=133px) -->
+  <circle cx="315" cy="326" r="133" fill="none" stroke="#F3EFE6" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="6 5"/>
+
+  <!-- North Main Sluice Gate (16m tall x 12m wide => 100px wide) -->
+  <rect x="265" y="114" width="100" height="22" rx="3" fill="#2B141A" stroke="#D94B5F" stroke-width="2"/>
+  <text x="315" y="129" text-anchor="middle" fill="#F8B4BE" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.5" font-weight="700">北壁主海閘鋼門 (12m)</text>
+  <!-- Flood Arrows (Phase 2 & 3) -->
+  <g stroke="#38BDF8" stroke-width="1.6" fill="none" opacity="0.85">
+    <path d="M 290 142 L 290 174 M 285 168 L 290 175 L 295 168"/>
+    <path d="M 315 142 L 315 182 M 310 176 L 315 183 L 320 176"/>
+    <path d="M 340 142 L 340 174 M 335 168 L 340 175 L 345 168"/>
+  </g>
+
+  <!-- South Entrance Bronze Doors & Raised Escape Steps (+5.5m) -->
+  <path d="M 235 508 A 196 196 0 0 0 395 508" fill="none" stroke="#E8CE96" stroke-width="10" stroke-opacity="0.4"/>
+  <rect x="279" y="520" width="72" height="16" rx="2" fill="#231D13" stroke="#E8CE96" stroke-width="1.8"/>
+  <text x="315" y="551" text-anchor="middle" fill="#E8CE96" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.5" font-weight="700">南側青銅入口門 &amp; 外環避水石階（+5.5m）</text>
+
+  <!-- 4 Perimeter Suspended Cable Platforms (+5.5m, width 3.8m) -->
+  <!-- NW, NE, SW, SE Arcs -->
+  <g stroke="#E8CE96" stroke-width="2" fill="#1E293B" fill-opacity="0.9">
+    <!-- NW Platform -->
+    <path d="M 150 240 A 188 188 0 0 1 225 162 L 242 184 A 160 160 0 0 0 178 251 Z"/>
+    <!-- NE Platform -->
+    <path d="M 405 162 A 188 188 0 0 1 480 240 L 452 251 A 160 160 0 0 0 388 184 Z"/>
+    <!-- SW Platform -->
+    <path d="M 225 490 A 188 188 0 0 1 150 412 L 178 401 A 160 160 0 0 0 242 468 Z"/>
+    <!-- SE Platform -->
+    <path d="M 480 412 A 188 188 0 0 1 405 490 L 388 468 A 160 160 0 0 0 452 401 Z"/>
+  </g>
+
+  <!-- 4 Suspended Cable Bridges connecting the 4 Platforms (Warning: Saw-Claw Cut Target!) -->
+  <g stroke="#38BDF8" stroke-width="2.2" stroke-dasharray="5 3">
+    <!-- West Bridge (NW <-> SW) -->
+    <line x1="165" y1="248" x2="165" y2="404"/>
+    <!-- East Bridge (NE <-> SE) -->
+    <line x1="465" y1="248" x2="465" y2="404"/>
+    <!-- South Bridge (SW <-> SE) -->
+    <line x1="238" y1="478" x2="392" y2="478"/>
+  </g>
+  <text x="155" y="330" text-anchor="end" fill="#7DD3FC" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="9.5">鐵索橋</text>
+  <text x="475" y="330" fill="#7DD3FC" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="9.5">鐵索橋</text>
+
+  <!-- 4 Natural Crystal Salt Pillars (radius 14m => 116px from center; pillar dia 3.2m => r=14px) -->
+  <!-- Linked by short catwalks to the 4 platforms -->
+  <g>
+    <!-- NW Pillar -->
+    <line x1="196" y1="210" x2="233" y2="244" stroke="#E8CE96" stroke-width="3" stroke-opacity="0.7"/>
+    <circle cx="233" cy="244" r="15" fill="#DCE8F2" fill-opacity="0.88" stroke="#E8CE96" stroke-width="2"/>
+    <path d="M 227 238 L 235 246 L 231 252" fill="none" stroke="#D94B5F" stroke-width="1.2"/>
+
+    <!-- NE Pillar -->
+    <line x1="434" y1="210" x2="397" y2="244" stroke="#E8CE96" stroke-width="3" stroke-opacity="0.7"/>
+    <circle cx="397" cy="244" r="15" fill="#DCE8F2" fill-opacity="0.88" stroke="#E8CE96" stroke-width="2"/>
+    <path d="M 392 239 L 400 245 L 396 252" fill="none" stroke="#D94B5F" stroke-width="1.2"/>
+
+    <!-- SW Pillar -->
+    <line x1="196" y1="442" x2="233" y2="408" stroke="#E8CE96" stroke-width="3" stroke-opacity="0.7"/>
+    <circle cx="233" cy="408" r="15" fill="#DCE8F2" fill-opacity="0.88" stroke="#E8CE96" stroke-width="2"/>
+
+    <!-- SE Pillar -->
+    <line x1="434" y1="442" x2="397" y2="408" stroke="#E8CE96" stroke-width="3" stroke-opacity="0.7"/>
+    <circle cx="397" cy="408" r="15" fill="#DCE8F2" fill-opacity="0.88" stroke="#E8CE96" stroke-width="2"/>
+  </g>
+
+  <!-- Pillar Labels -->
+  <g font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="9.5" fill="#F2DCAC">
+    <text x="233" y="274" text-anchor="middle">鹽柱 P1</text>
+    <text x="397" y="274" text-anchor="middle">鹽柱 P2</text>
+    <text x="233" y="387" text-anchor="middle">鹽柱 P3</text>
+    <text x="397" y="387" text-anchor="middle">鹽柱 P4</text>
+  </g>
+
+  <!-- Boss Silhouette at Center (8.6m x 5.4m) -->
+  <g transform="translate(315, 326)">
+    <!-- Carapace -->
+    <ellipse cx="0" cy="0" rx="34" ry="26" fill="#2A161D" stroke="#D94B5F" stroke-width="2.2"/>
+    <!-- Salt Armor Front Crest -->
+    <path d="M -22 18 Q 0 30 22 18" fill="none" stroke="#F3EFE6" stroke-width="4" stroke-linecap="round"/>
+    <!-- Right Crusher Claw (Screen Left, Facing South) -->
+    <ellipse cx="-32" cy="24" rx="14" ry="9" transform="rotate(28 -32 24)" fill="#3F1D27" stroke="#F8B4BE" stroke-width="1.6"/>
+    <!-- Left Saw Claw (Screen Right) -->
+    <path d="M 24 14 L 46 30 L 35 37 L 18 22 Z" fill="#3F1D27" stroke="#F8B4BE" stroke-width="1.6"/>
+    <!-- Label -->
+    <text x="0" y="-3" text-anchor="middle" fill="#F8B4BE" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.5" font-weight="700">克萊斯</text>
+    <text x="0" y="10" text-anchor="middle" fill="#CBD5E1" font-family="Consolas, monospace" font-size="8.5">8.6m × 5.4m</text>
+  </g>
+
+  <!-- Squad Tactical Positions -->
+  <g font-family="Consolas, monospace" font-size="9.5" font-weight="700">
+    <!-- A Squad (Tanks/Blunt) -->
+    <circle cx="315" cy="390" r="11" fill="#1E3A5F" stroke="#38BDF8" stroke-width="1.5"/>
+    <text x="315" y="394" text-anchor="middle" fill="#BAE6FD">A</text>
+    <!-- B/C Switch DPS -->
+    <circle cx="256" cy="336" r="11" fill="#1C382B" stroke="#4ADE80" stroke-width="1.5"/>
+    <text x="256" y="340" text-anchor="middle" fill="#BBF7D0">B</text>
+    <circle cx="374" cy="336" r="11" fill="#1C382B" stroke="#4ADE80" stroke-width="1.5"/>
+    <text x="374" y="340" text-anchor="middle" fill="#BBF7D0">C</text>
+    <!-- D Anti-Cut / Polearm on Platforms -->
+    <circle cx="195" cy="204" r="10" fill="#3B2E12" stroke="#FDE68A" stroke-width="1.4"/>
+    <text x="195" y="208" text-anchor="middle" fill="#FEF08A">D</text>
+    <circle cx="435" cy="204" r="10" fill="#3B2E12" stroke="#FDE68A" stroke-width="1.4"/>
+    <text x="435" y="208" text-anchor="middle" fill="#FEF08A">D</text>
+    <!-- E Support / Oil & Ladders -->
+    <circle cx="315" cy="482" r="10" fill="#311D3F" stroke="#C084FC" stroke-width="1.4"/>
+    <text x="315" y="486" text-anchor="middle" fill="#E9D5FF">E</text>
+  </g>
+
+  <!-- Dimension Callout -->
+  <line x1="119" y1="100" x2="511" y2="100" stroke="#94A3B8" stroke-opacity="0.55" stroke-width="1"/>
+  <text x="315" y="96" text-anchor="middle" fill="#CBD5E1" font-family="Consolas, monospace" font-size="9.5">◀━━━━━━━━━━━━  ARENA DIAMETER: 48.0 m  ━━━━━━━━━━━━▶</text>
+
+  <!-- ================= RIGHT: 3-PHASE TACTICAL BRIEFING CARDS ================= -->
+  <g transform="translate(566, 98)">
+    <!-- Phase 1 Card -->
+    <rect x="0" y="0" width="356" height="108" rx="6" fill="#0B1424" stroke="#E8CE96" stroke-opacity="0.5" stroke-width="1.1"/>
+    <text x="16" y="24" fill="#F2DCAC" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="12" font-weight="700">PHASE 1 · 低潮鹽灘（HP 100%–60%｜水位 0.2m）</text>
+    <text x="16" y="45" fill="#CBD5E1" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">• 胸甲鹽層減斬擊 35%：A 隊鈍器優先破鹽殼露腹縫</text>
+    <text x="16" y="64" fill="#CBD5E1" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">• 重螯砸灘後 1.8s 拔螯硬直 → B/C 隊高速 Switch 輪切</text>
+    <text x="16" y="83" fill="#9FD8F0" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">• 誘使「縮殼滑衝」撞擊鹽柱 → 2.5s 暈眩破口</text>
+
+    <!-- Phase 2 Card -->
+    <rect x="0" y="122" width="356" height="114" rx="6" fill="#0B1424" stroke="#38BDF8" stroke-opacity="0.6" stroke-width="1.1"/>
+    <text x="16" y="146" fill="#7DD3FC" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="12" font-weight="700">PHASE 2 · 湧潮齊膝（HP 60%–25%｜水位 0.9m）</text>
+    <text x="16" y="167" fill="#CBD5E1" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">• 北壁底閘撞裂 6s 灌水：重甲移速與翻滾 -25%</text>
+    <text x="16" y="186" fill="#CBD5E1" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">• 浪花遮蔽下段：改盯水面漣漪＋青銅斷鏈拖水聲</text>
+    <text x="16" y="205" fill="#CBD5E1" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">• 拍水浪牆（1.4s 倒吸水）：向 45° 橫切繞背輸出</text>
+    <text x="16" y="224" fill="#9FD8F0" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">• 未塗鹽浴防鏽油之鐵刃耐久腐蝕加速 20%</text>
+
+    <!-- Phase 3 Card -->
+    <rect x="0" y="250" width="356" height="132" rx="6" fill="#180E14" stroke="#D94B5F" stroke-opacity="0.78" stroke-width="1.3"/>
+    <text x="16" y="274" fill="#F8B4BE" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="12" font-weight="700">PHASE 3 · 滿潮孤柱（HP 25%–0%｜水位 4.2m）</text>
+    <text x="16" y="295" fill="#F3EFE6" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">• 8s 攀登窗全員撤上 4 座 +5.5m 懸台與鹽柱橋</text>
+    <text x="16" y="314" fill="#FDE68A" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2" font-weight="700">⚠ 正式版情報差殺機《高台崩塌》：</text>
+    <text x="16" y="332" fill="#CBD5E1" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">  禁止全團擠單台！見 1.6s 鹽粉墜落立刻撤離，</text>
+    <text x="16" y="350" fill="#CBD5E1" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">  反誘 Boss 撞完好鹽柱卡螯 3.2s 俯衝集火背縫</text>
+    <text x="16" y="369" fill="#9FD8F0" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">• D 隊投擲刃／長槍必斷 1.4s「斷索剪擊」保橋</text>
+
+    <!-- Squad Legend Footer -->
+    <rect x="0" y="396" width="356" height="62" rx="6" fill="#0B1424" stroke="#64748B" stroke-opacity="0.4" stroke-width="1"/>
+    <text x="16" y="418" fill="#E8CE96" font-family="Consolas, monospace" font-size="10" font-weight="700">30-PLAYER FORMATION (5 SQUADS × 6)</text>
+    <text x="16" y="436" fill="#CBD5E1" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="9.8">A 主坦破甲 ｜ B/C Switch 主力 ｜ D 高台護索 ｜ E 後勤防鏽</text>
+    <text x="16" y="451" fill="#94A3B8" font-family="Consolas, monospace" font-size="9">LA BONUS: 碎潮曲刃 (Tide-Cleaver Falchion · 1.35kg)</text>
+  </g>
+</svg>

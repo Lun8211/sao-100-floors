@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Floor 15 18-Meter Tidal Cross-Section and 12-Hour Cycle Diagram">
+  <defs>
+    <linearGradient id="bg2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B13"/>
+      <stop offset="100%" stop-color="#0E1B2E"/>
+    </linearGradient>
+    <linearGradient id="seaFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#0C4A6E" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="cliffGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#273244"/>
+      <stop offset="100%" stop-color="#131924"/>
+    </linearGradient>
+    <linearGradient id="steelPillar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="540" fill="url(#bg2)"/>
+  <rect x="10" y="10" width="940" height="520" rx="10" fill="none" stroke="#C9A96E" stroke-opacity="0.45" stroke-width="1.2"/>
+
+  <!-- Header -->
+  <text x="32" y="40" fill="#E8CE96" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="2">VERTICAL HYDROLOGY &amp; STEEL ANCHOR SECTION  //  FLOOR 015</text>
+  <text x="32" y="64" fill="#F3EFE6" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="18" font-weight="700">18 公尺潮汐垂直剖面 × 12 小時水位與鋼柱共鳴週期</text>
+  <line x1="32" y1="76" x2="928" y2="76" stroke="#C9A96E" stroke-opacity="0.3" stroke-width="1"/>
+
+  <!-- ================= TOP SECTION: ARCHITECTURAL CROSS-SECTION ================= -->
+  <rect x="32" y="90" width="896" height="238" rx="6" fill="#0A1220" stroke="#38BDF8" stroke-opacity="0.22" stroke-width="1"/>
+
+  <!-- Upper Floor 16 Shadow / Sky Dome Hint -->
+  <line x1="48" y1="106" x2="912" y2="106" stroke="#94A3B8" stroke-opacity="0.3" stroke-dasharray="6 4"/>
+  <text x="480" y="102" text-anchor="middle" fill="#94A3B8" font-family="Consolas, monospace" font-size="9.5">SKY DOME CEILING +385m · FLOOR 016 UNDER-CHASSIS STEEL SHADOW</text>
+
+  <!-- High Tide Water Volume (+18m down to 0m) -->
+  <!-- Elevation scale: +32m = y:142, +22m = y:177, +18m = y:191, 0m = y:254, -14m = y:304 -->
+  <rect x="210" y="191" width="540" height="63" fill="url(#seaFill)"/>
+  <line x1="210" y1="191" x2="750" y2="191" stroke="#7DD3FC" stroke-width="2" stroke-dasharray="8 4"/>
+
+  <!-- Exposed 8m Riveted Steel Truss Pillars under Fjord Floor (Steel Visibility 20%) -->
+  <g>
+    <rect x="366" y="246" width="28" height="80" fill="url(#steelPillar)" stroke="#C9A96E" stroke-opacity="0.65" stroke-width="1"/>
+    <rect x="466" y="246" width="32" height="80" fill="url(#steelPillar)" stroke="#C9A96E" stroke-opacity="0.75" stroke-width="1.2"/>
+    <rect x="570" y="246" width="28" height="80" fill="url(#steelPillar)" stroke="#C9A96E" stroke-opacity="0.65" stroke-width="1"/>
+    <!-- Rivets & Diagonal Truss Bracing -->
+    <line x1="394" y1="264" x2="466" y2="312" stroke="#94A3B8" stroke-opacity="0.5" stroke-width="2"/>
+    <line x1="466" y1="264" x2="394" y2="312" stroke="#94A3B8" stroke-opacity="0.5" stroke-width="2"/>
+    <line x1="498" y1="264" x2="570" y2="312" stroke="#94A3B8" stroke-opacity="0.5" stroke-width="2"/>
+    <line x1="570" y1="264" x2="498" y2="312" stroke="#94A3B8" stroke-opacity="0.5" stroke-width="2"/>
+    <g fill="#E8CE96">
+      <circle cx="473" cy="260" r="1.8"/><circle cx="491" cy="260" r="1.8"/>
+      <circle cx="473" cy="276" r="1.8"/><circle cx="491" cy="276" r="1.8"/>
+      <circle cx="473" cy="292" r="1.8"/><circle cx="491" cy="292" r="1.8"/>
+      <circle cx="473" cy="308" r="1.8"/><circle cx="491" cy="308" r="1.8"/>
+    </g>
+  </g>
+
+  <!-- West Cliff (Brinehold +32m) -->
+  <path d="M 32 142 L 222 142 L 246 184 L 266 254 L 348 254 L 348 264 L 32 264 Z" fill="url(#cliffGrad)" stroke="#64748B" stroke-width="1.2"/>
+  <rect x="32" y="264" width="316" height="64" fill="#101622"/>
+
+  <!-- East Cliff (Saltledge +28m & Anchorpost Ledge +22m) -->
+  <path d="M 928 156 L 738 156 L 714 177 L 690 254 L 614 254 L 614 264 L 928 264 Z" fill="url(#cliffGrad)" stroke="#64748B" stroke-width="1.2"/>
+  <rect x="614" y="264" width="314" height="64" fill="#101622"/>
+
+  <!-- Low Tide Salt Crust Floor Line (0.0m) -->
+  <line x1="266" y1="254" x2="690" y2="254" stroke="#F2DCAC" stroke-width="2.2"/>
+
+  <!-- Brinehold Town Silhouette & Tide Bell Tower -->
+  <g fill="#1E293B" stroke="#E8CE96" stroke-width="1.1">
+    <rect x="78" y="122" width="40" height="20"/>
+    <polygon points="75,122 98,110 121,122"/>
+    <rect x="132" y="114" width="24" height="28"/>
+    <polygon points="129,114 144,102 159,114"/>
+    <!-- Cableway West Pylon -->
+    <line x1="212" y1="142" x2="212" y2="118" stroke="#E8CE96" stroke-width="2.2"/>
+  </g>
+
+  <!-- East Saltledge Village & Cableway East Pylon -->
+  <g fill="#1E293B" stroke="#7DD3FC" stroke-width="1.1">
+    <line x1="744" y1="156" x2="744" y2="128" stroke="#E8CE96" stroke-width="2.2"/>
+    <rect x="772" y="138" width="34" height="18"/>
+    <rect x="814" y="132" width="30" height="24"/>
+  </g>
+
+  <!-- 650m Triple Steel Cableway Catenary Curve & Cage -->
+  <path d="M 212 120 Q 478 152 744 130" fill="none" stroke="#F2DCAC" stroke-width="2.2"/>
+  <path d="M 212 125 Q 478 157 744 135" fill="none" stroke="#38BDF8" stroke-opacity="0.7" stroke-width="1.2"/>
+  <g transform="translate(474, 141)">
+    <line x1="0" y1="0" x2="0" y2="9" stroke="#E8CE96" stroke-width="1.4"/>
+    <rect x="-12" y="9" width="24" height="15" rx="2" fill="#1E293B" stroke="#E8CE96" stroke-width="1.3"/>
+  </g>
+
+  <!-- Shelter Alcoves (+20m) -->
+  <rect x="242" y="180" width="12" height="8" rx="1" fill="#FDE68A" stroke="#070B13"/>
+  <rect x="706" y="177" width="12" height="8" rx="1" fill="#FDE68A" stroke="#070B13"/>
+
+  <!-- Vertical Elevation Ruler (Right Side of Fjord) -->
+  <g font-family="Consolas, monospace" font-size="9.5" fill="#9FD8F0">
+    <line x1="305" y1="191" x2="305" y2="254" stroke="#7DD3FC" stroke-width="1.2"/>
+    <line x1="300" y1="191" x2="310" y2="191" stroke="#7DD3FC" stroke-width="1.2"/>
+    <line x1="300" y1="254" x2="310" y2="254" stroke="#F2DCAC" stroke-width="1.2"/>
+    <text x="314" y="226" fill="#BAE6FD" font-weight="700">Δ 18.0 m</text>
+  </g>
+
+  <!-- Cross-Section Annotations -->
+  <g font-family="Microsoft JhengHei UI, Segoe UI, sans-serif">
+    <text x="120" y="160" text-anchor="middle" fill="#F3EFE6" font-size="11.5" font-weight="700">主城：布萊恩港（+32m）</text>
+    <text x="120" y="175" text-anchor="middle" fill="#94A3B8" font-size="9.5">雙擺青銅潮鐘樓 · 轉移門</text>
+
+    <text x="478" y="128" text-anchor="middle" fill="#F2DCAC" font-size="10.5" font-weight="700">主懸索渡口 650m（滿潮唯一快捷通道）</text>
+
+    <text x="822" y="174" text-anchor="middle" fill="#F3EFE6" font-size="11" font-weight="700">東岸：索爾特崖（+28m）</text>
+    <text x="822" y="189" text-anchor="middle" fill="#9FD8F0" font-size="9.5">避潮石龕 / 北岬錨石站（+22m）</text>
+
+    <text x="598" y="186" text-anchor="middle" fill="#7DD3FC" font-size="10" font-weight="700">滿潮水位 +18.0 m（封谷 6h）</text>
+    <text x="612" y="248" text-anchor="middle" fill="#F2DCAC" font-size="10" font-weight="700">低潮白殼鹽灘 0.0 m（開放 4h）</text>
+
+    <text x="482" y="322" text-anchor="middle" fill="#F8B4BE" font-size="10.5" font-weight="700">鋼柱潮穴：6 根 Ø 8m 防鏽鋼桁架柱（低潮 68Hz → 急漲前 132Hz 共鳴）</text>
+  </g>
+
+  <!-- ================= BOTTOM SECTION: 12-HOUR TIDE TIMELINE GRAPH ================= -->
+  <rect x="32" y="344" width="896" height="170" rx="6" fill="#0A1220" stroke="#C9A96E" stroke-opacity="0.28" stroke-width="1"/>
+  <text x="52" y="366" fill="#E8CE96" font-family="Consolas, monospace" font-size="10.5" font-weight="700" letter-spacing="1">12-HOUR TIDE CYCLE &amp; WARNING BELL TIMELINE  (0h → 12h)</text>
+  <text x="908" y="366" text-anchor="end" fill="#F8B4BE" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10" font-weight="700">⚠ 正式版較封測偏移 18m ｜ 迷宮北口較主城提早 9m15s 湧潮</text>
+
+  <!-- Chart Axes -->
+  <!-- x: 0h = 84, 12h = 884 (66.67 px/hr); y: 18m = 392, 0m = 476 -->
+  <line x1="84" y1="392" x2="884" y2="392" stroke="#38BDF8" stroke-opacity="0.2" stroke-dasharray="4 4"/>
+  <line x1="84" y1="434" x2="884" y2="434" stroke="#94A3B8" stroke-opacity="0.15" stroke-dasharray="3 3"/>
+  <line x1="84" y1="476" x2="884" y2="476" stroke="#64748B" stroke-width="1.2"/>
+  <line x1="84" y1="384" x2="84" y2="476" stroke="#64748B" stroke-width="1.2"/>
+
+  <!-- Y Axis Labels -->
+  <g font-family="Consolas, monospace" font-size="9.5" fill="#94A3B8" text-anchor="end">
+    <text x="76" y="396">+18m</text>
+    <text x="76" y="438">+9m</text>
+    <text x="76" y="479">0m</text>
+  </g>
+
+  <!-- Phase Highlight Bands -->
+  <rect x="84" y="386" width="267" height="90" fill="#F2DCAC" fill-opacity="0.06"/>
+  <rect x="351" y="386" width="67" height="90" fill="#D94B5F" fill-opacity="0.14"/>
+  <rect x="418" y="386" width="400" height="90" fill="#38BDF8" fill-opacity="0.08"/>
+  <rect x="818" y="386" width="66" height="90" fill="#94A3B8" fill-opacity="0.08"/>
+
+  <!-- Tide Curve Polygon -->
+  <path d="M 84 474 L 180 476 L 260 476 L 351 470 L 418 394 L 618 392 L 818 395 L 884 472 L 884 476 L 84 476 Z"
+        fill="url(#seaFill)" opacity="0.6"/>
+  <path d="M 84 474 L 180 476 L 260 476 L 351 470 L 418 394 L 618 392 L 818 395 L 884 472"
+        fill="none" stroke="#7DD3FC" stroke-width="2.6"/>
+
+  <!-- Bell Warning Vertical Markers (45m, 20m, 5m before 4h=351px) -->
+  <!-- 45m = 50px before 351 -> x=301; 20m = 22px -> x=329; 5m = 6px -> x=345; Labyrinth -9m15s -> x=340 -->
+  <line x1="301" y1="392" x2="301" y2="476" stroke="#E8CE96" stroke-width="1.2" stroke-dasharray="3 2"/>
+  <line x1="329" y1="392" x2="329" y2="476" stroke="#F59E0B" stroke-width="1.3" stroke-dasharray="3 2"/>
+  <line x1="341" y1="386" x2="341" y2="476" stroke="#D94B5F" stroke-width="1.8"/>
+
+  <!-- Phase & Bell Labels -->
+  <g font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10">
+    <text x="192" y="410" text-anchor="middle" fill="#F2DCAC" font-weight="700">低潮通行窗（4h）</text>
+    <text x="192" y="425" text-anchor="middle" fill="#CBD5E1" font-size="9">鹽灘 / 精鋼礦 / 迷宮底門開放</text>
+    <text x="218" y="466" text-anchor="middle" fill="#F59E0B" font-size="8.8">★ 最低潮 40m：淬火室露口</text>
+
+    <text x="301" y="446" text-anchor="end" fill="#E8CE96" font-size="8.8">45m 一響鐘 </text>
+    <text x="385" y="440" text-anchor="middle" fill="#F8B4BE" font-weight="700" font-size="9.5">急漲 1h</text>
+    <text x="385" y="454" text-anchor="middle" fill="#F8B4BE" font-size="8.6">0.3m/min</text>
+
+    <text x="618" y="426" text-anchor="middle" fill="#BAE6FD" font-weight="700">滿潮封谷（6h · +16.5–18.0 m）</text>
+    <text x="618" y="442" text-anchor="middle" fill="#9FD8F0" font-size="9">全靠高空鐵索吊籠 ＆ 東岸斷崖棧道通行</text>
+
+    <text x="851" y="438" text-anchor="middle" fill="#CBD5E1" font-weight="700" font-size="9.5">退潮 1h</text>
+    <text x="851" y="452" text-anchor="middle" fill="#94A3B8" font-size="8.5">極滑鹽泥</text>
+  </g>
+
+  <!-- X Axis Hour Ticks -->
+  <g font-family="Consolas, monospace" font-size="9.5" fill="#94A3B8" text-anchor="middle">
+    <text x="84" y="494">0h</text>
+    <text x="217" y="494">2h (Lowest)</text>
+    <text x="351" y="494" fill="#F8B4BE">4h (Surge)</text>
+    <text x="418" y="494">5h</text>
+    <text x="618" y="494">8h (Peak)</text>
+    <text x="818" y="494">11h</text>
+    <text x="884" y="494">12h</text>
+  </g>
+</svg>

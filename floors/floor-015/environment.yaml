@@ -1,6 +1,6 @@
 # 第 15 層全感官環境規格（Floor 15 Sensory Environment Spec）
 # 對齊 lore/STRATA_BIBLE.md 第二幕《邊境開拓與高空奇觀》（直徑 8.6 km、鋼鐵可見度 20%、峽灣晴雨交替）
-# 全層核心物理系統：12 小時一輪、漲落 18 公尺的內陸鹹水潮汐循環與鋼柱聲學水位計
+# 同步對接 TECH_STACK_AND_ENGINE_MANUAL.md（WebGPU/TSL 風場濕潤著色、Rapier3D 摩擦係數）與 systems/save-schema.json
 floor: 15
 zone_id: "floor-015-tidal-salt-fjord"
 zone_name: "潮汐鹽峽與懸索渡口（布萊恩港、白殼鹽灘與沉潮海閘）"
@@ -8,7 +8,7 @@ strata_act: 2
 steel_visibility_percent: 20
 human_curator: "@Lun8211"
 ai_assisted: true
-ai_role: "依第二幕氣候與 README/boss.md 潮汐物理數值對齊生成完整全感官參數，經層主人工審校"
+ai_role: "依第二幕氣候、README/boss.md 潮汐物理數值與 3D 引擎規格對齊生成完整全感官參數，經層主人工審校"
 
 physics:
   gravity_m_s2: 9.81
@@ -25,7 +25,7 @@ climate:
   wind:
     dominant_direction: "W"
     speed_m_s_range: [5.0, 10.5]
-    gust_character: "西來峽灣海風夾帶細微鹽霧，穿過 650 公尺主峽谷時加速；東岸斷崖棧道與懸索渡口陣風可達 10-14 m/s，超過 14 m/s 時渡口吊籠停駛"
+    gust_character: "西來峽灣海風夾帶細微鹽霧，穿過 650 公尺主峽谷時加速；東岸斷崖棧道與懸索渡口陣風可達 10-14 m/s，超過 14 m/s 時渡口吊籠停駛（強化鋼索後放寬至 16 m/s）"
   weather_cycle:
     - state: "crisp_fjord_sun"
       probability: 0.42
@@ -80,6 +80,7 @@ tide_system:
   acoustic_steel_pillar_gauge:
     low_tide_hz: 68
     pre_surge_hz: 132
+    deep_gear_pulse_interval_s: 60     # 潮痕亭異聞伏筆：鋼柱深處每 60 秒極微弱結構低震
     note: "空心鋼桁架柱受潮水拍擊產生的基頻隨浸水深度變化，盲眼測潮人海因茨據此精準報時"
 
 sensory_details:
@@ -112,7 +113,7 @@ sensory_details:
     - material: "底谷古石板路（濕鹽苔）"
       friction: 0.24
       temperature_feel: "冰涼滑膩"
-      footstep_feedback: "全層最危險的天然滑道，沒穿防滑粗麻縛鞋幾乎無法急停"
+      footstep_feedback: "全層最危險的天然滑道，沒穿粗麻防滑縛鞋幾乎無法急停"
     - material: "礁霧蜥分泌鹹液地"
       friction: 0.22
       temperature_feel: "冰冷膠滑"
@@ -130,6 +131,48 @@ sensory_details:
       - "鋼柱潮穴內潮水撞擊 8 公尺空心鋼桁架的空洞金屬共鳴"
       - "防鏽鍛造街的打鐵聲與武器浸入鹽浴槽淬火時的刺耳白煙嘶鳴"
     spatial_acoustics: "主峽灣兩岸 650 m 垂直岩壁形成清晰延遲約 1.9 秒的谷間回音；鋼柱潮穴與沉潮海閘塔內具強烈金屬與濕石長殘響，鐘聲與鎖鏈拖地聲會沿著水面遠距傳導"
+
+boss_arena_states:
+  # 供未來 Three.js WebGPU + Rapier3D 引擎與 Link Start AI GM 直接驅動 Boss 廳三段物理變化
+  arena_diameter_m: 48.0
+  arena_ceiling_height_m: 24.0
+  platform_elevation_m: 5.5
+  salt_pillar_count: 4
+  phases:
+    - phase: 1
+      hp_range_percent: [100, 60]
+      water_level_m: 0.2
+      floor_friction_default: 0.68
+      floor_friction_crushed_mud: 0.34
+      heavy_armor_speed_multiplier: 1.0
+      note: "低潮鹽灘，重擊震碎鹽殼後地面局部降為濕鹽泥"
+    - phase: 2
+      hp_range_percent: [60, 25]
+      transition_flood_duration_s: 6.0
+      water_level_m: 0.9
+      floor_friction_default: 0.40
+      heavy_armor_speed_multiplier: 0.75
+      brine_mist_coat_speed_multiplier: 0.94
+      note: "北壁底閘撞裂湧潮齊膝，浪花遮蔽下段足節動作，改以水面漣漪與斷鏈拖水聲判讀"
+    - phase: 3
+      hp_range_percent: [25, 0]
+      transition_climb_window_s: 8.0
+      water_level_m: 4.2
+      active_combat_elevation_m: 5.5
+      platform_friction: 0.66
+      pillar_collapse_telegraph_s: 1.6
+      claw_stuck_punish_window_s: 3.2
+      note: "滿潮孤柱戰，全員撤上 4 座 +5.5m 懸台；正式版觸發斷柱撞擊與斷索剪擊"
+
+render_3d_hints:
+  # 對齊 ART_DIRECTION_BIBLE.md（1 Unit = 1 Meter, ACES Filmic, PBR 寫實材質）
+  global_wind_vector_xyz: [8.0, 0.4, 1.2]
+  wetness_roughness_multiplier: 0.42
+  salt_crust_albedo_hex: "#DDD8CE"
+  basalt_cliff_albedo_hex: "#262B33"
+  fjord_water_deep_hex: "#0C3552"
+  volumetric_fog_density_fen: 0.042
+  volumetric_fog_density_town: 0.008
 
 sub_zones:
   - zone_id: "floor-015-brinehold"
@@ -163,3 +206,11 @@ world_flag_hooks:
     effect: "索橋鎮防鏽油與醃漬料理售價永久下調 15%；但白殼鹽灘低潮期怪物巡邏密度永久上升 25%"
   - flag: "flag_f015_cableway_reinforced"
     effect: "主懸索渡口吊籠運行速度永久提升 25%，停駛強風門檻放寬至 16 m/s，並新增滿潮夜間固定班次；渡口滑輪音效轉為更沉穩的低頻滾動聲"
+  - flag: "flag_f015_resonance_pipes_calibrated"
+    effect: "布萊恩港鐘樓更新精準版潮汐表，低潮鋼柱潮穴加入三根青銅共鳴管的和弦回音，主線迷宮獲得 3h50m 完整攻略窗口"
+  - flag: "flag_f015_canyon_ladders_repaired"
+    effect: "白殼鹽灘北段 4 號避潮石龕鐵梯恢復安全快速攀爬"
+  - flag: "flag_f015_salt_bath_tempering_unlocked"
+    effect: "克勞斯工坊開放 24 小時免疫鹽霧耐久腐蝕的鹽浴回火塗層加工"
+  - flag: "flag_f015_boss_cleared"
+    effect: "沉潮海閘塔頂層北壁升起通往第 16 層轉移階梯；全城潮鐘轉為平和港口報時氛圍，雲帆商隊啟動第 16 層開拓籌備"
