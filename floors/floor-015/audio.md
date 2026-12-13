@@ -64,3 +64,19 @@ human_curator: "@Lun8211"
 - **旗標動態聲景**：
   - `flag_f015_cableway_reinforced: true`：渡口主索去除舊鋼絲尖銳顫音，轉為低沉穩定的滑輪滾動節奏。
   - `flag_f015_resonance_pipes_calibrated: true`：低潮期進入鋼柱潮穴時，海浪拍打三根青銅水位管產生清晰的五度和弦共鳴（`68 Hz / 102 Hz`）。
+
+---
+
+## 6. 原創實作檔案（MIDI ＋ OGG 試聽，CC BY-SA 4.0）
+
+依上述規格完成之四段原創編曲與合成實作，全層貫穿統一的 **「潮鐘動機（Tidal-Bell Motif）」**：主城與 Boss 終局為 `E4 → B4 → A4 → F#4`（E 多利亞），野外與 Boss 前期為 `D4 → A4 → G4 → F4`（D 小調），迷宮為拉長變奏的 `C3 → G3 → F3 → Eb3`（C 小調 5/4 拍）：
+
+| 曲目 | MIDI 樂譜 | OGG 試聽 | 規格與關鍵設計 |
+| :--- | :--- | :--- | :--- |
+| **《雙擺鐘與懸索港》主城主題** | [`audio/01-brinehold-town.mid`](./audio/01-brinehold-town.mid) | [`audio/01-brinehold-town.ogg`](./audio/01-brinehold-town.ogg) | 98 BPM · 3/4 拍 · E 多利亞 · 24 小節；第 20 小節弦樂讓位給 E2 青銅大鐘與 1.9 秒峽谷回音 |
+| **《白殼鹽灘與急漲鐘聲》野外雙態** | [`audio/02-crustflat-tide-field.mid`](./audio/02-crustflat-tide-field.mid) | [`audio/02-crustflat-tide-field.ogg`](./audio/02-crustflat-tide-field.ogg) | 84→116 BPM · 4/4 拍 · D 小調；低潮獨奏中提琴＋68 Hz 鋼柱低鳴 → 船鐘雙響切入急漲緊迫弦樂與 132 Hz 共鳴 |
+| **《沉潮海閘與鋼柱低鳴》迷宮氛圍** | [`audio/03-sunken-sluice-labyrinth.mid`](./audio/03-sunken-sluice-labyrinth.mid) | [`audio/03-sunken-sluice-labyrinth.ogg`](./audio/03-sunken-sluice-labyrinth.ogg) | 64 BPM · 5/4 拍 · C 小調 · 12 小節；弓背擊弦＋鏽鏈擬音＋水滴＋68→132 Hz 持續水壓攀升 |
+| **《斷潮重螯・克萊斯》Boss 戰組曲** | [`audio/04-crassus-tide-breaker.mid`](./audio/04-crassus-tide-breaker.mid) | [`audio/04-crassus-tide-breaker.ogg`](./audio/04-crassus-tide-breaker.ogg) | 126→134→146 BPM 三階段（D 小調→E 小調）；含湧潮轉場、1.6 秒裂柱靜默前搖、英雄動機銅管與多邊形碎裂勝利尾奏 |
+
+> 說明：所有 MIDI 與 OGG 均為 100% 原創物理建模合成與編曲實作（CC BY-SA 4.0，單檔均小於 2 MB 倉庫體積紅線），無使用任何官方 OST 或第三方商用素材。
+

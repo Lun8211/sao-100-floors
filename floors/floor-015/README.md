@@ -34,6 +34,7 @@ human_curator: "@Lun8211"
 | **AI NPC 人格卡（4 張）** | [`測潮人・海因茨（層主代表）`](./npcs/npc-heinz-tide-listener.md) · [`渡口鐵索匠・瑪爾塔`](./npcs/npc-marta-cable-master.md) · [`雲帆商隊鹽官・托比亞斯`](./npcs/npc-tobias-salt-factor.md) · [`防鏽鐵匠・克勞斯`](./npcs/npc-klaus-brine-smith.md) | 2 位被困玩家 × 2 位系統原住民 NPC，含作息、知識邊界與旗標動態對話 |
 | **專屬物產（6 件）** | [`LA 碎潮曲刃`](./items/item-f015-tide-cleaver-falchion.md) · [`粗麻防滑縛鞋`](./items/item-f015-hemp-cleat-boots.md) · [`礁霧防潮大衣`](./items/item-f015-brine-mist-coat.md) · [`鹽浴防鏽油`](./items/item-f015-salt-bath-oil.md) · [`煙燻峽鹽魚排`](./items/item-f015-smoked-fjord-fillet.md) · [`潮汐刻度尺`](./items/item-f015-tide-gauge-dial.md) | 全數對齊 Act II 高碳精鋼與經濟曲線，純物理特化無魔法 |
 | **異聞與藍圖** | [`潮痕亭酒館異聞錄`](./rumors/tavern-rumors-tidemark-inn.md) · [`平面圖`](./assets/floor-015-map.svg) · [`潮汐剖面圖`](./assets/floor-015-tide-cross-section.svg) · [`Boss 戰術圖`](./assets/floor-015-boss-arena.svg) | 3 則酒館平行傳聞＋3 張輕量原創建築藍圖 SVG |
+| **原創配樂（4 組 MIDI+OGG）** | [`主城`](./audio/01-brinehold-town.ogg) · [`野外雙態`](./audio/02-crustflat-tide-field.ogg) · [`海閘迷宮`](./audio/03-sunken-sluice-labyrinth.ogg) · [`Boss 三階段`](./audio/04-crassus-tide-breaker.ogg)（詳見 [`audio.md`](./audio.md)） | 全原創 CC BY-SA 4.0 樂譜與立體聲試聽檔（貫穿統一潮鐘動機） |
 
 ---
 
@@ -137,6 +138,6 @@ human_curator: "@Lun8211"
 
 依據 [`lore/CONFLICT_AND_EDIT_POLICY.md`](../../lore/CONFLICT_AND_EDIT_POLICY.md)，本層誠摯歡迎全球玩家以 Tier 2 相容擴寫（記得 `@Lun8211`）：
 - [ ] **跨層聯動**：歡迎未來 **F014 / F016 / F022 / F033** 層主接力「無名鍛造大師鹽浴銘文」與「雲帆商隊鹽路」伏筆
-- [ ] **原創音訊與 MIDI**：依 [`audio.md`](./audio.md) 規格提交 CC BY-SA 4.0 原創 MIDI 或輕量 OGG（≤ 2 MB）
+- [x] **原創音訊與 MIDI**：已完成四段原創 MIDI＋OGG 實作（見 [`audio.md`](./audio.md)），仍歡迎作曲家提交進階真人樂器演繹或延伸變奏
 - [ ] **多語言翻譯**：協助補充英文／日文版獨立說明文件
 - [ ] **原創盾牌或酒館短篇**：在 `items/` 或 `rumors/` 補充更多生活玩家視角故事
