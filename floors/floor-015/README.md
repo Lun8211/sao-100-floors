@@ -30,8 +30,8 @@ human_curator: "@Lun8211"
 | 模組 | 檔案清單 | 說明 |
 | :--- | :--- | :--- |
 | **核心四件套** | [`README.md`](./README.md) · [`boss.md`](./boss.md) · [`environment.yaml`](./environment.yaml) · [`audio.md`](./audio.md) | 空間拓撲、5 血條海閘 Boss、全感官與 3D 物理參數、動態潮汐配樂 |
-| **狀態機劇本（4 篇）** | [`主線：搶在鐘響之前`](./quests/quest-f015-before-the-bell.md) · [`支線：鹽道渡口的第一班籠`](./quests/quest-f015-salt-convoy.md) · [`支線：聽鐘的測潮人`](./quests/quest-f015-bell-listener.md) · [`隱藏：退潮底谷的鍛造鐵印`](./quests/quest-f015-quench-seal.md) | 4 篇以 `world_flags` 互相聯動、具真實代價的多分支互動劇本 |
-| **AI NPC 人格卡（4 張）** | [`測潮人・海因茨（層主代表）`](./npcs/npc-heinz-tide-listener.md) · [`渡口鐵索匠・瑪爾塔`](./npcs/npc-marta-cable-master.md) · [`雲帆商隊鹽官・托比亞斯`](./npcs/npc-tobias-salt-factor.md) · [`防鏽鐵匠・克勞斯`](./npcs/npc-klaus-brine-smith.md) | 2 位被困玩家 × 2 位系統原住民 NPC，含作息、知識邊界與旗標動態對話 |
+| **狀態機劇本（5 篇）** | [`主線：搶在鐘響之前`](./quests/quest-f015-before-the-bell.md) · [`支線：鹽道渡口的第一班籠`](./quests/quest-f015-salt-convoy.md) · [`支線：聽鐘的測潮人`](./quests/quest-f015-bell-listener.md) · [`隱藏：退潮底谷的鍛造鐵印`](./quests/quest-f015-quench-seal.md) · [`支線：鐘響之前，先把梯子修好（@bruceko）`](./quests/quest-tide-niche-keeper.md) | 5 篇以 `world_flags` 互相聯動、具真實代價的多分支互動劇本（含 Tier 2 社群共創） |
+| **AI NPC 人格卡（5 張）** | [`測潮人・海因茨（層主代表）`](./npcs/npc-heinz-tide-listener.md) · [`渡口鐵索匠・瑪爾塔`](./npcs/npc-marta-cable-master.md) · [`雲帆商隊鹽官・托比亞斯`](./npcs/npc-tobias-salt-factor.md) · [`防鏽鐵匠・克勞斯`](./npcs/npc-klaus-brine-smith.md) · [`石龕巡查員・洛緹（@bruceko）`](./quests/quest-tide-niche-keeper.md) | 2 位被困玩家 × 3 位系統原住民 NPC，含作息、知識邊界與旗標動態對話 |
 | **專屬物產（6 件）** | [`LA 碎潮曲刃`](./items/item-f015-tide-cleaver-falchion.md) · [`粗麻防滑縛鞋`](./items/item-f015-hemp-cleat-boots.md) · [`礁霧防潮大衣`](./items/item-f015-brine-mist-coat.md) · [`鹽浴防鏽油`](./items/item-f015-salt-bath-oil.md) · [`煙燻峽鹽魚排`](./items/item-f015-smoked-fjord-fillet.md) · [`潮汐刻度尺`](./items/item-f015-tide-gauge-dial.md) | 全數對齊 Act II 高碳精鋼與經濟曲線，純物理特化無魔法 |
 | **異聞與藍圖** | [`潮痕亭酒館異聞錄`](./rumors/tavern-rumors-tidemark-inn.md) · [`平面圖`](./assets/floor-015-map.svg) · [`潮汐剖面圖`](./assets/floor-015-tide-cross-section.svg) · [`Boss 戰術圖`](./assets/floor-015-boss-arena.svg) | 3 則酒館平行傳聞＋3 張輕量原創建築藍圖 SVG |
 | **原創配樂（4 組 MIDI+OGG）** | [`主城`](./audio/01-brinehold-town.ogg) · [`野外雙態`](./audio/02-crustflat-tide-field.ogg) · [`海閘迷宮`](./audio/03-sunken-sluice-labyrinth.ogg) · [`Boss 三階段`](./audio/04-crassus-tide-breaker.ogg)（詳見 [`audio.md`](./audio.md)） | 全原創 CC BY-SA 4.0 樂譜與立體聲試聽檔（貫穿統一潮鐘動機） |
@@ -90,24 +90,26 @@ human_curator: "@Lun8211"
 
 ## 2. 核心劇本與事件（Main Arc & Quests）
 
-本層 4 篇劇本均已獨立撰寫為具 `world_flags` 狀態機聯動的完整規格（三條支線的選擇會實質改變主線攻略戰役的窗口、補給價與耐久風險）：
+本層 5 篇劇本均已獨立撰寫為具 `world_flags` 狀態機聯動的完整規格（支線選擇會實質改變主線攻略戰役的窗口、補給價、石龕退路與耐久風險）：
 
 - **⚔️ 攻略主線：[`《搶在鐘響之前》`](./quests/quest-f015-before-the-bell.md)**（2023 年春 · DKB × ALS 聯合攻略期，血盟騎士團尚未成立）：化解兩大公會路線衝突，實測正式版「18 分鐘相位差＋迷宮提早 9 分 15 秒湧潮」，突破中層配重水閘並決戰守層 Boss。
 - **⚖️ 跨層支線：[`《鹽道渡口的第一班籠》`](./quests/quest-f015-salt-convoy.md)**（聯動《雲帆商隊》F008 ↔ F015 ↔ F022）：在「趁低潮走險峻底谷搶交期（壓低全城防鏽油／料理價 15%，但底谷怪物巡邏 +25%）」與「犧牲鮮貨利潤重絞主鋼索（吊籠永久提速 25%、開夜間班次）」間做不可逆抉擇。
 - **🔔 人物支線：[`《聽鐘的測潮人》`](./quests/quest-f015-bell-listener.md)**：協助盲眼測潮人海因茨打入三根青銅共鳴水位管、實測 9 分 15 秒潮差並獲贈[`校準懷錶型潮汐刻度尺`](./items/item-f015-tide-gauge-dial.md)。
 - **🔨 隱藏支線：[`《退潮底谷的鍛造鐵印》`](./quests/quest-f015-quench-seal.md)**（聯動《無名鍛造大師的五把試作劍》F014 → F033）：最低潮 40 分鐘潛入沉鐵淬火室，選擇正面清場或聲東擊西無傷拓印銘文，解鎖克勞斯「鹽浴回火防鏽加工」。
+- **🪜 社群共創支線（Tier 2 · `@bruceko`）：[`《鐘響之前，先把梯子修好》`](./quests/quest-tide-niche-keeper.md)**（聯動《雲帆商隊》F022 歸途登記表伏筆）：協助避潮石龕巡查員洛緹巡檢北／中／南三座避潮石龕，在「劍技清窩 vs 誘遷蟹窩」與「優先北龕攻略退路 vs 優先南龕採鹽生路」間做出取捨。
 - **🍻 平行傳聞：[`《潮痕亭酒館異聞錄》`](./rumors/tavern-rumors-tidemark-inn.md)**：收錄鋼柱 60 秒規律齒輪低震、無名鍛造客與沉沒第五根鹽柱三則酒館傳聞。
 
 ---
 
 ## 3. 關鍵人物與 NPC（Characters）
 
-四位核心常駐角色皆已建立完整 AI 人格卡（含 `daily_routine`、知識邊界與 `world_flag_reactions`）：
+五位常駐角色皆已建立完整 AI 人格卡（含 `daily_routine`、知識邊界與旗標動態回饋）：
 
 - **[`測潮人・海因茨（Heinz）`](./npcs/npc-heinz-tide-listener.md)** — 被困生活玩家（層主 `@Lun8211` 代表角色）。現實原為因眼疾退休的船舶工程師，靠聽 `68 Hz → 132 Hz` 鋼柱共鳴精準報時，駐守鐘樓南階與酒館潮痕亭。
 - **[`渡口鐵索匠・瑪爾塔（Marta）`](./npcs/npc-marta-cable-master.md)** — 系統原住民技師。掌管東緣主懸索渡口 6 具吊籠，死守「超重不發、強風停駛、斷股必檢」三條紅線。
 - **[`雲帆商隊鹽官・托比亞斯（Tobias）`](./npcs/npc-tobias-salt-factor.md)** — 跨層商盟生活玩家。串聯 F008 嵐台鎮麵粉與本層峽鹽／煙燻魚排，扛起東岸採鹽村數十名低等生活玩家的生計。
 - **[`防鏽鐵匠・克勞斯（Klaus）`](./npcs/npc-klaus-brine-smith.md)** — 系統原住民鍛造師。鹽崖鍛造街老師傅，專精高碳「風蝕精鋼」與失傳的鹽浴回火抗鏽工藝。
+- **[`避潮石龕巡查員・洛緹（Lotti）`](./quests/quest-tide-niche-keeper.md)** — 系統原住民巡查員（Tier 2 社群共創 · `@bruceko`）。常駐索橋鎮南側崖壁巡查小屋，以刻號黃銅牌管理各座避潮石龕退路，與瑪爾塔合稱「峽谷的兩條退路」。
 
 ---
 
