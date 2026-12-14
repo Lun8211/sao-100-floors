@@ -809,7 +809,33 @@ export class Floor015BossGame {
     this.pillarStuckCount = 0;
 
     this.keys = {};
+    this.touchMove = { x: 0, z: 0 };
     this.inputBuffer = { type: null, expire: 0 };
+
+    // Performance, Quality & Zero-GC Scratch Pool
+    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
+    const lowCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
+    this.qualityMode = (isCoarse || lowCores) ? 'balanced' : 'cinema';
+    this._qualityPinned = false;
+    this.currentFps = 60;
+    this._fpsFrames = 0;
+    this._fpsAccum = 0;
+    this._lowFpsStreak = 0;
+    this._lastHudMood = null;
+    this._tmpProj = new THREE.Vector3();
+    this._tmpCamFwd = new THREE.Vector3();
+    this._tmpCamRight = new THREE.Vector3();
+    this._tmpDesiredPos = new THREE.Vector3();
+    this._tmpDesiredLook = new THREE.Vector3();
+    this._sparkGeo = new THREE.OctahedronGeometry(0.085, 0);
+    this._sparkMats = new Map();
+    this._shockGeo = new THREE.RingGeometry(0.6, 1.25, 36);
+    this._waveGeo = new THREE.BoxGeometry(6.8, 2.3, 1.35);
+    this._mudGeo = new THREE.CircleGeometry(3.4, 24);
+    this._mudMat = new THREE.MeshStandardMaterial({ color: 0x131920, roughness: 0.22, metalness: 0.3, transparent: true, opacity: 0.86 });
+    this._shardGeo = new THREE.TetrahedronGeometry(0.24, 0);
+    this._saltChunkGeo = new THREE.OctahedronGeometry(0.65, 0);
+    this._saltChunkMat = new THREE.MeshStandardMaterial({ color: 0xe6e1d7, roughness: 0.35 });
 
     this.pillars = [];
     this.bridges = [];
@@ -831,6 +857,7 @@ export class Floor015BossGame {
     this._initEntities();
     this._initVfx();
     this._bindInput();
+    this.setQuality(this.qualityMode, true);
     this._resetState();
     this._loadSharedCharacterGlbs();
 
@@ -844,13 +871,53 @@ export class Floor015BossGame {
       antialias: true,
       powerPreference: 'high-performance'
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+  }
+
+  setQuality(mode = 'cinema', silent = false) {
+    if (!['cinema', 'balanced', 'fast'].includes(mode)) mode = 'cinema';
+    this.qualityMode = mode;
+    if (!silent) this._qualityPinned = true;
+    const dpr = window.devicePixelRatio || 1;
+    if (mode === 'cinema') {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.5));
+      this.renderer.shadowMap.enabled = true;
+      this.useCinemaPipeline = !!this.cinemaPipeline;
+    } else if (mode === 'balanced') {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.25));
+      this.renderer.shadowMap.enabled = true;
+      this.useCinemaPipeline = false;
+    } else {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.0));
+      this.renderer.shadowMap.enabled = false;
+      this.useCinemaPipeline = false;
+    }
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.hud.onQualityChange?.(mode);
+  }
+
+  setTouchMove(x, z) {
+    this.touchMove.x = THREE.MathUtils.clamp(x, -1, 1);
+    this.touchMove.z = THREE.MathUtils.clamp(z, -1, 1);
+  }
+
+  triggerTouchAction(kind) {
+    if (this.state !== 'playing') return;
+    this.audio.ensure();
+    if (kind === 'attack') this._queueAction('attack');
+    else if (kind === 'skill') this._queueAction('skill');
+    else if (kind === 'parry') this._queueAction('parry');
+    else if (kind === 'dodge') {
+      if (!this._tryQuickClimb(false)) this._queueAction('dodge');
+    } else if (kind === 'climb') this._tryQuickClimb(true);
+    else if (kind === 'switch') this._triggerSwitch();
+    else if (kind === 'crystal') this._useCrystal();
   }
 
   _initScene() {
@@ -1321,8 +1388,8 @@ export class Floor015BossGame {
       this.scene.add(ladGroup);
     }
 
-    // 6. ANIMATED TRANSLUCENT FJORD SEA WATER SURFACE (rises 0.2m -> 0.9m -> 4.2m -> drains 0.0m!)
-    const waterPlaneGeo = new THREE.PlaneGeometry(48.4, 48.4, 44, 44);
+    // 6. GPU-SHADED ANIMATED TRANSLUCENT FJORD SEA WATER SURFACE (Zero CPU vertex loop!)
+    const waterPlaneGeo = new THREE.PlaneGeometry(48.4, 48.4, 42, 42);
     waterPlaneGeo.rotateX(-Math.PI / 2);
     const posAttr = waterPlaneGeo.attributes.position;
     for (let i = 0; i < posAttr.count; i++) {
@@ -1334,21 +1401,53 @@ export class Floor015BossGame {
         posAttr.setZ(i, (vz / rr) * 24.0);
       }
     }
-    this.waterBaseCoords = new Float32Array(posAttr.array.length);
-    this.waterBaseCoords.set(posAttr.array);
 
-    this.waterMat = new THREE.MeshStandardMaterial({
-      color: 0x0e4768,
-      emissive: 0x052134,
-      emissiveIntensity: 0.45,
-      roughness: 0.12,
-      metalness: 0.55,
+    this.waterUniforms = {
+      uTime: { value: 0 },
+      uAmp: { value: 0.05 },
+      uBossXZ: { value: new THREE.Vector2(0, -8) },
+      uDeep: { value: new THREE.Color(0x0a3854) },
+      uShallow: { value: new THREE.Color(0x1b6e8c) },
+      uFoam: { value: new THREE.Color(0xdaf3ff) }
+    };
+    this.waterMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.74
+      uniforms: this.waterUniforms,
+      vertexShader: `
+        uniform float uTime, uAmp;
+        uniform vec2 uBossXZ;
+        varying vec2 vXZ;
+        varying float vWave;
+        void main() {
+          vec3 p = position;
+          float dBoss = length(p.xz - uBossXZ);
+          float w = sin(p.x * 0.38 + uTime * 2.8) * cos(p.z * 0.34 - uTime * 2.2) * uAmp
+                  + sin(dBoss * 0.85 - uTime * 4.5) * uAmp * 0.45;
+          p.y += w;
+          vXZ = p.xz;
+          vWave = w;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uDeep, uShallow, uFoam;
+        uniform float uTime, uAmp;
+        varying vec2 vXZ;
+        varying float vWave;
+        void main() {
+          float r1 = sin(vXZ.x * 0.65 + vXZ.y * 0.45 + uTime * 2.3);
+          float r2 = sin(vXZ.x * -0.48 + vXZ.y * 0.72 - uTime * 2.8);
+          float ripple = (r1 + r2) * 0.5;
+          vec3 col = mix(uDeep, uShallow, clamp(0.42 + ripple * 0.35 + vWave * 1.6, 0.0, 1.0));
+          float spec = pow(max(0.0, ripple), 5.0) * 0.36;
+          float crest = smoothstep(uAmp * 0.45, uAmp * 1.15, vWave) * 0.35;
+          col += uFoam * (spec + crest);
+          gl_FragColor = vec4(col, 0.76);
+        }
+      `
     });
     this.waterMesh = new THREE.Mesh(waterPlaneGeo, this.waterMat);
     this.waterMesh.position.y = this.waterLevel;
-    this.waterMesh.receiveShadow = true;
     this.scene.add(this.waterMesh);
 
     // Foam shoreline collar around outer chamber wall
@@ -1812,13 +1911,18 @@ export class Floor015BossGame {
   }
 
   /* =========================================================
-   * VFX SPAWNERS
+   * VFX SPAWNERS (SHARED GEOMETRY & MATERIAL POOLS — ZERO LEAKS!)
    * ========================================================= */
   _spawnSparks(x, y, z, colorHex, count = 28, speed = 7.5) {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
-    const geo = new THREE.OctahedronGeometry(0.085, 0);
-    for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(geo, mat);
+    let mat = this._sparkMats.get(colorHex);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      this._sparkMats.set(colorHex, mat);
+    }
+    const scale = this.qualityMode === 'fast' ? 0.35 : (this.qualityMode === 'balanced' ? 0.6 : 0.85);
+    const capped = Math.min(Math.max(8, Math.round(count * scale)), Math.max(0, 110 - this.sparks.length));
+    for (let i = 0; i < capped; i++) {
+      const m = new THREE.Mesh(this._sparkGeo, mat);
       m.position.set(x, y, z);
       const a = Math.random() * Math.PI * 2;
       const spd = speed * (0.35 + Math.random() * 0.85);
@@ -1835,7 +1939,7 @@ export class Floor015BossGame {
 
   _spawnShockwave(x, y, z, colorHex = 0x7de8ff, maxR = 10.5, dmg = 165) {
     const m = new THREE.Mesh(
-      new THREE.RingGeometry(0.6, 1.25, 36),
+      this._shockGeo,
       new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
     );
     m.rotation.x = -Math.PI / 2;
@@ -1847,7 +1951,7 @@ export class Floor015BossGame {
   _spawnWaveWall(x, z, yaw) {
     // High-pressure physical ocean wave wall (Phase 2 Double-Claw Wave Wall)
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(6.8, 2.3, 1.35),
+      this._waveGeo,
       new THREE.MeshStandardMaterial({
         color: 0x3ba8d8,
         emissive: 0x165278,
@@ -1876,10 +1980,7 @@ export class Floor015BossGame {
       const old = this.mudPatches.shift();
       this.scene.remove(old.mesh);
     }
-    const mesh = new THREE.Mesh(
-      new THREE.CircleGeometry(3.4, 24),
-      new THREE.MeshStandardMaterial({ color: 0x131920, roughness: 0.22, metalness: 0.3, transparent: true, opacity: 0.86 })
-    );
+    const mesh = new THREE.Mesh(this._mudGeo, this._mudMat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x, 0.03, z);
     this.scene.add(mesh);
@@ -1888,14 +1989,16 @@ export class Floor015BossGame {
 
   _spawnPolygonShatter(x, y, z) {
     const palette = [0x7de8ff, 0xe8f6ff, 0x38bdf8, 0xd4b47c];
-    for (let i = 0; i < 85; i++) {
+    const shardCount = this.qualityMode === 'fast' ? 40 : 68;
+    for (let i = 0; i < shardCount; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: palette[i % palette.length],
         transparent: true,
         opacity: 0.94,
         side: THREE.DoubleSide
       });
-      const m = new THREE.Mesh(new THREE.TetrahedronGeometry(0.18 + Math.random() * 0.28), mat);
+      const m = new THREE.Mesh(this._shardGeo, mat);
+      m.scale.setScalar(0.75 + Math.random() * 1.15);
       m.position.set(x + (Math.random() - 0.5) * 4.2, y + 0.8 + Math.random() * 4.2, z + (Math.random() - 0.5) * 4.2);
       this.scene.add(m);
       this.shatterShards.push({
@@ -1909,7 +2012,7 @@ export class Floor015BossGame {
   }
 
   _projectToScreen(x, y, z) {
-    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    const v = this._tmpProj.set(x, y, z).project(this.camera);
     return {
       x: (v.x * 0.5 + 0.5) * window.innerWidth,
       y: (-v.y * 0.5 + 0.5) * window.innerHeight,
@@ -1929,13 +2032,9 @@ export class Floor015BossGame {
     for (const sp of this.bossRig.saltPlates) {
       if (!sp.visible) continue;
       sp.visible = false;
-      const worldPos = new THREE.Vector3();
-      sp.getWorldPosition(worldPos);
-      const shard = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.65, 0),
-        new THREE.MeshStandardMaterial({ color: 0xe6e1d7, roughness: 0.35 })
-      );
-      shard.position.copy(worldPos);
+      sp.getWorldPosition(this._tmpProj);
+      const shard = new THREE.Mesh(this._saltChunkGeo, this._saltChunkMat);
+      shard.position.copy(this._tmpProj);
       this.scene.add(shard);
       const ang = Math.random() * Math.PI * 2;
       this.thrownProps.push({
@@ -2254,18 +2353,18 @@ export class Floor015BossGame {
 
     this._consumeBuffer();
 
-    let mx = 0, mz = 0;
+    let mx = this.touchMove.x, mz = -this.touchMove.z;
     if (this.keys.KeyW || this.keys.ArrowUp) mz -= 1;
     if (this.keys.KeyS || this.keys.ArrowDown) mz += 1;
     if (this.keys.KeyA || this.keys.ArrowLeft) mx -= 1;
     if (this.keys.KeyD || this.keys.ArrowRight) mx += 1;
     const mag = Math.hypot(mx, mz);
 
-    const camFwd = new THREE.Vector3();
+    const camFwd = this._tmpCamFwd;
     this.camera.getWorldDirection(camFwd);
     camFwd.y = 0;
     camFwd.normalize();
-    const camRight = new THREE.Vector3(-camFwd.z, 0, camFwd.x);
+    const camRight = this._tmpCamRight.set(-camFwd.z, 0, camFwd.x);
 
     // Physical water drag & wet salt-mud friction!
     const inMud = this.boss.phase === 1 && this.mudPatches.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < m.r);
@@ -2824,19 +2923,11 @@ export class Floor015BossGame {
     this.waterMesh.visible = this.waterLevel > 0.02;
     this.foamRing.visible = this.waterLevel > 0.04;
 
-    // Animated real-time physical sea ripples across water surface
-    if (this.waterMesh.visible) {
-      const pos = this.waterMesh.geometry.attributes.position;
-      const base = this.waterBaseCoords;
-      const amp = this.boss.phase === 3 ? 0.24 : (this.boss.phase === 2 ? 0.13 : 0.045);
-      for (let i = 0; i < pos.count; i++) {
-        const bx = base[i * 3];
-        const bz = base[i * 3 + 2];
-        const wy = Math.sin(bx * 0.38 + t * 2.8) * Math.cos(bz * 0.34 - t * 2.2) * amp
-          + Math.sin(Math.hypot(bx - this.boss.x, bz - this.boss.z) * 0.85 - t * 4.5) * amp * 0.45;
-        pos.setY(i, wy);
-      }
-      pos.needsUpdate = true;
+    // GPU-shaded ocean ripple uniforms (zero per-frame CPU vertex updates!)
+    if (this.waterMesh.visible && this.waterUniforms) {
+      this.waterUniforms.uTime.value = t;
+      this.waterUniforms.uAmp.value = this.boss.phase === 3 ? 0.24 : (this.boss.phase === 2 ? 0.13 : 0.045);
+      this.waterUniforms.uBossXZ.value.set(this.boss.x, this.boss.z);
     }
 
     // Phase 3 climb warning countdown & glowing rope-ladder beacons
@@ -2896,6 +2987,7 @@ export class Floor015BossGame {
       }
       if (ww.life <= 0) {
         this.scene.remove(ww.mesh);
+        ww.mesh.material?.dispose();
         this.waveWalls.splice(i, 1);
       }
     }
@@ -2949,6 +3041,7 @@ export class Floor015BossGame {
       }
       if (sw.r >= sw.maxR) {
         this.scene.remove(sw.mesh);
+        sw.mesh.material?.dispose();
         this.shockwaves.splice(i, 1);
       }
     }
@@ -2965,6 +3058,7 @@ export class Floor015BossGame {
       sh.mesh.material.opacity = Math.min(1, sh.life * 0.72);
       if (sh.life <= 0) {
         this.scene.remove(sh.mesh);
+        sh.mesh.material?.dispose();
         this.shatterShards.splice(i, 1);
       }
     }
@@ -2978,7 +3072,8 @@ export class Floor015BossGame {
       return;
     }
 
-    let desiredPos, desiredLook;
+    const desiredPos = this._tmpDesiredPos;
+    const desiredLook = this._tmpDesiredLook;
     const py = this.playerRig.root.position.y;
     if (this.lockOn && this.boss.state !== 'dead') {
       const dx = this.boss.x - this.player.x;
@@ -2986,29 +3081,28 @@ export class Floor015BossGame {
       const dist = Math.max(1.0, Math.hypot(dx, dz));
       const nx = dx / dist, nz = dz / dist;
       const camBack = 5.6 + Math.min(2.8, dist * 0.10);
-      desiredPos = new THREE.Vector3(
+      desiredPos.set(
         this.player.x - nx * camBack + nz * 1.25,
         py + 2.45,
         this.player.z - nz * camBack - nx * 1.25
       );
-      // Keep camera inside chamber walls cleanly
       const cr = Math.hypot(desiredPos.x, desiredPos.z);
       if (cr > 22.8) {
         desiredPos.x = (desiredPos.x / cr) * 22.8;
         desiredPos.z = (desiredPos.z / cr) * 22.8;
       }
-      desiredLook = new THREE.Vector3(
+      desiredLook.set(
         this.player.x * 0.24 + this.boss.x * 0.76,
         this.boss.y + 2.8,
         this.player.z * 0.24 + this.boss.z * 0.76
       );
     } else {
-      desiredPos = new THREE.Vector3(this.player.x, py + 3.4, this.player.z + 7.8);
-      desiredLook = new THREE.Vector3(this.player.x, py + 2.2, this.player.z - 5);
+      desiredPos.set(this.player.x, py + 3.4, this.player.z + 7.8);
+      desiredLook.set(this.player.x, py + 2.2, this.player.z - 5);
     }
 
-    this.camera.position.lerp(desiredPos, Math.min(1, dt * 6.5));
-    this.camLook.lerp(desiredLook, Math.min(1, dt * 8.0));
+    this.camera.position.lerp(desiredPos, 1 - Math.exp(-6.5 * dt));
+    this.camLook.lerp(desiredLook, 1 - Math.exp(-8.0 * dt));
 
     if (this.shakeAmp > 0.005) {
       this.camera.position.x += (Math.random() - 0.5) * this.shakeAmp;
@@ -3020,12 +3114,39 @@ export class Floor015BossGame {
 
   _loop() {
     requestAnimationFrame(() => this._loop());
-    const rawDt = Math.min(this.clock.getDelta(), 0.05);
+    if (document.hidden) {
+      this.clock.getDelta();
+      return;
+    }
+    const delta = this.clock.getDelta();
+    const rawDt = Math.min(delta, 0.05);
     const t = this.clock.getElapsedTime();
+
+    if (delta > 0 && delta < 0.5) {
+      this._fpsFrames++;
+      this._fpsAccum += delta;
+      if (this._fpsAccum >= 1.2) {
+        this.currentFps = Math.round(this._fpsFrames / this._fpsAccum);
+        this._fpsFrames = 0;
+        this._fpsAccum = 0;
+        if (this.state === 'playing' && !this._qualityPinned && this.qualityMode === 'cinema') {
+          if (this.currentFps < 26) {
+            this._lowFpsStreak++;
+            if (this._lowFpsStreak >= 3) {
+              this._lowFpsStreak = 0;
+              this.setQuality('balanced', true);
+              this.hud.showCallout('⚡ 自動切換「平衡 60fps」提升戰鬥流暢度', '#7de8ff');
+            }
+          } else {
+            this._lowFpsStreak = 0;
+          }
+        }
+      }
+    }
 
     if (this.hitstopTimer > 0) {
       this.hitstopTimer -= rawDt;
-      if (this.cinemaPipeline) this.cinemaPipeline.render(this.scene);
+      if (this.useCinemaPipeline && this.cinemaPipeline) this.cinemaPipeline.render(this.scene);
       else this.renderer.render(this.scene, this.camera);
       return;
     }
@@ -3052,10 +3173,15 @@ export class Floor015BossGame {
     this.hud.sync(this.player, this.boss, this.elapsedFight, {
       waterLevel: this.waterLevel,
       climbCountdown: this.climbCountdown,
-      intactPillars: this.pillars.filter((p) => p.intact).length
+      intactPillars: this.pillars.filter((p) => p.intact).length,
+      fps: this.currentFps
     });
-    if (this.cinemaPipeline) {
-      this.cinemaPipeline.setMood(this.boss.phase === 3 ? 'warning' : (this.boss.phase === 2 ? 'dusk' : 'afternoon'));
+    if (this.useCinemaPipeline && this.cinemaPipeline) {
+      const desiredMood = this.boss.phase === 3 ? 'warning' : (this.boss.phase === 2 ? 'dusk' : 'afternoon');
+      if (desiredMood !== this._lastHudMood) {
+        this._lastHudMood = desiredMood;
+        this.cinemaPipeline.setMood(desiredMood);
+      }
       this.cinemaPipeline.render(this.scene);
     } else {
       this.renderer.render(this.scene, this.camera);

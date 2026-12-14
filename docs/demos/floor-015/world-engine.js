@@ -55,6 +55,7 @@ export class Floor015WorldEngine {
 
     // Player Kinematics & Combat
     this.keys = {};
+    this.touchMove = { x: 0, z: 0 };
     this.playerPos = new THREE.Vector3(-104, 32.0, 2);
     this.playerVel = new THREE.Vector3();
     this.playerYaw = Math.PI * 0.5;
@@ -70,6 +71,27 @@ export class Floor015WorldEngine {
     this.currentSurface = { zone: 'brinehold', zoneZh: '主城：索橋鎮・布萊恩港', safe: true, surface: 'basalt', surfaceZh: '防滑玄武岩板', friction: 0.76 };
     this.lastZoneId = 'brinehold';
 
+    // Performance, Quality & Zero-GC Scratch Pool
+    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
+    const lowCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
+    this.qualityMode = (isCoarse || lowCores) ? 'balanced' : 'cinema';
+    this._qualityPinned = false;
+    this.currentFps = 60;
+    this._fpsFrames = 0;
+    this._fpsAccum = 0;
+    this._lowFpsStreak = 0;
+    this._lastPromptLabel = null;
+    this._lastAudioTick = -1;
+    this._tmpTarget = new THREE.Vector3();
+    this._tmpCamDesired = new THREE.Vector3();
+    this._tmpFwd = new THREE.Vector3();
+    this._tmpToM = new THREE.Vector3();
+    this._tmpMobFwd = new THREE.Vector3();
+    this._tmpProj = new THREE.Vector3();
+    this._sharedShardGeo = new THREE.TetrahedronGeometry(0.24, 0);
+    this._sharedSlimeGeo = new THREE.CircleGeometry(3.5, 16);
+    this._sharedSlimeMat = new THREE.MeshBasicMaterial({ color: 0x3b8b7c, transparent: true, opacity: 0.45 });
+
     this.npcs = [];
     this.monsters = [];
     this.interactables = [];
@@ -82,18 +104,52 @@ export class Floor015WorldEngine {
     this._initPlayer();
     this._initWorld();
     this._initEvents();
+    this.setQuality(this.qualityMode, true);
     this._syncWorldFlagsVisuals();
     this._animate();
   }
 
   _initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  }
+
+  setQuality(mode = 'cinema', silent = false) {
+    if (!['cinema', 'balanced', 'fast'].includes(mode)) mode = 'cinema';
+    this.qualityMode = mode;
+    if (!silent) this._qualityPinned = true;
+    const dpr = window.devicePixelRatio || 1;
+    if (mode === 'cinema') {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.5));
+      this.renderer.shadowMap.enabled = true;
+      if (this.sun) this.sun.castShadow = true;
+      this.useCinemaPipeline = !!this.cinemaPipeline;
+    } else if (mode === 'balanced') {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.25));
+      this.renderer.shadowMap.enabled = true;
+      if (this.sun) this.sun.castShadow = true;
+      this.useCinemaPipeline = false;
+    } else {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.0));
+      this.renderer.shadowMap.enabled = false;
+      if (this.sun) this.sun.castShadow = false;
+      this.useCinemaPipeline = false;
+    }
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.cb.onQualityChange?.(mode);
+    if (!silent) {
+      const labels = {
+        cinema: '🎬 電影畫質（4× MSAA Contact AO + Bloom）',
+        balanced: '⚡ 平衡高幀（ACES Filmic 直出 60fps）',
+        fast: '🪶 極速省電（行動裝置／內顯最高流暢度）'
+      };
+      this.cb.onToast?.(`⚙ 畫質模式已切換：${labels[mode]}`, 'info');
+    }
   }
 
   _initScene() {
@@ -116,11 +172,20 @@ export class Floor015WorldEngine {
     this.cinemaPipeline = createAincradCinemaPipeline(this.renderer, this.camera);
     this.cinemaPipeline?.setMood('afternoon');
 
-    // Shared CC0 HDRI environment from Floor 001 (zero duplication!)
+    // Shared CC0 HDRI environment from Floor 001 with PMREM pre-filtering (zero duplication & faster IBL!)
     new RGBELoader().load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => {
-      hdr.mapping = THREE.EquirectangularReflectionMapping;
-      this.scene.environment = hdr;
-      this.scene.environmentIntensity = 0.65;
+      try {
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        const envRT = pmrem.fromEquirectangular(hdr);
+        this.scene.environment = envRT.texture;
+        this.scene.environmentIntensity = 0.68;
+        hdr.dispose();
+        pmrem.dispose();
+      } catch {
+        hdr.mapping = THREE.EquirectangularReflectionMapping;
+        this.scene.environment = hdr;
+        this.scene.environmentIntensity = 0.65;
+      }
     }, undefined, () => {});
 
     // Atmospheric Coastal Fjord Lighting
@@ -484,11 +549,7 @@ export class Floor015WorldEngine {
       if (code === 'Digit2') this.equipWeapon('sword');
       if (code === 'Digit3') this.equipWeapon('rapier');
       if (code === 'Digit4' && this.state.hasFalchion) this.equipWeapon('falchion');
-      if (code === 'Space' && this.onGround && !this.ridingCage && this.camMode === 'third') {
-        this.playerVel.y = 7.4;
-        this.onGround = false;
-        this.dodgeTimer = 0.35;
-      }
+      if (code === 'Space') this.triggerJump();
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
 
@@ -541,7 +602,30 @@ export class Floor015WorldEngine {
 
   setPaused(p) {
     this.paused = !!p;
-    if (p) this.keys = {};
+    if (p) {
+      this.keys = {};
+      this.touchMove.x = 0;
+      this.touchMove.z = 0;
+    }
+  }
+
+  setTouchMove(x, z) {
+    this.touchMove.x = THREE.MathUtils.clamp(x, -1, 1);
+    this.touchMove.z = THREE.MathUtils.clamp(z, -1, 1);
+  }
+
+  addCameraDrag(dx, dy) {
+    if (this.camMode !== 'third') return;
+    this.camYaw -= dx * 0.0062;
+    this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0048, 0.06, 1.05);
+  }
+
+  triggerJump() {
+    if (this.onGround && !this.ridingCage && this.camMode === 'third' && !this.paused) {
+      this.playerVel.y = 7.4;
+      this.onGround = false;
+      this.dodgeTimer = 0.35;
+    }
   }
 
   toggleCameraMode(forceMode = null) {
@@ -688,12 +772,28 @@ export class Floor015WorldEngine {
       this.cb.onToast?.(`⚡ 劍技發動：${wep.skillName}！`, 'skill');
     }
 
-    // Check hits against all living monsters in range
-    const fwd = new THREE.Vector3(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
+    // Soft Melee Target Assist: gently face nearest living monster within strike reach
+    let assistTarget = null;
+    let assistDist = wep.range + (isSkill ? 2.4 : 1.5);
+    for (const m of this.monsters) {
+      if (!m.alive || !m.mesh.visible) continue;
+      if (Math.abs(m.pos.y - this.playerPos.y) > 4.2) continue;
+      const d = Math.hypot(m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z);
+      if (d < assistDist) {
+        assistDist = d;
+        assistTarget = m;
+      }
+    }
+    if (assistTarget) {
+      this.playerYaw = Math.atan2(assistTarget.pos.x - this.playerPos.x, assistTarget.pos.z - this.playerPos.z);
+    }
+
+    // Check hits against all living monsters in range (zero per-attack Vector3 allocations)
+    const fwd = this._tmpFwd.set(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
     let hitAny = false;
     for (const m of this.monsters) {
-      if (!m.alive) continue;
-      const toM = new THREE.Vector3().subVectors(m.pos, this.playerPos);
+      if (!m.alive || !m.mesh.visible) continue;
+      const toM = this._tmpToM.subVectors(m.pos, this.playerPos);
       const dist = Math.hypot(toM.x, toM.z);
       if (dist > wep.range + (isSkill ? 1.6 : 0.7)) continue;
       const dot = dist > 0.1 ? (toM.x * fwd.x + toM.z * fwd.z) / dist : 1;
@@ -711,8 +811,9 @@ export class Floor015WorldEngine {
       }
       // Sluice Armored Guard frontal dual-claw shield block!
       if (m.def.shieldFront && !m.flushed && !isSkill) {
-        const mobFwd = new THREE.Vector3(Math.sin(m.mesh.rotation.y), 0, Math.cos(m.mesh.rotation.y));
-        const facingPlayer = mobFwd.dot(toM.clone().normalize().negate());
+        const mobFwd = this._tmpMobFwd.set(Math.sin(m.mesh.rotation.y), 0, Math.cos(m.mesh.rotation.y));
+        const invD = dist > 0.001 ? 1 / dist : 0;
+        const facingPlayer = mobFwd.x * (-toM.x * invD) + mobFwd.z * (-toM.z * invD);
         if (facingPlayer > 0.35) {
           dmg = Math.round(dmg * 0.35);
           note = '正面雙螯格擋! 請繞側或用劍技';
@@ -724,7 +825,7 @@ export class Floor015WorldEngine {
       m.hp -= dmg;
       m.hitFlash = 0.22;
       this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
-      this._spawnFloatingText(m.pos.clone().add(new THREE.Vector3(0, 2.2, 0)), `${dmg} ${note}`, isSkill ? '#fde047' : '#ff8a80');
+      this._spawnFloatingText(m.pos.x, m.pos.y + 2.2, m.pos.z, `${dmg} ${note}`.trim(), isSkill ? '#fde047' : '#ff8a80');
 
       // Weapon salt-corrosion durability wear (1.20x in salty/wet zones without oil!)
       const salty = !this.currentSurface.safe;
@@ -1177,8 +1278,8 @@ export class Floor015WorldEngine {
 
     if (this.camMode !== 'third' || this.paused) return;
 
-    // Input vector relative to camera yaw
-    let ix = 0, iz = 0;
+    // Input vector relative to camera yaw (keyboard WASD + mobile virtual joystick)
+    let ix = this.touchMove.x, iz = this.touchMove.z;
     if (this.keys['KeyW'] || this.keys['ArrowUp']) iz += 1;
     if (this.keys['KeyS'] || this.keys['ArrowDown']) iz -= 1;
     if (this.keys['KeyA'] || this.keys['ArrowLeft']) ix -= 1;
@@ -1250,12 +1351,24 @@ export class Floor015WorldEngine {
     } else {
       const curY = getFloor15Height(this.playerPos.x, this.playerPos.z);
       const nextY = getFloor15Height(nx, nz);
-      // Prevent walking straight up vertical sheer basalt cliffs (allow ramps & gentle slopes)
-      if (nextY - curY > 2.4 && this.onGround) {
-        nx = this.playerPos.x;
-        nz = this.playerPos.z;
-        this.playerVel.x *= -0.2;
-        this.playerVel.z *= -0.2;
+      // Smooth axis-separated cliff wall sliding (prevents sticky stop/rebound along steep canyon rims!)
+      if (nextY - curY > 2.35 && this.onGround) {
+        const yOnlyX = getFloor15Height(nx, this.playerPos.z);
+        const yOnlyZ = getFloor15Height(this.playerPos.x, nz);
+        const canX = (yOnlyX - curY) <= 2.35;
+        const canZ = (yOnlyZ - curY) <= 2.35;
+        if (canX && !canZ) {
+          nz = this.playerPos.z;
+          this.playerVel.z = 0;
+        } else if (canZ && !canX) {
+          nx = this.playerPos.x;
+          this.playerVel.x = 0;
+        } else {
+          nx = this.playerPos.x;
+          nz = this.playerPos.z;
+          this.playerVel.x *= 0.25;
+          this.playerVel.z *= 0.25;
+        }
       }
       const gndY = getFloor15Height(nx, nz);
       this.playerVel.y -= 20.0 * dt;
@@ -1373,8 +1486,9 @@ export class Floor015WorldEngine {
               const dmg = Math.max(18, Math.round(m.def.atk * (this.state.hasCoat ? 0.84 : 1.0)));
               this.state.hp = Math.max(0, this.state.hp - dmg);
               this.audio.playHit(false);
-              this._spawnFloatingText(this.playerPos.clone().add(new THREE.Vector3(0, 2.2, 0)), `-${dmg}`, '#ff5268');
-              if (m.def.waterJet) {
+              this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.2, this.playerPos.z, `-${dmg}`, '#ff5268');
+              if (m.def.waterJet && (!this._lastJetToast || this.elapsed - this._lastJetToast > 5.0)) {
+                this._lastJetToast = this.elapsed;
                 this.cb.onToast?.('💦 潮穴巨螯蝦噴出高壓物理水柱！側閃避開直線彈道！', 'warn');
               }
               if (this.state.hp <= 0) {
@@ -1392,10 +1506,7 @@ export class Floor015WorldEngine {
           m.slimeTimer -= dt;
           if (m.slimeTimer <= 0 && this.slimePatches.length < 6) {
             m.slimeTimer = 6.5;
-            const sm = new THREE.Mesh(
-              new THREE.CircleGeometry(3.5, 16),
-              new THREE.MeshBasicMaterial({ color: 0x3b8b7c, transparent: true, opacity: 0.45 })
-            );
+            const sm = new THREE.Mesh(this._sharedSlimeGeo, this._sharedSlimeMat);
             sm.rotation.x = -Math.PI / 2;
             sm.position.set(m.pos.x, getFloor15Height(m.pos.x, m.pos.z) + 0.08, m.pos.z);
             this.scene.add(sm);
@@ -1454,22 +1565,48 @@ export class Floor015WorldEngine {
       }
     }
     this.activeInteractable = this.camMode === 'third' ? best : null;
-    this.cb.onInteractPrompt?.(this.camMode === 'third' && best ? best.label : '');
+    const promptTxt = this.camMode === 'third' && best ? best.label : '';
+    if (promptTxt !== this._lastPromptLabel) {
+      this._lastPromptLabel = promptTxt;
+      this.cb.onInteractPrompt?.(promptTxt);
+    }
 
-    // Animate VFX particles
+    // Animate VFX particles (zero geometry leak + proper material disposal!)
     for (let i = this.vfxList.length - 1; i >= 0; i--) {
       const v = this.vfxList[i];
       v.life -= dt;
-      v.mesh.position.addScaledVector(v.vel, dt);
+      v.mesh.position.x += v.vx * dt;
+      v.mesh.position.y += v.vy * dt;
+      v.mesh.position.z += v.vz * dt;
       if (v.mesh.material) v.mesh.material.opacity = Math.max(0, v.life / v.maxLife);
       if (v.life <= 0) {
         this.scene.remove(v.mesh);
+        if (v.disposeMat && v.mesh.material) {
+          if (v.mesh.material.map) v.mesh.material.map.dispose();
+          v.mesh.material.dispose();
+        }
         this.vfxList.splice(i, 1);
       }
     }
   }
 
-  _spawnFloatingText(pos, text, color = '#ffffff') {
+  _projectToScreen(x, y, z) {
+    this._tmpProj.set(x, y, z).project(this.camera);
+    const visible = this._tmpProj.z > -1 && this._tmpProj.z < 1;
+    return {
+      x: (this._tmpProj.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-this._tmpProj.y * 0.5 + 0.5) * window.innerHeight,
+      visible
+    };
+  }
+
+  _spawnFloatingText(x, y, z, text, color = '#ffffff') {
+    // Prefer zero-GPU-upload 3D-projected DOM popup (eliminates per-hit CanvasTexture stutter!)
+    if (this.cb.onFloatingDamage) {
+      const pt = this._projectToScreen(x, y, z);
+      if (pt.visible) this.cb.onFloatingDamage(pt.x, pt.y, text, color);
+      return;
+    }
     const c = document.createElement('canvas');
     c.width = 256; c.height = 64;
     const ctx = c.getContext('2d');
@@ -1481,29 +1618,32 @@ export class Floor015WorldEngine {
     ctx.fillStyle = color;
     ctx.fillText(text, 128, 44);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
-    sp.position.copy(pos);
+    sp.position.set(x, y, z);
     sp.scale.set(3.2, 0.8, 1);
     this.scene.add(sp);
-    this.vfxList.push({ mesh: sp, vel: new THREE.Vector3(0, 2.2, 0), life: 0.95, maxLife: 0.95 });
+    this.vfxList.push({ mesh: sp, vx: 0, vy: 2.2, vz: 0, life: 0.95, maxLife: 0.95, disposeMat: true });
   }
 
   _spawnShatterBurst(pos) {
     for (let i = 0; i < 12; i++) {
       const shard = new THREE.Mesh(
-        new THREE.TetrahedronGeometry(0.24, 0),
+        this._sharedShardGeo,
         new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x7deaff : 0xffffff, transparent: true, opacity: 1 })
       );
-      shard.position.copy(pos).add(new THREE.Vector3(0, 1.0, 0));
+      shard.position.set(pos.x, pos.y + 1.0, pos.z);
       this.scene.add(shard);
       this.vfxList.push({
         mesh: shard,
-        vel: new THREE.Vector3((Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6),
-        life: 0.85, maxLife: 0.85
+        vx: (Math.random() - 0.5) * 6,
+        vy: 2 + Math.random() * 4,
+        vz: (Math.random() - 0.5) * 6,
+        life: 0.85, maxLife: 0.85,
+        disposeMat: true
       });
     }
   }
 
-  _updateCamera() {
+  _updateCamera(dt) {
     if (!this.started) {
       // Dramatic arrival panorama overlooking Brinehold Harbor, Bell Tower, Triple Cableway & Salt Fjord!
       const sway = Math.sin(this.elapsed * 0.22) * 14;
@@ -1515,12 +1655,15 @@ export class Floor015WorldEngine {
       this.orbit.update();
       return;
     }
-    const target = this.playerPos.clone().add(new THREE.Vector3(0, 2.0, 0));
-    const cx = target.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    const cy = target.y + Math.sin(this.camPitch) * this.camDist + 1.1;
-    const cz = target.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    this.camera.position.lerp(new THREE.Vector3(cx, Math.max(cy, getFloor15Height(cx, cz) + 1.3), cz), 0.16);
-    this.camera.lookAt(target);
+    this._tmpTarget.set(this.playerPos.x, this.playerPos.y + 2.0, this.playerPos.z);
+    const cx = this._tmpTarget.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+    const cy = this._tmpTarget.y + Math.sin(this.camPitch) * this.camDist + 1.1;
+    const cz = this._tmpTarget.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+    this._tmpCamDesired.set(cx, Math.max(cy, getFloor15Height(cx, cz) + 1.3), cz);
+    // Frame-rate-independent smoothing (consistent feel on 60Hz, 120Hz & 144Hz monitors!)
+    const alpha = 1 - Math.exp(-10.5 * dt);
+    this.camera.position.lerp(this._tmpCamDesired, alpha);
+    this.camera.lookAt(this._tmpTarget);
   }
 
   _emitHud() {
@@ -1540,37 +1683,72 @@ export class Floor015WorldEngine {
       pillarHz: this.pillarHz,
       weather: w,
       monsters: this.monsters,
-      npcs: this.npcs
+      npcs: this.npcs,
+      fps: this.currentFps,
+      qualityMode: this.qualityMode
     });
   }
 
   _animate() {
     requestAnimationFrame(() => this._animate());
-    const dt = Math.min(0.05, this.clock.getDelta());
+    if (document.hidden) {
+      this.clock.getDelta(); // drain delta so tab-switch never causes a huge physics jump
+      return;
+    }
+    const rawDt = this.clock.getDelta();
+    const dt = Math.min(0.05, rawDt);
     this.elapsed += dt;
+
+    // Lightweight rolling FPS telemetry + automatic Auto-LOD downshift if cinema mode drops <26fps
+    if (rawDt > 0 && rawDt < 0.5) {
+      this._fpsFrames++;
+      this._fpsAccum += rawDt;
+      if (this._fpsAccum >= 1.2) {
+        this.currentFps = Math.round(this._fpsFrames / this._fpsAccum);
+        this._fpsFrames = 0;
+        this._fpsAccum = 0;
+        if (this.started && !this._qualityPinned && this.qualityMode === 'cinema') {
+          if (this.currentFps < 26) {
+            this._lowFpsStreak++;
+            if (this._lowFpsStreak >= 3) {
+              this._lowFpsStreak = 0;
+              this.setQuality('balanced', true);
+              this.cb.onToast?.('⚡ 偵測到幀率偏低，已自動切換至「平衡 60fps」模式提升順暢度（可於右上角 🌊 隨時切回電影 4×AO）。', 'info');
+            }
+          } else {
+            this._lowFpsStreak = 0;
+          }
+        }
+      }
+    }
 
     this._updateTideAndWeather(dt);
     this._updatePlayer(dt);
     this._updateMonstersAndWorld(dt);
-    this._updateCamera();
+    this._updateCamera(dt);
 
-    const w = WEATHERS[this.weatherIdx];
-    this.audio.updateEnvironment({
-      zone: this.currentSurface.zone,
-      waterY: this.waterY,
-      windSpeed: w.wind,
-      pillarHz: this.pillarHz,
-      nearHollow: Math.hypot(this.playerPos.x, this.playerPos.z - 54) < 32,
-      calibrated: this.state.world_flags.flag_f015_resonance_pipes_calibrated,
-      elapsed: this.elapsed
-    });
+    // Throttle Web Audio environment param scheduling to ~10Hz (zero audible diff, 6x lower CPU)
+    const audioTick = Math.floor(this.elapsed * 10);
+    if (audioTick !== this._lastAudioTick) {
+      this._lastAudioTick = audioTick;
+      const w = WEATHERS[this.weatherIdx];
+      this.audio.updateEnvironment({
+        zone: this.currentSurface.zone,
+        waterY: this.waterY,
+        windSpeed: w.wind,
+        pillarHz: this.pillarHz,
+        nearHollow: Math.hypot(this.playerPos.x, this.playerPos.z - 54) < 32,
+        calibrated: this.state.world_flags.flag_f015_resonance_pipes_calibrated,
+        elapsed: this.elapsed
+      });
+    }
 
     if (Math.floor(this.elapsed * 6) !== this._lastHudTick) {
       this._lastHudTick = Math.floor(this.elapsed * 6);
       this._emitHud();
     }
 
-    if (this.cinemaPipeline) {
+    if (this.useCinemaPipeline && this.cinemaPipeline) {
       this.cinemaPipeline.render(this.scene);
     } else {
       this.renderer.render(this.scene, this.camera);

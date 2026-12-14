@@ -31,7 +31,7 @@
 | 012 | 風琴峽谷與風棲鎮（Windrest） | ✨ 自由原創 | 8.9 km | 🟡 建設中 | @p2586033 | [`floor-012/`](./floor-012/) |
 | 013 | 熔火荒原與灰窯鎮（Cinder Wastes & Ashkiln） | ✨ 自由原創 | 8.8 km | 🔵 審核中 | @roblox01011 | [`floor-013/`](./floor-013/) |
 | 014 | 自由創作區 | ✨ 自由原創 | 8.7 km | ⬜ 待認領 | — | — |
-| 015 | 潮汐鹽峽與懸索渡口（Brinehold） | ✨ 自由原創 | 8.6 km | 🟡 建設中 | @Lun8211 | [`floor-015/`](./floor-015/) |
+| 015 | 潮汐鹽峽與懸索渡口（Brinehold） | ✨ 自由原創 | 8.6 km | 🔵 審核中 | @Lun8211 | [`floor-015/`](./floor-015/) |
 | 016 | 鹽脈濕木與換殼隱者（Venasaltus Wetwood） | ✨ 自由原創 | 8.5 km | 🔵 審核中 | @roblox01011 | [`floor-016/`](./floor-016/) |
 | 017 | 熔潮林與回音驛站（Eruptide Volcanic Forest） | ✨ 自由原創 | 8.4 km | 🔵 審核中 | @roblox01011 | [`floor-017/`](./floor-017/) |
 | 018 | 絆索濕原與結繩驛鎮（Snaremarsh & Knotford） | ✨ 自由原創 | 8.3 km | 🔵 審核中 | @roblox01011 | [`floor-018/`](./floor-018/) |

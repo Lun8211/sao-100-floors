@@ -855,6 +855,85 @@
       .util-bar { top: 14px; right: 14px; }
     }
 
+    /* Mobile / Touch Controls (auto-shown only on coarse-pointer touch screens!) */
+    #touch-controls {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 16;
+      pointer-events: none;
+      touch-action: none;
+    }
+    @media (pointer: coarse) {
+      #hud-layer.visible ~ #touch-controls { display: block; }
+      .controls-strip { display: none; }
+    }
+    .joy-zone {
+      position: absolute;
+      left: 22px;
+      bottom: 24px;
+      width: 122px;
+      height: 122px;
+      border-radius: 50%;
+      background: rgba(10, 18, 28, 0.46);
+      border: 1.5px solid rgba(212, 180, 124, 0.48);
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .joy-knob {
+      position: absolute;
+      left: 50%; top: 50%;
+      width: 48px; height: 48px;
+      margin: -24px 0 0 -24px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(243, 239, 230, 0.85), rgba(212, 180, 124, 0.55));
+      border: 1.5px solid #fff;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .touch-pad {
+      position: absolute;
+      right: 18px;
+      bottom: 22px;
+      display: grid;
+      grid-template-columns: repeat(3, 56px);
+      gap: 9px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .t-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.42);
+      background: rgba(10, 18, 28, 0.68);
+      color: var(--ivory);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      line-height: 1.15;
+      backdrop-filter: blur(8px);
+      touch-action: manipulation;
+    }
+    .t-btn:active { transform: scale(0.92); background: rgba(212, 180, 124, 0.36); border-color: var(--brass); }
+    .t-btn.atk { border-color: var(--cyan); background: rgba(20, 82, 114, 0.72); }
+    .t-btn.skill { border-color: var(--amber); background: rgba(140, 78, 12, 0.72); }
+    .t-btn.heal { border-color: var(--emerald); }
+    .fps-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--emerald);
+      background: rgba(10, 18, 28, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 4px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -883,7 +962,10 @@
 
     <!-- Top-Right Canon SAO Circular Medallion Orbs -->
     <header class="util-bar" aria-label="系統快捷列">
+      <span class="fps-badge" id="hud-fps" title="即時幀率">60 FPS</span>
       <span class="timer-readout" id="hud-timer" hidden>00:00</span>
+      <button type="button" class="sao-orb" id="btn-quality" aria-label="切換畫質與流暢模式" title="畫質模式：電影 / 平衡 / 極速" style="font-size:13px;">🎬</button>
+      <button type="button" class="sao-orb" id="btn-lang" aria-label="Switch Language / 切換語言" title="中文 / English" style="font-family:var(--font-mono);font-size:10.5px;font-weight:700;">EN</button>
       <button type="button" class="sao-orb" id="btn-mute" aria-label="切換音效" aria-pressed="false" title="切換音效">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -891,7 +973,7 @@
         </svg>
         <span id="mute-label" hidden>AUDIO ON</span>
       </button>
-      <a class="sao-orb" href="./index.html" aria-label="返回布萊恩港完整 3D 地圖" title="返回第 15 層完整 3D 世界">
+      <a class="sao-orb" id="link-world-top" href="./index.html" aria-label="返回布萊恩港完整 3D 地圖" title="返回第 15 層完整 3D 世界">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>
         </svg>
@@ -902,7 +984,7 @@
           <polyline points="14 2 14 8 20 8"></polyline>
         </svg>
       </a>
-      <a class="sao-orb" href="../../" aria-label="返回 100 層觀測塔" title="返回 100 層觀測塔">
+      <a class="sao-orb" id="link-home-top" href="../../" aria-label="返回 100 層觀測塔" title="返回 100 層觀測塔">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <path d="M12 3l8 6v12H4V9l8-6z"/><path d="M9 21v-6h6v6"/>
         </svg>
@@ -1001,7 +1083,7 @@
       <div id="callout-toast" role="status" aria-live="polite"></div>
 
       <!-- Whisper-Thin Keybind Strip -->
-      <div class="controls-strip" aria-label="戰鬥操作提示">
+      <div class="controls-strip" id="controls-strip" aria-label="戰鬥操作提示">
         <span class="key-pair"><span class="cap">WASD</span>移動</span>
         <span class="key-pair"><span class="cap">LMB</span>連擊</span>
         <span class="key-pair"><span class="cap">E</span>劍技</span>
@@ -1010,6 +1092,20 @@
         <span class="key-pair"><span class="cap">Q</span>SWITCH</span>
         <span class="key-pair"><span class="cap">F</span>回復結晶</span>
         <span class="key-pair"><span class="cap">TAB</span>鎖敵</span>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Virtual Joystick & Combat Pad (auto-shown only on touch screens) -->
+    <div id="touch-controls" aria-label="行動裝置觸控操作">
+      <div class="joy-zone" id="boss-joy"><div class="joy-knob" id="boss-joy-knob"></div></div>
+      <div class="touch-pad">
+        <button type="button" class="t-btn" data-tact="switch">SW</button>
+        <button type="button" class="t-btn heal" data-tact="crystal">HEAL</button>
+        <button type="button" class="t-btn" data-tact="parry">PARRY</button>
+        <button type="button" class="t-btn" data-tact="climb">CLIMB</button>
+        <button type="button" class="t-btn" data-tact="dodge">DODGE</button>
+        <button type="button" class="t-btn skill" data-tact="skill">SKILL</button>
+        <button type="button" class="t-btn atk" data-tact="attack" style="grid-column: 2 / span 2; width: 100%; border-radius: 28px;">⚔ ATTACK</button>
       </div>
     </div>
 
@@ -1078,7 +1174,7 @@
         </div>
 
         <div class="modal-footer">
-          <a class="btn-brass" href="./index.html">← 返回第 15 層完整 3D 世界</a>
+          <a class="btn-brass" id="link-world-menu" href="./index.html">← 返回第 15 層完整 3D 世界</a>
           <button type="button" class="btn-ivory" id="btn-start">LINK START · 推開沉潮海閘門</button>
         </div>
       </div>
@@ -1133,7 +1229,7 @@
   </main>
 
   <script type="module">
-    import { Floor015BossGame } from './game.js?v=3';
+    import { Floor015BossGame } from './game.js?v=4';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
 
     initSaoVfx();
@@ -1155,6 +1251,84 @@
     const calloutEl = $('callout-toast');
     const reticleEl = $('lock-reticle');
     const damageLayer = $('damage-layer');
+
+    // Cached HUD DOM nodes + dirty-check cache (eliminates 60fps DOM thrashing!)
+    const DOM = {
+      pFill: $('player-hp-fill'),
+      pGhost: $('player-hp-ghost'),
+      pText: $('player-hp-text'),
+      gems: [$('gem-0'), $('gem-1'), $('gem-2')],
+      crystals: $('hud-crystals'),
+      swLabel: $('hud-switch'),
+      swFill: $('switch-fill'),
+      bFill: $('boss-hp-fill'),
+      bGhost: $('boss-hp-ghost'),
+      pTag: $('boss-phase-tag'),
+      segs: Array.from($('boss-pips').querySelectorAll('.bar-seg')),
+      bBars: $('boss-bars-label'),
+      bText: $('boss-hp-text'),
+      tWater: $('tele-water'),
+      tWaterWrap: $('tele-water-wrap'),
+      tArmor: $('tele-armor'),
+      tArmorWrap: $('tele-armor-wrap'),
+      tPillars: $('tele-pillars'),
+      tElev: $('tele-elev'),
+      fps: $('hud-fps')
+    };
+    const _prev = {};
+    const setText = (k, el, val) => { if (_prev[k] !== val) { _prev[k] = val; el.textContent = val; } };
+
+    // Bilingual ZH / EN Support (?lang=en or toggle orb)
+    const urlLang = new URLSearchParams(location.search).get('lang');
+    let lang = urlLang === 'en' ? 'en' : (urlLang === 'zh' ? 'zh' : (localStorage.getItem('sao_f015_lang') === 'en' ? 'en' : 'zh'));
+    const BOSS_I18N = {
+      zh: {
+        title: 'Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors',
+        loadoutTitle: '斷潮重螯・克萊斯',
+        loadoutDesc: '推開沉潮海閘塔頂層的青銅巨門，步入直徑 48 公尺的海蝕石閘廳。嚴守無魔法純物理法則——面對 5 條血條與三段海閘水位劇變（0.2m → 0.9m → 4.2m）：Phase 1 擊碎結晶鹽甲；Phase 2 應對湧潮齊膝與拍水浪牆；Phase 3 撤上 +5.5m 鐵索懸台，誘使克萊斯撞塌鹽柱卡住右螯（3.2 秒破防窗口）！',
+        backWorld: '← 返回第 15 層完整 3D 世界',
+        startBtn: 'LINK START · 推開沉潮海閘門',
+        victoryTitle: '斷潮重螯・克萊斯已化為多邊形消散',
+        p1: 'PHASE I · 低潮鹽灘', p2: 'PHASE II · 湧潮齊膝', p3: 'PHASE III · 滿潮孤柱',
+        climbWarn: (cd) => `⚠ 滿潮 4.2m${cd} — 按 C 鍵抓繩梯急攀（或走南側石階／按 SPACE）登上 +5.5m 懸台！`,
+        controls: '<span class="key-pair"><span class="cap">WASD</span>移動</span><span class="key-pair"><span class="cap">LMB</span>連擊</span><span class="key-pair"><span class="cap">E</span>劍技</span><span class="key-pair"><span class="cap">RMB</span>彈反</span><span class="key-pair"><span class="cap">SPACE</span>翻滾／攀梯</span><span class="key-pair"><span class="cap">Q</span>SWITCH</span><span class="key-pair"><span class="cap">F</span>回復結晶</span><span class="key-pair"><span class="cap">TAB</span>鎖敵</span>',
+        langBtn: 'EN'
+      },
+      en: {
+        title: 'Floor 015 3D Boss Demo: Crassus the Tide-Breaker | SAO 100 Floors',
+        loadoutTitle: 'Crassus the Tide-Breaker',
+        loadoutDesc: 'Push open the bronze sluice doors into the 48m Sunken Sluice Chamber. Strictly magic-free physics — 5 HP bars across 3 flooding water levels (0.2m → 0.9m → 4.2m): Phase 1 shatters crystal salt chest armor; Phase 2 battles knee-deep water drag & wave walls; Phase 3 climbs to +5.5m suspended cable platforms to trap Crassus’s claw in shattered pillars (3.2s Break window)!',
+        backWorld: '← Return to Floor 015 Full 3D World',
+        startBtn: 'LINK START · Open Sluice Gate',
+        victoryTitle: 'Crassus the Tide-Breaker Shattered!',
+        p1: 'PHASE I · LOW TIDE CRUST', p2: 'PHASE II · KNEE-DEEP SURGE', p3: 'PHASE III · HIGH TIDE PILLARS',
+        climbWarn: (cd) => `⚠ HIGH TIDE 4.2m${cd} — Press C / SPACE or take South Ramp to climb +5.5m Platforms!`,
+        controls: '<span class="key-pair"><span class="cap">WASD</span>Move</span><span class="key-pair"><span class="cap">LMB</span>Combo</span><span class="key-pair"><span class="cap">E</span>Skill</span><span class="key-pair"><span class="cap">RMB</span>Parry</span><span class="key-pair"><span class="cap">SPACE</span>Dodge/Climb</span><span class="key-pair"><span class="cap">Q</span>Switch</span><span class="key-pair"><span class="cap">F</span>Crystal</span><span class="key-pair"><span class="cap">TAB</span>Lock</span>',
+        langBtn: '繁中'
+      }
+    };
+    function applyBossLang(l) {
+      lang = l === 'en' ? 'en' : 'zh';
+      try { localStorage.setItem('sao_f015_lang', lang); } catch {}
+      document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
+      const T = BOSS_I18N[lang];
+      document.title = T.title;
+      $('loadout-title').textContent = T.loadoutTitle;
+      const desc = menuOverlay.querySelector('.modal-desc');
+      if (desc) desc.textContent = T.loadoutDesc;
+      $('link-world-menu').textContent = T.backWorld;
+      $('btn-start').textContent = T.startBtn;
+      $('victory-title').textContent = T.victoryTitle;
+      $('controls-strip').innerHTML = T.controls;
+      $('btn-lang').textContent = T.langBtn;
+      const suffix = lang === 'en' ? '?lang=en' : '';
+      $('link-world-top').href = `./index.html${suffix}`;
+      $('link-world-menu').href = `./index.html${suffix}`;
+      $('link-home-top').href = lang === 'en' ? '../../en/' : '../../';
+      _prev.pTag = null;
+    }
+    applyBossLang(lang);
+    $('btn-lang').addEventListener('click', () => applyBossLang(lang === 'en' ? 'zh' : 'en'));
 
     let bannerTimer = null;
     let calloutTimer = null;
@@ -1180,6 +1354,12 @@
     }
 
     const hud = {
+      onQualityChange(mode) {
+        const icons = { cinema: '🎬', balanced: '⚡', fast: '🪶' };
+        const names = { cinema: '電影 4×AO', balanced: '平衡 60fps', fast: '極速省電' };
+        $('btn-quality').textContent = icons[mode] || '🎬';
+        $('btn-quality').title = `畫質模式：${names[mode] || mode}（點擊切換）`;
+      },
       onStart() {
         setDialogVisible(menuOverlay, false);
         setDialogVisible(victoryOverlay, false);
@@ -1187,8 +1367,8 @@
         hudLayer.classList.add('visible');
         timerEl.hidden = false;
         lastBossBars = 5;
-        $('player-hp-ghost').style.width = '100%';
-        $('boss-hp-ghost').style.width = '100%';
+        DOM.pGhost.style.width = '100%';
+        DOM.bGhost.style.width = '100%';
       },
       showBanner(title, sub) {
         $('banner-title').textContent = title;
@@ -1227,105 +1407,115 @@
         setTimeout(() => el.remove(), 880);
       },
       sync(player, boss, elapsedSec, env = {}) {
-        timerEl.textContent = fmtTime(elapsedSec);
+        setText('timer', timerEl, fmtTime(elapsedSec));
+        if (env.fps) setText('fps', DOM.fps, `${env.fps} FPS`);
 
-        // Player HP bar + delayed ghost drain
+        // Player HP bar + delayed ghost drain (dirty-checked!)
         const pPct = Math.max(0, Math.min(100, (player.hp / player.hpMax) * 100));
-        const pFill = $('player-hp-fill');
-        const pGhost = $('player-hp-ghost');
-        pFill.style.width = `${pPct.toFixed(1)}%`;
-        pGhost.style.width = `${pPct.toFixed(1)}%`;
-        pFill.classList.toggle('amber', pPct < 50 && pPct >= 20);
-        pFill.classList.toggle('red', pPct < 20);
-        dangerVig.classList.toggle('active', player.hp > 0 && pPct < 20);
-        $('player-hp-text').textContent = `${fmtNum(player.hp)} / ${fmtNum(player.hpMax)}`;
-
-        for (let i = 0; i < 3; i++) {
-          const g = $(`gem-${i}`);
-          g.classList.toggle('on', i < player.crystals);
-          g.classList.toggle('off', i >= player.crystals);
+        const pWidth = `${pPct.toFixed(1)}%`;
+        if (_prev.pWidth !== pWidth) {
+          _prev.pWidth = pWidth;
+          DOM.pFill.style.width = pWidth;
+          DOM.pGhost.style.width = pWidth;
+          DOM.pFill.classList.toggle('amber', pPct < 50 && pPct >= 20);
+          DOM.pFill.classList.toggle('red', pPct < 20);
+          dangerVig.classList.toggle('active', player.hp > 0 && pPct < 20);
         }
-        $('hud-crystals').textContent = `×${player.crystals}`;
+        setText('pText', DOM.pText, `${fmtNum(player.hp)} / ${fmtNum(player.hpMax)}`);
 
-        const swLabel = $('hud-switch');
-        const swFill = $('switch-fill');
-        if (player.switchCooldown > 0.05) {
-          const pct = Math.max(0, Math.min(100, (1 - player.switchCooldown / 10.0) * 100));
-          swLabel.textContent = `SWITCH ${player.switchCooldown.toFixed(1)}s`;
-          swLabel.classList.remove('ready');
-          swLabel.classList.add('cd');
-          swFill.style.width = `${pct.toFixed(1)}%`;
-        } else {
-          swLabel.textContent = 'Q SWITCH';
-          swLabel.classList.add('ready');
-          swLabel.classList.remove('cd');
-          swFill.style.width = '100%';
+        if (_prev.crystals !== player.crystals) {
+          _prev.crystals = player.crystals;
+          for (let i = 0; i < 3; i++) {
+            DOM.gems[i].classList.toggle('on', i < player.crystals);
+            DOM.gems[i].classList.toggle('off', i >= player.crystals);
+          }
+          DOM.crystals.textContent = `×${player.crystals}`;
         }
 
-        // Boss 5-Bar Classic SAO HP Bar
+        const swCd = player.switchCooldown > 0.05 ? player.switchCooldown.toFixed(1) : '';
+        if (_prev.swCd !== swCd) {
+          _prev.swCd = swCd;
+          if (swCd) {
+            const pct = Math.max(0, Math.min(100, (1 - player.switchCooldown / 10.0) * 100));
+            DOM.swLabel.textContent = `SWITCH ${swCd}s`;
+            DOM.swLabel.classList.remove('ready');
+            DOM.swLabel.classList.add('cd');
+            DOM.swFill.style.width = `${pct.toFixed(1)}%`;
+          } else {
+            DOM.swLabel.textContent = 'Q SWITCH';
+            DOM.swLabel.classList.add('ready');
+            DOM.swLabel.classList.remove('cd');
+            DOM.swFill.style.width = '100%';
+          }
+        }
+
+        // Boss 5-Bar Classic SAO HP Bar (dirty-checked!)
         const barSize = boss.hpMax / 5;
         const barsLeft = boss.hp <= 0 ? 0 : Math.ceil(boss.hp / barSize);
         const curBarHp = boss.hp <= 0 ? 0 : ((boss.hp - 1) % barSize) + 1;
         const barPct = boss.hp <= 0 ? 0 : (curBarHp / barSize) * 100;
 
-        const bFill = $('boss-hp-fill');
-        const bGhost = $('boss-hp-ghost');
         if (barsLeft !== lastBossBars) {
-          bGhost.style.transition = 'none';
-          bGhost.style.width = '100%';
-          void bGhost.offsetWidth;
-          bGhost.style.transition = '';
+          DOM.bGhost.style.transition = 'none';
+          DOM.bGhost.style.width = '100%';
+          void DOM.bGhost.offsetWidth;
+          DOM.bGhost.style.transition = '';
           lastBossBars = barsLeft;
         }
-        bFill.style.width = `${barPct.toFixed(1)}%`;
-        bGhost.style.width = `${barPct.toFixed(1)}%`;
-        bFill.classList.toggle('p2', boss.phase === 2);
-        bFill.classList.toggle('p3', boss.phase === 3);
-
-        const pTag = $('boss-phase-tag');
-        pTag.classList.toggle('p2', boss.phase === 2);
-        pTag.classList.toggle('p3', boss.phase === 3);
-        if (boss.phase === 3) pTag.textContent = 'PHASE III · 滿潮孤柱';
-        else if (boss.phase === 2) pTag.textContent = 'PHASE II · 湧潮齊膝';
-        else pTag.textContent = 'PHASE I · 低潮鹽灘';
-
-        const segs = $('boss-pips').querySelectorAll('.bar-seg');
-        segs.forEach((seg, idx) => {
-          seg.classList.toggle('lit', idx < barsLeft && boss.phase === 1);
-          seg.classList.toggle('tide', idx < barsLeft && boss.phase === 2);
-          seg.classList.toggle('ruby', idx < barsLeft && boss.phase === 3);
-        });
-        $('boss-bars-label').textContent = `BARS ×${barsLeft}`;
-        $('boss-hp-text').textContent = `${fmtNum(boss.hp)} / ${fmtNum(boss.hpMax)}`;
-
-        // Live Floor 015 Tidal Telemetry
-        const wl = env.waterLevel ?? 0.2;
-        $('tele-water').textContent = `${wl.toFixed(1)}m`;
-        $('tele-water-wrap').classList.toggle('warn', wl >= 2.2);
-
-        const armorWrap = $('tele-armor-wrap');
-        if (boss.saltBroken) {
-          $('tele-armor').textContent = 'BROKEN ×1.35';
-          armorWrap.classList.remove('salt');
-          armorWrap.classList.add('broken');
-        } else {
-          const aPct = Math.round((boss.saltArmor / boss.saltArmorMax) * 100);
-          $('tele-armor').textContent = `${aPct}%`;
-          armorWrap.classList.add('salt');
-          armorWrap.classList.remove('broken');
+        const bWidth = `${barPct.toFixed(1)}%`;
+        if (_prev.bWidth !== bWidth || _prev.bPhase !== boss.phase) {
+          _prev.bWidth = bWidth;
+          DOM.bFill.style.width = bWidth;
+          DOM.bGhost.style.width = bWidth;
+          DOM.bFill.classList.toggle('p2', boss.phase === 2);
+          DOM.bFill.classList.toggle('p3', boss.phase === 3);
         }
 
-        $('tele-pillars').textContent = `${env.intactPillars ?? 4}/4`;
-        $('tele-elev').textContent = `+${player.y.toFixed(1)}m`;
+        const T = BOSS_I18N[lang];
+        const phaseTxt = boss.phase === 3 ? T.p3 : (boss.phase === 2 ? T.p2 : T.p1);
+        if (_prev.pTag !== phaseTxt || _prev.bPhase !== boss.phase || _prev.barsLeft !== barsLeft) {
+          _prev.pTag = phaseTxt;
+          _prev.bPhase = boss.phase;
+          _prev.barsLeft = barsLeft;
+          DOM.pTag.classList.toggle('p2', boss.phase === 2);
+          DOM.pTag.classList.toggle('p3', boss.phase === 3);
+          DOM.pTag.textContent = phaseTxt;
+          DOM.segs.forEach((seg, idx) => {
+            seg.classList.toggle('lit', idx < barsLeft && boss.phase === 1);
+            seg.classList.toggle('tide', idx < barsLeft && boss.phase === 2);
+            seg.classList.toggle('ruby', idx < barsLeft && boss.phase === 3);
+          });
+        }
+        setText('bBars', DOM.bBars, `BARS ×${barsLeft}`);
+        setText('bText', DOM.bText, `${fmtNum(boss.hp)} / ${fmtNum(boss.hpMax)}`);
 
-        // Phase 3 Climb Warning Badge when water is rising & player is not yet on +5.5m deck
-        if (boss.phase === 3 && boss.state !== 'dead' && player.y < 4.5) {
+        // Live Floor 015 Tidal Telemetry (dirty-checked!)
+        const wl = env.waterLevel ?? 0.2;
+        setText('tWater', DOM.tWater, `${wl.toFixed(1)}m`);
+        const wWarn = wl >= 2.2;
+        if (_prev.wWarn !== wWarn) { _prev.wWarn = wWarn; DOM.tWaterWrap.classList.toggle('warn', wWarn); }
+
+        const armorTxt = boss.saltBroken ? 'BROKEN ×1.35' : `${Math.round((boss.saltArmor / boss.saltArmorMax) * 100)}%`;
+        if (_prev.armorTxt !== armorTxt) {
+          _prev.armorTxt = armorTxt;
+          DOM.tArmor.textContent = armorTxt;
+          DOM.tArmorWrap.classList.toggle('salt', !boss.saltBroken);
+          DOM.tArmorWrap.classList.toggle('broken', !!boss.saltBroken);
+        }
+
+        setText('tPillars', DOM.tPillars, `${env.intactPillars ?? 4}/4`);
+        setText('tElev', DOM.tElev, `+${player.y.toFixed(1)}m`);
+
+        // Phase 3 Climb Warning Badge
+        const showClimb = boss.phase === 3 && boss.state !== 'dead' && player.y < 4.5;
+        if (showClimb) {
           const cd = env.climbCountdown > 0.1 ? ` (${env.climbCountdown.toFixed(1)}s)` : '';
-          climbAlertEl.textContent = `⚠ 滿潮 4.2m${cd} — 按 C 鍵抓繩梯急攀（或走南側石階／按 SPACE）登上 +5.5m 懸台！`;
+          setText('climbTxt', climbAlertEl, T.climbWarn(cd));
           climbAlertEl.classList.add('show');
-        } else {
+        } else if (_prev.showClimb) {
           climbAlertEl.classList.remove('show');
         }
+        _prev.showClimb = showClimb;
       },
       onVictory({ timeSec, parries, switches, pillarStucks, rank }) {
         dangerVig.classList.remove('active');
@@ -1401,6 +1591,51 @@
       muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
       $('mute-label').textContent = muted ? 'MUTED' : 'AUDIO ON';
       $('audio-waves').style.opacity = muted ? '0.18' : '1';
+    });
+
+    // 3-Tier Quality Toggle (Cinema 4xAO -> Balanced 60fps -> Fast Mobile)
+    const Q_ORDER = ['cinema', 'balanced', 'fast'];
+    $('btn-quality').addEventListener('click', () => {
+      const next = Q_ORDER[(Q_ORDER.indexOf(game.qualityMode) + 1) % Q_ORDER.length];
+      game.setQuality(next);
+    });
+
+    // Mobile Virtual Joystick & Action Pad bindings
+    const joyEl = $('boss-joy');
+    const joyKnob = $('boss-joy-knob');
+    let joyPtr = null;
+    const updateJoy = (cx, cy) => {
+      const r = joyEl.getBoundingClientRect();
+      const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+      const maxR = r.width * 0.38;
+      let dx = cx - ox, dy = cy - oy;
+      const d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      joyKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      game.setTouchMove(dx / maxR, -dy / maxR);
+    };
+    joyEl.addEventListener('pointerdown', (e) => {
+      joyPtr = e.pointerId;
+      joyEl.setPointerCapture(e.pointerId);
+      updateJoy(e.clientX, e.clientY);
+    });
+    joyEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId === joyPtr) updateJoy(e.clientX, e.clientY);
+    });
+    const resetJoy = (e) => {
+      if (e.pointerId === joyPtr) {
+        joyPtr = null;
+        joyKnob.style.transform = 'translate3d(0,0,0)';
+        game.setTouchMove(0, 0);
+      }
+    };
+    joyEl.addEventListener('pointerup', resetJoy);
+    joyEl.addEventListener('pointercancel', resetJoy);
+    document.querySelectorAll('[data-tact]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        game.triggerTouchAction(btn.dataset.tact);
+      });
     });
 
     // Keyboard accessibility: allow Esc to re-open loadout when in menu/end screens or toggle mute hint

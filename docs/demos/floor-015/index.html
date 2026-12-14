@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>第 15 層：潮汐鹽峽與懸索渡口（完整 3D 探索世界）| SAO 100 Floors</title>
   <meta name="description" content="SAO 100 Floors 第 15 層完整 3D 可探索世界：18 公尺動態潮汐鹽峽、650 公尺可搭乘高空鐵索吊籠、布萊恩港主城與東岸索爾特崖、5 位完整 NPC 與 5 條支線主線（含 @bruceko 洛緹）、5 種野外迷宮怪與直通斷潮重螯・克萊斯 Boss 廳。" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="第 15 層：潮汐鹽峽與懸索渡口 — 完整 3D 可探索世界 | SAO 100 Floors" />
+  <meta property="og:description" content="18m 動態潮汐鹽峽、650m 可搭乘懸索吊籠、5 位 NPC 與 5 條聯動劇本、5 種怪物即時戰鬥，直通守層 Boss「斷潮重螯・克萊斯」。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet" />
@@ -52,8 +57,105 @@
       width: 100%; height: 100%;
       display: block;
       cursor: grab;
+      touch-action: none;
     }
     #world-canvas:active { cursor: grabbing; }
+
+    /* Zero-GPU-Upload 3D-Projected Floating Damage Popups */
+    #damage-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 14;
+      overflow: hidden;
+    }
+    .dmg-pop {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 20px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 10px rgba(0, 0, 0, 0.65);
+      transform: translate(-50%, -50%);
+      animation: dmgFloat 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      white-space: nowrap;
+      will-change: transform, opacity;
+    }
+    @keyframes dmgFloat {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.84); }
+      18% { opacity: 1; transform: translate(-50%, -60%) scale(1.06); }
+      100% { opacity: 0; transform: translate(-50%, -155%) scale(0.96); }
+    }
+
+    /* Mobile / Touch Virtual Joystick & Action Pad (auto-shown only on touch screens) */
+    #touch-controls {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      touch-action: none;
+    }
+    @media (pointer: coarse) {
+      #hud-layer.visible ~ #touch-controls { display: block; }
+      .controls-hint { display: none; }
+      .radar-wrap { bottom: 154px; left: 12px; }
+      #radar-canvas { width: 92px; height: 92px; }
+      .hotbar { bottom: 8px; left: 50%; right: auto; transform: translateX(-50%); max-width: calc(100vw - 260px); padding: 4px; gap: 4px; }
+      .hb-slot { min-width: 48px; padding: 4px 6px; font-size: 10px; }
+      #interact-prompt { bottom: 146px; font-size: 12px; padding: 7px 14px; }
+    }
+    .joy-zone {
+      position: absolute;
+      left: 16px;
+      bottom: 18px;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: rgba(10, 18, 28, 0.48);
+      border: 1.5px solid rgba(214, 168, 90, 0.52);
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .joy-knob {
+      position: absolute;
+      left: 50%; top: 50%;
+      width: 46px; height: 46px;
+      margin: -23px 0 0 -23px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(243, 239, 230, 0.88), rgba(214, 168, 90, 0.55));
+      border: 1.5px solid #fff;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .touch-pad {
+      position: absolute;
+      right: 14px;
+      bottom: 18px;
+      display: grid;
+      grid-template-columns: repeat(2, 54px);
+      gap: 8px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .t-btn {
+      width: 54px; height: 54px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.42);
+      background: rgba(12, 20, 31, 0.72);
+      color: var(--ivory);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      backdrop-filter: blur(8px);
+      touch-action: manipulation;
+    }
+    .t-btn:active { transform: scale(0.92); border-color: var(--bronze); background: rgba(214, 168, 90, 0.34); }
+    .t-btn.atk { border-color: var(--tide); background: rgba(18, 76, 110, 0.74); }
+    .t-btn.skill { border-color: var(--bronze); background: rgba(128, 74, 16, 0.74); }
+    .t-btn.act { border-color: var(--emerald); }
 
     .scrim {
       position: fixed;
@@ -613,6 +715,7 @@
 <body>
   <canvas id="world-canvas" aria-label="第 15 層潮汐鹽峽與懸索渡口 3D 完整世界"></canvas>
   <div class="scrim"></div>
+  <div id="damage-layer" aria-hidden="true"></div>
 
   <!-- Arrival Hero Overlay -->
   <div id="title-overlay">
@@ -626,7 +729,8 @@
       <div class="cta-row">
         <button type="button" class="btn-primary" id="btn-enter-world">🌊 LINK START · 進入第 15 層完整世界</button>
         <button type="button" class="btn-secondary" id="btn-enter-orbit">🗺️ 全層俯瞰視角（觀潮模擬）</button>
-        <a class="btn-secondary" href="./boss.html">⚔️ 直赴克萊斯 Boss 決戰廳</a>
+        <a class="btn-secondary" id="link-hero-boss" href="./boss.html">⚔️ 直赴克萊斯 Boss 決戰廳</a>
+        <button type="button" class="btn-secondary" id="btn-hero-lang" style="padding:12px 16px;font-family:var(--font-mono);font-size:12px;">🌐 EN</button>
       </div>
     </div>
   </div>
@@ -663,14 +767,15 @@
 
     <!-- Top-Right Canon SAO Circular Orbs (using Modern Web Guidance Popover + Invoker Commands) -->
     <div class="top-orbs">
-      <button type="button" class="sao-orb" commandfor="pop-tide" command="toggle-popover" title="潮汐與天氣模擬控制" aria-label="潮汐與天氣模擬控制">🌊</button>
+      <button type="button" class="sao-orb" commandfor="pop-tide" command="toggle-popover" title="潮汐、天氣與畫質流暢控制" aria-label="潮汐天氣與畫質設定">🌊</button>
       <button type="button" class="sao-orb" commandfor="pop-warp" command="toggle-popover" title="全層 12 大地標快速傳送" aria-label="全層快速傳送">🗺️</button>
       <button type="button" class="sao-orb" id="btn-cam-mode" title="切換第三人稱 / 全圖俯瞰軌道視角 (V)" aria-label="切換視角模式">👁️</button>
       <button type="button" class="sao-orb" id="btn-open-quests" title="任務日誌與 World Flags 狀態" aria-label="任務日誌">📜</button>
       <button type="button" class="sao-orb" id="btn-open-gear" title="裝備、6 件專屬物產與素材背包" aria-label="裝備與道具">🎒</button>
+      <button type="button" class="sao-orb" id="btn-lang-top" title="中文 / English" aria-label="切換語言" style="font-family:var(--font-mono);font-size:10.5px;font-weight:700;">EN</button>
       <button type="button" class="sao-orb" id="btn-mute" title="切換音效與原創配樂" aria-label="切換音效">🔊</button>
       <a class="sao-orb boss-orb" href="./boss.html" id="btn-top-boss" title="前往沉潮海閘塔頂層 Boss 戰（斷潮重螯・克萊斯）" aria-label="直赴 Boss 戰">⚔️</a>
-      <a class="sao-orb" href="../../" title="返回百層互動觀測塔" aria-label="返回首頁">🏰</a>
+      <a class="sao-orb" id="link-home-top" href="../../" title="返回百層互動觀測塔" aria-label="返回首頁">🏰</a>
     </div>
 
     <div id="zone-banner">
@@ -684,7 +789,7 @@
     <!-- Bottom-Left Live 2D Canvas Fjord Mini-Radar -->
     <div class="radar-wrap">
       <canvas id="radar-canvas" width="152" height="152" title="點擊開啟全圖快速傳送"></canvas>
-      <div class="radar-coords" id="hud-coords">X -104 · Y 32.0m · Z 2</div>
+      <div class="radar-coords" id="hud-coords">X -104 · Y 32.0m · Z 2 · 60 FPS</div>
     </div>
 
     <!-- Bottom-Center Combat & Consumable Hotbar -->
@@ -698,9 +803,20 @@
       <button type="button" class="hb-slot" id="hb-oil"><span class="hb-key">[G] 防鏽油</span><span id="hb-oil-cnt">×2</span></button>
     </div>
 
-    <div class="controls-hint">
+    <div class="controls-hint" id="controls-hint">
       <div><kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>奔跑 <kbd>SPACE</kbd>跳/閃避</div>
       <div><kbd>左鍵/J</kbd>揮劍 <kbd>右鍵/R</kbd>劍技 <kbd>E</kbd>互動 <kbd>V</kbd>全圖俯瞰</div>
+    </div>
+  </div>
+
+  <!-- Mobile Touch Controls (auto-shown only on coarse-pointer touch devices) -->
+  <div id="touch-controls" aria-label="行動裝置觸控操作">
+    <div class="joy-zone" id="world-joy"><div class="joy-knob" id="world-joy-knob"></div></div>
+    <div class="touch-pad">
+      <button type="button" class="t-btn act" id="t-interact">E 互動</button>
+      <button type="button" class="t-btn" id="t-jump">跳 / 閃</button>
+      <button type="button" class="t-btn skill" id="t-skill">劍技</button>
+      <button type="button" class="t-btn atk" id="t-atk">⚔ 揮劍</button>
     </div>
   </div>
 
@@ -734,6 +850,15 @@
       <button type="button" class="pop-btn" data-mood="dawn">◐ 晨曦薄霧</button>
       <button type="button" class="pop-btn" data-mood="dusk">◑ 黃昏金雲</button>
       <button type="button" class="pop-btn" data-mood="warning">⚠ 紅蓮警戒</button>
+    </div>
+    <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:8px;display:flex;justify-content:space-between;">
+      <span id="pop-quality-lbl">畫質與流暢度（FPS 優化）：</span>
+      <small id="pop-fps-val" style="font-family:var(--font-mono);color:var(--emerald);">60 FPS</small>
+    </div>
+    <div class="pop-grid" style="grid-template-columns:repeat(3,1fr);">
+      <button type="button" class="pop-btn" data-quality="cinema">🎬 電影</button>
+      <button type="button" class="pop-btn" data-quality="balanced">⚡ 60fps</button>
+      <button type="button" class="pop-btn" data-quality="fast">🪶 極速</button>
     </div>
   </div>
 
@@ -885,34 +1010,38 @@
     }
 
     /* ========================================================================
-     * LIVE 2D FJORD MINI-RADAR RENDERER
+     * LIVE 2D FJORD MINI-RADAR RENDERER (OFFSCREEN-CACHED STATIC MAP BASE!)
      * ======================================================================== */
+    function makeRadarBase(flooded) {
+      const c = document.createElement('canvas');
+      c.width = 152; c.height = 152;
+      const ctx = c.getContext('2d');
+      const cx = 76, cy = 76;
+      ctx.fillStyle = '#182434';
+      ctx.beginPath(); ctx.arc(cx, cy, 72, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = flooded ? 'rgba(20, 118, 168, 0.85)' : 'rgba(220, 214, 200, 0.34)';
+      ctx.fillRect(cx - 17, 6, 34, 140);
+      ctx.fillStyle = 'rgba(38, 110, 98, 0.55)';
+      ctx.beginPath(); ctx.arc(cx - 34, cy + 38, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx - 20, cy); ctx.lineTo(cx + 20, cy); ctx.stroke();
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath(); ctx.arc(cx, cy - 60, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d6a85a';
+      ctx.font = 'bold 10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('N', cx, 13);
+      return c;
+    }
+    const radarBaseLow = makeRadarBase(false);
+    const radarBaseHigh = makeRadarBase(true);
+
     function drawRadar(data) {
       const ctx = radarCtx;
       const w = 152, h = 152, cx = 76, cy = 76, scale = 0.36;
       ctx.clearRect(0, 0, w, h);
-
-      // Circular Floor 015 Basalt Disc
-      ctx.fillStyle = '#182434';
-      ctx.beginPath(); ctx.arc(cx, cy, 72, 0, Math.PI * 2); ctx.fill();
-
-      // Central N-S Fjord Channel (bright blue when flooded, pale salt-ivory at low tide!)
-      const flooded = data.waterY > 2.2;
-      ctx.fillStyle = flooded ? 'rgba(20, 118, 168, 0.85)' : 'rgba(220, 214, 200, 0.34)';
-      ctx.fillRect(cx - 17, 6, 34, 140);
-
-      // Southwest Brine-Mist Fen
-      ctx.fillStyle = 'rgba(38, 110, 98, 0.55)';
-      ctx.beginPath(); ctx.arc(cx - 34, cy + 38, 18, 0, Math.PI * 2); ctx.fill();
-
-      // Main 650m Triple Cableway line
-      ctx.strokeStyle = '#7dd3fc';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(cx - 20, cy); ctx.lineTo(cx + 20, cy); ctx.stroke();
-
-      // Sunken Sluice Labyrinth Boss Icon (North)
-      ctx.fillStyle = '#f43f5e';
-      ctx.beginPath(); ctx.arc(cx, cy - 60, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(data.waterY > 2.2 ? radarBaseHigh : radarBaseLow, 0, 0);
 
       // NPC Dots (Emerald / Gold for Lotti)
       data.npcs.forEach(n => {
@@ -942,12 +1071,6 @@
       ctx.moveTo(0, -5.5); ctx.lineTo(4, 4.5); ctx.lineTo(-4, 4.5);
       ctx.closePath(); ctx.fill();
       ctx.restore();
-
-      // North label
-      ctx.fillStyle = '#d6a85a';
-      ctx.font = 'bold 10px Consolas, monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('N', cx, 13);
     }
 
     /* ========================================================================
@@ -1334,12 +1457,154 @@
     }
 
     /* ========================================================================
+     * CACHED HUD NODES + BILINGUAL ZH/EN SUPPORT (?lang=en)
+     * ======================================================================== */
+    const damageLayer = $('damage-layer');
+    const wepButtons = Array.from(document.querySelectorAll('.hb-slot[data-wep]'));
+    const qualityBtns = Array.from(document.querySelectorAll('[data-quality]'));
+    const HUD = {
+      title: $('hud-title'),
+      lvCol: $('hud-lv-col'),
+      hpFill: $('hud-hp-fill'),
+      hpText: $('hud-hp-text'),
+      durText: $('hud-dur-text'),
+      zDot: $('hud-zone-dot'),
+      zText: $('hud-zone-text'),
+      surfText: $('hud-surface-text'),
+      tideBadge: $('hud-tide-phase'),
+      waterY: $('hud-water-y'),
+      hz: $('hud-hz'),
+      surgeMin: $('hud-surge-min'),
+      labWrap: $('hud-lab-wrap'),
+      labMin: $('hud-lab-min'),
+      windVal: $('pop-wind-val'),
+      fpsVal: $('pop-fps-val'),
+      coords: $('hud-coords'),
+      filletCnt: $('hb-fillet-cnt'),
+      oilCnt: $('hb-oil-cnt'),
+      falchion: $('hb-falchion')
+    };
+
+    const urlLang = new URLSearchParams(location.search).get('lang');
+    let lang = urlLang === 'en' ? 'en' : (urlLang === 'zh' ? 'zh' : (localStorage.getItem('sao_f015_lang') === 'en' ? 'en' : 'zh'));
+    const UI_COPY = {
+      zh: {
+        docTitle: '第 15 層：潮汐鹽峽與懸索渡口（完整 3D 探索世界）| SAO 100 Floors',
+        heroTitle: '第 15 層：潮汐鹽峽與懸索渡口',
+        heroDesc: '不只是灰度模型——完整貼圖呈現布萊恩港主城、雙擺青銅潮鐘樓、650 公尺可搭乘高空鐵索吊籠、東岸索爾特崖、白殼鹽灘、鋼柱潮穴（6×8m 防鏽鋼柱）、隱藏沉鐵淬火室、海霧鹽沼與沉潮海閘塔。<br>內建 5 位完整 NPC 與 5 條聯動劇本（含 <code>@bruceko</code> 洛緹支線）、5 種野外迷宮怪即時戰鬥、18 公尺動態潮汐物理，直通守層 Boss「斷潮重螯・克萊斯」！',
+        enterWorld: '🌊 LINK START · 進入第 15 層完整世界',
+        enterOrbit: '🗺️ 全層俯瞰視角（觀潮模擬）',
+        enterBoss: '⚔️ 直赴克萊斯 Boss 決戰廳',
+        langPill: 'EN',
+        heroLangPill: '🌐 EN',
+        controlsHtml: '<div><kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>奔跑 <kbd>SPACE</kbd>跳/閃避</div><div><kbd>左鍵/J</kbd>揮劍 <kbd>右鍵/R</kbd>劍技 <kbd>E</kbd>互動 <kbd>V</kbd>全圖俯瞰</div>',
+        qDlg: '第 15 層任務日誌 ＆ World Flags',
+        gDlg: '裝備、第 15 層專屬物產 ＆ 採集素材',
+        rDlg: '🍻 潮痕亭酒館異聞錄（Tidemark Inn）',
+        qualLbl: '畫質與流暢度（FPS 優化）：',
+        hotbar: {
+          hammer: ['[1] 打擊', '精鋼戰錘'],
+          sword: ['[2] 斬擊', '防鏽直劍'],
+          rapier: ['[3] 突刺', '潮霧細劍'],
+          falchion: ['[4] LA', '碎潮曲刃'],
+          skill: ['[R] 劍技', '強擊破甲'],
+          filletKey: '[F] 魚排',
+          oilKey: '[G] 防鏽油'
+        },
+        touch: { interact: 'E 互動', jump: '跳 / 閃', skill: '劍技', atk: '⚔ 揮劍' },
+        phases: null
+      },
+      en: {
+        docTitle: 'Floor 015: Tidal Salt-Fjord & Cable Crossings (Full 3D World) | SAO 100 Floors',
+        heroTitle: 'Floor 015: Tidal Salt-Fjord & Cable Crossings',
+        heroDesc: 'Full PBR-textured Aincrad Act II open world: Brinehold (+32m), Twin-Pendulum Bronze Bell Tower, rideable 650m Triple Cableway, Saltledge (+28m), White Crustflat, Rivet-Pillar Hollow (6×8m steel columns), hidden Submerged Quench-Vault, Brine-Mist Fen, and Sunken Sluice Labyrinth.<br>Includes all 5 NPCs & 5 branching quests (featuring <code>@bruceko</code>’s Lotti), 5 real-time monster species, 18m dynamic tide physics, and direct entry to Boss <strong>Crassus the Tide-Breaker</strong>!',
+        enterWorld: '🌊 LINK START · Enter Floor 015 3D World',
+        enterOrbit: '🗺️ Full-Floor Orbit Overview (Tide Sim)',
+        enterBoss: '⚔️ Jump to Crassus Boss Chamber',
+        langPill: '繁中',
+        heroLangPill: '🌐 繁中',
+        controlsHtml: '<div><kbd>WASD</kbd>Move <kbd>SHIFT</kbd>Sprint <kbd>SPACE</kbd>Jump/Dodge</div><div><kbd>LMB/J</kbd>Attack <kbd>RMB/R</kbd>Skill <kbd>E</kbd>Interact <kbd>V</kbd>Orbit</div>',
+        qDlg: 'Floor 015 Quest Log & World Flags',
+        gDlg: 'Equipment, 6 Signature Items & Materials',
+        rDlg: '🍻 Tidemark Inn Tavern Rumors',
+        qualLbl: 'Graphics & Smoothness (FPS):',
+        hotbar: {
+          hammer: ['[1] Blunt', 'Warhammer'],
+          sword: ['[2] Slash', 'Straight Sword'],
+          rapier: ['[3] Pierce', 'Tide Rapier'],
+          falchion: ['[4] LA', 'Falchion'],
+          skill: ['[R] Skill', 'Armor Break'],
+          filletKey: '[F] Fillet',
+          oilKey: '[G] Anti-Rust'
+        },
+        touch: { interact: 'E ACT', jump: 'JUMP', skill: 'SKILL', atk: '⚔ ATK' },
+        phases: { low_tide: 'Low Tide', rising_surge: 'Rising Surge', high_tide: 'High Tide', ebbing: 'Ebbing Tide' }
+      }
+    };
+    function applyWorldLang(l) {
+      lang = l === 'en' ? 'en' : 'zh';
+      try { localStorage.setItem('sao_f015_lang', lang); } catch {}
+      document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
+      const C = UI_COPY[lang];
+      document.title = C.docTitle;
+      const ht = titleOverlay.querySelector('.hero-title');
+      const hd = titleOverlay.querySelector('.hero-desc');
+      if (ht) ht.textContent = C.heroTitle;
+      if (hd) hd.innerHTML = C.heroDesc;
+      $('btn-enter-world').textContent = C.enterWorld;
+      $('btn-enter-orbit').textContent = C.enterOrbit;
+      $('link-hero-boss').textContent = C.enterBoss;
+      $('btn-lang-top').textContent = C.langPill;
+      $('btn-hero-lang').textContent = C.heroLangPill;
+      $('controls-hint').innerHTML = C.controlsHtml;
+      $('q-dlg-title').textContent = C.qDlg;
+      $('g-dlg-title').textContent = C.gDlg;
+      $('r-dlg-title').textContent = C.rDlg;
+      $('pop-quality-lbl').textContent = C.qualLbl;
+      const hbSet = (id, pair) => {
+        const el = $(id);
+        if (el && el.children.length >= 2) { el.children[0].textContent = pair[0]; el.children[1].textContent = pair[1]; }
+      };
+      hbSet('hb-hammer', C.hotbar.hammer);
+      hbSet('hb-sword', C.hotbar.sword);
+      hbSet('hb-rapier', C.hotbar.rapier);
+      hbSet('hb-falchion', C.hotbar.falchion);
+      hbSet('hb-skill', C.hotbar.skill);
+      if ($('hb-fillet')?.children[0]) $('hb-fillet').children[0].textContent = C.hotbar.filletKey;
+      if ($('hb-oil')?.children[0]) $('hb-oil').children[0].textContent = C.hotbar.oilKey;
+      if ($('t-interact')) $('t-interact').textContent = C.touch.interact;
+      if ($('t-jump')) $('t-jump').textContent = C.touch.jump;
+      if ($('t-skill')) $('t-skill').textContent = C.touch.skill;
+      if ($('t-atk')) $('t-atk').textContent = C.touch.atk;
+      const suffix = lang === 'en' ? '?lang=en' : '';
+      $('link-hero-boss').href = `./boss.html${suffix}`;
+      $('btn-top-boss').href = `./boss.html${suffix}`;
+      $('link-home-top').href = lang === 'en' ? '../../en/' : '../../';
+    }
+    applyWorldLang(lang);
+    $('btn-lang-top').addEventListener('click', () => applyWorldLang(lang === 'en' ? 'zh' : 'en'));
+    $('btn-hero-lang').addEventListener('click', () => applyWorldLang(lang === 'en' ? 'zh' : 'en'));
+
+    /* ========================================================================
      * INSTANTIATE 3D ENGINE & BIND CONTROLS
      * ======================================================================== */
     const engine = new Floor015WorldEngine({
       canvas: $('world-canvas'),
       callbacks: {
         onToast: addToast,
+        onFloatingDamage(x, y, text, color) {
+          const el = document.createElement('div');
+          el.className = 'dmg-pop';
+          el.textContent = text;
+          el.style.color = color || '#ffffff';
+          el.style.left = `${x.toFixed(1)}px`;
+          el.style.top = `${y.toFixed(1)}px`;
+          damageLayer.appendChild(el);
+          setTimeout(() => el.remove(), 920);
+        },
+        onQualityChange(mode) {
+          qualityBtns.forEach(b => b.classList.toggle('active', b.dataset.quality === mode));
+        },
         onZoneBanner(title, sub) {
           $('zb-title').textContent = title;
           $('zb-sub').textContent = sub;
@@ -1358,54 +1623,94 @@
         onOpenNpc: openNpcDialog,
         onOpenRumors: openRumorsModal,
         onEnterBoss() {
-          addToast('⛩ 推開沉潮海閘塔頂層青銅巨門，傳送至「斷潮重螯・克萊斯」Boss 決戰廳！', 'skill');
-          setTimeout(() => { window.location.href = './boss.html'; }, 550);
+          addToast(lang === 'en'
+            ? '⛩ Opening Sunken Sluice Boss Gate — entering Crassus the Tide-Breaker Arena!'
+            : '⛩ 推開沉潮海閘塔頂層青銅巨門，傳送至「斷潮重螯・克萊斯」Boss 決戰廳！', 'skill');
+          const suffix = lang === 'en' ? '?lang=en' : '';
+          setTimeout(() => { window.location.href = `./boss.html${suffix}`; }, 550);
         },
         onCameraMode(mode) {
           $('btn-cam-mode').classList.toggle('active', mode === 'orbit');
         },
         onHudUpdate(d) {
           const st = d.state;
-          $('hud-title').textContent = st.title;
-          $('hud-lv-col').textContent = `LV ${st.lv} · ${st.col.toLocaleString()} Col`;
+          HUD.title.textContent = st.title;
+          HUD.lvCol.textContent = `LV ${st.lv} · ${st.col.toLocaleString()} Col`;
           const pct = Math.max(0, Math.min(100, (st.hp / st.hpMax) * 100));
-          const hpFill = $('hud-hp-fill');
-          hpFill.style.width = `${pct.toFixed(1)}%`;
-          hpFill.classList.toggle('warn', pct < 50 && pct >= 25);
-          hpFill.classList.toggle('crit', pct < 25);
-          $('hud-hp-text').textContent = `HP ${Math.round(st.hp)} / ${st.hpMax}`;
+          HUD.hpFill.style.width = `${pct.toFixed(1)}%`;
+          HUD.hpFill.classList.toggle('warn', pct < 50 && pct >= 25);
+          HUD.hpFill.classList.toggle('crit', pct < 25);
+          HUD.hpText.textContent = `HP ${Math.round(st.hp)} / ${st.hpMax}`;
 
           const oilTag = st.oilTimerMin > 0 ? ` · 防鏽 ${Math.ceil(st.oilTimerMin / 60)}h` : (WEAPONS[st.weaponId]?.antiRust ? ' · 抗鹽氧化膜' : ' · 易鏽');
-          $('hud-dur-text').textContent = `耐久 ${Math.round(st.durability)}%${oilTag}`;
+          HUD.durText.textContent = `耐久 ${Math.round(st.durability)}%${oilTag}`;
 
-          const zDot = $('hud-zone-dot');
-          zDot.className = `zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
-          $('hud-zone-text').textContent = d.surface.zoneZh;
-          $('hud-surface-text').textContent = `地表：${d.surface.surfaceZh} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${d.weather.zh}`;
+          HUD.zDot.className = `zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
+          HUD.zText.textContent = d.surface.zoneZh;
+          HUD.surfText.textContent = `地表：${d.surface.surfaceZh} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${d.weather.zh}`;
 
-          const badge = $('hud-tide-phase');
-          badge.textContent = d.tidePhase.zh;
-          badge.style.color = d.tidePhase.color;
-          badge.style.borderColor = d.tidePhase.color;
-          $('hud-water-y').textContent = `${d.waterY.toFixed(1)} m`;
-          $('hud-hz').textContent = `${Math.round(d.pillarHz)} Hz`;
-          $('hud-surge-min').textContent = d.tidePhase.id === 'low_tide' ? `${d.minToSurge} 分` : (d.tidePhase.id === 'rising_surge' ? '湧潮中!' : '高潮期');
+          HUD.tideBadge.textContent = (UI_COPY[lang].phases && UI_COPY[lang].phases[d.tidePhase.id]) || d.tidePhase.zh;
+          HUD.tideBadge.style.color = d.tidePhase.color;
+          HUD.tideBadge.style.borderColor = d.tidePhase.color;
+          HUD.waterY.textContent = `${d.waterY.toFixed(1)} m`;
+          HUD.hz.textContent = `${Math.round(d.pillarHz)} Hz`;
+          HUD.surgeMin.textContent = d.tidePhase.id === 'low_tide' ? `${d.minToSurge} 分` : (d.tidePhase.id === 'rising_surge' ? '湧潮中!' : '高潮期');
           const showDial = st.hasDial || st.world_flags.flag_f015_resonance_pipes_calibrated;
-          $('hud-lab-wrap').hidden = !showDial || d.tidePhase.id !== 'low_tide';
-          if (showDial) $('hud-lab-min').textContent = `${d.labMinToSurge} 分`;
-          $('pop-wind-val').textContent = `${d.weather.wind.toFixed(1)} m/s`;
+          HUD.labWrap.hidden = !showDial || d.tidePhase.id !== 'low_tide';
+          if (showDial) HUD.labMin.textContent = `${d.labMinToSurge} 分`;
+          HUD.windVal.textContent = `${d.weather.wind.toFixed(1)} m/s`;
+          if (d.fps) HUD.fpsVal.textContent = `${d.fps} FPS`;
 
-          $('hud-coords').textContent = `X ${Math.round(d.pos.x)} · Y ${d.pos.y.toFixed(1)}m · Z ${Math.round(d.pos.z)}`;
-          $('hb-fillet-cnt').textContent = `×${st.items['item-f015-smoked-fjord-fillet'] || 0}`;
-          $('hb-oil-cnt').textContent = `×${st.items['item-f015-salt-bath-oil'] || 0}`;
-          $('hb-falchion').disabled = !st.hasFalchion;
-          document.querySelectorAll('.hb-slot[data-wep]').forEach(b => {
-            b.classList.toggle('active', b.dataset.wep === st.weaponId);
-          });
+          HUD.coords.textContent = `X ${Math.round(d.pos.x)} · Y ${d.pos.y.toFixed(1)}m · Z ${Math.round(d.pos.z)} · ${d.fps || 60} FPS`;
+          HUD.filletCnt.textContent = `×${st.items['item-f015-smoked-fjord-fillet'] || 0}`;
+          HUD.oilCnt.textContent = `×${st.items['item-f015-salt-bath-oil'] || 0}`;
+          HUD.falchion.disabled = !st.hasFalchion;
+          wepButtons.forEach(b => b.classList.toggle('active', b.dataset.wep === st.weaponId));
           drawRadar(d);
         }
       }
     });
+    qualityBtns.forEach(b => {
+      b.classList.toggle('active', b.dataset.quality === engine.qualityMode);
+      b.addEventListener('click', () => engine.setQuality(b.dataset.quality));
+    });
+
+    // Mobile Virtual Joystick & Action Pad bindings
+    const wJoy = $('world-joy');
+    const wKnob = $('world-joy-knob');
+    let wJoyPtr = null;
+    const updateWorldJoy = (cx, cy) => {
+      const r = wJoy.getBoundingClientRect();
+      const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+      const maxR = r.width * 0.38;
+      let dx = cx - ox, dy = cy - oy;
+      const d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      wKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      engine.setTouchMove(dx / maxR, -dy / maxR);
+    };
+    wJoy.addEventListener('pointerdown', (e) => {
+      wJoyPtr = e.pointerId;
+      wJoy.setPointerCapture(e.pointerId);
+      engine.audio.ensure();
+      updateWorldJoy(e.clientX, e.clientY);
+    });
+    wJoy.addEventListener('pointermove', (e) => {
+      if (e.pointerId === wJoyPtr) updateWorldJoy(e.clientX, e.clientY);
+    });
+    const resetWorldJoy = (e) => {
+      if (e.pointerId === wJoyPtr) {
+        wJoyPtr = null;
+        wKnob.style.transform = 'translate3d(0,0,0)';
+        engine.setTouchMove(0, 0);
+      }
+    };
+    wJoy.addEventListener('pointerup', resetWorldJoy);
+    wJoy.addEventListener('pointercancel', resetWorldJoy);
+    $('t-atk').addEventListener('pointerdown', (e) => { e.preventDefault(); engine.audio.ensure(); engine.performAttack(false); });
+    $('t-skill').addEventListener('pointerdown', (e) => { e.preventDefault(); engine.audio.ensure(); engine.performAttack(true); });
+    $('t-jump').addEventListener('pointerdown', (e) => { e.preventDefault(); engine.triggerJump(); });
+    $('t-interact').addEventListener('pointerdown', (e) => { e.preventDefault(); engine.triggerInteract(); });
 
     // Entry CTAs — wired to official shared LINK START Account Login & Five-Sense Dive module!
     $('btn-enter-world').addEventListener('click', () => {

@@ -2,7 +2,7 @@
 floor: 15
 name_zh: "第 15 層：潮汐鹽峽與懸索渡口"
 name_en: "Floor 15: Tidal Salt-Fjord & Cable Crossings"
-status: "draft"
+status: "review"
 floor_keeper: "@Lun8211"
 canon_anchor: false
 strata_act: 2
@@ -21,7 +21,9 @@ human_curator: "@Lun8211"
 
 > 踏出轉移門的瞬間，一股帶著鹽粒與防鏽機油的冷濕海風拍在臉上。腳下石廣場就切在三十多公尺高的玄武岩斷崖邊——往東望去，一條寬逾六百公尺的深邃峽灣將整座樓層劈成兩半。三條腕口粗的鍛鋼主索凌空拉向對岸懸崖村落，木鐵吊籠在風裡嘎吱晃動；而遠處鐘樓傳來沉悶的青銅單響，正提醒所有人：距離底谷怒潮湧回，只剩最後四十五分鐘。
 
-> **English Summary (i18n Ready)**: *Floor 15 (Act II: Skyline Frontiers · Ø 8.6 km · Lv. 26–30 · Steel Visibility 20%)* is split north-to-south by an inland saltwater fjord undergoing an **18-meter tide cycle every 12 hours** (4h Low Tide salt-crust & steel-ore window / 1h Rising Surge / 6h High Tide cableway-only sea / 1h Ebbing Drain). Completely magic-free, players rely on bronze tide bells, triple steel cable-cages, acoustic steel-pillar resonance (`68 Hz → 132 Hz`), anti-rust tempered steel gear, and a 3-stage flooded Boss fight against **Crassus the Tide-Breaker**.
+> **🌐 Languages / Playable Demos**: 繁體中文（本頁） · **[English Edition (`README.en.md`)](./README.en.md)** · **[3D 完整世界線上試玩 ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/)** · **[Play 3D World in English ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/?lang=en)**
+
+> **English Summary (i18n Ready)**: *Floor 15 (Act II: Skyline Frontiers · Ø 8.6 km · Lv. 26–30 · Steel Visibility 20%)* is split north-to-south by an inland saltwater fjord undergoing an **18-meter tide cycle every 12 hours** (4h Low Tide salt-crust & steel-ore window / 1h Rising Surge / 6h High Tide cableway-only sea / 1h Ebbing Drain). Completely magic-free, players rely on bronze tide bells, triple steel cable-cages, acoustic steel-pillar resonance (`68 Hz → 132 Hz`), anti-rust tempered steel gear, and a 3-stage flooded Boss fight against **Crassus the Tide-Breaker**. See [`README.en.md`](./README.en.md) for the full English specification.
 
 ---
 
@@ -29,13 +31,13 @@ human_curator: "@Lun8211"
 
 | 模組 | 檔案清單 | 說明 |
 | :--- | :--- | :--- |
-| **核心四件套** | [`README.md`](./README.md) · [`boss.md`](./boss.md) · [`environment.yaml`](./environment.yaml) · [`audio.md`](./audio.md) | 空間拓撲、5 血條海閘 Boss、全感官與 3D 物理參數、動態潮汐配樂 |
+| **核心四件套與雙語總覽** | [`README.md`](./README.md) · [`README.en.md`](./README.en.md) · [`boss.md`](./boss.md) · [`environment.yaml`](./environment.yaml) · [`audio.md`](./audio.md) | 空間拓撲（中英雙語完整版）、5 血條海閘 Boss、全感官與 3D 物理參數、動態潮汐配樂 |
 | **狀態機劇本（5 篇）** | [`主線：搶在鐘響之前`](./quests/quest-f015-before-the-bell.md) · [`支線：鹽道渡口的第一班籠`](./quests/quest-f015-salt-convoy.md) · [`支線：聽鐘的測潮人`](./quests/quest-f015-bell-listener.md) · [`隱藏：退潮底谷的鍛造鐵印`](./quests/quest-f015-quench-seal.md) · [`支線：鐘響之前，先把梯子修好（@bruceko）`](./quests/quest-tide-niche-keeper.md) | 5 篇以 `world_flags` 互相聯動、具真實代價的多分支互動劇本（含 Tier 2 社群共創） |
 | **AI NPC 人格卡（5 張）** | [`測潮人・海因茨（層主代表）`](./npcs/npc-heinz-tide-listener.md) · [`渡口鐵索匠・瑪爾塔`](./npcs/npc-marta-cable-master.md) · [`雲帆商隊鹽官・托比亞斯`](./npcs/npc-tobias-salt-factor.md) · [`防鏽鐵匠・克勞斯`](./npcs/npc-klaus-brine-smith.md) · [`避潮石龕巡查員・洛緹（@bruceko）`](./npcs/npc-lotti-niche-keeper.md) | 2 位被困玩家 × 3 位系統原住民 NPC，全數通過 Link Start 引擎 5/5 載入、邊界與全時段作息檢驗 |
 | **專屬物產（6 件）** | [`LA 碎潮曲刃`](./items/item-f015-tide-cleaver-falchion.md) · [`粗麻防滑縛鞋`](./items/item-f015-hemp-cleat-boots.md) · [`礁霧防潮大衣`](./items/item-f015-brine-mist-coat.md) · [`鹽浴防鏽油`](./items/item-f015-salt-bath-oil.md) · [`煙燻峽鹽魚排`](./items/item-f015-smoked-fjord-fillet.md) · [`潮汐刻度尺`](./items/item-f015-tide-gauge-dial.md) | 全數對齊 Act II 高碳精鋼與經濟曲線，純物理特化無魔法 |
 | **異聞與藍圖** | [`潮痕亭酒館異聞錄`](./rumors/tavern-rumors-tidemark-inn.md) · [`平面圖`](./assets/floor-015-map.svg) · [`潮汐剖面圖`](./assets/floor-015-tide-cross-section.svg) · [`Boss 戰術圖`](./assets/floor-015-boss-arena.svg) | 3 則酒館平行傳聞＋3 張輕量原創建築藍圖 SVG |
 | **原創配樂（4 組 MIDI+OGG）** | [`主城`](./audio/01-brinehold-town.ogg) · [`野外雙態`](./audio/02-crustflat-tide-field.ogg) · [`海閘迷宮`](./audio/03-sunken-sluice-labyrinth.ogg) · [`Boss 三階段`](./audio/04-crassus-tide-breaker.ogg)（詳見 [`audio.md`](./audio.md)） | 全原創 CC BY-SA 4.0 樂譜與立體聲試聽檔（貫穿統一潮鐘動機） |
-| **3D 實機試玩（Three.js PBR）** | [`第 15 層完整 3D 可探索世界`](../../docs/demos/floor-015/index.html)（[線上試玩 ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/)） · [`克萊斯 Boss 決戰廳`](../../docs/demos/floor-015/boss.html) | 全數接軌全服共用模組：`shared/link-start-login.js` 帳號登入過場、`aincrad-lighting.js` 4× MSAA Contact AO 電影光影、11 骨骼步態 `.glb` 與 `sao-vfx.js`；含全層 12 大區域、18m 動態潮汐、可搭乘 650m 懸索吊籠、5 位 NPC 與 5 條聯動任務（含 `@bruceko` 洛緹）、5 種怪物即時戰鬥並直通克萊斯 Boss 廳 |
+| **3D 實機試玩（Three.js PBR）** | [`第 15 層完整 3D 可探索世界`](../../docs/demos/floor-015/index.html)（[中文 ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/) / [EN ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/?lang=en)） · [`克萊斯 Boss 決戰廳`](../../docs/demos/floor-015/boss.html) | 全數接軌全服共用模組：`shared/link-start-login.js`、`aincrad-lighting.js` 4× MSAA Contact AO、11 骨骼 `.glb` 與 `sao-vfx.js`；含全層 12 大區域、18m 動態潮汐、650m 懸索吊籠、5 位 NPC 與 5 條聯動任務（含 `@bruceko` 洛緹）、5 種怪物戰鬥、InstancedMesh 合批＋三段畫質／FPS 優化、手機觸控搖桿與中英雙語切換 |
 
 ---
 
@@ -137,10 +139,15 @@ human_curator: "@Lun8211"
 
 ---
 
-## 6. 歡迎社群接力與 Tier 2 相容擴寫清單
+## 6. 上下層雙向銜接與社群接力清單
 
-依據 [`lore/CONFLICT_AND_EDIT_POLICY.md`](../../lore/CONFLICT_AND_EDIT_POLICY.md)，本層誠摯歡迎全球玩家以 Tier 2 相容擴寫（記得 `@Lun8211`）：
-- [ ] **跨層聯動**：歡迎未來 **F014 / F016 / F022 / F033** 層主接力「無名鍛造大師鹽浴銘文」與「雲帆商隊鹽路」伏筆
+### 上下層銜接（承下啟上）
+- **啟向第 16 層 [`《鹽脈濕木與換殼隱者》`](../floor-016/README.md)（`@roblox01011` · 雙向已對接）**：本層布萊恩港坐擁 18 公尺漲落的龐大鹹水，而上層汲脈鎮最稀缺的卻是清水——兩層串起完整的鹽水與蒸餾經濟鏈。由托比亞斯運出的峽鹽、克勞斯的防鏽油與沉鐵淬火室「鹽浴回火」工藝經雲帆商隊直供第 16 層蒸餾棚與鹽工坊；海因茨聽鋼柱回音判讀水位的聲學技法也延伸為第 16 層測脈師敲擊鹽殼裂縫的技藝。第 16 層亦直接延續本層 `flag_f015_cableway_reinforced` 與 `flag_f015_salt_convoy_canyon_route` 狀態旗標。
+- **跨層伏筆留白**：本層不替尚未認領的鄰層（F014 / F022 / F033）定稿，僅保留「無名鍛造大師鹽浴銘文」、「雲帆商隊鹽路」與 `@bruceko` 洛緹的「F022 歸途登記表」種子，歡迎未來層主自由接力。
+
+### 歡迎社群接力與 Tier 2 相容擴寫清單
+依據 [`lore/CONFLICT_AND_EDIT_POLICY.md`](../../lore/CONFLICT_AND_EDIT_POLICY.md)，本層已進入 **`🔵 審核中 (Review)`** 階段，誠摯歡迎社群審校與 Tier 2 相容擴寫（記得 `@Lun8211`）：
+- [x] **跨層聯動（F015 ↔ F016 已對接）**：已與第 16 層（`@roblox01011`）完成鹽業補給、聲學測水與 World Flags 雙向銜接；仍歡迎未來 **F014 / F022 / F033** 層主接力伏筆
 - [x] **原創音訊與 MIDI**：已完成四段原創 MIDI＋OGG 實作（見 [`audio.md`](./audio.md)），仍歡迎作曲家提交進階真人樂器演繹或延伸變奏
-- [ ] **多語言翻譯**：協助補充英文／日文版獨立說明文件
+- [x] **英文翻譯（English Edition）**：已完成 [`README.en.md`](./README.en.md) 與 3D 實機試玩中英雙語切換（`?lang=en`）；歡迎補充日文版（`README.ja.md`）
 - [ ] **原創盾牌或酒館短篇**：在 `items/` 或 `rumors/` 補充更多生活玩家視角故事

@@ -500,6 +500,26 @@ export function buildWorldArchitecture(scene, mats) {
     f16Underside: null
   };
 
+  // Helper to batch repeated static meshes into a single InstancedMesh draw call
+  const _instDummy = new THREE.Object3D();
+  function addInstanced(geo, mat, specs, castShadow = false, receiveShadow = false) {
+    if (!specs.length) return null;
+    const im = new THREE.InstancedMesh(geo, mat, specs.length);
+    for (let i = 0; i < specs.length; i++) {
+      const s = specs[i];
+      _instDummy.position.set(s.x || 0, s.y || 0, s.z || 0);
+      _instDummy.rotation.set(s.rx || 0, s.ry || 0, s.rz || 0);
+      _instDummy.scale.set(s.sx || 1, s.sy || 1, s.sz || 1);
+      _instDummy.updateMatrix();
+      im.setMatrixAt(i, _instDummy.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    im.castShadow = castShadow;
+    im.receiveShadow = receiveShadow;
+    scene.add(im);
+    return im;
+  }
+
   // --- A. OVERHEAD FLOOR 16 STEEL UNDERSIDE MEGASTRUCTURE (20% Steel Visibility!) ---
   const f16Group = new THREE.Group();
   f16Group.position.set(0, 148, -40);
@@ -511,13 +531,16 @@ export function buildWorldArchitecture(scene, mats) {
   );
   f16Disk.rotation.x = Math.PI / 2;
   f16Group.add(f16Disk);
+  const f16Ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(4.5, 3.2, 220), mats.steel, 12);
   for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3.2, 220), mats.steel);
-    rib.rotation.y = a;
-    rib.position.y = -2;
-    f16Group.add(rib);
+    _instDummy.position.set(0, -2, 0);
+    _instDummy.rotation.set(0, (i / 12) * Math.PI * 2, 0);
+    _instDummy.scale.set(1, 1, 1);
+    _instDummy.updateMatrix();
+    f16Ribs.setMatrixAt(i, _instDummy.matrix);
   }
+  f16Ribs.instanceMatrix.needsUpdate = true;
+  f16Group.add(f16Ribs);
   scene.add(f16Group);
   anim.f16Underside = f16Group;
 
@@ -746,41 +769,32 @@ export function buildWorldArchitecture(scene, mats) {
     scene.add(pan, saltBed);
   }
 
-  // --- E. EAST CLIFFLINE WALK (High-Tide Bypass Timber Catwalk & Suspension Bridges) ---
+  // --- E. EAST CLIFFLINE WALK (Instanced Timber Catwalk & Handrail Posts — 2 Draw Calls!) ---
+  const cliffDecks = [];
+  const cliffPosts = [];
   for (let z = -34; z >= -114; z -= 10) {
     const py = getFloor15Height(72, z);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.35, 10.2), mats.wood);
-    deck.position.set(72, py + 0.15, z);
-    deck.receiveShadow = true;
-    scene.add(deck);
-    [-2.2, 2.2].forEach(sx => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 1.3, 6), mats.wood);
-      post.position.set(72 + sx, py + 0.8, z);
-      scene.add(post);
-    });
+    cliffDecks.push({ x: 72, y: py + 0.15, z });
+    cliffPosts.push({ x: 72 - 2.2, y: py + 0.8, z }, { x: 72 + 2.2, y: py + 0.8, z });
   }
+  addInstanced(new THREE.BoxGeometry(4.8, 0.35, 10.2), mats.wood, cliffDecks, false, true);
+  addInstanced(new THREE.CylinderGeometry(0.11, 0.12, 1.3, 6), mats.wood, cliffPosts, false, false);
 
-  // --- F. RIVET-PILLAR HOLLOW (6 Colossal 8m-Scale Riveted Steel Pillars — 20% Steel Anchor!) ---
+  // --- F. RIVET-PILLAR HOLLOW (6 Colossal 8m-Scale Riveted Steel Pillars — 2 Instanced Draw Calls!) ---
   const pillarCoords = [
     [-16, 46], [0, 42], [16, 46],
     [-14, 62], [2, 66], [18, 60]
   ];
+  const pillarShafts = [];
+  const pillarRings = [];
   pillarCoords.forEach(([px, pz]) => {
-    const pg = new THREE.Group();
-    pg.position.set(px, 0, pz);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.75, 34, 14), mats.steel);
-    col.position.y = 17;
-    col.castShadow = true; col.receiveShadow = true;
-    pg.add(col);
-    // Bronze Rivet Rings at 4m, 11m, 18m (High Tide Watermark!), 26m
+    pillarShafts.push({ x: px, y: 17, z: pz });
     [4, 11, 18, 26].forEach(ry => {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.68, 0.26, 8, 16), mats.bronze);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = ry;
-      pg.add(ring);
+      pillarRings.push({ x: px, y: ry, z: pz, rx: Math.PI / 2 });
     });
-    scene.add(pg);
   });
+  addInstanced(new THREE.CylinderGeometry(2.5, 2.75, 34, 14), mats.steel, pillarShafts, true, true);
+  addInstanced(new THREE.TorusGeometry(2.68, 0.26, 8, 16), mats.bronze, pillarRings, false, false);
 
   // 3 Bronze Resonance Pipe Sockets (for Heinz's quest 《聽鐘的測潮人》)
   [
@@ -817,46 +831,42 @@ export function buildWorldArchitecture(scene, mats) {
   vaultGroup.add(oldForge, oldSalt, stele, vLight);
   scene.add(vaultGroup);
 
-  // --- H. 4 ELEVATED +20m SHELTER NICHES (North / Central / South / East-4) ---
+  // --- H. 4 ELEVATED +20m SHELTER NICHES (Instanced 80 Rungs & 8 Rails -> 2 Draw Calls!) ---
   const niches = [
     { id: 'north',   x: -44, z: -78, dir: 1 },
     { id: 'central', x: -45, z: 6,   dir: 1 },
     { id: 'south',   x: -44, z: 92,  dir: 1 },
     { id: 'east4',   x: 45,  z: -48, dir: -1 }
   ];
+  const ladderRails = [];
+  const ladderRungs = [];
+  const nicheLedges = [];
+  const nicheRoofs = [];
+  const nicheLamps = [];
   niches.forEach(n => {
-    const ng = new THREE.Group();
-    ng.position.set(n.x, 20.0, n.z);
-    const ledge = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.2, 8.6), mats.basalt);
-    ledge.castShadow = true; ledge.receiveShadow = true;
-    ng.add(ledge);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.6, 8.2), mats.wood);
-    roof.position.y = 3.8;
-    ng.add(roof);
-    // Warm beacon lantern visible from canyon floor
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), mats.warmWindow);
-    lamp.position.set(n.dir * 3.1, 2.8, 0);
-    ng.add(lamp);
+    nicheLedges.push({ x: n.x, y: 20.0, z: n.z });
+    nicheRoofs.push({ x: n.x, y: 23.8, z: n.z });
+    nicheLamps.push({ x: n.x + n.dir * 3.1, y: 22.8, z: n.z });
     // Iron Rescue Ladder running 20m straight down to canyon floor!
-    [-0.55, 0.55].forEach(lz => {
-      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 20.4, 6), mats.steel);
-      rail.position.set(n.dir * 3.7, -9.8, lz);
-      ng.add(rail);
-    });
+    ladderRails.push(
+      { x: n.x + n.dir * 3.7, y: 10.2, z: n.z - 0.55 },
+      { x: n.x + n.dir * 3.7, y: 10.2, z: n.z + 0.55 }
+    );
     for (let ry = 0; ry < 20; ry += 1.0) {
-      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.15, 6), mats.bronze);
-      rung.rotation.x = Math.PI / 2;
-      rung.position.set(n.dir * 3.7, -ry, 0);
-      ng.add(rung);
+      ladderRungs.push({ x: n.x + n.dir * 3.7, y: 20.0 - ry, z: n.z, rx: Math.PI / 2 });
     }
     // South Niche Supply Crate (Lotti's quest clue!)
     if (n.id === 'south') {
       const crate = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 1.1), mats.wood);
-      crate.position.set(-0.5, 1.1, 1.5);
-      ng.add(crate);
+      crate.position.set(n.x - 0.5, 21.1, n.z + 1.5);
+      scene.add(crate);
     }
-    scene.add(ng);
   });
+  addInstanced(new THREE.BoxGeometry(7.2, 1.2, 8.6), mats.basalt, nicheLedges, true, true);
+  addInstanced(new THREE.BoxGeometry(6.8, 0.6, 8.2), mats.wood, nicheRoofs, false, false);
+  addInstanced(new THREE.SphereGeometry(0.42, 10, 10), mats.warmWindow, nicheLamps, false, false);
+  addInstanced(new THREE.CylinderGeometry(0.08, 0.08, 20.4, 6), mats.steel, ladderRails, false, false);
+  addInstanced(new THREE.CylinderGeometry(0.05, 0.05, 1.15, 6), mats.bronze, ladderRungs, false, false);
 
   // --- I. NORTH ANCHORPOST VANGUARD BASE (+44, 22, -124) ---
   const ap = new THREE.Group();
@@ -1068,19 +1078,35 @@ export function buildNpcRig(def) {
 }
 
 /* ============================================================================
- * 4. SCULPTED ARTICULATED 3D MONSTERS (ALL 5 FLOOR 015 CANONICAL SPECIES!)
+ * 4. SCULPTED ARTICULATED 3D MONSTERS (SHARED MATERIALS + ZERO DUPLICATION!)
  * ============================================================================ */
+let _mobSharedCache = null;
+function getMobShared(mats) {
+  if (_mobSharedCache && _mobSharedCache._mats === mats) return _mobSharedCache;
+  _mobSharedCache = {
+    _mats: mats,
+    chitinMat: new THREE.MeshStandardMaterial({ normalMap: mats.basalt.normalMap, color: 0x3d4d5e, roughness: 0.36, metalness: 0.45 }),
+    eyeMat: new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xf59e0b, emissiveIntensity: 1.8 }),
+    lizardMat: new THREE.MeshStandardMaterial({ normalMap: mats.basalt.normalMap, color: 0x2f6359, roughness: 0.24, metalness: 0.20 }),
+    bellyMat: new THREE.MeshStandardMaterial({ color: 0x8db5a8, roughness: 0.42 }),
+    featherMat: new THREE.MeshStandardMaterial({ color: 0x3b4d63, roughness: 0.58 }),
+    breastMat: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.68 }),
+    lobMat: new THREE.MeshStandardMaterial({ map: mats.steel.map, normalMap: mats.steel.normalMap, color: 0x4b637e, roughness: 0.32, metalness: 0.72 }),
+    eliteMat: new THREE.MeshStandardMaterial({ map: mats.basalt.map, normalMap: mats.steel.normalMap, color: 0x6b3a34, roughness: 0.36, metalness: 0.62 }),
+    hpBgGeo: new THREE.PlaneGeometry(2.1, 0.18),
+    hpBgMat: new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }),
+    hpFillGeo: new THREE.PlaneGeometry(2.02, 0.12),
+    hpFillStdMat: new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide }),
+    hpFillEliteMat: new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide }),
+    eyeGeo: new THREE.SphereGeometry(0.095, 8, 8)
+  };
+  return _mobSharedCache;
+}
+
 export function buildMonsterRig(typeId, mats) {
   const g = new THREE.Group();
-  const shellMat = new THREE.MeshStandardMaterial({
-    map: mats.steel.map, normalMap: mats.steel.normalMap,
-    color: 0x5c6f84, roughness: 0.44, metalness: 0.52
-  });
-  const chitinMat = new THREE.MeshStandardMaterial({
-    normalMap: mats.basalt.normalMap,
-    color: 0x3d4d5e, roughness: 0.36, metalness: 0.45
-  });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xf59e0b, emissiveIntensity: 1.8 });
+  const S = getMobShared(mats);
+  const { chitinMat, eyeMat, lizardMat, bellyMat, featherMat, breastMat, lobMat, eliteMat } = S;
   const limbs = [];
 
   if (typeId === 'brine_hermit') {
@@ -1122,8 +1148,6 @@ export function buildMonsterRig(typeId, mats) {
     }
   } else if (typeId === 'reef_monitor') {
     // 礁霧蜥 (Lv.27): Sinuous wet amphibious monitor with dorsal fin spines & whip tail
-    const lizardMat = new THREE.MeshStandardMaterial({ normalMap: mats.basalt.normalMap, color: 0x2f6359, roughness: 0.24, metalness: 0.20 });
-    const bellyMat = new THREE.MeshStandardMaterial({ color: 0x8db5a8, roughness: 0.42 });
     const torso = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), lizardMat);
     torso.scale.set(0.75, 0.68, 1.85);
     torso.position.set(0, 0.50, 0); torso.castShadow = true;
@@ -1146,8 +1170,6 @@ export function buildMonsterRig(typeId, mats) {
     });
   } else if (typeId === 'cable_osprey') {
     // 斷崖索翼鶚 (Lv.28): Swept-wing coastal falcon-osprey with bronze talons & crest
-    const featherMat = new THREE.MeshStandardMaterial({ color: 0x3b4d63, roughness: 0.58 });
-    const breastMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.68 });
     const torso = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), featherMat);
     torso.scale.set(0.8, 0.72, 1.65); torso.position.y = 2.6;
     const chest = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), breastMat);
@@ -1169,11 +1191,6 @@ export function buildMonsterRig(typeId, mats) {
     });
   } else if (typeId === 'hollow_lobster') {
     // 潮穴巨螯蝦 (Lv.29): Segmented curved metallic-ore carapace, swept antennae, beveled claws & 6 legs!
-    const lobMat = new THREE.MeshStandardMaterial({
-      map: mats.steel.map, normalMap: mats.steel.normalMap,
-      color: 0x4b637e, roughness: 0.32, metalness: 0.72
-    });
-    // 4 overlapping arched carapace segments
     for (let seg = 0; seg < 4; seg++) {
       const r = 0.68 - seg * 0.09;
       const plate = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), lobMat);
@@ -1182,7 +1199,6 @@ export function buildMonsterRig(typeId, mats) {
       plate.castShadow = true;
       g.add(plate);
     }
-    // Glowing steel-ore tail fan
     [-0.36, 0, 0.36].forEach(tx => {
       const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.14, 0.10, 8), mats.oreGlow);
       fan.scale.set(1.0, 1.0, 1.8);
@@ -1190,14 +1206,12 @@ export function buildMonsterRig(typeId, mats) {
       fan.rotation.y = tx * -0.5;
       g.add(fan);
     });
-    // Swept sensory antennae
     [-0.25, 0.25].forEach(ax => {
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.012, 2.2, 6), mats.bronze);
       ant.position.set(ax * 2.2, 1.12, 1.55);
       ant.rotation.set(Math.PI * 0.38, 0, ax < 0 ? 0.45 : -0.45);
       g.add(ant);
     });
-    // Sculpted beveled snapping claws
     [-0.95, 0.95].forEach(cx => {
       const cg = new THREE.Group();
       cg.position.set(cx, 0.72, 0.95);
@@ -1211,7 +1225,6 @@ export function buildMonsterRig(typeId, mats) {
       g.add(cg);
       limbs.push(cg);
     });
-    // 6 jointed walking legs
     for (let i = 0; i < 6; i++) {
       const s = i < 3 ? -1 : 1;
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.04, 1.05, 6), chitinMat);
@@ -1222,10 +1235,6 @@ export function buildMonsterRig(typeId, mats) {
     }
   } else {
     // 海閘重裝蟹衛 (Lv.30 菁英): Hulking riveted bronze-domed war-crab with sculpted fortress shield claws & 8 legs!
-    const eliteMat = new THREE.MeshStandardMaterial({
-      map: mats.basalt.map, normalMap: mats.steel.normalMap,
-      color: 0x6b3a34, roughness: 0.36, metalness: 0.62
-    });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1.55, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), eliteMat);
     dome.scale.set(1.18, 0.82, 1.05);
     dome.position.set(0, 0.85, 0); dome.castShadow = true;
@@ -1234,7 +1243,6 @@ export function buildMonsterRig(typeId, mats) {
     const crown = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.14, 8, 14), mats.bronze);
     crown.rotation.x = Math.PI / 2; crown.position.y = 1.92;
     g.add(dome, collarRing, crown);
-    // Twin curved bronze-riveted shield pincers
     [-1.32, 1.32].forEach(cx => {
       const sg = new THREE.Group();
       sg.position.set(cx, 1.05, 1.15);
@@ -1246,7 +1254,6 @@ export function buildMonsterRig(typeId, mats) {
       g.add(sg);
       limbs.push(sg);
     });
-    // 8 armored crab legs
     for (let i = 0; i < 8; i++) {
       const s = i < 4 ? -1 : 1;
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.06, 1.45, 7), mats.steel);
@@ -1257,22 +1264,16 @@ export function buildMonsterRig(typeId, mats) {
     }
   }
 
-  // Glowing eyes for crisp silhouette readability
+  // Glowing eyes for crisp silhouette readability (shared geometry + material)
   [-0.24, 0.24].forEach(ex => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), eyeMat);
+    const eye = new THREE.Mesh(S.eyeGeo, eyeMat);
     eye.position.set(ex, typeId === 'cable_osprey' ? 2.75 : (typeId === 'sluice_guard' ? 1.25 : 0.86), typeId === 'sluice_guard' ? 1.42 : 1.08);
     g.add(eye);
   });
 
-  // Floating SAO Monster HP Bar Sprite Container
-  const hpBarBg = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.1, 0.18),
-    new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
-  );
-  const hpBarFill = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.02, 0.12),
-    new THREE.MeshBasicMaterial({ color: typeId === 'sluice_guard' ? 0xf59e0b : 0xf43f5e, side: THREE.DoubleSide })
-  );
+  // Floating SAO Monster HP Bar (shared geometries + materials)
+  const hpBarBg = new THREE.Mesh(S.hpBgGeo, S.hpBgMat);
+  const hpBarFill = new THREE.Mesh(S.hpFillGeo, typeId === 'sluice_guard' ? S.hpFillEliteMat : S.hpFillStdMat);
   hpBarFill.position.z = 0.01;
   const hpWrap = new THREE.Group();
   hpWrap.add(hpBarBg, hpBarFill);

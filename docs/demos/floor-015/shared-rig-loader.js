@@ -27,7 +27,7 @@ export function getSharedGltfLoader() {
 
 export async function getSharedModelSet() {
   if (!_manifestPromise) {
-    _manifestPromise = fetch(`${SHARED_MODELS_BASE}manifest.json?v=${ASSET_VER}`, { cache: 'no-store' })
+    _manifestPromise = fetch(`${SHARED_MODELS_BASE}manifest.json?v=${ASSET_VER}`)
       .then((r) => (r.ok ? r.json() : { enabled: [] }))
       .then((d) => new Set(Array.isArray(d.enabled) ? d.enabled : []))
       .catch(() => new Set());
