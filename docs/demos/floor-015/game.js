@@ -1,0 +1,3044 @@
+/**
+ * SAO 100 Floors — Floor 015 Playable 3D Boss Vertical Slice Engine
+ * Encounter: Crassus the Tide-Breaker (斷潮重螯・克萊斯)
+ * Arena: Sunken Sluice Chamber (沉潮海蝕石閘廳 · Ø 48m × H 24m)
+ *
+ * Canon Mechanics (100% Magic-Free Physical Combat):
+ * - Zero binary duplication: reuses ../floor-001/models/*.glb & ../floor-001/textures/pbr/*
+ * - 5 HP Bars (5,000 HP) + Breakable Crystal Salt Chest Armor (Blunt/Skill shred)
+ * - 3 Dynamic Water-Level Phases:
+ *     Phase 1 (100%-60%, Water 0.2m): Low-tide salt crust -> wet salt mud craters; lure charge into salt pillar for 2.5s stun
+ *     Phase 2 (60%-25%, Water 0.9m, 6s flood): Knee-deep seawater drag (-6% Brine-Mist Coat vs -25% Heavy Plate); Wave Wall & Chain Spin
+ *     Phase 3 (25%-0%, Water 4.2m, 8s climb): Retreat to +5.5m suspended cable platforms & bridges;
+ *       Beta-vs-Release Twist "Pillar-Smash (斷柱撞擊)" collapses intact salt pillars & traps Crassus's claw for 3.2s (x1.95 Break!)
+ * - Victory: Polygon Shatter, water drains 4.2m -> 0.0m, Floor 16 Azure Teleport Gate rises,
+ *   saves progress matching systems/save-schema.json, awards LA Bonus "碎潮曲刃 (Tide-Cleaver Falchion)".
+ */
+
+import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Floor015AudioEngine } from './audio-engine.js';
+import { loadSharedGlb } from './shared-rig-loader.js';
+
+const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
+
+export const WEAPONS = {
+  hammer: {
+    id: 'hammer',
+    name: '風蝕精鋼戰錘',
+    en: 'Weathered Steel Warhammer',
+    dmgType: 'blunt',
+    lightDmg: 145,
+    skillDmg: 430,
+    saltArmorMult: 1.45,
+    exposedMult: 1.15,
+    skillName: 'METEOR BREAK · 隕石碎殼擊',
+    trailHex: 0xf7c976,
+    trailCss: '#f8d288',
+    recovery: 0.52,
+    range: 4.1,
+    bladeLen: 1.32,
+    bladeCol: 0x9aa4b2
+  },
+  sword: {
+    id: 'sword',
+    name: '防鏽單手直劍',
+    en: 'Brine-Tempered Straight Sword',
+    dmgType: 'slash',
+    lightDmg: 130,
+    skillDmg: 395,
+    saltArmorMult: 0.72,
+    exposedMult: 1.25,
+    skillName: 'VERTICAL SQUARE · 垂直四方斬',
+    trailHex: 0x6ce8ff,
+    trailCss: '#7ceeff',
+    recovery: 0.44,
+    range: 4.0,
+    bladeLen: 1.20,
+    bladeCol: 0xdbe4ef
+  },
+  rapier: {
+    id: 'rapier',
+    name: '潮霧細劍',
+    en: 'Tide-Mist Rapier',
+    dmgType: 'pierce',
+    lightDmg: 118,
+    skillDmg: 415,
+    saltArmorMult: 0.85,
+    exposedMult: 1.38,
+    skillName: 'LINEAR FLURRY · 線性連刺',
+    trailHex: 0xffb8cc,
+    trailCss: '#ffc2d4',
+    recovery: 0.34,
+    range: 4.25,
+    bladeLen: 1.28,
+    bladeCol: 0xedf2f7
+  }
+};
+
+export const ARMORS = {
+  coat: {
+    id: 'coat',
+    name: '礁霧韌革防潮大衣',
+    en: 'Brine-Mist Leather Coat',
+    hpMax: 1200,
+    p2SpeedMult: 0.94
+  },
+  plate: {
+    id: 'plate',
+    name: '重鋼板甲',
+    en: 'Heavy Steel Plate',
+    hpMax: 1480,
+    p2SpeedMult: 0.75
+  }
+};
+
+/* =========================================================
+ * PROCEDURAL PBR TEXTURES & SHARED CC0 WEBPS
+ * ========================================================= */
+function buildNormalFromHeight(heightData, size, strength = 2.6) {
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+  const getH = (x, y) => heightData[((y + size) % size) * size + ((x + size) % size)];
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const tl = getH(x - 1, y - 1), t = getH(x, y - 1), tr = getH(x + 1, y - 1);
+      const l = getH(x - 1, y), r = getH(x + 1, y);
+      const bl = getH(x - 1, y + 1), b = getH(x, y + 1), br = getH(x + 1, y + 1);
+      const dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
+      const dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
+      let nx = -dx * strength, ny = -dy * strength, nz = 1.0;
+      const len = Math.hypot(nx, ny, nz);
+      nx /= len; ny /= len; nz /= len;
+      const idx = (y * size + x) * 4;
+      d[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+      d[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      d[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      d[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function makeSaltCrustFloorPBR() {
+  const size = 512;
+  const diffC = document.createElement('canvas');
+  diffC.width = size; diffC.height = size;
+  const dCtx = diffC.getContext('2d');
+
+  const roughC = document.createElement('canvas');
+  roughC.width = size; roughC.height = size;
+  const rCtx = roughC.getContext('2d');
+
+  // Wet basalt & dark brine-mud foundation (#202630)
+  dCtx.fillStyle = '#242b34';
+  dCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#5a5a5a';
+  rCtx.fillRect(0, 0, size, size);
+
+  // Basalt stone slabs beneath salt crust
+  const step = 64;
+  for (let r = 0; r < size / step; r++) {
+    const off = (r % 2) * (step / 2);
+    for (let c = -1; c <= size / step; c++) {
+      const bx = c * step + off;
+      const by = r * step;
+      const v = 38 + ((r * 31 + c * 59) % 18);
+      dCtx.fillStyle = `rgb(${v}, ${v + 5}, ${v + 12})`;
+      dCtx.fillRect(bx + 2, by + 2, step - 4, step - 4);
+    }
+  }
+
+  // Crystalline salt-crust patches (#DDD8CE) over the basalt floor
+  for (let i = 0; i < 48; i++) {
+    const cx = ((i * 97) % size);
+    const cy = ((i * 151 + 43) % size);
+    const rad = 28 + (i % 5) * 14;
+    const g = dCtx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    g.addColorStop(0, 'rgba(221, 216, 206, 0.72)');
+    g.addColorStop(0.55, 'rgba(206, 204, 196, 0.42)');
+    g.addColorStop(1, 'rgba(180, 185, 190, 0)');
+    dCtx.fillStyle = g;
+    dCtx.beginPath();
+    dCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+    dCtx.fill();
+
+    const rg = rCtx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    rg.addColorStop(0, 'rgba(215, 215, 215, 0.85)');
+    rg.addColorStop(1, 'rgba(70, 70, 70, 0)');
+    rCtx.fillStyle = rg;
+    rCtx.beginPath();
+    rCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+    rCtx.fill();
+  }
+
+  // Sparkling salt grain speckles
+  for (let k = 0; k < 650; k++) {
+    const px = (k * 73) % size;
+    const py = (k * 139 + 19) % size;
+    dCtx.fillStyle = k % 3 === 0 ? 'rgba(244, 240, 232, 0.48)' : 'rgba(14, 19, 26, 0.25)';
+    dCtx.fillRect(px, py, 2, 2);
+  }
+
+  const dImg = dCtx.getImageData(0, 0, size, size).data;
+  const height = new Float32Array(size * size);
+  for (let i = 0; i < size * size; i++) height[i] = dImg[i * 4] / 255;
+
+  const map = new THREE.CanvasTexture(diffC);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(8, 8);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+
+  const roughnessMap = new THREE.CanvasTexture(roughC);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(8, 8);
+
+  const normalMap = buildNormalFromHeight(height, size, 3.2);
+  normalMap.repeat.set(8, 8);
+
+  return { map, normalMap, roughnessMap };
+}
+
+function makeSaltCrystalPBR() {
+  const size = 256;
+  const diffC = document.createElement('canvas');
+  diffC.width = size; diffC.height = size;
+  const ctx = diffC.getContext('2d');
+  // Stratified sea-salt mineral layers (#bfb9ac base with dark brine strata)
+  ctx.fillStyle = '#b9b4a8';
+  ctx.fillRect(0, 0, size, size);
+  for (let y = 0; y < size; y += 8) {
+    const band = (Math.sin(y * 0.14) * 18) | 0;
+    ctx.fillStyle = `rgb(${178 + band}, ${174 + band}, ${164 + band})`;
+    ctx.fillRect(0, y, size, 8);
+  }
+  // High-tide dark wet brine band near bottom half (visual 4.2m waterline clue!)
+  const tideGrad = ctx.createLinearGradient(0, size * 0.45, 0, size);
+  tideGrad.addColorStop(0, 'rgba(28, 44, 58, 0.0)');
+  tideGrad.addColorStop(0.55, 'rgba(26, 42, 54, 0.45)');
+  tideGrad.addColorStop(1, 'rgba(18, 28, 38, 0.72)');
+  ctx.fillStyle = tideGrad;
+  ctx.fillRect(0, size * 0.45, size, size * 0.55);
+
+  // Sharp crystalline fracture lines & mineral flecks
+  ctx.strokeStyle = 'rgba(42, 52, 62, 0.34)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 24; i++) {
+    const x0 = (i * 43) % size;
+    const y0 = (i * 67) % size;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + ((i % 2 === 0 ? 1 : -1) * 28), y0 + 36);
+    ctx.stroke();
+  }
+  for (let k = 0; k < 420; k++) {
+    ctx.fillStyle = k % 3 === 0 ? 'rgba(235,232,224,0.38)' : 'rgba(34,42,52,0.22)';
+    ctx.fillRect((k * 59) % size, (k * 97) % size, 3, 2);
+  }
+
+  const dImg = ctx.getImageData(0, 0, size, size).data;
+  const h = new Float32Array(size * size);
+  for (let i = 0; i < size * size; i++) h[i] = dImg[i * 4] / 255;
+
+  const map = new THREE.CanvasTexture(diffC);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const normalMap = buildNormalFromHeight(h, size, 3.8);
+  return { map, normalMap };
+}
+
+function makeTidalCompassTexture() {
+  const size = 1024;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  const cx = size / 2, cy = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  // Bronze & salt-white tidal depth rings (16m tide line highlighted!)
+  ctx.strokeStyle = 'rgba(212, 180, 124, 0.72)';
+  [468, 452, 340, 326, 200, 96].forEach((r, idx) => {
+    ctx.lineWidth = idx === 2 ? 5 : (idx % 2 === 0 ? 3 : 1.5);
+    ctx.strokeStyle = idx === 2 ? 'rgba(232, 242, 248, 0.78)' : 'rgba(184, 154, 102, 0.62)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // Tidal gauge spokes
+  ctx.strokeStyle = 'rgba(184, 154, 102, 0.48)';
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    ctx.lineWidth = i % 4 === 0 ? 3 : 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 195, cy + Math.sin(a) * 195);
+    ctx.lineTo(cx + Math.cos(a) * 452, cy + Math.sin(a) * 452);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeGlowSpriteTex(inner, mid) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, inner);
+  g.addColorStop(0.38, mid);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+function createFjordChamberEnvMap(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const envScene = new THREE.Scene();
+
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(26, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0x16293d, side: THREE.BackSide })
+  );
+  envScene.add(dome);
+
+  // Crisp 5500K coastal fjord daylight oculus overhead
+  const skyOculus = new THREE.Mesh(
+    new THREE.CircleGeometry(9.5, 24),
+    new THREE.MeshBasicMaterial({ color: 0xbce6ff, side: THREE.DoubleSide })
+  );
+  skyOculus.position.set(0, 15, 0);
+  skyOculus.rotation.x = Math.PI / 2;
+  envScene.add(skyOculus);
+
+  // Warm amber bronze-lantern reflection panels around perimeter walls
+  const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffa857 });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.0, 0.2), lanternMat);
+    panel.position.set(Math.cos(a) * 15, 3.8, Math.sin(a) * 15);
+    panel.lookAt(0, 3.8, 0);
+    envScene.add(panel);
+  }
+
+  // Deep teal seawater bounce below
+  const seaBounce = new THREE.Mesh(
+    new THREE.CircleGeometry(14, 24),
+    new THREE.MeshBasicMaterial({ color: 0x0f4c6e, side: THREE.DoubleSide })
+  );
+  seaBounce.position.set(0, -10, 0);
+  seaBounce.rotation.x = -Math.PI / 2;
+  envScene.add(seaBounce);
+
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt.texture;
+}
+
+function loadSharedPbrSet(loader, prefix, repeatX = 1, repeatY = 1) {
+  const wrap = (tex, isColor = false) => {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = 8;
+    if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+  return {
+    map: wrap(loader.load(`${PBR_BASE}${prefix}_diff.webp`), true),
+    normalMap: wrap(loader.load(`${PBR_BASE}${prefix}_nor.webp`), false),
+    roughnessMap: wrap(loader.load(`${PBR_BASE}${prefix}_rough.webp`), false)
+  };
+}
+
+/* =========================================================
+ * SCULPTED FALLBACK HERO & WEATHERED STEEL WARHAMMER
+ * ========================================================= */
+function buildWarhammerMesh() {
+  const g = new THREE.Group();
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x8692a2, roughness: 0.30, metalness: 0.86 });
+  const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xb68d52, roughness: 0.32, metalness: 0.82 });
+  const gripMat = new THREE.MeshStandardMaterial({ color: 0x2a241e, roughness: 0.72, metalness: 0.12 });
+
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 1.18, 10), gripMat);
+  shaft.position.y = 0.56;
+  shaft.castShadow = true;
+  g.add(shaft);
+
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.12, 10), bronzeMat);
+  collar.position.y = 1.02;
+  g.add(collar);
+
+  // Heavy double-bevel coastal steel hammer head
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.42), steelMat);
+  head.position.y = 1.14;
+  head.castShadow = true;
+  g.add(head);
+
+  [-0.22, 0.22].forEach((zOff) => {
+    const face = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 0.06, 8), bronzeMat);
+    face.rotation.x = Math.PI / 2;
+    face.position.set(0, 1.14, zOff);
+    g.add(face);
+  });
+
+  const spike = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 6), steelMat);
+  spike.position.y = 1.32;
+  g.add(spike);
+
+  return { group: g, bladeMat: steelMat };
+}
+
+function buildFallbackHeroRig(coatHex, trimHex, weaponSpec, isAlly = false) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+
+  const coatMat = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.48, metalness: 0.26 });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: isAlly ? 0xefe9dd : 0x202630, roughness: 0.44, metalness: 0.32 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.24, metalness: 0.86 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xeed5c2, roughness: 0.58, metalness: 0.04 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: isAlly ? 0xb87446 : 0x151822, roughness: 0.62, metalness: 0.12 });
+
+  [-0.12, 0.12].forEach((x) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.062, 0.78, 10), leatherMat);
+    leg.position.set(x, 0.41, 0);
+    leg.castShadow = true;
+    body.add(leg);
+  });
+
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.64, 14), coatMat);
+  torso.position.y = 1.12;
+  torso.scale.set(1.08, 1, 0.78);
+  torso.castShadow = true;
+  body.add(torso);
+
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.44, 0.70, 14, 1, true, -Math.PI * 0.82, Math.PI * 1.64), coatMat);
+  skirt.material.side = THREE.DoubleSide;
+  skirt.position.y = 0.48;
+  skirt.rotation.y = Math.PI;
+  body.add(skirt);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 14), skinMat);
+  head.position.y = 1.63;
+  body.add(head);
+
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.162, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+  hair.position.set(0, 1.65, -0.02);
+  body.add(hair);
+
+  const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.05, 4, 6), coatMat);
+  cape.material.side = THREE.DoubleSide;
+  cape.position.set(0, 0.96, -0.22);
+  cape.rotation.x = 0.18;
+  body.add(cape);
+
+  const armPivot = new THREE.Group();
+  armPivot.position.set(0.32, 1.32, 0.06);
+  body.add(armPivot);
+
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.46, 8), leatherMat);
+  arm.position.set(0, -0.22, 0.12);
+  arm.rotation.x = 0.65;
+  armPivot.add(arm);
+
+  const weaponPivot = new THREE.Group();
+  weaponPivot.position.set(0, -0.34, 0.34);
+  weaponPivot.rotation.x = Math.PI * 0.36;
+  armPivot.add(weaponPivot);
+
+  const bladeMat = new THREE.MeshStandardMaterial({
+    color: weaponSpec.bladeCol,
+    roughness: 0.16,
+    metalness: 0.92,
+    emissive: 0x000000,
+    emissiveIntensity: 0
+  });
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, weaponSpec.bladeLen, 0.02), bladeMat);
+  blade.position.y = weaponSpec.bladeLen * 0.5 + 0.1;
+  blade.castShadow = true;
+  weaponPivot.add(blade);
+
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.06), trimMat);
+  guard.position.y = 0.08;
+  weaponPivot.add(guard);
+
+  const bladeTip = new THREE.Object3D();
+  bladeTip.position.set(0, weaponSpec.bladeLen + 0.12, 0);
+  weaponPivot.add(bladeTip);
+  const bladeBase = new THREE.Object3D();
+  bladeBase.position.set(0, 0.12, 0);
+  weaponPivot.add(bladeBase);
+
+  return { root, body, cape, armPivot, weaponPivot, blade, bladeMat, bladeTip, bladeBase };
+}
+
+/* =========================================================
+ * HIGH-DETAIL ARTICULATED BOSS RIG: CRASSUS THE TIDE-BREAKER
+ * (8.6m x 5.4m Crustacean Titan, Breakable Salt Chest Plates,
+ *  Asymmetric Crusher Hammer Claw & Saw-Tooth Claw, Bronze Chain)
+ * ========================================================= */
+function buildCrassusBossRig(ironPbr, saltPbr) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+
+  const carapaceMat = new THREE.MeshStandardMaterial({
+    color: 0x26303c,
+    map: ironPbr.map,
+    normalMap: ironPbr.normalMap,
+    normalScale: new THREE.Vector2(1.5, 1.5),
+    roughnessMap: ironPbr.roughnessMap,
+    roughness: 0.56,
+    metalness: 0.48
+  });
+  const bronzeTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x705838,
+    map: ironPbr.map,
+    normalMap: ironPbr.normalMap,
+    roughnessMap: ironPbr.roughnessMap,
+    roughness: 0.40,
+    metalness: 0.80
+  });
+  const darkJointMat = new THREE.MeshStandardMaterial({
+    color: 0x161b22,
+    roughness: 0.64,
+    metalness: 0.36
+  });
+  const bellyWeakMat = new THREE.MeshStandardMaterial({
+    color: 0x6e1a26,
+    roughness: 0.48,
+    metalness: 0.14,
+    emissive: 0x6b121e,
+    emissiveIntensity: 0.18
+  });
+  const saltMat = new THREE.MeshStandardMaterial({
+    color: 0xc8c3b8,
+    map: saltPbr.map,
+    normalMap: saltPbr.normalMap,
+    normalScale: new THREE.Vector2(1.6, 1.6),
+    roughness: 0.68,
+    metalness: 0.06
+  });
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color: 0xffa63d,
+    emissive: 0xff5a1f,
+    emissiveIntensity: 2.2,
+    roughness: 0.18
+  });
+  const sawToothMat = new THREE.MeshStandardMaterial({
+    color: 0xb8c6d6,
+    roughness: 0.24,
+    metalness: 0.90
+  });
+
+  // Main domed sea-rock crustacean carapace (width ~4.8m, length ~6.4m)
+  const mainShell = new THREE.Mesh(new THREE.DodecahedronGeometry(2.55, 2), carapaceMat);
+  mainShell.scale.set(1.08, 0.64, 1.28);
+  mainShell.position.set(0, 2.35, -0.3);
+  mainShell.castShadow = true;
+  mainShell.receiveShadow = true;
+  body.add(mainShell);
+
+  // Layered dorsal ridge armor plates with oxidized bronze borders
+  for (let i = 0; i < 4; i++) {
+    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(1.75 - i * 0.24, 2.05 - i * 0.26, 0.38, 7), carapaceMat);
+    ridge.scale.set(1.15, 1, 0.72);
+    ridge.position.set(0, 3.35 - i * 0.24, -0.95 - i * 0.72);
+    ridge.rotation.x = -0.22 - i * 0.06;
+    ridge.castShadow = true;
+    body.add(ridge);
+
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(1.72 - i * 0.23, 0.055, 6, 12, Math.PI), bronzeTrimMat);
+    trim.position.set(0, 3.42 - i * 0.24, -0.82 - i * 0.72);
+    trim.rotation.x = Math.PI * 0.55;
+    body.add(trim);
+  }
+
+  // Vulnerable crimson abdominal / dorsal seam core (tucked beneath chest plates until salt armor shatters!)
+  const weakBelly = new THREE.Mesh(new THREE.SphereGeometry(1.25, 16, 12), bellyWeakMat);
+  weakBelly.scale.set(1.02, 0.54, 0.96);
+  weakBelly.position.set(0, 1.78, 1.15);
+  body.add(weakBelly);
+
+  const dorsalSeam = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.24, 2.0), bellyWeakMat);
+  dorsalSeam.position.set(0, 3.48, -0.15);
+  body.add(dorsalSeam);
+
+  // Sculpted armored brow, mandibles & twin glowing eyestalks
+  const brow = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.55, 0.72, 6), carapaceMat);
+  brow.scale.set(1.25, 1, 0.78);
+  brow.position.set(0, 2.52, 2.05);
+  brow.rotation.x = 0.24;
+  brow.castShadow = true;
+  body.add(brow);
+
+  const eyeStalks = [];
+  [-0.78, 0.78].forEach((x) => {
+    const stalk = new THREE.Group();
+    stalk.position.set(x, 2.84, 2.38);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.62, 8), darkJointMat);
+    stem.position.y = 0.28;
+    stem.rotation.z = x > 0 ? -0.25 : 0.25;
+    stalk.add(stem);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), eyeMat);
+    orb.position.set(x > 0 ? 0.08 : -0.08, 0.60, 0.06);
+    stalk.add(orb);
+    body.add(stalk);
+    eyeStalks.push(stalk);
+  });
+
+  // Mandibles
+  [-0.45, 0.45].forEach((x) => {
+    const mand = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.92, 6), bronzeTrimMat);
+    mand.position.set(x, 1.88, 2.48);
+    mand.rotation.set(Math.PI * 0.68, 0, x > 0 ? 0.32 : -0.32);
+    body.add(mand);
+  });
+
+  // Breakable Rough Crystal Salt Chest & Shoulder Armor Plates (9 faceted clusters)
+  const saltPlates = [];
+  const plateSpecs = [
+    { pos: [0, 1.98, 2.28], scale: [1.32, 0.88, 0.56], rot: [0.22, 0, 0] },
+    { pos: [-1.12, 2.12, 1.96], scale: [0.85, 0.74, 0.52], rot: [0.15, -0.45, 0.2] },
+    { pos: [1.12, 2.12, 1.96], scale: [0.85, 0.74, 0.52], rot: [0.15, 0.45, -0.2] },
+    { pos: [0, 3.55, 0.82], scale: [1.15, 0.58, 0.88], rot: [-0.15, 0, 0] },
+    { pos: [-1.52, 3.08, 0.55], scale: [0.92, 0.68, 0.82], rot: [0.1, -0.35, 0.4] },
+    { pos: [1.52, 3.08, 0.55], scale: [0.92, 0.68, 0.82], rot: [0.1, 0.35, -0.4] },
+    { pos: [-0.72, 1.56, 2.18], scale: [0.68, 0.52, 0.45], rot: [0.35, -0.25, 0] },
+    { pos: [0.72, 1.56, 2.18], scale: [0.68, 0.52, 0.45], rot: [0.35, 0.25, 0] },
+    { pos: [0, 3.76, -0.35], scale: [1.28, 0.54, 0.96], rot: [-0.25, 0, 0] }
+  ];
+  for (const sp of plateSpecs) {
+    const cluster = new THREE.Mesh(new THREE.DodecahedronGeometry(0.72, 0), saltMat);
+    cluster.position.set(...sp.pos);
+    cluster.scale.set(...sp.scale);
+    cluster.rotation.set(...sp.rot);
+    cluster.castShadow = true;
+    body.add(cluster);
+    saltPlates.push(cluster);
+  }
+
+  // ASYMMETRIC RIGHT CLAW: Sculpted Organic Crusher Hammer Claw (破閘重錘螯, on -X)
+  const rightClaw = new THREE.Group();
+  rightClaw.position.set(-2.25, 2.25, 1.35);
+  body.add(rightClaw);
+
+  const rUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.56, 1.85, 9), carapaceMat);
+  rUpper.position.set(-0.62, 0.12, 0.85);
+  rUpper.rotation.set(Math.PI * 0.36, 0, 0.46);
+  rUpper.castShadow = true;
+  rightClaw.add(rUpper);
+
+  const rHammerGroup = new THREE.Group();
+  rHammerGroup.position.set(-1.12, 0.08, 1.98);
+  rightClaw.add(rHammerGroup);
+
+  // Heavy curved carapace hammer-pincer dome
+  const rPincerMain = new THREE.Mesh(new THREE.DodecahedronGeometry(1.18, 1), carapaceMat);
+  rPincerMain.scale.set(0.92, 0.98, 1.68);
+  rPincerMain.position.set(0, 0.15, 1.05);
+  rPincerMain.castShadow = true;
+  rHammerGroup.add(rPincerMain);
+
+  // Sculpted oxidized-bronze & steel-ore blunt impact crown (organic bevel, not a box!)
+  const rImpactCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.96, 0.95, 7), bronzeTrimMat);
+  rImpactCrown.rotation.x = Math.PI * 0.5;
+  rImpactCrown.position.set(0, 0.06, 2.38);
+  rImpactCrown.castShadow = true;
+  rHammerGroup.add(rImpactCrown);
+
+  // Iron mineral ore knuckles studded around hammer rim
+  for (let k = 0; k < 5; k++) {
+    const ka = -0.9 + k * 0.45;
+    const stud = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), sawToothMat);
+    stud.position.set(Math.sin(ka) * 0.72, Math.cos(ka) * 0.62, 2.75);
+    rHammerGroup.add(stud);
+  }
+
+  const rSaltCap = new THREE.Mesh(new THREE.DodecahedronGeometry(0.84, 0), saltMat);
+  rSaltCap.scale.set(1.05, 0.56, 1.28);
+  rSaltCap.position.set(-0.22, 0.92, 1.15);
+  rHammerGroup.add(rSaltCap);
+
+  const rLowerJaw = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.85, 6), darkJointMat);
+  rLowerJaw.rotation.x = Math.PI * 0.54;
+  rLowerJaw.position.set(0.32, -0.58, 1.72);
+  rHammerGroup.add(rLowerJaw);
+
+  // ASYMMETRIC LEFT CLAW: Elongated Saw-Tooth Cable-Cutter Claw (斷索鋸齒螯, on +X)
+  const leftClaw = new THREE.Group();
+  leftClaw.position.set(2.15, 2.28, 1.25);
+  body.add(leftClaw);
+
+  const lUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 2.05, 9), carapaceMat);
+  lUpper.position.set(0.68, 0.12, 0.92);
+  lUpper.rotation.set(Math.PI * 0.38, 0, -0.42);
+  lUpper.castShadow = true;
+  leftClaw.add(lUpper);
+
+  const lSawGroup = new THREE.Group();
+  lSawGroup.position.set(1.18, 0.08, 2.08);
+  leftClaw.add(lSawGroup);
+
+  const lOuterBlade = new THREE.Mesh(new THREE.ConeGeometry(0.54, 3.35, 6), carapaceMat);
+  lOuterBlade.scale.set(0.55, 1.0, 1.0);
+  lOuterBlade.rotation.x = Math.PI * 0.50;
+  lOuterBlade.rotation.z = 0.12;
+  lOuterBlade.position.set(0.18, 0.16, 1.55);
+  lOuterBlade.castShadow = true;
+  lSawGroup.add(lOuterBlade);
+
+  const lInnerBlade = new THREE.Mesh(new THREE.ConeGeometry(0.34, 2.55, 6), darkJointMat);
+  lInnerBlade.rotation.x = Math.PI * 0.54;
+  lInnerBlade.rotation.z = -0.18;
+  lInnerBlade.position.set(-0.34, -0.12, 1.28);
+  lSawGroup.add(lInnerBlade);
+
+  for (let t = 0; t < 6; t++) {
+    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 4), sawToothMat);
+    tooth.position.set(-0.08, 0.06, 0.45 + t * 0.42);
+    tooth.rotation.z = Math.PI * 0.5;
+    lSawGroup.add(tooth);
+  }
+
+  // DRAGGING BROKEN BRONZE SLUICE CHAIN anchored to right dorsal carapace
+  const chainGroup = new THREE.Group();
+  chainGroup.position.set(-1.35, 2.85, -1.55);
+  body.add(chainGroup);
+  const chainLinks = [];
+  for (let i = 0; i < 11; i++) {
+    const link = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.085, 7, 12), bronzeTrimMat);
+    link.position.set(-i * 0.15, -i * 0.24, -i * 0.44);
+    link.rotation.set(i % 2 === 0 ? 0.35 : Math.PI * 0.5, 0.2, 0.15);
+    link.castShadow = true;
+    chainGroup.add(link);
+    chainLinks.push(link);
+  }
+
+  // 8 ARTICULATED KING-CRAB LEGS (high angled knee joints + armored tips)
+  const legs = [];
+  for (let side of [-1, 1]) {
+    for (let idx = 0; idx < 4; idx++) {
+      const hip = new THREE.Group();
+      const zOff = 0.95 - idx * 1.05;
+      hip.position.set(side * 2.0, 1.75, zOff);
+
+      const femur = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 2.05, 7), carapaceMat);
+      femur.position.set(side * 0.85, 0.42, 0);
+      femur.rotation.z = -side * 1.02;
+      femur.castShadow = true;
+      hip.add(femur);
+
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 7), bronzeTrimMat);
+      knee.position.set(side * 1.72, 0.84, 0);
+      hip.add(knee);
+
+      const tibia = new THREE.Mesh(new THREE.ConeGeometry(0.25, 2.65, 7), darkJointMat);
+      tibia.position.set(side * 2.02, -0.45, 0);
+      tibia.rotation.z = side * 0.22;
+      tibia.rotation.x = Math.PI;
+      tibia.castShadow = true;
+      hip.add(tibia);
+
+      body.add(hip);
+      legs.push({ hip, side, idx, baseZ: zOff });
+    }
+  }
+
+  return {
+    root,
+    body,
+    rightClaw,
+    leftClaw,
+    chainGroup,
+    chainLinks,
+    legs,
+    eyeStalks,
+    eyeMat,
+    bellyWeakMat,
+    saltPlates,
+    rSaltCap
+  };
+}
+
+/* =========================================================
+ * MAIN FLOOR 015 3D BOSS ENGINE
+ * ========================================================= */
+export class Floor015BossGame {
+  constructor({ canvas, hud }) {
+    this.canvas = canvas;
+    this.hud = hud;
+    this.audio = new Floor015AudioEngine();
+
+    this.state = 'menu'; // menu | playing | victory | defeat
+    this.weaponKey = 'hammer';
+    this.armorKey = 'coat';
+    this.ironman = false;
+    this.lockOn = true;
+
+    this.arenaRadius = 23.6;
+    this.platformElevation = 5.5;
+    this.clock = new THREE.Clock();
+    this.elapsedFight = 0;
+    this.hitstopTimer = 0;
+    this.shakeAmp = 0;
+
+    // Water & flood state
+    this.waterLevel = 0.2;
+    this.targetWaterLevel = 0.2;
+    this.floodTimer = 0;
+    this.climbCountdown = 0;
+
+    // Telemetry stats
+    this.parryCount = 0;
+    this.switchCount = 0;
+    this.pillarStuckCount = 0;
+
+    this.keys = {};
+    this.inputBuffer = { type: null, expire: 0 };
+
+    this.pillars = [];
+    this.bridges = [];
+    this.mudPatches = [];
+    this.sparks = [];
+    this.shockwaves = [];
+    this.waveWalls = [];
+    this.thrownProps = [];
+    this.shatterShards = [];
+    this.trailPoints = [];
+    this.maxTrailSeg = 18;
+    this.waterJets = [];
+    this.climbBeacons = [];
+    this.lanternLights = [];
+
+    this._initRenderer();
+    this._initScene();
+    this._initArena();
+    this._initEntities();
+    this._initVfx();
+    this._bindInput();
+    this._resetState();
+    this._loadSharedCharacterGlbs();
+
+    window.__f015Game = this;
+    this._loop();
+  }
+
+  _initRenderer() {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+  }
+
+  _initScene() {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x0b1520);
+    this.scene.fog = new THREE.FogExp2(0x122230, 0.0155);
+
+    // Instant procedural fjord skylight PMREM + async Poly Haven HDR upgrade
+    this.scene.environment = createFjordChamberEnvMap(this.renderer);
+    try {
+      const rgbe = new RGBELoader();
+      rgbe.load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdrTex) => {
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        const envRT = pmrem.fromEquirectangular(hdrTex);
+        this.scene.environment = envRT.texture;
+        hdrTex.dispose();
+        pmrem.dispose();
+      });
+    } catch {}
+
+    this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 140);
+    this.camera.position.set(0, 4.2, 16.5);
+    this.camLook = new THREE.Vector3(0, 2.8, -5.0);
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.34,
+      0.52,
+      0.86
+    );
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+
+    // Cool coastal fjord skylight + deep sea bounce hemisphere
+    const hemi = new THREE.HemisphereLight(0xaad8f5, 0x1a3040, 0.92);
+    this.scene.add(hemi);
+
+    // 5500K crisp daylight pouring from 24m skylight oculus
+    const sunKey = new THREE.DirectionalLight(0xd9f0ff, 2.45);
+    sunKey.position.set(9, 26, 11);
+    sunKey.castShadow = true;
+    sunKey.shadow.mapSize.set(2048, 2048);
+    sunKey.shadow.camera.near = 2;
+    sunKey.shadow.camera.far = 65;
+    sunKey.shadow.camera.left = -26;
+    sunKey.shadow.camera.right = 26;
+    sunKey.shadow.camera.top = 26;
+    sunKey.shadow.camera.bottom = -26;
+    sunKey.shadow.bias = -0.0005;
+    this.scene.add(sunKey);
+
+    // Dramatic rim highlight from northern sluice skylight gap
+    const rim = new THREE.DirectionalLight(0x52c2e8, 1.05);
+    rim.position.set(-10, 14, -22);
+    this.scene.add(rim);
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h);
+      this.composer.setSize(w, h);
+    });
+  }
+
+  _initArena() {
+    const texLoader = new THREE.TextureLoader();
+    const stonePbr = loadSharedPbrSet(texLoader, 'castle_stone', 12, 4);
+    const ironPbr = loadSharedPbrSet(texLoader, 'dark_iron', 4, 4);
+    const woodPbr = loadSharedPbrSet(texLoader, 'oak_wood', 3, 1.5);
+    const cobblePbr = loadSharedPbrSet(texLoader, 'cobble', 8, 8);
+    const saltPbr = makeSaltCrystalPBR();
+    this._ironPbr = ironPbr;
+    this._saltPbr = saltPbr;
+
+    // 1. Salt-Crusted Basalt Chamber Floor (Ø 48m)
+    const saltFloorPbr = makeSaltCrustFloorPBR();
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: saltFloorPbr.map,
+      normalMap: saltFloorPbr.normalMap,
+      normalScale: new THREE.Vector2(1.1, 1.1),
+      roughnessMap: saltFloorPbr.roughnessMap,
+      roughness: 0.78,
+      metalness: 0.14
+    });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(24.5, 64), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    // Engraved bronze tidal depth rings & 16m tide-line marker
+    const tideMedallion = new THREE.Mesh(
+      new THREE.PlaneGeometry(36, 36),
+      new THREE.MeshStandardMaterial({
+        map: makeTidalCompassTexture(),
+        transparent: true,
+        opacity: 0.52,
+        roughness: 0.35,
+        metalness: 0.72,
+        depthWrite: false
+      })
+    );
+    tideMedallion.rotation.x = -Math.PI / 2;
+    tideMedallion.position.y = 0.015;
+    this.scene.add(tideMedallion);
+
+    // 2. Circular Sea-Eroded Basalt Walls (R = 24m, H = 24m)
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4450,
+      map: stonePbr.map,
+      normalMap: stonePbr.normalMap,
+      roughnessMap: stonePbr.roughnessMap,
+      roughness: 0.86,
+      metalness: 0.12,
+      side: THREE.BackSide
+    });
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(24.2, 24.4, 24, 48, 1, true), wallMat);
+    wall.position.y = 12;
+    wall.receiveShadow = true;
+    this.scene.add(wall);
+
+    // Overhead Oculus Dome Ring + Visible Floor 16 Steel Girder Underside (20% Steel Visibility)
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x46515e,
+      map: ironPbr.map,
+      normalMap: ironPbr.normalMap,
+      roughnessMap: ironPbr.roughnessMap,
+      roughness: 0.45,
+      metalness: 0.82
+    });
+    const bronzeMat = new THREE.MeshStandardMaterial({
+      color: 0x6e593d,
+      map: ironPbr.map,
+      normalMap: ironPbr.normalMap,
+      normalScale: new THREE.Vector2(1.4, 1.4),
+      roughnessMap: ironPbr.roughnessMap,
+      roughness: 0.44,
+      metalness: 0.80
+    });
+    const oculusRim = new THREE.Mesh(new THREE.TorusGeometry(18.5, 5.8, 10, 48), wallMat);
+    oculusRim.rotation.x = Math.PI / 2;
+    oculusRim.position.y = 24.2;
+    this.scene.add(oculusRim);
+
+    const steelRing = new THREE.Mesh(new THREE.TorusGeometry(13.2, 0.55, 8, 40), ironMat);
+    steelRing.rotation.x = Math.PI / 2;
+    steelRing.position.y = 23.6;
+    this.scene.add(steelRing);
+
+    // 12 Vertical Riveted Steel Structural Trusses & Warm Anti-Rust Harbor Lanterns
+    const glowTex = makeGlowSpriteTex('rgba(255, 224, 150, 0.95)', 'rgba(240, 145, 50, 0.42)');
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const gx = Math.sin(a) * 23.4;
+      const gz = Math.cos(a) * 23.4;
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(0.95, 24, 1.15), ironMat);
+      truss.position.set(gx, 12, gz);
+      truss.rotation.y = a;
+      this.scene.add(truss);
+
+      // Warm amber bronze oil lantern hanging above the +5.5m walkway
+      if (i % 2 === 1) {
+        const lx = Math.sin(a) * 22.1;
+        const lz = Math.cos(a) * 22.1;
+        const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.62, 6), bronzeMat);
+        cage.position.set(lx, 8.6, lz);
+        this.scene.add(cage);
+
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0xffb35c,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        }));
+        sprite.position.set(lx, 8.5, lz);
+        sprite.scale.set(2.2, 2.2, 1);
+        this.scene.add(sprite);
+
+        if (i === 1 || i === 5 || i === 7 || i === 11) {
+          const pl = new THREE.PointLight(0xffa64d, 38, 22, 1.4);
+          pl.position.set(lx * 0.92, 8.3, lz * 0.92);
+          this.scene.add(pl);
+          this.lanternLights.push({ light: pl, phase: i * 1.1 });
+        }
+      }
+    }
+
+    // Volumetric Fjord Sunlight Shaft pouring from the 24m ceiling oculus
+    const shaftMat = new THREE.MeshBasicMaterial({
+      color: 0x8ed6f8,
+      transparent: true,
+      opacity: 0.065,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 16.5, 24, 24, 1, true), shaftMat);
+    shaft.position.set(1.2, 12, -1.5);
+    shaft.rotation.z = -0.07;
+    this.scene.add(shaft);
+
+    // 3. NORTH WALL MONUMENTAL 16m × 12m BRONZE-STEEL SLUICE GATE (z = -22.6m)
+    this.sluiceGroup = new THREE.Group();
+    this.sluiceGroup.position.set(0, 0, -22.5);
+    this.scene.add(this.sluiceGroup);
+
+    const frameMat = ironMat;
+    [-6.5, 6.5].forEach((x) => {
+      const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.9, 17.2, 2.4), frameMat);
+      pylon.position.set(x, 8.6, 0);
+      pylon.castShadow = true;
+      this.sluiceGroup.add(pylon);
+    });
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(15.2, 2.2, 2.6), frameMat);
+    lintel.position.set(0, 16.5, 0);
+    this.sluiceGroup.add(lintel);
+
+    // Twin bronze-steel sluice gate doors with horizontal riveted reinforcement ribs
+    this.sluiceLeftDoor = new THREE.Group();
+    this.sluiceLeftDoor.position.set(-2.9, 7.6, -0.2);
+    const leftLeaf = new THREE.Mesh(new THREE.BoxGeometry(5.6, 15.2, 0.9), bronzeMat);
+    this.sluiceLeftDoor.add(leftLeaf);
+    for (let ribY = -5.5; ribY <= 5.5; ribY += 2.75) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.48, 1.15), frameMat);
+      rib.position.y = ribY;
+      this.sluiceLeftDoor.add(rib);
+    }
+    this.sluiceGroup.add(this.sluiceLeftDoor);
+
+    this.sluiceRightDoor = new THREE.Group();
+    this.sluiceRightDoor.position.set(2.9, 7.6, -0.2);
+    const rightLeaf = new THREE.Mesh(new THREE.BoxGeometry(5.6, 15.2, 0.9), bronzeMat);
+    this.sluiceRightDoor.add(rightLeaf);
+    for (let ribY = -5.5; ribY <= 5.5; ribY += 2.75) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.48, 1.15), frameMat);
+      rib.position.y = ribY;
+      this.sluiceRightDoor.add(rib);
+    }
+    this.sluiceGroup.add(this.sluiceRightDoor);
+
+    // Giant sluice counterweight gear wheels
+    this.sluiceGears = [];
+    [-4.8, 4.8].forEach((x) => {
+      const gear = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.24, 8, 16), ironMat);
+      gear.position.set(x, 14.5, 1.05);
+      this.sluiceGroup.add(gear);
+      this.sluiceGears.push(gear);
+    });
+
+    // Twin red-copper tidal warning lamps on the sluice frame
+    this.sluiceAlarmMat = new THREE.MeshStandardMaterial({
+      color: 0xd49a4c,
+      emissive: 0xd4822a,
+      emissiveIntensity: 1.2
+    });
+    [-6.5, 6.5].forEach((x) => {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), this.sluiceAlarmMat);
+      lamp.position.set(x, 11.2, 1.35);
+      this.sluiceGroup.add(lamp);
+    });
+
+    // Animated physical water-jet torrents pouring through breached sluice gate (P2 & P3)
+    const jetMat = new THREE.MeshBasicMaterial({
+      color: 0xaee8ff,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    [-3.4, 0, 3.4].forEach((x, idx) => {
+      const jet = new THREE.Mesh(new THREE.CylinderGeometry(idx === 1 ? 1.8 : 1.05, idx === 1 ? 3.2 : 2.1, 12, 12, 1, true), jetMat.clone());
+      jet.position.set(x, 4.8, 1.6);
+      jet.rotation.x = 0.34;
+      this.sluiceGroup.add(jet);
+      this.waterJets.push(jet);
+    });
+
+    // 4. 4 BREAKABLE CRYSTAL SALT PILLARS (R = 13.5m, NW / NE / SW / SE)
+    const saltPillarMat = new THREE.MeshStandardMaterial({
+      color: 0xc2bdb2,
+      map: saltPbr.map,
+      normalMap: saltPbr.normalMap,
+      normalScale: new THREE.Vector2(1.8, 1.8),
+      roughness: 0.66,
+      metalness: 0.08
+    });
+    const rubbleMat = new THREE.MeshStandardMaterial({
+      color: 0xbcb8ae,
+      roughness: 0.65,
+      metalness: 0.08
+    });
+    const pillarAngles = [
+      { id: 'NW', angle: -Math.PI * 0.78 },
+      { id: 'NE', angle: Math.PI * 0.78 },
+      { id: 'SW', angle: -Math.PI * 0.28 },
+      { id: 'SE', angle: Math.PI * 0.28 }
+    ];
+    for (const ps of pillarAngles) {
+      const px = Math.sin(ps.angle) * 13.5;
+      const pz = Math.cos(ps.angle) * 13.5;
+      const group = new THREE.Group();
+      group.position.set(px, 0, pz);
+      this.scene.add(group);
+
+      const intactMesh = new THREE.Group();
+      // Main faceted crystal salt column (Ø 3.2m, H 6.2m)
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.68, 6.2, 7), saltPillarMat.clone());
+      core.position.y = 3.1;
+      core.castShadow = true;
+      core.receiveShadow = true;
+      intactMesh.add(core);
+
+      // Crystalline side shards jutting from the column
+      for (let k = 0; k < 5; k++) {
+        const ka = (k / 5) * Math.PI * 2;
+        const shard = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.8, 5), saltPillarMat);
+        shard.position.set(Math.cos(ka) * 1.15, 1.4 + (k % 2) * 1.2, Math.sin(ka) * 1.15);
+        shard.rotation.z = (k % 2 === 0 ? 0.16 : -0.16);
+        intactMesh.add(shard);
+      }
+
+      // Timber/iron bridgehead cap at +5.8m linking toward the outer ring
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.6, 0.45, 8), ironMat);
+      cap.position.y = 5.95;
+      intactMesh.add(cap);
+      group.add(intactMesh);
+
+      // Glowing Phase-3 basal fracture warning ring (fair Beta-vs-Release foreshadowing!)
+      const crackRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.72, 2.15, 24),
+        new THREE.MeshBasicMaterial({ color: 0xf5ab35, transparent: true, opacity: 0.0, side: THREE.DoubleSide })
+      );
+      crackRing.rotation.x = -Math.PI / 2;
+      crackRing.position.y = 4.35;
+      group.add(crackRing);
+
+      // Collapsed rubble mound (hidden until Crassus shatters the pillar!)
+      const rubbleMesh = new THREE.Group();
+      rubbleMesh.visible = false;
+      for (let r = 0; r < 6; r++) {
+        const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95 + (r % 3) * 0.25, 0), rubbleMat);
+        chunk.position.set((Math.cos(r * 1.1)) * 1.2, 0.55 + (r % 2) * 0.4, Math.sin(r * 1.1) * 1.2);
+        chunk.rotation.set(r, r * 0.7, 0.4);
+        rubbleMesh.add(chunk);
+      }
+      group.add(rubbleMesh);
+
+      this.pillars.push({
+        id: ps.id,
+        angle: ps.angle,
+        x: px,
+        z: pz,
+        r: 1.72,
+        intact: true,
+        cracked: false,
+        shakeTimer: 0,
+        group,
+        intactMesh,
+        rubbleMesh,
+        crackRing
+      });
+    }
+
+    // 5. SUSPENDED +5.5m PERIMETER CABLE PLATFORMS, BRIDGES & SOUTH ESCAPE STONE RAMP
+    const deckMat = new THREE.MeshStandardMaterial({
+      color: 0x7c6750,
+      map: woodPbr.map,
+      normalMap: woodPbr.normalMap,
+      roughnessMap: woodPbr.roughnessMap,
+      roughness: 0.74,
+      metalness: 0.12
+    });
+    const stoneStepMat = new THREE.MeshStandardMaterial({
+      color: 0x454e59,
+      map: cobblePbr.map,
+      normalMap: cobblePbr.normalMap,
+      roughness: 0.80,
+      metalness: 0.14
+    });
+
+    // Build continuous elevated perimeter walkway & cable-suspended platform deck at y = +5.5m
+    // (radius 18.2m to 23.8m, spanning North, West, East, and linking cleanly into the South Escape Stone Ramp!)
+    const segCount = 32;
+    const innerR = 18.0;
+    const outerR = 23.8;
+    const cableMat = new THREE.MeshStandardMaterial({ color: 0x627080, roughness: 0.35, metalness: 0.88 });
+
+    for (let i = 0; i < segCount; i++) {
+      // Angle 0 = South (+Z), +/-PI = North (-Z)
+      const a0 = -Math.PI + (i / segCount) * Math.PI * 2;
+      const a1 = -Math.PI + ((i + 1) / segCount) * Math.PI * 2;
+      const aMid = (a0 + a1) * 0.5;
+      const absFromSouth = Math.abs(aMid); // 0 at South (+Z), PI at North (-Z)
+
+      // Leave the very center of the South entry clear for the twin rising stone ramps (absFromSouth < 0.42 rad)
+      if (absFromSouth < 0.38) continue;
+
+      // Determine elevation: smooth rising stone ramps on South-West & South-East (0.38..0.82 rad), flat +5.5m elsewhere!
+      let elev = this.platformElevation;
+      let isRamp = false;
+      if (absFromSouth < 0.84) {
+        isRamp = true;
+        const t = (absFromSouth - 0.38) / (0.84 - 0.38);
+        elev = t * this.platformElevation;
+      }
+
+      const arcW = (outerR - innerR);
+      const midR = (innerR + outerR) * 0.5;
+      const segLen = midR * (a1 - a0) + 0.32;
+      const segMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(segLen, isRamp ? elev + 0.4 : 0.45, arcW),
+        isRamp ? stoneStepMat : deckMat
+      );
+      segMesh.position.set(
+        Math.sin(aMid) * midR,
+        isRamp ? elev * 0.5 : elev - 0.22,
+        Math.cos(aMid) * midR
+      );
+      segMesh.rotation.y = aMid;
+      segMesh.castShadow = true;
+      segMesh.receiveShadow = true;
+      this.scene.add(segMesh);
+
+      // Outer iron handrail posts & suspension cables anchoring to the 24m chamber wall
+      if (!isRamp && i % 2 === 0) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 6), ironMat);
+        post.position.set(Math.sin(aMid) * (innerR + 0.18), elev + 0.55, Math.cos(aMid) * (innerR + 0.18));
+        this.scene.add(post);
+
+        // Diagonal suspension steel cable from inner edge up to chamber wall at y = +16.5m
+        const pStart = new THREE.Vector3(Math.sin(aMid) * (innerR + 0.25), elev + 0.9, Math.cos(aMid) * (innerR + 0.25));
+        const pEnd = new THREE.Vector3(Math.sin(aMid) * 23.6, 16.5, Math.cos(aMid) * 23.6);
+        const dir = new THREE.Vector3().subVectors(pEnd, pStart);
+        const len = dir.length();
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, len, 5), cableMat);
+        cable.position.copy(pStart).add(pEnd).multiplyScalar(0.5);
+        cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        this.scene.add(cable);
+      }
+
+      // Track the 3 bridge sections (West, East, North) that Crassus can threaten with Cable Cut
+      if (!isRamp && (Math.abs(absFromSouth - Math.PI * 0.5) < 0.18 || absFromSouth > Math.PI - 0.22)) {
+        this.bridges.push({ angle: aMid, mesh: segMesh, intact: true });
+      }
+    }
+
+    // 4 Hanging Rope Ladders dropping from +5.5m platforms with glowing Phase-3 climb beacons!
+    const ladderAngles = [-Math.PI * 0.68, Math.PI * 0.68, -Math.PI * 0.34, Math.PI * 0.34];
+    for (const la of ladderAngles) {
+      const lx = Math.sin(la) * 17.85;
+      const lz = Math.cos(la) * 17.85;
+      const ladGroup = new THREE.Group();
+      ladGroup.position.set(lx, 0, lz);
+      ladGroup.rotation.y = la;
+      for (const sx of [-0.42, 0.42]) {
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 5.8, 5), bronzeMat);
+        rope.position.set(sx, 2.9, 0);
+        ladGroup.add(rope);
+      }
+      for (let rungY = 0.5; rungY <= 5.3; rungY += 0.55) {
+        const rung = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.1), deckMat);
+        rung.position.set(0, rungY, 0);
+        ladGroup.add(rung);
+      }
+      const beacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.55, 6.2, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xf5ab35, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+      );
+      beacon.position.y = 3.1;
+      ladGroup.add(beacon);
+      this.climbBeacons.push(beacon);
+      this.scene.add(ladGroup);
+    }
+
+    // 6. ANIMATED TRANSLUCENT FJORD SEA WATER SURFACE (rises 0.2m -> 0.9m -> 4.2m -> drains 0.0m!)
+    const waterPlaneGeo = new THREE.PlaneGeometry(48.4, 48.4, 44, 44);
+    waterPlaneGeo.rotateX(-Math.PI / 2);
+    const posAttr = waterPlaneGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i);
+      const vz = posAttr.getZ(i);
+      const rr = Math.hypot(vx, vz);
+      if (rr > 24.0) {
+        posAttr.setX(i, (vx / rr) * 24.0);
+        posAttr.setZ(i, (vz / rr) * 24.0);
+      }
+    }
+    this.waterBaseCoords = new Float32Array(posAttr.array.length);
+    this.waterBaseCoords.set(posAttr.array);
+
+    this.waterMat = new THREE.MeshStandardMaterial({
+      color: 0x0e4768,
+      emissive: 0x052134,
+      emissiveIntensity: 0.45,
+      roughness: 0.12,
+      metalness: 0.55,
+      transparent: true,
+      opacity: 0.74
+    });
+    this.waterMesh = new THREE.Mesh(waterPlaneGeo, this.waterMat);
+    this.waterMesh.position.y = this.waterLevel;
+    this.waterMesh.receiveShadow = true;
+    this.scene.add(this.waterMesh);
+
+    // Foam shoreline collar around outer chamber wall
+    this.foamRing = new THREE.Mesh(
+      new THREE.RingGeometry(22.6, 24.0, 48),
+      new THREE.MeshBasicMaterial({ color: 0xdff5ff, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+    );
+    this.foamRing.rotation.x = -Math.PI / 2;
+    this.foamRing.position.y = this.waterLevel + 0.04;
+    this.scene.add(this.foamRing);
+
+    // 7. VICTORY FLOOR 16 AZURE TELEPORT GATE & SPIRAL STAIRWAY (hidden until victory)
+    this.portalGroup = new THREE.Group();
+    this.portalGroup.position.set(0, 0, -18.2);
+    this.portalGroup.visible = false;
+
+    const stairBase = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 4.1, 0.9, 16), stoneStepMat);
+    stairBase.position.y = 0.45;
+    this.portalGroup.add(stairBase);
+
+    const archOuter = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.24, 12, 32, Math.PI), bronzeMat);
+    archOuter.position.y = 2.6;
+    this.portalGroup.add(archOuter);
+
+    const portalCore = new THREE.Mesh(
+      new THREE.CircleGeometry(2.45, 32),
+      new THREE.MeshBasicMaterial({ color: 0x5fe2ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    portalCore.position.y = 3.2;
+    this.portalGroup.add(portalCore);
+
+    const portalLight = new THREE.PointLight(0x5fe2ff, 65, 20);
+    portalLight.position.set(0, 3.4, 1.4);
+    this.portalGroup.add(portalLight);
+    this.scene.add(this.portalGroup);
+  }
+
+  _initEntities() {
+    this.playerRig = buildFallbackHeroRig(0x161b26, 0x9fb8cc, WEAPONS[this.weaponKey], false);
+    this.scene.add(this.playerRig.root);
+
+    this.allyRig = buildFallbackHeroRig(0xf0ebe2, 0xc92a42, WEAPONS.rapier, true);
+    this.scene.add(this.allyRig.root);
+
+    this.bossRig = buildCrassusBossRig(this._ironPbr, this._saltPbr);
+    this.scene.add(this.bossRig.root);
+
+    // Boss under-glow & ground pressure ring
+    this.bossAuraLight = new THREE.PointLight(0x52c8e8, 38, 16, 1.5);
+    this.bossAuraLight.position.set(0, 3.2, 0);
+    this.bossRig.root.add(this.bossAuraLight);
+
+    this.bossPressureRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.5, 4.15, 36),
+      new THREE.MeshBasicMaterial({ color: 0x7de8ff, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+    );
+    this.bossPressureRing.rotation.x = -Math.PI / 2;
+    this.bossPressureRing.position.y = 0.08;
+    this.bossRig.root.add(this.bossPressureRing);
+
+    // Boss attack telegraph ring
+    this.telegraphRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.2, 6.2, 42),
+      new THREE.MeshBasicMaterial({ color: 0xe13d52, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+    );
+    this.telegraphRing.rotation.x = -Math.PI / 2;
+    this.telegraphRing.position.y = 0.25;
+    this.scene.add(this.telegraphRing);
+
+    // Heal crystal aura cylinder
+    this.healAura = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 0.95, 2.4, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x34e0a1, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+    );
+    this.scene.add(this.healAura);
+  }
+
+  async _loadSharedCharacterGlbs() {
+    const [playerGlb, allyGlb, swordGlb, rapierGlb] = await Promise.all([
+      loadSharedGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }),
+      loadSharedGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
+      loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.20, role: 'weapon_sword' }),
+      loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.25, role: 'weapon_rapier' })
+    ]);
+
+    this._weaponGlbs = { sword: swordGlb, rapier: rapierGlb };
+
+    if (playerGlb) {
+      this.playerRig.body.visible = false;
+      this.playerGlbRig = playerGlb;
+      this.playerRig.root.add(playerGlb.group);
+      this._attachPlayerWeaponToGlb();
+    }
+
+    if (allyGlb) {
+      this.allyRig.body.visible = false;
+      this.allyGlbRig = allyGlb;
+      this.allyRig.root.add(allyGlb.group);
+      if (rapierGlb && allyGlb.rightHandBone) {
+        const clone = rapierGlb.group.clone(true);
+        clone.rotation.set(Math.PI * 0.44, 0, 0);
+        allyGlb.rightHandBone.add(clone);
+      }
+    }
+  }
+
+  _attachPlayerWeaponToGlb() {
+    if (!this.playerGlbRig || !this.playerGlbRig.rightHandBone) return;
+    const sock = this.playerGlbRig.rightHandBone;
+    while (sock.children.length > 0) sock.remove(sock.children[0]);
+
+    const spec = WEAPONS[this.weaponKey];
+    const holder = new THREE.Group();
+    holder.rotation.set(Math.PI * 0.44, 0, 0);
+
+    if (this.weaponKey === 'hammer') {
+      const wh = buildWarhammerMesh();
+      holder.add(wh.group);
+    } else {
+      const glb = this._weaponGlbs?.[this.weaponKey];
+      if (glb) {
+        holder.add(glb.group.clone(true));
+      } else {
+        const fallbackBlade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.05, spec.bladeLen, 0.02),
+          new THREE.MeshStandardMaterial({ color: spec.bladeCol, roughness: 0.18, metalness: 0.92 })
+        );
+        fallbackBlade.position.y = spec.bladeLen * 0.5;
+        holder.add(fallbackBlade);
+      }
+    }
+
+    // Rebind Sword Skill trail tip & base directly to the active held weapon!
+    const tip = new THREE.Object3D();
+    tip.position.set(0, spec.bladeLen + 0.05, 0);
+    holder.add(tip);
+    const base = new THREE.Object3D();
+    base.position.set(0, 0.16, 0);
+    holder.add(base);
+    this.playerRig.bladeTip = tip;
+    this.playerRig.bladeBase = base;
+
+    sock.add(holder);
+  }
+
+  _initVfx() {
+    // Sword Skill Volumetric Trail Ribbon
+    this.trailGeo = new THREE.BufferGeometry();
+    const verts = new Float32Array(this.maxTrailSeg * 2 * 3);
+    const indices = [];
+    for (let i = 0; i < this.maxTrailSeg - 1; i++) {
+      const a = i * 2, b = i * 2 + 1, c = (i + 1) * 2, d = (i + 1) * 2 + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+    this.trailGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    this.trailGeo.setIndex(indices);
+    this.trailMat = new THREE.MeshBasicMaterial({
+      color: WEAPONS[this.weaponKey].trailHex,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    this.trailMesh = new THREE.Mesh(this.trailGeo, this.trailMat);
+    this.trailMesh.frustumCulled = false;
+    this.scene.add(this.trailMesh);
+
+    // Drifting coastal sea-mist & salt-spray motes
+    const mistCount = 300;
+    const mPos = new Float32Array(mistCount * 3);
+    for (let i = 0; i < mistCount; i++) {
+      const r = Math.random() * 22.5;
+      const a = Math.random() * Math.PI * 2;
+      mPos[i * 3] = Math.cos(a) * r;
+      mPos[i * 3 + 1] = 0.4 + Math.random() * 19;
+      mPos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const mGeo = new THREE.BufferGeometry();
+    mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
+    this.seaMist = new THREE.Points(mGeo, new THREE.PointsMaterial({
+      color: 0xd4eefc,
+      size: 0.18,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    this.scene.add(this.seaMist);
+  }
+
+  _bindInput() {
+    window.addEventListener('keydown', (e) => {
+      this.keys[e.code] = true;
+      if (this.state !== 'playing') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!this._tryQuickClimb()) {
+          this._queueAction('dodge');
+        }
+      } else if (e.code === 'KeyE') {
+        this._queueAction('skill');
+      } else if (e.code === 'KeyQ') {
+        this._triggerSwitch();
+      } else if (e.code === 'KeyF') {
+        this._useCrystal();
+      } else if (e.code === 'Tab') {
+        e.preventDefault();
+        this.lockOn = !this.lockOn;
+        this.hud.setLockOn(this.lockOn);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys[e.code] = false;
+    });
+
+    this.canvas.addEventListener('mousedown', (e) => {
+      if (this.state !== 'playing') return;
+      if (e.button === 0) this._queueAction('attack');
+      else if (e.button === 2) this._queueAction('parry');
+    });
+
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  setWeapon(key) {
+    if (!WEAPONS[key]) return;
+    this.weaponKey = key;
+    const spec = WEAPONS[key];
+    this.trailMat.color.setHex(spec.trailHex);
+    this.playerRig.blade.scale.set(1, spec.bladeLen / 1.2, 1);
+    this.playerRig.bladeMat.color.setHex(spec.bladeCol);
+    this._attachPlayerWeaponToGlb();
+  }
+
+  setArmor(key) {
+    if (!ARMORS[key]) return;
+    this.armorKey = key;
+    if (this.player) {
+      this.player.hpMax = ARMORS[key].hpMax;
+      this.player.hp = this.player.hpMax;
+    }
+  }
+
+  setIronman(flag) {
+    this.ironman = !!flag;
+  }
+
+  setMuted(flag) {
+    this.audio.setMuted(flag);
+  }
+
+  _resetState() {
+    const armor = ARMORS[this.armorKey];
+    this.elapsedFight = 0;
+    this.hitstopTimer = 0;
+    this.shakeAmp = 0;
+    this.parryCount = 0;
+    this.switchCount = 0;
+    this.pillarStuckCount = 0;
+
+    this.waterLevel = 0.2;
+    this.targetWaterLevel = 0.2;
+    this.floodTimer = 0;
+    this.climbCountdown = 0;
+    this.waterMesh.position.y = 0.2;
+    this.foamRing.position.y = 0.24;
+
+    this.player = {
+      x: 0,
+      y: 0,
+      z: 14.5,
+      yaw: Math.PI,
+      hp: armor.hpMax,
+      hpMax: armor.hpMax,
+      crystals: 3,
+      action: 'idle',
+      timer: 0,
+      invuln: 0,
+      parryWindow: 0,
+      switchCooldown: 0,
+      comboStep: 0,
+      hitApplied: false,
+      onPlatform: false,
+      vx: 0,
+      vz: 0,
+      walkPhase: 0
+    };
+
+    this.ally = {
+      x: -4.2,
+      y: 0,
+      z: 13.0,
+      yaw: Math.PI,
+      aggroTimer: 0,
+      attackCd: 0.6,
+      slashTimer: 0,
+      walkPhase: 0
+    };
+
+    this.boss = {
+      x: 0,
+      y: 0,
+      z: -6.8,
+      yaw: 0,
+      hp: 5000,
+      hpMax: 5000,
+      saltArmor: 900,
+      saltArmorMax: 900,
+      saltBroken: false,
+      phase: 1,
+      state: 'stalk', // stalk | windup | strike | recover | stagger | claw_stuck | flood_cast | dead
+      attackType: 'slam',
+      timer: 1.5,
+      hitApplied: false,
+      target: 'player',
+      targetPillar: null,
+      dyingSlamUsed: false
+    };
+
+    // Reset pillars, bridges, sluice doors, salt armor plates, mud craters
+    for (const p of this.pillars) {
+      p.intact = true;
+      p.cracked = false;
+      p.shakeTimer = 0;
+      p.intactMesh.visible = true;
+      p.rubbleMesh.visible = false;
+      p.crackRing.material.opacity = 0;
+      p.group.position.set(p.x, 0, p.z);
+    }
+    for (const b of this.bridges) {
+      b.intact = true;
+      b.mesh.visible = true;
+    }
+    for (const mp of this.mudPatches) this.scene.remove(mp.mesh);
+    this.mudPatches = [];
+    for (const ww of this.waveWalls) this.scene.remove(ww.mesh);
+    this.waveWalls = [];
+
+    for (const sp of this.bossRig.saltPlates) sp.visible = true;
+    this.bossRig.rSaltCap.visible = true;
+    this.bossRig.root.visible = true;
+    this.bossRig.body.rotation.set(0, 0, 0);
+    this.bossRig.bellyWeakMat.emissiveIntensity = 0.18;
+
+    this.sluiceLeftDoor.rotation.set(0, 0, 0);
+    this.sluiceRightDoor.rotation.set(0, 0, 0);
+    this.sluiceAlarmMat.emissive.setHex(0xd4822a);
+    this.sluiceAlarmMat.emissiveIntensity = 1.2;
+    for (const jet of this.waterJets) jet.material.opacity = 0;
+    for (const cb of this.climbBeacons) cb.material.opacity = 0;
+    this.portalGroup.visible = false;
+    this.telegraphRing.material.opacity = 0;
+    this.trailPoints = [];
+    this._updateTrailMesh();
+
+    this.playerRig.root.position.set(this.player.x, 0, this.player.z);
+    this.playerRig.root.rotation.y = this.player.yaw;
+    this.allyRig.root.position.set(this.ally.x, 0, this.ally.z);
+    this.bossRig.root.position.set(this.boss.x, 0, this.boss.z);
+    this.bossRig.root.rotation.y = this.boss.yaw;
+  }
+
+  startFight() {
+    this._resetState();
+    this.state = 'playing';
+    this.audio.ensure();
+    this.audio.playBronzeBell(82.41);
+    this.audio.startBgm(1);
+    this.hud.onStart();
+    this.hud.showBanner('FLOOR 015 · 沉潮海蝕石閘廳', '斷潮重螯・克萊斯 甦醒 — 低潮鹽灘（水位 0.2m）');
+  }
+
+  _queueAction(type) {
+    this.inputBuffer = { type, expire: performance.now() + 140 };
+  }
+
+  _consumeBuffer() {
+    if (!this.inputBuffer.type || performance.now() > this.inputBuffer.expire) return;
+    const p = this.player;
+    if (p.action !== 'idle') return;
+    const act = this.inputBuffer.type;
+    this.inputBuffer.type = null;
+
+    const spec = WEAPONS[this.weaponKey];
+    if (act === 'dodge') {
+      p.action = 'dodge';
+      p.timer = 0.34;
+      p.invuln = 0.38;
+      this.audio.playSlash(false);
+    } else if (act === 'attack') {
+      p.action = 'attack';
+      p.timer = 0.34;
+      p.comboStep = (p.comboStep + 1) % 3;
+      p.hitApplied = false;
+      this._faceBoss(p);
+      this.audio.playSlash(false);
+    } else if (act === 'skill') {
+      p.action = 'skill';
+      p.timer = 0.48;
+      p.hitApplied = false;
+      this._faceBoss(p);
+      this.audio.playSlash(true);
+      this.hud.showCallout(spec.skillName, spec.trailCss);
+    } else if (act === 'parry') {
+      p.action = 'parry';
+      p.timer = 0.42;
+      p.parryWindow = 0.30;
+      this._faceBoss(p);
+    }
+  }
+
+  _tryQuickClimb() {
+    const p = this.player;
+    if (this.boss.phase < 3 || p.y >= this.platformElevation - 0.5) return false;
+    const r = Math.hypot(p.x, p.z);
+    if (r >= 14.5) {
+      // Vault cleanly up nearest rope ladder onto the +5.5m perimeter platform!
+      const ang = Math.atan2(p.x, p.z);
+      const safeAng = Math.abs(ang) < 0.5 ? (ang >= 0 ? 0.92 : -0.92) : ang;
+      p.x = Math.sin(safeAng) * 20.6;
+      p.z = Math.cos(safeAng) * 20.6;
+      p.y = this.platformElevation;
+      p.onPlatform = true;
+      p.invuln = 0.6;
+      this.audio.playSwitchCall();
+      this.hud.showCallout('CLIMBED ROPE LADDER → +5.5m 鐵索懸台！', '#fde68a');
+      return true;
+    }
+    return false;
+  }
+
+  _triggerSwitch() {
+    const p = this.player;
+    if (p.switchCooldown > 0 || this.boss.state === 'dead') return;
+    p.switchCooldown = 10.0;
+    this.switchCount++;
+    this.boss.target = 'ally';
+    this.ally.aggroTimer = 5.8;
+    this.audio.playSwitchCall();
+    this._spawnSparks(this.ally.x, this.ally.y + 1.3, this.ally.z, 0x7de8ff, 34, 7.2);
+    this.hud.showCallout('SWITCH! — 細劍隊友接手仇恨！', '#7de8ff');
+  }
+
+  _useCrystal() {
+    const p = this.player;
+    if (p.crystals <= 0 || p.hp >= p.hpMax) return;
+    p.crystals--;
+    p.hp = Math.min(p.hpMax, p.hp + 480);
+    this.audio.playCrystalHeal();
+    this.healAura.material.opacity = 0.85;
+    this._spawnSparks(p.x, p.y + 1.1, p.z, 0x34e0a1, 36, 5.4);
+    this.hud.showCallout('HEALING CRYSTAL +480 HP', '#34e0a1');
+  }
+
+  _faceBoss(ent) {
+    ent.yaw = Math.atan2(this.boss.x - ent.x, this.boss.z - ent.z);
+  }
+
+  /* =========================================================
+   * VFX SPAWNERS
+   * ========================================================= */
+  _spawnSparks(x, y, z, colorHex, count = 28, speed = 7.5) {
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    const geo = new THREE.OctahedronGeometry(0.085, 0);
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      const a = Math.random() * Math.PI * 2;
+      const spd = speed * (0.35 + Math.random() * 0.85);
+      this.scene.add(m);
+      this.sparks.push({
+        mesh: m,
+        vx: Math.cos(a) * spd,
+        vy: 2.2 + Math.random() * 5.8,
+        vz: Math.sin(a) * spd,
+        life: 0.35 + Math.random() * 0.45
+      });
+    }
+  }
+
+  _spawnShockwave(x, y, z, colorHex = 0x7de8ff, maxR = 10.5, dmg = 165) {
+    const m = new THREE.Mesh(
+      new THREE.RingGeometry(0.6, 1.25, 36),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y + 0.14, z);
+    this.scene.add(m);
+    this.shockwaves.push({ mesh: m, r: 0.8, maxR, dmg, y, hitPlayer: false });
+  }
+
+  _spawnWaveWall(x, z, yaw) {
+    // High-pressure physical ocean wave wall (Phase 2 Double-Claw Wave Wall)
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(6.8, 2.3, 1.35),
+      new THREE.MeshStandardMaterial({
+        color: 0x3ba8d8,
+        emissive: 0x165278,
+        emissiveIntensity: 0.55,
+        roughness: 0.18,
+        transparent: true,
+        opacity: 0.82
+      })
+    );
+    mesh.position.set(x, this.waterLevel + 1.0, z);
+    mesh.rotation.y = yaw;
+    this.scene.add(mesh);
+    this.waveWalls.push({
+      mesh,
+      x,
+      z,
+      vx: Math.sin(yaw) * 16.5,
+      vz: Math.cos(yaw) * 16.5,
+      life: 1.85,
+      hitPlayer: false
+    });
+  }
+
+  _spawnMudPatch(x, z) {
+    if (this.mudPatches.length > 7) {
+      const old = this.mudPatches.shift();
+      this.scene.remove(old.mesh);
+    }
+    const mesh = new THREE.Mesh(
+      new THREE.CircleGeometry(3.4, 24),
+      new THREE.MeshStandardMaterial({ color: 0x131920, roughness: 0.22, metalness: 0.3, transparent: true, opacity: 0.86 })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.03, z);
+    this.scene.add(mesh);
+    this.mudPatches.push({ x, z, r: 3.4, mesh });
+  }
+
+  _spawnPolygonShatter(x, y, z) {
+    const palette = [0x7de8ff, 0xe8f6ff, 0x38bdf8, 0xd4b47c];
+    for (let i = 0; i < 85; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: palette[i % palette.length],
+        transparent: true,
+        opacity: 0.94,
+        side: THREE.DoubleSide
+      });
+      const m = new THREE.Mesh(new THREE.TetrahedronGeometry(0.18 + Math.random() * 0.28), mat);
+      m.position.set(x + (Math.random() - 0.5) * 4.2, y + 0.8 + Math.random() * 4.2, z + (Math.random() - 0.5) * 4.2);
+      this.scene.add(m);
+      this.shatterShards.push({
+        mesh: m,
+        vx: (Math.random() - 0.5) * 4.2,
+        vy: 1.5 + Math.random() * 4.6,
+        vz: (Math.random() - 0.5) * 4.2,
+        life: 1.5 + Math.random() * 1.4
+      });
+    }
+  }
+
+  _projectToScreen(x, y, z) {
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    return {
+      x: (v.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+      visible: v.z < 1 && v.z > -1
+    };
+  }
+
+  /* =========================================================
+   * PHASE TRANSITIONS & SALT ARMOR SHATTER
+   * ========================================================= */
+  _shatterSaltArmor(silent = false) {
+    if (this.boss.saltBroken) return;
+    this.boss.saltBroken = true;
+    this.boss.saltArmor = 0;
+    this.bossRig.bellyWeakMat.emissiveIntensity = 1.65;
+
+    for (const sp of this.bossRig.saltPlates) {
+      if (!sp.visible) continue;
+      sp.visible = false;
+      const worldPos = new THREE.Vector3();
+      sp.getWorldPosition(worldPos);
+      const shard = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.65, 0),
+        new THREE.MeshStandardMaterial({ color: 0xe6e1d7, roughness: 0.35 })
+      );
+      shard.position.copy(worldPos);
+      this.scene.add(shard);
+      const ang = Math.random() * Math.PI * 2;
+      this.thrownProps.push({
+        mesh: shard,
+        vx: Math.cos(ang) * (5 + Math.random() * 5),
+        vy: 4.5 + Math.random() * 4.5,
+        vz: Math.sin(ang) * (5 + Math.random() * 5),
+        life: 1.8
+      });
+    }
+    this.bossRig.rSaltCap.visible = false;
+
+    if (!silent) {
+      this.audio.playSaltCrack(true);
+      this._spawnSparks(this.boss.x, this.boss.y + 2.4, this.boss.z, 0xf2f0ea, 75, 10.5);
+      this.shakeAmp = 0.38;
+      this.boss.state = 'stagger';
+      this.boss.timer = 2.0;
+      this.hud.showCallout('SALT ARMOR SHATTERED! — 腹縫弱點暴露 ×1.35', '#fde68a');
+    }
+  }
+
+  _triggerPhase2() {
+    this.boss.phase = 2;
+    this.boss.state = 'flood_cast';
+    this.boss.timer = 2.2;
+    this.targetWaterLevel = 0.9;
+    this.floodTimer = 6.0;
+    if (!this.boss.saltBroken) this._shatterSaltArmor(true);
+
+    this.sluiceLeftDoor.rotation.y = 0.14;
+    this.sluiceRightDoor.rotation.y = -0.14;
+    this.sluiceAlarmMat.emissive.setHex(0xe85a2a);
+    this.sluiceAlarmMat.emissiveIntensity = 2.6;
+
+    this.audio.playSluiceFlood(false);
+    this.audio.setPhase(2);
+    this.shakeAmp = 0.55;
+    this._spawnSparks(0, 4.5, -20.5, 0x7de8ff, 70, 11.0);
+    this.hud.showBanner('PHASE II · 海閘震裂・湧潮齊膝', '水位 6 秒內漲至 0.9m — 注意水面漣漪與拍水浪牆！');
+  }
+
+  _triggerPhase3() {
+    this.boss.phase = 3;
+    this.boss.state = 'flood_cast';
+    this.boss.timer = 3.2;
+    this.targetWaterLevel = 4.2;
+    this.floodTimer = 8.0;
+    this.climbCountdown = 8.0;
+
+    this.sluiceLeftDoor.rotation.y = 0.36;
+    this.sluiceLeftDoor.rotation.x = 0.18;
+    this.sluiceRightDoor.rotation.y = -0.34;
+    this.sluiceRightDoor.rotation.x = 0.16;
+    this.sluiceAlarmMat.emissive.setHex(0xe11d48);
+    this.sluiceAlarmMat.emissiveIntensity = 4.2;
+
+    // Fair foreshadowing: cracks glow on intact salt pillars
+    for (const pil of this.pillars) {
+      if (pil.intact) {
+        pil.cracked = true;
+        pil.crackRing.material.opacity = 0.72;
+      }
+    }
+
+    this.audio.playSluiceFlood(true);
+    this.audio.setPhase(3);
+    this.shakeAmp = 0.72;
+    this.hud.showBanner('PHASE III · 滿潮孤柱與斷橋決戰', '水位飆升 4.2m！沿南側石階或按 SPACE 爬繩梯撤上 +5.5m 懸台！');
+  }
+
+  _damageBoss(amount, isSkill = false) {
+    if (this.boss.state === 'dead') return;
+    const spec = WEAPONS[this.weaponKey];
+    let mult = 1.0;
+    let style = isSkill ? 'skill' : 'normal';
+    let armoredDeflect = false;
+
+    if (this.boss.state === 'claw_stuck') {
+      mult = 1.95;
+      style = 'break';
+    } else if (this.boss.state === 'stagger') {
+      mult = 1.75;
+      style = 'break';
+    } else if (!this.boss.saltBroken) {
+      // Phase 1 Salt Crust Armor resists slash, weak to Blunt/Hammer & Sword Skills!
+      const armorDmg = Math.round(amount * spec.saltArmorMult * (isSkill ? 1.45 : 1.0));
+      this.boss.saltArmor = Math.max(0, this.boss.saltArmor - armorDmg);
+      if (spec.dmgType === 'slash' && !isSkill) {
+        mult = 0.65;
+        armoredDeflect = true;
+      } else {
+        mult = spec.saltArmorMult >= 1.2 ? 1.2 : 0.9;
+      }
+      if (this.boss.saltArmor <= 0) {
+        this._shatterSaltArmor(false);
+      }
+    } else {
+      mult = spec.exposedMult;
+    }
+
+    // Interrupt Phase 3 Cable Cut if player strikes Crassus during its 1.4s windup!
+    if (this.boss.state === 'windup' && this.boss.attackType === 'cable_cut') {
+      this.boss.state = 'stagger';
+      this.boss.timer = 2.0;
+      this.audio.playParryClang();
+      this.hud.showCallout('CABLE CUT INTERRUPTED! — 鐵索保全・硬直 ×1.75', '#fde68a');
+    }
+
+    const dmg = Math.round(amount * mult);
+    this.boss.hp = Math.max(0, this.boss.hp - dmg);
+    this.audio.playHit(isSkill || style === 'break', armoredDeflect);
+    this._spawnSparks(
+      this.boss.x,
+      this.boss.y + 2.4,
+      this.boss.z,
+      armoredDeflect ? 0xe6e1d7 : (isSkill ? spec.trailHex : 0xffd57a),
+      isSkill ? 42 : 20,
+      8.5
+    );
+    this.hitstopTimer = isSkill ? 0.068 : 0.032;
+    this.shakeAmp = isSkill ? 0.30 : 0.12;
+
+    const pt = this._projectToScreen(this.boss.x + (Math.random() - 0.5) * 1.4, this.boss.y + 4.2, this.boss.z);
+    if (pt.visible && this.hud.spawnDamage) {
+      this.hud.spawnDamage(pt.x, pt.y, dmg, armoredDeflect ? 'armor' : style);
+    }
+
+    if (this.boss.phase === 1 && this.boss.hp > 0 && this.boss.hp <= this.boss.hpMax * 0.60) {
+      this._triggerPhase2();
+      return;
+    }
+    if (this.boss.phase === 2 && this.boss.hp > 0 && this.boss.hp <= this.boss.hpMax * 0.25) {
+      this._triggerPhase3();
+      return;
+    }
+
+    if (this.boss.hp <= 0) {
+      this._handleVictory();
+    }
+  }
+
+  _handleVictory() {
+    this.boss.state = 'dead';
+    this.state = 'victory';
+    this.bossRig.root.visible = false;
+    this.telegraphRing.material.opacity = 0;
+    this.targetWaterLevel = 0.0; // Drain 4.2m floodwater smoothly!
+    this.floodTimer = 8.0;
+    for (const jet of this.waterJets) jet.material.opacity = 0;
+    for (const cb of this.climbBeacons) cb.material.opacity = 0;
+
+    this.audio.stopBgm();
+    this.audio.playPolygonShatter();
+    setTimeout(() => this.audio.playVictoryChord(), 420);
+    this._spawnPolygonShatter(this.boss.x, this.boss.y, this.boss.z);
+    this.portalGroup.visible = true;
+
+    // Write Floor 15 clear state matching systems/save-schema.json
+    try {
+      const raw = localStorage.getItem('sao_save_state');
+      const save = raw ? JSON.parse(raw) : { progression: { cleared_bosses: [], unlocked_floors: [1], last_attack_bonuses: [] }, world_flags: {} };
+      save.progression = save.progression || { cleared_bosses: [], unlocked_floors: [1], last_attack_bonuses: [] };
+      save.world_flags = save.world_flags || {};
+      if (!save.progression.cleared_bosses.includes(15)) save.progression.cleared_bosses.push(15);
+      if (!save.progression.unlocked_floors.includes(16)) save.progression.unlocked_floors.push(16);
+      if (!save.progression.last_attack_bonuses.includes('item-f015-tide-cleaver-falchion')) {
+        save.progression.last_attack_bonuses.push('item-f015-tide-cleaver-falchion');
+      }
+      save.world_flags.flag_f015_sluice_gate_balanced = true;
+      save.world_flags.flag_f015_boss_cleared = true;
+      localStorage.setItem('sao_save_state', JSON.stringify(save));
+    } catch {}
+
+    const rank = (this.elapsedFight < 120 && (this.parryCount >= 2 || this.pillarStuckCount >= 1))
+      ? 'S'
+      : (this.elapsedFight < 190 ? 'A' : 'B');
+
+    setTimeout(() => {
+      this.hud.onVictory({
+        timeSec: this.elapsedFight,
+        parries: this.parryCount,
+        switches: this.switchCount,
+        pillarStucks: this.pillarStuckCount,
+        rank
+      });
+    }, 1600);
+  }
+
+  _damagePlayer(amount, parryable = true) {
+    if (this.player.invuln > 0 || this.state !== 'playing') return;
+
+    if (parryable && this.player.parryWindow > 0) {
+      this.parryCount++;
+      this.player.parryWindow = 0;
+      this.player.invuln = 0.55;
+      this.hitstopTimer = 0.068;
+      this.shakeAmp = 0.36;
+      this.boss.state = 'stagger';
+      this.boss.timer = 2.2;
+      this.audio.playParryClang();
+      this._spawnSparks(this.player.x, this.player.y + 1.35, this.player.z, 0xfff5cc, 100, 12.0);
+      this.hud.showCallout('PERFECT PARRY — 彈反破防 ×1.75', '#fde68a');
+      return;
+    }
+
+    this.player.hp = Math.max(0, this.player.hp - amount);
+    this.player.invuln = 0.62;
+    this.shakeAmp = 0.42;
+    this.audio.playHit(true, false);
+    this._spawnSparks(this.player.x, this.player.y + 1.2, this.player.z, 0xe13d52, 26, 6.2);
+
+    const pt = this._projectToScreen(this.player.x, this.player.y + 1.9, this.player.z);
+    if (pt.visible && this.hud.spawnDamage) {
+      this.hud.spawnDamage(pt.x, pt.y, amount, 'hurt');
+    }
+
+    if (this.player.hp <= 0) {
+      this.state = 'defeat';
+      this.audio.stopBgm();
+      this.audio.playPolygonShatter();
+      this._spawnPolygonShatter(this.player.x, this.player.y, this.player.z);
+      this.hud.onDefeat(this.ironman);
+    }
+  }
+
+  /* =========================================================
+   * ARENA GEOMETRY & +5.5m PLATFORM ELEVATION SOLVER
+   * ========================================================= */
+  _samplePlatformElevation(x, z, currentlyHigh) {
+    const r = Math.hypot(x, z);
+    if (r < 17.6) return 0;
+    const ang = Math.atan2(x, z); // 0 = South (+Z), +/-PI = North (-Z)
+    const absA = Math.abs(ang);
+    if (absA < 0.36) return 0;
+    if (absA < 0.86) {
+      return Math.min(this.platformElevation, ((absA - 0.36) / (0.84 - 0.36)) * this.platformElevation);
+    }
+    if (!currentlyHigh) return 0;
+    // Check if standing over a severed bridge gap
+    for (const b of this.bridges) {
+      if (!b.intact && Math.abs(ang - b.angle) < 0.14) {
+        return 0;
+      }
+    }
+    return this.platformElevation;
+  }
+
+  _constrainEntity(ent, radius = 0.55, isBoss = false) {
+    const dist = Math.hypot(ent.x, ent.z);
+    const maxR = isBoss ? 18.2 : (this.arenaRadius - radius);
+    if (dist > maxR) {
+      ent.x = (ent.x / dist) * maxR;
+      ent.z = (ent.z / dist) * maxR;
+    }
+
+    // Keep player/ally smoothly on +5.5m perimeter ring once elevated in Phase 3
+    if (!isBoss && ent.y > 4.6 && this.boss.phase === 3) {
+      const rNow = Math.hypot(ent.x, ent.z);
+      if (rNow < 18.2 && rNow > 16.5) {
+        // Gentle guardrail preventing accidental slip into deep water unless bridge is broken
+        ent.x = (ent.x / rNow) * 18.25;
+        ent.z = (ent.z / rNow) * 18.25;
+      }
+    }
+
+    // Collide with intact salt pillars at floor level
+    if (ent.y < 5.0) {
+      for (const p of this.pillars) {
+        if (!p.intact) continue;
+        const dx = ent.x - p.x;
+        const dz = ent.z - p.z;
+        const d = Math.hypot(dx, dz);
+        const minD = p.r + radius;
+        if (d < minD && d > 0.001) {
+          ent.x = p.x + (dx / d) * minD;
+          ent.z = p.z + (dz / d) * minD;
+        }
+      }
+    }
+  }
+
+  /* =========================================================
+   * PLAYER, ALLY & CRASSUS 3-PHASE UPDATE LOOPS
+   * ========================================================= */
+  _updatePlayer(dt) {
+    const p = this.player;
+    const spec = WEAPONS[this.weaponKey];
+    const armor = ARMORS[this.armorKey];
+    if (p.invuln > 0) p.invuln -= dt;
+    if (p.parryWindow > 0) p.parryWindow -= dt;
+    if (p.switchCooldown > 0) p.switchCooldown -= dt;
+
+    this._consumeBuffer();
+
+    let mx = 0, mz = 0;
+    if (this.keys.KeyW || this.keys.ArrowUp) mz -= 1;
+    if (this.keys.KeyS || this.keys.ArrowDown) mz += 1;
+    if (this.keys.KeyA || this.keys.ArrowLeft) mx -= 1;
+    if (this.keys.KeyD || this.keys.ArrowRight) mx += 1;
+    const mag = Math.hypot(mx, mz);
+
+    const camFwd = new THREE.Vector3();
+    this.camera.getWorldDirection(camFwd);
+    camFwd.y = 0;
+    camFwd.normalize();
+    const camRight = new THREE.Vector3(-camFwd.z, 0, camFwd.x);
+
+    // Physical water drag & wet salt-mud friction!
+    const inMud = this.boss.phase === 1 && this.mudPatches.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < m.r);
+    const inKneeWater = this.waterLevel >= 0.7 && p.y < 1.2;
+    const inDeepWater = this.waterLevel >= 2.6 && p.y < 3.6;
+
+    let speedMult = 1.0;
+    if (inDeepWater) speedMult = 0.52;
+    else if (inKneeWater) speedMult = armor.p2SpeedMult;
+
+    if (p.action === 'idle') {
+      if (mag > 0.01) {
+        mx /= mag; mz /= mag;
+        const wx = camRight.x * mx + camFwd.x * (-mz);
+        const wz = camRight.z * mx + camFwd.z * (-mz);
+        const targetVx = wx * 8.2 * speedMult;
+        const targetVz = wz * 8.2 * speedMult;
+        const accel = inMud ? 4.2 : 16.0;
+        p.vx += (targetVx - p.vx) * Math.min(1, dt * accel);
+        p.vz += (targetVz - p.vz) * Math.min(1, dt * accel);
+        p.yaw = Math.atan2(wx, wz);
+      } else {
+        const damp = inMud ? 3.5 : 14.0;
+        p.vx *= Math.max(0, 1 - damp * dt);
+        p.vz *= Math.max(0, 1 - damp * dt);
+        if (this.lockOn) this._faceBoss(p);
+      }
+      p.x += p.vx * dt;
+      p.z += p.vz * dt;
+      this.playerRig.armPivot.rotation.set(0, 0, 0);
+      this.playerRig.bladeMat.emissiveIntensity = 0;
+    } else {
+      p.timer -= dt;
+      if (p.action === 'dodge') {
+        const dodgeSpd = 14.5 * speedMult;
+        p.x += Math.sin(p.yaw) * dodgeSpd * dt;
+        p.z += Math.cos(p.yaw) * dodgeSpd * dt;
+        this.playerRig.body.rotation.x = 0.55;
+      } else if (p.action === 'attack') {
+        const prog = 1 - Math.max(0, p.timer / 0.34);
+        const swing = -1.6 + prog * 3.2;
+        this.playerRig.armPivot.rotation.set(-0.6, p.comboStep % 2 === 0 ? swing : -swing, 0.3);
+        this.playerRig.bladeMat.emissive.setHex(spec.trailHex);
+        this.playerRig.bladeMat.emissiveIntensity = 1.4;
+        if (p.y < 4.5) {
+          p.x += Math.sin(p.yaw) * 3.0 * dt;
+          p.z += Math.cos(p.yaw) * 3.0 * dt;
+        }
+        if (!p.hitApplied && prog > 0.42) {
+          p.hitApplied = true;
+          const dist3D = Math.hypot(this.boss.x - p.x, this.boss.z - p.z);
+          const bonusReach = this.boss.phase === 3 ? 4.4 : 2.6;
+          if (dist3D <= spec.range + bonusReach) {
+            this._damageBoss(spec.lightDmg, false);
+          }
+        }
+      } else if (p.action === 'skill') {
+        const prog = 1 - Math.max(0, p.timer / 0.48);
+        this.playerRig.armPivot.rotation.set(-0.9 + Math.sin(prog * Math.PI * 3) * 0.8, -2.2 + prog * 4.6, 0.4);
+        this.playerRig.bladeMat.emissive.setHex(spec.trailHex);
+        this.playerRig.bladeMat.emissiveIntensity = 3.2;
+        if (p.y < 4.5) {
+          p.x += Math.sin(p.yaw) * 7.8 * dt;
+          p.z += Math.cos(p.yaw) * 7.8 * dt;
+        }
+        if (!p.hitApplied && prog > 0.44) {
+          p.hitApplied = true;
+          const dist3D = Math.hypot(this.boss.x - p.x, this.boss.z - p.z);
+          const bonusReach = this.boss.phase === 3 ? 5.6 : 3.2;
+          if (dist3D <= spec.range + bonusReach) {
+            this._damageBoss(spec.skillDmg, true);
+          }
+        }
+      } else if (p.action === 'parry') {
+        this.playerRig.armPivot.rotation.set(-1.1, -0.7, 0.85);
+        this.playerRig.bladeMat.emissive.setHex(0xfde68a);
+        this.playerRig.bladeMat.emissiveIntensity = p.parryWindow > 0 ? 2.5 : 0.2;
+      } else if (p.action === 'recovery') {
+        this.playerRig.armPivot.rotation.set(0.3, 0.4, 0);
+        this.playerRig.bladeMat.emissiveIntensity = 0.12;
+      }
+
+      if (p.timer <= 0) {
+        this.playerRig.body.rotation.x = 0;
+        if (p.action === 'skill') {
+          p.action = 'recovery';
+          p.timer = spec.recovery;
+        } else {
+          p.action = 'idle';
+        }
+      }
+    }
+
+    // Update player vertical elevation on South Escape Ramp & +5.5m Cable Platforms
+    const surfY = this._samplePlatformElevation(p.x, p.z, p.y > 4.2);
+    if (surfY > p.y) {
+      p.y = Math.min(surfY, p.y + 18 * dt);
+    } else if (surfY < p.y) {
+      p.y = Math.max(surfY, p.y - 16 * dt);
+    }
+    p.onPlatform = p.y >= 4.8;
+
+    // Gentle buoyancy float if player falls into 4.2m deep water
+    const renderY = (p.y < this.waterLevel - 0.9 && this.waterLevel > 2.0)
+      ? this.waterLevel - 1.05 + Math.sin(this.elapsedFight * 3.8) * 0.12
+      : p.y;
+
+    this._constrainEntity(p, 0.55, false);
+    this.playerRig.root.position.set(p.x, renderY, p.z);
+    this.playerRig.root.rotation.y = p.yaw;
+    this.playerRig.cape.rotation.x = 0.18 + (mag > 0 ? 0.35 : 0.05) + Math.sin(this.elapsedFight * 5.2) * 0.06;
+
+    // Drive shared 11-bone Kirito GLB skeleton!
+    if (mag > 0.01 && p.action === 'idle') p.walkPhase += dt * (11.5 * speedMult);
+    const targetSpd = (mag > 0.01 && p.action === 'idle') ? 0.85 * speedMult : (p.action === 'dodge' ? 1.0 : 0);
+    this._pAnimSpeed = (this._pAnimSpeed || 0) + (targetSpd - (this._pAnimSpeed || 0)) * Math.min(1, dt * 12);
+    if (this.playerGlbRig && this.playerGlbRig.updatePose) {
+      let atkType = 'none', atkProg = 0;
+      if (p.action === 'attack') { atkType = 'attack'; atkProg = 1 - Math.max(0, p.timer / 0.34); }
+      else if (p.action === 'skill') { atkType = 'skill'; atkProg = 1 - Math.max(0, p.timer / 0.48); }
+      else if (p.action === 'parry') { atkType = 'parry'; atkProg = 1; }
+      this.playerGlbRig.updatePose({
+        speed: this._pAnimSpeed,
+        walkPhase: p.walkPhase,
+        time: this.elapsedFight,
+        combatReady: true,
+        attackType: atkType,
+        attackProg: atkProg,
+        wading: inKneeWater ? 0.8 : 0
+      });
+    }
+
+    // Sword Skill volumetric ribbon trail update
+    if (p.action === 'attack' || p.action === 'skill') {
+      const tip = new THREE.Vector3();
+      const base = new THREE.Vector3();
+      this.playerRig.bladeTip.getWorldPosition(tip);
+      this.playerRig.bladeBase.getWorldPosition(base);
+      this.trailPoints.unshift({ tip, base });
+      if (this.trailPoints.length > this.maxTrailSeg) this.trailPoints.pop();
+    } else if (this.trailPoints.length > 0) {
+      this.trailPoints.pop();
+    }
+    this._updateTrailMesh();
+  }
+
+  _updateTrailMesh() {
+    const pos = this.trailGeo.attributes.position.array;
+    const n = this.trailPoints.length;
+    if (n < 2) {
+      this.trailMesh.visible = false;
+      return;
+    }
+    this.trailMesh.visible = true;
+    for (let i = 0; i < this.maxTrailSeg; i++) {
+      const pt = this.trailPoints[Math.min(i, n - 1)];
+      const idx = i * 6;
+      pos[idx] = pt.tip.x; pos[idx + 1] = pt.tip.y; pos[idx + 2] = pt.tip.z;
+      pos[idx + 3] = pt.base.x; pos[idx + 4] = pt.base.y; pos[idx + 5] = pt.base.z;
+    }
+    this.trailGeo.attributes.position.needsUpdate = true;
+  }
+
+  _updateAlly(dt) {
+    const a = this.ally;
+    if (this.boss.state === 'dead') return;
+    if (a.aggroTimer > 0) {
+      a.aggroTimer -= dt;
+      if (a.aggroTimer <= 0) this.boss.target = 'player';
+    }
+    if (a.attackCd > 0) a.attackCd -= dt;
+
+    if (this.boss.phase === 3) {
+      // Asuna patrols the +5.5m elevated perimeter platforms opposite the player!
+      const bossAng = Math.atan2(this.boss.x, this.boss.z);
+      const targetAng = bossAng + (a.aggroTimer > 0 ? 0.16 : 0.48);
+      const tx = Math.sin(targetAng) * 19.6;
+      const tz = Math.cos(targetAng) * 19.6;
+      a.x += (tx - a.x) * Math.min(1, dt * 3.8);
+      a.z += (tz - a.z) * Math.min(1, dt * 3.8);
+      a.y += (this.platformElevation - a.y) * Math.min(1, dt * 5.0);
+    } else {
+      const dx = this.boss.x - a.x;
+      const dz = this.boss.z - a.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      const desired = a.aggroTimer > 0 ? 4.2 : 7.4;
+      const speed = a.aggroTimer > 0 ? 11.2 : 6.4;
+      if (dist > desired + 0.5) {
+        a.x += (dx / dist) * speed * dt;
+        a.z += (dz / dist) * speed * dt;
+      } else if (dist < desired - 0.6) {
+        a.x -= (dx / dist) * 4.2 * dt;
+        a.z -= (dz / dist) * 4.2 * dt;
+      } else {
+        a.x += (-dz / dist) * 3.4 * dt;
+        a.z += (dx / dist) * 3.4 * dt;
+      }
+      a.y = Math.max(0, a.y - 8 * dt);
+    }
+
+    const dx = this.boss.x - a.x;
+    const dz = this.boss.z - a.z;
+    const dist = Math.hypot(dx, dz);
+    a.yaw = Math.atan2(dx, dz);
+    this._constrainEntity(a, 0.5, false);
+    this.allyRig.root.position.set(a.x, a.y, a.z);
+    this.allyRig.root.rotation.y = a.yaw;
+
+    const strikeReach = this.boss.phase === 3 ? 9.5 : 5.8;
+    if (dist < strikeReach && a.attackCd <= 0) {
+      a.attackCd = (a.aggroTimer > 0 || this.boss.state === 'claw_stuck') ? 1.05 : 2.1;
+      a.slashTimer = 0.32;
+      this.allyRig.armPivot.rotation.set(-0.9, 0.2, 0);
+      this._spawnSparks(this.boss.x, this.boss.y + 2.2, this.boss.z, 0xffb8cc, 14, 5.5);
+      const allyDmg = this.boss.state === 'claw_stuck' ? 92 : (a.aggroTimer > 0 ? 64 : 36);
+      this.boss.hp = Math.max(1, this.boss.hp - allyDmg);
+      const pt = this._projectToScreen(this.boss.x - 0.5, this.boss.y + 3.0, this.boss.z);
+      if (pt.visible && this.hud.spawnDamage) this.hud.spawnDamage(pt.x, pt.y, allyDmg, 'ally');
+    } else {
+      this.allyRig.armPivot.rotation.x *= 0.88;
+    }
+
+    a.walkPhase += dt * (a.aggroTimer > 0 ? 13.0 : 9.5);
+    if (a.slashTimer > 0) a.slashTimer = Math.max(0, a.slashTimer - dt);
+    if (this.allyGlbRig && this.allyGlbRig.updatePose) {
+      this.allyGlbRig.updatePose({
+        speed: 0.78,
+        walkPhase: a.walkPhase,
+        time: this.elapsedFight,
+        combatReady: true,
+        attackType: a.slashTimer > 0 ? 'attack' : 'none',
+        attackProg: a.slashTimer > 0 ? (1 - a.slashTimer / 0.32) : 0,
+        wading: (this.waterLevel >= 0.7 && a.y < 1.0) ? 0.75 : 0
+      });
+    }
+  }
+
+  _updateBoss(dt) {
+    const b = this.boss;
+    if (b.state === 'dead') return;
+
+    // Smooth vertical buoyancy in Phase 3 deep water so Crassus looms eye-level with +5.5m platforms!
+    const targetBossY = b.phase === 3 ? 2.55 + Math.sin(this.elapsedFight * 2.1) * 0.16 : 0;
+    b.y += (targetBossY - b.y) * Math.min(1, dt * 2.4);
+
+    const tgt = b.target === 'ally' ? this.ally : this.player;
+    const dx = tgt.x - b.x;
+    const dz = tgt.z - b.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    b.timer -= dt;
+
+    // Animate 8 crustacean legs scuttling
+    const walkFreq = b.state === 'stalk' ? (b.phase === 3 ? 7.5 : 5.6) : 1.8;
+    for (const leg of this.bossRig.legs) {
+      const wave = Math.sin(this.elapsedFight * walkFreq + leg.idx * 1.4 + (leg.side > 0 ? 0 : Math.PI));
+      leg.hip.rotation.y = wave * (b.state === 'stalk' ? 0.24 : 0.05);
+      leg.hip.rotation.z = Math.max(0, wave) * (b.state === 'stalk' ? 0.16 : 0.03) * leg.side;
+    }
+
+    // Animate dragging bronze sluice chain swaying
+    for (let i = 0; i < this.bossRig.chainLinks.length; i++) {
+      const lnk = this.bossRig.chainLinks[i];
+      lnk.rotation.y = Math.sin(this.elapsedFight * 3.4 - i * 0.4) * 0.22;
+    }
+
+    if (b.state === 'flood_cast') {
+      // Retreating roar while sluice gate breaches!
+      b.yaw = Math.atan2(-b.x, -22.5 - b.z);
+      this.bossRig.rightClaw.rotation.set(-1.05, 0, -0.35);
+      this.bossRig.leftClaw.rotation.set(-0.95, 0, 0.35);
+      this.telegraphRing.material.opacity = 0;
+      if (b.timer <= 0) {
+        b.state = 'stalk';
+        b.timer = 1.2;
+      }
+    } else if (b.state === 'claw_stuck') {
+      // 3.2s Beta-vs-Release Pillar-Smash Claw-Stuck Punish Window!
+      this.bossRig.body.rotation.x = 0.26;
+      this.bossRig.body.rotation.z = -0.22;
+      this.bossRig.rightClaw.rotation.set(0.65, 0.45, -0.3);
+      this.bossRig.leftClaw.rotation.set(-0.35, -0.4, 0.6);
+      this.telegraphRing.material.opacity = 0;
+      if (b.timer <= 0) {
+        this.bossRig.body.rotation.set(0, 0, 0);
+        b.state = 'stalk';
+        b.timer = 0.9;
+      }
+    } else if (b.state === 'stagger') {
+      this.bossRig.body.rotation.x = 0.24;
+      this.bossRig.rightClaw.rotation.set(0.45, 0.6, 0.4);
+      this.bossRig.leftClaw.rotation.set(0.45, -0.6, -0.4);
+      this.telegraphRing.material.opacity = 0;
+      if (b.timer <= 0) {
+        this.bossRig.body.rotation.set(0, 0, 0);
+        b.state = 'stalk';
+        b.timer = 0.8;
+      }
+    } else if (b.state === 'stalk') {
+      this.telegraphRing.material.opacity = 0;
+      b.yaw = Math.atan2(dx, dz);
+      const speed = b.phase === 3 ? 6.6 : (b.phase === 2 ? 5.6 : 4.6);
+      const engageDist = b.phase === 3 ? 8.2 : 6.4;
+
+      if (dist > engageDist) {
+        b.x += (dx / dist) * speed * dt;
+        b.z += (dz / dist) * speed * dt;
+      }
+      this.bossRig.rightClaw.rotation.set(Math.sin(this.elapsedFight * 3.5) * 0.14, 0, 0);
+      this.bossRig.leftClaw.rotation.set(-Math.sin(this.elapsedFight * 3.5) * 0.14, 0, 0);
+      this.bossRig.chainGroup.rotation.y *= 0.88;
+
+      if (dist < engageDist + 1.6 || b.timer <= 0) {
+        this._chooseBossAttack();
+      }
+    } else if (b.state === 'windup') {
+      if (b.attackType !== 'pillar_smash') b.yaw = Math.atan2(dx, dz);
+
+      if (b.attackType === 'pillar_smash' && b.targetPillar) {
+        // Shake the targeted salt pillar & rain white salt powder!
+        b.targetPillar.shakeTimer = 0.2;
+        b.targetPillar.group.position.x = b.targetPillar.x + (Math.random() - 0.5) * 0.25;
+        b.targetPillar.group.position.z = b.targetPillar.z + (Math.random() - 0.5) * 0.25;
+        if (Math.random() < 0.45) {
+          this._spawnSparks(b.targetPillar.x, 5.4, b.targetPillar.z, 0xe8e4dc, 3, 2.6);
+        }
+        this.bossRig.rightClaw.rotation.set(-1.35, 0.25, -0.35);
+        this.bossRig.leftClaw.rotation.set(-1.25, -0.25, 0.35);
+      } else if (b.attackType === 'wave_wall') {
+        this.bossRig.rightClaw.rotation.set(0.35, -0.85, -0.45);
+        this.bossRig.leftClaw.rotation.set(0.35, 0.85, 0.45);
+      } else if (b.attackType === 'chain_spin') {
+        this.bossRig.body.rotation.y = Math.sin(this.elapsedFight * 16) * 0.25;
+      } else {
+        this.bossRig.rightClaw.rotation.set(-1.15, -0.3, -0.25);
+        this.bossRig.leftClaw.rotation.set(-0.9, 0.3, 0.25);
+      }
+
+      this.telegraphRing.position.set(b.x, Math.max(0.25, this.waterLevel + 0.14), b.z);
+      this.telegraphRing.scale.setScalar(b.attackType === 'dying_tidal' ? 1.75 : (b.attackType === 'chain_spin' ? 1.45 : 1.15));
+      this.telegraphRing.material.color.setHex(b.attackType === 'pillar_smash' ? 0xf5ab35 : 0xe13d52);
+      this.telegraphRing.material.opacity = 0.36 + Math.sin(this.elapsedFight * 24) * 0.22;
+
+      if (b.timer <= 0) {
+        b.state = 'strike';
+        b.timer = b.attackType === 'slide_charge' ? 0.65 : 0.42;
+        b.hitApplied = false;
+        this.bossRig.body.rotation.y = 0;
+        if (b.attackType === 'wave_wall' || b.attackType === 'dying_tidal') {
+          this.audio.playWaterWave(false);
+        } else {
+          this.audio.playSlash(true);
+        }
+      }
+    } else if (b.state === 'strike') {
+      this.telegraphRing.material.opacity = 0;
+      const dur = b.attackType === 'slide_charge' ? 0.65 : 0.42;
+      const prog = 1 - Math.max(0, b.timer / dur);
+
+      if (b.attackType === 'slide_charge') {
+        // Low-friction sliding charge across wet salt mud! Lure into salt pillar -> 2.5s Stun!
+        b.x += Math.sin(b.yaw) * 18.5 * dt;
+        b.z += Math.cos(b.yaw) * 18.5 * dt;
+        for (const pil of this.pillars) {
+          if (!pil.intact) continue;
+          if (Math.hypot(b.x - pil.x, b.z - pil.z) < pil.r + 2.4) {
+            b.state = 'stagger';
+            b.timer = 2.5;
+            this.audio.playSaltCrack(true);
+            this.shakeAmp = 0.52;
+            this._spawnSparks(pil.x, 2.8, pil.z, 0xf2eee4, 65, 9.5);
+            this.hud.showCallout('PILLAR COLLISION! — 撞柱暈眩 2.5s (×1.75)', '#fde68a');
+            return;
+          }
+        }
+      } else if (b.attackType === 'chain_spin') {
+        this.bossRig.chainGroup.rotation.y = prog * Math.PI * 2;
+      } else {
+        this.bossRig.rightClaw.rotation.set(-1.15 + prog * 2.25, -0.3 + prog * 0.9, -0.2);
+        this.bossRig.leftClaw.rotation.set(-0.9 + prog * 1.95, 0.3 - prog * 0.9, 0.2);
+      }
+
+      if (!b.hitApplied && prog > 0.38) {
+        b.hitApplied = true;
+        this._resolveBossStrike();
+        if (b.state !== 'strike') return; // e.g., entered claw_stuck
+      }
+
+      if (b.timer <= 0) {
+        b.state = 'recover';
+        b.timer = b.attackType === 'slam' ? 1.65 : (b.attackType === 'dying_tidal' ? 2.4 : 1.05);
+      }
+    } else if (b.state === 'recover') {
+      this.bossRig.rightClaw.rotation.x *= 0.88;
+      this.bossRig.leftClaw.rotation.x *= 0.88;
+      this.bossRig.chainGroup.rotation.y *= 0.85;
+      if (b.timer <= 0) {
+        b.state = 'stalk';
+        b.timer = b.phase === 3 ? 0.85 : 1.15;
+      }
+    }
+
+    this._constrainEntity(b, 2.2, true);
+    this.bossRig.root.position.set(b.x, b.y, b.z);
+    this.bossRig.root.rotation.y = b.yaw;
+    const breath = 1.0 + Math.sin(this.elapsedFight * 2.6) * 0.015;
+    this.bossRig.root.scale.set(1.0, breath, 1.0);
+  }
+
+  _chooseBossAttack() {
+    const b = this.boss;
+    b.state = 'windup';
+    b.hitApplied = false;
+    b.targetPillar = null;
+    const r = Math.random();
+
+    if (b.phase === 1) {
+      if (r < 0.35) {
+        b.attackType = 'slam';
+        b.timer = 1.10;
+        this.hud.showCallout('重螯砸灘 — 閃避後趁 1.8s 拔螯窗口反擊！', '#f8d288');
+      } else if (r < 0.68) {
+        b.attackType = 'saw_sweep';
+        b.timer = 1.00;
+        this.hud.showCallout('鋸螯橫削 — 右鍵 RMB 可觸發精準彈反！', '#fda4af');
+      } else {
+        b.attackType = 'slide_charge';
+        b.timer = 1.25;
+        this.hud.showCallout('縮殼低阻滑衝 — 引誘撞上鹽柱觸發 2.5s 暈眩！', '#7de8ff');
+      }
+    } else if (b.phase === 2) {
+      if (r < 0.42) {
+        b.attackType = 'wave_wall';
+        b.timer = 1.35;
+        this.audio.playWaterWave(true);
+        this.hud.showCallout('雙螯拍水浪牆 — 倒吸前搖！向左右 45° 橫切閃避！', '#7de8ff');
+      } else if (r < 0.74) {
+        b.attackType = 'submerged_sweep';
+        b.timer = 1.10;
+        this.hud.showCallout('暗潮掃腿 — 觀察水面隆浪・翻滾或彈反！', '#93c5fd');
+      } else {
+        b.attackType = 'chain_spin';
+        b.timer = 1.00;
+        this.hud.showCallout('甩鏈清場 — 急退至 9.5m 外避開青銅斷鏈！', '#f8d288');
+      }
+    } else {
+      // Phase 3: <10% HP triggers Dying Tidal Slam once, otherwise Pillar-Smash Twist / High Sweep / Cable Cut
+      if (!b.dyingSlamUsed && b.hp <= b.hpMax * 0.12) {
+        b.dyingSlamUsed = true;
+        b.attackType = 'dying_tidal';
+        b.timer = 1.50;
+        this.audio.playWaterWave(true);
+        this.hud.showCallout('瀕死翻浪重壓 — 撐過巨浪即迎來 2.6s 終結窗口！', '#fb7185');
+        return;
+      }
+
+      // Check for nearest intact salt pillar to trigger the signature Beta-vs-Release Twist!
+      const intactPillars = this.pillars.filter((pil) => pil.intact);
+      if (intactPillars.length > 0 && r < 0.46) {
+        intactPillars.sort((a, c) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z));
+        b.targetPillar = intactPillars[0];
+        b.attackType = 'pillar_smash';
+        b.timer = 1.60;
+        b.yaw = Math.atan2(b.targetPillar.x - b.x, b.targetPillar.z - b.z);
+        this.audio.duckForTelegraph(1.60);
+        this.hud.showCallout('⚠ 情報差殺機：斷柱撞擊 (1.6s) — 準備趁卡柱 3.2s 總攻！', '#fde68a');
+      } else if (r < 0.78) {
+        b.attackType = 'platform_sweep';
+        b.timer = 1.10;
+        this.hud.showCallout('高台橫斬 — 緊貼外牆內側或右鍵彈反！', '#fda4af');
+      } else {
+        b.attackType = 'cable_cut';
+        b.timer = 1.40;
+        this.hud.showCallout('斷索剪擊 (1.4s) — 立刻揮刃攻擊打斷左螯！', '#fb7185');
+      }
+    }
+  }
+
+  _resolveBossStrike() {
+    const b = this.boss;
+    const pDist = Math.hypot(this.player.x - b.x, this.player.z - b.z);
+
+    if (b.attackType === 'slam') {
+      this._spawnMudPatch(b.x + Math.sin(b.yaw) * 3.2, b.z + Math.cos(b.yaw) * 3.2);
+      this._spawnShockwave(b.x, 0, b.z, 0xe8e1d5, 9.2, 185);
+      this.shakeAmp = 0.42;
+      if (pDist <= 7.4) this._damagePlayer(205, true);
+    } else if (b.attackType === 'saw_sweep') {
+      if (pDist <= 7.8) this._damagePlayer(180, true);
+    } else if (b.attackType === 'slide_charge') {
+      if (pDist <= 6.2) this._damagePlayer(210, false);
+    } else if (b.attackType === 'wave_wall') {
+      this._spawnWaveWall(b.x + Math.sin(b.yaw) * 2.5, b.z + Math.cos(b.yaw) * 2.5, b.yaw);
+      this.shakeAmp = 0.35;
+    } else if (b.attackType === 'submerged_sweep') {
+      this._spawnShockwave(b.x, this.waterLevel, b.z, 0x7de8ff, 9.6, 175);
+      if (pDist <= 7.8) this._damagePlayer(185, true);
+    } else if (b.attackType === 'chain_spin') {
+      this._spawnShockwave(b.x, this.waterLevel, b.z, 0xd4b47c, 10.2, 195);
+      this.shakeAmp = 0.36;
+      if (pDist <= 9.2) this._damagePlayer(215, true);
+    } else if (b.attackType === 'pillar_smash' && b.targetPillar) {
+      const pil = b.targetPillar;
+      pil.intact = false;
+      pil.intactMesh.visible = false;
+      pil.rubbleMesh.visible = true;
+      pil.crackRing.material.opacity = 0;
+      pil.group.position.set(pil.x, 0, pil.z);
+
+      // Move Crassus beside the shattered pillar and trap his Right Crusher Claw for 3.2s!
+      b.x = pil.x * 0.92;
+      b.z = pil.z * 0.92;
+      b.state = 'claw_stuck';
+      b.timer = 3.2;
+      this.pillarStuckCount++;
+      this.audio.playClawStuck();
+      this.shakeAmp = 0.65;
+      this._spawnSparks(pil.x, 4.5, pil.z, 0xf2efe8, 95, 11.5);
+      this.hud.showCallout('CLAW STUCK IN RUBBLE! — 3.2s 破防窗口 (×1.95) · SWITCH 總攻！', '#fde68a');
+    } else if (b.attackType === 'platform_sweep') {
+      this._spawnSparks(b.x + Math.sin(b.yaw) * 4.5, 5.6, b.z + Math.cos(b.yaw) * 4.5, 0xffd57a, 42, 8.0);
+      // Players hugging outer wall (r > 21.6m) cleanly dodge High-Platform Sweep!
+      const pR = Math.hypot(this.player.x, this.player.z);
+      if (pDist <= 9.5 && pR < 21.7) {
+        this._damagePlayer(215, true);
+      }
+    } else if (b.attackType === 'cable_cut') {
+      const intactBr = this.bridges.filter((br) => br.intact);
+      if (intactBr.length > 0) {
+        intactBr[0].intact = false;
+        intactBr[0].mesh.visible = false;
+        this.audio.playSaltCrack(true);
+        this.shakeAmp = 0.45;
+        this.hud.showCallout('一座鐵索連接橋已被剪斷！改由相鄰懸台繞行！', '#fb7185');
+      }
+    } else if (b.attackType === 'dying_tidal') {
+      this._spawnShockwave(b.x, this.platformElevation, b.z, 0x7de8ff, 14.5, 225);
+      this.shakeAmp = 0.68;
+      if (pDist <= 10.2) this._damagePlayer(235, true);
+    }
+  }
+
+  /* =========================================================
+   * WATER LEVEL, SLUICE TORRENTS & VFX UPDATE
+   * ========================================================= */
+  _updateEnvironmentAndVfx(dt, t) {
+    // Smooth water level transitions (0.2m -> 0.9m -> 4.2m -> 0.0m drain on victory!)
+    if (Math.abs(this.waterLevel - this.targetWaterLevel) > 0.005) {
+      const rate = this.floodTimer > 0 ? Math.abs(this.targetWaterLevel - this.waterLevel) / Math.max(0.5, this.floodTimer) : 0.65;
+      this.floodTimer = Math.max(0, this.floodTimer - dt);
+      const step = Math.max(0.32, rate) * dt;
+      if (this.waterLevel < this.targetWaterLevel) this.waterLevel = Math.min(this.targetWaterLevel, this.waterLevel + step);
+      else this.waterLevel = Math.max(this.targetWaterLevel, this.waterLevel - step);
+    }
+    this.waterMesh.position.y = this.waterLevel;
+    this.foamRing.position.y = this.waterLevel + 0.04;
+    this.waterMesh.visible = this.waterLevel > 0.02;
+    this.foamRing.visible = this.waterLevel > 0.04;
+
+    // Animated real-time physical sea ripples across water surface
+    if (this.waterMesh.visible) {
+      const pos = this.waterMesh.geometry.attributes.position;
+      const base = this.waterBaseCoords;
+      const amp = this.boss.phase === 3 ? 0.24 : (this.boss.phase === 2 ? 0.13 : 0.045);
+      for (let i = 0; i < pos.count; i++) {
+        const bx = base[i * 3];
+        const bz = base[i * 3 + 2];
+        const wy = Math.sin(bx * 0.38 + t * 2.8) * Math.cos(bz * 0.34 - t * 2.2) * amp
+          + Math.sin(Math.hypot(bx - this.boss.x, bz - this.boss.z) * 0.85 - t * 4.5) * amp * 0.45;
+        pos.setY(i, wy);
+      }
+      pos.needsUpdate = true;
+    }
+
+    // Phase 3 climb warning countdown & glowing rope-ladder beacons
+    if (this.climbCountdown > 0) {
+      this.climbCountdown = Math.max(0, this.climbCountdown - dt);
+    }
+    const showBeacons = this.boss.phase === 3 && this.state === 'playing' && this.player.y < 4.6;
+    for (const cb of this.climbBeacons) {
+      cb.material.opacity = showBeacons ? (0.28 + Math.sin(t * 7.0) * 0.16) : 0;
+    }
+
+    // North sluice gate waterfall torrents & rotating gears
+    const targetJetOp = this.state === 'victory' ? 0 : (this.boss.phase === 3 ? 0.56 : (this.boss.phase === 2 ? 0.34 : 0.04));
+    for (let i = 0; i < this.waterJets.length; i++) {
+      const jet = this.waterJets[i];
+      jet.material.opacity += (targetJetOp - jet.material.opacity) * Math.min(1, dt * 3.0);
+      jet.scale.x = 1.0 + Math.sin(t * 14 + i) * 0.12;
+      jet.scale.z = 1.0 + Math.cos(t * 12 + i) * 0.12;
+    }
+    for (const g of this.sluiceGears) {
+      g.rotation.z += dt * (this.boss.phase >= 2 ? 0.9 : 0.12);
+    }
+
+    // Lantern flicker
+    for (const ll of this.lanternLights) {
+      ll.light.intensity = 34 + Math.sin(t * 8.5 + ll.phase) * 5.0;
+    }
+
+    // Sea mist drift
+    const mPos = this.seaMist.geometry.attributes.position;
+    for (let i = 0; i < mPos.count; i++) {
+      let y = mPos.getY(i) + 0.38 * dt;
+      let x = mPos.getX(i) + Math.sin(t + i) * 0.15 * dt;
+      if (y > 20) y = this.waterLevel + 0.3;
+      mPos.setY(i, y);
+      mPos.setX(i, x);
+    }
+    mPos.needsUpdate = true;
+
+    if (this.healAura.material.opacity > 0) {
+      this.healAura.position.set(this.player.x, this.player.y + 1.25, this.player.z);
+      this.healAura.rotation.y += dt * 4.8;
+      this.healAura.material.opacity = Math.max(0, this.healAura.material.opacity - dt * 1.15);
+    }
+
+    // Moving physical wave walls (Phase 2)
+    for (let i = this.waveWalls.length - 1; i >= 0; i--) {
+      const ww = this.waveWalls[i];
+      ww.life -= dt;
+      ww.x += ww.vx * dt;
+      ww.z += ww.vz * dt;
+      ww.mesh.position.set(ww.x, this.waterLevel + 1.0, ww.z);
+      ww.mesh.material.opacity = Math.min(0.84, ww.life * 0.9);
+      if (!ww.hitPlayer && Math.hypot(this.player.x - ww.x, this.player.z - ww.z) < 3.4 && this.player.y < 2.2) {
+        ww.hitPlayer = true;
+        this._damagePlayer(195, false);
+      }
+      if (ww.life <= 0) {
+        this.scene.remove(ww.mesh);
+        this.waveWalls.splice(i, 1);
+      }
+    }
+
+    // Sparks
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.life -= dt;
+      s.vy -= 14 * dt;
+      s.mesh.position.x += s.vx * dt;
+      s.mesh.position.y += s.vy * dt;
+      s.mesh.position.z += s.vz * dt;
+      if (s.mesh.position.y < this.waterLevel) {
+        s.mesh.position.y = this.waterLevel;
+        s.vy *= -0.35;
+      }
+      if (s.life <= 0) {
+        this.scene.remove(s.mesh);
+        this.sparks.splice(i, 1);
+      }
+    }
+
+    // Flying shattered salt-armor chunks
+    for (let i = this.thrownProps.length - 1; i >= 0; i--) {
+      const tp = this.thrownProps[i];
+      tp.life -= dt;
+      tp.vy -= 13 * dt;
+      tp.mesh.position.x += tp.vx * dt;
+      tp.mesh.position.y = Math.max(this.waterLevel, tp.mesh.position.y + tp.vy * dt);
+      tp.mesh.position.z += tp.vz * dt;
+      tp.mesh.rotation.x += dt * 5;
+      tp.mesh.rotation.z += dt * 4;
+      if (tp.life <= 0) {
+        this.scene.remove(tp.mesh);
+        this.thrownProps.splice(i, 1);
+      }
+    }
+
+    // Expanding ground/water shockwaves
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.r += dt * 13.0;
+      sw.mesh.scale.setScalar(sw.r);
+      sw.mesh.material.opacity = Math.max(0, 1 - sw.r / sw.maxR);
+      if (!sw.hitPlayer && Math.abs(this.player.y - sw.y) < 2.2) {
+        const pd = Math.hypot(this.player.x - sw.mesh.position.x, this.player.z - sw.mesh.position.z);
+        if (Math.abs(pd - sw.r) < 1.2) {
+          sw.hitPlayer = true;
+          this._damagePlayer(sw.dmg, false);
+        }
+      }
+      if (sw.r >= sw.maxR) {
+        this.scene.remove(sw.mesh);
+        this.shockwaves.splice(i, 1);
+      }
+    }
+
+    // Polygon Shatter shards
+    for (let i = this.shatterShards.length - 1; i >= 0; i--) {
+      const sh = this.shatterShards[i];
+      sh.life -= dt;
+      sh.mesh.position.x += sh.vx * dt;
+      sh.mesh.position.y += sh.vy * dt;
+      sh.mesh.position.z += sh.vz * dt;
+      sh.mesh.rotation.x += dt * 4.5;
+      sh.mesh.rotation.y += dt * 3.2;
+      sh.mesh.material.opacity = Math.min(1, sh.life * 0.72);
+      if (sh.life <= 0) {
+        this.scene.remove(sh.mesh);
+        this.shatterShards.splice(i, 1);
+      }
+    }
+  }
+
+  _updateCamera(dt, t) {
+    if (this.state === 'menu') {
+      const a = t * 0.13;
+      this.camera.position.set(Math.sin(a) * 15.5, 4.2, Math.cos(a) * 15.5 + 3.2);
+      this.camera.lookAt(0, 3.3, -8.0);
+      return;
+    }
+
+    let desiredPos, desiredLook;
+    const py = this.playerRig.root.position.y;
+    if (this.lockOn && this.boss.state !== 'dead') {
+      const dx = this.boss.x - this.player.x;
+      const dz = this.boss.z - this.player.z;
+      const dist = Math.max(1.0, Math.hypot(dx, dz));
+      const nx = dx / dist, nz = dz / dist;
+      const camBack = 5.6 + Math.min(2.8, dist * 0.10);
+      desiredPos = new THREE.Vector3(
+        this.player.x - nx * camBack + nz * 1.25,
+        py + 2.45,
+        this.player.z - nz * camBack - nx * 1.25
+      );
+      // Keep camera inside chamber walls cleanly
+      const cr = Math.hypot(desiredPos.x, desiredPos.z);
+      if (cr > 22.8) {
+        desiredPos.x = (desiredPos.x / cr) * 22.8;
+        desiredPos.z = (desiredPos.z / cr) * 22.8;
+      }
+      desiredLook = new THREE.Vector3(
+        this.player.x * 0.24 + this.boss.x * 0.76,
+        this.boss.y + 2.8,
+        this.player.z * 0.24 + this.boss.z * 0.76
+      );
+    } else {
+      desiredPos = new THREE.Vector3(this.player.x, py + 3.4, this.player.z + 7.8);
+      desiredLook = new THREE.Vector3(this.player.x, py + 2.2, this.player.z - 5);
+    }
+
+    this.camera.position.lerp(desiredPos, Math.min(1, dt * 6.5));
+    this.camLook.lerp(desiredLook, Math.min(1, dt * 8.0));
+
+    if (this.shakeAmp > 0.005) {
+      this.camera.position.x += (Math.random() - 0.5) * this.shakeAmp;
+      this.camera.position.y += (Math.random() - 0.5) * this.shakeAmp;
+      this.shakeAmp *= Math.pow(0.05, dt);
+    }
+    this.camera.lookAt(this.camLook);
+  }
+
+  _loop() {
+    requestAnimationFrame(() => this._loop());
+    const rawDt = Math.min(this.clock.getDelta(), 0.05);
+    const t = this.clock.getElapsedTime();
+
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer -= rawDt;
+      this.composer.render();
+      return;
+    }
+
+    if (this.state === 'playing') {
+      this.elapsedFight += rawDt;
+      this._updatePlayer(rawDt);
+      this._updateAlly(rawDt);
+      this._updateBoss(rawDt);
+    }
+
+    this._updateEnvironmentAndVfx(rawDt, t);
+    this._updateCamera(rawDt, t);
+
+    if (this.hud.updateReticle) {
+      if (this.state === 'playing' && this.lockOn && this.boss.state !== 'dead') {
+        const rp = this._projectToScreen(this.boss.x, this.boss.y + 3.1, this.boss.z);
+        this.hud.updateReticle(rp.x, rp.y, rp.visible, this.boss.state === 'stagger' || this.boss.state === 'claw_stuck');
+      } else {
+        this.hud.updateReticle(0, 0, false, false);
+      }
+    }
+
+    this.hud.sync(this.player, this.boss, this.elapsedFight, {
+      waterLevel: this.waterLevel,
+      climbCountdown: this.climbCountdown,
+      intactPillars: this.pillars.filter((p) => p.intact).length
+    });
+    this.composer.render();
+  }
+}

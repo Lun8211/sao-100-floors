@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors</title>
+  <meta name="description" content="SAO 100 Floors 第 15 層瀏覽器 Three.js PBR 3D 守層 Boss 戰：在直徑 48 公尺的沉潮海蝕石閘廳迎戰「斷潮重螯・克萊斯」，親歷 0.2m → 0.9m → 4.2m 三段水位劇變、結晶鹽甲破甲、+5.5m 鐵索懸台決戰與《斷柱撞擊》3.2 秒卡柱破防。" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Floor 015 3D 實機試玩 — 斷潮重螯・克萊斯 | SAO 100 Floors" />
+  <meta property="og:description" content="推開沉潮海閘門：體驗三段物理潮位劇變、結晶鹽柱破防、AI 隊友 Switch! 與 Last Attack Bonus《碎潮曲刃》。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #070d14;
+      --ivory: #f3efe6;
+      --ivory-soft: rgba(243, 239, 230, 0.78);
+      --muted: #9aa7b4;
+      --brass: #d4b47c;
+      --brass-dim: rgba(212, 180, 124, 0.36);
+      --brass-line: rgba(212, 180, 124, 0.18);
+      --ruby: #c92a42;
+      --ruby-glow: rgba(201, 42, 66, 0.65);
+      --cyan: #7de8ff;
+      --fjord: #2298c4;
+      --emerald: #34e0a1;
+      --amber: #f5ab35;
+      --salt: #e8e4da;
+      --font-display: 'Cormorant Garamond', 'Noto Serif TC', Georgia, serif;
+      --font-serif: 'Noto Serif TC', Georgia, serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ivory);
+      font-family: var(--font-serif);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .cinema-scrim {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      background:
+        linear-gradient(180deg, rgba(5, 11, 18, 0.58) 0%, rgba(5, 11, 18, 0) 21%, rgba(5, 11, 18, 0) 83%, rgba(5, 11, 18, 0.58) 100%),
+        radial-gradient(ellipse at center, transparent 58%, rgba(4, 9, 15, 0.52) 100%);
+    }
+
+    #vignette-danger {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 5;
+      background: radial-gradient(ellipse at center, transparent 44%, rgba(190, 28, 48, 0.52) 100%);
+      transition: opacity 0.28s ease;
+    }
+    #vignette-danger.active {
+      opacity: 1;
+      animation: pulseDanger 1.15s ease-in-out infinite;
+    }
+    @keyframes pulseDanger {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 0.88; }
+    }
+
+    /* 3D Projected Lock-On Diamond Reticle */
+    #lock-reticle {
+      position: fixed;
+      left: 0; top: 0;
+      width: 36px; height: 36px;
+      margin-left: -18px; margin-top: -18px;
+      pointer-events: none;
+      z-index: 8;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+      will-change: transform;
+    }
+    #lock-reticle.visible { opacity: 0.94; }
+    #lock-reticle svg {
+      width: 100%; height: 100%;
+      filter: drop-shadow(0 0 6px rgba(125, 232, 255, 0.72));
+      animation: reticleSpin 9s linear infinite;
+    }
+    #lock-reticle.stagger svg {
+      filter: drop-shadow(0 0 12px rgba(253, 230, 138, 0.98));
+      animation: reticleSpin 2.2s linear infinite;
+    }
+    @keyframes reticleSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Floating 3D-Projected Damage Popups */
+    #damage-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9;
+      overflow: hidden;
+    }
+    .dmg-pop {
+      position: absolute;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 26px;
+      letter-spacing: 0.04em;
+      color: var(--ivory);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 12px rgba(243, 239, 230, 0.35);
+      transform: translate(-50%, -50%);
+      animation: dmgRise 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      white-space: nowrap;
+    }
+    .dmg-pop.armor {
+      font-size: 21px;
+      color: #cbd5e1;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+    .dmg-pop.skill {
+      font-size: 32px;
+      color: #a8f2ff;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9), 0 0 18px rgba(125, 232, 255, 0.78);
+    }
+    .dmg-pop.break {
+      font-size: 37px;
+      color: #fde68a;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95), 0 0 22px rgba(245, 171, 53, 0.88);
+    }
+    .dmg-pop.ally {
+      font-size: 20px;
+      color: #ffd0de;
+      opacity: 0.9;
+    }
+    .dmg-pop.hurt {
+      font-size: 28px;
+      color: #fb7185;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 0 16px rgba(201, 42, 66, 0.85);
+    }
+    @keyframes dmgRise {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.8); }
+      18% { opacity: 1; transform: translate(-50%, -55%) scale(1.06); }
+      100% { opacity: 0; transform: translate(-50%, -135%) scale(0.96); }
+    }
+
+    /* ============================================================
+     * REFINED SAO PROGRESSIVE NERVEGEAR HUD
+     * ============================================================ */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    #hud-layer.visible { opacity: 1; }
+
+    /* Top-Left ICONIC SAO TAPERED-STEP PLAYER HP BAR */
+    .player-hud {
+      position: absolute;
+      top: 20px;
+      left: 22px;
+      width: clamp(248px, 23.5vw, 326px);
+      filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.52));
+    }
+    .sao-hp-shell {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .sao-hp-nameplate {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px 0 10px;
+      background: linear-gradient(135deg, rgba(248, 250, 254, 0.24), rgba(148, 163, 184, 0.18));
+      border: 1.5px solid rgba(255, 255, 255, 0.62);
+      border-right: none;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 8px) 100%, 0 100%, 0 10px);
+      backdrop-filter: blur(12px);
+    }
+    .sao-hp-crest {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      background: rgba(52, 224, 161, 0.24);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 10px;
+    }
+    .sao-hp-name {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+    .sao-hp-gauge-col { flex: 1; margin-left: -6px; }
+    .sao-bar-shell {
+      position: relative;
+      height: 20px;
+      padding: 3px 4px 3px 6px;
+      background: rgba(10, 18, 28, 0.76);
+      border-top: 1.5px solid rgba(255, 255, 255, 0.68);
+      border-bottom: 1.5px solid rgba(255, 255, 255, 0.42);
+      border-right: 1.5px solid rgba(255, 255, 255, 0.55);
+      clip-path: polygon(6px 0, 100% 0, calc(100% - 14px) 100%, 58% 100%, 52% 72%, 0 72%);
+      backdrop-filter: blur(10px);
+    }
+    .sao-bar-inner {
+      position: relative;
+      width: 100%; height: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      clip-path: polygon(4px 0, 100% 0, calc(100% - 12px) 100%, 58% 100%, 52% 68%, 0 68%);
+      overflow: hidden;
+    }
+    .sao-bar-inner::before,
+    .sao-bar-inner::after {
+      content: "";
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 1px;
+      background: rgba(8, 10, 15, 0.55);
+      z-index: 4;
+    }
+    .sao-bar-inner::before { left: 20%; }
+    .sao-bar-inner::after { left: 50%; }
+
+    .sao-hp-subrow {
+      display: flex;
+      justify-content: flex-end;
+      align-items: baseline;
+      gap: 10px;
+      padding-right: 12px;
+      margin-top: -3px;
+      font-family: var(--font-mono);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+    }
+    .player-hp-readout {
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+      letter-spacing: 0.04em;
+    }
+    .lv-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #fde68a;
+      letter-spacing: 0.08em;
+    }
+
+    .hp-ghost {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(90deg, rgba(243, 239, 230, 0.55), rgba(255, 250, 235, 0.92));
+      transition: width 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 1;
+    }
+    .hp-live {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(180deg, #74f5c7 0%, #24c98f 48%, #159469 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transition: width 0.11s ease-out, background 0.25s ease;
+      z-index: 2;
+    }
+    .hp-live.amber { background: linear-gradient(180deg, #fde08d 0%, #f59e0b 52%, #b45309 100%); }
+    .hp-live.red { background: linear-gradient(180deg, #fda4af 0%, #e11d48 48%, #881337 100%); }
+
+    .player-subrow {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--ivory-soft);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+    .crystal-group { display: inline-flex; align-items: center; gap: 5px; }
+    .crystal-gem { width: 11px; height: 15px; transition: opacity 0.25s, transform 0.25s, filter 0.25s; }
+    .crystal-gem.on { opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 224, 161, 0.7)); }
+    .crystal-gem.off { opacity: 0.22; transform: scale(0.85); filter: none; }
+
+    .switch-meter { display: inline-flex; align-items: center; gap: 6px; }
+    .switch-track { width: 54px; height: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+    .switch-fill {
+      height: 100%; width: 100%;
+      background: linear-gradient(90deg, #38bdf8, var(--cyan));
+      box-shadow: 0 0 8px rgba(125, 232, 255, 0.7);
+      transition: width 0.1s linear;
+    }
+    .switch-label.ready { color: var(--cyan); }
+    .switch-label.cd { color: var(--muted); }
+    .lock-pill { display: inline-flex; align-items: center; gap: 4px; color: var(--brass); opacity: 0.9; }
+
+    /* Top-Center Floating 5-Bar Floor 015 Boss Gauge + Live Tidal Telemetry */
+    .boss-hud {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(510px, calc(100vw - 690px));
+      min-width: 340px;
+    }
+    .boss-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 7px;
+      padding: 0 6px;
+    }
+    .boss-name-wrap { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .boss-name-zh {
+      font-family: var(--font-serif);
+      font-size: 16.5px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: var(--ivory);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+    }
+    .boss-name-en {
+      font-family: var(--font-display);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.17em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+    }
+    .boss-phase-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.12em;
+      color: var(--brass);
+      white-space: nowrap;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+    }
+    .boss-phase-label.p2 { color: var(--cyan); text-shadow: 0 0 12px rgba(125, 232, 255, 0.65); }
+    .boss-phase-label.p3 { color: #fda4af; text-shadow: 0 0 12px var(--ruby-glow); }
+
+    .boss-rail-wrap { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+    .rail-diamond {
+      width: 7px; height: 7px;
+      transform: rotate(45deg);
+      border: 1px solid var(--brass);
+      background: rgba(212, 180, 124, 0.25);
+      flex: 0 0 auto;
+      box-shadow: 0 0 8px rgba(212, 180, 124, 0.45);
+    }
+    .boss-rail {
+      position: relative;
+      flex: 1;
+      height: 8.5px;
+      background: rgba(8, 13, 20, 0.82);
+      border-top: 1px solid rgba(243, 239, 230, 0.28);
+      border-bottom: 1px solid rgba(212, 180, 124, 0.24);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+    .boss-hp-ghost {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(90deg, rgba(243, 239, 230, 0.5), rgba(255, 245, 220, 0.95));
+      transition: width 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 1;
+    }
+    .boss-hp-live {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(90deg, #1b6588 0%, #3ba8d8 52%, #d4b47c 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      transition: width 0.12s ease-out;
+      z-index: 2;
+    }
+    .boss-hp-live.p2 {
+      background: linear-gradient(90deg, #0c4a6e 0%, #0ea5e9 58%, #7de8ff 100%);
+    }
+    .boss-hp-live.p3 {
+      background: linear-gradient(90deg, #640c1a 0%, #dc2644 65%, #ff6b81 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 210, 220, 0.5), 0 0 14px rgba(220, 38, 68, 0.65);
+    }
+
+    .boss-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      margin-bottom: 6px;
+    }
+    .bar-crystals { display: flex; align-items: center; gap: 6px; }
+    .bar-seg {
+      width: 22px; height: 3.5px;
+      background: rgba(243, 239, 230, 0.12);
+      transform: skewX(-28deg);
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .bar-seg.lit { background: linear-gradient(90deg, var(--brass), #f3dfc0); box-shadow: 0 0 8px rgba(212, 180, 124, 0.55); }
+    .bar-seg.tide { background: linear-gradient(90deg, #0ea5e9, var(--cyan)); box-shadow: 0 0 8px rgba(125, 232, 255, 0.7); }
+    .bar-seg.ruby { background: linear-gradient(90deg, #e11d48, #fda4af); box-shadow: 0 0 10px rgba(225, 29, 72, 0.85); }
+
+    .boss-bars-count {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--brass);
+      margin-left: 5px;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+    .boss-hp-num {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ivory-soft);
+      letter-spacing: 0.06em;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    /* Hairline Floor 015 Tidal Telemetry Row */
+    .tide-telemetry {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: nowrap;
+      padding: 3px 12px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, transparent, rgba(7, 15, 24, 0.72) 14%, rgba(7, 15, 24, 0.72) 86%, transparent);
+      border-top: 1px solid rgba(125, 232, 255, 0.16);
+      text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95);
+    }
+    .tele-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--ivory-soft);
+      white-space: nowrap;
+    }
+    .tele-pill strong { font-weight: 600; color: var(--cyan); }
+    .tele-pill.warn strong { color: #fda4af; }
+    .tele-pill.salt strong { color: var(--salt); }
+    .tele-pill.broken strong { color: #fde68a; }
+
+    /* Top-Right SAO Orbs */
+    .util-bar {
+      position: fixed;
+      top: 22px;
+      right: 26px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 30;
+    }
+    .timer-readout {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.12em;
+      color: var(--brass);
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--brass-line);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+    .sao-orb {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(244, 248, 254, 0.14);
+      border: 1.5px solid rgba(255, 255, 255, 0.42);
+      color: #f8fafc;
+      cursor: pointer;
+      text-decoration: none;
+      backdrop-filter: blur(12px);
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sao-orb:hover {
+      background: linear-gradient(135deg, #ffd87d, #f5a623);
+      border-color: #fff2cc;
+      color: #0b0e14;
+      transform: scale(1.08);
+      box-shadow: 0 0 18px rgba(245, 166, 35, 0.55);
+    }
+
+    /* Cinematic Encounter Banner */
+    #cinematic-banner {
+      position: absolute;
+      top: 136px;
+      left: 50%;
+      transform: translate(-50%, -8px);
+      text-align: center;
+      padding: 14px 44px;
+      background: linear-gradient(90deg, transparent, rgba(7, 13, 22, 0.82) 20%, rgba(7, 13, 22, 0.82) 80%, transparent);
+      border-top: 1px solid rgba(125, 232, 255, 0.42);
+      border-bottom: 1px solid rgba(212, 180, 124, 0.42);
+      opacity: 0;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      pointer-events: none;
+      min-width: 440px;
+      max-width: calc(100vw - 32px);
+    }
+    #cinematic-banner.show { opacity: 1; transform: translate(-50%, 0); }
+    #banner-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: 0.20em;
+      color: var(--cyan);
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9);
+    }
+    #banner-sub {
+      font-size: 13px;
+      color: var(--ivory);
+      margin-top: 4px;
+      letter-spacing: 0.12em;
+    }
+
+    /* Phase 3 Climb Prompt Badge */
+    #climb-alert {
+      position: absolute;
+      top: 224px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 24px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.14em;
+      color: #fef3c7;
+      background: rgba(153, 27, 45, 0.84);
+      border: 1px solid #fda4af;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #climb-alert.show { opacity: 1; }
+
+    /* Action Callout Ribbon */
+    #callout-toast {
+      position: absolute;
+      bottom: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(6px);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      padding: 6px 24px;
+      background: linear-gradient(90deg, transparent, rgba(7, 13, 22, 0.85) 16%, rgba(7, 13, 22, 0.85) 84%, transparent);
+      border-top: 1px solid currentColor;
+      border-bottom: 1px solid currentColor;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      pointer-events: none;
+      white-space: nowrap;
+      text-shadow: 0 0 12px currentColor;
+    }
+    #callout-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Whisper-Thin Bottom Keybind Strip */
+    .controls-strip {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 7px 20px;
+      background: linear-gradient(90deg, transparent, rgba(7, 13, 22, 0.72) 12%, rgba(7, 13, 22, 0.72) 88%, transparent);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.06em;
+      color: var(--ivory-soft);
+      max-width: calc(100vw - 32px);
+    }
+    .key-pair { display: inline-flex; align-items: center; gap: 5px; }
+    .cap {
+      padding: 1px 6px;
+      border: 1px solid rgba(125, 232, 255, 0.38);
+      color: var(--cyan);
+      background: rgba(125, 232, 255, 0.08);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+    }
+
+    /* ============================================================
+     * EDITORIAL GLASS OVERLAYS (LOADOUT / VICTORY / DEFEAT)
+     * ============================================================ */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(7, 15, 24, 0.42), rgba(4, 9, 15, 0.84));
+      backdrop-filter: blur(5px);
+      padding: 20px;
+      transition: opacity 0.38s ease;
+    }
+    .modal-backdrop.hidden { opacity: 0; pointer-events: none; visibility: hidden; }
+    .modal-card {
+      width: min(740px, 100%);
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(12, 21, 32, 0.94), rgba(7, 13, 20, 0.96));
+      border: 1px solid rgba(125, 232, 255, 0.34);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.80);
+      padding: 32px 36px 28px;
+      position: relative;
+      backdrop-filter: blur(14px);
+    }
+    .modal-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--brass), transparent);
+    }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.22em;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: clamp(25px, 3.8vw, 36px);
+      font-weight: 600;
+      line-height: 1.18;
+      color: var(--ivory);
+      margin-bottom: 10px;
+      letter-spacing: 0.04em;
+    }
+    .modal-desc {
+      font-size: 13px;
+      line-height: 1.75;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+    .sec-head {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      color: var(--brass);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--brass-line);
+      padding-bottom: 5px;
+    }
+
+    .weapon-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 11px;
+      margin-bottom: 18px;
+    }
+    .weapon-btn {
+      text-align: left;
+      padding: 13px 14px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(243, 239, 230, 0.12);
+      color: var(--ivory);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.2s;
+      font-family: var(--font-serif);
+    }
+    .weapon-btn:hover { border-color: rgba(125, 232, 255, 0.56); transform: translateY(-1px); }
+    .weapon-btn.selected {
+      border-color: var(--cyan);
+      background: linear-gradient(180deg, rgba(125, 232, 255, 0.14), rgba(125, 232, 255, 0.04));
+    }
+    .w-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
+    .weapon-name { font-size: 14.5px; font-weight: 600; }
+    .weapon-en { font-family: var(--font-mono); font-size: 9px; color: var(--cyan); letter-spacing: 0.09em; margin-bottom: 7px; }
+    .weapon-meta { font-size: 11px; color: var(--muted); line-height: 1.55; }
+
+    .mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 16px; }
+    .mode-btn {
+      padding: 10px 13px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(243, 239, 230, 0.12);
+      color: var(--muted);
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-serif);
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .mode-btn.selected {
+      border-color: var(--brass);
+      background: rgba(212, 180, 124, 0.11);
+      color: var(--ivory-soft);
+    }
+    .mode-btn.iron.selected { border-color: var(--ruby); background: rgba(201, 42, 66, 0.16); }
+    .mode-btn strong { display: block; font-size: 12.5px; color: var(--ivory); margin-bottom: 2px; letter-spacing: 0.04em; }
+    .mode-btn span { font-size: 11px; line-height: 1.45; display: block; }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-top: 16px;
+      border-top: 1px solid rgba(243, 239, 230, 0.09);
+    }
+    .glb-note { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+    .glb-note code { color: var(--cyan); }
+
+    .btn-ivory {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 12px 26px;
+      background: linear-gradient(135deg, rgba(250, 252, 255, 0.96), rgba(214, 238, 248, 0.92));
+      color: #070d14;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-ivory:hover { background: linear-gradient(135deg, #ffd87d, #f5a623); border-color: #ffe4a3; transform: translateY(-2px); }
+
+    .btn-brass {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      background: rgba(12, 22, 34, 0.72);
+      color: var(--ivory);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-brass:hover { border-color: #f5a623; background: rgba(245, 166, 35, 0.22); }
+
+    #sao-vfx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 95; pointer-events: none; }
+    .sao-cursor, .sao-sys-toast { display: none; }
+
+    .reward-strip {
+      padding: 15px 18px;
+      background: linear-gradient(135deg, rgba(125, 232, 255, 0.12), rgba(14, 22, 34, 0.78));
+      border: 1px solid rgba(125, 232, 255, 0.38);
+      border-left: 2px solid var(--cyan);
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .reward-strip strong { color: var(--cyan); font-size: 14.5px; letter-spacing: 0.06em; display: block; margin-bottom: 3px; }
+    .reward-strip span { font-size: 12px; color: var(--muted); }
+    .rank-letter {
+      font-family: var(--font-display);
+      font-size: 46px;
+      font-weight: 700;
+      color: var(--brass);
+      line-height: 1;
+      padding: 0 10px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .stat-box {
+      padding: 10px 10px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(243, 239, 230, 0.09);
+      text-align: center;
+    }
+    .stat-box dt { font-family: var(--font-mono); font-size: 9px; color: var(--muted); letter-spacing: 0.14em; margin-bottom: 4px; }
+    .stat-box dd { font-family: var(--font-mono); font-size: 17px; color: var(--ivory); }
+
+    .defeat-card::before { background: linear-gradient(90deg, transparent, var(--ruby), transparent); }
+    .defeat-title { color: #f43f5e; letter-spacing: 0.2em; }
+
+    @media (max-width: 1240px) {
+      .boss-hud { top: 90px; width: min(560px, calc(100vw - 44px)); }
+      #cinematic-banner { top: 204px; }
+      #climb-alert { top: 286px; }
+    }
+
+    @media (max-width: 960px) {
+      .weapon-grid, .mode-row { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .boss-hud { top: 92px; width: calc(100vw - 32px); min-width: 0; }
+      .player-hud { width: 224px; top: 14px; left: 14px; }
+      .util-bar { top: 14px; right: 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="game-canvas" aria-label="第 15 層沉潮海蝕石閘廳 3D 守層 Boss 戰場：斷潮重螯・克萊斯"></canvas>
+    <div class="cinema-scrim" aria-hidden="true"></div>
+    <div id="vignette-danger" aria-hidden="true"></div>
+
+    <!-- 3D Projected Concentric Diamond Lock-On Reticle -->
+    <div id="lock-reticle" aria-hidden="true">
+      <svg viewBox="0 0 40 40" fill="none">
+        <polygon points="20,3 37,20 20,37 3,20" stroke="#7de8ff" stroke-width="1.2" stroke-opacity="0.88" />
+        <polygon points="20,10 30,20 20,30 10,20" stroke="#f3efe6" stroke-width="1" stroke-opacity="0.72" />
+        <circle cx="20" cy="20" r="2.2" fill="#f3efe6" />
+      </svg>
+    </div>
+
+    <!-- 3D Projected Damage Numbers Layer -->
+    <div id="damage-layer" aria-hidden="true"></div>
+
+    <!-- Top-Right Canon SAO Circular Medallion Orbs -->
+    <header class="util-bar" aria-label="系統快捷列">
+      <span class="timer-readout" id="hud-timer" hidden>00:00</span>
+      <button type="button" class="sao-orb" id="btn-mute" aria-label="切換音效" aria-pressed="false" title="切換音效">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path id="audio-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9.5 9.5 0 0 1 0 13"></path>
+        </svg>
+        <span id="mute-label" hidden>AUDIO ON</span>
+      </button>
+      <a class="sao-orb" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-015" target="_blank" rel="noopener" aria-label="檢視第 15 層規格檔案" title="第 15 層規格檔">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+        </svg>
+      </a>
+      <a class="sao-orb" href="../../" aria-label="返回 100 層觀測塔" title="返回 100 層觀測塔">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M12 3l8 6v12H4V9l8-6z"/><path d="M9 21v-6h6v6"/>
+        </svg>
+      </a>
+    </header>
+
+    <!-- Live SAO Progressive NerveGear HUD -->
+    <div id="hud-layer">
+      <!-- Top-Left SAO Tapered-Step Player HP Bar -->
+      <div class="player-hud">
+        <div class="sao-hp-shell">
+          <div class="sao-hp-nameplate">
+            <span class="sao-hp-crest" aria-hidden="true">⚔</span>
+            <span class="sao-hp-name">Kirito</span>
+          </div>
+          <div class="sao-hp-gauge-col">
+            <div class="sao-bar-shell">
+              <div class="sao-bar-inner">
+                <div class="hp-ghost" id="player-hp-ghost"></div>
+                <div class="hp-live" id="player-hp-fill"></div>
+              </div>
+            </div>
+            <div class="sao-hp-subrow">
+              <span class="player-hp-readout" id="player-hp-text">1,200 / 1,200</span>
+              <span class="lv-tag">LV: 28</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="player-subrow">
+          <div class="crystal-group" title="Healing Crystals (F)">
+            <svg class="crystal-gem on" id="gem-0" viewBox="0 0 14 20" fill="none" aria-hidden="true"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
+            <svg class="crystal-gem on" id="gem-1" viewBox="0 0 14 20" fill="none" aria-hidden="true"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
+            <svg class="crystal-gem on" id="gem-2" viewBox="0 0 14 20" fill="none" aria-hidden="true"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
+            <span id="hud-crystals" style="margin-left:2px;">×3</span>
+          </div>
+
+          <div class="switch-meter">
+            <span class="switch-label ready" id="hud-switch">Q SWITCH</span>
+            <div class="switch-track"><div class="switch-fill" id="switch-fill"></div></div>
+          </div>
+
+          <span class="lock-pill" id="hud-lock">LOCK ON</span>
+        </div>
+      </div>
+
+      <!-- Top-Center 5-Bar Floor 015 Boss Gauge + Live Tide Telemetry -->
+      <div class="boss-hud">
+        <div class="boss-title-row">
+          <div class="boss-name-wrap">
+            <span class="boss-name-zh">斷潮重螯・克萊斯</span>
+            <span class="boss-name-en">Crassus the Tide-Breaker</span>
+          </div>
+          <span class="boss-phase-label" id="boss-phase-tag">PHASE I · 低潮鹽灘</span>
+        </div>
+
+        <div class="boss-rail-wrap">
+          <span class="rail-diamond" aria-hidden="true"></span>
+          <div class="boss-rail">
+            <div class="boss-hp-ghost" id="boss-hp-ghost"></div>
+            <div class="boss-hp-live" id="boss-hp-fill"></div>
+          </div>
+          <span class="rail-diamond" aria-hidden="true"></span>
+        </div>
+
+        <div class="boss-foot">
+          <div class="bar-crystals" id="boss-pips">
+            <span class="bar-seg lit"></span>
+            <span class="bar-seg lit"></span>
+            <span class="bar-seg lit"></span>
+            <span class="bar-seg lit"></span>
+            <span class="bar-seg lit"></span>
+            <span class="boss-bars-count" id="boss-bars-label">BARS ×5</span>
+          </div>
+          <span class="boss-hp-num" id="boss-hp-text">5,000 / 5,000</span>
+        </div>
+
+        <div class="tide-telemetry" aria-label="沉潮海閘即時物理水文與破甲狀態">
+          <span class="tele-pill" id="tele-water-wrap">WATER <strong id="tele-water">0.2m</strong></span>
+          <span class="tele-pill salt" id="tele-armor-wrap">SALT ARMOR <strong id="tele-armor">100%</strong></span>
+          <span class="tele-pill">PILLARS <strong id="tele-pillars">4/4</strong></span>
+          <span class="tele-pill">ELEV <strong id="tele-elev">+0.0m</strong></span>
+        </div>
+      </div>
+
+      <!-- Cinematic Phase Banner -->
+      <div id="cinematic-banner" role="status" aria-live="assertive">
+        <div id="banner-title"></div>
+        <div id="banner-sub"></div>
+      </div>
+
+      <!-- Phase 3 Climb Prompt Badge -->
+      <div id="climb-alert" role="status" aria-live="assertive"></div>
+
+      <!-- Action Callout Ribbon -->
+      <div id="callout-toast" role="status" aria-live="polite"></div>
+
+      <!-- Whisper-Thin Keybind Strip -->
+      <div class="controls-strip" aria-label="戰鬥操作提示">
+        <span class="key-pair"><span class="cap">WASD</span>移動</span>
+        <span class="key-pair"><span class="cap">LMB</span>連擊</span>
+        <span class="key-pair"><span class="cap">E</span>劍技</span>
+        <span class="key-pair"><span class="cap">RMB</span>彈反</span>
+        <span class="key-pair"><span class="cap">SPACE</span>翻滾／攀梯</span>
+        <span class="key-pair"><span class="cap">Q</span>SWITCH</span>
+        <span class="key-pair"><span class="cap">F</span>回復結晶</span>
+        <span class="key-pair"><span class="cap">TAB</span>鎖敵</span>
+      </div>
+    </div>
+
+    <!-- Pre-Battle Loadout Dialog -->
+    <div class="modal-backdrop" id="menu-overlay" role="dialog" aria-modal="true" aria-labelledby="loadout-title">
+      <div class="modal-card">
+        <div class="eyebrow">FLOOR 015 // SUNKEN SLUICE CHAMBER · Ø 48M 3D BOSS DEMO</div>
+        <h1 class="modal-title" id="loadout-title">斷潮重螯・克萊斯</h1>
+        <p class="modal-desc">
+          推開沉潮海閘塔頂層的青銅巨門，步入直徑 48 公尺的海蝕石閘廳。嚴守無魔法純物理法則——面對 5 條血條與三段海閘水位劇變（0.2m → 0.9m → 4.2m）：Phase 1 擊碎結晶鹽甲；Phase 2 應對湧潮齊膝與拍水浪牆；Phase 3 撤上 +5.5m 鐵索懸台，誘使克萊斯撞塌鹽柱卡住右螯（3.2 秒破防窗口）！
+        </p>
+
+        <div class="sec-head">
+          <span>01 / 選擇 Act II 純冷兵器（無弓無魔法）</span>
+          <span>層主 @Lun8211 · AI 細劍隊友待命</span>
+        </div>
+        <div class="weapon-grid" id="weapon-grid">
+          <button type="button" class="weapon-btn selected" data-weapon="hammer" aria-pressed="true">
+            <div class="w-top">
+              <span class="weapon-name">風蝕精鋼戰錘</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7de8ff" stroke-width="1.6" aria-hidden="true"><path d="M14 4l6 6-4 4-6-6 4-4zM11 13l-7 7"/></svg>
+            </div>
+            <div class="weapon-en">STEEL WARHAMMER · 推薦破鹽甲</div>
+            <div class="weapon-meta">劍技：隕石碎殼擊<br/>打擊 1.45× 速破胸前結晶鹽層</div>
+          </button>
+          <button type="button" class="weapon-btn" data-weapon="sword" aria-pressed="false">
+            <div class="w-top">
+              <span class="weapon-name">防鏽單手直劍</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d4b47c" stroke-width="1.6" aria-hidden="true"><path d="M18 4L6 16M15 4h3v3M4 14l6 6"/></svg>
+            </div>
+            <div class="weapon-en">STRAIGHT SWORD</div>
+            <div class="weapon-meta">劍技：垂直四方斬<br/>蒼藍光軌 · 均衡彈反與收招</div>
+          </button>
+          <button type="button" class="weapon-btn" data-weapon="rapier" aria-pressed="false">
+            <div class="w-top">
+              <span class="weapon-name">潮霧細劍</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d4b47c" stroke-width="1.6" aria-hidden="true"><path d="M20 4L5 19M8 14c1.5 1.5 2 3.5.5 5"/></svg>
+            </div>
+            <div class="weapon-en">TIDE-MIST RAPIER</div>
+            <div class="weapon-meta">劍技：線性連刺<br/>破甲後突刺腹縫 1.38× 暴擊</div>
+          </button>
+        </div>
+
+        <div class="sec-head"><span>02 / 選擇防潮護具（影響 Phase 2 齊膝水阻）</span></div>
+        <div class="mode-row">
+          <button type="button" class="mode-btn selected" data-armor="coat" aria-pressed="true">
+            <strong>礁霧韌革防潮大衣 · Brine-Mist Coat（推薦）</strong>
+            <span>1,200 HP · Phase 2 湧潮齊膝水阻僅 -6%，閃避拍水浪牆極流暢。</span>
+          </button>
+          <button type="button" class="mode-btn" data-armor="plate" aria-pressed="false">
+            <strong>重鋼板甲 · Heavy Steel Plate</strong>
+            <span>1,480 HP · 耐打度大增，但 Phase 2 浸水後移速與翻滾降 25%。</span>
+          </button>
+        </div>
+
+        <div class="sec-head"><span>03 / 攻略規則</span></div>
+        <div class="mode-row">
+          <button type="button" class="mode-btn selected" data-ironman="false" aria-pressed="true">
+            <strong>探索模式 · Explorer</strong>
+            <span>標準攻略練習，陣亡後可立即於海閘門前重戰。</span>
+          </button>
+          <button type="button" class="mode-btn iron" data-ironman="true" aria-pressed="false">
+            <strong>鐵人一命模式 · Ironman</strong>
+            <span>原著死亡遊戲儀式：HP 歸零時觸發多邊形碎裂與黑鐵宮劃線。</span>
+          </button>
+        </div>
+
+        <div class="modal-footer">
+          <span class="glb-note">零冗餘共用資產 → <code>../floor-001/models/</code> &amp; <code>textures/pbr/</code></span>
+          <button type="button" class="btn-ivory" id="btn-start">LINK START · 推開沉潮海閘門</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory Dialog -->
+    <div class="modal-backdrop hidden" id="victory-overlay" role="dialog" aria-modal="true" aria-labelledby="victory-title" aria-hidden="true">
+      <div class="modal-card">
+        <div class="eyebrow">FLOOR 015 CLEARED // CONGRATULATIONS</div>
+        <h2 class="modal-title" id="victory-title">斷潮重螯・克萊斯已化為多邊形消散</h2>
+        <p class="modal-desc">
+          北壁半崩的海閘奇蹟般止住湧潮，4.2 公尺深水順著底閥迅速排退，乾燥的灰石螺旋階梯與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。存檔進度已同步寫入本機 <code>sao_save_state</code>。
+        </p>
+
+        <div class="reward-strip">
+          <div>
+            <strong>LAST ATTACK BONUS · 碎潮曲刃（Tide-Cleaver Falchion）</strong>
+            <span>單手曲刀 · 抗鹽氧化膜免疫腐蝕 · 對甲殼／岩裝 +10% 物理破甲</span>
+          </div>
+          <div class="rank-letter" id="vic-rank">S</div>
+        </div>
+
+        <dl class="stats-grid">
+          <div class="stat-box"><dt>CLEAR TIME</dt><dd id="vic-time">00:00</dd></div>
+          <div class="stat-box"><dt>PERFECT PARRY</dt><dd id="vic-parries">0</dd></div>
+          <div class="stat-box"><dt>SWITCH COUNT</dt><dd id="vic-switches">0</dd></div>
+          <div class="stat-box"><dt>PILLAR STUCKS</dt><dd id="vic-stucks">0</dd></div>
+        </dl>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-brass" id="btn-replay-win">↺ 再戰克萊斯</button>
+          <a class="btn-ivory" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-016" target="_blank" rel="noopener">踏入第 16 層轉移門（鹽脈濕木與換殼隱者）↗</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Defeat Dialog -->
+    <div class="modal-backdrop hidden" id="defeat-overlay" role="dialog" aria-modal="true" aria-labelledby="defeat-title" aria-hidden="true">
+      <div class="modal-card defeat-card">
+        <div class="eyebrow" style="color: #fb7185;">SYSTEM ALERT // HP DEPLETED</div>
+        <h2 class="modal-title defeat-title" id="defeat-title">YOU ARE DEAD</h2>
+        <p class="modal-desc" id="defeat-desc">
+          虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 45° 橫切閃避拍水浪牆，並在 Phase 3 善用繩梯（SPACE）登上 +5.5m 懸台誘使克萊斯撞柱卡螯。
+        </p>
+        <div class="modal-footer">
+          <a class="btn-brass" href="../../">← 返回 100 層觀測塔</a>
+          <button type="button" class="btn-ivory" id="btn-replay-lose">重新推開沉潮海閘門</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { Floor015BossGame } from './game.js?v=2';
+    import { initSaoVfx } from '../../sao-vfx.js?v=3';
+
+    initSaoVfx();
+
+    const $ = (id) => document.getElementById(id);
+    const hudLayer = $('hud-layer');
+    const dangerVig = $('vignette-danger');
+    const menuOverlay = $('menu-overlay');
+    const victoryOverlay = $('victory-overlay');
+    const defeatOverlay = $('defeat-overlay');
+    const timerEl = $('hud-timer');
+    const bannerEl = $('cinematic-banner');
+    const climbAlertEl = $('climb-alert');
+    const calloutEl = $('callout-toast');
+    const reticleEl = $('lock-reticle');
+    const damageLayer = $('damage-layer');
+
+    let bannerTimer = null;
+    let calloutTimer = null;
+    let muted = false;
+    let lastBossBars = 5;
+
+    function fmtTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function fmtNum(n) {
+      return Math.ceil(n).toLocaleString('en-US');
+    }
+
+    function setDialogVisible(el, visible, focusTargetId = null) {
+      el.classList.toggle('hidden', !visible);
+      el.setAttribute('aria-hidden', visible ? 'false' : 'true');
+      if (visible && focusTargetId) {
+        const focusEl = $(focusTargetId);
+        if (focusEl) setTimeout(() => focusEl.focus(), 60);
+      }
+    }
+
+    const hud = {
+      onStart() {
+        setDialogVisible(menuOverlay, false);
+        setDialogVisible(victoryOverlay, false);
+        setDialogVisible(defeatOverlay, false);
+        hudLayer.classList.add('visible');
+        timerEl.hidden = false;
+        lastBossBars = 5;
+        $('player-hp-ghost').style.width = '100%';
+        $('boss-hp-ghost').style.width = '100%';
+      },
+      showBanner(title, sub) {
+        $('banner-title').textContent = title;
+        $('banner-sub').textContent = sub;
+        bannerEl.classList.add('show');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 3800);
+      },
+      showCallout(text, colorCss = '#f3efe6') {
+        calloutEl.textContent = text;
+        calloutEl.style.color = colorCss;
+        calloutEl.classList.add('show');
+        clearTimeout(calloutTimer);
+        calloutTimer = setTimeout(() => calloutEl.classList.remove('show'), 1850);
+      },
+      setLockOn(on) {
+        $('hud-lock').textContent = on ? 'LOCK ON' : 'LOCK OFF';
+        $('hud-lock').style.opacity = on ? '0.92' : '0.38';
+      },
+      updateReticle(x, y, visible, stagger) {
+        reticleEl.classList.toggle('visible', !!visible);
+        reticleEl.classList.toggle('stagger', !!stagger);
+        if (visible) {
+          reticleEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+        }
+      },
+      spawnDamage(x, y, dmg, style = 'normal') {
+        const el = document.createElement('div');
+        el.className = `dmg-pop ${style}`;
+        el.textContent = style === 'break'
+          ? `${dmg} BREAK!`
+          : (style === 'armor' ? `${dmg} ARMOR` : (style === 'hurt' ? `-${dmg}` : `${dmg}`));
+        el.style.left = `${x.toFixed(1)}px`;
+        el.style.top = `${y.toFixed(1)}px`;
+        damageLayer.appendChild(el);
+        setTimeout(() => el.remove(), 880);
+      },
+      sync(player, boss, elapsedSec, env = {}) {
+        timerEl.textContent = fmtTime(elapsedSec);
+
+        // Player HP bar + delayed ghost drain
+        const pPct = Math.max(0, Math.min(100, (player.hp / player.hpMax) * 100));
+        const pFill = $('player-hp-fill');
+        const pGhost = $('player-hp-ghost');
+        pFill.style.width = `${pPct.toFixed(1)}%`;
+        pGhost.style.width = `${pPct.toFixed(1)}%`;
+        pFill.classList.toggle('amber', pPct < 50 && pPct >= 20);
+        pFill.classList.toggle('red', pPct < 20);
+        dangerVig.classList.toggle('active', player.hp > 0 && pPct < 20);
+        $('player-hp-text').textContent = `${fmtNum(player.hp)} / ${fmtNum(player.hpMax)}`;
+
+        for (let i = 0; i < 3; i++) {
+          const g = $(`gem-${i}`);
+          g.classList.toggle('on', i < player.crystals);
+          g.classList.toggle('off', i >= player.crystals);
+        }
+        $('hud-crystals').textContent = `×${player.crystals}`;
+
+        const swLabel = $('hud-switch');
+        const swFill = $('switch-fill');
+        if (player.switchCooldown > 0.05) {
+          const pct = Math.max(0, Math.min(100, (1 - player.switchCooldown / 10.0) * 100));
+          swLabel.textContent = `SWITCH ${player.switchCooldown.toFixed(1)}s`;
+          swLabel.classList.remove('ready');
+          swLabel.classList.add('cd');
+          swFill.style.width = `${pct.toFixed(1)}%`;
+        } else {
+          swLabel.textContent = 'Q SWITCH';
+          swLabel.classList.add('ready');
+          swLabel.classList.remove('cd');
+          swFill.style.width = '100%';
+        }
+
+        // Boss 5-Bar Classic SAO HP Bar
+        const barSize = boss.hpMax / 5;
+        const barsLeft = boss.hp <= 0 ? 0 : Math.ceil(boss.hp / barSize);
+        const curBarHp = boss.hp <= 0 ? 0 : ((boss.hp - 1) % barSize) + 1;
+        const barPct = boss.hp <= 0 ? 0 : (curBarHp / barSize) * 100;
+
+        const bFill = $('boss-hp-fill');
+        const bGhost = $('boss-hp-ghost');
+        if (barsLeft !== lastBossBars) {
+          bGhost.style.transition = 'none';
+          bGhost.style.width = '100%';
+          void bGhost.offsetWidth;
+          bGhost.style.transition = '';
+          lastBossBars = barsLeft;
+        }
+        bFill.style.width = `${barPct.toFixed(1)}%`;
+        bGhost.style.width = `${barPct.toFixed(1)}%`;
+        bFill.classList.toggle('p2', boss.phase === 2);
+        bFill.classList.toggle('p3', boss.phase === 3);
+
+        const pTag = $('boss-phase-tag');
+        pTag.classList.toggle('p2', boss.phase === 2);
+        pTag.classList.toggle('p3', boss.phase === 3);
+        if (boss.phase === 3) pTag.textContent = 'PHASE III · 滿潮孤柱';
+        else if (boss.phase === 2) pTag.textContent = 'PHASE II · 湧潮齊膝';
+        else pTag.textContent = 'PHASE I · 低潮鹽灘';
+
+        const segs = $('boss-pips').querySelectorAll('.bar-seg');
+        segs.forEach((seg, idx) => {
+          seg.classList.toggle('lit', idx < barsLeft && boss.phase === 1);
+          seg.classList.toggle('tide', idx < barsLeft && boss.phase === 2);
+          seg.classList.toggle('ruby', idx < barsLeft && boss.phase === 3);
+        });
+        $('boss-bars-label').textContent = `BARS ×${barsLeft}`;
+        $('boss-hp-text').textContent = `${fmtNum(boss.hp)} / ${fmtNum(boss.hpMax)}`;
+
+        // Live Floor 015 Tidal Telemetry
+        const wl = env.waterLevel ?? 0.2;
+        $('tele-water').textContent = `${wl.toFixed(1)}m`;
+        $('tele-water-wrap').classList.toggle('warn', wl >= 2.2);
+
+        const armorWrap = $('tele-armor-wrap');
+        if (boss.saltBroken) {
+          $('tele-armor').textContent = 'BROKEN ×1.35';
+          armorWrap.classList.remove('salt');
+          armorWrap.classList.add('broken');
+        } else {
+          const aPct = Math.round((boss.saltArmor / boss.saltArmorMax) * 100);
+          $('tele-armor').textContent = `${aPct}%`;
+          armorWrap.classList.add('salt');
+          armorWrap.classList.remove('broken');
+        }
+
+        $('tele-pillars').textContent = `${env.intactPillars ?? 4}/4`;
+        $('tele-elev').textContent = `+${player.y.toFixed(1)}m`;
+
+        // Phase 3 Climb Warning Badge when water is rising & player is not yet on +5.5m deck
+        if (boss.phase === 3 && boss.state !== 'dead' && player.y < 4.5) {
+          const cd = env.climbCountdown > 0.1 ? ` (${env.climbCountdown.toFixed(1)}s)` : '';
+          climbAlertEl.textContent = `⚠ 滿潮 4.2m${cd} — 走南側石階或靠近外牆繩梯按 SPACE 登上 +5.5m 懸台！`;
+          climbAlertEl.classList.add('show');
+        } else {
+          climbAlertEl.classList.remove('show');
+        }
+      },
+      onVictory({ timeSec, parries, switches, pillarStucks, rank }) {
+        dangerVig.classList.remove('active');
+        reticleEl.classList.remove('visible');
+        climbAlertEl.classList.remove('show');
+        $('vic-time').textContent = fmtTime(timeSec);
+        $('vic-parries').textContent = String(parries);
+        $('vic-switches').textContent = String(switches);
+        $('vic-stucks').textContent = String(pillarStucks);
+        $('vic-rank').textContent = rank;
+        setDialogVisible(victoryOverlay, true, 'btn-replay-win');
+      },
+      onDefeat(isIronman) {
+        dangerVig.classList.remove('active');
+        reticleEl.classList.remove('visible');
+        climbAlertEl.classList.remove('show');
+        $('defeat-desc').textContent = isIronman
+          ? '【鐵人一命模式】你的名字已在黑鐵宮生命之碑劃上橫線，角色碎裂為多邊形消散。是否開啟新輪迴再次挑戰第 15 層守層 Boss？'
+          : '虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 45° 橫切閃避拍水浪牆，並在 Phase 3 沿石階或按 SPACE 爬繩梯登上 +5.5m 懸台誘使克萊斯撞柱卡螯。';
+        setDialogVisible(defeatOverlay, true, 'btn-replay-lose');
+      }
+    };
+
+    const game = new Floor015BossGame({
+      canvas: $('game-canvas'),
+      hud
+    });
+
+    document.querySelectorAll('.weapon-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.weapon-btn').forEach((b) => {
+          b.classList.remove('selected');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        btn.classList.add('selected');
+        btn.setAttribute('aria-pressed', 'true');
+        game.setWeapon(btn.dataset.weapon);
+      });
+    });
+
+    document.querySelectorAll('[data-armor]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-armor]').forEach((b) => {
+          b.classList.remove('selected');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        btn.classList.add('selected');
+        btn.setAttribute('aria-pressed', 'true');
+        game.setArmor(btn.dataset.armor);
+      });
+    });
+
+    document.querySelectorAll('[data-ironman]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-ironman]').forEach((b) => {
+          b.classList.remove('selected');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        btn.classList.add('selected');
+        btn.setAttribute('aria-pressed', 'true');
+        game.setIronman(btn.dataset.ironman === 'true');
+      });
+    });
+
+    $('btn-start').addEventListener('click', () => game.startFight());
+    $('btn-replay-win').addEventListener('click', () => game.startFight());
+    $('btn-replay-lose').addEventListener('click', () => game.startFight());
+
+    const muteBtn = $('btn-mute');
+    muteBtn.addEventListener('click', () => {
+      muted = !muted;
+      game.setMuted(muted);
+      muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+      $('mute-label').textContent = muted ? 'MUTED' : 'AUDIO ON';
+      $('audio-waves').style.opacity = muted ? '0.18' : '1';
+    });
+
+    // Keyboard accessibility: allow Esc to re-open loadout when in menu/end screens or toggle mute hint
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && game.state === 'playing') {
+        setDialogVisible(menuOverlay, menuOverlay.classList.contains('hidden'), 'btn-start');
+      }
+    });
+  </script>
+</body>
+</html>
