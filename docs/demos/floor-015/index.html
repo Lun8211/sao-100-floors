@@ -3,33 +3,1431 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>第 15 層 3D 實機試玩：沉潮海蝕石閘廳 | SAO 100 Floors</title>
-  <meta http-equiv="refresh" content="0; url=./boss.html" />
-  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html" />
+  <title>第 15 層：潮汐鹽峽與懸索渡口（完整 3D 探索世界）| SAO 100 Floors</title>
+  <meta name="description" content="SAO 100 Floors 第 15 層完整 3D 可探索世界：18 公尺動態潮汐鹽峽、650 公尺可搭乘高空鐵索吊籠、布萊恩港主城與東岸索爾特崖、5 位完整 NPC 與 5 條支線主線（含 @bruceko 洛緹）、5 種野外迷宮怪與直通斷潮重螯・克萊斯 Boss 廳。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+
   <style>
-    body {
-      margin: 0;
-      min-height: 100vh;
+    :root {
+      --bg-slate: #0b121c;
+      --glass: rgba(12, 20, 31, 0.86);
+      --glass-light: rgba(244, 241, 234, 0.96);
+      --ivory: #f3efe6;
+      --muted: #a6b5c7;
+      --bronze: #d6a85a;
+      --bronze-soft: rgba(214, 168, 90, 0.42);
+      --tide: #4cc9f0;
+      --emerald: #34e0a1;
+      --crimson: #f43f5e;
+      --font-display: 'Cormorant Garamond', 'Noto Serif TC', Georgia, serif;
+      --font-serif: 'Noto Serif TC', 'Microsoft JhengHei', Georgia, serif;
+      --font-mono: 'JetBrains Mono', Consolas, ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg-slate);
+      color: var(--ivory);
+      font-family: var(--font-serif);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #world-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%; height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #world-canvas:active { cursor: grabbing; }
+
+    .scrim {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      background: linear-gradient(180deg, rgba(8, 14, 22, 0.48) 0%, transparent 18%, transparent 82%, rgba(8, 14, 22, 0.62) 100%);
+    }
+
+    /* ============================================================
+     * ARRIVAL OVERLAY (SHOWING LIVE 3D FJORD BEHIND)
+     * ============================================================ */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 24px 52px;
+      background: linear-gradient(180deg, rgba(8, 14, 24, 0.18) 0%, rgba(8, 14, 24, 0.22) 45%, rgba(7, 12, 20, 0.88) 100%);
+      transition: opacity 0.45s ease;
+    }
+    #title-overlay.hidden { opacity: 0; pointer-events: none; }
+    .hero-box { max-width: 780px; text-align: center; }
+    .hero-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--bronze);
+      margin-bottom: 10px;
+      text-shadow: 0 2px 10px #000;
+    }
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 4.8vw, 52px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--ivory);
+      line-height: 1.15;
+      margin-bottom: 12px;
+      text-shadow: 0 4px 26px rgba(0, 0, 0, 0.85);
+    }
+    .hero-desc {
+      font-size: 14px;
+      line-height: 1.8;
+      color: rgba(243, 239, 230, 0.88);
+      margin-bottom: 22px;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+    }
+    .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary, .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 12px 24px;
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      text-decoration: none;
+      clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #f8f6f0, #ded7c7);
+      color: #0b121c;
+      border: 1px solid #fff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, #f7d68d, #d6a85a); transform: translateY(-2px); }
+    .btn-secondary {
+      background: rgba(12, 20, 31, 0.78);
+      color: var(--ivory);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      backdrop-filter: blur(10px);
+    }
+    .btn-secondary:hover { border-color: var(--bronze); background: rgba(214, 168, 90, 0.22); transform: translateY(-2px); }
+
+    /* ============================================================
+     * LIVE NERVEGEAR HUD LAYER
+     * ============================================================ */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    #hud-layer.visible { opacity: 1; }
+
+    /* Top-Left Player Status Shell */
+    .player-hud {
+      position: absolute;
+      top: 14px; left: 16px;
+      width: 286px;
+      pointer-events: auto;
+    }
+    .hp-shell {
+      background: var(--glass);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-left: 3px solid var(--emerald);
+      padding: 8px 12px;
+      backdrop-filter: blur(10px);
+      clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    }
+    .hp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .hp-meta { font-family: var(--font-mono); font-size: 11px; color: var(--bronze); white-space: nowrap; }
+    .hp-track {
+      height: 9px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-bottom: 5px;
+    }
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #10b981, #34e0a1);
+      transition: width 0.2s ease;
+    }
+    .hp-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .hp-fill.crit { background: linear-gradient(90deg, #e11d48, #fb7185); }
+    .hp-sub {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .status-strip {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .zone-pill, .surface-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      background: var(--glass);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      width: fit-content;
+      max-width: 310px;
+    }
+    .zone-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); flex-shrink: 0; }
+    .zone-dot.field { background: var(--bronze); }
+    .zone-dot.danger { background: var(--crimson); }
+    .surface-pill { font-family: var(--font-mono); font-size: 10.5px; color: #cbd5e1; }
+
+    /* Top-Center Live Tide & Acoustic Steel-Pillar Telemetry */
+    .tide-bar {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 16px;
+      background: var(--glass);
+      border: 1px solid var(--bronze-soft);
+      backdrop-filter: blur(12px);
+      pointer-events: auto;
+      white-space: nowrap;
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 100%, 0 100%);
+    }
+    .tide-phase-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 3px;
+      background: rgba(52, 224, 161, 0.18);
+      color: var(--emerald);
+      border: 1px solid rgba(52, 224, 161, 0.45);
+    }
+    .tide-metric { font-family: var(--font-mono); font-size: 11.5px; color: var(--ivory); }
+    .tide-metric span { color: var(--tide); font-weight: 600; }
+    .tide-metric.alert span { color: var(--crimson); }
+
+    /* Top-Right Circular SAO Menu Orbs */
+    .top-orbs {
+      position: absolute;
+      top: 14px; right: 16px;
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .sao-orb {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.34);
+      background: var(--glass);
+      color: var(--ivory);
       display: grid;
       place-items: center;
-      background: #070d14;
-      color: #f3efe6;
-      font-family: 'Noto Serif TC', Georgia, serif;
-      text-align: center;
-      padding: 24px;
-    }
-    a {
-      color: #7de8ff;
+      cursor: pointer;
       text-decoration: none;
-      border-bottom: 1px solid rgba(125, 232, 255, 0.45);
-      padding-bottom: 2px;
+      backdrop-filter: blur(10px);
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+      font-size: 15px;
+      position: relative;
+    }
+    .sao-orb:hover, .sao-orb.active { border-color: var(--bronze); background: rgba(214, 168, 90, 0.25); transform: translateY(-1px); }
+    .sao-orb.boss-orb { border-color: rgba(244, 63, 94, 0.72); background: rgba(159, 18, 57, 0.55); }
+    .sao-orb.boss-orb:hover { background: rgba(225, 29, 72, 0.85); }
+
+    /* Native [popover] Pull-Down Drawers (Modern Web Guidance) */
+    @supports not selector(:popover-open) {
+      [popover]:not(.\:popover-open) { display: none; }
+    }
+    .sao-popover {
+      inset: auto;
+      top: 58px;
+      right: 16px;
+      width: min(330px, calc(100vw - 32px));
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+      pointer-events: auto;
+      z-index: 40;
+      background: rgba(10, 17, 27, 0.96);
+      color: var(--ivory);
+      border: 1px solid var(--bronze-soft);
+      border-top: 2px solid var(--bronze);
+      padding: 14px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+    }
+    .sao-popover:is(:popover-open, .\:popover-open) { display: block; }
+    .pop-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--bronze);
+      letter-spacing: 0.12em;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .pop-list { display: flex; flex-direction: column; gap: 5px; }
+    .pop-btn {
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--ivory);
+      font-family: var(--font-serif);
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .pop-btn:hover, .pop-btn.active { background: rgba(214, 168, 90, 0.24); border-color: var(--bronze); }
+    .pop-btn small { font-family: var(--font-mono); font-size: 10px; color: var(--tide); }
+
+    /* Bottom-Left Live 2D Fjord Mini-Radar */
+    .radar-wrap {
+      position: absolute;
+      bottom: 16px; left: 16px;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    #radar-canvas {
+      width: 152px; height: 152px;
+      border-radius: 50%;
+      border: 2px solid rgba(214, 168, 90, 0.62);
+      background: rgba(8, 14, 24, 0.86);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+    .radar-coords {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      background: var(--glass);
+      padding: 2px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* Bottom-Center Action Hotbar & Interact Prompt */
+    #interact-prompt {
+      position: absolute;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      padding: 9px 20px;
+      background: rgba(12, 22, 36, 0.92);
+      border: 1px solid var(--tide);
+      color: #eaf7ff;
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      pointer-events: auto;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s, transform 0.2s;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+    #interact-prompt.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+
+    .hotbar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+      background: var(--glass);
+      padding: 6px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(10px);
+    }
+    .hb-slot {
+      padding: 6px 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--ivory);
+      font-family: var(--font-serif);
+      font-size: 11.5px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 66px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .hb-slot:hover, .hb-slot.active { border-color: var(--bronze); background: rgba(214, 168, 90, 0.22); }
+    .hb-slot:disabled { opacity: 0.35; cursor: not-allowed; }
+    .hb-key { font-family: var(--font-mono); font-size: 9.5px; color: var(--tide); margin-bottom: 2px; }
+
+    /* Zone Banner & Toast */
+    #zone-banner {
+      position: absolute;
+      top: 74px; left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      padding: 8px 24px;
+      background: linear-gradient(90deg, transparent, rgba(10, 17, 27, 0.85) 20%, rgba(10, 17, 27, 0.85) 80%, transparent);
+      opacity: 0;
+      transition: opacity 0.35s;
+      pointer-events: none;
+    }
+    #zone-banner.show { opacity: 1; }
+    #zb-title { font-size: 17px; font-weight: 700; color: var(--bronze); letter-spacing: 0.1em; }
+    #zb-sub { font-family: var(--font-mono); font-size: 11px; color: var(--ivory); margin-top: 2px; }
+
+    #toast-feed {
+      position: absolute;
+      bottom: 132px; right: 16px;
+      width: min(350px, calc(100vw - 32px));
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .toast-item {
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      background: rgba(11, 18, 29, 0.92);
+      border-left: 3px solid var(--tide);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--ivory);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+    .toast-item.warn { border-left-color: var(--crimson); }
+    .toast-item.good { border-left-color: var(--emerald); }
+    .toast-item.skill { border-left-color: var(--bronze); }
+
+    .controls-hint {
+      position: absolute;
+      bottom: 16px; right: 16px;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--glass);
+      padding: 6px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      line-height: 1.7;
+    }
+    .controls-hint kbd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--bronze);
+      border-radius: 3px;
+      margin-right: 3px;
+    }
+
+    /* ============================================================
+     * NATIVE MODAL <dialog> (Modern Web Guidance Compliant)
+     * ============================================================ */
+    dialog.sao-modal {
+      margin: auto;
+      padding: 0;
+      border: none;
+      background: transparent;
+      max-width: min(740px, calc(100vw - 28px));
+      width: 100%;
+      max-height: calc(100vh - 48px);
+      overflow: visible;
+      color: #0f172a;
+    }
+    dialog.sao-modal:modal { overscroll-behavior: contain; }
+    dialog.sao-modal::backdrop {
+      background: rgba(5, 10, 18, 0.62);
+      backdrop-filter: blur(4px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    .modal-card {
+      background: var(--glass-light);
+      border: 1px solid #fff;
+      border-top: 4px solid var(--bronze);
+      padding: 22px 26px;
+      max-height: calc(100vh - 56px);
+      overflow-y: auto;
+      box-shadow: 0 24px 68px rgba(0, 0, 0, 0.6);
+      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.14);
+    }
+    .modal-head h1 { font-size: 20px; color: #0f172a; margin-bottom: 2px; }
+    .modal-sub { font-family: var(--font-mono); font-size: 11px; color: #9a5b13; font-weight: 600; }
+    .modal-close {
+      padding: 6px 12px;
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .modal-close:hover { background: var(--bronze); border-color: var(--bronze); }
+    .npc-quote {
+      font-size: 14px;
+      line-height: 1.8;
+      color: #1e293b;
+      padding: 10px 14px;
+      background: rgba(15, 23, 42, 0.05);
+      border-left: 3px solid var(--bronze);
+      margin-bottom: 14px;
+    }
+    .dlg-section-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+      margin: 14px 0 8px;
+      letter-spacing: 0.08em;
+    }
+    .dlg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .dlg-btn {
+      padding: 8px 14px;
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.24);
+      color: #0f172a;
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .dlg-btn:hover { background: #fde68a; border-color: #d97706; }
+    .dlg-btn.accent { background: #0f172a; color: #f8fafc; border-color: #0f172a; }
+    .dlg-btn.accent:hover { background: #b45309; border-color: #b45309; }
+    .dlg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .quest-card, .item-row {
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .badge {
+      display: inline-block;
+      padding: 1px 7px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 3px;
+      background: #e2e8f0;
+      color: #334155;
+      margin-right: 6px;
+    }
+    .badge.done { background: #d1fae5; color: #065f46; }
+    .badge.active { background: #fef3c7; color: #92400e; }
+    .flag-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .flag-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: #e2e8f0;
+      color: #475569;
+    }
+    .flag-chip.on { background: #065f46; color: #ecfdf5; }
+
+    @media (max-width: 1380px) {
+      .tide-bar { top: 60px; font-size: 11px; gap: 10px; padding: 6px 14px; }
+      #zone-banner { top: 108px; }
+    }
+    @media (max-width: 1100px) {
+      .controls-hint { display: none; }
+      .hotbar { max-width: calc(100vw - 180px); overflow-x: auto; left: auto; right: 12px; transform: none; }
+    }
+    @media (max-width: 760px) {
+      #radar-canvas { width: 104px; height: 104px; }
+      .player-hud { width: 224px; }
     }
   </style>
 </head>
 <body>
-  <main>
-    <p>正在潛行進入第 15 層 3D Boss 戰場（沉潮海蝕石閘廳）……</p>
-    <p><a href="./boss.html">若未自動跳轉，請點此進入 Floor 015 3D Boss Demo →</a></p>
-  </main>
+  <canvas id="world-canvas" aria-label="第 15 層潮汐鹽峽與懸索渡口 3D 完整世界"></canvas>
+  <div class="scrim"></div>
+
+  <!-- Arrival Hero Overlay -->
+  <div id="title-overlay">
+    <div class="hero-box">
+      <div class="hero-tag">AINCRAD ACT II · FLOOR 015 FULL 3D WORLD · Ø 8.6 KM</div>
+      <h1 class="hero-title">第 15 層：潮汐鹽峽與懸索渡口</h1>
+      <p class="hero-desc">
+        不只是灰度模型——完整貼圖呈現布萊恩港主城、雙擺青銅潮鐘樓、650 公尺可搭乘高空鐵索吊籠、東岸索爾特崖、白殼鹽灘、鋼柱潮穴（6×8m 防鏽鋼柱）、隱藏沉鐵淬火室、海霧鹽沼與沉潮海閘塔。<br>
+        內建 5 位完整 NPC 與 5 條聯動劇本（含 <code>@bruceko</code> 洛緹支線）、5 種野外迷宮怪即時戰鬥、18 公尺動態潮汐物理，直通守層 Boss「斷潮重螯・克萊斯」！
+      </p>
+      <div class="cta-row">
+        <button type="button" class="btn-primary" id="btn-enter-world">🌊 LINK START · 進入第 15 層完整世界</button>
+        <button type="button" class="btn-secondary" id="btn-enter-orbit">🗺️ 全層俯瞰視角（觀潮模擬）</button>
+        <a class="btn-secondary" href="./boss.html">⚔️ 直赴克萊斯 Boss 決戰廳</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Exploration NerveGear HUD -->
+  <div id="hud-layer">
+    <!-- Top-Left Player Status -->
+    <div class="player-hud">
+      <div class="hp-shell">
+        <div class="hp-head">
+          <span>⚔ Kirito <small id="hud-title" style="font-weight:400;color:var(--tide);font-size:10.5px;">攻略先遣劍士</small></span>
+          <span class="hp-meta" id="hud-lv-col">LV 27 · 2,800 Col</span>
+        </div>
+        <div class="hp-track"><div class="hp-fill" id="hud-hp-fill"></div></div>
+        <div class="hp-sub">
+          <span id="hud-hp-text">HP 1200 / 1200</span>
+          <span id="hud-dur-text">耐久 100%</span>
+        </div>
+      </div>
+      <div class="status-strip">
+        <div class="zone-pill"><span class="zone-dot" id="hud-zone-dot"></span><span id="hud-zone-text">主城：索橋鎮・布萊恩港（+32m 安全圈）</span></div>
+        <div class="surface-pill" id="hud-surface-text">地表：防滑玄武岩板 · μ=0.76 · 晴朗銳光</div>
+      </div>
+    </div>
+
+    <!-- Top-Center Live Tide & Steel Pillar Telemetry -->
+    <div class="tide-bar" role="status" aria-live="polite">
+      <span class="tide-phase-badge" id="hud-tide-phase">低潮通行窗</span>
+      <span class="tide-metric">水位 <span id="hud-water-y">0.2 m</span> / 18m</span>
+      <span class="tide-metric">鋼柱共鳴 <span id="hud-hz">68 Hz</span></span>
+      <span class="tide-metric" id="hud-surge-wrap">距急漲 <span id="hud-surge-min">168 分</span></span>
+      <span class="tide-metric alert" id="hud-lab-wrap" hidden>海閘提前 <span id="hud-lab-min">159 分</span></span>
+    </div>
+
+    <!-- Top-Right Canon SAO Circular Orbs (using Modern Web Guidance Popover + Invoker Commands) -->
+    <div class="top-orbs">
+      <button type="button" class="sao-orb" commandfor="pop-tide" command="toggle-popover" title="潮汐與天氣模擬控制" aria-label="潮汐與天氣模擬控制">🌊</button>
+      <button type="button" class="sao-orb" commandfor="pop-warp" command="toggle-popover" title="全層 12 大地標快速傳送" aria-label="全層快速傳送">🗺️</button>
+      <button type="button" class="sao-orb" id="btn-cam-mode" title="切換第三人稱 / 全圖俯瞰軌道視角 (V)" aria-label="切換視角模式">👁️</button>
+      <button type="button" class="sao-orb" id="btn-open-quests" title="任務日誌與 World Flags 狀態" aria-label="任務日誌">📜</button>
+      <button type="button" class="sao-orb" id="btn-open-gear" title="裝備、6 件專屬物產與素材背包" aria-label="裝備與道具">🎒</button>
+      <button type="button" class="sao-orb" id="btn-mute" title="切換音效與原創配樂" aria-label="切換音效">🔊</button>
+      <a class="sao-orb boss-orb" href="./boss.html" id="btn-top-boss" title="前往沉潮海閘塔頂層 Boss 戰（斷潮重螯・克萊斯）" aria-label="直赴 Boss 戰">⚔️</a>
+      <a class="sao-orb" href="../../" title="返回百層互動觀測塔" aria-label="返回首頁">🏰</a>
+    </div>
+
+    <div id="zone-banner">
+      <div id="zb-title"></div>
+      <div id="zb-sub"></div>
+    </div>
+
+    <button type="button" id="interact-prompt"></button>
+    <div id="toast-feed" aria-live="polite"></div>
+
+    <!-- Bottom-Left Live 2D Canvas Fjord Mini-Radar -->
+    <div class="radar-wrap">
+      <canvas id="radar-canvas" width="152" height="152" title="點擊開啟全圖快速傳送"></canvas>
+      <div class="radar-coords" id="hud-coords">X -104 · Y 32.0m · Z 2</div>
+    </div>
+
+    <!-- Bottom-Center Combat & Consumable Hotbar -->
+    <div class="hotbar">
+      <button type="button" class="hb-slot active" id="hb-hammer" data-wep="hammer"><span class="hb-key">[1] 打擊</span><span>精鋼戰錘</span></button>
+      <button type="button" class="hb-slot" id="hb-sword" data-wep="sword"><span class="hb-key">[2] 斬擊</span><span>防鏽直劍</span></button>
+      <button type="button" class="hb-slot" id="hb-rapier" data-wep="rapier"><span class="hb-key">[3] 突刺</span><span>潮霧細劍</span></button>
+      <button type="button" class="hb-slot" id="hb-falchion" data-wep="falchion" disabled><span class="hb-key">[4] LA</span><span>碎潮曲刃</span></button>
+      <button type="button" class="hb-slot" id="hb-skill"><span class="hb-key">[R] 劍技</span><span>強擊破甲</span></button>
+      <button type="button" class="hb-slot" id="hb-fillet"><span class="hb-key">[F] 魚排</span><span id="hb-fillet-cnt">×3</span></button>
+      <button type="button" class="hb-slot" id="hb-oil"><span class="hb-key">[G] 防鏽油</span><span id="hb-oil-cnt">×2</span></button>
+    </div>
+
+    <div class="controls-hint">
+      <div><kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>奔跑 <kbd>SPACE</kbd>跳/閃避</div>
+      <div><kbd>左鍵/J</kbd>揮劍 <kbd>右鍵/R</kbd>劍技 <kbd>E</kbd>互動 <kbd>V</kbd>全圖俯瞰</div>
+    </div>
+  </div>
+
+  <!-- Popover 1: Tide & Weather Simulation Drawer (Direct body child so pointer-events stay active!) -->
+  <div id="pop-tide" popover class="sao-popover">
+    <div class="pop-title"><span>TIDE &amp; CLIMATE SIM // 潮汐與氣候</span><small id="pop-wind-val">7.5 m/s</small></div>
+    <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:8px;">快速切換潮位（體驗 0m ↔ 18m 雙態地貌）：</div>
+    <div class="pop-grid">
+      <button type="button" class="pop-btn" data-tide="lowest">最低潮 (0.2m)<small>開淬火室</small></button>
+      <button type="button" class="pop-btn" data-tide="warn20">急漲前 20m<small>雙響促鐘</small></button>
+      <button type="button" class="pop-btn" data-tide="surge">怒潮白浪牆<small>湧潮警戒</small></button>
+      <button type="button" class="pop-btn" data-tide="high">滿潮 (18m)<small>吊籠限定</small></button>
+    </div>
+    <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:8px;">潮汐流速：</div>
+    <div class="pop-grid">
+      <button type="button" class="pop-btn" data-speed="0">⏸ 暫停</button>
+      <button type="button" class="pop-btn" data-speed="1">1× 即時</button>
+      <button type="button" class="pop-btn active" data-speed="60">60× 探索</button>
+      <button type="button" class="pop-btn" data-speed="300">300× 觀潮</button>
+    </div>
+    <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:8px;">峽灣天氣循環（影響視野、滑度與吊籠紅旗）：</div>
+    <div class="pop-grid">
+      <button type="button" class="pop-btn" data-weather="0">☀ 晴朗銳光</button>
+      <button type="button" class="pop-btn" data-weather="1">🌧 峽灣驟雨</button>
+      <button type="button" class="pop-btn" data-weather="2">🌫 鹹濕谷霧</button>
+      <button type="button" class="pop-btn" data-weather="3">💨 強風 14.8m/s</button>
+    </div>
+  </div>
+
+  <!-- Popover 2: Full-Floor Fast Travel Drawer (Direct body child!) -->
+  <div id="pop-warp" popover class="sao-popover">
+    <div class="pop-title"><span>FAST TRAVEL // 第 15 層全圖傳送</span><small>12 地標</small></div>
+    <div class="pop-list">
+      <button type="button" class="pop-btn" data-warp="plaza">◇ 布萊恩港・轉移門廣場<small>+32m 安全</small></button>
+      <button type="button" class="pop-btn" data-warp="belltower">🔔 雙擺青銅潮鐘樓 ＆ 潮痕亭<small>海因茨 / 洛緹</small></button>
+      <button type="button" class="pop-btn" data-warp="smithy">🔨 鹽崖鍛造街・克勞斯工坊<small>克勞斯</small></button>
+      <button type="button" class="pop-btn" data-warp="cableway_w">🚠 主懸索渡口西站<small>瑪爾塔</small></button>
+      <button type="button" class="pop-btn" data-warp="saltledge">🧂 東岸採鹽村・索爾特崖<small>托比亞斯</small></button>
+      <button type="button" class="pop-btn" data-warp="crustflat">🦀 白殼鹽灘（低潮古石道）<small>Lv.26 寄居蟹</small></button>
+      <button type="button" class="pop-btn" data-warp="rivet_hollow">🔩 鋼柱潮穴（6×8m 鋼柱）<small>Lv.29 巨螯蝦</small></button>
+      <button type="button" class="pop-btn" data-warp="quench_vault">🔥 隱藏：沉鐵淬火室<small>最低潮露口</small></button>
+      <button type="button" class="pop-btn" data-warp="fen">🦎 西南海霧鹽沼<small>Lv.27 礁霧蜥</small></button>
+      <button type="button" class="pop-btn" data-warp="cliffline">🦅 東岸斷崖棧道與吊橋<small>Lv.28 索翼鶚</small></button>
+      <button type="button" class="pop-btn" data-warp="anchorpost">⛺ 北岬前哨・錨石站<small>+22m 攻略基地</small></button>
+      <button type="button" class="pop-btn" data-warp="labyrinth">⛩ 沉潮海閘塔（迷宮＆Boss門）<small>Lv.30 蟹衛</small></button>
+    </div>
+  </div>
+
+  <!-- Native Modal Dialog 1: NPC Dialogue, Quests & Shops -->
+  <dialog id="dlg-npc" class="sao-modal" closedby="any" aria-labelledby="npc-dlg-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h1 id="npc-dlg-title">NPC</h1>
+          <div class="modal-sub" id="npc-dlg-role"></div>
+        </div>
+        <button type="button" class="modal-close" data-close-dialog="dlg-npc">關閉 [Esc]</button>
+      </div>
+      <div class="npc-quote" id="npc-dlg-body"></div>
+      <div id="npc-dlg-extra"></div>
+      <div class="dlg-section-title">互動與任務選項</div>
+      <div class="dlg-actions" id="npc-dlg-actions"></div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog 2: Quest Log & World Flags -->
+  <dialog id="dlg-quests" class="sao-modal" closedby="any" aria-labelledby="q-dlg-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h1 id="q-dlg-title">第 15 層任務日誌 ＆ World Flags</h1>
+          <div class="modal-sub">5 條核心與社群共創劇本（即時聯動物價、吊籠、石龕與 Boss 戰）</div>
+        </div>
+        <button type="button" class="modal-close" data-close-dialog="dlg-quests">關閉 [Esc]</button>
+      </div>
+      <div id="quest-list-body"></div>
+      <div class="dlg-section-title">WORLD FLAGS（已同步至 localStorage sao_save_state）</div>
+      <div class="flag-grid" id="flag-grid-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog 3: Equipment, 6 Canonical Items & Materials -->
+  <dialog id="dlg-gear" class="sao-modal" closedby="any" aria-labelledby="g-dlg-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h1 id="g-dlg-title">裝備、第 15 層專屬物產 ＆ 採集素材</h1>
+          <div class="modal-sub">純物理環境特化裝備（零魔法 · 對齊 Act II 數值曲線）</div>
+        </div>
+        <button type="button" class="modal-close" data-close-dialog="dlg-gear">關閉 [Esc]</button>
+      </div>
+      <div id="gear-list-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog 4: Tidemark Inn Tavern Rumors -->
+  <dialog id="dlg-rumors" class="sao-modal" closedby="any" aria-labelledby="r-dlg-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h1 id="r-dlg-title">🍻 潮痕亭酒館異聞錄（Tidemark Inn）</h1>
+          <div class="modal-sub">已享用熱薑鹽湯休息回滿 HP！這裡流傳著布萊恩港的三則真假秘聞</div>
+        </div>
+        <button type="button" class="modal-close" data-close-dialog="dlg-rumors">關閉 [Esc]</button>
+      </div>
+      <div id="rumor-list-body"></div>
+    </div>
+  </dialog>
+
+  <script type="module">
+    // Modern Web Guidance conditional polyfills (loaded ONLY when native browser support is missing)
+    if (!('commandForElement' in HTMLButtonElement.prototype)) {
+      import('https://esm.run/invokers-polyfill').catch(() => {});
+    }
+    if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+      import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
+    }
+
+    import { Floor015WorldEngine } from './world-engine.js';
+    import {
+      WEAPONS, ITEMS, MATERIALS, NPC_DEFS, QUEST_CATALOG, TAVERN_RUMORS,
+      getPrice, persistState
+    } from './world-data.js';
+
+    const $ = (id) => document.getElementById(id);
+    const titleOverlay = $('title-overlay');
+    const hudLayer = $('hud-layer');
+    const interactBtn = $('interact-prompt');
+    const radarCtx = $('radar-canvas').getContext('2d');
+    let bannerTimer = null;
+
+    // Safari fallback for <dialog closedby="any"> per Modern Web Guidance
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e, dlg) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      for (const dlg of document.querySelectorAll('dialog[closedby="any"]')) {
+        let downOut = false;
+        dlg.addEventListener('pointerdown', (e) => { downOut = outside(e, dlg); });
+        dlg.addEventListener('pointerup', (e) => { if (downOut && outside(e, dlg)) dlg.close(); });
+      }
+    }
+
+    function openDialog(dlg) {
+      engine.setPaused(true);
+      if (!dlg.open) dlg.showModal();
+    }
+    for (const dlg of document.querySelectorAll('dialog.sao-modal')) {
+      dlg.addEventListener('close', () => {
+        dlg.returnValue = '';
+        engine.setPaused(false);
+      });
+    }
+    document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+      btn.addEventListener('click', () => $(btn.dataset.closeDialog)?.close());
+    });
+
+    function addToast(msg, kind = 'info') {
+      const feed = $('toast-feed');
+      const el = document.createElement('div');
+      el.className = `toast-item ${kind}`;
+      el.textContent = msg;
+      feed.appendChild(el);
+      while (feed.children.length > 4) feed.firstChild.remove();
+      setTimeout(() => { el.remove(); }, 6200);
+    }
+
+    /* ========================================================================
+     * LIVE 2D FJORD MINI-RADAR RENDERER
+     * ======================================================================== */
+    function drawRadar(data) {
+      const ctx = radarCtx;
+      const w = 152, h = 152, cx = 76, cy = 76, scale = 0.36;
+      ctx.clearRect(0, 0, w, h);
+
+      // Circular Floor 015 Basalt Disc
+      ctx.fillStyle = '#182434';
+      ctx.beginPath(); ctx.arc(cx, cy, 72, 0, Math.PI * 2); ctx.fill();
+
+      // Central N-S Fjord Channel (bright blue when flooded, pale salt-ivory at low tide!)
+      const flooded = data.waterY > 2.2;
+      ctx.fillStyle = flooded ? 'rgba(20, 118, 168, 0.85)' : 'rgba(220, 214, 200, 0.34)';
+      ctx.fillRect(cx - 17, 6, 34, 140);
+
+      // Southwest Brine-Mist Fen
+      ctx.fillStyle = 'rgba(38, 110, 98, 0.55)';
+      ctx.beginPath(); ctx.arc(cx - 34, cy + 38, 18, 0, Math.PI * 2); ctx.fill();
+
+      // Main 650m Triple Cableway line
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx - 20, cy); ctx.lineTo(cx + 20, cy); ctx.stroke();
+
+      // Sunken Sluice Labyrinth Boss Icon (North)
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath(); ctx.arc(cx, cy - 60, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      // NPC Dots (Emerald / Gold for Lotti)
+      data.npcs.forEach(n => {
+        const nx = cx + n.def.x * scale;
+        const ny = cy + n.def.z * scale;
+        ctx.fillStyle = n.def.id === 'lotti' ? '#fbbf24' : '#34e0a1';
+        ctx.beginPath(); ctx.arc(nx, ny, 2.8, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Living Monster Dots (Crimson)
+      data.monsters.forEach(m => {
+        if (!m.alive || !m.mesh.visible) return;
+        const mx = cx + m.pos.x * scale;
+        const my = cy + m.pos.z * scale;
+        ctx.fillStyle = m.def.elite ? '#f59e0b' : '#fb7185';
+        ctx.fillRect(mx - 1.5, my - 1.5, 3, 3);
+      });
+
+      // Player Arrow
+      const px = cx + data.pos.x * scale;
+      const py = cy + data.pos.z * scale;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(-data.yaw + Math.PI);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(0, -5.5); ctx.lineTo(4, 4.5); ctx.lineTo(-4, 4.5);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      // North label
+      ctx.fillStyle = '#d6a85a';
+      ctx.font = 'bold 10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('N', cx, 13);
+    }
+
+    /* ========================================================================
+     * INTERACTIVE NPC DIALOGS, SHOPS & ALL 5 CANONICAL QUESTS (INCL. @bruceko)
+     * ======================================================================== */
+    function openNpcDialog(npcId) {
+      const def = NPC_DEFS.find(n => n.id === npcId);
+      if (!def) return;
+      const st = engine.state;
+      const f = st.world_flags;
+
+      $('npc-dlg-title').textContent = def.name;
+      $('npc-dlg-role').textContent = def.role;
+      const actionsEl = $('npc-dlg-actions');
+      const extraEl = $('npc-dlg-extra');
+      actionsEl.innerHTML = '';
+      extraEl.innerHTML = '';
+
+      const addBtn = (label, onClick, accent = false, disabled = false) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `dlg-btn${accent ? ' accent' : ''}`;
+        b.textContent = label;
+        b.disabled = disabled;
+        b.addEventListener('click', () => {
+          onClick();
+          persistState(st);
+          engine._syncWorldFlagsVisuals();
+          engine._emitHud();
+          openNpcDialog(npcId); // refresh state immediately!
+        });
+        actionsEl.appendChild(b);
+      };
+
+      // --- 1. HEINZ (層主 @Lun8211 代表角色) ---
+      if (npcId === 'heinz') {
+        const q = st.quests.bell_listener;
+        const planted = q.pipes.filter(Boolean).length;
+        let text = def.catchphrase + '\n\n';
+        if (f.flag_f015_boss_cleared) {
+          text += '（輕敲黃銅音叉露出一絲笑意）「這層的潮鐘以後不會再是催命鐘，只是這座海港的日常節拍了。」';
+        } else if (f.flag_f015_resonance_pipes_calibrated) {
+          text += '「多虧了你，沉潮海閘塔北口提前 9 分 15 秒的文丘里湧潮已經徹底鎖死！DKB 與 ALS 兩大公會終於點頭在北岬錨石站聯合突擊。」';
+        } else {
+          text += `「封測舊潮汐表已經害先遣隊差點滅團了——正式版相位偏移 18 分鐘，迷宮北口更是提前湧潮。請帶著我這三根青銅共鳴水位管，在低潮打入鹽灘、鋼柱潮穴與海閘北口（目前進度 ${planted}/3）。」`;
+        }
+        $('npc-dlg-body').textContent = text;
+
+        if (q.status === 'available') {
+          addBtn('🔔 接取支線《聽鐘的測潮人》（領取三根青銅水位管）', () => {
+            q.status = 'active';
+            engine.audio.playTuningFork(132, false);
+            addToast('📜 已接取《聽鐘的測潮人》！低潮時前往底谷 3 處藍色標記點按 [E] 打入青銅水位管。', 'good');
+          }, true);
+        } else if (q.status === 'active' && planted >= 3) {
+          addBtn('✨ 回報 3 根水位管數據（領取《校準懷錶型潮汐刻度尺》＋1,800 Col）', () => {
+            q.status = 'completed';
+            f.flag_f015_resonance_pipes_calibrated = true;
+            st.hasDial = true;
+            st.col += 1800;
+            engine.audio.playQuestComplete();
+            addToast('🧭 任務完成！獲得《校準懷錶型潮汐刻度尺》與 1,800 Col，HUD 已解鎖迷宮提前 9m15s 精準倒數！', 'good');
+          }, true);
+        }
+        const chartPrice = f.flag_f015_north_niche_prioritized ? 27 : 30;
+        addBtn(`📜 購買當日手抄潮汐表 (${chartPrice} Col)`, () => {
+          if (st.col < chartPrice) return addToast('柯爾不足！', 'warn');
+          st.col -= chartPrice;
+          engine.audio.playTuningFork(68, true);
+          addToast(`📜 檢閱潮汐表：目前水位 ${engine.waterY.toFixed(1)}m，鋼柱頻率 ${engine.pillarHz.toFixed(0)} Hz，沉鐵淬火室於水位 <1.2m 開啟！`, 'info');
+        });
+        addBtn('⚔️ 檢視主線《搶在鐘響之前》聯軍進度', () => {
+          $('dlg-npc').close();
+          openQuestModal();
+        });
+      }
+
+      // --- 2. MARTA (主懸索渡口鐵索匠) ---
+      else if (npcId === 'marta') {
+        const q = st.quests.salt_convoy;
+        const ore = st.materials.weathered_steel_ore || 0;
+        const leather = st.materials.fen_leather || 0;
+        let text = def.catchphrase + '\n\n';
+        if (f.flag_f015_cableway_reinforced) {
+          text += '「哈哈哈！看看這三條新絞的高碳精鋼主索——提速 25%、16 m/s 強風照跑！你拿著我的免費通行銅牌，這層渡口以後都算我的！」';
+        } else if (f.flag_f015_salt_convoy_canyon_route) {
+          text += '「哼，托比亞斯那傢伙命大沒被底谷潮水吞掉……下次換你來修南號主索，別老靠運氣硬闖白殼鹽灘！」';
+        } else {
+          text += `「南號承重鋼索鏽斷了兩股，我絕不讓滿載貨籠硬開！如果你肯站在安全這邊（分支 B），幫我從鋼柱潮穴帶回『風蝕精鋼碎塊 ×2』（現有 ${ore}）與海霧鹽沼『沼澤韌革 ×2』（現有 ${leather}），咱們一天內絞出十年不斷的新主索！」`;
+        }
+        $('npc-dlg-body').textContent = text;
+
+        if (q.status !== 'completed') {
+          if (q.status === 'available') {
+            addBtn('🔧 接受瑪爾塔方案（分支 B：收集精鋼×2＋韌革×2 重絞主鋼索）', () => {
+              q.status = 'active';
+              q.choice = 'B';
+              addToast('📜 已選《鹽道渡口的第一班籠》分支 B！前往鋼柱潮穴採礦並到西南海霧鹽沼狩獵礁霧蜥。', 'good');
+            }, true);
+          }
+          if (ore >= 2 && leather >= 2) {
+            addBtn('⚙️ 交付精鋼×2＋韌革×2 · 重絞三條主鋼索！（吊籠永久提速 25% ＆ 終身免票）', () => {
+              st.materials.weathered_steel_ore -= 2;
+              st.materials.fen_leather -= 2;
+              q.status = 'completed';
+              q.choice = 'B';
+              f.flag_f015_cableway_reinforced = true;
+              st.freeCablePass = true;
+              st.col += 1600;
+              st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
+              engine.audio.playQuestComplete();
+              addToast('🚠 主懸索渡口全面升級！獲得終身免費通行牌、1,600 Col、魚排 ×4，強風紅旗門檻放寬至 16 m/s！', 'good');
+            }, true);
+          }
+        }
+        addBtn('🚠 立即從西站搭乘高空懸索吊籠前往東岸', () => {
+          $('dlg-npc').close();
+          engine.activeInteractable = engine.interactables.find(i => i.id === 'cable_w');
+          engine.triggerInteract();
+        });
+      }
+
+      // --- 3. TOBIAS (雲帆商隊鹽官 & 補給商店) ---
+      else if (npcId === 'tobias') {
+        const q = st.quests.salt_convoy;
+        const filletP = getPrice(180, 'food', f);
+        const oilP = getPrice(320, 'oil', f);
+        let text = def.catchphrase + '\n\n';
+        if (f.flag_f015_salt_convoy_canyon_route) {
+          text += '「多虧你替商隊搶下交期，東岸三間鹽村工坊都保住了！防鏽油與煙燻魚排全部給你永久八五折！」';
+        } else if (f.flag_f015_cableway_reinforced) {
+          text += '「雖然這趟折損了三成鮮魚利潤，但看著夜裡平穩滑過峽谷的新吊籠……換一條十年不斷的路，這筆長線帳我認了。」';
+        } else {
+          text += `「瑪爾塔拉下紅旗不放貨，但我這 12 箱半煙燻魚排再拖就要變質了！若你願幫我走低潮白殼鹽灘護航（分支 A：擊破底谷甲獸 ${q.canyonKills || 0}/3），我立刻讓全城防鏽油與料理永久八五折！」`;
+        }
+        $('npc-dlg-body').textContent = text;
+
+        if (q.status !== 'completed') {
+          if (q.status === 'available') {
+            addBtn('🚚 接受托比亞斯方案（分支 A：清剿白殼鹽灘 3 隻甲獸護送鹽車）', () => {
+              q.status = 'active';
+              q.choice = 'A';
+              addToast('📜 已選《鹽道渡口的第一班籠》分支 A！下切白殼鹽灘擊敗 3 隻鹽殼寄居蟹或巨螯蝦即可交貨。', 'good');
+            }, true);
+          } else if (q.choice === 'A' && (q.canyonKills || 0) >= 3) {
+            addBtn('💰 完成底谷搶運交貨！（防鏽油／料理永久 -15% ＋ 1,600 Col）', () => {
+              q.status = 'completed';
+              f.flag_f015_salt_convoy_canyon_route = true;
+              const bonus = f.flag_f015_south_niche_prioritized ? 2000 : 1600;
+              st.col += bonus;
+              st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
+              st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+              engine.audio.playQuestComplete();
+              addToast(`🎉 商隊搶運成功！獲得 ${bonus} Col、魚排 ×4、防鏽油 ×3，全城油料與料理永久 85 折！`, 'good');
+            }, true);
+          }
+        }
+
+        // Cloud-Sail Caravan Shop!
+        addBtn(`🍖 買《煙燻峽鹽魚排》(${filletP} Col)`, () => {
+          if (st.col < filletP) return addToast('柯爾不足！', 'warn');
+          st.col -= filletP;
+          st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 1;
+          addToast('🍖 已購入《索爾特崖煙燻峽鹽厚切魚排 ×1》！', 'good');
+        });
+        addBtn(`🧪 買《鹽浴回火防鏽油》(${oilP} Col)`, () => {
+          if (st.col < oilP) return addToast('柯爾不足！', 'warn');
+          st.col -= oilP;
+          st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
+          addToast('🧪 已購入《鹽浴回火防鏽油 ×1》！', 'good');
+        });
+        if (!st.hasBoots) {
+          addBtn('🥾 買《粗麻防滑縛鞋》(1,450 Col · 鹽苔防滑 ≥0.56)', () => {
+            if (st.col < 1450) return addToast('柯爾不足！', 'warn');
+            st.col -= 1450;
+            st.hasBoots = true;
+            addToast('🥾 已裝備《粗麻防滑縛鞋》！白殼鹽灘與濕鹽苔古石道不再打滑！', 'good');
+          });
+        }
+        if (!st.hasCoat) {
+          const fl = st.materials.fen_leather || 0;
+          addBtn(fl >= 3 ? '🧥 訂製《礁霧韌革防潮大衣》(韌革×3＋1,900 Col)' : '🧥 買《礁霧韌革防潮大衣》(4,800 Col · 水中移速僅 -6%)', () => {
+            const cost = fl >= 3 ? 1900 : 4800;
+            if (st.col < cost) return addToast(`柯爾不足（需 ${cost} Col）！`, 'warn');
+            st.col -= cost;
+            if (fl >= 3) st.materials.fen_leather -= 3;
+            st.hasCoat = true;
+            st.hpMax = 1260;
+            st.hp = Math.min(st.hpMax, st.hp + 60);
+            addToast('🧥 已裝備《礁霧韌革防潮大衣》！齊膝海水移速懲罰壓低至 -6%，鹽沼濃霧視野大幅清晰！', 'good');
+          });
+        }
+        // Salted Crab Bait for Lotti's Branch B!
+        if (st.quests.tide_niche_keeper.status === 'active' && !st.quests.tide_niche_keeper.centralResolved && (st.materials.salted_crab_bait || 0) === 0) {
+          addBtn('🐟 購買《鹽漬魚餌筐》(300 Col · 供洛緹支線和平誘遷蟹窩)', () => {
+            if (st.col < 300) return addToast('柯爾不足！', 'warn');
+            st.col -= 300;
+            st.materials.salted_crab_bait = 1;
+            addToast('🐟 已購入《鹽漬魚餌筐》！前往中央避潮石龕按 [E] 即可和平誘遷寄居蟹群。', 'good');
+          }, true);
+        }
+      }
+
+      // --- 4. KLAUS (防鏽鐵匠 & 隱藏鍛造任務) ---
+      else if (npcId === 'klaus') {
+        const q = st.quests.quench_seal;
+        const oilP = getPrice(320, 'oil', f);
+        let text = def.catchphrase + '\n\n';
+        if (st.hasFalchion) {
+          text += '（眼神發亮地盯著你的《碎潮曲刃》）「這刀面天然生成的青灰抗鹽氧化膜簡直是活教材！跟失傳的無名大師鹽浴工藝如出一轍——今天這趟保養免費！」';
+        } else if (f.flag_f015_salt_bath_tempering_unlocked) {
+          text += f.flag_f015_f033_forgemaster_clue_intact
+            ? '「完整的碑底落款寫著：『風已切、鹽已馴；下一爐在三十三層沉岩深處……』這份 24 小時鹽浴回火防鏽加工，我隨時替你開爐！」'
+            : '「靠你帶回來的上半部殘文，我總算還原出 24 小時鹽浴回火防鏽塗層了！隨時把武器拿來泡一趟熱鹽槽吧。」';
+        } else {
+          text += '「最低潮水位退到 1.2m 以下時，鋼柱潮穴西側裂縫會露出失傳的『沉鐵淬火室』。洞裡盤踞著一隻巨螯蝦，後方石碑已經裂了——若不想震碎碑底落款，試著敲碎入口乾鹽殼把牠引開再拓印！」';
+        }
+        $('npc-dlg-body').textContent = text;
+
+        if (q.status === 'available') {
+          addBtn('🔥 接取隱藏支線《退潮底谷的鍛造鐵印》（前往沉鐵淬火室拓印）', () => {
+            q.status = 'active';
+            addToast('📜 已接取《退潮底谷的鍛造鐵印》！最低潮時從鋼柱潮穴往西進入沉鐵淬火室。', 'good');
+          }, true);
+        } else if (q.status === 'active' && q.rubbed) {
+          addBtn(`✨ 交付石碑拓印（${q.choice === 'B' ? '分支 B 完整拓本！' : '分支 A 殘文'}解鎖 24h 鹽浴回火）`, () => {
+            q.status = 'completed';
+            f.flag_f015_salt_bath_tempering_unlocked = true;
+            st.col += 1200;
+            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+            if (q.choice === 'B') st.oilTimerMin = 24 * 60;
+            engine.audio.playQuestComplete();
+            addToast('🔥 克勞斯右槽燃起紅焰！解鎖 24 小時鹽浴回火防鏽工藝，獲得防鏽油 ×3 與 1,200 Col！', 'good');
+          }, true);
+        }
+
+        const repCost = st.hasFalchion ? 0 : 80;
+        addBtn(`🔧 武器修繕磨刃（耐久回滿 100%，${repCost === 0 ? 'LA 免費' : repCost + ' Col'}）`, () => {
+          if (st.col < repCost) return addToast('柯爾不足！', 'warn');
+          st.col -= repCost;
+          st.durability = 100;
+          engine.audio.playHit(true);
+          addToast('🔧 克勞斯替你仔細研磨除鏽，武器耐久度恢復 100%！', 'good');
+        });
+        if (f.flag_f015_salt_bath_tempering_unlocked) {
+          addBtn('♨️ 進行 24 小時「鹽浴回火防鏽加工」(150 Col)', () => {
+            if (st.col < 150) return addToast('柯爾不足！', 'warn');
+            st.col -= 150;
+            st.oilTimerMin = 24 * 60;
+            st.durability = 100;
+            addToast('♨️ 刀刃浸入熔融鹽浴泛出青灰氧化膜！24 小時完全免疫鹽霧耐久腐蝕！', 'good');
+          });
+        }
+        addBtn(`🧪 購買《鹽浴回火防鏽油》(${oilP} Col)`, () => {
+          if (st.col < oilP) return addToast('柯爾不足！', 'warn');
+          st.col -= oilP;
+          st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
+          addToast('🧪 已購入《鹽浴回火防鏽油 ×1》！', 'good');
+        });
+      }
+
+      // --- 5. LOTTI (避潮石龕巡查員 · @bruceko PR #46 完整四幕支線!) ---
+      else if (npcId === 'lotti') {
+        const q = st.quests.tide_niche_keeper;
+        const bootLine = st.hasBoots
+          ? '（低頭瞥了一眼你的粗麻防滑縛鞋，微微點頭）「鞋底有鹽泥、也綁了粗麻繩——你下去過，也回來了。」'
+          : '（先低頭看你的鞋底）「鞋底沒鹽，你還沒下去過吧？記住，下去之前先告訴我你打算從哪一座石龕退回來。」';
+        let text = `${def.catchphrase}\n\n${bootLine}\n\n`;
+        if (q.status === 'completed') {
+          text += '「我把你的名字寫進巡查簿『回來領牌子的人』那一欄了。你看，退路不是逃跑用的，是讓你敢再下去一次用的。」';
+        } else if (q.status === 'available') {
+          text += '「這輪低潮，北龕鐵梯第三階鏽斷、中央龕被鹽殼寄居蟹佔了窩、南龕補給箱被搬空。材料只夠修好兩座——幫我下谷巡檢這三座 +20m 避潮石龕吧。」';
+        } else {
+          text += `巡查簿進度：\n• 南龕補給箱調查：${q.southInspected ? '✅ 已讀粉筆字「借繩固定傷者，北龕見，必還」' : '⬜ 未查（前往南避潮石龕攀梯）'}\n• 中央龕蟹窩處理：${q.centralResolved === 'relocated' ? '✅ 和平誘遷（分支 B）' : (q.centralResolved === 'force' ? '✅ 劍技清窩（分支 A）' : '⬜ 未解（擊破蟹群 或 找托比亞斯買鹽漬魚餌）')}`;
+        }
+        $('npc-dlg-body').textContent = text;
+
+        if (q.status === 'available') {
+          addBtn('🪜 接取支線《鐘響之前，先把梯子修好》（領取三面黃銅狀態牌）', () => {
+            q.status = 'active';
+            addToast('🪜 已接取 @bruceko 共創支線《鐘響之前，先把梯子修好》！低潮時前往南龕、中央龕與北龕調查。', 'good');
+          }, true);
+        } else if (q.status === 'active' && q.southInspected && q.centralResolved) {
+          addBtn('🛡️ 第四幕抉擇：優先完整修復「北龕」（攻略組退路安全 · 潮汐表 9 折）', () => {
+            q.status = 'completed';
+            q.priority = 'north';
+            f.flag_f015_tide_niches_inspected = true;
+            f.flag_f015_north_niche_prioritized = true;
+            st.col += 1400;
+            st.title = '退路守望者';
+            if (q.centralResolved === 'relocated') st.hasBoots = true;
+            engine.audio.playQuestComplete();
+            addToast('🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'), 'good');
+          }, true);
+          addBtn('🧂 第四幕抉擇：優先完整修復「南龕」（採鹽村生路完整 · 商隊報酬提升）', () => {
+            q.status = 'completed';
+            q.priority = 'south';
+            f.flag_f015_tide_niches_inspected = true;
+            f.flag_f015_south_niche_prioritized = true;
+            st.col += 1400;
+            st.title = '退路守望者';
+            if (q.centralResolved === 'relocated') st.hasBoots = true;
+            engine.audio.playQuestComplete();
+            addToast('🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'), 'good');
+          }, true);
+        }
+      }
+
+      openDialog($('dlg-npc'));
+    }
+
+    function openQuestModal() {
+      const st = engine.state;
+      const body = $('quest-list-body');
+      body.innerHTML = '';
+      for (const qk of Object.keys(QUEST_CATALOG)) {
+        const meta = QUEST_CATALOG[qk];
+        const qs = st.quests[qk];
+        const statusCls = qs.status === 'completed' ? 'done' : (qs.status === 'active' ? 'active' : '');
+        const statusTxt = qs.status === 'completed' ? '已完成' : (qs.status === 'active' ? '進行中' : '可接取');
+        const div = document.createElement('div');
+        div.className = 'quest-card';
+        div.innerHTML = `
+          <div><span class="badge ${statusCls}">${statusTxt}</span><span class="badge">${meta.type}</span><strong>${meta.title}</strong> <small style="color:#64748b">(${meta.giver})</small></div>
+          <p style="margin:6px 0;color:#334155">${meta.summary}</p>
+          <ul style="padding-left:18px;color:#475569;font-size:12px">${meta.objectives.map(o => `<li>${o}</li>`).join('')}</ul>
+        `;
+        body.appendChild(div);
+      }
+      const fg = $('flag-grid-body');
+      fg.innerHTML = '';
+      for (const [k, v] of Object.entries(st.world_flags)) {
+        const chip = document.createElement('span');
+        chip.className = `flag-chip${v ? ' on' : ''}`;
+        chip.textContent = `${v ? '✓' : '·'} ${k}`;
+        fg.appendChild(chip);
+      }
+      openDialog($('dlg-quests'));
+    }
+
+    function openGearModal() {
+      const st = engine.state;
+      const body = $('gear-list-body');
+      const itemsHtml = Object.values(ITEMS).map(it => {
+        let owned = '';
+        if (it.id === 'item-f015-hemp-cleat-boots') owned = st.hasBoots ? '已裝備' : '未持有（托比亞斯購買 / 洛緹分支 B 贈送）';
+        else if (it.id === 'item-f015-brine-mist-coat') owned = st.hasCoat ? '已裝備' : '未持有（東岸索爾特崖訂製或購買）';
+        else if (it.id === 'item-f015-tide-gauge-dial') owned = st.hasDial ? '已裝備（HUD 顯示海閘倒數）' : '未持有（完成海因茨支線贈送）';
+        else if (it.id === 'item-f015-tide-cleaver-falchion') owned = st.hasFalchion ? '已持有（按 4 鍵裝備！）' : '未持有（擊破 Boss 克萊斯 LA 專屬獎勵）';
+        else owned = `持有 ×${st.items[it.id] || 0}`;
+        return `<div class="item-row"><strong>${it.name}</strong> <span class="badge">${it.rarity}</span> <span style="float:right;font-family:var(--font-mono);font-size:11px;color:#0f766e">${owned}</span><div style="color:#475569;margin-top:4px;font-size:12px">${it.desc}</div></div>`;
+      }).join('');
+
+      const matsHtml = Object.entries(MATERIALS).map(([k, m]) => {
+        return `<span class="flag-chip${(st.materials[k] || 0) > 0 ? ' on' : ''}">${m.name} ×${st.materials[k] || 0}</span>`;
+      }).join('');
+
+      body.innerHTML = `
+        <div class="dlg-section-title">第 15 層 6 件專屬原創物產</div>
+        ${itemsHtml}
+        <div class="dlg-section-title">野外採集與怪物掉落素材</div>
+        <div class="flag-grid">${matsHtml}</div>
+      `;
+      openDialog($('dlg-gear'));
+    }
+
+    function openRumorsModal() {
+      $('rumor-list-body').innerHTML = TAVERN_RUMORS.map(r => `
+        <div class="quest-card">
+          <strong>${r.title}</strong> <small style="color:#64748b">（${r.source}）</small>
+          <p style="margin:6px 0;color:#1e293b">${r.body}</p>
+          <div style="font-size:12px;color:#9a5b13">${r.hint}</div>
+        </div>
+      `).join('');
+      openDialog($('dlg-rumors'));
+    }
+
+    /* ========================================================================
+     * INSTANTIATE 3D ENGINE & BIND CONTROLS
+     * ======================================================================== */
+    const engine = new Floor015WorldEngine({
+      canvas: $('world-canvas'),
+      callbacks: {
+        onToast: addToast,
+        onZoneBanner(title, sub) {
+          $('zb-title').textContent = title;
+          $('zb-sub').textContent = sub;
+          $('zone-banner').classList.add('show');
+          clearTimeout(bannerTimer);
+          bannerTimer = setTimeout(() => $('zone-banner').classList.remove('show'), 3400);
+        },
+        onInteractPrompt(txt) {
+          if (txt) {
+            interactBtn.textContent = txt;
+            interactBtn.classList.add('show');
+          } else {
+            interactBtn.classList.remove('show');
+          }
+        },
+        onOpenNpc: openNpcDialog,
+        onOpenRumors: openRumorsModal,
+        onEnterBoss() {
+          addToast('⛩ 推開沉潮海閘塔頂層青銅巨門，傳送至「斷潮重螯・克萊斯」Boss 決戰廳！', 'skill');
+          setTimeout(() => { window.location.href = './boss.html'; }, 550);
+        },
+        onCameraMode(mode) {
+          $('btn-cam-mode').classList.toggle('active', mode === 'orbit');
+        },
+        onHudUpdate(d) {
+          const st = d.state;
+          $('hud-title').textContent = st.title;
+          $('hud-lv-col').textContent = `LV ${st.lv} · ${st.col.toLocaleString()} Col`;
+          const pct = Math.max(0, Math.min(100, (st.hp / st.hpMax) * 100));
+          const hpFill = $('hud-hp-fill');
+          hpFill.style.width = `${pct.toFixed(1)}%`;
+          hpFill.classList.toggle('warn', pct < 50 && pct >= 25);
+          hpFill.classList.toggle('crit', pct < 25);
+          $('hud-hp-text').textContent = `HP ${Math.round(st.hp)} / ${st.hpMax}`;
+
+          const oilTag = st.oilTimerMin > 0 ? ` · 防鏽 ${Math.ceil(st.oilTimerMin / 60)}h` : (WEAPONS[st.weaponId]?.antiRust ? ' · 抗鹽氧化膜' : ' · 易鏽');
+          $('hud-dur-text').textContent = `耐久 ${Math.round(st.durability)}%${oilTag}`;
+
+          const zDot = $('hud-zone-dot');
+          zDot.className = `zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
+          $('hud-zone-text').textContent = d.surface.zoneZh;
+          $('hud-surface-text').textContent = `地表：${d.surface.surfaceZh} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${d.weather.zh}`;
+
+          const badge = $('hud-tide-phase');
+          badge.textContent = d.tidePhase.zh;
+          badge.style.color = d.tidePhase.color;
+          badge.style.borderColor = d.tidePhase.color;
+          $('hud-water-y').textContent = `${d.waterY.toFixed(1)} m`;
+          $('hud-hz').textContent = `${Math.round(d.pillarHz)} Hz`;
+          $('hud-surge-min').textContent = d.tidePhase.id === 'low_tide' ? `${d.minToSurge} 分` : (d.tidePhase.id === 'rising_surge' ? '湧潮中!' : '高潮期');
+          const showDial = st.hasDial || st.world_flags.flag_f015_resonance_pipes_calibrated;
+          $('hud-lab-wrap').hidden = !showDial || d.tidePhase.id !== 'low_tide';
+          if (showDial) $('hud-lab-min').textContent = `${d.labMinToSurge} 分`;
+          $('pop-wind-val').textContent = `${d.weather.wind.toFixed(1)} m/s`;
+
+          $('hud-coords').textContent = `X ${Math.round(d.pos.x)} · Y ${d.pos.y.toFixed(1)}m · Z ${Math.round(d.pos.z)}`;
+          $('hb-fillet-cnt').textContent = `×${st.items['item-f015-smoked-fjord-fillet'] || 0}`;
+          $('hb-oil-cnt').textContent = `×${st.items['item-f015-salt-bath-oil'] || 0}`;
+          $('hb-falchion').disabled = !st.hasFalchion;
+          document.querySelectorAll('.hb-slot[data-wep]').forEach(b => {
+            b.classList.toggle('active', b.dataset.wep === st.weaponId);
+          });
+          drawRadar(d);
+        }
+      }
+    });
+
+    // Entry CTAs
+    $('btn-enter-world').addEventListener('click', () => {
+      titleOverlay.classList.add('hidden');
+      hudLayer.classList.add('visible');
+      engine.startWorld();
+    });
+    $('btn-enter-orbit').addEventListener('click', () => {
+      titleOverlay.classList.add('hidden');
+      hudLayer.classList.add('visible');
+      engine.startWorld();
+      engine.toggleCameraMode('orbit');
+    });
+
+    // Top-right & hotbar events
+    $('btn-cam-mode').addEventListener('click', () => engine.toggleCameraMode());
+    $('btn-open-quests').addEventListener('click', openQuestModal);
+    $('btn-open-gear').addEventListener('click', openGearModal);
+    $('btn-top-boss').addEventListener('click', () => persistState(engine.state));
+    $('radar-canvas').addEventListener('click', () => {
+      try { $('pop-warp').togglePopover(); } catch {}
+    });
+    interactBtn.addEventListener('click', () => engine.triggerInteract());
+
+    let muted = false;
+    $('btn-mute').addEventListener('click', () => {
+      muted = !muted;
+      engine.audio.setMuted(muted);
+      $('btn-mute').textContent = muted ? '🔇' : '🔊';
+    });
+
+    document.querySelectorAll('[data-tide]').forEach(b => {
+      b.addEventListener('click', () => engine.setTidePreset(b.dataset.tide));
+    });
+    document.querySelectorAll('[data-speed]').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-speed]').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        engine.setTimeScale(Number(b.dataset.speed));
+      });
+    });
+    document.querySelectorAll('[data-weather]').forEach(b => {
+      b.addEventListener('click', () => engine.setWeather(Number(b.dataset.weather)));
+    });
+    document.querySelectorAll('[data-warp]').forEach(b => {
+      b.addEventListener('click', () => {
+        engine.teleportTo(b.dataset.warp);
+        try { $('pop-warp').hidePopover(); } catch {}
+      });
+    });
+    document.querySelectorAll('.hb-slot[data-wep]').forEach(b => {
+      b.addEventListener('click', () => engine.equipWeapon(b.dataset.wep));
+    });
+    $('hb-skill').addEventListener('click', () => engine.performAttack(true));
+    $('hb-fillet').addEventListener('click', () => engine.useFillet());
+    $('hb-oil').addEventListener('click', () => engine.useOil());
+  </script>
 </body>
 </html>
