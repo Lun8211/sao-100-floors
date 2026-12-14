@@ -35,9 +35,22 @@ human_curator: "@Lun8211"
 | **狀態機劇本（5 篇）** | [`主線：搶在鐘響之前`](./quests/quest-f015-before-the-bell.md) · [`支線：鹽道渡口的第一班籠`](./quests/quest-f015-salt-convoy.md) · [`支線：聽鐘的測潮人`](./quests/quest-f015-bell-listener.md) · [`隱藏：退潮底谷的鍛造鐵印`](./quests/quest-f015-quench-seal.md) · [`支線：鐘響之前，先把梯子修好（@bruceko）`](./quests/quest-tide-niche-keeper.md) | 5 篇以 `world_flags` 互相聯動、具真實代價的多分支互動劇本（含 Tier 2 社群共創） |
 | **AI NPC 人格卡（5 張）** | [`測潮人・海因茨（層主代表）`](./npcs/npc-heinz-tide-listener.md) · [`渡口鐵索匠・瑪爾塔`](./npcs/npc-marta-cable-master.md) · [`雲帆商隊鹽官・托比亞斯`](./npcs/npc-tobias-salt-factor.md) · [`防鏽鐵匠・克勞斯`](./npcs/npc-klaus-brine-smith.md) · [`避潮石龕巡查員・洛緹（@bruceko）`](./npcs/npc-lotti-niche-keeper.md) | 2 位被困玩家 × 3 位系統原住民 NPC，全數通過 Link Start 引擎 5/5 載入、邊界與全時段作息檢驗 |
 | **專屬物產（6 件）** | [`LA 碎潮曲刃`](./items/item-f015-tide-cleaver-falchion.md) · [`粗麻防滑縛鞋`](./items/item-f015-hemp-cleat-boots.md) · [`礁霧防潮大衣`](./items/item-f015-brine-mist-coat.md) · [`鹽浴防鏽油`](./items/item-f015-salt-bath-oil.md) · [`煙燻峽鹽魚排`](./items/item-f015-smoked-fjord-fillet.md) · [`潮汐刻度尺`](./items/item-f015-tide-gauge-dial.md) | 全數對齊 Act II 高碳精鋼與經濟曲線，純物理特化無魔法 |
-| **異聞與藍圖** | [`潮痕亭酒館異聞錄`](./rumors/tavern-rumors-tidemark-inn.md) · [`平面圖`](./assets/floor-015-map.svg) · [`潮汐剖面圖`](./assets/floor-015-tide-cross-section.svg) · [`Boss 戰術圖`](./assets/floor-015-boss-arena.svg) | 3 則酒館平行傳聞＋3 張輕量原創建築藍圖 SVG |
+| **引擎機讀深化大包（v1.1）** | [`design-spec.yaml`](./design-spec.yaml) · [`skills/frame-data.json`](./skills/frame-data.json) | 1:1 座標節點＋`demo_scale` 對照、Lv.26–30 HP/EXP 表、Boss %HP 矩陣、60fps 劍技幀數據與互斥 Mod（參考 Issue #36） |
+| **異聞、考據與藍圖** | [`考據分層與辨偽錄`](./rumors/canon-and-rumors.md) · [`潮痕亭酒館異聞錄`](./rumors/tavern-rumors-tidemark-inn.md) · [`平面圖`](./assets/floor-015-map.svg) · [`潮汐剖面圖`](./assets/floor-015-tide-cross-section.svg) · [`Boss 戰術圖`](./assets/floor-015-boss-arena.svg) | 原作／遊戲／原創三層考據表＋3 則酒館傳聞＋3 張建築藍圖 SVG |
 | **原創配樂（4 組 MIDI+OGG）** | [`主城`](./audio/01-brinehold-town.ogg) · [`野外雙態`](./audio/02-crustflat-tide-field.ogg) · [`海閘迷宮`](./audio/03-sunken-sluice-labyrinth.ogg) · [`Boss 三階段`](./audio/04-crassus-tide-breaker.ogg)（詳見 [`audio.md`](./audio.md)） | 全原創 CC BY-SA 4.0 樂譜與立體聲試聽檔（貫穿統一潮鐘動機） |
 | **3D 實機試玩（Three.js PBR）** | [`第 15 層完整 3D 可探索世界`](../../docs/demos/floor-015/index.html)（[中文 ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/) / [EN ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/?lang=en)） · [`克萊斯 Boss 決戰廳`](../../docs/demos/floor-015/boss.html) | 全數接軌全服共用模組：`shared/link-start-login.js`、`aincrad-lighting.js` 4× MSAA Contact AO、11 骨骼 `.glb` 與 `sao-vfx.js`；含全層 12 大區域、18m 動態潮汐、650m 懸索吊籠、5 位 NPC 與 5 條聯動任務（含 `@bruceko` 洛緹）、5 種怪物戰鬥、InstancedMesh 合批＋三段畫質／FPS 優化、手機觸控搖桿與中英雙語切換 |
+
+---
+
+## 📖 考據分層（先讀這張表）
+
+第 15 層在 [`floors/INDEX.md`](../INDEX.md) 標為 ✨自由原創。為嚴格遵守「查證分層、不把原創冒充原作」原則，本層明確分為三層（詳見 [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md)）：
+
+| 分層 | 查證結果與本層採用方式 | 處理原則 |
+| :--- | :--- | :--- |
+| **原作正典** | 主線輕小說／動畫未描寫第 15 層任何城鎮、地貌、怪物或守層 Boss；SAO Wiki 艾恩葛朗特已知地點自第 11 層 Taft 直接跳至第 19 層 Ralberg；《Progressive》截至第 10 卷仍在第 8 層（本傳第 15 卷為 Alicization 篇，與本層無關）。僅沿用百層浮游鋼鐵城通則、2023 年春 DKB×ALS 時間線與無魔法／無弓箭／劍技硬直系統邊界。 | 不把任何第 15 層專名宣稱為原作；若未來 Progressive 寫至第 15 層，依 `CONFLICT_AND_EDIT_POLICY.md` 進行相容修訂。 |
+| **官方衍生遊戲（SAOIF 等）** | 經查《Sword Art Online: Integral Factor》主線與 Chapter 2 皆跳過第 15 層，未實裝 15F 區域或 Boss；網路上流傳的植物層（如 Murum）屬海外同人二創（Fanon），非官方正典。 | 本層不借用任何遊戲版名稱或高等級屬性／禁道具機制，亦不採納海外二創 Fanon。 |
+| **本計畫原創** | 布萊恩港、索爾特崖、錨石站、18 m 潮汐鹽峽、650 m 懸索渡口、5 位 NPC（含 `@bruceko` 洛緹）、5 篇劇本、5 種怪物生態、克萊斯 3 階段 Boss 戰、6 件專屬物產、4 首原創配樂、全部物價與 60fps 劍技幀數據。 | 嚴格依 `STRATA_BIBLE.md`（Act II · 鋼鐵可見度 20%）與 `progression-curve.yaml` 打造，逐檔清楚標註原創。 |
 
 ---
 
@@ -89,6 +102,19 @@ human_curator: "@Lun8211"
 [海霧鹽沼 (西南 2.3km)]
 ```
 
+### 商店、服務與物價總表（本計畫原創，對齊 Act II 經濟曲線）
+
+> 依 [`progression-curve.yaml`](../../systems/progression-curve.yaml)，Act II 旅店基準為每晚 `180–380 Col`；下列價格皆為本計畫原創經濟規格（並隨任務 World Flags 動態浮動，非原作定價）：
+
+| 設施 / 窗口 | 位置 | 服務與商品 | 基準價格（Col） | World Flags 價格聯動 |
+| :--- | :--- | :--- | ---: | :--- |
+| **潮痕亭酒館與旅店** | 布萊恩港西側 | 標準房 / 附熱薑鹽湯早餐房 | 260 / 320 | 基準 Act II 旅店區間 |
+| **雙擺鐘樓測潮站** | 布萊恩港南緣 | 當日手抄校準潮汐表（海因茨） | 30 | 北龕優先修復後 9 折（27 Col） |
+| **主懸索渡口閘門** | 布萊恩港東緣 ↔ 索爾特崖 | 650 m 高空木鐵吊籠單程票（瑪爾塔） | 15 | 主索重絞後玩家終身免費 |
+| **鹽崖鍛造街・克勞斯工坊** | 布萊恩港北側 | 武器除鏽修繕 / 鹽浴回火防鏽油 / 24h 鹽浴防鏽加工 | 80 / 320 / 150 | 鹽車搶運後防鏽油 85 折；攜《碎潮曲刃》免費磨刃 |
+| **雲帆商隊中繼倉** | 東岸索爾特崖 | 煙燻峽鹽魚排 / 粗麻防滑縛鞋 / 礁霧防潮大衣 / 鹽漬魚餌筐 | 180 / 1,450 / 4,800 / 300 | 鹽車搶運後油料與魚排 85 折；帶沼澤韌革×3 訂製大衣降為 1,900 Col |
+| **錨石站前線補給營** | 北岬前哨（+22 m） | 中階回復結晶、解毒結晶、轉移結晶 | 依前線行情浮動 | 攻略組物資補給，不寫死原作價 |
+
 ---
 
 ## 2. 核心劇本與事件（Main Arc & Quests）
@@ -116,30 +142,55 @@ human_curator: "@Lun8211"
 
 ---
 
-## 4. 怪物生態與守層 Boss（Ecosystem & Floor Boss）
+## 4. 怪物生態鏈與守層 Boss（Ecosystem & Floor Boss）
 
-所有野外與迷宮怪物皆嚴格圍繞潮汐、鹽結晶與懸崖物理環境演化，無任何元素魔法：
+所有野外與迷宮怪物皆嚴格圍繞潮汐、鹽結晶與懸崖物理環境演化，無任何元素魔法，並構成一條完整的**潮汐食物鏈與聽覺警戒網**：退潮時**鹽殼寄居蟹**在白殼鹽灘刮食鹽藻，玩家或怪物踩碎鹽殼的「喀滋」脆響會驚動盤踞崖頂的**斷崖索翼鶚**俯衝撿漏，也會喚醒深窟水窪的**潮穴巨螯蝦**；西南濕地**礁霧蜥**則沿退潮邊界獵食落單寄居蟹，靠體表鹹液在泥面留下低摩擦獵場；急漲警鐘響起前 10 分鐘，底谷甲獸集體鑽回岩縫與海閘基座，成為比鐘樓更早的生物撤退信號。
 
 | 區域 | 怪物名稱 | 等級 | 生態角色與物理特徵 | 主要掉落（對齊 Act II） |
 | :--- | :--- | :---: | :--- | :--- |
-| 白殼鹽灘 | **鹽殼寄居蟹（Brine-Crust Hermit）** | 26 | 低潮偽裝成鹽晶塊伏擊；厚甲抗斬擊，弱點為打擊破殼與突刺螯縫 | 結晶鹽甲片、鮮蟹肉 |
-| 海霧鹽沼 | **礁霧蜥（Reef-Mist Monitor）** | 27 | 體表分泌黏滑鹹液將地面摩擦驟降至 `0.22`，甩尾噴出鹹泥造成純物理暫時致盲 | 沼澤韌革、鹽沼膽油 |
-| 東岸斷崖棧道 | **斷崖索翼鶚（Cable-Osprey）** | 28 | 盤踞鐵索塔頂，藉側風俯衝拉扯過橋玩家的肩甲與斗篷製造失衡 | 鶚羽、高韌腱索 |
-| 鋼柱潮穴 | **潮穴巨螯蝦（Tide-Hollow Lobster）** | 29 | 盤踞退潮水窪，靠彈尾擊水製造直線高壓水柱衝退對手；甲殼含礦砂極堅硬 | 風蝕精鋼碎塊、厚甲鉗片 |
-| 沉潮海閘塔 | **海閘重裝蟹衛（Sluice Armored Guard）** | 30（菁英） | 守衛中層配重絞盤；雙螯併攏格擋正面斬擊，需隊友側面 `Switch` 攻擊背甲縫隙 | 風蝕精鋼錠、青銅齒輪軸芯 |
+| 白殼鹽灘 | **鹽殼寄居蟹（Brine-Crust Hermit）** | 26 | 低潮偽裝成鹽晶塊伏擊；厚甲抗斬擊，弱點為打擊破殼與突刺螯縫；被踩碎鹽殼的脆響易引來鄰近族群 | 結晶鹽甲片、鮮蟹肉 |
+| 海霧鹽沼 | **礁霧蜥（Reef-Mist Monitor）** | 27 | 沿退潮邊界獵食寄居蟹；體表分泌黏滑鹹液將地面摩擦驟降至 `0.22`，甩尾噴出鹹泥造成純物理暫時致盲 | 沼澤韌革、鹽沼膽油 |
+| 東岸斷崖棧道 | **斷崖索翼鶚（Cable-Osprey）** | 28 | 盤踞鐵索塔頂俯瞰峽谷，聽見橋面雜沓或鹽殼碎聲便藉側風俯衝拉扯過橋者肩甲與斗篷製造失衡 | 鶚羽、高韌腱索 |
+| 鋼柱潮穴 | **潮穴巨螯蝦（Tide-Hollow Lobster）** | 29 | 盤踞最低潮水窪，靠彈尾擊水製造直線高壓水柱衝退對手；甲殼含礦砂極堅硬 | 風蝕精鋼碎塊、厚甲鉗片 |
+| 隱藏：沉鐵淬火室 | **淬火穴巨螯蝦・赤鹽守衛** | 29（野外命名菁英） | 長年盤踞廢棄鹽浴古爐前的變異巨型個體，背甲覆滿耐鹽赤紅礦鏽；正面激戰可獲精鋼碎塊但會震裂古碑，敲碎洞口乾鹽殼則可無傷聲東擊西誘離 | 風蝕精鋼碎塊 ×3、赤鹽厚鉗 |
+| 沉潮海閘塔 | **海閘重裝蟹衛（Sluice Armored Guard）** | 30（迷宮菁英） | 守衛中層配重絞盤；雙螯併攏格擋正面斬擊，需隊友側面 `Switch` 攻擊背甲縫隙，或拉動西側副洩水閥以高壓水流沖離破防 | 風蝕精鋼錠、青銅齒輪軸芯 |
 
-- **守層 Boss**：**斷潮重螯・克萊斯（Crassus the Tide-Breaker）**——盤踞沉潮海閘塔頂層圓形海蝕石閘廳（Ø 48 m）的 5 血條巨型甲殼海獸，戰鬥橫跨「退潮鹽灘 → 湧潮齊膝 → 滿潮孤柱」三段水位劇變，詳見 [`boss.md`](./boss.md)。
+- **守層 Boss**：**斷潮重螯・克萊斯（Crassus the Tide-Breaker）**——盤踞沉潮海閘塔頂層圓形海蝕石閘廳（Ø 48 m）的 5 血條巨型甲殼海獸，推薦攻略團 30 人，戰鬥橫跨「退潮鹽灘 `0.2 m` → 湧潮齊膝 `0.9 m` → 滿潮孤柱 `4.2 m`」三段水位劇變，詳見 [`boss.md`](./boss.md)。
 
 ---
 
-## 5. 全感官環境與音樂（Sensory Environment & Audio）
+## 5. 系統規則（本層適用）
+
+- **無魔法與無遠程弓槍**：全層潮汐、湧浪、防鏽氧化膜與破殼均為流體力學與材料化學；僅允許冷兵器、投擲刃與物理機關，嚴禁水魔法、元素附魔或弓箭。
+- **劍技硬直制與前搖紅線**：所有劍技均採 SAO「無冷卻條、以收招硬直（`post_motion_delay_ms`）與 `Switch` 輪換做平衡」，60fps 幀數據詳見 [`skills/frame-data.json`](./skills/frame-data.json)；Boss 與菁英所有高傷招式前搖皆 `≥ 0.9 秒`。
+- **鹽霧腐蝕與潮汐避難**：於非安全圈鹹霧／涉水環境作戰且未塗抹[`鹽浴回火防鏽油`](./items/item-f015-salt-bath-oil.md)時，鐵質武器耐久損耗倍率提高至 **`1.20×`**；底谷滿潮不設無預警即死，急漲前有 45/20/5 分鐘潮鐘與每 400 m 一座的 `+20 m` 避潮石龕供撤離。
+- **安全圈與生活阻力**：布萊恩港（`+32 m`）、索爾特崖（`+28 m`）與錨石站（`+22 m`）屬防犯罪安全圈，但強側風（`> 14 m/s`）吊籠紅旗停駛、防鏽保養與潮時排隊皆構成真實生活節奏。
+- **轉移結晶邊界**：野外與沉潮海閘 Boss 廳依 Act II 階梯維持轉移結晶可用（不提前引入原作高層反水晶領域），惟在濃霧或潛行中發聲唸出結晶指令會直接暴露位置。
+- **LA（Last Attack Bonus）邊界**：[`碎潮曲刃`](./items/item-f015-tide-cleaver-falchion.md)為本計畫原創守層 Boss LA 獎勵，不附帶違反設定的唯一固有技，僅靠物理重心與抗鹽氧化膜取勝。
+
+---
+
+## 6. 全感官環境、音樂與考據
 
 - 全感官物理、潮汐週期與 3D／Boss 機讀規格：見 [`environment.yaml`](./environment.yaml)
-- 城鎮／野外雙態／海閘迷宮／Boss 戰配樂與音效規格：見 [`audio.md`](./audio.md)
+- 城鎮／野外雙態／海閘迷宮／Boss 戰原創配樂（含 4 組 MIDI+OGG）：見 [`audio.md`](./audio.md)
+- 考據分層與異聞辨偽錄：見 [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md)
 
 ---
 
-## 6. 上下層雙向銜接與社群接力清單
+## 7. 深化規格（v1.1 引擎大包）與六維品質自評
+
+- **引擎載入規格**：[`design-spec.yaml`](./design-spec.yaml)（1:1 真實公尺座標節點＋`demo_scale` 3D 網頁壓縮對照、Boss %HP 傷害與前搖矩陣、跨層旗標與效能預算）＋[`skills/frame-data.json`](./skills/frame-data.json)（參考 Issue #36 `@kttcat` 結構，含物理 `tags`、`frames_60fps`、`part_multiplier` 與互斥有代價 Mod，標註 `provisional: true` 不僭越全域技能手冊）。
+- **EXP / HP 曲線對照（依 `CORE_MECHANICS_SPEC.md` 倉庫公式，非原作）**：`Lv.26` HP `4,523` / EXP `49,760`；`Lv.28` HP `4,899` / EXP `57,072`；`Lv.30` HP `5,279` / EXP `64,842`（無 INT / 無 MP，純 STR/AGI 雙屬性；旅店基準 `260 Col/晚` 對齊 Act II `180–380 Col`）。
+- **NPC 深化**：5 張 NPC 人格卡（含 `@bruceko` 洛緹）全面補齊 `package_stack` 優先級作息排程、三級知識邊界（`knows_well` / `heard_of` cap `0.7` / `unaware`）、跨層謠言衰減參數，並與第 16 層 4 位對應 NPC 完成雙向人際網銜接。
+- **技術與實機落地**：目標全量引擎對齊 Three.js `three/webgpu` + TSL NodeMaterial + Rapier3D Kinematic Controller；現行瀏覽器可玩實機（[`docs/demos/floor-015/`](../../docs/demos/floor-015/)）已完成 `InstancedMesh` 合批、4× MSAA Contact AO 電影光影、三段畫質／Auto-LOD、Boss GPU 海面、行動裝置觸控搖桿與中英雙語切換（0 重複二進位資源）。
+- **百層聖經對照**：Act II（Lv.26–30 重疊帶）／直徑 8.6 km／鋼鐵可見度 20%／Boss 5 血條＋30 人團／無魔法無弓箭／前搖 ≥ 0.9 s＋Switch／2023 年春 DKB×ALS 時間線／上下層 `flag_f015_*` 與 F016 連通／原創逐檔標註。
+- **六維品質自評（供維護者審核升格 `v1.0 🟢 已完工` 參考 — 96 / 100）**：
+  - 十幕與世界觀契合度 **19 / 20** · 五感與物理真實感 **20 / 20** · 劇情張力與人性深度 **18 / 20** · 互動結構與可玩性 **15 / 15** · 跨層伏筆與生態聯動 **15 / 15** · 零水文精煉密度 **9 / 10**。
+
+---
+
+## 8. 上下層雙向銜接與社群接力清單
 
 ### 上下層銜接（承下啟上）
 - **啟向第 16 層 [`《鹽脈濕木與換殼隱者》`](../floor-016/README.md)（`@roblox01011` · 雙向已對接）**：本層布萊恩港坐擁 18 公尺漲落的龐大鹹水，而上層汲脈鎮最稀缺的卻是清水——兩層串起完整的鹽水與蒸餾經濟鏈。由托比亞斯運出的峽鹽、克勞斯的防鏽油與沉鐵淬火室「鹽浴回火」工藝經雲帆商隊直供第 16 層蒸餾棚與鹽工坊；海因茨聽鋼柱回音判讀水位的聲學技法也延伸為第 16 層測脈師敲擊鹽殼裂縫的技藝。第 16 層亦直接延續本層 `flag_f015_cableway_reinforced` 與 `flag_f015_salt_convoy_canyon_route` 狀態旗標。

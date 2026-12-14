@@ -40,6 +40,7 @@ human_curator: "@Lun8211"
 - **雲帆商隊鹽官・托比亞斯（Tobias）**：老冤家兼老主顧。每次貨運旺季兩人都會在渡口閘門前吵到整條街聽見，但其實瑪爾塔心裡清楚托比亞斯急著交貨是為了替東岸鹽村周轉糧款。
 - **防鏽鐵匠・克勞斯（Klaus）**：長期原料供應者，渡口所有替換用風蝕精鋼鋼索與防鏽軸承都由克勞斯工坊鍛造。
 - **避潮石龕巡查員・洛緹（Lotti）**（`@bruceko` 共創 NPC）：老酒友；兩人一個管 650 公尺高空吊籠、一個管崖壁避潮石龕，被鎮民合稱「峽谷的兩條退路」。
+- **塔莉亞·汲水（第 16 層汲脈鎮水務官）**：上層開通後透過往來商隊互聽彼此行事風格的跨層對照組——瑪爾塔靠吊籠承重與 14 m/s 紅旗守住渡口秩序，塔莉亞靠配水公榜守住汲脈鎮清水，兩人抱持相同信條：「規矩公開，危機才不亂。」
 
 ---
 
@@ -73,4 +74,34 @@ persona:
       false: "時不時抬頭盯著南號主索嘆氣，提醒帶重裝備的玩家分批過峽"
     flag_f015_salt_convoy_canyon_route:
       true: "冷哼一聲說托比亞斯那傢伙命大沒被潮水吞掉，但仍嘴硬補一句『下次換你來修主索，別老靠運氣硬闖底谷』"
+```
+
+---
+
+## 5. 深化：作息優先級與三級知識邊界（v1.1 引擎規格）
+
+```yaml
+daily_routine_engine:
+  evaluation: package_stack
+  weather_coupled: true
+  packages:
+    - { id: gale_red_flag_halt, priority: 100, condition: "wind_m_s > max_cable_wind", activity: raise_red_flag_and_lock_brakes }
+    - { id: quest_override, priority: 90, activity: quest_dialogue }
+    - { id: sleep, priority: 80, schedule: { start: "22:30", duration_min: 420 } }
+    - { id: cableway_dispatch, priority: 65, schedule: { start: "06:00", duration_min: 900 }, service_window: { open: "06:00", close: "21:00" }, fare_col: 15 }
+    - { id: night_reinforced_run, priority: 55, condition: "flag_f015_cableway_reinforced == true", schedule: { start: "21:00", duration_min: 180 } }
+    - { id: winch_maintenance, priority: 40, location: "west_cableway_gearhouse", gossip_window: true }
+    - { id: fallback, priority: 0, activity: inspect_cable_tension }
+knowledge_boundary:
+  knows_well:
+    - "主懸索渡口 6 具吊籠承重上限、15 Col 票價、14/16 m/s 側風紅旗紅線"
+    - "水車配重絞盤保養、東岸斷崖四座吊橋的側風擺幅"
+  heard_of:
+    - { scope: adjacent_floors, topics: ["F16 汲脈鎮水務官塔莉亞與配水制度（通關後商隊口耳相傳）"], confidence_cap: 0.7 }
+    - { scope: canyon_floor, topics: ["白殼鹽灘甲獸出沒密度與海因茨報時誤差"], confidence_cap: 0.65 }
+  unaware: [real_world, game_mechanics, labyrinth_interior_puzzles, boss_mechanics, future_events]
+rumor_propagation:
+  confidence_decay_per_hop: 0.9
+  cross_floor_delay_days: { adjacent: 1, act_wide: 3 }
+  stop_below_confidence: 0.2
 ```

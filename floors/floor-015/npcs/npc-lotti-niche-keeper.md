@@ -88,3 +88,33 @@ persona:
     flag_f015_south_niche_prioritized:
       true: "確認採鹽村與雲帆商隊貨車退路完整，同時提醒攻略組北龕這輪僅做臨時固定、上迷宮要多預留 20 分鐘"
 ```
+
+---
+
+## 5. 深化：作息優先級與三級知識邊界（v1.1 引擎相容補充，保留 `@bruceko` 原設定）
+
+```yaml
+daily_routine_engine:
+  evaluation: package_stack
+  tide_coupled: true
+  packages:
+    - { id: surge_rollcall_override, priority: 100, condition: "phase == rising_surge", activity: bell_tower_return_rollcall }
+    - { id: quest_override, priority: 90, activity: quest_dialogue }
+    - { id: sleep, priority: 80, schedule: { start: "23:30", duration_min: 390 } }
+    - { id: brass_tag_issue, priority: 65, condition: "phase == ebbing_drain", location: "tide_bell_tower_steps" }
+    - { id: niche_cliff_patrol, priority: 60, condition: "phase == low_tide", location: "north_central_south_niches" }
+    - { id: hut_rope_repair, priority: 45, condition: "phase == high_tide", location: "lotti_cliffside_hut", gossip_window: true }
+    - { id: fallback, priority: 0, activity: check_visitors_boot_soles }
+knowledge_boundary:
+  knows_well:
+    - "第 15 層北／中／南三座 +20 m 避潮石龕鐵梯狀態、補給箱與刻號黃銅狀態牌制度"
+    - "白殼鹽灘低潮撤退節奏與粗麻防滑縛鞋綁法"
+  heard_of:
+    - { scope: adjacent_floors, topics: ["雲帆商隊擬將『歸途登記表』退路制度帶往 F16 與未來 F22 湖畔森林試點"], confidence_cap: 0.7 }
+    - { scope: town_life, topics: ["瑪爾塔渡口承重風速紅旗與海因茨報時校正"], confidence_cap: 0.7 }
+  unaware: [real_world, game_mechanics, boss_internal_mechanics, upper_floor_topography]
+rumor_propagation:
+  confidence_decay_per_hop: 0.9
+  cross_floor_delay_days: { adjacent: 1, act_wide: 3 }
+  stop_below_confidence: 0.2
+```

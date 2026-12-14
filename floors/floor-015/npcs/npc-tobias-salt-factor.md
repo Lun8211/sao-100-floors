@@ -40,6 +40,7 @@ human_curator: "@Lun8211"
 - **測潮人・海因茨（Heinz）**：定期向海因茨採購最新潮汐表與避潮路線圖，視他為全層最可靠的第三方情報公證人。
 - **避潮石龕巡查員・洛緹（Lotti）**（`@bruceko` 共創 NPC）：商隊貨車隊低潮通行全靠她的南龕退路，雲帆商隊固定贊助她防潮繩索與防鏽油（詳見 [`quest-tide-niche-keeper.md`](../quests/quest-tide-niche-keeper.md)）。
 - **第 8 層風車高台聯絡線**：與嵐台鎮料理人美鈴、雜貨商巴特維持穩定跨層換貨往來（呼應 [`CROSS_FLOOR_THREADS.md`](../../../lore/CROSS_FLOOR_THREADS.md) 長線二）。
+- **奧倫·鹽秤（第 16 層雲帆商隊聯絡人）**：第 15 層通關後接手上游峽鹽、防鏽油與煙燻魚排的下游鹽商；奧倫將布萊恩港鹽貨轉化為第 16 層汲脈鎮蒸餾棚原料與鹽原路線情報，兩人帳本上下牽制。
 - **DKB 與 ALS 後勤軍需官**：同時向兩大攻略公會供應行軍乾糧、鹽漬肉與防鏽油，嚴守中立不選邊。
 
 ---
@@ -75,4 +76,32 @@ persona:
       true: "苦笑著承認這趟虧了三成鮮貨利潤、暫時微調售價 5% 補洞，但拍著帳本說『換一條十年不斷、夜裡也能跑貨的快索，這筆長線帳我認了』"
     flag_f015_boss_cleared:
       true: "立刻開始整理北上試探第 16 層的先鋒商隊貨單，並打趣問玩家要不要順路接個護衛委託"
+```
+
+---
+
+## 5. 深化：作息優先級與三級知識邊界（v1.1 引擎規格）
+
+```yaml
+daily_routine_engine:
+  evaluation: package_stack
+  packages:
+    - { id: quest_override, priority: 100, activity: quest_dialogue }
+    - { id: sleep, priority: 80, schedule: { start: "23:00", duration_min: 480 } }
+    - { id: saltledge_intake, priority: 65, schedule: { start: "07:00", duration_min: 180 }, location: "saltledge_depot", service_window: { open: "07:00", close: "19:00" } }
+    - { id: cross_floor_dispatch, priority: 60, schedule: { start: "10:00", duration_min: 540 }, location: "brinehold_plaza_and_saltledge" }
+    - { id: ledger_tavern_evening, priority: 40, schedule: { start: "19:00", duration_min: 240 }, location: "tidemark_inn", gossip_window: true }
+    - { id: fallback, priority: 0, activity: weigh_wax_sealed_salt_barrels }
+knowledge_boundary:
+  knows_well:
+    - "第 15 層峽鹽、防鏽油、煙燻魚排與防潮大衣實時物價、損耗率與採鹽村帳目"
+    - "雲帆商隊 F001–F015 貿易線（含 F008 嵐台鎮黑麥麵粉與雲莓行情）"
+  heard_of:
+    - { scope: adjacent_floors, topics: ["F16 雲帆鹽商奧倫·鹽秤與汲脈鎮缺水蒸餾需求（通關解鎖上層轉移門後建立帳務聯繫）", "商盟籌備通往 F22 湖畔森林的長線據點"], confidence_cap: 0.7 }
+    - { scope: raid_supply, topics: ["DKB 與 ALS 兩大公會前線物資採購動向"], confidence_cap: 0.65 }
+  unaware: [boss_internal_mechanics, high_tier_sword_skill_combos, future_floor_bosses, real_world_post_2022_news]
+rumor_propagation:
+  confidence_decay_per_hop: 0.92
+  cross_floor_delay_days: { adjacent: 1, act_wide: 2 }
+  stop_below_confidence: 0.2
 ```

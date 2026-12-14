@@ -35,9 +35,20 @@ human_curator: "@Lun8211"
 | **State-Machine Quests (5)** | [`Main: Before the Bell Tolls`](./quests/quest-f015-before-the-bell.md) · [`Side: First Cage Across the Salt Fjord`](./quests/quest-f015-salt-convoy.md) · [`Side: The Tide Listener`](./quests/quest-f015-bell-listener.md) · [`Hidden: Forgemaster's Quench Seal`](./quests/quest-f015-quench-seal.md) · [`Community Side (@bruceko): Fix the Ladders Before the Bell Rings`](./quests/quest-tide-niche-keeper.md) | 5 branching interactive scripts linked via `world_flags` with irreversible trade-offs (including Tier 2 community co-creation) |
 | **AI NPC Persona Cards (5)** | [`Heinz the Tide-Listener`](./npcs/npc-heinz-tide-listener.md) · [`Marta the Cable-Master`](./npcs/npc-marta-cable-master.md) · [`Tobias the Salt Factor`](./npcs/npc-tobias-salt-factor.md) · [`Klaus the Brine-Smith`](./npcs/npc-klaus-brine-smith.md) · [`Lotti the Niche-Keeper (@bruceko)`](./npcs/npc-lotti-niche-keeper.md) | 2 trapped players × 3 native system NPCs; all 5 pass Link Start engine loading, knowledge boundaries & full daily routines |
 | **Signature Items (6)** | [`Tide-Cleaver Falchion (LA)`](./items/item-f015-tide-cleaver-falchion.md) · [`Hemp-Cleat Salt Boots`](./items/item-f015-hemp-cleat-boots.md) · [`Brine-Mist Slicker Coat`](./items/item-f015-brine-mist-coat.md) · [`Salt-Bath Anti-Rust Oil`](./items/item-f015-salt-bath-oil.md) · [`Smoked Fjord-Salt Fillet`](./items/item-f015-smoked-fjord-fillet.md) · [`Calibrated Tide-Gauge Pocket Dial`](./items/item-f015-tide-gauge-dial.md) | Aligned with Act II high-carbon weathered steel progression & economy; pure physical environmental specialization |
-| **Rumors & Blueprints** | [`Tidemark Inn Tavern Rumors`](./rumors/tavern-rumors-tidemark-inn.md) · [`Floor Map`](./assets/floor-015-map.svg) · [`Tide Cross-Section`](./assets/floor-015-tide-cross-section.svg) · [`Boss Arena Plan`](./assets/floor-015-boss-arena.svg) | 3 tavern rumors + 3 lightweight original architectural blueprint SVGs |
+| **Engine Deepening Pack (v1.1)** | [`design-spec.yaml`](./design-spec.yaml) · [`skills/frame-data.json`](./skills/frame-data.json) | 1:1 meter coordinates + `demo_scale` map, Lv.26–30 HP/EXP table, Boss %HP matrix, 60fps frame data & mutually-exclusive trade-off Mods (aligned with Issue #36) |
+| **Canon, Rumors & Blueprints** | [`Canon Tiering & Verification`](./rumors/canon-and-rumors.md) · [`Tidemark Inn Tavern Rumors`](./rumors/tavern-rumors-tidemark-inn.md) · [`Floor Map`](./assets/floor-015-map.svg) · [`Tide Cross-Section`](./assets/floor-015-tide-cross-section.svg) · [`Boss Arena Plan`](./assets/floor-015-boss-arena.svg) | 3-tier canon verification + 3 tavern rumors + 3 original architectural blueprint SVGs |
 | **Original Soundtrack (4 MIDI+OGG)** | [`Brinehold Town`](./audio/01-brinehold-town.ogg) · [`Crustflat Dual-State`](./audio/02-crustflat-tide-field.ogg) · [`Sunken Sluice Labyrinth`](./audio/03-sunken-sluice-labyrinth.ogg) · [`Crassus 3-Phase Boss`](./audio/04-crassus-tide-breaker.ogg) (see [`audio.md`](./audio.md)) | Original CC BY-SA 4.0 MIDI scores & stereo OGG tracks unified by the E2 bronze tide-bell motif |
 | **Playable 3D Demos (Three.js PBR)** | [`Full 3D Explorable World`](../../docs/demos/floor-015/index.html) ([Play EN ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/?lang=en)) · [`Crassus 3D Boss Arena`](../../docs/demos/floor-015/boss.html) ([Play EN ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html?lang=en)) | Shared platform stack (`link-start-login.js`, 4× MSAA `aincrad-lighting.js`, 11-bone `.glb` gait, `sao-vfx.js`); 12 zones, 18m dynamic tide, rideable 650m cableway, 5 NPCs, 5 quests, 5 monster species, mobile touch joystick & 3-tier FPS/quality modes |
+
+---
+
+## 📖 Canon Tiering
+
+Floor 15 is marked ✨ Open Original in [`floors/INDEX.md`](../INDEX.md). Nothing original here is presented as canon (see [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md) for sources):
+
+- **Canon**: Main novels, anime, and *Progressive* (vol. 10 still on Floor 8) do not depict Floor 15; SAO Wiki's Aincrad locations jump from Floor 11 Taft to Floor 19 Ralberg (Vol. 15 *Alicization Invading* is unrelated). Only whole-tower rules apply: shrinking floating steel castle, Spring 2023 DKB × ALS frontline era (prior to KoB), magic-free & bow-free combat, Sword Skill recovery delay, `Switch`, and crystals.
+- **Official Spin-Off Games**: *Sword Art Online: Integral Factor* skipped Floor 15 in both main story and Chapter 2; online plant-themed Floor 15 ("Murum") wikis are non-official fanon and not adopted.
+- **Project Original**: Brinehold, Saltledge, Anchorpost, 18 m tidal canyon, 650 m cableway, all 5 NPCs (incl. `@bruceko`'s Lotti), 5 quests, 5 monster species, Crassus, 6 signature items, 4 MIDI+OGG tracks, prices, and 60fps skill frame data — all aligned with Act II (`STRATA_BIBLE.md` & `progression-curve.yaml`).
 
 ---
 
@@ -71,6 +82,17 @@ Every zone, trade route, and raid tactic on Floor 15 revolves around a strict **
 - **Labyrinth — Sunken Sluice Labyrinth (3.4 km North)**: Basalt-and-steel dam tower whose lower gate opens only during low tide (and floods **9 min 15 s earlier** than town charts due to Venturi canyon funneling!). Corridors (`4.0–5.5 m` wide) accommodate multi-squad `Switch` rotations; squads must balance three mid-level bronze counterweight winches to hydraulically lift the upper Boss chamber gate.
 - **Hidden Zone — Submerged Quench-Vault**: Underwater fissure on the west wall of Rivet-Pillar Hollow exposed for only **40 minutes** around lowest tide (`< 1.2 m`). Houses an unrusted salt-bath forge relic and a half-cracked inscription stele connecting to Floor 14's *Unnamed Forgemaster* thread and pointing forward to Floor 33.
 
+### Shops, Services & Act II Economy Table (Project Original)
+
+| Facility | Location | Services / Goods | Base Price (Col) | World-Flag Modifiers |
+| :--- | :--- | :--- | ---: | :--- |
+| **Tidemark Inn** | West Brinehold | Standard / Hot Ginger-Salt Broth Room | 260 / 320 | Aligned with Act II `180–380 Col` band |
+| **Tide Bell Tower Chart Stall** | South Brinehold | Calibrated Daily Tide Chart (Heinz) | 30 | `-10%` (`27 Col`) if North Niche prioritized |
+| **Main Triple Cableway** | East Brinehold ↔ Saltledge | 650 m One-Way Cable-Cage Fare (Marta) | 15 | Lifetime free once main cables reinforced |
+| **Klaus's Brine-Smithy** | North Brinehold | Repair / Anti-Rust Oil / 24h Salt-Bath Tempering | 80 / 320 / 150 | Oil `-15%` via Canyon Convoy; free sharpen for LA Falchion |
+| **Cloud-Sail Caravan Depot** | East Saltledge | Smoked Fillet / Cleat Boots / Mist Coat / Crab Bait | 180 / 1,450 / 4,800 / 300 | Food/oil `-15%` via Canyon Convoy; Coat `1,900 Col` w/ 3 Fen Leather |
+| **Anchorpost Vanguard Supply** | North Anchorpost (`+22 m`) | Mid Healing / Antidote / Teleport Crystals | Market rate | Frontline supply; no hardcoded canon prices |
+
 ---
 
 ## 2. Core Story Arc, Quests & World Flags
@@ -96,9 +118,9 @@ All 5 quests are structured as interactive state machines whose `world_flags` co
 
 ---
 
-## 4. Monster Ecology & Floor Boss
+## 4. Monster Ecology Food Web & Floor Boss
 
-All monsters rely purely on physical carapace, friction, wind, and hydraulic mechanics (zero elemental magic):
+All monsters rely purely on physical carapace, friction, wind, and hydraulic mechanics (zero elemental magic) and form an interconnected **tidal food web & acoustic alert chain**: crunching salt crust underfoot alerts both patrolling **Brine-Crust Hermits** and cliff-perched **Cable-Ospreys**, while waking deep-pool **Tide-Hollow Lobsters**; **Reef-Mist Monitors** hunt stray hermits along the low-tide margin using `0.22`-friction brine slime; 10 minutes before Rising Surge, valley crustaceans retreat en masse into fissures — an early biological warning ahead of the town bell.
 
 | Zone | Monster | Level | Physical Ecology & Combat Trait | Key Drops |
 | :--- | :--- | :---: | :--- | :--- |
@@ -106,21 +128,33 @@ All monsters rely purely on physical carapace, friction, wind, and hydraulic mec
 | Brine-Mist Fen | **Reef-Mist Monitor** | 27 | Secretes brine slime dropping ground friction to `0.22`; tail-whip mud causes physical blind | Fen Leather, Salt-Fen Bile Oil |
 | East Cliffline Walk | **Cable-Osprey** | 28 | Rides crosswinds to dive-snag cloaks & pauldrons on narrow catwalks | Osprey Plume, High-Tensile Tendon |
 | Rivet-Pillar Hollow | **Tide-Hollow Lobster** | 29 | Tail-snaps linear high-pressure water jets; ore-infused carapace | Weathered Steel Ore, Heavy Pincer |
+| Hidden Quench-Vault | **Quench-Vault Lobster · Red-Salt Warden** | 29 (Named Field Elite) | Oversized red-oxide guardian before the ancient salt-bath forge; slaying drops extra ore but cracks the lower stele, whereas smashing dry salt crust lures it away cleanly | Weathered Steel Ore ×3, Red-Salt Pincer |
 | Sunken Sluice Labyrinth | **Sluice Armored Guard** | 30 (Elite) | Blocks frontal slashes with twin shield claws; requires flanking `Switch` or west pressure-valve flush | Weathered Steel Ingot, Bronze Gear Core |
 
-- **Floor Boss — Crassus the Tide-Breaker** ([`boss.md`](./boss.md) · [Boss Arena Plan](./assets/floor-015-boss-arena.svg)): 5-HP-bar crustacean colossus inside the Ø 48 m Sunken Sluice Chamber across three rising water phases (`0.2 m` Low-Tide Salt Crust → `0.9 m` Knee-Deep Surge → `4.2 m` High-Tide Suspended `+5.5 m` Platforms). Features the release-version **Beta-vs-Release Twist (*Pillar-Smash*)**: Crassus shatters intact salt pillars in Phase 3, trapping its crusher claw in rubble for a **3.2-second `×1.95` Break window**. Last Attack Bonus: [`Tide-Cleaver Falchion`](./items/item-f015-tide-cleaver-falchion.md).
+- **Floor Boss — Crassus the Tide-Breaker** ([`boss.md`](./boss.md) · [Boss Arena Plan](./assets/floor-015-boss-arena.svg)): 5-HP-bar crustacean colossus inside the Ø 48 m Sunken Sluice Chamber (recommended raid: 30) across three rising water phases (`0.2 m` Low-Tide Salt Crust → `0.9 m` Knee-Deep Surge → `4.2 m` High-Tide Suspended `+5.5 m` Platforms). Features the release-version **Beta-vs-Release Twist (*Pillar-Smash*)**: Crassus shatters intact salt pillars in Phase 3, trapping its crusher claw in rubble for a **3.2-second `×1.95` Break window**. Last Attack Bonus: [`Tide-Cleaver Falchion`](./items/item-f015-tide-cleaver-falchion.md).
 
 ---
 
-## 5. Cross-Floor Continuity (Act II Living Network)
+## 5. Floor System Rules & Deepening Spec (v1.1 Engine Pack)
 
-- **Upward Link to Floor 016 — [`Salt Veins, Wetwood, and The Strike Hermit`](../floor-016/README.en.md) (`@roblox01011`)**: Floor 15's overabundance of 18 m saltwater feeds directly into Floor 16's freshwater-scarce distillation economy. Fjord salt, anti-rust oil, and salt-bath tempering shipped by Tobias and Klaus supply Veinwell Town's distilleries; Heinz's acoustic pillar-reading method evolves into Floor 16 vein-readers tapping salt fissures. Floor 16 actively reads `flag_f015_cableway_reinforced` and `flag_f015_salt_convoy_canyon_route`.
+- **Floor Rules**: Zero magic / zero bows; Sword Skills balanced strictly via `post_motion_delay_ms` & `Switch` (no cooldown bars; all Boss heavy telegraphs `≥ 0.9 s`); unprotected iron gear incurs **`1.20×`** salt-spray durability wear; Teleport Crystals remain usable in field & Boss chamber (Act II standard, no premature anti-crystal lock), though spoken voice triggers reveal position in mist; LA reward carries pure physical traits without unique magic skills.
+- **Engine-Loadable Specs**: [`design-spec.yaml`](./design-spec.yaml) (1:1 meter coordinates + `demo_scale` 3D web map, Boss %HP damage matrix, target WebGPU+TSL+Rapier3D & live Three.js 4×MSAA Contact AO browser build) + [`skills/frame-data.json`](./skills/frame-data.json) (60fps frame data for `skill-f015-tide-cleaver` & `skill-f015-crust-shatter`, aligned with Issue #36 `@kttcat` tags, `part_multiplier`, and mutually-exclusive trade-off Mods, marked `provisional: true`).
+- **EXP / HP Curve (Repo Formula)**: `Lv.26` HP `4,523` / EXP `49,760`; `Lv.28` HP `4,899` / EXP `57,072`; `Lv.30` HP `5,279` / EXP `64,842` (pure STR/AGI, no MP).
+- **NPCs**: All 5 resident NPC cards (incl. `@bruceko`'s Lotti) include `package_stack` priority routines, 3-tier knowledge boundaries (`knows_well` / `heard_of` cap `0.7` / `unaware`), rumor-propagation decay, and bidirectional links with Floor 016's 4 paired NPCs (Sia, Talia, Oren, Baru).
+- **Six-Dimension Self-Score (`96 / 100` — Ready for `v1.0 Complete` Maintainer Review)**: Ten Acts `19/20`, Senses & Physics `20/20`, Narrative Tension `18/20`, Interaction & Playability `15/15`, Cross-Floor Continuity `15/15`, Zero Filler `9/10`.
+
+---
+
+## 6. Cross-Floor Continuity (Act II Living Network)
+
+- **Upward Link to Floor 016 — [`Salt Veins, Wetwood, and The Strike Hermit`](../floor-016/README.en.md) (`@roblox01011`)**: Floor 15's overabundance of 18 m saltwater feeds directly into Floor 16's freshwater-scarce distillation economy. Fjord salt, anti-rust oil, and salt-bath tempering shipped by Tobias and Klaus supply Veinwell Town's distilleries (Oren & Baru); Heinz's acoustic pillar-reading method pairs with Sia Rootreader; Marta's public cableway safety rules parallel Talia Veinwell's water-ration board. Floor 16 actively reads `flag_f015_cableway_reinforced` and `flag_f015_salt_convoy_canyon_route`.
 - **Cross-Floor Threads**: Anchors **Thread 1** (*Unnamed Forgemaster's Five Prototype Blades*: F014 → F015 Submerged Quench-Vault → F033), **Thread 2** (*Cloud-Sail Caravan*: F008 ↔ F015 ↔ F016 ↔ F022), and **Lotti's Return Registry** foreshadowing Floor 022 without prescribing unclaimed floors' themes.
 
 ---
 
-## 6. Sensory Physics, Audio & Community Co-Creation
+## 7. Sensory Physics, Audio & Community Co-Creation
 
 - Full machine-readable physical & sensory spec: [`environment.yaml`](./environment.yaml)
 - Original dynamic soundtrack & Web Audio synthesis brief: [`audio.md`](./audio.md)
+- Canon verification & rumor log: [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md)
 - Tier 2 compatible expansions are always welcome under [`lore/CONFLICT_AND_EDIT_POLICY.md`](../../lore/CONFLICT_AND_EDIT_POLICY.md) (please tag `@Lun8211`).

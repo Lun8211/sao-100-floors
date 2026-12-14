@@ -44,6 +44,7 @@ human_curator: "@Lun8211"
 - **防鏽鐵匠・克勞斯（Klaus）**：舊識酒友。海因茨的兩支精準定音黃銅音叉便是克勞斯親手校音鍛造的。
 - **避潮石龕巡查員・洛緹（Lotti）**（`@bruceko` 共創 NPC）：定期互相校對潮時與石龕退路狀況——她信海因茨的耳朵，海因茨信她巡查簿上的每一面黃銅牌。
 - **DKB 與 ALS 前線偵察隊**：兩大公會起初都輕視這名低等弱視測繪師，直到第一支強闖海閘的先遣隊險些團滅後，雙方領隊才開始在每次總攻前固定向他購買校準潮汐表。
+- **希婭·根讀者（第 16 層濕木林嚮導）**：攻略通關第 15 層、商路連通上層後透過雲帆商隊情報站互換測量紀錄的跨層同行——海因茨聽鋼柱判潮、希婭聽樹根判水脈，兩人共用同一套「以聲音讀水」的無魔法生存語彙。
 
 ---
 
@@ -83,4 +84,35 @@ persona:
       true: "微微皺眉，提醒玩家底谷鹽灘最近多了許多甲殼刮石聲，採礦務必兩人同行"
     flag_f015_boss_cleared:
       true: "輕敲音叉露出一絲久違的笑意：『這層的潮鐘以後不會再是催命鐘，只是這座海港的日常節拍了。』"
+```
+
+---
+
+## 5. 深化：作息優先級與三級知識邊界（v1.1 引擎規格）
+
+```yaml
+daily_routine_engine:
+  evaluation: package_stack
+  tide_coupled: true
+  packages:
+    - { id: tide_alarm_override, priority: 100, condition: "min_to_surge <= 45", activity: bell_tower_warning_and_evac }
+    - { id: quest_override, priority: 90, activity: quest_dialogue }
+    - { id: sleep, priority: 80, schedule: { start: "00:00", duration_min: 360 } }
+    - { id: tide_chart_service, priority: 65, condition: "phase == ebbing_drain", service_window: { open: "ebbing_start", close: "low_tide_start" }, price_col: 30 }
+    - { id: acoustic_monitoring, priority: 60, condition: "phase == low_tide", location: "west_cliff_listening_pavilion" }
+    - { id: tavern_evening_log, priority: 40, condition: "phase == high_tide", location: "tidemark_inn", gossip_window: true }
+    - { id: fallback, priority: 0, activity: tune_brass_fork_at_steps }
+knowledge_boundary:
+  knows_well:
+    - "第 15 層 12 小時潮汐曲線、18 分鐘正式版相位差與海閘 9 分 15 秒提前湧潮"
+    - "68 Hz → 132 Hz 空心鋼柱聲學水位判讀與布萊恩港懸索張力音高"
+    - "白殼鹽灘所有 +20 m 避潮石龕間距與潮鐘 45/20/5 分鐘預警"
+  heard_of:
+    - { scope: adjacent_floors, topics: ["F16 汲脈鎮測脈師與濕木嚮導希婭借鏡聽水技法（Boss 通關後商隊轉傳）", "F08 雲帆商隊風車高台補給線"], confidence_cap: 0.7 }
+    - { scope: frontline_politics, topics: ["DKB 與 ALS 在中下層的路線競合"], confidence_cap: 0.65 }
+  unaware: [real_world_post_2022_news, game_internal_code, other_floor_boss_mechanics, future_events_after_2023_spring]
+rumor_propagation:
+  confidence_decay_per_hop: 0.9
+  cross_floor_delay_days: { adjacent: 1, act_wide: 3 }
+  stop_below_confidence: 0.2
 ```

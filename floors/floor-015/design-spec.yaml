@@ -1,0 +1,184 @@
+# 第 15 層「潮汐鹽峽與懸索渡口」引擎可載入深化規格（v1.1 Engine Spec）
+# 原作主線、Progressive 與 SAOIF 皆未描寫第 15 層；本檔座標、數值、幀數據與機制全為本計畫原創。
+# 避潮石龕支線《鐘響之前，先把梯子修好》與巡查員洛緹為社群 Tier 2 共創 @bruceko（PR #46）。
+floor: 15
+spec_id: "design-spec-floor-015"
+version: "1.1-engine"
+status: "review"
+human_curator: "@Lun8211"
+community_contributors:
+  - { handle: "@bruceko", pr: "#46", module: "quests/quest-tide-niche-keeper.md & npc-lotti" }
+ai_assisted: true
+canon_status: "original_design_reference"
+frame_rate_basis: 60
+units: { length: "m", time: "s", currency: "Col" }
+
+progression:
+  strata_act: 2
+  floor_tier: "signature"
+  diameter_km: 8.6
+  radius_m: 4300
+  steel_visibility_percent: 20
+  recommended_level: [26, 30]
+  level_bands:
+    field: [26, 29]
+    labyrinth: [28, 30]
+    boss_raid_safe: [28, 31]
+    overlap_ratio_min: 0.4
+  raid_size: 30
+  formulas:
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(250 + (Lv - 1) * 140 + (Lv - 1)^1.52 * 5.8)"
+    attributes: ["STR", "AGI"]
+  level_table:
+    - { level: 26, hp_max: 4523, exp_to_next: 49760 }
+    - { level: 27, hp_max: 4711, exp_to_next: 53359 }
+    - { level: 28, hp_max: 4899, exp_to_next: 57072 }
+    - { level: 29, hp_max: 5089, exp_to_next: 60900 }
+    - { level: 30, hp_max: 5279, exp_to_next: 64842 }
+
+economy:
+  base_col_per_mob: 46
+  inn_night_col: [260, 320]
+  cableway_fare_col: 15
+  price_basis: "repo progression-curve (Act II: 180-380 Col/night)"
+  faucet_sink_ratio: [1.05, 1.15]
+  salt_corrosion_wear_mult: 1.20
+  oil_protection_hours: { standard: 6, salt_bath_tempered: 24 }
+
+tide_system:
+  cycle_hours: 12
+  phases_hours: { low_tide: 4.0, rising_surge: 1.0, high_tide: 6.0, ebbing_drain: 1.0 }
+  elevation_range_m: [0.0, 18.0]
+  surge_rate_m_per_min: 0.30
+  tidal_bore_height_m: 1.2
+  release_phase_offset_min: 18
+  labyrinth_venturi_early_flood_sec: 555
+  bell_warnings_min: [45, 20, 5]
+  bell_fundamental_hz: 82.41
+  steel_pillar_resonance_hz: [68, 132]
+  quench_vault_dry_window_min: 40
+  quench_vault_max_water_m: 1.2
+
+map:
+  coordinate_system:
+    origin: "布萊恩港轉移門廣場"
+    x: "東正"
+    y: "海拔上正"
+    z: "南正"
+    scale: "1 unit = 1 m (1:1 世界觀真實尺度)"
+  nodes:
+    - { id: teleport_gate, name_zh: "轉移門廣場", pos: [0, 32, 0], zone_tag: safe_zone, spawn: true, radius_m: 35 }
+    - { id: brinehold_town, name_zh: "索橋鎮・布萊恩港", pos: [180, 32, 0], zone_tag: safe_zone, spawn: true, radius_m: 650 }
+    - { id: tide_bell_tower, name_zh: "雙擺青銅潮鐘樓", pos: [420, 32, 340], zone_tag: safe_zone, radius_m: 60 }
+    - { id: triple_cableway, name_zh: "主懸索渡口（650m 三主索）", pos: [950, 30, 0], zone_tag: safe_zone, span_m: 650, max_wind_m_s: 14.0, reinforced_wind_m_s: 16.0 }
+    - { id: saltledge_village, name_zh: "東岸採鹽村・索爾特崖", pos: [1800, 28, 120], zone_tag: safe_zone, spawn: true, radius_m: 360 }
+    - { id: white_crustflat, name_zh: "白殼鹽灘（底谷古道）", pos: [950, 0.3, -200], zone_tag: field, radius_m: 2100, tide_gated: true }
+    - { id: rivet_pillar_hollow, name_zh: "鋼柱潮穴（6×8m 防鏽鋼柱）", pos: [950, 0.0, 950], zone_tag: field, radius_m: 420, tide_gated: true, steel_anchor: true }
+    - { id: submerged_quench_vault, name_zh: "隱藏：沉鐵淬火室", pos: [580, 0.2, 980], zone_tag: field, radius_m: 75, hidden: true, max_water_m: 1.2 }
+    - { id: brine_mist_fen, name_zh: "西南海霧鹽沼", pos: [-450, 4.0, 2250], zone_tag: field, radius_m: 1150, visibility_m: [18, 30] }
+    - { id: east_cliffline_walk, name_zh: "東岸斷崖棧道與吊橋群", pos: [1950, 25.0, -1400], zone_tag: field, radius_m: 1550 }
+    - { id: anchorpost_outpost, name_zh: "北岬避潮前哨・錨石站", pos: [1520, 22.0, -2300], zone_tag: safe_zone, spawn: true, radius_m: 180 }
+    - { id: sunken_sluice_labyrinth, name_zh: "沉潮海閘塔（迷宮區）", pos: [950, 0.5, -3400], zone_tag: labyrinth, radius_m: 360, tide_gated: true }
+    - { id: crassus_arena, name_zh: "頂層海蝕石閘廳", pos: [950, 48.0, -3400], zone_tag: boss_arena, diameter_m: 48, ceiling_m: 24, anti_crystal_zone: false }
+  shelter_niches:
+    elevation_m: 20.0
+    interval_m: 400
+    contributor: "@bruceko (PR #46)"
+    key_niches: ["north_niche", "central_niche", "south_niche", "east_4_niche"]
+
+# 與現行可玩 3D 瀏覽器實機（docs/demos/floor-015/）之壓縮座標與體驗數值對照表
+demo_scale:
+  entry_url: "docs/demos/floor-015/index.html"
+  boss_url: "docs/demos/floor-015/boss.html"
+  terrain_span_m: 440
+  compression_ratio: "~1:19.5 (確保 2 分鐘內完整走訪全層 12 區與 650m 懸索)"
+  demo_landmarks_xyz:
+    plaza: [-108, 32.0, 0]
+    belltower: [-82, 32.0, 22]
+    smithy: [-94, 32.0, -22]
+    cableway_w: [-58, 32.0, 0]
+    saltledge: [68, 28.0, 2]
+    crustflat: [0, 0.3, 6]
+    rivet_hollow: [0, 0.1, 54]
+    quench_vault: [-44, 0.2, 56]
+    fen: [-96, 4.0, 102]
+    cliffline: [78, 25.5, -64]
+    anchorpost: [44, 22.0, -124]
+    labyrinth: [0, 4.1, -162]
+  demo_combat_tuning:
+    note: "為讓 3D 網頁實機於 2–3 分鐘內跑完三階段水位 Boss 戰，展示版採用等比縮放 HP（非正式 RPG 數值）"
+    player_hp_coat: 1200
+    player_hp_plate: 1480
+    boss_hp_total: 5000
+
+ecology:
+  - { id: mob-f015-brine-hermit, name_zh: "鹽殼寄居蟹", lv: 26, zone: white_crustflat, role: ambush_grazer, armor_type: crystal_salt }
+  - { id: mob-f015-reef-monitor, name_zh: "礁霧蜥", lv: 27, zone: brine_mist_fen, role: wetland_stalker, hazard: "brine_slime_friction_0.22" }
+  - { id: mob-f015-cable-osprey, name_zh: "斷崖索翼鶚", lv: 28, zone: east_cliffline_walk, role: aerial_scavenger, hazard: "crosswind_snag" }
+  - { id: mob-f015-hollow-lobster, name_zh: "潮穴巨螯蝦", lv: 29, zone: rivet_pillar_hollow, role: cavern_predator, hazard: "linear_water_jet" }
+  - { id: mob-f015-vault-lobster-elite, name_zh: "淬火穴巨螯蝦・赤鹽守衛", lv: 29, elite: true, zone: submerged_quench_vault, role: named_field_elite, non_lethal_bypass: "salt_crust_decoy_lure" }
+  - { id: mob-f015-sluice-guard, name_zh: "海閘重裝蟹衛", lv: 30, elite: true, zone: sunken_sluice_labyrinth, role: labyrinth_elite, hazard: "frontal_dual_claw_block" }
+
+boss:
+  id: "boss-floor-015"
+  name_zh: "斷潮重螯・克萊斯"
+  name_en: "Crassus the Tide-Breaker"
+  hp_bars: 5
+  phase_thresholds_pct: [100, 60, 25, 0]
+  phase_water_levels_m: [0.2, 0.9, 4.2]
+  damage_pct_hp:
+    auto_attack: { tank: 0.08, non_tank: 0.20 }
+    slam_unmitigated: { tank: 0.24, non_tank: 0.36 }
+    wave_wall_direct: { tank: 0.26, non_tank: 0.38 }
+    clamp_crush_tick: { tank: 0.14, non_tank: 0.25 }
+    pillar_collapse_fall: 0.42
+    dying_tidal_slam: 0.45
+  telegraph_s: { min: 0.9, heavy_min: 1.1, wave_wall: 1.4, pillar_smash: 1.6 }
+  beta_vs_release_twist:
+    name: "封測高台崩塌（斷柱撞擊）"
+    trap_window_s: 3.2
+    break_damage_mult: 1.95
+  last_attack_bonus:
+    item_id: "item-f015-tide-cleaver-falchion"
+    name_zh: "碎潮曲刃"
+    skill_id: "skill-f015-tide-cleaver"
+
+skills:
+  frame_data_file: "skills/frame-data.json"
+  note: "參考 Issue #36（@kttcat）物理標籤與互斥有代價 Mod 結構；不與全域單手直劍入門範本撞題，專收第 15 層專屬原創技"
+  entries:
+    - { skill_id: "skill-f015-tide-cleaver", name_zh: "碎潮斷浪斬", weapon: "單手曲刀", hits: 2, provisional: true }
+    - { skill_id: "skill-f015-crust-shatter", name_zh: "鹽殼崩擊", weapon: "單手戰錘", hits: 2, provisional: true }
+
+npcs:
+  - { id: char-f015-heinz, name_zh: "測潮人・海因茨", role: info_broker_cartographer, is_ai_npc: false, floor_keeper_avatar: "@Lun8211", package_stack: true, knowledge_levels: 3 }
+  - { id: char-f015-marta, name_zh: "渡口鐵索匠・瑪爾塔", role: transport_engineer, is_ai_npc: true, package_stack: true, knowledge_levels: 3 }
+  - { id: char-f015-tobias, name_zh: "雲帆商隊鹽官・托比亞斯", role: merchant_caravan, is_ai_npc: false, package_stack: true, knowledge_levels: 3 }
+  - { id: char-f015-klaus, name_zh: "防鏽鐵匠・克勞斯", role: shopkeeper_smith, is_ai_npc: true, package_stack: true, knowledge_levels: 3 }
+  - { id: char-f015-lotti, name_zh: "避潮石龕巡查員・洛緹", role: quest_resident, is_ai_npc: true, contributor: "@bruceko #46", package_stack: true, knowledge_levels: 3 }
+
+cross_floor_links:
+  reads_from: ["F008 (雲帆商隊麵粉/雲莓)", "F014 (無名鍛造大師試作刃『風切』餘脈)"]
+  emits_flags_to_f016: ["flag_f015_cableway_reinforced", "flag_f015_salt_convoy_canyon_route", "flag_f015_salt_bath_tempering_unlocked", "flag_f015_boss_cleared"]
+  seeds_unclaimed_floors: ["F022 (洛緹歸途登記表 / 雲帆商隊)", "F033 (無名鍛造大師下一爐銘文)"]
+
+tech:
+  target_full_engine:
+    renderer: "Three.js three/webgpu + await renderer.init(), fallback WebGL2"
+    materials: "TSL NodeMaterial (動態潮線濕度 roughness、鹽霧能見度與物理摩擦同步)"
+    physics: "Rapier3D @dimforge/rapier3d-compat, Kinematic Character Controller, 換層 world.free()"
+  deployed_browser_demo:
+    path: "docs/demos/floor-015/"
+    renderer: "Three.js 0.170 WebGL2 + 共用 aincrad-lighting.js 4×MSAA Contact AO + InstancedMesh 合批 + 三段畫質/Auto-LOD"
+    binary_duplication: 0
+  performance_budget: { draw_calls_max: 150, target_fps: 60, boss_model_mb: [2, 5], core_npc_faces: [15000, 30000] }
+
+six_dimension_self_score:
+  ten_acts: 19
+  senses: 20
+  tension: 18
+  interaction: 15
+  cross_floor: 15
+  zero_filler: 9
+  total: 96

@@ -1,0 +1,144 @@
+{
+  "canon_status": "original; SAO canon does not publish millisecond frame data; aligned with CORE_MECHANICS_SPEC.md §3 and Issue #36 (@kttcat) tag/Mod schema",
+  "provisional": true,
+  "slot_policy": "global_skill_handbook_tbd",
+  "frame_rate_basis": 60,
+  "floor": 15,
+  "human_curator": "@Lun8211",
+  "skills": [
+    {
+      "skill_id": "skill-f015-tide-cleaver",
+      "name_zh": "碎潮斷浪斬",
+      "name_en": "Tide-Cleaver Hew",
+      "origin_note": "第 15 層原創單手曲刀劍技（對應 LA 獎勵《碎潮曲刃》前偏重心與重脊破甲設計，非原作固有技）",
+      "weapon_type": "one_handed_curved_blade",
+      "linked_item_id": "item-f015-tide-cleaver-falchion",
+      "required_proficiency": 320,
+      "provisional": true,
+      "balance": "post-motion delay, no cooldown bar",
+      "cooldown": null,
+      "trail_color": "#7DD3FC",
+      "tags": ["slash", "heavy_spine", "armor_break", "multi_hit", "diagonal"],
+      "frames_60fps": {
+        "startup": 16,
+        "active": 24,
+        "recovery": 42
+      },
+      "pre_motion_ms": 265,
+      "post_motion_delay_ms": 700,
+      "post_motion_delay_on_weakpoint_ms": 420,
+      "recovery_note": "呼應《碎潮曲刃》刀身前三分之一偏重手感，標準收招硬直較輕劍略長 80 ms；命中破綻腹縫或卡柱硬直時可順勢帶步縮短後搖",
+      "hits": [
+        {
+          "at_ms": 290,
+          "damage_mult": 1.25,
+          "damage_type": "slash",
+          "root_impulse": [0, 0, 1.5],
+          "hitbox": "arc_diagonal_up_r",
+          "hitstop_ms": 40
+        },
+        {
+          "at_ms": 540,
+          "damage_mult": 1.65,
+          "damage_type": "slash_heavy",
+          "root_impulse": [0, 0, 2.1],
+          "hitbox": "arc_overhead_cleave",
+          "hitstop_ms": 68
+        }
+      ],
+      "part_multiplier": {
+        "crystal_salt_carapace": 1.15,
+        "joint_seam": 1.30,
+        "exposed_belly_weakpoint": 1.35,
+        "unarmored": 1.0
+      },
+      "mod_compatibility": {
+        "required_any_tags": ["heavy_spine", "armor_break", "slash"],
+        "max_equipped_mods": 1,
+        "exclusive_group": "f015_blade_stance"
+      },
+      "mods": [
+        {
+          "mod_id": "mod-f015-spine-crush",
+          "name_zh": "重脊壓刃",
+          "effect": "對結晶鹽甲與甲殼部位倍率額外 +0.15（總計 1.30×）",
+          "tradeoff": "第二段收招硬直 +120 ms（總 post_motion_delay_ms 升至 820 ms），需隊友 Switch 掩護",
+          "exclusive_group": "f015_blade_stance"
+        },
+        {
+          "mod_id": "mod-f015-mud-anchor-step",
+          "name_zh": "濕泥收步",
+          "effect": "在低摩擦濕鹽泥（μ=0.34）與濕鹽苔古石道（μ=0.24）發招不因慣性滑過頭",
+          "tradeoff": "兩段突進位移合計縮減 -0.8 m，起手有效距離變短",
+          "exclusive_group": "f015_blade_stance"
+        }
+      ]
+    },
+    {
+      "skill_id": "skill-f015-crust-shatter",
+      "name_zh": "鹽殼崩擊",
+      "name_en": "Crust-Shatter Impact",
+      "origin_note": "第 15 層原創單手戰錘／鈍器破甲劍技（專為擊碎白殼鹽灘甲獸與克萊斯胸甲結晶鹽層設計）",
+      "weapon_type": "one_handed_mace",
+      "required_proficiency": 260,
+      "provisional": true,
+      "balance": "post-motion delay, no cooldown bar",
+      "cooldown": null,
+      "trail_color": "#F6C972",
+      "tags": ["blunt", "armor_break", "vertical", "multi_hit"],
+      "frames_60fps": {
+        "startup": 19,
+        "active": 22,
+        "recovery": 45
+      },
+      "pre_motion_ms": 315,
+      "post_motion_delay_ms": 750,
+      "post_motion_delay_on_weakpoint_ms": 480,
+      "hits": [
+        {
+          "at_ms": 340,
+          "damage_mult": 1.15,
+          "damage_type": "blunt",
+          "root_impulse": [0, 0, 1.2],
+          "hitbox": "arc_horizontal_bash",
+          "hitstop_ms": 45
+        },
+        {
+          "at_ms": 610,
+          "damage_mult": 1.75,
+          "damage_type": "blunt",
+          "root_impulse": [0, 0, 1.9],
+          "hitbox": "slam_vertical_down",
+          "hitstop_ms": 75
+        }
+      ],
+      "part_multiplier": {
+        "crystal_salt_carapace": 1.45,
+        "joint_seam": 1.15,
+        "exposed_belly_weakpoint": 1.15,
+        "unarmored": 0.95
+      },
+      "mod_compatibility": {
+        "required_any_tags": ["blunt", "armor_break"],
+        "max_equipped_mods": 1,
+        "exclusive_group": "f015_blunt_impact"
+      },
+      "mods": [
+        {
+          "mod_id": "mod-f015-deep-fracture",
+          "name_zh": "震裂加壓",
+          "effect": "對 Boss 結晶鹽甲耐久條削減額外 +25%，並延長擊碎瞬間頓幀",
+          "tradeoff": "起手前搖 +90 ms、體力消耗提高，易被高速橫掃打斷",
+          "exclusive_group": "f015_blunt_impact"
+        },
+        {
+          "mod_id": "mod-f015-recoil-guard",
+          "name_zh": "反震收錘",
+          "effect": "命中硬殼不觸發彈刀失衡，後硬直縮短 -110 ms",
+          "tradeoff": "第二段重砸傷害倍率由 1.75 降至 1.50",
+          "exclusive_group": "f015_blunt_impact"
+        }
+      ]
+    }
+  ]
+}
