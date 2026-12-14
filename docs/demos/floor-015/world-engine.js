@@ -9,10 +9,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
 import { Floor015WorldAudio } from './world-audio.js';
 import {
@@ -114,12 +111,10 @@ export class Floor015WorldEngine {
     this.orbit.minDistance = 16;
     this.orbit.target.set(0, 14, 0);
 
-    // Post-processing with subtle selective bloom
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.45, 0.90);
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    // Official Floor 001/041 4x MSAA Depth-Aware Contact AO + Linear Bloom Cinema Pipeline (MIT)
+    this.lightingMood = 'afternoon';
+    this.cinemaPipeline = createAincradCinemaPipeline(this.renderer, this.camera);
+    this.cinemaPipeline?.setMood('afternoon');
 
     // Shared CC0 HDRI environment from Floor 001 (zero duplication!)
     new RGBELoader().load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => {
@@ -472,7 +467,6 @@ export class Floor015WorldEngine {
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
-      this.composer.setSize(w, h);
     });
 
     window.addEventListener('keydown', (e) => {
@@ -583,6 +577,29 @@ export class Floor015WorldEngine {
     this.weatherIdx = idx % WEATHERS.length;
     const w = WEATHERS[this.weatherIdx];
     this.cb.onToast?.(`☁ 天氣切換：${w.zh}（風速 ${w.wind.toFixed(1)} m/s）— ${w.note}`, 'info');
+  }
+
+  setLightingMood(mood = 'afternoon') {
+    const MOODS = {
+      afternoon: { zh: '午後晴空', zenith: 0x164178, horizon: 0x9bc4de, fog: 0x7ca2c0, sun: 0xfff1d6, sunInt: 2.25, hemiSky: 0xbbe0ff, hemiGnd: 0x3b4856, sunDir: [-0.52, 0.56, 0.36] },
+      dawn:      { zh: '晨曦薄霧', zenith: 0x1a2c5a, horizon: 0xe2a27c, fog: 0xc29584, sun: 0xffc992, sunInt: 1.95, hemiSky: 0xf4bd9e, hemiGnd: 0x2f3b3a, sunDir: [-0.68, 0.26, -0.58] },
+      dusk:      { zh: '黃昏金雲', zenith: 0x161a3f, horizon: 0xd6633b, fog: 0xa45d48, sun: 0xff8b44, sunInt: 2.05, hemiSky: 0xec8c62, hemiGnd: 0x2a1d1a, sunDir: [0.58, 0.20, 0.72] },
+      warning:   { zh: '紅蓮警戒', zenith: 0x24070e, horizon: 0x8a1524, fog: 0x52121d, sun: 0xff4c5e, sunInt: 1.90, hemiSky: 0xd9384a, hemiGnd: 0x220f14, sunDir: [0.0, 0.36, -0.88] }
+    };
+    const m = MOODS[mood] || MOODS.afternoon;
+    this.lightingMood = mood;
+    this.cinemaPipeline?.setMood(mood);
+    this.skyUniforms.uZenith.value.setHex(m.zenith);
+    this.skyUniforms.uHorizon.value.setHex(m.horizon);
+    this.skyUniforms.uSunCol.value.setHex(m.sun);
+    this.skyUniforms.uSunDir.value.set(...m.sunDir).normalize();
+    this.scene.background.setHex(m.fog);
+    this.scene.fog.color.setHex(m.fog);
+    this.sun.color.setHex(m.sun);
+    this.sun.intensity = m.sunInt;
+    this.hemi.color.setHex(m.hemiSky);
+    this.hemi.groundColor.setHex(m.hemiGnd);
+    this.cb.onToast?.(`🎬 電影光影切換：${m.zh}（4× MSAA Contact AO）`, 'info');
   }
 
   teleportTo(landmarkId) {
@@ -1553,6 +1570,10 @@ export class Floor015WorldEngine {
       this._emitHud();
     }
 
-    this.composer.render();
+    if (this.cinemaPipeline) {
+      this.cinemaPipeline.render(this.scene);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }

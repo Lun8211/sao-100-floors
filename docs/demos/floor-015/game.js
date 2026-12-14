@@ -17,10 +17,7 @@
 
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { Floor015AudioEngine } from './audio-engine.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
 
@@ -878,16 +875,9 @@ export class Floor015BossGame {
     this.camera.position.set(0, 4.2, 16.5);
     this.camLook = new THREE.Vector3(0, 2.8, -5.0);
 
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.34,
-      0.52,
-      0.86
-    );
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    // Official 4x MSAA Depth-Aware Contact AO + Linear Bloom Cinema Pipeline (MIT)
+    this.cinemaPipeline = createAincradCinemaPipeline(this.renderer, this.camera);
+    this.cinemaPipeline?.setMood('afternoon');
 
     // Cool coastal fjord skylight + deep sea bounce hemisphere
     const hemi = new THREE.HemisphereLight(0xaad8f5, 0x1a3040, 0.92);
@@ -918,7 +908,6 @@ export class Floor015BossGame {
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
-      this.composer.setSize(w, h);
     });
   }
 
@@ -3013,7 +3002,8 @@ export class Floor015BossGame {
 
     if (this.hitstopTimer > 0) {
       this.hitstopTimer -= rawDt;
-      this.composer.render();
+      if (this.cinemaPipeline) this.cinemaPipeline.render(this.scene);
+      else this.renderer.render(this.scene, this.camera);
       return;
     }
 
@@ -3041,6 +3031,11 @@ export class Floor015BossGame {
       climbCountdown: this.climbCountdown,
       intactPillars: this.pillars.filter((p) => p.intact).length
     });
-    this.composer.render();
+    if (this.cinemaPipeline) {
+      this.cinemaPipeline.setMood(this.boss.phase === 3 ? 'warning' : (this.boss.phase === 2 ? 'dusk' : 'afternoon'));
+      this.cinemaPipeline.render(this.scene);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }

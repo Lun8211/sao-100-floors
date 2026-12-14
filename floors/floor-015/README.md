@@ -35,7 +35,7 @@ human_curator: "@Lun8211"
 | **專屬物產（6 件）** | [`LA 碎潮曲刃`](./items/item-f015-tide-cleaver-falchion.md) · [`粗麻防滑縛鞋`](./items/item-f015-hemp-cleat-boots.md) · [`礁霧防潮大衣`](./items/item-f015-brine-mist-coat.md) · [`鹽浴防鏽油`](./items/item-f015-salt-bath-oil.md) · [`煙燻峽鹽魚排`](./items/item-f015-smoked-fjord-fillet.md) · [`潮汐刻度尺`](./items/item-f015-tide-gauge-dial.md) | 全數對齊 Act II 高碳精鋼與經濟曲線，純物理特化無魔法 |
 | **異聞與藍圖** | [`潮痕亭酒館異聞錄`](./rumors/tavern-rumors-tidemark-inn.md) · [`平面圖`](./assets/floor-015-map.svg) · [`潮汐剖面圖`](./assets/floor-015-tide-cross-section.svg) · [`Boss 戰術圖`](./assets/floor-015-boss-arena.svg) | 3 則酒館平行傳聞＋3 張輕量原創建築藍圖 SVG |
 | **原創配樂（4 組 MIDI+OGG）** | [`主城`](./audio/01-brinehold-town.ogg) · [`野外雙態`](./audio/02-crustflat-tide-field.ogg) · [`海閘迷宮`](./audio/03-sunken-sluice-labyrinth.ogg) · [`Boss 三階段`](./audio/04-crassus-tide-breaker.ogg)（詳見 [`audio.md`](./audio.md)） | 全原創 CC BY-SA 4.0 樂譜與立體聲試聽檔（貫穿統一潮鐘動機） |
-| **3D 實機試玩（Three.js PBR）** | [`第 15 層完整 3D 可探索世界`](../../docs/demos/floor-015/index.html)（[線上試玩 ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/)） · [`克萊斯 Boss 決戰廳`](../../docs/demos/floor-015/boss.html) | 零冗餘共用 `.glb`/PBR 實景貼圖；涵蓋全層 12 大區域、18m 動態潮汐、可搭乘 650m 懸索吊籠、5 位完整 NPC 與 5 條聯動任務（含 `@bruceko` 洛緹）、5 種野外迷宮怪即時戰鬥、酒館異聞錄，並直通 5 血條克萊斯 Boss 廳 |
+| **3D 實機試玩（Three.js PBR）** | [`第 15 層完整 3D 可探索世界`](../../docs/demos/floor-015/index.html)（[線上試玩 ↗](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/)） · [`克萊斯 Boss 決戰廳`](../../docs/demos/floor-015/boss.html) | 全數接軌全服共用模組：`shared/link-start-login.js` 帳號登入過場、`aincrad-lighting.js` 4× MSAA Contact AO 電影光影、11 骨骼步態 `.glb` 與 `sao-vfx.js`；含全層 12 大區域、18m 動態潮汐、可搭乘 650m 懸索吊籠、5 位 NPC 與 5 條聯動任務（含 `@bruceko` 洛緹）、5 種怪物即時戰鬥並直通克萊斯 Boss 廳 |
 
 ---
 

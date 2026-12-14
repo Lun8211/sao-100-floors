@@ -585,6 +585,17 @@
     }
     .flag-chip.on { background: #065f46; color: #ecfdf5; }
 
+    /* Official Shared SAO Polygon Shatter & Floating Diamond Cursor (../../sao-vfx.js) */
+    #sao-vfx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 95; pointer-events: none; }
+    .sao-cursor { position: fixed; top: 0; left: 0; width: 18px; height: 18px; margin-left: 11px; margin-top: 11px; z-index: 96; pointer-events: none; opacity: 0; will-change: transform, opacity; transition: opacity 0.22s; }
+    .sao-cursor.visible { opacity: 0.92; }
+    .sao-cursor-outer { position: absolute; inset: 0; border: 1.5px solid #34e0a1; transform: rotate(45deg); box-shadow: 0 0 10px rgba(52, 224, 161, 0.5); transition: transform 0.24s, border-color 0.2s; }
+    .sao-cursor-inner { position: absolute; inset: 5px; background: #34e0a1; transform: rotate(45deg); transition: transform 0.24s, background 0.2s; }
+    .sao-cursor.hovering .sao-cursor-outer { border-color: #f5a623; transform: rotate(135deg) scale(1.22); box-shadow: 0 0 14px rgba(245, 166, 35, 0.55); }
+    .sao-cursor.hovering .sao-cursor-inner { background: #f5a623; transform: rotate(135deg) scale(0.8); }
+    .sao-sys-toast { display: none; }
+    @media (pointer: coarse), (max-width: 900px) { .sao-cursor { display: none; } }
+
     @media (max-width: 1380px) {
       .tide-bar { top: 60px; font-size: 11px; gap: 10px; padding: 6px 14px; }
       #zone-banner { top: 108px; }
@@ -626,7 +637,7 @@
     <div class="player-hud">
       <div class="hp-shell">
         <div class="hp-head">
-          <span>⚔ Kirito <small id="hud-title" style="font-weight:400;color:var(--tide);font-size:10.5px;">攻略先遣劍士</small></span>
+          <span>⚔ <span id="hud-player-name">KIRITO</span> <small id="hud-title" style="font-weight:400;color:var(--tide);font-size:10.5px;">攻略先遣劍士</small></span>
           <span class="hp-meta" id="hud-lv-col">LV 27 · 2,800 Col</span>
         </div>
         <div class="hp-track"><div class="hp-fill" id="hud-hp-fill"></div></div>
@@ -716,6 +727,13 @@
       <button type="button" class="pop-btn" data-weather="1">🌧 峽灣驟雨</button>
       <button type="button" class="pop-btn" data-weather="2">🌫 鹹濕谷霧</button>
       <button type="button" class="pop-btn" data-weather="3">💨 強風 14.8m/s</button>
+    </div>
+    <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:8px;">電影光影調色（4× MSAA Contact AO）：</div>
+    <div class="pop-grid">
+      <button type="button" class="pop-btn active" data-mood="afternoon">☀ 午後晴空</button>
+      <button type="button" class="pop-btn" data-mood="dawn">◐ 晨曦薄霧</button>
+      <button type="button" class="pop-btn" data-mood="dusk">◑ 黃昏金雲</button>
+      <button type="button" class="pop-btn" data-mood="warning">⚠ 紅蓮警戒</button>
     </div>
   </div>
 
@@ -808,13 +826,21 @@
       import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
     }
 
+    import { launchLinkStartLogin } from '../../shared/link-start-login.js';
+    import { initSaoVfx } from '../../sao-vfx.js';
     import { Floor015WorldEngine } from './world-engine.js';
     import {
       WEAPONS, ITEMS, MATERIALS, NPC_DEFS, QUEST_CATALOG, TAVERN_RUMORS,
       getPrice, persistState
     } from './world-data.js';
 
+    try { initSaoVfx(); } catch {}
+
     const $ = (id) => document.getElementById(id);
+    try {
+      const savedPlayer = localStorage.getItem('sao_player_id');
+      if (savedPlayer && $('hud-player-name')) $('hud-player-name').textContent = savedPlayer;
+    } catch {}
     const titleOverlay = $('title-overlay');
     const hudLayer = $('hud-layer');
     const interactBtn = $('interact-prompt');
@@ -1373,11 +1399,21 @@
       }
     });
 
-    // Entry CTAs
+    // Entry CTAs — wired to official shared LINK START Account Login & Five-Sense Dive module!
     $('btn-enter-world').addEventListener('click', () => {
       titleOverlay.classList.add('hidden');
-      hudLayer.classList.add('visible');
-      engine.startWorld();
+      launchLinkStartLogin({
+        floorNumber: 15,
+        floorTitle: '潮汐鹽峽與懸索渡口',
+        floorSubtitle: 'FLOOR 015 // TIDAL SALT-FJORD & CABLE CROSSINGS',
+        allowCustomId: true,
+        muted,
+        onComplete: ({ playerId }) => {
+          if (playerId && $('hud-player-name')) $('hud-player-name').textContent = playerId;
+          hudLayer.classList.add('visible');
+          engine.startWorld();
+        }
+      });
     });
     $('btn-enter-orbit').addEventListener('click', () => {
       titleOverlay.classList.add('hidden');
@@ -1415,6 +1451,13 @@
     });
     document.querySelectorAll('[data-weather]').forEach(b => {
       b.addEventListener('click', () => engine.setWeather(Number(b.dataset.weather)));
+    });
+    document.querySelectorAll('[data-mood]').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-mood]').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        engine.setLightingMood(b.dataset.mood);
+      });
     });
     document.querySelectorAll('[data-warp]').forEach(b => {
       b.addEventListener('click', () => {
