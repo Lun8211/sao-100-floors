@@ -12,21 +12,27 @@ base_pages_url: "https://waterdolphinkiller.github.io/sao-100-floors"
 optimization_pipeline: "gltf-transform (1024px WebP PBR + UV-locked simplify + EXT_meshopt_compression)"
 
 shared_engine_modules:
+  - id: shared_link_start_login
+    path: "docs/shared/link-start-login.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-login.js"
+    demo_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html"
+    license: "MIT"
+    description: "Zero-dependency plug-and-play SAO Account Login & LINK START Full-Dive overlay (5-sense calibration, NerveGear login glass panel with auto or custom player ID, rainbow optical tunnel, and customizable floor reveal). Reusable across Floors 001-100 in 3 lines of JS."
+  - id: aincrad_lighting
+    path: "docs/demos/floor-001/aincrad-lighting.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/aincrad-lighting.js"
+    license: "MIT"
+    description: "Lightweight WebGL2 4x MSAA Depth-Aware Contact AO + quarter-res linear Bloom + 4-mood SAO anime cinema color grading pipeline."
   - id: glb_rig_loader
     path: "docs/demos/floor-001/glb-rig-loader.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/glb-rig-loader.js"
     license: "MIT"
-    description: "Smart GLB loader with MeshoptDecoder + GPU 9-bone procedural auto-skinning (converts static A-pose humanoid .glb into animated SkinnedMesh with RightHandSocket & BackSocket)."
+    description: "Smart GLB loader with MeshoptDecoder + GPU 11-bone biomechanical auto-skinning (real knee joints, foot-locked human gait, RightHandSocket & BackSocket)."
   - id: sao_vfx
     path: "docs/sao-vfx.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/sao-vfx.js"
     license: "MIT"
     description: "Signature SAO optical VFX: Polygon Shatter click bursts, Aincrad Double-Diamond Color Cursor, and horizontal light-beam system toast."
-  - id: link_start_sequence
-    path: "docs/demos/floor-001/link-start-sequence.js"
-    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/link-start-sequence.js"
-    license: "MIT"
-    description: "Canon Episode 1 Pure-White Optical Void 'LINK START!' 3D sequence (5-sense calibration, NerveGear login glass panel, hyper-dive warp + automatic 2D Canvas fallback)."
 
 characters_and_monsters:
   - id: player_swordsman

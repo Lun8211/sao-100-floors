@@ -60,7 +60,7 @@ sensory_details:
   tactile_surfaces:
     - material: "赫利奧斯站防滑鉚接鋼板"
       friction: 0.74
-      temperature_feel: "冰冷堅硬，僅在餘燼亭暖爐半徑 12 公尺內帶微溫（地表體感描述，不等同 map.yaml 的抗寒安全圈半徑：主城 300 m／外殼暖爐 10 m／Boss 甲板 8 m）；鞋底持續傳來整座浮游城外殼的低頻震動"
+      temperature_feel: "冰冷堅硬，僅在餘燼亭暖爐半徑 12 公尺內帶微溫（地表體感描述，不等同 map.yaml 的抗寒安全圈半徑：主城 300 m／外殼暖爐 10 m／Boss 甲板 10 m）；鞋底持續傳來整座浮游城外殼的低頻震動"
       footstep_feedback: "厚重沉悶的金屬回響，靴跟鐵釘敲擊鉚釘頭時發出清脆喀響"
     - material: "星穹觀測懸橋鏤空鋼格柵"
       friction: 0.62
@@ -78,6 +78,14 @@ sensory_details:
       friction: 0.72
       temperature_feel: "百葉邊緣結有一層刮手乾霜；F5 防風牆下仍傳來迷宮葉輪帶動的微弱共振"
       footstep_feedback: "百葉巷道內腳步回音短促悶實，踏上 F5 空心鋼板則帶沉重低鳴"
+    - material: "區間菱形壓紋鋪面道與斜置擋板陣列"
+      friction: 0.76
+      temperature_feel: "厚鋼板帶防凍凝脂接縫，擋板背風側 6 m 內體感風速大幅減弱"
+      footstep_feedback: "步履沉穩悶響，鞋釘踏過菱形沖孔帶出清脆金屬咬合聲"
+    - material: "區間霜斑凝露結冰帶與退役機具散落區"
+      friction: 0.22
+      temperature_feel: "冰舌處體感 -2.0°C 偏移且急停易滑 1.5–3 m；機具鐵砂地粗糙不均（μ ≈ 0.68）"
+      footstep_feedback: "冰面喀嚓裂響與尖細滑擦交錯；機具區靴底碾過鐵砂與薄鐵皮沙沙作響"
   soundscape_layers:
     ambient_bed: "低沉恆定的外殼鋼樑結構嗡鳴（約 52 Hz），疊加平流層切風掠過桁架的高頻長嘯"
     midground_events:
@@ -87,6 +95,7 @@ sensory_details:
       - "星鐵掠風隼趁強風俯衝時的尖銳翼切聲"
       - "F1 吊索場鋼鍊隨側風規律撞擊吊臂的清脆金屬叮噹"
       - "F3 散熱百葉林把切風絞碎後形成的低頻風管共振與口哨聲"
+      - "區間裸鋼接縫帶踩過蓋板的哐啷空音，以及斜置防風擋板陣列的穿孔低哨"
     spatial_acoustics: "空氣稀薄且強風劇烈，開闊懸橋上超過 6 公尺的呼喊會被切風撕碎；進入齒輪風道圓筒後金屬殘響極長（RT60 約 2.8 秒），可憑洩氣與齒輪聲預判機關節拍"
 
 sub_zones:

@@ -401,13 +401,21 @@
   },
   {
     "floor": 41,
-    "name": "自由創作區",
+    "name": "永夏海岸與白貓小鎮（Eversummer Coast）",
     "canon_anchor": false,
-    "diameter_km": 6,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "diameter_km": 6.0,
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@michaelthwan",
+    "folder": "floor-041",
+    "biome": "內海、石灰岩丘陵、果園與溫泉",
+    "recommended_level": "41-45",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 42,

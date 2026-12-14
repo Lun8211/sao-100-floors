@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>共用 LINK START 帳號登入過場示範 | SAO 100 Floors</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: grid; place-items: center; padding: 28px;
+      background: radial-gradient(circle at top, #132238, #080d16 70%);
+      color: #f1f5f9; font-family: 'Noto Serif TC', sans-serif;
+    }
+    .card {
+      max-width: 680px; width: 100%; padding: 32px;
+      background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.22em;
+      color: #38bdf8; margin-bottom: 10px;
+    }
+    h1 { font-size: 26px; margin-bottom: 12px; color: #f8fafc; }
+    p { font-size: 14px; line-height: 1.75; color: #cbd5e1; margin-bottom: 22px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+    button {
+      padding: 11px 18px; font-family: 'JetBrains Mono', monospace; font-size: 12px;
+      font-weight: 700; letter-spacing: 0.14em; cursor: pointer; border: 1px solid transparent;
+    }
+    .primary { background: #f8fafc; color: #0f172a; }
+    .secondary { background: rgba(14, 165, 233, 0.16); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
+    pre {
+      background: #060a11; border: 1px solid rgba(148, 163, 184, 0.2); padding: 16px;
+      overflow-x: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px;
+      line-height: 1.65; color: #bae6fd;
+    }
+    #log {
+      margin-top: 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px;
+      color: #34d399; min-height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="eyebrow">SAO 100 FLOORS // SHARED LOGIN MODULE (MIT)</div>
+    <h1>全服共用「LINK START」帳號登入過場</h1>
+    <p>
+      零外部依賴、不佔 WebGL 上下文，任何樓層 Demo（第 2～100 層）只需 3 行程式碼即可直接沿用與第 1 層一致的
+      「NerveGear 帳號登入玻璃窗 ＋ 五感校準 ＋ 彩虹光環潛行 ＋ 樓層名稱揭示」。
+    </p>
+    <div class="btns">
+      <button type="button" class="primary" id="btn-auto">▶ 試看：自動登入過場（4.5 秒）</button>
+      <button type="button" class="secondary" id="btn-interactive">⌨️ 試看：玩家自訂帳號登入模式</button>
+    </div>
+    <pre>import { launchLinkStartLogin } from '../../shared/link-start-login.js';
+
+launchLinkStartLogin({
+  floorNumber: 41,
+  floorTitle: '永夏海岸與白貓小鎮',
+  floorSubtitle: 'FLOOR 041 // EVERSUMMER COAST',
+  allowCustomId: true, // false = 自動登入；true = 讓玩家自訂帳號 ID
+  onComplete: ({ playerId }) => console.log('Link Start:', playerId)
+});</pre>
+    <div id="log"></div>
+  </div>
+
+  <script type="module">
+    import { launchLinkStartLogin } from './link-start-login.js';
+    const logEl = document.getElementById('log');
+
+    document.getElementById('btn-auto').addEventListener('click', async () => {
+      const res = await launchLinkStartLogin({
+        floorNumber: 1,
+        floorTitle: '起點之鎮與翡翠草原',
+        floorSubtitle: 'FLOOR 001 // TOWN OF BEGINNINGS'
+      });
+      logEl.textContent = `✓ 自動潛行完成！玩家 ID：${res.playerId}（skipped=${res.skipped}）`;
+    });
+
+    document.getElementById('btn-interactive').addEventListener('click', async () => {
+      const res = await launchLinkStartLogin({
+        floorNumber: 41,
+        floorTitle: '永夏海岸與白貓小鎮',
+        floorSubtitle: 'FLOOR 041 // EVERSUMMER COAST',
+        allowCustomId: true
+      });
+      logEl.textContent = `✓ 自訂帳號潛行完成！歡迎 ${res.playerId} 降臨第 041 層！`;
+    });
+  </script>
+</body>
+</html>

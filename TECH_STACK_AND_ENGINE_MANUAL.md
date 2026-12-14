@@ -143,14 +143,29 @@
 
 ---
 
-## 10. 🤖 給 AI 開發者的單層 3D 原型標準提示詞（Demo Blueprint）
+## 10. 🏆 本倉庫已實機驗證的「標竿級 Web 3D 推薦技術」（強烈建議所有樓層借鏡！）
 
-任何開發者想為某個 `v1.0` 樓層（例如第 1、3、8 層）建立獨立可玩 3D 原型（放於未來 `demos/floor-XXX/`），可直接把以下手冊規則餵給 AI：
+除了面向未來的 WebGPU 藍圖，本倉庫的 **第 41 層《永夏海岸與白貓小鎮》（`@michaelthwan`）、第 1 層《起點之鎮》、與第 80 層《雲層穿破點》（`@jeffery0103`）** 已經在真實瀏覽器裡跑出 60 FPS 的標竿實戰解法。所有開發第 2～100 層 3D Demo 的作者，強烈推薦直接採用以下 6 項經實測最精緻、最穩定的技術：
+
+| 標竿技術 | 實機參考原始碼 | 為什麼強烈推薦（視覺＆效能優勢） |
+| :--- | :--- | :--- |
+| **1. 單通道 4× MSAA 深度接觸陰影（Contact AO）＋四分之一解析度線性 Bloom ＋電影調色** | [`docs/demos/floor-041/lighting.js`](./docs/demos/floor-041/lighting.js)（121 行）<br>[`docs/demos/floor-001/aincrad-lighting.js`](./docs/demos/floor-001/aincrad-lighting.js) | **徹底告別 Three.js 原生 `GTAOPass` 在部分 Windows GPU 白屏的陷阱！** 單一 4× MSAA `WebGLRenderTarget` 配 `DepthTexture`，以 14-tap 黃金角採樣產生冷色偏建築縫隙接觸陰影＋10-tap 柔光 Bloom＋動漫電影 S 曲線調色，讓建築木樑、石磚、欄杆與角色靴底立刻立體貼地！ |
+| **2. 純程式幾何烘焙＋頂點明暗梯度（`shade`）＋世界座標鏽蝕／暖窗自發光著色器** | [`docs/demos/floor-041/harbour.js`](./docs/demos/floor-041/harbour.js) | 不必依賴肥大的外部 `.glb` 建築模型！透過 `strip()` / `panel()` 烘焙單一 `BufferGeometry`，在頂點寫入環境光梯度，再以 `onBeforeCompile` 注入世界座標雜訊鏽蝕、鹽漬與日暮暖黃窗燈自發光（`outgoingLight += warmEmissive`），畫質細膩如手繪電影！ |
+| **3. 微景觀幾何批次實例化（`batches` → `InstancedMesh`）** | [`docs/demos/floor-041/world.js`](./docs/demos/floor-041/world.js)<br>[`docs/demos/floor-001/town-assets.js`](./docs/demos/floor-001/town-assets.js) | 把成千上萬個燈籠、條紋布棚、窗台花槽、彩旗串燈、鉚釘與欄杆自動打包成極少數 Draw Call 的 `InstancedMesh`（附每實例色票微調），60 FPS 下撐起極高密度的「有人居住生活感」。 |
+| **4. 全站零依賴「LINK START」帳號登入過場模組** | [`docs/shared/link-start-login.js`](./docs/shared/link-start-login.js)<br>（[線上示範](https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html)） | 零外部依賴、不搶 WebGL 上下文，**3 行程式碼**就能幫任何樓層加上五感校準＋半透明 NerveGear 帳號登入玻璃窗（支援跨層記憶玩家 ID）＋彩虹光環潛行＋專屬樓層名稱揭示！ |
+| **5. 11 骨骼真實人體步態載入器＋零重複複用共用 CC0 PBR / HDRI** | [`docs/demos/floor-001/glb-rig-loader.js`](./docs/demos/floor-001/glb-rig-loader.js)<br>[`assets/README.md`](./assets/README.md) | 內建 `MeshoptDecoder` 與 11 骨（含真實左右膝蓋彎曲與腳步鎖地步態）自動綁骨；所有樓層請直接以相對路徑 `../floor-001/textures/pbr/` 複用 18 張 Poly Haven CC0 PBR 貼圖與 1K 晴空 HDRI（見第 80 層零重複複製典範）。 |
+| **6. 人眼高度英雄構圖進場＋日暮切換＋WebGL2 體積雲海＆WebAudio 聲景** | [`docs/demos/floor-041/`](./docs/demos/floor-041/)<br>[`docs/demos/floor-080/index.html`](./docs/demos/floor-080/index.html) | **第一眼決定一切**：強烈建議預設進場落在人眼高度的街道／觀景台英雄構圖（前景框架＋中景地標＋微動態如列車／貓咪／旗幟／風扇），並提供一鍵日暮切換、手機觸控與免音檔 WebAudio 空間聲景（強風／水聲／鐘聲）。 |
+
+---
+
+## 11. 🤖 給 AI 開發者的單層 3D 原型標準提示詞（Demo Blueprint）
+
+任何開發者想為某個樓層建立獨立可玩 3D 原型（放於 `docs/demos/floor-XXX/`），可直接把以下手冊規則餵給 AI：
 
 ```text
-請嚴格依據 TECH_STACK_AND_ENGINE_MANUAL.md 與 floors/floor-XXX/ 的四個規格檔（README.md, boss.md, environment.yaml, audio.md）建立一個瀏覽器可玩 3D 試玩原型：
-1. 技術棧：TypeScript + Vite + Three.js (WebGPURenderer + TSL，自動降級 WebGL2) + Rapier3D (WASM 物理)。
-2. 流程：玩家出生於主城安全區選取初始冷兵器（無弓箭無魔法）→ 進入戰鬥區挑戰本層 Boss → 擊破後播放多邊形碎裂演出並開啟通往下一層的轉移門。
-3. 必須實裝：劍技光軌、收招硬直、彈反火花與 55ms Hitstop、Boss 紅光前搖、以及由 environment.yaml 數值直接驅動的風力／霧氣／光照與空間音效。
-4. 效能紅線：單層所有 .glb 資產經 meshopt 壓縮，Draw Calls < 120，穩定 60fps，換層時完整 dispose 顯存。
+請嚴格依據 TECH_STACK_AND_ENGINE_MANUAL.md（特別是第 10 節標竿實戰技術）與 floors/floor-XXX/ 的規格檔（README.md, boss.md, environment.yaml, audio.md）建立一個瀏覽器可玩 3D 樓層實機世界（docs/demos/floor-XXX/）：
+1. 畫質與光影：優先借鏡 docs/demos/floor-041/lighting.js 或 docs/demos/floor-001/aincrad-lighting.js 的單通道 4× MSAA 深度接觸陰影（Contact AO）＋四分之一解析度線性 Bloom＋電影調色（避免原生 GTAOPass 白屏），並支援白晝／黃昏切換與銳利 2048px PCFSoft 投影。
+2. 建築與質感：參考 docs/demos/floor-041/harbour.js 與 world.js，善用頂點色烘焙＋世界空間風化／暖窗自發光著色器與 InstancedMesh 微景觀批次（條紋布棚、燈籠、花槽、旗幟、動態環境物件）；需要 PBR 貼圖或角色 .glb 時直接以相對路徑複用 ../floor-001/textures/pbr/ 與 ../floor-001/models/（零重複上傳二進位檔）。
+3. 進場儀式與體驗：接入 ../../shared/link-start-login.js 提供統一的 LINK START 帳號登入過場；進場預設落在「人眼高度英雄構圖」＋支援 WASD／觸控／微動態環境與 WebAudio 空間聲景。
+4. 效能與合規：無魔法、1 unit = 1 meter、Draw Calls < 120、穩定 60fps、所有程式碼 MIT 授權且無任何官方拆包侵權素材。
 ```

@@ -14,12 +14,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TownAudioEngine } from './town-audio.js?v=2';
 import { loadSmartGlb } from './glb-rig-loader.js?v=15';
+import { createAincradCinemaPipeline } from './aincrad-lighting.js?v=1';
 import {
   createTownPBRMaterials,
   buildBlackIronPalace,
@@ -30,8 +27,9 @@ import {
   buildLabyrinthCitadel,
   buildStonePlanterAndBench,
   buildMossyBoulder,
+  buildPlazaBuntingGarlands,
   makePetalFlowerTexture
-} from './town-assets.js?v=12';
+} from './town-assets.js?v=13';
 
 const WEAPONS = {
   sword: { id: 'sword', name: '新手單手直劍', bladeLen: 1.18, bladeCol: 0xdbe4ef, width: 0.068 },
@@ -393,23 +391,14 @@ export class Floor001TownWorld {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
 
-    // Lean, GPU-safe Post-Processing Pipeline (RenderPass -> Selective HDR Bloom -> OutputPass).
-    // Removed GTAOPass because its WebGL2 HalfFloat+DepthTexture FBO caused white-screen lockups on some Windows GPUs.
-    this.composer = null;
+    // Aincrad Cinema Post-Processing Pipeline:
+    // 1x 4x MSAA WebGL2 RenderTarget + DepthTexture (14-tap golden-angle Contact AO + quarter-res soft linear Bloom
+    // + SAO anime filmic color grade), with zero HalfFloat MRT traps and instant fallback to direct rendering.
+    this.cinemaPipeline = null;
     try {
-      const gl = this.renderer.getContext();
-      const canFloatFbo = this.renderer.capabilities.isWebGL2 &&
-        (gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float'));
-      if (canFloatFbo) {
-        const composer = new EffectComposer(this.renderer);
-        composer.addPass(new RenderPass(this.scene, this.camera));
-        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.26, 0.55, 0.88);
-        composer.addPass(this.bloomPass);
-        composer.addPass(new OutputPass());
-        this.composer = composer;
-      }
+      this.cinemaPipeline = createAincradCinemaPipeline(this.renderer, this.camera);
     } catch {
-      this.composer = null;
+      this.cinemaPipeline = null;
     }
 
     this.hemiLight = new THREE.HemisphereLight(0x8bc6f8, 0x2f4624, 0.96);
@@ -419,13 +408,14 @@ export class Floor001TownWorld {
     this.sunLight.position.set(45, 42, -78);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
-    this.sunLight.shadow.bias = -0.00045;
+    this.sunLight.shadow.normalBias = 0.032;
+    this.sunLight.shadow.bias = -0.00025;
     this.sunLight.shadow.camera.near = 5;
-    this.sunLight.shadow.camera.far = 240;
-    this.sunLight.shadow.camera.left = -72;
-    this.sunLight.shadow.camera.right = 72;
-    this.sunLight.shadow.camera.top = 72;
-    this.sunLight.shadow.camera.bottom = -72;
+    this.sunLight.shadow.camera.far = 220;
+    this.sunLight.shadow.camera.left = -58;
+    this.sunLight.shadow.camera.right = 58;
+    this.sunLight.shadow.camera.top = 58;
+    this.sunLight.shadow.camera.bottom = -58;
     this.scene.add(this.sunLight);
 
     window.addEventListener('resize', () => {
@@ -434,7 +424,6 @@ export class Floor001TownWorld {
       this.renderer.setSize(nw, nh, false);
       this.camera.aspect = nw / nh;
       this.camera.updateProjectionMatrix();
-      if (this.composer) this.composer.setSize(nw, nh);
     });
   }
 
@@ -778,6 +767,9 @@ export class Floor001TownWorld {
     this.palaceCtrl = buildBlackIronPalace(this.mats);
     this.palaceCtrl.group.position.set(0, 0, -51);
     this.scene.add(this.palaceCtrl.group);
+
+    // SAO Launch-Day Festival Pennant Bunting & Warm Overhead Lantern Garlands along East/West Tudor Streets!
+    this.scene.add(buildPlazaBuntingGarlands(this.mats));
 
     // Live-engrave real GitHub Floor Keepers from ../../builders.json onto the 3D Monument of Life!
     this._liveBuilders = [];
@@ -1798,6 +1790,17 @@ export class Floor001TownWorld {
     this.sunLight.intensity = p.dirIntensity;
     this.sunLight.position.copy(p.sunDir).multiplyScalar(110);
 
+    // Sync Aincrad Cinema Contact AO + Bloom mood & reactive warm medieval town windows/lanterns!
+    if (this.cinemaPipeline) this.cinemaPipeline.setMood(key);
+    if (this.mats && this.mats.windowGlassMat) {
+      this.mats.windowGlassMat.emissiveIntensity =
+        key === 'dusk' ? 1.38 : (key === 'warning' ? 0.96 : (key === 'dawn' ? 0.62 : 0.22));
+    }
+    if (this.mats && this.mats.warmLanternMat) {
+      this.mats.warmLanternMat.emissiveIntensity =
+        key === 'dusk' ? 2.45 : (key === 'warning' ? 1.95 : (key === 'dawn' ? 1.55 : 0.95));
+    }
+
     if (this.kayabaGroup) {
       this.kayabaGroup.visible = (key === 'warning');
     }
@@ -2115,11 +2118,11 @@ export class Floor001TownWorld {
       this._updateExplore(dt);
     }
 
-    if (this.composer) {
+    if (this.cinemaPipeline) {
       try {
-        this.composer.render();
+        this.cinemaPipeline.render(this.scene);
       } catch {
-        this.composer = null;
+        this.cinemaPipeline = null;
         this.renderer.render(this.scene, this.camera);
       }
     } else {

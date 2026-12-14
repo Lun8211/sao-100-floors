@@ -2,7 +2,7 @@
 # 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
 # 所有高度皆明確使用 floor_z（可行走地面高度）與 top_z（結構頂部高度）
 floor: 80
-map_version: "0.4"
+map_version: "0.5"
 name_zh: "第 80 層：雲層穿破點"
 name_en: "Floor 80: Cloudbreak Point"
 strata_act: 8
@@ -193,16 +193,16 @@ zones:
       center: { x: 0.0, y: 680.0 }
       floor_z: 68.0
       top_z: 70.0
-      diameter_m: 48.0
-      hatch_diameter_m: 12.0        # Phase 1 → 2 中央檢修圓蓋
+      diameter_m: 96.0
+      hatch_diameter_m: 24.0        # Phase 1 → 2 中央檢修圓蓋
     boss_arena_phase2_3:
       name: "齒輪風道圓筒中樞"
       center: { x: 0.0, y: 680.0 }
       floor_z: 36.0
-      top_z: 58.0                   # 圓筒淨高 22 m；與 z=68 m 之間為 10 m 檢修斜坡滑道落差
-      diameter_m: 42.0
+      top_z: 62.0                   # 圓筒淨高 26 m；與 z=68 m 之間為 6 m 檢修斜坡滑道頸部落差，Phase 3 天窗 Ø56 m
+      diameter_m: 84.0
     floor_81_stairwell:
-      center: { x: 0.0, y: 716.0 }  # 位於破雲外甲板北緣，通往第 81 層
+      center: { x: 0.0, y: 740.0 }  # 位於破雲外甲板北緣缺口外，以 4 m 連接鋼橋銜接，通往第 81 層
       floor_z: 68.0
       top_z: 260.0
       radius_m: 8.0
@@ -210,7 +210,7 @@ zones:
       - { level: "L1", name: "進風整備廳", floor_z: 0.0, corridor_width_m: 10.0, note: "南入口寬 14 m、環形外廊與 4 根內承重柱" }
       - { level: "L2", name: "雙葉輪配重迴廊", floor_z: 12.0, corridor_width_m: 8.0, note: "十字鋼格柵橋跨越中央 18 m 黃銅葉輪井，兩側各設 28×20 m 整備室" }
       - { level: "L3", name: "四向風閘機關層", floor_z: 24.0, corridor_width_m: 8.0, note: "東南西北四座黃銅配重風閘室與四角手動配重拉桿" }
-      - { level: "L4", name: "齒輪風道圓筒中樞", floor_z: 36.0, corridor_width_m: 8.0, note: "Boss Phase 2–3 戰場（Ø42 m，淨高 22 m 至 top_z=58 m）" }
+      - { level: "L4", name: "齒輪風道圓筒中樞", floor_z: 36.0, corridor_width_m: 8.0, note: "Boss Phase 2–3 戰場（Ø84 m，淨高 26 m 至 top_z=62 m）" }
 
   - id: "se-rigging-yard"
     recommended_level: "97-99"
@@ -334,6 +334,242 @@ routes:
     waypoints:
       - [0.0, -1040.0, 0.0]
       - [0.0, -1220.0, 0.0]
+  # v0.5（S-5）：區間聯絡路網
+  - id: "route-pillar-bypass-east"
+    from: "central-load-pillars"
+    to: "north-central-spine-plaza"
+    type: "caravan_diamond_road"
+    width_m: 6.0
+    waypoints:
+      - [0.0, -85.0, 0.0]
+      - [95.0, 0.0, 0.0]
+      - [0.0, 85.0, 0.0]
+  - id: "route-pillar-bypass-west"
+    from: "central-load-pillars"
+    to: "north-central-spine-plaza"
+    type: "caravan_diamond_road"
+    width_m: 6.0
+    waypoints:
+      - [0.0, -85.0, 0.0]
+      - [-95.0, 0.0, 0.0]
+      - [0.0, 85.0, 0.0]
+  - id: "route-east-town-to-f1"
+    from: "helios-outpost"
+    to: "se-rigging-yard"
+    type: "caravan_diamond_road"
+    width_m: 7.0
+    waypoints:
+      - [210.0, -525.0, 0.0]
+      - [330.0, -480.0, 0.0]
+  - id: "route-east-f1-to-f6"
+    from: "se-rigging-yard"
+    to: "mid-east-caravan-deck"
+    type: "caravan_diamond_road"
+    width_m: 7.0
+    waypoints:
+      - [540.0, -320.0, 0.0]
+      - [555.0, -150.0, 0.0]
+  - id: "route-east-f6-to-walkway"
+    from: "mid-east-caravan-deck"
+    to: "outer-truss-walkway"
+    type: "stepped_steel_ramp"
+    width_m: 6.0
+    waypoints:
+      - [760.0, 0.0, 0.0]
+      - [910.0, 40.0, 3.0]
+      - [1031.1, 89.9, 6.0]
+  - id: "route-east-f6-to-f2"
+    from: "mid-east-caravan-deck"
+    to: "ne-starsteel-quarry"
+    type: "caravan_diamond_road"
+    width_m: 7.0
+    waypoints:
+      - [560.0, 150.0, 0.0]
+      - [550.0, 270.0, 0.0]
+  - id: "route-east-f2-to-gearwork"
+    from: "ne-starsteel-quarry"
+    to: "gearwork-wind-tunnel-core"
+    type: "quarry_spur_track"
+    width_m: 5.0
+    waypoints:
+      - [360.0, 480.0, 0.0]
+      - [230.0, 560.0, 0.0]
+      - [160.0, 620.0, 0.0]
+  - id: "route-west-town-to-cistern"
+    from: "helios-outpost"
+    to: "froststeel-cistern"
+    type: "caravan_diamond_road"
+    width_m: 5.0
+    waypoints:
+      - [-210.0, -525.0, 0.0]
+      - [-300.0, -310.0, 0.0]
+      - [-340.0, -150.0, 0.6]
+  - id: "route-west-cistern-to-f3"
+    from: "froststeel-cistern"
+    to: "nw-louver-forest"
+    type: "leeward_survey_track"
+    width_m: 5.0
+    waypoints:
+      - [-550.0, 150.0, 0.6]
+      - [-555.0, 230.0, 0.0]
+      - [-560.0, 310.0, 0.0]
+  - id: "route-west-f3-to-f5"
+    from: "nw-louver-forest"
+    to: "north-central-spine-plaza"
+    type: "leeward_survey_track"
+    width_m: 5.0
+    waypoints:
+      - [-370.0, 440.0, 0.0]
+      - [-130.0, 310.0, 0.0]
+  - id: "route-west-f3-to-gearwork"
+    from: "nw-louver-forest"
+    to: "gearwork-wind-tunnel-core"
+    type: "leeward_survey_track"
+    width_m: 5.0
+    waypoints:
+      - [-370.0, 530.0, 0.0]
+      - [-155.0, 620.0, 0.0]
+  - id: "route-sw-town-to-f4"
+    from: "helios-outpost"
+    to: "sw-retired-truss"
+    type: "retired_service_track"
+    width_m: 5.0
+    waypoints:
+      - [-240.0, -560.0, 0.0]
+      - [-370.0, -490.0, 0.0]
+  - id: "route-sw-f4-to-f079"
+    from: "sw-retired-truss"
+    to: "f079-service-shaft"
+    type: "retired_service_track"
+    width_m: 4.0
+    waypoints:
+      - [-630.0, -600.0, 0.0]
+      - [-642.0, -634.0, 0.0]
+  - id: "route-sw-f4-to-cistern"
+    from: "sw-retired-truss"
+    to: "froststeel-cistern"
+    type: "retired_service_track"
+    width_m: 4.0
+    waypoints:
+      - [-540.0, -320.0, 0.0]
+      - [-545.0, -150.0, 0.6]
+
+ground_surfaces:
+  - id: "caravan-diamond-road"
+    name_zh: "商隊壓紋鋪面道"
+    regions: ["南中軸 R 85–440 m", "東／東南物流廊道（方位角 80°–145°，R 240–980 m）", "蓄水堰與 F4 聯絡道"]
+    friction_mu: 0.76
+    wind_speed_factor: 0.80
+    temp_offset_c: 0.0
+    hypothermia_rate_per_s: 1.0
+    appearance: "菱形沖孔厚鋼板配雙側黃銅反光漆導輪護緣與防凍凝脂接縫"
+    footstep_audio: "沉穩悶響，踏過沖孔帶清脆金屬咬合聲"
+  - id: "bare-girder-seam"
+    name_zh: "裸鋼主桁接縫帶"
+    regions: ["北中軸兩翼（方位角 330°–30° 外側，R 150–680 m）", "東東北／南南西腹地（R 200–920 m）", "南北外環（R 900–1050 m）"]
+    friction_mu: 0.65
+    wind_speed_factor: 1.00
+    temp_offset_c: 0.0
+    hypothermia_rate_per_s: 1.0
+    appearance: "12×12 m 冷灰藍星鐵頂板、雙排鉚釘、黑伸縮槽與 WNW 向風砂磨痕"
+    footstep_audio: "步步疊合 52 Hz 結構低鳴，踩過蓋板帶哐啷空音"
+  - id: "frost-patch-ice"
+    name_zh: "霜斑凝露結冰帶"
+    regions: ["正西與西北象限（方位角 255°–325°，R 260–900 m，蓄水堰外圍至 F3 南側／F4 北緣）"]
+    friction_mu: 0.22
+    wind_speed_factor: 0.75
+    temp_offset_c: -2.0
+    hypothermia_rate_per_s: 1.0
+    appearance: "暗灰鋼板覆乳白乾霜與半透明薄冰舌，鉚釘結放射冰針"
+    footstep_audio: "踩碎薄冰喀嚓裂響，伴隨鞋底尖細滑擦聲"
+  - id: "baffle-windbreak-array"
+    name_zh: "斜置防風擋板陣列"
+    regions: ["西北外環迎風面（方位角 285°–335°，R 760–990 m）", "北中軸西翼（方位角 335°–355°，R 130–490 m）"]
+    friction_mu: 0.72
+    wind_speed_factor: 0.45
+    temp_offset_c: 0.0
+    hypothermia_rate_per_s: 1.0
+    appearance: "每 18 m 成排斜插 3.5 m 弧形穿孔鋼擋板，迎風結厚霜、背風漆白風向箭頭"
+    footstep_audio: "切風穿孔低哨，背風腳步聲短促悶實"
+  - id: "retired-machinery-field"
+    name_zh: "退役施工機具散落區"
+    regions: ["西南象限（方位角 205°–250°，R 340–950 m）", "東南內環（方位角 115°–145°，R 310–490 m）"]
+    friction_mu: 0.68
+    wind_speed_factor: 0.70
+    temp_offset_c: -0.5
+    hypothermia_rate_per_s: 1.0
+    appearance: "半拆鋼樑垛、斷裂配重滑輪、鏽鉚釘桶與油漬鐵屑（高差 0.2–0.5 m）"
+    footstep_audio: "靴碾鐵砂與薄鐵皮沙沙作響"
+
+landmarks:
+  - id: "L-01"
+    name_zh: "斷臂三號配重吊車"
+    pos: { x: 270.0, y: -340.0, floor_z: 0.0 }
+    size_m: { x: 14.0, y: 10.0, z: 15.0 }
+    story: "商隊初登本層試吊炭油時被切風折斷鎖死的舊吊車。"
+    player_use: "底座躲西北西風；沿 8 m 斜斷臂攀頂可遠眺 F1 與主城。"
+  - id: "L-02"
+    name_zh: "半途避風鐵龕"
+    pos: { x: -32.0, y: -260.0, floor_z: 0.0 }
+    size_m: { x: 8.0, y: 6.0, z: 4.2 }
+    story: "重盾班以三塊退役弧形爐板焊在中軸西側的無火避風亭。"
+    player_use: "背風槽擋強風與隼群俯衝，供中軸奔襲途中喝湯整補。"
+  - id: "L-03"
+    name_zh: "雙軌凍死轉轍器"
+    pos: { x: 500.0, y: -235.0, floor_z: 0.0 }
+    size_m: { x: 12.0, y: 9.0, z: 3.8 }
+    story: "連接 F1 與 F6 的舊分軌齒輪箱，已被凝脂與寒霜凍死。"
+    player_use: "東翼南北路標；鑄鐵箱可作抵擋重錘機偶扇形重擊的掩體。"
+  - id: "L-04"
+    name_zh: "歪斜測風百葉哨亭"
+    pos: { x: -245.0, y: -250.0, floor_z: 0.0 }
+    size_m: { x: 7.0, y: 7.0, z: 9.5 }
+    story: "修在主城測風塔落成前搭的觀測鐵屋，風杯凍死在西北西向。"
+    player_use: "西捷徑辨向點；屋內容 4 人躲風，爬外梯 6 m 可偵察蓄水堰。"
+  - id: "L-05"
+    name_zh: "凝霜溢流斷槽"
+    pos: { x: -530.0, y: 230.0, floor_z: 0.0 }
+    size_m: { x: 18.0, y: 8.0, z: 3.2 }
+    story: "蓄水堰北延未完工的排霜鋼渠，槽壁垂滿半公尺冰凌。"
+    player_use: "U 型槽底形成低於地表的背風溝，蹲伏潛行進 F3 避隼群。"
+  - id: "L-06"
+    name_zh: "鉚釘工頭配重鐵櫃"
+    pos: { x: -450.0, y: -680.0, floor_z: 0.0 }
+    size_m: { x: 10.0, y: 8.0, z: 3.6 }
+    story: "封存 F079 井前遺留的焊死工具艙，留有卡蓮圈的舊鉚釘記號。"
+    player_use: "往 F079 井路標；攀上箱頂可避開地面攀桁獸的低溫樹脂。"
+  - id: "L-07"
+    name_zh: "孤立主桁檢修拱門"
+    pos: { x: 235.0, y: 130.0, floor_z: 0.0 }
+    size_m: { x: 16.0, y: 9.0, z: 12.0 }
+    story: "原定架設東腹天車卻停工的雙柱鋼拱，空門框迎風低鳴。"
+    player_use: "東腹遠距地標；柱腳擋風，橫樑舊鐵鍊在陣風前 1 秒擺動示警。"
+  - id: "L-08"
+    name_zh: "切風折流鋼楔"
+    pos: { x: -855.0, y: 190.0, floor_z: 0.0 }
+    size_m: { x: 15.0, y: 11.0, z: 5.5 }
+    story: "西外環迎風尖端的三稜導流鋼墩，尖角被冰晶磨得如鏡。"
+    player_use: "西外環強風掩體，楔後三角區無風，踩肋條登頂看西緣雲海。"
+  - id: "L-09"
+    name_zh: "星鐵碎礦轉運台"
+    pos: { x: 585.0, y: 210.0, floor_z: 0.0 }
+    size_m: { x: 13.0, y: 8.0, z: 4.0 }
+    story: "F6 與 F2 間的半封閉卸料台，堆著因內裂被卡蓮退貨的碎鐵。"
+    player_use: "進 F2 前有頂背風掩體，矮牆可卡住大型機偶衝鋒並供換裝。"
+  - id: "L-10"
+    name_zh: "破穹觀星斷欄"
+    pos: { x: 260.0, y: 990.0, floor_z: 0.0 }
+    size_m: { x: 14.0, y: 6.0, z: 2.4 }
+    story: "落在第 81 層半徑一公里投影外的北緣防風欄，釘有修的星位標。"
+    player_use: "頭頂無上層鋼骨遮擋的觀星辨向點，雙層矮欄附錨環可扣繩。"
+
+ground_details:
+  rivet_bands: { grid_m: 12.0, concentric_rings_m: [320.0, 640.0, 960.0], strip_width_m: 0.28, strip_height_m: 0.015, stud_diam_m: 0.06, stud_height_m: 0.025, row_offset_m: 0.16, stud_spacing_m: 0.40 }
+  expansion_joints: { grid_m: 48.0, concentric_rings_m: [95.0, 305.0], width_m: 0.36, depth_m: 0.04, infill: "鋸齒黃銅梳板" }
+  pressure_vent_grates: { spacing_m: 96.0, size_m: [3.2, 1.6], frame_height_m: 0.03, bar_pitch_m: 0.08, pit_depth_m: 0.60 }
+  hull_manholes: { road_spacing_m: 60.0, machinery_spacing_m: 30.0, offset_from_road_m: 1.5, diameter_m: 1.10, height_m: 0.04, bolts: 8 }
+  pneumatic_cable_trenches: { width_m: 0.85, depth_m: 0.25, cover_plate_m: 2.0, pipe_count: 3, pipe_diam_m: 0.12 }
+  anchor_rings_and_guide_posts: { spacing_m: 24.0, base_size_m: [0.45, 0.45, 0.05], ring_inner_diam_m: 0.18, guide_post_height_m: 0.65, guide_post_diam_m: 0.24 }
 
 warm_zones:
   - zone_id: "helios-outpost"

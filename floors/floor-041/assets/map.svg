@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="620" viewBox="0 0 1160 620" font-family="Inter,'Microsoft JhengHei',sans-serif" fill="#3D3B36" role="img" aria-labelledby="title desc">
+<title id="title">永夏海岸步行圖</title><desc id="desc">從廣場往西到咖啡屋，向東穿過市集，沿橋到三環燈塔。北側為果園和溫泉，南側有渡船。</desc>
+<rect width="1160" height="620" fill="#E8E6DC"/><rect x="20" y="20" width="1120" height="580" rx="24" fill="#FAF9F5"/>
+<path fill="#E3EFF5" d="M535 560Q470 487 537 414T744 338Q828 301 863 198T1140 105V560Z"/>
+<path fill="#EFEEE6" d="M809 323Q837 227 947 226T1070 329Q1048 397 909 374Z"/>
+<text x="60" y="67" font-size="25" font-weight="bold">041　永夏海岸與白貓小鎮</text><text x="1090" y="65" text-anchor="end" font-size="16">N ↑　北　 /　步行示意圖・非等比例</text>
+<g stroke="#6E6B64" stroke-width="2" fill="none">
+<path d="M200 296V135H630V296M200 296V475H415"/>
+<path d="M415 475Q630 475 630 296" stroke-dasharray="7 6"/>
+</g>
+<path d="M415 296H200V230H630V296H940" stroke="#D97757" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<path d="M320 290l-8 6 8 6M440 224l8 6-8 6M792 290l8 6-8 6" stroke="#D97757" fill="none" stroke-width="2.5"/>
+<g font-size="15"><text x="373" y="216">花磚拱廊</text><text x="767" y="280">石橋</text><text x="596" y="449">渡船</text><text x="790" y="485" font-size="19" fill="#567B93">永 夏 內 海　 /　Inland Sea</text></g>
+<g transform="translate(326 261)"><rect width="178" height="70" rx="10" fill="#EEF4FB" stroke="#6A9AD6" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">01</text><text x="45" y="30" font-weight="bold" font-size="18">白貓廣場</text><text x="45" y="53" font-size="14">Gate Square</text></g>
+<g transform="translate(111 261)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">02</text><text x="45" y="30" font-weight="bold" font-size="18">三拱咖啡屋</text><text x="45" y="53" font-size="14">Arcade Café</text></g>
+<g transform="translate(541 261)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">03</text><text x="45" y="30" font-weight="bold" font-size="18">玻璃市集</text><text x="45" y="53" font-size="14">Glass Market</text></g>
+<g transform="translate(111 100)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">04</text><text x="45" y="30" font-weight="bold" font-size="18">檸香梯田</text><text x="45" y="53" font-size="14">Lemon Terraces</text></g>
+<g transform="translate(541 100)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">05</text><text x="45" y="30" font-weight="bold" font-size="18">霧泉里</text><text x="45" y="53" font-size="14">Mist Springs</text></g>
+<g transform="translate(326 440)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">06</text><text x="45" y="30" font-weight="bold" font-size="18">晾網埠</text><text x="45" y="53" font-size="14">Net Wharf</text></g>
+<g transform="translate(111 440)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">07</text><text x="45" y="30" font-weight="bold" font-size="18">晚霞巷</text><text x="45" y="53" font-size="14">Sunset Lane</text></g>
+<g transform="translate(851 261)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">08</text><text x="45" y="30" font-weight="bold" font-size="18">三環燈塔</text><text x="45" y="53" font-size="14">Three Rings</text></g>
+<text x="62" y="580" font-size="15">橘線　初訪路線 01 → 02 → 03 → 08　　　灰線　散步路線　　　虛線　渡船</text></svg>

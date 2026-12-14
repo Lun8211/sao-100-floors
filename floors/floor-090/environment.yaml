@@ -1,0 +1,192 @@
+# 第 90 層全感官環境規格（Floor 90 Sensory Environment Spec）
+# 對應第 IX 幕：蒼穹古紀與極限試煉（鋼鐵可見度 90%、直徑 1.55 km）
+floor: 90
+zone_id: "floor-090-celestial-corridor"
+zone_name: "蒼穹迴廊（守燈廊前哨、鏡面日晷台地、配重鋼索深谷與三重鐘擺天文塔）"
+strata_act: 9
+steel_visibility_percent: 90
+human_curator: "@tommykm"
+ai_assisted: true
+ai_role: "依十幕垂直生態總綱、F080 高空氣壓基準與無魔法物理邏輯校準五感參數與雙重環境週期，經層主 @tommykm 審定"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 68.2   # 高於 F080（72.4 kPa）十層之模擬高空低氣壓（相當現實約 3.2 km 海拔；水沸點降至 89.2°C，呼吸微促而不致直接缺氧）
+  air_density_kg_m3: 0.89
+  water_boiling_point_c: 89.2
+  pendulum_beat_period_s: 12.0     # 三座百公尺級主慣性阻尼鐘擺之機械節拍（全層聲學、橋面微振與迷宮機關統一時基）
+
+climate:
+  base_temp_c:
+    day: -6.0
+    night: -16.5
+  humidity_percent: 22
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [10.0, 24.0]
+    gust_character: "守燈廊聚熱穹頂內風速僅 2.5–4.5 m/s；外環星海懸廊與配重鋼索深谷常風 14–19 m/s、配合鐘擺下擺抽氣瞬間陣風可達 24 m/s。陣風掠過前 1.2 秒，名牌風鈴會齊聲轉為高頻金屬清顫，懸索護欄同步發出低沉拉弦聲"
+  weather_cycle:
+    - state: "stratosphere_starlight"
+      probability: 0.48
+    - state: "glare_high_sun"
+      probability: 0.24
+    - state: "aurora_ion_haze"
+      probability: 0.18
+    - state: "cryo_pressure_squall"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 220
+  sunlight_kelvin_noon: 7400
+  sunset_kelvin: 3200
+  night_ambient_source: "外環 25 m 無遮蔽平流層深藍星海與淡青極光、主城定日蓄熱燈柱的暖琥珀光，以及燈火觀景欄導光稜鏡折射上來的下方 89 層萬家微光"
+  steel_castle_visibility: "90% 外露——頭頂直接橫跨第 91 層底盤的鍛金鉚接承重環樑與三條貫穿天地的百公尺鐘擺軸道；向外跨出 750 m 圓界即完全脫離上層遮蔽，直面無盡深藍星海"
+  celestial_light_cycle:
+    - phase: "morning"
+      name_zh: "晨曦折射期"
+      duration_min: 240
+      temp_c_range: [-15.0, -7.5]
+      kelvin_range: [4200, 6200]
+      note: "斜角晨光穿過西側定日鏡陣列在白石迴廊投下修長鍛金光帶，外環薄霜開始昇華成細碎冰霧"
+    - phase: "noon"
+      name_zh: "定日強光期"
+      duration_min: 420
+      temp_c_range: [-7.5, -6.0]
+      kelvin_range: [6200, 7400]
+      note: "平流層清冽純白強光直射，鏡面日晷台地出現物理反光致盲帶（Glare Hazard），鋼構陰影邊緣銳利如刀刻"
+    - phase: "evening"
+      name_zh: "萬燈倒映暮色"
+      duration_min: 240
+      temp_c_range: [-6.0, -13.0]
+      kelvin_range: [7400, 3200]
+      note: "高空天幕轉為深鈷藍與赤銅交界，守燈廊觀景欄的導光稜鏡開始清晰映出下方 89 層逐一點亮的萬家燈火"
+    - phase: "night"
+      name_zh: "平流層星海極光"
+      duration_min: 540
+      temp_c_range: [-13.0, -16.5]
+      kelvin_range: [3200, 2400]
+      note: "外環 750–775 m 直視無雲星海與稀薄青白極光；守燈廊高壓暖爐與十夜亭窗光成為全層最醒目的溫暖座標"
+
+pendulum_harmonic_cycle:
+  description: "艾恩葛朗特上尖端慣性阻尼系統每 180 分鐘自動執行一輪配重與氣壓校準循環（與微觀 12 秒鐘擺節拍疊加運作）"
+  phases:
+    - phase: "harmonic_steady"
+      name_zh: "恆頻穩擺期"
+      duration_min: 90
+      note: "三座巨型鐘擺精準維持 12.0 秒週期，38 Hz 低頻共振穩定，適合迷宮推進與裝備校準"
+    - phase: "counterweight_trim"
+      name_zh: "配重校準期"
+      duration_min: 30
+      note: "東側配重鋼索深谷主滑輪自動移位微調重心，鋼索橋橫振幅度加大 35%，採礦點暴露出深層天穹隕鐵脈"
+    - phase: "pressure_bleed"
+      name_zh: "氣壓洩放期"
+      duration_min: 20
+      note: "天文塔與外環減壓閥定時排放乾冷氣柱，能見度局部降至 28 m，38 Hz 機械共鳴增強 +6 dB"
+    - phase: "aurora_stillness"
+      name_zh: "星海靜擺窗口"
+      duration_min: 40
+      note: "平流層氣流短暫沉靜、風速減半，燈火觀景欄俯瞰下方 89 層萬家燈火的清晰度達全天峰值"
+
+sensory_details:
+  olfactory_scents:
+    - source: "燈火觀景欄與名牌風鈴牆"
+      intensity: 0.58
+      note: "稀薄冰冷的平流層臭氧、微凍青銅氧化味，偶爾混進十夜亭順風飄來的乾燥松木與炙烤麥香"
+    - source: "白鋼鑄鐘坊（海倫與 TOMMYKM 維修區）"
+      intensity: 0.74
+      note: "高溫淬火鋼材的銳利鐵腥、精製鐘錶機油的微甜蠟味與高壓炭爐的乾熱焦氣"
+    - source: "十夜亭高壓暖爐食堂"
+      intensity: 0.68
+      note: "高壓陶鋼鍋熬出的根莖肉湯、黑胡椒、溫熱黑麥麵包與乾燥迷迭香氣（未完成熱湯支線前僅為淡薄溫湯氣息）"
+    - source: "配重鋼索深谷與三重鐘擺天文塔"
+      intensity: 0.66
+      note: "厚重軸承潤滑脂、高張力鋼纜摩擦後的微焦鐵粉味與冷冽的洩壓乾空氣"
+    - source: "零度調音夾層（-18 m 底板維修室）"
+      intensity: 0.45
+      note: "百年靜置冷鋼的純粹金屬清氣、微量乾燥石粉與封存蠟封味，完全聞不到風沙與煙火"
+  tactile_surfaces:
+    - material: "守燈廊拋光白大理石嵌鍛金防滑鋼條"
+      friction: 0.78
+      temperature_feel: "聚熱穹頂內偏微涼（約 6–9°C），金屬防滑條邊緣俐落紮實，每隔 12 秒可從鞋跟感到極輕微的 38 Hz 結構脈動"
+      footstep_feedback: "清脆克制的石面迴響夾雜靴跟叩擊鍛金條的細密金屬聲"
+    - material: "燈火觀景欄與外環鏤空鈦白鋼格柵"
+      friction: 0.66
+      temperature_feel: "冰冷結薄霜，裸手扶上護欄 5 秒即有明顯凍麻感；腳下格柵鏤空直通雲海，上湧冷氣流持續托動大衣下擺"
+      footstep_feedback: "帶微幅彈性的金屬空響，步伐重時會激起鄰近螺栓的細微共振"
+    - material: "鏡面日晷台地拋光白石與折射鋼板"
+      friction: 0.64
+      temperature_feel: "日照處微溫帶乾澀反光熱感，鏡背陰影處瞬間驟降 7°C 刺骨冰涼"
+      footstep_feedback: "空曠清亮，跑動時鞋底摩擦石面發出乾爽沙響"
+    - material: "配重鋼索深谷鉚接懸索橋板"
+      friction: 0.60
+      temperature_feel: "覆著微滑防凍油膜與鐵屑霜粒，每 12 秒鐘擺低點經過時橋面出現約 3 cm 橫向律動"
+      footstep_feedback: "沉重空洞的鐵板哐啷聲與下方鋼索嗡鳴交織"
+    - material: "天球樞機廳萬向軸承鍛金戰場盤"
+      friction: 0.70
+      temperature_feel: "冰冷堅硬；Phase 2 場地傾斜 ±8° 時，未踩進環形防滑凹槽的重甲玩家會感受到明顯側向滑移阻力"
+      footstep_feedback: "宏大金屬共鳴，每一次劍技踏步都像敲擊巨型銅鼓外緣"
+  soundscape_layers:
+    ambient_bed: "每 12.0 秒規律貫穿全層的 38 Hz 百公尺鐘擺釋壓低鳴「咚——」，疊加平流層稀薄氣流刮過 90% 裸露鋼桁架的清冷長風聲"
+    midground_events:
+      - "名牌風鈴牆數百枚青銅與白鋼名牌隨陣風輕撞的細碎銀鈴聲（陣風前 1.2 秒音調驟然變密）"
+      - "白鋼鑄鐘坊節奏精準的調音小錘叩擊聲與高壓氣閥嘶響"
+      - "鏡面日晷台地定日鏡齒輪每整點微調仰角時的緩慢金屬咬合聲"
+      - "配重鋼索深谷主滑輪轉換受力時的低沉鋼纜拉弦聲"
+      - "三重鐘擺天文塔內齒輪落鎖的清脆「喀嗒—轟」機械連鎖聲"
+    spatial_acoustics: "空氣稀薄（68.2 kPa）令高頻人聲與劍刃相交聲顯得格外尖銳清脆，但開闊外環的喊話超過 8 公尺即被高空風吹散；進入三重鐘擺天文塔與天球樞機廳後，巨型鋼構穹頂產生長達 3.2 秒的金屬殘響，熟悉節拍的玩家可單靠聽覺精準判斷鐘擺方位與 Boss 前搖"
+
+sub_zones:
+  - zone_id: "floor-090-lampwatch-bastion"
+    name: "守燈廊主城（定日聚熱穹頂內）"
+    temp_offset_c: 14.0
+    wind_speed_factor: 0.18
+    note: "安全圈內設聚熱鏡與高壓暖爐，體感維持 -2.5°C 至 +8.0°C，徹底解除高空寒害與疲勞加速"
+  - zone_id: "floor-090-lantern-rim"
+    name: "燈火觀景欄與名牌風鈴牆"
+    temp_offset_c: 4.0
+    wind_speed_factor: 0.62
+    note: "南緣外懸 45 m 安全觀景廊，可俯瞰下方 89 層萬家燈火；正中青銅牌刻有層主 TOMMYKM 銘文"
+  - zone_id: "floor-090-starlight-rim"
+    name: "外環星海懸廊（750–775 m 露天帶）"
+    temp_offset_c: -2.0
+    wind_speed_factor: 1.05
+    note: "無第 91 層遮頂、直視星海與極光，常風強勁且未穿抗寒層裝甲時每 10 秒累積高空低溫疲勞"
+  - zone_id: "floor-090-heliostat-terrace"
+    name: "鏡面日晷台地（西側野外）"
+    temp_offset_c: 2.5
+    wind_speed_factor: 0.78
+    note: "定日強光期（noon）鏡面反射線形成物理致盲帶，須借鏡背陰影行進；盛產星海共振晶體"
+  - zone_id: "floor-090-cable-gorge"
+    name: "配重鋼索深谷（東側野外）"
+    temp_offset_c: -1.5
+    wind_speed_factor: 0.96
+    note: "下陷至 -12 m 的鋼纜深谷，每 12 秒鐘擺低點觸發懸索橋橫振與橫風突襲，盛產天穹隕鐵錠"
+  - zone_id: "floor-090-tuning-vault"
+    name: "零度調音夾層（底板下 -18 m 隱藏室）"
+    temp_offset_c: 8.0
+    wind_speed_factor: 0.05
+    note: "全封閉避風鋼室，恆定約 -1°C 至 +2°C，內部 38 Hz 音叉共振柱毫無風噪干擾"
+  - zone_id: "floor-090-horologium"
+    name: "三重鐘擺天文塔（中央迷宮）"
+    temp_offset_c: -1.0
+    wind_speed_factor: 0.55
+    note: "四層巨型機械鐘擺迷宮，內氣壓與氣流隨 12 秒擺動週期在通道間往復抽吸"
+  - zone_id: "floor-090-boss-arena"
+    name: "天球樞機廳（Boss 戰場 / 反轉移領域）"
+    temp_offset_c: -3.0
+    wind_speed_factor: 0.70
+    note: "直徑 96 m 圓形萬向軸承戰場，全面封鎖轉移結晶；Phase 2 觸發 ±8° 物理傾斜，Phase 3 過載排氣令空氣瞬間降溫 4°C"
+
+world_flag_hooks:
+  - flag: "flag_f090_lantern_rim_preserved"
+    effect: "燈火觀景欄 12 組導光稜鏡完整保留，暮色與夜間下方 89 層萬家燈火清晰度再增 30%，守燈廊夜間士氣提升（旅館睡眠疲勞恢復速率 +15%）"
+  - flag: "flag_f090_lantern_rim_cannibalized"
+    effect: "燈火觀景欄導光稜鏡遭拆除改裝為迷宮抗壓盾，觀景欄以冷灰鉚接鋼板局部封閉、俯瞰下方 89 層燈火景象永久熄滅；換取天文塔與 Boss Phase 1 隊伍物理減傷 +8%"
+  - flag: "flag_f090_nameplate_hung"
+    effect: "名牌風鈴牆新增已校準的專屬青銅名牌，陣風掠過時新增一縷清越雙音共鳴，並將紀錄向第 99 層天頂之門刻名迴廊傳遞"
+  - flag: "flag_f090_pressure_hearth_lit"
+    effect: "十夜亭啟用高壓陶鋼鍋熱湯線，主城空氣瀰漫濃郁根莖肉湯與黑胡椒香氣，高空低壓疲勞完全可藉熱料理消除，且主城回復藥與耐寒物資降價 12%"
+  - flag: "flag_f090_tuning_clue_found"
+    effect: "零度調音夾層六根音叉柱保持 38 Hz 微微共鳴，玩家日誌寫入指向第 94 層無名鍛造大師終曲之聲學頻率線索"
+  - flag: "flag_f080_unwritten_roster_engraved"
+    effect: "（跨層軟聯動）若玩家曾於第 80 層星穹觀測懸橋刻名，守燈人 TOMMYKM 將自動取出同步轉抄的副本銅牌並加刻 T·KM 邊框，於觀景欄名牌風鈴牆觸發專屬跨層對話"

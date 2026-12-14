@@ -1,0 +1,166 @@
+# 第 90 層「蒼穹迴廊」引擎可載入總規格（Floor 90 Engine Design Spec v1.0）
+# 出處分層：原作正典於第 75 層結束，76–100 層原作未描寫；本檔全部座標、數值、幀數據、經濟、狀態機與 NPC 行為樹均為【本計畫原創】，嚴格對齊 CORE_MECHANICS_SPEC.md 與 progression-curve.yaml。
+floor: 90
+spec_id: "design-spec-floor-090"
+version: "1.0"
+human_curator: "@tommykm"
+ai_assisted: true
+ai_role: "依十幕總綱、CORE_MECHANICS_SPEC.md 公式與 progression-curve.yaml 精算數值並結構化，經層主 @tommykm 審定"
+canon_status: "original_hero_floor"
+frame_rate_basis: 60
+units: { length: "m", time: "s", frame: "1/60s", currency: "Col", pressure: "kPa", frequency: "Hz" }
+
+source_tiers:
+  canon_anchors: "無魔法法則、74 層起部分 Boss 房反轉移結晶封鎖、STR/AGI 雙屬性無 MP 制、劍技前後搖與 Switch 體系、100 層圓錐縮放結構"
+  cross_floor_inputs:
+    - "F080 flag_f080_unwritten_roster_engraved (+ flag_f080_roster_name, flag_f080_roster_tag): 軟聯動，存在時於名牌風鈴牆觸發 TOMMYKM 專屬對話與銅牌鑲框"
+    - "CROSS_FLOOR_THREADS 長線三（未完名冊）、長線二（雲帆商隊）、長線一（試作劍五「歸零」前置 38 Hz 物理頻率鉤子）"
+  original: "本層全部建築、物理機關、怪物、Boss、人物與任務"
+
+progression:
+  strata_act: 9
+  act_name: "蒼穹古紀與極限試煉（Celestial Trials）"
+  act_class: "Hero"
+  diameter_km: 1.55
+  steel_visibility_percent: 90
+  recommended_level: [111, 116]
+  raid_size: 48
+  boss_hp_bars: 10
+  formulas:
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)"
+    attributes: ["STR", "AGI"]
+    points_per_level: 3
+  level_table:
+    - { level: 111, hp_max: 23001, exp_to_next: 729506 }
+    - { level: 112, hp_max: 23243, exp_to_next: 741711 }
+    - { level: 113, hp_max: 23485, exp_to_next: 754009 }
+    - { level: 114, hp_max: 23728, exp_to_next: 766400 }
+    - { level: 115, hp_max: 23971, exp_to_next: 778883 }
+    - { level: 116, hp_max: 24215, exp_to_next: 791459 }
+  exp_decay:
+    below_player_by_8: 0.10
+    below_player_by_12: 0.0
+    last_attack_bonus_exp_mult: 1.15
+  metal_tier: "蒼穹隕鐵 / 鍛金白鋼（Celestial Meteoric Steel）"
+  key_materials: ["天穹隕鐵錠", "星海共振晶體", "純白神殿大理石核"]
+  inn_night_col: [10800, 12500]
+
+pendulum_physics:
+  period_s: 12.0
+  period_frames: 720
+  fundamental_resonance_hz: 38.0
+  sub_events_per_cycle:
+    - { at_s: 0.0,  name: "west_axis_nadir",  effect: "西軸鐘擺過最低點，38 Hz 低鳴脈衝 + 天文塔西閘解鎖 3.5 秒" }
+    - { at_s: 4.0,  name: "east_axis_nadir",  effect: "東軸鐘擺過最低點，配重鋼索深谷懸索橋橫振 1.4 秒 + 東閘解鎖 3.5 秒" }
+    - { at_s: 8.0,  name: "north_axis_nadir", effect: "北軸鐘擺過最低點，Boss 房軸承釋壓鳴響 + 中心轉盤旋轉 90°" }
+    - { at_s: 10.8, name: "pre_gust_chime",   effect: "名牌風鈴牆高頻清顫（1.2 秒陣風與下週期預警）" }
+
+boss_spec:
+  boss_id: "boss-floor-090-astraeus"
+  name_zh: "衡天機鎧・阿斯特拉厄斯"
+  name_en: "Astraeus, The Celestial Arbiter"
+  hp_bars: 10
+  total_hp_estimate: 18500000
+  arena_diameter_m: 96.0
+  arena_ceiling_m: 44.0
+  anti_crystal_zone: true
+  phases:
+    - phase: 1
+      hp_range_percent: [100, 70]
+      bars: [10, 7]
+      arena_tilt_deg: 0.0
+      signature_moves:
+        - { id: "meridian_cleave", name: "子午雙戟劈", telegraph_s: 1.50, telegraph_frames: 90, damage_hp_pct: [22, 28], type: "slash", counter: "雙盾硬格觸發 1.1s 破綻或側閃入內圈" }
+        - { id: "pendulum_sweep",  name: "十二秒弧掃", telegraph_s: 1.80, telegraph_frames: 108, damage_hp_pct: [32, 40], type: "blunt_slash", counter: "隨 38 Hz 脈衝躍過低掃戟鋒或退至 16 m 凹槽外" }
+        - { id: "plumb_drop",      name: "配重墜擊",   telegraph_s: 1.60, telegraph_frames: 96, damage_hp_pct: [38, 46], type: "impact", counter: "聽鎖鏈上拉尖嘯即分散，落地產生 1.4s 拔戟硬直供 Switch" }
+    - phase: 2
+      hp_range_percent: [70, 35]
+      bars: [6, 4]
+      arena_tilt_deg: 8.0
+      tilt_cycle_s: 24.0
+      signature_moves:
+        - { id: "gimbal_shift",       name: "天球傾軸（±8°）", telegraph_s: 2.20, telegraph_frames: 132, damage_hp_pct: [0, 0], type: "environment", counter: "2.2 秒內踏入 16m/32m 鍛金防滑凹槽；未卡位重甲下坡滑移 4–7 m" }
+        - { id: "downslope_skewer",   name: "順坡連刺",         telegraph_s: 1.50, telegraph_frames: 90, damage_hp_pct: [34, 42], type: "pierce", counter: "上坡組橫向拉仇恨，下坡組切忌直線後退" }
+        - { id: "counterweight_whip", name: "斷索掃擺",         telegraph_s: 1.70, telegraph_frames: 102, damage_hp_pct: [45, 55], type: "blunt", counter: "遠程組靠聽鎖鏈共振壓低重心，防滑凹槽內可彈反鎖鏈節點" }
+    - phase: 3
+      hp_range_percent: [35, 0]
+      bars: [3, 1]
+      arena_tilt_deg: 0.0
+      decoupled_overdrive: true
+      signature_moves:
+        - { id: "unbound_quintet", name: "解耦五連斬（類 OSS 變奏）", telegraph_s: 1.50, telegraph_frames: 90, damage_hp_pct: [18, 24], hits: 5, type: "slash", counter: "由兩名主坦接力格擋前四段，第五段過衝必出 1.60s 失衡大破綻" }
+        - { id: "fulcrum_collapse", name: "天球歸零斬", telegraph_s: 2.00, telegraph_frames: 120, damage_hp_pct: [68, 82], type: "slash_impact", counter: "全隊集中打斷胸甲氣閥或雙排重盾交錯承傷，隨後進入 1.80s 散熱停機" }
+  drops:
+    common:
+      - { item: "天穹隕鐵錠", quantity: [4, 8], chance: 1.0 }
+      - { item: "星海共振晶體", quantity: [3, 6], chance: 0.85 }
+      - { item: "衡天萬向軸心（高階鍛材）", quantity: [1, 2], chance: 0.45 }
+    last_attack_bonus:
+      item_id: "item-f090-la-vernier-bracer"
+      name_zh: "衡天者的準星護腕"
+      name_en: "Arbiter's Vernier Bracer"
+      tier_leap_check: 0  # 嚴格符合 Act IX 階梯，不超階
+      effects: ["裝備後劍技收招硬直微幅縮減 6%", "高空傾斜與結霜地形防滑係數 +0.18", "可觸發 38 Hz 聲學節拍微振提示"]
+
+economy:
+  faucets_col:
+    quest_main: 26000
+    quest_side_range: [14000, 22000]
+    field_farming_per_hour: [18000, 29000]
+    boss_clear_share_per_player: 16500
+  sinks_col:
+    inn_night_standard: 10800
+    inn_night_hearth_suite: 12500
+    full_repair_48_raid: 192000
+    top_recovery_crystal: 24000
+    high_pressure_stew_meal: 2200
+    fog_of_war_map_scroll: 4800
+    pendulum_beat_chart: 1800
+  flag_modifiers:
+    flag_f090_pressure_hearth_lit: { supply_discount_pct: 12, fatigue_clear_rate_mult: 1.5 }
+    flag_f090_lantern_rim_preserved: { inn_fatigue_recovery_mult: 1.15 }
+
+quests:
+  - quest_id: "quest-f090-ten-floors-left"
+    type: "main"
+    state_machine: [unavailable, available, active, decision_locked, completed]
+    exclusive_branch_flags:
+      - "flag_f090_lantern_rim_preserved"
+      - "flag_f090_lantern_rim_cannibalized"
+    completion_flag: "flag_f090_vanguard_accord_signed"
+    rewards_col: 26000
+  - quest_id: "quest-f090-nameplates-in-the-wind"
+    type: "side_cross_floor"
+    cross_floor_thread: "長線三：前線攻略組的未完名冊"
+    soft_input_flags: ["flag_f080_unwritten_roster_engraved"]
+    exclusive_branch_flags:
+      - "flag_f090_roster_promise_engraved"
+      - "flag_f090_roster_promise_blank"
+    completion_flag: "flag_f090_nameplate_hung"
+    rewards_col: 18000
+  - quest_id: "quest-f090-caravan-last-hearth"
+    type: "side_life_skill"
+    cross_floor_thread: "長線二：雲帆商隊經濟史"
+    completion_flag: "flag_f090_pressure_hearth_lit"
+    rewards_col: 20000
+  - quest_id: "quest-f090-zero-degree-resonance"
+    type: "hidden_puzzle"
+    cross_floor_thread: "長線一：無名鍛造大師的五把試作劍（指向 F094 歸零）"
+    completion_flag: "flag_f090_tuning_clue_found"
+    rewards_col: 15000
+
+npcs:
+  five_class_mapping:
+    quest_resident_keeper: "npc-tommykm-keeper (TOMMYKM / KM，is_ai_npc: false，層主常駐角色)"
+    merchant_blacksmith: "npc-helene-bellsmith (海倫，is_ai_npc: true)"
+    informant: "npc-chloe-chartmaker (克洛伊，is_ai_npc: false)"
+    town_guard: "npc-sebas-warden (塞巴斯，is_ai_npc: true)"
+    ai_raid_partner: "npc-noah-halberdier (諾亞，is_ai_npc: false)"
+  ai_partner_behavior_tree:
+    partner_id: "char-f090-noah-halberdier"
+    weapon_type: "two_handed_halberd"
+    aggro_switch_threshold_hp_pct: 42
+    pendulum_callout_lead_s: 1.5
+    tilt_anchor_priority: "優先佔據 16 m 內圈防滑凹槽並以長戟架起斜坡支點"
+    crystal_throw_rule: "僅於隊友血條轉紅（<20%）且非反轉移禁區外支援回復結晶；反轉移Boss房內改投高壓恢復藥劑與強制嘲諷吸仇恨"

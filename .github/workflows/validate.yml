@@ -21,6 +21,7 @@ jobs:
       - name: Run floor spec validator and site generators
         run: |
           python scripts/validate_floors.py
+          python scripts/test_sync_builders.py
           python scripts/test_check_floor_claims.py
           python scripts/build_site_data.py
           python scripts/sync_builders.py

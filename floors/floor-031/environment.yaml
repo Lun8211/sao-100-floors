@@ -1,0 +1,204 @@
+# 第 31 層全感官環境規格（Floor 31 Sensory Environment Spec）
+# 考據：本層為 INDEX 自由原創、無原著錨點地名；直徑 7.0 km 為 INDEX 既定；參數數值為【本計畫原創】規格
+floor: 31
+zone_id: "floor-031-inkline-post-town"
+zone_name: "墨線驛市與界碑深林（深林外緣／墨線棋盤林／秘銀礦脈谷／古界碑群／界碑陣）"
+human_curator: "@james941022"
+ai_assisted: true
+ai_role: "AI 依 Act IV 規範建立環境參數，全層原創標註【本計畫原創】，已由層主逐字審校（2026-12-14），送交社群審核（🔵社群校對期，不自宣 v1.0）"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    day: 19.0
+    night: 10.0
+  humidity_percent: 78
+  wind:
+    dominant_direction: "N"
+    speed_m_s_range: [0.5, 3.5]
+    gust_character: "林冠層微風吹動界碑旗面與樹冠，地面近乎無風；風只作背景氛圍，不做主機制——本層主機制為界碑系統與測繪精度"
+  weather_cycle:
+    - state: "canopy_gloom"
+      probability: 0.42
+    - state: "clear_forest_light"
+      probability: 0.30
+    - state: "light_rain"
+      probability: 0.20
+    - state: "deep_mist"
+      probability: 0.08
+
+lighting:
+  sky_dome_ceiling_height_m: 400
+  sunlight_kelvin_noon: 5500
+  sunset_kelvin: 3000
+  night_ambient_source: "人工星幕微光、墨線驛市街燈與驛燈亭燈火；深林夜間只有界碑旗面的微光銘刻與測繪者營地的燈火"
+  steel_castle_visibility: "約 30%（Act IV）。樹冠棧道鋼索吊橋、界碑登記所鋼骨測繪塔、礦脈谷鋼軌絞車與界碑陣升降柱為鋼鐵錨點；驛市城內以深林原木、黑石與墨線石板為主"
+
+zones:
+  - zone_id: "floor-031-inkline-post-town"
+    name_zh: "墨線驛市（南緣台地）"
+    canon_status: "【本計畫原創】（本層無原著錨點地名）"
+    temp_c_range: [12.0, 22.0]
+    safe_zone: true
+    note: "墨線驛市全境為安全圈：轉移門廣場、界碑登記所、測繪行、秘銀鍛冶坊、旅店驛燈亭、道具屋、公會驛站；城內不可插旗"
+  - zone_id: "floor-031-deepwood-edge"
+    name_zh: "界碑深林・深林外緣"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [11.0, 20.0]
+    safe_zone: false
+    note: "界碑教學區，界碑稀疏；樹冠猿 Lv.46、苔甲獸 Lv.47 出沒"
+  - zone_id: "floor-031-inkline-grid-forest"
+    name_zh: "界碑深林・墨線棋盤林"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [10.0, 19.0]
+    safe_zone: false
+    note: "測繪界線格網與界碑最密集區，挑戰最頻繁；墨線蛛 Lv.48 沿界線築網，古森琥珀樹脂節點在此"
+  - zone_id: "floor-031-mithril-valley"
+    name_zh: "秘銀礦脈谷"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [12.0, 21.0]
+    safe_zone: false
+    note: "高地秘銀露頭節點與鋼軌絞車；礦脈地龍獸 Lv.49 守谷並掉落地龍鱗片，界權爭奪焦點"
+  - zone_id: "floor-031-ancient-boundary-stones"
+    name_zh: "古界碑群"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [10.0, 18.0]
+    safe_zone: false
+    note: "無主古界碑與迷宮入口，測繪校準天然基準點；界碑傀儡 Lv.50 菁英巡邏"
+  - zone_id: "floor-031-boundary-array"
+    name_zh: "界碑陣（墨線絞盤段／升降柱段）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [12.0, 20.0]
+    safe_zone: false
+    note: "環形陣道：墨線絞盤改變分區安全站位，界碑升降柱練習穩界碑操作；界碑傀儡 Lv.50、陣守構裝 Lv.49"
+  - zone_id: "floor-031-array-terrace"
+    name_zh: "界碑陣壇（Boss 房）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [12.0, 20.0]
+    safe_zone: false
+    diameter_m: 48
+    clearance_m: 18
+    note: "露天陣壇，直徑 48m、淨空 ≥18m；六根古界碑劃分扇區安全站位（非安全圈）；守層 Boss 界碑陣守護者・墨衡"
+
+sensory_details:
+  olfactory_scents:
+    - source: "墨線驛市轉移門廣場（清晨）"
+      intensity: 0.5
+      note: "墨香混著濕樹皮與驛燈亭的早餐煙火，測繪隊出城前的卷軸紙味"
+    - source: "測繪行"
+      intensity: 0.45
+      note: "墨錠、測繪紙與舊卷軸的陳香；退圖牆前有一股若有似無的霉味"
+    - source: "秘銀鍛冶坊"
+      intensity: 0.65
+      note: "精鍊秘銀爐火的金屬味與古森琥珀樹脂助熔劑的松香"
+    - source: "界碑深林・墨線棋盤林"
+      intensity: 0.55
+      note: "濕苔、樹脂與墨線蛛網的腥甜；界碑旗面下有登記墨水的淡味"
+  tactile_surfaces:
+    - material: "墨線驛市墨線石板"
+      friction: 0.68
+      temperature_feel: "被無數靴底磨亮，終日微涼；墨線嵌縫處有細微凹槽可感"
+      footstep_feedback: "靴底敲擊清脆，踩上墨線時觸感微變，是測繪者的體感情報"
+    - material: "深林外緣棧道木板"
+      friction: 0.52
+      temperature_feel: "樹冠遮蔭下潮涼，雨後濕滑"
+      footstep_feedback: "木板空響傳得遠，樹冠猿以棧道震動索敵"
+    - material: "墨線棋盤林苔地"
+      friction: 0.46
+      temperature_feel: "苔層下黑土潮冷，界線處墨粉微澀"
+      footstep_feedback: "苔地吸音但墨線蛛網絲黏靴，沿界線行走反而暴露行蹤"
+    - material: "秘銀礦脈谷碎石"
+      friction: 0.42
+      temperature_feel: "秘銀露頭冰涼，鋼軌絞車旁碎石發燙"
+      footstep_feedback: "碎石滑動聲與鋼軌共鳴，採礦與界權爭奪的聽覺來源"
+    - material: "界碑陣壇黑石台面"
+      friction: 0.64
+      temperature_feel: "界碑扇區內石面平穩，亂界區墨線掃擊前石面微震"
+      footstep_feedback: "墨線預覽亮起時腳底先感到細震，站位即情報"
+  taste_profiles:
+    - source: "旅店驛燈亭驛站定食"
+      intensity: 0.5
+      note: "樹菇燉肉與琥珀樹脂燻餅，為測繪隊與攻略組設計的味覺地標"
+    - source: "測繪行旁的墨茶攤"
+      intensity: 0.38
+      note: "濃得發黑的苦茶，情報耳語交換點"
+  soundscape_layers:
+    ambient_bed: "樹冠風聲與遠處界碑旗面聲為全層底噪；主城疊加市集人聲、墨斗彈線聲與鍛冶錘聲，深林深處只剩樹冠、旗面與偶爾的石摩擦聲"
+    midground_events:
+      - "墨斗彈線的脆響——測繪劃界與界碑挑戰校準的聽覺情報（原創聲景）"
+      - "秘銀鍛冶坊的錘聲，與界碑登記所的算盤聲呼應"
+      - "公會驛站的界權爭論聲與測繪行退圖牆前的交談"
+      - "樹冠猿啼與墨線蛛吐絲聲——與彈線聲刻意區分音色，避免情報混淆"
+    spatial_acoustics: "深林樹幹形成密集反射，彈線聲在棋盤林傳得最遠；界碑陣內聲音被黑石壁多次反射，線軸聲是方位錨"
+    sound_attenuation_db_per_10m: 2.8
+
+mist_system:
+  visibility_m:
+    canopy_gloom: 90
+    clear_forest_light: 380
+    light_rain: 160
+    deep_mist: 40
+  note: "能見度依 weather_cycle 切換；深霧時地圖精度價值最高——看不見路的人，買圖的意願最強"
+
+gameplay_modifiers:
+  boundary_stone_claim:
+    trigger: "於圈外深林使用界碑釘完成插旗讀條 10 秒（受擊中斷）並繳登記費 1000 Col；與既有界圈中心距小於 70m 時系統拒絕"
+    effect: "半徑 30m 界圈成立，墨線界線與旗面全公開；登記成員取得界內節點刷新倒數即時顯示、界內怪物刷新密度 -30%、新刷新採集節點前 10 分鐘僅登記成員可採。主線任務節點與公共通道（轉移門／主城出入口、迷宮入口、公共步道與橋樑）不得被界圈封鎖：界圈覆蓋該等位置時系統自動留出公共通道，優先權不適用於主線節點與公共通道。界圈不是安全圈，不改變圈外判定、不豁免犯罪代碼"
+    duration_s: 172800
+  note: "48 小時時效；繳維護費 300 Col 延長 24 小時，連續存續上限 7 天，期滿拔旗並冷卻 24 小時內同界主不可於原位置重插"
+  boundary_stone_challenge:
+    trigger: "挑戰者繳登記費 500 Col 於界內插下挑戰釘（插旗後 2 小時內不可挑戰；每界 24 小時最多被挑戰 1 次）"
+    effect: "界主或登記成員在場時雙方代表依序完成界內 3 處校準點測繪校準讀條（每處 8 秒，怪物照常干擾），先完成且誤差較小者取得界權；界主不在場時挑戰不直接移轉界權，挑戰成立後界權凍結（界主優先權暫停、不得拔旗／移轉／延長規避，挑戰方亦不取得優先權），系統通知界主，界主須於上線後 24 小時內（且不晚於挑戰成立後 72 小時）到場應戰校準，勝者取得／保有界權，逾期未應戰才移轉界權予挑戰方、原界主獲補償登記費一半。挑戰比校準不比互砍，攻擊玩家照常觸發犯罪代碼"
+    duration_s: 259200
+  note: "在場挑戰時限 30 分鐘；界主不在場時界權凍結最長 72 小時（duration_s 為凍結上限）。本層不自創 PvP 系統，PvP 對齊安全圈與犯罪代碼全塔通則"
+  survey_precision:
+    trigger: "使用地圖卷軸（粗測 3000／精測 8000／界測 15000 Col）解鎖覆蓋區"
+    effect: "地形永久解鎖；動態標記誤差半徑粗測 ±80m、精測 ±25m、界測 ±5m（界測須以界碑校準繪製）。每張卷軸帶測繪者銘刻、日期、精度等級與覆蓋範圍"
+    duration_s: 0
+  note: "duration_s 0 表示地形解鎖永久；動態標記時效見 survey_staleness"
+  survey_staleness:
+    trigger: "動態標記（巢穴／節點／界碑位置）測繪滿 7 天"
+    effect: "精度降一級（界測→精測→粗測）；滿 14 天動態標記灰化失效，地形標記不受影響"
+    duration_s: 604800
+  note: "巢穴遷移、節點易主、界碑更迭使舊情報過期；過期是情報的自然折舊，不是懲罰"
+  survey_forgery:
+    trigger: "未鑑定即使用假圖（無銘刻／日期與墨色不符／界線角度對不上基準格網，鑑定 500 Col 必能查出）"
+    effect: "動態標記系統性偏移：幻影節點不存在、標示安全路線實際穿過獸巢高密度區；獸巢區有痕跡與聲響預警、撤退路線存在，不設無預警即死，代價為 Col、時間與補給"
+    duration_s: 0
+  note: "duration_s 0 表示至離開覆蓋區為止；假圖必有可查破綻，公平性底線不破"
+  mineral_nodes:
+    trigger: "採集高地秘銀露頭（礦脈谷 3 處）或古森琥珀樹脂（棋盤林與礦脈谷 8 處）"
+    effect: "高地秘銀 ×1-2，刷新 6 小時；古森琥珀樹脂 ×1，刷新 2 小時。節點受界碑優先權與測繪精度標記影響，除此之外不累積任何計量——礦脈只是資源刷新表，不長第三套機制"
+    duration_s: 21600
+  note: "地龍鱗片由礦脈地龍獸掉落，不設節點"
+  side_quest_deposits:
+    trigger: "支線分支 B 啟動流程時墊付保證金：《被拔掉的界碑》私下賠償與界權移轉 1200 Col（繳界碑登記所）、《假地圖的價錢》收編贖罪賠償協調與基準重校 1500 Col（繳測繪行）、《秘銀礦脈的秤》公開秤市章程與鑑定流程 1800 Col（繳界碑登記所秤市籌備處）；分支 A 不收"
+    effect: "保證金登記於受理單位帳冊。退還：對應流程全數跑完、分支旗標寫入（flag_f031_fallen_boundary_settled／flag_f031_fake_map_recruited／flag_f031_mithril_open_scale）時全額退還，不扣手續費。沒收：玩家向受理 NPC 明示撤回該分支流程時不退，轉作受影響者賠償與流程成本（界權移轉／買錯者賠償／秤市鑑定成本）；僅暫停推進、離線或改走其他任務不沒收，續存待完成或撤回"
+    duration_s: 0
+  note: "duration_s 0 表示保證金自墊付起存於帳冊，至流程完成退還或明示撤回沒收為止；與 README 經濟表及三支線任務檔分支 B 一致"
+  boss_arena_modifiers:
+    trigger: "Boss 戰開場依主線分支旗標判定場地狀態（見 boss.md 第 2 節）"
+    effect: "flag_f031_main_sold_to_guild 首根被選界碑拔起讀條延長至 9 秒；flag_f031_main_public_survey 墨線掃擊與重劃預覽提前 3 秒；flag_f031_main_self_mining 開場一扇區界碑傾斜須穩碑、首次重插硬直延長至 4 秒"
+    duration_s: 0
+  note: "duration_s 0 表示整場 Boss 戰適用；三分支互斥。扇區安全站位不是安全圈"
+
+sensory_hooks:
+  - hook_id: "hook_f031_ink_line_snap"
+    field: "sensory_details.soundscape_layers.midground_events"
+    note: "墨斗彈線聲，可被主線界碑教學與支線《被拔掉的界碑》引用：彈線聲不對，即是有人在夜裡重劃界線的聽覺線索"
+  - hook_id: "hook_f031_deep_mist_visibility"
+    field: "mist_system.visibility_m"
+    note: "深霧能見度 40m，可被主線測繪真偽教學與支線《驛燈亭的舊卷軸》引用作精度價值情報"
+  - hook_id: "hook_f031_inkline_stone_touch"
+    field: "sensory_details.tactile_surfaces"
+    note: "墨線石板凹槽觸感，可被支線《假地圖的價錢》引用作界線角度驗證的體感線索"
+  - hook_id: "hook_f031_survey_shop_scent"
+    field: "sensory_details.olfactory_scents"
+    note: "測繪行墨錠與舊卷軸陳香，可被支線《假地圖的價錢》引用作日期與墨色不符的嗅覺線索"
+  - hook_id: "hook_f031_inn_lamp_night"
+    field: "lighting.night_ambient_source"
+    note: "驛燈亭燈火，可被支線《驛燈亭的舊卷軸》引用作夜間情感錨點"

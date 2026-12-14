@@ -37,19 +37,21 @@
   - `aincrad_sky_1k.hdr`（歐洲晴空 360° 環境光 HDRI `kloofendal_48d_partly_cloudy_puresky`）
 
 ### 3. 共用引擎與 SAO 特效模組（`MIT` 授權，直接 `import` 即可用！）
-- `../floor-001/glb-rig-loader.js`：內建 `MeshoptDecoder` 與 **GPU 9 骨骼程序化自動綁骨**，把靜態 A-Pose `.glb` 直接轉成會跑步、揮劍、呼吸的 `THREE.SkinnedMesh`。
+- **`../../shared/link-start-login.js`（⭐ 推薦全樓層沿用！）**：**零依賴即插即用「LINK START 帳號登入過場」**——把第 1 層的純白光學五感校準、半透明 NerveGear 帳號登入玻璃窗（支援自動登入或讓玩家自訂帳號 ID 並跨層記憶）、彩虹光環潛行與自訂樓層名稱揭示抽成獨立模組，不佔 WebGL 上下文，3 行程式碼即可套用到第 2～100 層！👉 [線上試看示範頁](https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html)
+- `../floor-001/glb-rig-loader.js`：內建 `MeshoptDecoder` 與 **GPU 11 骨骼程序化自動綁骨（含真實膝蓋彎曲與腳步鎖地步態）**，把靜態 A-Pose `.glb` 直接轉成會跑步、揮劍、呼吸的 `THREE.SkinnedMesh`。
+- `../floor-001/aincrad-lighting.js`：單通道 WebGL2 4× MSAA **深度接觸陰影（Contact AO）＋四分之一解析度線性 Bloom ＋ 四段晝夜調色**電影後製管線。
 - `../../sao-vfx.js`：全站統一的 **SAO 多邊形碎裂點擊特效＋雙層菱形 Color Cursor 游標＋橫向光束系統公告**。
-- `../floor-001/link-start-sequence.js`：原著第 1 集純白空間 `LINK START!` 3D 過場（含五感校準、登入玻璃窗與 2D 備援）。
 
 ```js
-// 在任何 docs/demos/floor-XXX/index.html 中直接共用主角、天空 HDRI 與 SAO 光學特效：
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { initSaoVfx } from '../../sao-vfx.js';
+// 在任何 docs/demos/floor-XXX/index.html 中，3 行即可沿用全站統一的 LINK START 帳號登入過場：
+import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 
-initSaoVfx();
-new RGBELoader().load('../floor-001/textures/pbr/aincrad_sky_1k.hdr', (hdr) => {
-  hdr.mapping = THREE.EquirectangularReflectionMapping;
-  scene.environment = hdr;
+launchLinkStartLogin({
+  floorNumber: 41,
+  floorTitle: '永夏海岸與白貓小鎮',
+  floorSubtitle: 'FLOOR 041 // EVERSUMMER COAST',
+  allowCustomId: true, // false = 自動登入；true = 讓玩家輸入自訂 ID
+  onComplete: ({ playerId }) => startMyFloor(playerId)
 });
 ```
 

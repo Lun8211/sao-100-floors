@@ -1,0 +1,242 @@
+# 第 90 層空間拓撲與 3D 座標規格（Floor 90 Spatial Map Spec）
+# 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
+# 所有高度皆明確區分 floor_z（可行走地面高度）與 top_z（結構頂部高度），供 Phase 2 Three.js 3D Demo 直接載入
+floor: 90
+map_version: "1.0"
+name_zh: "第 90 層：蒼穹迴廊"
+name_en: "Floor 90: Celestial Corridor"
+strata_act: 9
+ai_assisted: true
+human_curator: "@tommykm"
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上（單位：公尺）"
+  z_zero: "第 90 層主鍛金白鋼承重底板頂面"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+
+dimensions:
+  diameter_m: 1550.0
+  radius_m: 775.0
+  slab_bottom_z_m: -24.0
+  ceiling_z_m: 220.0                # 對齊 environment.yaml sky_dome_ceiling_height_m
+  floor_91_radius_m: 750.0          # 依 floors/INDEX.md，第 91 層直徑 1.50 km（外圈 750–775 m 為 25 m 無遮蔽平流層星海帶）
+  floor_91_truss_bottom_z_m: 204.0
+  steel_visibility_percent: 90
+
+art_scale_compliance:
+  unit: "1.0 unit = 1.0 meter"
+  corridor_min_width_m: 4.8         # 優於 ART_DIRECTION_BIBLE.md 3.6 m 下限，支援 48 人隊伍交錯 Switch
+  door_size_m: [1.5, 2.4]           # 寬 × 高，高於民宅 1.3 × 2.3 m 標準
+  boss_arena_diameter_m: 96.0       # 遠超 40 m 最低門檻
+  boss_arena_ceiling_m: 44.0        # 遠超 18 m 最低門檻
+  male_height_m: 1.72
+  female_height_m: 1.62
+  eye_height_m: 1.58
+
+blueprint_preview:
+  file: "floors/floor-090/assets/preview-map.png"
+  generated_by: "依本檔座標與半徑程序化繪製（1024x1024 PNG，北朝上）"
+  fog_of_war_default: "初抵僅解鎖 lampwatch-bastion 與 lantern-rim-overlook；其餘區域須實地探索或向克洛伊購買測繪卷軸解鎖"
+
+zones:
+  - id: "lampwatch-bastion"
+    recommended_level: "111-116"
+    sub_zone_id: "floor-090-lampwatch-bastion"
+    name_zh: "守燈廊前哨主城"
+    name_en: "Lampwatch Bastion"
+    type: "main_town"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    center: { x: 0.0, y: -560.0 }
+    floor_z: 0.0
+    top_z: 34.0
+    radius_m: 185.0                 # 南緣至 y = -745 m，無縫銜接南緣燈火觀景欄
+    landmarks:
+      - id: "teleport-gate-plaza"
+        name: "轉移門廣場（南翼聚熱穹頂入口）"
+        pos: { x: 0.0, y: -710.0, floor_z: 0.0 }
+      - id: "vanguard-conclave-hall"
+        name: "前哨議事廳（最後十層攻略會議廳）"
+        pos: { x: 0.0, y: -455.0, floor_z: 6.0 }
+      - id: "whitesteel-foundry"
+        name: "白鋼鑄鐘坊（海倫工坊 & TOMMYKM 校準台）"
+        pos: { x: 68.0, y: -590.0, floor_z: 0.0 }
+      - id: "ten-nights-inn"
+        name: "十夜亭旅店（高壓暖爐食堂）"
+        pos: { x: -76.0, y: -545.0, floor_z: 0.0 }
+      - id: "cloudsail-terminal"
+        name: "雲帆高空最終貨棧（商隊補給端點）"
+        pos: { x: 110.0, y: -515.0, floor_z: 0.0 }
+      - id: "astrometric-chartroom"
+        name: "星圖測繪閣（克洛伊情報據點）"
+        pos: { x: -42.0, y: -470.0, floor_z: 4.0 }
+      - id: "warden-checkpoint"
+        name: "星樞北門檢哨（塞巴斯衛隊安全圈界碑）"
+        pos: { x: 0.0, y: -385.0, floor_z: 0.0 }
+    town_layout:
+      avenue_width_m: 14.0
+      blocks:
+        - { id: "plaza-gate", name: "轉移門廣場", center: { x: 0.0, y: -710.0 }, size_m: { x: 56.0, y: 42.0 }, height_m: 18.0 }
+        - { id: "hall-conclave", name: "前哨議事廳", center: { x: 0.0, y: -455.0 }, size_m: { x: 52.0, y: 36.0 }, height_m: 22.0 }
+        - { id: "foundry-whitesteel", name: "白鋼鑄鐘坊", center: { x: 68.0, y: -590.0 }, size_m: { x: 40.0, y: 30.0 }, height_m: 14.0 }
+        - { id: "inn-ten-nights", name: "十夜亭旅店", center: { x: -76.0, y: -545.0 }, size_m: { x: 48.0, y: 34.0 }, height_m: 16.0 }
+        - { id: "depot-cloudsail", name: "雲帆最終貨棧", center: { x: 110.0, y: -515.0 }, size_m: { x: 50.0, y: 32.0 }, height_m: 11.0 }
+        - { id: "chart-astrometric", name: "星圖測繪閣", center: { x: -42.0, y: -470.0 }, radius_m: 14.0, height_m: 24.0 }
+        - { id: "ward-north-gate", name: "北門安全檢哨", center: { x: 0.0, y: -385.0 }, size_m: { x: 36.0, y: 18.0 }, height_m: 12.0 }
+
+  - id: "lantern-rim-overlook"
+    recommended_level: "111-116"
+    sub_zone_id: "floor-090-lantern-rim"
+    name_zh: "燈火觀景欄與名牌風鈴牆"
+    name_en: "Lantern Rim Overlook & Nameplate Chime Wall"
+    type: "overhang_landmark"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    outside_rim_allowed: true       # 正南緣向雲海外懸 45 m 之標誌性弧廊（y = -745 .. -820 m）
+    start: { x: 0.0, y: -745.0, floor_z: 2.0 }
+    end: { x: 0.0, y: -820.0, floor_z: 2.0 }
+    arc_width_m: 130.0
+    width_m: 10.0
+    landmarks:
+      - id: "tommykm-keeper-plaque"
+        name: "第 90 層開拓層主青銅銘牌（TOMMYKM）"
+        pos: { x: 0.0, y: -818.0, floor_z: 2.0 }
+      - id: "nameplate-chime-wall"
+        name: "未完名冊・名牌風鈴牆"
+        pos: { x: -48.0, y: -768.0, floor_z: 2.0 }
+      - id: "prism-mirror-array"
+        name: "12 組萬家燈火導光稜鏡陣列"
+        pos: { x: 46.0, y: -768.0, floor_z: 2.0 }
+
+  - id: "starlight-rim-ring"
+    recommended_level: "112-115"
+    sub_zone_id: "floor-090-starlight-rim"
+    name_zh: "外環星海懸廊"
+    name_en: "Starlight Rim Ring"
+    type: "field_ring"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: 0.0, y: 0.0 }
+    inner_radius_m: 750.0
+    outer_radius_m: 775.0
+    floor_z: 2.0
+    top_z: 8.0
+    note: "位於第 91 層半徑之外的 25 m 寬完全露天環道，抬頭直視星海極光"
+
+  - id: "heliostat-mirror-terrace"
+    recommended_level: "111-113"
+    sub_zone_id: "floor-090-heliostat-terrace"
+    name_zh: "鏡面日晷台地"
+    name_en: "Heliostat Mirror Terrace"
+    type: "field"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: -440.0, y: -60.0 }
+    floor_z: 8.0
+    top_z: 58.0
+    radius_m: 230.0
+    landmarks:
+      - id: "mirror-array-alpha"
+        name: "二十四面定日鏡陣列"
+        pos: { x: -480.0, y: -40.0, floor_z: 12.0 }
+      - id: "crystal-seam-west"
+        name: "星海共振晶體露頭"
+        pos: { x: -585.0, y: 45.0, floor_z: 14.0 }
+      - id: "west-catwalk-anchor"
+        name: "西軸天文塔懸橋起點"
+        pos: { x: -240.0, y: 75.0, floor_z: 10.0 }
+
+  - id: "counterweight-cable-gorge"
+    recommended_level: "112-115"
+    sub_zone_id: "floor-090-cable-gorge"
+    name_zh: "配重鋼索深谷"
+    name_en: "Counterweight Cable Gorge"
+    type: "field"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: 435.0, y: -45.0 }
+    floor_z: -12.0
+    top_z: 48.0
+    radius_m: 235.0
+    landmarks:
+      - id: "pulley-shaft-east"
+        name: "東側主滑輪配重井"
+        pos: { x: 470.0, y: -30.0, floor_z: -12.0 }
+      - id: "meteoric-iron-vein"
+        name: "天穹隕鐵露頭礦脊"
+        pos: { x: 565.0, y: 65.0, floor_z: -6.0 }
+      - id: "suspension-bridge-east"
+        name: "十二秒律動懸索橋"
+        pos: { x: 315.0, y: -155.0, floor_z: -2.0 }
+
+  - id: "zero-degree-tuning-vault"
+    recommended_level: "113-115"
+    sub_zone_id: "floor-090-tuning-vault"
+    name_zh: "零度調音夾層"
+    name_en: "Zero-Degree Tuning Vault"
+    type: "hidden_area"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: -120.0, y: -685.0 }
+    floor_z: -18.0
+    top_z: -10.0
+    size_m: { x: 38.0, y: 24.0 }
+    entry_hatch: { x: -120.0, y: -672.0, floor_z: 0.0 }
+    landmarks:
+      - id: "six-tuning-pillars"
+        name: "38 Hz 六柱實體音叉共振陣"
+        pos: { x: -120.0, y: -688.0, floor_z: -18.0 }
+
+  - id: "tri-pendulum-horologium"
+    recommended_level: "113-116"
+    sub_zone_id: "floor-090-horologium"
+    name_zh: "三重鐘擺天文塔"
+    name_en: "Tri-Pendulum Horologium"
+    type: "labyrinth"
+    zone_tag: "labyrinth"
+    safe_zone: false
+    center: { x: 0.0, y: 120.0 }
+    floor_z: 10.0
+    top_z: 185.0
+    radius_m: 195.0
+    pendulum_axes:
+      - { id: "pendulum-west", pivot: { x: -95.0, y: 95.0, z: 185.0 }, bob_lowest_z: 18.0, period_s: 12.0, phase_offset_s: 0.0 }
+      - { id: "pendulum-east", pivot: { x: 95.0, y: 95.0, z: 185.0 }, bob_lowest_z: 18.0, period_s: 12.0, phase_offset_s: 4.0 }
+      - { id: "pendulum-north", pivot: { x: 0.0, y: 215.0, z: 185.0 }, bob_lowest_z: 22.0, period_s: 12.0, phase_offset_s: 8.0 }
+    levels:
+      - { level: "L1", name: "進氣減壓大廳", floor_z: 10.0, corridor_width_m: 6.0 }
+      - { level: "L2", name: "雙向齒輪轉盤層", floor_z: 42.0, corridor_width_m: 5.2 }
+      - { level: "L3", name: "三擺交錯節拍迴廊", floor_z: 78.0, corridor_width_m: 4.8 }
+      - { level: "L4", name: "軸承校準前室與重鋼雙門", floor_z: 112.0, corridor_width_m: 7.5 }
+
+  - id: "celestial-fulcrum-arena"
+    recommended_level: "114-116"
+    sub_zone_id: "floor-090-boss-arena"
+    name_zh: "天球樞機廳（守層 Boss 房）"
+    name_en: "The Celestial Fulcrum"
+    type: "boss_arena"
+    zone_tag: "anti_crystal_zone"
+    safe_zone: false
+    anti_crystal: true
+    center: { x: 0.0, y: 495.0 }
+    floor_z: 24.0
+    top_z: 68.0
+    diameter_m: 96.0
+    radius_m: 48.0
+    ceiling_height_m: 44.0
+    mechanics_geometry:
+      tilt_gimbal_max_deg: 8.0
+      anchor_grooves_radii_m: [16.0, 32.0]   # 兩圈鍛金防滑凹槽，供 Phase 2 戰場傾斜時卡位防滑
+      overhead_twin_pendulum_period_s: 12.0
+      north_stairs_to_f091: { x: 0.0, y: 545.0, floor_z: 26.0 }
+
+routes:
+  - { from: "lampwatch-bastion", to: "lantern-rim-overlook", distance_m: 185, walk_s: 132, run_s: 46, note: "主城南向直通安全觀景廊" }
+  - { from: "lampwatch-bastion", to: "heliostat-mirror-terrace", distance_m: 540, walk_s: 386, run_s: 135, note: "西側白石斜坡道，正午須留意反光盲區" }
+  - { from: "lampwatch-bastion", to: "counterweight-cable-gorge", distance_m: 560, walk_s: 400, run_s: 140, note: "經十二秒律動懸索橋入谷" }
+  - { from: "lampwatch-bastion", to: "tri-pendulum-horologium", distance_m: 485, walk_s: 346, run_s: 121, note: "出星樞北門檢哨沿主軸鋼道直抵迷宮南口" }
+  - { from: "heliostat-mirror-terrace", to: "tri-pendulum-horologium", distance_m: 310, walk_s: 221, run_s: 78, note: "西軸懸橋側門，可繞開正門巡邏隊" }
+  - { from: "counterweight-cable-gorge", to: "tri-pendulum-horologium", distance_m: 325, walk_s: 232, run_s: 81, note: "東軸滑輪檢修道，風速偏強" }
+  - { from: "tri-pendulum-horologium", to: "celestial-fulcrum-arena", distance_m: 180, walk_s: 128, run_s: 45, note: "穿越 L4 重鋼雙門進入反轉移 Boss 戰場" }
+  - { from: "lampwatch-bastion", to: "zero-degree-tuning-vault", distance_m: 145, walk_s: 105, run_s: 40, note: "由西南側檢修暗門垂降 18 m 鋼梯進入" }

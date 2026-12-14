@@ -58,10 +58,29 @@
     <option value="tuned_chime">tuned_chime（220 Hz 風鳴預警管）</option>
   </select>
   <button id="btnAudio">🔇 聲景：關閉</button>
-  <button id="btnFalconAlert" title="在 tuned_chime 模式下模擬掠風隼逼近（220→233.1 Hz）">🦅 預警音高測試</button><br>
+  <button id="btnFalconAlert" title="在 tuned_chime 模式下模擬掠風隼逼近（220→233.1 Hz）">🦅 預警音高測試</button>
+  <button id="btnSimGust" title="模擬 26 m/s 強陣風（含 1 秒鋼索升半音前兆與撕裂尖嘯）">🌪 模擬 26 m/s 陣風</button><br>
+  <details style="margin:4px 0;border:1px solid rgba(130,160,195,0.28);border-radius:4px;padding:3px 6px;">
+    <summary style="cursor:pointer;color:#9cc4e8;font-size:12px;">🎚 聲景混音（6 層獨立推桿）</summary>
+    <div style="font-size:11px;line-height:1.5;padding-top:3px;">
+      破風聲：<input id="mixWind" type="range" min="0" max="1.5" step="0.05" value="1" style="width:82px;vertical-align:middle;">
+      鋼索嘯：<input id="mixCable" type="range" min="0" max="1.5" step="0.05" value="1" style="width:82px;vertical-align:middle;"><br>
+      鋼樑呻：<input id="mixGroan" type="range" min="0" max="1.5" step="0.05" value="1" style="width:82px;vertical-align:middle;">
+      鉚吱嘎：<input id="mixCreak" type="range" min="0" max="1.5" step="0.05" value="1" style="width:82px;vertical-align:middle;"><br>
+      撕裂嘯：<input id="mixScreech" type="range" min="0" max="1.5" step="0.05" value="1" style="width:82px;vertical-align:middle;">
+      遠撞擊：<input id="mixClang" type="range" min="0" max="1.5" step="0.05" value="1" style="width:82px;vertical-align:middle;">
+    </div>
+  </details>
   <label><input id="chkF81" type="checkbox"> 顯示第 81 層頭頂鋼架（R=1000 m）</label><br>
   <label><input id="chkLabels" type="checkbox" checked> 顯示 3D 區名標籤</label><br>
   <label><input id="chkWind" type="checkbox" checked> 顯示高空切風風線（WNW→ESE）</label><br>
+  雲海品質：<select id="selCloudQuality">
+    <option value="off">關</option>
+    <option value="low">低</option>
+    <option value="medium" selected>中（預設）</option>
+    <option value="high">高</option>
+  </select><br>
+  太陽高度角：<input id="sunElev" type="range" min="5" max="75" step="1" value="28" style="width:110px;vertical-align:middle;"> <span id="sunElevVal">28°</span><br>
   垂直誇大：<input id="ex" type="range" min="1" max="3" step="0.25" value="1"> <span id="exv">1.0×</span><br>
   鏡頭：
   <button data-v="top">俯視全圖</button>
@@ -89,6 +108,7 @@
 <div id="hud">
   <div>模式：<span id="hudMode">ORBIT</span></div>
   <div>座標：<span id="hudPos">x=0.0, y=0.0, z=0.0 m</span></div>
+  <div>幀率：<span id="hudFps">— fps</span></div>
   <div>子區域：<span id="hudZone" class="zone">—</span></div>
   <div>氣象：<span id="hudWeather">—</span></div>
   <div>步行計時：<span id="hudTimer">0.0 s</span> <button id="btnResetTimer" style="font-size:11px;padding:1px 5px;margin-left:6px;">歸零</button></div>
@@ -113,18 +133,146 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import * as jsyaml from "js-yaml";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const DAY_BG = new THREE.Color(0x1f3654);
-const NIGHT_BG = new THREE.Color(0x060b16);
+const DAY_BG = new THREE.Color(0x0b172a);
+const NIGHT_BG = new THREE.Color(0x03060d);
 scene.background = DAY_BG.clone();
+scene.fog = new THREE.FogExp2(0x132640, 0.00014);
+
+// 共用 CC0 HDRI 環境反射（僅作 IBL 反射，天空背景維持平流層深色）
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+new RGBELoader().load("../floor-001/textures/pbr/aincrad_sky_1k.hdr", (hdr) => {
+  const envRT = pmrem.fromEquirectangular(hdr);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = isDayMode ? 0.85 : 0.26;
+  hdr.dispose();
+  pmrem.dispose();
+});
+
+const texLoader = new THREE.TextureLoader();
+const pbrSuites = {};
+function loadPBRSuite(key) {
+  if (pbrSuites[key]) return pbrSuites[key];
+  const base = `../floor-001/textures/pbr/${key}`;
+  const prep = (url, srgb) => {
+    const t = texLoader.load(url);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    return t;
+  };
+  pbrSuites[key] = {
+    diff: prep(`${base}_diff.webp`, true),
+    nor: prep(`${base}_nor.webp`, false),
+    rough: prep(`${base}_rough.webp`, false),
+  };
+  return pbrSuites[key];
+}
+
+// GLB 無 UV，於 MeshStandardMaterial.onBeforeCompile 注入世界座標 Triplanar 投影
+function makeTriplanarPBR(key, scale, metalness, roughness, texBoost = 1.0, texMix = 0.85, useVertexColors = true) {
+  const suite = loadPBRSuite(key);
+  const mat = new THREE.MeshStandardMaterial({
+    map: suite.diff,
+    normalMap: suite.nor,
+    roughnessMap: suite.rough,
+    metalness,
+    roughness,
+    vertexColors: useVertexColors,
+    color: useVertexColors ? 0xffffff : 0x98a6b8,
+  });
+  mat.customProgramCacheKey = () => `triplanar-v3-${key}-${scale}-${texBoost}-${texMix}-${useVertexColors}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTriScale = { value: scale };
+    shader.uniforms.uTexBoost = { value: texBoost };
+    shader.uniforms.uTexMix = { value: texMix };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;")
+      .replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>
+        vec4 triLocalPos = vec4(transformed, 1.0);
+        vec3 triLocalNorm = objectNormal;
+        #ifdef USE_INSTANCING
+          triLocalPos = instanceMatrix * triLocalPos;
+          triLocalNorm = mat3(instanceMatrix) * triLocalNorm;
+        #endif
+        vTriPos = (modelMatrix * triLocalPos).xyz;
+        vTriNorm = normalize(mat3(modelMatrix) * triLocalNorm);`
+      );
+    const triFn = `
+      uniform float uTriScale;
+      uniform float uTexBoost;
+      uniform float uTexMix;
+      varying vec3 vTriPos;
+      varying vec3 vTriNorm;
+      // AJ-1：略過權重 <= 0.01 軸向取樣，減少水平底板約 60% 紋理頻寬
+      vec4 triSample(sampler2D tex, vec3 p, vec3 n, float s) {
+        vec3 w = pow(abs(n), vec3(4.0));
+        w /= max(w.x + w.y + w.z, 0.0001);
+        vec4 acc = vec4(0.0);
+        if (w.x > 0.01) acc += texture2D(tex, p.yz * s) * w.x;
+        if (w.y > 0.01) acc += texture2D(tex, p.xz * s) * w.y;
+        if (w.z > 0.01) acc += texture2D(tex, p.xy * s) * w.z;
+        return acc;
+      }
+      vec3 triWorldNormal(sampler2D nTex, vec3 p, vec3 n, float s) {
+        vec3 w = pow(abs(n), vec3(4.0));
+        w /= max(w.x + w.y + w.z, 0.0001);
+        vec3 acc = vec3(0.0);
+        if (w.x > 0.01) {
+          vec3 tnx = texture2D(nTex, p.yz * s).xyz * 2.0 - 1.0;
+          acc += vec3(n.x, tnx.y, tnx.x * (n.x >= 0.0 ? 1.0 : -1.0)) * w.x;
+        }
+        if (w.y > 0.01) {
+          vec3 tny = texture2D(nTex, p.xz * s).xyz * 2.0 - 1.0;
+          acc += vec3(tny.x, n.y, tny.y * (n.y >= 0.0 ? 1.0 : -1.0)) * w.y;
+        }
+        if (w.z > 0.01) {
+          vec3 tnz = texture2D(nTex, p.xy * s).xyz * 2.0 - 1.0;
+          acc += vec3(tnz.x * (n.z >= 0.0 ? 1.0 : -1.0), tnz.y, n.z) * w.z;
+        }
+        return normalize(acc);
+      }
+    `;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\n${triFn}`)
+      .replace(
+        "#include <map_fragment>",
+        "#ifdef USE_MAP\nvec4 sampledDiffuseColor = triSample(map, vTriPos, vTriNorm, uTriScale);\nvec3 texMod = mix(vec3(1.0), clamp(sampledDiffuseColor.rgb * uTexBoost, 0.0, 1.35), uTexMix);\ndiffuseColor.rgb *= texMod;\n#endif"
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        "float roughnessFactor = roughness;\n#ifdef USE_ROUGHNESSMAP\nvec4 texelRoughness = triSample(roughnessMap, vTriPos, vTriNorm, uTriScale);\nroughnessFactor *= texelRoughness.g;\n#endif"
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        "#ifdef USE_NORMALMAP_TANGENTSPACE\nvec3 worldN = triWorldNormal(normalMap, vTriPos, normalize(vTriNorm), uTriScale);\nvec3 viewPerturb = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);\nnormal = normalize(mix(normal, viewPerturb, 0.55));\n#endif"
+      );
+  };
+  return mat;
+}
+
+const pbrMats = {
+  steel: makeTriplanarPBR("dark_iron", 0.07, 0.38, 0.62, 2.9, 0.72, true),
+  instancedSteel: makeTriplanarPBR("dark_iron", 0.07, 0.42, 0.58, 2.9, 0.72, false),
+  stone: makeTriplanarPBR("castle_stone", 0.08, 0.05, 0.90, 1.35, 0.85, true),
+  wood: makeTriplanarPBR("oak_wood", 0.48, 0.05, 0.78, 2.05, 0.96, true),
+  ice: makeTriplanarPBR("dark_iron", 0.06, 0.15, 0.32, 2.2, 0.55, true),
+};
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 25000);
 camera.position.set(1250, 980, 1550);
@@ -132,18 +280,432 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 20, -40);
 
-const hemiLight = new THREE.HemisphereLight(0xd8ecff, 0x263242, 1.15);
+const hemiLight = new THREE.HemisphereLight(0xd8ecff, 0x263242, 1.0);
 scene.add(hemiLight);
-const sunLight = new THREE.DirectionalLight(0xf0f6ff, 2.0);
+const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.2);
 sunLight.position.set(-900, 1400, 800);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.camera.left = -450;
+sunLight.shadow.camera.right = 450;
+sunLight.shadow.camera.top = 450;
+sunLight.shadow.camera.bottom = -450;
+sunLight.shadow.camera.near = 300;
+sunLight.shadow.camera.far = 3400;
+sunLight.shadow.bias = -0.0005;
+sunLight.target.position.set(0, 0, 740);
 scene.add(sunLight);
+scene.add(sunLight.target);
 
-// 下方白色雲海層（y = -140 m）
-const cloudMat = new THREE.MeshLambertMaterial({ color: 0xe9f0f7, transparent: true, opacity: 0.9 });
-const cloud = new THREE.Mesh(new THREE.CircleGeometry(14000, 64), cloudMat);
-cloud.rotation.x = -Math.PI / 2;
-cloud.position.y = -140;
-scene.add(cloud);
+// D-37：雲海與外緣反射上來的間接補光（照亮第 81 層鋼骨底部）
+const cloudBounceLight = new THREE.DirectionalLight(0x9ac4ec, 0.55);
+cloudBounceLight.position.set(0, -350, 0);
+cloudBounceLight.target.position.set(0, 240, 0);
+scene.add(cloudBounceLight);
+scene.add(cloudBounceLight.target);
+
+let sunElevationDeg = 28;
+const SUN_AZIMUTH_RAD = -0.68;
+function computeSunDir(deg) {
+  const el = (deg * Math.PI) / 180.0;
+  return new THREE.Vector3(
+    Math.cos(el) * Math.cos(SUN_AZIMUTH_RAD),
+    Math.sin(el),
+    Math.cos(el) * Math.sin(SUN_AZIMUTH_RAD)
+  ).normalize();
+}
+
+// 平流層漸層天空球（日間深藍→黑＋太陽輝光；夜間深黑星空）
+const skyUniforms = {
+  uIsDay: { value: 1.0 },
+  uSunDir: { value: new THREE.Vector3(-900, 1400, 800).normalize() },
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(13500, 32, 20),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: skyUniforms,
+    vertexShader: `
+      varying vec3 vWorldDir;
+      void main() {
+        vWorldDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uIsDay;
+      uniform vec3 uSunDir;
+      varying vec3 vWorldDir;
+      void main() {
+        float h = clamp(vWorldDir.y, -0.2, 1.0);
+        vec3 dayZenith = vec3(0.015, 0.035, 0.085);
+        vec3 dayHorizon = vec3(0.11, 0.23, 0.42);
+        vec3 nightZenith = vec3(0.005, 0.009, 0.022);
+        vec3 nightHorizon = vec3(0.025, 0.045, 0.09);
+        vec3 col = mix(
+          mix(nightHorizon, nightZenith, smoothstep(0.0, 0.65, h)),
+          mix(dayHorizon, dayZenith, smoothstep(0.0, 0.65, h)),
+          uIsDay
+        );
+        float sunDot = max(dot(normalize(vWorldDir), uSunDir), 0.0);
+        col += uIsDay * (vec3(1.0, 0.92, 0.78) * pow(sunDot, 220.0) * 2.2 + vec3(0.35, 0.55, 0.85) * pow(sunDot, 14.0) * 0.35);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+);
+scene.add(skyDome);
+
+// ───────────────────────── T-34：程序化 3D Worley-Perlin FBM 體積雲紋理（WebGL2） ─────────────────────────
+function buildCloud3DNoiseTexture(size = 64) {
+  const data = new Uint8Array(size * size * size * 4);
+  const hash3 = (ix, iy, iz, period) => {
+    const x = ((ix % period) + period) % period;
+    const y = ((iy % period) + period) % period;
+    const z = ((iz % period) + period) % period;
+    let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+    h = (h ^ (h >> 13)) * 1274126177;
+    return ((h ^ (h >> 16)) >>> 0) / 4294967296;
+  };
+  const vnoise3 = (px, py, pz, period) => {
+    const fx = px * period, fy = py * period, fz = pz * period;
+    const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
+    const tx = fx - ix, ty = fy - iy, tz = fz - iz;
+    const ux = tx * tx * (3 - 2 * tx), uy = ty * ty * (3 - 2 * ty), uz = tz * tz * (3 - 2 * tz);
+    const c000 = hash3(ix, iy, iz, period), c100 = hash3(ix + 1, iy, iz, period);
+    const c010 = hash3(ix, iy + 1, iz, period), c110 = hash3(ix + 1, iy + 1, iz, period);
+    const c001 = hash3(ix, iy, iz + 1, period), c101 = hash3(ix + 1, iy, iz + 1, period);
+    const c011 = hash3(ix, iy + 1, iz + 1, period), c111 = hash3(ix + 1, iy + 1, iz + 1, period);
+    const x00 = c000 + (c100 - c000) * ux, x10 = c010 + (c110 - c010) * ux;
+    const x01 = c001 + (c101 - c001) * ux, x11 = c011 + (c111 - c011) * ux;
+    const y0 = x00 + (x10 - x00) * uy, y1 = x01 + (x11 - x01) * uy;
+    return y0 + (y1 - y0) * uz;
+  };
+  const worley3 = (px, py, pz, cells) => {
+    const fx = px * cells, fy = py * cells, fz = pz * cells;
+    const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
+    let minD2 = 9.0;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const cx = ix + dx, cy = iy + dy, cz = iz + dz;
+          const jx = cx + hash3(cx, cy, cz, cells);
+          const jy = cy + hash3(cx + 17, cy + 31, cz + 47, cells);
+          const jz = cz + hash3(cx + 59, cy + 71, cz + 83, cells);
+          const ddx = fx - jx, ddy = fy - jy, ddz = fz - jz;
+          const d2 = ddx * ddx + ddy * ddy + ddz * ddz;
+          if (d2 < minD2) minD2 = d2;
+        }
+      }
+    }
+    return 1.0 - Math.min(1.0, Math.sqrt(minD2));
+  };
+  let ptr = 0;
+  for (let z = 0; z < size; z++) {
+    const pz = z / size;
+    for (let y = 0; y < size; y++) {
+      const py = y / size;
+      for (let x = 0; x < size; x++) {
+        const px = x / size;
+        const pFbm = 0.625 * vnoise3(px, py, pz, 4) + 0.25 * vnoise3(px, py, pz, 8) + 0.125 * vnoise3(px, py, pz, 16);
+        const w1 = worley3(px, py, pz, 4);
+        const w2 = worley3(px, py, pz, 8);
+        const w3 = worley3(px, py, pz, 16);
+        const base = Math.max(0, Math.min(1, pFbm * 0.65 + w1 * 0.35));
+        data[ptr++] = Math.round(base * 255);
+        data[ptr++] = Math.round(w2 * 255);
+        data[ptr++] = Math.round(w3 * 255);
+        data[ptr++] = 255;
+      }
+    }
+  }
+  const tex = new THREE.Data3DTexture(data, size, size, size);
+  tex.format = THREE.RGBAFormat;
+  tex.type = THREE.UnsignedByteType;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = tex.wrapR = THREE.RepeatWrapping;
+  tex.unpackAlignment = 1;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const cloudNoise3D = buildCloud3DNoiseTexture(64);
+const cloudUniforms = {
+  uTime: { value: 0.0 },
+  uIsDay: { value: 1.0 },
+  uCloudOffset: { value: new THREE.Vector2(0.0, 0.0) },
+  uWindDir: { value: new THREE.Vector2(0.92, 0.38) },
+  uSunDir: { value: sunLight.position.clone().normalize() },
+};
+
+const CLOUD_PRESETS = {
+  off:    { resScale: 0.0,  steps: 0,  lightSteps: 0, godSamples: 0 },
+  low:    { resScale: 0.35, steps: 24, lightSteps: 3, godSamples: 6 },
+  medium: { resScale: 0.50, steps: 36, lightSteps: 4, godSamples: 10 },
+  high:   { resScale: 0.75, steps: 56, lightSteps: 5, godSamples: 14 },
+};
+let cloudQuality = "medium";
+let cloudFrame = 0;
+let cloudAutoDowngraded = false;
+window.__cloudState = {
+  quality: cloudQuality,
+  steps: CLOUD_PRESETS.medium.steps,
+  resScale: CLOUD_PRESETS.medium.resScale,
+  windDir: [0.92, 0.38],
+  cloudOffset: [0, 0],
+  autoDowngraded: false,
+};
+
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postGeo = new THREE.PlaneGeometry(2, 2);
+
+const sceneRT = new THREE.WebGLRenderTarget(Math.max(1, innerWidth), Math.max(1, innerHeight), {
+  minFilter: THREE.LinearFilter,
+  magFilter: THREE.LinearFilter,
+  type: THREE.HalfFloatType,
+});
+sceneRT.depthTexture = new THREE.DepthTexture(Math.max(1, innerWidth), Math.max(1, innerHeight), THREE.UnsignedIntType);
+sceneRT.depthTexture.format = THREE.DepthFormat;
+
+let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType });
+let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType });
+
+function resizeCloudTargets() {
+  const pr = renderer.getPixelRatio();
+  const w = Math.max(1, Math.floor(innerWidth * pr));
+  const h = Math.max(1, Math.floor(innerHeight * pr));
+  sceneRT.setSize(w, h);
+  const preset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
+  const sc = Math.max(0.25, preset.resScale || 0.5);
+  const cw = Math.max(160, Math.floor(innerWidth * sc));
+  const ch = Math.max(90, Math.floor(innerHeight * sc));
+  cloudRT.setSize(cw, ch);
+  cloudPrevRT.setSize(cw, ch);
+}
+
+const cloudRayMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    uNoise3D: { value: cloudNoise3D },
+    uDepthTex: { value: sceneRT.depthTexture },
+    uPrevCloudTex: { value: cloudPrevRT.texture },
+    uInvProj: { value: new THREE.Matrix4() },
+    uCamWorld: { value: new THREE.Matrix4() },
+    uCamPos: { value: new THREE.Vector3() },
+    uSunDir: cloudUniforms.uSunDir,
+    uCloudOffset: cloudUniforms.uCloudOffset,
+    uIsDay: cloudUniforms.uIsDay,
+    uFar: { value: camera.far },
+    uFrame: { value: 0.0 },
+    uSteps: { value: CLOUD_PRESETS.medium.steps },
+    uLightSteps: { value: CLOUD_PRESETS.medium.lightSteps },
+    uTemporalBlend: { value: 0.45 },
+  },
+  vertexShader: `
+    out vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: `
+    precision highp float;
+    precision highp sampler3D;
+    in vec2 vUv;
+    out vec4 fragColor;
+
+    uniform sampler3D uNoise3D;
+    uniform sampler2D uDepthTex;
+    uniform sampler2D uPrevCloudTex;
+    uniform mat4 uInvProj;
+    uniform mat4 uCamWorld;
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec2 uCloudOffset;
+    uniform float uIsDay;
+    uniform float uFar;
+    uniform float uFrame;
+    uniform int uSteps;
+    uniform int uLightSteps;
+    uniform float uTemporalBlend;
+
+    float ign(vec2 p) {
+      return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+    }
+
+    float hgPhase(float cosTheta, float g) {
+      float g2 = g * g;
+      return (1.0 - g2) / (4.0 * 3.14159265 * pow(max(0.001, 1.0 + g2 - 2.0 * g * cosTheta), 1.5));
+    }
+
+    float sampleCloudDensity(vec3 p) {
+      float hNorm = clamp((p.y + 400.0) / 250.0, 0.0, 1.0);
+      float heightMask = smoothstep(0.0, 0.22, hNorm) * (1.0 - smoothstep(0.58, 1.0, hNorm));
+      if (heightMask <= 0.001) return 0.0;
+      vec3 uvw = vec3(p.x * 0.00055 + uCloudOffset.x, hNorm * 0.85, p.z * 0.00055 + uCloudOffset.y);
+      vec4 n = texture(uNoise3D, uvw);
+      float detail = texture(uNoise3D, uvw * 2.4 + vec3(0.17, 0.0, 0.31)).g;
+      float d = n.r * 0.72 + n.g * 0.28 - (1.0 - detail) * 0.22;
+      float radialFade = 1.0 - smoothstep(4500.0, 12500.0, length(p.xz));
+      return clamp((d - 0.34) * 2.1, 0.0, 1.0) * heightMask * radialFade;
+    }
+
+    float marchLight(vec3 p) {
+      float optical = 0.0;
+      float stepL = 42.0;
+      for (int i = 0; i < 5; i++) {
+        if (i >= uLightSteps) break;
+        vec3 lp = p + uSunDir * (float(i) + 0.5) * stepL;
+        if (lp.y > -145.0) break;
+        optical += sampleCloudDensity(lp) * stepL;
+      }
+      return exp(-optical * 0.018);
+    }
+
+    void main() {
+      vec4 clip = vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+      vec4 viewPos = uInvProj * clip;
+      vec3 rayView = normalize(viewPos.xyz / viewPos.w);
+      vec3 rayDir = normalize((uCamWorld * vec4(rayView, 0.0)).xyz);
+
+      float rawD = texture(uDepthTex, vUv).r;
+      float sceneMaxT = 22000.0;
+      if (rawD < 0.99995) {
+        float viewZ = pow(uFar + 1.0, rawD) - 1.0;
+        sceneMaxT = viewZ / max(0.001, -rayView.z);
+      }
+
+      if (abs(rayDir.y) < 0.0005) {
+        fragColor = vec4(0.0);
+        return;
+      }
+      float tTop = (-150.0 - uCamPos.y) / rayDir.y;
+      float tBot = (-400.0 - uCamPos.y) / rayDir.y;
+      float tMin = max(0.0, min(tTop, tBot));
+      float tMax = min(sceneMaxT, min(14000.0, max(tTop, tBot)));
+      if (tMax <= tMin) {
+        fragColor = vec4(0.0);
+        return;
+      }
+
+      float stepLen = (tMax - tMin) / float(uSteps);
+      float jitter = ign(gl_FragCoord.xy + fract(uFrame * 0.6180339) * 64.0);
+      float t = tMin + jitter * stepLen;
+
+      float cosTheta = dot(rayDir, uSunDir);
+      float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
+      vec3 sunCol = mix(vec3(0.22, 0.28, 0.42), vec3(1.0, 0.94, 0.84), uIsDay);
+      vec3 ambCol = mix(vec3(0.05, 0.08, 0.14), vec3(0.42, 0.54, 0.72), uIsDay);
+
+      vec3 accum = vec3(0.0);
+      float trans = 1.0;
+      for (int i = 0; i < 64; i++) {
+        if (i >= uSteps || trans < 0.02) break;
+        vec3 p = uCamPos + rayDir * t;
+        float dens = sampleCloudDensity(p);
+        if (dens > 0.003) {
+          float lightT = marchLight(p);
+          float powder = 1.0 - exp(-dens * 2.2);
+          vec3 sampleCol = ambCol + sunCol * lightT * (0.45 + 1.35 * phase) * (0.55 + 0.45 * powder);
+          float alpha = 1.0 - exp(-dens * stepLen * 0.022);
+          accum += trans * sampleCol * alpha;
+          trans *= (1.0 - alpha);
+        }
+        t += stepLen;
+      }
+
+      vec4 cur = vec4(accum, 1.0 - trans);
+      vec4 prev = texture(uPrevCloudTex, vUv);
+      fragColor = mix(cur, prev, uTemporalBlend);
+    }
+  `,
+});
+
+const cloudQuadScene = new THREE.Scene();
+cloudQuadScene.add(new THREE.Mesh(postGeo, cloudRayMat));
+
+const compositeMat = new THREE.ShaderMaterial({
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    uSceneTex: { value: sceneRT.texture },
+    uCloudTex: { value: cloudRT.texture },
+    uDepthTex: { value: sceneRT.depthTexture },
+    uSunUV: { value: new THREE.Vector2(0.5, 0.5) },
+    uSunVisible: { value: 0.0 },
+    uIsDay: cloudUniforms.uIsDay,
+    uGodRaySamples: { value: CLOUD_PRESETS.medium.godSamples },
+    uGodRayStrength: { value: 0.42 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: `
+    precision highp float;
+    varying vec2 vUv;
+
+    uniform sampler2D uSceneTex;
+    uniform sampler2D uCloudTex;
+    uniform sampler2D uDepthTex;
+    uniform vec2 uSunUV;
+    uniform float uSunVisible;
+    uniform float uIsDay;
+    uniform int uGodRaySamples;
+    uniform float uGodRayStrength;
+
+    void main() {
+      vec4 sc = texture2D(uSceneTex, vUv);
+      vec4 cl = texture2D(uCloudTex, vUv);
+      vec3 col = sc.rgb * (1.0 - cl.a) + cl.rgb;
+
+      if (uIsDay > 0.5 && uSunVisible > 0.0 && uGodRaySamples > 0) {
+        vec2 delta = (uSunUV - vUv) / float(uGodRaySamples);
+        vec2 uv = vUv;
+        float illum = 0.0;
+        float decay = 1.0;
+        for (int i = 0; i < 16; i++) {
+          if (i >= uGodRaySamples) break;
+          uv += delta;
+          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+          float d = texture2D(uDepthTex, uv).r;
+          float skyOpen = step(0.9999, d);
+          float cloudGap = 1.0 - texture2D(uCloudTex, uv).a * 0.78;
+          illum += skyOpen * cloudGap * decay;
+          decay *= 0.88;
+        }
+        float sunDist = length(vUv - uSunUV);
+        float radialMask = smoothstep(0.95, 0.05, sunDist);
+        col += vec3(1.0, 0.90, 0.72) * (illum / float(uGodRaySamples)) * uGodRayStrength * radialMask * uSunVisible;
+      }
+
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `,
+});
+
+const compositeScene = new THREE.Scene();
+compositeScene.add(new THREE.Mesh(postGeo, compositeMat));
+resizeCloudTargets();
+
+document.getElementById("selCloudQuality").onchange = (e) => {
+  cloudQuality = e.target.value;
+  resizeCloudTargets();
+  const p = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
+  cloudRayMat.uniforms.uSteps.value = p.steps;
+  cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
+  compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
+};
 
 // 夜間星點（確定性分布）
 const starPositions = [];
@@ -157,7 +719,7 @@ for (let i = 0; i < 1200; i++) {
 }
 const starGeo = new THREE.BufferGeometry();
 starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPositions, 3));
-const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xdbeeff, size: 18, sizeAttenuation: true }));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xdbeeff, size: 18, sizeAttenuation: true, fog: false }));
 stars.visible = false;
 scene.add(stars);
 
@@ -197,7 +759,28 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
   root.updateMatrixWorld(true);
   g.scene.traverse((o) => {
     if (o.isMesh) {
-      o.material.vertexColors = true;
+      if (o.name.startsWith("brazier_glow_")) {
+        o.material = new THREE.MeshStandardMaterial({
+          color: 0xff8433,
+          emissive: 0xff6a1a,
+          emissiveIntensity: 1.8,
+          roughness: 0.4,
+        });
+      } else {
+        // AJ-1：僅對主城與近處懸橋開啟 castShadow，其餘遠端節點關閉以節省陰影 Pass
+        const nearShadow = (o.name === "helios_outpost" || o.name === "starvault_catwalk_and_blindspot");
+        o.castShadow = nearShadow;
+        o.receiveShadow = nearShadow || o.name === "slab_and_rim" || o.name === "field_districts_v03";
+        if (o.name === "helios_outpost") {
+          o.material = pbrMats.stone;
+        } else if (o.name === "outer_truss_walkway") {
+          o.material = pbrMats.wood;
+        } else if (o.name === "froststeel_cistern") {
+          o.material = pbrMats.ice;
+        } else {
+          o.material = pbrMats.steel;
+        }
+      }
       walkColliders.push(o);
     }
     if (o.name === "central_pillars_and_f81_truss") {
@@ -222,8 +805,297 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       }
     }
   });
+  buildInstancedDetails();
   window.__loaded = true;
 });
+
+// T-27：重複結構物件（外殼桁架斜撐、棧道/懸橋欄杆柱、甲板鉚釘帶）於 JS 使用 InstancedMesh
+function buildInstancedDetails() {
+  const dummy = new THREE.Object3D();
+
+  // 1. 外殼桁架斜撐（沿圓盤外緣 rimRadius + 0.3 m 分布 72 組切線向交叉斜撐）
+  const trussCount = 144;
+  const trussMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 24.0, 1.4), pbrMats.instancedSteel, trussCount);
+  let idx = 0;
+  const rimR = (runtime.rimRadius || 1050.0) + 0.3;
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const tx = rimR * Math.cos(a), tz = rimR * Math.sin(a);
+    for (const sgn of [-1, 1]) {
+      dummy.position.set(tx, -12.0, tz);
+      dummy.rotation.order = "YXZ";
+      dummy.rotation.set(sgn * 0.65, -a, 0);
+      dummy.updateMatrix();
+      trussMesh.setMatrixAt(idx++, dummy.matrix);
+    }
+  }
+  trussMesh.instanceMatrix.needsUpdate = true;
+  root.add(trussMesh);
+
+  // 2. 懸橋與東側棧道欄杆柱
+  const cw = runtime.zones.catwalk;
+  const ww = runtime.zones.walkway;
+  const postPositions = [];
+  const halfCatW = (cw.w || 6.0) / 2.0 - 0.25;
+  for (let my = cw.yStart - 4; my >= cw.yEnd + 4; my -= 6.0) {
+    postPositions.push([-halfCatW, 0.7, -my], [halfCatW, 0.7, -my]);
+  }
+  const halfAng = (ww.arcLen / 2.0) / ww.arcR;
+  const outerPostR = ww.arcR + ww.w / 2.0 - 0.25;
+  const WALK_SEGS = 96;
+  const walkOuterPts = [];
+  for (let k = 0; k <= WALK_SEGS; k++) {
+    const ang = -halfAng + (2.0 * halfAng) * (k / WALK_SEGS);
+    const px = outerPostR * Math.cos(ang), pz = -outerPostR * Math.sin(ang);
+    postPositions.push([px, ww.floorZ + 0.72, pz]);
+    walkOuterPts.push([px, pz]);
+  }
+  const postMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), pbrMats.instancedSteel, postPositions.length);
+  postPositions.forEach((p, i) => {
+    dummy.position.set(p[0], p[1], p[2]);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    postMesh.setMatrixAt(i, dummy.matrix);
+  });
+  postMesh.instanceMatrix.needsUpdate = true;
+  root.add(postMesh);
+
+  // 2b. 外殼棧道雙層扶手鋼索（InstancedMesh）
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0xaab8c7, metalness: 0.78, roughness: 0.35 });
+  const segLen = Math.hypot(walkOuterPts[1][0] - walkOuterPts[0][0], walkOuterPts[1][1] - walkOuterPts[0][1]) + 0.08;
+  const cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, segLen, 6), cableMat, WALK_SEGS * 2);
+  let cIdx = 0;
+  for (let k = 0; k < WALK_SEGS; k++) {
+    const [x0, z0] = walkOuterPts[k];
+    const [x1, z1] = walkOuterPts[k + 1];
+    const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+    const yaw = Math.atan2(x1 - x0, z1 - z0);
+    for (const hOff of [0.78, 1.28]) {
+      dummy.position.set(mx, ww.floorZ + hOff, mz);
+      dummy.rotation.order = "YXZ";
+      dummy.rotation.set(Math.PI / 2, yaw, 0);
+      dummy.updateMatrix();
+      cableMesh.setMatrixAt(cIdx++, dummy.matrix);
+    }
+  }
+  cableMesh.instanceMatrix.needsUpdate = true;
+  root.add(cableMesh);
+  dummy.rotation.order = "XYZ";
+
+  // 3. 甲板與懸橋鉚釘帶（懸橋兩側＋南緣廣場＋Boss 破雲外甲板八角緣）
+  const rivetPositions = [];
+  for (let my = cw.yStart - 2; my >= cw.yEnd + 2; my -= 6.0) {
+    rivetPositions.push([-halfCatW + 0.55, 0.25, -my], [halfCatW - 0.55, 0.25, -my]);
+  }
+  for (let rx = -28; rx <= 28; rx += 4) {
+    rivetPositions.push([rx, 0.75, 1039.5]);
+  }
+  const gw = runtime.zones.gearwork;
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    rivetPositions.push([gw.x + 46.5 * Math.cos(a), 68.1, -(gw.y + 46.5 * Math.sin(a))]);
+  }
+  const rivetMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.34, 0.22, 6), pbrMats.instancedSteel, rivetPositions.length);
+  rivetPositions.forEach((p, i) => {
+    dummy.position.set(p[0], p[1], p[2]);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    rivetMesh.setMatrixAt(i, dummy.matrix);
+  });
+  rivetMesh.instanceMatrix.needsUpdate = true;
+  root.add(rivetMesh);
+
+  // 4. D-37：第 81 層底部鋼骨與桁架（R = 1000 m, z = 240 m，保留外圍 50 m 環帶直視天空）
+  if (f81Node) {
+    const f81DeckMat = pbrMats.instancedSteel.clone();
+    f81DeckMat.shadowSide = THREE.DoubleSide;
+    const f81Deck = new THREE.Mesh(
+      new THREE.CircleGeometry(996, 48),
+      f81DeckMat
+    );
+    f81Deck.rotation.x = Math.PI / 2;
+    f81Deck.position.y = 246.0;
+    f81Deck.castShadow = true;
+    f81Deck.receiveShadow = true;
+    f81Node.add(f81Deck);
+
+    const girderSpecs = [];
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      girderSpecs.push({ x: 520 * Math.cos(a), z: 520 * Math.sin(a), len: 880, rotY: -a });
+    }
+    const girderMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 5.5, 4.5), pbrMats.instancedSteel, girderSpecs.length);
+    girderMesh.castShadow = true;
+    girderMesh.receiveShadow = true;
+    girderSpecs.forEach((g, i) => {
+      dummy.position.set(g.x, 243.0, g.z);
+      dummy.rotation.order = "YXZ";
+      dummy.rotation.set(0, g.rotY, 0);
+      dummy.scale.set(g.len, 1, 1);
+      dummy.updateMatrix();
+      girderMesh.setMatrixAt(i, dummy.matrix);
+    });
+    dummy.scale.set(1, 1, 1);
+    dummy.rotation.order = "XYZ";
+    girderMesh.instanceMatrix.needsUpdate = true;
+    f81Node.add(girderMesh);
+  }
+}
+
+// T-29（S-5）：150 m LOD 地面細節 InstancedMesh（鉚釘帶、伸縮縫、通風格柵、檢修孔、管線溝、錨環／導輪樁）
+let lodPools = null;
+let lastLodX = 1e9;
+let lastLodZ = 1e9;
+const LOD_RADIUS = 100.0;
+
+function ensureGroundDetailLOD() {
+  if (lodPools) return lodPools;
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xb89348, metalness: 0.65, roughness: 0.42 });
+  const grateMat = new THREE.MeshStandardMaterial({ color: 0x2a333d, metalness: 0.5, roughness: 0.7 });
+  const makePool = (geo, mat, maxCount) => {
+    const im = new THREE.InstancedMesh(geo, mat, maxCount);
+    im.count = 0;
+    im.frustumCulled = false;
+    root.add(im);
+    return im;
+  };
+  lodPools = {
+    rivetStrip: makePool(new THREE.BoxGeometry(12.0, 0.02, 0.28), pbrMats.instancedSteel, 520),
+    expJoint: makePool(new THREE.BoxGeometry(12.0, 0.03, 0.36), brassMat, 96),
+    ventGrate: makePool(new THREE.BoxGeometry(3.2, 0.04, 1.6), grateMat, 32),
+    manhole: makePool(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 8), pbrMats.instancedSteel, 64),
+    trenchPlate: makePool(new THREE.BoxGeometry(0.85, 0.05, 1.9), grateMat, 220),
+    anchorRing: makePool(new THREE.BoxGeometry(0.45, 0.08, 0.45), brassMat, 96),
+    guidePost: makePool(new THREE.CylinderGeometry(0.12, 0.12, 0.65, 8), brassMat, 96),
+  };
+  return lodPools;
+}
+
+function updateGroundDetailLOD(refX, refZ) {
+  if (Math.hypot(refX - lastLodX, refZ - lastLodZ) <= 6.0) return;
+  lastLodX = refX;
+  lastLodZ = refZ;
+  const pools = ensureGroundDetailLOD();
+  const gd = runtime.groundDetails || {
+    rivet_bands: { grid_m: 12.0 },
+    expansion_joints: { grid_m: 48.0 },
+    pressure_vent_grates: { spacing_m: 96.0 },
+    hull_manholes: { road_spacing_m: 60.0 },
+    pneumatic_cable_trenches: { cover_plate_m: 2.0 },
+    anchor_rings_and_guide_posts: { spacing_m: 24.0 },
+  };
+  const d = new THREE.Object3D();
+  const R2 = LOD_RADIUS * LOD_RADIUS;
+  const rimR2 = (runtime.rimRadius - 8.0) * (runtime.rimRadius - 8.0);
+  const inDiscAndLod = (x, z) => {
+    const dx = x - refX, dz = z - refZ;
+    return (dx * dx + dz * dz) <= R2 && (x * x + z * z) <= rimR2;
+  };
+
+  // 1. 雙排鉚釘帶（12 m 正交格網）
+  const rg = gd.rivet_bands?.grid_m || 12.0;
+  let cRivet = 0;
+  const x0 = Math.floor((refX - LOD_RADIUS) / rg) * rg;
+  const z0 = Math.floor((refZ - LOD_RADIUS) / rg) * rg;
+  for (let x = x0; x <= refX + LOD_RADIUS && cRivet < 518; x += rg) {
+    for (let z = z0; z <= refZ + LOD_RADIUS && cRivet < 518; z += rg) {
+      if (!inDiscAndLod(x, z)) continue;
+      d.position.set(x, 0.02, z);
+      d.rotation.set(0, 0, 0);
+      d.updateMatrix();
+      pools.rivetStrip.setMatrixAt(cRivet++, d.matrix);
+    }
+  }
+  pools.rivetStrip.count = cRivet;
+  pools.rivetStrip.instanceMatrix.needsUpdate = true;
+
+  // 2. 熱脹冷縮伸縮縫（48 m 格網）
+  const eg = gd.expansion_joints?.grid_m || 48.0;
+  let cExp = 0;
+  const ex0 = Math.floor((refX - LOD_RADIUS) / eg) * eg;
+  const ez0 = Math.floor((refZ - LOD_RADIUS) / eg) * eg;
+  for (let x = ex0; x <= refX + LOD_RADIUS && cExp < 94; x += eg) {
+    for (let z = ez0; z <= refZ + LOD_RADIUS && cExp < 94; z += eg) {
+      if (!inDiscAndLod(x, z)) continue;
+      d.position.set(x, 0.03, z);
+      d.rotation.set(0, 0, 0);
+      d.updateMatrix();
+      pools.expJoint.setMatrixAt(cExp++, d.matrix);
+    }
+  }
+  pools.expJoint.count = cExp;
+  pools.expJoint.instanceMatrix.needsUpdate = true;
+
+  // 3. 壓差通風格柵（96 m 間距）
+  const vg = gd.pressure_vent_grates?.spacing_m || 96.0;
+  let cVent = 0;
+  const vx0 = Math.floor((refX - LOD_RADIUS) / vg) * vg;
+  const vz0 = Math.floor((refZ - LOD_RADIUS) / vg) * vg;
+  for (let x = vx0; x <= refX + LOD_RADIUS && cVent < 32; x += vg) {
+    for (let z = vz0; z <= refZ + LOD_RADIUS && cVent < 32; z += vg) {
+      if (!inDiscAndLod(x, z)) continue;
+      d.position.set(x, 0.03, z);
+      d.rotation.set(0, 0, 0);
+      d.updateMatrix();
+      pools.ventGrate.setMatrixAt(cVent++, d.matrix);
+    }
+  }
+  pools.ventGrate.count = cVent;
+  pools.ventGrate.instanceMatrix.needsUpdate = true;
+
+  // 4–6. 沿路網配置的檢修孔、管線溝蓋板、錨環與導輪樁（僅在 150 m 內生成）
+  let cMan = 0, cTrench = 0, cAnc = 0, cPost = 0;
+  const routes = runtime.routes || [];
+  for (const r of routes) {
+    if (r.id === "route-town-to-catwalk") continue;
+    const wps = r.waypoints || [];
+    const rw = Number(r.width_m || 6.0);
+    for (let i = 0; i < wps.length - 1; i++) {
+      const ax = wps[i][0], ay = -wps[i][1], az = wps[i][2];
+      const bx = wps[i + 1][0], by = -wps[i + 1][1], bz = wps[i + 1][2];
+      const segLen = Math.hypot(bx - ax, by - ay);
+      if (segLen < 1) continue;
+      const ux = (bx - ax) / segLen, uz = (by - ay) / segLen;
+      const nx = -uz, nz = ux;
+      const yaw = Math.atan2(ux, uz);
+      // 快速 AABB 排除距離超過 160 m 的路段
+      const minX = Math.min(ax, bx) - 160, maxX = Math.max(ax, bx) + 160;
+      const minZ = Math.min(ay, by) - 160, maxZ = Math.max(ay, by) + 160;
+      if (refX < minX || refX > maxX || refZ < minZ || refZ > maxZ) continue;
+      for (let s = 12; s < segLen; s += 12) {
+        const px = ax + ux * s, pz = ay + uz * s;
+        const py = az + (bz - az) * (s / segLen) + 0.16;
+        if ((px - refX) ** 2 + (pz - refZ) ** 2 > R2) continue;
+        if (s % 24 === 0 && cAnc < 94) {
+          d.position.set(px + nx * (rw / 2 + 0.8), py + 0.04, pz + nz * (rw / 2 + 0.8));
+          d.rotation.set(0, yaw, 0); d.updateMatrix();
+          pools.anchorRing.setMatrixAt(cAnc++, d.matrix);
+          if (cPost < 94) {
+            d.position.set(px - nx * (rw / 2 + 0.8), py + 0.32, pz - nz * (rw / 2 + 0.8));
+            d.updateMatrix();
+            pools.guidePost.setMatrixAt(cPost++, d.matrix);
+          }
+        }
+        if (s % 60 === 0 && cMan < 64) {
+          d.position.set(px + nx * (rw / 2 + 1.5), py + 0.03, pz + nz * (rw / 2 + 1.5));
+          d.rotation.set(0, 0, 0); d.updateMatrix();
+          pools.manhole.setMatrixAt(cMan++, d.matrix);
+        }
+        if (cTrench < 216) {
+          for (let ts = 0; ts < 10 && cTrench < 216; ts += 2.2) {
+            d.position.set(px + ux * ts - nx * (rw / 2 + 1.1), py + 0.03, pz + uz * ts - nz * (rw / 2 + 1.1));
+            d.rotation.set(0, yaw, 0); d.updateMatrix();
+            pools.trenchPlate.setMatrixAt(cTrench++, d.matrix);
+          }
+        }
+      }
+    }
+  }
+  pools.manhole.count = cMan; pools.manhole.instanceMatrix.needsUpdate = true;
+  pools.trenchPlate.count = cTrench; pools.trenchPlate.instanceMatrix.needsUpdate = true;
+  pools.anchorRing.count = cAnc; pools.anchorRing.instanceMatrix.needsUpdate = true;
+  pools.guidePost.count = cPost; pools.guidePost.instanceMatrix.needsUpdate = true;
+}
 
 function showToast(msg, bg = "rgba(180,45,35,0.92)") {
   const toast = document.getElementById("toast");
@@ -411,6 +1283,8 @@ async function fetchFirstYaml(paths) {
         gearwork:  { x: mustNum(g.center.x, "g.x"), y: mustNum(g.center.y, "g.y"), r: mustNum(g.radius_m, "g.r"), floorZ: mustNum(g.floor_z, "g.fz"), subId: g.sub_zone_id, name: g.name_zh },
       },
       fieldZones: nextFieldZones,
+      routes: Array.isArray(mapDoc.routes) ? mapDoc.routes : [],
+      groundDetails: mapDoc.ground_details || null,
       warm: nextWarm,
       env: {
         dayTemp: mustNum(baseTemp.day, "climate.day"),
@@ -422,6 +1296,8 @@ async function fetchFirstYaml(paths) {
     Object.assign(runtime, nextRuntime);
     syncSpawnPointsFromRuntime();
     rebuildDistrictLabels();
+    lastLodX = 1e9;
+    updateGroundDetailLOD(controls.target.x, controls.target.z);
     window.__mapYamlLoaded = true;
     window.__envYamlLoaded = true;
     hudSrc.textContent = "資料來源：map.yaml + environment.yaml";
@@ -525,14 +1401,19 @@ function setMode(next) {
   if (mode === "walk") {
     document.getElementById("ex").value = "1";
     applyEx();
+    // D-37：步行模式預設顯示第 81 層鋼骨底部（R=1000 m, z=240 m）
+    document.getElementById("chkF81").checked = true;
+    if (f81Node) f81Node.visible = true;
     const sp = spawnPoints.gate;
     player.pos.set(sp.pos[0], sp.pos[1], sp.pos[2]);
     player.velY = 0;
     player.yaw = sp.yaw;
     player.pitch = 0;
     walkTimer = 0;
-  } else if (document.pointerLockElement) {
-    document.exitPointerLock();
+  } else {
+    document.getElementById("chkF81").checked = false;
+    if (f81Node) f81Node.visible = false;
+    if (document.pointerLockElement) document.exitPointerLock();
   }
 }
 
@@ -671,14 +1552,33 @@ document.getElementById("chkBraziers").onchange = (e) => {
   for (const pl of brazierLights) pl.visible = pl.userData.always || braziersLit;
 };
 
+function applySunElevation(deg) {
+  sunElevationDeg = Math.max(5, Math.min(75, Number(deg) || 28));
+  document.getElementById("sunElevVal").textContent = `${sunElevationDeg}°`;
+  const dir = computeSunDir(sunElevationDeg);
+  skyUniforms.uSunDir.value.copy(dir);
+  cloudUniforms.uSunDir.value.copy(dir);
+  sunLight.position.copy(sunLight.target.position).addScaledVector(dir, 1800);
+  const duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
+  sunLight.color.setRGB(1.0, 0.96 - 0.24 * duskT, 0.90 - 0.46 * duskT);
+  compositeMat.uniforms.uGodRayStrength.value = 0.24 + 0.42 * duskT;
+}
+document.getElementById("sunElev").oninput = (e) => applySunElevation(e.target.value);
+applySunElevation(28);
+
 function setDayNight(isDay) {
   isDayMode = isDay;
   document.getElementById("btnDay").classList.toggle("active", isDay);
   document.getElementById("btnNight").classList.toggle("active", !isDay);
   scene.background = (isDay ? DAY_BG : NIGHT_BG).clone();
-  hemiLight.intensity = isDay ? 1.15 : 0.35;
-  sunLight.intensity = isDay ? 2.0 : 0.45;
-  cloudMat.color.setHex(isDay ? 0xe9f0f7 : 0x5c6e85);
+  if (scene.fog) scene.fog.color.setHex(isDay ? 0x132640 : 0x050912);
+  scene.environmentIntensity = isDay ? 0.85 : 0.26;
+  renderer.toneMappingExposure = isDay ? 1.05 : 0.95;
+  hemiLight.intensity = isDay ? 0.82 : 0.30;
+  cloudBounceLight.intensity = isDay ? 0.58 : 0.14;
+  sunLight.intensity = isDay ? 2.2 : 0.45;
+  skyUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
+  cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   stars.visible = !isDay;
 }
 document.getElementById("btnDay").onclick = () => setDayNight(true);
@@ -703,6 +1603,7 @@ addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  resizeCloudTargets();
 });
 
 const hudPos = document.getElementById("hudPos");
@@ -723,7 +1624,54 @@ let audioCtx = null;
 let audioEnabled = false;
 let audioNodes = null;
 let falconAlertRem = 0.0;
-window.__audioState = { enabled: false, damper: "default", humGain: 0, chimeGain: 0, chimeFreq: 220, windGain: 0, whistleGain: 0 };
+let manualGustRem = 0.0;
+let gustPrecursorRem = 0.0;
+let screechRem = 0.0;
+let screechCooldown = 3.0;
+let clangCooldown = 6.0;
+let clangEnvRem = 0.0;
+const audioMixer = { wind: 1.0, cable: 1.0, groan: 1.0, creak: 1.0, screech: 1.0, clang: 1.0 };
+
+window.__audioState = {
+  enabled: false, damper: "default",
+  humGain: 0, chimeGain: 0, chimeFreq: 220, windGain: 0, whistleGain: 0,
+  windSpeed: 18.0, gustActive: false, isIndoor: false, domeLowpassHz: 18000, domeAtten: 1.0, proxGain: 1.0,
+  windBodyGain: 0, cableGain: 0, cableSemitoneShift: 0, groanGain: 0, creakGain: 0, screechGain: 0, clangGain: 0,
+  mixer: { ...audioMixer },
+};
+
+function computeStructureProximity(mx, my) {
+  const rimR = runtime.rimRadius || 1050.0;
+  const dRim = Math.abs(Math.hypot(mx, my) - rimR);
+  const cw = runtime.zones.catwalk;
+  const cwMin = Math.min(cw.yStart, cw.yEnd), cwMax = Math.max(cw.yStart, cw.yEnd);
+  const dCatwalk = Math.hypot(mx - (cw.x || 0), my - Math.max(cwMin, Math.min(cwMax, my)));
+  const walkR = runtime.zones.walkway?.arcR || 1035.0;
+  const dWalkway = Math.abs(Math.hypot(mx, my) - walkR);
+  const minDist = Math.min(dRim, dCatwalk, dWalkway);
+  return 0.25 + 0.75 * Math.exp(-minDist / 60.0);
+}
+
+function triggerMetallicClang() {
+  if (!audioEnabled || !audioCtx || !audioNodes) return;
+  const t = audioCtx.currentTime;
+  const base = 155 + Math.random() * 110;
+  const ratios = [1.0, 2.76, 4.13, 5.41];
+  const amps = [0.22, 0.14, 0.09, 0.05];
+  ratios.forEach((r, idx) => {
+    const osc = audioCtx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(base * r, t);
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(amps[idx], t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8 + idx * 0.25);
+    osc.connect(g).connect(audioNodes.clangBus);
+    osc.start(t);
+    osc.stop(t + 3.8);
+  });
+  clangEnvRem = 2.8;
+}
 
 function initAudioGraph() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -733,10 +1681,59 @@ function initAudioGraph() {
   master.gain.value = 0.35;
   master.connect(ctx.destination);
 
-  // Layer 1: 52 Hz 外殼鋼樑低頻共振 + 104 Hz / 156 Hz 泛音（AA-1：筆電喇叭亦清晰可聞）
+  // 穹頂防風牆低通 + 衰減匯流排（主城穹頂內切換為 400 Hz 低通與降音）
+  const domeFilter = ctx.createBiquadFilter();
+  domeFilter.type = "lowpass";
+  domeFilter.frequency.value = 18000.0;
+  domeFilter.Q.value = 0.7;
+  const domeGain = ctx.createGain();
+  domeGain.gain.value = 1.0;
+  domeFilter.connect(domeGain).connect(master);
+
+  // 空間感 ConvolverNode（程序化 1.8 秒衰減殘響，營造空曠高空感）
+  const revLen = Math.floor(ctx.sampleRate * 1.8);
+  const revBuf = ctx.createBuffer(2, revLen, ctx.sampleRate);
+  let rSeed = 8080;
+  for (let c = 0; c < 2; c++) {
+    const data = revBuf.getChannelData(c);
+    for (let i = 0; i < revLen; i++) {
+      rSeed = (rSeed * 1664525 + 1013904223) >>> 0;
+      const w = (rSeed / 4294967296) * 2 - 1;
+      data[i] = w * Math.exp((-i / ctx.sampleRate) * 2.6);
+    }
+  }
+  const convolver = ctx.createConvolver();
+  convolver.buffer = revBuf;
+  const reverbSend = ctx.createGain();
+  reverbSend.gain.value = 0.28;
+  reverbSend.connect(convolver).connect(domeFilter);
+
+  // 共用確定性 2 秒白噪音與粉紅噪音緩衝
+  const sampleCount = ctx.sampleRate * 2;
+  const whiteBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+  const pinkBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+  const wCh = whiteBuf.getChannelData(0);
+  const pCh = pinkBuf.getChannelData(0);
+  let seed = 80;
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  for (let i = 0; i < sampleCount; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const white = (seed / 4294967296) * 2 - 1;
+    wCh[i] = white;
+    b0 = 0.99886 * b0 + white * 0.0555179;
+    b1 = 0.99332 * b1 + white * 0.0750759;
+    b2 = 0.96900 * b2 + white * 0.1538520;
+    b3 = 0.86650 * b3 + white * 0.3104856;
+    b4 = 0.55000 * b4 + white * 0.5329522;
+    b5 = -0.7616 * b5 - white * 0.0168980;
+    pCh[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11));
+    b6 = white * 0.115926;
+  }
+
+  // Layer 0a: 52 Hz 外殼鋼樑低頻共振 + 104 Hz / 156 Hz 泛音（保留既有層）
   const humGain = ctx.createGain();
   humGain.gain.value = 0.0;
-  humGain.connect(master);
+  humGain.connect(domeFilter);
   for (const [freq, ratio] of [[52.0, 1.0], [104.0, 0.35], [156.0, 0.15]]) {
     const osc = ctx.createOscillator();
     osc.type = "sine";
@@ -747,7 +1744,7 @@ function initAudioGraph() {
     osc.start();
   }
 
-  // Layer 2: 220 Hz 風鳴預警管（tuned_chime；AA-3 掠風隼逼近時上移 +1 半音至 233.1 Hz）
+  // Layer 0b: 220 Hz 風鳴預警管（tuned_chime；保留既有層）
   const chimeOsc = ctx.createOscillator();
   chimeOsc.type = "triangle";
   chimeOsc.frequency.value = 220.0;
@@ -757,43 +1754,157 @@ function initAudioGraph() {
   chimeFilter.Q.value = 6.0;
   const chimeGain = ctx.createGain();
   chimeGain.gain.value = 0.0;
-  chimeOsc.connect(chimeFilter).connect(chimeGain).connect(master);
+  chimeOsc.connect(chimeFilter).connect(chimeGain).connect(domeFilter);
   chimeOsc.start();
 
-  // Layer 3: 動態高空風聲（確定性偽隨機 2 秒白噪音緩衝）
-  const sampleCount = ctx.sampleRate * 2;
-  const noiseBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
-  const ch = noiseBuf.getChannelData(0);
-  let seed = 80;
-  for (let i = 0; i < sampleCount; i++) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    ch[i] = (seed / 4294967296) * 2 - 1;
-  }
-  const windSrc = ctx.createBufferSource();
-  windSrc.buffer = noiseBuf;
-  windSrc.loop = true;
-  const windFilter = ctx.createBiquadFilter();
-  windFilter.type = "bandpass";
-  windFilter.frequency.value = 520.0;
-  windFilter.Q.value = 1.6;
-  const windGain = ctx.createGain();
-  windGain.gain.value = 0.0;
-  windSrc.connect(windFilter).connect(windGain).connect(master);
-  windSrc.start();
-
-  // Layer 4: 20 秒風道最後 3 秒洩氣哨音
+  // Layer 0c: 20 秒風道最後 3 秒洩氣哨音（保留既有層）
   const whistleOsc = ctx.createOscillator();
   whistleOsc.type = "sine";
   whistleOsc.frequency.value = 920.0;
   const whistleGain = ctx.createGain();
   whistleGain.gain.value = 0.0;
-  whistleOsc.connect(whistleGain).connect(master);
+  whistleOsc.connect(whistleGain).connect(domeFilter);
   whistleOsc.start();
 
+  // Layer 1: 破風聲（低頻轟鳴 150 Hz 低通粉紅雜訊 + Q=5.5 300~900 Hz 呼嘯）
+  const pinkSrc = ctx.createBufferSource();
+  pinkSrc.buffer = pinkBuf;
+  pinkSrc.loop = true;
+  const rumbleFilter = ctx.createBiquadFilter();
+  rumbleFilter.type = "lowpass";
+  rumbleFilter.frequency.value = 150.0;
+  const rumbleGain = ctx.createGain();
+  rumbleGain.gain.value = 0.0;
+  pinkSrc.connect(rumbleFilter).connect(rumbleGain).connect(domeFilter);
+  pinkSrc.start();
+
+  const whiteSrc = ctx.createBufferSource();
+  whiteSrc.buffer = whiteBuf;
+  whiteSrc.loop = true;
+  const windFilter = ctx.createBiquadFilter();
+  windFilter.type = "bandpass";
+  windFilter.frequency.value = 520.0;
+  windFilter.Q.value = 5.5;
+  const windGain = ctx.createGain();
+  windGain.gain.value = 0.0;
+  whiteSrc.connect(windFilter).connect(windGain).connect(domeFilter);
+  windGain.connect(reverbSend);
+  whiteSrc.start();
+
+  // Layer 2: 鋼索嘯音（4 條高 Q 帶通風弦，依風速成正比，陣風前 1 秒升半音）
+  const cableBaseFreqs = [240.0, 360.0, 540.0, 780.0];
+  const cableGain = ctx.createGain();
+  cableGain.gain.value = 0.0;
+  cableGain.connect(domeFilter);
+  cableGain.connect(reverbSend);
+  const cableFilters = cableBaseFreqs.map((f, idx) => {
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = f;
+    bp.Q.value = 18.0 + idx * 2.0;
+    const g = ctx.createGain();
+    g.gain.value = 0.32 - idx * 0.05;
+    whiteSrc.connect(bp).connect(g).connect(cableGain);
+    return { bp, base: f };
+  });
+
+  // Layer 3: 鋼樑擠壓呻吟（40-120 Hz 鋸齒波 + 共振低通 + 慢速音高彎曲 LFO）
+  const groanOsc = ctx.createOscillator();
+  groanOsc.type = "sawtooth";
+  groanOsc.frequency.value = 62.0;
+  const groanLfo = ctx.createOscillator();
+  groanLfo.type = "sine";
+  groanLfo.frequency.value = 0.18;
+  const groanLfoGain = ctx.createGain();
+  groanLfoGain.gain.value = 14.0;
+  groanLfo.connect(groanLfoGain).connect(groanOsc.frequency);
+  const groanFilter = ctx.createBiquadFilter();
+  groanFilter.type = "lowpass";
+  groanFilter.frequency.value = 180.0;
+  groanFilter.Q.value = 4.5;
+  const groanGain = ctx.createGain();
+  groanGain.gain.value = 0.0;
+  groanOsc.connect(groanFilter).connect(groanGain).connect(domeFilter);
+  groanGain.connect(reverbSend);
+  groanOsc.start();
+  groanLfo.start();
+
+  // Layer 4: 吱嘎聲（黏滑摩擦：20-80 Hz 變動脈衝串 + 800-2000 Hz 共振帶通）
+  const creakOsc = ctx.createOscillator();
+  creakOsc.type = "sawtooth";
+  creakOsc.frequency.value = 42.0;
+  const creakLfo = ctx.createOscillator();
+  creakLfo.type = "triangle";
+  creakLfo.frequency.value = 0.31;
+  const creakLfoGain = ctx.createGain();
+  creakLfoGain.gain.value = 24.0;
+  creakLfo.connect(creakLfoGain).connect(creakOsc.frequency);
+  const creakFilter = ctx.createBiquadFilter();
+  creakFilter.type = "bandpass";
+  creakFilter.frequency.value = 1280.0;
+  creakFilter.Q.value = 6.0;
+  const creakGain = ctx.createGain();
+  creakGain.gain.value = 0.0;
+  creakOsc.connect(creakFilter).connect(creakGain).connect(domeFilter);
+  creakOsc.start();
+  creakLfo.start();
+
+  // Layer 5: 金屬撕裂尖嘯（FM 合成 + 高共振雜訊，僅陣風 ≥ 24 m/s 偶發）
+  const screechCar = ctx.createOscillator();
+  screechCar.type = "sine";
+  screechCar.frequency.value = 1680.0;
+  const screechMod = ctx.createOscillator();
+  screechMod.type = "sine";
+  screechMod.frequency.value = 260.0;
+  const screechModGain = ctx.createGain();
+  screechModGain.gain.value = 480.0;
+  screechMod.connect(screechModGain).connect(screechCar.frequency);
+  const screechNoiseBp = ctx.createBiquadFilter();
+  screechNoiseBp.type = "bandpass";
+  screechNoiseBp.frequency.value = 1850.0;
+  screechNoiseBp.Q.value = 10.0;
+  const screechGain = ctx.createGain();
+  screechGain.gain.value = 0.0;
+  screechCar.connect(screechGain).connect(domeFilter);
+  whiteSrc.connect(screechNoiseBp).connect(screechGain);
+  screechGain.connect(reverbSend);
+  screechCar.start();
+  screechMod.start();
+
+  // Layer 6: 遠方金屬撞擊匯流排
+  const clangBus = ctx.createGain();
+  clangBus.gain.value = 1.0;
+  clangBus.connect(domeFilter);
+  clangBus.connect(reverbSend);
+
   audioCtx = ctx;
-  audioNodes = { humGain, chimeOsc, chimeFilter, chimeGain, windFilter, windGain, whistleOsc, whistleGain };
+  audioNodes = {
+    domeFilter, domeGain,
+    humGain, chimeOsc, chimeFilter, chimeGain, whistleOsc, whistleGain,
+    rumbleGain, windFilter, windGain,
+    cableFilters, cableGain,
+    groanOsc, groanFilter, groanGain,
+    creakOsc, creakFilter, creakGain,
+    screechCar, screechGain,
+    clangBus,
+  };
   return ctx;
 }
+
+for (const [id, key] of [
+  ["mixWind", "wind"], ["mixCable", "cable"], ["mixGroan", "groan"],
+  ["mixCreak", "creak"], ["mixScreech", "screech"], ["mixClang", "clang"],
+]) {
+  const el = document.getElementById(id);
+  if (el) el.oninput = () => { audioMixer[key] = parseFloat(el.value); };
+}
+
+document.getElementById("btnSimGust").onclick = () => {
+  manualGustRem = 6.0;
+  gustPrecursorRem = 1.0;
+  screechRem = 1.1;
+  showToast("🌪 模擬 26 m/s 強陣風：鋼索升半音前兆 → 鋼樑擠壓與金屬撕裂尖嘯", "rgba(180, 95, 24, 0.92)");
+};
 
 document.getElementById("btnFalconAlert").onclick = () => {
   if (document.getElementById("selDamper").value !== "tuned_chime") {
@@ -820,20 +1931,48 @@ document.getElementById("btnAudio").onclick = async () => {
   }
 };
 
-function updateAcousticState(subZoneId, cycleRem) {
+function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
   const damper = document.getElementById("selDamper").value;
   const sz = runtime.env.subZones[subZoneId] || { windFactor: 1.0 };
   const wf = sz.windFactor;
   const isIndoor = (subZoneId === runtime.zones.helios.subId);
   const isGearwork = (subZoneId === runtime.zones.gearwork.subId);
+  const proxGain = computeStructureProximity(mx, my);
+
+  // 由現有風速範圍、陣風脈衝與 20 秒換向週期驅動即時風速
+  const gustWave = 0.5 + 0.5 * Math.sin(windClock * 0.45) * Math.cos(windClock * 0.19);
+  const wLo = runtime.env.windRange[0] * wf;
+  const wHi = runtime.env.windRange[1] * wf;
+  let effectiveWind = wLo + (wHi - wLo) * gustWave;
+  if (manualGustRem > 0) effectiveWind = Math.max(effectiveWind, 26.0);
+  const gustActive = (effectiveWind >= 24.0) || (manualGustRem > 0);
+  const windNorm = Math.max(0.05, Math.min(1.35, (effectiveWind - 4.0) / 22.0));
+
+  // 陣風前兆：陣風波即將跨過波峰或按下測試按鈕首 1 秒，鋼索升高半音 (×2^(1/12))
+  const nextWave = 0.5 + 0.5 * Math.sin((windClock + 1.0) * 0.45) * Math.cos((windClock + 1.0) * 0.19);
+  const precursor = (gustPrecursorRem > 0) || (nextWave > 0.86 && gustWave <= 0.86);
+  const cablePitchMult = (0.72 + 0.52 * windNorm) * (precursor ? 1.059463 : 1.0);
 
   const baseHum = 0.22;
   const humTarget = damper === "locked" ? baseHum * 0.40 : (damper === "tuned_chime" ? 0.10 : baseHum);
   const chimeTarget = damper === "tuned_chime" ? (isIndoor ? 0.03 : 0.10) : 0.0;
   const chimeAlertOn = (damper === "tuned_chime" && falconAlertRem > 0);
   const chimeFreq = chimeAlertOn ? 233.1 : 220.0;
-  const windTarget = 0.04 + 0.22 * wf;
-  const windFreq = 260.0 + 520.0 * wf;
+
+  const windBodyTarget = (0.04 + 0.24 * windNorm * (0.7 + 0.3 * gustWave)) * audioMixer.wind;
+  const rumbleTarget = (0.05 + 0.26 * windNorm) * audioMixer.wind;
+  const windFreq = Math.min(900.0, Math.max(300.0, 300.0 + 480.0 * windNorm));
+  const cableTarget = (0.02 + 0.16 * windNorm) * audioMixer.cable;
+
+  const nearReversal = (cycleRem <= 1.5 || cycleRem >= 18.5);
+  const groanTarget = ((gustWave > 0.70 || nearReversal || manualGustRem > 0) ? (0.08 + 0.14 * windNorm) : 0.015) * proxGain * audioMixer.groan;
+  const creakTarget = (0.02 + 0.12 * windNorm) * proxGain * audioMixer.creak;
+  const screechTarget = (gustActive && screechRem > 0 ? 0.14 * windNorm : 0.0) * audioMixer.screech;
+  const clangTarget = (clangEnvRem > 0 ? 0.20 : 0.0) * audioMixer.clang;
+
+  const domeLowpassHz = isIndoor ? 400.0 : 18000.0;
+  const domeAtten = isIndoor ? 0.38 : 1.0;
+
   // AA-2：20 秒洩氣哨音為迷宮專屬機制，迷宮外歸零 0.0
   const whistleActive = isGearwork && (cycleRem <= 3.0);
   const whistleTarget = whistleActive ? 0.14 : 0.0;
@@ -845,33 +1984,80 @@ function updateAcousticState(subZoneId, cycleRem) {
     humGain: Number(humTarget.toFixed(4)),
     chimeGain: Number(chimeTarget.toFixed(4)),
     chimeFreq,
-    windGain: Number(windTarget.toFixed(4)),
+    windGain: Number(windBodyTarget.toFixed(4)),
     whistleGain: Number(whistleTarget.toFixed(4)),
+    windSpeed: Number(effectiveWind.toFixed(2)),
+    gustActive,
+    isIndoor,
+    domeLowpassHz,
+    domeAtten,
+    proxGain: Number(proxGain.toFixed(4)),
+    windBodyGain: Number(windBodyTarget.toFixed(4)),
+    cableGain: Number(cableTarget.toFixed(4)),
+    cableSemitoneShift: precursor ? 1 : 0,
+    groanGain: Number(groanTarget.toFixed(4)),
+    creakGain: Number(creakTarget.toFixed(4)),
+    screechGain: Number(screechTarget.toFixed(4)),
+    clangGain: Number(clangTarget.toFixed(4)),
+    mixer: { ...audioMixer },
   };
 
   const labelMap = {
-    default: "52 Hz (+104/156 Hz 泛音)",
-    locked: "52 Hz 降噪 -60% (locked)",
-    tuned_chime: chimeAlertOn ? "⚠ 預警上移 233.1 Hz (+1 半音)" : "220 Hz 風鳴預警管 (tuned_chime)",
+    default: "52 Hz + 鋼鐵風聲景",
+    locked: "52 Hz 降噪 -60% + 鋼鐵聲景 (locked)",
+    tuned_chime: chimeAlertOn ? "⚠ 預警上移 233.1 Hz (+1 半音)" : "220 Hz 風鳴預警 + 鋼鐵聲景",
   };
-  hudAcoustic.textContent = `${labelMap[damper]}（${audioEnabled ? "播放中" : "靜音"}）`;
+  hudAcoustic.textContent = `${labelMap[damper]} · ${effectiveWind.toFixed(1)} m/s${isIndoor ? " · 穹頂低通400Hz" : ""}（${audioEnabled ? "播放中" : "靜音"}）`;
 
   if (audioEnabled && audioCtx && audioNodes) {
     const t = audioCtx.currentTime;
+    audioNodes.domeFilter.frequency.setTargetAtTime(domeLowpassHz, t, 0.15);
+    audioNodes.domeGain.gain.setTargetAtTime(domeAtten, t, 0.15);
     audioNodes.humGain.gain.setTargetAtTime(humTarget, t, 0.08);
     audioNodes.chimeGain.gain.setTargetAtTime(chimeTarget, t, 0.08);
     audioNodes.chimeOsc.frequency.setTargetAtTime(chimeFreq, t, 0.08);
     audioNodes.chimeFilter.frequency.setTargetAtTime(chimeFreq, t, 0.08);
-    audioNodes.windGain.gain.setTargetAtTime(windTarget, t, 0.12);
+    audioNodes.rumbleGain.gain.setTargetAtTime(rumbleTarget, t, 0.12);
+    audioNodes.windGain.gain.setTargetAtTime(windBodyTarget, t, 0.12);
     audioNodes.windFilter.frequency.setTargetAtTime(windFreq, t, 0.12);
+    audioNodes.cableGain.gain.setTargetAtTime(cableTarget, t, 0.10);
+    for (const cf of audioNodes.cableFilters) {
+      cf.bp.frequency.setTargetAtTime(cf.base * cablePitchMult, t, 0.08);
+    }
+    audioNodes.groanGain.gain.setTargetAtTime(groanTarget, t, 0.15);
+    audioNodes.creakGain.gain.setTargetAtTime(creakTarget, t, 0.10);
+    audioNodes.creakFilter.frequency.setTargetAtTime(900.0 + 750.0 * Math.min(1.2, windNorm), t, 0.12);
+    audioNodes.screechGain.gain.setTargetAtTime(screechTarget, t, 0.04);
+    audioNodes.clangBus.gain.setTargetAtTime(audioMixer.clang, t, 0.05);
     audioNodes.whistleGain.gain.setTargetAtTime(whistleTarget, t, 0.06);
     audioNodes.whistleOsc.frequency.setTargetAtTime(whistleFreq, t, 0.06);
   }
 }
 
 function stepSimulation(dt) {
+  cloudUniforms.uTime.value += dt;
   windClock = (windClock + dt) % 40.0;
+  const revSign = (windClock < 20.0) ? 1.0 : -1.0;
+  const curWindSpd = (window.__audioState && window.__audioState.windSpeed) ? window.__audioState.windSpeed : 20.0;
+  const driftRate = (curWindSpd * 0.0011) * dt * revSign;
+  cloudUniforms.uCloudOffset.value.x += 0.92 * driftRate;
+  cloudUniforms.uCloudOffset.value.y += 0.38 * driftRate;
+  cloudUniforms.uWindDir.value.set(0.92 * revSign, 0.38 * revSign);
   if (falconAlertRem > 0) falconAlertRem = Math.max(0, falconAlertRem - dt);
+  if (manualGustRem > 0) manualGustRem = Math.max(0, manualGustRem - dt);
+  if (gustPrecursorRem > 0) gustPrecursorRem = Math.max(0, gustPrecursorRem - dt);
+  if (screechRem > 0) screechRem = Math.max(0, screechRem - dt);
+  if (clangEnvRem > 0) clangEnvRem = Math.max(0, clangEnvRem - dt);
+  screechCooldown -= dt;
+  if (screechCooldown <= 0 && ((window.__audioState && window.__audioState.gustActive) || manualGustRem > 0)) {
+    screechRem = 0.6 + Math.random() * 0.8;
+    screechCooldown = 6.0 + Math.random() * 7.0;
+  }
+  clangCooldown -= dt;
+  if (clangCooldown <= 0) {
+    triggerMetallicClang();
+    clangCooldown = 8.0 + Math.random() * 22.0;
+  }
 
   if (windLines.visible) {
     const arr = windGeo.attributes.position.array;
@@ -959,9 +2145,45 @@ function stepSimulation(dt) {
   window.__lastHypoRate = rate;
 }
 
+let fpsFrames = 0;
+let fpsAccum = 0;
+let lowFpsAccum = 0;
+const hudFps = document.getElementById("hudFps");
+const _sunProj = new THREE.Vector3();
+
 renderer.setAnimationLoop((now) => {
   const rawDt = Math.min((now - lastT) / 1000, 1.0);
   lastT = now;
+  fpsFrames += 1;
+  fpsAccum += rawDt;
+  if (fpsAccum >= 0.5) {
+    const fps = Math.round(fpsFrames / fpsAccum);
+    hudFps.textContent = `${fps} fps`;
+    hudFps.style.color = fps >= 45 ? "#7ee787" : "#ffb347";
+    if (fps < 40 && document.visibilityState === "visible" && cloudQuality !== "off") {
+      lowFpsAccum += fpsAccum;
+      if (lowFpsAccum >= 5.0) {
+        const order = ["high", "medium", "low", "off"];
+        const nextIdx = Math.min(order.length - 1, order.indexOf(cloudQuality) + 1);
+        if (order[nextIdx] !== cloudQuality) {
+          cloudQuality = order[nextIdx];
+          cloudAutoDowngraded = true;
+          document.getElementById("selCloudQuality").value = cloudQuality;
+          resizeCloudTargets();
+          const p = CLOUD_PRESETS[cloudQuality];
+          cloudRayMat.uniforms.uSteps.value = p.steps;
+          cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
+          compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
+          showToast(`偵測到 FPS < 40 持續 5 秒，已自動將雲海品質降為「${cloudQuality}」`, "rgba(120, 82, 24, 0.92)");
+        }
+        lowFpsAccum = 0;
+      }
+    } else {
+      lowFpsAccum = 0;
+    }
+    fpsFrames = 0;
+    fpsAccum = 0;
+  }
   const steps = Math.max(1, Math.ceil(rawDt / 0.05));
   const subDt = rawDt / steps;
   for (let i = 0; i < steps; i++) stepSimulation(subDt);
@@ -1018,7 +2240,7 @@ renderer.setAnimationLoop((now) => {
     hudRate.textContent = (rate >= 0 ? "+" : "") + rate.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + "/s";
     hypoBar.style.width = `${(hypo / 720) * 100}%`;
     hudBuffs.textContent = "防護：" + (activeLabels.length ? activeLabels.join(" · ") : "無");
-    updateAcousticState(zInfo.id, rem);
+    updateAcousticState(zInfo.id, rem, mx, my);
   } else {
     controls.update();
     const mx = controls.target.x, my = -controls.target.z, mz = controls.target.y;
@@ -1026,9 +2248,88 @@ renderer.setAnimationLoop((now) => {
     hudPos.textContent = `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`;
     hudZone.textContent = zInfo.label;
     hudWeather.textContent = formatWeather(zInfo.id);
-    updateAcousticState(zInfo.id, rem);
+    updateAcousticState(zInfo.id, rem, mx, my);
   }
-  renderer.render(scene, camera);
+  const refLod = (mode === "walk") ? player.pos : controls.target;
+  updateGroundDetailLOD(refLod.x, refLod.z);
+
+  // D-37：步行模式下依據太陽高度角與距外緣距離，模擬第 81 層遮蔽與外緣斜射光柱，並讓陰影目標跟隨玩家
+  const sunDirNow = computeSunDir(sunElevationDeg);
+  if (mode === "walk") {
+    sunLight.target.position.set(player.pos.x, 0, player.pos.z);
+    sunLight.target.updateMatrixWorld();
+    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirNow, 1800);
+  } else {
+    sunLight.target.position.set(0, 0, 740);
+    sunLight.target.updateMatrixWorld();
+    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirNow, 1800);
+  }
+  if (isDayMode) {
+    if (mode === "walk" && f81Node && f81Node.visible) {
+      const elRad = (sunElevationDeg * Math.PI) / 180.0;
+      const penDepth = 240.0 / Math.max(0.08, Math.tan(elRad));
+      const litInnerR = Math.max(0.0, 1000.0 - penDepth);
+      const rPlayer = Math.hypot(player.pos.x, player.pos.z);
+      const directFactor = Math.max(0.18, Math.min(1.0, (rPlayer - litInnerR + 80.0) / 120.0));
+      sunLight.intensity = 2.3 * directFactor;
+    } else {
+      sunLight.intensity = 2.2;
+    }
+  }
+
+  const curPreset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
+  window.__cloudState = {
+    quality: cloudQuality,
+    steps: curPreset.steps,
+    resScale: curPreset.resScale,
+    windDir: [Number(cloudUniforms.uWindDir.value.x.toFixed(3)), Number(cloudUniforms.uWindDir.value.y.toFixed(3))],
+    cloudOffset: [Number(cloudUniforms.uCloudOffset.value.x.toFixed(4)), Number(cloudUniforms.uCloudOffset.value.y.toFixed(4))],
+    autoDowngraded: cloudAutoDowngraded,
+    sunElevationDeg,
+    f81CeilingVisible: Boolean(f81Node && f81Node.visible),
+  };
+
+  if (cloudQuality === "off") {
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+  } else {
+    camera.updateMatrixWorld();
+    renderer.setRenderTarget(sceneRT);
+    renderer.render(scene, camera);
+
+    cloudFrame += 1;
+    const camMoved = (window._prevCamPos && (window._prevCamPos.distanceToSquared(camera.position) > 0.05 || Math.abs(window._prevCamQuatDot - Math.abs(camera.quaternion.dot(window._prevCamQuat))) > 0.0002));
+    if (!window._prevCamPos) {
+      window._prevCamPos = camera.position.clone();
+      window._prevCamQuat = camera.quaternion.clone();
+      window._prevCamQuatDot = 1.0;
+    } else {
+      window._prevCamPos.copy(camera.position);
+      window._prevCamQuat.copy(camera.quaternion);
+      window._prevCamQuatDot = 1.0;
+    }
+    cloudRayMat.uniforms.uTemporalBlend.value = camMoved ? 0.08 : 0.42;
+    cloudRayMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+    cloudRayMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
+    cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
+    cloudRayMat.uniforms.uFrame.value = cloudFrame;
+    cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
+    renderer.setRenderTarget(cloudRT);
+    renderer.render(cloudQuadScene, postCam);
+
+    _sunProj.copy(cloudUniforms.uSunDir.value).multiplyScalar(5000).add(camera.position).project(camera);
+    const sunVis = (_sunProj.z < 1.0 && Math.abs(_sunProj.x) <= 1.35 && Math.abs(_sunProj.y) <= 1.35) ? 1.0 : 0.0;
+    compositeMat.uniforms.uSunUV.value.set(_sunProj.x * 0.5 + 0.5, _sunProj.y * 0.5 + 0.5);
+    compositeMat.uniforms.uSunVisible.value = sunVis;
+    compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
+
+    renderer.setRenderTarget(null);
+    renderer.render(compositeScene, postCam);
+
+    const tmpRT = cloudPrevRT;
+    cloudPrevRT = cloudRT;
+    cloudRT = tmpRT;
+  }
 });
 </script>
 </body>

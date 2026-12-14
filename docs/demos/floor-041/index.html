@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>Whitecat Coast • Floor 041</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #80c8ea;
+        color: white;
+        font:
+          15px system-ui,
+          'Microsoft JhengHei';
+        overflow: hidden;
+        user-select: none;
+        touch-action: none;
+      }
+      canvas {
+        display: block;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      header,
+      footer {
+        position: absolute;
+        left: 0;
+        width: 100%;
+        display: flex;
+        padding: 24px 3vw;
+        pointer-events: none;
+        align-items: center;
+        justify-content: space-between;
+        text-shadow: 0 1px 6px #123755aa;
+      }
+      header {
+        top: 0;
+        background: linear-gradient(#12395b80, transparent);
+        align-items: flex-start;
+        padding-bottom: 54px;
+      }
+      footer {
+        bottom: 0;
+        background: linear-gradient(transparent, #0b253c9c);
+        padding-top: 65px;
+      }
+      h1 {
+        font:
+          600 25px Georgia,
+          serif;
+        letter-spacing: 1px;
+        margin: 3px 0;
+      }
+      small {
+        font: 600 11px system-ui;
+        letter-spacing: 3px;
+      }
+      nav {
+        display: flex;
+        gap: 3px;
+        background: #0b2947bf;
+        padding: 4px;
+        border: 1px solid #ffffff62;
+        border-radius: 24px;
+        backdrop-filter: blur(10px);
+        pointer-events: auto;
+      }
+      button {
+        background: none;
+        color: white;
+        border: none;
+        cursor: pointer;
+        font-size: 14px;
+        font-family: inherit;
+        font-weight: 600;
+        padding: 10px 16px;
+        border-radius: 30px;
+        white-space: nowrap;
+      }
+      button:hover {
+        background: #ffffff35;
+      }
+      button.on {
+        background: #fff8e6;
+        color: #143b5c;
+      }
+      b {
+        font: italic 16px Georgia;
+        margin-right: 6px;
+      }
+      #hint {
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 2;
+        text-align: right;
+      }
+      #stick {
+        display: none;
+        position: absolute;
+        bottom: 108px;
+        left: 26px;
+        width: 102px;
+        height: 102px;
+        background: #15355055;
+        border: 2px solid #ffffffe0;
+        border-radius: 50%;
+      }
+      #dot {
+        width: 36px;
+        height: 36px;
+        margin: 31px;
+        background: #fff9e1;
+        border-radius: 50%;
+      }
+      #err {
+        position: absolute;
+        top: 42%;
+        text-align: center;
+        width: 100%;
+        color: #163d60;
+      }
+      @media (max-width: 820px), (pointer: coarse) {
+        #hint {
+          display: none;
+        }
+        footer {
+          justify-content: center;
+        }
+        header {
+          padding-top: 15px;
+        }
+        h1 {
+          font-size: 19px;
+        }
+        small {
+          font-size: 9px;
+          letter-spacing: 1px;
+        }
+        button {
+          padding: 8px 10px;
+          font-size: 12px;
+        }
+        #stick {
+          display: block;
+        }
+        b {
+          font-size: 12px;
+          margin-right: 3px;
+        }
+      }
+      @media (max-width: 460px) {
+        header nav button {
+          padding: 7px 8px;
+        }
+        footer button {
+          padding: 9px 7px;
+        }
+        h1 {
+          font-size: 16px;
+        }
+      }
+      @media (max-width: 480px) {
+        header {
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        header nav button {
+          padding: 7px 6px;
+        }
+        h1 {
+          font-size: 14px;
+        }
+        header small {
+          font-size: 8px;
+        }
+      }
+      #vertical {
+        display: none;
+        position: absolute;
+        right: 25px;
+        bottom: 108px;
+      }
+      #vertical button {
+        background: #143555bb;
+        font-size: 20px;
+        border: 1px solid #fff9;
+        width: 48px;
+        height: 48px;
+      }
+      @media (pointer: coarse), (max-width: 820px) {
+        #vertical:not([hidden]) {
+          display: grid;
+          gap: 8px;
+        }
+      }
+      @media (max-width: 600px) {
+        header {
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        header nav button {
+          padding: 8px 6px;
+        }
+        header nav {
+          gap: 1px;
+        }
+      }
+
+      #survey {
+        position: absolute;
+        left: 50%;
+        bottom: 96px;
+        transform: translateX(-50%);
+        border: 1px solid #fff9;
+        background: #143555d9;
+        padding: 10px 18px;
+      }
+      #survey:hover {
+        background: #254e71;
+      }
+      @media (max-width: 1030px) {
+        footer {
+          justify-content: center;
+        }
+        #hint {
+          display: none;
+        }
+      }
+      @media (max-width: 650px) {
+        #places button {
+          padding: 8px 5px;
+          font-size: 11px;
+        }
+        #places b {
+          display: none;
+        }
+      }
+      @media (max-width: 375px) {
+        #places {
+          gap: 0;
+        }
+        #places button {
+          padding: 8px 3px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <a
+          style="color: white; text-decoration: none; pointer-events: auto"
+          href="../../"
+          aria-label="返回百層觀測塔"
+          ><small>‹ 041　永夏海岸</small></a
+        >
+        <h1>Whitecat Coast</h1>
+      </div>
+      <nav>
+        <button id="walk" class="on">步行</button><button id="fly" title="F">飛行</button
+        ><button id="air">鳥瞰</button><button id="light" title="L">黃昏</button
+        ><button id="hide" title="H 隱藏介面">淨景</button>
+      </nav>
+    </header>
+    <div id="vertical" hidden>
+      <button value="1" aria-label="Up">↑</button><button value="-1" aria-label="Down">↓</button>
+    </div>
+    <div id="stick"><div id="dot"></div></div>
+    <footer>
+      <nav id="places">
+        <button class="on"><b>01</b>白貓廣場</button><button><b>02</b>三拱咖啡屋</button
+        ><button><b>03</b>玻璃市集</button><button>望海</button><button>棧橋</button><button>燈塔橋</button>
+      </nav>
+      <div id="hint">WASD 移動　拖曳環視　Shift 快走<br />1–6 切換地點　M 鳥瞰　H 淨景</div>
+    </footer>
+    <div id="err">正在載入海岸…</div>
+    <script type="module" src="./world.js"></script>
+  </body>
+</html>

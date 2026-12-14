@@ -48,6 +48,50 @@ def clean_handle(raw: str) -> str | None:
     return None
 
 
+BEATER_LIMIT = 50  # docs/REWARDS.md: 封測者 (Beater) = the first 50 contributors with a merged PR
+
+
+def merged_pr_authors() -> list[str]:
+    """Merged PR authors in first-merge order.
+
+    MERGED_PR_AUTHORS: comma-separated list from the Pages workflow (oldest first).
+    MERGED_PR_AUTHOR:  single author of the current merge (kept for compatibility).
+    Without either variable (local runs, validate.yml) nothing is added.
+    """
+    raw = os.environ.get("MERGED_PR_AUTHORS", "").split(",") + [os.environ.get("MERGED_PR_AUTHOR", "")]
+    out: list[str] = []
+    for item in raw:
+        h = item.strip().lstrip("@")
+        if h and not h.endswith("[bot]") and HANDLE_RE.fullmatch("@" + h) and h.lower() not in (x.lower() for x in out):
+            out.append(h)
+    return out
+
+
+def add_pr_authors(by_handle: dict[str, dict], authors: list[str]) -> None:
+    for rank, handle in enumerate(authors):
+        key = handle.lower()
+        if key in by_handle:
+            continue  # floor keepers / existing records keep their richer entry
+        titles = (["Beater"] if rank < BEATER_LIMIT else []) + ["Aincrad Pioneer"]
+        by_handle[key] = {
+            "handle": handle,
+            "display_name": handle,
+            "level": 3,
+            "exp_percent": 50,
+            "titles": titles,
+            "floors": [],
+            "la_bonuses": [],
+            "stats": {
+                "lore": 65,
+                "boss": 45,
+                "map_env": 55,
+                "audio": 40,
+                "code": 60,
+            },
+            "quote": "共同建造真正飛上去的鋼鐵之城。",
+        }
+
+
 def main() -> int:
     existing: list[dict] = []
     if BUILDERS_FILE.exists():
@@ -110,26 +154,10 @@ def main() -> int:
                     rec["la_bonuses"] = sorted(las)
                 rec["level"] = max(int(rec.get("level", 1)), 2 + len(floors) * 3)
 
-    # Also ensure any newly merged PR author (even non-floor PRs like quests/code/translations) gets a card!
-    pr_author = os.environ.get("MERGED_PR_AUTHOR", "").strip().lstrip("@")
-    if pr_author and pr_author.lower() not in by_handle and not pr_author.endswith("[bot]"):
-        by_handle[pr_author.lower()] = {
-            "handle": pr_author,
-            "display_name": pr_author,
-            "level": 3,
-            "exp_percent": 50,
-            "titles": ["Beater", "Aincrad Pioneer"],
-            "floors": [],
-            "la_bonuses": [],
-            "stats": {
-                "lore": 65,
-                "boss": 45,
-                "map_env": 55,
-                "audio": 40,
-                "code": 60,
-            },
-            "quote": "共同建造真正飛上去的鋼鐵之城。",
-        }
+    # Every merged PR author (code, docs, translations, quests ... not only floor keepers) gets a card.
+    # The Pages workflow passes ALL merged PR authors in first-merge order, so earlier contributors are
+    # not lost on the next deploy (docs/builders.json is rebuilt on every deploy, never committed back).
+    add_pr_authors(by_handle, merged_pr_authors())
 
     ordered = list(by_handle.values())
     BUILDERS_FILE.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

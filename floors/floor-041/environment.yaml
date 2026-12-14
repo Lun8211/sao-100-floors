@@ -1,0 +1,38 @@
+floor: 41
+zone_id: floor-041-main-town
+zone_name: 白貓鎮
+human_curator: "@michaelthwan"
+ai_assisted: true
+ai_role: "整理港灣氣候、材質與感官參數"
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.18
+climate:
+  base_temp_c: {day: 27, night: 21}
+  humidity_percent: 64
+  wind:
+    dominant_direction: SE
+    speed_m_s_range: [1.5, 5.5]
+    gust_character: 午後海風沿拱廊向西北穿行
+  weather_cycle:
+    - {state: clear, probability: 0.75}
+    - {state: light_rain, probability: 0.15}
+    - {state: coastal_mist, probability: 0.10}
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 3100
+  night_ambient_source: 暖色壁燈與市集吊燈，通關後加入燈塔掃光
+  steel_castle_visibility: 約 35%，市集鐵拱與頭頂環形桁架
+sensory_details:
+  olfactory_scents:
+    - {source: 三拱咖啡屋, intensity: 0.6, note: 檸檬皮與焦糖}
+    - {source: 晾網埠, intensity: 0.3, note: 海鹽與濕麻繩}
+  tactile_surfaces:
+    - {material: 波紋陶磚, friction: 0.68, temperature_feel: 日照微熱, footstep_feedback: 清脆短音}
+    - {material: 木棧板, friction: 0.74, temperature_feel: 陰涼, footstep_feedback: 低沉空響}
+  soundscape_layers:
+    ambient_bed: 東南側海浪與遠處市聲
+    midground_events: [風鈴, 杯碟, 水輪]
+    spatial_acoustics: 拱廊短殘響，海岸開闊，泉巷石牆遮蔽市聲

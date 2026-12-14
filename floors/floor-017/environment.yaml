@@ -1,0 +1,172 @@
+# 第 17 層全感官環境規格（Floor 17 Sensory Environment Spec）
+# 考據分層：Integral Factor 遊戲版僅提供「火山沃土、茂密森林」與 Eruptide Volcanic Grove / Eruptide Volcanic Forest 區名；
+# 以下數值、城鎮、玩法參數全為【本計畫原創】規格，非原作或遊戲版數值。
+floor: 17
+zone_id: "floor-017-cinderpost"
+zone_name: "燼風驛、熔潮林與回音管群（熔潮林與回音驛站）"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依遊戲版主題錨點與 Act II 規範建立環境參數；原作未描寫第 17 層"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 98.2
+  air_density_kg_m3: 1.17
+
+climate:
+  base_temp_c:
+    day: 31.0
+    night: 19.0
+  humidity_percent: 58
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [2.0, 7.0]
+    gust_character: "西北風穿過熔潮林冠時帶灰與樹脂味，吹入回音管群後被切成不同音高；午後陣風會把蒸汽泉霧推向燼風驛，聽音銅管與集露布同時鳴響"
+  weather_cycle:
+    - state: "still_steam"
+      probability: 0.39
+    - state: "pressure_rise"
+      probability: 0.22
+    - state: "steam_curtain"
+      probability: 0.17
+    - state: "ash_rain"
+      probability: 0.22
+
+lighting:
+  sky_dome_ceiling_height_m: 400
+  sunlight_kelvin_noon: 5800
+  sunset_kelvin: 2700
+  night_ambient_source: "人工星幕冷白微光、燼風驛冷凝棚銅槽反光與灰瓦屋簷聽音管微光；熔潮林葉面凝結水在夜裡形成細碎亮點"
+  steel_castle_visibility: "約 20%（Act II）。燼風驛回音測繪塔鉚接鋼柱直貫上層底盤陰影，外緣鋼鐵護欄與迷宮壓力閘鋼門在林冠霧中清晰可見；熔潮林深處抬頭可見上層底盤邊緣與外掛桁架"
+
+zones:
+  - zone_id: "floor-017-cinderpost"
+    name_zh: "燼風驛"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [23.0, 34.0]
+    humidity_percent_range: [45, 68]
+    note: "玄武岩台地上的回音驛站主城；灰土、冷凝白汽、聽音銅管與測繪塔鋼柱"
+  - zone_id: "floor-017-eruptide-grove"
+    name_zh: "熔潮林苑"
+    canon_status: "Integral Factor 遊戲版區名；地形原創"
+    temp_c_range: [26.0, 37.0]
+    humidity_percent_range: [55, 88]
+    note: "低地巨蕨、溫泉池與黑土苗床；靜息期採集，升壓期蒸汽幕封路"
+  - zone_id: "floor-017-eruptide-forest"
+    name_zh: "熔潮林"
+    canon_status: "Integral Factor 遊戲版區名；地形原創"
+    temp_c_range: [22.0, 32.0]
+    humidity_percent_range: [60, 90]
+    note: "高大耐熱森林、玄武岩柱與獸道；灰霧常駐，足下黑曜石濕滑"
+  - zone_id: "floor-017-ashsoil-plain"
+    name_zh: "灰雨沃原"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [28.0, 38.0]
+    humidity_percent_range: [40, 65]
+    note: "火山灰沃土與商隊黑土道；灰雨後濕滑陷車，採集灰肥最佳"
+  - zone_id: "floor-017-echo-tubes"
+    name_zh: "玄武岩回音管群與熔潮回音塔"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [20.0, 30.0]
+    humidity_percent_range: [50, 82]
+    note: "天然熔岩管、人工銅管與壓力閘；音高決定空洞、水流與怪物方向"
+
+sensory_details:
+  olfactory_scents:
+    - source: "熔潮林清晨"
+      intensity: 0.6
+      note: "雨後黑土、硫磺、烘烤樹脂與巨蕨葉面凝結水的氣味，清晨最濃"
+    - source: "燼風驛冷凝棚巷"
+      intensity: 0.65
+      note: "銅槽水汽、濕濾布、煙燻根菜與灰瓦熱氣混在一起，是清水被製造出來的味道"
+    - source: "灰雨沃原"
+      intensity: 0.5
+      note: "濕火山灰、肥沃黑土與野草汁液的氣味；灰雨後最濃，商隊車輪會把味道翻起來"
+    - source: "熔潮回音塔"
+      intensity: 0.45
+      note: "冷玄武岩、鐵鏽、蒸汽與黑曜石粉的氣味，壓力上升前空氣會先變悶"
+  tactile_surfaces:
+    - material: "黑土林道"
+      friction: 0.62
+      temperature_feel: "靜息期溫潤肥沃，灰雨後黏腳；黑曜石碎片邊緣鋒利"
+      footstep_feedback: "腳步悶響與根鬚摩擦交替，空洞熔岩管下方回音明顯"
+    - material: "玄武岩棧道"
+      friction: 0.58
+      temperature_feel: "遮陰處涼爽，向陽處燙腳；灰雨後摩擦下降，突進需預留煞車"
+      footstep_feedback: "石板與木棧交界有輕微彈性，回音管口附近腳步會被放大"
+    - material: "燼風驛灰瓦石板"
+      friction: 0.7
+      temperature_feel: "冷凝棚旁微濕，市集向陽處燙腳；脈動表刻痕可由靴底讀出"
+      footstep_feedback: "石板與銅管支架共振，廣場腳步聲能傳到測繪驛舍"
+    - material: "蒸汽廳冷凝水槽邊"
+      friction: 0.48
+      temperature_feel: "冰涼濕滑，水位上升後露出黑曜石裂紋與舊刻痕"
+      footstep_feedback: "腳步水聲與回音管低鳴交疊，掩蓋不了行蹤"
+  soundscape_layers:
+    ambient_bed: "林冠風聲與地熱低鳴為底，燼風驛有冷凝水滴與聽音銅管鳴聲，熔潮林有蒸汽林蛙叫聲與灰雨沙沙聲，回音管群有持續變調的地下水聲"
+    midground_events:
+      - "回音廣場脈動公告的銅鑼聲：靜息一聲、升壓兩聲、噴泉三聲"
+      - "測繪師敲擊玄武岩管口的回音，空洞與實心音高不同"
+      - "蒸汽苗圃清晨凝結水從葉面落入苗床的連續滴聲"
+      - "迷宮壓力閘轉動時配重鐵鏈與齒輪的低沉咬合聲"
+    spatial_acoustics: "熔潮林聲音被林冠吸收，距離感壓縮；回音管群聲音傳得遠且方向可判讀；蒸汽廳回音長，蒸汽聲會掩蓋腳步與獠牙刮地聲"
+
+gameplay_modifiers:
+  heat_pressure:
+    note: "【本計畫原創】玩法：噴泉蒸汽幕、低地熱區與 Boss 房熱區累積熱壓；退入林蔭、高地棧道、冷凝棚旁或水槽邊消退。不直接致死，逼玩家輪替與補給"
+    max_stacks: 5
+    gain: "噴泉蒸汽幕每 10 秒 +1 層；一般低地熱區每 25 秒 +1 層；高地棧道與冷凝棚旁不累積"
+    decay: "退入陰影或冷凝區後每 3 秒 -1 層"
+    effects:
+      - stacks: "1-2"
+        note: "視野邊緣泛白、口渴感上升，作為警告"
+      - stacks: "3-4"
+        note: "索敵距離 -20%、劍技前搖判定變鈍；攻略紀律線是三層就退回陰影"
+      - stacks: 5
+        note: "持續扣減體力並降低移動速度；熱壓本身不直接致死"
+  ash_rain:
+    detection_range_modifier: -0.15
+    note: "灰雨時索敵距離下降，黑曜石路面濕滑；耐灰面巾可減輕視野遮蔽，聲音情報價值上升"
+  steam_pressure:
+    note: "【本計畫原創】玩法：地熱泉群與 Boss 蒸汽廳共用壓力語言：低壓利於斬散熱褶，中壓利於冷凝注水，高壓強化蒸汽幕並封閉低地路線"
+    states: ["low", "middle", "high"]
+  crystal_rules:
+    note: "不移植 Integral Factor Chapter 2 高等級限制；本層回復與轉移結晶依一般規則使用"
+
+world_flag_hooks:
+  - flag: "flag_f016_water_ledger_to_f017"
+    effect: "承接第 16 層：水位帳本、根脈地圖與商隊清水補給送達，冷凝棚初始效率與情報精度上升"
+  - flag: "flag_f017_steam_ledger_calibrated"
+    effect: "本層主線：蒸汽／水位帳本校準完成，脈動表公開，商隊班次穩定"
+  - flag: "flag_f017_echo_ledger_to_f018"
+    effect: "啟向第 18 層：Boss 擊破後回音地圖、灰肥補給清單與獸道紀錄送往上層測繪隊；不預設第 18 層主題"
+
+# 深化補齊：引擎可載欄位（本計畫原創）
+mist_system:
+  type: "steam_condensation"
+  visibility_m_range: [40, 220]
+  driven_by: "geothermal_pulse_phase"
+  note: "高壓階段蒸汽幕能見度降至下限，聽音判路取代目視；濃霧使腳步聲雙倍衰減"
+spatial_acoustics:
+  echo_tube_array:
+    decay_db_per_10m: 2.5
+    reverb_tail_s: 3.8
+    hrtf_sources: 24
+  forest:
+    decay_db_per_10m: 6.0
+    reverb_tail_s: 0.9
+  labyrinth:
+    decay_db_per_10m: 3.2
+    reverb_tail_s: 2.6
+zone_tags:
+  safe_zone: ["cinderpost", "steam_nursery", "obsidian_watch"]
+  field: ["eruptide_grove", "eruptide_forest", "ashfall_fields", "echo_tubes", "geothermal_springs"]
+  labyrinth: ["eruptide_echo_tower", "boss_steam_hall"]
+  anti_crystal_zone: []
+fog_of_war:
+  initial_unlock: ["teleport_gate", "cinderpost"]
+  unlock_by: "visit_or_map_scroll"
+spawn:
+  safe_zone_spawn: "cinderpost"
+  respawn_point: "teleport_gate"
+  note: "玩家抵達與重生點僅燼風驛轉移門 safe_zone"

@@ -1,0 +1,118 @@
+# 第 17 層「熔潮林與回音驛站」引擎可載入深化規格（Tier 2 相容擴寫）
+# 原作未描寫第 17 層；Eruptide 區名與 Wex/Tarkus 為 Integral Factor 非正典錨點；
+# 本檔座標、數值、幀數據與觸發條件均為本計畫原創校準值，供引擎載入試玩。
+floor: 17
+spec_id: "design-spec-floor-017"
+version: "2.0-deepening"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依聖經與 progression-curve 做 Tier 2 相容深化與數值校準"
+canon_status: "original_design_reference"
+frame_rate_basis: 60
+units: {length: "m", time: "s", frame: "1/60s", currency: "Col"}
+source_tiers:
+  canon: "原作/Progressive/動畫未描寫第 17 層；無魔法；18F Boss The Dire Tusk 為原作已知"
+  integral_factor_non_canon: "Eruptide Volcanic Grove/Forest、Eruptide Isolated District、Tarkus the Tyrant Tusk、Wex the Extreme Wyrm、弱點突刺+Holy（Holy 不移植）"
+  original: "本檔其餘全部內容"
+progression:
+  strata_act: 2
+  act_class: "Signature"
+  diameter_km: 8.4
+  steel_visibility_percent: 20
+  recommended_level: [29, 33]
+  raid_size: 36
+  formulas:
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)"
+    attributes: ["STR", "AGI"]
+    points_per_level: 3
+  level_table:
+    - {level: 29, hp_max: 5089, exp_to_next: 60900}
+    - {level: 30, hp_max: 5279, exp_to_next: 64842}
+    - {level: 31, hp_max: 5470, exp_to_next: 68897}
+    - {level: 32, hp_max: 5662, exp_to_next: 73065}
+    - {level: 33, hp_max: 5855, exp_to_next: 77345}
+  exp_decay: {below_player_by_8: 0.10, below_player_by_12: 0.0, last_attack_bonus_exp_mult: 1.15}
+  metal_tier: "高碳鋼 / 峽谷精鋼"
+  key_materials: ["風蝕精鋼", "高空水晶砂", "極龍黑曜鱗"]
+  inn_night_col: [300, 360]
+map:
+  coordinate_system: {origin: "燼風驛回音廣場", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
+  radius_m: 4200
+  nodes:
+    - {id: teleport_gate, name_zh: "轉移門", pos: [0, 0, 0], zone_tag: safe_zone, radius_m: 18, spawn: true}
+    - {id: cinderpost, name_zh: "燼風驛", pos: [120, 2, 80], zone_tag: safe_zone, radius_m: 260, spawn: true}
+    - {id: steam_nursery, name_zh: "蒸汽苗圃", pos: [-900, 6, 700], zone_tag: safe_zone, radius_m: 180, spawn: false}
+    - {id: obsidian_watch, name_zh: "黑曜觀測台", pos: [1500, 42, -900], zone_tag: safe_zone, radius_m: 140, spawn: false}
+    - {id: eruptide_grove, name_zh: "熔潮林苑", pos: [-600, 4, -500], zone_tag: field, radius_m: 900}
+    - {id: eruptide_forest, name_zh: "熔潮林", pos: [1800, 10, -1400], zone_tag: field, radius_m: 1100}
+    - {id: echo_tower, name_zh: "熔潮回音塔", pos: [2600, 30, -2200], zone_tag: labyrinth, radius_m: 220}
+    - {id: boss_steam_hall, name_zh: "蒸汽廳 Boss 房", pos: [2600, 68, -2200], zone_tag: labyrinth, diameter_m: 56, ceiling_m: 24}
+  zones:
+    - {id: cinderpost, zone_tag: safe_zone, spawn: true, respawn_point: teleport_gate}
+    - {id: steam_nursery, zone_tag: safe_zone, spawn: false}
+    - {id: obsidian_watch, zone_tag: safe_zone, spawn: false}
+    - {id: eruptide_grove, zone_tag: field, spawn: false}
+    - {id: eruptide_forest, zone_tag: field, spawn: false}
+    - {id: echo_tower, zone_tag: labyrinth, spawn: false}
+  art_scale: {corridor_min_width_m: 3.6, door_m: [2.3, 1.3], boss_room_min_diameter_m: 40, boss_room_min_ceiling_m: 18, male_height_m: 1.72, female_height_m: 1.62, eye_height_m: 1.58}
+  fog_of_war: "初抵僅亮轉移門與燼風驛；野外/迷宮親踏或購買地圖卷軸解鎖"
+economy:
+  inn_median_col: 330
+  expected_income_col: 16500
+  income_formula: "expected_income_per_player = inn_median_col * 50"
+  base_col_per_mob: 52
+  faucet_sink_ratio: [1.05, 1.15]
+  sinks_col: {inn_night: [300, 360], meal: [60, 90], repair: [300, 600]}
+quests:
+  - {quest_id: quest-f017-steam-ledger, flags_set: [flag_f017_steam_ledger_calibrated, flag_f017_pressure_table_public, flag_f017_condenser_expanded, flag_f017_labyrinth_pressure_open], rewards_col: 5600}
+  - {quest_id: quest-f017-tyrant-tusk, flags_set: [flag_f017_tarkus_driven_off, flag_f017_tarkus_redirected, flag_f017_trap_trail_restored], rewards_col: 4800}
+  - {quest_id: quest-f017-ash-fertilizer-convoy, flags_set: [flag_f017_ash_convoy_lowland, flag_f017_ash_convoy_highroad, flag_f017_caravan_ash_fertilizer], rewards_col: 4600}
+  - {quest_id: quest-f017-listening-basalt, flags_set: [flag_f017_echo_calibration_shared, flag_f017_survey_method_to_upper], rewards_col: 4200}
+npcs:
+  five_class_mapping:
+    merchant_smith_tailor: ["葛倫·黑曜（黑曜工坊）"]
+    informant: ["索恩·回音（脈動表）"]
+    quest_resident: ["米拉·灰帳", "賽菈·守苗"]
+    town_guard: ["燼風驛回音廣場巡守模板"]
+    ai_raid_partner: ["無常駐原作角色；行為樹讀 Boss 仇恨表與熱壓狀態"]
+boss:
+  boss_id: "boss-floor-017"
+  name_zh: "極龍韋克斯"
+  name_en: "Wex the Extreme Wyrm"
+  source_tier: "integral_factor_non_canon_name_only"
+  hp_bars: 5
+  recommended_raid_size: 36
+  weaknesses: ["黑曜石鱗縫突刺", "散熱褶斬擊", "冷卻後腹甲"]
+  phases: ["100-60% 靜息巨龍", "60-25% 升壓散熱", "25-0% 極龍狂奔"]
+  damage_pct_hp:
+    auto_attack: {tank: [0.05, 0.12], non_tank: [0.15, 0.30]}
+    raidwide: [0.25, 0.40]
+    tankbuster_unmitigated: {tank: [0.70, 0.95], non_tank: ">=1.0"}
+    mechanic_fail: [0.50, 1.00]
+    telegraph_s: {light: [0.3, 0.6], heavy: [1.0, 1.5], arena: [2.5, 4.0], bible_floor: 0.8}
+    enrage: {type: soft, per_hp_bar: "+10-15% dmg/atk_speed"}
+  la_item: {item_id: "item-f017-echo-straight-sword", name_zh: "回音直劍・聽潮", rarity: LastAttackBonus}
+sword_skills:
+  - skill_id: "skill-f017-echo-tide"
+    name_zh: "回音三連・聽潮"
+    weapon_type: "單手直劍"
+    required_proficiency: 350
+    trail_color: "cyan_silver"
+    pre_motion_ms: 420
+    post_motion_delay_ms: 900
+    hits:
+      - {at_ms: 0, damage_mult: 1.0, damage_type: slash, root_impulse: 2.1, hitstop_ms: 55}
+      - {at_ms: 260, damage_mult: 1.15, damage_type: slash, root_impulse: 2.4, hitstop_ms: 55}
+      - {at_ms: 540, damage_mult: 1.5, damage_type: thrust, root_impulse: 3.2, hitstop_ms: 70}
+tech:
+  renderer: "Three.js WebGPURenderer + TSL（降級 WebGL2），await renderer.init()"
+  physics: "Rapier3D WASM，friction 對接 environment.yaml，換層 world.free()"
+  assets: "Tripo3D/Meshy 減面、Mixamo 綁骨、gltf-transform .glb；Boss 2-5MB；圖 <=500KB"
+  budgets: {draw_calls_max: 120, target_fps: 60, npc_tris: [15000, 30000], crowd_tris: [5000, 10000]}
+world_flags: [flag_f016_water_ledger_to_f017, flag_f017_steam_ledger_calibrated, flag_f017_pressure_table_public, flag_f017_condenser_expanded, flag_f017_labyrinth_pressure_open, flag_f017_tarkus_driven_off, flag_f017_tarkus_redirected, flag_f017_trap_trail_restored, flag_f017_ash_convoy_lowland, flag_f017_ash_convoy_highroad, flag_f017_caravan_ash_fertilizer, flag_f017_echo_calibration_shared, flag_f017_survey_method_to_upper, flag_f017_echo_ledger_to_f018]
+six_dimension_self_eval: {strata_fit: 19, sensory_physics: 19, narrative_tension: 19, interactivity: 14, cross_floor_ecology: 14, density: 10, total: 95}
+acceptance_tests:
+  - "validate_floors.py 通過；design-spec.yaml 可被 YAML parser 載入"
+  - "safe_zone spawn 僅燼風驛轉移門；Boss 秒殺技 telegraph >=0.8s"
+  - "劍技幀數據 JSON 可解析，post_motion_delay_ms 900 在 400-1800 規範內"
