@@ -1557,9 +1557,11 @@ export class Floor015BossGame {
       if (this.state !== 'playing') return;
       if (e.code === 'Space') {
         e.preventDefault();
-        if (!this._tryQuickClimb()) {
+        if (!this._tryQuickClimb(false)) {
           this._queueAction('dodge');
         }
+      } else if (e.code === 'KeyC') {
+        this._tryQuickClimb(true);
       } else if (e.code === 'KeyE') {
         this._queueAction('skill');
       } else if (e.code === 'KeyQ') {
@@ -1773,19 +1775,19 @@ export class Floor015BossGame {
     }
   }
 
-  _tryQuickClimb() {
+  _tryQuickClimb(forceAnyDistance = false) {
     const p = this.player;
     if (this.boss.phase < 3 || p.y >= this.platformElevation - 0.5) return false;
     const r = Math.hypot(p.x, p.z);
-    if (r >= 14.5) {
+    if (forceAnyDistance || r >= 11.2) {
       // Vault cleanly up nearest rope ladder onto the +5.5m perimeter platform!
-      const ang = Math.atan2(p.x, p.z);
-      const safeAng = Math.abs(ang) < 0.5 ? (ang >= 0 ? 0.92 : -0.92) : ang;
+      const ang = r > 0.5 ? Math.atan2(p.x, p.z) : Math.PI * 0.68;
+      const safeAng = Math.abs(ang) < 0.52 ? (ang >= 0 ? 0.96 : -0.96) : ang;
       p.x = Math.sin(safeAng) * 20.6;
       p.z = Math.cos(safeAng) * 20.6;
       p.y = this.platformElevation;
       p.onPlatform = true;
-      p.invuln = 0.6;
+      p.invuln = 0.65;
       this.audio.playSwitchCall();
       this.hud.showCallout('CLIMBED ROPE LADDER → +5.5m 鐵索懸台！', '#fde68a');
       return true;

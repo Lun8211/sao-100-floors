@@ -309,10 +309,12 @@
     .player-subrow {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
+      flex-wrap: nowrap;
+      white-space: nowrap;
       font-family: var(--font-mono);
       font-size: 10px;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.08em;
       color: var(--ivory-soft);
       text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
     }
@@ -322,16 +324,16 @@
     .crystal-gem.off { opacity: 0.22; transform: scale(0.85); filter: none; }
 
     .switch-meter { display: inline-flex; align-items: center; gap: 6px; }
-    .switch-track { width: 54px; height: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+    .switch-track { width: 44px; height: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; flex: 0 0 auto; }
     .switch-fill {
       height: 100%; width: 100%;
       background: linear-gradient(90deg, #38bdf8, var(--cyan));
       box-shadow: 0 0 8px rgba(125, 232, 255, 0.7);
       transition: width 0.1s linear;
     }
-    .switch-label.ready { color: var(--cyan); }
-    .switch-label.cd { color: var(--muted); }
-    .lock-pill { display: inline-flex; align-items: center; gap: 4px; color: var(--brass); opacity: 0.9; }
+    .switch-label.ready { color: var(--cyan); white-space: nowrap; }
+    .switch-label.cd { color: var(--muted); white-space: nowrap; }
+    .lock-pill { display: inline-flex; align-items: center; gap: 4px; color: var(--brass); opacity: 0.9; white-space: nowrap; }
 
     /* Top-Center Floating 5-Bar Floor 015 Boss Gauge + Live Tidal Telemetry */
     .boss-hud {
@@ -1124,7 +1126,7 @@
   </main>
 
   <script type="module">
-    import { Floor015BossGame } from './game.js?v=2';
+    import { Floor015BossGame } from './game.js?v=3';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
 
     initSaoVfx();
@@ -1307,7 +1309,7 @@
         // Phase 3 Climb Warning Badge when water is rising & player is not yet on +5.5m deck
         if (boss.phase === 3 && boss.state !== 'dead' && player.y < 4.5) {
           const cd = env.climbCountdown > 0.1 ? ` (${env.climbCountdown.toFixed(1)}s)` : '';
-          climbAlertEl.textContent = `⚠ 滿潮 4.2m${cd} — 走南側石階或靠近外牆繩梯按 SPACE 登上 +5.5m 懸台！`;
+          climbAlertEl.textContent = `⚠ 滿潮 4.2m${cd} — 按 C 鍵抓繩梯急攀（或走南側石階／按 SPACE）登上 +5.5m 懸台！`;
           climbAlertEl.classList.add('show');
         } else {
           climbAlertEl.classList.remove('show');
