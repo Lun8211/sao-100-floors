@@ -613,11 +613,28 @@ export function loadPersistedState() {
 export function persistState(st) {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    const save = raw ? JSON.parse(raw) : {
-      progression: { cleared_bosses: [], unlocked_floors: [1, 15], last_attack_bonuses: [] },
-      world_flags: {}
+    const save = raw ? JSON.parse(raw) : {};
+    const handle = localStorage.getItem('sao_player_id') || save.player?.handle || 'KIRITO';
+
+    // Strict systems/save-schema.json v1.0 compliance
+    save.schema_version = '1.0';
+    save.saved_at_iso = new Date().toISOString();
+    save.player = {
+      ...(save.player || {}),
+      handle,
+      level: Math.max(1, Math.round(st.lv)),
+      exp: Math.max(0, Math.round(st.exp)),
+      hp: Math.max(0, Math.round(st.hp)),
+      hp_max: Math.max(1, Math.round(st.hpMax)),
+      col: Math.max(0, Math.round(st.col)),
+      cursor_color: 'Green'
     };
-    save.progression = save.progression || { cleared_bosses: [], unlocked_floors: [1, 15], last_attack_bonuses: [] };
+
+    save.progression = save.progression || { current_floor: 15, unlocked_floors: [1, 15], cleared_bosses: [], last_attack_bonuses: [] };
+    save.progression.current_floor = 15;
+    save.progression.unlocked_floors = Array.isArray(save.progression.unlocked_floors) ? save.progression.unlocked_floors : [1, 15];
+    save.progression.cleared_bosses = Array.isArray(save.progression.cleared_bosses) ? save.progression.cleared_bosses : [];
+    save.progression.last_attack_bonuses = Array.isArray(save.progression.last_attack_bonuses) ? save.progression.last_attack_bonuses : [];
     if (!save.progression.unlocked_floors.includes(15)) save.progression.unlocked_floors.push(15);
     if (st.world_flags.flag_f015_boss_cleared) {
       if (!save.progression.cleared_bosses.includes(15)) save.progression.cleared_bosses.push(15);
@@ -626,6 +643,29 @@ export function persistState(st) {
     if (st.hasFalchion && !save.progression.last_attack_bonuses.includes('item-f015-tide-cleaver-falchion')) {
       save.progression.last_attack_bonuses.push('item-f015-tide-cleaver-falchion');
     }
+
+    const invItems = [];
+    for (const [item_id, qty] of Object.entries(st.items || {})) {
+      if (qty > 0) invItems.push({ item_id, qty });
+    }
+    if (st.hasDial) invItems.push({ item_id: 'item-f015-tide-gauge-dial', qty: 1 });
+    save.inventory = {
+      equipped: {
+        main_hand: st.weaponId === 'falchion' ? 'item-f015-tide-cleaver-falchion' : `f015-${st.weaponId}`,
+        off_hand: null,
+        coat_armor: st.hasCoat ? 'item-f015-brine-mist-coat' : null,
+        boots: st.hasBoots ? 'item-f015-hemp-cleat-boots' : null,
+        accessory: st.hasDial ? 'item-f015-tide-gauge-dial' : null
+      },
+      items: invItems,
+      crystals: {
+        healing: save.inventory?.crystals?.healing ?? 3,
+        antidote: save.inventory?.crystals?.antidote ?? 1,
+        teleport: save.inventory?.crystals?.teleport ?? 1,
+        corridor: save.inventory?.crystals?.corridor ?? 0
+      }
+    };
+
     save.world_flags = { ...(save.world_flags || {}), ...st.world_flags };
     save.floor015_world = {
       col: st.col,

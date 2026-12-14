@@ -1217,13 +1217,21 @@
           : '（先低頭看你的鞋底）「鞋底沒鹽，你還沒下去過吧？記住，下去之前先告訴我你打算從哪一座石龕退回來。」';
         let text = `${def.catchphrase}\n\n${bootLine}\n\n`;
         if (q.status === 'completed') {
-          text += '「我把你的名字寫進巡查簿『回來領牌子的人』那一欄了。你看，退路不是逃跑用的，是讓你敢再下去一次用的。」';
+          text += '「我把你的名字寫進巡查簿『回來領牌子的人』那一欄了。你看，退路不是逃跑用的，是讓你敢再下去一次用的。」\n\n（巡查簿末頁夾著一張第 22 層針葉林湖畔的「歸途登記表」拓本——雲帆商隊正準備把這套退路登記制度試點到更高層。）';
         } else if (q.status === 'available') {
           text += '「這輪低潮，北龕鐵梯第三階鏽斷、中央龕被鹽殼寄居蟹佔了窩、南龕補給箱被搬空。材料只夠修好兩座——幫我下谷巡檢這三座 +20m 避潮石龕吧。」';
         } else {
-          text += `巡查簿進度：\n• 南龕補給箱調查：${q.southInspected ? '✅ 已讀粉筆字「借繩固定傷者，北龕見，必還」' : '⬜ 未查（前往南避潮石龕攀梯）'}\n• 中央龕蟹窩處理：${q.centralResolved === 'relocated' ? '✅ 和平誘遷（分支 B）' : (q.centralResolved === 'force' ? '✅ 劍技清窩（分支 A）' : '⬜ 未解（擊破蟹群 或 找托比亞斯買鹽漬魚餌）')}`;
+          text += `巡查簿進度：\n• 南龕補給箱調查：${q.southInspected ? '✅ 已讀粉筆字「借繩固定傷者，北龕見，必還」' : '⬜ 未查（前往南避潮石龕攀梯）'}\n• 北龕傷者繩索回收：${q.northRopeFound ? '✅ 已回收半捆繩索（可補齊兩座半！）' : '⬜ 選做（查完南龕後前往北龕檢視）'}\n• 中央龕蟹窩處理：${q.centralResolved === 'relocated' ? '✅ 和平誘遷（分支 B）' : (q.centralResolved === 'force' ? '✅ 劍技清窩（分支 A）' : '⬜ 未解（擊破蟹群 或 找托比亞斯買鹽漬魚餌）')}`;
         }
         $('npc-dlg-body').textContent = text;
+
+        if (q.status === 'active' && q.northRopeFound && !q.leftSupply) {
+          addBtn('💎 在第三座石龕自願留下補給（換取洛緹回寄沼澤韌革 ×2）', () => {
+            q.leftSupply = true;
+            st.materials.fen_leather = (st.materials.fen_leather || 0) + 2;
+            addToast('📜 洛緹回寄《沼澤韌革 ×2》與字條：「你的結晶救了採鹽人的腳踝。謝那個留退路的人。」', 'good');
+          });
+        }
 
         if (q.status === 'available') {
           addBtn('🪜 接取支線《鐘響之前，先把梯子修好》（領取三面黃銅狀態牌）', () => {
