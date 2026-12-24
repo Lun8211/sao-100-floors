@@ -1228,10 +1228,13 @@ export class Floor015WorldEngine {
     const mountWeaponOnRig = (rig, id, group, rx = Math.PI * 0.46, px = 0, py = -0.02, pz = 0.06) => {
       const sock = rig.rightHandSocket || rig.rightHandBone;
       if (!sock) return;
-      group.rotation.set(rx, 0, 0);
-      group.position.set(px, py, pz);
+      if (rig.holdWeapon) rig.holdWeapon(group, id === 'hammer' ? 0 : 0.13);
+      else {
+        group.rotation.set(rx, 0, 0);
+        group.position.set(px, py, pz);
+        sock.add(group);
+      }
       group.visible = this.state.weaponId === id;
-      sock.add(group);
       this.weaponMeshes[id] = group;
       this.menuDirty = true;
     };
@@ -2620,7 +2623,7 @@ export class Floor015WorldEngine {
       sock.updateWorldMatrix(true, false);
       sock.getWorldPosition(this._tmpHilt);
       sock.getWorldQuaternion(this._tmpQuat);
-      this._tmpTip.set(0, 0.08, 1.24).applyQuaternion(this._tmpQuat).add(this._tmpHilt);
+      (this.playerAvatar?.holdWeapon ? this._tmpTip.set(0, 1.1, 0) : this._tmpTip.set(0, 0.08, 1.24)).applyQuaternion(this._tmpQuat).add(this._tmpHilt);
       if (Math.hypot(this._tmpTip.x - this._tmpHilt.x, this._tmpTip.z - this._tmpHilt.z) < 0.25) {
         const fwdX = Math.sin(this.playerYaw), fwdZ = Math.cos(this.playerYaw);
         this._tmpTip.set(this._tmpHilt.x + fwdX * 1.18, this._tmpHilt.y + 0.15, this._tmpHilt.z + fwdZ * 1.18);

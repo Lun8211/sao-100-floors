@@ -1141,8 +1141,8 @@
       <!-- Whisper-Thin Keybind Strip -->
       <div class="controls-strip" id="controls-strip" aria-label="戰鬥操作提示">
         <span class="key-pair"><span class="cap">WASD</span>移動</span>
-        <span class="key-pair"><span class="cap">LMB</span>連擊</span>
-        <span class="key-pair"><span class="cap">E</span>劍技</span>
+        <span class="key-pair"><span class="cap">LMB</span>連擊・按住蓄力</span>
+        <span class="key-pair"><span class="cap">E</span>劍技</span><span class="key-pair"><span class="cap">R</span>第二劍技</span>
         <span class="key-pair"><span class="cap">RMB</span>彈反</span>
         <span class="key-pair"><span class="cap">SPACE</span>翻滾／攀梯</span>
         <span class="key-pair"><span class="cap">Q</span>SWITCH</span>
@@ -1383,7 +1383,7 @@
         victoryTitle: '斷潮重螯・克萊斯已化為多邊形消散',
         p1: 'PHASE I · 低潮鹽灘', p2: 'PHASE II · 湧潮齊膝', p3: 'PHASE III · 滿潮孤柱',
         climbWarn: (cd) => `⚠ 滿潮 4.2m${cd} — 按 C 鍵抓繩梯急攀（或走南側石階／按 SPACE）登上 +5.5m 懸台！`,
-        controls: '<span class="key-pair"><span class="cap">WASD</span>移動</span><span class="key-pair"><span class="cap">LMB</span>連擊</span><span class="key-pair"><span class="cap">E</span>劍技</span><span class="key-pair"><span class="cap">RMB</span>彈反</span><span class="key-pair"><span class="cap">SPACE</span>翻滾／攀梯</span><span class="key-pair"><span class="cap">Q</span>SWITCH</span><span class="key-pair"><span class="cap">F</span>回復結晶</span><span class="key-pair"><span class="cap">TAB</span>鎖敵</span>',
+        controls: '<span class="key-pair"><span class="cap">WASD</span>移動</span><span class="key-pair"><span class="cap">LMB</span>連擊・按住蓄力</span><span class="key-pair"><span class="cap">E</span>劍技</span><span class="key-pair"><span class="cap">R</span>第二劍技</span><span class="key-pair"><span class="cap">RMB</span>彈反</span><span class="key-pair"><span class="cap">SPACE</span>翻滾／攀梯</span><span class="key-pair"><span class="cap">Q</span>SWITCH</span><span class="key-pair"><span class="cap">F</span>回復結晶</span><span class="key-pair"><span class="cap">TAB</span>鎖敵</span>',
         langBtn: 'EN'
       },
       en: {
@@ -1395,7 +1395,7 @@
         victoryTitle: 'Crassus the Tide-Breaker Shattered!',
         p1: 'PHASE I · LOW TIDE CRUST', p2: 'PHASE II · KNEE-DEEP SURGE', p3: 'PHASE III · HIGH TIDE PILLARS',
         climbWarn: (cd) => `⚠ HIGH TIDE 4.2m${cd} — Press C / SPACE or take South Ramp to climb +5.5m Platforms!`,
-        controls: '<span class="key-pair"><span class="cap">WASD</span>Move</span><span class="key-pair"><span class="cap">LMB</span>Combo</span><span class="key-pair"><span class="cap">E</span>Skill</span><span class="key-pair"><span class="cap">RMB</span>Parry</span><span class="key-pair"><span class="cap">SPACE</span>Dodge/Climb</span><span class="key-pair"><span class="cap">Q</span>Switch</span><span class="key-pair"><span class="cap">F</span>Crystal</span><span class="key-pair"><span class="cap">TAB</span>Lock</span>',
+        controls: '<span class="key-pair"><span class="cap">WASD</span>Move</span><span class="key-pair"><span class="cap">LMB</span>Combo · hold to charge</span><span class="key-pair"><span class="cap">E</span>Skill</span><span class="key-pair"><span class="cap">R</span>Skill 2</span><span class="key-pair"><span class="cap">RMB</span>Parry</span><span class="key-pair"><span class="cap">SPACE</span>Dodge/Climb</span><span class="key-pair"><span class="cap">Q</span>Switch</span><span class="key-pair"><span class="cap">F</span>Crystal</span><span class="key-pair"><span class="cap">TAB</span>Lock</span>',
         langBtn: '繁中'
       }
     };
@@ -1785,6 +1785,8 @@
         }
         if (e.id === 'combat.attack') { game.triggerAttack(); return 'accepted'; }
         if (e.id === 'combat.skill') { game.triggerSkill(); return 'accepted'; }
+        if (e.id === 'skill.slot.1') { if (e.phase !== 'stop') game.triggerCharge(); return 'accepted'; }
+        if (e.id === 'skill.slot.2') { if (e.phase !== 'stop') game.triggerSecond(); return 'accepted'; }
         if (e.id === 'combat.burst') { game.triggerSwitch(); return 'accepted'; }
         if (e.id === 'world.interact') { game.triggerCrystal(); return 'accepted'; }
         return 'unsupported';
@@ -1806,7 +1808,8 @@
     touchHud.setWheel([
       { dir: 'up', id: 'world.interact', label: ['結晶', 'Heal'] },
       { dir: 'right', id: 'combat.skill', label: ['劍技', 'Skill'] },
-      { dir: 'left', id: 'combat.burst', label: ['Switch', 'Q'] }
+      { dir: 'left', id: 'skill.slot.1', label: ['蓄力', 'Charge'] },
+      { dir: 'down', id: 'skill.slot.2', label: ['第二劍技', 'Skill 2'] }
     ]);
     const unbindKeyboard = bindKeyboard(bridge, {
       isEnabled: () => !!game && game.state === 'playing' && !isModalOpen() && !touchHud.editing

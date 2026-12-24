@@ -17,6 +17,9 @@
 
 import { patchProgress } from './progress.js';
 import { createCombatFeel, createWarnings, createAilments } from './combat-kit.js';
+import { createBossMotion } from './boss-motion.js';
+import { BOSS_MOVES, pickString, strikeTime } from './boss-moves.js';
+import { HERO_MOVES, hitsBetween, clipAt, chargeMult, dodgeWay } from './hero-moves.js';
 import { createDynres, enabled as dynresOn } from '../../shared/dynres/dynres.js';
 import { enhanceMult } from './world-crafts.js';
 import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
@@ -883,6 +886,8 @@ export class Floor015BossGame {
     this.shatterShards = [];
     this.trailPoints = [];
     this.maxTrailSeg = 18;
+    this.saltShots = [];
+    this._lookAt = new THREE.Vector3();
     this.waterJets = [];
     this.climbBeacons = [];
     this.lanternLights = [];
@@ -1585,7 +1590,7 @@ export class Floor015BossGame {
     this.bossPressureRing.position.y = 0.08;
     this.bossRig.root.add(this.bossPressureRing);
 
-    this.warnings = createWarnings({ scene: this.scene, count: 1 });
+    this.warnings = createWarnings({ scene: this.scene, count: 6 });
 
     // Heal crystal aura cylinder
     this.healAura = new THREE.Mesh(
@@ -1693,8 +1698,13 @@ export class Floor015BossGame {
           this.bossRig.root.add(wrapper);
           this.bossRig.body.visible = false;
 
-          // Wire skeletal AnimationMixer for all 10 Blender-authored clips
-          if (gltf.animations && gltf.animations.length > 0) {
+          // The file's own clips hold still poses: boss-motion.js moves the bones, the clips stay as the fallback
+          this.bossMotion = createBossMotion(model, {
+            scene: this.scene,
+            still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+            onStep: (x, z) => { if (this.qualityMode !== 'fast') this._spawnSparks(x, this.waterLevel + 0.05, z, this.boss.phase === 1 ? 0xd9d2c2 : 0xbfe6f2, 2, 2.4); }
+          });
+          if (!this.bossMotion && gltf.animations && gltf.animations.length > 0) {
             this.bossMixer = new THREE.AnimationMixer(model);
             this.bossActions = new Map();
             for (const clip of gltf.animations) {
@@ -1746,10 +1756,15 @@ export class Floor015BossGame {
     this.bridgeMoves.left = false;
     this.bridgeMoves.right = false;
     this.bridgeSprint = false;
+    if (this.player) this.player.held = false;
     this.touchMove.x = 0;
     this.touchMove.z = 0;
   }
 
+  /** Attack held down: the string rolls into a charge. */
+  holdAttack(on) { this.player.held = !!on && this.state === 'playing'; }
+  triggerCharge() { if (this.state === 'playing') this._queueAction('charge'); }
+  triggerSecond() { if (this.state === 'playing') this._queueAction('second'); }
   triggerAttack() { if (this.state === 'playing') this._queueAction('attack'); }
   triggerSkill() { if (this.state === 'playing') this._queueAction('skill'); }
   triggerParry() { if (this.state === 'playing') this._queueAction('parry'); }
@@ -1806,12 +1821,11 @@ export class Floor015BossGame {
 
   _attachPlayerWeaponToGlb() {
     if (!this.playerGlbRig || !this.playerGlbRig.rightHandBone) return;
-    const sock = this.playerGlbRig.rightHandBone;
-    while (sock.children.length > 0) sock.remove(sock.children[0]);
+    this._heldWeapon?.removeFromParent();
 
     const spec = WEAPONS[this.weaponKey];
     const holder = new THREE.Group();
-    holder.rotation.set(Math.PI * 0.44, 0, 0);
+    this._heldWeapon = holder;
 
     if (this.weaponKey === 'hammer') {
       const wh = buildWarhammerMesh();
@@ -1840,7 +1854,12 @@ export class Floor015BossGame {
     this.playerRig.bladeTip = tip;
     this.playerRig.bladeBase = base;
 
-    sock.add(holder);
+    if (this.playerGlbRig.holdWeapon) this.playerGlbRig.holdWeapon(holder, this.weaponKey === 'hammer' ? 0.2 : 0.13);
+    else {
+      holder.rotation.set(Math.PI * 0.44, 0, 0);
+      this.playerGlbRig.rightHandBone.add(holder);
+    }
+    this.playerGlbRig.fitBlade?.(tip);
   }
 
   _initVfx() {
@@ -1903,6 +1922,8 @@ export class Floor015BossGame {
         this._tryQuickClimb(true);
       } else if (e.code === 'KeyE') {
         this._queueAction('skill');
+      } else if (e.code === 'KeyR') {
+        this._queueAction('second');
       } else if (e.code === 'KeyQ') {
         this._triggerSwitch();
       } else if (e.code === 'Tab') {
@@ -1919,9 +1940,11 @@ export class Floor015BossGame {
 
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.state !== 'playing') return;
-      if (e.button === 0) this._queueAction('attack');
+      if (e.button === 0) { this._queueAction('attack'); this.holdAttack(true); }
       else if (e.button === 2) this._queueAction('parry');
     });
+
+    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.holdAttack(false); });
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -1984,8 +2007,11 @@ export class Floor015BossGame {
       invuln: 0,
       parryWindow: 0,
       switchCooldown: 0,
-      comboStep: 0,
-      hitApplied: false,
+      move: null, kind: '', moveK: 0, part: 0, // the move from hero-moves.js being played, and how far (0–1)
+      chain: 0, chainLeft: 0,                  // next step of the light string, and how long it is remembered
+      held: false, chargeT: 0, chargeAuto: false,
+      secondCd: 0, counterLeft: 0, riposteLeft: 0, struggle: 0,
+      dodgeX: 0, dodgeZ: 1,
       onPlatform: false,
       vx: 0,
       vz: 0,
@@ -2020,8 +2046,14 @@ export class Floor015BossGame {
       hitApplied: false,
       target: 'player',
       targetPillar: null,
-      dyingSlamUsed: false
+      dyingSlamUsed: false,
+      queue: [], count: 0, lastString: '', stateDur: 1, under: false, deadT: 0
     };
+    for (const shot of this.saltShots || []) this.scene.remove(shot.mesh);
+    this.saltShots = [];
+    this.bossMotion?.reset();
+    this.bossMotion?.show(true);
+    this.playerAvatar?.stopMove?.();
 
     // Reset pillars, bridges, sluice doors, salt armor plates, mud craters
     for (const p of this.pillars) {
@@ -2089,42 +2121,105 @@ export class Floor015BossGame {
   }
 
   _queueAction(type) {
-    this.inputBuffer = { type, expire: performance.now() + 140 };
+    if (this.player.action === 'held') { this.player.struggle++; return; }
+    this.inputBuffer = { type, expire: performance.now() + (type === 'dodge' || type === 'parry' ? 160 : 260) };
   }
 
   _consumeBuffer() {
     if (!this.inputBuffer.type || performance.now() > this.inputBuffer.expire) return;
     const p = this.player;
-    if (p.action !== 'idle') return;
     const act = this.inputBuffer.type;
+    // A move may be left once its last blow is out; a charge can always be dropped for a dodge or a parry
+    const free = p.action === 'idle' || (p.action === 'move' && p.moveK >= (p.move.next ?? 1)) || (p.action === 'charge' && act !== 'attack');
+    if (!free) return;
     this.inputBuffer.type = null;
 
     const spec = WEAPONS[this.weaponKey];
     if (act === 'dodge') {
-      p.action = 'dodge';
-      p.timer = 0.34;
-      p.invuln = 0.38;
-      this.audio.playSlash(false);
+      this._startDodge(p);
     } else if (act === 'attack') {
-      p.action = 'attack';
-      p.timer = 0.34;
-      p.comboStep = (p.comboStep + 1) % 3;
-      p.hitApplied = false;
-      this._faceBoss(p);
-      this.audio.playSlash(false);
+      if (p.riposteLeft > 0) this._startMove(HERO_MOVES.riposte, 'riposte');
+      else if (p.counterLeft > 0) this._startMove(HERO_MOVES.counter, 'counter');
+      else {
+        const chain = HERO_MOVES.light[this.weaponKey];
+        if (p.chainLeft <= 0) p.chain = 0;
+        this._startMove(chain[p.chain], 'light');
+        p.chain = (p.chain + 1) % chain.length;
+      }
     } else if (act === 'skill') {
-      p.action = 'skill';
-      p.timer = 0.48;
-      p.hitApplied = false;
-      this._faceBoss(p);
-      this.audio.playSlash(true);
+      this._startMove(HERO_MOVES.skill[this.weaponKey], 'skill');
       this.hud.showCallout(spec.skillName, spec.trailCss);
+    } else if (act === 'second') {
+      if (p.secondCd > 0) {
+        this.hud.showCallout(this._say(`冷卻中 ${p.secondCd.toFixed(1)} 秒`, `Ready in ${p.secondCd.toFixed(1)} s`), '#94a3b8');
+        return;
+      }
+      const move = HERO_MOVES.second[this.weaponKey];
+      p.secondCd = move.cd;
+      this._startMove(move, 'second');
+      if (move.invuln) p.invuln = Math.max(p.invuln, move.invuln);
+    } else if (act === 'charge') {
+      this._startCharge(true);
     } else if (act === 'parry') {
       p.action = 'parry';
       p.timer = 0.42;
       p.parryWindow = 0.30;
       this._faceBoss(p);
+      this.playerAvatar?.playAction?.('Parry', { fadeIn: 0.05, duration: 0.36, loop: false });
     }
+  }
+
+  _say(zh, en) { return document.documentElement.lang === 'en' ? en : zh; }
+
+  _startMove(move, kind) {
+    const p = this.player;
+    Object.assign(p, { action: 'move', move, kind, moveK: 0, part: 0, timer: move.dur });
+    p.counterLeft = p.riposteLeft = 0;
+    this._faceBoss(p);
+    this.audio.playSlash(kind !== 'light');
+    if (move.name) this.hud.showCallout(this._say(move.name, move.en), WEAPONS[this.weaponKey].trailCss);
+    if (this.playerAvatar?.playMove) this.playerAvatar.playMove(move);
+    else this.playerAvatar?.playAction?.(clipAt(move, 0)[0], { fadeIn: 0.06, duration: move.dur });
+  }
+
+  _startCharge(auto = false) {
+    const p = this.player;
+    p.action = 'charge';
+    p.chargeT = auto ? HERO_MOVES.charge.hold : 0;
+    p.chargeAuto = auto;
+    this.playerAvatar?.holdPose?.(HERO_MOVES.charge.pose);
+  }
+
+  _startDodge(p) {
+    const { x, z, mag } = this._moveIntent();
+    const facing = this.lockOn ? Math.atan2(this.boss.x - p.x, this.boss.z - p.z) : p.yaw;
+    const fx = Math.sin(facing), fz = Math.cos(facing);
+    const way = mag > 0.01 ? dodgeWay(x * fx + z * fz, z * fx - x * fz) : 'back';
+    p.dodgeX = mag > 0.01 ? x : -fx;
+    p.dodgeZ = mag > 0.01 ? z : -fz;
+    p.yaw = way === 'forward' ? Math.atan2(p.dodgeX, p.dodgeZ) : facing;
+    p.action = 'dodge';
+    p.timer = 0.34;
+    p.invuln = 0.38;
+    this.audio.playSlash(false);
+    const move = HERO_MOVES.dodge[way];
+    if (this.playerAvatar?.playMove) this.playerAvatar.playMove(move);
+    else this.playerAvatar?.playAction?.(move.clip, { fadeIn: 0.06, duration: move.dur });
+  }
+
+  /** Where the stick or the keys point, in the world. */
+  _moveIntent() {
+    let mx = this.touchMove.x, mz = -this.touchMove.z;
+    if (this.bridgeMoves.forward || this.keys.ArrowUp) mz -= 1;
+    if (this.bridgeMoves.back || this.keys.ArrowDown) mz += 1;
+    if (this.bridgeMoves.left || this.keys.ArrowLeft) mx -= 1;
+    if (this.bridgeMoves.right || this.keys.ArrowRight) mx += 1;
+    const mag = Math.hypot(mx, mz);
+    const f = this.camera.getWorldDirection(this._tmpCamFwd);
+    f.y = 0;
+    f.normalize();
+    if (mag > 0.01) { mx /= mag; mz /= mag; }
+    return { x: -f.z * mx - f.x * mz, z: f.x * mx - f.z * mz, mag };
   }
 
   _tryQuickClimb(forceAnyDistance = false) {
@@ -2209,7 +2304,7 @@ export class Floor015BossGame {
     m.rotation.x = -Math.PI / 2;
     m.position.set(x, y + 0.14, z);
     this.scene.add(m);
-    this.shockwaves.push({ mesh: m, r: 0.8, maxR, dmg, y, hitPlayer: false });
+    this.shockwaves.push({ mesh: m, r: 0.8, maxR, dmg, y, hitPlayer: !dmg }); // no damage: only a ring to look at
   }
 
   _spawnWaveWall(x, z, yaw) {
@@ -2331,7 +2426,8 @@ export class Floor015BossGame {
   _triggerPhase2() {
     this.boss.phase = 2;
     this.boss.state = 'flood_cast';
-    this.boss.timer = 2.2;
+    this.boss.queue = [];
+    this.boss.timer = this.boss.stateDur = 2.2;
     this.targetWaterLevel = 0.9;
     this.floodTimer = 6.0;
     if (!this.boss.saltBroken) this._shatterSaltArmor(true);
@@ -2351,7 +2447,8 @@ export class Floor015BossGame {
   _triggerPhase3() {
     this.boss.phase = 3;
     this.boss.state = 'flood_cast';
-    this.boss.timer = 3.2;
+    this.boss.queue = [];
+    this.boss.timer = this.boss.stateDur = 3.2;
     this.targetWaterLevel = 4.2;
     this.floodTimer = 8.0;
     this.climbCountdown = 8.0;
@@ -2380,7 +2477,7 @@ export class Floor015BossGame {
   /** S20: a weapon enhanced at Klaus's smithy hits as hard here as it does outside. */
   _enhanced() { return enhanceMult(this.enhance?.(this.weaponKey) || 0); }
 
-  _damageBoss(amount, isSkill = false) {
+  _damageBoss(amount, isSkill = false, finisher = isSkill) {
     if (this.boss.state === 'dead') return;
     const spec = WEAPONS[this.weaponKey];
     let mult = 1.0;
@@ -2429,7 +2526,8 @@ export class Floor015BossGame {
       isSkill ? 42 : 20,
       8.5
     );
-    this.hitstopTimer = this.feel.land({ heavy: isSkill, crit: style === 'break' });
+    this.hitstopTimer = this.feel.land({ heavy: finisher, crit: finisher && style === 'break' });
+    this.bossMotion?.hit(this.player.x, this.player.z, finisher ? 2.6 : 1);
 
     const pt = this._projectToScreen(this.boss.x + (Math.random() - 0.5) * 1.4, this.boss.y + 4.2, this.boss.z);
     if (pt.visible && this.hud.spawnDamage) {
@@ -2453,18 +2551,19 @@ export class Floor015BossGame {
   _handleVictory() {
     this.boss.state = 'dead';
     this.state = 'victory';
-    this.bossRig.root.visible = false;
+    this.boss.deadT = 0;
+    this.boss.queue = [];
+    this.warnings.clear();
+    if (this.player.action === 'held') this._letGo();
+    this.player.action = 'idle';
+    this.playerAvatar?.stopMove?.();
+    if (!this.bossMotion) this._shatterBoss();
     this.targetWaterLevel = 0.0; // Drain 4.2m floodwater smoothly!
     this.floodTimer = 8.0;
     for (const jet of this.waterJets) jet.material.opacity = 0;
     for (const cb of this.climbBeacons) cb.material.opacity = 0;
 
     this.audio.stopBgm();
-    this.audio.playPolygonShatter();
-    setTimeout(() => this.audio.playVictoryChord(), 420);
-    this._spawnPolygonShatter(this.boss.x, this.boss.y, this.boss.z);
-    this.portalGroup.visible = true;
-    this.playerAvatar?.smile?.(3);
 
     // One transaction on the shared save; a save that cannot be read is left untouched.
     const health = { hp: this.player.hp, hpMax: this.player.hpMax };
@@ -2482,7 +2581,35 @@ export class Floor015BossGame {
         pillarStucks: this.pillarStuckCount,
         rank
       });
-    }, 1600);
+    }, this.bossMotion ? 2700 : 1600);
+  }
+
+  _shatterBoss() {
+    this.bossRig.root.visible = false;
+    this.bossMotion?.show(false);
+    this.audio.playPolygonShatter();
+    setTimeout(() => this.audio.playVictoryChord(), 420);
+    this._spawnPolygonShatter(this.boss.x, this.boss.y, this.boss.z);
+    this.portalGroup.visible = true;
+    this.playerAvatar?.smile?.(3);
+    this.playerAvatar?.playAction?.('Victory', { fadeIn: 0.16, loop: false });
+  }
+
+  /** After the last blow: Crassus rears, collapses and breaks apart, and the hero breathes out. */
+  _updateAftermath(dt) {
+    const b = this.boss, was = b.deadT;
+    b.deadT += dt;
+    if (b.y > 0) { // nothing left to float on: it drops to the floor as it collapses
+      b.fall = (b.fall || 0) + 26 * dt;
+      b.y = Math.max(0, b.y - b.fall * dt);
+      this.bossRig.root.position.y = b.y;
+    }
+    if (this.bossMotion && this.bossRig.root.visible) {
+      this.bossMotion.update(dt, { state: 'dead', k: Math.min(1, b.deadT / 1.15), x: b.x, y: b.y, z: b.z, yaw: b.yaw, floating: b.y > 1 });
+      if (was < 0.72 && b.deadT >= 0.72) { this.feel.emit('slam'); this._spawnSparks(b.x, this.waterLevel + 0.3, b.z, 0xd9d2c2, 40, 7); }
+      if (b.deadT >= 1.25) this._shatterBoss();
+    }
+    this.playerAvatar?.update?.(dt, { speed: 0, walkPhase: this.player.walkPhase, time: this.elapsedFight + b.deadT, wade: 0, grounded: true });
   }
 
   _damagePlayer(amount, parryable = true) {
@@ -2492,6 +2619,11 @@ export class Floor015BossGame {
       this.parryCount++;
       this.player.parryWindow = 0;
       this.player.invuln = 0.55;
+      this.player.action = 'idle';
+      this.player.riposteLeft = HERO_MOVES.riposte.within;
+      this.boss.queue = [];
+      this.playerAvatar?.playAction?.('ParryDeflect', { fadeIn: 0.03, duration: 0.42, loop: false });
+      this.bossMotion?.hit(this.player.x, this.player.z, 3);
       this.hitstopTimer = this.feel.land({ crit: true });
       this.feel.emit('parry');
       this.boss.state = 'stagger';
@@ -2506,6 +2638,7 @@ export class Floor015BossGame {
     this.player.invuln = 0.62;
     this.feel.emit('hurt');
     this.playerAvatar?.hurt?.();
+    if (this.player.action === 'idle') this.playerAvatar?.playAction?.('HitStagger', { fadeIn: 0.04, duration: 0.4, loop: false });
     this.audio.playHit(true, false);
     this._spawnSparks(this.player.x, this.player.y + 1.2, this.player.z, 0xe13d52, 26, 6.2);
 
@@ -2544,6 +2677,19 @@ export class Floor015BossGame {
       }
     }
     return this.platformElevation;
+  }
+
+  /** Nobody stands inside the crab: whoever is under the shell or among its legs is eased out to its edge. */
+  _keepOffBoss(ent, dt) {
+    const b = this.boss;
+    if (b.state === 'dead' || b.under || ent.action === 'held' || ent.action === 'dodge' || (ent.action === 'move' && ent.move?.through) || ent.y > b.y + 4.5) return;
+    const dx = ent.x - b.x, dz = ent.z - b.z, s = Math.sin(b.yaw), c = Math.cos(b.yaw);
+    const side = dx * c - dz * s, ahead = dx * s + dz * c + 0.6; // the shell's middle lies a little behind its feet
+    const r = Math.hypot(side / 3.7, ahead / 3.0);
+    if (r >= 1) return;
+    const k = r > 0.05 ? (1 / r - 1) * (1 - Math.exp(-dt * 12)) : 0, x = side * k, z = r > 0.05 ? ahead * k : 3 * dt;
+    ent.x += x * c + z * s;
+    ent.z += -x * s + z * c;
   }
 
   _constrainEntity(ent, radius = 0.55, isBoss = false) {
@@ -2591,20 +2737,11 @@ export class Floor015BossGame {
     if (p.parryWindow > 0) p.parryWindow -= dt;
     if (p.switchCooldown > 0) p.switchCooldown -= dt;
 
+    for (const n of ['chainLeft', 'secondCd', 'counterLeft', 'riposteLeft']) if (p[n] > 0) p[n] -= dt;
+    if (p.action === 'held' && this.boss.state !== 'grab') this._letGo();
     this._consumeBuffer();
 
-    let mx = this.touchMove.x, mz = -this.touchMove.z;
-    if (this.bridgeMoves.forward || this.keys.ArrowUp) mz -= 1;
-    if (this.bridgeMoves.back || this.keys.ArrowDown) mz += 1;
-    if (this.bridgeMoves.left || this.keys.ArrowLeft) mx -= 1;
-    if (this.bridgeMoves.right || this.keys.ArrowRight) mx += 1;
-    const mag = Math.hypot(mx, mz);
-
-    const camFwd = this._tmpCamFwd;
-    this.camera.getWorldDirection(camFwd);
-    camFwd.y = 0;
-    camFwd.normalize();
-    const camRight = this._tmpCamRight.set(-camFwd.z, 0, camFwd.x);
+    const { x: wx, z: wz, mag } = this._moveIntent();
 
     // Physical water drag & wet salt-mud friction!
     const inMud = this.boss.phase === 1 && this.mudPatches.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < m.r);
@@ -2617,9 +2754,6 @@ export class Floor015BossGame {
 
     if (p.action === 'idle') {
       if (mag > 0.01) {
-        mx /= mag; mz /= mag;
-        const wx = camRight.x * mx + camFwd.x * (-mz);
-        const wz = camRight.z * mx + camFwd.z * (-mz);
         const targetVx = wx * 8.2 * speedMult;
         const targetVz = wz * 8.2 * speedMult;
         const accel = inMud ? 4.2 : 16.0;
@@ -2640,44 +2774,31 @@ export class Floor015BossGame {
       p.timer -= dt;
       if (p.action === 'dodge') {
         const dodgeSpd = 14.5 * speedMult;
-        p.x += Math.sin(p.yaw) * dodgeSpd * dt;
-        p.z += Math.cos(p.yaw) * dodgeSpd * dt;
+        p.x += p.dodgeX * dodgeSpd * dt;
+        p.z += p.dodgeZ * dodgeSpd * dt;
         this.playerRig.body.rotation.x = 0.55;
-      } else if (p.action === 'attack') {
-        const prog = 1 - Math.max(0, p.timer / 0.34);
-        const swing = -1.6 + prog * 3.2;
-        this.playerRig.armPivot.rotation.set(-0.6, p.comboStep % 2 === 0 ? swing : -swing, 0.3);
-        this.playerRig.bladeMat.emissive.setHex(spec.trailHex);
-        this.playerRig.bladeMat.emissiveIntensity = 1.4;
-        if (p.y < 4.5) {
-          p.x += Math.sin(p.yaw) * 3.0 * dt;
-          p.z += Math.cos(p.yaw) * 3.0 * dt;
+      } else if (p.action === 'move') {
+        this._stepMove(dt, spec);
+      } else if (p.action === 'charge') {
+        p.timer = 1;
+        p.chargeT += dt;
+        this._faceBoss(p);
+        const full = HERO_MOVES.charge.full, was = p.chargeT - dt;
+        if (was < full && p.chargeT >= full) {
+          this._spawnSparks(p.x, p.y + 1.2, p.z, spec.trailHex, 22, 4.2);
+          this.audio.playParryClang();
         }
-        if (!p.hitApplied && prog > 0.42) {
-          p.hitApplied = true;
-          const dist3D = Math.hypot(this.boss.x - p.x, this.boss.z - p.z);
-          const bonusReach = this.boss.phase === 3 ? 4.4 : 2.6;
-          if (dist3D <= spec.range + bonusReach) {
-            this._damageBoss(spec.lightDmg * this._enhanced(), false);
-          }
+        if (p.chargeAuto ? p.chargeT >= full : !p.held) {
+          p.chargeMult = chargeMult(p.chargeT);
+          this._startMove(HERO_MOVES.charge.release, 'charge');
+          this.hud.showCallout(this._say(HERO_MOVES.charge.name, HERO_MOVES.charge.en), spec.trailCss);
         }
-      } else if (p.action === 'skill') {
-        const prog = 1 - Math.max(0, p.timer / 0.48);
-        this.playerRig.armPivot.rotation.set(-0.9 + Math.sin(prog * Math.PI * 3) * 0.8, -2.2 + prog * 4.6, 0.4);
-        this.playerRig.bladeMat.emissive.setHex(spec.trailHex);
-        this.playerRig.bladeMat.emissiveIntensity = 3.2;
-        if (p.y < 4.5) {
-          p.x += Math.sin(p.yaw) * 7.8 * dt;
-          p.z += Math.cos(p.yaw) * 7.8 * dt;
-        }
-        if (!p.hitApplied && prog > 0.44) {
-          p.hitApplied = true;
-          const dist3D = Math.hypot(this.boss.x - p.x, this.boss.z - p.z);
-          const bonusReach = this.boss.phase === 3 ? 5.6 : 3.2;
-          if (dist3D <= spec.range + bonusReach) {
-            this._damageBoss(spec.skillDmg * this._enhanced(), true);
-          }
-        }
+      } else if (p.action === 'held') {
+        p.timer = 1;
+        const b = this.boss;
+        p.x = b.x + Math.sin(b.yaw) * 4.6;
+        p.z = b.z + Math.cos(b.yaw) * 4.6;
+        p.yaw = b.yaw + Math.PI;
       } else if (p.action === 'parry') {
         this.playerRig.armPivot.rotation.set(-1.1, -0.7, 0.85);
         this.playerRig.bladeMat.emissive.setHex(0xfde68a);
@@ -2689,7 +2810,8 @@ export class Floor015BossGame {
 
       if (p.timer <= 0) {
         this.playerRig.body.rotation.x = 0;
-        if (p.action === 'skill') {
+        if (p.action === 'dodge') p.counterLeft = HERO_MOVES.counter.within;
+        if (p.action === 'move' && (p.kind === 'skill' || p.kind === 'second')) {
           p.action = 'recovery';
           p.timer = spec.recovery;
         } else {
@@ -2713,6 +2835,7 @@ export class Floor015BossGame {
       : p.y;
 
     this._constrainEntity(p, 0.55, false);
+    this._keepOffBoss(p, dt);
     this.playerRig.root.position.set(p.x, renderY, p.z);
     this.playerRig.root.rotation.y = p.yaw;
     this.playerRig.cape.rotation.x = 0.18 + (mag > 0 ? 0.35 : 0.05) + Math.sin(this.elapsedFight * 5.2) * 0.06;
@@ -2722,24 +2845,17 @@ export class Floor015BossGame {
     const targetSpd = (mag > 0.01 && p.action === 'idle') ? 0.85 * speedMult : (p.action === 'dodge' ? 1.0 : 0);
     this._pAnimSpeed = (this._pAnimSpeed || 0) + (targetSpd - (this._pAnimSpeed || 0)) * Math.min(1, dt * 12);
     if (this.playerAvatar?.update) {
-      if (p.action !== this._lastAvatarAction) {
-        this._lastAvatarAction = p.action;
-        if (p.action === 'attack') this.playerAvatar.playAction(['Slash1', 'Slash2', 'Slash3'][p.comboStep % 3], { fadeIn: 0.06, duration: 0.34 });
-        else if (p.action === 'skill') this.playerAvatar.playAction(this.weaponKey === 'hammer' ? 'AxeHeavyCleave' : (this.weaponKey === 'rapier' ? 'RapierFlurry' : 'SkillHorizontal'), { fadeIn: 0.06, duration: 0.52 });
-        else if (p.action === 'parry') this.playerAvatar.playAction('Parry', { fadeIn: 0.05, duration: 0.36, loop: false });
-        else if (p.action === 'dodge') this.playerAvatar.playAction('DodgeRoll', { fadeIn: 0.06, duration: 0.4 });
-      }
       this.playerAvatar.update(dt, {
         speed: this._pAnimSpeed,
         walkPhase: p.walkPhase,
         time: this.elapsedFight,
         wade: inKneeWater ? 0.8 : 0,
-        grounded: p.y <= 0.1 || p.onPlatform
+        grounded: p.y <= 0.1 || p.onPlatform,
+        target: this.lockOn && this.boss.state !== 'dead' && !this.boss.under ? this._lookAt.set(this.boss.x, this.boss.y + 3.2, this.boss.z) : null
       });
     } else if (this.playerGlbRig && this.playerGlbRig.updatePose) {
       let atkType = 'none', atkProg = 0;
-      if (p.action === 'attack') { atkType = 'attack'; atkProg = 1 - Math.max(0, p.timer / 0.34); }
-      else if (p.action === 'skill') { atkType = 'skill'; atkProg = 1 - Math.max(0, p.timer / 0.48); }
+      if (p.action === 'move') { atkType = p.kind === 'light' ? 'attack' : 'skill'; atkProg = p.moveK; }
       else if (p.action === 'parry') { atkType = 'parry'; atkProg = 1; }
       this.playerGlbRig.updatePose({
         speed: this._pAnimSpeed,
@@ -2753,7 +2869,7 @@ export class Floor015BossGame {
     }
 
     // Sword Skill volumetric ribbon trail update
-    if (p.action === 'attack' || p.action === 'skill') {
+    if (p.action === 'move' && p.moveK > 0.12 && p.moveK < 0.94) {
       const tip = new THREE.Vector3();
       const base = new THREE.Vector3();
       this.playerRig.bladeTip.getWorldPosition(tip);
@@ -2764,6 +2880,55 @@ export class Floor015BossGame {
       this.trailPoints.pop();
     }
     this._updateTrailMesh();
+  }
+
+  /** One frame of an attack: the step into it, each blow as it lands, and the roll into the next one. */
+  _stepMove(dt, spec) {
+    const p = this.player, m = p.move, b = this.boss, from = p.moveK;
+    p.moveK = Math.min(1, from + dt / m.dur);
+    const k = p.moveK, glow = p.kind === 'light' ? 1.4 : 3.2;
+    this.playerRig.armPivot.rotation.set(-0.7, (p.chain % 2 ? 1 : -1) * (1.6 - k * 3.2), 0.3);
+    this.playerRig.bladeMat.emissive.setHex(spec.trailHex);
+    this.playerRig.bladeMat.emissiveIntensity = glow;
+
+    const end = Math.min(0.95, m.hits.at(-1)[0] + 0.06), pace = (t) => { const u = THREE.MathUtils.clamp((t - 0.08) / (end - 0.08), 0, 1); return u * u * (3 - 2 * u); };
+    const flat = Math.hypot(b.x - p.x, b.z - p.z);
+    if (p.y < 4.5 && (m.through || flat > 3.0)) {
+      const d = m.step * (pace(k) - pace(from));
+      p.x += Math.sin(p.yaw) * d;
+      p.z += Math.cos(p.yaw) * d;
+    }
+
+    const part = clipAt(m, k)[4];
+    if (part !== p.part) { p.part = part; this.audio.playSlash(false); if (!m.through) this._faceBoss(p); }
+
+    const strong = p.kind !== 'light';
+    for (const hit of hitsBetween(m, from, k)) {
+      const last = hit === m.hits.at(-1);
+      if (m.quake) {
+        const x = p.x + Math.sin(p.yaw) * 1.5, z = p.z + Math.cos(p.yaw) * 1.5;
+        this._spawnShockwave(x, Math.max(p.y, this.waterLevel), z, spec.trailHex, last ? 5.2 : 3.2, 0);
+        this._spawnSparks(x, p.y + 0.2, z, 0xd9d2c2, last ? 26 : 12, 5.5);
+        if (last) this.feel.emit('heavy');
+      }
+      const reach = spec.range + (this.boss.phase === 3 ? (strong ? 5.6 : 4.4) : (strong ? 3.2 : 2.6));
+      if (Math.hypot(b.x - p.x, b.z - p.z) > reach || b.under) continue;
+      const base = p.kind === 'skill' || p.kind === 'second' ? spec.skillDmg : spec.lightDmg;
+      this._damageBoss(base * hit[1] * (p.kind === 'charge' ? p.chargeMult : 1) * this._enhanced(), strong, last && (strong || m.heavy));
+      if (this.state !== 'playing') return;
+    }
+    if (p.kind === 'light') p.chainLeft = 0.55;
+    if (p.kind === 'light' && p.held && k >= m.next) this._startCharge();
+  }
+
+  _letGo() {
+    const p = this.player, b = this.boss;
+    p.action = 'idle';
+    p.struggle = 0;
+    p.invuln = Math.max(p.invuln, 0.9);
+    p.vx = Math.sin(b.yaw) * 9;
+    p.vz = Math.cos(b.yaw) * 9;
+    this.playerAvatar?.stopMove?.();
   }
 
   _updateTrailMesh() {
@@ -2825,13 +2990,17 @@ export class Floor015BossGame {
     const dist = Math.hypot(dx, dz);
     a.yaw = Math.atan2(dx, dz);
     this._constrainEntity(a, 0.5, false);
+    this._keepOffBoss(a, dt);
     this.allyRig.root.position.set(a.x, a.y, a.z);
     this.allyRig.root.rotation.y = a.yaw;
 
     const strikeReach = this.boss.phase === 3 ? 9.5 : 5.8;
     if (dist < strikeReach && a.attackCd <= 0) {
       a.attackCd = (a.aggroTimer > 0 || this.boss.state === 'claw_stuck') ? 1.05 : 2.1;
-      a.slashTimer = 0.32;
+      a.swing = ((a.swing || 0) + 1) % 3;
+      a.slashDur = a.slashTimer = a.swing === 2 ? 0.5 : 0.32;
+      this.bossMotion?.hit(a.x, a.z, 0.6);
+      if (this.player.action === 'held') this.player.struggle += 2;
       this.allyRig.armPivot.rotation.set(-0.9, 0.2, 0);
       this._spawnSparks(this.boss.x, this.boss.y + 2.2, this.boss.z, 0xffb8cc, 14, 5.5);
       const allyDmg = this.boss.state === 'claw_stuck' ? 92 : (a.aggroTimer > 0 ? 64 : 36);
@@ -2850,8 +3019,8 @@ export class Floor015BossGame {
         walkPhase: a.walkPhase,
         time: this.elapsedFight,
         combatReady: true,
-        attackType: a.slashTimer > 0 ? 'attack' : 'none',
-        attackProg: a.slashTimer > 0 ? (1 - a.slashTimer / 0.32) : 0,
+        attackType: a.slashTimer > 0 ? (a.swing === 2 ? 'skill' : 'attack') : 'none',
+        attackProg: a.slashTimer > 0 ? (1 - a.slashTimer / (a.slashDur || 0.32)) : 0,
         wading: (this.waterLevel >= 0.7 && a.y < 1.0) ? 0.75 : 0
       });
     }
@@ -2887,7 +3056,7 @@ export class Floor015BossGame {
 
     if (b.state === 'flood_cast') {
       // Retreating roar while sluice gate breaches!
-      b.yaw = Math.atan2(-b.x, -22.5 - b.z);
+      this._turnBoss(Math.atan2(-b.x, -22.5 - b.z), 3.4, dt);
       this.bossRig.rightClaw.rotation.set(-1.05, 0, -0.35);
       this.bossRig.leftClaw.rotation.set(-0.95, 0, 0.35);
       this._playBossAnim('roar', { loop: false, timeScale: 0.92, fade: 0.16 });
@@ -2918,7 +3087,7 @@ export class Floor015BossGame {
         b.timer = 0.8;
       }
     } else if (b.state === 'stalk') {
-      b.yaw = Math.atan2(dx, dz);
+      this._turnBoss(Math.atan2(dx, dz), 3.6, dt);
       const speed = b.phase === 3 ? 6.6 : (b.phase === 2 ? 5.6 : 4.6);
       const engageDist = b.phase === 3 ? 8.2 : 6.4;
 
@@ -2937,8 +3106,15 @@ export class Floor015BossGame {
         this._chooseBossAttack();
       }
     } else if (b.state === 'windup') {
-      b.committed = b.attackType === 'saw_sweep' && b.timer < b.windup * 0.5;
-      if (b.attackType !== 'pillar_smash' && !b.committed) b.yaw = Math.atan2(dx, dz);
+      const k = 1 - Math.max(0, b.timer) / b.windup;
+      b.committed = (b.attackType === 'saw_sweep' || b.attackType === 'claw_grab' || b.attackType === 'dive_burst') && k > 0.5;
+      if (b.attackType !== 'pillar_smash' && !b.committed) this._turnBoss(Math.atan2(dx, dz), 4.2, dt);
+      if (b.attackType === 'dive_burst') { // under the water it follows its target, then the place is set
+        b.under = k > 0.45;
+        if (k > 0.2 && !b.committed) { const pull = 1 - Math.exp(-dt * 5.5); b.x += dx * pull; b.z += dz * pull; }
+        if (Math.random() < dt * 24) this._spawnSparks(b.x + (Math.random() - 0.5) * 5, this.waterLevel, b.z + (Math.random() - 0.5) * 5, 0xbfe6f2, 3, 3.2);
+      } else if (b.attackType === 'salt_fling' && k > 0.3 && !this.saltShots.length) this._aimSalt(tgt);
+      for (const shot of this.saltShots) if (!shot.flying) this.warnings.progress(shot.who, k * 0.7);
 
       if (b.attackType === 'pillar_smash' && b.targetPillar) {
         // Shake the targeted salt pillar & rain white salt powder!
@@ -2962,14 +3138,14 @@ export class Floor015BossGame {
 
       // The claw follows the player for the first half of a sweep, then commits: that is the moment to step around it
       const area = this._strikeArea(b);
-      const k = 1 - b.timer / b.windup;
       if (area && (!b.committed || !this._warned)) { this.warnings.show('boss', area); this._warned = true; }
       this.warnings.progress('boss', k);
 
       if (b.timer <= 0) {
         b.state = 'strike';
-        b.timer = b.attackType === 'slide_charge' ? 0.65 : 0.42;
+        b.timer = strikeTime(b.attackType);
         b.hitApplied = false;
+        b.under = false;
         this.bossRig.body.rotation.y = 0;
         if (b.attackType === 'wave_wall' || b.attackType === 'dying_tidal') {
           this.audio.playWaterWave(false);
@@ -2978,7 +3154,7 @@ export class Floor015BossGame {
         }
       }
     } else if (b.state === 'strike') {
-      const dur = b.attackType === 'slide_charge' ? 0.65 : 0.42;
+      const dur = strikeTime(b.attackType);
       const prog = 1 - Math.max(0, b.timer / dur);
 
       if (b.attackType === 'slide_charge') {
@@ -3011,8 +3187,25 @@ export class Floor015BossGame {
       }
 
       if (b.timer <= 0) {
-        b.state = 'recover';
-        b.timer = b.attackType === 'slam' ? 1.65 : (b.attackType === 'dying_tidal' ? 2.4 : 1.05);
+        const follow = b.queue.shift();
+        if (follow) this._beginMove(follow);
+        else {
+          b.state = 'recover';
+          b.timer = b.stateDur = BOSS_MOVES[b.attackType].recover;
+        }
+      }
+    } else if (b.state === 'grab') {
+      // Caught: every press of attack and every blow from the partner loosens the claw
+      const p = this.player;
+      b.gripT -= dt;
+      if (b.gripT <= 0) { b.gripT = 0.5; p.invuln = 0; this._damagePlayer(38, false); p.invuln = 0; }
+      if (this.state !== 'playing') return;
+      const free = p.struggle >= 6;
+      if (free || b.timer <= 0) {
+        this._letGo();
+        b.state = free ? 'stagger' : 'recover';
+        b.timer = b.stateDur = free ? 1.8 : 1.3;
+        if (free) this.hud.showCallout(this._say('掙脫！螯鉗鬆開，趁機反擊 ×1.75', 'BROKE FREE — strike back ×1.75'), '#fde68a');
       }
     } else if (b.state === 'recover') {
       this.bossRig.rightClaw.rotation.x *= 0.88;
@@ -3027,8 +3220,57 @@ export class Floor015BossGame {
     this._constrainEntity(b, 2.2, true);
     this.bossRig.root.position.set(b.x, b.y, b.z);
     this.bossRig.root.rotation.y = b.yaw;
-    const breath = 1.0 + Math.sin(this.elapsedFight * 2.6) * 0.015;
-    this.bossRig.root.scale.set(1.0, breath, 1.0);
+    if (this.bossMotion) {
+      const whole = b.state === 'windup' ? b.windup : b.state === 'strike' ? strikeTime(b.attackType) : b.stateDur;
+      this.bossMotion.update(dt, { state: b.state, move: b.attackType, count: b.count, k: 1 - Math.max(0, b.timer) / Math.max(0.01, whole), x: b.x, y: b.y, z: b.z, yaw: b.yaw, floating: b.phase === 3 && b.y > 0.8 });
+    } else this.bossRig.root.scale.set(1.0, 1.0 + Math.sin(this.elapsedFight * 2.6) * 0.015, 1.0);
+  }
+
+  /** Eight tonnes do not turn on the spot. */
+  _turnBoss(yaw, rate, dt) {
+    const b = this.boss, d = Math.atan2(Math.sin(yaw - b.yaw), Math.cos(yaw - b.yaw));
+    b.yaw += THREE.MathUtils.clamp(d, -rate * dt, rate * dt);
+  }
+
+  /** Where the lumps of salt will come down: on the target and around it. */
+  _aimSalt(tgt) {
+    const turn = Math.random() * Math.PI * 2;
+    for (let i = 0; i < 4; i++) {
+      const a = turn + i * Math.PI * 2 / 3, d = i ? 4.1 + Math.random() * 0.8 : 0;
+      const shot = { who: 'salt' + i, x: tgt.x + Math.sin(a) * d, z: tgt.z + Math.cos(a) * d, r: 2.3, t: 0, flying: false, mesh: new THREE.Mesh(this._saltChunkGeo, this._saltChunkMat), from: new THREE.Vector3() };
+      shot.mesh.scale.setScalar(1.7);
+      shot.mesh.visible = false;
+      shot.mesh.castShadow = true;
+      this.scene.add(shot.mesh);
+      this.saltShots.push(shot);
+      this.warnings.show(shot.who, { x: shot.x, y: Math.max(this.waterLevel, this.player.y) + 0.1, z: shot.z, radius: shot.r });
+    }
+  }
+
+  _updateSaltShots(dt) {
+    const b = this.boss;
+    for (let i = this.saltShots.length - 1; i >= 0; i--) {
+      const shot = this.saltShots[i];
+      const gone = !shot.flying && (b.attackType !== 'salt_fling' || (b.state !== 'windup' && b.state !== 'strike'));
+      if (shot.flying) {
+        shot.t = Math.min(1, shot.t + dt / 0.6);
+        const k = shot.t;
+        shot.mesh.position.set(shot.from.x + (shot.x - shot.from.x) * k, shot.from.y * (1 - k) + Math.sin(k * Math.PI) * 4.2 + 0.3, shot.from.z + (shot.z - shot.from.z) * k);
+        shot.mesh.rotation.x += dt * 7; shot.mesh.rotation.z += dt * 5;
+        this.warnings.progress(shot.who, 0.7 + k * 0.3);
+        if (k >= 1) {
+          this.warnings.land(shot.who);
+          this._spawnSparks(shot.x, this.waterLevel + 0.2, shot.z, 0xf2eee4, 14, 5.5);
+          this.audio.playSaltCrack(false);
+          if (Math.hypot(this.player.x - shot.x, this.player.z - shot.z) <= shot.r) this._damagePlayer(125, false);
+        }
+      }
+      if (gone || shot.t >= 1) {
+        if (gone) this.warnings.cancel(shot.who);
+        this.scene.remove(shot.mesh);
+        this.saltShots.splice(i, 1);
+      }
+    }
   }
 
   /** Where the coming strike lands, for the ground warning and for the hit itself. Null: a wave that travels. */
@@ -3036,15 +3278,18 @@ export class Floor015BossGame {
     const y = Math.max(b.phase === 3 ? this.player.y : 0, this.waterLevel) + 0.1;
     const at = (radius, more) => ({ x: b.x, y, z: b.z, radius, ...more });
     switch (b.attackType) {
-      case 'slam': return at(7.4);
+      case 'slam': case 'slam_left': return at(7.4);
+      case 'leg_stomp': return at(5);
+      case 'claw_grab': return at(7.2, { facing: b.yaw, halfAngle: 0.7 });
+      case 'dive_burst': return at(6.5);
       case 'saw_sweep': return at(7.8, { facing: b.yaw, halfAngle: (80 * Math.PI) / 180 }); // boss.md: a 160° fan
       case 'slide_charge': { // hits 0.38 of the way through a 0.65 s, 18.5 m/s slide
         const d = 18.5 * 0.65 * 0.38;
         return at(6.2, { x: b.x + Math.sin(b.yaw) * d, z: b.z + Math.cos(b.yaw) * d });
       }
       case 'submerged_sweep': return at(7.8);
-      case 'chain_spin': return at(9.2);
-      case 'platform_sweep': return at(9.5);
+      case 'chain_spin': case 'chain_back': return at(9.2);
+      case 'platform_sweep': case 'platform_back': return at(9.5);
       case 'dying_tidal': return at(10.2);
       // No damage to the player: amber marks the pillar about to fall, blue the claw to strike
       case 'pillar_smash': return b.targetPillar ? at(b.targetPillar.r + 2.4, { x: b.targetPillar.x, z: b.targetPillar.z, color: '#f5ab35' }) : null;
@@ -3054,119 +3299,96 @@ export class Floor015BossGame {
   }
 
   _chooseBossAttack() {
-    this._pickBossAttack();
-    this.boss.windup = this.boss.timer;
-    this.boss.committed = this._warned = false;
+    const b = this.boss;
+    const tgt = b.target === 'ally' ? this.ally : this.player;
+    let string;
+    if (b.phase === 3 && !b.dyingSlamUsed && b.hp <= b.hpMax * 0.12) {
+      b.dyingSlamUsed = true;
+      string = ['dying_tidal'];
+    } else {
+      string = pickString({
+        phase: b.phase, hp: b.hp / b.hpMax, dist: Math.hypot(tgt.x - b.x, tgt.z - b.z), last: b.lastString,
+        pillars: this.pillars.filter((pil) => pil.intact).length, bridges: this.bridges.filter((br) => br.intact).length
+      });
+      b.lastString = string.join();
+    }
+    b.queue = string.slice(1);
+    this._beginMove(string[0]);
   }
 
-  _pickBossAttack() {
-    const b = this.boss;
-    b.state = 'windup';
-    b.hitApplied = false;
-    b.targetPillar = null;
-    const r = Math.random();
-
-    if (b.phase === 1) {
-      if (r < 0.35) {
-        b.attackType = 'slam';
-        b.timer = 1.10;
-        this._playBossAnim('attack_slam', { loop: false, timeScale: 0.96, fade: 0.14, forceRestart: true });
-        this.hud.showCallout('重螯砸灘 — 閃避後趁 1.8s 拔螯窗口反擊！', '#f8d288');
-      } else if (r < 0.68) {
-        b.attackType = 'saw_sweep';
-        b.timer = 1.00;
-        this._playBossAnim('attack_saw_sweep', { loop: false, timeScale: 0.96, fade: 0.14, forceRestart: true });
-        this.hud.showCallout('鋸螯橫削 — 右鍵 RMB 可觸發精準彈反！', '#fda4af');
-      } else {
-        b.attackType = 'slide_charge';
-        b.timer = 1.25;
-        this._playBossAnim('attack_slide_charge', { loop: false, timeScale: 0.82, fade: 0.14, forceRestart: true });
-        this.hud.showCallout('縮殼低阻滑衝 — 引誘撞上鹽柱觸發 2.5s 暈眩！', '#7de8ff');
-      }
-    } else if (b.phase === 2) {
-      if (r < 0.42) {
-        b.attackType = 'wave_wall';
-        b.timer = 1.35;
-        this._playBossAnim('attack_wave_wall', { loop: false, timeScale: 0.90, fade: 0.14, forceRestart: true });
-        this.audio.playWaterWave(true);
-        this.hud.showCallout('雙螯拍水浪牆 — 倒吸前搖！向左右 45° 橫切閃避！', '#7de8ff');
-      } else if (r < 0.74) {
-        b.attackType = 'submerged_sweep';
-        b.timer = 1.10;
-        this._playBossAnim('attack_saw_sweep', { loop: false, timeScale: 0.90, fade: 0.14, forceRestart: true });
-        this.hud.showCallout('暗潮掃腿 — 觀察水面隆浪・翻滾或彈反！', '#93c5fd');
-      } else {
-        b.attackType = 'chain_spin';
-        b.timer = 1.00;
-        this._playBossAnim('attack_chain_spin', { loop: false, timeScale: 1.00, fade: 0.14, forceRestart: true });
-        this.hud.showCallout('甩鏈清場 — 急退至 9.5m 外避開青銅斷鏈！', '#f8d288');
-      }
-    } else {
-      // Phase 3: <10% HP triggers Dying Tidal Slam once, otherwise Pillar-Smash Twist / High Sweep / Cable Cut
-      if (!b.dyingSlamUsed && b.hp <= b.hpMax * 0.12) {
-        b.dyingSlamUsed = true;
-        b.attackType = 'dying_tidal';
-        b.timer = 1.50;
-        this._playBossAnim('attack_wave_wall', { loop: false, timeScale: 0.82, fade: 0.14, forceRestart: true });
-        this.audio.playWaterWave(true);
-        this.hud.showCallout('瀕死翻浪重壓 — 撐過巨浪即迎來 2.6s 終結窗口！', '#fb7185');
-        return;
-      }
-
-      // Check for nearest intact salt pillar to trigger the signature Beta-vs-Release Twist!
-      const intactPillars = this.pillars.filter((pil) => pil.intact);
-      if (intactPillars.length > 0 && r < 0.46) {
-        intactPillars.sort((a, c) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z));
-        b.targetPillar = intactPillars[0];
-        b.attackType = 'pillar_smash';
-        b.timer = 1.60;
-        b.yaw = Math.atan2(b.targetPillar.x - b.x, b.targetPillar.z - b.z);
-        this._playBossAnim('attack_slam', { loop: false, timeScale: 0.74, fade: 0.14, forceRestart: true });
-        this.audio.duckForTelegraph(1.60);
-        this.hud.showCallout('⚠ 情報差殺機：斷柱撞擊 (1.6s) — 準備趁卡柱 3.2s 總攻！', '#fde68a');
-      } else if (r < 0.78) {
-        b.attackType = 'platform_sweep';
-        b.timer = 1.10;
-        this._playBossAnim('attack_saw_sweep', { loop: false, timeScale: 0.92, fade: 0.14, forceRestart: true });
-        this.hud.showCallout('高台橫斬 — 緊貼外牆內側或右鍵彈反！', '#fda4af');
-      } else {
-        b.attackType = 'cable_cut';
-        b.timer = 1.40;
-        this._playBossAnim('attack_cable_cut', { loop: false, timeScale: 0.85, fade: 0.14, forceRestart: true });
-        this.hud.showCallout('斷索剪擊 (1.4s) — 立刻揮刃攻擊打斷左螯！', '#fb7185');
-      }
-    }
+  _beginMove(id) {
+    const b = this.boss, m = BOSS_MOVES[id];
+    Object.assign(b, { state: 'windup', attackType: id, timer: m.windup, windup: m.windup, stateDur: m.windup, hitApplied: false, committed: false, targetPillar: null, under: false });
+    b.count++;
+    this._warned = false;
+    if (id === 'pillar_smash') {
+      b.targetPillar = this.pillars.filter((pil) => pil.intact).sort((a, c) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z))[0];
+      b.yaw = Math.atan2(b.targetPillar.x - b.x, b.targetPillar.z - b.z);
+      this.audio.duckForTelegraph(m.windup);
+    } else if (id === 'wave_wall' || id === 'dying_tidal' || id === 'dive_burst') this.audio.playWaterWave(true);
+    if (!this.bossMotion) this._playBossAnim({ slam: 'attack_slam', slam_left: 'attack_slam', pillar_smash: 'attack_slam', slide_charge: 'attack_slide_charge', wave_wall: 'attack_wave_wall', dying_tidal: 'attack_wave_wall', chain_spin: 'attack_chain_spin', chain_back: 'attack_chain_spin', cable_cut: 'attack_cable_cut' }[id] || 'attack_saw_sweep', { loop: false, fade: 0.14, forceRestart: true });
+    this.hud.showCallout(this._say(m.zh, m.en), m.tint);
   }
 
   _resolveBossStrike() {
     const b = this.boss;
+    const type = { slam_left: 'slam', chain_back: 'chain_spin', platform_back: 'platform_sweep' }[b.attackType] || b.attackType;
     const pDist = Math.hypot(this.player.x - b.x, this.player.z - b.z);
     const inFan = this.warnings.covers('boss', this.player.x, this.player.z);
     this.warnings.land('boss');
 
-    if (b.attackType === 'slam') {
+    if (type === 'leg_stomp') {
+      this._spawnShockwave(b.x, this.waterLevel, b.z, 0xe8e1d5, 6.2, 0);
+      this._spawnSparks(b.x, 0.3, b.z + 1.5, 0xd9d2c2, 34, 7);
+      this.audio.playSaltCrack(false);
+      this.feel.emit('slam');
+      if (pDist <= 5) this._damagePlayer(150, false);
+    } else if (type === 'salt_fling') {
+      for (const shot of this.saltShots) {
+        shot.flying = true;
+        shot.mesh.visible = true;
+        shot.from.set(b.x + Math.sin(b.yaw) * 3.4, b.y + 4.2, b.z + Math.cos(b.yaw) * 3.4);
+      }
+    } else if (type === 'claw_grab') {
+      this.feel.emit('heavy');
+      if (inFan && this.player.invuln <= 0 && this._damagePlayer(60, false) && this.state === 'playing') {
+        b.state = 'grab';
+        b.timer = b.stateDur = 2.5;
+        b.gripT = 0.5;
+        b.queue = [];
+        Object.assign(this.player, { action: 'held', struggle: 0, move: null });
+        this.playerAvatar?.playAction?.('StatusParalysis', { fadeIn: 0.08, duration: 3, loop: true });
+        this.hud.showCallout(this._say('被夾住了！連按攻擊掙脫', 'CAUGHT! Tap attack to break free'), '#fb7185');
+      }
+    } else if (type === 'dive_burst') {
+      this._spawnShockwave(b.x, this.waterLevel, b.z, 0x7de8ff, 9, 0);
+      this._spawnSparks(b.x, this.waterLevel + 0.4, b.z, 0xd6f3fb, 80, 12);
+      this.audio.playWaterWave(false);
+      this.feel.emit('quake');
+      if (pDist <= 6.5) this._damagePlayer(205, false);
+    } else if (type === 'slam') {
       this._spawnMudPatch(b.x + Math.sin(b.yaw) * 3.2, b.z + Math.cos(b.yaw) * 3.2);
       this._spawnShockwave(b.x, 0, b.z, 0xe8e1d5, 9.2, 185);
       this.feel.emit('slam');
       if (pDist <= 7.4) this._damagePlayer(205, true);
-    } else if (b.attackType === 'saw_sweep') {
+    } else if (type === 'saw_sweep') {
       if (inFan && this._damagePlayer(180, true)) {
         const hurt = this.ailments?.afflict('saw_sweep');
         if (hurt?.length) this.hud.showCallout('出血 — 每秒失去少量 HP', '#fb7185');
       }
-    } else if (b.attackType === 'slide_charge') {
+    } else if (type === 'slide_charge') {
       if (pDist <= 6.2) this._damagePlayer(210, false);
-    } else if (b.attackType === 'wave_wall') {
+    } else if (type === 'wave_wall') {
       this._spawnWaveWall(b.x + Math.sin(b.yaw) * 2.5, b.z + Math.cos(b.yaw) * 2.5, b.yaw);
       this.feel.emit('heavy');
-    } else if (b.attackType === 'submerged_sweep') {
+    } else if (type === 'submerged_sweep') {
       this._spawnShockwave(b.x, this.waterLevel, b.z, 0x7de8ff, 9.6, 175);
       if (pDist <= 7.8) this._damagePlayer(185, true);
-    } else if (b.attackType === 'chain_spin') {
+    } else if (type === 'chain_spin') {
       this._spawnShockwave(b.x, this.waterLevel, b.z, 0xd4b47c, 10.2, 195);
       this.feel.emit('heavy');
       if (pDist <= 9.2) this._damagePlayer(215, true);
-    } else if (b.attackType === 'pillar_smash' && b.targetPillar) {
+    } else if (type === 'pillar_smash' && b.targetPillar) {
       const pil = b.targetPillar;
       pil.intact = false;
       pil.intactMesh.visible = false;
@@ -3184,14 +3406,14 @@ export class Floor015BossGame {
       this.feel.emit('quake');
       this._spawnSparks(pil.x, 4.5, pil.z, 0xf2efe8, 95, 11.5);
       this.hud.showCallout('CLAW STUCK IN RUBBLE! — 3.2s 破防窗口 (×1.95) · SWITCH 總攻！', '#fde68a');
-    } else if (b.attackType === 'platform_sweep') {
+    } else if (type === 'platform_sweep') {
       this._spawnSparks(b.x + Math.sin(b.yaw) * 4.5, 5.6, b.z + Math.cos(b.yaw) * 4.5, 0xffd57a, 42, 8.0);
       // Players hugging outer wall (r > 21.6m) cleanly dodge High-Platform Sweep!
       const pR = Math.hypot(this.player.x, this.player.z);
       if (pDist <= 9.5 && pR < 21.7) {
         this._damagePlayer(215, true);
       }
-    } else if (b.attackType === 'cable_cut') {
+    } else if (type === 'cable_cut') {
       const intactBr = this.bridges.filter((br) => br.intact);
       if (intactBr.length > 0) {
         intactBr[0].intact = false;
@@ -3200,7 +3422,7 @@ export class Floor015BossGame {
         this.feel.emit('heavy');
         this.hud.showCallout('一座鐵索連接橋已被剪斷！改由相鄰懸台繞行！', '#fb7185');
       }
-    } else if (b.attackType === 'dying_tidal') {
+    } else if (type === 'dying_tidal') {
       this._spawnShockwave(b.x, this.platformElevation, b.z, 0x7de8ff, 14.5, 225);
       this.feel.emit('quake');
       if (pDist <= 10.2) this._damagePlayer(235, true);
@@ -3459,10 +3681,11 @@ export class Floor015BossGame {
       this._updateAlly(rawDt);
       this._updateBoss(rawDt);
       this.ailments?.step(rawDt);
-    }
-    this.warnings.sweep(() => this.state === 'playing' && (this.boss.state === 'windup' || this.boss.state === 'strike'));
+      this._updateSaltShots(rawDt);
+    } else if (this.state === 'victory') this._updateAftermath(rawDt);
+    this.warnings.sweep((who) => this.state === 'playing' && (this.boss.state === 'windup' || (this.boss.state === 'strike' && !this.boss.hitApplied) || this.saltShots.some((shot) => shot.who === who)));
     this.warnings.update(rawDt);
-    if (this.bossMixer && this.boss.state !== 'dead') {
+    if (this.bossMixer && !this.bossMotion && this.boss.state !== 'dead') {
       this.bossMixer.update(rawDt);
     }
 
@@ -3507,6 +3730,7 @@ export class Floor015BossGame {
     this.bossMixer?.stopAllAction?.();
     this.fpsMeter?.dispose();
     this.warnings?.dispose();
+    this.bossMotion?.dispose();
     this.playerAvatar?.dispose?.();
     this.cinemaPipeline?.dispose?.();
     this.followCam?.clearBlockers?.();
