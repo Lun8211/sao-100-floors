@@ -5,9 +5,8 @@
  * 100% Magic-Free Physical Spec (Act II · Lv. 26-30 · Steel Visibility 20%).
  */
 
-import { readProgress, writeProgress } from './progress.js';
+import { readProgress, patchLatest } from './progress.js';
 import { discCatalog, discQuestState } from './disc/story.js';
-export { SAVE_KEY } from './progress.js';
 
 export const DEFAULT_WORLD_FLAGS = {
   flag_f015_salt_convoy_canyon_route: false,
@@ -157,6 +156,7 @@ export const MATERIALS = {
   fen_leather: { name: '沼澤韌革', desc: '海霧鹽沼礁霧蜥掉落，鞣製防潮大衣主材' },
   osprey_tendon: { name: '高韌腱索', desc: '東岸斷崖索翼鶚掉落，用於繩梯與纜索' },
   sluice_gear_core: { name: '青銅齒輪軸芯', desc: '沉潮海閘重裝蟹衛菁英掉落' },
+  fjord_fish: { name: '峽灣鮮魚', desc: '鯡魚灣岸邊釣得，可賣給漁販，或在煙燻屋做成魚排' },
   salted_crab_bait: { name: '鹽漬魚餌筐', desc: '用於誘遷中央避潮石龕的鹽殼寄居蟹群（洛緹支線）' }
 };
 
@@ -896,6 +896,7 @@ export function createDefaultState() {
       fen_leather: 0,
       osprey_tendon: 0,
       sluice_gear_core: 0,
+      fjord_fish: 0,
       salted_crab_bait: 0
     },
     quests: {
@@ -925,14 +926,6 @@ export function createDefaultState() {
 }
 
 const F015_MANAGED_ITEM_PREFIX = 'item-f015-';
-const VALID_CURSOR_COLORS = new Set(['Green', 'Orange', 'Red']);
-
-function isFloor015ManagedItemId(itemId) {
-  return typeof itemId === 'string' && (
-    itemId.startsWith(F015_MANAGED_ITEM_PREFIX) ||
-    Object.hasOwn(ITEMS, itemId)
-  );
-}
 
 function isFloor015GearId(gearId) {
   return typeof gearId === 'string' && (
@@ -940,6 +933,23 @@ function isFloor015GearId(gearId) {
     gearId.startsWith('f015-')
   );
 }
+
+/** Shared-inventory id of a floor material. */
+const materialItemId = (key) => `${F015_MANAGED_ITEM_PREFIX}${key.replaceAll('_', '-')}`;
+/** What this floor counts in the shared inventory: consumables and materials. Gear is owned or not, see GEAR. */
+const BAG = [
+  ...Object.values(ITEMS).filter((it) => it.category === 'consumable')
+    .map((it) => ({ id: it.id, from: 'items', key: it.id, category: 'consumable', name_zh: it.name, name_en: it.en })),
+  ...Object.entries(MATERIALS)
+    .map(([key, m]) => ({ id: materialItemId(key), from: 'materials', key, category: 'material', name_zh: m.name, name_en: m.en }))
+];
+/** Unique rewards are key items (they cannot be sold or dropped on another floor); shop gear is ordinary equipment. */
+const GEAR = [
+  { id: 'item-f015-hemp-cleat-boots', owned: 'hasBoots', slot: 'boots' },
+  { id: 'item-f015-brine-mist-coat', owned: 'hasCoat', slot: 'coat_armor' },
+  { id: 'item-f015-tide-gauge-dial', owned: 'hasDial', slot: 'accessory', key: true },
+  { id: 'item-f015-tide-cleaver-falchion', owned: 'hasFalchion', key: true }
+];
 
 function isFloor015WorldFlag(key) {
   return typeof key === 'string' && (
@@ -951,9 +961,8 @@ function isFloor015WorldFlag(key) {
 export function loadPersistedState() {
   const st = createDefaultState();
   try {
-    const raw = readProgress();
-    if (!raw) return st;
-    const save = JSON.parse(raw);
+    const save = readProgress();
+    if (!save) return st;
     if (save.world_flags && typeof save.world_flags === 'object') {
       for (const [k, v] of Object.entries(save.world_flags)) {
         if (isFloor015WorldFlag(k)) {
@@ -986,6 +995,7 @@ export function loadPersistedState() {
       if (typeof w.hasFalchion === 'boolean') st.hasFalchion = st.hasFalchion || w.hasFalchion;
       if (typeof w.freeCablePass === 'boolean') st.freeCablePass = w.freeCablePass;
       if (w.title) st.title = w.title;
+      if (w.forge && typeof w.forge === 'object') st.forge = w.forge;
       if (w.lifeSkills && typeof w.lifeSkills === 'object') st.lifeSkills = w.lifeSkills;
       if (w.items && typeof w.items === 'object') Object.assign(st.items, w.items);
       if (w.materials && typeof w.materials === 'object') Object.assign(st.materials, w.materials);
@@ -1004,6 +1014,12 @@ export function loadPersistedState() {
       }
       if (w.tideEvents && typeof w.tideEvents === 'object') Object.assign(st.tideEvents, w.tideEvents);
     }
+    // Once this floor has filled the shared inventory, that is where the counts live: another floor may have used some
+    if (worldSnap?.bag === 1 && Array.isArray(save.inventory?.items)) {
+      for (const b of BAG) {
+        st[b.from][b.key] = save.inventory.items.reduce((n, it) => n + (it.item_id === b.id ? it.qty : 0), 0);
+      }
+    }
     // Authoritative cross-floor sync from save.player (falls back to floor015_world or defaults when absent)
     const sharedPlayer = (save.player && typeof save.player === 'object') ? save.player : null;
     if (sharedPlayer) {
@@ -1017,6 +1033,7 @@ export function loadPersistedState() {
         st.exp = Math.max(0, Math.round(sharedPlayer.exp));
       }
     }
+    st.safePoint = save.progression?.resume?.floor === 15 ? (save.progression.resume.safe_point ?? null) : null;
     if (st.world_flags.flag_f015_boss_cleared) {
       st.quests.before_the_bell.status = 'completed';
     }
@@ -1046,118 +1063,34 @@ export function loadPersistedState() {
       st.hp = Math.max(0, Math.min(st.hpMax, Math.round(st.hp)));
     }
   } catch {}
+  base = tally(st);
   return st;
 }
 
+/** Amounts shared with other floors, as this page last read or wrote them. Only the difference is ever written. */
+let base = null;
+const whole = (n) => Math.max(0, Math.floor(Number(n) || 0));
+const tally = (st) => ({
+  col: Math.max(0, Math.round(st.col)),
+  exp: Math.max(0, Math.round(st.exp)),
+  bag: Object.fromEntries(BAG.map((b) => [b.id, whole(st[b.from]?.[b.key])]))
+});
+
+/** Saves the world state. Returns a promise, but callers need not wait: writes queue up in order. */
 export function persistState(st) {
-  try {
-    const raw = readProgress();
-    const save = raw ? JSON.parse(raw) : {};
-    const prevPlayer = (save.player && typeof save.player === 'object') ? save.player : {};
-    const handle = localStorage.getItem('sao_player_id') || prevPlayer.handle || 'KIRITO';
-    const prevHpMax = (typeof prevPlayer.hp_max === 'number' && Number.isFinite(prevPlayer.hp_max))
-      ? Math.max(1, Math.round(prevPlayer.hp_max))
-      : 0;
-    const nextHpMax = Math.max(1, Math.round(st.hpMax), prevHpMax);
-    const nextHp = Math.max(0, Math.min(nextHpMax, Math.round(st.hp)));
-    const nextLv = Math.min(150, Math.max(1, Math.round(st.lv)));
-    const nextExp = Math.max(0, Math.round(st.exp));
-    const nextCol = Math.max(0, Math.round(st.col));
-    const cursorColor = VALID_CURSOR_COLORS.has(prevPlayer.cursor_color) ? prevPlayer.cursor_color : 'Green';
-
-    // Strict systems/save-schema.json v1.0 compliance with bidirectional player sync
-    save.schema_version = '1.0';
-    save.saved_at_iso = new Date().toISOString();
-    save.player = {
-      ...prevPlayer,
-      handle,
-      level: nextLv,
-      exp: nextExp,
-      hp: nextHp,
-      hp_max: nextHpMax,
-      col: nextCol,
-      cursor_color: cursorColor
-    };
-
-    const prevProg = (save.progression && typeof save.progression === 'object') ? save.progression : {};
-    const unlockedFloors = Array.isArray(prevProg.unlocked_floors) ? [...prevProg.unlocked_floors] : [1, 15];
-    const clearedBosses = Array.isArray(prevProg.cleared_bosses) ? [...prevProg.cleared_bosses] : [];
-    const lastAttackBonuses = Array.isArray(prevProg.last_attack_bonuses) ? [...prevProg.last_attack_bonuses] : [];
-    if (!unlockedFloors.includes(15)) unlockedFloors.push(15);
-    if (st.world_flags.flag_f015_boss_cleared) {
-      if (!clearedBosses.includes(15)) clearedBosses.push(15);
-      if (!unlockedFloors.includes(16)) unlockedFloors.push(16);
-    }
-    if (st.hasFalchion && !lastAttackBonuses.includes('item-f015-tide-cleaver-falchion')) {
-      lastAttackBonuses.push('item-f015-tide-cleaver-falchion');
-    }
-    save.progression = {
-      ...prevProg,
-      current_floor: 15,
-      unlocked_floors: unlockedFloors,
-      cleared_bosses: clearedBosses,
-      last_attack_bonuses: lastAttackBonuses
-    };
-
-    // Non-destructive inventory merge: preserve all non-Floor-015 items and gear
-    const prevInv = (save.inventory && typeof save.inventory === 'object') ? save.inventory : {};
-    const prevItems = Array.isArray(prevInv.items) ? prevInv.items : [];
-    const preservedItems = prevItems
-      .filter((entry) => entry && typeof entry === 'object' && typeof entry.item_id === 'string' && !isFloor015ManagedItemId(entry.item_id))
-      .map((entry) => ({ ...entry }));
-
-    const f015Items = new Map();
-    for (const [item_id, rawQty] of Object.entries(st.items || {})) {
-      const qty = Math.floor(Number(rawQty) || 0);
-      if (qty > 0) f015Items.set(item_id, qty);
-    }
-    if (st.hasDial && !f015Items.has('item-f015-tide-gauge-dial')) {
-      f015Items.set('item-f015-tide-gauge-dial', 1);
-    }
-    const invItems = [...preservedItems];
-    for (const [item_id, qty] of f015Items.entries()) {
-      invItems.push({ item_id, qty });
-    }
-
-    const prevEquipped = (prevInv.equipped && typeof prevInv.equipped === 'object') ? prevInv.equipped : {};
-    const f015MainHand = st.weaponId === 'falchion' ? 'item-f015-tide-cleaver-falchion' : `f015-${st.weaponId}`;
-    const preserveForeignMainHand = !!prevEquipped.main_hand && !isFloor015GearId(prevEquipped.main_hand) && !st._weaponEquipped;
-    const equipped = {
-      ...prevEquipped,
-      main_hand: preserveForeignMainHand ? prevEquipped.main_hand : f015MainHand,
-      off_hand: prevEquipped.off_hand ?? null,
-      coat_armor: st.hasCoat ? 'item-f015-brine-mist-coat' : (isFloor015GearId(prevEquipped.coat_armor) ? null : (prevEquipped.coat_armor ?? null)),
-      boots: st.hasBoots ? 'item-f015-hemp-cleat-boots' : (isFloor015GearId(prevEquipped.boots) ? null : (prevEquipped.boots ?? null)),
-      accessory: st.hasDial ? 'item-f015-tide-gauge-dial' : (isFloor015GearId(prevEquipped.accessory) ? null : (prevEquipped.accessory ?? null))
-    };
-
-    const prevCrystals = (prevInv.crystals && typeof prevInv.crystals === 'object') ? prevInv.crystals : {};
-    save.inventory = {
-      ...prevInv,
-      equipped,
-      items: invItems,
-      crystals: {
-        ...prevCrystals,
-        healing: prevCrystals.healing ?? 3,
-        antidote: prevCrystals.antidote ?? 1,
-        teleport: prevCrystals.teleport ?? 1,
-        corridor: prevCrystals.corridor ?? 0
-      }
-    };
-
-    const f015Flags = {};
-    for (const [k, v] of Object.entries(st.world_flags || {})) {
-      if (isFloor015WorldFlag(k)) {
-        f015Flags[k] = v;
-      }
-    }
-    save.world_flags = { ...(save.world_flags || {}), ...f015Flags };
-    save.floor015_world = {
-      col: nextCol,
-      lv: nextLv,
-      exp: nextExp,
-      hp: nextHp,
-      hpMax: nextHpMax,
+  // Copied now: the write runs a moment later, while the world keeps changing.
+  const now = tally(st);
+  const snap = structuredClone({
+    lv: Math.min(150, Math.max(1, Math.round(st.lv))),
+    hp: Math.max(0, Math.round(st.hp)),
+    hpMax: Math.max(1, Math.round(st.hpMax)),
+    weaponId: st.weaponId,
+    weaponPicked: !!st._weaponEquipped,
+    owned: Object.fromEntries(GEAR.map((g) => [g.id, !!st[g.owned]])),
+    flags: Object.fromEntries(Object.entries(st.world_flags || {}).filter(([k]) => isFloor015WorldFlag(k))),
+    world: {
+      hp: Math.max(0, Math.round(st.hp)),
+      hpMax: Math.max(1, Math.round(st.hpMax)),
       durability: st.durability,
       oilTimerMin: st.oilTimerMin,
       filletBuffMin: st.filletBuffMin,
@@ -1168,18 +1101,84 @@ export function persistState(st) {
       hasFalchion: st.hasFalchion,
       freeCablePass: st.freeCablePass,
       title: st.title,
-      items: st.items,
-      materials: st.materials,
       quests: st.quests,
       lifeSkills: st.lifeSkills || null,
       openedChests: st.openedChests || {},
       shops: st.shops || {},
+      forge: st.forge || null,
       equippedSkills: st.equippedSkills || { ...DEFAULT_EQUIPPED_SKILLS },
       tideEvents: st.tideEvents || null
-    };
-    writeProgress(save);
-  } catch {}
+    },
+    safePoint: st.safePoint ?? null
+  });
+  return patchLatest((w) => writeWorld(w, snap, now), () => { base = now; });
 }
+
+/** Applies one world snapshot to the shared save through the module's writer. Exported for tests. */
+export function writeWorld(w, snap, now, before = base) {
+  const cur = w.get();
+  const fresh = cur.save_meta?.placeholder_player === true;
+  const world = cur.floor015_world || {};
+  w.enterFloor(snap.safePoint ? { scene: 'world', safePoint: snap.safePoint } : {});
+
+  w.raiseLevel(snap.lv);
+  const handle = playerId();
+  if (handle) w.setPlayer({ handle });
+  if (fresh || !before) w.setPlayer({ col: now.col, exp: now.exp });
+  else {
+    if (!w.addCol(now.col - before.col)) w.setPlayer({ col: 0 });
+    if (!w.addExp(now.exp - before.exp)) w.setPlayer({ exp: 0 });
+  }
+  const hpMax = fresh ? snap.hpMax : Math.max(snap.hpMax, cur.player.hp_max);
+  w.setPlayer({ hp_max: hpMax, hp: Math.min(hpMax, snap.hp) });
+
+  for (const [name, value] of Object.entries(snap.flags)) w.setFlag(name, value);
+  if (snap.flags.flag_f015_boss_cleared) w.clearBoss();
+  if (snap.owned['item-f015-tide-cleaver-falchion']) w.addLastAttackBonus('item-f015-tide-cleaver-falchion');
+
+  for (const b of BAG) {
+    const extra = { category: b.category, name_zh: b.name_zh, ...(b.name_en ? { name_en: b.name_en } : {}) };
+    const have = w.count(b.id);
+    let want = now.bag[b.id];
+    if (world.bag === 1 && before) want = Math.max(0, have + want - before.bag[b.id]);
+    // Entries from this floor's old saves carry no category: take them out and put them back sorted
+    const untagged = cur.inventory.items.some((it) => it.item_id === b.id && !('category' in it));
+    if (have && (untagged || want < have)) w.removeItem(b.id, untagged ? have : have - want);
+    const add = want - (untagged ? 0 : Math.min(have, want));
+    if (add > 0) w.addItem(b.id, add, extra);
+  }
+
+  // Gear is handed over once; what another floor does with ordinary gear afterwards stands
+  const given = new Set(Array.isArray(world.given) ? world.given : []);
+  const give = (id, info, key) => {
+    if (given.has(id)) return;
+    const names = { name_zh: info.name, ...(info.en ? { name_en: info.en } : {}) };
+    const old = w.count(id);
+    if (key) {
+      if (!w.hasKeyItem(id) || old) w.addKeyItem({ item_id: id, category: 'equipment', ...names });
+    } else {
+      if (old && !cur.inventory.items.some((it) => it.item_id === id && it.category === 'equipment')) w.removeItem(id, old);
+      if (!w.count(id)) w.addItem(id, 1, { category: 'equipment', ...names });
+    }
+    given.add(id);
+  };
+  for (const g of GEAR) if (snap.owned[g.id]) give(g.id, ITEMS[g.id], g.key);
+  for (const id of ['hammer', 'sword', 'rapier']) give(`f015-${id}`, WEAPONS[id], false);
+
+  const worn = w.get().inventory.equipped;
+  const hand = snap.weaponId === 'falchion' ? 'item-f015-tide-cleaver-falchion' : `f015-${snap.weaponId}`;
+  if (!worn.main_hand || isFloor015GearId(worn.main_hand) || snap.weaponPicked) w.equip('main_hand', hand);
+  for (const g of GEAR) {
+    if (!g.slot) continue;
+    if (snap.owned[g.id]) w.equip(g.slot, g.id);
+    else if (isFloor015GearId(worn[g.slot])) w.equip(g.slot, null);
+  }
+
+  const { items, materials, col, lv, exp, ...kept } = world; // now in the shared inventory and player
+  w.setWorld({ ...kept, ...snap.world, bag: 1, given: [...given] });
+}
+
+const playerId = () => { try { return localStorage.getItem('sao_player_id'); } catch { return null; } };
 
 export function getPrice(basePrice, category, flags) {
   let p = basePrice;

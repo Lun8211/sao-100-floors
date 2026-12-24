@@ -308,6 +308,10 @@
     .hp-live.amber { background: linear-gradient(180deg, #fde08d 0%, #f59e0b 52%, #b45309 100%); }
     .hp-live.red { background: linear-gradient(180deg, #fda4af 0%, #e11d48 48%, #881337 100%); }
 
+    .ail-row { display: flex; gap: 6px; min-height: 22px; }
+    .ail-row:empty { display: none; }
+    .ail-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 4px; font-size: 12px; color: #ffe4e6; background: rgba(90,12,28,0.78); border: 1px solid rgba(251,113,133,0.6); }
+    .ail-chip b { font-size: 11px; padding: 1px 4px; background: #e11d48; color: #fff; }
     .player-subrow {
       display: flex;
       align-items: center;
@@ -984,6 +988,7 @@
     }
     body.has-touch:has(#hud-layer.visible) .th-root { display: block; }
     body.has-touch:has(#hud-layer.visible) .controls-strip { display: none; }
+    .card-notice { margin-bottom: 12px; padding: 10px 12px; border: 1px solid #fb7185; background: rgba(153, 27, 45, .28); color: #fecdd3; font-size: 12px; line-height: 1.5; }
   </style>
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -1064,6 +1069,7 @@
           </div>
         </div>
 
+        <div class="ail-row" id="ail-row" role="status"></div>
         <div class="player-subrow">
           <div class="crystal-group" title="Healing Crystals (F)">
             <svg class="crystal-gem on" id="gem-0" viewBox="0 0 14 20" fill="none" aria-hidden="true"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
@@ -1224,7 +1230,7 @@
         <div class="eyebrow">FLOOR 015 CLEARED // CONGRATULATIONS</div>
         <h2 class="modal-title" id="victory-title">斷潮重螯・克萊斯已化為多邊形消散</h2>
         <p class="modal-desc">
-          北壁半崩的海閘奇蹟般止住湧潮，4.2 公尺深水順著底閥迅速排退，乾燥的灰石螺旋階梯與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。<span id="progress-note">存檔進度已同步寫入本機 <code>sao_save_state</code>。</span>
+          北壁半崩的海閘奇蹟般止住湧潮，4.2 公尺深水順著底閥迅速排退，乾燥的灰石螺旋階梯與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。<span id="progress-note">進度已寫入艾恩葛朗特共用存檔。</span>
         </p>
 
         <div class="reward-strip">
@@ -1267,7 +1273,9 @@
   </main>
 
   <script type="module">
-    import { devMode, floorQuery } from './progress.js';
+    import { devMode, floorQuery, openProgress, progressSettled, readProgress } from './progress.js';
+    import { enhanceLevel } from './world-crafts.js';
+    import { phoneReady } from './phone-ready.js';
     import { Floor015BossGame } from './game.js?v=6';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
     import { createTouchHud } from '../../shared/aincrad-hud/hud.js?v=1';
@@ -1283,11 +1291,12 @@
     } catch {}
 
     try { initSaoVfx(); } catch {}
+    phoneReady(() => game?.audio);
     let savedId = null;
-    let hasSaveState = false;
+    let saveNotice = null;
+    const hasSaveState = !!(await openProgress({ onNotice: (n) => { saveNotice = n; } })).doc;
     try {
       savedId = localStorage.getItem('sao_player_id');
-      hasSaveState = !!localStorage.getItem('sao_save_state');
       const nameEl = document.querySelector('.sao-hp-name');
       if (savedId && nameEl) nameEl.textContent = savedId;
     } catch {}
@@ -1534,6 +1543,21 @@
           }
         }
 
+        // Ailments (S26)
+        const chips = env.ailments || [];
+        const ailTxt = chips.map((c) => `${c.name} ${Math.ceil(c.left)}`).join('|');
+        if (_prev.ailTxt !== ailTxt) {
+          _prev.ailTxt = ailTxt;
+          $('ail-row').replaceChildren(...chips.map((c) => {
+            const el = document.createElement('span'), g = document.createElement('b');
+            el.className = 'ail-chip';
+            g.textContent = c.glyph;
+            el.append(g, `${c.name} ${Math.ceil(c.left)}s`);
+            el.title = c.text || '';
+            return el;
+          }));
+        }
+
         // Boss 5-Bar Classic SAO HP Bar (dirty-checked!)
         const barSize = boss.hpMax / 5;
         const barsLeft = boss.hp <= 0 ? 0 : Math.ceil(boss.hp / barSize);
@@ -1613,6 +1637,10 @@
         $('vic-rank').textContent = rank;
         setDialogVisible(victoryOverlay, true, 'btn-replay-win');
       },
+      onSaveFailed() {
+        $('progress-note').textContent = lang === 'en'
+          ? 'This clear could not be saved. Your earlier progress is unchanged.' : '這次擊破沒有存檔成功，先前的進度沒有變動。';
+      },
       onDefeat(isIronman) {
         dangerVig.classList.remove('active');
         reticleEl.classList.remove('visible');
@@ -1624,23 +1652,27 @@
       }
     };
 
+    const cardNotice = (text) => {
+      const notice = document.createElement('div');
+      notice.className = 'card-notice';
+      notice.textContent = text;
+      menuOverlay.querySelector('.modal-card')?.prepend(notice);
+    };
+    if (saveNotice) cardNotice('⚠ ' + (lang === 'en' ? saveNotice.en : saveNotice.zh));
+
     let game = null;
     let initError = null;
     try {
+      const forged = readProgress()?.floor015_world?.forge;
       game = new Floor015BossGame({
+        enhance: (weaponId) => enhanceLevel(forged, weaponId),
         canvas: $('game-canvas'),
         hud
       });
     } catch (err) {
       initError = err;
       console.error('[Floor015Boss] Init failed:', err);
-      const card = menuOverlay.querySelector('.modal-card');
-      if (card) {
-        const notice = document.createElement('div');
-        notice.style.cssText = 'margin-bottom:12px;padding:10px 12px;border:1px solid #fb7185;background:rgba(153,27,45,0.28);color:#fecdd3;font-size:12px;line-height:1.5;';
-        notice.textContent = '⚠ 3D WebGL 畫面初始化失敗，可能是裝置 GPU 資源暫時滿載。請點擊「重新載入」或返回第 15 層主世界。';
-        card.prepend(notice);
-      }
+      cardNotice('⚠ 3D WebGL 畫面初始化失敗，可能是裝置 GPU 資源暫時滿載。請點擊「重新載入」或返回第 15 層主世界。');
       const startBtn = $('btn-start');
       if (startBtn) startBtn.textContent = '↻ 重新載入 Boss 決戰廳';
     }
@@ -1780,8 +1812,12 @@
       isEnabled: () => !!game && game.state === 'playing' && !isModalOpen() && !touchHud.editing
     });
     document.querySelectorAll('#link-world-top, #link-world-menu, [data-world-return], #link-home-top').forEach((a) => {
-      a.addEventListener('click', () => {
+      a.addEventListener('click', async (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return; // opens elsewhere: this fight goes on
+        e.preventDefault();
+        await progressSettled();
         try { game?.dispose?.(); } catch {}
+        location.assign(a.href);
       });
     });
     window.addEventListener('pagehide', () => {

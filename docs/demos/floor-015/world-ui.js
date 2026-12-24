@@ -10,7 +10,11 @@ import {
 } from '../../shared/aincrad-ui/menu.js?v=1';
 import { createTouchHud } from '../../shared/aincrad-hud/hud.js?v=1';
 import { createActionBridge, bindKeyboard } from '../../shared/aincrad-hud/action-bridge.js?v=1';
-import { devMode, floorQuery } from './progress.js';
+import {
+  devMode, floorQuery, openProgress, progressSettled, progressStatus, exportProgress, importProgress, restartProgress
+} from './progress.js';
+import { phoneReady } from './phone-ready.js';
+import { createCraftDialog, enhanceLevel, enhanceMult, yieldOf, HAND_BONUS, MAX_ENHANCE } from './world-crafts.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { initSaoVfx } from '../../sao-vfx.js';
 import { Floor015WorldEngine } from './world-engine.js';
@@ -21,7 +25,7 @@ import { outside } from './disc/field.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
   QUEST_CATALOG, TAVERN_RUMORS, SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS,
-  getPrice, loadPersistedState, persistState
+  getPrice, persistState
 } from './world-data.js';
 import { MAP_ROADS, MAP_POIS } from './world-fill.js';
 import { gorgeWestX, gorgeEastX, channelAt } from './world-gorge.js';
@@ -512,6 +516,9 @@ function updateSkillClusterHud(sk) {
 
 let engine = null;
 let engineInitError = null;
+const sayNotice = (n) => addToast(lang === 'en' ? n.en : n.zh, 'warn');
+phoneReady(() => engine?.audio);
+await openProgress({ onNotice: sayNotice });
 try {
   engine = new Floor015WorldEngine({
     canvas: $('world-canvas'),
@@ -576,6 +583,7 @@ try {
     onOpenJournal() {
       show('journal');
     },
+    onCraft: (job, context) => crafts.play(job, context),
     onOpenPuzzle(cfg) {
       openPuzzleModal(cfg);
     },
@@ -689,9 +697,7 @@ try {
 } catch {}
 
 function canWarpToLandmark(landmarkId) {
-  const lm = LANDMARKS[landmarkId];
-  if (!lm) return false;
-  return lm.zone === 'brinehold' || (engine?.exploration?.canTravelToLocal?.(lm.zone) ?? false);
+  return engine?.travel?.canGo(landmarkId) ?? false;
 }
 
 /* ============================================================================
@@ -703,6 +709,7 @@ function syncPrefs({ applyQuality = true } = {}) {
   if (!engine) return;
   engine.setSkyComfort?.({ reduceFlicker: still ? true : 'auto' });
   engine._syncNearWeather?.();
+  engine.setStill?.(still);
   if (radarWrap) radarWrap.hidden = !prefs.radar;
   if (prefs.radar && latestHud) drawRadar(latestHud);
   engine.audio.setMuted(prefs.muted);
@@ -776,10 +783,11 @@ function renderStorage() {
   const wepRows = Object.values(WEAPONS).map((w) => {
     const locked = w.id === 'falchion' && !st.hasFalchion;
     const current = st.weaponId === w.id;
+    const plus = enhanceLevel(st.forge, w.id);
     const sub = locked
       ? '尚未持有 · 擊敗守層 Boss 克萊斯（LA 專屬獎勵）'
-      : `${current ? '已裝備　' : ''}${w.dmgLabel} · 基礎 ${w.baseDmg}`;
-    return row(`equip-${w.id}`, esc(w.name), sub, current ? 'check' : (locked ? 'seal' : 'next'), current, locked);
+      : `${current ? '已裝備　' : ''}${w.dmgLabel} · 基礎 ${Math.round(w.baseDmg * enhanceMult(plus))}`;
+    return row(`equip-${w.id}`, `${esc(w.name)}${plus ? ` +${plus}` : ''}`, sub, current ? 'check' : (locked ? 'seal' : 'next'), current, locked);
   }).join('');
 
   const itemRows = Object.values(ITEMS).map((it) => {
@@ -965,7 +973,7 @@ function renderJournal() {
     ${caption(`生活技能熟練度（S17）· 採集 Lv.${lsGatherLv} / 調製 Lv.${lsBrewLv} / 鍛造 Lv.${lsForgeLv}`)}
     ${caption(`第 15 層 ${Object.keys(QUEST_CATALOG).length} 條核心、共創與外環探索劇本`)}
     ${questHtml}
-    ${caption(devMode ? 'WORLD FLAGS（開發模式 · 僅分頁暫存 / Tab only）' : 'WORLD FLAGS（已同步 localStorage sao_save_state）')}
+    ${caption(devMode ? 'WORLD FLAGS（開發模式 · 僅分頁暫存 / Tab only）' : 'WORLD FLAGS（已存入艾恩葛朗特共用存檔）')}
     <div class="f15-chip-grid">${flagsHtml}</div>
     ${caption('延伸查閱')}
     ${row('rumors', '潮痕亭酒館異聞錄', '布萊恩港流傳的三則真假秘聞與伏筆', 'rumor')}
@@ -1155,7 +1163,7 @@ function renderHelp() {
 
 const IS_SHOP_MATERIAL = new Set([
   'salted_crab_bait', 'weathered_steel_ore', 'salt_shell_shard',
-  'fen_leather', 'osprey_tendon', 'sluice_gear_core'
+  'fen_leather', 'osprey_tendon', 'sluice_gear_core', 'fjord_fish'
 ]);
 const SHOP_ITEM_LABELS = {
   'item-f015-smoked-fjord-fillet': '煙燻峽鹽魚排',
@@ -1168,7 +1176,8 @@ const SHOP_ITEM_LABELS = {
   salt_shell_shard: '結晶鹽甲片',
   fen_leather: '沼澤韌革',
   osprey_tendon: '高韌腱索',
-  sluice_gear_core: '青銅齒輪軸芯'
+  sluice_gear_core: '青銅齒輪軸芯',
+  fjord_fish: '峽灣鮮魚'
 };
 function _newTxId() {
   return (globalThis.crypto?.randomUUID?.() || `tx-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
@@ -1204,6 +1213,64 @@ function renderShopSection(shopId) {
 
 let puzzleDialog = null;
 let activePuzzlePanel = null;
+/** Klaus's anvil (S20): hand the weapon over, or work it yourself for a better chance (S24). */
+function addEnhanceActs(addAct) {
+  const st = engine.state, wep = WEAPONS[st.weaponId], next = engine.smithy.next(wep.id), level = enhanceLevel(st.forge, wep.id);
+  const pct = (v) => `${Math.round(Math.min(1, v) * 100)}%`;
+  if (!next) { addAct(`《${wep.name}》已達強化上限 +${MAX_ENHANCE}`, `傷害 +${Math.round((enhanceMult(level) - 1) * 100)}%`, () => {}); return; }
+  const cost = [...Object.entries(next.inputs).map(([k, n]) => `${MATERIALS[k].name}×${n}（持有 ${st.materials[k] || 0}）`), `${next.fee} Col`].join('、');
+  const strike = (quality) => {
+    const res = engine.smithy.enhance(wep.id, { quality, opId: _newTxId() });
+    if (!res.ok) return addToast('材料或柯爾不足，克勞斯把武器還給了你。', 'warn');
+    engine.audio.playHit(true);
+    if (res.success) { engine.celebrate(); addToast(`🔥 強化成功！《${wep.name}》升至 +${res.level}，傷害共提升 ${Math.round((enhanceMult(res.level) - 1) * 100)}%。`, 'good'); }
+    else addToast(`火候差了一點，《${wep.name}》維持 +${res.level}，沒有受損。`, 'warn');
+  };
+  const short = () => addToast('材料或柯爾不足！', 'warn');
+  addAct(`強化《${wep.name}》+${level} → +${next.to}（成功率 ${pct(next.rate)}）`, `交給克勞斯 · ${cost} · 失敗不降級`, () => (next.ready ? strike() : short()), next.ready);
+  if (next.rate >= 1) return;
+  addAct(`親手鍛打《${wep.name}》（成功率最高 ${pct(next.rate + HAND_BONUS.perfect)}）`, `依鍛打品質加成 · ${cost}`, () => {
+    if (!next.ready) return short();
+    closeWindow();
+    crafts.play('anvil').then((r) => {
+      if (!r) return;
+      if (r.status === 'fail') { addToast('鐵坯冷裂了，這次沒有動到武器與材料。', 'warn'); return; }
+      strike(r.quality);
+      persistState(engine.state);
+      engine._emitHud();
+    });
+    return 'closed';
+  });
+}
+
+/** The smokehouse (S17 recipe, S24 cooking): one fresh fish becomes one to three fillets. */
+function addSmokeAct(addAct) {
+  const st = engine.state, fish = st.materials.fjord_fish || 0;
+  addAct('借用煙燻屋，燻製魚排（峽灣鮮魚 ×1）', `持有鮮魚 ×${fish} · 火候越好，魚排越多`, () => {
+    if (fish < 1) return addToast('需要「峽灣鮮魚」。到鯡魚灣的岸邊垂釣就能取得。', 'warn');
+    closeWindow();
+    crafts.play('smoke').then((r) => {
+      const n = yieldOf(r);
+      if (!n) { if (r) addToast('火候失控，還好及時把魚搶了下來，鮮魚沒有損失。', 'warn'); return; }
+      const inv = engine.lifeSkills.inventory;
+      inv.add('fjord_fish', 1);
+      if (!engine.lifeSkills.recipes.craft('smoke_fillet')?.ok) return;
+      st.materials.fjord_fish = Math.max(0, (st.materials.fjord_fish || 0) - 1);
+      st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + n;
+      st.lifeSkills = engine.lifeSkills.toJSON();
+      addToast(`🐟 燻製完成，獲得《煙燻峽鹽魚排 ×${n}》。`, 'good');
+      persistState(st);
+      engine._emitHud();
+    });
+    return 'closed';
+  });
+}
+
+const crafts = createCraftDialog({
+  lock: () => lockEngine(),
+  sound: () => ({ volume: prefs.effects / 100, muted: prefs.muted }),
+  still: () => !motion()
+});
 function ensurePuzzleDialog() {
   if (puzzleDialog) return puzzleDialog;
   const d = document.createElement('dialog');
@@ -1300,7 +1367,7 @@ function renderNpc() {
         f.flag_f015_resonance_pipes_calibrated = true;
         st.hasDial = true;
         st.col += 1800;
-        engine.audio.playQuestComplete();
+        engine.celebrate();
         addToast('🧭 任務完成！獲得《校準懷錶型潮汐刻度尺》與 1,800 Col，HUD 已解鎖迷宮提前 9m15s 精準倒數！', 'good');
       }, true);
     }
@@ -1344,7 +1411,7 @@ function renderNpc() {
           st.freeCablePass = true;
           st.col += 1600;
           st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
-          engine.audio.playQuestComplete();
+          engine.celebrate();
           addToast('🚠 主懸索渡口全面升級！獲得終身免費通行牌、1,600 Col、魚排 ×4，強風紅旗門檻放寬至 16 m/s！', 'good');
         }, true);
       }
@@ -1373,7 +1440,7 @@ function renderNpc() {
           st.col += bonus;
           st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
           st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
-          engine.audio.playQuestComplete();
+          engine.celebrate();
           addToast(`🎉 商隊搶運成功！獲得 ${bonus} Col、魚排 ×4、防鏽油 ×3，全城油料與料理永久 85 折！`, 'good');
         }, true);
       }
@@ -1448,7 +1515,7 @@ function renderNpc() {
           st.col += 1200;
           st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
           if (q.choice === 'B') st.oilTimerMin = 24 * 60;
-          engine.audio.playQuestComplete();
+          engine.celebrate();
           addToast('🔥 克勞斯右槽燃起紅焰！解鎖 24 小時鹽浴回火防鏽工藝，獲得防鏽油 ×3 與 1,200 Col！', 'good');
         },
         true
@@ -1462,6 +1529,7 @@ function renderNpc() {
       engine.audio.playHit(true);
       addToast('🔧 克勞斯替你仔細研磨除鏽，武器耐久度恢復 100%！', 'good');
     });
+    addEnhanceActs(addAct);
     if (f.flag_f015_salt_bath_tempering_unlocked) {
       addAct('進行 24 小時「鹽浴回火防鏽加工」（150 Col）', '耐久回滿且 24 小時免疫鹽霧腐蝕', () => {
         if (st.col < 150) return addToast('柯爾不足！', 'warn');
@@ -1517,7 +1585,7 @@ function renderNpc() {
         st.col += 1400;
         st.title = '退路守望者';
         if (q.centralResolved === 'relocated') st.hasBoots = true;
-        engine.audio.playQuestComplete();
+        engine.celebrate();
         addToast('🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'), 'good');
       }, true);
       addAct('優先完整修復「南龕」（採鹽村生路）', '稱號「退路守望者」、1,400 Col、商隊報酬提升', () => {
@@ -1528,7 +1596,7 @@ function renderNpc() {
         st.col += 1400;
         st.title = '退路守望者';
         if (q.centralResolved === 'relocated') st.hasBoots = true;
-        engine.audio.playQuestComplete();
+        engine.celebrate();
         addToast('🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'), 'good');
       }, true);
     }
@@ -1545,7 +1613,7 @@ function renderNpc() {
         q.status = 'completed';
         st.col += 650;
         st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 2;
-        engine.audio.playQuestComplete();
+        engine.celebrate();
         addToast('🎉 《西崖市集的急件鹽箱》完成！獲得 650 Col 與防鏽油 ×2！', 'good');
       }, true);
     }
@@ -1602,6 +1670,7 @@ function renderNpc() {
         addToast('🗝️ 已接取《南西暗礁的走私鹽庫》！前往礁灣漁村碼頭（X -208, Z 162）破解密碼箱。', 'good');
       }, true);
     }
+    addSmokeAct(addAct);
     actions.push(row('warp-reef_cove', '前往礁灣漁村碼頭', canWarpToLandmark('reef_cove') ? '已到訪，可直接快速傳送' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）', canWarpToLandmark('reef_cove') ? 'map' : 'seal', false, !canWarpToLandmark('reef_cove')));
   } else if (activeNpcId === 'ren') {
     actions.push(row('boss', '檢視北端沉潮海閘總攻路線', '直接挑戰守層 Boss 斷潮重螯・克萊斯', 'sword'));
@@ -1625,7 +1694,7 @@ function content(id) {
     case 'skills': return renderSkills();
     case 'journal': return renderJournal();
     case 'map': return renderMap();
-    case 'settings': return settingsPanel(prefs);
+    case 'settings': return settingsPanel(prefs) + renderSaveTools();
     case 'tools': return renderTools();
     case 'rumors': return renderRumors();
     case 'help': return renderHelp();
@@ -1635,11 +1704,46 @@ function content(id) {
   }
 }
 
+/** Backup of the shared save (S06): a file the player keeps, and the way back in. */
+function renderSaveTools() {
+  const zh = lang !== 'en';
+  const broken = !['ok', 'empty'].includes(progressStatus());
+  return `<div class="save-tools">${caption(zh ? '存檔（全塔共用）' : 'SAVE (SHARED BY EVERY FLOOR)')}
+    ${row('save-export', zh ? '匯出存檔' : 'Export save', zh ? '下載 .sao.json 備份檔' : 'Download a .sao.json backup')}
+    ${row('save-import', zh ? '匯入存檔' : 'Import save', zh ? '以備份檔取代目前進度，會先請你確認' : 'Replaces current progress, after you confirm')}
+    ${broken ? row('save-restart', zh ? '重新開始' : 'Start over', zh ? '原存檔無法使用，保留副本後建立新存檔' : 'Keeps a copy of the unusable save and starts a new one') : ''}
+  </div>`;
+}
+
+const SAVE_FAIL = {
+  'too large': ['檔案太大', 'the file is too large'], unusable: ['檔案不是可用的存檔', 'the file is not a usable save'],
+  readonly: ['檔案來自較新的版本', 'the file comes from a newer version'], empty: ['目前還沒有存檔', 'there is no save yet']
+};
+function saveResult(r, doneZh, doneEn) {
+  const why = SAVE_FAIL[r?.reason] || SAVE_FAIL[r?.status] || ['儲存裝置沒有回應', 'the storage did not respond'];
+  addToast(r?.ok ? (lang === 'en' ? doneEn : doneZh) : (lang === 'en' ? `⚠ Not done: ${why[1]}` : `⚠ 沒有完成：${why[0]}`), r?.ok ? 'good' : 'warn');
+  return !!r?.ok;
+}
+function pickSaveFile() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    question(lang === 'en' ? 'Replace current progress?' : '取代目前進度？',
+      lang === 'en' ? `“${file.name}” will replace progress on every floor. The current save is kept as a hidden copy.`
+        : `「${file.name}」會取代所有樓層的進度，目前的存檔會另存一份副本。`,
+      async () => { if (saveResult(await importProgress(file), '存檔已匯入，重新載入中', 'Save imported, reloading')) location.reload(); });
+  });
+  input.click();
+}
+
 /* ============================================================================
  * MENU NAVIGATION, DIALOG LOCK & CONFIRMATION SHEET
  * ============================================================================ */
 function lockEngine() {
-  const paused = sheet.open || ask.open || !!puzzleDialog?.open || !!touchHud?.editing;
+  const paused = sheet.open || ask.open || !!puzzleDialog?.open || crafts.open || !!touchHud?.editing;
   if (paused) unbindKeyboard?.release?.();
   engine?.setPaused?.(paused);
 }
@@ -1824,7 +1928,8 @@ function confirmBossGate() {
         : '⛩ 推開沉潮海閘塔頂層青銅巨門，傳送至「斷潮重螯・克萊斯」Boss 決戰廳！', 'skill');
       const suffix = floorQuery(lang);
       document.body.classList.add('depart');
-      setTimeout(() => {
+      setTimeout(async () => {
+        await progressSettled();
         try { engine?.dispose?.(); } catch {}
         location.assign(`./boss.html${suffix}`);
       }, motion() ? 220 : 0);
@@ -1852,11 +1957,22 @@ function useAction(action) {
   if (action === 'close') return closeWindow();
   if (action === 'boss') return confirmBossGate();
   if (action === 'home') {
-    return question('返回百層觀測塔？', '第 15 層本機探索進度與設定會自動保留。', () => {
+    return question('返回百層觀測塔？', '第 15 層本機探索進度與設定會自動保留。', async () => {
       if (engine) persistState(engine.state);
+      await progressSettled();
       try { engine?.dispose?.(); } catch {}
       location.assign(lang === 'en' ? '../../en/' : '../../');
     });
+  }
+  if (action === 'save-export') {
+    exportProgress().then((r) => saveResult(r, '已下載存檔備份', 'Backup downloaded'));
+    return;
+  }
+  if (action === 'save-import') return pickSaveFile();
+  if (action === 'save-restart') {
+    return question(lang === 'en' ? 'Start over?' : '重新開始？',
+      lang === 'en' ? 'A new save is created for every floor. The unusable one is kept as a hidden copy.' : '會為所有樓層建立新的存檔，無法使用的那份另存副本。',
+      async () => { if (saveResult(await restartProgress(), '已建立新存檔，重新載入中', 'New save created, reloading')) location.reload(); });
   }
   if (action === 'demo-skill') {
     closeWindow();
@@ -1957,7 +2073,8 @@ function useAction(action) {
     closeWindow();
     if (!engine) { location.reload(); return; }
     if (!engine.started) enterWorldDirect();
-    engine.teleportTo(k);
+    const why = engine.travel.request(k); // S29: fades out, moves in the dark, refuses while a foe is near
+    if (why) addToast(why, 'warn');
   } else if (type === 'equipskill') {
     engine.equipSwordSkill?.(k);
     if (sheet.open) show('skills', true);
@@ -2042,7 +2159,7 @@ window.addEventListener('keydown', (e) => {
     show(keys[(keys.indexOf(page) + step + keys.length) % keys.length]);
     return;
   }
-  if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || ask.open || !exploring()) return;
+  if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || ask.open || puzzleDialog?.open || crafts.open || !exploring()) return;
   if (
     e.target?.matches?.('input, textarea, select') ||
     e.target?.isContentEditable ||
@@ -2109,7 +2226,6 @@ $('btn-lang-top').addEventListener('click', () => applyWorldLang(lang === 'en' ?
 $('btn-hero-lang').addEventListener('click', () => applyWorldLang(lang === 'en' ? 'zh' : 'en'));
 $('link-hero-boss').addEventListener('click', () => {
   if (engine) {
-    if (!engine.started) engine.state = loadPersistedState();
     persistState(engine.state);
     try { engine.dispose?.(); } catch {}
   }
@@ -2158,7 +2274,7 @@ bridge = createActionBridge({
       if (exploring()) { show(lastTab); return 'accepted'; }
       return 'rejected';
     }
-    if (!exploring() || sheet.open || ask.open || touchHud?.editing) return 'rejected';
+    if (!exploring() || sheet.open || ask.open || puzzleDialog?.open || crafts.open || touchHud?.editing) return 'rejected';
     if (Object.hasOwn(moveMap, e.id)) {
       engine.bridgeMoves[moveMap[e.id]] = e.phase === 'start';
       return 'accepted';
@@ -2225,7 +2341,7 @@ touchHud.setWheel([
 
 unbindKeyboard = bindKeyboard(bridge, {
   getInteractTarget: () => engine?.interactTargets?.getInteractTarget?.(),
-  isEnabled: () => exploring() && !sheet.open && !ask.open && !touchHud?.editing && !document.querySelector('[data-link-start], .sao-ls-overlay, #link-start-overlay')
+  isEnabled: () => exploring() && !sheet.open && !ask.open && !puzzleDialog?.open && !crafts.open && !touchHud?.editing && !document.querySelector('[data-link-start], .sao-ls-overlay, #link-start-overlay')
 });
 
 window.addEventListener('pagehide', () => {
@@ -2242,11 +2358,6 @@ window.addEventListener('pageshow', (e) => {
   }
   closeWindow();
 });
-for (const ev of ['pointerdown', 'keydown']) {
-  window.addEventListener(ev, () => {
-    if (engine?.audio?.ctx?.state === 'suspended') engine.audio.ctx.resume().catch(() => {});
-  }, { passive: true });
-}
 reduced.addEventListener('change', () => syncPrefs({ applyQuality: false }));
 
 // Initial bootstrap

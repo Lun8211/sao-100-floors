@@ -10,10 +10,12 @@
  */
 
 import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+import { connectSharedSfx } from './shared-sfx.js';
 
 export class Floor015WorldAudio {
   constructor() {
     this.ctx = null;
+    this.shared = connectSharedSfx(this); // S09 files first, the synthesised sounds below as fallback
     this.bgm = new BgmCrossfader({
       tracks: {
         town: '../floor-001/audio/floor-001-town-beginnings.ogg',
@@ -267,6 +269,8 @@ export class Floor015WorldAudio {
 
   playFootstep(surface = 'basalt') {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    const step = { salt_crust: 'step_salt', salt_mud: 'step_mud', slime: 'step_mud', water: 'step_water', wood: 'step_wood', grass: 'step_grass' }[surface] || 'step_stone';
+    if (this.shared(step, { pitch: 0.93 + Math.random() * 0.14 })) return;
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this._getNoiseBuffer();
@@ -319,6 +323,7 @@ export class Floor015WorldAudio {
   playSlash(isSkill = false) {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared(isSkill ? 'skill' : 'slash', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this._getNoiseBuffer();
@@ -347,6 +352,7 @@ export class Floor015WorldAudio {
   playHit(armored = false) {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared(armored ? 'blunt' : 'hit', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     // v4.0 +-120 cents random pitch micro-variation so consecutive strikes sound organic
     const pitchMult = Math.pow(2, ((Math.random() * 240 - 120) / 1200));
@@ -365,6 +371,7 @@ export class Floor015WorldAudio {
   playParryClash() {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('parry', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     const pitchMult = Math.pow(2, ((Math.random() * 240 - 120) / 1200));
     [1480, 2340, 3120].forEach((freq, idx) => {
@@ -384,6 +391,7 @@ export class Floor015WorldAudio {
   playSafeZoneBarrier() {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('safe')) return;
     const now = ctx.currentTime;
     [740, 1110, 1480].forEach((f, idx) => {
       const o = ctx.createOscillator();
@@ -401,6 +409,7 @@ export class Floor015WorldAudio {
   playSwitchDash() {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('switch')) return;
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this._getNoiseBuffer();
@@ -454,6 +463,7 @@ export class Floor015WorldAudio {
   playShatter() {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('shatter')) return;
     const now = ctx.currentTime;
     for (let i = 0; i < 8; i++) {
       const t = now + i * 0.035;
@@ -487,6 +497,7 @@ export class Floor015WorldAudio {
   playQuestComplete() {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('quest')) return;
     const now = ctx.currentTime;
     [329.63, 440, 493.88, 659.25].forEach((f, idx) => {
       const t = now + idx * 0.085;

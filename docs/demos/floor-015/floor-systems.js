@@ -268,11 +268,20 @@ export function createFloor15LifeSkills({
     now,
     hour,
     nodes: [
-      { id: 'ore_0', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 1600, xp: 10 },
-      { id: 'ore_1', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 1600, xp: 10 },
-      { id: 'ore_2', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 1600, xp: 10 }
+      // The S24 minigame is the work itself, so no extra waiting time
+      { id: 'ore_0', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 0, xp: 10 },
+      { id: 'ore_1', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 0, xp: 10 },
+      { id: 'ore_2', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 0, xp: 10 },
+      { id: 'fish_herring', item: 'fjord_fish', respawnMs: 0, durationMs: 0, xp: 8 }
     ],
     recipes: [
+      {
+        id: 'smoke_fillet',
+        kind: 'cook',
+        inputs: { fjord_fish: 1 },
+        output: { item: 'item-f015-smoked-fjord-fillet', amount: 1 },
+        xp: 10
+      },
       {
         id: 'craft_anti_rust_oil',
         kind: 'brew',
@@ -310,7 +319,8 @@ export const F15_BASE_PRICES = Object.freeze({
   salt_shell_shard: 110,
   fen_leather: 130,
   osprey_tendon: 150,
-  sluice_gear_core: 360
+  sluice_gear_core: 360,
+  fjord_fish: 64
 });
 
 export function createFloor15Shops({
@@ -318,7 +328,7 @@ export function createFloor15Shops({
   persist = () => true,
   now = () => Date.now()
 } = {}) {
-  const isMaterial = (id) => ['salted_crab_bait', 'weathered_steel_ore', 'salt_shell_shard', 'fen_leather', 'osprey_tendon', 'sluice_gear_core'].includes(id);
+  const isMaterial = (id) => ['salted_crab_bait', 'weathered_steel_ore', 'salt_shell_shard', 'fen_leather', 'osprey_tendon', 'sluice_gear_core', 'fjord_fish'].includes(id);
 
   const wallet = {
     col: () => Math.max(0, Math.floor(Number(state.col) || 0)),
@@ -403,7 +413,8 @@ export function createFloor15Shops({
       name: '礁灣漁村碼頭・鮮鹽魚排攤',
       shelf: {
         'item-f015-smoked-fjord-fillet': { price: 150, stock: 20 },
-        salted_crab_bait: { price: 75, stock: 14 }
+        salted_crab_bait: { price: 75, stock: 14 },
+        fjord_fish: { price: 120, stock: 4 }
       },
       sellRatio: 0.5,
       buyBackBudget: 2500,

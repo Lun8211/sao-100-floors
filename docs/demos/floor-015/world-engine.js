@@ -24,6 +24,11 @@ import { createNearWeather } from '../../shared/near-weather/near-weather.mjs';
 import { createSkySource } from '../../shared/near-weather/sky-source.mjs';
 import { devMode } from './progress.js';
 import { createFrameGovernor } from './frame-governor.js';
+import { createCombatFeel, createWarnings, createBurst } from './combat-kit.js';
+import { createFloorTravel } from './world-travel.js';
+import { createBrineholdCrowd } from './world-crowd.js';
+import { createSmithy, enhanceLevel, enhanceMult, yieldOf, FISHING_SPOT } from './world-crafts.js';
+import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 import {
   createLightSlots, createInstanceCuller, createSmallMeshCuller, applyObliqueClip, updateVisibleMatrices
 } from './world-perf.js';
@@ -298,14 +303,14 @@ export class Floor015WorldEngine {
     this._shadowDir = new THREE.Vector3();
     this.skySource = null;
     this.nearWeather = null;
-    this._gatherActive = null; // { id, startPos, ore }
+    this.smithy = createSmithy(this.state);
     this.exploration = createFloor15Exploration({ storage: devMode ? null : undefined });
     this.questLog = createFloor15QuestLog({
       flags: (name) => this.state.world_flags?.[name],
       memoryOnly: devMode
     });
     this.lifeSkills = createFloor15LifeSkills({
-      hour: () => this.aincradClock.hours,
+      hour: () => this.aincradClock.time.hours,
       onEffect: (ev) => this._applyLifeSkillEffect(ev)
     });
     if (this.state.lifeSkills) {
@@ -386,9 +391,11 @@ export class Floor015WorldEngine {
     this.activeSkillSpec = null;
     this.bufferedInput = null; // { isSkill, expiresAt }
     this.hitstopTimer = 0;
-    this.shakeTimer = 0;
-    this.shakeMag = 0;
-    this._shakeDir = new THREE.Vector3();
+    this.feel = createCombatFeel({ limits: { move: 0.16, roll: 0.02, decay: 1.6 } });
+    this.lastFoeAt = -99;
+    this.travel = createFloorTravel(this);
+    this.fpsMeter = createFpsMeter({ getScale: () => (this.renderer ? this.renderer.getPixelRatio() / (window.devicePixelRatio || 1) : null) });
+    this.burst = createBurst({ lang: () => (document.documentElement.lang === 'en' ? 'en' : 'zh') });
     this._hitMonstersThisSwing = new Set();
     this.switchCd = 0;
     this.switchBuffTimer = 0; // 2.5s 1.35x Switch! flank bonus
@@ -1395,6 +1402,7 @@ export class Floor015WorldEngine {
       this.scene.add(pm);
       this._switchPhantoms.push({ mesh: pm, life: 0, maxLife: 0.48 });
     }
+    this.warnings = createWarnings({ scene: this.scene, count: 2 }); // as many as attack tokens
   }
 
   _initWorld() {
@@ -1595,6 +1603,7 @@ export class Floor015WorldEngine {
         label: '[E] 採集「風蝕精鋼原礦」'
       });
     });
+    this.interactables.push({ ...FISHING_SPOT });
     this._oreRockIm.computeBoundingSphere();
     this._oreGlintIm.computeBoundingSphere();
     this.scene.add(this._oreRockIm, this._oreGlintIm);
@@ -1877,6 +1886,7 @@ export class Floor015WorldEngine {
 
   startWorld() {
     this.started = true;
+    this.travel.resume(this.state.safePoint);
     this.audio.ensure();
     this.audio.startBgm('town');
     this.audio.playBronzeBell(1);
@@ -1887,6 +1897,7 @@ export class Floor015WorldEngine {
   setPaused(p) {
     this.paused = !!p;
     if (p) {
+      this.burst.hide();
       this.resetInput('paused');
     } else {
       this.menuDirty = true;
@@ -2083,7 +2094,7 @@ export class Floor015WorldEngine {
   }
 
   triggerJump() {
-    if (this.onGround && !this.ridingCage && this.isPlayCam() && !this.paused) {
+    if (this.onGround && !this.ridingCage && this.isPlayCam() && !this.paused && !this.burst.cutting) {
       if (this.statsSys && this.staminaState && this.derivedStats) {
         const res = this.statsSys.trySpend(this.staminaState, 'jump', this.derivedStats);
         if (!res.ok) {
@@ -2123,8 +2134,7 @@ export class Floor015WorldEngine {
           m.atkTimer = 2.6;
           this.attackTokenPool.releaseToken(m.idx);
           this.counterBuffTimer = 3.0;
-          this.hitstopTimer = Math.max(this.hitstopTimer, 0.062);
-          this._triggerCameraShake(0.28, m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z);
+          this._land({ crit: true });
           this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.1, this.playerPos.z, 42, 0x7deaff, 1.2);
           this.audio.playParryClash?.();
           this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.35, this.playerPos.z, 'JUST EVADE! +35%', '#7deaff');
@@ -2255,6 +2265,12 @@ export class Floor015WorldEngine {
     this.cb.onToast?.(`🎬 電影光影切換：${m.zh}（4× MSAA Contact AO）`, 'info');
   }
 
+  /** The save names the last safe place, so the next visit starts there. */
+  rememberSafePoint(id) {
+    this.state.safePoint = id;
+    persistState(this.state);
+  }
+
   teleportTo(landmarkId) {
     const lm = LANDMARKS[landmarkId];
     if (!lm) return;
@@ -2281,7 +2297,7 @@ export class Floor015WorldEngine {
     this.orbit.enabled = false;
     this._syncPlayerAvatarVisibility();
     this.cb.onCameraMode?.(this.camMode);
-    this.audio.playUiPing(740);
+    if (!this.audio.shared('gate')) this.audio.playUiPing(740);
     this.menuDirty = true;
     this.cb.onZoneBanner?.(lm.name, lm.note);
   }
@@ -2549,11 +2565,15 @@ export class Floor015WorldEngine {
    * REAL-TIME COMBAT (v4.0 FOUR-STAGE FRAME STATE MACHINE, 120ms BUFFER,
    * HITSTOP, DIRECTIONAL SHAKE, SAFE-ZONE HEX BARRIER, SWITCH! & ZERO-GC VFX)
    * ========================================================================== */
-  _triggerCameraShake(mag = 0.22, dx = 0, dz = 1) {
-    const len = Math.hypot(dx, dz) || 1;
-    this._shakeDir.set(dx / len, 0.35, dz / len);
-    this.shakeMag = Math.max(this.shakeMag, mag);
-    this.shakeTimer = Math.max(this.shakeTimer, 0.16);
+  /** Hit-stop, shake and phone buzz of a blow that landed (S32). */
+  _land(hit) {
+    this.hitstopTimer = Math.max(this.hitstopTimer, this.feel.land(hit));
+  }
+
+  /** Follows the "still" preference of the menu; the system setting always counts. */
+  setStill(on) {
+    this.feel.setStill(on);
+    this.burst.setStill(on);
   }
 
   equipSwordSkill(skillId) {
@@ -2655,7 +2675,7 @@ export class Floor015WorldEngine {
       const dot = dist > 0.1 ? (toX * fwdX + toZ * fwdZ) / dist : 1;
       if (dot < -0.25) continue;
 
-      let dmg = Math.round(wep.baseDmg * mult);
+      let dmg = Math.round(this._weaponDamage(wep) * mult);
       if (this.switchBuffTimer > 0 || this.counterBuffTimer > 0) dmg = Math.round(dmg * 1.35);
       if (dm.armored) dmg = Math.round(dmg * wep.shellBonus * bonusShell);
       if (this.statsSys) dmg = Math.round(dmg * this.statsSys.durabilityDamageMult(this.state.durability));
@@ -2681,7 +2701,7 @@ export class Floor015WorldEngine {
   }
 
   triggerSwordSkill(slotOrId, { ignoreCooldown = false, ignoreBurst = false } = {}) {
-    if (!this.started || this.paused || this.ridingCage) return false;
+    if (!this.started || this.paused || this.ridingCage || this.burst.cutting) return false;
     const equipped = this.state.equippedSkills || DEFAULT_EQUIPPED_SKILLS;
     const skill = SWORD_SKILL_MAP[slotOrId] || SWORD_SKILL_MAP[equipped[slotOrId]];
     if (!skill) return false;
@@ -2740,6 +2760,20 @@ export class Floor015WorldEngine {
     if (skill.burstCost) this.burstEnergy = Math.max(0, this.burstEnergy - skill.burstCost);
     else if (skill.burstGain) this.burstEnergy = Math.min(100, this.burstEnergy + skill.burstGain);
 
+    if (slot === 'burst' && this.camMode === 'third') {
+      this._faceNearestCombatTarget(8.5);
+      this.playerAvatar?.playAction?.('SkillCharge', { fadeIn: 0.08, duration: 1.2, loop: false });
+      this.burst.start(skill, skill.color);
+      this.audio.playSwitchDash?.();
+      this._emitHud();
+      return true; // _releaseSkill follows when the cut-in ends
+    }
+    return this._releaseSkill(skill);
+  }
+
+  /** The blow itself, after the checks and (for a burst) the cut-in. */
+  _releaseSkill(skill) {
+    const slot = skill.slot;
     this.skillCooldowns[slot] = skill.cd;
     this.skillCd = skill.cd;
     this.attackCd = 0.28;
@@ -2837,7 +2871,7 @@ export class Floor015WorldEngine {
           const dot = dist > 0.1 ? (toX * fwdX + toZ * fwdZ) / dist : 1;
           if (dot < -0.25) continue;
 
-          let dmg = Math.round(wep.baseDmg * h.mult);
+          let dmg = Math.round(this._weaponDamage(wep) * h.mult);
           let note = '';
           let isClash = false;
           if (m.isWindingUp) {
@@ -2862,10 +2896,9 @@ export class Floor015WorldEngine {
         }
 
         if (dummyHits > 0 || mobHits > 0) {
-          this.hitstopTimer = Math.max(this.hitstopTimer, i === sk.hits.length - 1 ? 0.056 : 0.030);
-          this._triggerCameraShake(i === sk.hits.length - 1 ? 0.24 : 0.12, fwdX, fwdZ);
-        } else {
-          this._triggerCameraShake(0.08, fwdX, fwdZ);
+          const last = i === sk.hits.length - 1;
+          this._land({ last, skill: true, burst: last && sk.slot === 'burst' });
+          if (sk.slot === 'burst') this.burst.hit(last);
         }
         this.audio.playSlash(i === sk.hits.length - 1);
         this._emitHud();
@@ -2873,6 +2906,7 @@ export class Floor015WorldEngine {
     }
 
     if (tl.elapsed >= tl.endAt) {
+      if (sk.slot === 'burst') this.burst.end();
       this.activeSkillTimeline = null;
       this.combatPhase = 'idle';
       this.combatFx?.endTrail();
@@ -2881,7 +2915,7 @@ export class Floor015WorldEngine {
   }
 
   performAttack(isSkill = false) {
-    if (!this.started || this.paused || this.ridingCage) return;
+    if (!this.started || this.paused || this.ridingCage || this.burst.cutting) return;
     if (isSkill) {
       this.triggerSwordSkill('main');
       return;
@@ -2908,7 +2942,7 @@ export class Floor015WorldEngine {
           }
           this.vfxPool?.spawnSparks(n.def.x, n.y + 1.15, n.def.z, 26, 0xc084fc, 0.9);
           this.audio.playSafeZoneBarrier?.();
-          this._triggerCameraShake(0.14, this.playerPos.x - n.def.x, this.playerPos.z - n.def.z);
+          this.feel.emit('guard');
           this._spawnFloatingText(n.def.x, n.y + 2.35, n.def.z, 'SAFE ZONE · 防犯罪護盾', '#d8b4fe');
           return;
         }
@@ -2964,7 +2998,7 @@ export class Floor015WorldEngine {
 
       this._hitMonstersThisSwing.add(m.idx);
       hitAny = true;
-      let dmg = isSkill ? wep.skillDmg : wep.baseDmg;
+      let dmg = Math.round(this._weaponDamage(wep, isSkill ? 'skillDmg' : 'baseDmg'));
       this._registerComboHit(dmg);
       this.burstEnergy = Math.min(100, this.burstEnergy + 9);
       this._tmpGlyphPos.set(m.pos.x, m.pos.y + 1.15, m.pos.z);
@@ -3018,8 +3052,7 @@ export class Floor015WorldEngine {
 
       // Hitstop (48–68ms) + Directional Shake + Physical SoA Sparks!
       const heavyImpact = isSkill || isClashParry || wep.dmgType === 'blunt';
-      this.hitstopTimer = Math.max(this.hitstopTimer, isClashParry ? 0.068 : (isSkill ? 0.058 : 0.032));
-      this._triggerCameraShake(isClashParry ? 0.32 : (isSkill ? 0.24 : 0.10), fwd.x, fwd.z);
+      this._land({ crit: isClashParry, heavy: isSkill });
       const sparkHex = isClashParry ? 0xfde047 : (heavyImpact ? wep.trailHex : 0xffb347);
       this.vfxPool?.spawnSparks(m.pos.x, m.pos.y + 1.15, m.pos.z, isClashParry ? 58 : (isSkill ? 36 : 18), sparkHex, isClashParry ? 1.35 : 1.0);
 
@@ -3059,8 +3092,7 @@ export class Floor015WorldEngine {
         this._hitMonstersThisSwing.add('__dummies__');
         hitAny = true;
         this.burstEnergy = Math.min(100, this.burstEnergy + 9);
-        this.hitstopTimer = Math.max(this.hitstopTimer, 0.028);
-        this._triggerCameraShake(0.09, fwd.x, fwd.z);
+        this._land({});
       }
     }
     if (hitAny) this._emitHud();
@@ -3072,7 +3104,7 @@ export class Floor015WorldEngine {
    * deals bonus stagger strike, and activates a 2.5s 1.35x flank damage window!
    */
   triggerSwitch() {
-    if (!this.started || this.paused || this.ridingCage) return;
+    if (!this.started || this.paused || this.ridingCage || this.burst.cutting) return;
     if (this.switchCd > 0) {
       this.cb.onToast?.(`⏱ Switch! 冷卻中（尚餘 ${this.switchCd.toFixed(1)} 秒）`, 'info');
       return;
@@ -3118,15 +3150,14 @@ export class Floor015WorldEngine {
     }
 
     const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
-    const bonusDmg = Math.round(wep.baseDmg * (perfectWindow ? 1.95 : 1.35));
+    const bonusDmg = Math.round(this._weaponDamage(wep) * (perfectWindow ? 1.95 : 1.35));
     target.hp -= bonusDmg;
     target.hitFlash = 0.30;
     target.isWindingUp = false;
     target.windupTimer = 0;
     this.attackTokenPool.releaseToken(target.idx);
 
-    this.hitstopTimer = Math.max(this.hitstopTimer, 0.055);
-    this._triggerCameraShake(0.24, target.pos.x - this.playerPos.x, target.pos.z - this.playerPos.z);
+    this._land({ heavy: true });
     this.vfxPool?.spawnSparks(target.pos.x, target.pos.y + 1.2, target.pos.z, 46, 0x38bdf8, 1.25);
     this.audio.playSwitchDash?.();
     this._spawnFloatingText(target.pos.x, target.pos.y + 2.5, target.pos.z, `SWITCH! ${bonusDmg}`, '#7deaff');
@@ -3141,6 +3172,12 @@ export class Floor015WorldEngine {
   }
 
   /** 擊破怪物與完成支線共用的經驗結算；一次拿很多經驗時可連升數級 */
+  /** Good news shows on the hero's face too. */
+  celebrate() {
+    this.audio.playQuestComplete();
+    this.playerAvatar?.smile?.(2.2);
+  }
+
   gainExp(n) {
     const s = this.state;
     s.exp += n;
@@ -3154,6 +3191,7 @@ export class Floor015WorldEngine {
     }
     if (!up) return;
     s.hp = s.hpMax;
+    this.playerAvatar?.smile?.();
     this.cb.onToast?.(`✨ LEVEL UP！達到 Lv.${s.lv}（HP 全滿）`, 'good');
   }
 
@@ -3373,6 +3411,40 @@ export class Floor015WorldEngine {
     return this.camMode === 'orbit' || this.camera.position.y > 160 || camX * camX + (camZ + 160) * (camZ + 160) <= 96 * 96;
   }
 
+  /** Pays out a finished gathering game (S17 node, S24 result). Leaving or failing costs nothing. */
+  _finishGather(key, amount) {
+    if (!amount || !this.lifeSkills.gather.complete()?.ok) { this.lifeSkills.gather.cancel(); return false; }
+    this.state.materials[key] = (this.state.materials[key] || 0) + amount;
+    this.state.lifeSkills = this.lifeSkills.toJSON();
+    this.playerAvatar?.smile?.();
+    persistState(this.state);
+    this._emitHud();
+    return true;
+  }
+
+  _finishOre(ore, result) {
+    const n = yieldOf(result);
+    if (!this._finishGather('weathered_steel_ore', n)) {
+      if (result) this.cb.onToast?.('礦塊崩裂，沒有取得可用的精鋼。礦脈還在，可以再試一次。', 'warn');
+      return;
+    }
+    ore.cooldown = 30;
+    this._syncOreVeinScale(ore.oreIdx, 0.45);
+    this.audio.playHit(true);
+    this.cb.onToast?.(`⛏️ 採得「風蝕精鋼碎塊 ×${n}」！採集熟練度 Lv.${this.lifeSkills.proficiency.level('gather')}`, 'good');
+  }
+
+  _finishFish(result) {
+    const n = yieldOf(result) && { common: 1, uncommon: 2, rare: 3, legendary: 5 }[result.rarity || 'common'];
+    if (!this._finishGather('fjord_fish', n)) return;
+    this.cb.onToast?.(`🎣 釣到${result.name || '一尾魚'}${result.size ? `（${Math.round(result.size)} cm）` : ''}，獲得「峽灣鮮魚 ×${n}」。`, 'good');
+  }
+
+  /** Damage of the weapon in hand with its enhancement (S20). */
+  _weaponDamage(wep, key = 'baseDmg') {
+    return wep[key] * enhanceMult(enhanceLevel(this.state.forge, wep.id));
+  }
+
   _executeInteractable(it) {
     if (!it || this.paused) return;
     this.audio.playUiPing(840);
@@ -3444,23 +3516,19 @@ export class Floor015WorldEngine {
         this.cb.onToast?.('這處風蝕精鋼礦脈剛採完，請稍候再來。', 'info');
         return;
       }
-      if (this._gatherActive?.id === it.id) {
-        this.cb.onToast?.('⛏️ 正在採集中，請保持站立原地完成讀條！', 'info');
-        return;
-      }
       const gStart = this.lifeSkills.gather.start(it.id);
       if (gStart?.ok) {
-        this._gatherActive = {
-          id: it.id,
-          ore: it,
-          startPos: this.playerPos.clone(),
-          startedAt: Date.now()
-        };
         this.playerAvatar?.playAction?.('KneelInspect', { fadeIn: 0.12, duration: 1.4, loop: false });
-        this.cb.onToast?.('⛏️ 開始採集「風蝕精鋼原礦」…請站穩 1.6 秒（移動超過 2.5m 將中斷）', 'info');
+        this.cb.onCraft?.('ore')?.then((r) => this._finishOre(it, r));
       } else {
         this.cb.onToast?.('這處風蝕精鋼礦脈目前無法採集。', 'info');
       }
+      return;
+    }
+    if (it.type === 'fishing') {
+      if (!this.lifeSkills.gather.start(it.id)?.ok) return;
+      const w = WEATHERS[this.weatherIdx];
+      this.cb.onCraft?.('fish', { hour: this.aincradClock.time.hours, weather: w.rain ? 'rain' : w.id === 'brine_valley_fog' ? 'fog' : 'clear' })?.then((r) => this._finishFish(r));
       return;
     }
     if (it.type === 'ladder_up') {
@@ -3562,7 +3630,7 @@ export class Floor015WorldEngine {
         q.choice = 'A';
         this.cb.onToast?.('📜 已拓印石碑上半部「鹽浴回火溫度配比」（分支 A）！請帶回鹽崖鍛造街交給克勞斯。', 'good');
       }
-      this.audio.playQuestComplete();
+      this.celebrate();
       persistState(this.state);
       this._emitHud();
       return;
@@ -3578,7 +3646,7 @@ export class Floor015WorldEngine {
       const count = mq.winches.filter(Boolean).length;
       if (count >= 3) {
         this.state.world_flags.flag_f015_sluice_gate_balanced = true;
-        this.audio.playQuestComplete();
+        this.celebrate();
         this.cb.onToast?.('⚙️ 三座青銅配重絞盤全數平衡！頂層「斷潮重螯・克萊斯」Boss 廳青銅巨門正式開啟！', 'good');
       } else {
         this.cb.onToast?.(`⚙️ 已鎖定青銅配重絞盤（${count}/3），配重水壓抬升中！`, 'good');
@@ -3650,7 +3718,7 @@ export class Floor015WorldEngine {
           this.state.tideEvents.lowGatherClaimed = true;
           this.state.col += 450;
           this.state.exp += 120;
-          this.audio.playQuestComplete();
+          this.celebrate();
           this.cb.onToast?.('🌊【退潮搶採事件達成！】趁低潮窗口連採 2 處資源，獎勵 +450 Col / +120 EXP！', 'skill');
         }
       }
@@ -3669,7 +3737,7 @@ export class Floor015WorldEngine {
       this.state.col += ch.col;
       if (ch.mat) this.state.materials[ch.mat] = (this.state.materials[ch.mat] || 0) + (ch.matQty || 1);
       if (ch.item) this.state.items[ch.item] = (this.state.items[ch.item] || 0) + (ch.itemQty || 1);
-      this.audio.playQuestComplete();
+      this.celebrate();
       this.cb.onToast?.(`🎁 開啟「${ch.name}」！獲得 ${ch.col} Col、${MATERIALS[ch.mat]?.name || '素材'} ×${ch.matQty || 1} 與補給品！`, 'good');
       persistState(this.state);
       this._emitHud();
@@ -3704,7 +3772,7 @@ export class Floor015WorldEngine {
         this.state.tideEvents.surgeRefugeClaimed = true;
         this.state.col += 600;
         this.state.exp += 180;
-        this.audio.playQuestComplete();
+        this.celebrate();
         this.cb.onToast?.(`⛩️【怒潮避險事件達成！】成功抵達「${it.shrineDef.label}」，獎勵 +600 Col / +180 EXP 並回復 150 HP！`, 'skill');
       } else {
         this.cb.onToast?.(`⛩️ 已於「${it.shrineDef.label}」整息片刻（HP +150，高於滿潮 +18m 安全圈）。`, 'good');
@@ -3807,7 +3875,7 @@ export class Floor015WorldEngine {
       this.state.title = '雙岬聽濤者';
       this.cb.onToast?.('🔔【雙岬潮鐘和聲共鳴！】獲得 +1,200 Col 並授予稱號「雙岬聽濤者」！', 'skill');
     }
-    this.audio.playQuestComplete();
+    this.celebrate();
     persistState(this.state);
     this._emitHud();
   }
@@ -4377,7 +4445,7 @@ export class Floor015WorldEngine {
       this.stepTimer -= dt * (horizSpd / 6.5);
       if (this.stepTimer <= 0) {
         this.stepTimer = 0.44;
-        this.audio.playFootstep(waterDepth > 0.25 ? 'water' : surf.surface);
+        this.audio.playFootstep(waterDepth > 0.25 ? 'water' : surf.surfaceZh?.includes('草') ? 'grass' : surf.surface);
       }
     }
     this.playerGroup.position.copy(this.playerPos);
@@ -4386,7 +4454,7 @@ export class Floor015WorldEngine {
     const normSpeed = Math.min(1.2, horizSpd / 10);
     const wadeAmt = Math.min(1, waterDepth / 1.2);
     if (this.playerAvatar?.update) {
-      this.playerAvatar.update(dt, {
+      this.playerAvatar.update(this._poseDt ?? dt, {
         speed: normSpeed,
         walkPhase: this.walkPhase,
         time: this.elapsed,
@@ -4408,29 +4476,6 @@ export class Floor015WorldEngine {
   }
 
   _updateMonstersAndWorld(dt) {
-    // S17 Timed Ore Gathering: cancel if player moves >2.5m away, complete when duration reached
-    if (this._gatherActive) {
-      const g = this._gatherActive;
-      if (this.playerPos.distanceTo(g.startPos) > 2.5) {
-        this.lifeSkills.gather.cancel();
-        this._gatherActive = null;
-        this.cb.onToast?.('⚠️ 移動離開礦脈，採集已中斷（不消耗冷卻、不獲經驗）。', 'warn');
-      } else if (Date.now() - g.startedAt >= 1600) {
-        const res = this.lifeSkills.gather.complete();
-        this._gatherActive = null;
-        if (res?.ok) {
-          g.ore.cooldown = 30;
-          this._syncOreVeinScale(g.ore.oreIdx, 0.45);
-          this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
-          this.state.lifeSkills = this.lifeSkills.toJSON();
-          this.audio.playHit(true);
-          this.cb.onToast?.(`⛏️ 採得「風蝕精鋼碎塊 ×1」！採集熟練度 Lv.${this.lifeSkills.proficiency.level('gather')}`, 'good');
-          persistState(this.state);
-          this._emitHud();
-        }
-      }
-    }
-
     // Update Ore & fill_node cooldowns
     for (const it of this.interactables) {
       if (it.type === 'ore' && it.cooldown > 0) {
@@ -4501,11 +4546,14 @@ export class Floor015WorldEngine {
       } else if (!this.currentSurface.safe && !this.onNiche && !this.ridingCage && distToP < m.def.aggroRange && yDiff < 5.0) {
         // Chase, Token-Gated Attack Telegraph & Flank Circling (v4.0 ZeroGcAttackTokenPool!)
         const dx = this.playerPos.x - m.pos.x, dz = this.playerPos.z - m.pos.z;
+        this.lastFoeAt = this.elapsed;
         m.mesh.rotation.y = Math.atan2(dx, dz);
         if (m.isWindingUp) {
           // 0.55s Crimson Telegraph Windup (dodge with Space for Just-Evade or strike to Clash Parry!)
           m.windupTimer -= dt;
+          this.warnings.progress(m, 1 - m.windupTimer / 0.55);
           if (m.windupTimer <= 0) {
+            this.warnings.land(m);
             m.isWindingUp = false;
             m.strikeAnimTimer = 0.62;
             m.atkTimer = 2.1;
@@ -4516,8 +4564,7 @@ export class Floor015WorldEngine {
                 this.burstEnergy = Math.min(100, this.burstEnergy + 30);
                 m.atkTimer = 3.2;
                 this.playerAvatar?.playAction?.('ParryDeflect', { fadeIn: 0.04, duration: 0.42, loop: false });
-                this.hitstopTimer = Math.max(this.hitstopTimer, 0.07);
-                this._triggerCameraShake(0.28, -dx, -dz);
+                this._land({ crit: true });
                 this._tmpGlyphPos.set(this.playerPos.x + Math.sin(this.playerYaw) * 0.8, this.playerPos.y + 1.2, this.playerPos.z + Math.cos(this.playerYaw) * 0.8);
                 this.combatFx?.spawnGlyph('hex', this._tmpGlyphPos, null, 0xfde047, 3.0, 0);
                 this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.2, this.playerPos.z, 40, 0xfde047, 1.3);
@@ -4531,7 +4578,8 @@ export class Floor015WorldEngine {
               const dmg = guarded ? Math.max(5, Math.round(rawDmg * 0.30)) : rawDmg;
               this.state.hp = Math.max(0, this.state.hp - dmg);
               this.audio.playHit(guarded);
-              this._triggerCameraShake(guarded ? 0.12 : 0.24, -dx, -dz);
+              this.feel.emit(guarded ? 'guard' : 'hurt');
+              if (!guarded) this.playerAvatar?.hurt?.();
               this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z, guarded ? 16 : 20, guarded ? 0xffd27a : 0xff4d6d, 0.9);
               this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.2, this.playerPos.z, guarded ? `GUARD -${dmg}` : `-${dmg}`, guarded ? '#ffd27a' : '#ff5268');
               if (m.def.waterJet && (!this._lastJetToast || this.elapsed - this._lastJetToast > 5.0)) {
@@ -4555,6 +4603,7 @@ export class Floor015WorldEngine {
           if (m.atkTimer <= 0 && this.attackTokenPool.requestToken(m.idx)) {
             m.isWindingUp = true;
             m.windupTimer = 0.55; // 0.55s readable telegraph window!
+            this.warnings.show(m, { x: m.pos.x, y: m.pos.y, z: m.pos.z, radius: m.def.attackRange + 1.4 });
           } else {
             // Waiting for Attack Token: strafe menacingly around player's flank!
             const strafeSpd = m.def.speed * 0.52 * m.flankSign;
@@ -4679,7 +4728,7 @@ export class Floor015WorldEngine {
         }
       }
       if (m.mesh.userData.hpWrap) {
-        const showHp = distSqToP <= 32 * 32 || m.hp < m.def.hpMax;
+        const showHp = !this.burst.cutting && (distSqToP <= 32 * 32 || m.hp < m.def.hpMax);
         m.mesh.userData.hpWrap.visible = showHp;
         if (showHp) {
           m.mesh.userData.hpWrap.lookAt(this.camera.position);
@@ -4898,20 +4947,14 @@ export class Floor015WorldEngine {
       return;
     }
     // S21 Shared Third-Person Follow Camera with Wall/Pillar/Boss Anti-Clipping
-    this.followCam.setOptions({ distance: this.camDist, height: 1.85 });
-    this.followCam.update(this.playerPos, this.camYaw, this.camPitch, dt);
+    // The burst cut-in looks the player in the face; both ways it is a cut, not a pan
+    const cut = this.burst.cutting;
+    if (cut !== this._cutView) { this._cutView = cut; this.followCam.reset?.(); }
+    this.followCam.setOptions({ distance: cut ? 3.1 : this.camDist, height: cut ? 1.45 : 1.85 });
+    this.followCam.update(this.playerPos, cut ? this.playerYaw + 0.5 : this.camYaw, cut ? 0.04 : this.camPitch, dt);
     this.followCam.apply(this.camera, this.camMode === 'third' ? this.playerGroup : null);
 
-    // Directional Damped Camera Shake on Heavy Hit / Parry / Switch! (Zero-GC)
-    if (this.shakeTimer > 0) {
-      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-      const decay = this.shakeTimer / 0.16;
-      const osc = Math.sin(this.elapsed * 68.0) * this.shakeMag * decay;
-      this.camera.position.x += this._shakeDir.x * osc;
-      this.camera.position.y += this._shakeDir.y * osc * 0.6;
-      this.camera.position.z += this._shakeDir.z * osc;
-      if (this.shakeTimer <= 0) this.shakeMag = 0;
-    }
+    this.feel.apply(this.camera, dt, this.burst.cutting);
   }
 
   _emitHud() {
@@ -5063,6 +5106,7 @@ export class Floor015WorldEngine {
       return;
     }
     const redrawOnly = this.paused && this.menuDirty;
+    if (!redrawOnly) this.fpsMeter?.tick(performance.now());
     if (this._wasPaused && !this.paused) this.clock.getDelta();
     this._wasPaused = this.paused;
     this.menuDirty = false;
@@ -5104,12 +5148,21 @@ export class Floor015WorldEngine {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
       simDt = dt * 0.08;
     }
+    const cast = redrawOnly ? null : this.burst.update(dt);
+    if (cast) this._releaseSkill(cast);
+    this._poseDt = simDt;
+    if (this.burst.cutting) { simDt = 0; this._poseDt = dt; } // the fight waits, the hero does not
+    if (!redrawOnly && this.started) this.travel.step(dt);
+    if (this.travel.moving) simDt = 0;
 
     this._updateTideAndWeather(simDt);
     this._updatePlayer(simDt);
     this._updateMonstersAndWorld(simDt);
     this.vfxPool?.update(dt, getFloor15Height);
     this.combatFx?.update(dt, this.camera);
+    if (this.started) (this.townCrowd ??= createBrineholdCrowd(this)).update(simDt);
+    this.warnings?.sweep((m) => m.alive && m.isWindingUp);
+    this.warnings?.update(simDt);
     this.trainingDummies?.update(dt);
     this._updateCamera(dt);
 
@@ -5731,6 +5784,11 @@ export class Floor015WorldEngine {
     if (this._rafId) cancelAnimationFrame(this._rafId);
     if (this._onContextLost) this.canvas?.removeEventListener?.('webglcontextlost', this._onContextLost);
     if (this._onContextRestored) this.canvas?.removeEventListener?.('webglcontextrestored', this._onContextRestored);
+    this.burst.dispose();
+    this.travel.dispose();
+    this.townCrowd?.dispose();
+    this.fpsMeter?.dispose();
+    this.warnings?.dispose();
     this.audio?.dispose?.();
     this.audio?.ctx?.close?.().catch?.(() => {});
     this.postPipeline?.dispose?.();

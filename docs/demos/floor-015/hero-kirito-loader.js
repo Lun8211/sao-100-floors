@@ -17,6 +17,7 @@ import {
   createClipCueClock
 } from '../../shared/avatar/acal-compat.js';
 import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
+import { createExpression, paintExpression } from '../../shared/avatar/expression.js';
 import { ensureAvatarSockets } from '../../shared/avatar/weapon-profiles.js';
 
 const HERO_KIRITO_URL = new URL('../../shared/models/players/hero_kirito.glb', import.meta.url).href;
@@ -319,8 +320,7 @@ export async function loadFloor15Kirito({
       turnBank: 0
     };
 
-    const blinkIdx = faceMesh?.morphTargetDictionary?.Blink ?? -1;
-    let nextBlinkAt = 2.4;
+    const face = createExpression(); // S30: blinks by itself, winces and smiles on request
 
     const coatBackBones = [];
     for (const n of ['Back1L', 'Back2L', 'Back3L', 'Back1R', 'Back2R', 'Back3R']) {
@@ -469,14 +469,7 @@ export async function loadFloor15Kirito({
         coatBackBones[i].rotation.x += windOsc * ((i % 3) * 0.25 + 0.35);
       }
 
-      // Natural blinking on hero_kirito morph target
-      if (faceMesh && blinkIdx >= 0 && faceMesh.morphTargetInfluences) {
-        if (state.time > nextBlinkAt + 0.16) {
-          nextBlinkAt = state.time + 2.4 + Math.random() * 2.8;
-        }
-        const bw = Math.sin(Math.PI * THREE.MathUtils.clamp((state.time - nextBlinkAt) / 0.16, 0, 1));
-        faceMesh.morphTargetInfluences[blinkIdx] = bw;
-      }
+      if (faceMesh) paintExpression(faceMesh, face.weights(state.time));
     }
 
     function dispose() {
@@ -514,6 +507,8 @@ export async function loadFloor15Kirito({
       getState: () => ({ ...state, coatRestCount: coatRestQuats.length }),
       playAction,
       setForm,
+      hurt: face.hurt,
+      smile: face.smile,
       update,
       dispose
     };

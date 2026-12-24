@@ -1571,3 +1571,30 @@ body:has(#link-start-overlay) .th-root:not(.th-editing) {
 body.has-touch:has(#hud-layer.visible) .th-root { display: block; }
 body.has-touch:has(#hud-layer.visible) .hotbar { display: none; }
 body.has-touch:has(#hud-layer.visible) #skill-cluster { display: none; }
+
+/* Life-skill games (#f15-craft-dialog) share the puzzle dialog's shell */
+#f15-craft-dialog {
+  position: fixed;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: min(760px, 96vw, calc((100dvh - 250px) * 16 / 9));
+  min-width: min(320px, 96vw);
+  max-width: none;
+  max-height: 98dvh;
+  overflow: auto;
+}
+#f15-craft-dialog::backdrop { background: rgba(6, 13, 22, 0.68); }
+.f15-craft-mount .mg-panel { padding: 0; background: transparent; --mg-accent: #d6a85a; --mg-fg: #f3efe6; }
+/* A phone held sideways: the picture on the left, the buttons beside it, nothing below the fold */
+@media (max-height: 520px) and (orientation: landscape) {
+  #f15-craft-dialog { width: min(780px, 96vw); }
+  #f15-craft-dialog .f15-puzzle-shell { padding: 10px 14px; }
+  #f15-craft-dialog .f15-puzzle-head { margin-bottom: 8px; padding-bottom: 6px; }
+  #f15-craft-dialog .f15-puzzle-head small, #f15-craft-dialog .f15-puzzle-tip { display: none; }
+  .f15-craft-mount .mg-panel { display: grid; grid-template-columns: minmax(0, calc((100dvh - 110px) * 16 / 9)) minmax(190px, 1fr); column-gap: 14px; align-content: start; }
+  .f15-craft-mount .mg-panel > canvas { grid-column: 1; grid-row: 1 / span 6; align-self: start; }
+  .f15-craft-mount .mg-panel > :not(canvas) { grid-column: 2; }
+  .f15-craft-mount .mg-panel .mg-row { flex-wrap: wrap; }
+}

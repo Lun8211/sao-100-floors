@@ -10,10 +10,12 @@
  */
 
 import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+import { connectSharedSfx } from './shared-sfx.js';
 
 export class Floor015AudioEngine {
   constructor() {
     this.ctx = null;
+    this.shared = connectSharedSfx(this); // S09 files first, the synthesised sounds below as fallback
     this.bgm = new BgmCrossfader({
       tracks: {
         phase1: '../floor-001/audio/floor-001-field-combat.ogg',
@@ -275,6 +277,7 @@ export class Floor015AudioEngine {
   playAnvilClang() {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('anvil', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     [980, 1540, 2320].forEach((hz, i) => {
       const osc = ctx.createOscillator();
@@ -293,6 +296,7 @@ export class Floor015AudioEngine {
   playSlash(isSkill = false) {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared(isSkill ? 'skill' : 'slash', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     this._noise(isSkill ? 0.34 : 0.17, {
       filterType: 'bandpass',
@@ -323,6 +327,7 @@ export class Floor015AudioEngine {
     }
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared(heavy ? 'blunt' : 'hit', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -341,6 +346,7 @@ export class Floor015AudioEngine {
   playParryClang() {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('parry', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     [1318, 1976, 2637, 3520].forEach((freq, i) => {
       const osc = ctx.createOscillator();
@@ -361,6 +367,7 @@ export class Floor015AudioEngine {
   playSwitchCall() {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('switch')) return;
     const now = ctx.currentTime;
     [523.25, 659.25, 987.77].forEach((f, idx) => {
       const osc = ctx.createOscillator();
@@ -380,6 +387,7 @@ export class Floor015AudioEngine {
   playCrystalHeal() {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('heal')) return;
     const now = ctx.currentTime;
     [587.33, 880, 1174.66, 1760].forEach((f, idx) => {
       const osc = ctx.createOscillator();
@@ -399,6 +407,7 @@ export class Floor015AudioEngine {
   playPolygonShatter() {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('shatter')) return;
     const now = ctx.currentTime;
     for (let i = 0; i < 16; i++) {
       const delay = i * 0.044 + Math.random() * 0.02;
