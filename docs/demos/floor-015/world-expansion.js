@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { ageForeign, weatherLandmark } from './world-ground.js';
+import { coreSwap } from './disc/core-swap.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   getFloor15Height,
@@ -466,6 +467,10 @@ export function buildExpandedWorldDistricts(scene, mats, {
     detailBakedParts.push(g);
   };
   const LOCAL_PROPS = './models/props/';
+  /** Registers the parts-library version of a repeated model that has just been placed. */
+  const swapGroup = (group, spots, part) => {
+    if (group) coreSwap({ items: spots.map((s, i) => ({ x: s.x, y: s.y ?? getFloor15WalkableHeight(s.x, s.z), z: s.z, ry: s.ry, rx: s.rx, rz: s.rz, ...part(s, i) })), old: [group] });
+  };
 
   const windmillRotors = [];
   const mooredBoats = [];
@@ -698,7 +703,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   extractExternalInstancedModel(`${LOCAL_PROPS}salt_handcart_cluster.glb`, {
     targetHeight: 2.4, sinkY: 0.06, envMapIntensity: 0.92, roughnessScale: 1.1, decorateMaterial: coastalTint
   }).then((asset) => {
-    makeInstancedGroup(asset, cartSpots, { castShadow: false, receiveShadow: true, parent: root });
+    swapGroup(makeInstancedGroup(asset, cartSpots, { castShadow: false, receiveShadow: true, parent: root }), cartSpots, () => ({ n: 'cargo_cart', s: 0.86 }));
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -718,6 +723,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     fGrp.add(basin, pool, spire);
     root.add(fGrp);
     registerDetail(fGrp, 216, 10, 95, true);
+    coreSwap({ items: [{ n: 'fountain', x: 216, y: fy, z: 10, s: 0.76 }], old: [fGrp] });
   }
 
   // 4) Blender salt_harbor_dock_crane.glb (6 gantry cranes on cliff quays & wharves!)
@@ -733,7 +739,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   extractExternalInstancedModel(`${LOCAL_MODELS}salt_harbor_dock_crane.glb`, {
     targetHeight: 7.4, sinkY: 0.10, envMapIntensity: 0.96, roughnessScale: 1.05
   }).then((asset) => {
-    makeInstancedGroup(asset, craneSpots, { castShadow: true, receiveShadow: true, parent: root, name: 'inst_dock_cranes' });
+    swapGroup(makeInstancedGroup(asset, craneSpots, { castShadow: true, receiveShadow: true, parent: root, name: 'inst_dock_cranes' }), craneSpots, (s, i) => ({ n: i % 2 ? 'crane_net' : 'crane', ry: s.ry - Math.PI / 2, s: 1.3 }));
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -756,7 +762,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     targetHeight: 1.85, sinkY: 0.18, envMapIntensity: 0.96, roughnessScale: 1.05
   }).then((asset) => {
     if (!asset) return;
-    makeInstancedGroup(asset, boatBeachedSpots, { castShadow: false, receiveShadow: true, parent: root });
+    swapGroup(makeInstancedGroup(asset, boatBeachedSpots, { castShadow: false, receiveShadow: true, parent: root }), boatBeachedSpots, (s, i) => ({ n: i % 2 ? 'boat_blue' : 'boat_row', ry: s.ry + Math.PI / 2, rx: s.rz, rz: s.rx }));
     mooredBoatsIm = new THREE.InstancedMesh(asset.geometry, asset.material, boatWaterSpots.length);
     mooredBoatsIm.receiveShadow = true;
     mooredBoatsIm.frustumCulled = false;
@@ -772,6 +778,13 @@ export function buildExpandedWorldDistricts(scene, mats, {
     });
     mooredBoatsIm.instanceMatrix.needsUpdate = true;
     root.add(mooredBoatsIm);
+    const turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+    mooredBoats.forEach((b) => { b.m = new THREE.Matrix4().makeTranslation(b.x, 0.25, b.z); });
+    coreSwap({
+      items: mooredBoats.map((b, i) => ({ n: ['boat_row', 'boat_mast', 'boat_blue'][i % 3], live: (out) => { out.multiplyMatrices(b.m, turn); return true; } })),
+      old: [mooredBoatsIm],
+      done: () => { mooredBoatsIm = null; }
+    });
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -909,7 +922,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     targetHeight: 4.0, sinkY: 0.06, envMapIntensity: 1.04, roughnessScale: 1.0
   }).then((a) => {
     if (a?.material && a.material.emissiveIntensity !== undefined) a.material.emissiveIntensity = 1.9;
-    makeInstancedGroup(a, lampRoadSpots, { castShadow: false, receiveShadow: true, parent: detailLayer });
+    swapGroup(makeInstancedGroup(a, lampRoadSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }), lampRoadSpots, () => ({ n: 'quay_lamp' }));
   }).catch(() => {});
 
   const signpostSpots = [
@@ -944,6 +957,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     detailStaticMesh.receiveShadow = true;
     detailStaticMesh.castShadow = false;
     detailLayer.add(detailStaticMesh);
+    coreSwap({ items: signpostSpots.map((s) => ({ n: 'signpost', x: s.x, y: getFloor15WalkableHeight(s.x, s.z), z: s.z, ry: s.ry })), old: [detailStaticMesh] });
   }
 
   const clutterSpots = [
@@ -954,7 +968,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   clutterSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.85, -2, 60));
   extractExternalInstancedModel(`${LOCAL_MODELS}harbor_salt_crates.glb`, {
     targetHeight: 1.05, sinkY: 0.03, envMapIntensity: 0.94, roughnessScale: 1.05
-  }).then((a) => { makeInstancedGroup(a, clutterSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }); }).catch(() => {});
+  }).then((a) => { swapGroup(makeInstancedGroup(a, clutterSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }), clutterSpots, (s, i) => ({ n: ['cargo_c', 'cargo_a', 'cargo_b'][i % 3], s: 0.92 })); }).catch(() => {});
 
   // Brand-new Blender snow-free oak barrel herb planters (replaced snowy Christmas holly barrels!)
   const planterSpots = [
@@ -966,7 +980,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   extractExternalInstancedModel(`${LOCAL_MODELS}coastal_herb_planter.glb`, {
     targetHeight: 1.28, sinkY: 0.04, envMapIntensity: 0.95, roughnessScale: 1.0
   }).then((a) => {
-    makeInstancedGroup(a, planterSpots, { castShadow: false, receiveShadow: true, parent: detailLayer });
+    swapGroup(makeInstancedGroup(a, planterSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }), planterSpots, () => ({ n: 'planter', s: 1.1 }));
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -1064,6 +1078,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
       name: 'inst_salt_evaporation_pans'
     });
     registerDetail(im, 212, 6, 195, false);
+    swapGroup(im, panItems, (s) => ({ n: 'pan_low', y: s.y + 0.12, s: [1.19, 1.1, 1.23] }));
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -1116,16 +1131,17 @@ export function buildExpandedWorldDistricts(scene, mats, {
         w.part.setMatrix(_animDummy.matrix);
       }
       // Gently bob moored fjord boats on active tide level (1 InstancedMesh DC!)
-      if (mooredBoatsIm && mooredBoats.length) {
+      if (mooredBoats.length) {
         for (let i = 0; i < mooredBoats.length; i++) {
           const b = mooredBoats[i];
           _animDummy.position.set(b.x, waterY - 0.14 + Math.sin(elapsed * 1.45 + b.phase) * 0.10, b.z);
           _animDummy.rotation.set(Math.cos(elapsed * 0.85 + b.phase) * 0.025, b.baseRy, Math.sin(elapsed * 1.1 + b.phase) * 0.04);
           _animDummy.scale.set(1, 1, 1);
           _animDummy.updateMatrix();
-          mooredBoatsIm.setMatrixAt(i, _animDummy.matrix);
+          b.m?.copy(_animDummy.matrix);
+          mooredBoatsIm?.setMatrixAt(i, _animDummy.matrix);
         }
-        mooredBoatsIm.instanceMatrix.needsUpdate = true;
+        if (mooredBoatsIm) mooredBoatsIm.instanceMatrix.needsUpdate = true;
       }
       // Gently float & spin faceted crystals (1 InstancedMesh DC!)
       if (crystalIm && floatingCrystals.length) {

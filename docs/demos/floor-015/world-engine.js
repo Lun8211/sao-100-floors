@@ -1093,12 +1093,12 @@ export class Floor015WorldEngine {
           vec2 bedUv = (a * 0.012 + q * 0.014 - V.xz * 0.015);
           vec3 bed = texture2D(uShelf, bedUv).rgb;
           float depthExt = smoothstep(0.10, 3.4, waterDepth + q.y * 0.55 + bed.g * 0.30);
-          // Cold turquoise shallows over a teal channel
-          vec3 ocean = mix(vec3(0.155, 0.455, 0.435), vec3(0.040, 0.225, 0.245), depthExt);
-          ocean += vec3(0.055, 0.125, 0.125) * (q.x + q.y) + vec3(0.022, 0.042, 0.046) * ripple * 0.35 * (0.35 + 0.65 * distFade);
+          // Slate-green shallows over a dark channel
+          vec3 ocean = mix(vec3(0.175, 0.300, 0.290), vec3(0.055, 0.135, 0.158), depthExt);
+          ocean += vec3(0.045, 0.072, 0.074) * (q.x + q.y) + vec3(0.018, 0.027, 0.029) * ripple * 0.35 * (0.35 + 0.65 * distFade);
 
           float clear = (1.0 - smoothstep(0.25, 2.6, waterDepth)) * min(1.0, abs(V.y) * 1.45 + 0.22);
-          ocean = mix(ocean, vec3(0.05, 0.22, 0.21) + sqrt(max(bed, vec3(0.0))) * vec3(0.34, 0.44, 0.36), clear * 0.68);
+          ocean = mix(ocean, vec3(0.07, 0.15, 0.14) + sqrt(max(bed, vec3(0.0))) * vec3(0.38, 0.40, 0.33), clear * 0.68);
 
           // 3. 3x3 Matrix 3-Iteration 3D Dynamic Caustics across shallow tidal flats!
           vec2 refr = a * 0.48 + q * 0.36;
@@ -1109,7 +1109,7 @@ export class Floor015WorldEngine {
             w = roll * w * (k == 0 ? 0.71 : 1.13);
             caustic = min(caustic, length(0.5 - fract(w)));
           }
-          ocean += vec3(0.36, 0.52, 0.45) * pow(max(0.0, 1.0 - caustic), 4.6) * clear * (0.25 + 0.75 * distFade) * (1.0 - 0.55 * uDusk);
+          ocean += vec3(0.20, 0.25, 0.21) * pow(max(0.0, 1.0 - caustic), 4.6) * clear * (0.25 + 0.75 * distFade) * (1.0 - 0.55 * uDusk);
 
           // 4. Real-Time Planar Reflection (mirrorRT) + Fine Capillary Breakup + Fresnel Blend
           vec3 mir;
@@ -1140,15 +1140,15 @@ export class Floor015WorldEngine {
           float surf = fjord.g * (0.80 + 0.20 * sin(t * 1.1 + a.x * 0.31 + a.y * 0.23));
           float wash = smoothstep(0.98 - surf * 0.62, 1.22 - surf * 0.44, foamN + lace * 0.62) * smoothstep(0.02, 0.35, surf) * openSea;
           float lane = texture2D(uNoise, a * vec2(0.041, 0.013) + vec2(q.x * 0.05, t * 0.006)).b;
-          float streaks = smoothstep(0.60, 0.72, lane) * smoothstep(0.52, 0.70, lace) * smoothstep(0.35, 1.1, waterDepth) * 0.42;
+          float streaks = smoothstep(0.60, 0.72, lane) * smoothstep(0.52, 0.70, lace) * smoothstep(0.35, 1.1, waterDepth) * 0.20;
           foam = clamp(max(foam, max(wash * 0.92, streaks)), 0.0, 0.94);
           col = mix(col, uFoamCol, foam);
 
           // Sun Star Glitter & Capillary Sparkle
           float star = smoothstep(1.52, 1.96, ripple + q.y * 1.2) * smoothstep(0.02, 0.24, q.x + 0.16);
           float glitter = smoothstep(0.15, 0.28, detailWave.g + detailWave.b * 0.48 + 0.026 * ripple);
-          col += star * vec3(1.0, 0.97, 0.86) * exp(-d * 0.024) * 0.72 * (1.0 - 0.45 * uDusk);
-          col += vec3(0.86, 0.95, 0.96) * glitter * (0.045 + 0.30 * distFade) * (1.0 - 0.50 * uDusk);
+          col += star * vec3(1.0, 0.97, 0.86) * exp(-d * 0.024) * 0.16 * (1.0 - 0.45 * uDusk);
+          col += vec3(0.86, 0.95, 0.96) * glitter * (0.040 + 0.10 * distFade) * (1.0 - 0.50 * uDusk);
 
           // Rich twilight indigo-sapphire water + distance-attenuated golden sunset reflection path
           float sunTrack = pow(max(dot(normalize(-V.xz + vec2(1e-4)), normalize(uSunDir.xz + vec2(1e-4))), 0.0), 5.0);
@@ -2199,9 +2199,9 @@ export class Floor015WorldEngine {
     updateGrade(this.aincradSky.lighting.keyDir, this.waterY);
     if (this.lightingMood !== 'afternoon') return;
     // The preset's heavy cloud deck dims the key light; the floor plays in a break of that deck.
-    this.sun.intensity = 4.1;
+    this.sun.intensity = 4.7;
     this.sun.color.lerp(this._breakSun, 0.62);
-    this.hemi.intensity *= 0.66;
+    this.hemi.intensity *= 0.58;
     this.hemi.color.lerp(this._overcastFill, 0.6);
   }
 

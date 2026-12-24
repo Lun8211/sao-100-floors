@@ -18,9 +18,10 @@ import { loadEnvGlb } from '../floor-001/env-model-loader.js?v=2';
 import { getSharedGltfLoader } from './shared-rig-loader.js';
 import {
   gorgeProfile, deckHeightAt, noise2, gorgeWestX, gorgeEastX, causewayDistance, whiteWaterAt, openWaterAt,
-  measuredHeight, maskedSolid, CART_TRACKS, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS
+  measuredHeight, maskedSolid, CLIFF_STAIRS, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
 } from './world-gorge.js';
 import { getLayoutPlacements } from './world-scene.js';
+import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
 import { outside, fieldHeight, walkHeight, deckAt } from './disc/field.js';
 
 export const BLOOM_LAYER = 1;
@@ -1140,10 +1141,7 @@ function segDist(x, z, ax, az, bx, bz) {
 }
 
 /** Canonical walkable cliff stairways (shared by terrain, rock clearance, stair geometry & cliff guard) */
-export const WALKABLE_RAMPS = [
-  { id: 'ramp_west',  ax: -66, az: -34, bx: -32, bz: -24, startY: 32.0, endY: 0.35, halfW: 3.8 },
-  { id: 'ramp_east',  ax: 58,  az: 32,  bx: 32,  bz: 42,  startY: 28.0, endY: 0.35, halfW: 3.8 }
-];
+export const WALKABLE_RAMPS = CLIFF_STAIRS;
 
 /** Outer district connecting walkable ramps & highland roads (shared by terrain & cliff guard) */
 export const OUTER_WALKABLE_RAMPS = [
@@ -1157,6 +1155,26 @@ export const OUTER_WALKABLE_RAMPS = [
   [206, -15, 166, -144, 29.5, 25.0, 8.0],     // East Windmill Town -> NE Vanguard Camp
   [0, 128, 0, 200, 0.35, 5.2, 6.2]            // Crustflat -> South Bell-Buoy Atoll causeway
 ];
+
+const CARGO = ['cargo_a', 'cargo_b', 'cargo_c'];
+
+/** A sagging rope between two posts, as a placement of the parts library. */
+function ropeBetween(ax, ay, az, bx, by, bz) {
+  const run = Math.hypot(bx - ax, bz - az);
+  return { n: 'rope_span', x: ax, y: ay, z: az, ry: Math.atan2(bx - ax, bz - az), rx: -Math.atan2(by - ay, run), s: [1, 1, Math.hypot(run, by - ay)] };
+}
+
+/** Distance from the edge of the nearest low deck (jetties and landing ramps on the flats). */
+function deckDistance(x, z) {
+  let best = Infinity;
+  for (const d of DECKS) for (let i = 0; i < d.pts.length - 1; i++) {
+    const [ax, ay, az] = d.pts[i], [bx, by, bz] = d.pts[i + 1];
+    if (Math.min(ay, by) > 6) continue;
+    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t) - d.half);
+  }
+  return best;
+}
 
 export function isOnWalkableRamp(x, z, extraMargin = 0) {
   for (let i = 0; i < WALKABLE_RAMPS.length; i++) {
@@ -1175,10 +1193,20 @@ let discSurface = null;
 /** The outer disc registers its own zones, surfaces and friction once it has loaded. */
 export function setOuterSurface(fn) { discSurface = fn; }
 
+function trackMapTexture() {
+  const m = trackDistanceMap(), t = new THREE.DataTexture(m.data, m.size, m.size, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 /** Ground everybody stands on: the drawn cliff and shore meshes where they exist, the terrain formula elsewhere. */
 export function getFloor15Height(x, z) {
   if (outside(x, z)) return fieldHeight(x, z);
+  const step = cliffStairHeight(x, z); // the treads, not the rock below them
+  if (step > 3) return step;
   const m = measuredHeight(x, z);
+  if (step === step) return m > step ? m : step; // the lowest treads run out under the shore
   return m === m ? m : analyticFloor15Height(x, z);
 }
 
@@ -1313,17 +1341,11 @@ export function analyticFloor15Height(x, z) {
 
   // 5. WALKABLE SWITCHBACK RAMPS (Override cliff walls cleanly so player can walk EVERYWHERE!)
   // Inner canonical Ramps A–D:
-  const rWest = segDist(x, z, -66, -34, -32, -24);
-  if (rWest.dist < 7.8) {
-    const blend = 1 - ss(3.8, 7.8, rWest.dist);
-    const rampY = 32.0 * (1 - rWest.t) + 0.35 * rWest.t;
-    h = h * (1 - blend) + rampY * blend;
-  }
-  const rEast = segDist(x, z, 58, 32, 32, 42);
-  if (rEast.dist < 7.8) {
-    const blend = 1 - ss(3.8, 7.8, rEast.dist);
-    const rampY = 28.0 * (1 - rEast.t) + 0.35 * rEast.t;
-    h = h * (1 - blend) + rampY * blend;
+  for (const r of CLIFF_STAIRS) {
+    const d = segDist(x, z, r.ax, r.az, r.bx, r.bz);
+    if (d.dist >= 7.8) continue;
+    const blend = 1 - ss(3.8, 7.8, d.dist);
+    h = h * (1 - blend) + stairY(r, d.t) * blend;
   }
   const rVault = segDist(x, z, -34, 56, -54, 56);
   if (rVault.dist < 9.5) {
@@ -1613,6 +1635,7 @@ export function buildFloor15Terrain(mats) {
     uCapillaryHeight: { value: 0.8 },
     uWetnessRoughMult: { value: 0.42 },
     uRainWet: { value: 0.0 },
+    uTrackMap: { value: trackMapTexture() },
     uTime: { value: 0.0 },
     uBasaltCol: { value: new THREE.Color('#262B33') },
     uSaltCol: { value: new THREE.Color('#DDD8CE') },
@@ -1672,17 +1695,8 @@ export function buildFloor15Terrain(mats) {
         uniform float uTime;
         uniform vec3 uBasaltCol;
         uniform vec3 uSaltCol;
-        const vec4 F15_TRACKS[${CART_TRACKS.length}] = vec4[${CART_TRACKS.length}](
-          ${CART_TRACKS.map((t) => `vec4(${t.map((v) => v.toFixed(1)).join(', ')})`).join(',\n          ')}
-        );
-        float f15TrackDist( vec2 p ) {
-          float d = 1e4;
-          for ( int i = 0; i < ${CART_TRACKS.length}; i++ ) {
-            vec2 a = F15_TRACKS[i].xy, ab = F15_TRACKS[i].zw - a, ap = p - a;
-            d = min( d, length( ap - ab * clamp( dot( ap, ab ) / dot( ab, ab ), 0.0, 1.0 ) ) );
-          }
-          return d;
-        }
+        uniform sampler2D uTrackMap;
+        float f15TrackDist( vec2 p ) { return texture2D( uTrackMap, p / ${(trackDistanceMap().half * 2).toFixed(1)} + 0.5 ).r * ${trackDistanceMap().reach.toFixed(1)}; }
         uniform vec3 uGrassCol;
         uniform vec3 uGrassDryCol;
         uniform vec3 uMudCol;
@@ -1868,7 +1882,10 @@ export function buildFloor15Terrain(mats) {
           g = mix( g, tD * vec4( vec3( 0.74, 0.66, 0.56 ) * ( 1.0 + track * 0.16 - rut * 0.42 ), 1.0 ), bare );
           f15Gn = mix( f15Gn, nD, bare );
           f15Grass = g.rgb * mix( 0.64, 1.02, f15Med * 0.6 + f15Fine * 0.4 );
-          f15Grass *= 0.62 + 0.76 * smoothstep( 0.25, 0.75, f15Noise( f15Wp.xz * 1.9 ) * 0.55 + f15Noise( f15Wp.xz * 5.3 ) * 0.45 );
+          // Mottling and the shade between the blades fade with distance, as they do on the outer disc
+          float eye = distance( cameraPosition, f15Wp ), mot = smoothstep( 0.25, 0.75, f15Noise( f15Wp.xz * 1.9 ) * 0.55 + f15Noise( f15Wp.xz * 5.3 ) * 0.45 );
+          f15Grass *= 0.62 + 0.76 * mix( 0.5, mot, 1.0 - smoothstep( 30.0, 150.0, eye ) );
+          f15Grass *= mix( vec3( 1.0 ), vec3( 1.02, 1.10, 1.34 ) * mix( 0.86, 1.14, f15Broad ), max( smoothstep( 50.0, 190.0, eye ), 0.7 * smoothstep( 270.0, 330.0, length( f15Wp.xz ) ) ) * ( 1.0 - track ) );
           f15GrassRough = mix( 0.99, 0.90, g.a );
         }
 
@@ -2539,16 +2556,19 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
   scene.add(sealMesh);
   anim.sealMesh = sealMesh;
   // Wind-shielding basalt colonnade behind teleport gate (individual column colliders so Training Grounds is walkable!)
+  const windScreen = new THREE.Group();
+  scene.add(windScreen);
   for (let i = -2; i <= 2; i++) {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.72, 6.2, 10), mats.basalt);
     col.position.set(-120, 35.1, i * 4.5);
     col.castShadow = true;
-    staticArchRoot.add(col);
+    windScreen.add(col);
     addCircleCollider(-120, i * 4.5, 0.82, 31, 41);
   }
   const archBeam = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.1, 20.5), mats.basalt);
   archBeam.position.set(-120, 38.4, 0);
-  staticArchRoot.add(archBeam);
+  windScreen.add(archBeam);
+  coreSwap({ items: [{ n: 's_gatescreen', x: -120, y: 32, z: 0 }], old: [windScreen] });
 
   // +32m BRINEHOLD PERIMETER SAFE-ZONE BOUNDARY MARKERS (clean perimeter corners only — never overlapping East Quay iron railing!)
   const safeMarkerCoords = [
@@ -2562,7 +2582,10 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     safeCrystals.push({ x: sx, y: 33.65, z: sz });
     addCircleCollider(sx, sz, 0.46, 31, 35);
   });
-  addStaticBatch(new THREE.CylinderGeometry(0.28, 0.36, 1.4, 6), mats.basalt, safePosts, false, true);
+  coreSwap({
+    items: safePosts.map((p, i) => ({ n: 'ward_post', x: p.x, y: 32.0, z: p.z, ry: i * 0.8 })),
+    old: [addInstanced(new THREE.CylinderGeometry(0.28, 0.36, 1.4, 6), mats.basalt, safePosts, false, true)]
+  });
   const safeCrystalIm = addInstanced(new THREE.OctahedronGeometry(0.24, 0), mats.safeZoneGlow, safeCrystals, false, false);
   if (safeCrystalIm) safeCrystalIm.layers.enable(BLOOM_LAYER);
 
@@ -2682,8 +2705,11 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
   saltFill.layers.enable(BLOOM_LAYER);
   const forgeLight = new THREE.PointLight(0xff7b33, 24, 18, 1.6);
   forgeLight.position.set(2.0, 2.2, -0.6);
-  forgeGroup.add(anvil, waterTank, waterFill, saltTank, saltFill, forgeLight);
-  staticArchRoot.add(forgeGroup);
+  forgeGroup.add(anvil, waterTank, waterFill, saltTank, saltFill);
+  forgeLight.position.add(forgeGroup.position);
+  staticArchRoot.add(forgeLight);
+  scene.add(forgeGroup);
+  coreSwap({ items: [{ n: 's_brineforge', x: -91.5, y: 32.1, z: -21 }], old: [forgeGroup] });
   addBoxCollider(-91.5, -21.3, 3.1, 1.0, 0, 31, 36);
 
   // LOTTI'S CLIFFSIDE NICHE-KEEPER HUT (-72, 32.1, 41) (@bruceko PR #46)
@@ -2698,13 +2724,16 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
   const tagRack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 0.18), mats.wood);
   tagRack.position.set(-75.2, 33.1, 37.2);
   tagRack.rotation.y = -0.35;
-  staticArchRoot.add(tagRack);
+  const tagGroup = new THREE.Group();
+  tagGroup.add(tagRack);
+  scene.add(tagGroup);
+  coreSwap({ items: [{ n: 'tag_rack', x: -75.2, y: 32.1, z: 37.2, ry: -0.35 }], old: [tagGroup] });
   addBoxCollider(-75.2, 37.2, 1.4, 0.35, -0.35, 31, 35);
   for (let i = 0; i < 3; i++) {
     const tag = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 12), mats.bronze);
     tag.rotation.x = Math.PI / 2;
     tag.position.set(-75.8 + i * 0.65, 33.3, 37.35);
-    staticArchRoot.add(tag);
+    tagGroup.add(tag);
   }
 
   // Supporting Brinehold Town Houses framing the harbor cliff street
@@ -2788,7 +2817,10 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     im.castShadow = false;
     im.receiveShadow = true;
     scene.add(im);
-    anim.saltledgePanIm = im;
+    coreSwap({
+      items: [0, 1, 2].map((i) => ({ n: 'pan_low', x: 86, y: getFloor15WalkableHeight(86, -10 + i * 7.4) + 0.08, z: -10 + i * 7.4, ry: i % 2 ? Math.PI : 0, s: [0.76, 1, 0.80] })),
+      old: [im]
+    });
     saltledgePanFallback.visible = false;
     onAsyncUpdate?.();
   }).catch(() => {});
@@ -2802,7 +2834,12 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
       const y = getFloor15Height(x, z);
       if (y > 25 && !isOnWalkableRamp(x, z, 2.0)) rimPosts.push({ x, y: y + 0.52, z });
     }
-    addStaticBatch(new THREE.CylinderGeometry(0.10, 0.13, 1.25, 6), mats.wood, rimPosts, false, true);
+    const items = rimPosts.map((p) => ({ n: 'rope_post', x: p.x, y: p.y - 0.52, z: p.z }));
+    rimPosts.forEach((a, i) => {
+      const b = rimPosts[i + 1];
+      if (b && b.z - a.z < 4 && Math.abs(b.y - a.y) < 0.9) items.push(ropeBetween(a.x, a.y - 0.52, a.z, b.x, b.y - 0.52, b.z));
+    });
+    coreSwap({ items, old: [addInstanced(new THREE.CylinderGeometry(0.10, 0.13, 1.25, 6), mats.wood, rimPosts, false, true)] });
   }
 
   // --- F. RIVET-PILLAR HOLLOW (6 Colossal 8m-Scale Acoustic Steel Pillars — Batched InstancedMesh!) ---
@@ -2879,6 +2916,10 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     pillarIm.receiveShadow = true;
     scene.add(pillarIm);
     proceduralPillarMeshes.forEach((pm) => { pm.visible = false; });
+    coreSwap({
+      items: pillarCoords.map(([px, pz], i) => ({ n: 's_rivetpillar', x: px, y: 0, z: pz, ry: i * 1.9 })),
+      old: [pillarIm, ...proceduralPillarMeshes]
+    });
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -2915,8 +2956,12 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
   stele.position.set(-5.2, 1.6, 0);
   const vLight = new THREE.PointLight(0xff7a29, 26, 18, 1.5);
   vLight.position.set(-2, 3.2, 0);
-  vaultGroup.add(oldForge, oldSalt, stele, vLight);
-  staticArchRoot.add(vaultGroup);
+  vaultGroup.add(oldForge, oldSalt, stele);
+  vLight.position.add(vaultGroup.position);
+  staticArchRoot.add(vLight);
+  scene.add(vaultGroup);
+  coreSwap({ items: [{ n: 's_quenchvault', x: -46, y: 0.2, z: 56 }], old: [vaultGroup] });
+  for (const s of [-1, 1]) addBoxCollider(-41, 56 + s * 5.2, 0.9, 2.0, 0, -3, 9);
   addCircleCollider(-48, 56, 1.45, -1, 4);
   addBoxCollider(-51.2, 56, 0.48, 1.25, 0, -1, 5);
 
@@ -2950,15 +2995,25 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
       const crate = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 1.1), mats.wood);
       crate.position.set(n.x - 0.5, 21.1, n.z + 1.5);
       scene.add(crate);
+      coreSwap({ items: [{ n: 'crate_big', x: n.x - 0.5, y: NICHE_FLOOR_Y, z: n.z + 1.5, ry: 0.2 }], old: [crate] });
     }
   });
-  addStaticBatch(new THREE.BoxGeometry(7.2, 1.2, 8.6), mats.basalt, nicheLedges, false, true);
-  addStaticBatch(new THREE.BoxGeometry(7.6, 22.0, 9.0), mats.basalt, nichePiers, false, true);
-  addStaticBatch(new THREE.BoxGeometry(0.85, 4.4, 8.2), mats.basalt, nicheBackWalls, false, true);
+  const nicheOld = [
+    addInstanced(new THREE.BoxGeometry(7.2, 1.2, 8.6), mats.basalt, nicheLedges, false, true),
+    addInstanced(new THREE.BoxGeometry(7.6, 22.0, 9.0), mats.basalt, nichePiers, false, true),
+    addInstanced(new THREE.BoxGeometry(0.85, 4.4, 8.2), mats.basalt, nicheBackWalls, false, true)
+  ];
   const nicheLampIm = addInstanced(new THREE.SphereGeometry(0.15, 8, 8), mats.lanternGlow, nicheLamps, false, false);
   if (nicheLampIm) nicheLampIm.layers.enable(BLOOM_LAYER);
-  addStaticBatch(new THREE.CylinderGeometry(0.08, 0.08, 20.4, 6), mats.steel, ladderRails, false, false);
-  addStaticBatch(new THREE.CylinderGeometry(0.05, 0.05, 1.15, 6), mats.bronze, ladderRungs, false, false);
+  nicheOld.push(
+    nicheLampIm,
+    addInstanced(new THREE.CylinderGeometry(0.08, 0.08, 20.4, 6), mats.steel, ladderRails, false, false),
+    addInstanced(new THREE.CylinderGeometry(0.05, 0.05, 1.15, 6), mats.bronze, ladderRungs, false, false)
+  );
+  coreSwap({
+    items: niches.map((n) => ({ n: n.pier ? 's_refuge_pier' : 's_refuge_cliff', x: n.x, y: NICHE_FLOOR_Y, z: n.z, ry: n.dir * Math.PI / 2 })),
+    old: nicheOld.filter(Boolean)
+  });
 
   // --- I. NORTH ANCHORPOST VANGUARD BASE (+48.5, 22, -121 — cleanly clear of Ramp C stairway!) ---
   const ap = new THREE.Group();
@@ -3041,6 +3096,8 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
   lintelGlow.layers.enable(BLOOM_LAYER);
   labFallbackWalls.add(lintel, lintelTrim, lintelGlow);
 
+  const gateFoot = new THREE.Group();
+  scene.add(gateFoot);
   // Stream Floor 015 Monumental Sunken Sluice Gate (./models/sluice_gate.glb + graceful procedural fallback)
   loadFloor15Model('sluice_gate.glb', {
     targetHeight: 23.5,
@@ -3069,18 +3126,32 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     anim.qaAuditRoots = anim.qaAuditRoots || [];
     anim.qaAuditRoots.push(res.group);
     labFallbackWalls.visible = false;
+    coreSwap({
+      items: [{ n: 's_tidegate', x: 0, y: 0, z: sgZ }],
+      old: [res.group, gateFoot],
+      done: () => { anim.sluiceGate = null; anim.qaAuditRoots = anim.qaAuditRoots.filter((o) => o !== res.group); }
+    });
     onAsyncUpdate?.();
   }).catch(() => {});
   // 3 Interactive Bronze Counterweight Winches in mid-courtyard
   [-8.5, 0, 8.5].forEach((wx, idx) => {
     const wg = new THREE.Group();
-    wg.position.set(wx, 4.1, 2.0);
+    wg.position.set(wx, getFloor15Height(wx, -162), 2.0);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 1.4, 10), mats.basalt);
     ped.position.y = 0.7;
     const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.14, 8, 12), mats.bronze);
     wheel.position.y = 1.65;
+    wheel.rotation.x = Math.PI / 2;
     wg.add(ped, wheel);
     lab.add(wg);
+    coreSwap({
+      items: [
+        { n: 'winch_stand', x: wx, y: wg.position.y, z: -162 },
+        { n: 'winch_wheel', live: (out) => { out.makeRotationY(-wheel.rotation.z).setPosition(wx, wg.position.y + 1.66, -162); return true; } }
+      ],
+      old: [ped],
+      done: () => { wheel.visible = false; }
+    });
     anim.winchHandles.push(wheel);
     addCircleCollider(wx, -162, 1.1, 2.5, 8);
   });
@@ -3125,8 +3196,10 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
   scene.add(lab);
 
   // Foundations under the streamed sluice gate: its piers end 1.3 m up, above the scoured channel bed
-  addStaticBatch(new THREE.BoxGeometry(6.6, 3.2, 13.6), mats.basalt, [-9.5, 9.5].map((x) => ({ x, y: 0.0, z: -154 })), false, true);
-  addStaticBatch(new THREE.BoxGeometry(7.2, 2.6, 14.2), mats.basalt, [-9.5, 9.5].map((x) => ({ x, y: -1.1, z: -154 })), false, true);
+  gateFoot.add(
+    addInstanced(new THREE.BoxGeometry(6.6, 3.2, 13.6), mats.basalt, [-9.5, 9.5].map((x) => ({ x, y: 0.0, z: -154 })), false, true),
+    addInstanced(new THREE.BoxGeometry(7.2, 2.6, 14.2), mats.basalt, [-9.5, 9.5].map((x) => ({ x, y: -1.1, z: -154 })), false, true)
+  );
   // Harbour benches (town kit)
   town.place('bench', { x: -101, y: 32.1, z: -9.2, ry: 0, s: 1.25 });
   town.place('bench', { x: -101, y: 32.1, z: 9.2, ry: Math.PI, s: 1.25 });
@@ -3198,6 +3271,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     crateIm.castShadow = false; // lets the instance culler skip crates outside the view
     crateIm.receiveShadow = true;
     scene.add(crateIm);
+    coreSwapInstances(crateIm, (i, sc) => ({ n: CARGO[i % 3], s: Math.min(1.25, sc * 0.94) }));
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -3261,6 +3335,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     lampIm.castShadow = false;
     lampIm.receiveShadow = true;
     scene.add(lampIm);
+    coreSwapInstances(lampIm, () => ({ n: 'quay_lamp' }));
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -3361,6 +3436,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     const timber = 0x4f4032;
 
     // 1. Brinehold Cliffside Quay Promenade (x = -55.4, z = -26..-6.5 & 6.5..42; leaves ramp & cableway clear!)
+    const sweptItems = [];
     const quaySegments = [[-26, -6.8], [6.8, 41.5]];
     for (const [z0, z1] of quaySegments) {
       const len = z1 - z0;
@@ -3372,8 +3448,10 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
         block(-55.45, 32.68, z, 0.2, 1.36, 0.2, timber);
         block(-55.45, 33.40, z, 0.26, 0.10, 0.26, brass);
       }
+      for (const z of posts) sweptItems.push({ n: 'rope_post', x: -55.45, y: 32.0, z });
       for (let i = 0; i < posts.length - 1; i++) {
         const za = posts[i], zb = posts[i + 1];
+        sweptItems.push(ropeBetween(-55.45, 32.0, za, -55.45, 32.0, zb));
         strip(
           (t) => new V(-55.45, 33.20 - Math.sin(t * Math.PI) * 0.26, za + (zb - za) * t),
           0.05, 0.05, 0x8a7758, 6, new V(1, 0, 0)
@@ -3394,6 +3472,8 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
         const py = getFloor15Height(px, z);
         if (py > 4.5) continue;
         const h = 3.2 + ((Math.abs(z * 7 + side * 3) % 5) * 0.28);
+        if (deckDistance(px, z) < 1.4) continue; // a jetty lies there
+        sweptItems.push({ n: 'tide_pile', x: px, y: py, z, ry: z * 0.7, rx: 0.03 * Math.sin(z), rz: 0.03 * Math.cos(z * 1.7), s: [1, h / 3.5, 1] });
         block(px, py + h * 0.5 - 0.3, z, 0.34, h, 0.34, timber);
         block(px, py + h - 0.55, z, 0.42, 0.16, 0.42, brass);
         block(px, py + 1.5, z, 0.38, 0.10, 0.38, 0x8d8a80);
@@ -3418,6 +3498,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     sweptMesh.matrixAutoUpdate = false;
     sweptMesh.updateMatrix();
     scene.add(sweptMesh);
+    coreSwap({ items: sweptItems, old: [sweptMesh] });
   })();
 
   // --- M. OVERHEAD LINES WITH TATTERED SAILCLOTH (1 draw call) ---
@@ -3475,12 +3556,26 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
     fMesh.updateMatrix();
     scene.add(fMesh);
     anim.reflectedDetails.push(fMesh);
+    // The lines hang between masts; two of them share one where the quarters meet.
+    const masts = [[-108, -11], [-108, 11], [-86, -11], [-86, 11], [-64.2, -10], [-64.2, 10]];
+    const line = (a, b, ya, yb) => {
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return { n: 'sail_line', x: a[0], y: ya, z: a[1], ry: Math.atan2(b[0] - a[0], b[1] - a[1]), rx: -Math.atan2(yb - ya, d), s: [1, 1, d / 22] };
+    };
+    masts.forEach(([x, z]) => addCircleCollider(x, z, 0.34, 31, 39));
+    coreSwap({
+      items: [
+        ...masts.map(([x, z]) => ({ n: 'line_mast', x, y: 32.05, z })),
+        ...[[0, 2], [1, 3], [2, 4], [3, 5], [4, 5]].map(([a, b]) => line(masts[a], masts[b], 38.55, 38.55))
+      ],
+      old: [fMesh]
+    });
   })();
 
   // --- N. SINGLE-DRAW-CALL GPU BILLBOARD LANTERN HALOS (Floor 041 Halos Pattern!) ---
   [
     [-89.5, 33.4, -21.6, 3.2], // Klaus molten salt tank glow
-    ...NICHES.map((n) => [n.x + n.dir * 2.8, 24.15, n.z, 1.3]),
+    ...NICHES.map((n) => [n.x + n.dir * 2.4, 23.95, n.z, 1.3]),
     [48.5, 23.6, -120.5, 3.6], // Anchorpost vanguard brazier
     [-78, 45.75, 23.1, 2.4] // Bell tower alert lantern
   ].forEach((h) => haloCoords.push(h));

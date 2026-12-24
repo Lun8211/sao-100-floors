@@ -11,8 +11,9 @@ import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { getFloor15ModelLoader, BLOOM_LAYER, makeFloatingLabel, extractFloor15InstancedModel } from './world-assets.js';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
-import { NICHES, DECKS, CAUSEWAY, CART_TRACKS, SALT_PILLARS } from './world-gorge.js';
+import { NICHES, DECKS, CAUSEWAY, CART_TRACKS, TOWN_ROADS, SALT_PILLARS } from './world-gorge.js';
 import { dressAsGorgeRock } from './world-scene.js';
+import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
 
 const PROPS_BASE = './models/props/';
 const _propCache = new Map();
@@ -307,6 +308,7 @@ export const MAP_ROADS = [
   { kind: 'street', pts: [[76, 2], [72, -16], [60, -34]] },
   // Loess cart tracks on the cliff tops
   ...CART_TRACKS.map(([ax, az, bx, bz]) => ({ kind: 'track', pts: [[ax, az], [bx, bz]] })),
+  ...TOWN_ROADS.map((pts) => ({ kind: 'track', pts })),
   // Stone stairs
   { kind: 'stairs', pts: [[-66, -34], [-32, -24]] },
   { kind: 'stairs', pts: [[58, 32], [32, 42]] },
@@ -393,6 +395,7 @@ export function buildFloor15MapFill(scene, mats, {
   const patrols = [];
   const yOf = (x, z) => getFloor15WalkableHeight(x, z);
   const fillBakedParts = [];
+  const fillItems = []; // what the parts library puts in place of the baked blocks
   const bakeFillPart = (baseGeo, mat4, colorHex, disposeBase = true) => {
     const g = baseGeo.index ? baseGeo.toNonIndexed() : baseGeo.clone();
     g.applyMatrix4(mat4);
@@ -512,6 +515,7 @@ export function buildFloor15MapFill(scene, mats, {
   ];
   routeMarkers.forEach(([x, z]) => {
     const gy = yOf(x, z);
+    fillItems.push({ n: 'route_flag', x, y: gy, z, ry: 0.25 });
     flagPoleItems.push({ x, y: gy + 1.8, z });
     flagClothItems.push({ x: x + 0.42, y: gy + 3.05, z, ry: 0.25 });
   });
@@ -524,6 +528,7 @@ export function buildFloor15MapFill(scene, mats, {
     const im = makeInst(asset.geometry, asset.material, clusterTransforms, false, true);
     if (im) {
       fillRoot.add(im);
+      coreSwapInstances(im, (i, s) => ({ n: 'cargo_cart', s: 0.86 * s }));
       procClusterGroup.visible = false;
       onAsyncUpdate?.();
     }
@@ -533,11 +538,6 @@ export function buildFloor15MapFill(scene, mats, {
   // 2. ROAD VISUALIZATION (Curb Edgings, Milestones, Signposts, Tidal Gauge Pillars)
   // ============================================================================
   const curbItems = [];
-  for (let z = -34; z >= -46; z -= 4) {
-    const gy = getFloor15Height(72, z) + 0.36;
-    curbItems.push({ x: 69.7, y: gy, z, sx: 0.22, sy: 0.24, sz: 3.6 });
-    curbItems.push({ x: 74.3, y: gy, z, sx: 0.22, sy: 0.24, sz: 3.6 });
-  }
   // West/East town stone edging
   for (let x = 58; x <= 84; x += 5) {
     curbItems.push({ x, y: yOf(x, 2) + 0.08, z: 4.5, sx: 3.2, sy: 0.16, sz: 0.28 });
@@ -556,6 +556,15 @@ export function buildFloor15MapFill(scene, mats, {
   for (let k = 0; k < 11; k++) {
     const t = (k + 0.5) / 11, bx = -84 - t * 14, bz = 82 + t * 30;
     for (const side of [-0.85, 0.85]) fenBearers.push({ x: bx + Math.cos(fenYaw) * side, y: yOf(bx, bz) + 0.02, z: bz - Math.sin(fenYaw) * side, ry: fenYaw, sx: 0.2, sy: 0.2, sz: fenRun / 11 + 0.1 });
+  }
+  for (const c of curbItems) {
+    const along = c.sz > c.sx; // the kerb part is 3.2 m long, laid along x
+    fillItems.push({ n: 'kerb', x: c.x, y: c.y - 0.06, z: c.z, ry: along ? Math.PI / 2 : 0, s: [Math.max(c.sx, c.sz) / 3.2, 1, 0.85] });
+  }
+  for (let k = 0; k < 17; k++) {
+    const p = (t) => { const x = -84 - t * 14, z = 82 + t * 30; return [x, yOf(x, z) + 0.17, z]; };
+    const a = p(k / 17), b = p((k + 1) / 17), run = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    for (let i = 0; i < 2; i++) fillItems.push({ n: 'plank_ramp', x: a[0] + (b[0] - a[0]) * i / 2, y: a[1] + (b[1] - a[1]) * i / 2, z: a[2] + (b[2] - a[2]) * i / 2, ry: fenYaw + Math.sin(k * 5 + i) * 0.03, rx: -Math.atan2(b[1] - a[1], run), s: [1.2 + 0.08 * Math.sin(k * 3 + i * 2), 1, run / 2] });
   }
   bakeFillItems(new THREE.BoxGeometry(1, 1, 1), curbItems, 0x3b424d);
   bakeFillItems(new THREE.BoxGeometry(1, 1, 1), fenBridgeItems, 0x5f4a35);
@@ -577,6 +586,7 @@ export function buildFloor15MapFill(scene, mats, {
   bakeFillItems(new THREE.BoxGeometry(1.4, 0.48, 0.16), msBoardItems, 0x6f5138);
   milestoneSpecs.forEach((s, i) => {
     const gy = yOf(s.x, s.z);
+    fillItems.push({ n: 'signpost', x: s.x, y: gy, z: s.z, ry: 0.35 + i }, { n: 'rocks_small', x: s.x, y: gy - 0.05, z: s.z, ry: i, s: 0.7 });
     addCircleCollider(s.x, s.z, 0.48, gy - 1, gy + 3.0);
     extraInteractables.push({
       id: `sign_${i}`, type: 'story', x: s.x, y: gy, z: s.z, radius: 3.4,
@@ -608,6 +618,7 @@ export function buildFloor15MapFill(scene, mats, {
     const im = makeInst(asset.geometry, asset.material, gaugeCoords, false, true);
     if (im) {
       fillRoot.add(im);
+      coreSwapInstances(im, () => ({ n: 'tide_post' }));
       procGaugeGroup.visible = false;
       onAsyncUpdate?.();
     }
@@ -636,7 +647,7 @@ export function buildFloor15MapFill(scene, mats, {
     haloIm.instanceMatrix.needsUpdate = true;
   };
   const _nodeDummy = new THREE.Object3D();
-  let ironNodeIm = null;
+  let ironNodeIm = null, nodesReplaced = false;
   const ironNodeCoords = [];
   MAP_POIS.nodes.forEach((nd) => {
     const gy = yOf(nd.x, nd.z);
@@ -674,7 +685,7 @@ export function buildFloor15MapFill(scene, mats, {
   });
 
   extractPropInstanced('salt_iron_node.glb', { targetMaxHoriz: 1.8, sinkY: 0.02, roughnessMin: 0.45 }).then((asset) => {
-    if (!asset || !ironNodeCoords.length) return;
+    if (!asset || !ironNodeCoords.length || nodesReplaced) return;
     ironNodeIm = new THREE.InstancedMesh(asset.geometry, asset.material, ironNodeCoords.length);
     ironNodeIm.castShadow = false;
     ironNodeIm.receiveShadow = true;
@@ -690,6 +701,25 @@ export function buildFloor15MapFill(scene, mats, {
     fillRoot.add(ironNodeIm);
     onAsyncUpdate?.();
   }).catch(() => {});
+
+  // The ore and herb of the parts library; hidden while the tide covers a node.
+  const NODE_KIT = { salt: 'ore_salt', shell: 'ore_shell', herb: 'herb_node' };
+  coreSwap({
+    items: [...nodeVisuals.values()].map((v, i) => ({
+      n: NODE_KIT[v.nd.kind] ?? 'ore_iron',
+      live: (out) => {
+        if (!v.haloOn) return false;
+        const s = v.holder.scale.x;
+        out.makeRotationY(i * 0.9).scale(_haloObj.scale.set(s, s, s)).setPosition(v.x, v.y, v.z);
+        return true;
+      }
+    })),
+    done: () => {
+      nodeVisuals.forEach((v) => { v.procNode.visible = false; });
+      if (ironNodeIm) { ironNodeIm.removeFromParent(); ironNodeIm.geometry.dispose(); ironNodeIm = null; }
+      nodesReplaced = true;
+    }
+  });
 
   // 6 Loot Chests (batched 1-DC InstancedMesh salt_loot_chest.glb, width 1.05m)
   const chestHolders = [];
@@ -725,6 +755,7 @@ export function buildFloor15MapFill(scene, mats, {
     if (im) {
       fillRoot.add(im);
       chestHolders.forEach((it) => { it.procChest.visible = false; });
+      coreSwapInstances(im, () => ({ n: 'chest_shut' }));
       onAsyncUpdate?.();
     }
   }).catch(() => {});
@@ -776,6 +807,7 @@ export function buildFloor15MapFill(scene, mats, {
     if (im) {
       fillRoot.add(im);
       shrineTargets.forEach((sh) => { sh.proc.visible = false; });
+      coreSwap({ items: shrineTargets.map((sh) => ({ n: 'shrine', x: sh.px, y: sh.py, z: sh.pz, ry: sh.ry, s: 1.35 })), old: [im, shrineWickIm].filter(Boolean) });
       onAsyncUpdate?.();
     }
   }).catch(() => {});
@@ -808,7 +840,8 @@ export function buildFloor15MapFill(scene, mats, {
       p.position.y = 2.6;
       holder.add(p);
       oldSluiceHolders.push({ holder, proc: p, x: st.x, y: gy, z: st.z, ry: 0 });
-      addCircleCollider(st.x, st.z, 2.2, gy - 1, gy + 6.5);
+      for (const dx of [-2.2, 0, 2.2]) addCircleCollider(st.x + dx, st.z, 1.35, gy - 1, gy + 6.5);
+      for (const [dx, dz, r] of [[-5.0, 0.3, 2.2], [5.1, -0.3, 2.4], [-7.8, -1.6, 1.8], [7.9, 1.2, 1.7], [-5.4, 3.2, 1.2]]) addCircleCollider(st.x + dx, st.z + dz, r, gy - 2, gy + 3.2);
     } else if (st.kind === 'cable_cage_old') {
       const p = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.8, 2.2), ironMat);
       p.position.y = 1.3;
@@ -821,6 +854,7 @@ export function buildFloor15MapFill(scene, mats, {
     } else if (st.kind === 'salt_miner_shelter') {
       town.place('shelter', { x: st.x, y: gy, z: st.z, s: 0.9 });
     } else if (st.kind === 'salt_cart') {
+      fillItems.push({ n: 'cart_empty', x: st.x, y: gy + 0.10, z: st.z, ry: 0.4, rz: 0.34 }, { n: 'salt_pile_small', x: st.x - 1.2, y: gy, z: st.z + 0.4 }, { n: 'sack_salt', x: st.x + 0.4, y: gy, z: st.z + 1.6 });
       const worldOff = new THREE.Matrix4().makeTranslation(st.x, gy, st.z);
       bakeFillPart(
         new THREE.BoxGeometry(2.4, 0.4, 1.4),
@@ -840,6 +874,7 @@ export function buildFloor15MapFill(scene, mats, {
       qaRoots.push(holder);
       addCircleCollider(st.x, st.z, 1.3, gy - 1, gy + 2.5);
     } else if (st.kind === 'shipwreck') {
+      fillItems.push({ n: 'wreck', x: st.x, y: gy - 0.2, z: st.z, ry: 1.2, s: 0.52 });
       const worldOff = new THREE.Matrix4().makeTranslation(st.x, gy, st.z);
       for (let i = 0; i < 6; i++) {
         bakeFillPart(
@@ -869,6 +904,12 @@ export function buildFloor15MapFill(scene, mats, {
     const im = makeInst(asset.geometry, asset.material, oldSluiceHolders.map((it) => ({ x: it.x, y: it.y, z: it.z, ry: it.ry })), false, true);
     if (im) {
       oldSluiceIm = im;
+      coreSwap({ items: oldSluiceHolders.flatMap((it, k) => [
+          { n: 's_sluicegate', x: it.x, y: it.y - 0.1, z: it.z, s: 0.46 },
+          // The gate is wedged in a cleft: rock rises on both sides of the piers.
+          ...[[-5.0, 0.3, 2.9, 'boulder_dark'], [5.1, -0.3, 3.2, 'boulder_dark'], [-7.8, -1.6, 0.95, 'basalt_a'], [7.9, 1.2, 0.9, 'basalt_b'], [-5.4, 3.2, 1.6, 'boulder_dark'], [4.2, 3.2, 1.6, 'rocks_small']]
+            .map(([dx, dz, s, n], i) => ({ n, x: it.x + dx, y: yOf(it.x + dx, it.z + dz) - 0.15, z: it.z + dz, ry: i * 1.7 + k, s }))
+        ]), old: [im], done: () => { oldSluiceIm = null; } });
       fillRoot.add(im);
       oldSluiceHolders.forEach((it) => { it.proc.visible = false; });
       onAsyncUpdate?.();
@@ -883,6 +924,7 @@ export function buildFloor15MapFill(scene, mats, {
       it.holder.add(m);
       it.holder.remove(it.proc);
       if (idx === 0) oldCageRef = it.holder;
+      coreSwap({ items: [{ n: 'gondola', x: it.holder.position.x, y: it.holder.position.y + 3.55, z: it.holder.position.z, ry: 0.5, rx: 0.16, rz: 0.24, s: 1.05 }], old: [it.holder], done: () => { oldCageRef = null; } });
     });
     onAsyncUpdate?.();
   }).catch(() => {});
@@ -1020,6 +1062,7 @@ export function buildFloor15MapFill(scene, mats, {
     const outcropIm = makeInst(asset.geometry, asset.material, outcropSpecs, false, true);
     if (outcropIm) {
       fillRoot.add(outcropIm);
+      coreSwapInstances(outcropIm, (i, s) => ({ n: i % 2 ? 'basalt_b' : 'basalt_a', s: s * 0.72, dy: 0.1 }));
       onAsyncUpdate?.();
     }
   }).catch(() => {});
@@ -1048,6 +1091,7 @@ export function buildFloor15MapFill(scene, mats, {
     fillStaticMesh.castShadow = false;
     fillStaticMesh.receiveShadow = true;
     fillRoot.add(fillStaticMesh);
+    coreSwap({ items: fillItems, old: [fillStaticMesh] });
   }
 
   // (Removed obsolete pre-expansion untextured placeholder silhouette towers at ±160m; real outer districts & lighthouses now occupy R=140..320m!)

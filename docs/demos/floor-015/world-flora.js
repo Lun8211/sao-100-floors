@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildTree, loadLeaves } from './disc/flora.js';
-import { CART_TRACKS } from './world-gorge.js';
-import { getFloor15Height, getFloor15WalkableHeight } from './world-assets.js';
+import { trackDistance } from './world-gorge.js';
+import { getFloor15Height, getFloor15WalkableHeight, isOnWalkableRamp } from './world-assets.js';
 
 /**
  * Trees, heath and grass of the core disc. They use the outer disc's leaf atlas and tree builder, so the vegetation does
@@ -161,15 +161,12 @@ export function createFlora(scene, ground) {
   /** Chance of a tuft at a place; the ground shader paints turf by the same rules. */
   function grassAt(x, z, y) {
     if (y < 13.5) return 0;
-    if (Math.hypot(x, z) > 330) return 0;
+    if (Math.hypot(x, z) > 330 || isOnWalkableRamp(x, z, 1.4)) return 0;
     if (x > -138 && x < -70 && z > -49 && z < 52) return 0;
     if (x > 66 && x < 112 && z > -36 && z < 44) return 0;
     let d = 1;
     for (const [a, b, r] of TOWNS) { const k = Math.hypot(x - a, z - b) - r; if (k < 0) return 0; if (k < 9) d = Math.min(d, k / 9); }
-    for (const [ax, az, bx, bz] of CART_TRACKS) {
-      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 2.9) return 0;
-    }
+    if (trackDistance(x, z) < 2.9) return 0;
     return d;
   }
 

@@ -425,7 +425,7 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
   gap: 5px;
 }
 #radar-canvas {
-  width: 148px; height: 148px;
+  width: 184px; height: 184px;
   border-radius: 50%;
   border: 1.5px solid rgba(255, 255, 255, 0.52);
   background: rgba(8, 14, 24, 0.84);
@@ -433,6 +433,12 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
   cursor: pointer;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
+.radar-wrap .radar-mode {
+  position: absolute; top: 0; right: 0; min-width: 40px; padding: 3px 7px;
+  font-size: 11px; font-weight: 600; line-height: 1.2; color: #f4efe2; background: rgba(8, 14, 24, 0.86);
+  border: 1px solid rgba(214, 168, 90, 0.7); border-radius: 10px; cursor: pointer;
+}
+.radar-mode:hover, .radar-mode:focus-visible { background: #6b4a1a; outline: none; }
 #radar-canvas:hover { border-color: var(--amber); box-shadow: 0 0 20px rgba(245, 171, 50, 0.35); }
 .radar-coords {
   font-family: var(--font-mono);
@@ -659,6 +665,7 @@ body.has-touch .radar-coords { font-size: 9px; padding: 1px 5px; }
   #hud-layer.visible ~ #touch-controls { display: block; }
   .controls-hint { display: none; }
   .radar-wrap { bottom: 154px; left: 12px; }
+  .radar-mode { top: -4px; right: -10px; min-height: 28px; }
   #radar-canvas { width: 92px; height: 92px; }
   .hotbar { bottom: 8px; left: 50%; right: auto; transform: translateX(-50%); max-width: calc(100vw - 260px); padding: 4px; gap: 4px; }
   .hb-slot { min-width: 48px; padding: 4px 6px; font-size: 10px; }
@@ -1306,14 +1313,50 @@ body:has(dialog[open]) :is(#skill-cluster, #skill-callout, #combo-hud) {
   box-shadow: 0 6px 20px rgba(8, 18, 30, 0.25);
 }
 
-.fjord-chart.f15-worldmap { max-width: none; }
+.fjord-chart.f15-worldmap { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: #0a121c; cursor: grab; user-select: none; }
+.f15-worldmap:active { cursor: grabbing; }
+.f15-worldmap .near, .f15-worldmap.zoomed .far { display: none; }
+.f15-worldmap.zoomed .near { display: inline; }
+.f15-worldmap .me { pointer-events: none; }
+.f15-map { display: flex; flex-direction: column; margin: 0 0 16px; border: 1px solid rgba(214, 168, 90, 0.6); background: #0a121c; }
+.f15-map-view { position: relative; overflow: hidden; }
+.f15-map-side { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #111c2a; }
+.f15-map-tools { display: grid; grid-template-columns: repeat(3, 1fr) 40px 40px; gap: 6px; }
+.f15-map-tools [data-map="core"], .f15-map-tools [data-map="me"] { white-space: nowrap; }
+.f15-map .f15-map-tools button { min-height: 36px; padding: 4px 8px; font-size: 13px; font-weight: 600; color: #f4efe2; background: #1b2938; border: 1px solid rgba(214, 168, 90, 0.5); border-radius: 4px; cursor: pointer; }
+.f15-map .f15-map-tools button:hover, .f15-map .f15-map-tools button:focus-visible { background: #6b4a1a; outline: none; }
+@media (min-width: 820px) {
+  .f15-map { flex-direction: row; }
+  .f15-map-view { flex: 0 0 auto; width: min(calc(94dvh - 185px), calc(100% - 230px)); }
+  .f15-map-side { flex: 1 1 230px; min-width: 0; }
+  .f15-map-tools { grid-template-columns: 1fr 1fr; }
+  .f15-map-tools [data-map="all"] { grid-column: 1 / -1; }
+}
+.f15-map-n { position: absolute; top: 8px; left: 12px; font: 700 15px var(--font-mono, monospace); color: #ffe3a6; pointer-events: none; }
+.f15-map-n::before { content: '▲'; display: block; font-size: 10px; text-align: center; line-height: 1; }
+.f15-map-scale { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: center; gap: 7px; font-size: 12px; color: #f4efe2; text-shadow: 0 1px 3px #000; pointer-events: none; }
+.f15-map-scale i { display: block; height: 6px; border: 2px solid #f4efe2; border-top: 0; box-sizing: border-box; }
+.f15-map-scale b { font-weight: 600; }
+.f15-map-card { display: flex; flex-direction: column; gap: 12px; }
+.f15-map .f15-map-card strong { display: block; margin-bottom: 3px; font-size: 18px; line-height: 1.35; color: #ffe3a6; }
+.f15-map .f15-map-card small { color: #b9c4d0; font-size: 12px; line-height: 1.5; }
+#window #body-panel .f15-map-card p { margin: 6px 0 0; font-size: 14px; line-height: 1.65; color: #dfe5ea; opacity: 1; }
+.f15-map-go { width: 100%; min-height: 44px; padding: 8px 18px; font-size: 16px; font-weight: 700; color: #1c1204; background: #f0b551; border: 0; border-radius: 4px; cursor: pointer; }
+.f15-map-go:hover, .f15-map-go:focus-visible { background: #ffd083; outline: 2px solid #fff; outline-offset: 1px; }
+.f15-map-go:disabled { font-size: 14px; color: #b9c4d0; background: #2a3644; cursor: not-allowed; }
+.f15-map .f15-map-go small { display: block; font-weight: 400; color: inherit; }
 /* 地圖頁放寬：全圖有五十多個地名，標準視窗寬度讀不清楚 */
 @media (min-width: 820px) {
   dialog#window.ac-menu:has(.f15-worldmap) { width: min(980px, 96vw); }
   dialog#window.ac-menu:has(.f15-worldmap) .panel { height: 94dvh; }
 }
 .f15-pin { cursor: pointer; }
-.f15-pin:hover circle:nth-child(2), .f15-pin:focus-visible circle:nth-child(2) { stroke: #fff; stroke-width: 2.4; }
+.f15-pin .dot { stroke: #10161d; stroke-width: 1.2; }
+.f15-pin text { paint-order: stroke; stroke: #0b1119; stroke-width: 3px; stroke-linejoin: round; }
+.f15-pin.locked { opacity: 0.72; }
+.f15-pin:hover .dot, .f15-pin:focus-visible .dot { stroke: #fff; stroke-width: 2.4; }
+.f15-pin.picked { opacity: 1; }
+.f15-pin.picked .dot { stroke: #fff; stroke-width: 3; r: 7px; }
 .f15-pin:focus { outline: none; }
 
 /* Shared Puzzle Modal (#f15-puzzle-dialog) */

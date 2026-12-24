@@ -32,7 +32,7 @@ const LOOK = /* glsl */ `
 	float gradeS = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
 	float gradeGreen = clamp( ( color.g - max( color.r, color.b ) ) * 6.0, 0.0, 1.0 );
 	color = mix( vec3( gradeL ), color, mix( 0.90, 0.70, smoothstep( 0.10, 0.50, gradeS ) ) );
-	color = mix( color, gradeL * vec3( 1.04, 1.02, 0.80 ), gradeGreen * 0.45 );
+	color = mix( color, gradeL * vec3( 1.04, 1.02, 0.80 ), gradeGreen * 0.62 );
 	// cold shade, warm light
 	color *= mix( vec3( 0.95, 0.995, 1.045 ), vec3( 1.02, 1.0, 0.965 ), smoothstep( 0.16, 0.66, gradeL ) );
 	${LOOK_HOOK}`;

@@ -17,7 +17,16 @@ export function decodeControl(b) { const n = N * N, C = new Uint8Array(n * 4); f
 export async function loadField(base) {
   const get = async (f, t) => { const r = await fetch(new URL(f, base)); if (!r.ok) throw new Error(`${f} ${r.status}`); return r[t](); };
   const [h, c, meta] = await Promise.all([get('height.bin', 'arrayBuffer').then(inflate), get('control.bin', 'arrayBuffer').then(inflate), get('meta.json', 'json')]);
-  field.H = decodeHeight(h); field.C = decodeControl(c); field.meta = meta; return field;
+  field.H = decodeHeight(h); field.C = decodeControl(c); field.meta = meta; for (const r of RIM_ROADS) stampRoad(...r); return field;
+}
+/** 核心區聯外道路跨過接縫的兩小段（對應 world-gorge.js 的 TOWN_ROADS） */
+const RIM_ROADS = [[-330, -36, -372, -40], [330, 46, 352, 56], [352, 56, 372, 60]];
+function stampRoad(ax, az, bx, bz) {
+  const g = (v) => (v + DISC_R) / CELL - 0.5, dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+  for (let j = Math.floor(g(Math.min(az, bz)) - 2); j <= g(Math.max(az, bz)) + 2; j++) for (let i = Math.floor(g(Math.min(ax, bx)) - 2); i <= g(Math.max(ax, bx)) + 2; i++) {
+    const x = (i + 0.5) * CELL - DISC_R - ax, z = (j + 0.5) * CELL - DISC_R - az, t = Math.max(0, Math.min(1, (x * dx + z * dz) / l2)), k = (j * N + i) * 4;
+    field.C[k] = Math.max(field.C[k], 255 * Math.max(0, Math.min(1, 1.45 - Math.hypot(x - dx * t, z - dz * t) / 3.4)));
+  }
 }
 /** 地表高度（雙線性，與地形網格同源） */
 export function fieldHeight(x, z) {

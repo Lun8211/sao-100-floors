@@ -331,6 +331,27 @@ const [rawHeights, solidMask] = await Promise.all([
 ]);
 const heightField = decodeHeights(rawHeights);
 
+/** Notches in the shore mesh that read as a broken triangle, not as a tide pool: [x, z, radius, level]. */
+const SHORE_PITS = [[-21.6, 42.4, 5.2, 1.72]];
+
+/** Lowest shore height at a place once the notches are filled; -Infinity where nothing was filled. */
+export function filledShore(x, z) {
+  for (const [px, pz, r, y] of SHORE_PITS) {
+    const d = Math.hypot(x - px, z - pz);
+    if (d < r) return y - 0.55 * ss(r * 0.35, r, d);
+  }
+  return -Infinity;
+}
+if (heightField) {
+  const { x0, z0, step, w } = FIELD_GRID;
+  for (const [px, pz, r] of SHORE_PITS) {
+    for (let j = Math.ceil((pz - r - z0) / step); j <= (pz + r - z0) / step; j++) for (let i = Math.ceil((px - r - x0) / step); i <= (px + r - x0) / step; i++) {
+      const k = j * w + i;
+      if (heightField[k] !== FIELD_NONE) heightField[k] = Math.max(heightField[k], filledShore(x0 + i * step, z0 + j * step) * 100);
+    }
+  }
+}
+
 /**
  * True where drawn geometry (rock bulges, posts, rails, piles, props) fills the space a standing body
  * needs. Two bit planes on a 0.25 m grid: 0 = ground, 1 = walkers on a deck. Measured from the models,
@@ -366,13 +387,46 @@ export const CLIFF_CAP_DEPTH = 9;
  * DECKS: boardwalks, trestle, jetties, ferry platforms
  * -------------------------------------------------------------------------- */
 
+/**
+ * The two great cliff stairs. Each falls from (ax, az) along (bx, bz) in two flights with a level stone landing
+ * between them: `upper` / `flat` / `lower` are plan lengths in metres, `landingY` the height of the landing.
+ * The boardwalks leave through a quay on the side of that landing, never from the sloping treads.
+ */
+function cliffStair(id, ax, az, dx, dz, startY, landingY, endY, upper, flat, lower, foot = 0) {
+  const k = Math.hypot(dx, dz), run = upper + flat + lower;
+  return {
+    id, ax, az, bx: ax + (dx / k) * run, bz: az + (dz / k) * run, startY, endY, landingY, halfW: 3.8, run, foot,
+    t0: upper / run, t1: (upper + flat) / run
+  };
+}
+export const CLIFF_STAIRS = [
+  cliffStair('ramp_west', -66, -34, 34, 10, 32.0, 16.6, 0.35, 16.2, 4.8, 17.1),
+  cliffStair('ramp_east', 58, 32, -26, 10, 28.0, 15.6, 0.35, 12.5, 4.7, 15.4, 2.6) // ends on a stone apron at the water's edge
+];
+/** Tread height at the fraction `t` of a cliff stair. */
+export function stairY(r, t) {
+  if (t <= r.t0) return mix(r.startY, r.landingY, t / r.t0);
+  if (t >= r.t1) return mix(r.landingY, r.endY, Math.min(1, (t - r.t1) / (1 - r.t1)));
+  return r.landingY;
+}
+/** Tread height at (x, z), or NaN beside the stairs. */
+export function cliffStairHeight(x, z) {
+  for (const r of CLIFF_STAIRS) {
+    const dx = r.bx - r.ax, dz = r.bz - r.az;
+    const t = ((x - r.ax) * dx + (z - r.az) * dz) / (r.run * r.run);
+    if (t < 0 || t > 1 + r.foot / r.run) continue;
+    if (Math.abs((x - r.ax) * dz - (z - r.az) * dx) <= r.halfW * r.run) return stairY(r, t);
+  }
+  return NaN;
+}
+
 /** Deck centre lines [x, y, z]; `half` is the walkable half width. */
 export const DECKS = [
   { id: 'west_boardwalk', kind: 'boardwalk', half: 1.35, pts: [
-    [-47.4, 16.6, -31.4], [-49.4, 15.5, -37], [-49.8, 14.9, -46], [-48.8, 14.3, -58], [-46.2, 13.4, -70],
+    [-47.91, 16.6, -34.2], [-49.4, 15.9, -37], [-49.8, 14.9, -46], [-48.8, 14.3, -58], [-46.2, 13.4, -70],
     [-43.0, 11.2, -81], [-39.8, 8.2, -92], [-37.0, 5.3, -101.5]] },
   { id: 'east_boardwalk', kind: 'boardwalk', half: 1.35, pts: [
-    [43.5, 15.0, 34.6], [45.1, 14.0, 28], [45.4, 13.4, 20], [42.9, 12.6, 12], [41.4, 11.4, 4],
+    [43.41, 15.6, 31.93], [45.1, 14.6, 28], [45.4, 13.4, 20], [42.9, 12.6, 12], [41.4, 11.4, 4],
     [40.9, 9.6, -3], [39.8, 5.3, -10.5]] },
   { id: 'east_trestle', kind: 'trestle', half: 1.5, pts: [
     [57.0, 28.05, -36.5], [52.0, 27.95, -41], [49.0, 27.6, -48.5], [48.4, 27.0, -57], [48.6, 26.2, -66],
@@ -388,14 +442,14 @@ export const DECKS = [
   { id: 'trestle_house_deck', kind: 'house', half: 2.9, pts: [[42.1, 24.0, -89.4], [42.1, 24.0, -92.6]] },
   // Plank ramps and steps that join a deck to the ground or to the next deck.
   // `rails`: 1 = one side, 2 = the other, 3 = both (default), 0 = none.
-  // Landings laid over the near half of the stone stairs: level with the treads on their uphill edge.
-  { id: 'west_mouth', kind: 'plank', half: 1.35, rails: 1, pts: [[-47.99, 16.6, -29.33], [-47.34, 16.6, -31.53]] },
-  { id: 'east_mouth', kind: 'plank', half: 1.35, rails: 2, pts: [[44.34, 15.0, 36.61], [43.52, 15.0, 34.46]] },
+  // Stone quays from the landings of the cliff stairs to the boardwalks (part of the stair models).
+  { id: 'west_stair_quay', kind: 'stone', half: 1.5, pts: [[-46.31, 16.6, -31.2], [-47.91, 16.6, -34.2]] },
+  { id: 'east_stair_quay', kind: 'stone', half: 1.5, pts: [[42.07, 15.6, 35.05], [43.41, 15.6, 31.93]] },
   { id: 'west_landing', kind: 'plank', half: 1.3, rails: 0, pts: [[-37.0, 5.3, -101.5], [-36.4, 5.02, -103.9]] },
   { id: 'west_house_steps', kind: 'plank', half: 1.0, rails: 0, pts: [[-35.9, 5.18, -102.0], [-30.2, 0.75, -98.5]] },
   { id: 'north_jetty_ramp', kind: 'plank', half: 1.3, pts: [[-18.6, 1.5, -99.6], [-15.4, 0.5, -98.4]] },
-  // Slipway out of the channel to the foot of the east stairs (the rock ledge there is 1.4 m high).
-  { id: 'east_slipway', kind: 'plank', half: 1.6, rails: 0, pts: [[27.7, 0.5, 42.9], [21.2, -1.12, 44.4]] },
+  // Slipway out of the channel to the foot of the east stairs (it starts on the stone apron).
+  { id: 'east_slipway', kind: 'plank', half: 1.6, rails: 0, pts: [[25.7, 0.36, 44.42], [19.3, -1.12, 46.88]] },
   { id: 'east_landing', kind: 'plank', half: 1.3, rails: 0, pts: [[39.8, 5.3, -10.4], [39.5, 5.05, -12.2]] },
   { id: 'east_house_steps', kind: 'plank', half: 1.0, rails: 0, pts: [[38.6, 5.12, -11.6], [34.8, 1.5, -6.6]] },
   { id: 'east_jetty_ramp', kind: 'plank', half: 1.3, rails: 1, pts: [[34.4, 1.5, -5.0], [37.6, 0.44, -5.9]] },
@@ -533,6 +587,61 @@ export const CART_TRACKS = [
   [76, 2, 67, -5.5], [67, -5.5, 60, -9], [60, -9, 57, -34],
   [150, -50, 122, -74], [122, -74, 98, -66], [98, -66, 80, -84], [80, -84, 74, -106], [74, -106, 88, -150], [88, -150, 116, -186]
 ];
+
+/**
+ * Roads between the settlements of the cliff tops, laid out over the real terrain so that they keep to gentle slopes and
+ * clear of houses and trees. The two rim roads end where the roads of the outer disc begin.
+ */
+export const TOWN_ROADS = [
+  [[-136, 0], [-135, 10], [-143, 17], [-150, 14], [-158, 7], [-174, 1]], // Brinehold -> West Bazaar
+  [[-221, -6], [-233, -8], [-246, -3], [-262, 3], [-273, 5], [-286, -5], [-301, -23], [-319, -33], [-345, -37], [-372, -40]], // West Bazaar -> rim
+  [[-199, -25], [-189, -28], [-182, -41], [-159, -65]], // West Bazaar -> upper pasture
+  [[-159, -65], [-166, -72], [-171, -85], [-171, -111]], // upper pasture -> Timber Ridge
+  [[-203, 27], [-198, 39], [-193, 47], [-190, 60], [-187, 76], [-192, 92], [-196, 108], [-198, 124], [-189, 143]], // West Bazaar -> Reef Cove
+  [[109, 5], [117, 16], [131, 22], [150, 14], [173, 4], [191, 9]], // Saltledge -> windmill village
+  [[242, 13], [243, 1], [254, -6], [267, 1], [283, 11], [298, 22], [312, 37], [333, 48], [352, 56], [372, 60]], // windmill village -> rim
+  [[193, 1], [178, 5], [165, 4], [156, -6], [157, -28], [150, -49]], // windmill village -> upper pasture
+  [[151, -49], [158, -63], [166, -74], [169, -87], [174, -97], [174, -109], [171, -120]], // upper pasture -> north-east camp
+  [[210, 39], [206, 55], [199, 75], [196, 92], [192, 104], [181, 121]] // windmill village -> south-east village
+];
+
+const TRACK_N = 1024, TRACK_HALF = 352, TRACK_REACH = 16;
+let trackMap = null;
+
+/** Distance to the nearest cart track or road, 0..16 m, one byte per cell: { data, size, half, reach }. */
+export function trackDistanceMap() {
+  if (trackMap) return trackMap;
+  const data = new Uint8Array(TRACK_N * TRACK_N).fill(255), cell = 2 * TRACK_HALF / TRACK_N;
+  const stamp = (ax, az, bx, bz, wide) => {
+    const lo = (v) => Math.max(0, Math.floor((v - TRACK_REACH + TRACK_HALF) / cell)), hi = (v) => Math.min(TRACK_N - 1, Math.ceil((v + TRACK_REACH + TRACK_HALF) / cell));
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+    for (let j = lo(Math.min(az, bz)); j <= hi(Math.max(az, bz)); j++) for (let i = lo(Math.min(ax, bx)); i <= hi(Math.max(ax, bx)); i++) {
+      const x = (i + 0.5) * cell - TRACK_HALF - ax, z = (j + 0.5) * cell - TRACK_HALF - az, t = Math.max(0, Math.min(1, (x * dx + z * dz) / l2));
+      const d = Math.max(0, Math.hypot(x - dx * t, z - dz * t) - wide) / TRACK_REACH * 255, k = j * TRACK_N + i;
+      if (d < data[k]) data[k] = d;
+    }
+  };
+  for (const [ax, az, bx, bz] of CART_TRACKS) stamp(ax, az, bx, bz, 0);
+  for (const pts of TOWN_ROADS) {
+    let px = pts[0][0], pz = pts[0][1];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = [pts[Math.max(0, i - 1)], pts[i], pts[i + 1], pts[Math.min(pts.length - 1, i + 2)]];
+      for (let s = 1; s <= 5; s++) { // Catmull-Rom, so that bends are round
+        const t = s / 5, q = (c) => 0.5 * (2 * p[1][c] + (p[2][c] - p[0][c]) * t + (2 * p[0][c] - 5 * p[1][c] + 4 * p[2][c] - p[3][c]) * t * t + (3 * p[1][c] - p[0][c] - 3 * p[2][c] + p[3][c]) * t * t * t);
+        const x = q(0), z = q(1);
+        stamp(px, pz, x, z, 0.5);
+        px = x; pz = z;
+      }
+    }
+  }
+  return (trackMap = { data, size: TRACK_N, half: TRACK_HALF, reach: TRACK_REACH });
+}
+
+/** Metres to the nearest track, at most 16. */
+export function trackDistance(x, z) {
+  const m = trackDistanceMap(), i = Math.floor((x + m.half) * m.size / (2 * m.half)), j = Math.floor((z + m.half) * m.size / (2 * m.half));
+  return i < 0 || j < 0 || i >= m.size || j >= m.size ? m.reach : m.data[j * m.size + i] / 255 * m.reach;
+}
 
 /** 0..1 strength of breaking water next to cliffs, sea stacks, the sea gate and the pillars. */
 export function whiteWaterAt(x, z) {

@@ -10,6 +10,7 @@ import { DiscTerrain, buildFieldTextures } from './terrain.js';
 import { DiscWater } from './water.js';
 import { DiscFlora, loadLeaves, treeBlocks } from './flora.js';
 import { DiscPlacer, SCENE_KEYS } from './placer.js';
+import { CoreSwap } from './core-swap.js';
 import { DiscCrowd } from './crowd.js';
 import { DiscStory } from './quests.js';
 import { airUniforms } from './air.js';
@@ -44,13 +45,13 @@ export class DiscWorld {
     this.terrain = new DiscTerrain(r, U, maps); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
     step(0.6, '地形');
     this.placer = await new DiscPlacer({ data: DATA, models: MODELS, kitU: U, material: createKitMaterial(U) }).load();
-    await this.placer.registerScenes(); step(0.9, '聚落');
+    await this.placer.registerScenes(); this.core = new CoreSwap(this.placer, e); step(0.9, '聚落');
     if (e._disposed) return null;
     this.group.add(this.terrain.mesh, this.water.group, this.flora.group, this.placer.group);
     this.setQuality(e.qualityMode); this._sync(0);
     for (const cinema of new Set([!!e.useCinemaPipeline, !!e.cinemaWanted])) await e.buildShaders(cinema, this.group); // 依目前畫質的繪製目標先編好著色器
     if (e._disposed) return null;
-    field.ready = true; // 從這裡開始接管外圈的高度與碰撞
+    this.core.tick(true); field.ready = true; // 從這裡開始接管外圈的高度與碰撞
     { const c = field.meta.scenes.cave; U.uCaveP.value.set(c[0], c[1] + 6, c[2], 52); SCENE_KEYS.forEach((k, i) => { const p = field.meta.scenes[k]; airUniforms.uCloudS.value[i].set(p[0], p[2]); }); } this._registerPlaces(); this._takeOver(); this.ready = true; step(1, '完成'); this._people().then(() => this._sharpen()).then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch((err) => console.warn('[Floor015] disc detail pass stopped:', err)); return this;
   }
 
@@ -183,7 +184,7 @@ export class DiscWorld {
     const p = cam.position, d2 = p.x * p.x + p.z * p.z, h = e.renderer.domElement.height;
     this.terrain.update(cam); this.water.update(cam); this.flora.group.visible = true; this.flora.update(cam);
     for (const m of this.flora.rings) m.visible = d2 > (CORE_R - 130) ** 2 && p.y < 420; // 腳邊草環只在外圈附近出現
-    this.placer.tick(e.elapsed, e.waterY); this.placer.update(cam, h);
+    this.placer.tick(e.elapsed, e.waterY); this.core.tick(); this.placer.update(cam, h);
     for (const k of SCENE_KEYS) if (!this.placer.scenes[k]) { const s = field.meta.scenes[k]; if ((s[0] - p.x) ** 2 + (s[2] - p.z) ** 2 < 900 ** 2) { this.placer.loadScene(k).then(() => { this.setQuality(e.qualityMode); e._shadowDirty = true; }).catch((err) => console.warn('[Floor015] scene', k, err)); break; } }
     if (this.crowd) { const dt = Math.min(0.1, Math.max(0, e.elapsed - (this._ce ?? e.elapsed))); this._ce = e.elapsed; this.crowd.update(dt, cam); this.story.update(dt, cam); }
     this._core(d2); this._veil();
