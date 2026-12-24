@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // The shared combat modules as this floor uses them, for both the world and the boss arena:
 // S32 feel (hit-stop, camera shake, phone buzz), S43 ground warnings, S26 ailments, S27 burst cut-in.
 import * as THREE from 'three';

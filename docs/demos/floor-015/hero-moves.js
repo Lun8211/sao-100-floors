@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // The hero's fighting moves, as data. Clips come from the shared library; what makes each move its own is here:
 // the timing (`warp`: slow in, fast through, slow out), the footwork and body (`body`), and when each blow lands (`hits`).
 // Times inside a move run 0–1. `next` is the moment (0–1) from which the following move may start.

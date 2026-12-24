@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // What Crassus can do, as data: how long each blow is announced, how hard it lands, and what it may lead into.
 // The table in floors/floor-015/boss.md comes first; moves marked `extra` were added for this arena.
 // Every blow that hurts, follow-ups included, is announced for at least 0.9 s.

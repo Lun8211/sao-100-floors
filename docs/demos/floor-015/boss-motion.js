@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // How Crassus moves. The clips baked into boss_crassus.glb hold one still pose each, so the arena drives the 22 bones here:
 //  - every move has its own keyed poses for the windup, the blow and the recovery, timed by the fight itself;
 //  - eight legs with planted feet that step in two alternating groups, so the body can lean, sink and turn over them;

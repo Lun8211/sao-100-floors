@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // S29 travel on this floor: the map's "傳送", shop shortcuts and the safe place to come back to.
 // Core places open after one visit (S13); the outer ring is open to everyone, as the player asked for.
 import { createTravel, allOpen } from '../../shared/travel/travel.js';

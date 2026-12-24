@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Hands-on work of this floor: S24 minigames (ore veins, shore fishing, the smokehouse, the anvil) and
 // S20 weapon enhancement at Klaus's smithy, up to +8 as items/item-f015-tide-cleaver-falchion.md sets it.
 import { createForge } from '../../shared/forge/forge.js';

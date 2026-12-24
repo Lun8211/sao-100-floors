@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Footwork and weight on top of the shared clips: hips that drop, feet that step into a blow and stay on the ground,
 // a chest that winds up and follows through, eyes on the target, and a coat that lags behind the body.
 // Runs after the mixer each frame and only turns bones, so it works on any clip.

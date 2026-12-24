@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // S09 shared sound files for both entry pages. `play` answers false while a file is missing, still loading or switched
 // off (?sfx=local); the caller then keeps its own synthesised sound, so nothing ever goes silent.
 import { createSharedSfx } from '../../shared/audio/sfx-player.js';

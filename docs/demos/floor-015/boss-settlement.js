@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Record a Floor 015 boss clear through the shared save writer (docs/shared/aincrad-save).
 // The arena runs on demo-scaled HP (1200 / 1480), so its HP only seeds a save that has none.
 export const FALCHION = 'item-f015-tide-cleaver-falchion';

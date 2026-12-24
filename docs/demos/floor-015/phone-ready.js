@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // S41 for both entry pages: turning the phone, stray zoom, iPhone sound and the background.
 import { watchOrientation } from '../../shared/phone/orient.js';
 import { stopZoom } from '../../shared/phone/zoom.js';
