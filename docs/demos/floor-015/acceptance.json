@@ -1,0 +1,15 @@
+{
+  "demo": "docs/demos/floor-015/index.html",
+  "ready_timeout_ms": 60000,
+  "settle_ms": 20000,
+  "sample_ms": 1500,
+  "budgets": {
+    "desktop": { "draw_calls": 120 },
+    "phone": { "draw_calls": 120 }
+  },
+  "views": [
+    { "name": "brinehold-street", "query": "dev=1", "camera": { "position": [-96, 36, -12], "target": [-74, 33, 6] } },
+    { "name": "cable-crossing", "query": "dev=1", "camera": { "position": [-70, 42, 34], "target": [20, 22, -10] } },
+    { "name": "sluice-gate", "query": "dev=1", "camera": { "position": [0, 12, -120], "target": [0, 14, -185] } }
+  ]
+}
