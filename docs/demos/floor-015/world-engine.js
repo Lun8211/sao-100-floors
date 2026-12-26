@@ -70,6 +70,7 @@ import {
   createSwordSkillFx, createTrainingDummies
 } from './world-combat-fx.js';
 import { createWorldAttackFx } from './attack-fx.js';
+import { createNpcRegistry, PRIO, NERYS_RADIUS } from './npc-walk.js';
 import { HERO_MOVES } from './hero-moves.js';
 import { WEAPON_PROFILES, WORLD_SKILL_FX, WORLD_ARC_SECONDS, WORLD_LIGHT_ARCS, arcBlade } from './attack-fx-config.js';
 
@@ -479,6 +480,7 @@ export class Floor015WorldEngine {
     this._sharedSlimeMat = new THREE.MeshBasicMaterial({ color: 0x3b8b7c, transparent: true, opacity: 0.45 });
 
     this.npcs = [];
+    this.npcRegistry = createNpcRegistry();
     this.talkingNpcId = null; // set by the talk box, so the one who speaks moves like it
     this.monsters = [];
     this.interactables = [];
@@ -1517,8 +1519,9 @@ export class Floor015WorldEngine {
       mesh.position.set(def.x, y, def.z);
       mesh.rotation.y = def.rotY;
       this.scene.add(mesh);
-      const npcEntry = { def, mesh, y, rig: null, glbVisual: null, radius: 0.68 };
+      const npcEntry = { def: { ...def }, mesh, y, rig: null, glbVisual: null, radius: 0.68, _radius: def.id === 'nerys' ? NERYS_RADIUS : 0.35 };
       this.npcs.push(npcEntry);
+      this.npcRegistry.upsert(`core:${def.id}`, { group: 'core', x: def.x, y, z: def.z, yaw: def.rotY || 0, r: npcEntry._radius, priority: PRIO.STATIONARY, stationary: true, active: true });
       this.interactables.push({
         id: `npc_${def.id}`,
         type: 'npc',
@@ -5596,6 +5599,7 @@ export class Floor015WorldEngine {
     this.combatFx?.update(simDt, this.camera);
     this.worldAttackFx?.update(simDt, this.camera, this.playerPos.y);
     if (this.started) {
+      this.npcRegistry.upsert('player', { group: 'player', x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z, yaw: this.playerYaw || 0, r: 0.38, priority: PRIO.PLAYER, moving: true, active: true });
       (this.townCrowd ??= createBrineholdCrowd(this)).update(simDt);
       this._syncTownCrowdInteractables(simDt);
     }
