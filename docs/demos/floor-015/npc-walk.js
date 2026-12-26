@@ -475,7 +475,15 @@ function _isClearOfNeighbors(x, y, z, r, neighbors, ignoreId, pad, curX = NaN, c
     const dx = x - o.x;
     const dz = z - o.z;
     const d2 = dx * dx + dz * dz;
-    if (d2 < hardD * hardD) return false;
+    if (d2 < hardD * hardD) {
+      // Never enter < hardD from outside, but if already squeezed inside, allow strictly escaping outward.
+      if (!Number.isFinite(curX)) return false;
+      const cdx = curX - o.x;
+      const cdz = curZ - o.z;
+      const cd2 = cdx * cdx + cdz * cdz;
+      if (cd2 >= hardD * hardD || d2 <= cd2 + 1e-4) return false;
+      continue;
+    }
     if (d2 < minD * minD) {
       // If already inside soft pad, allow steps that strictly increase separation from this neighbor.
       if (!Number.isFinite(curX)) return false;
