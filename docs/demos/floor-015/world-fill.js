@@ -995,6 +995,7 @@ export function buildFloor15MapFill(scene, mats, {
       enableAutoRig: true
     }).then((rig) => {
       if (!rig?.group) return;
+      rig.group.traverse?.((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
       procBody.visible = false;
       holder.add(rig.group);
       entry.rig = rig;
@@ -1020,6 +1021,7 @@ export function buildFloor15MapFill(scene, mats, {
         enableAutoRig: true
       }).then((rig) => {
         if (!rig?.group) return;
+        rig.group.traverse?.((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
         procBody.visible = false;
         holder.add(rig.group);
         entry.rig = rig;

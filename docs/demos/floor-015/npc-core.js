@@ -7,6 +7,7 @@ import {
   buildRoute, createWalkerState, stepWalker, easeYaw, PRIO, NERYS_RADIUS
 } from './npc-walk.js';
 import { findStandingSpotNear, findLocalPath } from './npc-routes.js';
+import { createInteractDirector } from './npc-interact.js';
 
 const SHARED_NPC_BASE = '../../shared/models/npcs/';
 
@@ -436,6 +437,10 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
         enableAutoRig: true
       }).then((rig) => {
         if (!rig?.group || engine._disposed) return;
+        // Match world-engine static NPC shadow budget (castShadow: false) so draw calls never exceed baseline
+        rig.group.traverse?.((obj) => {
+          if (obj.isMesh) { obj.castShadow = false; obj.receiveShadow = true; }
+        });
         // Remove previous static glbVisual if any
         if (n.glbVisual && n.glbVisual !== rig.group) {
           n.glbVisual.removeFromParent();
@@ -460,6 +465,8 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
   }
 
   let periodCheckT = 0;
+  const interactDir = interact || createInteractDirector({ seed: 15060 });
+  const _allCoreWalkers = [];
 
   function update(dt) {
     if (dt <= 0) return;
@@ -468,6 +475,31 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
     const playerPos = engine.playerPos;
     const talkingId = engine.talkingNpcId;
     const isFast = engine.qualityMode === 'fast';
+
+    // Drive core + East villager + patrol inter-NPC interactions ONLY within 68m of player
+    // so distant cliffs never burn their 40s interaction cooldown off-screen before the player arrives!
+    _allCoreWalkers.length = 0;
+    const intCutSq = 68 * 68;
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      if (((e.n.def.x - playerPos.x) ** 2 + (e.n.def.z - playerPos.z) ** 2) > intCutSq) continue;
+      _allCoreWalkers.push(e.walker);
+    }
+    const fillWalkers = engine.mapFill?.getWalkers?.();
+    if (fillWalkers) {
+      for (let i = 0; i < fillWalkers.length; i++) {
+        const fw = fillWalkers[i];
+        if (((fw.x - playerPos.x) ** 2 + (fw.z - playerPos.z) ** 2) > intCutSq) continue;
+        _allCoreWalkers.push(fw);
+      }
+    }
+    interactDir.update(dt, engine.elapsed || 0, {
+      walkers: _allCoreWalkers,
+      playerPos,
+      talkingNpcId: talkingId,
+      isWalkable: isCoreWalkable,
+      registry
+    });
 
     periodCheckT -= dt;
     const checkPeriod = periodCheckT <= 0;
@@ -554,6 +586,8 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
   return {
     entries,
     walkers: entries.map((e) => e.walker),
+    interact: interactDir,
+    isWalkable: isCoreWalkable,
     update
   };
 }

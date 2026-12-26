@@ -13,6 +13,7 @@ import {
 } from '../npc-walk.js';
 import { NAMED_ROUTES, UNRIGGED_NAMED_IDS, resolveNamedRoute } from '../npc-routes.js';
 import { assignUnnamedGuardLooks, buildUnnamedRoute } from '../npc-roles.js';
+import { createInteractDirector } from '../npc-interact.js';
 const SC = 4 / 32767, JW = 54, _p = new Float64Array(2), T2 = Math.PI * 2;
 const GUARD = ['gateguard', 'spearman', 'gateguard'], FOLK = ['crowd_f1', 'crowd_m1', 'crowd_f2', 'crowd_m2', 'ferry', 'crowd_m1', 'herbalist', 'crowd_f1'];
 const ROLE = { guard: GUARD, merchant: ['merchant', 'alchemist', 'matron', 'merchant', 'baker'], buyer: FOLK, crowd: FOLK, walk: ['crowd_f1', 'crowd_m1', 'ferry', 'crowd_f2', 'crowd_m2', 'merchant', 'herbalist'], porter: ['porter'], farmer: ['crowd_m1', 'herbalist', 'crowd_f1', 'fisher', 'crowd_m2'], elder: ['elder'], matron: ['matron'], fisher: ['fisher'], kid: ['child'], cook: ['baker'], salter: ['crowd_m2', 'fisher', 'crowd_m1', 'crowd_f2'] };
@@ -43,6 +44,8 @@ export class DiscCrowd {
     this._scenePropsReady = false;
     this._freeOut = { s: 0, x: 0, z: 0, y: 0, found: false };
     this._stepCtx = { registry: null, isWalkable: null, playerPos: null, talkingToPlayer: false, stopNearPlayerDist: 3.2, coarse: false, maxStep: 0.24 };
+    this.interact = createInteractDirector({ seed: 15061 });
+    this._activeWalkers = [];
   }
   async load() {
     const buf = (await gunzip(new URL('people.bin', this.base))).buffer, dv = new DataView(buf), n = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), B = 4 + n; let rows = 0; for (const h of head) { h.row = rows; rows += h.frames; }
@@ -253,6 +256,8 @@ export class DiscCrowd {
       const gh = walkHeight(ws.x, ws.z, ws.y + 0.8);
       if (Number.isFinite(gh) && Math.abs(gh - ws.y) < 1.2) ws.y = gh;
     }
+    ws._host = q;
+    ws._isNamed = Boolean(q.named);
     q._walkState = ws;
     q.path = isStat ? null : ws.route;
     q.wx = ws.x; q.wy = ws.y; q.wz = ws.z; q.cy = ws.y;
@@ -394,6 +399,21 @@ export class DiscCrowd {
     ctx.registry = reg;
     ctx.playerPos = p;
     ctx.stopNearPlayerDist = 3.2;
+
+    // N6: Run unified outer-disc inter-NPC interaction director (zero-GC walker list)
+    this._activeWalkers.length = 0;
+    for (let i = 0; i < this.active.length; i++) {
+      const w = this.active[i]._walkState;
+      if (w) this._activeWalkers.push(w);
+    }
+    this.interact.update(dt, now, {
+      walkers: this._activeWalkers,
+      playerPos: p,
+      talkingNpcId: talkingId,
+      isWalkable: (tx, ty, tz, rad) => this._free(tx, ty, tz, rad, this.active[0]?.site || ''),
+      registry: reg
+    });
+
     for (const k in this.types) for (const l of this.types[k].lods) l.n = 0;
 
     for (const q of this.active) {
@@ -421,8 +441,13 @@ export class DiscCrowd {
       const rate = clip === 'Walk' && ws ? Math.max(0.45, ws.speed / 1.15) : 1;
       const dx = p.x - x, dz = p.z - z, pd = Math.hypot(dx, dz), close = isTalking || (pd < 3.2 && Math.abs(p.y - y) < 2.2);
 
-      if (clip === 'Idle' && (close || ((q.role === 'merchant' || q.role === 'crowd' || q.role === 'buyer') && Math.sin(now * 0.21 + q.r * 40) > 0.1)) && C.Talk) clip = 'Talk';
-      if (close && C.Wave && q.role !== 'guard' && Math.sin(now * 0.5 + q.r * 9) > 0.55) clip = 'Wave';
+      // Passing-greet Wave (only if model actually has Wave clip and is not blocked)
+      if (!ws?.interacting && q._interactId && ws?.interactClip === 'Wave' && C.Wave) {
+        clip = 'Wave';
+      } else if (!ws?.interacting && clip === 'Idle' && (close || ((q.role === 'merchant' || q.role === 'crowd' || q.role === 'buyer') && Math.sin(now * 0.21 + q.r * 40) > 0.1)) && C.Talk) {
+        clip = 'Talk';
+      }
+      if (!ws?.interacting && close && C.Wave && q.role !== 'guard' && Math.sin(now * 0.5 + q.r * 9) > 0.55) clip = 'Wave';
       if (!C[clip]) clip = 'Idle';
 
       q.yaw = yaw; q.wx = x; q.wz = z; q.wy = y;
