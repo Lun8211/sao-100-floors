@@ -71,6 +71,8 @@ import {
 } from './world-combat-fx.js';
 import { createWorldAttackFx } from './attack-fx.js';
 import { createNpcRegistry, PRIO, NERYS_RADIUS } from './npc-walk.js';
+import { createCoreNpcLife, CORE_WALK_ROLES } from './npc-core.js';
+import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
 import { HERO_MOVES } from './hero-moves.js';
 import { WEAPON_PROFILES, WORLD_SKILL_FX, WORLD_ARC_SECONDS, WORLD_LIGHT_ARCS, arcBlade } from './attack-fx-config.js';
 
@@ -1543,7 +1545,7 @@ export class Floor015WorldEngine {
         }).catch((err) => console.warn(`[Floor015] ${def.id} keeps the plain figure:`, err));
       }
       const glbSpec = NPC_GLB_MAP[def.id];
-      if (glbSpec) {
+      if (glbSpec && !CORE_WALK_ROLES[def.id]) {
         loadExternalModel(glbSpec.url, {
           targetHeight: glbSpec.height,
           sinkY: 0.02,
@@ -1576,9 +1578,9 @@ export class Floor015WorldEngine {
       proxy.rotation.y = gd.rotY;
       if (proxy.userData.questMarker) proxy.userData.questMarker.visible = false;
       this.scene.add(proxy);
-      const entry = { def: { ...gd, questIds: [] }, mesh: proxy, y: gy, rig: null, glbVisual: null, radius: 0.65 };
+      const entry = { def: { ...gd, questIds: [] }, mesh: proxy, y: gy, rig: null, glbVisual: null, radius: 0.65, _radius: 0.35 };
       this.npcs.push(entry);
-      loadExternalModel(`${SHARED_NPC_BASE}npc_town_gate_guard.glb`, {
+      if (!CORE_WALK_ROLES[gd.id]) loadExternalModel(`${SHARED_NPC_BASE}npc_town_gate_guard.glb`, {
         targetHeight: 1.82, sinkY: 0.02, envMapIntensity: 0.95, castShadow: false
       }).then((res) => {
         if (!res?.group) return;
@@ -1695,9 +1697,11 @@ export class Floor015WorldEngine {
       getFloor15WalkableHeight,
       addCircleCollider: (x, z, r, minY, maxY) => this.colliders.push({ type: 'circle', x, z, r, minY, maxY }),
       town: this.town,
+      engine: this,
       onAsyncUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
     });
     this.colliders.push(...this.town.colliders);
+    this.npcCore = createCoreNpcLife(this, { registry: this.npcRegistry, loadModel: loadModelFromUrl, getWalkableHeight: getFloor15WalkableHeight });
     this.town.build();
     this.flames.build();
     this.flora.build(this.renderer).then(assetReady);
@@ -2637,6 +2641,14 @@ export class Floor015WorldEngine {
             }
             hit = true;
           }
+        }
+        // Solid capsule separation against moving East villagers & patrols (mapFill)
+        const xNpcs = this.mapFill?.extraNpcs;
+        if (xNpcs) for (let i = 0; i < xNpcs.length; i++) {
+          const n = xNpcs[i];
+          if (Math.abs(y - n.y) > 2.2) continue;
+          const dx = px - n.def.x, dz = pz - n.def.z, minD = 0.65 + entityRadius, dSq = dx * dx + dz * dz;
+          if (dSq < minD * minD) { const d = Math.sqrt(dSq); if (d > 1e-4) { px += (dx / d) * (minD - d); pz += (dz / d) * (minD - d); } else px += minD; hit = true; }
         }
         // Solid capsule separation against living ground monsters
         for (let i = 0; i < this.monsters.length; i++) {
@@ -5600,6 +5612,7 @@ export class Floor015WorldEngine {
     this.worldAttackFx?.update(simDt, this.camera, this.playerPos.y);
     if (this.started) {
       this.npcRegistry.upsert('player', { group: 'player', x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z, yaw: this.playerYaw || 0, r: 0.38, priority: PRIO.PLAYER, moving: true, active: true });
+      this.npcCore?.update(simDt);
       (this.townCrowd ??= createBrineholdCrowd(this)).update(simDt);
       this._syncTownCrowdInteractables(simDt);
     }

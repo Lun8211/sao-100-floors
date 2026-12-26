@@ -426,6 +426,12 @@ function drawRadar(data) {
     ctx.fillStyle = n.def.id === 'lotti' ? '#fbbf24' : '#34e0a1';
     ctx.beginPath(); ctx.arc(nx, ny, 2.8, 0, Math.PI * 2); ctx.fill();
   });
+  const xNpcs = engine.mapFill?.extraNpcs;
+  if (xNpcs) for (let i = 0; i < xNpcs.length; i++) {
+    const n = xNpcs[i];
+    ctx.fillStyle = '#34e0a1';
+    ctx.beginPath(); ctx.arc(cx + n.def.x * scale, cy + n.def.z * scale, 2.3, 0, Math.PI * 2); ctx.fill();
+  }
 
   data.monsters.forEach((m) => {
     if (!m.alive || !m.mesh.visible) return;

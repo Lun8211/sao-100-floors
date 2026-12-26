@@ -307,17 +307,19 @@ export function createBrineholdCrowd(engine) {
         }
       }
 
-      // Keep S28 spline progress synced when yielding, and break narrow-lane deadlocks after 2.2s
+      // Keep S28 spline progress synced when yielding, and break narrow-lane deadlocks promptly
       const drift = Math.hypot(wx - m._rawX, wz - m._rawZ);
       if (blocked || drift > 0.26) {
         if (m._ps !== undefined) { m.s = m._ps; m.v = 0; }
         m._yieldT = (m._yieldT || 0) + dt;
         const lim = m.route?.limit ?? 1.0;
         if (lim > 0.2) {
-          m.lane = Math.max(-lim, Math.min(lim, m.lane + (i % 2 === 0 ? 1 : -1) * dt * 0.45));
+          m.lane = Math.max(-lim, Math.min(lim, m.lane + (i % 2 === 0 ? 1 : -1) * dt * 0.65));
         }
-        if (m._yieldT > 2.2) {
+        if (m._yieldT > 1.6) {
           m.dir = -m.dir;
+          m.lane = -m.lane * 0.7;
+          m.s = Math.max(0, Math.min(m.route.length, m.s + m.dir * 0.45));
           m._yieldT = 0;
         }
       } else {
@@ -372,8 +374,8 @@ export function createBrineholdCrowd(engine) {
       slot.z = wz;
       slot.yaw = m.yaw;
       slot.kid = !!m.kid;
-      slot.moving = movedD > 0.002 && m.mode !== 'stop';
-      slot.clip = movedD > 0.002 ? (m.clip || 'Walk') : 'Idle';
+      slot.moving = movedD > 0.012 && !blocked && m.mode !== 'stop';
+      slot.clip = movedD > 0.012 ? (m.clip || 'Walk') : 'Idle';
       listLen++;
     }
     _listAll.length = listLen;
