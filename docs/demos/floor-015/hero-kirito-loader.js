@@ -21,6 +21,7 @@ import { createExpression, paintExpression } from '../../shared/avatar/expressio
 import { CLIP_BODY, clipAt, curve } from './hero-moves.js';
 import { createHeroBody } from './hero-body.js';
 import { ensureAvatarSockets } from '../../shared/avatar/weapon-profiles.js';
+import { loadSwordswoman } from './hero-swordswoman.js';
 
 // The finest rigged player in the project (61,682 triangles, 46 bones); the clip library was made on this very rig
 const HERO_FINE_URL = new URL('../floor-001/models/player-run.glb', import.meta.url).href;
@@ -237,7 +238,8 @@ function buildCalibratedSockets(model, targetHeight) {
 export async function loadFloor15Kirito({
   form = 'combat',
   targetHeight = 1.74,
-  weaponPreset = 'elucidator'
+  weaponPreset = 'elucidator',
+  character = 'kirito'
 } = {}) {
   try {
     const loader = getSmartGltfLoader();
@@ -245,7 +247,8 @@ export async function loadFloor15Kirito({
     const heroUrl = isCoarse ? HERO_KIRITO_LOW_URL : HERO_KIRITO_URL;
 
     let fine = true;
-    const [heroGltf, animsGltf] = await Promise.all([
+    const lady = character === 'swordswoman' ? await loader.loadAsync(KIRITO_ANIMS_URL).then((g) => loadSwordswoman(g.animations)) : null;
+    const [heroGltf, animsGltf] = lady ? [{ scene: lady.model }, { scene: lady.model, animations: lady.animations }] : await Promise.all([
       loader.loadAsync(HERO_FINE_URL).catch(() => { fine = false; return loader.loadAsync(heroUrl); }),
       loader.loadAsync(KIRITO_ANIMS_URL)
     ]);
@@ -256,7 +259,7 @@ export async function loadFloor15Kirito({
 
     const model = heroGltf.scene;
     model.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(model);
+    const box = lady ? new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(0, lady.height, 0)) : new THREE.Box3().setFromObject(model);
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
     box.getSize(size);
@@ -274,6 +277,7 @@ export async function loadFloor15Kirito({
       if (n.isMesh) {
         n.castShadow = true;
         n.receiveShadow = true;
+        if (lady) return; // her materials are her own
         const mats = Array.isArray(n.material) ? n.material : [n.material];
         mats.forEach((m) => {
           if (!m) return;
@@ -283,7 +287,7 @@ export async function loadFloor15Kirito({
       }
     });
 
-    const scaleFactor = size.y > 0.001 ? targetHeight / size.y : 1.0;
+    const scaleFactor = lady ? targetHeight / 1.74 : size.y > 0.001 ? targetHeight / size.y : 1.0; // she is 1.68 m beside his 1.74 m
     model.scale.setScalar(scaleFactor);
     model.position.set(-center.x * scaleFactor, -box.min.y * scaleFactor, -center.z * scaleFactor);
 
@@ -304,6 +308,7 @@ export async function loadFloor15Kirito({
       sockets.rightHandSocket.position.set(0, 0.055, 0.015);
       sockets.rightHandSocket.rotation.set(Math.PI * 0.46, 0, 0);
     }
+    if (lady && sockets.rightHandSocket) lady.seat(sockets.rightHandSocket);
     /** Puts a weapon in the fist: `weapon` stands on its pommel along +Y, `grip` metres up is where the hand closes. */
     function holdWeapon(weapon, grip = 0.13) {
       weapon.rotation.set(0, 0, 0);
@@ -346,7 +351,7 @@ export async function loadFloor15Kirito({
     }
     const coatRestQuats = coatBackBones.map((b) => b.quaternion.clone());
 
-    const body = createHeroBody({ pivot, model, build: fine ? 1.25 : 1, bone: (n) => sockets.bones.byName.get(n), still: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches });
+    const body = createHeroBody({ pivot, model, build: lady ? 1.02 : fine ? 1.25 : 1, bone: (n) => sockets.bones.byName.get(n), still: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches });
     if (sockets.rightHandSocket) { // until a page measures its own weapon, assume a blade of ordinary length in the fist
       const point = new THREE.Object3D();
       point.position.y = 1.07;
@@ -354,6 +359,7 @@ export async function loadFloor15Kirito({
       body.fitBlade(point);
       point.removeFromParent();
     }
+    const strands = lady?.strands(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
     const twins = new Map(); // a second player per clip, so a clip can follow itself without a jump
     let playing = null; // { move, t, dur, part, action, done }
     let wasFast = 0, airTime = 0, light = false; // `light`: a settling clip that movement may cut short
@@ -585,7 +591,9 @@ export async function loadFloor15Kirito({
       for (let i = 0; i < coatBackBones.length; i++) {
         coatBackBones[i].rotation.x += windOsc * ((i % 3) * 0.25 + 0.35);
       }
+      lady?.dress(); lady?.clench(safeDt, sockets.rightHandSocket?.children.some((c) => c.visible));
       body.step(isFrozen ? 0 : safeDt, { grounded, target, busy: !!state.activeAction && !light });
+      strands?.step(safeDt); lady?.feel();
 
       if (faceMesh) paintExpression(faceMesh, face.weights(state.time));
     }
@@ -606,6 +614,7 @@ export async function loadFloor15Kirito({
         }
       });
       res.forEach((r) => r.dispose?.());
+      lady?.dispose();
     }
 
     fadeToClip(resolveFormIdleClip(), { fadeIn: 0.01, loop: true });
@@ -617,6 +626,8 @@ export async function loadFloor15Kirito({
       group,
       model,
       rigMode: 'hero-kirito-46',
+      character: lady ? 'swordswoman' : 'kirito',
+      ownWeapon: lady ? { mesh: lady.weapon, grip: lady.grip, length: lady.length, sheathe: lady.sheathe } : null,
       sockets,
       rightHandSocket: sockets.rightHandSocket,
       rightHandBone: sockets.bones.rightHand,
@@ -639,6 +650,10 @@ export async function loadFloor15Kirito({
       dispose
     };
   } catch (err) {
+    if (character !== 'kirito') { // no second hero without her files: the first one takes the field
+      console.warn('[Floor015] swordswoman load failed, back to kirito:', err);
+      return loadFloor15Kirito({ form, targetHeight, weaponPreset });
+    }
     console.warn('[Floor015] hero_kirito.glb load/retarget failed, falling back to loadKiritoAvatar:', err);
     return loadKiritoAvatar({ form, targetHeight, weaponPreset });
   }

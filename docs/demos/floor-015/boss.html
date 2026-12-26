@@ -1275,6 +1275,7 @@
   <script type="module">
     import { devMode, floorQuery, openProgress, progressSettled, readProgress } from './progress.js';
     import { enhanceLevel } from './world-crafts.js';
+    import { HEROES, savedHero } from './hero-cast.js';
     import { phoneReady } from './phone-ready.js';
     import { Floor015BossGame } from './game.js?v=8';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
@@ -1298,7 +1299,7 @@
     try {
       savedId = localStorage.getItem('sao_player_id');
       const nameEl = document.querySelector('.sao-hp-name');
-      if (savedId && nameEl) nameEl.textContent = savedId;
+      if (nameEl) nameEl.textContent = savedId || HEROES[savedHero(readProgress())].en;
     } catch {}
     const menuOverlayEarly = document.getElementById('menu-overlay');
     const hasLoginOverlay = () => !!document.querySelector('[data-link-start], .sao-ls-overlay, #link-start-overlay');
@@ -1488,7 +1489,8 @@
         const w = T.weapons[btn.dataset.weapon];
         if (!w) return;
         const nm = btn.querySelector('.weapon-name'), enEl = btn.querySelector('.weapon-en'), mt = btn.querySelector('.weapon-meta');
-        if (nm) nm.textContent = w[0];
+        const own = btn.dataset.weapon === 'sword' ? HEROES[savedHero(readProgress())].weapon : null;
+        if (nm) nm.textContent = own ? (lang === 'en' ? own.en : own.name) : w[0];
         if (enEl) enEl.textContent = w[1];
         if (mt) mt.innerHTML = w[2];
       });
@@ -1773,10 +1775,12 @@
 
     let game = null;
     let initError = null;
+    const hero = savedHero(readProgress());
     try {
       const forged = readProgress()?.floor015_world?.forge;
       game = new Floor015BossGame({
         enhance: (weaponId) => enhanceLevel(forged, weaponId),
+        hero,
         canvas: $('game-canvas'),
         hud
       });
@@ -1800,6 +1804,8 @@
         game?.setWeapon?.(btn.dataset.weapon);
       });
     });
+
+    if (HEROES[hero].weapon) document.querySelector('.weapon-btn[data-weapon="sword"]')?.click(); // starts with the sword they bring
 
     document.querySelectorAll('[data-armor]').forEach((btn) => {
       btn.addEventListener('click', () => {

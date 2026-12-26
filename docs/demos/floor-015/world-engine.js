@@ -16,6 +16,7 @@ import { createFlora } from './world-flora.js';
 import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
+import { HEROES, heroId } from './hero-cast.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { sight } from './sight.js';
 import { hostAlmanac, bindAlmanac, HOLIDAY_NAMES } from './almanac.js';
@@ -1260,15 +1261,19 @@ export class Floor015WorldEngine {
 
     // Load official Shared Avatar v2 (46-bone kirito-anims.glb + automatic 11-bone fallback)
     this.walkPhase = 0;
+    this._weaponKit = {}; // the floor's own weapons, whoever carries them
+    this._heroLoad = 0;
     const mountWeaponOnRig = (rig, id, group, rx = Math.PI * 0.46, px = 0, py = -0.02, pz = 0.06) => {
+      if (rig.holdWeapon) {
+        this._weaponKit[id] = group;
+        this._holdWeapon(id);
+        return;
+      }
       const sock = rig.rightHandSocket || rig.rightHandBone;
       if (!sock) return;
-      if (rig.holdWeapon) rig.holdWeapon(group, id === 'hammer' ? 0 : 0.13);
-      else {
-        group.rotation.set(rx, 0, 0);
-        group.position.set(px, py, pz);
-        sock.add(group);
-      }
+      group.rotation.set(rx, 0, 0);
+      group.position.set(px, py, pz);
+      sock.add(group);
       group.visible = this.state.weaponId === id;
       this.weaponMeshes[id] = group;
       this.menuDirty = true;
@@ -1299,7 +1304,8 @@ export class Floor015WorldEngine {
     loadFloor15Kirito({
       form: 'combat',
       targetHeight: 1.78,
-      weaponPreset: 'elucidator'
+      weaponPreset: 'elucidator',
+      character: this.state.character
     })
       .then((avatar) => {
         if (!avatar || !avatar.group) return;
@@ -1309,6 +1315,8 @@ export class Floor015WorldEngine {
         this.playerGroup.add(avatar.group);
         this._syncPlayerAvatarVisibility();
         this.menuDirty = true;
+        if (avatar.character && avatar.character !== this.state.character) this._heroMissing();
+        this._holdWeapon('sword');
         // Hide built-in preset mesh only when Floor 015 mounts its own weapons
         if (avatar.sockets?.rightHandSocket) {
           for (const ch of avatar.sockets.rightHandSocket.children) ch.visible = false;
@@ -1345,6 +1353,51 @@ export class Floor015WorldEngine {
           })
           .catch(() => {});
       });
+  }
+
+  /** Puts one weapon of the kit into the hero's fist. A hero with a sword of their own carries that one instead of the floor's. */
+  _holdWeapon(id) {
+    const hero = this.playerAvatar, own = id === 'sword' ? hero?.ownWeapon : null, mesh = own?.mesh || this._weaponKit[id];
+    if (!mesh || !hero?.holdWeapon) return;
+    if (own) this._weaponKit.sword?.removeFromParent();
+    this.weaponMeshes[id] = mesh;
+    if (own && this.state.weaponId !== id) { own.sheathe(); mesh.visible = true; }
+    else {
+      hero.holdWeapon(mesh, own ? own.grip : id === 'hammer' ? 0 : 0.13);
+      mesh.visible = this.state.weaponId === id;
+    }
+    this.menuDirty = true;
+  }
+
+  _heroMissing() {
+    this.state.character = 'kirito';
+    this.cb.onToast?.(say('⚠ 角色模型載入失敗，先由桐人上場。', '⚠ That hero could not be loaded, so Kirito takes the field.'), 'warn');
+  }
+
+  /** Changes the playable hero on the spot; the one on screen stays until the next one is ready. Resolves to true when done. */
+  async chooseHero(id) {
+    const want = heroId(id), turn = ++this._heroLoad;
+    if (this.heroLoading === want || (!this.heroLoading && this.playerAvatar?.character === want)) return false;
+    this.heroLoading = want;
+    const next = await loadFloor15Kirito({ form: this.playerAvatar?.getState?.().form || 'combat', targetHeight: 1.78, weaponPreset: 'elucidator', character: want }).catch(() => null);
+    if (turn !== this._heroLoad || this._disposed) { next?.dispose?.(); return false; }
+    this.heroLoading = null;
+    if (!next?.group || next.character !== want) {
+      next?.dispose?.();
+      this.cb.onToast?.(say('⚠ 角色模型載入失敗，請檢查網路後再試一次。', '⚠ That hero could not be loaded. Check the connection and try again.'), 'warn');
+      return false;
+    }
+    const old = this.playerAvatar;
+    for (const mesh of Object.values(this._weaponKit)) mesh.removeFromParent();
+    if (old?.group) { old.group.removeFromParent(); old.dispose?.(); }
+    this.playerAvatar = this.playerRig = next;
+    this.playerGroup.add(next.group);
+    this.state.character = want;
+    if (next.ownWeapon && this.started) this.equipWeapon('sword', { quiet: true });
+    for (const k of new Set([...Object.keys(this._weaponKit), ...(next.ownWeapon ? ['sword'] : [])])) this._holdWeapon(k);
+    this._syncPlayerAvatarVisibility();
+    if (this.started) persistState(this.state);
+    return true;
   }
 
   /**
@@ -2453,7 +2506,7 @@ export class Floor015WorldEngine {
     this.cb.onZoneBanner?.(lmName, lmNote);
   }
 
-  equipWeapon(weaponId) {
+  equipWeapon(weaponId, { quiet = false } = {}) {
     if (!this.started) return;
     if (!WEAPONS[weaponId]) return;
     if (weaponId === 'falchion' && !this.state.hasFalchion) return;
@@ -2462,13 +2515,16 @@ export class Floor015WorldEngine {
     for (const [id, mesh] of Object.entries(this.weaponMeshes)) {
       if (mesh) mesh.visible = id === weaponId;
     }
+    if (this.playerAvatar?.ownWeapon) this._holdWeapon('sword'); // in the hand or in the scabbard, never gone
     this._refreshDerivedStats(false);
     this.menuDirty = true;
+    if (quiet) return void this._emitHud();
     persistState(this.state);
     this.audio.playUiPing(960);
-    const wEn = WEAPON_EN[weaponId];
+    const own = weaponId === 'sword' && this.playerAvatar?.ownWeapon ? HEROES[this.state.character]?.weapon : null;
+    const wEn = own ? { ...WEAPON_EN[weaponId], name: own.en } : WEAPON_EN[weaponId];
     this.cb.onToast?.(say(
-      `⚔ 已裝備：${WEAPONS[weaponId].name}（${WEAPONS[weaponId].dmgLabel}）`,
+      `⚔ 已裝備：${own?.name || WEAPONS[weaponId].name}（${WEAPONS[weaponId].dmgLabel}）`,
       `⚔ Equipped: ${wEn?.name || WEAPONS[weaponId].en} (${wEn?.dmgLabel || WEAPONS[weaponId].dmgLabel})`
     ), 'info');
     this._emitHud();

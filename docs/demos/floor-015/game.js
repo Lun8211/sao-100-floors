@@ -824,8 +824,9 @@ function buildCrassusBossRig(ironPbr, saltPbr) {
  * MAIN FLOOR 015 3D BOSS ENGINE
  * ========================================================= */
 export class Floor015BossGame {
-  constructor({ canvas, hud, enhance }) {
+  constructor({ canvas, hud, enhance, hero = 'kirito' }) {
     this.enhance = enhance;
+    this.hero = hero; // chosen in the field, saved with the world
     this.canvas = canvas;
     this.hud = hud;
     this.audio = new Floor015AudioEngine();
@@ -1819,7 +1820,7 @@ export class Floor015BossGame {
 
   async _loadSharedCharacterGlbs() {
     const [avatar, allyGlb, swordGlb, rapierGlb, falchionGlb] = await Promise.all([
-      loadFloor15Kirito({ form: 'combat', targetHeight: 1.74, weaponPreset: 'elucidator' }).catch(() => null),
+      loadFloor15Kirito({ form: 'combat', targetHeight: 1.74, weaponPreset: 'elucidator', character: this.hero }).catch(() => null),
       loadSharedGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
       loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.20, role: 'weapon_sword' }),
       loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.25, role: 'weapon_rapier' }),
@@ -1869,7 +1870,14 @@ export class Floor015BossGame {
     const holder = new THREE.Group();
     this._heldWeapon = holder;
 
-    if (this.weaponKey === 'hammer') {
+    // A hero with a sword of their own fights with that one; it waits in its scabbard while another weapon is out
+    const own = this.playerGlbRig.ownWeapon, theirs = own && this.weaponKey === 'sword' ? own : null;
+    if (theirs) {
+      own.mesh.position.set(0, 0, 0);
+      own.mesh.quaternion.identity();
+      holder.add(own.mesh);
+    } else own?.sheathe();
+    if (theirs) { /* already in the holder */ } else if (this.weaponKey === 'hammer') {
       const wh = buildWarhammerMesh();
       holder.add(wh.group);
     } else {
@@ -1888,7 +1896,7 @@ export class Floor015BossGame {
 
     // Rebind Sword Skill trail tip & base directly to the active held weapon!
     const tip = new THREE.Object3D();
-    tip.position.set(0, spec.bladeLen + 0.05, 0);
+    tip.position.set(0, theirs ? theirs.length : spec.bladeLen + 0.05, 0);
     holder.add(tip);
     const base = new THREE.Object3D();
     base.position.set(0, 0.16, 0);
@@ -1896,7 +1904,7 @@ export class Floor015BossGame {
     this.playerRig.bladeTip = tip;
     this.playerRig.bladeBase = base;
 
-    if (this.playerGlbRig.holdWeapon) this.playerGlbRig.holdWeapon(holder, this.weaponKey === 'hammer' ? 0.2 : 0.13);
+    if (this.playerGlbRig.holdWeapon) this.playerGlbRig.holdWeapon(holder, theirs ? theirs.grip : this.weaponKey === 'hammer' ? 0.2 : 0.13);
     else {
       holder.rotation.set(Math.PI * 0.44, 0, 0);
       this.playerGlbRig.rightHandBone.add(holder);

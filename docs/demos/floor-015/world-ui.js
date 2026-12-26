@@ -14,6 +14,7 @@ import {
   devMode, floorQuery, openProgress, progressSettled, progressStatus, exportProgress, importProgress, restartProgress
 } from './progress.js';
 import { phoneReady } from './phone-ready.js';
+import { HEROES } from './hero-cast.js';
 import { createCraftDialog, enhanceLevel, enhanceMult, yieldOf, HAND_BONUS, MAX_ENHANCE } from './world-crafts.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { initSaoVfx } from '../../sao-vfx.js';
@@ -830,7 +831,8 @@ function renderProfile() {
   const oilText = st.oilTimerMin > 0
     ? (en ? `Anti-Rust Oil ${Math.ceil(st.oilTimerMin / 60)}h` : `鹽浴防鏽 ${Math.ceil(st.oilTimerMin / 60)}h`)
     : (wep.antiRust ? (en ? 'Natural Rust-Proof Oxide' : '天然抗鹽氧化膜') : (en ? 'Uncoated (vulnerable to brine)' : '未塗防鏽油（鹽霧易鏽）'));
-  const wepName = en ? (WEAPON_EN[wep.id]?.name || wep.en) : wep.name;
+  const ownWep = wep.id === 'sword' ? HEROES[st.character]?.weapon : null;
+  const wepName = ownWep ? (en ? ownWep.en : ownWep.name) : en ? (WEAPON_EN[wep.id]?.name || wep.en) : wep.name;
   const wepDmgLbl = en ? (WEAPON_EN[wep.id]?.dmgLabel || wep.dmgLabel) : wep.dmgLabel;
   const wepSkName = en ? (WEAPON_EN[wep.id]?.skillName || wep.skillName) : wep.skillName;
   const phaseName = en ? (PHASE_EN[engine.tidePhase.id] || engine.tidePhase.zh) : engine.tidePhase.zh;
@@ -851,10 +853,22 @@ function renderProfile() {
         <p class="char-zone">${surf.safe ? (en ? 'Safe Zone' : '圈內安全區') : (en ? 'Field / Danger Zone' : '圈外危險區')}　·　${esc(trFrozen(surf.zoneZh))}（μ=${(surf.effFriction || surf.friction).toFixed(2)}）</p>
       </div>
     </div>
+    ${row('storage', esc((en ? HEROES[st.character]?.en : HEROES[st.character]?.name) || ''), en ? 'Playable hero · change in Equipment' : '目前角色 · 到「裝備」更換', 'storage')}
     ${row('storage', esc(wepName), en ? `Equipped Weapon · ${wepDmgLbl}` : `目前武器 · ${wep.dmgLabel}`, 'storage')}
     ${row('skills', esc(wepSkName), en ? `Skill DMG ${wep.skillDmg} · Shell Break ×${wep.shellBonus.toFixed(2)}` : `劍技傷害 ${wep.skillDmg} · 破殼 ×${wep.shellBonus.toFixed(2)}`, 'skills')}
     ${row('journal', en ? 'Quests & World Flags' : '任務與世界旗標', en ? `${doneQuests} / ${Object.keys(QUEST_CATALOG).length} Quests Completed · ${onFlags} / ${Object.keys(st.world_flags).length} World Flags` : `已完成 ${doneQuests} / ${Object.keys(QUEST_CATALOG).length} 劇本 · ${onFlags} / ${Object.keys(st.world_flags).length} World Flags`, 'journal')}
     ${row('tools', en ? `Tide Observatory · ${esc(phaseName)}` : `潮汐觀測 · ${esc(engine.tidePhase.zh)}`, en ? `Water ${engine.waterY.toFixed(1)}m · Pillar ${Math.round(engine.pillarHz)} Hz · ${esc(weatherName)}` : `水位 ${engine.waterY.toFixed(1)}m · 鋼柱 ${Math.round(engine.pillarHz)} Hz · ${esc(WEATHERS[engine.weatherIdx].zh)}`, 'wave')}`;
+}
+
+function renderHeroes() {
+  const en = lang === 'en', now = engine.state.character;
+  const rows = Object.values(HEROES).map((h) => {
+    const busy = engine.heroLoading === h.id, current = now === h.id;
+    const sub = busy ? (en ? 'Loading… you can keep playing' : '載入中…可以先繼續遊玩')
+      : `${current ? (en ? 'Playing · ' : '使用中　') : ''}${en ? h.descEn : h.desc}`;
+    return row(`hero-${h.id}`, esc(en ? h.en : h.name), esc(sub), current ? 'check' : 'next', current, !!engine.heroLoading);
+  }).join('');
+  return caption(en ? 'PLAYABLE HERO' : '選擇角色　/　PLAYABLE HERO') + rows;
 }
 
 function renderStorage() {
@@ -864,7 +878,8 @@ function renderStorage() {
     const locked = w.id === 'falchion' && !st.hasFalchion;
     const current = st.weaponId === w.id;
     const plus = enhanceLevel(st.forge, w.id);
-    const wName = en ? (WEAPON_EN[w.id]?.name || w.en) : w.name;
+    const own = w.id === 'sword' ? HEROES[st.character]?.weapon : null; // carried in place of the floor's sword, same strength
+    const wName = own ? (en ? own.en : own.name) : en ? (WEAPON_EN[w.id]?.name || w.en) : w.name;
     const wDmg = en ? (WEAPON_EN[w.id]?.dmgLabel || w.dmgLabel) : w.dmgLabel;
     const sub = locked
       ? (en ? 'Locked · Defeat Floor Boss Crassus (Last Attack Bonus)' : '尚未持有 · 擊敗守層 Boss 克萊斯（LA 專屬獎勵）')
@@ -912,7 +927,8 @@ function renderStorage() {
     return `<span class="f15-chip${qty > 0 ? ' on' : ''}" title="${esc(mDesc)}">${esc(mName)} ×${qty}</span>`;
   }).join('');
 
-  return `${caption(en ? 'WEAPONS / PURE PHYSICAL' : '武器切換　/　PURE PHYSICAL')}
+  return `${renderHeroes()}
+    ${caption(en ? 'WEAPONS / PURE PHYSICAL' : '武器切換　/　PURE PHYSICAL')}
     ${wepRows}
     ${caption(en ? 'FLOOR 15 SIGNATURE ITEMS (6)' : '第 15 層 6 件專屬原創物產')}
     ${itemRows}
@@ -3164,6 +3180,14 @@ function useAction(action) {
     if (k === 'falchion' && !engine.state.hasFalchion) return;
     engine.equipWeapon(k);
     show(page, true);
+  } else if (type === 'hero') {
+    if (!engine.started || !HEROES[k]) return;
+    const change = engine.chooseHero(k);
+    show(page, true);
+    change.then((done) => {
+      if (done) addToast(say(`⚔ 換由${HEROES[k].name}上場`, `⚔ ${HEROES[k].en} takes the field`), 'good');
+      if (sheet.open && page) show(page, true);
+    });
   } else if (type === 'item') {
     if (ITEMS[k]) {
       activeItemId = k;
