@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   UNRIGGED_LOOKS, PRIO, createNpcRegistry, buildRoute,
-  createWalkerState, stepWalker, findFreeRoutePoint, createSeededRng
+  createWalkerState, stepWalker, findFreeRoutePoint, createSeededRng, gaitFor
 } from './npc-walk.js';
 import { createInteractDirector, INTERACT_COOLDOWN } from './npc-interact.js';
 
@@ -264,5 +264,51 @@ describe('N1/N2/N6/N7 npc-walk & npc-interact verification', () => {
     assert.equal(badFacing, 0, 'interacting NPCs must face each other');
     assert.equal(bothTalk, 0, 'Talk turns must alternate');
     assert.equal(badCd, 0, 'per-NPC cooldown must be >= 40s');
+  });
+});
+
+describe('nobody gets stuck at the ends of a route', () => {
+  const stop = (x, z) => ({ x, y: 0, z, dwell: 2, dwellMax: 3 });
+  for (const loop of [true, false]) {
+    for (const dir of [1, -1]) {
+      it(`${loop ? 'loop' : 'there-and-back'} route, direction ${dir}: visits every stop again and again`, () => {
+        const route = buildRoute({ id: 'r', loop, speed: 1, waypoints: [stop(0, 0), stop(6, 0), stop(6, 6)] });
+        const w = createWalkerState({ id: 'a', x: 0, y: 0, z: 0, route, seed: 3 });
+        w.dir = dir;
+        const visits = [0, 0, 0];
+        let resting = false;
+        for (let t = 0; t < 300; t += 0.05) {
+          stepWalker(w, 0.05, { isWalkable: (x, y) => y });
+          if (w.dwell > 0 && !resting) visits[route.pts.findIndex((p) => Math.hypot(p.x - w.x, p.z - w.z) < 0.7)]++;
+          resting = w.dwell > 0;
+        }
+        assert.ok(Math.min(...visits) >= 4, `visits per stop: ${visits}`);
+      });
+    }
+  }
+
+  it('someone shut in for a while walks on once the way is free', () => {
+    const route = buildRoute({ id: 'r', loop: false, speed: 1, waypoints: [stop(0, 0), stop(8, 0)] });
+    const w = createWalkerState({ id: 'a', x: 0, y: 0, z: 0, route, seed: 5 });
+    let open = false;
+    const isWalkable = (x, y, z) => (open || Math.hypot(x, z) < 0.05 ? y : null);
+    for (let t = 0; t < 120; t += 0.05) stepWalker(w, 0.05, { isWalkable });
+    open = true;
+    let far = 0;
+    for (let t = 0; t < 120; t += 0.05) { stepWalker(w, 0.05, { isWalkable }); far = Math.max(far, w.x); }
+    assert.ok(far > 7, `got as far as ${far.toFixed(1)} m`);
+  });
+});
+
+describe('feet do not slide', () => {
+  it('one step of the legs covers the ground walked in that time, at a natural pace', () => {
+    for (const v of [0.6, 0.8, 0.95, 1.12]) {
+      const g = gaitFor(v, 1.72);
+      const stepsPerSecond = g.rate / Math.PI;
+      assert.ok(Math.abs(stepsPerSecond * g.step - v) < 1e-6);
+      assert.ok(stepsPerSecond > 1.2 && stepsPerSecond < 2.4, `${v} m/s: ${stepsPerSecond.toFixed(2)} steps/s`);
+    }
+    assert.equal(gaitFor(0).blend, 0);
+    assert.equal(gaitFor(0).rate, 0);
   });
 });

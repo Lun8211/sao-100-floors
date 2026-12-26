@@ -509,6 +509,37 @@ function _checkWalkable(isWalkable, x, y, z, r) {
 }
 
 /**
+ * Leg swing and step rate that fit a walking speed, so that feet do not slide over the ground.
+ * Same hip swing as `updatePose` in docs/shared/models/rig-loader.js: (0.42 + 0.30 run) * blend.
+ * @param {number} v walking speed (m/s)
+ * @param {number} height body height (m)
+ * @returns {{ blend: number, rate: number, step: number }} pose `speed`, phase per second (rad), step length (m)
+ */
+export function gaitFor(v, height = 1.72, out = {}) {
+  const speed = Math.max(0, v);
+  const blend = Math.min(1, speed / 0.4) * Math.min(0.7, 0.3 + 0.32 * speed);
+  const t = clamp((blend - 0.48) / 0.47, 0, 1);
+  const swing = (0.42 + 0.30 * t * t * (3 - 2 * t)) * blend;
+  out.blend = blend;
+  out.step = 2 * 0.51 * height * Math.sin(swing);
+  out.rate = out.step > 0.02 ? (Math.PI * speed) / out.step : 0;
+  return out;
+}
+
+/** Turn round at either end of a there-and-back route, stopping there once if that end has a stop. */
+function turnAtEnd(w, route, idx, s, dir) {
+  const wp = route.edges[idx];
+  w.s = s;
+  w.dir = dir;
+  if (w.lastStopIdx === idx) return;
+  w.lastStopIdx = idx;
+  if (!(wp.dwell > 0)) return;
+  w.dwell = wp.dwell + w.rng() * Math.max(0, (wp.dwellMax || wp.dwell) - wp.dwell);
+  w.targetYaw = wp.look ?? (wp.lookAt ? Math.atan2(wp.lookAt[0] - w.x, wp.lookAt[1] - w.z) : w.yaw);
+  w.clip = _pickClip(w, wp.clip || 'Idle');
+}
+
+/**
  * Step a walker forward by `dt` seconds with smooth curves, priority avoidance,
  * deadlock breaking (>4s), post-step walkability validation, and zero allocations.
  *
@@ -899,7 +930,10 @@ export function stepWalker(w, dt, ctx) {
           w.dir = -w.dir;
           w.lastStopIdx = -1;
           if (w._stuckStrikes >= 3) {
-            w.stationary = true;
+            // Rest for a while, then try again: never turn into a statue for good
+            w.dwell = 20 + w.rng() * 20;
+            w._stuckStrikes = 0;
+            w.targetYaw = w.yaw;
             w.wantMove = false;
             w.speed = 0;
             w.clip = _pickClip(w, 'Idle');
@@ -950,37 +984,17 @@ export function stepWalker(w, dt, ctx) {
         }
       }
 
-      // Loop wrap or ping-pong turnaround
-      if (w.s >= route.length) {
-        if (route.loop) {
-          w.s = w.s % route.length;
-          w.lastStopIdx = -1;
-        } else {
-          w.s = route.length;
-          w.dir = -1;
-          w.lastStopIdx = -1;
-          const endWp = route.edges[route.edges.length - 1];
-          if (endWp.dwell > 0) {
-            w.dwell = endWp.dwell + w.rng() * Math.max(0, (endWp.dwellMax || endWp.dwell) - endWp.dwell);
-            w.targetYaw = endWp.look ?? (endWp.lookAt ? Math.atan2(endWp.lookAt[0] - w.x, endWp.lookAt[1] - w.z) : w.yaw);
-            w.clip = _pickClip(w, endWp.clip || 'Idle');
-          }
-        }
-      } else if (w.s <= 0) {
-        if (route.loop) {
+      // Loop wrap or ping-pong turnaround. A stop just made here must stay remembered in `lastStopIdx`,
+      // or the walker would stop again at the same point on every step and never leave it.
+      if (route.loop) {
+        if (w.s >= route.length || w.s < 0) {
           w.s = ((w.s % route.length) + route.length) % route.length;
-          w.lastStopIdx = -1;
-        } else {
-          w.s = 0;
-          w.dir = 1;
-          w.lastStopIdx = -1;
-          const startWp = route.edges[0];
-          if (startWp.dwell > 0) {
-            w.dwell = startWp.dwell + w.rng() * Math.max(0, (startWp.dwellMax || startWp.dwell) - startWp.dwell);
-            w.targetYaw = startWp.look ?? (startWp.lookAt ? Math.atan2(startWp.lookAt[0] - w.x, startWp.lookAt[1] - w.z) : w.yaw);
-            w.clip = _pickClip(w, startWp.clip || 'Idle');
-          }
+          if (w.dwell <= 0) w.lastStopIdx = -1;
         }
+      } else if (w.s >= route.length) {
+        turnAtEnd(w, route, route.edges.length - 1, route.length, -1);
+      } else if (w.s <= 0) {
+        turnAtEnd(w, route, 0, 0, 1);
       }
     }
   } else {
@@ -1018,7 +1032,9 @@ export function stepWalker(w, dt, ctx) {
           if (w.yieldCount >= 3) {
             // Repeatedly blocked in a tight space: pause or stand naturally instead of staying stuck
             if (!b || w.yieldCount >= 4) {
-              w.stationary = true;
+              w.dwell = 20 + w.rng() * 20;
+              w.targetYaw = w.yaw;
+              w.yieldCount = 0;
               w.wantMove = false;
               w.yieldTimer = 0;
             } else {
@@ -1028,7 +1044,7 @@ export function stepWalker(w, dt, ctx) {
             }
           }
         }
-        if (!w.stationary) {
+        if (w.dwell <= 0) {
           // Step back & right to clear the lane
           const backX = -dirX + rightX * 0.55;
           const backZ = -dirZ + rightZ * 0.55;

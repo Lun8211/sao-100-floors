@@ -4,11 +4,12 @@
 // Pure logic (zero Three.js imports, deterministic seeded PRNG); loaders & height sampler injected by engine.
 
 import {
-  buildRoute, createWalkerState, stepWalker, easeYaw, PRIO, NERYS_RADIUS
+  buildRoute, createWalkerState, stepWalker, easeYaw, gaitFor, PRIO, NERYS_RADIUS
 } from './npc-walk.js';
 import { findStandingSpotNear, findLocalPath } from './npc-routes.js';
 import { createInteractDirector } from './npc-interact.js';
 
+const _gait = {};
 const SHARED_NPC_BASE = '../../shared/models/npcs/';
 
 export const CORE_WALK_ROLES = Object.freeze({
@@ -571,10 +572,11 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
 
       // Update walkRig pose ONLY when visible & close enough (N7: off-screen skips animation)
       if (n.walkRig?.updatePose && n.mesh.visible && n.glbVisual?.visible) {
-        const spdNorm = moving ? Math.min(0.65, walker.speed * 0.45) : 0;
-        if (moving) e.walkPhase += dt * walker.speed * 3.1;
+        const g = gaitFor(moving ? walker.speed : 0, CORE_WALK_ROLES[e.id]?.height, _gait);
+        e.walkPhase += dt * g.rate;
+        e.stride = (e.stride || 0) + (g.blend - (e.stride || 0)) * Math.min(1, dt * 9);
         n.walkRig.updatePose({
-          speed: spdNorm,
+          speed: e.stride,
           walkPhase: e.walkPhase,
           time: engine.elapsed + i * 1.7,
           combatReady: false

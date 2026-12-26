@@ -196,6 +196,7 @@ export class DiscCrowd {
     const h = walkHeight(x, z, y + 0.7);
     if (!Number.isFinite(h) || Math.abs(h - y) > 0.55) return null;
     if (h < 19 && fieldHeight(x, z) < 19 && h - fieldHeight(x, z) < 0.3 && site !== 'saltworks') return null;
+    if (walkHeight(x, z, h + 1.2) - h > 0.65) return null; // 頭頂有平台擋著，鑽不過去
     if (pushOut(x, z, h, Math.max(0.32, rad), _p) || treeBlocks(x, z, 0.45)) return null;
     return h;
   }

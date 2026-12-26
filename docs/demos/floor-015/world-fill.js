@@ -14,7 +14,7 @@ import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
 import { NICHES, DECKS, CAUSEWAY, CART_TRACKS, TOWN_ROADS, SALT_PILLARS } from './world-gorge.js';
 import { dressAsGorgeRock } from './world-scene.js';
 import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
-import { buildRoute, createWalkerState, stepWalker, PRIO } from './npc-walk.js';
+import { buildRoute, createWalkerState, stepWalker, gaitFor, PRIO } from './npc-walk.js';
 import { findStandingSpotNear, findLocalPath } from './npc-routes.js';
 
 const PROPS_BASE = './models/props/';
@@ -1302,8 +1302,10 @@ export function buildFloor15MapFill(scene, mats, {
       if (n.nameplate) n.nameplate.visible = vis && !isHighOrbit && dSq <= 36 * 36;
       if (vis && n.rig?.updatePose) {
         const moving = Boolean(n._walkMoving);
-        if (moving) n._walkPhase = (n._walkPhase || 0) + dt * (ws?.speed || 0.85) * 3.0;
-        n.rig.updatePose({ speed: moving ? 0.42 : 0, walkPhase: n._walkPhase || 0, time: elapsed + i * 1.3, combatReady: false });
+        const g = gaitFor(moving ? ws.speed : 0, 1.67);
+        n._walkPhase = (n._walkPhase || 0) + dt * g.rate;
+        n._stride = (n._stride || 0) + (g.blend - (n._stride || 0)) * Math.min(1, dt * 9);
+        n.rig.updatePose({ speed: n._stride, walkPhase: n._walkPhase || 0, time: elapsed + i * 1.3, combatReady: false });
       }
     }
     // Update patrolling salt worker & harbor guard with npc-walk.js + avoidance (0 collider hits, 0 overlaps!)
@@ -1343,8 +1345,10 @@ export function buildFloor15MapFill(scene, mats, {
       if (vis) {
         const moving = Boolean(p._walkMoving);
         if (p.rig?.updatePose) {
-          if (moving) p.walkPhase = (p.walkPhase || 0) + dt * (ws?.speed || 1.0) * 3.0;
-          p.rig.updatePose({ speed: moving ? 0.48 : 0, walkPhase: p.walkPhase || 0, time: elapsed + i * 2.1, combatReady: false });
+          const g = gaitFor(moving ? ws.speed : 0, 1.75);
+          p.walkPhase = (p.walkPhase || 0) + dt * g.rate;
+          p._stride = (p._stride || 0) + (g.blend - (p._stride || 0)) * Math.min(1, dt * 9);
+          p.rig.updatePose({ speed: p._stride, walkPhase: p.walkPhase || 0, time: elapsed + i * 2.1, combatReady: false });
         } else if (p.procBody?.userData?.legs) {
           const legs = p.procBody.userData.legs;
           const swing = moving ? Math.sin(elapsed * 7.2 + i) * 0.35 : 0;
