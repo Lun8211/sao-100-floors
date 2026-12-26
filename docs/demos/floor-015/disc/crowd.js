@@ -3,15 +3,16 @@
 // ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
 import { loadTextureArray } from './tex-array.js';
-import { gunzip, walkHeight, fieldHeight, pushOut } from './field.js';
+import { gunzip, walkHeight, fieldHeight, fieldControl, pushOut } from './field.js';
 import { treeBlocks } from './flora.js';
 import { applyAir } from './air.js';
 import {
-  DEFAULT_RADIUS, SPEARMAN_RADIUS, PRIO, UNRIGGED_LOOKS,
-  actorRadius, buildRoute, createWalkerState, stepWalker, findFreeRoutePoint,
+  DEFAULT_RADIUS, PRIO, UNRIGGED_LOOKS,
+  actorRadius, createWalkerState, stepWalker, findFreeRoutePoint,
   createSeededRng, hashString
 } from '../npc-walk.js';
 import { NAMED_ROUTES, UNRIGGED_NAMED_IDS, resolveNamedRoute } from '../npc-routes.js';
+import { assignUnnamedGuardLooks, buildUnnamedRoute } from '../npc-roles.js';
 const SC = 4 / 32767, JW = 54, _p = new Float64Array(2), T2 = Math.PI * 2;
 const GUARD = ['gateguard', 'spearman', 'gateguard'], FOLK = ['crowd_f1', 'crowd_m1', 'crowd_f2', 'crowd_m2', 'ferry', 'crowd_m1', 'herbalist', 'crowd_f1'];
 const ROLE = { guard: GUARD, merchant: ['merchant', 'alchemist', 'matron', 'merchant', 'baker'], buyer: FOLK, crowd: FOLK, walk: ['crowd_f1', 'crowd_m1', 'ferry', 'crowd_f2', 'crowd_m2', 'merchant', 'herbalist'], porter: ['porter'], farmer: ['crowd_m1', 'herbalist', 'crowd_f1', 'fisher', 'crowd_m2'], elder: ['elder'], matron: ['matron'], fisher: ['fisher'], kid: ['child'], cook: ['baker'], salter: ['crowd_m2', 'fisher', 'crowd_m1', 'crowd_f2'] };
@@ -49,7 +50,8 @@ export class DiscCrowd {
     const bt = new THREE.DataTexture(bones, JW, rows, THREE.RGBAFormat, THREE.HalfFloatType); bt.needsUpdate = true; this.u.uBones.value = bt; this.names = head.map((h) => `people/${h.name}`); await this._maps(512);
     this.types = {}; head.forEach((h, layer) => { this.types[h.name] = this._type(h, buf, B, layer); });
     for (const q of this.list) this._cast(q);
-    this._assignUnnamedGuardLooks();
+    assignUnnamedGuardLooks(this.list);
+    for (const q of this.list) q._radius = this._actorRadius(q);
     await this._loadSceneProps();
     this.ready = true; return this;
   }
@@ -61,32 +63,6 @@ export class DiscCrowd {
   }
   _actorRadius(q) {
     return actorRadius({ look: q.type, role: q.role });
-  }
-  /** N2: keep >=1 stationed gateguard per site, camp knight/ranger stationary, extra patrolling guards -> spearman */
-  _assignUnnamedGuardLooks() {
-    const gateKeeperBySite = new Map();
-    for (let i = 0; i < this.list.length; i++) {
-      const q = this.list[i];
-      if (q.named && q.type === 'gateguard') gateKeeperBySite.set(q.site, q);
-    }
-    for (let i = 0; i < this.list.length; i++) {
-      const q = this.list[i];
-      if (q.named || q.role !== 'guard') continue;
-      if (q.type === 'knight' || q.type === 'ranger' || q.type === 'shieldguard') {
-        q._stationedSentry = true;
-        continue;
-      }
-      const siteKey = q.site || `cell_${Math.round(q.x / 40)}_${Math.round(q.z / 40)}`;
-      if (!gateKeeperBySite.has(siteKey)) {
-        q.type = 'gateguard';
-        q._stationedSentry = true;
-        gateKeeperBySite.set(siteKey, q);
-      } else if (q.type === 'gateguard') {
-        q.type = 'spearman';
-        q._stationedSentry = false;
-        q._radius = SPEARMAN_RADIUS;
-      }
-    }
   }
   _addPropToGrid(grid, kind, x, y, z) {
     if (!kind || !Number.isFinite(x) || !Number.isFinite(z)) return;
@@ -273,18 +249,7 @@ export class DiscCrowd {
       clips,
       startPhase
     });
-    const reg = this.engine.npcRegistry;
     if (!isStat && ws.route) {
-      const check = (tx, ty, tz, rad) => this._free(tx, ty, tz, rad, q.site);
-      if (reg) {
-        findFreeRoutePoint(ws.route, ws.s, startY, q._radius, ws.id, reg, check, this._freeOut);
-        if (this._freeOut.found) {
-          ws.s = this._freeOut.s;
-          ws.x = this._freeOut.x;
-          ws.z = this._freeOut.z;
-          ws.y = this._freeOut.y;
-        }
-      }
       const gh = walkHeight(ws.x, ws.z, ws.y + 0.8);
       if (Number.isFinite(gh) && Math.abs(gh - ws.y) < 1.2) ws.y = gh;
     }
@@ -320,57 +285,43 @@ export class DiscCrowd {
 
     // Hard N2 guard: unrigged looks (knight, ranger, alchemist, gateguard, shieldguard, smith) NEVER walk
     if (this._isUnrigged(q)) {
+      q._roleRouteReason = q._stationedSentry ? 'stationed_sentry' : 'no_skeleton';
       this._attachWalker(q, { stationary: true });
       return;
     }
 
-    const canWalkN2 = !q.named && (
-      q.role === 'walk' ||
-      (q.role === 'kid' && q.r > 0.4) ||
-      (q.role === 'porter' && q.r2 > 0.5) ||
-      (q.role === 'guard' && q.type === 'spearman' && !q._stationedSentry)
-    );
-    if (!canWalkN2) {
-      this._attachWalker(q, { stationary: true });
-      return;
-    }
-
-    let best = null;
-    for (let k = 0; k < 8; k++) {
-      const a = (q.ry || 0) + (k * Math.PI) / 8, c = Math.sin(a), s = Math.cos(a), end = [0, 0];
-      for (const [i, dir] of [[0, 1], [1, -1]]) {
-        let y = q.y0, d = 0;
-        while (d < 10.5) {
-          const h = this._free(q.x + c * dir * (d + 0.55), y, q.z + s * dir * (d + 0.55), q._radius, q.site);
-          if (h === null) break;
-          y = h; d += 0.55;
-        }
-        end[i] = Math.max(0, d - 0.55);
-      }
-      const L = end[0] + end[1];
-      if (!best || L > best.L + 1) best = { L, c, s, e: end };
-      if (L > 13) break;
-    }
-    if (!best || best.L <= 3) {
-      this._attachWalker(q, { stationary: true });
-      return;
-    }
-
-    const ax = q.x - best.c * best.e[1], az = q.z - best.s * best.e[1];
-    const bx = q.x + best.c * best.e[0], bz = q.z + best.s * best.e[0];
-    const spd = q.role === 'kid' ? 1.55 : q.role === 'guard' ? 0.96 : (0.88 + 0.28 * q.r2);
-    const route = buildRoute({
-      id: `disc:${q.idx}`,
-      waypoints: [
-        { x: ax, z: az, dwell: 2.0 + 3.5 * q.r2, clip: 'Idle' },
-        { x: q.x, z: q.z, dwell: 0 },
-        { x: bx, z: bz, dwell: 2.0 + 3.5 * q.r, clip: 'Idle' }
-      ],
-      loop: false,
-      speed: spd,
-      cornerRadius: 1.0
+    // N4: Role-based, prop-anchored route templates for all ~850+ unnamed outer-disc residents
+    const T = this.types[q.type];
+    const worldProps = this._queryProps(q.x, q.z, 22);
+    const check = (tx, ty, tz, rad) => this._free(tx, ty, tz, rad, q.site);
+    const res = buildUnnamedRoute(q, {
+      worldProps,
+      isWalkable: check,
+      roadWeight: (tx, tz) => fieldControl(tx, tz, 0),
+      clips: T?.h?.clips || null
     });
-    this._attachWalker(q, { route, stationary: false, startPhase: q.r });
+    q._roleRouteReason = res.reason;
+    this._attachWalker(q, {
+      route: res.route,
+      stationary: res.stationary,
+      lookTargets: res.lookTargets,
+      startPhase: res.startPhase
+    });
+  }
+  /** Report routed vs stationary counts per role (used for verification & REPORT_4). */
+  roleStats() {
+    const stats = {};
+    for (let i = 0; i < this.list.length; i++) {
+      const q = this.list[i];
+      if (q._walkState === undefined) this._route(q);
+      const key = q.named ? 'named' : (q.role || 'crowd');
+      let entry = stats[key];
+      if (!entry) entry = stats[key] = { routed: 0, stationary: 0, total: 0 };
+      entry.total++;
+      if (q._walkState && !q._walkState.stationary && q._walkState.route) entry.routed++;
+      else entry.stationary++;
+    }
+    return stats;
   }
   _select(px, py, pz) {
     const A = this._cand ??= [], S = this.engine.disc.placer.scenes; A.length = 0;
@@ -383,41 +334,29 @@ export class DiscCrowd {
     A.sort((a, b) => a.d - b.d);
     if (A.length > this.cap) { for (let i = this.cap; i < A.length; i++) A[i].on = false; A.length = this.cap; }
     const reg = this.engine.npcRegistry;
-    // Pass 1: pre-ground and register every newly visible stationary / unrigged resident FIRST
-    // so walking NPCs never pick a spawn point on top of a standing resident.
+    // Pass 1: build routes for any newly visible residents and register ALL stationary ones FIRST
+    // so no walker can ever spawn on top of a standing resident or tight-stall fallback.
     for (const q of A) {
       const id = `disc:${q.idx}`;
       nextIds.add(id);
-      if (q.y0 === undefined) {
-        this._groundHome(q);
-        q._radius = this._actorRadius(q);
-      }
-      const isNamedRigged = Boolean(q.named && NAMED_ROUTES[q.site] && !UNRIGGED_NAMED_SET.has(q.site) && !this._isUnrigged(q));
-      const likelyStat = this._isUnrigged(q) || (q._walkState ? q._walkState.stationary : (
-        !isNamedRigged && !(
-          q.role === 'walk' ||
-          (q.role === 'kid' && q.r > 0.4) ||
-          (q.role === 'porter' && q.r2 > 0.5) ||
-          (q.role === 'guard' && q.type === 'spearman' && !q._stationedSentry)
-        )
-      ));
-      if (likelyStat && reg) {
+      if (q._walkState === undefined) this._route(q);
+      const ws = q._walkState;
+      if (ws && ws.stationary && reg) {
         reg.upsert(id, {
-          group: 'disc', x: q.wx ?? q.x, y: q.wy ?? q.y0 ?? q.y, z: q.wz ?? q.z,
+          group: 'disc', x: ws.x, y: ws.y, z: ws.z,
           yaw: q.yaw, r: q._radius ?? DEFAULT_RADIUS,
-          priority: PRIO.STATIONARY, stationary: true, unrigged: this._isUnrigged(q),
+          priority: PRIO.STATIONARY, stationary: true, unrigged: ws.unrigged,
           look: q.type, role: q.role, site: q.site, moving: false, active: true
         });
       }
     }
-    // Pass 2: build/re-enter routes with full registry awareness and register every active resident
+    // Pass 2: de-conflict every newly entering walker against all stationary NPCs + previously placed walkers
     for (const q of A) {
       const id = `disc:${q.idx}`;
+      const ws = q._walkState;
       if (!q.on) {
         q.on = true;
-        if (q._walkState === undefined) this._route(q);
-        else if (q._walkState && !q._walkState.stationary && q._walkState.route && reg) {
-          const ws = q._walkState;
+        if (ws && !ws.stationary && ws.route && reg) {
           const check = (tx, ty, tz, rad) => this._free(tx, ty, tz, rad, q.site);
           findFreeRoutePoint(ws.route, ws.s, ws.y, q._radius, ws.id, reg, check, this._freeOut);
           if (this._freeOut.found) {
@@ -427,16 +366,13 @@ export class DiscCrowd {
         }
         q.clip = 'Idle'; q.ct = q.r * 9;
       }
-      if (reg) {
-        const ws = q._walkState;
+      if (reg && ws) {
         reg.upsert(id, {
-          group: 'disc', x: q.wx ?? q.x, y: q.wy ?? q.y0 ?? q.y, z: q.wz ?? q.z,
+          group: 'disc', x: ws.x, y: ws.y, z: ws.z,
           yaw: q.yaw, r: q._radius ?? DEFAULT_RADIUS,
-          priority: ws ? ws.priority : PRIO.STATIONARY,
-          stationary: ws ? ws.stationary : true,
-          unrigged: ws ? ws.unrigged : this._isUnrigged(q),
+          priority: ws.priority, stationary: ws.stationary, unrigged: ws.unrigged,
           look: q.type, role: q.role, site: q.site,
-          moving: Boolean(ws?.wantMove), active: true
+          moving: Boolean(ws.wantMove), active: true
         });
       }
     }
