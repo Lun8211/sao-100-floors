@@ -11,6 +11,7 @@ import {
   actorRadius, buildRoute, createWalkerState, stepWalker, findFreeRoutePoint,
   createSeededRng, hashString
 } from '../npc-walk.js';
+import { NAMED_ROUTES, UNRIGGED_NAMED_IDS, resolveNamedRoute } from '../npc-routes.js';
 const SC = 4 / 32767, JW = 54, _p = new Float64Array(2), T2 = Math.PI * 2;
 const GUARD = ['gateguard', 'spearman', 'gateguard'], FOLK = ['crowd_f1', 'crowd_m1', 'crowd_f2', 'crowd_m2', 'ferry', 'crowd_m1', 'herbalist', 'crowd_f1'];
 const ROLE = { guard: GUARD, merchant: ['merchant', 'alchemist', 'matron', 'merchant', 'baker'], buyer: FOLK, crowd: FOLK, walk: ['crowd_f1', 'crowd_m1', 'ferry', 'crowd_f2', 'crowd_m2', 'merchant', 'herbalist'], porter: ['porter'], farmer: ['crowd_m1', 'herbalist', 'crowd_f1', 'fisher', 'crowd_m2'], elder: ['elder'], matron: ['matron'], fisher: ['fisher'], kid: ['child'], cook: ['baker'], salter: ['crowd_m2', 'fisher', 'crowd_m1', 'crowd_f2'] };
@@ -18,18 +19,7 @@ const RAID = new Set(['vanguard', 'southgate', 'northpass', 'beaconhill', 'rivet
 const SCENES = new Set(['market', 'plaza', 'saltworks', 'cave']); // 場景模型到齊才放人，免得站在半空中
 const CLOTH = [[1, 1, 1], [0.86, 0.80, 0.70], [0.72, 0.78, 0.86], [0.92, 0.74, 0.62], [0.74, 0.82, 0.68], [0.82, 0.72, 0.80], [0.66, 0.66, 0.68], [1.0, 0.90, 0.72]];
 const hash = (a, b) => { let h = Math.imul((a * 91) | 0, 374761393) ^ Math.imul((b * 91) | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-
-// N2: 8 named residents whose looks have 0 joints stay in original look & turn toward 2-4 work directions
-const UNRIGGED_NAMED_WORK = {
-  northpass:  [['brazier'], ['s_northpass', 'banner_red'], ['crate', 'crate_stack'], ['bench', 'barrel_water']],
-  quenchyard: [['barrel_water'], ['brazier', 'campfire'], ['minecart', 'crate_stack'], ['stall_gear', 'notice_board']],
-  southgate:  [['s_seawall', 's_keep'], ['brazier'], ['stall_gear', 'crate_stack'], ['barrel_water', 'lamp_post']],
-  hunters:    [['drying_rack', 'stall_gear'], ['campfire'], ['s_huntlodge', 'tent'], ['log_stack', 'fence_wattle']],
-  gullcliff:  [['s_gullhide', 'gull'], ['cliff', 'lamp_post'], ['crate', 'barrel'], ['bench', 'sack_pile']],
-  vanguard:   [['s_camp', 'banner_red'], ['campfire', 'brazier'], ['stall_gear', 'crate_stack'], ['tent', 'notice_board']],
-  beaconhill: [['s_beacon', 'brazier'], ['log_stack', 'crate'], ['banner_orange', 'lamp_post'], ['bench', 'barrel_water']],
-  eastrim:    [['s_eastgate', 'banner_blue'], ['brazier', 'lamp_post'], ['notice_board', 'crate_stack'], ['barrel_water', 'bench']]
-};
+const UNRIGGED_NAMED_SET = new Set(UNRIGGED_NAMED_IDS);
 
 const VERT = /* glsl */`
 attribute vec4 aJ, aW, iP, iA, iB; uniform highp sampler2D uBones; uniform float uJ, uH0, uTime; varying vec2 vUv2; varying vec3 vPw, vCl; varying float vSk;
@@ -201,7 +191,7 @@ export class DiscCrowd {
           const p = arr[i];
           const dx = p.x - x, dz = p.z - z;
           const d2 = dx * dx + dz * dz;
-          if (d2 <= r2) out.push({ kind: p.kind, x: p.x, y: p.y, z: p.z, d: Math.sqrt(d2) });
+          if (d2 <= r2) out.push({ n: p.kind, kind: p.kind, x: p.x, y: p.y, z: p.z, d: Math.sqrt(d2) });
         }
       }
     }
@@ -246,24 +236,12 @@ export class DiscCrowd {
     const rng = createSeededRng(hashString(`idle:${q.idx}:${q.site}`));
     const nearby = this._queryProps(q.x, q.z, 22);
     const looks = [];
-    const workSpecs = q.named && UNRIGGED_NAMED_WORK[q.site];
-    if (workSpecs) {
-      for (let i = 0; i < workSpecs.length; i++) {
-        const kinds = workSpecs[i];
-        const hit = nearby.find((p) => p.d > 0.9 && kinds.some((k) => p.kind === k || p.kind.startsWith(k)));
-        if (hit) {
-          looks.push({ x: hit.x, z: hit.z, yaw: Math.atan2(hit.x - q.x, hit.z - q.z), dwell: 6.5, dwellVar: 4.5 });
-        }
-      }
-    }
-    if (looks.length < 2) {
-      for (let i = 0; i < nearby.length && looks.length < 3; i++) {
-        const p = nearby[i];
-        if (p.d < 1.2 || p.d > 16) continue;
-        const a = Math.atan2(p.x - q.x, p.z - q.z);
-        if (looks.some((l) => Math.abs(Math.atan2(Math.sin(l.yaw - a), Math.cos(l.yaw - a))) < 0.45)) continue;
-        looks.push({ x: p.x, z: p.z, yaw: a, dwell: 6, dwellVar: 5 });
-      }
+    for (let i = 0; i < nearby.length && looks.length < 3; i++) {
+      const p = nearby[i];
+      if (p.d < 1.2 || p.d > 16) continue;
+      const a = Math.atan2(p.x - q.x, p.z - q.z);
+      if (looks.some((l) => Math.abs(Math.atan2(Math.sin(l.yaw - a), Math.cos(l.yaw - a))) < 0.45)) continue;
+      looks.push({ x: p.x, z: p.z, yaw: a, dwell: 6, dwellVar: 5 });
     }
     const base = q.ry || 0;
     if (looks.length < 2) {
@@ -277,11 +255,12 @@ export class DiscCrowd {
     const clips = T?.h?.clips || null;
     const unrigged = this._isUnrigged(q);
     const isStat = Boolean(stationary || unrigged || !route || route.length < 0.25);
+    const startY = (!isStat && Number.isFinite(route?.pts?.[0]?.y)) ? route.pts[0].y : q.y0;
     const ws = createWalkerState({
       id: `disc:${q.idx}`,
       group: 'disc',
       x: q.x,
-      y: q.y0,
+      y: startY,
       z: q.z,
       yaw: q.ry || 0,
       look: q.type,
@@ -295,27 +274,49 @@ export class DiscCrowd {
       startPhase
     });
     const reg = this.engine.npcRegistry;
-    if (!isStat && ws.route && reg) {
+    if (!isStat && ws.route) {
       const check = (tx, ty, tz, rad) => this._free(tx, ty, tz, rad, q.site);
-      findFreeRoutePoint(ws.route, ws.s, q.y0, q._radius, ws.id, reg, check, this._freeOut);
-      if (this._freeOut.found) {
-        ws.s = this._freeOut.s;
-        ws.x = this._freeOut.x;
-        ws.z = this._freeOut.z;
-        ws.y = this._freeOut.y;
-      } else {
-        const gh = this._free(ws.x, q.y0, ws.z, q._radius, q.site);
-        if (gh !== null) ws.y = gh;
+      if (reg) {
+        findFreeRoutePoint(ws.route, ws.s, startY, q._radius, ws.id, reg, check, this._freeOut);
+        if (this._freeOut.found) {
+          ws.s = this._freeOut.s;
+          ws.x = this._freeOut.x;
+          ws.z = this._freeOut.z;
+          ws.y = this._freeOut.y;
+        }
       }
+      const gh = walkHeight(ws.x, ws.z, ws.y + 0.8);
+      if (Number.isFinite(gh) && Math.abs(gh - ws.y) < 1.2) ws.y = gh;
     }
     q._walkState = ws;
     q.path = isStat ? null : ws.route;
     q.wx = ws.x; q.wy = ws.y; q.wz = ws.z; q.cy = ws.y;
   }
-  /** N2: Strictly keep unrigged looks stationary (0 displacement); build npc-walk.js route for active walkers & patrolling spearmen */
+  /** N2 + N3: Resolve all 53 named residents (45 hand-crafted routes + 8 unrigged stationary) and guard unrigged looks */
   _route(q) {
     this._groundHome(q);
     q._radius = this._actorRadius(q);
+
+    // N3: All 53 named outer-disc residents use hand-crafted story routes (or 4 work lookTargets for the 8 unrigged)
+    if (q.named && NAMED_ROUTES[q.site]) {
+      const T = this.types[q.type];
+      const worldProps = this._queryProps(q.x, q.z, 44);
+      const check = (tx, ty, tz, rad) => this._free(tx, ty, tz, rad, q.site);
+      const resolved = resolveNamedRoute(q.site, { x: q.x, y: q.y0, z: q.z, ry: q.ry || 0 }, {
+        worldProps,
+        isWalkable: check,
+        clips: T?.h?.clips || null
+      });
+      q._namedResolved = resolved;
+      if (resolved) {
+        if (resolved.stationary || this._isUnrigged(q) || !resolved.route) {
+          this._attachWalker(q, { stationary: true, lookTargets: resolved.lookTargets });
+        } else {
+          this._attachWalker(q, { route: resolved.route, stationary: false, startPhase: q.r });
+        }
+        return;
+      }
+    }
 
     // Hard N2 guard: unrigged looks (knight, ranger, alchemist, gateguard, shieldguard, smith) NEVER walk
     if (this._isUnrigged(q)) {
@@ -391,8 +392,9 @@ export class DiscCrowd {
         this._groundHome(q);
         q._radius = this._actorRadius(q);
       }
+      const isNamedRigged = Boolean(q.named && NAMED_ROUTES[q.site] && !UNRIGGED_NAMED_SET.has(q.site) && !this._isUnrigged(q));
       const likelyStat = this._isUnrigged(q) || (q._walkState ? q._walkState.stationary : (
-        q.named || !(
+        !isNamedRigged && !(
           q.role === 'walk' ||
           (q.role === 'kid' && q.r > 0.4) ||
           (q.role === 'porter' && q.r2 > 0.5) ||

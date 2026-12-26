@@ -83,6 +83,7 @@ export function buildRoute(spec) {
     if (prev && Math.hypot(p.x - prev.x, p.z - prev.z) < 0.08) continue;
     pts.push({
       x: p.x,
+      y: Number.isFinite(p.y) ? p.y : null,
       z: p.z,
       dwell: p.dwell ?? 0,
       dwellMax: p.dwellMax ?? (p.dwell ?? 0),
@@ -450,7 +451,11 @@ export function createWalkerState({
     lookIdx: 0,
     lookTimer: 4 + rng() * 6,
     rng,
-    actor: null
+    actor: null,
+    _progX: sx,
+    _progZ: sz,
+    _progT: 0,
+    _stuckStrikes: 0
   };
 }
 
@@ -873,6 +878,43 @@ export function stepWalker(w, dt, ctx) {
     }
     w.clip = _pickClip(w, 'Walk');
 
+    // Net-progress guard: catches micro-oscillation against tight corners/walls well before 10s
+    const netMoved = Math.hypot(w.x - w._progX, w.z - w._progZ);
+    if (netMoved >= 0.42) {
+      w._progX = w.x;
+      w._progZ = w.z;
+      w._progT = 0;
+      w._stuckStrikes = 0;
+    } else {
+      w._progT += safeDt;
+      if (w._progT > 4.2) {
+        w._progX = w.x;
+        w._progZ = w.z;
+        w._progT = 0;
+        w._stuckStrikes = (w._stuckStrikes || 0) + 1;
+        if (w.hasInteractGoal) {
+          w.hasInteractGoal = false;
+          w.interacting = false;
+        } else if (route) {
+          w.dir = -w.dir;
+          w.lastStopIdx = -1;
+          if (!hardBlocker && w._stuckStrikes >= 3) {
+            w.stationary = true;
+            w.wantMove = false;
+            w.speed = 0;
+            w.clip = _pickClip(w, 'Idle');
+          } else {
+            const backX = -dirX + rightX * 0.55;
+            const backZ = -dirZ + rightZ * 0.55;
+            const bl = Math.hypot(backX, backZ) || 1;
+            w.yieldDirX = backX / bl;
+            w.yieldDirZ = backZ / bl;
+            w.yieldTimer = 1.6;
+          }
+        }
+      }
+    }
+
     // Advance route arc parameter `s` smoothly based on progress along route tangent
     if (!w.hasInteractGoal && route && route.length > 0.25 && w.yieldTimer <= 0) {
       sampleRouteInto(route, w.s, _sample);
@@ -942,9 +984,13 @@ export function stepWalker(w, dt, ctx) {
     w.wantMove = true;
     w.clip = _pickClip(w, 'Idle');
     w.waitTimer += safeDt;
+    w._progT += safeDt;
 
     // Deadlock breaker after 4.0s wait: lower priority yields/steps back or reverses direction
-    if (w.waitTimer > 4.0) {
+    if (w.waitTimer > 4.0 || w._progT > 4.5) {
+      w._progT = 0;
+      w._progX = w.x;
+      w._progZ = w.z;
       const b = hardBlocker || neighbors[0] || null;
       const shouldYield = !b
         || b.stationary
@@ -958,19 +1004,26 @@ export function stepWalker(w, dt, ctx) {
           // Cancel unreachable interaction goal so walker resumes route
           w.hasInteractGoal = false;
           w.interacting = false;
-        } else if (route && !route.loop && w.yieldCount >= 2) {
-          // Only reverse ping-pong direction if stepping back once wasn't enough (e.g. blocked dead-end)
+        } else if (route && ((!b && w.yieldCount >= 1) || w.yieldCount >= 2)) {
+          // Reverse direction when blocked by static dead-end or after yielding twice
           w.dir = -w.dir;
           w.lastStopIdx = -1;
-          w.yieldCount = 0;
+          if (!b && w.yieldCount >= 4) {
+            // Boxed in by static geometry: stand naturally instead of staying stuck
+            w.stationary = true;
+            w.wantMove = false;
+            w.yieldTimer = 0;
+          }
         }
-        // Step back & right to clear the lane
-        const backX = -dirX + rightX * 0.55;
-        const backZ = -dirZ + rightZ * 0.55;
-        const bl = Math.hypot(backX, backZ) || 1;
-        w.yieldDirX = backX / bl;
-        w.yieldDirZ = backZ / bl;
-        w.yieldTimer = 1.9;
+        if (!w.stationary) {
+          // Step back & right to clear the lane
+          const backX = -dirX + rightX * 0.55;
+          const backZ = -dirZ + rightZ * 0.55;
+          const bl = Math.hypot(backX, backZ) || 1;
+          w.yieldDirX = backX / bl;
+          w.yieldDirZ = backZ / bl;
+          w.yieldTimer = 1.9;
+        }
       }
     }
   }
