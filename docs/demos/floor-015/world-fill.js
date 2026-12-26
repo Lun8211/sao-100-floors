@@ -1203,16 +1203,16 @@ export function buildFloor15MapFill(scene, mats, {
       fillRoot.userData._walkersInit = true;
       const villagerRoutes = {
         marin: [
-          { x: 67.5, z: -0.6, lookAt: [66, -3.5], dwell: 10 },
-          { x: 71.8, z: -1.2, lookAt: [75, -2], dwell: 9 },
-          { x: 71.5, z: 3.4, lookAt: [67.5, -0.6], dwell: 8 },
-          { x: 67.6, z: 2.6, lookAt: [66, -3.5], dwell: 9 }
+          { x: 67.5, z: -0.6, lookAt: [66, -3.5], dwell: 9 },
+          { x: 65.2, z: 2.2, lookAt: [64, 6.5], dwell: 8 },
+          { x: 63.4, z: -0.6, lookAt: [66, -3.5], dwell: 9 },
+          { x: 67.6, z: -2.2, lookAt: [66, -3.5], dwell: 8 }
         ],
         torren: [
-          { x: 60.5, z: -5.2, lookAt: [48.5, 0], dwell: 10 },
-          { x: 62.6, z: -9.0, lookAt: [62.5, -9.5], dwell: 10 },
-          { x: 58.2, z: -6.8, lookAt: [48.5, 0], dwell: 9 },
-          { x: 59.0, z: -1.8, lookAt: [48.5, 0], dwell: 9 }
+          { x: 60.5, z: -5.2, lookAt: [48.5, 0], dwell: 9 },
+          { x: 62.6, z: -8.8, lookAt: [62.5, -9.5], dwell: 9 },
+          { x: 61.5, z: -1.8, lookAt: [66, -3.5], dwell: 8 },
+          { x: 58.6, z: -3.2, lookAt: [48.5, 0], dwell: 8 }
         ]
       };
       for (let i = 0; i < extraNpcs.length; i++) {

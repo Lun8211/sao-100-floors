@@ -499,13 +499,13 @@ export function createInteractDirector({ seed = 15060 } = {}) {
         const aCust = a.role === 'buyer' || a.role === 'crowd' || a.role === 'walk';
         const bCust = b.role === 'buyer' || b.role === 'crowd' || b.role === 'walk';
         if ((aShop && bCust) || (bShop && aCust)) {
-          if (d < 7.0 && rng() < 0.5 && startMeeting(a, b, 'shop', now, isWalkable, registry)) break;
+          if (d < 9.0 && rng() < 0.52 && startMeeting(a, b, 'shop', now, isWalkable, registry)) break;
         }
 
         // Porter delivery handoff when porter is dwelling near another NPC
         const aPorter = a.role === 'porter' && a.dwell > 1.0;
         const bPorter = b.role === 'porter' && b.dwell > 1.0;
-        if ((aPorter || bPorter) && d < 4.0) {
+        if ((aPorter || bPorter) && d < 4.5) {
           if (startMeeting(aPorter ? a : b, aPorter ? b : a, 'handoff', now, isWalkable, registry)) break;
         }
 
@@ -526,7 +526,7 @@ export function createInteractDirector({ seed = 15060 } = {}) {
         }
 
         // General face-to-face chat (2 or occasionally 3 people)
-        if (d < 6.5 && rng() < 0.32) {
+        if (d < 9.5 && rng() < 0.36) {
           let third = null;
           if (rng() < 0.25 && underQuota(mx, mz, walkers, 3)) {
             for (let k = j + 1; k < walkers.length; k++) {

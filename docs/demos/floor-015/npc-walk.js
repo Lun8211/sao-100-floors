@@ -898,10 +898,17 @@ export function stepWalker(w, dt, ctx) {
         } else if (route) {
           w.dir = -w.dir;
           w.lastStopIdx = -1;
-          if (!hardBlocker && w._stuckStrikes >= 3) {
+          if (w._stuckStrikes >= 3) {
             w.stationary = true;
             w.wantMove = false;
             w.speed = 0;
+            w.clip = _pickClip(w, 'Idle');
+          } else if (w._stuckStrikes >= 2) {
+            // Brief natural pause before trying the reverse direction so narrow-stall oscillations never exceed 10s
+            w.dwell = 4.5 + w.rng() * 3.0;
+            w.speed = 0;
+            w.wantMove = false;
+            w.targetYaw = w.yaw;
             w.clip = _pickClip(w, 'Idle');
           } else {
             const backX = -dirX + rightX * 0.55;
@@ -1008,11 +1015,17 @@ export function stepWalker(w, dt, ctx) {
           // Reverse direction when blocked by static dead-end or after yielding twice
           w.dir = -w.dir;
           w.lastStopIdx = -1;
-          if (!b && w.yieldCount >= 4) {
-            // Boxed in by static geometry: stand naturally instead of staying stuck
-            w.stationary = true;
-            w.wantMove = false;
-            w.yieldTimer = 0;
+          if (w.yieldCount >= 3) {
+            // Repeatedly blocked in a tight space: pause or stand naturally instead of staying stuck
+            if (!b || w.yieldCount >= 4) {
+              w.stationary = true;
+              w.wantMove = false;
+              w.yieldTimer = 0;
+            } else {
+              w.dwell = 4.5 + w.rng() * 2.5;
+              w.wantMove = false;
+              w.yieldTimer = 0;
+            }
           }
         }
         if (!w.stationary) {
