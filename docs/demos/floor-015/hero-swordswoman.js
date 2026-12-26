@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // The second playable hero: a swordswoman with long black hair, half cape and a longsword. Original design by the floor owner.
 // She stands on the same bone names and rest pose as the first hero, so the shared clip library drives her as it is.
 // Colour, roughness, metal and occlusion are kept per vertex; one image carries the face and the woven patterns.

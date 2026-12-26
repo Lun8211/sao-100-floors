@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Shared NPC walking, curved route following, unified multi-group avoidance & spawn de-confliction.
 // Zero Three.js dependency, deterministic seeded PRNG, zero per-frame heap allocations.
 

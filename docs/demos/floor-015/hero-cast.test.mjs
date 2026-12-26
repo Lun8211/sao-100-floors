@@ -1,5 +1,5 @@
 // AI-assisted local regression. Run with node --test hero-cast.test.mjs.
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';

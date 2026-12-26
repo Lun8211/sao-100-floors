@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Unified inter-NPC interaction director (N6): passing greetings, face-to-face chats (2-3 people,
 // alternating Talk turns), stall shopping, porter handoffs, kids chasing, and priority story pairings.
 // Zero Three.js dependency, deterministic seeded PRNG, zero dialogue text/subtitles/audio.

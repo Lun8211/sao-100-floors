@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Who can be played on this floor. The choice is kept with the floor's own world state, so the field and the Boss hall agree.
 export const HEROES = {
   kirito: { id: 'kirito', name: '桐人', en: 'Kirito', desc: '黑衣單手劍士', descEn: 'The swordsman in black' },

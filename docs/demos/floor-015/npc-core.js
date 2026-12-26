@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Core NPCs (13 NPC_DEFS + 2 Gate Guards), 4-period clock/tide schedules, auto-rig walk poses
 // (stored strictly in n.walkRig — NEVER n.rig!), and Ivo/Nerys stationary handling (N5).
 // Pure logic (zero Three.js imports, deterministic seeded PRNG); loaders & height sampler injected by engine.

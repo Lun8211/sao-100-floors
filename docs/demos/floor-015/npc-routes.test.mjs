@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Verification tests for all 53 named outer-disc resident routes (N3), 8 unrigged entries (N2),
 // and graceful stationary fallback when NPC_DEFS gains an unknown NPC (N5/N7).
 

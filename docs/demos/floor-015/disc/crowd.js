@@ -1,6 +1,6 @@
 // 外圈居民：約九百個站位，只畫玩家附近的數十人。骨架動作先烘成貼圖，同一種人一次繪製。
 // 模型沿用第 24 層鎮民與共用 NPC（tools 減面後打包成 data/people.bin），不另外下載原始檔。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 import { loadTextureArray } from './tex-array.js';
 import { gunzip, walkHeight, fieldHeight, fieldControl, pushOut } from './field.js';

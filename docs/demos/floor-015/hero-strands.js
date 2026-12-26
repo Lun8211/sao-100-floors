@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Loose things on a character: hair, half cape, sash and straps. Every joint is a small weight on a string that is blown,
 // pulled by gravity, dragged along by the body and kept outside it. Runs last in the frame and only turns bones.
 import * as THREE from 'three';

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Role-based route generator for ~850+ unnamed outer-disc residents + N2 guard look assignment.
 // Anchors every route to real nearby place.json / scene_*.json objects and terrain roads.
 // Pure logic (zero Three.js, deterministic seeded PRNG).

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Unit & stress tests for shared NPC movement, multi-group avoidance, unrigged 0-displacement,
 // player-conversation freeze, and N6 interaction rules (distance, facing, turn-taking, 40s cooldown).
 

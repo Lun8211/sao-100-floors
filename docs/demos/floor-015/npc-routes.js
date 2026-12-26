@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Hand-crafted story-authentic routes for all 53 named outer-disc residents (disc/story.js FOLK).
 // Every stop references real place.json / scene_*.json objects and includes a story `why`.
 // Pure logic (zero Three.js, deterministic seeded PRNG); resolves against walkHeight/pushOut/treeBlocks.
