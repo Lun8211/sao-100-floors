@@ -18,9 +18,22 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run floor spec validator and site generators
+      - name: Run floor spec validator, compiler check, and site generators
         run: |
           python scripts/validate_floors.py
+          python scripts/compile_floors.py --check
           python scripts/build_site_data.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies, typecheck, and build demo bundle
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build:demo

@@ -28,23 +28,34 @@
 
 ---
 
-## 2. 🏆 2026–2027 最頂級 Web 3D 黃金技術棧（為什麼這樣選？）
+## 2. 🏆 2026–2027 分級 Web 3D 黃金技術棧（Tier 1 Core × Tier 2 Opt-In）
 
-你問得非常對：**「該用 Three.js 還是全盤用 Rust (WASM)？」**
-2026–2027 業界公認最強、且就算 AI 再進化三年依然穩居核心的方案是 **「TypeScript + Three.js WebGPU（繪圖與邏輯）× Rust/WASM（物理核心）」的混合黃金棧**：
+為消除「過度設計導致首屏肥大」與「跨裝置（含 Safari／行動端）相容性脆弱」的實戰痛點，本專案採取**兩級按需載入架構**——第 1–10 層以極致輕量、離線自託管的 **Tier 1 Core** 死守 60fps 與毫秒級啟動；唯有樓層規格明確需求時，才於執行期懶載入 **Tier 2 Opt-In** 重型模組：
 
-| 技術層 | 2026–2027 頂級推薦選型 | 為什麼這是最佳解（而非純 WebGL 或全 Rust） |
+### 2.1 Tier 1 Core（第 1–10 層預設核心棧）
+
+| 技術層 | Tier 1 Core 標準選型 | 第一性原理選型理由 |
 | :--- | :--- | :--- |
-| **3D 渲染引擎** | **Three.js `WebGPURenderer` + TSL** *(自動降級 WebGL2)* | 不要停在舊版純 WebGL1/2！Three.js 的 **TSL（Three Shader Language）** 讓你用 JS/TS 寫一份著色器，自動同時編譯為 WGSL（支援 WebGPU GPU Compute 百萬級粒子與體積光）與 GLSL（相容所有舊裝置），且 **AI 生成 Three.js 代碼的準確率全網第一** |
-| **物理與碰撞引擎** | **Rapier3D（Rust 編譯至 WASM）** | **把 Rust 用在刀刃上！** 不要用全 Rust（如 Bevy）寫整個遊戲邏輯（AI 寫作與除錯門檻高、WASM 包肥大）；只用 Rust 寫成的 **Rapier3D WASM** 處理刀劍精確碰撞、地面摩擦係數（對接 `environment.yaml` `friction`）、強風外力推力與擊退，接近原生 C++/Rust 效能 |
-| **程式語言與打包** | **TypeScript + Vite** | 強型別約束讓所有 AI 代理寫戰鬥狀態機、資料 Schema 不出低級錯誤，熱重載極快 |
-| **3D 模型與綁骨管線** | **Tripo3D / Meshy / Rodin → 自動減面（Retopology）→ 自動綁骨（Mixamo 標準骨架）→ `gltf-transform`（Meshopt/Draco + KTX2）→ `.glb`** | 統一對齊 **Mixamo 標準人形骨架**，全塔幾百位 NPC 與玩家即可**共用同一套劍技動作庫（Animation Retargeting）**；經 `meshoptimizer` 壓縮後單一 Boss 模型可壓到 2–5 MB 內秒載 |
-| **音訊引擎** | **Web Audio API（空間 3D HRTF 聲學 + 動態濾波）** | 直接讀取 `environment.yaml` 的 `spatial_acoustics`（如第 3 層濃霧衰減 4.5 dB/10m、大教堂殘響、第 8 層強風低通濾波），配 CC0 / 原創 `.ogg` 樂器採樣與動態 Boss 轉階段換曲 |
-| **NPC 智慧與對話** | **Structured Persona YAML + LLM / 本地 WebGPU 小模型（可選）** | 直接載入 `npcs/*.md` 的知識邊界與 `world_flags`，讓城鎮居民真正活起來 |
+| **3D 渲染引擎** | **Single-Shell Three.js WebGL2 + Modular GLSL** | 單殼 `WebGLRenderer` 搭配自研 3-pass 1/4 解析度 Dual-Kawase Bloom（支援原生 WebGL2 MSAA `samples: 4`，免除 `EffectComposer` 65–260 MB 肥大 FBO）與模組化 GLSL 著色器；全瀏覽器（含 Safari 與行動端）零風險穩定 60fps |
+| **物理與碰撞引擎** | **Lightweight Swept-Capsule JS Physics（<150 LOC）** | 第 1–10 層地形高度場、圓形／OBB 場地邊界、刀劍掃掠判定、`environment.yaml` `friction` 與風力推力僅需 <150 行零依賴 JS 數學即可 100% 精準模擬，省下 1.5–2.5 MB WASM 下載與初始化延遲 |
+| **規格編譯器** | **Build-Time Spec Compiler（`scripts/compile_floors.py`）** | 建置期將 `floors/floor-XXX/{README.md,boss.md,environment.yaml,audio.md}` 與 `systems/{progression-curve.yaml,CORE_MECHANICS_SPEC.md}` 編譯為精簡 JSON（`docs/data/floors/floor-XXX.json`，~2–4 KB），並於 CI 強制把關數值紅線（如 Boss 前搖 `>= 0.8s`） |
+| **語言、型別與打包** | **ESM JS + JSDoc (`tsc --noEmit` `checkJs`) + `esbuild` Tree-Shaking** | 零執行期 UI 框架；以 `esbuild --bundle --format=esm --splitting` 產出**離線自託管 bundle**，徹底消滅外部 CDN 串行瀑布；`GLTFLoader` 採動態 `import()` 真懶載入分包（`manifest.json` 未啟用 `.glb` 時 0 bytes 下載） |
+| **3D 模型與綁骨管線** | **Tripo3D / Meshy / Rodin → 自動減面 → Mixamo 標準骨架 → `gltf-transform`（Meshopt/Draco + KTX2）→ `.glb`** | 統一對齊 **Mixamo 標準人形骨架**，全塔 NPC 與玩家共用同一套劍技動作庫；僅在 `models/manifest.json` 啟用時才懶載入 `GLTFLoader` 與 `.glb` 資產 |
+| **音訊引擎** | **Web Audio API（單例 Bus + 預烘焙雜訊緩衝 + 空間聲學）** | 單一 `AudioContext` 經 `DynamicsCompressorNode` 防削波；預烘焙循環雜訊緩衝（0 GC/揮劍）、靜音或分頁隱藏時真正 `ctx.suspend()`，BPM 直接讀取編譯後樓層 JSON |
+| **NPC 智慧與對話** | **Structured Persona YAML + LLM / 本地小模型（可選）** | 直接載入 `npcs/*.md` 的知識邊界與 `world_flags`，讓城鎮居民與攻略組夥伴真正活起來 |
+
+### 2.2 Tier 2 Opt-In（高階樓層按需懶載入擴充）
+
+**嚴格準則：絕不預載進 Tier 1 首屏 bundle！** 僅當某樓層規格明確宣告下列重負載需求時，才透過動態 `import()` 按需掛載：
+
+| 擴充模組 | 啟用門檻（明確宣告於樓層規格） | 用途與降級策略 |
+| :--- | :--- | :--- |
+| **Rapier3D（Rust WASM 物理）** | 樓層明確包含**多剛體物理堆疊、連鎖可破壞機關或複雜剛體碎塊** | 僅在進入該樓層時懶載入 WASM，離開樓層時完整釋放物理世界記憶體 |
+| **WebGPU Compute / TSL** | 樓層明確需要 **`>100,000` 動態 GPU 模擬粒子、大規模流體或 Compute Shader**（如高空雲海／星塵風暴） | 優先偵測 WebGPU 並執行 Compute 路徑；不支援裝置自動降級回 Tier 1 WebGL2 粒子預算 |
 
 ---
 
-## 3. ✨ SAO 招牌「頂級視覺與打擊感特效」開發清單（TSL Shader 標準件）
+## 3. ✨ SAO 招牌「頂級視覺與打擊感特效」開發清單（Modular GLSL / Tier 2 TSL 標準件）
 
 要讓玩家一揮劍就起雞皮疙瘩（對標《Evensong》等級質感），AI 開發戰鬥原型時必須實裝以下 **7 大 SAO 核心特效**：
 
@@ -52,10 +63,10 @@
    - 依劍尖與劍柄每幀歷史位置生成動態 Catmull-Rom 樣條光帶，搭配 Additive Blending 與 Selective Bloom；依武器類別切換光色（單手直劍＝青藍／銀白、細劍＝淡粉／金白、重兵器＝琥珀／深紅）。
 2. **打擊頓幀與鏡頭回饋（Hitstop + Micro Screen-Shake）**
    - 劍技最後一擊或成功彈反（Parry）時，強制觸發 **45–70 ms 局部頓幀（Hitstop）**＋極短鏡頭阻尼震動＋瞬間閃白光點，打擊手感立刻從「砍空氣」躍升為 3A 動作遊戲！
-3. **GPU 物理彈反火星（Compute / Instanced Sparks）**
+3. **GPU 物理彈反火星（Instanced Pool / Tier 2 Compute Sparks）**
    - 彈反或格擋成功瞬間，爆發 150–300 顆受重力與地面反彈影響的高亮火花，同步觸發 `combat-parry-clang` 金屬鏘鳴。
 4. **SAO 標誌「多邊形碎裂消散」（Polygon Shatter Dissolve Shader）**
-   - **艾恩葛朗特最具靈魂的視覺簽名！** 當怪物或 Boss 的 HP 歸零時，透過 Vertex/TSL Shader 讓模型三角面片沿法線炸裂分離、化為發光青白多邊形向上漂浮消散，取代血腥演出。
+   - **艾恩葛朗特最具靈魂的視覺簽名！** 當怪物或 Boss 的 HP 歸零時，透過 Instanced Mesh / Modular GLSL（或 Tier 2 TSL）讓模型三角面片沿法線炸裂分離、化為發光青白多邊形向上漂浮消散，取代血腥演出。
 5. **Boss 紅光前搖警告（Telegraph Rim Flash）**
    - 嚴守 `progression-curve.yaml`「秒殺技必有 ≥ 0.8s 前搖」：大招蓄力時於 Boss 武器／眼部觸發高對比深紅 Fresnel 邊緣光＋地面危機範圍投影，清晰引導玩家格擋或 `Switch`。
 6. **環境全感官渲染（Sky + Volumetric Fog + Weather）**
@@ -92,7 +103,7 @@
 
 直接讀取各層 `environment.yaml`，讓世界真正對玩家產生物理反應：
 - **全局風場向量（`uGlobalWind` Uniform）**：統一驅動草海擺動、城牆風向旗、飄落樹葉，以及**午夜大衣／黑龍大衣／血盟披風的布料物理擺動**（第 8 層強風下大衣衣擺會劇烈向東南飄揚！）。
-- **雨雪濕滑材質聯動（Dynamic Wetness）**：天氣轉雨時，Shader 自動降低石板與木棧道的 `roughness`（出現真實水光倒影）並疊加細微水窪漣漪，同時同步調低 Rapier3D 的地面 `friction` 係數。
+- **雨雪濕滑材質聯動（Dynamic Wetness）**：天氣轉雨時，Shader 自動降低石板與木棧道的 `roughness`（出現真實水光倒影）並疊加細微水窪漣漪，同時同步調低輕量 JS 物理引擎（或 Tier 2 Rapier3D）的地面 `friction` 係數。
 - **地面痕跡貼花（Decals）**：在泥地、雪地、沙地留下隨時間淡化的腳印、刀劍刮痕與 Boss 重踏裂紋。
 
 ---
@@ -137,20 +148,24 @@
 
 | 畫質檔位 | 適用硬體 | 渲染策略 |
 | :--- | :--- | :--- |
-| **Ultra（電影級）** | 獨顯 / Apple Silicon | WebGPU + 全解析度 FBM 體積雲霧 + 雙層 CSM 陰影 + Selective Bloom + 35mm 顆粒 |
+| **Ultra（電影級）** | 獨顯 / Apple Silicon | Tier 1 WebGL2 MSAA 4× + 1/2 解析度 Dual-Kawase Bloom + 2048² 靜態烘焙陰影 + 65m 草海 LOD（Tier 2 樓層可按需啟用 WebGPU Compute / 體積雲霧） |
 | **High（標準）** | 主流筆電 | 1.5x DPR 上限 + 半解析度霧氣 + 單層陰影 + 標準 Bloom |
 | **Performance（流暢優先）** | 輕薄本內顯 / 手機 | 1.0x DPR + 關閉體積雲改用大氣漸層 + 簡化陰影與粒子數，**死守 60fps 戰鬥流暢度** |
 
 ---
 
-## 10. 🤖 給 AI 開發者的單層 3D 原型標準提示詞（Demo Blueprint）
+## 10. 🤖 給 AI 開發者的單殼樓層 3D 模組標準提示詞（Single-Shell Demo Blueprint）
 
-任何開發者想為某個 `v1.0` 樓層（例如第 1、3、8 層）建立獨立可玩 3D 原型（放於未來 `demos/floor-XXX/`），可直接把以下手冊規則餵給 AI：
+為嚴守第 1 節「單殼引擎 + 按需樓層串流」架構（**不再為每個場景複製獨立 HTML 或重複載入引擎**），任何開發者欲將某個樓層接入可玩 3D 單殼體驗（掛載於 `docs/demos/floor-XXX/src/` 並消費 `docs/data/floors/floor-XXX.json`），可直接把以下規則餵給 AI：
 
 ```text
-請嚴格依據 TECH_STACK_AND_ENGINE_MANUAL.md 與 floors/floor-XXX/ 的四個規格檔（README.md, boss.md, environment.yaml, audio.md）建立一個瀏覽器可玩 3D 試玩原型：
-1. 技術棧：TypeScript + Vite + Three.js (WebGPURenderer + TSL，自動降級 WebGL2) + Rapier3D (WASM 物理)。
-2. 流程：玩家出生於主城安全區選取初始冷兵器（無弓箭無魔法）→ 進入戰鬥區挑戰本層 Boss → 擊破後播放多邊形碎裂演出並開啟通往下一層的轉移門。
-3. 必須實裝：劍技光軌、收招硬直、彈反火花與 55ms Hitstop、Boss 紅光前搖、以及由 environment.yaml 數值直接驅動的風力／霧氣／光照與空間音效。
-4. 效能紅線：單層所有 .glb 資產經 meshopt 壓縮，Draw Calls < 120，穩定 60fps，換層時完整 dispose 顯存。
+請嚴格依據 TECH_STACK_AND_ENGINE_MANUAL.md（Tier 1 Core）與編譯後的 docs/data/floors/floor-XXX.json（由 scripts/compile_floors.py 自 floors/floor-XXX/{README.md,boss.md,environment.yaml,audio.md} 與 systems/ 編譯生成），在單殼引擎架構下實作本層場景模組：
+1. 技術棧（Tier 1 Core）：Single-Shell Three.js WebGL2 + Modular GLSL + Lightweight Swept-Capsule JS Physics + esbuild (--format=esm --splitting) 離線自託管打包 + tsc --noEmit (checkJs) 型別檢查（零執行期 UI 框架；僅當樓層規格明確要求剛體堆疊或 >100k 動態粒子時，才按需懶載入 Tier 2 Rapier3D WASM / WebGPU Compute）。
+2. 單殼流程：所有區域（如主城安全圈 #town ↔ Boss 房 #boss）共用同一個 WebGLRenderer、單例 AudioContext 與 hash 路由，切換場景或樓層前必須呼叫 DisposableGroup.dispose() 徹底釋放舊場景資源；擊破本層 Boss 後播放多邊形碎裂演出並開啟通往下一層的轉移門。
+3. 必須實裝：劍技光軌、收招硬直、池化彈反火花與 55ms Hitstop、符合 >= 0.8s 紅線的 Boss 紅光前搖、以及直接由 floor-XXX.json 驅動的風力／摩擦／色溫／BPM 與空間音效。
+4. 效能與品質紅線：
+   - Draw Calls <= 40（靜態陰影烘焙 + 幾何合併／Instancing + 空間分塊 LOD）
+   - 0 VRAM leaks（切景／換武／重開後 Δgeometries === 0、Δtextures === 0、0 殘留監聽器與計時器）
+   - 離線自託管打包（Offline Self-Hosted Bundle，零外部 CDN 阻斷請求，GLTFLoader 僅在 manifest 啟用 .glb 時懶載入）
+   - 穩定 60fps，且通過 `python scripts/compile_floors.py --check` 與 `npm run typecheck`。
 ```

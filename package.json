@@ -1,0 +1,20 @@
+{
+  "name": "sao-100-floors",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SAO 100 Floors build toolchain, spec compiler, and playable demo bundler",
+  "scripts": {
+    "compile:floors": "python scripts/compile_floors.py",
+    "typecheck": "tsc --noEmit",
+    "build:demo": "node -e \"require('fs').rmSync('docs/demos/floor-001/dist',{recursive:true,force:true})\" && esbuild docs/demos/floor-001/src/main.js --bundle --format=esm --splitting --outdir=docs/demos/floor-001/dist --minify --target=es2022",
+    "build:demo:debug": "node -e \"require('fs').rmSync('docs/demos/floor-001/dist',{recursive:true,force:true})\" && esbuild docs/demos/floor-001/src/main.js --bundle --format=esm --splitting --outdir=docs/demos/floor-001/dist --minify --sourcemap --target=es2022",
+    "build": "npm run compile:floors && npm run build:demo",
+    "check": "python scripts/compile_floors.py --check && npm run typecheck"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "0.169.0",
+    "typescript": "^5.7.0"
+  }
+}

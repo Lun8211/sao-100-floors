@@ -47,13 +47,25 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Sync 100-floor data, Monument of Builders, and SVG Player Cards
+      - name: Sync 100-floor data, compiled floor specs, Monument of Builders, and SVG Player Cards
         env:
           MERGED_PR_AUTHOR: ${{ steps.merged-pr.outputs.pr_author }}
         run: |
+          python scripts/compile_floors.py
           python scripts/build_site_data.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies and build Floor 001 demo bundle
+        run: |
+          npm ci
+          npm run build:demo
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

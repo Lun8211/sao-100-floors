@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "floor": 1,
+  "zoneId": "floor-001-town-and-plains",
+  "zoneName": "起點之鎮與翡翠草原",
+  "zoneNameEn": "Floor 1: Town of Beginnings & Emerald Plains",
+  "diameterKm": 10.0,
+  "recommendedLevel": "1-10",
+  "physics": {
+    "gravity": 9.81,
+    "airDensity": 1.224,
+    "atmosphericPressureKpa": 101.2,
+    "friction": {
+      "cobble": 0.74,
+      "grass": 0.62
+    }
+  },
+  "climate": {
+    "windDirection": "S-SW",
+    "windSpeedRange": [
+      1.8,
+      5.4
+    ],
+    "dayTempC": 22.0,
+    "nightTempC": 13.5,
+    "humidity": 55
+  },
+  "lighting": {
+    "ceilingHeightM": 420,
+    "noonKelvin": 5700,
+    "sunsetKelvin": 2800
+  },
+  "playerDefaults": {
+    "level": 4,
+    "maxHp": 701,
+    "staminaMax": 100,
+    "healingCrystals": 3,
+    "hpFormula": "round(250 + (Lv - 1) * 140 + ((Lv - 1) ** 1.52) * 5.8)",
+    "showcaseScaling": {
+      "enabledByDefault": false,
+      "showcaseMaxHp": 1000,
+      "note": "Canonical Lv.4 HP from CORE_MECHANICS_SPEC.md is 701; showcaseMaxHp (1000) is an optional demo preset."
+    }
+  },
+  "boss": {
+    "id": "boss-floor-001",
+    "name": "狗頭人領主・伊爾方",
+    "title": "Illfang the Kobold Lord",
+    "arenaRadius": 22.5,
+    "hpBars": 4,
+    "totalHp": 4000,
+    "phase2Threshold": 0.25,
+    "recommendedRaidSize": 42,
+    "lastAttackBonus": "午夜大衣（Coat of Midnight）",
+    "guardrails": {
+      "minTelegraphSec": 0.8,
+      "mandatorySwitchWindow": true
+    },
+    "phases": [
+      {
+        "id": 1,
+        "name": "骨斧＋圓盾形態",
+        "weapon": "bone_axe",
+        "telegraphSec": 0.92,
+        "damage": 175,
+        "moveSpeed": 4.3,
+        "reach": 4.5,
+        "recoverSec": 1.05
+      },
+      {
+        "id": 2,
+        "name": "野太刀突變形態",
+        "weapon": "nodachi",
+        "telegraphSec": 0.82,
+        "damage": 230,
+        "moveSpeed": 6.2,
+        "reach": 5.2,
+        "recoverSec": 0.65
+      }
+    ]
+  },
+  "audio": {
+    "townBpm": 98,
+    "plainsBpm": 118,
+    "labyrinthBpm": 72,
+    "bossBpm": 140
+  },
+  "compass": {
+    "townZone": "south",
+    "labyrinthZone": "north",
+    "note": "Canon Floor 1 layout (floors/floor-001/README.md): Town of Beginnings lies in the south, Emerald Plains stretch northward, and the Floor 1 Labyrinth Tower rises at the extreme north."
+  }
+}

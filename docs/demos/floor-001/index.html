@@ -3,499 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>第 1 層：起點之鎮與翡翠草原（3D 實機世界）| SAO 100 Floors</title>
-  <meta name="description" content="SAO 100 Floors 第 1 層開局實機 3D 世界：Link Start 穿雲降臨起點之鎮轉移門廣場，仰望黑鐵宮尖塔與頭頂倒懸的第 2 層鋼鐵天穹，漫步焦散波光噴水池與 75,000 株 GPU 風浪互動翡翠草原，直通迷宮青銅巨門迎戰守層 Boss 伊爾方。" />
+  <title>第 1 層：起點之鎮、翡翠草原與伊爾方 Boss 戰（3D 實機世界）| SAO 100 Floors</title>
+  <meta name="description" content="SAO 100 Floors 第 1 層單殼實機 3D 世界：Link Start 降臨起點之鎮轉移門廣場，漫步焦散波光噴水池與 GPU 風浪互動翡翠草原，無縫推開迷宮青銅巨門迎戰守層 Boss 狗頭人領主・伊爾方。" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/" />
+  <link rel="icon" href="data:," />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="第 1 層：起點之鎮與翡翠草原 — 瀏覽器 3D 實機世界 | SAO 100 Floors" />
-  <meta property="og:description" content="Link Start 降臨轉移門廣場：75,000 株 GPU 互動翡翠草海、Rayleigh/Mie 實時天空與倒懸第 2 層鋼鐵巨盤、焦散波光噴水池與無縫迷宮 Boss 戰。" />
+  <meta property="og:description" content="Link Start 降臨轉移門廣場：GPU 互動翡翠草海、Rayleigh/Mie 實時天空與倒懸第 2 層鋼鐵巨盤、焦散波光噴水池與無縫迷宮 Boss 戰。" />
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+
+  <!-- Non-render-blocking, single-weight aligned editorial Google Fonts (offline immune) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
-    }
-  }
-  </script>
-
-  <style>
-    :root {
-      --bg: #080b12;
-      --ivory: #f5f1e8;
-      --ivory-soft: rgba(245, 241, 232, 0.82);
-      --muted: #b5b1a7;
-      --brass: #d8b87e;
-      --brass-dim: rgba(216, 184, 126, 0.42);
-      --emerald: #34e0a1;
-      --cyan: #7deaff;
-      --ruby: #e03a52;
-      --font-display: 'Cormorant Garamond', 'Noto Serif TC', Georgia, serif;
-      --font-serif: 'Noto Serif TC', Georgia, serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%; height: 100%;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--ivory);
-      font-family: var(--font-serif);
-      user-select: none;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    #world-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%; height: 100%;
-      display: block;
-      cursor: grab;
-    }
-    #world-canvas:active { cursor: grabbing; }
-
-    /* Subtle top & bottom cinema legibility scrim */
-    .scrim {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 4;
-      background:
-        linear-gradient(180deg, rgba(10, 16, 26, 0.44) 0%, rgba(10, 16, 26, 0) 18%, rgba(10, 16, 26, 0) 84%, rgba(10, 16, 26, 0.54) 100%);
-    }
-
-    /* ============================================================
-     * LINK START HYPER-TUNNEL OVERLAY CANVAS
-     * ============================================================ */
-    #link-tunnel {
-      position: fixed;
-      inset: 0;
-      width: 100%; height: 100%;
-      z-index: 40;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.35s ease;
-    }
-    #link-tunnel.active { opacity: 1; pointer-events: auto; }
-
-    /* ============================================================
-     * TOP-RIGHT PERSISTENT UTILITIES (TIME OF DAY + AUDIO + BOSS)
-     * ============================================================ */
-    .top-right {
-      position: fixed;
-      top: 22px; right: 28px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      z-index: 30;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-    .tod-group {
-      display: inline-flex;
-      background: rgba(11, 15, 24, 0.56);
-      border: 1px solid rgba(245, 241, 232, 0.22);
-      backdrop-filter: blur(10px);
-    }
-    .tod-btn {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.1em;
-      color: var(--ivory-soft);
-      background: transparent;
-      border: none;
-      padding: 6px 10px;
-      cursor: pointer;
-      transition: background 0.2s, color 0.2s;
-    }
-    .tod-btn.active {
-      background: rgba(216, 184, 126, 0.25);
-      color: #fff;
-    }
-
-    .glass-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      letter-spacing: 0.1em;
-      color: var(--ivory);
-      background: rgba(11, 15, 24, 0.58);
-      border: 1px solid rgba(245, 241, 232, 0.22);
-      padding: 6px 12px;
-      cursor: pointer;
-      text-decoration: none;
-      backdrop-filter: blur(10px);
-      transition: border-color 0.2s, background 0.2s, color 0.2s;
-    }
-    .glass-btn:hover {
-      border-color: var(--brass);
-      background: rgba(216, 184, 126, 0.2);
-    }
-    .glass-btn.boss-cta {
-      border-color: rgba(224, 58, 82, 0.65);
-      background: rgba(160, 24, 44, 0.45);
-      color: #ffe4e8;
-    }
-    .glass-btn.boss-cta:hover {
-      border-color: #ff6b81;
-      background: rgba(201, 42, 66, 0.72);
-    }
-
-    /* ============================================================
-     * LIVE EXPLORATION SAO NERVEGEAR HUD
-     * ============================================================ */
-    #hud-layer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 15;
-      opacity: 0;
-      transition: opacity 0.55s ease;
-    }
-    #hud-layer.visible { opacity: 1; }
-
-    /* Top-Left SAO Safe Area & Winged Status Bar */
-    .player-hud {
-      position: absolute;
-      top: 22px; left: 28px;
-      width: 295px;
-    }
-    .zone-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.16em;
-      padding: 3px 10px;
-      background: rgba(10, 15, 24, 0.55);
-      border: 1px solid rgba(52, 224, 161, 0.48);
-      color: #a7f3d0;
-      margin-bottom: 10px;
-      backdrop-filter: blur(8px);
-      transition: border-color 0.3s, color 0.3s;
-    }
-    .zone-dot {
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 8px var(--emerald);
-    }
-    .zone-pill.plains {
-      border-color: rgba(216, 184, 126, 0.6);
-      color: #fde68a;
-    }
-    .zone-pill.plains .zone-dot {
-      background: #fbbf24;
-      box-shadow: 0 0 8px #fbbf24;
-    }
-
-    .player-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 6px;
-      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
-    }
-    .player-id {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      letter-spacing: 0.14em;
-      color: var(--ivory);
-    }
-    .player-coords {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--ivory-soft);
-      font-variant-numeric: tabular-nums;
-    }
-    .sao-bar {
-      height: 9px;
-      padding: 1.5px;
-      background: rgba(10, 14, 22, 0.72);
-      border: 1px solid rgba(245, 241, 232, 0.32);
-      clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
-      margin-bottom: 7px;
-    }
-    .sao-bar-fill {
-      height: 100%; width: 100%;
-      background: linear-gradient(180deg, #74f5c7 0%, #24c98f 55%, #149669 100%);
-      clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
-    }
-    .weapon-tag {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.1em;
-      color: var(--brass);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-    }
-
-    /* Cinematic Zone Arrival Banner */
-    #zone-banner {
-      position: absolute;
-      top: 104px; left: 50%;
-      transform: translate(-50%, -8px);
-      text-align: center;
-      padding: 14px 44px;
-      background: linear-gradient(90deg, transparent, rgba(10, 14, 22, 0.72) 20%, rgba(10, 14, 22, 0.72) 80%, transparent);
-      border-top: 1px solid var(--brass-dim);
-      border-bottom: 1px solid var(--brass-dim);
-      opacity: 0;
-      transition: opacity 0.45s ease, transform 0.45s ease;
-      min-width: 420px;
-    }
-    #zone-banner.show { opacity: 1; transform: translate(-50%, 0); }
-    #zb-title {
-      font-family: var(--font-serif);
-      font-size: 20px;
-      font-weight: 600;
-      letter-spacing: 0.18em;
-      color: var(--ivory);
-      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
-    }
-    #zb-sub {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      letter-spacing: 0.22em;
-      color: var(--brass);
-      margin-top: 4px;
-    }
-
-    /* Interactive Prompt Pill (NPC / Labyrinth Gate) */
-    #interact-prompt {
-      position: absolute;
-      bottom: 84px; left: 50%;
-      transform: translate(-50%, 8px);
-      pointer-events: auto;
-      padding: 9px 22px;
-      background: rgba(10, 14, 22, 0.78);
-      border: 1px solid var(--brass);
-      color: var(--ivory);
-      font-family: var(--font-serif);
-      font-size: 13px;
-      letter-spacing: 0.1em;
-      cursor: pointer;
-      backdrop-filter: blur(10px);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.22s ease, transform 0.22s ease;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-    }
-    #interact-prompt.show {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translate(-50%, 0);
-    }
-
-    /* Bottom-Left Quick Landmark Teleport Strip */
-    .vista-dock {
-      position: absolute;
-      bottom: 22px; left: 28px;
-      display: flex;
-      gap: 7px;
-      flex-wrap: wrap;
-      pointer-events: auto;
-    }
-    .vista-btn {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.08em;
-      color: var(--ivory-soft);
-      background: rgba(10, 14, 22, 0.58);
-      border: 1px solid rgba(245, 241, 232, 0.2);
-      padding: 6px 11px;
-      cursor: pointer;
-      backdrop-filter: blur(8px);
-      transition: border-color 0.2s, background 0.2s, color 0.2s;
-    }
-    .vista-btn:hover {
-      border-color: var(--brass);
-      background: rgba(216, 184, 126, 0.22);
-      color: #fff;
-    }
-
-    /* Bottom-Right Minimal Keybind Hint */
-    .controls-hint {
-      position: absolute;
-      bottom: 24px; right: 28px;
-      display: flex;
-      gap: 12px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--ivory-soft);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-    }
-    .cap {
-      padding: 1px 5px;
-      border: 1px solid rgba(216, 184, 126, 0.45);
-      color: var(--brass);
-      margin-right: 4px;
-    }
-
-    /* ============================================================
-     * FLOATING TITLE ARRIVAL OVERLAY (SHOWS SUNLIT TOWN BEHIND!)
-     * ============================================================ */
-    #title-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 25;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      padding: 0 24px 58px;
-      background: linear-gradient(180deg, rgba(10, 16, 26, 0.14) 0%, rgba(10, 16, 26, 0.06) 45%, rgba(8, 11, 18, 0.84) 100%);
-      transition: opacity 0.45s ease;
-    }
-    #title-overlay.hidden { opacity: 0; pointer-events: none; }
-
-    .hero-block {
-      text-align: center;
-      max-width: 760px;
-    }
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      letter-spacing: 0.26em;
-      color: var(--brass);
-      margin-bottom: 10px;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
-    }
-    .hero-title {
-      font-family: var(--font-display);
-      font-size: clamp(32px, 5.2vw, 54px);
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      color: var(--ivory);
-      line-height: 1.14;
-      margin-bottom: 12px;
-      text-shadow: 0 4px 28px rgba(0, 0, 0, 0.72);
-    }
-    .hero-sub {
-      font-size: 14px;
-      line-height: 1.75;
-      color: var(--ivory-soft);
-      margin-bottom: 24px;
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
-    }
-    .cta-row {
-      display: flex;
-      gap: 14px;
-      justify-content: center;
-      flex-wrap: wrap;
-    }
-    .btn-ivory {
-      padding: 13px 32px;
-      background: var(--ivory);
-      color: #090c14;
-      border: 1px solid var(--ivory);
-      font-family: var(--font-serif);
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      cursor: pointer;
-      text-decoration: none;
-      transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
-    }
-    .btn-ivory:hover { background: #fff; transform: translateY(-2px); box-shadow: 0 12px 32px rgba(245, 241, 232, 0.3); }
-
-    .btn-outline {
-      padding: 13px 24px;
-      background: rgba(10, 14, 22, 0.62);
-      color: var(--ivory);
-      border: 1px solid var(--brass-dim);
-      font-family: var(--font-serif);
-      font-size: 13.5px;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      cursor: pointer;
-      text-decoration: none;
-      backdrop-filter: blur(8px);
-      transition: border-color 0.2s, background 0.2s;
-    }
-    .btn-outline:hover { border-color: var(--brass); background: rgba(216, 184, 126, 0.18); }
-
-    /* NPC Dialog Overlay */
-    #npc-modal {
-      position: fixed;
-      inset: 0;
-      z-index: 35;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 0 20px 44px;
-      background: rgba(6, 9, 15, 0.35);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
-    #npc-modal.open { opacity: 1; pointer-events: auto; }
-    .npc-card {
-      width: min(680px, 100%);
-      background: linear-gradient(170deg, rgba(14, 18, 28, 0.94), rgba(9, 12, 18, 0.96));
-      border: 1px solid var(--brass-dim);
-      border-top: 2px solid var(--brass);
-      padding: 24px 28px 22px;
-      backdrop-filter: blur(14px);
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
-    }
-    .npc-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 10px;
-    }
-    .npc-name { font-size: 17px; font-weight: 600; letter-spacing: 0.08em; color: var(--ivory); }
-    .npc-role { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; color: var(--brass); }
-    .npc-text { font-size: 14px; line-height: 1.85; color: var(--ivory-soft); margin-bottom: 18px; }
-    .npc-weapons {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-    }
-    .npc-weapons[hidden] { display: none; }
-    .wep-pick {
-      flex: 1;
-      min-width: 140px;
-      padding: 9px 12px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(245, 241, 232, 0.18);
-      color: var(--ivory);
-      font-family: var(--font-serif);
-      font-size: 12.5px;
-      cursor: pointer;
-      transition: border-color 0.2s, background 0.2s;
-    }
-    .wep-pick.selected { border-color: var(--brass); background: rgba(216, 184, 126, 0.18); }
-    .npc-actions { display: flex; justify-content: flex-end; gap: 10px; }
-
-    @media (max-width: 900px) {
-      .controls-hint { display: none; }
-      .top-right { top: 14px; right: 14px; }
-      .player-hud { top: 14px; left: 14px; width: 220px; }
-    }
-  </style>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+TC:wght@600&display=swap"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+TC:wght@600&display=swap"
+    />
+  </noscript>
+  <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
-  <canvas id="world-canvas" aria-label="Floor 001 Town of Beginnings and Emerald Plains 3D World"></canvas>
-  <div class="scrim"></div>
+<body data-scene="town">
+  <!-- Single Shared WebGL2 Viewport -->
+  <canvas id="viewport" aria-label="Floor 001 Town of Beginnings and Illfang Boss 3D Viewport"></canvas>
+  <div class="cinema-scrim" aria-hidden="true"></div>
+  <div id="vignette-danger" aria-hidden="true"></div>
   <canvas id="link-tunnel" aria-hidden="true"></canvas>
 
-  <!-- Top-Right Persistent Controls -->
+  <!-- Graceful WebGL Context Loss / Fallback Status Banner -->
+  <div id="webgl-banner" role="alert" hidden></div>
+
+  <!-- Top-Right Persistent Utility Bar -->
   <div class="top-right">
-    <div class="tod-group" role="group" aria-label="切換天色">
-      <button type="button" class="tod-btn active" data-tod="afternoon">午後</button>
-      <button type="button" class="tod-btn" data-tod="dawn">晨曦</button>
-      <button type="button" class="tod-btn" data-tod="dusk">黃昏</button>
+    <div class="segmented-group town-only" role="group" aria-label="切換天色">
+      <button type="button" class="seg-btn tod-btn active" data-tod="afternoon">午後</button>
+      <button type="button" class="seg-btn tod-btn" data-tod="dawn">晨曦</button>
+      <button type="button" class="seg-btn tod-btn" data-tod="dusk">黃昏</button>
     </div>
+
+    <span class="timer-readout boss-only" id="hud-timer" hidden>00:00</span>
+
+    <div class="segmented-group" id="quality-group" role="group" aria-label="畫質檔位">
+      <button type="button" class="seg-btn quality-btn" data-quality="performance" title="Performance (1x DPR, Direct Render)">Perf</button>
+      <button type="button" class="seg-btn quality-btn active" data-quality="high" title="High (Dual-Kawase Bloom, 1.5x DPR)">High</button>
+      <button type="button" class="seg-btn quality-btn" data-quality="ultra" title="Ultra (2048 Shadows, 1/2-Res Kawase Bloom)">Ultra</button>
+    </div>
+
     <button type="button" class="glass-btn" id="btn-mute" aria-label="Toggle Audio">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -503,13 +62,17 @@
       </svg>
       <span id="mute-label">AUDIO ON</span>
     </button>
-    <a class="glass-btn boss-cta" href="./boss.html">直達伊爾方 Boss 房 ↗</a>
+
+    <button type="button" class="glass-btn boss-cta town-only" id="btn-go-boss">直達伊爾方 Boss 房 ↗</button>
+    <button type="button" class="glass-btn boss-only" id="btn-go-town">← 起點之鎮</button>
     <a class="glass-btn" href="../../">← 觀測塔</a>
   </div>
 
-  <!-- Live Exploration NerveGear HUD -->
-  <div id="hud-layer">
-    <div class="player-hud">
+  <!-- ======================================================================
+       TOWN SHELL LAYER (#town)
+       ====================================================================== -->
+  <div id="town-hud" class="town-only">
+    <div class="town-player-hud">
       <div class="zone-pill" id="zone-pill">
         <span class="zone-dot"></span>
         <span id="zone-label">SAFE AREA · 起點之鎮</span>
@@ -532,7 +95,7 @@
     <div class="vista-dock" aria-label="快速傳送地標">
       <button type="button" class="vista-btn" data-spot="plaza">轉移門廣場</button>
       <button type="button" class="vista-btn" data-spot="palace">黑鐵宮與生命之碑</button>
-      <button type="button" class="vista-btn" data-spot="plains">翡翠草原（7.5萬草海）</button>
+      <button type="button" class="vista-btn" data-spot="plains">翡翠草原</button>
       <button type="button" class="vista-btn" data-spot="gate">迷宮青銅巨門</button>
     </div>
 
@@ -545,23 +108,23 @@
     </div>
   </div>
 
-  <!-- Arrival Title Overlay over Live Sunlit Town & Overhead Floor 002 Panorama -->
-  <div id="title-overlay">
+  <!-- Town Arrival Title Overlay -->
+  <div id="title-overlay" class="town-only">
     <div class="hero-block">
       <div class="eyebrow">AINCRAD FLOOR 001 // TOWN OF BEGINNINGS &amp; EMERALD PLAINS</div>
       <h1 class="hero-title">起點之鎮與翡翠草原</h1>
       <p class="hero-sub">
-        按下 LINK START 降臨轉移門廣場——仰望頭頂倒懸的第 2 層鋼鐵巨盤與黑鐵宮尖塔，走過陽光焦散噴水池，踏入 75,000 株 GPU 風浪互動翡翠草海，親手推開遠方迷宮塔的青銅巨門迎戰守層 Boss 伊爾方。
+        按下 LINK START 降臨轉移門廣場——仰望頭頂倒懸的第 2 層鋼鐵巨盤與黑鐵宮尖塔，走過陽光焦散噴水池，踏入 GPU 風浪互動翡翠草海，無縫推開迷宮塔青銅巨門迎戰守層 Boss 伊爾方。
       </p>
       <div class="cta-row">
         <button type="button" class="btn-ivory" id="btn-link-start">LINK START · 降臨起點之鎮</button>
-        <a class="btn-outline" href="./boss.html">直接傳送至第 1 層 Boss 決戰廳 ↗</a>
+        <button type="button" class="btn-outline" id="btn-title-boss">直接傳送至第 1 層 Boss 決戰廳 ↗</button>
       </div>
     </div>
   </div>
 
-  <!-- NPC Dialog Modal -->
-  <div id="npc-modal">
+  <!-- Town NPC Dialog Modal -->
+  <div id="npc-modal" class="town-only" role="dialog" aria-modal="true" aria-labelledby="npc-name">
     <div class="npc-card">
       <div class="npc-head">
         <span class="npc-name" id="npc-name"></span>
@@ -574,184 +137,238 @@
         <button type="button" class="wep-pick" data-wep="curved">單手曲刀</button>
       </div>
       <div class="npc-actions">
-        <a class="glass-btn boss-cta" id="npc-go-boss" href="./boss.html" hidden>帶著此武器直赴 Boss 房 ↗</a>
+        <button type="button" class="glass-btn boss-cta" id="npc-go-boss" hidden>帶著此武器直赴 Boss 房 ↗</button>
         <button type="button" class="glass-btn" id="btn-close-npc">關閉對話</button>
       </div>
     </div>
   </div>
 
-  <script type="module">
-    import { Floor001TownWorld } from './town-world.js?v=4';
+  <!-- ======================================================================
+       BOSS SHELL LAYER (#boss)
+       ====================================================================== -->
+  <div id="lock-reticle" class="boss-only" aria-hidden="true">
+    <svg viewBox="0 0 40 40" fill="none">
+      <polygon points="20,3 37,20 20,37 3,20" stroke="#d6b67d" stroke-width="1.2" stroke-opacity="0.88" />
+      <polygon points="20,10 30,20 20,30 10,20" stroke="#f4f0e7" stroke-width="1" stroke-opacity="0.7" />
+      <circle cx="20" cy="20" r="2.2" fill="#f4f0e7" />
+    </svg>
+  </div>
 
-    const $ = (id) => document.getElementById(id);
-    const titleOverlay = $('title-overlay');
-    const hudLayer = $('hud-layer');
-    const zoneBanner = $('zone-banner');
-    const interactBtn = $('interact-prompt');
-    const npcModal = $('npc-modal');
-    const tunnelCanvas = $('link-tunnel');
+  <div id="damage-layer" class="boss-only" aria-hidden="true"></div>
 
-    const WEP_LABELS = {
-      sword: '新手單手直劍',
-      rapier: '精鋼細劍',
-      curved: '單手曲刀'
-    };
+  <div id="boss-hud" class="boss-only">
+    <!-- Top-Left Player Winged Status Gauge -->
+    <div class="boss-player-hud">
+      <div class="player-meta">
+        <span class="player-id">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#d6b67d" stroke-width="1.8" aria-hidden="true">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>
+          </svg>
+          SWORDSMAN <span class="lv-tag">LV.04</span>
+        </span>
+        <span class="player-hp-readout" id="player-hp-text">701 / 701</span>
+      </div>
 
-    let bannerTimer = null;
-    let muted = false;
+      <div class="sao-bar-shell">
+        <div class="sao-bar-inner">
+          <div class="hp-ghost" id="player-hp-ghost"></div>
+          <div class="hp-live" id="player-hp-fill"></div>
+        </div>
+      </div>
 
-    /* ============================================================
-     * LINK START NEURAL HYPER-TUNNEL ANIMATION (1.3s)
-     * ============================================================ */
-    function runHyperTunnel(onDone) {
-      const ctx = tunnelCanvas.getContext('2d');
-      tunnelCanvas.width = window.innerWidth;
-      tunnelCanvas.height = window.innerHeight;
-      tunnelCanvas.classList.add('active');
+      <div class="player-subrow">
+        <div class="crystal-group" title="Healing Crystals (F)">
+          <svg class="crystal-gem on" id="gem-0" viewBox="0 0 14 20" fill="none"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
+          <svg class="crystal-gem on" id="gem-1" viewBox="0 0 14 20" fill="none"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
+          <svg class="crystal-gem on" id="gem-2" viewBox="0 0 14 20" fill="none"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
+          <span id="hud-crystals" style="margin-left:2px;">×3</span>
+        </div>
 
-      const colors = ['#38bdf8', '#34e0a1', '#facc15', '#f472b6', '#a78bfa', '#ffffff'];
-      const rings = Array.from({ length: 42 }, (_, i) => ({
-        z: 0.1 + (i / 42) * 3.2,
-        rot: Math.random() * Math.PI * 2,
-        sides: 6 + (i % 3) * 2,
-        col: colors[i % colors.length]
-      }));
+        <div class="switch-meter">
+          <span class="switch-label ready" id="hud-switch">Q SWITCH</span>
+          <div class="switch-track"><div class="switch-fill" id="switch-fill"></div></div>
+        </div>
 
-      const start = performance.now();
-      const dur = 1320;
+        <span class="lock-pill" id="hud-lock">LOCK ON</span>
+      </div>
+    </div>
 
-      function frame(now) {
-        const p = Math.min(1, (now - start) / dur);
-        const w = tunnelCanvas.width, h = tunnelCanvas.height;
-        const cx = w / 2, cy = h / 2;
+    <!-- Top-Center Floating Cathedral Boss Gauge -->
+    <div class="boss-gauge">
+      <div class="boss-title-row">
+        <div class="boss-name-wrap">
+          <span class="boss-name-zh" id="boss-name-zh">狗頭人領主・伊爾方</span>
+          <span class="boss-name-en" id="boss-name-en">Illfang the Kobold Lord</span>
+        </div>
+        <span class="boss-phase-label" id="boss-phase-tag">PHASE I · 骨斧圓盾</span>
+      </div>
 
-        ctx.fillStyle = p > 0.78 ? `rgba(240, 250, 255, ${(p - 0.78) / 0.22})` : 'rgba(6, 10, 18, 0.34)';
-        ctx.fillRect(0, 0, w, h);
+      <div class="boss-rail-wrap">
+        <span class="rail-diamond"></span>
+        <div class="boss-rail">
+          <div class="boss-hp-ghost" id="boss-hp-ghost"></div>
+          <div class="boss-hp-live" id="boss-hp-fill"></div>
+        </div>
+        <span class="rail-diamond"></span>
+      </div>
 
-        if (p < 0.86) {
-          for (const r of rings) {
-            r.z -= 0.068 + p * 0.055;
-            if (r.z < 0.08) r.z += 3.2;
-            const rad = (Math.min(w, h) * 0.42) / r.z;
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.rotate(r.rot + p * 2.4);
-            ctx.strokeStyle = r.col;
-            ctx.lineWidth = Math.max(1.2, 4.5 / r.z);
-            ctx.globalAlpha = Math.min(1, (1 - r.z / 3.4) * 1.1);
-            ctx.beginPath();
-            for (let s = 0; s <= r.sides; s++) {
-              const a = (s / r.sides) * Math.PI * 2;
-              const x = Math.cos(a) * rad, y = Math.sin(a) * rad;
-              if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-            ctx.restore();
-          }
+      <div class="boss-foot">
+        <div class="bar-crystals" id="boss-pips">
+          <span class="bar-seg lit"></span>
+          <span class="bar-seg lit"></span>
+          <span class="bar-seg lit"></span>
+          <span class="bar-seg lit"></span>
+          <span class="boss-bars-count" id="boss-bars-label">BARS ×4</span>
+        </div>
+        <span class="boss-hp-num" id="boss-hp-text">4,000 / 4,000</span>
+      </div>
+    </div>
 
-          // Crisp center LINK START typography
-          ctx.save();
-          ctx.globalAlpha = Math.sin(Math.min(1, p / 0.82) * Math.PI);
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '600 34px "Cormorant Garamond", serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('L I N K   S T A R T', cx, cy + 12);
-          ctx.restore();
-        }
+    <!-- Cinematic Phase Banner -->
+    <div id="cinematic-banner">
+      <div id="banner-title"></div>
+      <div id="banner-sub"></div>
+    </div>
 
-        if (p < 1) {
-          requestAnimationFrame(frame);
-        } else {
-          tunnelCanvas.classList.remove('active');
-          onDone();
-        }
-      }
-      requestAnimationFrame(frame);
-    }
+    <!-- Sword Skill & Parry Callout Ribbon -->
+    <div id="callout-toast"></div>
 
-    const hud = {
-      playHyperTunnel(cb) {
-        titleOverlay.classList.add('hidden');
-        runHyperTunnel(cb);
-      },
-      onEnterWorld() {
-        hudLayer.classList.add('visible');
-      },
-      showZoneBanner(title, sub) {
-        $('zb-title').textContent = title;
-        $('zb-sub').textContent = sub;
-        zoneBanner.classList.add('show');
-        clearTimeout(bannerTimer);
-        bannerTimer = setTimeout(() => zoneBanner.classList.remove('show'), 3200);
-      },
-      setZone(z) {
-        const pill = $('zone-pill');
-        pill.classList.toggle('plains', z === 'plains');
-        $('zone-label').textContent = z === 'plains' ? 'FIELD · 翡翠草原' : 'SAFE AREA · 起點之鎮';
-      },
-      updateCoords(x, z) {
-        $('coords-text').textContent = `X ${x.toFixed(1)} · Z ${z.toFixed(1)}`;
-      },
-      setInteractPrompt(text) {
-        if (text) {
-          interactBtn.textContent = text;
-          interactBtn.classList.add('show');
-        } else {
-          interactBtn.classList.remove('show');
-        }
-      },
-      openNpcDialog(npc) {
-        $('npc-name').textContent = npc.name;
-        $('npc-role').textContent = npc.role;
-        $('npc-text').textContent = npc.dialog;
-        $('npc-weapons').hidden = !npc.isBlacksmith;
-        $('npc-go-boss').hidden = !npc.isBlacksmith;
-        document.querySelectorAll('.wep-pick').forEach(b => {
-          b.classList.toggle('selected', b.dataset.wep === world.weaponKey);
-        });
-        npcModal.classList.add('open');
-      }
-    };
+    <!-- Desktop Minimalist Keybind Strip -->
+    <div class="controls-strip" aria-label="戰鬥操作提示">
+      <span class="key-pair"><span class="cap">WASD</span>移動</span>
+      <span class="key-pair"><span class="cap">LMB</span>連斬</span>
+      <span class="key-pair"><span class="cap">E</span>劍技</span>
+      <span class="key-pair"><span class="cap">RMB</span>彈反</span>
+      <span class="key-pair"><span class="cap">SPACE</span>翻滾</span>
+      <span class="key-pair"><span class="cap">Q</span>SWITCH</span>
+      <span class="key-pair"><span class="cap">F</span>回復結晶</span>
+      <span class="key-pair"><span class="cap">TAB</span>鎖敵</span>
+    </div>
 
-    const world = new Floor001TownWorld({
-      canvas: $('world-canvas'),
-      hud
-    });
+    <!-- Touch / Narrow-Screen Combat Action Bar -->
+    <div class="touch-actions" aria-label="行動裝置戰鬥按鈕">
+      <button type="button" class="touch-btn accent" id="touch-skill">劍技 E</button>
+      <button type="button" class="touch-btn" id="touch-parry">彈反</button>
+      <button type="button" class="touch-btn" id="touch-dodge">翻滾</button>
+      <button type="button" class="touch-btn accent" id="touch-switch">SWITCH Q</button>
+      <button type="button" class="touch-btn heal" id="touch-heal">結晶 F</button>
+    </div>
+  </div>
 
-    $('hud-weapon').textContent = `EQUIPPED · ${WEP_LABELS[world.weaponKey] || '新手單手直劍'}`;
+  <!-- Boss Pre-Battle Loadout Overlay -->
+  <div class="modal-backdrop boss-only" id="boss-menu-overlay" role="dialog" aria-modal="true" aria-labelledby="boss-menu-title">
+    <div class="modal-card">
+      <div class="eyebrow">FLOOR 001 // CATHEDRAL BOSS ROTUNDA · 3D VERTICAL SLICE</div>
+      <h1 class="modal-title" id="boss-menu-title">狗頭人領主・伊爾方</h1>
+      <p class="modal-desc">
+        推開迷宮區底層的青銅巨門，步入月光與十二座鍛鐵火盆映照的圓形大殿。嚴守艾恩葛朗特無魔法純冷兵器法則——當伊爾方跌破最後一條血條（25%）時，將拋棄骨斧與圓盾、拔出雙手野太刀。
+      </p>
 
-    $('btn-link-start').addEventListener('click', () => world.startLinkStart());
-    interactBtn.addEventListener('click', () => world.triggerInteract());
-    $('btn-close-npc').addEventListener('click', () => npcModal.classList.remove('open'));
-    npcModal.addEventListener('click', (e) => { if (e.target === npcModal) npcModal.classList.remove('open'); });
+      <div class="sec-head">
+        <span>01 / 選擇近戰冷兵器（艾恩葛朗特無弓無魔法）</span>
+        <span>AI 細劍隊友待命中</span>
+      </div>
+      <div class="weapon-grid" id="weapon-grid">
+        <button type="button" class="weapon-btn selected" data-weapon="sword">
+          <div class="w-top">
+            <span class="weapon-name">新手單手直劍</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d6b67d" stroke-width="1.6"><path d="M18 4L6 16M15 4h3v3M4 14l6 6M5 19l2-2"/></svg>
+          </div>
+          <div class="weapon-en">STRAIGHT SWORD</div>
+          <div class="weapon-meta">劍技：垂直四方斬<br/>蒼藍光軌 · 均衡收招</div>
+        </button>
+        <button type="button" class="weapon-btn" data-weapon="rapier">
+          <div class="w-top">
+            <span class="weapon-name">精鋼細劍</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d6b67d" stroke-width="1.6"><path d="M20 4L5 19M8 14c1.5 1.5 2 3.5.5 5"/></svg>
+          </div>
+          <div class="weapon-en">TEMPERED RAPIER</div>
+          <div class="weapon-meta">劍技：線性連刺<br/>櫻粉光軌 · 極速硬直</div>
+        </button>
+        <button type="button" class="weapon-btn" data-weapon="curved">
+          <div class="w-top">
+            <span class="weapon-name">單手曲刀</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d6b67d" stroke-width="1.6"><path d="M19 4c-4 2-9 7-13 13M4 15l5 5"/></svg>
+          </div>
+          <div class="weapon-en">CURVED SABRE</div>
+          <div class="weapon-meta">劍技：奪命弧斬<br/>琥珀光軌 · 高傷重斬</div>
+        </button>
+      </div>
 
-    document.querySelectorAll('.wep-pick').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const key = btn.dataset.wep;
-        world.setWeapon(key);
-        $('hud-weapon').textContent = `EQUIPPED · ${WEP_LABELS[key]}`;
-        document.querySelectorAll('.wep-pick').forEach(b => b.classList.toggle('selected', b.dataset.wep === key));
-      });
-    });
+      <div class="sec-head"><span>02 / 選擇攻略規則</span></div>
+      <div class="mode-row">
+        <button type="button" class="mode-btn selected" data-ironman="false">
+          <strong>探索模式 · Explorer</strong>
+          <span>標準攻略練習，陣亡後可立即於青銅巨門前重戰。</span>
+        </button>
+        <button type="button" class="mode-btn iron" data-ironman="true">
+          <strong>鐵人一命模式 · Ironman</strong>
+          <span>原著死亡遊戲儀式：HP 歸零時觸發多邊形碎裂與生命之碑劃線。</span>
+        </button>
+      </div>
 
-    document.querySelectorAll('.vista-btn').forEach(btn => {
-      btn.addEventListener('click', () => world.teleportTo(btn.dataset.spot));
-    });
+      <div class="hp-preset-row">
+        <label for="chk-showcase-hp">
+          <input type="checkbox" id="chk-showcase-hp" />
+          <span>展示模式強化血量（Showcase HP 1,000）</span>
+        </label>
+        <span class="hp-preset-note" id="hp-preset-note">CANON LV.04 · 701 HP</span>
+      </div>
 
-    document.querySelectorAll('.tod-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tod-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        world.setTimeOfDay(btn.dataset.tod);
-      });
-    });
+      <div class="modal-footer">
+        <span class="glb-note">Tripo3D / Meshy 即插即換 → <code>demos/floor-001/models/</code></span>
+        <button type="button" class="btn-ivory" id="btn-boss-start">LINK START · 推開青銅巨門</button>
+      </div>
+    </div>
+  </div>
 
-    $('btn-mute').addEventListener('click', () => {
-      muted = !muted;
-      world.setMuted(muted);
-      $('mute-label').textContent = muted ? 'MUTED' : 'AUDIO ON';
-      $('audio-waves').style.opacity = muted ? '0.18' : '1';
-    });
-  </script>
+  <!-- Boss Victory Overlay -->
+  <div class="modal-backdrop boss-only hidden" id="victory-overlay" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="eyebrow">FLOOR 001 CLEARED // CONGRATULATIONS</div>
+      <h2 class="modal-title">伊爾方已化為多邊形消散</h2>
+      <p class="modal-desc">
+        北側王座高台後方已開啟通往第 2 層「烏爾巴斯」的蒼藍轉移門。你在最後一擊（Last Attack）中擊破了第 1 層守層 Boss。
+      </p>
+
+      <div class="reward-strip">
+        <div>
+          <strong id="vic-reward-title">LAST ATTACK BONUS · 午夜大衣（Coat of Midnight）</strong>
+          <span>第 1 層守層 Boss 尾刀限定稀有防具 · 已登錄攻略組戰果</span>
+        </div>
+        <div class="rank-letter" id="vic-rank">S</div>
+      </div>
+
+      <dl class="stats-grid">
+        <div class="stat-box"><dt>CLEAR TIME</dt><dd id="vic-time">00:00</dd></div>
+        <div class="stat-box"><dt>PERFECT PARRY</dt><dd id="vic-parries">0</dd></div>
+        <div class="stat-box"><dt>SWITCH COUNT</dt><dd id="vic-switches">0</dd></div>
+      </dl>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-brass" id="btn-replay-win">↺ 再戰伊爾方</button>
+        <button type="button" class="btn-brass" id="btn-win-town">← 返回起點之鎮</button>
+        <a class="btn-ivory" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-002" target="_blank" rel="noopener">踏入第 2 層轉移門（烏爾巴斯）↗</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boss Defeat Overlay -->
+  <div class="modal-backdrop boss-only hidden" id="defeat-overlay" role="dialog" aria-modal="true">
+    <div class="modal-card defeat-card">
+      <div class="eyebrow" style="color: #fb7185;">SYSTEM ALERT // HP DEPLETED</div>
+      <h2 class="modal-title defeat-title">YOU ARE DEAD</h2>
+      <p class="modal-desc" id="defeat-desc">
+        虛擬體已在月光石室中碎裂為多邊形。善用右鍵精準彈反（1.75x 破防硬直）與 Q 鍵呼叫細劍隊友 Switch! 承接仇恨，再次挑戰伊爾方。
+      </p>
+      <div class="modal-footer">
+        <button type="button" class="btn-brass" id="btn-lose-town">← 返回起點之鎮</button>
+        <button type="button" class="btn-ivory" id="btn-replay-lose">重新推開青銅巨門</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Self-Hosted Bundled ES Module (Zero CDN JS, 100% Offline Ready) -->
+  <script type="module" src="./dist/main.js"></script>
 </body>
 </html>
