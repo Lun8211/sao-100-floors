@@ -13,16 +13,18 @@ import { t, getLang, onLangChange } from "./i18n.js";
 import { groundY, emitEvent, playSfx, readPosition, PHASE_IDS } from "./breath-system.js";
 
 export const NPC_DEFS = Object.freeze([
-  { id: "shen", zone: "town", spot: "watchtower", x: -24, z: 52, color: 0x3f6b8a, accent: 0xd8b25e, height: 1.74, model: "npc_town_gate_guard" },
+  { id: "shen", zone: "town", spot: "watchtower", x: -24, z: 52, color: 0x3f6b8a, accent: 0xd8b25e, height: 1.74, model: "npc_swordsman_corin" },
   { id: "awu", zone: "town", spot: "thermo", x: 22, z: 56, color: 0x7a5a8a, accent: 0xffb3d9, height: 1.66, model: "npc_intel_ranger" },
-  { id: "tao", zone: "town", spot: "forge", x: -34, z: 84, color: 0x8a4a2e, accent: 0xc9a24d, height: 1.7, model: "npc_female_blacksmith_classic" },
+  { id: "tao", zone: "town", spot: "forge", x: -34, z: 84, color: 0x8a4a2e, accent: 0xc9a24d, height: 1.64, model: "npc_blacksmith_marla" },
   { id: "bai", zone: "town", spot: "inn", x: 30, z: 86, color: 0xe8e0cc, accent: 0xb84a2e, height: 1.66, model: "npc_potion_crystal_merchant" },
   { id: "lu", zone: "town", spot: "guild", x: 8, z: 100, color: 0x3f7a5a, accent: 0x9fd8c8, height: 1.58, model: "npc_intel_ranger" },
-  { id: "gu", zone: "town", spot: "guild", x: -6, z: 104, color: 0x3a3f5a, accent: 0xc7b3ff, height: 1.78, model: "npc_kob_shield_guard" },
+  { id: "gu", zone: "town", spot: "guild", x: -6, z: 104, color: 0x3a3f5a, accent: 0xc7b3ff, height: 1.74, model: "npc_swordsman_corin" },
 ]);
 
 /** Optional shared NPC models (manifest floors_usable checked at runtime by the loader if provided). */
 export const NPC_MODEL_PATHS = Object.freeze({
+  npc_swordsman_corin: "../../shared/models/npcs/npc_swordsman_corin.glb",
+  npc_blacksmith_marla: "../../shared/models/npcs/npc_blacksmith_marla.glb",
   npc_town_gate_guard: "../../shared/models/npcs/npc_town_gate_guard.glb",
   npc_intel_ranger: "../../shared/models/npcs/npc_intel_ranger.glb",
   npc_female_blacksmith_classic: "../../shared/models/npcs/npc_female_blacksmith_classic.glb",
@@ -235,7 +237,7 @@ export class NpcQuestSystem {
       return;
     }
     try {
-      const res = await loader.call(this.ctx.modelLoader || this.ctx, n.model, path);
+      const res = await loader.call(this.ctx.modelLoader || this.ctx, n.model, path, n.id);
       const obj = res && (res.scene || res.object || res);
       if (obj && obj.isObject3D) {
         if (n.body) {
@@ -247,6 +249,27 @@ export class NpcQuestSystem {
         n.group.add(obj);
         n.modelLoaded = n.model;
         n.group.userData.npcModel = n.model;
+        // Bind skeletal AnimationMixer for animated shared NPCs (Idle / Talk / Walk / Wave)
+        const clips = Array.isArray(res?.animations) ? res.animations : [];
+        if (clips.length && this.THREE?.AnimationMixer) {
+          const mixer = new this.THREE.AnimationMixer(obj);
+          const actions = {};
+          for (const clip of clips) {
+            const key = String(clip.name || "").trim().toLowerCase();
+            if (!key) continue;
+            actions[key] = mixer.clipAction(clip);
+          }
+          n.mixer = mixer;
+          n.actions = actions;
+          n.activeAnim = null;
+          n.group.userData.npcAnimations = Object.keys(actions);
+          if (actions.idle) {
+            actions.idle.play();
+            mixer.update(Math.random() * 1.5);
+            n.activeAnim = "idle";
+            n.group.userData.npcActiveAnim = "idle";
+          }
+        }
       } else {
         console.error("[floor027] NPC model returned empty", n.id, n.model, path);
       }
@@ -1192,7 +1215,22 @@ export class NpcQuestSystem {
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         n.group.rotation.y += diff * Math.min(1, dt * 4);
       }
-      if (n.body) n.body.position.y = Math.sin(time * 1.6 + n.phaseOff) * 0.015; // breathing idle
+      if (n.mixer && n.actions) {
+        const talking = !!(this.dialogue && this.dialogue.speaker === n.id);
+        const wantAnim = talking ? "talk" : (d < 5.6 ? "wave" : (n.moving ? "walk" : "idle"));
+        const nextKey = n.actions[wantAnim] ? wantAnim : (n.actions.idle ? "idle" : null);
+        if (nextKey && nextKey !== n.activeAnim) {
+          const prev = n.activeAnim ? n.actions[n.activeAnim] : null;
+          const next = n.actions[nextKey];
+          next.reset().setEffectiveWeight(1).fadeIn(0.28).play();
+          if (prev) prev.fadeOut(0.28);
+          n.activeAnim = nextKey;
+          n.group.userData.npcActiveAnim = nextKey;
+        }
+        if (n.group.visible) n.mixer.update(dt);
+      } else if (n.body) {
+        n.body.position.y = Math.sin(time * 1.6 + n.phaseOff) * 0.015; // breathing idle
+      }
       if (n.marker) {
         const mk = this._markerFor(n.id);
         n.marker.visible = !!mk;

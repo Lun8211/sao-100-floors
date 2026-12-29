@@ -223,7 +223,18 @@ const COBBLE_PARS = [
   'float f027Noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
   '  return mix(mix(f027Hash(i), f027Hash(i + vec2(1.0, 0.0)), f.x), mix(f027Hash(i + vec2(0.0, 1.0)), f027Hash(i + vec2(1.0, 1.0)), f.x), f.y); }',
   'uniform float uF027HeightInvert;',
-  'float f027StoneH() { float h = texture2D(uF027Height, vF027WP.xz * uF027TexScale).r; return mix(h, 1.0 - h, uF027HeightInvert); }',
+  'float f027StoneH() {',
+  '  vec2 w = vF027WP.xz;',
+  '  vec2 warp = vec2(f027Noise(w * 0.08 + 1.3), f027Noise(w * 0.08 + 9.7)) - 0.5;',
+  '  vec2 uv1 = (w + warp * 1.15) * uF027TexScale;',
+  '  float r = 0.78;',
+  '  vec2 uv2 = (mat2(0.80, -0.60, 0.60, 0.80) * (w * r) + warp * 0.6) * uF027TexScale;',
+  '  float blend = smoothstep(0.28, 0.72, f027Noise(w * 0.11 + 4.2));',
+  '  float h1 = texture2D(uF027Height, uv1).r;',
+  '  float h2 = texture2D(uF027Height, uv2).r;',
+  '  float h = mix(h1, h2, blend * 0.45);',
+  '  return mix(h, 1.0 - h, uF027HeightInvert);',
+  '}',
   'float f027SnowPatch() { return smoothstep(0.42, 0.72, f027Noise(vF027WP.xz * 0.14 + 3.0) * 0.65 + f027Noise(vF027WP.xz * 0.42 + 11.7) * 0.35); }',
   'float f027Fbm2(vec2 p) { return f027Noise(p) * 0.58 + f027Noise(p * 2.17 + 7.3) * 0.28 + f027Noise(p * 4.43 + 19.1) * 0.14; }',
   'float f027SegDist(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0); return length(pa - ba * h); }',
@@ -340,11 +351,28 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
         'float f027Macro = f027Fbm2(vF027WP.xz * 0.045 + 2.1);',
         'float f027Drift = f027Fbm2(vF027WP.xz * 0.19 + vec2(f027Macro * 2.2, -f027Macro * 1.4));',
         'float f027Fine = f027Noise(vF027WP.xz * 1.7 + 9.4);',
-        // Soften town cobblestone contrast so stones feel carved & frosted instead of stark black/white dots
-        'vec3 f027CobbleTone = mix(vec3(0.24, 0.28, 0.34), diffuseColor.rgb, 0.42);',
+        // Break up plaza/street tile repetition with warped dual-scale stone tint, weathering & radial plaza rings
+        'vec2 f027PlazaRel = vF027WP.xz - vec2(0.0, 20.0);',
+        'float f027PlazaR = length(f027PlazaRel);',
+        'float f027Weather = f027Fbm2(vF027WP.xz * 0.09 + 5.7);',
+        'float f027Warp = (f027Fbm2(vF027WP.xz * 0.24 + 13.1) - 0.5) * 0.9;',
+        'float f027DualMap = f027Noise(vF027WP.xz * 0.42 + f027Warp);',
+        'vec3 f027SlateVar = mix(vec3(0.21, 0.25, 0.31), vec3(0.35, 0.37, 0.41), f027Weather * 0.7 + f027DualMap * 0.3);',
+        'vec3 f027CobbleTone = mix(f027SlateVar, diffuseColor.rgb, 0.30);',
+        // Concentric stone paving rings inside Ronbaru Plaza curb (r < 9.6 m)
+        'float f027InPlaza = 1.0 - smoothstep(9.0, 9.8, f027PlazaR);',
+        'float f027RingSeam = smoothstep(0.90, 0.98, abs(sin(f027PlazaR * 2.15 + f027Warp * 0.12)));',
+        'float f027Ang = atan(f027PlazaRel.y, f027PlazaRel.x);',
+        'float f027RadSeam = smoothstep(0.94, 0.99, abs(sin(f027Ang * 12.0 + floor(f027PlazaR * 0.68) * 1.1)));',
+        'float f027PlazaStone = mix(0.94, 0.72, max(f027RingSeam, f027RadSeam * 0.6));',
+        'f027CobbleTone = mix(f027CobbleTone, f027CobbleTone * f027PlazaStone * vec3(1.06, 1.04, 1.0), f027InPlaza * 0.65);',
+        // Soft natural snow drift encroachment along plaza perimeter & street edges
+        'float f027CurbDrift = smoothstep(7.2, 9.6, f027PlazaR) * (1.0 - smoothstep(9.6, 11.4, f027PlazaR)) * smoothstep(0.32, 0.68, f027Macro);',
+        'float f027EdgeDrift = (1.0 - smoothstep(0.18, 0.72, f027Town)) * smoothstep(0.35, 0.70, f027Drift);',
         'float f027WetRim = smoothstep(0.05, 0.35, f027Snow) * (1.0 - smoothstep(0.55, 0.90, f027Snow));',
-        'f027CobbleTone = mix(f027CobbleTone, vec3(0.68, 0.75, 0.84), f027Snow * 0.58 * f027SnowAmt);',
-        'f027CobbleTone *= mix(vec3(1.0), vec3(0.84, 0.88, 0.94), f027WetRim * 0.24);',
+        'float f027CobbleSnowMix = clamp((f027Snow * 0.56 + f027CurbDrift * 0.78 + f027EdgeDrift * 0.65) * f027SnowAmt, 0.0, 0.92);',
+        'f027CobbleTone = mix(f027CobbleTone, vec3(0.73, 0.80, 0.88), f027CobbleSnowMix);',
+        'f027CobbleTone *= mix(vec3(1.0), vec3(0.86, 0.90, 0.95), f027WetRim * 0.22);',
         // Wilderness alpine snowfield & stratified cool slate rock on slopes / clear-mode meadow rock
         'vec3 f027AlpineSnow = mix(vec3(0.58, 0.68, 0.80), vec3(0.84, 0.89, 0.95), f027Drift * 0.72 + f027Fine * 0.28);',
         'float f027Strata = 0.5 + 0.5 * sin(vF027WP.y * 2.6 + f027Macro * 6.0);',
@@ -417,7 +445,7 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
         '}',
       ].join('\n'));
   };
-  mat.customProgramCacheKey = () => 'f027-snow-wet-cobble-biome-v3';
+  mat.customProgramCacheKey = () => 'f027-snow-wet-cobble-biome-v4';
   setCobbleLamps(mat, lamps);
   return mat;
 }

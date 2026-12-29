@@ -191,58 +191,26 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
   const lampAnchors = [];
   const pineInstances = [];
   const rockInstances = [];
+  const chaletInstances = [];
 
-  function house(id, x, z, bw, bh, bd, rotY = 0) {
+  function house(id, x, z, bw, bh, bd, rotY = 0, variant = 0) {
     const base = getTerrainHeight(x, z);
-    const cy = Math.cos(rotY), sy = Math.sin(rotY);
-    const tx = (lx, lz) => x + lx * cy + lz * sy;
-    const tz = (lx, lz) => z - lx * sy + lz * cy;
-
-    // stone plinth + plaster walls
-    addBox('stone', bw + 0.55, 0.72, bd + 0.55, x, base + 0.28, z, rotY);
-    addBox('plaster', bw, bh, bd, x, base + 0.6 + bh / 2, z, rotY);
-    // half-timber framing: corners + horizontal mid/eave beams
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      addBox('timber', 0.26, bh + 0.18, 0.26, tx(sx * bw / 2, sz * bd / 2), base + 0.6 + bh / 2, tz(sx * bw / 2, sz * bd / 2), rotY);
-    }
-    for (const fy of [0.6 + bh * 0.56, 0.6 + bh - 0.08]) {
-      for (const sz of [-1, 1]) addBox('timber', bw + 0.22, 0.16, 0.18, tx(0, sz * bd / 2), base + fy, tz(0, sz * bd / 2), rotY);
-      for (const sx of [-1, 1]) addBox('timber', 0.18, 0.16, bd + 0.22, tx(sx * bw / 2, 0), base + fy, tz(sx * bw / 2, 0), rotY);
-    }
-    // properly seated overhanging pitched roof (box-pyramid aligned to wall footprint!)
-    const roofH = 2.4;
-    const eaveX = bw + 1.0, eaveZ = bd + 1.0;
-    const roofBaseY = base + 0.6 + bh - 0.12;
-    const roofGeo = new THREE.ConeGeometry(Math.SQRT1_2, roofH, 4);
-    roofGeo.rotateY(Math.PI / 4);
-    roofGeo.scale(eaveX, 1, eaveZ);
-    addStatic('roof', roofGeo, x, roofBaseY + roofH / 2, z, 0, rotY, 0);
-    // flush snow blanket matching exact roof slope, offset slightly outward (+0.07m) — NO floating lid!
-    const snowGeo = new THREE.ConeGeometry(Math.SQRT1_2, roofH + 0.04, 4);
-    snowGeo.rotateY(Math.PI / 4);
-    snowGeo.scale(eaveX * 0.96, 0.96, eaveZ * 0.96);
-    addStatic('roofSnow', snowGeo, x, roofBaseY + roofH / 2 + 0.12, z, 0, rotY, 0);
-    // stone chimney with snow cap
-    addBox('stone', 0.68, 2.35, 0.68, tx(bw * 0.28, -bd * 0.22), roofBaseY + 1.55, tz(bw * 0.28, -bd * 0.22), rotY);
-    addBox('stone', 0.88, 0.18, 0.88, tx(bw * 0.28, -bd * 0.22), roofBaseY + 2.75, tz(bw * 0.28, -bd * 0.22), rotY);
-    // entry porch step + timber awning + door + framed warm windows (front + sides)
-    addBox('stone', 1.9, 0.22, 0.95, tx(0, bd / 2 + 0.45), base + 0.35, tz(0, bd / 2 + 0.45), rotY);
-    addBox('timber', 1.24, 2.24, 0.14, tx(0, bd / 2 + 0.05), base + 1.66, tz(0, bd / 2 + 0.05), rotY);
-    addBox('wood', 1.75, 0.14, 0.88, tx(0, bd / 2 + 0.45), base + 2.88, tz(0, bd / 2 + 0.45), rotY);
-    for (const wx of [-bw * 0.28, bw * 0.28]) {
-      addBox('window', 0.96, 1.02, 0.1, tx(wx, bd / 2 + 0.05), base + 2.2, tz(wx, bd / 2 + 0.05), rotY);
-      addBox('timber', 1.18, 0.12, 0.22, tx(wx, bd / 2 + 0.08), base + 1.64, tz(wx, bd / 2 + 0.08), rotY);
-    }
-    for (const sx of [-1, 1]) {
-      addBox('window', 0.1, 0.94, 0.92, tx(sx * (bw / 2 + 0.05), 0), base + 2.2, tz(sx * (bw / 2 + 0.05), 0), rotY);
-    }
-    // cozy base snowdrift cushions tucked against house walls
-    for (const sx of [-1, 1]) {
-      const mx = tx(sx * bw * 0.36, bd / 2 + 0.45), mz = tz(sx * bw * 0.36, bd / 2 + 0.45);
-      addStatic('roofSnow', new THREE.SphereGeometry(0.75, 6, 4), mx, getTerrainHeight(mx, mz) - 0.12, mz, 0, rotY, 0, 1.5, 0.48, 0.9);
+    // Record Alpine pitched-roof chalet instance (rendered via installAlpineChalets InstancedMesh)
+    const refW = variant === 1 ? 8.4 : 6.8;
+    const refD = variant === 1 ? 6.2 : 5.2;
+    const sx = bw / refW;
+    const sz = bd / refD;
+    const sy = Math.max(0.82, Math.min(1.18, (sx + sz) * 0.5));
+    chaletInstances.push({ id, x, y: base - 0.08, z, ry: rotY, sx, sy, sz, variant });
+    // Cozy base snowdrift cushions tucked near chalet walls
+    const cy = Math.cos(rotY), syr = Math.sin(rotY);
+    for (const sxOff of [-1, 1]) {
+      const mx = x + (sxOff * bw * 0.34) * cy + (bd * 0.54) * syr;
+      const mz = z - (sxOff * bw * 0.34) * syr + (bd * 0.54) * cy;
+      addStatic('roofSnow', new THREE.SphereGeometry(0.72, 6, 4), mx, getTerrainHeight(mx, mz) - 0.12, mz, 0, rotY, 0, 1.5, 0.44, 0.85);
     }
     const c = Math.abs(Math.cos(rotY)), s = Math.abs(Math.sin(rotY));
-    collision.addBox('house:' + id, x, z, (bw * c + bd * s) / 2 + 0.25, (bw * s + bd * c) / 2 + 0.25, base, bh + 2.5);
+    collision.addBox('house:' + id, x, z, (bw * c + bd * s) / 2 + 0.3, (bw * s + bd * c) / 2 + 0.3, base, bh + 3.0);
   }
 
   function fenceRun(x0, z0, x1, z1, posts = 4) {
@@ -323,12 +291,21 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
   }
 
   // ---------- the seven zones ----------
-  // 隆貝爾廣場 (carved concentric plaza stone ring flush with the cobblestone ground)
+  // 隆貝爾廣場 (carved concentric curb stones flush with cobblestone apron + edge snow cushions)
   {
     const q = ZONES[0];
     const gy = getTerrainHeight(q.x, q.z);
-    addStatic('stone', new THREE.TorusGeometry(9.6, 0.34, 6, 28), q.x, gy + 0.08, q.z, Math.PI / 2, 0, 0);
-    addStatic('stone', new THREE.TorusGeometry(4.4, 0.22, 6, 22), q.x, gy + 0.06, q.z, Math.PI / 2, 0, 0);
+    const curbSegs = lowPower ? 20 : 28;
+    for (let i = 0; i < curbSegs; i++) {
+      const a = (i / curbSegs) * Math.PI * 2;
+      const rx = Math.cos(a) * 9.6, rz = Math.sin(a) * 9.6;
+      const gyc = getTerrainHeight(q.x + rx, q.z + rz);
+      addBox('stone', 1.85, 0.32, 0.48, q.x + rx, gyc + 0.08, q.z + rz, -a + Math.PI / 2);
+      if (i % 3 === 0) {
+        addStatic('roofSnow', new THREE.SphereGeometry(0.45, 5, 4), q.x + rx * 1.04, gyc + 0.02, q.z + rz * 1.04, 0, a, 0, 1.6, 0.42, 0.95);
+      }
+    }
+    addStatic('stone', new THREE.TorusGeometry(4.4, 0.2, 6, 22), q.x, gy + 0.06, q.z, Math.PI / 2, 0, 0);
 
     // teleport gate on west side, clear of acceptance camera sight line
     const gBase = getTerrainHeight(q.x - 20, q.z - 2);
@@ -355,9 +332,9 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     landmarks.plazaBell = bell;
 
     // Reposition plaza-inn clear of ronbaru-plaza / snow-night-plaza / day-plaza camera rays
-    house('plaza-inn', q.x - 22, q.z + 10, 7.6, 4.0, 5.8, 0.85);
-    house('plaza-shop', q.x + 12, q.z + 16, 7, 3.8, 5.5, -0.2);
-    house('plaza-east', q.x + 16, q.z + 6, 6.5, 3.6, 5, -1.4);
+    house('plaza-inn', q.x - 22, q.z + 10, 7.8, 4.2, 5.8, 0.85, 1);
+    house('plaza-shop', q.x + 12, q.z + 16, 7.0, 3.9, 5.4, -0.2, 0);
+    house('plaza-east', q.x + 16, q.z + 6, 6.5, 3.6, 5.0, -1.4, 0);
     fenceRun(q.x - 10.5, q.z + 6.5, q.x - 16.5, q.z + 12.5, 4);
     fenceRun(q.x + 10.2, q.z - 5.5, q.x + 15.5, q.z - 2.0, 3);
     signpost(q.x + 5.6, q.z - 7.8, 0.45);
@@ -383,7 +360,7 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     root.add(wt);
     landmarks.watchtower = wt;
     collision.addBox('watchtower', q.x, q.z, 2.0, 2.0, gy, 8);
-    house('watch-barracks', q.x + 10, q.z + 5, 6.5, 3.5, 5, -0.6);
+    house('watch-barracks', q.x + 10, q.z + 5, 6.6, 3.6, 5.0, -0.6, 0);
     lamp(q.x - 6, q.z - 4);
     fenceRun(q.x - 7.5, q.z - 5.5, q.x - 2.0, q.z - 8.5, 3);
     signpost(q.x - 8.0, q.z + 2.5, 0.3);
@@ -415,8 +392,8 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
   {
     const q = ZONES[4];
     const gy = getTerrainHeight(q.x, q.z);
-    house('guild-hall', q.x, q.z, 10, 4.8, 7.5, Math.PI);
-    house('guild-annex', q.x - 11, q.z + 2, 6, 3.6, 5, Math.PI + 0.3);
+    house('guild-hall', q.x, q.z, 9.6, 4.8, 7.0, Math.PI, 1);
+    house('guild-annex', q.x - 11, q.z + 2, 6.4, 3.6, 5.0, Math.PI + 0.3, 0);
     addBox('timber', 2.4, 1.5, 0.16, q.x + 6.5, gy + 1.8, q.z + 6);
     addBox('timber', 0.14, 1.8, 0.14, q.x + 5.6, gy + 0.9, q.z + 6);
     addBox('timber', 0.14, 1.8, 0.14, q.x + 7.4, gy + 0.9, q.z + 6);
@@ -535,18 +512,81 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
   for (const lx of [120, 130, 140]) { lamp(lx, CORRIDOR.halfZ - 0.8); lamp(lx, -CORRIDOR.halfZ + 0.8); }
   for (const a of [0.6, 2.5, 4.2]) lamp(BOSS_ARENA.x + Math.cos(a) * (BOSS_ARENA.radius - 2), BOSS_ARENA.z + Math.sin(a) * (BOSS_ARENA.radius - 2));
 
-  // ---------- subtle distant alpine mountain silhouettes (1 draw call) ----------
+  // ---------- continuous 360° snow skirt terrain (eliminates valley-overview cut edges & black void) ----------
   {
-    const mSegs = lowPower ? 32 : 56;
-    const mRad = 210;
-    const mPts = [];
-    const mIdx = [];
+    const segA = lowPower ? 28 : 56;
+    const rings = [
+      { rx: 126, rz: 66, yBase: 14.5, amp: 2.2 },
+      { rx: 175, rz: 120, yBase: 19.0, amp: 6.5 },
+      { rx: 255, rz: 205, yBase: 28.0, amp: 14.0 },
+      { rx: 365, rz: 320, yBase: 46.0, amp: 22.0 },
+      { rx: 490, rz: 450, yBase: 68.0, amp: 28.0 },
+    ];
+    const cx = (WORLD.minX + WORLD.maxX) * 0.5;
+    const cz = (WORLD.minZ + WORLD.maxZ) * 0.5;
+    const sPos = [];
+    const sCol = [];
+    const sIdx = [];
+    const cLow = new THREE.Color(0xb8cbe0);
+    const cMid = new THREE.Color(0x6e8aa8);
+    const cPeak = new THREE.Color(0xdce8f4);
+    const tmpC = new THREE.Color();
+    for (let r = 0; r < rings.length; r++) {
+      const rg = rings[r];
+      for (let i = 0; i <= segA; i++) {
+        const a = (i / segA) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const x = cx + ca * rg.rx;
+        const z = cz + sa * rg.rz;
+        let y;
+        if (r === 0) {
+          // Stitch inner seam cleanly right onto the outer terrain height so zero crack/step appears
+          const tx = Math.max(WORLD.minX - 2, Math.min(WORLD.maxX + 2, x));
+          const tz = Math.max(WORLD.minZ - 2, Math.min(WORLD.maxZ + 2, z));
+          y = getTerrainHeight(tx, tz) - 0.35;
+        } else {
+          const ridge = Math.abs(Math.sin(a * 5 + 0.35)) * 0.55 + Math.abs(Math.cos(a * 9 - 0.7)) * 0.3 + Math.abs(Math.sin(a * 14 + r)) * 0.15;
+          y = rg.yBase + ridge * rg.amp;
+        }
+        sPos.push(x, y, z);
+        const t = r / (rings.length - 1);
+        if (t < 0.45) tmpC.copy(cLow).lerp(cMid, t / 0.45);
+        else tmpC.copy(cMid).lerp(cPeak, (t - 0.45) / 0.55);
+        sCol.push(tmpC.r, tmpC.g, tmpC.b);
+      }
+    }
+    const stride = segA + 1;
+    for (let r = 0; r < rings.length - 1; r++) {
+      for (let i = 0; i < segA; i++) {
+        const a = r * stride + i;
+        const b = a + 1;
+        const c = (r + 1) * stride + i;
+        const d = c + 1;
+        sIdx.push(a, c, b, b, c, d);
+      }
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+    sg.setAttribute('color', new THREE.Float32BufferAttribute(sCol, 3));
+    sg.setIndex(sIdx);
+    sg.computeVertexNormals();
+    const sMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide });
+    const skirt = new THREE.Mesh(sg, sMat);
+    skirt.name = 'outer-snow-skirt';
+    skirt.receiveShadow = false;
+    root.add(skirt);
+  }
+
+  // ---------- 2-tier 360° distant alpine mountain silhouettes (1 draw call each) ----------
+  const addRidgeRing = (name, rad, baseY, minPk, amp, phase, color, emissive, emiI) => {
+    const mSegs = lowPower ? 36 : 64;
+    const mPts = [], mIdx = [];
     const cx = 80, cz = 0;
     for (let i = 0; i <= mSegs; i++) {
       const a = (i / mSegs) * Math.PI * 2;
-      const pk = 22 + Math.abs(Math.sin(a * 5 + 0.4)) * 28 + Math.abs(Math.cos(a * 11 - 0.8)) * 16 + Math.sin(a * 3) * 8;
-      mPts.push(cx + Math.cos(a) * mRad, -8, cz + Math.sin(a) * mRad);
-      mPts.push(cx + Math.cos(a) * (mRad + 22), pk, cz + Math.sin(a) * (mRad + 22));
+      const pk = minPk + Math.abs(Math.sin(a * 5 + phase)) * amp * 0.56 + Math.abs(Math.cos(a * 11 - phase * 1.4)) * amp * 0.30 + Math.sin(a * 3 + 0.5) * amp * 0.14;
+      mPts.push(cx + Math.cos(a) * rad, baseY, cz + Math.sin(a) * rad);
+      mPts.push(cx + Math.cos(a) * (rad + 28), pk, cz + Math.sin(a) * (rad + 28));
     }
     for (let i = 0; i < mSegs; i++) {
       const b = i * 2;
@@ -556,11 +596,13 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     mg.setAttribute('position', new THREE.Float32BufferAttribute(mPts, 3));
     mg.setIndex(mIdx);
     mg.computeVertexNormals();
-    const mMat = new THREE.MeshStandardMaterial({ color: 0x3b536b, emissive: 0x16263a, emissiveIntensity: 0.42, roughness: 0.96, side: THREE.DoubleSide });
+    const mMat = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: emiI, roughness: 0.96, side: THREE.DoubleSide });
     const ridge = new THREE.Mesh(mg, mMat);
-    ridge.name = 'distant-alpine-ridge';
+    ridge.name = name;
     root.add(ridge);
-  }
+  };
+  addRidgeRing('distant-alpine-ridge', 270, -24, 48, 42, 0.4, 0x3b5672, 0x1a2e46, 0.46);
+  addRidgeRing('distant-alpine-ridge-far', 395, -28, 76, 62, 1.7, 0x526e8c, 0x263d58, 0.52);
 
   // ---------- flush merged static meshes (1 draw call per material) ----------
   const shadowCasters = new Set(['plaster', 'roof', 'wallStone', 'stone']);
@@ -627,7 +669,82 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     root.add(poles, glows);
   }
 
-  return { root, terrain, mats, landmarks, thinMaterials, house, lamp, lampAnchors, pineInstances, snowStaticMeshes };
+  return { root, terrain, mats, landmarks, thinMaterials, house, lamp, lampAnchors, pineInstances, chaletInstances, snowStaticMeshes };
+}
+
+/**
+ * Instance the two Blender Alpine timber-and-stone pitched-roof chalet variants
+ * (chalet027_a, chalet027_b) across all recorded town house placements.
+ * `snow_cap` primitives are registered into world.snowStaticMeshes so turning snow off
+ * reveals clean slate pitched roofs automatically!
+ */
+export function installAlpineChalets(world, templates, { lowPower = false } = {}) {
+  if (!world || !Array.isArray(world.chaletInstances) || !world.chaletInstances.length) return { meshes: [] };
+  if (!Array.isArray(templates) || templates.length < 2) {
+    throw new Error('[floor027] installAlpineChalets: expected 2 chalet templates');
+  }
+  const buckets = [[], []];
+  for (const ch of world.chaletInstances) buckets[ch.variant ? 1 : 0].push(ch);
+
+  const meshes = [];
+  const sharedMats = new Map();
+  const m4 = new THREE.Matrix4();
+  const q4 = new THREE.Quaternion();
+  const e4 = new THREE.Euler();
+  const v3 = new THREE.Vector3();
+  const s3 = new THREE.Vector3();
+
+  templates.forEach((tpl, vi) => {
+    const list = buckets[vi];
+    if (!list.length || !tpl) return;
+    tpl.updateMatrixWorld(true);
+    const parts = [];
+    tpl.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry) return;
+      const geo = dequantizeGeometry(obj.geometry);
+      geo.applyMatrix4(obj.matrixWorld);
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      const label = (mat && mat.name) || obj.name || 'part';
+      if (label === 'snow_cap' && mat) {
+        mat.emissive?.set?.(0x6f8fb5);
+        mat.emissiveIntensity = 0.22;
+        mat.roughness = 0.84;
+      } else if (label === 'window' && mat) {
+        mat.emissive?.set?.(0xff8e2a);
+        mat.emissiveIntensity = 1.95;
+      }
+      parts.push({ label, geo, mat });
+    });
+
+    for (const part of parts) {
+      // Share identical PBR materials/textures across chalet variants (saves ~6.6 MB phone / ~27 MB desktop VRAM).
+      const sharedMat = sharedMats.get(part.label) || part.mat;
+      if (sharedMat && !sharedMats.has(part.label)) sharedMats.set(part.label, sharedMat);
+      const im = new THREE.InstancedMesh(part.geo, sharedMat, list.length);
+      im.name = 'chalets-v' + vi + '-' + part.label;
+      im.castShadow = !lowPower && part.label !== 'snow_cap' && part.label !== 'window';
+      im.receiveShadow = true;
+      for (let i = 0; i < list.length; i++) {
+        const ch = list[i];
+        e4.set(0, ch.ry, 0);
+        q4.setFromEuler(e4);
+        v3.set(ch.x, ch.y, ch.z);
+        s3.set(ch.sx, ch.sy, ch.sz);
+        m4.compose(v3, q4, s3);
+        im.setMatrixAt(i, m4);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      world.root.add(im);
+      meshes.push(im);
+      if (part.label === 'snow_cap') world.snowStaticMeshes.push(im);
+    }
+
+    tpl.traverse((obj) => {
+      if (obj.isMesh && obj.geometry) obj.geometry.dispose();
+    });
+  });
+
+  return { meshes };
 }
 
 /**

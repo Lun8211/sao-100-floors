@@ -20,8 +20,8 @@ import { launchLinkStartLogin } from '../../../../shared/link-start-login.js';
 
 import { ZONES, ZONE_BY_ID, VIEWS, getTerrainHeight, zoneAt, creekCenter, BRIDGES } from './zones.js';
 import { CollisionWorld } from './collision.js';
-import { buildWorld, installSnowPines, createAlpineBirds } from './world.js';
-import { loadHero, loadFloorModels, loadSnowPineTemplates, replaceLandmark, prepareBudgetModel, countObjectTris, downscaleObjectMaps, simplifyGeometryQEM } from './assets.js';
+import { buildWorld, installSnowPines, installAlpineChalets, createAlpineBirds } from './world.js';
+import { loadHero, loadFloorModels, loadSnowPineTemplates, loadAlpineChaletTemplates, replaceLandmark, prepareBudgetModel, prepareBudgetSkinnedModel, countObjectTris, downscaleObjectMaps, simplifyGeometryQEM } from './assets.js';
 import { createAudio } from './audio.js';
 import { createSaveStore } from './save.js';
 import { loadContent, updateContent, loadVisuals } from './content-bridge.js';
@@ -179,6 +179,10 @@ function simplifyTemplateForPhone(root, targetTris) {
   const pineField = installSnowPines(world, pineTemplates, { sight, lowPower: isMobile, visualScale: 1.12 });
   const pineMeshes = pineField.meshes;
   const pineSnowMeshes = pineMeshes.filter(m => /^pines-v\d-snow$/.test(m.name));
+  // Two Blender Alpine timber-and-stone pitched-roof chalet variants replace the old box houses.
+  const chaletTemplates = await loadAlpineChaletTemplates({ low: isMobile });
+  if (isMobile) for (const tpl of chaletTemplates) downscaleObjectMaps(tpl, 128);
+  installAlpineChalets(world, chaletTemplates, { lowPower: isMobile });
 
   if (isMobile) {
     // Phone budget is 50k tris per view; the guild / plaza views hold the hero, 3-5 shared NPCs,
@@ -819,6 +823,8 @@ function simplifyTemplateForPhone(root, targetTris) {
     { species: 'mistGuardian', zone: 'corridor', x: 128, z: 0 }, { species: 'valveGuardian', zone: 'corridor', x: 138, z: 2 },
   ];
   const contentModelCache = new Map();
+  const animatedTexCache = new Map();
+  const ANIMATED_NPC_IDS = new Set(['npc_swordsman_corin', 'npc_blacksmith_marla']);
   const LOW_SHARED_REWRITE = {
     'monster_reedshade_wolf.glb': 'monster_reedshade_wolf_low.glb',
   };
@@ -830,10 +836,43 @@ function simplifyTemplateForPhone(root, targetTris) {
     }
     const isMonster = /\/monsters\//.test(chosenPath);
     const isNpc = /\/npcs\//.test(chosenPath);
+    const url = new URL(chosenPath, new URL('../../', import.meta.url)).href;
+
+    // Animated shared NPCs (Corin / Marla): load each instance with its own Skeleton + AnimationClips
+    // so AnimationMixer drives Idle / Talk / Walk / Wave independently, while sharing textures.
+    if (ANIMATED_NPC_IDS.has(id)) {
+      const targetTris = isMobile ? 1200 : 4800;
+      const gltf = await new Promise((res, rej) => getSmartGltfLoader().load(url, res, undefined, rej));
+      const prepared = prepareBudgetSkinnedModel(gltf, { targetTris, targetHeight: 1.68, castShadow: !isMobile });
+      if (!prepared) {
+        console.error('[floor027] prepareBudgetSkinnedModel failed', id, chosenPath);
+        return null;
+      }
+      downscaleObjectMaps(prepared.scene, isMobile ? 256 : 512);
+      // Reuse decoded WebP texture instances per material/image name so texture VRAM is never duplicated.
+      prepared.scene.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          for (const slot of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
+            const tx = m[slot];
+            if (!tx) continue;
+            const key = url + '|' + (m.name || '') + '|' + slot;
+            const existing = animatedTexCache.get(key);
+            if (existing) {
+              if (m[slot] !== existing) { tx.dispose?.(); m[slot] = existing; }
+            } else {
+              animatedTexCache.set(key, tx);
+            }
+          }
+        }
+      });
+      return prepared;
+    }
+
     // Shared NPC/monster GLBs are 45k–196k tris. Quadric-simplify into Gold budgets
     // so the real PBR characters stay readable instead of collapsing into blobs.
-    const targetTris = isNpc ? (isMobile ? 1500 : 6800) : (isMonster ? (isMobile ? 1800 : 7800) : (isMobile ? 2200 : 9000));
-    const url = new URL(chosenPath, new URL('../../', import.meta.url)).href;
+    const targetTris = isNpc ? (isMobile ? 1500 : 6200) : (isMonster ? (isMobile ? 1800 : 7800) : (isMobile ? 2200 : 9000));
     let cached = contentModelCache.get(url);
     if (!cached) {
       cached = new Promise((res, rej) => getSmartGltfLoader().load(url, g => res(g.scene), undefined, rej))
@@ -1188,8 +1227,17 @@ function simplifyTemplateForPhone(root, targetTris) {
     if (contentCtl && h.dialogue && !state.dialogOpen) syncContentDialogue(contentCtl);
   }
 
+  // Sync chalet snow_cap visibility right after installAlpineChalets registered them.
+  for (const mesh of world.snowStaticMeshes || []) mesh.visible = state.snow;
+
   let ridgeMesh = null;
-  world.root.traverse(o => { if (o.name === 'distant-alpine-ridge') ridgeMesh = o; });
+  let ridgeFarMesh = null;
+  let skirtMesh = null;
+  world.root.traverse(o => {
+    if (o.name === 'distant-alpine-ridge') ridgeMesh = o;
+    else if (o.name === 'distant-alpine-ridge-far') ridgeFarMesh = o;
+    else if (o.name === 'outer-snow-skirt') skirtMesh = o;
+  });
   const canopyShell = () => visuals?.pbr?.canopy?.getObjectByName?.('f027_canopy_shell') || null;
   let last = performance.now();
   let autoSave = 0;
@@ -1374,12 +1422,20 @@ function simplifyTemplateForPhone(root, targetTris) {
       hemi.intensity = Math.max(hemi.intensity, 1.05);
       if (scene.fog) {
         scene.fog.color.set(0x284566);
-        scene.fog.density = 0.0056;
+        scene.fog.density = 0.0044;
       }
       if (ridgeMesh?.material) {
         ridgeMesh.material.color.set(0x3a5470);
         ridgeMesh.material.emissive.set(0x16263a);
-        ridgeMesh.material.emissiveIntensity = 0.42;
+        ridgeMesh.material.emissiveIntensity = 0.44;
+      }
+      if (ridgeFarMesh?.material) {
+        ridgeFarMesh.material.color.set(0x4b6682);
+        ridgeFarMesh.material.emissive.set(0x1e334c);
+        ridgeFarMesh.material.emissiveIntensity = 0.48;
+      }
+      if (skirtMesh?.material) {
+        skirtMesh.material.color.set(0xaec2d8);
       }
       const cs = canopyShell();
       if (cs?.material?.uniforms?.uOpacity) cs.material.uniforms.uOpacity.value = 0.36;
@@ -1394,12 +1450,20 @@ function simplifyTemplateForPhone(root, targetTris) {
       hemi.intensity = Math.max(hemi.intensity, 0.96);
       if (scene.fog) {
         scene.fog.color.set(0x8cb2d4);
-        scene.fog.density = 0.0042;
+        scene.fog.density = 0.0036;
       }
       if (ridgeMesh?.material) {
         ridgeMesh.material.color.set(0x7ca2c4);
         ridgeMesh.material.emissive.set(0x4c78a0);
         ridgeMesh.material.emissiveIntensity = 0.38;
+      }
+      if (ridgeFarMesh?.material) {
+        ridgeFarMesh.material.color.set(0x8cb4d6);
+        ridgeFarMesh.material.emissive.set(0x5c8ab2);
+        ridgeFarMesh.material.emissiveIntensity = 0.42;
+      }
+      if (skirtMesh?.material) {
+        skirtMesh.material.color.set(0x8ea88e);
       }
       const cs = canopyShell();
       if (cs?.material?.uniforms?.uOpacity) cs.material.uniforms.uOpacity.value = 0.06;
