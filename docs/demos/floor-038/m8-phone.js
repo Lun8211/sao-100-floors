@@ -80,11 +80,12 @@ html.m8-phone #m8-run-touch[aria-pressed="true"] { border-color: var(--gold); ba
 
 // 每幀超過 25 ms（低於 40 FPS）持續一秒才降，最低到七成；回到 18.5 ms 以內（約 55 FPS）滿三秒再一級一級調回，來回跳時最多等 12 秒
 const PACE = { high: 25, low: 18.5, floor: 0.7, backoff: 4 }, LOAD_MAX = 120000;
-/** 共用 dynres 只看快慢，不看降了有沒有用。這裡補一步：降到最低兩秒後，每幀時間沒有少一成（例如 iPhone 低耗電模式固定 30 幀），就回到原本解析度並停在那裡。
+/** 共用 dynres 只看快慢，不看降了有沒有用。這裡補一步：降到最低兩秒後，每幀時間沒有少一成半（例如 iPhone 低耗電模式固定 30 幀），就回到原本解析度並停在那裡。
+ *  比的是第一次降之後那一秒，和降到最低之後的兩秒；第一次降之前常混著還沒變慢的幀。慢的時候一秒只有二十來幀，所以去掉最慢的一成再取平均，一兩次停頓才不會左右結果。
  *  判斷可能碰上一時的停頓，所以有用但還是慢的時候，二十秒後從頭再試一次，只試一次。 */
 export function createPace(on, apply) {
-  let dyn, held, run, recent, again, tried; // run：這一輪開始降之前的每幀時間，與最後一次降的時刻；again：什麼時候再試
-  const slow = () => { const s = recent.map((r) => r[1]).sort((a, b) => a - b); return s[Math.floor(s.length * 0.9)]; };
+  let dyn, held, run, recent, again, tried; // run：這一輪降的時刻，與第一次降之後的每幀時間；again：什麼時候再試
+  const typical = () => { const s = [...recent].sort((a, b) => a - b), n = Math.ceil(s.length * 0.9); return s.slice(0, n).reduce((a, b) => a + b, 0) / n; };
   const begin = () => { dyn = createDynres({ on, ...PACE }); held = false; run = null; recent = []; again = 0; };
   const restart = () => { begin(); tried = false; };
   restart();
@@ -95,11 +96,10 @@ export function createPace(on, apply) {
     sample(ts, ms) {
       if (!on || held) return;
       const was = dyn.scale; dyn.sample(ts, ms);
-      if (ms <= dyn.config.pause) recent.push([ts, ms]);
-      while (recent.length && ts - recent[0][0] > dyn.config.window) recent.shift();
-      if (dyn.scale < was) { run = { ms: run && ts - run.at < 5000 ? run.ms : slow(), at: ts }; recent = []; }
+      if (ms <= dyn.config.pause) { recent.push(ms); if (recent.length > 300) recent.shift(); }
+      if (dyn.scale < was) { run = { ms: run && ts - run.at < 5000 ? run.ms || typical() : 0, at: ts }; recent = []; }
       else if (dyn.scale > was) { run = null; recent = []; again = 0; }
-      else if (run && dyn.scale === PACE.floor && recent.length && ts - run.at > 2000) { const now = slow(); held = now > run.ms * 0.9; run = null; if (!held && now > PACE.high && !tried) { tried = true; again = ts + 20000; } }
+      else if (run && dyn.scale === PACE.floor && recent.length && ts - run.at > 2000) { const now = typical(); held = run.ms > 0 && now > run.ms * 0.85; run = null; if (!held && now > PACE.high && !tried) { tried = true; again = ts + 20000; } }
       else if (again && ts > again) begin();
       if (held || this.scale !== was) apply();
     },
