@@ -300,22 +300,23 @@ export const nearSpot = (x, y, r = 3.5) => Object.values(SPOTS).some((p) => Math
 // ── 樹木：四種樹各三級（精模／低模／交叉卡），依鏡頭距離與視錐每次重排實例 ──
 const DARK = new T.Color(0.5, 0.47, 0.45), WHITE = new T.Color(1, 1, 1), SHADE = new T.Color(0.6, 0.66, 0.74);
 // 近景模型與遠景卡片交接帶（10 公尺）以螢幕抖動交叉淡入，走動時不再整棵跳換
+const BIG = 2; // 放大超過這個倍率的樹（迷樹的地標）看起來近得多，交接的距離跟著倍率拉遠
 const TREE_U = { cam: { value: new T.Vector3() }, near: { value: 70 } };
 export function treeFade(m, near, U = TREE_U, band = 10) {
   const c = m.clone(), prev = m.onBeforeCompile;
   c.onBeforeCompile = (sh, r) => {
     prev?.call(c, sh, r);
     sh.uniforms.uTC = U.cam; sh.uniforms.uTN = U.near;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTD; uniform vec3 uTC;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-vTW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+float ts = length(instanceMatrix[0].xyz); vTD = distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz, uTC.xz) / (ts > ${BIG.toFixed(1)} ? ts : 1.0); // 量到樹根，跟 Trees.update 挑近景或遠景的距離同一個算法
 #else
-vTW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vTD = distance((modelMatrix * vec4(transformed, 1.0)).xz, uTC.xz);
 #endif`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; uniform vec3 uTC; uniform float uTN;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTD; uniform float uTN;')
       .replace('void main() {', `void main() {
-  float tf = smoothstep(uTN - ${band.toFixed(1)}, uTN, distance(vTW.xz, uTC.xz));
+  float tf = smoothstep(uTN - ${band.toFixed(1)}, uTN, vTD);
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (${near ? 'ign < tf' : 'ign >= tf'}) discard;`);
   };
@@ -397,8 +398,8 @@ export class Trees {
       if (only && k !== only) continue;
       let n = 0, f = 0;
       for (const t of k.arr) {
-        const d = Math.hypot(t.x - cx, -t.y - cz);
-        if (d > far + 10) continue;
+        const away = Math.hypot(t.x - cx, -t.y - cz), d = away / (t.s > BIG ? t.s : 1);
+        if (away > far + 10) continue;
         this.sphere.center.set(t.x, t.h + 6, -t.y); this.sphere.radius = 9 * t.sy;
         if (!this.frustum.intersectsSphere(this.sphere)) continue;
         m4.compose(v.set(t.x, t.h, -t.y), q.setFromAxisAngle(up, t.ry), s.set(t.s, t.sy, t.s));

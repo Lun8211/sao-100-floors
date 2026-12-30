@@ -1,10 +1,13 @@
 """第 85 層機關房、流水迴廊、迷宮：改動前後同鏡頭對照，並實際走一遍槽邊、石脊、橋兩頭的踏階與樹幹，量迴廊的水聲。
 python scripts/browser_floor_085_scenes.py --part pictures --size laptop|portrait|landscape [--before abb67d523] [--shots DIR]
+python scripts/browser_floor_085_scenes.py --part turn --size laptop|portrait|landscape [--before abb67d523]
 python scripts/browser_floor_085_scenes.py --part walk --size laptop|portrait|landscape [--shots DIR]
 一次一份，各約一分鐘。pictures：每個場景存 前｜後 並排圖，列出整幀的三角面、繪製次數與貼圖記憶體。
+turn：同樣的站位各轉 16 個方向，下雨、每區都有菁英（最重的情況），改動前後都量，改動後要在上限內。
 「改動前」的檔案直接從 git 讀，不必另外開工作目錄。"""
 import argparse
 import io
+import math
 import subprocess
 import time
 from functools import partial
@@ -19,6 +22,7 @@ from browser_floor_085_roll import SETUP
 
 SIZES = {"laptop": (1280, 720, "laptop"), "portrait": (390, 844, "phone"), "landscape": (844, 390, "phone")}
 BUDGET = {"laptop": ("calls", 110), "phone": ("triangles", 50000)}
+TEXTURE_MB = 170
 # 場景：x, y, 朝向, 俯角, 鏡頭距離, 導板是否已轉對
 VIEWS = {"sluice": (-110.9, 1353.2, -0.507, 0.44, 13, False), "sluice-ridge": (-110.9, 1353.2, -0.507, 0.44, 13, True), "corridor": (100, 1035, 0, 0.3, 12, False), "corridor-north": (97.28, 1132.91, 2.692, 0.35, 9, False), "maze": (-243.859, 735.406, 0.62, 0.2, 11, False)}
 
@@ -40,6 +44,8 @@ TEXTURES = """() => {
 
 LOOK = """([x, y, yaw, pitch, dist, open]) => { const f = __f085; f.setNight(false); f.quest.s.step = 4; f.quest.s.sluice = { spied: true, plate: open }; f.story.syncSluice(true);
   f.place(x, y, yaw); f.fight.pc.hp = 1e9; const s = f.state; s.pitch = pitch; s.dist = dist; advance(40); f.place(x, y, yaw); s.pitch = pitch; s.dist = dist; advance(30); }"""
+TURN = """([x, y, yaw]) => { const f = __f085, best = { triangles: 0, calls: 0, mb: 0 }; f.fight.pc.hp = 1e9; f.place(x, y, yaw); advance(12);
+  for (let i = 0; i < 4; i++) { advance(1); const p = show(); best.triangles = Math.max(best.triangles, Math.round(p.triangles)); best.calls = Math.max(best.calls, p.calls); best.mb = Math.max(best.mb, __texBytes() / 1048576); } return best; }"""
 DRAW = "() => { advance(1); const p = show(); return { triangles: p.triangles, calls: p.calls, mb: __texBytes() / 1048576 }; }"
 
 # 走路用的小工具：go(x, y, 朝向, 幀數, 每幀做的事)；一直按著前進，回傳最後的位置
@@ -154,6 +160,27 @@ def pictures(b, size, before, shots):
     assert not over, over
 
 
+def turn(b, size, before):
+    unit, most = BUDGET[SIZES[size][2]]
+    Past.old = changed(before)
+    top = {}
+    for when, handler in (("before", Past), ("after", Handler)):
+        page = open_page(b, serve(handler).replace("weather=clear", "weather=rain&elites=all"), size)
+        for name, view in VIEWS.items():
+            page.evaluate(LOOK, list(view))
+            page.wait_for_timeout(1200)
+            rows = [page.evaluate(TURN, [view[0], view[1], view[2] + k * math.pi / 8]) for k in range(16)]
+            top[when, name] = {k: max(q[k] for q in rows) for k in rows[0]}
+            print(f"{size} {when} {name}: {unit} {[q[unit] for q in rows]}", flush=True)
+        assert not page.errors, (when, page.errors[:5])
+        page.context.close()
+    for name in VIEWS:
+        x, y = top["before", name], top["after", name]
+        print(f"{size} {name} highest: triangles {x['triangles']:,} -> {y['triangles']:,}, draws {x['calls']} -> {y['calls']}, textures {x['mb']:.1f} -> {y['mb']:.1f} MB", flush=True)
+    over = {n: q for (w, n), q in top.items() if w == "after" and (q[unit] > most or q["mb"] > TEXTURE_MB)}
+    assert not over, f"{size} over {most} {unit} or {TEXTURE_MB} MB: {over}"
+
+
 def walk(b, size, shots):
     page = open_page(b, serve(Handler), size)
     ev = page.evaluate
@@ -199,7 +226,7 @@ def walk(b, size, shots):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--part", required=True, choices=["pictures", "walk"])
+    ap.add_argument("--part", required=True, choices=["pictures", "turn", "walk"])
     ap.add_argument("--size", required=True, choices=list(SIZES))
     ap.add_argument("--before", default="abb67d523")
     ap.add_argument("--shots")
@@ -210,7 +237,10 @@ def main():
     t0 = time.time()
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--use-angle=default", "--ignore-gpu-blocklist"])
-        pictures(b, args.size, args.before, shots) if args.part == "pictures" else walk(b, args.size, shots)
+        if args.part == "turn":
+            turn(b, args.size, args.before)
+        else:
+            pictures(b, args.size, args.before, shots) if args.part == "pictures" else walk(b, args.size, shots)
         b.close()
     print(f"ok {time.time() - t0:.0f} s")
 

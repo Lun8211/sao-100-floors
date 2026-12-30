@@ -7,7 +7,7 @@ import { worldMaterial, GRASS_HOLES } from './dress.js';
 import { patchMaterial } from '../../shared/anime/patch-material.js';
 import { thinWall } from './sight.js';
 import { SPOTS, SLUICE } from './quest.js';
-import { CHANNEL, CURB, atChannel, channelWalls, curbs, inChannel, openChannel } from './channel.js';
+import { CHANNEL, CURB, MOUTH, atChannel, channelWalls, culverts, curbs, inChannel, openChannel } from './channel.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const H = (x, y) => heightAt(x, y);
@@ -177,7 +177,8 @@ export function buildCave(scene, col, ground, cut = []) {
     k.add(openChannel(new T.CylinderGeometry(20, 20, 0.5, 28).translate(s8.x, sh + 0.1, -s8.y), floor), '#d2c9b4');
     const edges = [...floor.filter(([q, r]) => Math.min(q[1], r[1]) > top), ...cut.filter(([q, r]) => Math.max(q[1], r[1]) > top)];
     k.add(channelWalls(edges), '#a9a28f'); k.add(channelWalls(edges, true), '#858a92');
-    k.add(G.box, '#7d8078', bed.x, CHANNEL.bed - 0.1, -bed.y, 0, Math.atan2(SLUICE.p.y, SLUICE.p.x), 0, SLUICE.halfLen * 2, 0.2, SLUICE.halfW * 2);
+    k.add(G.box, '#7d8078', bed.x, CHANNEL.bed - 0.1, -bed.y, 0, Math.atan2(SLUICE.p.y, SLUICE.p.x), 0, MOUTH * 2, 0.2, SLUICE.halfW * 2);
+    for (const { geo, box } of culverts()) { k.parts.push(geo); col.addBox(...box); }
     for (const s of curbs()) k.add(cutStone(s.len, CURB.high, CURB.wide), s.tone, s.x, CHANNEL.rim + CURB.up - CURB.high, -s.y, 0, Math.atan2(SLUICE.p.y, SLUICE.p.x)); }
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * 6.28; if (ways.some((w) => Math.abs(Math.atan2(Math.sin(a - w), Math.cos(a - w))) < 0.33)) continue; // 路線進出的兩個方向留門

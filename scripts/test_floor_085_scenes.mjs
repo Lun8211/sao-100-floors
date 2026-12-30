@@ -99,3 +99,14 @@ test('迷宮的淺溝：貼著地面，不浮起來也不埋進去', async () =>
   for (let i = 0; i < at.count; i += 3) for (let u = 0; u <= 1; u += 0.25) for (let v = 0; u + v <= 1; v += 0.25) { const q = [0, 1, 2].map((c) => at.getComponent(i, c) * (1 - u - v) + at.getComponent(i + 1, c) * u + at.getComponent(i + 2, c) * v), d = q[1] - p.G.terrainAt(q[0], -q[2]); lo = Math.min(lo, d); hi = Math.max(hi, d); }
   assert.ok(lo > 0 && hi < 0.16, `${p.name} 離地 ${lo.toFixed(3)}～${hi.toFixed(3)}`);
 });
+
+test('迷宮的地標：從路上看過去整棵用近景模型，不停在遠近交接的鏤空裡', async () => {
+  const pen = new Proxy({}, { get: () => () => pen, set: () => true }); globalThis.document ??= { createElement: () => ({ getContext: () => pen }) }; // 接地陰影的貼圖只在瀏覽器畫
+  const { Trees } = await import(ROOT + 'dress.js'), box = new T.BoxGeometry(1, 1, 1), mat = new T.MeshLambertMaterial(), assets = {};
+  for (const k of ['tree_pine', 'tree_oak', 'tree_twist']) { assets[k] = { parts: { main: box } }; assets[`${k}_card`] = { parts: { card: box } }; }
+  const trees = new Trees(new T.Scene(), { assets, mats: { main: mat, card: mat } }, low, new Collider()), t = MAZE_TREES[0], kind = trees.kinds.find((k) => k.arr.some((q) => q.x === t.x && q.y === t.y)), m = new T.Matrix4();
+  const has = (im) => { for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); if (Math.abs(m.elements[12] - t.x) < 0.01 && Math.abs(m.elements[14] + t.y) < 0.01) return true; } return false; };
+  const from = (d) => { const c = new T.PerspectiveCamera(60, 1, 0.1, 900); c.position.set(t.x - d * 0.6, 9, -(t.y - d * 0.8)); c.lookAt(t.x, 9, -t.y); trees.last.set(1e9, 0, 0); for (let i = 0; i < 4; i++) trees.update(c, 400); return [has(kind.near[0]), has(kind.far[0])]; };
+  const band = low ? 32 : 70; for (const d of [8, 20, band - 6, band * 1.4]) assert.deepEqual(from(d), [true, false], `${p.name} ${d} 公尺`);
+  assert.deepEqual(from(band * t.s + 20), [false, true], `${p.name} 遠處用卡片`);
+});

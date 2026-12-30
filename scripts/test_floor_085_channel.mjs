@@ -11,12 +11,12 @@ const { NODES, landing, walkable } = await import(ROOT + 'data.js');
 const { Quest, parseSave, freshState, SLUICE, SPOTS, onRidge } = await import(ROOT + 'quest.js');
 const { floorAt, groundAt, canClimb } = await import(ROOT + 'ground.js');
 const { Collider } = await import(ROOT + 'collide.js');
-const { CHANNEL, CURB, Channel, curbs, inChannel, atChannel } = await import(ROOT + 'channel.js');
+const { CHANNEL, CURB, CULVERT, MOUTH: M, Channel, culverts, curbs, inChannel, atChannel } = await import(ROOT + 'channel.js');
 const { buildTerrain, buildRoute } = await import(ROOT + 'nature.js');
 const { buildCave } = await import(ROOT + 'places.js');
 const { mapWorld } = await import(ROOT + 'map-world.js');
 
-const { halfW: W, halfLen: L } = SLUICE, BODY = 0.4;
+const { halfW: W, halfLen: L } = SLUICE, BODY = 0.4; // M：槽口半長，L：擋路範圍的半長，中間是兩端的涵洞
 function room(low) {
   globalThis.__f085LowSpec = low;
   const scene = new T.Scene(), col = new Collider(), terrain = buildTerrain(low, new T.MeshBasicMaterial()), routes = buildRoute({}, low);
@@ -33,9 +33,9 @@ const near = (a, b, tol, note) => assert.ok(Math.abs(a - b) <= tol, `${note}：$
 
 test('槽口裡看得到槽底，岸邊看到的地面就是腳下的高度', () => each((r, name) => {
   r.channel.set(false, true);
-  for (let b = -L + 0.05; b < L - 0.02; b += 0.45) for (const a of [-2.5, -1.5, 0, 1.5, 2.5]) if (Math.abs(b) > CHANNEL.ridge + 0.01) near(r.seen(a, b), CHANNEL.bed, 0.01, `${name} 槽底 ${a},${b.toFixed(2)}`);
+  for (let b = -M + 0.05; b < M - 0.02; b += 0.45) for (const a of [-2.5, -1.5, 0, 1.5, 2.5]) if (Math.abs(b) > CHANNEL.ridge + 0.01) near(r.seen(a, b), CHANNEL.bed, 0.01, `${name} 槽底 ${a},${b.toFixed(2)}`);
   for (let b = -L - 1; b <= L + 1; b += 0.5) for (const a of [-4.5, -3.4, -3.02, 3.02, 3.4, 4.5]) { const q = atChannel(a, b); if (Math.abs(r.seen(a, b) - floorAt(q.x, q.y)) > 0.02) assert.ok(r.seen(a, b) > CHANNEL.rim + 1, `${name} 岸邊 ${a},${b}：看到 ${r.seen(a, b)}，站在 ${floorAt(q.x, q.y)}`); }
-  for (let b = -L + 0.1; b < L; b += 0.4) for (let a = -2.9; a < 3; a += 0.4) assert.equal(r.seen(a, b, [r.routes]), null, `${name} 路面橫在水上 ${a},${b}`);
+  for (let b = -M + 0.1; b < M; b += 0.4) for (let a = -2.9; a < 3; a += 0.4) assert.equal(r.seen(a, b, [r.routes]), null, `${name} 路面橫在水上 ${a},${b}`);
 }));
 
 test('擋路的邊就是看得見的邊：未退水整條擋，退水後只留石脊的寬度', () => each((r, name) => {
@@ -54,15 +54,24 @@ test('擋路的邊就是看得見的邊：未退水整條擋，退水後只留�
 test('緣石：外側面就是擋路的邊，石脊兩端留缺口，坡腳高過石頂的地方不放', () => each((r, name) => {
   const list = curbs(); assert.ok(list.length >= 20 && list.length <= 32, `${list.length} 塊`); r.channel.set(true, true);
   for (const s of list) {
-    near(Math.abs(s.a) + CURB.wide / 2, W, 1e-9, '外側面'); assert.ok(Math.abs(s.b) - s.len / 2 >= CHANNEL.ridge, '壓到石脊'); assert.ok(Math.abs(s.b) + s.len / 2 <= L, '超出槽口');
+    near(Math.abs(s.a) + CURB.wide / 2, W, 1e-9, '外側面'); assert.ok(Math.abs(s.b) - s.len / 2 >= CHANNEL.ridge, '壓到石脊'); assert.ok(Math.abs(s.b) + s.len / 2 <= M + 1e-9, '超出槽口');
     near(r.seen(s.a, s.b), CHANNEL.rim + CURB.up, 0.005, `${name} 石頂 ${s.a},${s.b}`); assert.ok(!r.free(s.a, s.b), '站在緣石上');
     const q = atChannel(Math.sign(s.a) * (W + 0.05), s.b); assert.ok(floorAt(q.x, q.y) < CHANNEL.rim + CURB.up, '埋在坡裡');
   }
 }));
 
+test('兩端的涵洞：佔滿槽口到擋路範圍盡頭，岩坡沒有破洞，拱洞正面朝向水', () => each((r, name) => {
+  r.channel.set(true, true); const list = culverts(); assert.equal(list.length, 2);
+  for (const s of [-1, 1]) for (let b = M + 0.1; b < L; b += 0.3) for (let a = -W + 0.1; a < W; a += 0.4) { assert.ok(r.seen(a, s * b) > CHANNEL.rim + CULVERT.high, `${name} 破洞 ${a},${s * b}`); assert.ok(!r.free(a, s * b), `${name} 站進涵洞 ${a},${s * b}`); }
+  const from = new T.Vector3(), dir = new T.Vector3(), ray = new T.Raycaster(), cave = r.scene.getObjectByName('cave');
+  const hit = (a, y, s) => { const q = atChannel(a, 0), e = atChannel(a, s); from.set(q.x, y, -q.y); dir.set(e.x - q.x, 0, -(e.y - q.y)); ray.set(from, dir); return ray.intersectObject(cave)[0].distance; };
+  for (const s of [-1, 1]) { near(hit(0, CHANNEL.rim + 0.6, s), M + CULVERT.face - 0.02, 0.01, `${name} 拱洞`); for (const a of [-2.4, 2.4]) near(hit(a, CHANNEL.rim + 1.2, s), M, 0.01, `${name} 洞口石面`); }
+  for (const s of [-1, 1]) for (let a = -W + 0.05; a < W; a += 0.3) for (const sa of [-0.1, 0.1]) { const q = atChannel(a, s * (M + sa)); assert.ok(floorAt(q.x, q.y) < CHANNEL.rim + CULVERT.high, `${name} 岩坡蓋過涵洞正面 ${a}`); }
+}));
+
 test('水面：滿水時蓋過石脊、不高過岸；退水後露出石脊，槽底還有水', () => {
   assert.ok(CHANNEL.full.ridge < CHANNEL.full.water && CHANNEL.full.water < CHANNEL.rim); assert.ok(CHANNEL.open.water < CHANNEL.open.ridge && CHANNEL.open.water > CHANNEL.bed + 0.3); assert.equal(CHANNEL.open.ridge, CHANNEL.rim);
-  const { water } = rooms[0].channel, box = new T.Box3().setFromBufferAttribute(water.geometry.attributes.position); near(box.max.x, L, 1e-6, '水長'); near(box.max.z, W, 1e-6, '水寬'); near(box.max.y, 0, 1e-6, '原點在水面');
+  const { water } = rooms[0].channel, box = new T.Box3().setFromBufferAttribute(water.geometry.attributes.position); near(box.max.x, M, 1e-6, '水長'); near(box.max.z, W, 1e-6, '水寬'); near(box.max.y, 0, 1e-6, '原點在水面');
 });
 
 test('導板轉對以後，石脊升到跟岸齊平才放行，兩秒內完成；復位當下就擋住', () => {
@@ -106,13 +115,13 @@ test('翻滾、連續衝刺與低幀率都不會掉進去或穿過去', () => ea
 
 test('人在槽裡就上岸：石脊沒通回入口這岸，通了到近的那岸', () => each((r, name) => {
   for (const open of [false, true]) { r.channel.set(open, true);
-    for (let a = -3.25; a <= 3.3; a += 0.3) for (let b = -L; b <= L; b += 0.4) { const p = atChannel(a, b); if (r.ok(p.x, p.y)) { assert.equal(r.channel.bank(p.x, p.y), null); continue; }
+    for (let a = -3.25; a <= 3.3; a += 0.3) for (let b = -M; b <= M; b += 0.4) { const p = atChannel(a, b); if (r.ok(p.x, p.y)) { assert.equal(r.channel.bank(p.x, p.y), null); continue; }
       const to = r.channel.bank(p.x, p.y); assert.ok(to && r.ok(to.x, to.y), `${name} ${a},${b}`); const [ta] = inChannel(to.x, to.y); near(Math.abs(ta), W + BODY + 0.05, 1e-6, '岸邊'); assert.equal(ta > 0, open && a > 0); }
     for (const id of ['plate', 'lever', 'spyLever']) assert.equal(r.channel.bank(SPOTS[id].x, SPOTS[id].y), null); }
   const at = landing(NODES.find((n) => n.id === 'sluice')); assert.ok(r.ok(at.x, at.y)); assert.ok(inChannel(at.x, at.y)[0] < -W - 5, '傳送點與存檔的落點在入口這岸');
 }));
 
 test('地圖上的水就是畫出來的水', () => {
-  const { water } = mapWorld({ collider: rooms[0].col, placed: [] }), full = water.find((pts) => { const q = pts.map((v) => inChannel(v.x, v.y)); return Math.min(...q.map((v) => v[1])) < -L + 0.01 && Math.max(...q.map((v) => v[1])) > L - 0.01; });
-  assert.ok(full); for (const v of full) { const [a, b] = inChannel(v.x, v.y); near(Math.abs(a), W, 0.01, '寬'); near(Math.abs(b), L, 0.01, '長'); }
+  const { water } = mapWorld({ collider: rooms[0].col, placed: [] }), full = water.find((pts) => { const q = pts.map((v) => inChannel(v.x, v.y)); return Math.min(...q.map((v) => v[1])) < -M + 0.01 && Math.max(...q.map((v) => v[1])) > M - 0.01; });
+  assert.ok(full); for (const v of full) { const [a, b] = inChannel(v.x, v.y); near(Math.abs(a), W, 0.01, '寬'); near(Math.abs(b), M, 0.01, '長'); }
 });
