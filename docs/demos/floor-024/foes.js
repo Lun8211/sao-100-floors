@@ -61,6 +61,12 @@ export function createFoes(places, {stand, random = Math.random, emit = () => {}
         return base*(ahead && foe.plan?.shell && foe.state === 'warning' && within(foe.t,foe.plan.shell) ? foe.plan.lets : 1);
       },
       get striking() { return foe.state === 'attack' && Boolean(foe.plan.strike) && foe.t >= foe.plan.strike[0] && foe.t <= foe.plan.strike[1]; },
+      get over() { return foe.state === 'attack' && within(foe.t,foe.plan.over); },
+      // How far its run goes: at the player where he is now, until `lock` settles it.
+      get bound() {
+        const {fit,lock,rush} = foe.plan;
+        return foe.t >= lock ? foe.rushTo : fit ? clamp(away()-fit[2],fit[0],fit[1]) : rush?.[2] ?? 0;
+      },
       // Two glints count a blow in, as with the dummy in the yard.
       get glint() { return foe.state === 'warning' && (foe.t === 4 || foe.t === foe.plan.warn-12); },
       // Where that glint is: on the weapon, or no higher than the head before a leap.
@@ -413,7 +419,7 @@ export function createFoes(places, {stand, random = Math.random, emit = () => {}
     // How far the player has to move to be out of them: written into `out`, true when he has to.
     pushed(out) {
       for (const foe of crowd) {
-        if (!foe.alive || !foe.capsules.length) continue;
+        if (!foe.alive || !foe.capsules.length || foe.over) continue;
         const gap = steps.toPlayer(foe,foe.x,foe.z);
         if (gap >= -.01) continue;
         const dx = player.x-foe.x, dz = player.z-foe.z, far = Math.hypot(dx,dz) || 1, by = Math.min(-gap,.06)/far;

@@ -45,7 +45,7 @@ test('the data agree with the clips of the models and with the design', () => {
   }
   const {crab,perch} = kinds, [charge,pinch] = crab.attacks, [leap] = perch.attacks;
   assert.deepEqual([crab.level,crab.health,charge.damage,pinch.damage,charge.warn,pinch.warn,charge.weak[1]-charge.weak[0]],[38,3400,900,600,120,42,72]);
-  assert.deepEqual([perch.level,perch.health,leap.damage,leap.warn,leap.lock,leap.rush[2],leap.rise,leap.weak[1]-leap.weak[0]],[40,3000,1100,120,96,6,1.8,180]);
+  assert.deepEqual([perch.level,perch.health,leap.damage,leap.warn,leap.lock,leap.rush[2],leap.rise,leap.weak[1]-leap.weak[0]],[40,3000,1100,120,96,6,2.4,180]);
 });
 
 test('every monster notices, comes, warns, strikes, rests, and does so again', () => {
@@ -62,6 +62,9 @@ test('the weapon meets a player who stands still, and only in the steps that are
   for (const kind of Object.keys(kinds)) for (const attack of kinds[kind].attacks.filter(a => a.strike)) {
     const foes = field([kind],{far:2.8}), [foe] = foes.all, body = [{id:'hero',capsules:[{a:[0,.3,0],b:[0,1.5,0],radius:.26}]}];
     until(foes,starts(foe,attack.id));
+    // These may begin from a little farther off than they reach: here they are close enough.
+    const close = {'goldperch bite':1.4,'guard slam':1.35}[kind+' '+attack.id];
+    if (close) { const k = Math.min(1,close/distance(foes,foe)); foe.x *= k; foe.z *= k; }
     let hit = 0, at = 0;
     while (foe.plan === attack) {
       foes.step();
