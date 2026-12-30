@@ -22,7 +22,7 @@ from browser_floor_085_roll import SETUP
 
 SIZES = {"laptop": (1280, 720, "laptop"), "portrait": (390, 844, "phone"), "landscape": (844, 390, "phone")}
 BUDGET = {"laptop": ("calls", 110), "phone": ("triangles", 50000)}
-TEXTURE_MB = 170
+TEXTURE_MB = 170  # 1 MB 是一百萬位元組
 # 場景：x, y, 朝向, 俯角, 鏡頭距離, 導板是否已轉對
 VIEWS = {"sluice": (-110.9, 1353.2, -0.507, 0.44, 13, False), "sluice-ridge": (-110.9, 1353.2, -0.507, 0.44, 13, True), "corridor": (100, 1035, 0, 0.3, 12, False), "corridor-north": (97.28, 1132.91, 2.692, 0.35, 9, False), "maze": (-243.859, 735.406, 0.62, 0.2, 11, False)}
 
@@ -45,8 +45,8 @@ TEXTURES = """() => {
 LOOK = """([x, y, yaw, pitch, dist, open]) => { const f = __f085; f.setNight(false); f.quest.s.step = 4; f.quest.s.sluice = { spied: true, plate: open }; f.story.syncSluice(true);
   f.place(x, y, yaw); f.fight.pc.hp = 1e9; const s = f.state; s.pitch = pitch; s.dist = dist; advance(40); f.place(x, y, yaw); s.pitch = pitch; s.dist = dist; advance(30); }"""
 TURN = """([x, y, yaw]) => { const f = __f085, best = { triangles: 0, calls: 0, mb: 0 }; f.fight.pc.hp = 1e9; f.place(x, y, yaw); advance(12);
-  for (let i = 0; i < 4; i++) { advance(1); const p = show(); best.triangles = Math.max(best.triangles, Math.round(p.triangles)); best.calls = Math.max(best.calls, p.calls); best.mb = Math.max(best.mb, __texBytes() / 1048576); } return best; }"""
-DRAW = "() => { advance(1); const p = show(); return { triangles: p.triangles, calls: p.calls, mb: __texBytes() / 1048576 }; }"
+  for (let i = 0; i < 4; i++) { advance(1); const p = show(); best.triangles = Math.max(best.triangles, Math.round(p.triangles)); best.calls = Math.max(best.calls, p.calls); best.mb = Math.max(best.mb, __texBytes() / 1e6); } return best; }"""
+DRAW = "() => { advance(1); const p = show(); return { triangles: p.triangles, calls: p.calls, mb: __texBytes() / 1e6 }; }"
 
 # 走路用的小工具：go(x, y, 朝向, 幀數, 每幀做的事)；一直按著前進，回傳最後的位置
 WALK = """async () => { const at = (f) => new URL(f, location.href).href;
@@ -59,10 +59,10 @@ WALK = """async () => { const at = (f) => new URL(f, location.href).href;
   for (const k of ['flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced']) f.quest.set(k); f.quest.s.step = 4; f.quest.s.sluice = { spied: true, plate: false }; f.story.syncSluice(true); }"""
 BANK = """(dash) => { const out = []; for (const b of [-9, -4, -1.2, 0, 1.2, 4]) { const p = C.atChannel(-7, b); if (!ok(p.x, p.y)) continue; const q = go(p.x, p.y, across, 120, (i) => { if (dash && i % 25 === 5) roll(); }), [a, c] = C.inChannel(...q); out.push([b, +a.toFixed(2), +c.toFixed(2), ok(...q)]); } return out; }"""
 RIDGE = """() => { const f = __f085, s = f.state, near = C.atChannel(-4, 0); f.place(near.x, near.y, across); f.quest.s.sluice.plate = true; f.story.syncSluice(); let wait = 0; while (!ok(...Object.values(C.atChannel(0, 0))) && wait < 300) { advance(1); wait++; }
-  let gap = 0, jump = 0, last = null; const top = f.story.channel.ridge.position.y, q = go(near.x, near.y, across, 150, () => { const [a, b] = C.inChannel(s.x, s.y); if (Math.abs(a) < 2.9 && last !== null) gap = Math.max(gap, Math.abs(feet() - C.CHANNEL.rim)); if (last !== null) jump = Math.max(jump, Math.abs(feet() - last)); last = feet(); }), [a] = C.inChannel(...q);
+  let gap = 0, jump = 0, last = null; const top = f.story.channel.ridge.position.y, q = go(near.x, near.y, across, 180, () => { const [a, b] = C.inChannel(s.x, s.y); if (Math.abs(a) < 2.9 && last !== null) gap = Math.max(gap, Math.abs(feet() - C.CHANNEL.rim)); if (last !== null) jump = Math.max(jump, Math.abs(feet() - last)); last = feet(); }), [a] = C.inChannel(...q);
   const side = [-1, 1].map((k) => { const p = C.atChannel(0, 0), r = go(p.x, p.y, across + k * Math.PI / 2, 60); return +Math.abs(C.inChannel(...r)[1]).toFixed(2); });
   return { wait, top: +(top - C.CHANNEL.rim).toFixed(3), far: +a.toFixed(2), gap: +gap.toFixed(3), jump: +jump.toFixed(3), side }; }"""
-FELL = """(open) => { const f = __f085, s = f.state; f.quest.s.sluice.plate = open; f.story.syncSluice(true); const out = []; for (const [a, b] of [[0, 6], [-2, -5], [2, 8], [1, 0]]) { const p = C.atChannel(a, b); if (ok(p.x, p.y)) continue; const q = go(p.x, p.y, across + Math.PI / 2, 40), [e] = C.inChannel(...q); out.push([a, b, +e.toFixed(2), ok(...q)]); } return out; }"""
+FELL = """(open) => { const f = __f085, s = f.state; f.quest.s.sluice.plate = open; f.story.syncSluice(true); const out = []; for (const [a, b] of [[0, 6], [-2, -5], [2, 8], [1, 0]]) { const p = C.atChannel(a, b); if (ok(p.x, p.y)) continue; const q = go(p.x, p.y, across + Math.PI / 2, 70), [e] = C.inChannel(...q); out.push([a, b, +e.toFixed(2), ok(...q)]); } return out; }"""
 # 橋兩頭的踏階，各上下一趟。只看踏階到腳下 1.6 公尺以內：rise 是最高一格往上、drop 最高一格往下，off 是腳和地面最多差多少
 STEPS = """() => { const f = __f085, s = f.state, P = D.PASSAGE, along = Math.atan2(P.ux, P.uy), out = [];
   for (const [side, foot, deck, up] of [['south', P.stair, P.head, 1], ['north', P.foot, P.tail, -1]]) for (const way of ['up', 'down']) for (const o of [-1.4, 0, 1.4]) {
@@ -78,7 +78,8 @@ SOUND_AT = """async ([s, o, mute, n]) => { const f = __f085, x = f.sfx, q = D.PA
   await new Promise((r) => setTimeout(r, 2800)); advance(1); const l = x.loops.flow; let loud = 0;
   if (l) { const a = x.ctx.createAnalyser(), d = new Float32Array(a.fftSize = 8192); l.g.connect(a); await new Promise((r) => setTimeout(r, 400)); a.getFloatTimeDomainData(d); l.g.disconnect(a); loud = Math.sqrt(d.reduce((t, v) => t + v * v, 0) / d.length); }
   return { on: !!l, gain: l ? +l.g.gain.value.toFixed(4) : 0, loud: +loud.toFixed(5), state: x.ctx?.state }; }"""
-TRUNKS = """() => { const f = __f085, out = []; for (const i of [0, 1, 4, 14]) { const t = D.MAZE_TREES[i]; let tried = 0, stuck = 0; const stop = []; for (let k = 0; k < 6; k++) { const w = k * Math.PI / 3, x = t.x - Math.sin(w) * 5, y = t.y - Math.cos(w) * 5; if (!ok(x, y)) continue; tried++; let least = 9; go(x, y, w, 90, () => { least = Math.min(least, Math.hypot(f.state.x - t.x, f.state.y - t.y)); }); stop.push(least); const q = [f.state.x, f.state.y], r = go(...q, w + Math.PI, 40); if (!ok(...q) || Math.hypot(r[0] - q[0], r[1] - q[1]) < 1) stuck++; }
+# 桌機的樹人會讓人緩速，走的時間要夠長
+TRUNKS = """() => { const f = __f085, out = []; for (const i of [0, 1, 4, 14]) { const t = D.MAZE_TREES[i]; let tried = 0, stuck = 0; const stop = []; for (let k = 0; k < 6; k++) { const w = k * Math.PI / 3, x = t.x - Math.sin(w) * 5, y = t.y - Math.cos(w) * 5; if (!ok(x, y)) continue; tried++; let least = 9; go(x, y, w, 200, () => { least = Math.min(least, Math.hypot(f.state.x - t.x, f.state.y - t.y)); }); stop.push(least); const q = [f.state.x, f.state.y], r = go(...q, w + Math.PI, 90); if (!ok(...q) || Math.hypot(r[0] - q[0], r[1] - q[1]) < 1) stuck++; }
     out.push([t.kind, tried, stop.length ? +Math.min(...stop).toFixed(2) : null, stop.length ? +Math.max(...stop).toFixed(2) : null, stuck]); } return out; }"""
 
 

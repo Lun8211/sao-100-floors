@@ -113,8 +113,8 @@ function flowing(time) {
     sh.uniforms.uFlow = time;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFl = position.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFl; uniform float uFlow;').replace('#include <color_fragment>', `#include <color_fragment>
-{ float s = vFl.x - uFlow * 0.9, w = vFl.y + 0.18 * sin(s * 1.3) + 0.1 * sin(s * 2.9 + vFl.y * 2.0);
-  float streak = smoothstep(0.72, 0.96, sin(w * 5.2 + sin(s * 0.7) * 1.4) * (0.6 + 0.4 * sin(s * 1.9 + floor(w * 0.83) * 2.4)));
+{ float s = vFl.x - uFlow * 0.9, w = vFl.y + 0.12 * sin(s * 1.1) + 0.05 * sin(s * 2.7 + vFl.y * 2.0);
+  float streak = smoothstep(0.84, 1.0, sin(w * 8.0 + 0.6 * sin(s * 0.5))) * smoothstep(0.4, 0.95, 0.5 + 0.5 * sin(s * 0.6 + 2.4 * sin(vFl.y * 2.7))); // 細長的亮紋，順著水流，兩頭淡掉
   diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 1.3, ${halfW.toFixed(1)} - abs(vFl.y)) * smoothstep(0.0, 0.8, abs(abs(vFl.x) - ${CHANNEL.ridge.toFixed(1)})));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.86, 0.9), streak * 0.55); }`);
   });
