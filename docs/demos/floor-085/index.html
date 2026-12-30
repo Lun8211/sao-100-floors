@@ -35,7 +35,9 @@ body.touch #help{display:none}
 body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
 #loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#0c1a26;z-index:30;font-size:15px;text-align:center;padding:0 24px}
 #loading b{font-weight:400;font-variant-numeric:tabular-nums}
-#loading small{font-size:12px;opacity:.75}
+#loading small{font-size:12px;opacity:.75;max-width:34em;line-height:1.6}
+#loading button{min-width:140px;min-height:44px;font-size:15px;background:#ffd24a;color:#1a1408;border:0;border-radius:6px;cursor:pointer}
+#loading button[hidden]{display:none}
 /* 瀏覽器內建的進度條太細時不畫已完成的部分，所以自己畫 */
 #loading progress{appearance:none;-webkit-appearance:none;width:min(260px,70vw);height:6px;border:0;border-radius:3px;overflow:hidden;background:rgba(244,241,230,.22)}
 #loading progress::-webkit-progress-bar{background:rgba(244,241,230,.22)}
@@ -185,17 +187,29 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <div id="deadview"><div class="panel" style="position:static;padding:16px 24px">HP 歸零……回到最近的節點</div></div>
 <div id="result" role="dialog" aria-label="戰鬥結算"><div class="panel"><h2>CONGRATULATIONS</h2><div id="result-body"></div><button id="result-close">繼續</button></div></div>
 <dialog id="menu" aria-label="選單"></dialog>
-<div id="loading" role="status"><b>連線至第 85 層…</b><progress aria-hidden="true"></progress><small></small></div>
+<div id="loading" role="status"><b>連線至第 85 層…</b><progress aria-hidden="true"></progress><small></small><button hidden>再試一次</button></div>
 <script type="module">
-import { startPhone } from './phone.js';
-import { launchLinkStartLogin } from '../../shared/link-start-login.js';
-startPhone();
+// 程式也可能下載不到，所以全部用動態載入，失敗時才說得出來。模型與貼圖的重試在 files.js
+const box = document.getElementById('loading'), note = box.querySelector('small');
+const late = () => setTimeout(() => { if (!note.textContent) note.textContent = '網路比較慢，還在下載程式'; }, 10000);
+let slow = late();
+try {
+const { startPhone } = await import('./phone.js');
+const { launchLinkStartLogin } = await import('../../shared/link-start-login.js');
+startPhone(); clearTimeout(slow);
 const q = new URLSearchParams(location.search);
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 if (!q.has('nologin') && location.hash !== '#map') {
   await launchLinkStartLogin({ floorNumber: 85, floorTitle: '尼德拉特與清流石窟', playerId: 'VISITOR' });
 }
-await import('./world.js');
+slow = late(); await import('./world.js');
+} catch (e) {
+  console.error('第 85 層啟動失敗', e);
+  const el = box.cloneNode(true), again = el.querySelector('button'); box.replaceWith(el); // 換一個新的，還在跑的下載才不會蓋掉這段話
+  el.querySelector('b').textContent = '第 85 層沒有載入完成'; el.querySelector('progress').remove();
+  el.querySelector('small').textContent = '請檢查網路後再試一次。遊戲進度不受影響。';
+  again.hidden = false; again.onclick = () => location.reload(); again.focus();
+} finally { clearTimeout(slow); }
 </script>
 </body>
 </html>

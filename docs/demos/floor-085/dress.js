@@ -2,6 +2,7 @@
 // 套件由 scripts/build_floor_085_env.py 產生、scripts/pack_floor_085_env.py 打包；圖集只下載一次，依材質名稱套上。
 import * as T from '../floor-041/three.module.min.js';
 import { glb } from './glb.js';
+import { image, need } from './files.js';
 import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
 import { SPOTS } from './quest.js';
 import { blobField } from './kit.js';
@@ -17,16 +18,19 @@ const yawTo = (fx, fy) => Math.atan2(fx, -fy);
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ── 載入 ──
-export async function loadEnv(lowSpec) {
-  const tl = new T.TextureLoader(), dir = './models/env/';
-  const tex = (f, srgb = true, wrap = false) => tl.loadAsync(dir + f).then((t) => {
+export const ENV_FILES = 8; // 一個模型、七張貼圖
+/** one：每好一個檔案呼叫一次 */
+export async function loadEnv(lowSpec, one = () => {}) {
+  const dir = './models/env/';
+  const tex = (f, srgb = true, wrap = false) => need(dir + f, image).then((img) => {
+    const t = new T.Texture(img); t.needsUpdate = true; one();
     if (srgb) t.colorSpace = T.SRGBColorSpace;
     if (wrap) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = lowSpec ? 2 : 8; }
     t.flipY = false; if (wrap) t.flipY = true;
     return t;
   });
   const [gltf, atlas, cards, ...grounds] = await Promise.all([
-    glb.loadAsync(dir + (lowSpec ? 'env_low.glb' : 'env.glb')),
+    glb.loadAsync(dir + (lowSpec ? 'env_low.glb' : 'env.glb')).then((g) => { one(); return g; }),
     tex(lowSpec ? 'env_512.jpg' : 'env_1024.jpg'), tex(lowSpec ? 'cards_512.png' : 'cards_1024.png'),
     ...['grass', 'dirt', 'flagstone', 'sand', 'rockface'].map((g) => tex(`ground_${g}.jpg`, true, true)),
   ]);

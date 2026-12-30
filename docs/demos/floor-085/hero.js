@@ -13,6 +13,7 @@ import { begin, lengthOf, poseAt } from '../floor-024/moves.js';
 import * as kirito from '../floor-024/kirito.js';
 import * as asuna from '../floor-024/asuna.js';
 import * as yuuki from '../floor-024/yuuki.js';
+import { bytes, need } from './files.js';
 import { paintExpression } from '../../shared/avatar/expression.js';
 
 const DIR = '../floor-024/';
@@ -39,11 +40,12 @@ function fit() {
   yuuki.enlist(fighters, gaits); kirito.refit(gaits); asuna.refit(gaits);
 }
 
-async function loadOne(entry, low) {
-  const loader = getSmartGltfLoader();
+/** 每個檔案用 get(檔名, 讀法) 下載：進場時的主角是必要的檔案，其他人在背景載入，失敗就下次切換時再試 */
+async function loadOne(entry, low, get) {
+  const loader = getSmartGltfLoader(), read = async (file) => loader.parseAsync(await bytes(file), '');
   // 手機沒有即時影子，不必下載影子用的替身
-  const load = (file) => (low && file.endsWith('_shade.glb') ? Promise.reject(new Error('no shadow')) : loader.loadAsync(file));
-  const [model, { scene: kit }] = await Promise.all([loadHero(T, load, entry.id, low, DIR), loader.loadAsync(low && entry.phoneArms ? entry.phoneArms : DIR + entry.arms)]);
+  const load = (file) => (low && file.endsWith('_shade.glb') ? Promise.reject(new Error('no shadow')) : file.endsWith('_shade.glb') ? read(file) : get(file, read));
+  const [model, { scene: kit }] = await Promise.all([loadHero(T, load, entry.id, low, DIR), get(low && entry.phoneArms ? entry.phoneArms : DIR + entry.arms, read)]);
   const group = new T.Group();
   let face;
   model.traverse((n) => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.castShadow = !low; if (n.morphTargetDictionary) face = n; } });
@@ -70,18 +72,18 @@ async function loadOne(entry, low) {
 }
 
 // player：第 85 層的玩家 Group（world.js 設定位置與 rotation.y = -yaw）
-export async function createHero(player, { low = false, prefer = 'kirito' } = {}) {
+export async function createHero(player, { low = false, prefer = 'kirito', before = () => {} } = {}) {
   fit();
   const cache = new Map();
   let cur = null, last = null, move = null, moveT = 0, narrow = 0, grade = 0, loose = 0, owed = 0, combo = 0, want = null, rolled = null;
   let self = null;
   const listeners = new Set();
-  const fetch = (entry) => { let p = cache.get(entry.id); if (!p) { p = loadOne(entry, low); cache.set(entry.id, p); p.catch(() => cache.delete(entry.id)); } return p; };
+  const fetch = (entry) => { let p = cache.get(entry.id); if (!p) { p = loadOne(entry, low, cur || want !== entry.id ? (file, read) => read(file) : need); cache.set(entry.id, p); p.catch(() => cache.delete(entry.id)); } return p; };
   // 切換：新角色載入完成前畫面維持原角色；連按時只換到最後選的那位。位置與朝向在 player 上，血量在 fight.pc，都不受影響。
   async function use(id) {
     const entry = ROSTER.find((r) => r.id === id) || ROSTER[0];
     want = entry.id;
-    const h = await fetch(entry);
+    const h = await fetch(entry); if (cur && cur !== h) await before(h.holder); // 貼圖先分幾幀放上顯示卡，換人那一刻不停頓
     if (want !== entry.id || cur === h) return cur;
     if (cur) { settle(); cur.holder.removeFromParent(); }
     player.add(h.holder); cur = h; last = null; move = null; combo = 0;

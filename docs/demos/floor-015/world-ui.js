@@ -2826,6 +2826,7 @@ function renderSaveTools() {
 
 const SAVE_FAIL = {
   'too large': ['檔案太大', 'the file is too large'], unusable: ['檔案不是可用的存檔', 'the file is not a usable save'],
+  memory: ['瀏覽器現在無法保存，重新載入後不會留下', 'the browser cannot store it now, so it would be lost after a reload'],
   readonly: ['檔案來自較新的版本', 'the file comes from a newer version'], empty: ['目前還沒有存檔', 'there is no save yet']
 };
 function saveResult(r, doneZh, doneEn) {

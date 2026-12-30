@@ -13,8 +13,9 @@ export function createWallet(store) {
       col = Math.min(most,data.col);
     }
   } catch { col = 0; warning = 'Col 紀錄無法讀取，錢包暫時是空的'; }
+  const text = amount => JSON.stringify({version:1,col:amount}), plus = amount => Math.min(most,col+amount);
   function changed() {
-    try { store?.setItem(keys.wallet,JSON.stringify({version:1,col})); } catch { warning = '本次 Col 紀錄未保存'; }
+    try { store?.setItem(keys.wallet,text(col)); } catch { warning = '本次 Col 紀錄未保存'; }
     listeners.forEach(run => run());
   }
   return {
@@ -22,10 +23,12 @@ export function createWallet(store) {
     get warning() { return warning; },
     add(amount) {
       if (!Number.isInteger(amount) || amount < 1) return false;
-      col = Math.min(most,col+amount);
+      col = plus(amount);
       changed();
       return true;
     },
+    // The record as add(amount) would leave it, for a write that has to hold more than the Col.
+    after:amount => text(plus(amount)),
     // False and no change when there is not enough.
     spend(amount) {
       if (!Number.isInteger(amount) || amount < 0 || amount > col) return false;

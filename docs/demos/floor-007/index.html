@@ -1186,9 +1186,10 @@ function updateInteractPrompt(t) {
   const nearHatch = camera.position.distanceTo(hatch.position) < 16;
   const show = !chamberOpen && (nearCrystal || nearHatch);
   interactPromptEl.classList.toggle('show', show);
-  if (show) interactPromptEl.textContent = explore.on
+  if (show) { const promptText = explore.on
     ? '🕵️ 發光礦石暗記：點擊潛入地下密室（或按 U）'
     : '🕵️ 發現暗門機關：點擊紫水晶／金環潛入地下密室';
+    if (interactPromptEl.textContent !== promptText) interactPromptEl.textContent = promptText; } // 髒門控：同文不重寫 DOM
 }
 
 let chamberOpen = false;
@@ -3051,7 +3052,8 @@ function refreshInteract() {
   interactBtn.classList.toggle('show', show);
   if (show) {
     interactPromptEl.classList.add('show');
-    interactPromptEl.textContent = `⌨️ [E] ${currentInteract.label}`;
+    const promptText = `⌨️ [E] ${currentInteract.label}`;
+    if (interactPromptEl.textContent !== promptText) interactPromptEl.textContent = promptText; // 髒門控：逐幀呼叫，同文不重寫
   } else if (!chamberOpen) interactPromptEl.classList.remove('show');
 }
 function runInteract() { if (currentInteract && !casinoSys?.isOpen()) currentInteract.run(); }
@@ -3486,6 +3488,9 @@ function applyPerfLevel(level, prevLevel) {
 }
 // 步行引導箭頭：指向最近地標（賭場正門／鬥技場南入口／情報販子），箭頭跟鏡頭朝向旋轉＋距離。
 const guideArrowEl = document.querySelector('#guideArrow');
+const guideArrowIconEl = guideArrowEl.querySelector('.ga-arrow');
+const guideArrowLabelEl = guideArrowEl.querySelector('.ga-label');
+let guideArrowLastTransform = '', guideArrowLastLabel = '';
 function updateGuideArrow() {
   const show = explore.on && !hallInside && !chamberOpen && !document.body.classList.contains('clean');
   guideArrowEl.classList.toggle('show', show);
@@ -3500,8 +3505,10 @@ function updateGuideArrow() {
   const dx = (best.x - explore.pos.x) / (best.d || 1), dz = (best.z - explore.pos.z) / (best.d || 1);
   const sin = Math.sin(explore.yaw), cos = Math.cos(explore.yaw);
   const rel = Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos); // 0=正前方
-  guideArrowEl.querySelector('.ga-arrow').style.transform = `rotate(${rel * 180 / Math.PI - 90}deg)`;
-  guideArrowEl.querySelector('.ga-label').textContent = `${best.label} ${Math.round(best.d)}m`;
+  const arrowTransform = `rotate(${(rel * 180 / Math.PI - 90).toFixed(1)}deg)`;
+  if (arrowTransform !== guideArrowLastTransform) { guideArrowLastTransform = arrowTransform; guideArrowIconEl.style.transform = arrowTransform; }
+  const arrowLabel = `${best.label} ${Math.round(best.d)}m`;
+  if (arrowLabel !== guideArrowLastLabel) { guideArrowLastLabel = arrowLabel; guideArrowLabelEl.textContent = arrowLabel; } // 髒門控＋子元素快取：逐幀不再 querySelector／重寫同文
 }
 function animate() {
   requestAnimationFrame(animate);

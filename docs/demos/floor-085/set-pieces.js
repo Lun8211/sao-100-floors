@@ -19,6 +19,13 @@ function canvasTex(w, h, draw, srgb = true) {
   return t;
 }
 
+// 只有白色線條的畫布：顏色全白，存「有沒有畫到」與透明度兩個通道就夠，是四個通道的一半
+function whiteOnly(t) {
+  const { width, height } = t.image, px = t.image.getContext('2d').getImageData(0, 0, width, height).data, data = new Uint8Array(width * height * 2);
+  for (let i = 0; i < width * height; i++) { data[i * 2] = px[i * 4]; data[i * 2 + 1] = px[i * 4 + 3]; }
+  return Object.assign(new T.DataTexture(data, width, height, T.RGFormat), { flipY: true, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: t.anisotropy, needsUpdate: true });
+}
+
 // 合併花卡：pts 為 [x, y, name, scale]
 function cardPatch(env, pts, mat, h0 = null) {
   const gs = [], m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3(), r = rng(pts.length + 3);
@@ -109,6 +116,7 @@ export function buildPlazaDress(scene, env, lowSpec) {
     jg.push(g.toNonIndexed());
   }
   const jm = new T.Mesh(mergeGeos(jg), new T.MeshBasicMaterial({ map: joints, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  joints.image = joints.image.getContext('2d').getImageData(0, 0, 1024, 1024); // 走遠會放掉（rest.js）；直接從畫布讀回來會停頓
   jm.name = 'plaza-joints'; jm.renderOrder = 1;
   const sh = new T.Mesh(new T.RingGeometry(23.5, 26, 72).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: canvasTex(256, 8, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(20,30,10,0.28)'); g.addColorStop(1, 'rgba(20,30,10,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false }));
   { const p = sh.geometry.attributes.position, uv = sh.geometry.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (Math.hypot(p.getX(i), p.getZ(i)) - 23.5) / 2.5, 0.5); }
@@ -262,7 +270,7 @@ export function buildHallDress(scene, env, lowSpec, collider) {
     for (let i = 0; i < 96; i++) { const a = (i / 96) * 6.283; x.lineWidth = i % 4 ? 2 : 4; x.beginPath(); x.moveTo(Math.cos(a) * 470, Math.sin(a) * 470); x.lineTo(Math.cos(a) * (i % 4 ? 452 : 430), Math.sin(a) * (i % 4 ? 452 : 430)); x.stroke(); }
     for (let i = 0; i < 72; i++) { const a = (i / 72) * 6.283, r = i % 6 ? 302 : 284; x.lineWidth = i % 6 ? 2 : 4; x.beginPath(); x.moveTo(Math.cos(a) * 316, Math.sin(a) * 316); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); x.stroke(); }
   }, false);
-  const ring = new T.Mesh(hallDisc(22), onFloor(new T.MeshBasicMaterial({ map: glyph, color: new T.Color('#3fe6ff').multiplyScalar(2.2), transparent: true, opacity: 0.75, blending: T.AdditiveBlending, toneMapped: false })));
+  const ring = new T.Mesh(hallDisc(22), onFloor(new T.MeshBasicMaterial({ map: whiteOnly(glyph), color: new T.Color('#3fe6ff').multiplyScalar(2.2), transparent: true, opacity: 0.75, blending: T.AdditiveBlending, toneMapped: false })));
   // 外圈兩階低台（向外下降）與金色嵌環
   const tk = new Kit();
   tk.add(new T.CylinderGeometry(33.6, 33.6, 0.5, 72), '#d9d4c8', h9.x, hh + 0.15, -h9.y);
@@ -274,6 +282,7 @@ export function buildHallDress(scene, env, lowSpec, collider) {
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; gk.add(new T.PlaneGeometry(0.08, 13).rotateX(-Math.PI / 2).rotateY(-a + Math.PI / 2), '#7d6c48', h9.x + Math.cos(a) * 23.7, hh + 0.43, -(h9.y + Math.sin(a) * 23.7)); }
   const inlay = gk.mesh(new T.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: '#c8b890', emissive: '#000000', polygonOffset: true, polygonOffsetFactor: -2 }));
   inlay.name = 'hall-inlay'; scene.add(tiers, inlay); out.push(tiers, inlay);
+  ring.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv).rrrg;'); };
   ring.position.set(h9.x, hh, -h9.y); ring.name = 'hall-glyph'; ring.renderOrder = 2;
   { const st = canvasTex(128, 128, (x, w, h) => { const g = x.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, '#1c1c1c'); g.addColorStop(0.5, '#3a3a3a'); g.addColorStop(0.68, '#8f8f8f'); g.addColorStop(0.86, '#ffffff'); x.fillStyle = g; x.fillRect(0, 0, w, h); }); // R19：盤身陰影改乘法混合（光照後壓暗），衰減收緊在身下，站到牠身邊的主角背後不再是全黑
     const sh = new T.Mesh(new T.CircleGeometry(12, 40).rotateX(-Math.PI / 2), onFloor(new T.MeshBasicMaterial({ map: st, transparent: true, blending: T.MultiplyBlending, premultipliedAlpha: true, fog: false }))); sh.position.set(h9.x + 1.5, hh + HALL.inner + LIFT, -(h9.y - 3)); sh.renderOrder = 3; sh.name = 'hall-coil-shadow'; scene.add(sh); out.push(sh); }

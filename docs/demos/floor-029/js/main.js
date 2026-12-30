@@ -1,3 +1,5 @@
+import {record,report as showStats} from './passage-meter.js';
+import {watch} from './lodrun.js';
 import { fieldPace } from './field-pace.js';
 // 啟動：載入、建置、接上起始畫面、主迴圈、動態解析度
 import { enabled } from '../../../shared/dynres/dynres.js';
@@ -26,13 +28,15 @@ async function boot(hot) {
   r.shadowMap.enabled = true; r.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; const I = new Input(cv, ui); I.end = () => { }; const G = new Game({ renderer: r, ui, snd, input: I, low, tier }); ui.bind(G, I, snd); window.__G = G;
   // 一次改完繪圖緩衝，保留 CSS 和觸控座標。避免高 DPI 裝置一開始就超出預算。
   const opts = new URLSearchParams(location.search);
+  const bench=opts.get("bench")==="1";
   let scale=1, dirty=true, resizePending=false;
   const size=()=>{
     const w=innerWidth, h=innerHeight;
     if(!w || !h) return;
     const maxPixels=G.q.high?4200000:low?1600000:2600000;
     const cap=Math.min(devicePixelRatio||1, G.q.high?2:low?1.5:1.75, Math.sqrt(maxPixels/(w*h)));
-    const ratio=Math.max(Math.min(.5,cap), cap*scale);
+    // 暫停觀賞時僅重繪一次原解析度，繼續時還原自動降載比例。
+    const ratio=G.reel?.paused ? cap : Math.max(Math.min(.5,cap), cap*scale);
     if(r.getPixelRatio()!==ratio || cv.width!==Math.floor(w*ratio) || cv.height!==Math.floor(h*ratio))
       r.setDrawingBufferSize(w,h,ratio);
     G.camera.aspect=w/h; G.camera.updateProjectionMatrix();
@@ -72,7 +76,8 @@ async function boot(hot) {
     .on('press', () => { snd.unlock(); vol(.22); }).on('enter', ({ choice }) => { vol(1); go(choice === 'resume' ? save : null); });
   // 換新版時分頁會自動重載並帶回進度，也一樣先停在起始畫面，由玩家按 LINK START 接著玩
   screen.ready({ resume: save ? 'Lv ' + (save.lv || 43) : null });
-  try { window.claude?.hot?.snapshot(() => G.mode === 'title' || G.mode === 'load' ? (save || {}) : { ...G.dump(), tut: G.tut }); } catch { }
+  const reel=document.createElement('button');reel.className='watch29';reel.textContent='▷ 王房觀賞 · 35 秒';reel.onclick=()=>{snd.unlock();vol(1);watch(G);};document.querySelector('.ss').append(reel);
+  try { window.claude?.hot?.snapshot(() => G.reel || G.mode === 'title' || G.mode === 'load' ? (save || {}) : { ...G.dump(), tut: G.tut }); } catch { }
   document.addEventListener('visibilitychange', () => { snd.pause(document.hidden); if (document.hidden) { G.save(); I.drop(); } last = 0; }); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G.save(); ui.toast('畫面中斷了，重新整理就能從存檔繼續', 8); });
   document.addEventListener('pointerlockchange', () => { if (!I.locked() && G.mode === 'play' && !ui.pan && I.cur !== 'touch' && I.wasL) ui.open('bag'); I.wasL = I.locked(); });
   let last=0, paused=false, elapsed=0, frames=0;
@@ -91,10 +96,12 @@ async function boot(hot) {
     }
     elapsed=frames=samples.length=0;
   }
+  let still=false;
   const loop=t=>{
     requestAnimationFrame(loop);
     if(document.hidden)return;
-    const wait=G.mode==='menu' || screen.covered, reset=!last || paused!==wait || resizePending;
+    if(still!==!!G.reel?.paused){still=!!G.reel?.paused;resizePending=true;}
+    const wait=G.mode==='menu' || screen.covered || !!G.reel?.paused, reset=!last || paused!==wait || resizePending;
     if(resizePending){resizePending=false; size();}
     if(reset){pace.reset(t);elapsed=frames=samples.length=0;}
     fpsM?.tick(t);
@@ -103,7 +110,13 @@ async function boot(hot) {
     try{
       // 低幀率分兩小步推進，畫面只提交一次。分頁喚醒不追算離開的時間。
       const dt=Math.min(ms/1000,.1);
-      if(!wait && dt>.05){ G.update(dt*.5); G.update(dt*.5); }
+      if(G.reel){
+        const v=G.reel;
+        if(bench&&!wait&&!paused&&v.t>0&&!reset)record(v,v.t,ms,cv);
+        const elapsed=Math.min(ms/1000,.5),steps=Math.ceil(elapsed*30);
+        for(let i=0;i<steps;i++)G.update(elapsed/steps);
+        if(bench&&!wait&&v.paused)showStats(v.label.closest('.lodrun'),v);
+      }else if(!wait && dt>.05){ G.update(dt*.5); G.update(dt*.5); }
       else G.update(dt);
       if(!wait || !paused || dirty){G.draw(); dirty=false;}
     }catch(e){

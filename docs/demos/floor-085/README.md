@@ -5,7 +5,7 @@ ai_role: "Claude Code 依樓層文件與布局提案建置試玩"
 
 # 第 085 層 · 尼德拉特與清流石窟 Demo
 
-全層 3D 試玩：主城尼德拉特、五段野外、清流石窟與守層 Boss 三頭漩渦，加上商販與生活技能。地形與植被由程式產生；建築、魔物、Boss 與 NPC 是 `models/` 內的 glb，由 `scripts/build_floor_085_*.py`（Blender）產生，各附手機用 `_low`。主角預設桐人，可切換亞絲娜、有紀，沿用第 24 層的 `hero_*.glb` 與 `arms*.glb`（CC BY-SA 4.0）；手機用同一處的 `hero_*_phone.glb`（約 9k 面），桌機的影子用 `hero_*_shade.glb`；武器手機版 `models/arms_phone.glb`、`arms_yuuki_phone.glb` 減為一半面數。故事、台詞、支線、物品與生活技能內容為原創補完，依[樓層文件](../../../floors/floor-085/README.md)與[主線](../../../floors/floor-085/story.md)。
+全層 3D 試玩：主城尼德拉特、五段野外、清流石窟與守層 Boss 三頭漩渦，加上商販與生活技能。地形與植被由程式產生；建築、魔物、Boss 與 NPC 是 `models/` 內的 glb，由 `scripts/build_floor_085_*.py`（Blender）產生，各附手機用 `_low`；每個腳本開頭寫明做哪些檔案，輸出到 `$FLOOR085_MODEL_DIR`。主角預設桐人，可切換亞絲娜、有紀，沿用第 24 層的 `hero_*.glb` 與 `arms*.glb`（CC BY-SA 4.0）；手機用同一處的 `hero_*_phone.glb`（約 9k 面），桌機的影子用 `hero_*_shade.glb`；武器手機版 `models/arms_phone.glb`、`arms_yuuki_phone.glb` 減為一半面數。故事、台詞、支線、物品與生活技能內容為原創補完，依[樓層文件](../../../floors/floor-085/README.md)與[主線](../../../floors/floor-085/story.md)。
 
 ```sh
 python -m http.server 3000 --bind localhost --directory docs
@@ -73,6 +73,16 @@ python -m http.server 3000 --bind localhost --directory docs
 - **生活技能**（`life.js`、`life-data.js`）：釣魚 6 處（湖畔 3、迴廊 2、石窟 1，石窟要開石脊後）、採藥 6 處（霧林道、豐饒林道）、採礦 5 處（石窟到機關房）、主城煉金台 1 座。魚 8、藥草 8、礦石 5、煉金配方 5；上鉤的魚依時段（晨午暮夜）與天氣（晴、霧、小雨，每 15 分鐘輪換）不同。收購清單上的每種物品都有取得來源。**需要共用小遊戲 `docs/shared/minigames`，見下方「共用模組」。**
 - **配樂與音效**：六首循環曲（Ogg，不支援的瀏覽器改播同名 `.mp3`）依區域交叉淡化，Boss 剩 6 條血換第二段（見 [audio/README.md](audio/README.md)）。音效是 WebAudio 即時合成，包括草、石、水三種腳步，以及劍擊、拾取、介面點擊。
 
+## 載入
+
+模型與貼圖都經過 `files.js` 下載，用共用的 `docs/shared/assets`：20 秒沒有收到資料就當作失敗。數字、進度條與說明在 `loading.js`，只計算真的完成的檔案。
+
+- **必要的檔案**（建築、岩壁、石窟、魔物、Boss、小道具、地面貼圖、進場的主角）：失敗後自動再試一次；還是不行就說出有幾個檔案沒有下載完，並顯示「再試一次」，只重抓失敗的檔案。存檔不會被動到。
+- **可以沒有的檔案**：街坊與希爾文先用簡單的外型，一樣能說話；天空先用漸層色，遠山先不畫；下載不到身形模型時，那種身形的路人先不出現。每 30 秒再試一次，好了就換上。立繪下載不到就不顯示。
+- **網路很慢**：下載中會顯示已收到多少 MB；8 秒沒有新資料時說明還在等。
+- **程式檔下載不到或啟動出錯**：同一個位置顯示說明，「再試一次」會重新載入網頁。
+- 生活技能的小遊戲程式下載不到時，這次進場沒有採集點，重新載入網頁才會再試。
+
 ## 存檔
 
 進度存在 localStorage 的 `floor-085:save`，做法是共用的 `docs/shared/aincrad-save/floor-save.js`（和第 24 層同一份），本層的名稱在 `save.js`。
@@ -88,6 +98,8 @@ python -m http.server 3000 --bind localhost --directory docs
 
 | 模組 | 用途 |
 | --- | --- |
+| `docs/shared/texture-rest/` | 看不到的地方不佔顯示卡 `createPlaceRest`（哪些東西在哪裡看得到列在 `rest.js`）、陰影貼圖只留一份深度 `leanShadow` |
+| `docs/shared/assets/assets.js` | 下載模型與貼圖 `createAssets` |
 | `docs/shared/life-skills/life-skills.js` | 背包 `createInventory` |
 | `docs/shared/quest-log/quest-log.js` | 主線與支線 `defineQuests`、`createQuestLog` |
 | `docs/shared/shop/shop.js` | 商販 `createShop` |
@@ -146,6 +158,8 @@ python scripts/browser_floor_085.py      # 瀏覽器測試（msedge）；加 --s
 python scripts/browser_floor_085_clip.py                    # 穿模：主角走得到的每一點對照畫面上的面，三位主角實際走、跑、翻滾撞牆，任務點與採集點都到得了；--area rest 檢查石窟以外
 python scripts/browser_floor_085_play.py --part arrive      # 用真的按鍵、滑鼠與觸控玩一遍，共 19 段；--view 可選 laptop、portrait、landscape
 python scripts/browser_floor_085_sweep.py --view desktop   # 九區各轉八個方向的整幀上限；另有 portrait、landscape、message（提示訊息）、boss（Boss 戰介面不重疊），--hero 換主角，--part 1/2 分半跑
+node --test scripts/test_floor_085_loading.mjs   # 載入畫面的數字、下載失敗後的重試
+python scripts/browser_floor_085_load.py    # 擋住必要與可以沒有的檔案、放慢網路、擋住程式檔；--only laptop|phone
 node scripts/test_floor_085_phone.mjs    # 走跑步態、聲音啟用與背景暫停
 python scripts/browser_floor_085_phone.py --part turn      # 手機轉向；另有 panels（橫式各面板點得到）、walk（實際速度），--browser webkit|chromium
 node --test scripts/test_floor_085_map.mjs    # 全層地圖的標記與地物

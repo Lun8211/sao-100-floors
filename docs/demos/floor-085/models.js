@@ -23,6 +23,7 @@ export async function loadModels(lowSpec) {
   const out = {};
   await Promise.all(FILES.map(async (f) => { out[f] = await glb.loadAsync(pathOf(f, lowSpec)); }));
   shareTextures(BUILDINGS.map((b) => out[`bld_${b}`].scene), (m, slot) => slot); // 八種建築是同一張貼圖
+  shareTextures(FOES.map((f) => out[`foe_${f}`].scene), (m, slot) => slot); // 三種魔物也是
   return out;
 }
 

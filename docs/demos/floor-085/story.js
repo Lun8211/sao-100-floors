@@ -2,6 +2,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { blobShadow, glowTexture } from './kit.js';
 import { glb } from './glb.js';
+import { AGAIN, patient } from './files.js';
 import { NODES, heightAt } from './data.js';
 import { groundAt, layTreads } from './ground.js';
 import { NPCS, FOLK, SPOTS, STEPS, SLUICE, onRidge, placeOf } from './quest.js';
@@ -19,18 +20,22 @@ const node = (id) => NODES.find((n) => n.id === id);
 const npcFile = (def, lowSpec) => `./models/npc/npc_${def.model}${lowSpec ? '_low' : ''}.glb`;
 export const npcFiles = (lowSpec) => [...new Set([...Object.values(NPCS), ...FOLK].map((d) => npcFile(d, lowSpec)))];
 async function npcFigure(id, def, lowSpec) {
-  try {
-    const gl = await glb.loadAsync(npcFile(def, lowSpec));
+  const real = async (url) => {
+    const gl = await glb.once(url);
     const g = gl.scene, mixer = new T.AnimationMixer(g), acts = {}, morphs = [];
     for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
     g.traverse((o) => { if (o.userData.visible === false) o.visible = false; if (o.isMesh) { o.castShadow = !lowSpec; if (o.morphTargetDictionary) morphs.push(o); } });
     const f = { g, mixer, acts, morphs, pose: null, face: { Smile: 0, Worry: 0, Blink: 0 }, faceWant: { Smile: 0, Worry: 0 }, blinkT: 2 + Math.random() * 3 };
     setPose(f, 'Idle');
     return f;
-  } catch {
-    const g = new T.Group(), m = new T.MeshLambertMaterial({ color: '#8a7a62' });
-    const b = new T.Mesh(new T.CapsuleGeometry(0.3, 0.9, 4, 8), m); b.position.y = 0.9; g.add(b);
-    return { g, mixer: null, acts: {}, morphs: [], face: {}, faceWant: {} };
+  };
+  const file = npcFile(def, lowSpec);
+  try { return await real(file); } catch (e) {
+    // 模型沒有下載到：先站一個簡單的人形，照樣能說話；之後再試，好了就換上
+    console.warn(`${file} 下載失敗，先用簡單的人形`, e);
+    const g = new T.Group();
+    for (const [shape, y, color] of [[new T.CapsuleGeometry(0.26, 0.85, 4, 10), 0.72, '#6f7f6a'], [new T.SphereGeometry(0.15, 12, 9), 1.52, '#d9b08c']]) { const b = new T.Mesh(shape, new T.MeshLambertMaterial({ color })); b.position.y = y; b.castShadow = !lowSpec; g.add(b); }
+    return { g, mixer: null, acts: {}, morphs: [], face: {}, faceWant: {}, late: new Promise((go) => setTimeout(go, AGAIN)).then(() => patient(file, real)) };
   }
 }
 export function setPose(f, name) {
@@ -82,7 +87,7 @@ export class Story {
     await Promise.all(Object.entries(NPCS).map(async ([id, def]) => {
       const f = await npcFigure(id, def, this.lowSpec);
       f.g.position.set(def.x, groundAt(def.x, def.y), -def.y); f.g.name = `npc_${id}`;
-      this.scene.add(f.g); this.npcs[id] = { ...f, def };
+      this.scene.add(f.g); this.npcs[id] = { ...f, def }; this.replace(this.npcs[id]);
       this.collider.addCircle(def.x, def.y, 0.45, 'npc');
     }));
     this.syncShoes();
@@ -92,8 +97,16 @@ export class Story {
       f.g.name = `folk_${def.id}`; f.def = def; f.a = 0; f.cols = new Map();
       if (def.path) setPose(f, 'Walk');
       this.settle(f, placeOf(def, this.hour()));
-      this.scene.add(f.g); this.folk.push(f);
+      this.scene.add(f.g); this.folk.push(f); this.replace(f);
     }));
+  }
+  /** 晚到的模型換掉簡單的人形，位置與方向不變 */
+  replace(n) {
+    n.late?.then(({ g, mixer, acts, morphs, face, faceWant, blinkT }) => {
+      n.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); n.g.clear(); n.g.add(g);
+      Object.assign(n, { mixer, acts, morphs, face, faceWant, blinkT, pose: null, late: null }); setPose(n, n.def.path ? 'Walk' : 'Idle');
+      this.syncShoes(); this.onArrive?.(n);
+    });
   }
   hour() { return gameHour(this.state.night); }
   // 街坊依早午晚換地方（quest.js 的 places）
@@ -170,7 +183,7 @@ export class Story {
     if (this.lines.length) {
       const line = this.lines.shift(), [who, txt] = line;
       const pic = portraitFor(line, !this.spokeAny); this.spokeAny = true; const pe = $('dportrait');
-      pe.classList.toggle('on', !!pic); if (pic) pe.src = pic;
+      pe.classList.toggle('on', !!pic); if (pic) { pe.onerror = () => pe.classList.remove('on'); pe.src = pic; }
       if (this.speaker && who === this.speaker.def.name) { const tone = lineTone(line, !this.spoke); if (tone || this.spoke) setFace(this.speaker, tone); this.spoke = true; }
       this.who.textContent = who; this.text.textContent = txt;
       $('dnext').style.display = ''; $('dskip').style.display = '';
