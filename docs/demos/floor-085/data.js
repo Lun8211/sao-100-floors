@@ -88,6 +88,27 @@ export function routeDist(x, y) {
   return d;
 }
 
+// 流水迴廊：湖畔到迴廊的直線上鋪橋（models.js，每 8 公尺一節）。head、tail 是橋的兩端，road 是石板引道的起點；
+// s 沿橋、o 橫向（公尺，從湖畔節點量）。這一段土路偏在橋旁，會被當成正路，不畫；可走範圍與地形高低仍照 ROUTE
+export const PASSAGE = (() => {
+  const a = NODES.find((n) => n.id === 'lake'), b = NODES.find((n) => n.id === 'passage'), L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+  const head = (b.y - 76 - a.y) / uy - 4, tail = (b.y + 4 - a.y) / uy + 4;
+  return { ux, uy, head, tail, road: head - 45, stair: head - 1.52, to: (x, y) => [(x - a.x) * ux + (y - a.y) * uy, (y - a.y) * ux - (x - a.x) * uy], at: (s, o) => ({ x: a.x + ux * s - uy * o, y: a.y + uy * s + ux * o }) };
+})();
+const ramp = (e0, e1, v) => Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
+/** 這裡的土路畫幾分：1 照畫，0 是草地 */
+export function dirtShown(x, y) {
+  const [s, o] = PASSAGE.to(x, y); if (Math.abs(o) > 60) return 1;
+  return Math.max(1 - ramp(PASSAGE.road - 3, PASSAGE.road + 5, s), ramp(PASSAGE.tail - 1, PASSAGE.tail + 3, s));
+}
+/** 站在石板引道、踏階或橋面上 */
+export function onPaving(x, y) { const [s, o] = PASSAGE.to(x, y); return s > PASSAGE.road && s < PASSAGE.tail && Math.abs(o) < 2.3; }
+/** 看得到的路：ROUTE 過橋那段拉到橋中央，下了橋才轉彎。地圖與目標標記照這條走 */
+export const WAY = (() => {
+  const on = ROUTE.map((p) => { const [s, o] = PASSAGE.to(p.x, p.y); return Math.abs(o) < 20 && s > PASSAGE.road && s < PASSAGE.tail; }), last = on.lastIndexOf(true);
+  return ROUTE.flatMap((p, i) => (!on[i] ? [p] : [PASSAGE.at(PASSAGE.to(p.x, p.y)[0], 0), ...(i === last ? [PASSAGE.at(PASSAGE.tail + 1, 0)] : [])]));
+})();
+
 export const routeLength = () => {
   let s = 0;
   for (let i = 0; i < NODES.length - 1; i++) s += Math.hypot(NODES[i + 1].x - NODES[i].x, NODES[i + 1].y - NODES[i].y);

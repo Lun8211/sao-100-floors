@@ -4,7 +4,7 @@
 import { voice } from '../floor-024/sfx.js';
 import { createStrikeSound } from '../floor-024/strike-sound.js';
 import { bankOf, play as playTake } from '../floor-024/combat-sfx.js';
-import { heightAt, routeDist, signedDist, LAKE, WATER_LEVEL } from './data.js';
+import { heightAt, routeDist, dirtShown, onPaving, signedDist, LAKE, WATER_LEVEL } from './data.js';
 import { groundAt } from './ground.js';
 
 export const SFX_KINDS = ['step-grass', 'step-mud', 'step-stone', 'step-water', 'hit', 'pickup', 'click', 'syl-whoosh', 'syl-flap', 'syl-call'];
@@ -101,8 +101,8 @@ export function stepSurface(nodeId, inWater) {
 // 腳下這一點的地面。廣場、橋面、石窟與圓廳是石面，土路與湖岸是泥沙，其餘是草地
 export function stepAt(x, y, nodeId) {
   if (heightAt(x, y) < WATER_LEVEL - 0.1 && signedDist(x, y, LAKE) < 4) return 'step-water'; // 別處的低地沒有水
-  if (nodeId === 'passage' && groundAt(x, y) - heightAt(x, y) > 0.3) return 'step-stone'; // 橋面與石階
+  if (onPaving(x, y) || (nodeId === 'passage' && groundAt(x, y) - heightAt(x, y) > 0.3)) return 'step-stone'; // 引道、踏階與橋面
   const open = nodeId === 'nidrat' ? Math.hypot(x, y) > 27 : nodeId === 'passage';
   if (!open && stepSurface(nodeId, false) === 'step-stone') return 'step-stone';
-  return routeDist(x, y) < 2.6 || Math.abs(signedDist(x, y, LAKE)) < 6 ? 'step-mud' : 'step-grass';
+  return (routeDist(x, y) < 2.6 && dirtShown(x, y) > 0.5) || Math.abs(signedDist(x, y, LAKE)) < 6 ? 'step-mud' : 'step-grass';
 }

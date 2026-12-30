@@ -1,6 +1,6 @@
 // 地形、湖水、路線、森林、霧與湖岸燈花
 import * as T from '../floor-041/three.module.min.js';
-import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, FLOOR, heightAt, signedDist, routeDist, nearestNode, rng, caveDist } from './data.js';
+import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, FLOOR, heightAt, signedDist, routeDist, dirtShown, nearestNode, rng, caveDist } from './data.js';
 import { glowTexture } from './kit.js';
 import { tiled } from './static-batch.js';
 import { CAVE_BOX, CAVE_STEP, TERRAIN_STEP, terrainAt, vertexH } from './ground.js';
@@ -55,7 +55,7 @@ function gridMesh(ox, oy, step, nx, ny, keep, hole) {
     if (caveDist(x, y) < 12 && node.n >= 7) rock = 1;
     let sand = ld < 7 ? Math.min(1, (7 - ld) / 6) : 0;
     let flag = 0;
-    let dirt = Math.max(rt < 5 ? 0.9 * (1 - rt / 5) : 0, node.id === 'shroud' ? 0.95 * smooth01((1 - dist / 170) * 1.6) : node.id === 'maze' ? 0.3 : 0);
+    let dirt = Math.max(rt < 5 ? 0.9 * (1 - rt / 5) * dirtShown(x, y) : 0, node.id === 'shroud' ? 0.95 * smooth01((1 - dist / 170) * 1.6) : node.id === 'maze' ? 0.3 : 0);
     if (node.n >= 8 && dist < (node.id === 'hall' ? 33 : 21)) { flag = 1; rock = 0; }
     const sum = dirt + flag + sand + rock;
     if (sum > 1) { dirt /= sum; flag /= sum; sand /= sum; rock /= sum; }
@@ -104,14 +104,15 @@ export function buildRoute(ground, lowSpec) {
     for (let i = 0; i < P.length; i++) {
       const p = P[i], q = P[Math.min(i + 1, P.length - 1)], o = P[Math.max(i - 1, 0)];
       let dx = q.x - o.x, dy = q.y - o.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+      const shown = cave ? 1 : dirtShown(p.x, p.y); // 流水迴廊橋旁不畫土路，整段不畫的不留三角面
       const w = cave ? 3.4 : 2.4 + Math.sin(i * 0.37) * 0.3;
       for (const [o2, al] of (cave ? [[-w - 1.4, 0], [-w, 1], [w, 1], [w + 1.4, 0]] : [[-w - 2.2, 0], [-w + 0.4, 1], [w - 0.4, 1], [w + 2.2, 0]])) {
         const x = p.x - dy * o2, y = p.y + dx * o2;
         pos.push(x, terrainAt(x, y) + 0.08, -y); // 貼著畫出來的地形
         uv.push(x / (cave ? 2.6 : 5), y / (cave ? 2.6 : 5));
-        col.push(1, cave ? 1 : 0.5 + o2 / 10, 1, al * (cave ? 1 : 0.95)); // R15：G 存橫向位移（-5..5 m），shader 用來畫車轍後還原
+        col.push(1, cave ? 1 : 0.5 + o2 / 10, 1, al * (cave ? 1 : 0.95) * shown); // R15：G 存橫向位移（-5..5 m），shader 用來畫車轍後還原
       }
-      if (i < P.length - 1 && Math.hypot(P[i + 1].x - p.x, P[i + 1].y - p.y) < 6) for (let s = 0; s < 3; s++) { const k = i * 4 + s; idx.push(k, k + 4, k + 1, k + 1, k + 4, k + 5); }
+      if (i < P.length - 1 && Math.hypot(P[i + 1].x - p.x, P[i + 1].y - p.y) < 6 && (shown || (!cave && dirtShown(P[i + 1].x, P[i + 1].y)))) for (let s = 0; s < 3; s++) { const k = i * 4 + s; idx.push(k, k + 4, k + 1, k + 1, k + 4, k + 5); }
     }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));

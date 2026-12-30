@@ -184,7 +184,7 @@ const pieces = [
   { at: [0, 0], r: 260, list: [...buildPlazaDress(scene, env, lowSpec), ...buildStreetDress(scene, env, lowSpec), ...p12.town] },
   { at: [NODES[1].x, NODES[1].y], r: 260, list: buildShroudDress(scene, trees, env, lowSpec) },
   { at: [NODES[2].x, NODES[2].y], r: 220, list: [...buildBountyDress(scene, lowSpec, terrain), p12.bounty[0]] },
-  { at: [NODES[5].x, NODES[5].y], r: 240, list: buildPassageDress(scene, blds.bridges || []) },
+  { at: [NODES[5].x, NODES[5].y], r: 240, list: buildPassageDress(scene, env, blds.bridges || [], collider, lowSpec) },
 ];
 const hallSet = buildHallDress(scene, env, lowSpec, collider);
 // 濕石地坪：桌機以天空全景作反射貼圖（手機維持高光假反射）
