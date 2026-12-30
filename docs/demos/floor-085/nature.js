@@ -4,6 +4,7 @@ import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, FLOOR, heightAt, signedDist, ro
 import { glowTexture } from './kit.js';
 import { tiled } from './static-batch.js';
 import { CAVE_BOX, CAVE_STEP, TERRAIN_STEP, terrainAt, vertexH } from './ground.js';
+import { openChannel } from './channel.js';
 
 const W = (x, y) => new T.Vector3(x, heightAt(x, y), -y);
 
@@ -21,14 +22,14 @@ export function buildTerrain(lowSpec, mat) {
   const R = FLOOR.radius + 20, cx = FLOOR.center.x, cy = FLOOR.center.y;
   const main = gridMesh(cx - R, cy - R, step, Math.ceil((2 * R) / step), Math.ceil((2 * R) / step), (x, y) => Math.hypot(x - cx, y - cy) <= R + step, CAVE_BOX);
   const fs = CAVE_STEP[lowSpec ? 'low' : 'high'], B = CAVE_BOX;
-  const patch = gridMesh(B.x0, B.y0, fs, Math.round((B.x1 - B.x0) / fs), Math.round((B.y1 - B.y0) / fs), () => true, null);
+  const cut = [], patch = openChannel(gridMesh(B.x0, B.y0, fs, Math.round((B.x1 - B.x0) / fs), Math.round((B.y1 - B.y0) / fs), () => true, null), cut); // cut：機關房主槽的切口，槽壁照它接（places.js）
   // 手機：分塊讓鏡頭外的地形不畫；各塊共用頂點與法線，接縫與整片相同
   const m = lowSpec ? tiled(new T.Mesh(main, mat), 336, 'terrain-tile') : new T.Mesh(main, mat), pm = lowSpec ? tiled(new T.Mesh(patch, mat), 340, 'terrain-tile') : new T.Mesh(patch, mat);
   m.name = 'terrain'; pm.name = 'terrain-cave';
   patch.computeBoundingSphere(); pm.userData.sphere = patch.boundingSphere;
   m.children.unshift(pm); pm.parent = m; // children[0] 固定是石窟細網格
   m.receiveShadow = pm.receiveShadow = true;
-  m.userData = { step, origin: [cx - R, cy - R], fine: fs };
+  m.userData = { step, origin: [cx - R, cy - R], fine: fs, cut };
   return m;
 }
 
@@ -118,7 +119,7 @@ export function buildRoute(ground, lowSpec) {
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: cave ? ground.flagstone : ground.dirt, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const m = new T.Mesh(cave ? openChannel(g) : g, new T.MeshLambertMaterial({ map: cave ? ground.flagstone : ground.dirt, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     if (cave) m.material.onBeforeCompile = (sh) => {
       // 目標卡 12-grotto-gate R5：石窟路面壓暗、縫線加深、近石階濕斑
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>

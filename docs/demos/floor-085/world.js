@@ -289,7 +289,7 @@ const moonStreak = (() => {
   return m;
 })();
 const zones = buildZones(scene, collider);
-const cave = buildCave(scene, collider, env.ground);
+const cave = buildCave(scene, collider, env.ground, terrain.userData.cut);
 solidify(scene, collider, blds.placed.filter((b) => b.kind !== 'grotto'), () => new T.Matrix4()); // 魔物擺放之前
 const flowers = new LanternFlowers(scene, field, lowSpec, collider);
 pieces.push({ at: [QSPOTS.flowers.x, QSPOTS.flowers.y], r: 90, list: flowers.quest.all });
@@ -379,8 +379,12 @@ const music = new Music(document.getElementById('mutebtn'), store);
 const ok = (x, y) => walkable(x, y) && !collider.blocked(x, y, 0.4);
 const step = (nx, ny) => ok(nx, ny) && canClimb(state.x, state.y, nx, ny);
 // 保險：不管什麼原因站在東西裡（街坊換位置、讀檔），一移動就慢慢滑到最近能站的地方，鏡頭才不會跟著跳。機關轉動時當下就讓開（story.onShift）
+function wayOut() { // 站不住時該去哪裡：落在機關房主槽裡就上岸，其他地方找最近的空位
+  const { x, y } = state; if (ok(x, y)) return null;
+  const to = story.channel.bank(x, y); return to && ok(to.x, to.y) ? to : nearestFree(x, y, ok);
+}
 function unstick(dt) {
-  const to = nearestFree(state.x, state.y, ok); if (!to) return;
+  const to = wayOut(); if (!to) return;
   const k = Math.min(1, 6 * dt / Math.hypot(to.x - state.x, to.y - state.y)); state.x += (to.x - state.x) * k; state.y += (to.y - state.y) * k;
 }
 function tryMove(nx, ny) {
@@ -446,7 +450,7 @@ const gear = (await glb.loadAsync(gearFile)).scene;
 // 室內暗：加一點自己的亮度，木板與銅件才看得出來
 gear.traverse((o) => { if (o.isMesh) { o.material = new T.MeshLambertMaterial({ map: o.material.map, emissive: '#ffffff', emissiveMap: o.material.map, emissiveIntensity: 0.3 }); o.receiveShadow = true; o.castShadow = !lowSpec; } });
 const story = new Story({ gear, scene, quest, hud, collider, state, lowSpec, onTravel: (id) => travel(NODES.find((n) => n.id === id)), fight });
-story.onShift = () => { const to = nearestFree(state.x, state.y, ok); if (to) Object.assign(state, to); };
+story.onShift = () => { const to = wayOut(); if (to) Object.assign(state, to); };
 await loading.next('街坊');
 await story.loadNpcs();
 for (const n of [...Object.values(story.npcs), ...story.folk]) lightPeople(n.g);

@@ -6,7 +6,8 @@ import { HALL } from './ground.js';
 import { worldMaterial, GRASS_HOLES } from './dress.js';
 import { patchMaterial } from '../../shared/anime/patch-material.js';
 import { thinWall } from './sight.js';
-import { SPOTS } from './quest.js';
+import { SPOTS, SLUICE } from './quest.js';
+import { CHANNEL, atChannel, channelWalls, inChannel, openChannel } from './channel.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const H = (x, y) => heightAt(x, y);
@@ -159,7 +160,7 @@ export function buildZones(scene, col) {
   return { troughs, foam, meshes: zones };
 }
 
-export function buildCave(scene, col, ground) {
+export function buildCave(scene, col, ground, cut = []) {
   const k = new Kit(), glow = new Kit(), r = rng(7);
   const [g7, s8, h9] = NODES.slice(6);
   // 石窟入口：岩拱與刻紋石壁、淡色水晶燈
@@ -175,12 +176,21 @@ export function buildCave(scene, col, ground) {
   void arch;
   // 水流機關房：圓形石室（主槽、導板、拉桿與石脊見 story.js）
   const sh = H(s8.x, s8.y), ways = [g7, h9].map((n) => Math.atan2(n.y - s8.y, n.x - s8.x));
-  k.add(new T.CylinderGeometry(20, 20, 0.5, 28), '#d2c9b4', s8.x, sh + 0.1, -s8.y);
+  // 地坪在主槽的範圍開口；槽壁從地坪與岩坡的切口垂到槽底
+  { const floor = [], bed = atChannel(0, 0), top = CHANNEL.rim - 0.02;
+    k.add(openChannel(new T.CylinderGeometry(20, 20, 0.5, 28).translate(s8.x, sh + 0.1, -s8.y), floor), '#d2c9b4');
+    k.add(channelWalls([...floor.filter(([q, r]) => Math.min(q[1], r[1]) > top), ...cut.filter(([q, r]) => Math.max(q[1], r[1]) > top)]), '#a9a28f');
+    k.add(G.box, '#7d8078', bed.x, CHANNEL.bed - 0.1, -bed.y, 0, Math.atan2(SLUICE.p.y, SLUICE.p.x), 0, SLUICE.halfLen * 2, 0.2, SLUICE.halfW * 2); }
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * 6.28; if (ways.some((w) => Math.abs(Math.atan2(Math.sin(a - w), Math.cos(a - w))) < 0.33)) continue; // 路線進出的兩個方向留門
     // 低矮石欄（原 8 公尺高牆在鏡頭上緣形成深色板塊）
-    k.add(G.box, '#d8cfba', s8.x + Math.cos(a) * 20, sh + 1.2, -(s8.y + Math.sin(a) * 20), 0, a - Math.PI / 2, 0, 6.6, 2.4, 1.2);
-    col.addBox(s8.x + Math.cos(a) * 20, s8.y + Math.sin(a) * 20, 3.3, 0.6, a + Math.PI / 2, 'wall');
+    // 從中間往兩端量，碰到主槽的開口就停；t 沿石欄、w 沿厚度
+    const at = (t, w) => ({ x: s8.x + Math.cos(a) * (20 + w) - Math.sin(a) * t, y: s8.y + Math.sin(a) * (20 + w) + Math.cos(a) * t });
+    const [t0, t1] = [-1, 1].map((s) => { let t = 0; while (t < 3.3 && ![-0.6, 0, 0.6].some((w) => { const q = at(s * (t + 0.05), w), [e, f] = inChannel(q.x, q.y); return Math.abs(e) < SLUICE.halfW && Math.abs(f) < SLUICE.halfLen; })) t += 0.05; return s * Math.min(t, 3.3); });
+    if (t1 - t0 < 1) continue;
+    const m = at((t0 + t1) / 2, 0);
+    k.add(G.box, '#d8cfba', m.x, sh + 1.2, -m.y, 0, a - Math.PI / 2, 0, t1 - t0, 2.4, 1.2);
+    col.addBox(m.x, m.y, (t1 - t0) / 2, 0.6, a + Math.PI / 2, 'wall');
   }
   // 三頭漩渦圓形石廳：地坪基座、中央漩渦池
   const hh = H(h9.x, h9.y);
@@ -195,7 +205,7 @@ export function buildCave(scene, col, ground) {
 vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
 { float d = distance(vW2.xz, vec2(${cx}, ${cz})); float sz = 1.0 - step(21.5, d); float ny = normalize(vN2).y;
   if (sz > 0.0) {
-    float floorF = step(0.6, ny) * (1.0 - step(${fl} + 0.3, vW2.y));
+    float floorF = step(0.6, ny) * (1.0 - step(${fl} + 0.3, vW2.y)) * step(${fl} - 0.3, vW2.y); // 槽底不算地面
     diffuseColor.rgb *= mix(1.0, mix(1.15, 0.42, smoothstep(3.0, 15.0, d)), floorF);
     diffuseColor.rgb *= 1.0 - 0.45 * floorF * smoothstep(17.0, 19.2, d);
     float pn = sin(vW2.x * 0.55 + sin(vW2.z * 0.37) * 2.0) * sin(vW2.z * 0.61 + sin(vW2.x * 0.29) * 1.8) + 0.18 * sin(vW2.x * 2.1 + vW2.z * 1.7);
