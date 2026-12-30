@@ -1,0 +1,193 @@
+"""第 85 層機關房、流水迴廊、迷宮：改動前後同鏡頭對照，並實際走一遍槽邊、石脊、踏階與樹幹。
+python scripts/browser_floor_085_scenes.py --part pictures --size laptop|portrait|landscape [--before abb67d523] [--shots DIR]
+python scripts/browser_floor_085_scenes.py --part walk --size laptop|portrait|landscape [--shots DIR]
+一次一份，各約一分鐘。pictures：每個場景存 前｜後 並排圖，列出整幀的三角面、繪製次數與貼圖記憶體。
+「改動前」的檔案直接從 git 讀，不必另外開工作目錄。"""
+import argparse
+import io
+import subprocess
+import time
+from functools import partial
+from pathlib import Path
+from threading import Thread
+
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+from browser_floor_085 import ROOT, Handler, Server, wait_ready
+from browser_floor_085_roll import SETUP
+
+SIZES = {"laptop": (1280, 720, "laptop"), "portrait": (390, 844, "phone"), "landscape": (844, 390, "phone")}
+BUDGET = {"laptop": ("calls", 110), "phone": ("triangles", 50000)}
+# 場景：x, y, 朝向, 俯角, 鏡頭距離, 導板是否已轉對
+VIEWS = {"sluice": (-110.9, 1353.2, -0.507, 0.44, 13, False), "sluice-ridge": (-110.9, 1353.2, -0.507, 0.44, 13, True), "corridor": (100, 1035, 0, 0.3, 12, False), "maze": (-243.859, 735.406, 0.62, 0.2, 11, False)}
+
+# 記下每張貼圖佔的顯示記憶體（位元組），__texBytes() 回傳總和
+TEXTURES = """() => {
+  const P = WebGL2RenderingContext.prototype, size = new Map(), bound = new WeakMap();
+  const of = (gl, target) => { const cube = target >= 0x8515 && target <= 0x851A ? 0x8513 : target; return bound.get(gl)?.get(gl._unit + ':' + cube); };
+  const BYTES = { 0x8229: 1, 0x822B: 2, 0x81A5: 2, 0x8D62: 2, 0x881A: 8, 0x8814: 16, 0x822F: 4, 0x822D: 2 };
+  const wrap = (name, run) => { const own = P[name]; P[name] = function (...a) { const r = own.apply(this, a); run(this, a); return r; }; };
+  wrap('activeTexture', (gl, [u]) => { gl._unit = u; });
+  wrap('bindTexture', (gl, [t, tex]) => { let m = bound.get(gl); if (!m) bound.set(gl, m = new Map()); m.set(gl._unit + ':' + t, tex); });
+  const add = (gl, target, level, fmt, w, h, d, levels) => { const tex = of(gl, target); if (!tex) return; const m = size.get(tex) || {}; for (let i = 0; i < levels; i++) m[target + ':' + (level + i)] = Math.max(1, w >> i) * Math.max(1, h >> i) * d * (BYTES[fmt] || 4) * (target === 0x8513 ? 6 : 1); size.set(tex, m); };
+  wrap('texStorage2D', (gl, [t, n, f, w, h]) => add(gl, t, 0, f, w, h, 1, n));
+  wrap('texStorage3D', (gl, [t, n, f, w, h, d]) => add(gl, t, 0, f, w, h, d, n));
+  wrap('texImage2D', (gl, a) => { const s = a.length > 6 ? null : a[5]; add(gl, a[0], a[1], a[2], s ? s.width : a[3], s ? s.height : a[4], 1, 1); });
+  wrap('deleteTexture', (gl, [tex]) => size.delete(tex));
+  window.__texBytes = () => { let n = 0; for (const m of size.values()) for (const k in m) n += m[k]; return n; };
+}"""
+
+LOOK = """([x, y, yaw, pitch, dist, open]) => { const f = __f085; f.setNight(false); f.quest.s.step = 4; f.quest.s.sluice = { spied: true, plate: open }; f.story.syncSluice(true);
+  f.place(x, y, yaw); f.fight.pc.hp = 1e9; const s = f.state; s.pitch = pitch; s.dist = dist; advance(40); f.place(x, y, yaw); s.pitch = pitch; s.dist = dist; advance(30); }"""
+DRAW = "() => { advance(1); const p = show(); return { triangles: p.triangles, calls: p.calls, mb: __texBytes() / 1048576 }; }"
+
+# 走路用的小工具：go(x, y, 朝向, 幀數, 每幀做的事)；一直按著前進，回傳最後的位置
+WALK = """async () => { const at = (f) => new URL(f, location.href).href;
+  Object.assign(window, { Q: await import(at('./quest.js')), D: await import(at('./data.js')), C: await import(at('./channel.js')) });
+  const key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })), f = __f085, s = f.state;
+  window.ok = (x, y) => D.walkable(x, y) && !f.blocked(x, y);
+  window.go = (x, y, yaw, n, each = () => {}) => { f.place(x, y, yaw); s.pitch = .35; s.dist = 9; advance(2); key('KeyW'); for (let i = 0; i < n; i++) { s.camYaw = yaw; f.fight.pc.hp = 1e9; f.fight.pc.status = {}; each(i); advance(1); } key('KeyW', 'keyup'); advance(20); return [s.x, s.y]; };
+  window.roll = () => { key('Space'); key('Space', 'keyup'); };
+  window.across = Math.atan2(Q.SLUICE.u.x, Q.SLUICE.u.y); window.feet = () => f.hero.current.holder.parent.position.y;
+  for (const k of ['flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced']) f.quest.set(k); f.quest.s.step = 4; f.quest.s.sluice = { spied: true, plate: false }; f.story.syncSluice(true); }"""
+BANK = """(dash) => { const out = []; for (const b of [-9, -4, -1.2, 0, 1.2, 4]) { const p = C.atChannel(-7, b); if (!ok(p.x, p.y)) continue; const q = go(p.x, p.y, across, 120, (i) => { if (dash && i % 25 === 5) roll(); }), [a, c] = C.inChannel(...q); out.push([b, +a.toFixed(2), +c.toFixed(2), ok(...q)]); } return out; }"""
+RIDGE = """() => { const f = __f085, s = f.state, near = C.atChannel(-4, 0); f.place(near.x, near.y, across); f.quest.s.sluice.plate = true; f.story.syncSluice(); let wait = 0; while (!ok(...Object.values(C.atChannel(0, 0))) && wait < 300) { advance(1); wait++; }
+  let gap = 0, jump = 0, last = null; const top = f.story.channel.ridge.position.y, q = go(near.x, near.y, across, 150, () => { const [a, b] = C.inChannel(s.x, s.y); if (Math.abs(a) < 2.9 && last !== null) gap = Math.max(gap, Math.abs(feet() - C.CHANNEL.rim)); if (last !== null) jump = Math.max(jump, Math.abs(feet() - last)); last = feet(); }), [a] = C.inChannel(...q);
+  const side = [-1, 1].map((k) => { const p = C.atChannel(0, 0), r = go(p.x, p.y, across + k * Math.PI / 2, 60); return +Math.abs(C.inChannel(...r)[1]).toFixed(2); });
+  return { wait, top: +(top - C.CHANNEL.rim).toFixed(3), far: +a.toFixed(2), gap: +gap.toFixed(3), jump: +jump.toFixed(3), side }; }"""
+FELL = """(open) => { const f = __f085, s = f.state; f.quest.s.sluice.plate = open; f.story.syncSluice(true); const out = []; for (const [a, b] of [[0, 6], [-2, -5], [2, 8], [1, 0]]) { const p = C.atChannel(a, b); if (ok(p.x, p.y)) continue; const q = go(p.x, p.y, across + Math.PI / 2, 40), [e] = C.inChannel(...q); out.push([a, b, +e.toFixed(2), ok(...q)]); } return out; }"""
+STEPS = """() => { const f = __f085, s = f.state, P = D.PASSAGE, yaw = Math.atan2(P.ux, P.uy), out = []; for (const o of [-1.4, 0, 1.4]) { const p = P.at(P.stair - 5, o); let last = null, jump = 0, back = 0, off = 0; const q = go(p.x, p.y, yaw, 170, () => { const h = feet(); if (last !== null) { jump = Math.max(jump, h - last); back = Math.max(back, last - h); } last = h; off = Math.max(off, Math.abs(h - f.ground(s.x, s.y))); });
+    const [e, c] = P.to(...q); out.push({ from: o, along: +(e - P.head).toFixed(2), o: +c.toFixed(2), height: +(feet() - f.ground(...Object.values(P.at(P.stair - 1, 0)))).toFixed(2), jump: +jump.toFixed(3), back: +back.toFixed(3), off: +off.toFixed(3) }); } return out; }"""
+TRUNKS = """() => { const f = __f085, out = []; for (const i of [0, 1, 4, 14]) { const t = D.MAZE_TREES[i]; let tried = 0, stuck = 0; const stop = []; for (let k = 0; k < 6; k++) { const w = k * Math.PI / 3, x = t.x - Math.sin(w) * 5, y = t.y - Math.cos(w) * 5; if (!ok(x, y)) continue; tried++; let least = 9; go(x, y, w, 90, () => { least = Math.min(least, Math.hypot(f.state.x - t.x, f.state.y - t.y)); }); stop.push(least); const q = [f.state.x, f.state.y], r = go(...q, w + Math.PI, 40); if (!ok(...q) || Math.hypot(r[0] - q[0], r[1] - q[1]) < 1) stuck++; }
+    out.push([t.kind, tried, stop.length ? +Math.min(...stop).toFixed(2) : null, stop.length ? +Math.max(...stop).toFixed(2) : null, stuck]); } return out; }"""
+
+
+def changed(before):
+    """改動前後不同的 docs 檔案：路徑 → 改動前的內容"""
+    git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, capture_output=True, check=True).stdout
+    old = {}
+    for line in git("diff", "--name-status", "--no-renames", before, "--", "docs").decode().splitlines():
+        kind, name = line.split("\t", 1)
+        old["/" + name.removeprefix("docs/")] = None if kind == "A" else git("show", f"{before}:{name}")
+    return old
+
+
+class Past(Handler):
+    """改動前的網站：改過的檔案給舊內容，新加的檔案回 404，其他照現在的"""
+    old = {}
+
+    def send_head(self):
+        path = self.path.split("?")[0]
+        if path not in self.old:
+            return super().send_head()
+        body = self.old[path]
+        if body is None:
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        return io.BytesIO(body)
+
+
+def serve(handler):
+    srv = Server(("127.0.0.1", 0), partial(handler, directory=str(ROOT / "docs")))
+    Thread(target=srv.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{srv.server_port}/demos/floor-085/?nologin&dynres=0"
+
+
+def open_page(b, url, size):
+    w, h, level = SIZES[size]
+    phone = level == "phone"
+    page = b.new_context(viewport={"width": w, "height": h}, is_mobile=phone, has_touch=phone).new_page()
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and page.errors.append(m.text))
+    page.add_init_script(f"({TEXTURES})()")
+    page.goto(f"{url}&quality={level}")
+    wait_ready(page)
+    page.evaluate(SETUP)
+    return page
+
+
+def pictures(b, size, before, shots):
+    level = SIZES[size][2]
+    Past.old = changed(before)
+    seen, over = {}, []
+    for when, handler in (("before", Past), ("after", Handler)):
+        page, t0 = open_page(b, serve(handler), size), time.time()
+        for name, view in VIEWS.items():
+            page.evaluate(LOOK, list(view))
+            page.wait_for_timeout(1200)  # 貼圖上傳
+            page.evaluate(DRAW)
+            r = page.evaluate(DRAW)
+            seen[when, name] = (r, page.screenshot(type="jpeg", quality=90) if shots else None)
+        assert not page.errors, (when, page.errors[:5])
+        print(f"  {when}: {time.time() - t0:.0f} s", flush=True)
+        page.context.close()
+    for name in VIEWS:
+        (x, a), (y, c) = seen["before", name], seen["after", name]
+        print(f"{size} {name}: triangles {x['triangles']:,.0f} -> {y['triangles']:,.0f}, draws {x['calls']} -> {y['calls']}, textures {x['mb']:.1f} -> {y['mb']:.1f} MB", flush=True)
+        unit, most = BUDGET[level]
+        if y[unit] > most:
+            over.append((name, unit, y[unit], most))
+        if shots:
+            ims = [Image.open(io.BytesIO(q)) for q in (a, c)]
+            sheet = Image.new("RGB", (ims[0].width * 2 + 8, ims[0].height))
+            sheet.paste(ims[0], (0, 0))
+            sheet.paste(ims[1], (ims[0].width + 8, 0))
+            sheet.save(shots / f"{size}-{name}.jpg", quality=88)
+    assert not over, over
+
+
+def walk(b, size, shots):
+    page = open_page(b, serve(Handler), size)
+    ev = page.evaluate
+    snap = lambda name: shots and (ev("() => { advance(1); show(); }"), page.screenshot(path=str(shots / f"{size}-walk-{name}.jpg"), type="jpeg", quality=88))
+    ev(WALK)
+    for dash in (False, True):
+        r = ev(BANK, dash)
+        print(f"{size} channel closed{' + roll' if dash else ''}: [b, a, b after, free] {r}", flush=True)
+        assert len(r) >= 5 and all(free and a <= -3.39 for _, a, _, free in r), r
+        assert dash or all(a > -3.6 for b0, a, _, _ in r if abs(b0) <= 4), r  # 貼得到槽邊
+    snap("bank")
+    r = ev(RIDGE)
+    print(f"{size} ridge: {r}", flush=True)
+    assert r["wait"] < 120 and r["far"] > 3.4 and r["gap"] < 0.05 and r["jump"] < 0.1 and all(1.1 < s <= 1.21 for s in r["side"]), r
+    snap("ridge")
+    for is_open in (False, True):
+        r = ev(FELL, is_open)
+        print(f"{size} in the channel, ridge {'up' if is_open else 'down'}: [a, b, a after, free] {r}", flush=True)
+        assert r and all(free and abs(a) >= 3.39 for _, _, a, free in r), r
+    r = ev(STEPS)
+    print(f"{size} steps: {r}", flush=True)
+    assert all(q["along"] > 1 and 0.6 < q["height"] < 0.95 and q["jump"] < 0.24 and q["back"] < 0.03 and q["off"] < 0.25 for q in r), r
+    snap("steps")
+    r = ev(TRUNKS)
+    print(f"{size} trunks: [kind, tries, nearest, farthest stop, stuck] {r}", flush=True)
+    assert sum(q[1] for q in r) >= 12 and not any(q[4] for q in r), r
+    snap("trunk")
+    assert not page.errors, page.errors[:5]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--part", required=True, choices=["pictures", "walk"])
+    ap.add_argument("--size", required=True, choices=list(SIZES))
+    ap.add_argument("--before", default="abb67d523")
+    ap.add_argument("--shots")
+    args = ap.parse_args()
+    shots = Path(args.shots) if args.shots else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--use-angle=default", "--ignore-gpu-blocklist"])
+        pictures(b, args.size, args.before, shots) if args.part == "pictures" else walk(b, args.size, shots)
+        b.close()
+    print(f"ok {time.time() - t0:.0f} s")
+
+
+if __name__ == "__main__":
+    main()
