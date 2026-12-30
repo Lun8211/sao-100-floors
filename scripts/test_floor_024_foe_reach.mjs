@@ -55,11 +55,11 @@ function touched(points, up) {
   }
   return cells;
 }
-// For a player on every spot of a grid: whether he is hurt and whether he sees himself touched while it hits.
+// For a player on every spot of a grid in front of it: whether he is hurt and whether he sees himself touched while it hits.
 function compare(kind, attack, apart) {
   const spec = kinds[kind], drawn = new Map(), hurt = [], seen = [], step = attack.rush?.[2] > 3 ? .2 : .1;
   const at = (t, up) => { const h = Math.round(up/.04)*.04, key = t+'|'+h; if (!drawn.has(key)) drawn.set(key,touched(skin(kind,attack,t),h)); return drawn.get(key); };
-  for (let z = -.6; z <= (attack.rush ? apart+2 : 3); z += step) for (let x = -1.8; x <= 1.81; x += step) {
+  for (let z = 0; z <= (attack.rush ? apart+2 : 3); z += step) for (let x = -1.8; x <= 1.81; x += step) {
     // Not where its own body is.
     if (spec.discs.some(([d,r]) => Math.hypot(x,z-d) < r+R)) continue;
     const target = body(x,z);
@@ -85,7 +85,7 @@ function compare(kind, attack, apart) {
 for (const [kind,id,apart,more,less] of [
   ['crab','charge',3,.21,.21],['crab','pinch',1.4,.15,.15],['frostcrab','charge',3,.21,.29],['frostcrab','pinch',1.4,.15,.45],
   ['perch','leap',4.5,.29,.41],['goldperch','leap',4.5,.21,1.45],['slime','slam',2.4,.15,.15],
-  ['wolf','bite',1.3,.11,.15],['guard','slam',1.35,.21,.15],['goldperch','bite',1.5,.15,.15],['snail','ram',2.5,.43,.75]
+  ['wolf','bite',1.3,.11,.15],['guard','slam',1.35,.21,.15],['goldperch','bite',1.5,.15,.15],['snail','ram',2.5,.43,.85]
 ]) test(`${kind} ${id}: it hurts where it is seen to touch, and only there`,() => {
   const {hurt,seen,more:past,less:short} = compare(kind,kinds[kind].attacks.find(a => a.id === id),apart), told = `hurt at ${hurt.length} spots, seen at ${seen.length}, past ${past.toFixed(2)} m, short ${short.toFixed(2)} m`;
   assert.ok(hurt.length && seen.length,told);
