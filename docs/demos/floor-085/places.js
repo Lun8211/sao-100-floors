@@ -1,13 +1,13 @@
 // 尼德拉特城鎮、五個野外區地標、石窟入口與兩個佔位房間（簡化幾何，同材質合併）
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist } from './data.js';
-import { Kit, G, LIFT, onFloor, poolLight, roofGeo, arch } from './kit.js';
+import { Kit, G, LIFT, cutStone, onFloor, poolLight, roofGeo, arch } from './kit.js';
 import { HALL } from './ground.js';
 import { worldMaterial, GRASS_HOLES } from './dress.js';
 import { patchMaterial } from '../../shared/anime/patch-material.js';
 import { thinWall } from './sight.js';
 import { SPOTS, SLUICE } from './quest.js';
-import { CHANNEL, atChannel, channelWalls, inChannel, openChannel } from './channel.js';
+import { CHANNEL, CURB, atChannel, channelWalls, curbs, inChannel, openChannel } from './channel.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const H = (x, y) => heightAt(x, y);
@@ -179,8 +179,10 @@ export function buildCave(scene, col, ground, cut = []) {
   // 地坪在主槽的範圍開口；槽壁從地坪與岩坡的切口垂到槽底
   { const floor = [], bed = atChannel(0, 0), top = CHANNEL.rim - 0.02;
     k.add(openChannel(new T.CylinderGeometry(20, 20, 0.5, 28).translate(s8.x, sh + 0.1, -s8.y), floor), '#d2c9b4');
-    k.add(channelWalls([...floor.filter(([q, r]) => Math.min(q[1], r[1]) > top), ...cut.filter(([q, r]) => Math.max(q[1], r[1]) > top)]), '#a9a28f');
-    k.add(G.box, '#7d8078', bed.x, CHANNEL.bed - 0.1, -bed.y, 0, Math.atan2(SLUICE.p.y, SLUICE.p.x), 0, SLUICE.halfLen * 2, 0.2, SLUICE.halfW * 2); }
+    const edges = [...floor.filter(([q, r]) => Math.min(q[1], r[1]) > top), ...cut.filter(([q, r]) => Math.max(q[1], r[1]) > top)];
+    k.add(channelWalls(edges), '#a9a28f'); k.add(channelWalls(edges, true), '#858a92');
+    k.add(G.box, '#7d8078', bed.x, CHANNEL.bed - 0.1, -bed.y, 0, Math.atan2(SLUICE.p.y, SLUICE.p.x), 0, SLUICE.halfLen * 2, 0.2, SLUICE.halfW * 2);
+    for (const s of curbs()) k.add(cutStone(s.len, CURB.high, CURB.wide), s.tone, s.x, CHANNEL.rim + CURB.up - CURB.high, -s.y, 0, Math.atan2(SLUICE.p.y, SLUICE.p.x)); }
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * 6.28; if (ways.some((w) => Math.abs(Math.atan2(Math.sin(a - w), Math.cos(a - w))) < 0.33)) continue; // 路線進出的兩個方向留門
     // 低矮石欄（原 8 公尺高牆在鏡頭上緣形成深色板塊）
@@ -205,7 +207,7 @@ export function buildCave(scene, col, ground, cut = []) {
 vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
 { float d = distance(vW2.xz, vec2(${cx}, ${cz})); float sz = 1.0 - step(21.5, d); float ny = normalize(vN2).y;
   if (sz > 0.0) {
-    float floorF = step(0.6, ny) * (1.0 - step(${fl} + 0.3, vW2.y)) * step(${fl} - 0.3, vW2.y); // 槽底不算地面
+    float floorF = step(0.6, ny) * (1.0 - step(${fl} + 0.1, vW2.y)) * step(${fl} - 0.3, vW2.y); // 緣石頂面與槽底不算地面
     diffuseColor.rgb *= mix(1.0, mix(1.15, 0.42, smoothstep(3.0, 15.0, d)), floorF);
     diffuseColor.rgb *= 1.0 - 0.45 * floorF * smoothstep(17.0, 19.2, d);
     float pn = sin(vW2.x * 0.55 + sin(vW2.z * 0.37) * 2.0) * sin(vW2.z * 0.61 + sin(vW2.x * 0.29) * 1.8) + 0.18 * sin(vW2.x * 2.1 + vW2.z * 1.7);

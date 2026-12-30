@@ -11,7 +11,7 @@ const { NODES, landing, walkable } = await import(ROOT + 'data.js');
 const { Quest, parseSave, freshState, SLUICE, SPOTS, onRidge } = await import(ROOT + 'quest.js');
 const { floorAt, groundAt, canClimb } = await import(ROOT + 'ground.js');
 const { Collider } = await import(ROOT + 'collide.js');
-const { CHANNEL, Channel, inChannel, atChannel } = await import(ROOT + 'channel.js');
+const { CHANNEL, CURB, Channel, curbs, inChannel, atChannel } = await import(ROOT + 'channel.js');
 const { buildTerrain, buildRoute } = await import(ROOT + 'nature.js');
 const { buildCave } = await import(ROOT + 'places.js');
 const { mapWorld } = await import(ROOT + 'map-world.js');
@@ -33,7 +33,7 @@ const near = (a, b, tol, note) => assert.ok(Math.abs(a - b) <= tol, `${note}：$
 
 test('槽口裡看得到槽底，岸邊看到的地面就是腳下的高度', () => each((r, name) => {
   r.channel.set(false, true);
-  for (let b = -L + 0.05; b < L - 0.02; b += 0.45) for (const a of [-2.95, -1.5, 0, 1.5, 2.95]) if (Math.abs(b) > CHANNEL.ridge + 0.01) near(r.seen(a, b), CHANNEL.bed, 0.01, `${name} 槽底 ${a},${b.toFixed(2)}`);
+  for (let b = -L + 0.05; b < L - 0.02; b += 0.45) for (const a of [-2.5, -1.5, 0, 1.5, 2.5]) if (Math.abs(b) > CHANNEL.ridge + 0.01) near(r.seen(a, b), CHANNEL.bed, 0.01, `${name} 槽底 ${a},${b.toFixed(2)}`);
   for (let b = -L - 1; b <= L + 1; b += 0.5) for (const a of [-4.5, -3.4, -3.02, 3.02, 3.4, 4.5]) { const q = atChannel(a, b); if (Math.abs(r.seen(a, b) - floorAt(q.x, q.y)) > 0.02) assert.ok(r.seen(a, b) > CHANNEL.rim + 1, `${name} 岸邊 ${a},${b}：看到 ${r.seen(a, b)}，站在 ${floorAt(q.x, q.y)}`); }
   for (let b = -L + 0.1; b < L; b += 0.4) for (let a = -2.9; a < 3; a += 0.4) assert.equal(r.seen(a, b, [r.routes]), null, `${name} 路面橫在水上 ${a},${b}`);
 }));
@@ -46,9 +46,18 @@ test('擋路的邊就是看得見的邊：未退水整條擋，退水後只留�
     assert.equal(r.free(0, 0), open, `${name} 石脊`); assert.equal(r.free(-3, 0), open); assert.equal(r.free(0, 5), false);
   }
   const box = new T.Box3().setFromBufferAttribute(r.channel.ridge.geometry.attributes.position);
-  near(box.max.x, CHANNEL.ridge, 1e-6, '石脊半寬'); near(box.max.z, W, 0.011, '石脊長');
+  near(box.max.x, CHANNEL.ridge, 1e-6, '石脊半寬'); near(box.max.z, W, 0.021, '石脊長');
   let side = 0; while (r.free(0, side + 0.005)) side += 0.005; near(side + BODY, box.max.x, 0.011, `${name} 身體貼到石脊邊`);
-  for (let a = -W + 0.02; a < W; a += 0.2) for (let b = -side; b <= side; b += 0.2) { const q = atChannel(a, b); near(r.seen(a, b), groundAt(q.x, q.y), 0.005, `${name} 石脊頂 ${a},${b}`); }
+  for (let a = -W + 0.02; a < W; a += 0.2) for (let b = -side; b <= side; b += 0.2) { const q = atChannel(a, b); near(r.seen(a, b), groundAt(q.x, q.y), Math.min(...[-1, 1, 3, -3].map((k) => Math.abs(Math.abs(a) - Math.abs(k)))) < 0.06 ? 0.06 : 0.005, `${name} 石脊頂 ${a},${b}`); } // 板縫深 5 公分
+}));
+
+test('緣石：外側面就是擋路的邊，石脊兩端留缺口，坡腳高過石頂的地方不放', () => each((r, name) => {
+  const list = curbs(); assert.ok(list.length >= 20 && list.length <= 32, `${list.length} 塊`); r.channel.set(true, true);
+  for (const s of list) {
+    near(Math.abs(s.a) + CURB.wide / 2, W, 1e-9, '外側面'); assert.ok(Math.abs(s.b) - s.len / 2 >= CHANNEL.ridge, '壓到石脊'); assert.ok(Math.abs(s.b) + s.len / 2 <= L, '超出槽口');
+    near(r.seen(s.a, s.b), CHANNEL.rim + CURB.up, 0.005, `${name} 石頂 ${s.a},${s.b}`); assert.ok(!r.free(s.a, s.b), '站在緣石上');
+    const q = atChannel(Math.sign(s.a) * (W + 0.05), s.b); assert.ok(floorAt(q.x, q.y) < CHANNEL.rim + CURB.up, '埋在坡裡');
+  }
 }));
 
 test('水面：滿水時蓋過石脊、不高過岸；退水後露出石脊，槽底還有水', () => {

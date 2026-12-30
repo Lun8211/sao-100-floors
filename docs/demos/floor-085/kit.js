@@ -67,6 +67,16 @@ export const G = {
   octa: new T.OctahedronGeometry(0.5, 0),
 };
 
+/** 上緣倒角的石塊：原點在底面中心，頂面四邊各收 c 公尺；不含底面，18 個三角形 */
+export function cutStone(w, h, d, c = 0.05) {
+  const ring = (y, k) => [[-w / 2 + k, y, d / 2 - k], [w / 2 - k, y, d / 2 - k], [w / 2 - k, y, -d / 2 + k], [-w / 2 + k, y, -d / 2 + k]];
+  const [a, b, t] = [ring(0, 0), ring(h - c, 0), ring(h, c)], pos = [];
+  const quad = (p, q, r, s) => pos.push(...p, ...q, ...r, ...p, ...r, ...s);
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(a[i], a[j], b[j], b[i]); quad(b[i], b[j], t[j], t[i]); }
+  quad(...t);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+
 // 屋頂：三角柱
 export const roofGeo = (() => {
   const sh = new T.Shape();

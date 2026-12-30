@@ -3,6 +3,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { SLUICE } from './quest.js';
 import { floorAt } from './ground.js';
+import { cutStone, merge, painted } from './kit.js';
 
 const { c, u, p, halfW, halfLen } = SLUICE;
 const RIM = floorAt(c.x, c.y); // 岸邊地坪
@@ -13,6 +14,18 @@ export const CHANNEL = {
 /** 平面座標 → 主槽座標：a 沿谷道（正向是圓廳），b 沿主槽 */
 export const inChannel = (x, y) => [(x - c.x) * u.x + (y - c.y) * u.y, (x - c.x) * p.x + (y - c.y) * p.y];
 export const atChannel = (a, b) => ({ x: c.x + u.x * a + p.x * b, y: c.y + u.y * a + p.y * b });
+
+/** 緣石：排在槽口裡緣，外側面就是擋路的邊；石脊兩端留缺口，坡腳高過石頂的地方不放 */
+export const CURB = { wide: 0.45, high: 0.5, up: 0.16 };
+export function curbs() {
+  const out = [], long = [1.55, 1.3, 1.7, 1.4];
+  for (const sa of [-1, 1]) for (const sb of [-1, 1]) for (let b = CHANNEL.ridge, i = sa + sb + 2; b < halfLen; i++) {
+    const len = long[i % 4], a = sa * (halfW - CURB.wide / 2), mid = sb * (b + len / 2); b += len;
+    if ([b - len, b].some((e) => { const q = atChannel(sa * (halfW + 0.05), sb * e); return floorAt(q.x, q.y) > RIM + CURB.up - 0.04; })) break;
+    const q = atChannel(a, mid); out.push({ ...q, a, b: mid, len: len - 0.04, tone: ['#cdbf9d', '#c2b592', '#d6c9a8'][i % 3] });
+  }
+  return out;
+}
 
 const SIDES = [[0, 1, halfW], [0, -1, halfW], [1, 1, halfLen], [1, -1, halfLen]]; // 哪個座標、正負、界線
 /**
@@ -49,18 +62,27 @@ export function openChannel(geo, edges = []) {
   names.forEach((k, i) => { const a = at[i], arr = new a.array.constructor(n * a.itemSize); arr.set(a.array); arr.set(extra[i], n0 * a.itemSize); g.setAttribute(k, new T.BufferAttribute(arr, a.itemSize, a.normalized)); });
   g.setIndex(index); return g;
 }
-/** 槽壁：從切口垂到槽底，面朝槽內 */
-export function channelWalls(edges) {
-  const pos = [], nor = [];
-  for (const [q, r] of edges) {
+/** 槽壁：從切口垂到槽底，面朝槽內。upper 為真時只給岸邊地坪以上的部分（切進岩坡的地方，跟岩壁同色），否則只給以下的部分 */
+export function channelWalls(edges, upper = false) {
+  const pos = [], nor = [], line = RIM + 0.02;
+  const halves = edges.flatMap(([q, r]) => { const d0 = q[1] - line, d1 = r[1] - line; if (d0 * d1 >= 0) return [[q, r]]; const m = q.map((v, i) => v + (r[i] - v) * d0 / (d0 - d1)); return [[q, m], [m, r]]; }); // 跨過岸邊高度的切口分成兩段
+  for (const [q, r] of halves) {
     if (Math.max(q[1], r[1]) <= CHANNEL.bed) continue;
     const [a, b] = inChannel((q[0] + r[0]) / 2, -(q[2] + r[2]) / 2), long = Math.abs(Math.abs(a) - halfW) < Math.abs(Math.abs(b) - halfLen);
     const d = long ? { x: -Math.sign(a) * u.x, y: -Math.sign(a) * u.y } : { x: -Math.sign(b) * p.x, y: -Math.sign(b) * p.y };
+    const high = q[1] + r[1] > line * 2; if (upper && !high) continue;
     const face = (r[0] - q[0]) * -d.y - (r[2] - q[2]) * d.x > 0 ? [q, r] : [r, q]; // 從槽內看是正面
-    const [s, e] = face, low = (v) => [v[0], CHANNEL.bed, v[2]];
-    pos.push(...low(s), ...low(e), ...e, ...low(s), ...e, ...s); for (let i = 0; i < 6; i++) nor.push(d.x, 0, -d.y);
+    const [s, e] = face, at = (v, y) => [v[0], y, v[2]], y0 = upper ? RIM : CHANNEL.bed, top = (v) => at(v, high && !upper ? RIM : v[1]);
+    pos.push(...at(s, y0), ...at(e, y0), ...top(e), ...at(s, y0), ...top(e), ...top(s)); for (let i = 0; i < 6; i++) nor.push(d.x, 0, -d.y);
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g;
+}
+
+// 石脊：三塊石板並排，板縫 4 公分；縫底墊一塊深色石，看不穿
+function slabs() {
+  const w = CHANNEL.ridge * 2, d = halfW * 2 / 3;
+  const parts = [-1, 0, 1].map((i) => painted(cutStone(w, 1.2, d - 0.04, 0.03).translate(0, -1.2, i * d), ['#dfe3e0', '#e8ebe7', '#d8dcd8'][i + 1]));
+  parts.push(painted(new T.BoxGeometry(w - 0.1, 1.1, halfW * 2 - 0.1).translate(0, -0.6, 0), '#6d7674')); return merge(parts);
 }
 
 const REACH = 0.4, SETTLED = 0.03, TAGS = new Set(['channel']); // 身體半徑；石脊離岸邊地坪這麼近就踩得上去
@@ -68,9 +90,9 @@ const REACH = 0.4, SETTLED = 0.03, TAGS = new Set(['channel']); // 身體半徑�
 export class Channel {
   constructor(scene, collider) {
     this.collider = collider;
-    const turn = Math.atan2(p.y, p.x), box = (w, h, d, mat) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d).translate(0, -h / 2, 0), mat); m.position.set(c.x, 0, -c.y); m.rotation.y = turn; scene.add(m); return m; }; // 原點在頂面
-    this.water = box(halfLen * 2, 0.05, halfW * 2, new T.MeshLambertMaterial({ color: '#3fa6c8', transparent: true, opacity: 0.85, depthWrite: false })); this.water.name = 'channel-water';
-    this.ridge = box(CHANNEL.ridge * 2, 1.2, halfW * 2 - 0.02, new T.MeshLambertMaterial({ color: '#e4e8e6', emissive: '#2c3a40' })); this.ridge.name = 'channel-ridge'; this.ridge.receiveShadow = true;
+    const turn = Math.atan2(p.y, p.x), put = (geo, mat) => { const m = new T.Mesh(geo, mat); m.position.set(c.x, 0, -c.y); m.rotation.y = turn; scene.add(m); return m; }; // 原點在頂面
+    this.water = put(new T.BoxGeometry(halfLen * 2, 0.05, halfW * 2).translate(0, -0.025, 0), new T.MeshLambertMaterial({ color: '#3fa6c8', transparent: true, opacity: 0.85, depthWrite: false })); this.water.name = 'channel-water';
+    this.ridge = put(slabs(), new T.MeshLambertMaterial({ vertexColors: true, emissive: '#2c3a40' })); this.ridge.name = 'channel-ridge'; this.ridge.receiveShadow = true;
     const half = (halfLen - CHANNEL.ridge) / 2, mid = CHANNEL.ridge + half;
     this.full = collider.addBox(c.x, c.y, halfLen, halfW, turn, 'channel');
     this.sides = [-1, 1].map((s) => { const q = atChannel(0, s * mid); return collider.addBox(q.x, q.y, half, halfW, turn, 'channel'); });
