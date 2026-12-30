@@ -94,7 +94,7 @@ class Past(Handler):
 def serve(handler):
     srv = Server(("127.0.0.1", 0), partial(handler, directory=str(ROOT / "docs")))
     Thread(target=srv.serve_forever, daemon=True).start()
-    return f"http://127.0.0.1:{srv.server_port}/demos/floor-085/?nologin&dynres=0"
+    return f"http://127.0.0.1:{srv.server_port}/demos/floor-085/?nologin&dynres=0&weather=clear"
 
 
 def open_page(b, url, size):

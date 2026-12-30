@@ -164,6 +164,8 @@ node scripts/test_floor_085_phone.mjs    # 走跑步態、聲音啟用與背景�
 python scripts/browser_floor_085_phone.py --part turn      # 手機轉向；另有 panels（橫式各面板點得到）、walk（實際速度），--browser webkit|chromium
 node --test scripts/test_floor_085_map.mjs    # 全層地圖的標記與地物
 python scripts/browser_floor_085_map.py       # 全層地圖：四種畫面大小的縮放、拖動、雙指、地名不重疊、關閉鈕與傳送
+node --test scripts/test_floor_085_channel.mjs scripts/test_floor_085_scenes.mjs   # 機關房主槽、迴廊踏階、迷宮樹幹：畫出來的跟擋路、腳下的高度比對
+python scripts/browser_floor_085_scenes.py --part pictures --size laptop   # 三個場景改動前後對照；另有 walk（實走槽邊、石脊、踏階、樹幹），--size 可選 portrait、landscape
 python scripts/bake_floor_085_far.py     # 改過 bld_*_low.glb 後重算遠處建築的可見三角形
 python scripts/validate_demos.py
 python scripts/validate_floors.py
