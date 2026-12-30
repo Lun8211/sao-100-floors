@@ -16,6 +16,7 @@ const SHARED = {
   'shared/camera/see-through.js': ['createSeeThrough'],
   'shared/camera/follow-camera.js': ['clearDistance'],
   'shared/feel/feel.js': [],
+  'shared/assets/assets.js': ['createAssets'],
   'shared/models/texture-budget.js': ['limitTextures', 'shareTextures'],
   'shared/outline/target.js': ['createTargetOutline'],
   'shared/anime/people-light.js': ['lightPeople', 'lightBeast', 'setPeopleLight'],

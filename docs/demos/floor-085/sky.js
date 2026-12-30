@@ -1,11 +1,13 @@
 // 天空全景（等距長方 2:1）與兩圈遠景岩嶺（4:1 透明、水平平鋪兩次）。桌機 2048、手機 1024。
 import * as T from '../floor-041/three.module.min.js';
+import { picture } from './files.js';
 
 export function buildSky(lowSpec) {
-  const res = lowSpec ? 1024 : 2048, L = new T.TextureLoader();
+  const res = lowSpec ? 1024 : 2048, CLEAR = 'rgba(0,0,0,0)';
+  // 圖還沒到或下載不到時的底色：天空是上下漸層，遠山先不畫
+  const stand = { 'sky-day': ['#3f86c8', '#a9d3ec', '#dcebe6'], 'sky-night': ['#0a1330', '#1c2c55', '#33466e'] };
   const tex = (name, wrap) => {
-    const t = L.load(`./textures/${name}-${res}.webp`);
-    t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+    const t = picture(T, `./textures/${name}-${res}.webp`, stand[name] ?? [CLEAR, CLEAR]); t.anisotropy = 4;
     if (wrap) { t.wrapS = T.RepeatWrapping; t.repeat.set(2, 1); }
     return t;
   };

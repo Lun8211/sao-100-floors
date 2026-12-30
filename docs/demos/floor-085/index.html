@@ -30,18 +30,14 @@ body.touch #help{display:none}
 /* 訊息、Boss 血條與字幕的位置和寬度由 hud-layout.js 決定 */
 #toast{position:fixed;left:0;top:18%;box-sizing:border-box;padding:10px 22px;font-size:17px;opacity:0;transition:opacity .4s;pointer-events:none;color:#fff7dc}
 #toast.on{opacity:1}
-#mapview{position:fixed;inset:0;display:none;background:rgba(6,14,20,.82);z-index:20;align-items:center;justify-content:center;gap:18px;padding:16px;box-sizing:border-box}
-#mapview.on{display:flex}
-#bigmap{width:min(78vh,62vw);height:min(78vh,62vw);background:#f8f4e6;border-radius:12px}
 #minimapCanvas{display:block;border-radius:50%;cursor:pointer}
-#side{display:flex;flex-direction:column;gap:6px;max-height:90vh;overflow:auto}
-#side h2{margin:0 0 6px;font-size:16px}
-#travel button{display:block;width:100%;text-align:left;margin-bottom:6px}
-@media (max-aspect-ratio:1/1){#mapview{flex-direction:column}#bigmap{width:92vw;height:92vw}.btns{top:140px}header.panel{padding:6px 10px}header.panel h1{font-size:13px}#zone{font-size:12px}}
+@media (max-aspect-ratio:1/1){.btns{top:140px}header.panel{padding:6px 10px}header.panel h1{font-size:13px}#zone{font-size:12px}}
 body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
 #loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#0c1a26;z-index:30;font-size:15px;text-align:center;padding:0 24px}
 #loading b{font-weight:400;font-variant-numeric:tabular-nums}
-#loading small{font-size:12px;opacity:.75}
+#loading small{font-size:12px;opacity:.75;max-width:34em;line-height:1.6}
+#loading button{min-width:140px;min-height:44px;font-size:15px;background:#ffd24a;color:#1a1408;border:0;border-radius:6px;cursor:pointer}
+#loading button[hidden]{display:none}
 /* 瀏覽器內建的進度條太細時不畫已完成的部分，所以自己畫 */
 #loading progress{appearance:none;-webkit-appearance:none;width:min(260px,70vw);height:6px;border:0;border-radius:3px;overflow:hidden;background:rgba(244,241,230,.22)}
 #loading progress::-webkit-progress-bar{background:rgba(244,241,230,.22)}
@@ -113,8 +109,8 @@ body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
 #journal .save textarea{width:100%;box-sizing:border-box;font:12px monospace}#journal .save p{margin:6px 0;font-size:13px}#journal .jtabs{display:flex;gap:6px;margin-bottom:8px}#journal ul.codex{list-style:none;margin:0;padding:0}#journal ul.codex li{margin:6px 0;font-size:13px}#journal ul.codex li p{margin:2px 0}#journal ul.codex li.locked{opacity:.5}#journal ul.codex img{width:28px;height:28px;float:left;margin-right:6px}#journal ul.codex img.cxart{float:none;display:block;width:100%;max-width:256px;height:auto;margin:6px 0 0}#journal h3 small{opacity:.7;margin-left:6px}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:20;transition:opacity .4s ease-out}#fade.cut{opacity:1;transition:none}
 /* 觸控時拿掉本層面板按鈕上的鍵盤提示字 */
-.btns kbd,#mapview kbd,#life kbd,#shop kbd,#journal kbd{font:inherit}
-body.touch :is(.btns,#mapview,#life,#shop,#journal) kbd{display:none}
+.btns kbd,#life kbd,#shop kbd,#journal kbd{font:inherit}
+body.touch :is(.btns,#life,#shop,#journal) kbd{display:none}
 /* 介面用第 24 層同一套共用外框（hud-frame.js）。本層原本的按鈕列、搖桿、動作鍵、標題框、HP 條與任務追蹤只留著給程式讀寫，不顯示 */
 :is(.btns,#help,#joy,#runbtn,#actpad,#prompt,header.panel,#pbar,#tracker,#foebar){display:none!important}
 #foes .elite span{color:#ffd45e;font-size:1.15em;margin:0 -20px}
@@ -134,7 +130,6 @@ body:has(:is(#dialog,#shop,#life).on) :is(output.hf,#inspect){visibility:hidden}
 @media (pointer:fine) and (hover:hover){body:has(:is(#dialog,#shop,#life).on) aside.hf{visibility:hidden}}
 /* 瀏海與圓角：視窗左右都讓出安全區；商販與生活技能的底色加深，後面的介面不會透出來干擾閱讀 */
 :is(#menu,#shop,#life,#dialog,#journal){max-width:calc(100vw - 2*max(8px,var(--sl,0px),var(--sr,0px)))}
-#mapview{padding-left:max(16px,var(--sl,0px));padding-right:max(16px,var(--sr,0px))}
 :is(#shop,#life).panel{background:rgba(14,30,40,.95)}
 /* 對話時收起搖桿、動作鍵與互動鍵 */
 body:has(#dialog.on) :is(#stick,#combat,#inspect){visibility:hidden}
@@ -157,6 +152,7 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <link rel="stylesheet" href="../../shared/status-hud/frame.css">
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
 <link rel="stylesheet" href="../../shared/status-hud/boss-bar.css">
+<link rel="stylesheet" href="../../shared/floor-map/floor-map.css">
 <link rel="stylesheet" href="./fight-view.css">
 </head>
 <body>
@@ -175,10 +171,7 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <div id="joy"><i></i></div>
 <button id="runbtn" aria-pressed="false">奔跑</button>
 <div id="toast" class="panel"></div>
-<div id="mapview" role="dialog" aria-label="全層地圖">
-<canvas id="bigmap"></canvas>
-<div id="side" class="panel" style="position:static;padding:12px"><h2>全層地圖・傳送</h2><div id="travel"></div><button id="closemap">關閉<kbd> Esc</kbd></button></div>
-</div>
+<div id="mapview"></div>
 <div id="pbar" class="panel"><div class="row"><span>HP</span><span id="hptext"></span></div><div class="bar"><i id="hpfill"></i></div><div class="bar" style="height:6px"><i id="spfill"></i></div><div id="pstatus"></div></div>
 <div id="life" class="panel" role="dialog" aria-label="生活技能"><button id="closelife">離開<kbd> Esc</kbd></button><h2></h2><div class="mg-host"></div></div>
 <div id="shop" class="panel" role="dialog" aria-label="商販"><button id="closeshop">離開<kbd> Esc</kbd></button><h2>商販</h2><div class="sline"><img id="shopportrait" alt=""><span id="shopline"></span></div><div id="shoplist"></div></div>
@@ -194,17 +187,29 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <div id="deadview"><div class="panel" style="position:static;padding:16px 24px">HP 歸零……回到最近的節點</div></div>
 <div id="result" role="dialog" aria-label="戰鬥結算"><div class="panel"><h2>CONGRATULATIONS</h2><div id="result-body"></div><button id="result-close">繼續</button></div></div>
 <dialog id="menu" aria-label="選單"></dialog>
-<div id="loading" role="status"><b>連線至第 85 層…</b><progress aria-hidden="true"></progress><small></small></div>
+<div id="loading" role="status"><b>連線至第 85 層…</b><progress aria-hidden="true"></progress><small></small><button hidden>再試一次</button></div>
 <script type="module">
-import { startPhone } from './phone.js';
-import { launchLinkStartLogin } from '../../shared/link-start-login.js';
-startPhone();
+// 程式也可能下載不到，所以全部用動態載入，失敗時才說得出來。模型與貼圖的重試在 files.js
+const box = document.getElementById('loading'), note = box.querySelector('small');
+const late = () => setTimeout(() => { if (!note.textContent) note.textContent = '網路比較慢，還在下載程式'; }, 10000);
+let slow = late();
+try {
+const { startPhone } = await import('./phone.js');
+const { launchLinkStartLogin } = await import('../../shared/link-start-login.js');
+startPhone(); clearTimeout(slow);
 const q = new URLSearchParams(location.search);
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 if (!q.has('nologin') && location.hash !== '#map') {
   await launchLinkStartLogin({ floorNumber: 85, floorTitle: '尼德拉特與清流石窟', playerId: 'VISITOR' });
 }
-await import('./world.js');
+slow = late(); await import('./world.js');
+} catch (e) {
+  console.error('第 85 層啟動失敗', e);
+  const el = box.cloneNode(true), again = el.querySelector('button'); box.replaceWith(el); // 換一個新的，還在跑的下載才不會蓋掉這段話
+  el.querySelector('b').textContent = '第 85 層沒有載入完成'; el.querySelector('progress').remove();
+  el.querySelector('small').textContent = '請檢查網路後再試一次。遊戲進度不受影響。';
+  again.hidden = false; again.onclick = () => location.reload(); again.focus();
+} finally { clearTimeout(slow); }
 </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // 地形、湖水、路線、森林、霧與湖岸燈花
 import * as T from '../floor-041/three.module.min.js';
-import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, FLOOR, heightAt, signedDist, routeDist, nearestNode, lanternSpots, rng, caveDist } from './data.js';
-import { merge, painted, glowTexture } from './kit.js';
+import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, FLOOR, heightAt, signedDist, routeDist, nearestNode, rng, caveDist } from './data.js';
+import { glowTexture } from './kit.js';
 import { tiled } from './static-batch.js';
 import { CAVE_BOX, CAVE_STEP, TERRAIN_STEP, terrainAt, vertexH } from './ground.js';
 
@@ -201,68 +201,6 @@ export function buildMist(scene) {
   group.name = 'mist';
   scene.add(group);
   return { group, mat, lakeMat: lm };
-}
-
-// 燈花：鐘形花＋細莖，InstancedMesh 自發光；外加點狀光暈
-export function buildLanternFlowers(scene, lowSpec) {
-  const stem = painted(new T.CylinderGeometry(0.5, 0.5, 1, 3, 1, true).scale(0.05, 0.9, 0.05).translate(0, 0.45, 0), '#3b6a4a');
-  const bell = painted(new T.ConeGeometry(0.26, 0.4, 6, 1, true).rotateX(Math.PI).translate(0, 0.86, 0.08), '#ffffff');
-  const geo = merge([stem, bell]);
-  // 目標卡 lake-night P0：燈花依疏密分簇（低頻雜訊門檻），簇間留出通往水邊的空隙
-  const clump = (x, y) => Math.sin(x * 0.11 + Math.sin(y * 0.07) * 1.6) * Math.cos(y * 0.09 - Math.sin(x * 0.05) * 1.3);
-  const spots = lanternSpots(lowSpec ? 300 : 1100).filter((p) => clump(p.x, p.y) > -0.25).slice(0, lowSpec ? 230 : 900);
-  // 霧林道路旁的藍花
-  const r = rng(77);
-  for (let i = 0; i < (lowSpec ? 70 : 140); i++) {
-    const k = Math.floor(r() * 22) + 14; const p = ROUTE[k];
-    if (!p) continue;
-    const a = r() * Math.PI * 2, d = 3.5 + r() * 4;
-    spots.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, hue: 0.1 + r() * 0.3 });
-  }
-  const mat = new T.MeshBasicMaterial({ vertexColors: true });
-  const im = new T.InstancedMesh(geo, mat, spots.length);
-  const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), s = new T.Vector3(), v = new T.Vector3(), c = new T.Color();
-  const cyan = new T.Color('#2fc4ff'), violet = new T.Color('#9060ff');
-  const hp = new Float32Array(spots.length * 3), hc = new Float32Array(spots.length * 3);
-  spots.forEach((p, i) => {
-    const h = Math.max(heightAt(p.x, p.y), WATER_LEVEL);
-    const sc = 0.8 + (i % 7) * 0.12;
-    m4.compose(v.set(p.x, h, -p.y), q.setFromEuler(e.set((i % 5) * 0.05, i * 2.4, (i % 3) * 0.06)), s.set(sc, sc, sc));
-    im.setMatrixAt(i, m4);
-    c.copy(cyan).lerp(violet, p.hue);
-    im.setColorAt(i, c);
-    hp.set([p.x, h + 0.82 * sc, -p.y], i * 3);
-    hc.set([c.r, c.g, c.b], i * 3);
-  });
-  im.computeBoundingSphere();
-  im.name = 'lantern-flowers';
-  scene.add(im);
-  const pg = new T.BufferGeometry();
-  pg.setAttribute('position', new T.BufferAttribute(hp, 3));
-  pg.setAttribute('color', new T.BufferAttribute(hc, 3));
-  const pm = new T.PointsMaterial({ size: 1.6, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0.25, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true });
-  const halos = new T.Points(pg, pm);
-  halos.name = 'lantern-halos';
-  scene.add(halos);
-  // 水面倒影：離水 6 公尺內的燈花，以水面為鏡像放一顆拉長的淡光點（只在夜晚顯示）
-  const rp = [], rc = [];
-  spots.forEach((p, i) => {
-    if (signedDist(p.x, p.y, LAKE) > 6) return;
-    const y = hp[i * 3 + 1];
-    // P1：倒影沿水面縱向排成一串，越遠越淡
-    for (let k = 1; k <= 5; k++) { const f = 1 - k * 0.15; rp.push(hp[i * 3], 2 * WATER_LEVEL - y + 0.45 * k, hp[i * 3 + 2]); rc.push(hc[i * 3] * f, hc[i * 3 + 1] * f, hc[i * 3 + 2] * f); }
-  });
-  const rg = new T.BufferGeometry();
-  rg.setAttribute('position', new T.Float32BufferAttribute(rp.map((v, i) => (i % 3 === 1 ? Math.max(v, WATER_LEVEL - 2.5) : v)), 3));
-  rg.setAttribute('color', new T.Float32BufferAttribute(rc, 3));
-  const rm = new T.PointsMaterial({ size: 1.4, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
-  // P1：用水波相位打散亮度（點大小隨時間與位置起伏）
-  rm.userData.t = { value: 0 };
-  rm.onBeforeCompile = (sh) => { sh.uniforms.uT = rm.userData.t; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('gl_PointSize = size;', 'gl_PointSize = size * (0.55 + 0.45 * sin(uT * 1.8 + position.x * 0.9 + position.z * 0.7 + position.y * 5.0));'); };
-  const reflect = new T.Points(rg, rm);
-  reflect.name = 'lantern-reflections'; reflect.renderOrder = 2;
-  scene.add(reflect);
-  return { mesh: im, halos, reflect, count: spots.length, spots };
 }
 
 export { W };

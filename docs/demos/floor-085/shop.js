@@ -69,7 +69,7 @@ export class ShopUI {
   constructor({ shop, bag, wallet, sfx, onClose, tools = null }) {
     Object.assign(this, { shop, bag, wallet, sfx, onClose, tools });
     this.el = document.getElementById('shop'); this.list = document.getElementById('shoplist');
-    this.line = document.getElementById('shopline'); this.pic = document.getElementById('shopportrait');
+    this.line = document.getElementById('shopline'); this.pic = document.getElementById('shopportrait'); this.pic.onerror = () => { this.pic.style.visibility = 'hidden'; }; this.pic.onload = () => { this.pic.style.visibility = ''; };
     document.getElementById('closeshop').onclick = () => this.toggle(false);
     this.list.onclick = (ev) => {
       const li = ev.target.closest('button') && ev.target.closest('li'); if (!li) return;

@@ -50,7 +50,7 @@
 
 | 樓層 | 中文名稱 / 暫定主題 | 類型 | 預估直徑 | 狀態 | 層主 | 目錄 |
 | :---: | :--- | :---: | :---: | :---: | :---: | :--- |
-| 026 | 大樹之丘與領頭羊鎮（The Great Tree & Bellwether） | ✨ 自由原創 | 7.5 km | 🟡 建設中 | @justatipfromthedeadsequoiatree | [`floor-026/`](./floor-026/) |
+| 026 | 大樹之丘與領頭羊鎮（The Great Tree & Bellwether） | ✨ 自由原創 | 7.5 km | 🟣 3D 實機演進中 | @justatipfromthedeadsequoiatree | [`floor-026/`](./floor-026/) |
 | 027 | 隆貝爾（Ronbaru） | ⭐ 原著錨點 | 7.4 km | 🟣 3D 實機演進中 | @james941022 | [`floor-027/`](./floor-027/) |
 | 028 | 狼人森林與黑岩山道 | ✨ 自由原創  | 7.3 km | 🟣 3D 實機演進中 | @clktease | [`floor-028/`](./floor-028/) |
 | 029 | 薄冰湖與繫舟鎮（Moorwick） | ✨ 自由原創 | 7.2 km | 🟣 3D 實機演進中 | @dick12339-arch | [`floor-029/`](./floor-029/) |

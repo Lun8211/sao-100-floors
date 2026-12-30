@@ -3,6 +3,8 @@
 import { openSave, localStorageAdapter } from '../../shared/aincrad-save/save.js';
 
 export const FLOOR = 15;
+/** The claim that stands for this floor's starting money, when the arena handed it out. */
+export const START_CLAIM = 'start.money';
 const DEV_KEY = 'floor-015:dev:save';
 export const devMode = new URLSearchParams(globalThis.location?.search).get('dev') === '1';
 
@@ -96,7 +98,13 @@ async function swap(run) {
   const was = frozen;
   frozen = true;
   let done = false;
-  try { const r = await run(); done = !!r?.ok; return r; } finally { if (!done) frozen = was; }
+  try {
+    // Kept in memory only, the new save would be gone after the reload: say so and leave this page's progress alone
+    if (!(await save.storageStatus()).persistent) return { ok: false, status: 'unavailable', reason: 'memory' };
+    const r = await run();
+    done = !!r?.ok && r.persistent !== false;
+    return r?.ok && !done ? { ...r, ok: false, reason: 'memory' } : r;
+  } finally { if (!done) frozen = was; }
 }
 
 export function floorQuery(lang) {

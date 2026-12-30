@@ -67,6 +67,7 @@ status: integration_guide
 |S46|玩家閃避用的翻滾：距離、無敵時間、方向、全身姿勢（骨頭用名稱指定）與塵土|可用|docs/shared/roll/README.md docs/shared/roll/example.html docs/shared/roll/roll.js#createRoll,ROLL,rollShare,rollStep,rollWay,rollAt,foldSword,rollPose docs/shared/roll/roll-body.js#createRollBody,SKELETONS docs/shared/roll/roll-dust.js#createRollDust docs/shared/roll/skin-hull.js#measureSkin,lowest|
 |S47|3D 畫面上的目標標記：名稱、距離，畫面外停在邊緣指方向，會避開主角與按鈕|可用|docs/shared/goal-marker/README.md docs/shared/goal-marker/goal-marker.js#createGoalMark,placeMark,markStrength,wayText,RULE|
 |S48|野外菁英魔物「名字 [菁英]」：倍率、出現機率與等待、掉落加成、換色|可用|docs/shared/elite/README.md docs/shared/elite/elite.js#ELITE,FIELD,createElites,eliteName,stronger docs/shared/elite/elite-look.js#createEliteLook|
+|S50|全層地圖：縮放、拖動、雙指，主角方向、目標距離、不重疊的地名、傳送清單，直式與橫式版面|可用|docs/shared/floor-map/README.md docs/shared/floor-map/panel.js#createFloorMap docs/shared/floor-map/view.js#RULES,createFrame,pointAt,projector,rimMark,metres,scaleBar docs/shared/floor-map/labels.js#createFitter,overlap docs/shared/floor-map/marks.js#paintMarks,arrow,text,INK,FONT docs/shared/floor-map/gestures.js#mapGestures,TAP docs/shared/floor-map/floor-map.css|
 |S51|下載失敗、停住或很慢時的處理：必要的檔案再試一次後問玩家，可以沒有的檔案不擋遊戲|可用|docs/shared/steady-load/README.md docs/shared/steady-load/steady-load.js#createRetry,createDownloads,WORDS,AGAIN|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
@@ -364,6 +365,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S48　野外菁英魔物
 
 適用：野外的一般魔物偶爾要以強化版出現。來源：第 24 層的野外菁英，第 85 層共用同一套數值。先讀 `docs/shared/elite/README.md`。`createElites({key,store,rules,near,vary})` 決定哪一隻是：魔物每次出現時呼叫 `roll(ground,place,foe,spec)`，傳回這次用的數值或 `null`；擊倒時 `fell(ground,foe)`，那一區開始等，重開網頁照算；收起一區時 `left(ground)`。每層用自己的 `key`，傳送門等地點由 `near` 判斷。數值單純的樓層用 `stronger()`，其他傳自己的 `vary`。外觀用 `createEliteLook()` 加 S34 描邊，不加光環。替代：Boss 與任務指定的魔物不套用，列入 `rules.never`。驗同一區最多一隻、擊倒後不會馬上再出現、變回一般時大小與顏色復原、打一隻的時間約為一般的兩倍；執行 `node --test "docs/shared/elite/tests/*.test.mjs"`。
+
+### S50　全層地圖
+
+適用：樓層要有一張可以放大、拖動並從上面傳送的地圖。來源：第 24 層的全層地圖，第 85 層先採用。先讀 `docs/shared/floor-map/README.md`。`createFloorMap({root,frame,extent,base,marks,onTravel,legend})` 建立整個面板：`base(ctx,view,size)` 由樓層從自己的座標畫底圖，`marks()` 交出主角、目標、可前往的地方與人物，能否前往由樓層的 `can` 決定。`open()`、`close()`、`refresh()` 控制顯示。只要範圍計算或地名排列時，可單獨用 `view.js`、`labels.js`。和 S13 探索紀錄、S47 目標標記是不同的事，可以並用。替代路徑：樓層自己的地圖。驗四種畫面大小下地名不重疊、關閉鈕完整可按、打開時主角在正中、雙指不會放大網頁，執行 `node --test "docs/shared/floor-map/tests/*.test.mjs"`。編號可能依其他進行中的共用項目調整。
 
 ### S51　穩定載入
 

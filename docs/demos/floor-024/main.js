@@ -493,7 +493,7 @@ const nearLayer = createNearLayer({scene,camera});
   const menu = createMenu({gear,save:store.exportText ? store : null,reload:() => setTimeout(() => location.reload(),400),bag,items,settings,sfx,story:quest.story,get board() { return dayBoard; },objective:() => quest.view().objective ?? '',go:to => to === 'map' ? toggleMap() : book.toggle(active())});
   const ambient = createAmbient({line:() => sound.line,specs:sfxSpecs,voice,noise:() => sfx.noise()}), steps = createFootsteps({play:(id,options) => sfx.play(id,options)}), foeSound = createFoeSound({play:id => sfx.play(id),fell:() => sound.line && playCombat(sound.line,'kill')});
   const festival = () => Boolean(winter?.open);
-  dayBoard = createBoard({store,bag,sfx,festival,bossDown,games:() => life.on,grant:reward => progress.reward(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
+  dayBoard = createBoard({store,bag,sfx,festival,bossDown,games:() => life.on,grant:reward => progress.reward(reward),owed:reward => progress.owed(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
   questOffers = id => id === 'board' ? dayBoard.cards.some(c => c.state === 'open') : id.startsWith('pet:') ? pets.state(id.slice(4)) === 'idle' : false;
   const crabLead = createCrab();
   winter = createWinter({store,bag,wallet,sfx,mode:photo ? 'preview' : params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared full floor map (S50): view, zoom, drag, pinch, names that never overlap, hero, goal and place marks, and the panel around it. Tests (from the repository root): node --test \"docs/shared/floor-map/tests/*.test.mjs\""
+}

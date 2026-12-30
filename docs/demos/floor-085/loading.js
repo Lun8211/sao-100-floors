@@ -4,11 +4,13 @@ const ORDER = Object.keys(STEPS);
 
 /** el：#loading；wait：讓瀏覽器把字畫出來再往下做（分頁在背景時不畫，0.1 秒後照樣繼續） */
 export function createLoading(el, { wait = () => new Promise((go) => { const t = setTimeout(go, 100); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); go(); })); }) } = {}) {
-  let step = null, done = 0, total = 0, note = '';
+  let step = null, done = 0, total = 0, note = '', stuck = 0, got = 0, busy = false, quiet = false, timer = 0;
   const paint = () => {
     const n = ORDER.indexOf(step) + 1, bar = el.querySelector('progress'), count = total ? `　${done}/${total}` : '';
     el.querySelector('b').textContent = STEPS[step] + count;
-    el.querySelector('small').textContent = `第 ${n} 步，共 ${ORDER.length} 步${note ? `：${note}` : ''}`;
+    const more = [note, (step === 'files' || busy) && got >= 1e5 && `已收到 ${(got / 1e6).toFixed(1)} MB`, quiet && '網路比較慢，還在等資料'].filter(Boolean).join('，');
+    el.querySelector('small').textContent = stuck ? `有 ${stuck} 個檔案沒有下載完，請檢查網路後再試一次。遊戲進度不受影響。` : `第 ${n} 步，共 ${ORDER.length} 步${more ? `：${more}` : ''}`;
+    const again = el.querySelector('button'); if (again && again.hidden !== !stuck) { again.hidden = !stuck; if (stuck) again.focus(); }
     if (total) { bar.max = total; bar.value = done; } else bar.removeAttribute('value');
   };
   return {
@@ -20,8 +22,18 @@ export function createLoading(el, { wait = () => new Promise((go) => { const t =
     count(n, all) { total = all; done = n; paint(); },
     /** 接下來要做的一項；前一項到這裡算完成 */
     async next(text) { if (note) this.one(); note = text; paint(); await wait(); },
+    /** 有 n 個必要的檔案下載不到，等玩家按「再試一次」；0 是又開始下載了 */
+    stuck(n) { stuck = n; quiet = false; if (step) paint(); },
+    /** 收到的位元組與還在下載的檔案數。slow 毫秒沒有新資料就說網路慢 */
+    bytes(sum, active, slow = 8000) {
+      const was = [quiet, (got / 1e6).toFixed(1)].join(); got = sum; busy = active > 0; quiet = false; clearTimeout(timer);
+      if (busy) timer = setTimeout(() => { quiet = true; if (step) paint(); }, slow);
+      if (step && [quiet, (got / 1e6).toFixed(1)].join() !== was) paint();
+    },
+    /** 少一個要等的（可以沒有的檔案沒有下載到） */
+    less() { total--; paint(); },
     say(text) { note = text; paint(); return wait(); },
-    end() { el.remove(); },
+    end() { clearTimeout(timer); step = null; el.remove(); },
   };
 }
 

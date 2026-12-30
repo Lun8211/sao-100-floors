@@ -2,13 +2,16 @@
 import * as T from '../floor-041/three.module.min.js';
 import { blobShadow, glowTexture } from './kit.js';
 import { glb } from './glb.js';
+import { AGAIN, patient } from './files.js';
 import { NODES, heightAt } from './data.js';
-import { groundAt } from './ground.js';
+import { groundAt, layTreads } from './ground.js';
 import { NPCS, FOLK, SPOTS, STEPS, SLUICE, onRidge, placeOf } from './quest.js';
 import { gameHour } from './life.js';
 import { createInteractTargets } from '../../shared/interact/target.js';
 
 const AWAY = 30; // 公尺
+const TURN = 1.1, PULL = 57 * Math.PI / 180; // 導板轉 63 度、拉桿拉下 57 度
+export const gearFile = './models/props/sluice-gear.glb';
 
 const $ = (id) => document.getElementById(id);
 const node = (id) => NODES.find((n) => n.id === id);
@@ -17,18 +20,22 @@ const node = (id) => NODES.find((n) => n.id === id);
 const npcFile = (def, lowSpec) => `./models/npc/npc_${def.model}${lowSpec ? '_low' : ''}.glb`;
 export const npcFiles = (lowSpec) => [...new Set([...Object.values(NPCS), ...FOLK].map((d) => npcFile(d, lowSpec)))];
 async function npcFigure(id, def, lowSpec) {
-  try {
-    const gl = await glb.loadAsync(npcFile(def, lowSpec));
+  const real = async (url) => {
+    const gl = await glb.once(url);
     const g = gl.scene, mixer = new T.AnimationMixer(g), acts = {}, morphs = [];
     for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
     g.traverse((o) => { if (o.userData.visible === false) o.visible = false; if (o.isMesh) { o.castShadow = !lowSpec; if (o.morphTargetDictionary) morphs.push(o); } });
     const f = { g, mixer, acts, morphs, pose: null, face: { Smile: 0, Worry: 0, Blink: 0 }, faceWant: { Smile: 0, Worry: 0 }, blinkT: 2 + Math.random() * 3 };
     setPose(f, 'Idle');
     return f;
-  } catch {
-    const g = new T.Group(), m = new T.MeshLambertMaterial({ color: '#8a7a62' });
-    const b = new T.Mesh(new T.CapsuleGeometry(0.3, 0.9, 4, 8), m); b.position.y = 0.9; g.add(b);
-    return { g, mixer: null, acts: {}, morphs: [], face: {}, faceWant: {} };
+  };
+  const file = npcFile(def, lowSpec);
+  try { return await real(file); } catch (e) {
+    // 模型沒有下載到：先站一個簡單的人形，照樣能說話；之後再試，好了就換上
+    console.warn(`${file} 下載失敗，先用簡單的人形`, e);
+    const g = new T.Group();
+    for (const [shape, y, color] of [[new T.CapsuleGeometry(0.26, 0.85, 4, 10), 0.72, '#6f7f6a'], [new T.SphereGeometry(0.15, 12, 9), 1.52, '#d9b08c']]) { const b = new T.Mesh(shape, new T.MeshLambertMaterial({ color })); b.position.y = y; b.castShadow = !lowSpec; g.add(b); }
+    return { g, mixer: null, acts: {}, morphs: [], face: {}, faceWant: {}, late: new Promise((go) => setTimeout(go, AGAIN)).then(() => patient(file, real)) };
   }
 }
 export function setPose(f, name) {
@@ -62,8 +69,8 @@ export function lineTone(line, first) {
 }
 
 export class Story {
-  constructor({ scene, quest, hud, collider, state, lowSpec, onTravel, fight }) {
-    Object.assign(this, { scene, quest, hud, collider, state, lowSpec, onTravel, fight });
+  constructor({ scene, quest, hud, collider, state, lowSpec, onTravel, fight, gear }) {
+    Object.assign(this, { scene, quest, hud, collider, state, lowSpec, onTravel, fight, gear });
     this.npcs = {}; this.targets = createInteractTargets(); this.open = false; this.lines = []; this.choice = null; this.near = null;
     this.box = $('dialog'); this.who = $('dwho'); this.text = $('dtext'); this.choices = $('dchoices');
     $('dnext').onclick = () => this.next();
@@ -80,7 +87,7 @@ export class Story {
     await Promise.all(Object.entries(NPCS).map(async ([id, def]) => {
       const f = await npcFigure(id, def, this.lowSpec);
       f.g.position.set(def.x, groundAt(def.x, def.y), -def.y); f.g.name = `npc_${id}`;
-      this.scene.add(f.g); this.npcs[id] = { ...f, def };
+      this.scene.add(f.g); this.npcs[id] = { ...f, def }; this.replace(this.npcs[id]);
       this.collider.addCircle(def.x, def.y, 0.45, 'npc');
     }));
     this.syncShoes();
@@ -90,8 +97,16 @@ export class Story {
       f.g.name = `folk_${def.id}`; f.def = def; f.a = 0; f.cols = new Map();
       if (def.path) setPose(f, 'Walk');
       this.settle(f, placeOf(def, this.hour()));
-      this.scene.add(f.g); this.folk.push(f);
+      this.scene.add(f.g); this.folk.push(f); this.replace(f);
     }));
+  }
+  /** 晚到的模型換掉簡單的人形，位置與方向不變 */
+  replace(n) {
+    n.late?.then(({ g, mixer, acts, morphs, face, faceWant, blinkT }) => {
+      n.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); n.g.clear(); n.g.add(g);
+      Object.assign(n, { mixer, acts, morphs, face, faceWant, blinkT, pose: null, late: null }); setPose(n, n.def.path ? 'Walk' : 'Idle');
+      this.syncShoes(); this.onArrive?.(n);
+    });
   }
   hour() { return gameHour(this.state.night); }
   // 街坊依早午晚換地方（quest.js 的 places）
@@ -126,23 +141,21 @@ export class Story {
     const side = new T.Mesh(new T.BoxGeometry(halfLen * 2, 0.15, 1.4), new T.MeshLambertMaterial({ color: '#3fa6c8', transparent: true, opacity: 0.4 }));
     side.position.set(0, 0.2, -halfW - 1.6);
     g.add(bed, water, ridge, side);
-    // 導板與拉桿
-    const plate = new T.Mesh(new T.BoxGeometry(2.6, 1.8, 0.25), new T.MeshLambertMaterial({ color: '#c9944c', emissive: '#4a2c10' })); // 目標卡 sluice：導板與拉桿共用銅色
-    plate.position.set(SPOTS.plate.x, heightAt(SPOTS.plate.x, SPOTS.plate.y) + 0.9, -SPOTS.plate.y);
-    const lever = new T.Group(), lh = heightAt(SPOTS.lever.x, SPOTS.lever.y);
-    const base = new T.Mesh(new T.BoxGeometry(0.8, 0.5, 0.8), new T.MeshLambertMaterial({ color: '#6e6a62' }));
-    const arm = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 2.2, 6), new T.MeshLambertMaterial({ color: '#c9944c', emissive: '#4a2c10' })); arm.position.y = 1.1;
-    const knob = new T.Mesh(new T.IcosahedronGeometry(0.3), new T.MeshBasicMaterial({ color: '#ffd080' })); knob.position.y = 2.2;
-    const armG = new T.Group(); armG.add(arm, knob); armG.position.y = 0.25; lever.add(base, armG);
-    lever.position.set(SPOTS.lever.x, lh, -SPOTS.lever.y);
-    this.scene.add(plate, lever);
-    lever.add(blobShadow(2.2)); { const pb = blobShadow(3.4); pb.position.set(SPOTS.plate.x, heightAt(SPOTS.plate.x, SPOTS.plate.y) + 0.22, -SPOTS.plate.y); this.scene.add(pb); }
-    // 目標卡 sluice R6：導板、拉桿、石脊三處焦點光暈
-    { const gt = glowTexture(), mk = (x, y, hy, sc, col, op) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: gt, color: col, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending })); sp.position.set(x, heightAt(x, y) + hy, -y); sp.scale.setScalar(sc); this.scene.add(sp); return sp; };
-      mk(SPOTS.plate.x, SPOTS.plate.y, 1.2, 6, '#ffb860', 0.55); mk(SPOTS.lever.x, SPOTS.lever.y, 1.6, 5.5, '#ffc870', 0.6); mk(c.x, c.y, 0.8, 5.5, '#9fe0ff', 0.28); } // R10：縮小石脊光暈，避免蓋住岩台上的希爾文
-        this.sl = { water, ridge, plate, armG };
-    this.collider.addCircle(SPOTS.lever.x, SPOTS.lever.y, 0.55, 'lever');
-    this.platePose = [0, 1.1].map((a) => this.collider.addBox(SPOTS.plate.x, SPOTS.plate.y, 1.3, 0.15, a, 'plate'));
+    // 導板與拉桿（models/props/sluice-gear.glb）：板繞中軸轉，桿繞橫軸往走過石脊來的人這邊拉下
+    const put = (name, s) => { const o = this.gear.getObjectByName(name); o.position.set(s.x, groundAt(s.x, s.y), -s.y); this.scene.add(o); return o; };
+    const base = put('guide_plate', SPOTS.plate), lever = put('return_lever', SPOTS.lever), plate = base.getObjectByName('guide_plate_turn'), arm = lever.getObjectByName('return_lever_arm');
+    lever.rotation.y = Math.PI / 2;
+    for (const [o, r] of [[base, 3], [lever, 2]]) { const b = blobShadow(r); b.position.y = 0.02; o.add(b); }
+    // 目標卡 sluice R6：導板、拉桿、石脊三處焦點光暈（導板與拉桿的縮小調淡，不蓋住木板與銅件的紋路）
+    { const gt = glowTexture(), mk = (x, y, hy, sc, col, op) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: gt, color: col, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending })); sp.position.set(x, heightAt(x, y) + hy, -y); sp.scale.setScalar(sc); this.scene.add(sp); };
+      mk(SPOTS.plate.x, SPOTS.plate.y, 1, 3.6, '#ffb860', 0.2); mk(SPOTS.lever.x, SPOTS.lever.y, 1.4, 3.2, '#ffc870', 0.25); mk(c.x, c.y, 0.8, 5.5, '#9fe0ff', 0.28); } // R10：縮小石脊光暈，避免蓋住岩台上的希爾文
+    this.sl = { water, ridge, plate, arm };
+    // 弧形石條與擋石矮，踩得上去；中央石座與手輪（伸出板面 0.3 公尺）、拉桿的石基擋路；桿拉下來以後佔到的地方也擋
+    base.updateMatrixWorld(true); layTreads(base.geometry, base.matrixWorld, 0.45, groundAt);
+    this.collider.addCircle(SPOTS.plate.x, SPOTS.plate.y, 0.46, 'plate');
+    this.platePose = [0, TURN].map((a) => this.collider.addBox(SPOTS.plate.x, SPOTS.plate.y, 1.3, 0.15, a, 'plate'));
+    this.collider.addBox(SPOTS.lever.x, SPOTS.lever.y, 0.46, 0.42, 0, 'lever');
+    this.armDown = this.collider.addBox(SPOTS.lever.x + 0.7, SPOTS.lever.y, 0.3, 0.37, 0, 'lever');
     // 碰撞：未退水時整條主槽擋路；退水後只留石脊
     const C = this.collider;
     this.blockFull = C.addBox(c.x, c.y, halfLen, halfW, rot, 'channel');
@@ -154,9 +167,9 @@ export class Story {
     const open = this.quest.ridgeOpen, fixed = this.quest.flag('flag_f085_ridge_open');
     this.blockFull.off = open; for (const b of this.blockSides) b.off = !open;
     this.sl.waterY = open ? -0.7 : 0.15; this.sl.ridgeY = open ? 0.1 : -0.6;
-    { const turned = !!(this.quest.s.sluice.plate || fixed); this.sl.plate.rotation.y = turned ? 1.1 : 0; this.platePose[0].off = turned; this.platePose[1].off = !turned; }
-    this.onShift?.(); // 導板或水槽換了位置，人站在上面就讓開
-    this.sl.armG.rotation.z = fixed ? 1.0 : 0;
+    { const turned = !!(this.quest.s.sluice.plate || fixed); this.sl.plate.rotation.y = turned ? TURN : 0; this.platePose[0].off = turned; this.platePose[1].off = !turned; }
+    this.sl.arm.rotation.x = fixed ? PULL : 0; this.armDown.off = !fixed;
+    this.onShift?.(); // 導板、拉桿或水槽換了位置，人站在上面就讓開
     if (instant) { this.sl.water.position.y = this.sl.waterY; this.sl.ridge.position.y = this.sl.ridgeY; }
   }
   // ── 對話 ──
@@ -170,7 +183,7 @@ export class Story {
     if (this.lines.length) {
       const line = this.lines.shift(), [who, txt] = line;
       const pic = portraitFor(line, !this.spokeAny); this.spokeAny = true; const pe = $('dportrait');
-      pe.classList.toggle('on', !!pic); if (pic) pe.src = pic;
+      pe.classList.toggle('on', !!pic); if (pic) { pe.onerror = () => pe.classList.remove('on'); pe.src = pic; }
       if (this.speaker && who === this.speaker.def.name) { const tone = lineTone(line, !this.spoke); if (tone || this.spoke) setFace(this.speaker, tone); this.spoke = true; }
       this.who.textContent = who; this.text.textContent = txt;
       $('dnext').style.display = ''; $('dskip').style.display = '';

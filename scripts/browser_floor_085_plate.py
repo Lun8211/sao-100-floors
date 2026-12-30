@@ -1,6 +1,6 @@
 """第 85 層的機關（石釘、上游標記、拉桿、導板）：操作以後，站在旁邊的人不會被卡住。
 python scripts/browser_floor_085_plate.py
-從導板四周每個站得住、按得到 E 的位置各轉一次，轉完都站得住，而且能一路走到 4 公尺外；正南方那一次用真正的按鍵走完。
+從導板與拉桿四周每個站得住、按得到 E 的位置各操作一次，三位主角都做；動完都站得住，而且能一路走到 4 公尺外；正南方那一次用真正的按鍵走完。
 其他機關與導板再從四周 16 個方向、緊貼著與隔 1 公尺各操作一次，之後都要走得出 3 公尺。"""
 from functools import partial
 from threading import Thread
@@ -10,9 +10,9 @@ from playwright.sync_api import sync_playwright
 from browser_floor_085 import ROOT, Handler, Server, wait_ready
 from browser_floor_085_roll import SETUP
 
-SWEEP = """(shift) => {
-  const f = __f085, q = f.quest, s = f.story, own = s.onShift, [px, py] = [plate.x, plate.y];
-  const turn = (on) => { q.s.sluice.plate = on; s.syncSluice(true); };
+SWEEP = """([id, shift]) => {
+  const f = __f085, q = f.quest, s = f.story, own = s.onShift, { x: px, y: py } = id === 'lever' ? lever : plate;
+  const turn = (on) => { q.s.sluice.plate = id === 'lever' || on; if (on && id === 'lever') q.s.flags.flag_f085_ridge_open = true; else delete q.s.flags.flag_f085_ridge_open; s.syncSluice(true); };
   const free = (x, y) => !f.blocked(x, y);
   // 一步 0.2 公尺往外走，看能不能離開 4 公尺
   const leaves = (x, y) => { const seen = new Set(), todo = [[0, 0]]; while (todo.length) { const [i, j] = todo.pop(), k = i + ',' + j; if (seen.has(k)) continue; seen.add(k); const nx = x + i * .2, ny = y + j * .2; if ((i || j) && !free(nx, ny)) continue; if (Math.hypot(nx - x, ny - y) > 4) return true; todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); } return false; };
@@ -25,7 +25,7 @@ SWEEP = """(shift) => {
     const d = Math.hypot(f.state.x - x, f.state.y - y); if (d) moved++; far = Math.max(far, d);
     if (!free(f.state.x, f.state.y) || !leaves(f.state.x, f.state.y)) stuck.push([+dx.toFixed(1), +dy.toFixed(1)]);
   }
-  s.onShift = own; turn(false); return { tried, moved, far: +far.toFixed(2), stuck: stuck.length };
+  s.onShift = own; turn(false); q.s.sluice.plate = false; s.syncSluice(true); return { tried, moved, far: +far.toFixed(2), stuck: stuck.length };
 }"""
 
 
@@ -71,7 +71,7 @@ def main():
         page.goto(f"http://127.0.0.1:{srv.server_port}/demos/floor-085/?nologin&dynres=0")
         wait_ready(page)
         ev = page.evaluate
-        ev("import('./quest.js').then((m) => { window.plate = m.SPOTS.plate; })")
+        ev("import('./quest.js').then((m) => { window.plate = m.SPOTS.plate; window.lever = m.SPOTS.lever; })")
         ev("""() => { const f = __f085, q = f.quest; for (const k of ['flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced']) q.set(k); q.s.step = 4; q.s.sluice.spied = true; }""")
         assert ev("__f085.quest.step.id") == "ridge", ev("__f085.quest.step.id")
         # 按鍵：從正南方直走到導板前，按 E 選旁槽，再走開
@@ -98,10 +98,15 @@ def main():
         page.wait_for_timeout(1500)
         page.keyboard.up("KeyS")
         gone = ev("([x, y]) => Math.hypot(__f085.state.x - x, __f085.state.y - y)", [x, y])
-        old, new = ev(SWEEP, False), ev(SWEEP, True)
-        print({"stop before plate": round(near, 2), "walked away": round(gone, 2), "without": old, "with": new})
-        assert old["stuck"], "不讓開時應該會卡住，否則這項檢查沒有意義"
-        assert gone > 2 and not new["stuck"] and new["far"] < 1.2, (gone, new)
+        print({"stop before plate": round(near, 2), "walked away": round(gone, 2)})
+        assert gone > 2, gone
+        for slot in (1, 2, 3):
+            ev("(n) => __f085.switchHero(n)", slot)
+            for what in ("plate", "lever"):
+                old, new = ev(SWEEP, [what, False]), ev(SWEEP, [what, True])
+                print(f"  主角 {slot}：{what}", {"without": old, "with": new}, flush=True)
+                assert old["stuck"], "不讓開時應該會卡住，否則這項檢查沒有意義"
+                assert not new["stuck"] and new["far"] < 1.2, new
         devices(page)
         b.close()
     srv.shutdown()

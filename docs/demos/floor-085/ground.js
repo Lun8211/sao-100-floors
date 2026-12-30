@@ -39,14 +39,14 @@ const decks = [], treads = new Map(), CELL = 16; // 踏面依 16 公尺格登記
 // 平板（橋面）：中心、局部 x 與 z 半寬、three.js 的 y 軸轉角
 export const layDeck = (x, y, h, hx, hz, ry) => decks.push({ x, y, h, hx, hz, c: Math.cos(ry), s: Math.sin(ry) });
 // 石階與門檻：把網格朝上的面取樣成 0.2 公尺高度格；只收離地 rise 公尺以內、踩得上去的面
-export function layTreads(geometry, matrix, rise = 1.2, base = floorAt) {
+export function layTreads(geometry, matrix, rise = 1.2, base = floorAt, steep = 0.7) {
   const p = geometry.attributes.position, ix = geometry.index, e = matrix.elements, S = 0.2, cells = new Map(), v = [[], [], []];
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let t = 0, n = ix ? ix.count : p.count; t < n; t += 3) {
     for (let k = 0; k < 3; k++) { const i = ix ? ix.getX(t + k) : t + k, x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       v[k] = [e[0] * x + e[4] * y + e[8] * z + e[12], -(e[2] * x + e[6] * y + e[10] * z + e[14]), e[1] * x + e[5] * y + e[9] * z + e[13]]; }
     const [a, b, c] = v, den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(den) < 1e-6) continue;
-    const span = Math.max(a[2], b[2], c[2]) - Math.min(a[2], b[2], c[2]), size = Math.sqrt(Math.abs(den)); if (span > size * 0.7) continue; // 太陡，站不住
+    const span = Math.max(a[2], b[2], c[2]) - Math.min(a[2], b[2], c[2]), size = Math.sqrt(Math.abs(den)); if (span > size * steep) continue; // 太陡，站不住
     for (let i = Math.ceil(Math.min(a[0], b[0], c[0]) / S); i <= Math.max(a[0], b[0], c[0]) / S; i++) for (let j = Math.ceil(Math.min(a[1], b[1], c[1]) / S); j <= Math.max(a[1], b[1], c[1]) / S; j++) {
       const x = i * S, y = j * S, q = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / den, w = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / den;
       if (q < -1e-6 || w < -1e-6 || q + w > 1 + 1e-6) continue;
@@ -105,22 +105,23 @@ export function addSolid(collider, geometry, matrix, tag, { ry = 0, min = 0.12 }
   if (Math.max(hu, hv) < min) return null;
   return Math.PI * r * r < 4 * hu * hv ? collider.addCircle(x, y, r, tag) : collider.addBox(x, y, hu, hv, ry, tag);
 }
-// 有門洞或彎曲的物件（石門、斷枝）：沿面逐格放小圓，門洞保持暢通；low 是這一格最低的面，鏡頭用來避開頭上的外挑岩面
-export function addShell(collider, geometry, matrix, tag, lo = LOW, hi = HIGH) {
+// 有門洞或彎曲的物件（石門、斷枝）：沿面逐格放小圓，門洞保持暢通；low 是這一格最低的面，鏡頭用來避開頭上的外挑岩面。
+// base：斜坡上的石頭改成逐點和這個地面比高度，才會和 layTreads 踩得上去的範圍剛好接起來
+export function addShell(collider, geometry, matrix, tag, lo = LOW, hi = HIGH, base = null) {
   const S = 0.3, seen = new Map();
   triangles(geometry, reader(geometry, matrix.elements), (tri) => {
-    const g = groundAt((tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3), poly = band(tri, g + lo, g + hi);
+    const g = base ? 0 : groundAt((tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3), poly = base ? tri : band(tri, g + lo, g + hi);
     for (let k = 1; k + 1 < poly.length; k++) {
       const [a, b, c] = [poly[0], poly[k], poly[k + 1]], low = Math.min(a[2], b[2], c[2]), n = Math.ceil(Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - a[0], c[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1])) / S) + 1;
-      for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) { const p = i / n, q = j / n, x = Math.round((a[0] + (b[0] - a[0]) * p + (c[0] - a[0]) * q) / S), y = Math.round((a[1] + (b[1] - a[1]) * p + (c[1] - a[1]) * q) / S), key = x * 65536 + y; const o = seen.get(key); if (o) o.low = Math.min(o.low, low); else { const c = collider.addCircle(x * S, y * S, S / 2, tag); c.low = low; seen.set(key, c); } }
+      for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) { const p = i / n, q = j / n, px = a[0] + (b[0] - a[0]) * p + (c[0] - a[0]) * q, py = a[1] + (b[1] - a[1]) * p + (c[1] - a[1]) * q; if (base && a[2] + (b[2] - a[2]) * p + (c[2] - a[2]) * q < base(px, py) + lo) continue; const x = Math.round(px / S), y = Math.round(py / S), key = x * 65536 + y; const o = seen.get(key); if (o) o.low = Math.min(o.low, low); else { const c = collider.addCircle(x * S, y * S, S / 2, tag); c.low = low; seen.set(key, c); } }
     }
   });
 }
 
 // 整個場景掃一遍：踩得上去的鋪面登記高度，擋路的低矮物件（岩塊、樹籬、灌木、樹根、欄杆、房舍外牆）依畫出來的形狀加碰撞。
 // 花草與布料不擋路；名單外的物件在各自的建造程式登記
-const PAVED = /^(door-paving|bridge-approach|curb:)/, LOWLY = /^(zones|roots|plaza-soil|p2-((fg-)?branch|root|leaves)|prop:(rock_\w+|shore_stones|flower_box|stall):main)/; // 矮到跨得過去的：踩上去
-const SOLID = /^(zones|town$|roots|shroud-posts|street-bushes|plaza-(box-hedges|soil|rock:)|hedge:|bridge-rail-caps|p2-(root|branch|maze-log|bounty-sign|corridor-lamp)|prop:(shrub_(round|flower)|flower_box|laundry_line|stall|rock_(cluster|mossy|slab)|shore_stones):main)/;
+const PAVED = /^(door-paving|bridge-approach|curb:)/, LOWLY = /^(zones|roots|plaza-soil|p2-((fg-)?branch|root|leaves)|prop:(rock_\w+|shore_stones|flower_box|stall):main|(prop|plaza-rock):rock_\w+:rock)/; // 矮到跨得過去的：踩上去
+const SOLID = /^(zones|town$|roots|shroud-posts|street-bushes|plaza-(box-hedges|soil|rock:)|hedge:|bridge-rail-caps|p2-(root|branch|maze-log|bounty-sign|corridor-lamp)|prop:(shrub_(round|flower)|flower_box|laundry_line|stall|shore_stones):main|prop:rock_\w+:rock)/, ROCK = /:rock$/;
 export function solidify(scene, collider, buildings, make) {
   const each = (o, run) => { const mat = [].concat(o.material)[0]; if (mat.alphaTest > 0 || (mat.transparent && mat.opacity < 0.95)) return; if (!o.isInstancedMesh) return run(o.geometry, o.matrixWorld); const m = make(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); run(o.geometry, m.premultiply(o.matrixWorld)); } };
   scene.updateMatrixWorld(true);
@@ -129,7 +130,7 @@ export function solidify(scene, collider, buildings, make) {
   for (const b of buildings) b.g.traverse((o) => { if (o.isMesh && !o.name.startsWith('COL_') && !/Portal|Water/i.test(o.name + [].concat(o.material)[0].name)) homes.push([o, b.kind]); });
   for (const o of paved) each(o, (g, m) => layTreads(g, m, 0.9));
   for (const [o, kind] of homes) each(o, (g, m) => (kind === 'bridge' ? layTreads(g, m, 1.15, terrainAt) : layTreads(g, m, 0.85)));
-  for (const o of low) each(o, (g, m) => layTreads(g, m, LOW, groundAt));
+  for (const o of low) each(o, (g, m) => (ROCK.test(o.name) ? layTreads(g, m, LOW, terrainAt, 1.6) : layTreads(g, m, LOW, groundAt))); // 石頭腳邊的斜面窄，陡一點也踩在上面，腳才不會埋進去
   for (const [o] of homes) each(o, (g, m) => addShell(collider, g, m, 'house'));
-  for (const o of solid) each(o, (g, m) => addShell(collider, g, m, 'prop'));
+  for (const o of solid) each(o, (g, m) => (ROCK.test(o.name) ? addShell(collider, g, m, 'prop', LOW, HIGH, terrainAt) : addShell(collider, g, m, 'prop'))); // 石頭比人高時，中間也填滿
 }

@@ -1,5 +1,6 @@
 // 尼德拉特街上走動的人：走路、讓路、換裝都在共用 docs/shared/town-life，這裡只有本層的路線、人數與模型。
 // 路線只在石板廣場與往霧林道的土路上；模型沿用第 24 層的四位路人（同一份檔案），手機由程式減面。
+import { patient } from './files.js';
 import * as T from '../floor-041/three.module.min.js';
 import { createTownCrowd, fit, routeFrom } from '../../shared/town-life/index.js';
 import { compile as peopleShader } from '../../shared/anime/people-light.js';
@@ -54,7 +55,7 @@ export function createTownsfolk({ scene, camera, glb, collider, ground, low, sho
   const me = { x: 0, y: 0 }, free = (x, y) => !collider.blocked(x, y, 0.4), routes = openRoutes(free);
   const frustum = new T.Frustum(), pv = new T.Matrix4(), body = new T.Sphere(new T.Vector3(), 1.1), dir = new T.Vector3();
   const load = async (url) => {
-    const [file, cells] = url.split('#'), gltf = await glb.loadAsync(file);
+    const [file, cells] = url.split('#'), gltf = await patient(file, glb.once); // 下載不到時街上少這種身形的人，30 秒後再試
     if (cells) gltf.scene.traverse((o) => { if (o.isSkinnedMesh) o.geometry = coarse(o.geometry, +cells); });
     return gltf;
   };

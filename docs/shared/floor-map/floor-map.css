@@ -1,0 +1,44 @@
+/* 全層地圖（S50）。顏色與層級用變數，樓層可以在自己的樣式裡改。 */
+.fm{--fm-back:#0d2029;--fm-panel:#14303a;--fm-line:#4c727a;--fm-ink:#f2f6ee;--fm-dim:#b9ccca;--fm-gold:#ffc23d;--fm-focus:#ffd27a;
+  position:fixed;inset:0;z-index:var(--fm-z,20);display:none;box-sizing:border-box;color:var(--fm-ink);background:var(--fm-back);outline:none;
+  padding:max(8px,var(--st,env(safe-area-inset-top,0px))) max(8px,var(--sr,env(safe-area-inset-right,0px))) max(8px,var(--sb,env(safe-area-inset-bottom,0px))) max(8px,var(--sl,env(safe-area-inset-left,0px)));
+  grid-template:"sheet head" auto "sheet goal" auto "sheet side" minmax(0,1fr)/minmax(0,1fr) clamp(236px,27vw,350px);gap:8px 12px;overscroll-behavior:contain;touch-action:none;user-select:none;-webkit-user-select:none}
+.fm.on{display:grid}
+.fm *{box-sizing:border-box}
+.fm-sheet{grid-area:sheet;position:relative;min-width:0;min-height:0;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px var(--fm-line)}
+.fm-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.fm-canvas:active{cursor:grabbing}
+.fm-head{grid-area:head;display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.fm-head h2{margin:0;font-size:18px;line-height:1.3;white-space:nowrap}
+.fm button{min-height:44px;margin:0;padding:6px 12px;border:1px solid var(--fm-line);border-radius:9px;font:600 14px/1.25 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--fm-ink);background:var(--fm-panel);cursor:pointer;touch-action:manipulation}
+.fm button:focus-visible{outline:3px solid var(--fm-focus);outline-offset:1px}
+.fm button:disabled{cursor:default}
+.fm-close{flex:none}.fm-close kbd{margin-left:7px;font:inherit;font-size:12px;color:var(--fm-dim)}
+.fm-goal{grid-area:goal;margin:0;padding:8px 11px;border-left:4px solid var(--fm-gold);border-radius:4px 9px 9px 4px;background:var(--fm-panel);font-size:14px;line-height:1.45}
+.fm-goal[hidden]{display:none}
+.fm-side{grid-area:side;min-height:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;padding:2px}
+.fm-list{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.fm-list button{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:9px;width:100%;text-align:left;opacity:1}
+.fm-list b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;color:#fff;background:var(--fm-found,#1f8f8c);border:1.5px solid #fff}
+.fm-list b.fm-unknown{background:#6f7a78;border:1.5px dashed #c4ccca}
+.fm-list small{font-size:12px;font-weight:500;color:var(--fm-dim);white-space:nowrap}
+.fm-list button:disabled{color:var(--fm-dim);background:transparent}
+.fm-list button[aria-pressed=true]{border-color:var(--fm-focus);background:#1d4a54}
+.fm-tools{position:absolute;inset:auto 8px 8px auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.fm-tools button{background:color-mix(in srgb,var(--fm-panel) 92%,transparent);min-width:44px}
+.fm-tools .fm-zoom{font-size:20px;padding:0;width:46px}
+.fm-legend{display:flex;flex-wrap:wrap;gap:5px 13px;margin:2px 0;padding:0;list-style:none;font-size:12.5px;line-height:1.4;color:var(--fm-dim)}
+.fm-legend li{display:flex;align-items:center;gap:6px}
+.fm-key{flex:none;width:13px;height:13px;border-radius:50%;background:var(--key);border:1.5px solid #fff}
+.fm-key.unknown{border-style:dashed}.fm-key.goal{background:none;border:3px solid var(--key)}
+.fm-key.hero{border:0;border-radius:0;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)}
+.fm-note{margin:0;font-size:12.5px;line-height:1.5;color:var(--fm-dim)}
+/* 直式：關閉鈕在最上面一列，地圖在中間，清單在下面 */
+@media (max-aspect-ratio:1/1){
+  .fm{grid-template:"head" auto "goal" auto "sheet" minmax(0,1fr) "side" minmax(0,30%)/minmax(0,1fr)}
+  .fm-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr))}
+  .fm-list button{padding:5px 8px;font-size:13px;gap:7px}.fm-list small{display:none}
+}
+@media (max-height:520px){.fm{gap:6px 10px}.fm-head h2{font-size:16px}.fm-goal{padding:5px 9px;font-size:13px}.fm-close kbd{display:none}}
+@media (pointer:coarse){.fm-close kbd{display:none}}
+@media (forced-colors:active){.fm button,.fm-sheet{border:1px solid ButtonBorder}}

@@ -2,7 +2,7 @@
 floor: 26
 name_zh: "第 26 層：大樹之丘與領頭羊鎮"
 name_en: "Floor 26: The Great Tree and Bellwether"
-status: "draft"
+status: "beta3d"
 floor_keeper: "@justatipfromthedeadsequoiatree"
 canon_anchor: false
 diameter_km: 7.5

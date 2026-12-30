@@ -139,15 +139,29 @@ await test('模型大小：每個 glb ≤ 3MB、內嵌貼圖 ≤ 500KB', () => {
     for (const im of j.images || []) assert.ok(j.bufferViews[im.bufferView].byteLength <= 500 * 1024, `${f} texture`);
   }
 });
-await test('環境套件：兩級打包含樹（含遠景卡）、草花卡、道具與岩洞模組，不內嵌貼圖', () => {
-  const need = ['tree_pine', 'tree_oak', 'tree_twist', 'tree_willow', 'tree_pine_card', 'card_grass', 'card_fern', 'street_lamp', 'fence_wood', 'stall', 'shore_stones', 'cave_straight'];
+await test('環境套件：兩級打包含樹（含遠景卡）、草花卡與道具，不內嵌貼圖；石頭改用 field-props', () => {
+  const need = ['tree_pine', 'tree_oak', 'tree_twist', 'tree_pine_card', 'card_grass', 'card_fern', 'street_lamp', 'fence_wood', 'stall', 'shore_stones', 'curb_straight', 'rock_spire'];
   for (const f of ['env.glb', 'env_low.glb']) {
     const j = glbJson(join(DIR, 'models', 'env', f));
     const roots = j.scenes[0].nodes.map((i) => j.nodes[i].name);
     for (const n of need) assert.ok(roots.includes(n), `${f} ${n}`);
+    assert.ok(!roots.some((n) => /^(rock_(boulder|mossy|slab|cluster)|cave_|tree_willow)/.test(n)), f);
     assert.equal((j.images || []).length, 0, f);
   }
   assert.ok(tris(glbJson(join(DIR, 'models', 'env', 'env_low.glb'))) < tris(glbJson(join(DIR, 'models', 'env', 'env.glb'))));
+});
+await test('燈籠花、石頭、導板與拉桿的模型零件齊全', () => {
+  const names = (f) => glbJson(join(DIR, 'models', 'props', f)).nodes.map((n) => n.name);
+  for (const n of ['rock_large', 'rock_medium', 'rock_small', 'lantern_flower', 'lantern_flower_far']) assert.ok(names('field-props.glb').includes(n), n);
+  for (const n of ['guide_plate', 'guide_plate_turn', 'return_lever', 'return_lever_arm']) assert.ok(names('sluice-gear.glb').includes(n), n);
+});
+await test('任務藍花放大的只有花鈴：兩段三角面都掛在莖上，不含葉子', () => {
+  const buf = readFileSync(join(DIR, 'models', 'props', 'field-props.glb')), n = buf.readUInt32LE(12), j = JSON.parse(buf.subarray(20, 20 + n)), bin = buf.subarray(28 + n);
+  const p = j.meshes[j.nodes.find((q) => q.name === 'lantern_flower').mesh].primitives[0], at = (i) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView]; return (v.byteOffset || 0) + (a.byteOffset || 0); };
+  const src = readFileSync(join(DIR, 'lantern-flowers.js'), 'utf8'), bells = JSON.parse(src.match(/BELLS = (\[\[.*?\]\])/)[1]), pos = at(p.attributes.POSITION), idx = at(p.indices), stride = j.bufferViews[j.accessors[p.attributes.POSITION].bufferView].byteStride || 12;
+  const low = Array.from({ length: j.accessors[p.indices].count / 3 }, (_, t) => Math.min(...[0, 1, 2].map((k) => bin.readFloatLE(pos + bin.readUInt16LE(idx + (t * 3 + k) * 2) * stride + 4))));
+  for (const [a, b] of bells) assert.ok(low.slice(a, b).every((y) => y > 0.6), `${a}-${b}`);
+  assert.ok(low.slice(bells[1][1]).every((y) => y < 0.6));
 });
 await test('建築有 COL_* 碰撞盒與 P_* 互動點；魔物與 Boss 動作齊全', () => {
   for (const b of ['gate', 'shop', 'inn', 'house-a', 'house-b', 'grotto', 'bridge', 'stele']) {
@@ -723,7 +737,7 @@ await test("鮮蟹漁獲：湖畔傍晚到清晨可釣、有價、有圖示與�
 await test("審查修正：H 熱鍵限 ?debug、希爾文卸載釋放、播放重試節流、Bloom 尺寸夾限", async () => {
   const rd = (f) => readFileSync(join(DIR, f), "utf8");
   assert.match(rd("world.js"), /params\.has\('debug'\) && e\.code === 'KeyH'/);
-  const sy = rd("sylvern.js"); assert.match(sy, /this\.shadow\.material\.dispose\(\)/); assert.match(sy, /uncacheRoot\(this\.g\)/); assert.match(sy, /clearTimeout\(this\.perchT\)/); assert.match(sy, /catch \(err\) \{ this\.loading = false/);
+  const sy = rd("sylvern.js"); assert.match(sy, /this\.shadow\.material\.dispose\(\)/); assert.match(sy, /uncacheRoot\(this\.g\)/); assert.match(sy, /clearTimeout\(this\.perchT\)/); assert.match(sy, /catch \(err\) \{ this\.askAt = performance\.now\(\) \+ AGAIN/);
   const au = rd("audio.js"); assert.match(au, /if \(this\.blocked\) return/); assert.doesNotMatch(au, /a\.paused\) a\.play\(\)/);
   assert.match(rd("post.js"), /qW = Math\.max\(1, W >> 2\)/);
 });
