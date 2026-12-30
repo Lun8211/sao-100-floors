@@ -1,4 +1,4 @@
-"""第 85 層機關房、流水迴廊、迷宮：改動前後同鏡頭對照，並實際走一遍槽邊、石脊、橋兩頭的踏階與樹幹。
+"""第 85 層機關房、流水迴廊、迷宮：改動前後同鏡頭對照，並實際走一遍槽邊、石脊、橋兩頭的踏階與樹幹，量迴廊的水聲。
 python scripts/browser_floor_085_scenes.py --part pictures --size laptop|portrait|landscape [--before abb67d523] [--shots DIR]
 python scripts/browser_floor_085_scenes.py --part walk --size laptop|portrait|landscape [--shots DIR]
 一次一份，各約一分鐘。pictures：每個場景存 前｜後 並排圖，列出整幀的三角面、繪製次數與貼圖記憶體。
@@ -67,6 +67,11 @@ STEPS = """() => { const f = __f085, s = f.state, P = D.PASSAGE, along = Math.at
 NORTH = """() => { const f = __f085, s = f.state, P = D.PASSAGE, way = [P.at(P.tail - 4, 0), ...D.NORTH_PATH], key = (type) => dispatchEvent(new KeyboardEvent(type, { code: 'KeyW', bubbles: true })); f.place(way[0].x, way[0].y, 0); s.pitch = .35; s.dist = 9; advance(2); let i = 1, n = 0, off = 0; key('keydown');
   while (i < way.length && n < 900) { const p = way[i]; if (Math.hypot(p.x - s.x, p.y - s.y) < .8) { i++; continue; } s.camYaw = Math.atan2(p.x - s.x, p.y - s.y); f.fight.pc.hp = 1e9; f.fight.pc.status = {}; advance(1); n++; if (P.to(s.x, s.y)[0] > P.foot + .5) off = Math.max(off, D.northPathDist(s.x, s.y)); }
   key('keyup'); advance(20); return { reached: i - 1, of: way.length - 1, frames: n, off: +off.toFixed(2), road: +D.routeDist(s.x, s.y).toFixed(2), dirt: D.dirtShown(s.x, s.y) }; }"""
+# 迴廊的水聲：用 AnalyserNode 量真的送出去的聲音。loud 是音量（RMS），gain 是目前的增益，on 是還有沒有在播
+SOUND_AT = """async ([s, o, mute, n]) => { const f = __f085, x = f.sfx, q = D.PASSAGE.at(s, o); f.setNight(false); f.place(q.x, q.y, 0); f.music.setMute(mute); advance(n);
+  await new Promise((r) => setTimeout(r, 2800)); advance(1); const l = x.loops.flow; let loud = 0;
+  if (l) { const a = x.ctx.createAnalyser(), d = new Float32Array(a.fftSize = 8192); l.g.connect(a); await new Promise((r) => setTimeout(r, 400)); a.getFloatTimeDomainData(d); l.g.disconnect(a); loud = Math.sqrt(d.reduce((t, v) => t + v * v, 0) / d.length); }
+  return { on: !!l, gain: l ? +l.g.gain.value.toFixed(4) : 0, loud: +loud.toFixed(5), state: x.ctx?.state }; }"""
 TRUNKS = """() => { const f = __f085, out = []; for (const i of [0, 1, 4, 14]) { const t = D.MAZE_TREES[i]; let tried = 0, stuck = 0; const stop = []; for (let k = 0; k < 6; k++) { const w = k * Math.PI / 3, x = t.x - Math.sin(w) * 5, y = t.y - Math.cos(w) * 5; if (!ok(x, y)) continue; tried++; let least = 9; go(x, y, w, 90, () => { least = Math.min(least, Math.hypot(f.state.x - t.x, f.state.y - t.y)); }); stop.push(least); const q = [f.state.x, f.state.y], r = go(...q, w + Math.PI, 40); if (!ok(...q) || Math.hypot(r[0] - q[0], r[1] - q[1]) < 1) stuck++; }
     out.push([t.kind, tried, stop.length ? +Math.min(...stop).toFixed(2) : null, stop.length ? +Math.max(...stop).toFixed(2) : null, stuck]); } return out; }"""
 
@@ -177,6 +182,14 @@ def walk(b, size, shots):
     print(f"{size} north path: {r}", flush=True)
     assert r["reached"] == r["of"] and r["off"] < 1.2 and r["road"] < 1.5, r
     snap("north")
+    page.mouse.click(5, 5)  # 瀏覽器要先有一次點擊才准發聲
+    mid, far = ev("() => [(D.PASSAGE.head + D.PASSAGE.tail) / 2, D.PASSAGE.head - 80]")
+    r = {name: ev(SOUND_AT, a) for name, a in {"bridge": [mid, 0, False, 2], "20 m off": [mid, 26, False, 2], "leaving": [far, 0, False, 2], "far": [far, 0, False, 260], "back": [mid, 0, False, 2], "muted": [mid, 0, True, 260]}.items()}
+    ev("() => __f085.music.setMute(false)")
+    print(f"{size} water sound: {r}", flush=True)
+    assert r["bridge"]["state"] == "running" and r["bridge"]["loud"] > 0.002 and r["back"]["loud"] > 0.002, r
+    assert 0 < r["20 m off"]["gain"] < r["bridge"]["gain"] * 0.6 and r["leaving"]["gain"] < 0.001 and r["leaving"]["loud"] < 0.0002, r
+    assert not r["far"]["on"] and not r["muted"]["on"], r
     r = ev(TRUNKS)
     print(f"{size} trunks: [kind, tries, nearest, farthest stop, stuck] {r}", flush=True)
     assert sum(q[1] for q in r) >= 12 and not any(q[4] for q in r), r

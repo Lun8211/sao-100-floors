@@ -24,7 +24,7 @@ import { Kit, LIFT, heroPool, blobShadow, hallDisc, onFloor } from './kit.js';
 import { loadModels, modelFiles, placeBuildings, Foes, Boss } from './models.js';
 import { sideGoals } from './goals.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
-import { Sfx, stepAt } from './sfx.js';
+import { Sfx, flowAt, stepAt } from './sfx.js';
 import { startSound } from './phone.js';
 import { createRollDust } from '../../shared/roll/roll-dust.js';
 import { Journal } from './journal.js';
@@ -1049,7 +1049,7 @@ function frame() {
     skyset.sky.material.color.setRGB(mx(acc.sky[0], 1), mx(acc.sky[1], 1), mx(acc.sky[2], 1)); // R31：迷樹天空偏藍、提亮
     // 天氣（weather.js）：洞裡、圓廳與石窟谷道有岩頂，不下雨
     const by = (id, r) => { const n = NODES.find((m) => m.id === id); return Math.max(0, Math.min(1, (r - Math.hypot(state.x - n.x, state.y - n.y)) / 40)); };
-    weather.update(dt, { hour: gameHour(state.night), covered: inTunnel || by('hall', 60) > 0 || by('sluice', 60) > 0, mist: by('shroud', 110), light: { fog: scene.fog, sun, hemi, sky: skyset.sky.material.color, ridges: skyset.ridges.children } }); sfx.rain(weather.rain);
+    weather.update(dt, { hour: gameHour(state.night), covered: inTunnel || by('hall', 60) > 0 || by('sluice', 60) > 0, mist: by('shroud', 110), light: { fog: scene.fog, sun, hemi, sky: skyset.sky.material.color, ridges: skyset.ridges.children } }); sfx.rain(weather.rain); sfx.flow(flowAt(state.x, state.y));
   }
   if (dist < 40) hud.discover(node.id);
   if (dist < 40) quest.unlock('zones', node.id);
