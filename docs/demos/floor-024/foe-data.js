@@ -161,7 +161,7 @@ export const foes = {
     attacks:[
       {id:'leap',again:true,range:[2.4,5.8],warn:120,lock:96,end:435,damage:1100,heavy:true,parry:true,clips:[[0,'swim'],[120,'leap'],[255,'swim']],tail:true,
         rush:[150,240,6],fit:[1.6,6,.45],rise:1,over:[171,230],lift:[[120,0],[140,0],[160,.63],[180,1.25],[200,1.15],[220,.4],[240,0]],strike:[170,230],thick:.2,side:0,weak:[255,435],out:[120,423],wave:[0,120],splash:[150,240,255],pause:[150,210]},
-      {id:'bite',range:[0,2.3],after:'leap',warn:40,lock:30,end:75,damage:700,parry:true,clips:[[0,'bite']],strike:[42,56],thick:.12,side:0,pause:[90,150]}
+      {id:'bite',range:[0,1.4],after:'leap',warn:40,lock:30,end:75,damage:700,parry:true,clips:[[0,'bite']],strike:[42,56],thick:.12,side:0,pause:[90,150]}
     ]
   },
   guard:{

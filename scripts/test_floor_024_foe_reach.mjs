@@ -6,7 +6,7 @@ import { register } from 'node:module';
 import test from 'node:test';
 register('data:text/javascript,'+encodeURIComponent(`export const resolve = (name, context, next) => next(name === 'three' ? ${JSON.stringify(new URL('../docs/demos/floor-041/three.module.min.js',import.meta.url).href)} : name,context);`));
 const { heroes } = await import('../docs/demos/floor-024/combat-data.js'), { foes: kinds, shots: thrown } = await import('../docs/demos/floor-024/foe-data.js');
-const { createFoes } = await import('../docs/demos/floor-024/foes.js'), { sweep } = await import('../docs/demos/floor-024/hit.js'), { readClips } = await import('./floor_024_foe_clips.mjs');
+const { speeds } = await import('../docs/demos/floor-024/mover.js'), { createFoes } = await import('../docs/demos/floor-024/foes.js'), { sweep } = await import('../docs/demos/floor-024/hit.js'), { readClips } = await import('./floor_024_foe_clips.mjs');
 
 const {radius:R,height:H} = heroes.kirito, flat = () => 0;
 const body = (x, z, y = 0) => ({id:'hero',capsules:[{a:[x,y+R,z],b:[x,y+H-R,z],radius:R}]});
@@ -85,7 +85,7 @@ function compare(kind, attack, apart) {
 for (const [kind,id,apart,more,less] of [
   ['crab','charge',3,.21,.21],['crab','pinch',1.4,.15,.15],['frostcrab','charge',3,.21,.29],['frostcrab','pinch',1.4,.15,.45],
   ['perch','leap',4.5,.29,.41],['goldperch','leap',4.5,.21,1.45],['slime','slam',2.4,.15,.15],
-  ['wolf','bite',1.3,.11,.15],['guard','slam',1.25,.21,.21],['goldperch','bite',1.5,.15,.15],['snail','ram',2.5,.43,.85]
+  ['wolf','bite',1.3,.11,.15],['guard','slam',1.25,.21,.21],['goldperch','bite',1.4,.15,.15],['snail','ram',2.5,.43,.85]
 ]) test(`${kind} ${id}: it hurts where it is seen to touch, and only there`,() => {
   const {hurt,seen,more:past,less:short} = compare(kind,kinds[kind].attacks.find(a => a.id === id),apart), told = `hurt at ${hurt.length} spots, seen at ${seen.length}, past ${past.toFixed(2)} m, short ${short.toFixed(2)} m`;
   assert.ok(hurt.length && seen.length,told);
@@ -174,8 +174,8 @@ test('the V on the water closes where the front of the leap comes down',async ()
 });
 
 // It walks up by itself and begins wherever its `range` lets it: from there it has to reach him.
-// Not so far: the gold fish bites from 2.3 m and reaches 1.5 m, the moths miss now and then from the end of their 4 m. Both always did.
-const early = ['goldperch bite','moth dust'];
+// Not so far: the moths miss now and then from the end of their 4 m, as they always did.
+const early = ['moth dust'];
 for (const [kind,spec] of Object.entries(kinds)) for (const attack of spec.attacks) if (attack.damage && !early.includes(kind+' '+attack.id)) test(`${kind} ${attack.id}: a player who stands still is hit every time it comes to him`,() => {
   const saved = spec.attacks, missed = [];
   let all = 0;
@@ -197,4 +197,39 @@ for (const [kind,spec] of Object.entries(kinds)) for (const attack of spec.attac
   } finally { spec.attacks = saved; }
   assert.ok(all >= 8,'it came '+all+' times');
   assert.equal(missed.length,0,`${missed.length} of ${all} missed, begun at ${[...new Set(missed)].join(', ')} m`);
+});
+
+// The three that come closer than they used to: from there nobody is caught who goes once it has aimed, at the speed of a fight. The guard's shield is on its left (+x): there he has to go sooner.
+for (const [kind,id,ways] of [['wolf','bite',[1,-1]],['guard','slam',[-1]],['goldperch','bite',[1,-1]]]) test(`${kind} ${id}: begun from as far as it may, it hits who stands and misses who steps out of it`,() => {
+  const attack = kinds[kind].attacks.find(a => a.id === id), apart = attack.range[1], {side,back} = speeds.combat;
+  const met = (vx, vz) => {
+    let hit = false, n = 0;
+    during(kind,attack,apart,attack.lock+1,{},(foes, foe) => {
+      const {player} = foes;
+      if (foe.striking) hit ||= meets(foe,body(player.x,player.z));
+      n++;
+      player.x = vx*n/60; player.z = apart+vz*n/60;
+    });
+    return hit;
+  };
+  assert.ok(met(0,0),'he stands');
+  assert.ok(!met(0,back),'he steps back');
+  for (const way of ways) assert.ok(!met(side*way,0),'he steps aside, '+way);
+});
+
+test('goldperch: after a leap it swims up and bites, and the bite meets a player who stays',() => {
+  for (let seed = 1; seed <= 6; seed++) {
+    let n = seed*7919+13, bites = 0, hits = 0;
+    const foes = createFoes([{kind:'goldperch',at:[0,-4],inside:() => true,depth:.45}],{stand:flat,random:() => (n = n*16807%2147483647)/2147483647}), [foe] = foes.all, {player} = foes, by = [0,0];
+    Object.assign(player,{x:0,y:0,z:0,radius:R});
+    foe.provoked = true;
+    for (let i = 0; i < 1500 && foe.state !== 'flee'; i++) {
+      foes.step();
+      if (foes.pushed(by)) { player.x += by[0]; player.z += by[1]; }
+      if (foe.plan?.id !== 'bite') continue;
+      if (foe.state === 'warning' && foe.t === 1) bites++;
+      if (foe.striking && !foe.struck.has('hero') && meets(foe,body(player.x,player.z))) { foe.struck.add('hero'); hits++; }
+    }
+    assert.ok(bites > 0 && hits === bites,`${hits} of ${bites} bites`);
+  }
 });
