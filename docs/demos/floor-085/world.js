@@ -191,8 +191,8 @@ const hallSet = buildHallDress(scene, env, lowSpec, collider);
 if (!lowSpec) {
   const fl = hallSet.meshes.find((m) => m.name === 'hall-floor'), env = picture(T, './textures/sky-night-1024.webp', ['#0a1330', '#1c2c55', '#33466e']);
   env.mapping = T.EquirectangularReflectionMapping;
-  // 圖到了就自己轉成立方貼圖（three.js 也會這樣轉，但會多留原圖與六份深度，共 8.7 MB）
-  env.ready.then(() => { const cube = new T.WebGLCubeRenderTarget(env.image.height, { depthBuffer: false }).fromEquirectangularTexture(renderer, env); env.dispose(); fl.material.envMap = cube.texture; });
+  // 圖到了就自己轉成立方貼圖（three.js 也會這樣轉，但會多留原圖與六份深度，共 8.7 MB）。每面的邊長讓正中央和原圖一樣細；再大只是把同一張圖放大，佔的記憶體卻多出一倍以上
+  env.ready.then(() => { const cube = new T.WebGLCubeRenderTarget(Math.ceil(env.image.width / Math.PI), { depthBuffer: false }).fromEquirectangularTexture(renderer, env); env.dispose(); fl.material.envMap = cube.texture; });
   Object.assign(fl.material, { envMap: env, reflectivity: 0.35, combine: T.MixOperation, shininess: 140 });
   fl.material.color.set('#5d6c74'); fl.material.needsUpdate = true;
 }
@@ -368,7 +368,7 @@ scene.add(player);
 // 正式角色：沿用第 24 層的英雄模型（hero.js）；載入失敗時保留上面的簡化人形
 // 主角預設桐人，可切換亞絲娜、有紀（Tab 依序、Shift+1/2/3 指定、選單「主角」鈕、手機共用介面的隊伍頭像）；預設開啟（桌機 hero_kirito.glb，手機 hero_kirito_phone.glb）；?hero=off 退回簡化人形
 await loading.next('主角');
-const hero = params.get('hero') === 'off' ? null : await createHero(player, { low: lowSpec, prefer: params.get('hero') || store.getItem(KEYS.hero) || 'kirito', before: (holder) => rest?.bring(holder) }).catch((e) => { console.warn('hero', e); return null; });
+const hero = params.get('hero') === 'off' ? null : await createHero(player, { low: lowSpec, prefer: params.get('hero') || store.getItem(KEYS.hero) || 'kirito', before: (holder) => rest?.bring(holder), cancel: (holder) => rest?.drop(holder) }).catch((e) => { console.warn('hero', e); return null; });
 if (hero) player.userData.rig.visible = false;
 
 const state = { x: 0, y: 14, yaw: Math.PI, camYaw: Math.PI, pitch: 0.32, dist: 9, night: false, lastNode: 'nidrat' };
