@@ -22,7 +22,7 @@
   },
   "clouds": {
     "coverage": 0.58,
-    "density": 2.2,
+    "density": 2.0,
     "speed": 1.25,
     "altitudeM": 1500,
     "windDeg": 270,

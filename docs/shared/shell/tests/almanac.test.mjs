@@ -1146,6 +1146,244 @@ test('同一輪裡取消再重訂事件監聽：只收一次', async () => {
   assert.deepEqual(got, ['A christmas'], '重訂的是加入之後才發生的……這一輪的開始事件它沒趕上，不補收');
 });
 
+test('weather.lightning：唯一的監聽者每次收到預告就取消再重新訂閱，同一道只收一次、下一道照收、沒有重算警告', async () => {
+  const w = makeWorld({
+    spells: [{ startMs: 0, endMs: Infinity, kind: 'storm', intensity: 1 }],
+    flashes: [5, 15, 25].map((s) => ({ ms: T0 + s * SEC, brightness: 0.6, distanceM: 800 })),
+  });
+  const { almanac } = await mount(w);
+  const got = [];
+  let off;
+  const onFlash = (e) => {
+    got.push(e.ms - T0);
+    off();
+    off = almanac.on('weather.lightning', onFlash);
+  };
+  off = almanac.on('weather.lightning', onFlash);
+  while (w.pending.length && w.t < T0 + 2 * MIN) w.run();
+  assert.deepEqual(got, [5 * SEC, 15 * SEC, 25 * SEC]);
+  assert.equal(w.warnings.length, 0);
+  off();
+  assert.equal(w.pending.length, 0);
+});
+
+test('weather.lightning：唯一的監聽者收到預告後取消，在閃光發生前重新訂閱，不重收同一道、下一道照收', async () => {
+  const w = makeWorld({
+    spells: [{ startMs: 0, endMs: Infinity, kind: 'storm', intensity: 1 }],
+    flashes: [10, 30].map((s) => ({ ms: T0 + s * SEC, brightness: 0.7, distanceM: 700 })),
+  });
+  const { almanac } = await mount(w);
+  const got = [];
+  const onFlash = (e) => got.push(e.ms - T0);
+  const off = almanac.on('weather.lightning', onFlash);
+  w.run(); // T0 + 9 秒：第一道閃電的預告已經送出
+  assert.deepEqual(got, [10 * SEC]);
+  off();
+  w.t = T0 + 9500; // 第一道還沒閃
+  almanac.on('weather.lightning', onFlash);
+  while (w.pending.length && w.t < T0 + 2 * MIN) w.run();
+  assert.deepEqual(got, [10 * SEC, 30 * SEC]);
+  assert.equal(w.warnings.length, 0);
+});
+
+test('weather.lightning：有別的監聽者在場時，其中一人在回呼裡取消再重訂，兩人每道都只收一次', async () => {
+  const w = makeWorld({
+    spells: [{ startMs: 0, endMs: Infinity, kind: 'storm', intensity: 1 }],
+    flashes: [10, 30].map((s) => ({ ms: T0 + s * SEC, brightness: 0.5, distanceM: 900 })),
+  });
+  const { almanac } = await mount(w);
+  const gotA = [];
+  const gotB = [];
+  let offA;
+  const onA = (e) => {
+    gotA.push(e.ms - T0);
+    offA();
+    offA = almanac.on('weather.lightning', onA);
+  };
+  offA = almanac.on('weather.lightning', onA);
+  almanac.on('weather.lightning', (e) => gotB.push(e.ms - T0));
+  while (w.pending.length && w.t < T0 + 2 * MIN) w.run();
+  assert.deepEqual(gotA, [10 * SEC, 30 * SEC]);
+  assert.deepEqual(gotB, [10 * SEC, 30 * SEC]);
+  assert.equal(w.warnings.length, 0);
+});
+
+test('weather.lightning：同一個函式訂閱兩次各收一次；取消其中一次，下一道只收一次', async () => {
+  const w = makeWorld({
+    spells: [{ startMs: 0, endMs: Infinity, kind: 'storm', intensity: 1 }],
+    flashes: [10, 30].map((s) => ({ ms: T0 + s * SEC, brightness: 0.5, distanceM: 900 })),
+  });
+  const { almanac } = await mount(w);
+  const got = [];
+  const onFlash = (e) => got.push(e.ms - T0);
+  const off1 = almanac.on('weather.lightning', onFlash);
+  almanac.on('weather.lightning', onFlash);
+  w.run();
+  assert.deepEqual(got, [10 * SEC, 10 * SEC]);
+  off1();
+  while (w.pending.length && w.t < T0 + 2 * MIN) w.run();
+  assert.deepEqual(got, [10 * SEC, 10 * SEC, 30 * SEC]);
+});
+
+test('weather.lightning：晚加入的監聽者在尚未預告的閃電前 500 毫秒加入仍照收；在回呼裡接手已預告的那一道則不補收', async () => {
+  // 還沒預告過的第一道：沒有人訂過，晚加入者在閃光前 500 毫秒加入仍會收到
+  const w1 = makeWorld({
+    spells: [{ startMs: 0, endMs: Infinity, kind: 'storm', intensity: 1 }],
+    flashes: [10, 30].map((s) => ({ ms: T0 + s * SEC, brightness: 0.6, distanceM: 600 })),
+  });
+  const { almanac: a1 } = await mount(w1);
+  const got1 = [];
+  w1.t = T0 + 9500;
+  a1.on('weather.lightning', (e) => got1.push(e.ms - T0));
+  while (w1.pending.length && w1.t < T0 + 2 * MIN) w1.run();
+  assert.deepEqual(got1, [10 * SEC, 30 * SEC]);
+
+  // 已經預告過的第一道：唯一的監聽者在回呼裡取消自己並換上另一個監聽者，新監聽者不補收第一道、照收第二道
+  const w2 = makeWorld({
+    spells: [{ startMs: 0, endMs: Infinity, kind: 'storm', intensity: 1 }],
+    flashes: [10, 30].map((s) => ({ ms: T0 + s * SEC, brightness: 0.6, distanceM: 600 })),
+  });
+  const { almanac: a2 } = await mount(w2);
+  const gotA = [];
+  const gotB = [];
+  let offA;
+  offA = a2.on('weather.lightning', (e) => {
+    gotA.push(e.ms - T0);
+    offA();
+    a2.on('weather.lightning', (e2) => gotB.push(e2.ms - T0));
+  });
+  while (w2.pending.length && w2.t < T0 + 2 * MIN) w2.run();
+  assert.deepEqual(gotA, [10 * SEC]);
+  assert.deepEqual(gotB, [30 * SEC]);
+  assert.equal(w2.warnings.length, 0);
+});
+
+test('weather.lightning：一秒預告窗內有兩道閃電，唯一的監聽者每次取消再重訂，兩道各收一次、不漏也不重', async () => {
+  const w = makeWorld({
+    spells: [{ startMs: 0, endMs: Infinity, kind: 'storm', intensity: 1 }],
+    flashes: [
+      { ms: T0 + 9500, brightness: 0.5, distanceM: 900 },
+      { ms: T0 + 9800, brightness: 0.8, distanceM: 600 },
+      { ms: T0 + 20 * SEC, brightness: 0.6, distanceM: 700 },
+    ],
+  });
+  const { almanac } = await mount(w);
+  const got = [];
+  let off;
+  const onFlash = (e) => {
+    got.push(e.ms - T0);
+    off();
+    off = almanac.on('weather.lightning', onFlash);
+  };
+  off = almanac.on('weather.lightning', onFlash);
+  // 模擬計時器稍晚醒來：兩道閃電同時落在一秒預告窗內
+  w.t = T0 + 9000;
+  w.run();
+  while (w.pending.length && w.t < T0 + 2 * MIN) w.run();
+  assert.deepEqual(got, [9500, 9800, 20 * SEC]);
+  assert.equal(w.warnings.length, 0);
+});
+
+test('weather.lightning：一秒預告窗內有兩道閃電，唯一的監聽者收到第一道就取消，稍後新監聽者加入不重收第一道、仍收未發出的第二道', async () => {
+  const w = makeWorld({
+    spells: [{ startMs: 0, endMs: Infinity, kind: 'storm', intensity: 1 }],
+    flashes: [
+      { ms: T0 + 9500, brightness: 0.5, distanceM: 900 },
+      { ms: T0 + 9800, brightness: 0.8, distanceM: 600 },
+      { ms: T0 + 20 * SEC, brightness: 0.6, distanceM: 700 },
+    ],
+  });
+  const { almanac } = await mount(w);
+  const gotA = [];
+  const gotB = [];
+  let offA;
+  offA = almanac.on('weather.lightning', (e) => {
+    gotA.push(e.ms - T0);
+    offA();
+  });
+  w.t = T0 + 9000;
+  w.run();
+  assert.deepEqual(gotA, [9500]);
+  w.t = T0 + 9100;
+  almanac.on('weather.lightning', (e) => gotB.push(e.ms - T0));
+  while (w.pending.length && w.t < T0 + 2 * MIN) w.run();
+  assert.deepEqual(gotB, [9800, 20 * SEC]);
+});
+
+// 同一次掛載可改時間。只去掉這次掛載已經預告過的閃光，不把時鐘讀值當成預告。
+async function stormForRewind(seconds) {
+  const w = makeWorld({
+    spells: [{ startMs: 0, endMs: Infinity, kind: 'storm', intensity: 1 }],
+    flashes: seconds.map((s) => ({ ms: T0 + s * SEC, brightness: 0.7, distanceM: 800 })),
+  });
+  const { almanac } = await mount(w);
+  const got = [];
+  const listen = () => almanac.on('weather.lightning', (e) => got.push((e.ms - T0) / SEC));
+  const at = (s) => { w.t = T0 + s * SEC; w.doc.fire('visibilitychange'); };
+  return { w, almanac, got, listen, at };
+}
+
+test('閃電回撥：先只訂整點，停掉再回撥，不應擋掉未曾預告的閃電', async () => {
+  const { w, almanac, got, listen, at } = await stormForRewind([10, 30, 90]);
+  at(60);
+  const stop = almanac.on('clock.hour', () => {});
+  stop();
+  assert.equal(w.pending.length, 0);
+  at(9.5);
+  listen();
+  assert.equal(w.pending[0].at - T0, 29000, '醒來時間應對準 30 秒那一道');
+  w.run();
+  w.run();
+  assert.deepEqual(got, [10, 30, 90]);
+});
+
+test('閃電回撥：全退重訂，回撥區間未送的要送，跨回原時刻也不能重送', async () => {
+  const { got, listen, at } = await stormForRewind([10, 30, 60, 90]);
+  at(59);
+  const stop = listen();
+  assert.deepEqual(got, [60]);
+  stop();
+  at(9);
+  listen();
+  for (const s of [29, 59, 59.5, 89]) at(s);
+  assert.deepEqual(got, [60, 10, 30, 90]);
+});
+
+test('閃電回撥：原訂閱留在場內，換到比較早的時間，仍接得到下一道', async () => {
+  const { got, listen, at } = await stormForRewind([10, 30, 60, 90]);
+  at(59);
+  listen();
+  for (const s of [9, 29, 59, 89]) at(s);
+  assert.deepEqual(got, [60, 10, 30, 90]);
+});
+
+test('閃電回撥：正好在閃光時才加入不收，沒有收件人也不能算已送', async () => {
+  const { got, listen, at } = await stormForRewind([10, 30]);
+  at(10);
+  const stop = listen();
+  assert.deepEqual(got, []);
+  stop();
+  at(9.5);
+  listen();
+  at(29);
+  assert.deepEqual(got, [10, 30]);
+});
+
+test('閃電回撥：全退一週才重訂，跳過缺席期間，下一道照常提前一秒', async () => {
+  const week = 7 * DAY / SEC;
+  const { w, got, listen, at } = await stormForRewind([10, 30, 90, week + 10]);
+  at(9);
+  const stop = listen();
+  stop();
+  assert.equal(w.pending.length, 0);
+  at(week);
+  listen();
+  assert.deepEqual(got, [10]);
+  w.run();
+  assert.equal(w.t - T0, (week + 9) * SEC);
+  assert.deepEqual(got, [10, week + 10]);
+});
+
 // ── 事件物件凍結：一個回呼改了內容，不能影響後面的監聽者 ──
 
 test('clock.hour、weather.lightning 的事件物件是凍結的：前面的回呼改內容，後面的看到的還是原來的', async () => {

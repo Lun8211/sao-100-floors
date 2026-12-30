@@ -7,7 +7,7 @@ export const GOODS = {
   'item-f035-forest-map': { name: '森林地圖', en: 'Forest Map', price: 1200, note: '看得到每條路現在通往哪一區' },
   'item-f035-potion': { name: '回復藥水', en: 'Healing Potion', price: 150, note: '回復四成的血，最多帶 5 瓶' },
 };
-export const START_COL = 500,
+export const START_COL = 2000, // 買得起地圖、指南針和兩瓶藥水。沒有地圖不能進森林，所以開場一定要夠
   POTION_MAX = 5,
   MAP = 'item-f035-forest-map',
   COMPASS = 'item-f035-compass',

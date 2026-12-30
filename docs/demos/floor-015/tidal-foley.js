@@ -1,6 +1,7 @@
 // ai_assisted: true · human_reviewed: false
 import { ACTIONS } from './action-sounds.js';
 import { Acoustics, locate } from './acoustics.js';
+import { contactBuffer } from './contact-grains.js';
 import { CUTS } from './sound-cuts.js';
 import { decode, Channel } from './tide-score.js';
 export { locate };
@@ -234,16 +235,24 @@ export class TidalFoley {
   }
 
   layers(layers, {gain=1,pitch=1,pan=0,endPan=pan,group='',dry=false,cutoff=0}={}) {
-    if (!this.bank || !layers || this.closed || this.ctx.state !== 'running') return false;
+    if (!layers || this.closed || this.ctx.state !== 'running') return false;
+    if (!this.bank) {
+      if (group!=='detail') return false;
+      layers=layers.filter(([name])=>name.startsWith('@'));
+    }
+    // Keep room for combat, including rapid consecutive attacks.
+    if (group==='detail' && this.voices.size+layers.length>28) return false;
     const ctx = this.ctx, start = ctx.currentTime;
     // Keep the warning lane available through six-hit thrusts and crowds.
     if (this.voices.size + layers.length > (group==='tell' ? 44 : 36)) return true;
     const variation = dry ? 1 : .965+Math.random()*.07;
     for (const [name,amp,ratio=1,delay=0,from=pan,to=endPan,cap] of layers) {
-      const [offset,length] = CUTS[name];
+      const local=name.startsWith('@');
+      const buffer=local ? contactBuffer(this,name.slice(1)) : this.bank;
+      const [offset,length] = local ? [0,buffer.duration] : CUTS[name];
       const src = ctx.createBufferSource(), g = ctx.createGain();
       const t = start+delay;
-      src.buffer = this.bank;
+      src.buffer = buffer;
       src.playbackRate.value = ratio*pitch*variation;
       src.connect(g);
       g.gain.value = gain*amp;
@@ -266,7 +275,7 @@ export class TidalFoley {
         if (from !== to) last.pan.linearRampToValueAtTime(to,t+duration);
       }
       last.connect(this.out);
-      if (!dry) last.connect(this.echo);
+      if (!dry && this.echo) last.connect(this.echo);
       const voice = {src,g,group};
       this.voices.add(voice);
       src.onended = () => {
@@ -301,6 +310,7 @@ export class TidalFoley {
     this.space.active.clear();
     this.space.bank = null;
     this.voices.clear();
+    this.contactBuffers?.clear();
     this.bank = null;
   }
 }

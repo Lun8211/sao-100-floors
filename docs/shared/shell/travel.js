@@ -107,7 +107,7 @@ export function createTravelController(deps) {
   // 這一頁的階段：running → leaving 或 halted，只有 endPage() 會改，只改一次，不回頭。
   // leaving（按了「重新載入」之後）：不再接受換層、排隊的請求失效、已經開始的寫入照常收尾但不交出操作權
   let phase = 'running';
-  let leavingTo = null; // 離開時前往的目的地 { floor, scene }，和階段一起在 endPage() 裡設
+  let leavingTo = null; // 離開時前往的目的地 { floor, scene }。開機還在核對原文時保留 null，重新讀檔。
   // 自動回退過一次、之後還沒有一趟從主程式這邊要求的（選單、錯誤畫面上的按鈕、開頁、測試入口）換層成功提交並進場：
   // 失敗的那一趟沒有被更新的要求接手時，就不再自動回退，改顯示有按鈕的錯誤畫面
   // （場景自己要求去一個一直失敗的目的地時，不會沒有盡頭地回退、重掛、再要求）
@@ -124,6 +124,8 @@ export function createTravelController(deps) {
   let latestTo = null; // 最新一趟換層的目的地，這一頁停下來時記進 lastTravel
   let hintOnScreen = null; // 載入太久的提示現在在畫面上的那一個監看（沒有就是 null）
   let disposed = false; // 主程式關閉（dispose）之後不再排載入太久的計時器、不再畫提示
+  let screenSerial = 0; // 畫面的取號：只往上加，不重複
+  let screenNo = 0;     // 現在畫面上那一張的號碼（過場、收掉過場、有按鈕的畫面，每換一次畫面取一個新號）
   // 頁面看不看得見（env 沒提供就當成一直看得見）；回到看得見時，節拍的「上一拍」設成現在，看不見的那一段不算
   const isVisible = () => env.isVisible?.() !== false;
   const offVisible = env.onVisibleChange?.((visible) => { if (visible) for (const target of clocks) { target.limit.last = env.now(); target.limit.justVisible = true; } });
@@ -326,7 +328,7 @@ export function createTravelController(deps) {
   function giveScene(target, { entering = false, viewOnly = false } = {}) {
     if (!entering && target?.frameFailed) { showFrameFailure(target); return; }
     if (entering) {
-      try { ui.hideSplash(); } catch (err) { log.warn('[shell] 收起過場畫面出錯', err); }
+      try { hideSplash(); } catch (err) { log.warn('[shell] 收起過場畫面出錯', err); }
       try { input.setOwner('scene', 'enter'); } catch (err) { log.warn('[shell] 交出操作出錯', err); }
       // 到這裡已經進場；activate 和交出焦點出錯都只記下來，不拆場景。activate 在 focus 之前，同一次掛載只會走到這裡一次
       try {
@@ -336,21 +338,43 @@ export function createTravelController(deps) {
     } else {
       hintReplaced(); // 這裡把畫面清掉，載入太久的提示也跟著不在了
       ui.clearError();
-      ui.hideSplash();
+      hideSplash();
       input.setOwner('scene', 'travel-rejected');
     }
     try { target?.instance?.focus?.(); } catch (err) { log.warn('[shell] 交出焦點出錯', err); }
     if (entering) {
-      if (viewOnly) ui.toast('這一頁還沒確認載入完成，進度先不記錄');
+      if (viewOnly && !disposed) ui.toast('還沒確認載入完成，續玩位置不變');
       if (target.frameFailed) showFrameFailure(target); // 進場之前更新函式就出錯了
+      else if (!disposed && phase === 'running' && current === target) {
+        // 玩家真正進場才交出提示。原請求失敗、被取代或還在等，都不替接手的場景消耗提示。
+        try { deps.onEntered?.(viewOnly); } catch (err) {
+          try { log.warn('[shell] 進場通知出錯', err); } catch { /* 提示失敗不能拆掉場景 */ }
+        }
+      }
     }
   }
 
-  // 從錯誤畫面回到還在的場景
-  const returnToCurrent = () => { if (phase !== 'halted') giveScene(current); }; // 這一頁停下來之後，舊畫面上的「返回目前場景」不動任何東西
+  // 畫面上的按鈕：換層控制器畫的有按鈕的畫面（paint）上的每一顆，只在自己那一張還在畫面上時做事，畫面換掉之後再被呼叫什麼都不做。
+  // 另外，主程式關閉（dispose）之後，會開新一趟換層、或把操作交回場景的按鈕不做事；只是離開這一頁的按鈕（開原本的單層網址、重新載入、再試一次）照常
+  const startTravel = (floor, scene) => (disposed ? undefined : travel(floor, scene));
 
-  // 舊畫面上的「開原本的單層網址」：這一頁停下來之後不再離開頁面（停下來那一張自己的按鈕直接叫 env.openUrl）
+  // 從錯誤畫面回到還在的場景
+  const returnToCurrent = () => { if (phase !== 'halted' && !disposed) giveScene(current); }; // 這一頁停下來、或主程式關閉之後，「返回目前場景」不動任何東西
+
+  // 「開原本的單層網址」：這一頁停下來之後不再離開頁面（停下來那一張自己的按鈕直接叫 env.openUrl）
   const leaveTo = (floor) => () => { if (phase !== 'halted') env.openUrl(legacyUrlFor(floor)); };
+
+  // 換畫面只有這一個地方：過場、收掉過場、有按鈕的畫面都經過它。先取號、再畫（畫的當下按鈕就可能被觸發，號碼要先有）；
+  // 畫的函式丟錯，而且中間沒有別人再換過畫面，就把號碼還回去：原本那一張還在畫面上。只放開背景（ui.clearError()）不算換畫面
+  function replaceScreen(draw) {
+    const before = screenNo;
+    const no = ++screenSerial;
+    screenNo = no;
+    try { draw(no); } catch (err) { if (screenNo === no) screenNo = before; throw err; }
+    return no;
+  }
+  const showSplash = (text) => replaceScreen(() => ui.splash(text));
+  const hideSplash = () => replaceScreen(() => ui.hideSplash());
 
   // 把有按鈕的畫面畫上去。先收選單，再把操作收回來（放開滑鼠鎖定、收起觸控介面、擋住場景和嵌入舊頁的按鍵），
   // 不然錯誤畫面蓋著的時候，鍵盤和滑鼠還在操作後面的場景。畫有按鈕的畫面只有這一個地方。
@@ -358,14 +382,25 @@ export function createTravelController(deps) {
   // ui.error() 還沒回來的時候，畫面可能已經叫回控制器（按鈕放進去之後焦點移動，場景輸入框的失焦處理函式同步更新過場文字），
   // 那時控制器就要知道提示在畫面上；回來之後不再碰登記，因為中間畫面可能已經被別人接手。
   // 畫的過程丟錯：只撤銷自己還持有的登記（目前在畫面上的還是自己才撤），還在等就和被換掉一樣重新計時，錯誤照樣丟出去
-  // busy 為真的是「還在等」的提示（載入太久、寫太久）：轉圈留著；其他畫面都是真的錯誤，轉圈照舊藏起來
-  function paint(text, actions, hint = null, busy = false) {
+  // busy 為真的是載入或寫入其實還在進行的提示（載入太久、寫太久）：轉圈留著；其他有按鈕的畫面都不帶，轉圈照舊藏起來
+  // 按鈕：每一顆包一層，號碼對不上（這一張已經從畫面上換掉）就不做事。號碼在交給 ui.error() 之前就取好、按鈕就包好：
+  // 畫的當下按鈕拿到焦點，可能同步被觸發，那時這一張已經是畫面上的那一張。
+  // last 為真的是終點畫面（「正在重新載入」、這一頁停下來）：按鈕不包。它們是這一頁最後的出口，舊的那一顆再按做的事和新的一樣，不能有任何情況下按了沒反應
+  function paint(text, actions, hint = null, busy = false, last = false) {
     try {
       ui.closeMenu?.();
       input.setOwner('travel', 'error');
       hintReplaced(); // 載入太久的提示還在畫面上的話，這一張蓋上去它就不在了
       if (hint) { hint.shown = true; hintOnScreen = hint; }
-      if (busy) ui.error(text, actions, { busy: true }); else ui.error(text, actions);
+      replaceScreen((no) => {
+        const mine = last ? actions : actions.map(([label, fn, ...rest]) => [label, (...args) => (no === screenNo ? fn(...args) : undefined), ...rest]);
+        const warnFocus = (err) => {
+          try { log.warn('[shell] 按鈕已顯示，移動焦點失敗', err); } catch { /* 記錄失敗也不能讓畫面退號 */ }
+        };
+        // 沒有可玩的場景時，讓介面在第一次建立出口遇到 DOM 例外後再畫一次。
+        const retryDraw = last || busy || !current || !!runningSeq || current.frameFailed === true;
+        ui.error(text, mine, { busy, retryDraw }, warnFocus);
+      });
     } catch (err) {
       if (hint) { if (hintOnScreen === hint) hintReplaced(); else armSlowMount(hint); }
       throw err;
@@ -391,20 +426,27 @@ export function createTravelController(deps) {
   function showFrameFailure(attempt) {
     try {
       showError(FRAME_FAILED_TEXT, [
-        ['重試', () => travel(attempt.floor, attempt.scene)],
+        ['重試', () => startTravel(attempt.floor, attempt.scene)],
         ['開原本的單層網址', leaveTo(attempt.floor)],
       ]);
     } catch (err) { log.warn('[shell] 顯示畫面更新出錯的畫面出錯', err); }
   }
 
+  // 只供檢視和只存在記憶體都可能正常進場。未確認主檔前，不能讓下次重載把暫定場景當成玩家指定的樓層。
+  const keepBootUrl = () => save.bootWritePending || save.bootConflict;
+  function updateUrl(dest) {
+    if (keepBootUrl()) return;
+    try { env.setUrl(dest.floor, dest.scene); } catch (err) { log.warn('[shell] 更新網址出錯', err); }
+  }
+
   // 前往重新載入的目的地。環境丟錯時畫面改成「沒有成功」，「再試一次」還在；前往發出去了但頁面一直沒換，畫面也一直在
   function goReload() {
     let text = LEAVING_TEXT;
-    try { env.reload?.({ floor: leavingTo.floor, scene: leavingTo.scene }); } catch (err) {
+    try { env.reload?.(leavingTo && { ...leavingTo }); } catch (err) {
       log.warn('[shell] 重新載入沒有成功', err);
       text = LEAVE_FAILED_TEXT;
     }
-    try { paint(text, [['再試一次', goReload]]); } catch (err) { log.warn('[shell] 顯示重新載入的畫面出錯', err); }
+    try { paint(text, [['再試一次', goReload]], null, false, true); } catch (err) { log.warn('[shell] 顯示重新載入的畫面出錯', err); }
   }
 
   // 讓這一頁結束（按下「重新載入」）：先讓這一頁進入離開的狀態（之後不回頭），再前往。只有第一次有用，之後靠「再試一次」
@@ -415,9 +457,10 @@ export function createTravelController(deps) {
     if (phase !== 'running') return;
     phase = next;
     if (next === 'halted') { settleHalt(stuck); return; }
-    leavingTo = { floor: dest.floor, scene: dest.scene };
+    // 開機首次寫入尚未成功時，不能把暫定目的地寫進網址。下一頁要重新讀取最新存檔。
+    leavingTo = keepBootUrl() ? null : { floor: dest.floor, scene: dest.scene };
     record(travelSeq, { to: `${dest.floor}/${dest.scene}`, status: 'leaving' });
-    try { env.setUrl(dest.floor, dest.scene); } catch (err) { log.warn('[shell] 更新網址出錯', err); }
+    if (leavingTo) updateUrl(dest);
     signalLeaving();
     goReload();
   }
@@ -446,7 +489,7 @@ export function createTravelController(deps) {
       try { env.reload?.(); } catch (err) { log.warn('[shell] 重新載入沒有成功', err); }
     };
     try {
-      paint(writing ? HALTED_WRITING_TEXT : HALTED_TEXT, [['重新載入', reload], ['開原本的單層網址', () => env.openUrl(legacyUrlFor(floor))]]);
+      paint(writing ? HALTED_WRITING_TEXT : HALTED_TEXT, [['重新載入', reload], ['開原本的單層網址', () => env.openUrl(legacyUrlFor(floor))]], null, false, true);
     } catch (err) { log.warn('[shell] 顯示停下來的畫面出錯', err); }
   }
 
@@ -454,34 +497,37 @@ export function createTravelController(deps) {
   // 回傳停止函式：寫入回來了（不管成功失敗）、或換層結束時呼叫，計時器清掉，出現過的那句話也收掉
   function watchSlowCommit(attempt, dest, splashText) {
     const watch = { timer: null, shown: false };
+    // 描述檔錯誤可能在寫入提示之後蓋上來，兩張畫面的復原按鈕都只屬於這次寫入；寫入結束後即失效。
+    // 主程式關閉之後，這顆只離開這一頁的按鈕在自己那一張還在畫面上時照常（畫面換掉由 paint 的號碼擋下）。
+    watch.reload = () => { if (watch.shown && attempt.slow === watch) endPage(dest); };
     attempt.slow = watch;
     slowWatches.add(watch);
-    watch.timer = setTimer(() => {
+    // 主程式已經關閉：不排計時器，已經取出的回呼也不畫提示（和載入太久的提示一樣）
+    if (!disposed) watch.timer = setTimer(() => {
       watch.timer = null;
+      if (disposed || attempt.slow !== watch) return;
       watch.shown = true;
-      // 提示收掉之後（寫入回來了）舊的按鈕不能再讓這一頁離開
-      const press = () => { if (watch.shown && attempt.slow === watch) endPage(dest); };
-      try { showError(COMMIT_SLOW_TEXT, [['重新載入', press]], null, true); } catch (err) { log.warn('[shell] 顯示寫入太久的提示出錯', err); }
+      try { showError(COMMIT_SLOW_TEXT, [['重新載入', watch.reload]], null, true); } catch (err) { log.warn('[shell] 顯示寫入太久的提示出錯', err); }
     }, commitSlowMs);
     return () => {
       if (watch.timer !== null) { clearTimer(watch.timer); watch.timer = null; }
       slowWatches.delete(watch);
+      if (attempt.slow === watch) attempt.slow = null;
       if (!watch.shown) return;
       watch.shown = false;
-      attempt.slow = null;
       if (phase !== 'running') return; // 正在重新載入：畫面留著
-      try { ui.clearError(); ui.splash(splashText); } catch (err) { log.warn('[shell] 收掉寫入太久的提示出錯', err); }
+      try { ui.clearError(); showSplash(splashText); } catch (err) { log.warn('[shell] 收掉寫入太久的提示出錯', err); }
     };
   }
 
   // 載入太久：從這一趟開始 load() 算起（load() 和 mount() 合在一起），超過 mountSlowMs 還沒回來，蓋上一句話和按鈕。
   // 只是提示：不中止、不放棄。mount() 回來（或這一趟被取代、失敗、這一頁離開或停下來）就收掉。
-  // watch.shown 的意思是「提示現在在畫面上」：交給 ui.error() 前先設，畫到一半被取代或丟錯就撤銷自己的登記；別的畫面蓋上來（paint）或畫面被清掉時，標成被換掉，
-  // 舊按鈕失效；這一趟還在等就重新排一支計時器，到時提示再出現（按鈕是新的一組）。
+  // watch.shown 的意思是「提示現在在畫面上」：交給 ui.error() 前先設，畫到一半被取代或丟錯就撤銷自己的登記；別的畫面蓋上來（paint）或畫面被清掉時，標成被換掉；
+  // 這一趟還在等就重新排一支計時器，到時提示再出現（按鈕是新的一組）。提示的按鈕和別的畫面一樣，只看自己那一張還在不在畫面上（paint 包的號碼）。
   // 提示在的時候，場景自己呼叫 ui.splash() 只記下那一句，不動畫面；提示自己收掉時放回去
   function watchSlowMount(attempt, dest, seq) {
     if (disposed) return; // 主程式已經關閉：不再排計時器
-    const watch = { attempt, dest, seq, timer: null, shown: false, gen: 0 };
+    const watch = { attempt, dest, seq, timer: null, shown: false };
     attempt.slowMount = watch;
     slowWatches.add(watch);
     armSlowMount(watch);
@@ -498,14 +544,11 @@ export function createTravelController(deps) {
     const { attempt, dest } = watch;
     watch.timer = null;
     if (disposed || phase !== 'running' || watch.seq !== travelSeq || attempt.stage !== 'preparing' || attempt.slowMount !== watch) return;
-    const gen = ++watch.gen; // 每一次畫出來的按鈕各是一組：換掉之後，前一組不能再有作用
-    // 提示不在畫面上、這一組不是最新的、或主程式關閉之後，按鈕不做事
-    const press = (fn) => (...args) => (watch.shown && watch.gen === gen && attempt.slowMount === watch && !disposed ? fn(...args) : undefined);
     const back = lastGood;
-    // 順序：重試、回到上一個場景（有上一個成功進場的、而且不是同一個才有）、開原本的單層網址
-    const actions = [['重試', press(() => travel(dest.floor, dest.scene))]];
-    if (back && (back.floor !== dest.floor || back.scene !== dest.scene)) actions.push(['回到上一個場景', press(() => travel(back.floor, back.scene))]);
-    actions.push(['開原本的單層網址', press(leaveTo(dest.floor))]);
+    // 順序：重試、回到上一個場景（有上一個成功進場的、而且不是同一個才有）、開原本的單層網址。每一次畫出來的按鈕各是一組（paint 各包一個號碼）
+    const actions = [['重試', () => startTravel(dest.floor, dest.scene)]];
+    if (back && (back.floor !== dest.floor || back.scene !== dest.scene)) actions.push(['回到上一個場景', () => startTravel(back.floor, back.scene)]);
+    actions.push(['開原本的單層網址', leaveTo(dest.floor)]);
     try {
       showError(MOUNT_SLOW_TEXT, actions, watch, true); // 這一頁不在跑就沒有畫；畫的時候 paint 負責登記（shown、hintOnScreen）
     } catch (err) { log.warn('[shell] 顯示載入太久的提示出錯', err); }
@@ -532,7 +575,7 @@ export function createTravelController(deps) {
     watch.shown = false;
     if (hintOnScreen === watch) hintOnScreen = null;
     if (!restore || disposed || phase !== 'running' || watch.seq !== travelSeq) return;
-    try { ui.clearError(); ui.splash(target.splashText); } catch (err) { log.warn('[shell] 收掉載入太久的提示出錯', err); }
+    try { ui.clearError(); showSplash(target.splashText); } catch (err) { log.warn('[shell] 收掉載入太久的提示出錯', err); }
   }
 
   // 描述檔檢查沒過：場景和網址都不動，只蓋上錯誤畫面
@@ -541,7 +584,28 @@ export function createTravelController(deps) {
     // 錯誤畫面蓋住整個頁面，場景還在的話要能收掉它
     // 換層進行中的舊場景正要被拆掉，不能把操作交回去
     if (current && !runningSeq) actions.unshift(['返回目前場景', returnToCurrent, { back: true }]);
-    showError(message, actions);
+    // 這一筆寫入還沒回來，原本的計時器已經觸發，不會再提醒。保留新錯誤和舊寫入的出口。
+    if (!disposed && pending && startedCommit(pending) && pending.slow?.shown) {
+      message = [message, COMMIT_SLOW_TEXT].join(' ');
+      actions.push(['重新載入', pending.slow.reload]);
+    }
+    // 畫之前會先收走操作。如果原來是可玩的場景，畫失敗就沿用返回場景的流程。
+    // 前一張還有按鈕、換層還在進行或別人已經換過畫面時，保留原來的交接規則。
+    const target = current;
+    const before = screenNo;
+    const canResume = target && !runningSeq && !target.frameFailed && !ui.errorShown
+      && (input.owner === 'scene' || input.owner === 'menu');
+    try {
+      showError(message, actions);
+    } catch (err) {
+      if (canResume && phase === 'running' && !disposed && !runningSeq && current === target
+          && !target.frameFailed && screenNo === before && input.owner === 'travel') {
+        try { giveScene(target); } catch (e) {
+          try { log.warn('[shell] 恢復原場景操作失敗', e); } catch { /* 保留畫面錯誤 */ }
+        }
+      }
+      throw err;
+    }
   }
 
   // 失敗收尾：拆掉這次的半成品，能回退就回退，不能就顯示有按鈕的錯誤畫面。
@@ -570,6 +634,11 @@ export function createTravelController(deps) {
       try { log.error(`[shell] ${failure === 'commit-failed' ? '提交' : '掛載'} ${dest.floor}F/${dest.scene} 失敗`, error); } catch { /* 記錄壞了也不能卡住 */ }
       const reason = errorText(error);
       done(failure, { reason });
+      // 不先畫會重試舊目的地的按鈕。這一頁已確認存檔不同，只能重新讀檔。
+      if (failure === 'commit-failed' && save.bootConflict) {
+        if (!disposed) showError(reason, [['重新載入', () => { if (!disposed) endPage(dest); }]]);
+        return false;
+      }
       const canGoBack = lastGood && (lastGood.floor !== dest.floor || lastGood.scene !== dest.scene);
       if (via.kind !== 'fallback' && !fellBack && canGoBack) {
         fellBack = true;
@@ -581,20 +650,20 @@ export function createTravelController(deps) {
       if (origin) {
         const what = failure === 'commit-failed' ? '提交' : '掛載';
         const actions = [
-          ['重試', () => travel(origin.floor, origin.scene)],
+          ['重試', () => startTravel(origin.floor, origin.scene)],
           ['開原本的單層網址', leaveTo(origin.floor)],
         ];
-        if (origin.floor !== dest.floor || origin.scene !== dest.scene) actions.push(['回到上一個場景', () => travel(dest.floor, dest.scene)]);
+        if (origin.floor !== dest.floor || origin.scene !== dest.scene) actions.push(['回到上一個場景', () => startTravel(dest.floor, dest.scene)]);
         showError(`載入失敗（${origin.floor}F/${origin.scene}）：${origin.reason}。回到上一個場景（${dest.floor}F/${dest.scene}）的${what}也失敗：${reason}`, actions);
         return false;
       }
       // 有些訊息自己就以「載入失敗」開頭，不再重複加
       const actions = [
-        ['重試', () => travel(dest.floor, dest.scene)],
+        ['重試', () => startTravel(dest.floor, dest.scene)],
         ['開原本的單層網址', leaveTo(dest.floor)],
       ];
       // 自動回退過一次了，這次不再自動回退：把回到上一個安全點的選擇交給玩家（一般的換層，成功就清掉旗標）
-      if (fellBack && canGoBack) actions.push(['回到上一個場景', () => travel(lastGood.floor, lastGood.scene)]);
+      if (fellBack && canGoBack) actions.push(['回到上一個場景', () => startTravel(lastGood.floor, lastGood.scene)]);
       showError(/^(子頁)?載入失敗/.test(reason) ? reason : `載入失敗：${reason}`, actions);
       return false;
     } catch (unexpected) {
@@ -700,31 +769,36 @@ export function createTravelController(deps) {
     async function enter() {
       input.setOwner('travel');
       ui.closeMenu?.(); // 選單開著時換層，不能蓋在新場景上
-      // 前一個請求正在寫安全點、而且「寫太久」的提示在畫面上：留著它，等那邊寫完自己收
-      if (!(pending && startedCommit(pending) && pending.slow?.shown)) { hintReplaced(); ui.clearError(); }
       if (pending) {
         const target = pending;
         if (startedCommit(target)) {
-          // 它已經開始寫安全點：不中止它，這裡等它的結果，不拆它（寫成功它才正式進場）
+          // 前一個請求已經開始寫安全點：不中止它，等待期間先維持原本的畫面和背景鎖定，寫完接手時再一起清
           await Promise.race([target.settled, leavingSignal]);
           if (seq !== travelSeq) return done('superseded');
           if (phase !== 'running') return done(phase); // 等的時候按了「重新載入」或這一頁停下來：排隊的請求失效
+          hintReplaced();
+          ui.clearError();
         } else {
+          hintReplaced();
+          ui.clearError();
           // 還沒提交的請求：馬上中止並拆掉。不等它的掛載回傳，模組不理 signal 也不會卡住這裡
           retire(target, 'superseded');
           pending = null;
         }
+      } else {
+        hintReplaced();
+        ui.clearError();
       }
       // 連按時不讓舊場景收尾，直接拆
       const leaving = !overlapping && typeof current?.instance?.beforeUnmount === 'function' ? current.instance : null;
       if (leaving) {
-        ui.hideSplash(); // 啟動畫面不透明，等收尾完再蓋，場景的淡出才看得到
+        hideSplash(); // 啟動畫面不透明，等收尾完再蓋，場景的淡出才看得到
         await farewell(leaving);
         if (seq !== travelSeq) return done('superseded');
         if (phase === 'halted') return done('halted');
       }
       const splashText = `前往 ${dest.floor}F ${sceneDef.title}…`; // 組一次：畫給玩家看的和載入太久的提示收掉時放回去的是同一份
-      ui.splash(splashText);
+      showSplash(splashText);
       await unmountCurrent('travel');
       await cleanup;
       if (seq !== travelSeq) return done('superseded'); // 已經有更新的請求
@@ -871,7 +945,8 @@ export function createTravelController(deps) {
           if (!mounting) { warnOnce('splash', '掛載完成之後才呼叫 ui.splash，已忽略'); return; }
           attempt.splashText = t;
           if (attempt.slowMount?.shown) return; // 載入太久的提示在畫面上：不蓋掉它，等它收掉再放回去
-          ui.splash(t);
+          if (ui.errorShown === true) return; // 別的有按鈕的畫面在畫面上（例如描述檔檢查沒過）：不蓋掉它；進場時一起收起
+          showSplash(t);
         },
         get menuOpen() { return !!ui.menuOpen; },
         onMenuChange,
@@ -977,8 +1052,8 @@ export function createTravelController(deps) {
             throw new Error(committed.reason);
           }
           if (phase !== 'running') {
-            // 寫的途中這一頁進入了離開：存檔裡已經是這個場景，網址照樣跟上；場景不進場、不交出操作，直接收掉
-            try { env.setUrl(dest.floor, dest.scene); } catch (err) { log.warn('[shell] 更新網址出錯', err); }
+            // 決定重讀存檔後就保持原網址，包括舊頁在離開時才寫完的情況。
+            if (phase !== 'leaving' || leavingTo) updateUrl(dest);
             await retire(attempt, phase);
             if (pending === attempt) pending = null;
             attempt.settle();
@@ -999,7 +1074,7 @@ export function createTravelController(deps) {
         if (kind === 'start' && !viewOnly) fellBack = false;
         if (!viewOnly) lastGood = dest;
         // 場景已經是目前場景；網址或標題改不了只記下來，不拆場景
-        try { env.setUrl(dest.floor, dest.scene); } catch (err) { log.warn('[shell] 更新網址出錯', err); }
+        updateUrl(dest);
         try { env.setTitle(`${def.title}｜${sceneDef.title}（主程式雛形）`); } catch (err) { log.warn('[shell] 更新標題出錯', err); }
         const ms = env.now() - t0;
         log.timings.push({ to, ms: Math.round(ms) });
@@ -1028,7 +1103,7 @@ export function createTravelController(deps) {
     get lastUnmount() { return lastUnmount; },
     // 主程式關閉時呼叫：還沒觸發的計時器清掉
     dispose() {
-      disposed = true; // 之後不再排載入太久的計時器、不再畫提示；已經在畫面上的提示，按鈕不做事
+      disposed = true; // 之後不再排載入太久的計時器、不再畫提示；已經在畫面上的按鈕，會開新一趟換層的不做事，只離開這一頁的照常
       for (const watch of slowWatches) { if (watch.timer !== null) { clearTimer(watch.timer); watch.timer = null; } }
       slowWatches.clear();
       for (const target of [...clocks]) stopClock(target);

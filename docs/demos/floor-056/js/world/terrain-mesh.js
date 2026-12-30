@@ -19,7 +19,14 @@ function steelColumn(x,z,r,top,baseY){
   for(let i=0;i<6;i++){const a=i/6*kernel.TAU+.3;                              // buttress fins
     kernel.put("steel",kernel.RB(.5,13,r*1.5,.06),x+Math.cos(a)*r*1.35,y0+6,z+Math.sin(a)*r*1.35,{ry:-a+Math.PI/2,rz:0,rx:0,uv:1.4})}
   kernel.put("iron",kernel.CYL(r*1.7,r*2.1,2.4,20),x,y0+1.2,z,{uv:3});
+  /* 碰撞涵蓋視覺全形（原只有 r*1.22，底座法蘭 r*2.1 與扶壁鰭可穿模）：
+     主柱 + 低法蘭 + 六片扶壁鰭放射段 */
   kernel.collide(x,z,r*1.22,{y0:y0,y1:top,kind:"steelcolumn"});
+  kernel.collide(x,z,r*2.02,{y0:y0-.5,y1:y0+2.5,kind:"steelcolumn"});
+  for(let i=0;i<6;i++){const a=i/6*kernel.TAU+.3;
+    kernel.collideSeg(x+Math.cos(a)*r*.7,z+Math.sin(a)*r*.7,
+      x+Math.cos(a)*r*2.05,z+Math.sin(a)*r*2.05,.34,
+      {y0:y0-.5,y1:y0+12.6,kind:"steelcolumn"});}
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */

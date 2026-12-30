@@ -39,9 +39,9 @@ deterministic_income:
     - { id: "chamber",     amount: 300, unlock_flag: "chamber_seizure_done" }
     - { id: "life",        amount: 300, unlock_flag: "life_cooking_done" }
     - { id: "arena_quest", amount: 400, unlock_flag: null }  # 無委託旗標，維持鎖定
-    - { id: "explore",     amount: 300, unlock_flag: null }  # 無委託旗標，維持鎖定
+    - { id: "explore",     amount: 300, unlock_flag: "waystation_discovery_complete" }  # 山路驛站＋骸骨草原探索 6/6
     - { id: "broker",      amount: 300, unlock_flag: null }  # 情報換勞務票補旗標
-  reachable_now_chips: 700   # 旗標未補齊前可達值；74% 打底宣稱待旗標落地
+  reachable_now_chips: 1000  # tutorial 100 + chamber 300 + life 300 + explore 300；arena_quest/broker 未接線維持鎖定
 redemption_catalog:
   # 主線必需（I1）：價格與 Demo casino.js GEAR 同源
   - item_id: "gear_firecloak"

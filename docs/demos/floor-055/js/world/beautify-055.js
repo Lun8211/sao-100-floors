@@ -24,39 +24,36 @@ const PBR = '../../../floor-001/textures/pbr/';
 const SETS = [
   { key: 'youngPine', src: 'winter', file: 'f090_alpine_pine_young.glb',
     lod: 'f090_alpine_pine_young_lod1.glb', kind: 'pine', hide: 150, cast: true,
-    at: [{ x: -13.5, z: -14, h: 9, ry: 0.4 }, { x: 13.5, z: -14, h: 9.6, ry: 2.1 },
+    at: [{ x: -15, z: -12.5, h: 9, ry: 0.4 }, { x: 15, z: -12.5, h: 9.6, ry: 2.1 }, /* fix29b 避雕像/台階 */
          { x: -15, z: 20.5, h: 8.4, ry: 1.2 }, { x: 15.5, z: 20, h: 9, ry: 3.4 }] },
   { key: 'wideCedar', src: 'winter', file: 'f090_alpine_pine_wide.glb',
     lod: 'f090_alpine_pine_wide_lod1.glb', kind: 'pine', hide: 160, cast: true,
-    at: [{ x: -27, z: -20, h: 13, ry: 0.8 }, { x: 27, z: -20, h: 13.6, ry: 2.6 }] },
-  { key: 'garland', src: 'winter', file: 'f090_garland_pillar.glb', kind: 'pillar',
-    hide: 95, cast: false,
-    at: [{ x: -6.4, z: 8, h: 3.8, ry: 0 }, { x: 6.4, z: 8, h: 3.8, ry: Math.PI },
-         { x: -6.4, z: -13.8, h: 3.8, ry: 0 }, { x: 6.4, z: -13.8, h: 3.8, ry: Math.PI }] },
+    at: [{ x: -26, z: -16.5, h: 13, ry: 0.8 }, { x: 46.3, z: -31, h: 13.6, ry: 2.6 }] }, /* fix29 移出訓練場/公寓牆 */
+  /* fix29 garland 燈柱移除，路燈統一 lampPost（art-polish 補位） */
   { key: 'brazier', src: 'winter', file: 'f090_brazier_stone.glb', kind: 'brazier',
     hide: 95, cast: false, flame: true,
     at: [{ x: -8.8, z: 1.5, h: 1.25, ry: 0.3 }, { x: 8.8, z: 1.5, h: 1.25, ry: 1.8 },
          { x: -8.8, z: -15.8, h: 1.25, ry: 2.4 }, { x: 8.8, z: -15.8, h: 1.25, ry: 0.9 }] },
   { key: 'snowbankA', src: 'winter', file: 'f090_snowbank_a.glb', kind: 'snow',
     hide: 115, cast: false,
-    at: [{ x: -46.5, z: -34.5, h: 1.0, ry: 0.7 }, { x: 46.5, z: 34.5, h: 1.1, ry: 2.9 },
+    at: [{ x: -43.5, z: -33, h: 1.0, ry: 0.7 }, { x: 43.5, z: 33, h: 1.1, ry: 2.9 }, /* fix29 移出角塔 */
          { x: -20, z: -36.2, h: 0.9, ry: 0.1 }, { x: 20, z: 36.2, h: 0.95, ry: 3.2 }] },
   { key: 'snowbankB', src: 'winter', file: 'f090_snowbank_b.glb', kind: 'snow',
     hide: 115, cast: false,
-    at: [{ x: 46.5, z: -34.5, h: 1.0, ry: 1.9 }, { x: -46.5, z: 34.5, h: 1.05, ry: 0.2 },
+    at: [{ x: 43.5, z: -33, h: 1.0, ry: 1.9 }, { x: -43.5, z: 33, h: 1.05, ry: 0.2 },
          { x: 20, z: -36.2, h: 0.9, ry: 2.7 }, { x: -20, z: 36.2, h: 0.95, ry: 1.4 }] },
   { key: 'stallRed', src: 'winter', file: 'f090_stall_red.glb', kind: 'stall',
     hide: 105, cast: true, solid: [3.1, 2.1],
-    at: [{ x: -21.5, z: 13.5, h: 2.65, ry: 0.55 }] },
+    at: [{ x: -17.8, z: 7.8, h: 2.65, ry: 0.55 }] }, /* fix29b 鐵匠擴大，攤位北移出建築 */
   { key: 'stallWarm', src: 'winter', file: 'f090_stall_warm.glb', kind: 'stall',
     hide: 105, cast: true, solid: [3.1, 2.1],
-    at: [{ x: -25.5, z: 8.5, h: 2.65, ry: 0.95 }] },
+    at: [{ x: -25.5, z: 6.8, h: 2.65, ry: 0.95 }] }, /* fix29b 離鐵匠新前牆/NPC 路徑 */
   { key: 'stallGreen', src: 'winter', file: 'f090_stall_green.glb', kind: 'stall',
     hide: 105, cast: true, solid: [3.1, 2.1],
     at: [{ x: 21.5, z: 15, h: 2.65, ry: -0.55 }] },
   { key: 'gateGuard', src: 'shared', file: 'npcs/npc_town_gate_guard.glb', kind: 'guard',
     hide: 70, cast: true, solid: [0.7, 0.7],
-    at: [{ x: -3.4, z: -15.6, h: 1.8, ry: 0 }, { x: 3.4, z: -15.6, h: 1.8, ry: 0 }] },
+    at: [{ x: -3.4, z: -14.4, h: 1.8, ry: 0 }, { x: 3.4, z: -14.4, h: 1.8, ry: 0 }] }, /* fix29b 台階前移 */
 ];
 const FOUNTAIN = { x: 0, z: -11, h: 4.6, hide: 110 };
 
@@ -80,7 +77,7 @@ function fallbackMesh(kind, h) {
     add(new T.TorusGeometry(0.34, 0.09, 6, 14), M.pine, 0, h * 0.72, 0).rotation.x = Math.PI / 2;
   } else if (kind === 'brazier') {
     add(new T.CylinderGeometry(0.55, 0.30, h, 10), M.stone, 0, h / 2, 0);
-    add(new T.ConeGeometry(0.34, 0.7, 8), M.flame, 0, h + 0.3, 0);
+    /* fix29 火焰由 flame-fx 統一註冊，不再黃錐 */
   } else if (kind === 'snow') {
     add(new T.SphereGeometry(1, 12, 8), M.snow, 0, 0, 0, h * 1.7, h * 0.75, h * 1.2);
   } else if (kind === 'stall') {
@@ -143,8 +140,8 @@ function instanced(set, norm) {
 function buildWindBanners() {
   const T = kernel.THREE;
   const spots = [ // [x, 頂 y, z, ry, 寬, 高]
-    [-5.4, 6.1, 16.1, 0, 1.5, 3.2], [5.4, 6.1, 16.1, 0, 1.5, 3.2],
-    [-10.6, 12.6, -20.75, 0, 1.7, 3.8], [10.6, 12.6, -20.75, 0, 1.7, 3.8]];
+    [-5.4, 6.1, 15.8, 0, 1.5, 3.2], [5.4, 6.1, 15.8, 0, 1.5, 3.2],
+    [-10.6, 12.6, -20.5, 0, 1.7, 3.8], [10.6, 12.6, -20.5, 0, 1.7, 3.8]]; /* fix29 離柱/牆面>波幅，防紅旗穿石牆 */
   const geos = [];
   spots.forEach((s, i) => {
     const g = new T.PlaneGeometry(s[4], s[5], 10, 14);
@@ -332,20 +329,9 @@ export async function init(context) {
   upgradeStonePbr(state);
   state.toonRimMaterials = applyToonRim();
 
-  /* 火盆火焰 InstancedMesh + 光暈 Points（無 PointLight） */
+  /* fix29 火盆火焰改 flame-fx shader+餘燼（原黃錐+光暈方塊感） */
   const brazierSet = SETS.find(s => s.key === 'brazier');
-  const flameGeo = new T.ConeGeometry(0.30, 0.85, 8); flameGeo.translate(0, 0.42, 0);
-  const flames = new T.InstancedMesh(flameGeo, kernel.MAT.flame, brazierSet.at.length);
-  flames.name = 'beautify055:brazier-flames'; kernel.scene.add(flames);
-  const glowPos = new Float32Array(brazierSet.at.length * 3);
-  brazierSet.at.forEach((p, i) => { glowPos.set([p.x, 1.75, p.z], i * 3); });
-  const glowGeo = new T.BufferGeometry();
-  glowGeo.setAttribute('position', new T.BufferAttribute(glowPos, 3));
-  const glow = new T.Points(glowGeo, new T.PointsMaterial({
-    color: 0xff9a2e, size: 2.2, transparent: true, opacity: 0.4,
-    depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true }));
-  glow.name = 'beautify055:brazier-glow'; glow.frustumCulled = false;
-  kernel.scene.add(glow);
+  if (kernel.registerFlame) brazierSet.at.forEach(p => kernel.registerFlame(p.x, 1.28, p.z, 0.95));
 
   /* 3) GLB 非同步升級（逐款延遲，避免首幀同時解壓） */
   const live = []; // {set, lod0, lod1, cx, cz}
@@ -430,15 +416,6 @@ export async function init(context) {
     const t = performance.now() / 1000;
     bannerMat.uniforms.uTime.value = t;
     water.uni.uTime.value = t;
-    brazierSet.at.forEach((p, i) => {
-      const fl = 1 + Math.sin(t * 11 + i * 1.7) * 0.16 + Math.sin(t * 23 + i * 3.1) * 0.08;
-      fe.set(Math.sin(t * 7 + i) * 0.09, i * 1.7, Math.cos(t * 6 + i) * 0.09);
-      fq.setFromEuler(fe);
-      fm4.compose(fv.set(p.x, 1.28, p.z), fq, fs.set(2 - fl > 1.15 ? 1.15 : 2 - fl, fl, 1));
-      flames.setMatrixAt(i, fm4);
-    });
-    flames.instanceMatrix.needsUpdate = true;
-    glow.material.opacity = 0.34 + Math.sin(t * 9) * 0.06 + (kernel.nightT || 0) * 0.3;
     if (t - lastCull < 0.25) return;
     lastCull = t;
     const px = kernel.player && kernel.player.pos ? kernel.player.pos.x : 0;
@@ -453,8 +430,6 @@ export async function init(context) {
     });
     const fd = Math.hypot(FOUNTAIN.x - px, FOUNTAIN.z - pz);
     water.meshes.forEach(m => { m.visible = fd < FOUNTAIN.hide; });
-    const bd = Math.min(...brazierSet.at.map(p => Math.hypot(p.x - px, p.z - pz)));
-    flames.visible = glow.visible = bd < 95;
   }
   tick();
   const prevApplySky = kernel.applySky;
@@ -462,7 +437,7 @@ export async function init(context) {
 
   Promise.all([...jobs, fountainJob]).then(() => {
     state.ready = true;
-    state.drawCallsAdded = live.length + 4; // 合批件 + 旗1 + 水2 + 火焰/光暈2 - 噴泉水幕計入
+    state.drawCallsAdded = live.length + 3; // 合批件 + 旗1 + 水2（火焰併入 flame-fx 全層合批）
     console.info('[beautify055] 精緻化完成 loaded=', state.loaded.join(','),
       'failed=', state.failed.join(',') || '無');
   });

@@ -3,6 +3,7 @@
 // ai_assisted: true · human_reviewed: false
 import { readBytes } from './files.js';
 import { shapeLand } from './earthworks.js';
+import { clearRubble, despike } from './despike.js';
 export const DISC_R = 4300, FIELD_N = 2048, CELL = (2 * DISC_R) / FIELD_N, CORE_R = 338;
 const N = FIELD_N, CS = 4, EMPTY = -2147483648;
 function nextPow2(v) { let n = 16; while (n < v) n <<= 1; return n; }
@@ -160,7 +161,10 @@ export async function loadField(base) {
   field.H = decodeHeight(h); field.C = decodeControl(c); field.meta = meta;
   supportPaving(field.H, meta.scenes);
   for (const r of RIM_ROADS) stampRoad(...r);
-  return shapeLand(field, plan); // 步道、地基與海岸坡道
+  shapeLand(field, plan); // 步道、地基與海岸坡道
+  clearRubble(field.H, Object.values(meta.scenes));
+  despike(field.H);
+  return field;
 }
 
 // 岩壁底面在離線切地形時也會挖掉鋪面下的土。只補實地石鋪面的地基，
@@ -283,6 +287,17 @@ export function addCollider(c) {
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) stagePair(g, i * 8192 + j, id);
   field.colCount = g.count; field.sealed = false;
 }
+export function collidersNear(x,z,r) {
+  const result = new Set();
+  for (let i=Math.floor((x-r)/CS); i<=Math.floor((x+r)/CS); i++) {
+    for (let j=Math.floor((z-r)/CS); j<=Math.floor((z+r)/CS); j++) {
+      const list = field.cols.get(i*8192+j);
+      if (list) for (const c of list) result.add(c);
+    }
+  }
+  return result;
+}
+
 /** 將半徑 rad 的角色推出障礙；out＝[x, z]，回傳是否碰到 */
 export function pushOut(x, z, y, rad, out, h = 1.6) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) { out[0] = x; out[1] = z; return false; }

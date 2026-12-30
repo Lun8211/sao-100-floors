@@ -8,10 +8,12 @@
 
 let kernel;
 let dragging, dragMoved, lastPX, lastPY, downT, dragPointerId;
+let downBtn=0, downX=0, downY=0, downType="mouse", rotating=false; /* fix29 左鍵點擊移動/長按旋轉 */
 let airRingGeo = null, airRingPool = [];
 
 
 function jump(){
+  if(kernel.setClickTarget)kernel.setClickTarget(null);
   var p=kernel.player;
   if(p.hp<=0||kernel.dlgNPC||kernel.panelOpen||kernel.furniturePose)return; /* 躺/坐時空白只起身不跳 */
   if(p.grounded){p.vel.y=8.6;p.grounded=false;p.jumps=1;kernel.sfx("step");}
@@ -78,9 +80,41 @@ function startGame(){
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
+function setClickTarget(pt){
+  kernel.clickTarget=pt?{x:pt.x,z:pt.z,t:0,stuck:0}:null;
+  if(kernel.clickMarker){
+    kernel.clickMarker.visible=!!pt;
+    if(pt){var gy=kernel.groundAt?kernel.groundAt(pt.x,pt.z,kernel.player.pos.y):kernel.player.pos.y;
+      kernel.clickMarker.position.set(pt.x,gy+0.07,pt.z);}
+  }
+}
+function clickMove(e){
+  if(!kernel.started||kernel.dlgNPC||kernel.panelOpen||kernel.sharedMenuOpen||kernel.furniturePose)return;
+  var r=kernel.canvas.getBoundingClientRect();
+  var nx=((e.clientX-r.left)/r.width)*2-1, ny=-(((e.clientY-r.top)/r.height)*2-1);
+  var v=new kernel.V3(nx,ny,0.5).unproject(kernel.camera);
+  var dir=v.sub(kernel.camera.position).normalize();
+  if(Math.abs(dir.y)<0.02)return;
+  var t=(kernel.player.pos.y-kernel.camera.position.y)/dir.y;
+  if(t<0)return;
+  var gx=kernel.camera.position.x+dir.x*t, gz=kernel.camera.position.z+dir.z*t;
+  var p=kernel.player.pos, d=Math.hypot(gx-p.x,gz-p.z);
+  if(d>42){gx=p.x+(gx-p.x)/d*42;gz=p.z+(gz-p.z)/d*42;}
+  /* 點到怪物/假人附近=攻擊（保留左鍵打怪手感） */
+  var foe=null,fd=2.4;
+  (kernel.monsters||[]).forEach(function(m){if(m.dead>0)return;
+    var dd=Math.hypot(m.x-gx,m.z-gz);if(dd<fd&&Math.hypot(m.x-p.x,m.z-p.z)<8){fd=dd;foe=m;}});
+  (kernel.dummies||[]).forEach(function(m){
+    var dd=Math.hypot(m.x-gx,m.z-gz);if(dd<fd&&Math.hypot(m.x-p.x,m.z-p.z)<8){fd=dd;foe=m;}});
+  if(foe){kernel.player.yaw=Math.atan2(foe.x-p.x,foe.z-p.z);setClickTarget(null);kernel.startAttack();return;}
+  setClickTarget({x:gx,z:gz});
+}
+
 export function register(context) {
   kernel = context;
   kernel.jump = jump;
+  kernel.setClickTarget = setClickTarget;
+  kernel.clickTarget = null;
   kernel.releaseAirRing = releaseAirRing;
   kernel.startGame = startGame;
 }
@@ -115,7 +149,15 @@ window.addEventListener("keydown",function(e){
   if(e.code==="KeyQ")kernel.useHeal();
   if(e.code==="KeyN")kernel.toggleNight();
   if(e.code==="Space"){kernel.jump();e.preventDefault();}
-  if(e.code==="Escape"){kernel.closePanels();kernel.closeDialogue();}
+  if(e.code==="Tab"){e.preventDefault();
+    if(kernel.sharedMenuOpen&&kernel.closeSharedMenu)kernel.closeSharedMenu();
+    else if(kernel.openSharedMenu)kernel.openSharedMenu("profile");
+    else kernel.openPanel("panelInfo");
+    return;}
+  if(e.code==="Escape"){
+    if(kernel.forceCloseAllModals)kernel.forceCloseAllModals();
+    else{kernel.closePanels();kernel.closeDialogue();}
+  }
   if(e.code==="KeyF")kernel.$("stats").style.display=kernel.$("stats").style.display==="block"?"none":"block";
 });
 
@@ -137,6 +179,14 @@ document.addEventListener("click",function(e){
 });
 
 kernel.airRings = [];
+/* fix29 點擊移動標記環 */
+try{
+  var _cm=new kernel.THREE.Mesh(new kernel.THREE.RingGeometry(0.32,0.46,28),
+    new kernel.THREE.MeshBasicMaterial({color:0x9fe8ff,transparent:true,opacity:0.9,
+      side:kernel.THREE.DoubleSide,depthWrite:false}));
+  _cm.rotation.x=-Math.PI/2;_cm.visible=false;_cm.name="clickTargetMarker";
+  kernel.scene.add(_cm);kernel.clickMarker=_cm;
+}catch(err){}
 
 dragging = false;
 dragPointerId = null;
@@ -151,6 +201,8 @@ kernel.canvas.addEventListener("pointerdown",function(e){
   kernel.initAudio();
   if(e.pointerType==="touch")document.body.classList.add("touch");
   dragging=true;dragPointerId=e.pointerId;dragMoved=0;lastPX=e.clientX;lastPY=e.clientY;downT=performance.now();
+  downBtn=e.button||0;downX=e.clientX;downY=e.clientY;downType=e.pointerType||"mouse";
+  rotating=(downBtn===2||downType!=="mouse"); /* 觸控拖曳即旋轉，不進點擊移動判定 */
   try{kernel.canvas.setPointerCapture(e.pointerId);}catch(err){}
 });
 
@@ -158,13 +210,21 @@ kernel.canvas.addEventListener("pointermove",function(e){
   if(!dragging||e.pointerId!==dragPointerId)return;
   var dx=e.clientX-lastPX,dy=e.clientY-lastPY;
   lastPX=e.clientX;lastPY=e.clientY;dragMoved+=Math.abs(dx)+Math.abs(dy);
+  /* fix29 左鍵短按=點擊移動；長按(>250ms)或拖曳(>7px)才旋轉；右鍵直接旋轉 */
+  if(!rotating&&(Math.hypot(e.clientX-downX,e.clientY-downY)>7||performance.now()-downT>250))rotating=true;
+  if(!rotating)return;
   kernel.camYaw-=dx*0.0052;kernel.camPitch=kernel.clamp(kernel.camPitch+dy*0.0042,-0.12,1.05);
 });
+kernel.canvas.addEventListener("contextmenu",function(e){e.preventDefault();});
 
 function endDrag(e,allowAttack){
   if(!dragging||e.pointerId!==dragPointerId)return;
   dragging=false;dragPointerId=null;
-  if(allowAttack&&dragMoved<7&&performance.now()-downT<320&&e.pointerType==="mouse"&&kernel.started)kernel.startAttack();
+  /* fix29 左鍵短按點擊移動（點敵人=攻擊）；右鍵/觸控輕點不觸發（觸控用搖桿移動、
+     拖曳旋轉，與 47/56 一致）；已進旋轉（>250ms 微拖）也不再同時移動 */
+  if(allowAttack&&downType==="mouse"&&downBtn===0&&!rotating&&dragMoved<7&&
+     performance.now()-downT<320&&kernel.started)clickMove(e);
+  rotating=false;
 }
 kernel.canvas.addEventListener("pointerup",function(e){endDrag(e,true);});
 kernel.canvas.addEventListener("pointercancel",function(e){endDrag(e,false);});

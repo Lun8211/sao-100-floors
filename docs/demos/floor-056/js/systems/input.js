@@ -32,7 +32,8 @@ const isEditable=t=>!!(t&&(t.isContentEditable||
 addEventListener("keydown",e=>{
   if(isEditable(e.target))return; /* LINK START 自訂 ID 等輸入框打字：Space/Enter/E/Q/N 全不穿透遊戲 */
   if(isUIControl(e.target)&&(e.code==="Space"||e.code==="Enter"))return; /* 焦點在 UI 按鈕：讓瀏覽器正常啟動，不攔跳躍 */
-  if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault(); // 方向鍵移動同 WASD（combat moveInput）
+  if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Tab"].includes(e.code))e.preventDefault(); // 方向鍵移動同 WASD；Tab 開狀態不切焦點
+  if(e.code==="Tab"&&!e.repeat){toggleStatus();return}
   if(e.repeat)return;
   /* 擴充按鍵路由：節奏命中/地圖/Esc 關面板（UI 焦點排除已在上方處理） */
   if(kernel.P.started&&typeof kernel.expansionKey==="function"&&kernel.expansionKey(e.code))return;
@@ -46,13 +47,92 @@ addEventListener("keydown",e=>{
   if(e.code==="KeyQ"&&kernel.bossGuard)kernel.bossGuard(true);
   if(e.code==="KeyC"&&kernel.bossDodge)kernel.bossDodge();
   if(e.code==="Escape"){document.getElementById("lore").classList.remove("on");
-    if(typeof kernel.closeDialogue==="function")kernel.closeDialogue()}
+    if(typeof kernel.closeDialogue==="function")kernel.closeDialogue();
+    /* Esc 萬用脫困：起身/離開望遠鏡/取消點擊移動/關狀態面板 */
+    if(kernel.endFurniturePose)kernel.endFurniturePose();
+    if(kernel.stopTelescope)kernel.stopTelescope();
+    kernel.clickMove=null;hideStatus();}
 });
 
 addEventListener("keyup",e=>{kernel.keys[e.code]=false;
   if(e.code==="KeyQ"&&kernel.bossGuard)kernel.bossGuard(false)});
 
 drag = null;
+
+/* ── Tab 狀態面板（共用選單優先，缺席時自建簡易狀態卡）── */
+let statusEl=null;
+function hideStatus(){if(statusEl)statusEl.style.display="none"}
+function toggleStatus(){
+  if(!kernel.P.started)return;
+  if(kernel.sharedMenuOpen&&kernel.closeSharedMenu){kernel.closeSharedMenu();return}
+  if(kernel.openSharedMenu){kernel.openSharedMenu("profile");return}
+  if(!statusEl){
+    statusEl=document.createElement("div");statusEl.id="statusCard";
+    statusEl.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);"+
+      "z-index:60;min-width:280px;padding:18px 22px;border-radius:14px;"+
+      "background:rgba(10,18,26,.92);border:1px solid rgba(127,212,232,.5);"+
+      "color:#e8f2f6;font:15px/1.7 system-ui,sans-serif;display:none";
+    document.body.appendChild(statusEl);
+  }
+  if(statusEl.style.display!=="none"){hideStatus();return}
+  const P=kernel.P,st=kernel.expState||{};
+  const wpn=kernel.currentWeapon?kernel.currentWeapon().name:"—";
+  statusEl.innerHTML="<b style='font-size:18px'>Kirito · Lv.75</b><br>"+
+    "HP "+Math.ceil(P.hp)+" / "+P.maxHp+"　耐力 "+Math.round(P.stamina)+" / "+P.maxStamina+"<br>"+
+    "武器 "+wpn+"<br>珂爾 "+(st.coins??"—")+"<br>"+
+    "任務 "+(st.questText||"自由探索帕尼村")+"<br>"+
+    "<span style='opacity:.7'>Tab / Esc 關閉</span>";
+  statusEl.style.display="block";
+}
+kernel.toggleStatus=toggleStatus;
+
+/* ── 左鍵點擊移動：螢幕點 → 地面目標（迭代貼合地形高度）── */
+kernel.clickMove=null;
+function clickGroundTarget(clientX,clientY){
+  const cam=kernel.camera;if(!cam||!kernel.P.started)return null;
+  const ndcX=(clientX/innerWidth)*2-1,ndcY=-(clientY/innerHeight)*2+1;
+  const v=new kernel.V3(ndcX,ndcY,.5).unproject(cam);
+  const dir=v.sub(cam.position).normalize();
+  if(dir.y>-.04)return null;               // 點到天空/地平線不移動
+  let t=(kernel.P.pos.y-cam.position.y)/dir.y;
+  if(t<0)return null; // 鏡頭低於角色高度：交點在鏡頭背後不移動
+  let x=0,z=0;
+  for(let i=0;i<4;i++){
+    x=cam.position.x+dir.x*t;z=cam.position.z+dir.z*t;
+    const gy=kernel.groundH(x,z);
+    t=(gy-cam.position.y)/dir.y;
+    if(t<0)return null;
+  }
+  x=cam.position.x+dir.x*t;z=cam.position.z+dir.z*t;
+  const d=Math.hypot(x-kernel.P.pos.x,z-kernel.P.pos.z);
+  if(d<1.1||d>70)return null;
+  const r=Math.hypot(x,z);
+  if(r>165){x*=165/r;z*=165/r}
+  return {x:x,z:z,t:performance.now()};
+}
+function setClickMove(clientX,clientY){
+  if(kernel.dialogue||kernel.uiPanelOpen||kernel.furniturePose||
+     kernel.telescopeActive||kernel.bossCinematicActive)return;
+  const target=clickGroundTarget(clientX,clientY);
+  if(!target)return;
+  kernel.clickMove=target;
+  if(kernel.clickMarker){
+    kernel.clickMarker.position.set(target.x,
+      kernel.groundH(target.x,target.z)+.07,target.z);
+    kernel.clickMarker.visible=true;
+    kernel.clickMarker.material.opacity=.9;
+  }
+  if(kernel.SFX)kernel.SFX.ui();
+}
+/* 點擊移動標記環（池化單一 mesh，movement 每幀淡出） */
+if(kernel.scene&&kernel.THREE){
+  const ring=new kernel.THREE.Mesh(
+    new kernel.THREE.RingGeometry(.42,.58,28),
+    new kernel.THREE.MeshBasicMaterial({color:0x7fd4e8,transparent:true,
+      opacity:0,depthWrite:false,side:kernel.THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.visible=false;
+  kernel.scene.add(ring);kernel.clickMarker=ring;
+}
 
 kernel.canvas.addEventListener("pointerdown",e=>{
   kernel.audioInit();
@@ -65,7 +145,11 @@ kernel.canvas.addEventListener("pointermove",e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;
-  if(kernel.P.started){
+  /* 旋轉鏡頭：右鍵拖曳 / 長按左鍵(≥260ms)拖曳 / 觸控拖曳。
+     左鍵短按不旋轉，放開時改為點擊移動（Jimmy 2026-12-29 操作定版）。 */
+  const rotating=drag.type!=="mouse"||drag.btn===2||
+    (drag.btn===0&&performance.now()-drag.t>=260);
+  if(kernel.P.started&&rotating){
     kernel.P.camTheta-=dx*.0052;
     kernel.P.camPitch=kernel.clamp(kernel.P.camPitch+dy*.0042,-.32,1.05);
   }
@@ -73,8 +157,10 @@ kernel.canvas.addEventListener("pointermove",e=>{
 
 kernel.canvas.addEventListener("pointerup",e=>{
   if(!drag||e.pointerId!==drag.id)return;
-  /* 輕點揮劍只認滑鼠；手機觸控走攻擊按鈕，拖曳轉鏡頭不誤揮 */
-  if(kernel.P.started&&drag.type==="mouse"&&e.pointerType==="mouse"&&drag.btn===0&&drag.moved<7&&performance.now()-drag.t<350)kernel.queueAttack();
+  /* 左鍵短按（<260ms、位移小）= 點擊移動到該地面點；揮劍改 F/J 與技能鍵 */
+  if(kernel.P.started&&drag.type==="mouse"&&e.pointerType==="mouse"&&
+     drag.btn===0&&drag.moved<10&&performance.now()-drag.t<260)
+    setClickMove(e.clientX,e.clientY);
   drag=null;
 });
 
@@ -84,7 +170,13 @@ kernel.canvas.addEventListener("lostpointercapture",endDrag);
 
 kernel.canvas.addEventListener("contextmenu",e=>e.preventDefault());
 
-addEventListener("wheel",e=>{kernel.P.camDistT=kernel.clamp(kernel.P.camDistT+e.deltaY*.006,3.4,11)},{passive:true});
+addEventListener("wheel",e=>{
+  if(kernel.telescopeActive){ /* 望遠鏡滾輪變焦 1–5 倍 */
+    kernel.telescopeZoom=kernel.clamp((kernel.telescopeZoom||2)-e.deltaY*.0035,1,5);
+    return;
+  }
+  kernel.P.camDistT=kernel.clamp(kernel.P.camDistT+e.deltaY*.006,3.4,11);
+},{passive:true});
 
 if(matchMedia("(pointer:coarse)").matches||innerWidth<760)document.body.classList.add("touch");
 
@@ -113,7 +205,7 @@ if(matchMedia("(pointer:coarse)").matches||innerWidth<760)document.body.classLis
 })();
 
 /* 切頁/失焦清除輸入狀態，防止回來後持續移動 */
-const clearInput=()=>{kernel.keys={};drag=null;if(kernel.resetJoy)kernel.resetJoy();kernel.touchSprint=false};
+const clearInput=()=>{kernel.keys={};drag=null;kernel.clickMove=null;if(kernel.resetJoy)kernel.resetJoy();kernel.touchSprint=false};
 addEventListener("blur",clearInput);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)clearInput()});
 }

@@ -750,56 +750,10 @@
       <form>
         <h1>迷路森林</h1>
         <div class="tag">第 35 層　機制原型　Forest of Wandering, mechanic prototype</div>
-        <p>從密歇的森林入口出發，走到巨型樅樹。動作快，路就是正常的；在同一區待滿一分鐘，這一區的路就會全部亂掉。</p>
+        <p>先在入口跟老傑夫買地圖，再走到森林最北邊的巨型樅樹。在同一區待滿一分鐘，這一區的路就會全部改接。</p>
         <p class="touch">這個原型需要鍵盤和滑鼠，手機還不能操作。Keyboard and mouse required.</p>
         <p id="result"></p>
         <fieldset>
-          <label
-            ><span>先走一次教學<small>在入口示範「走到隔壁」和「換位」的差別</small></span
-            ><input type="checkbox" id="teach" checked
-          /></label>
-          <label
-            ><span>換位間隔<small>原作是 60 秒，其他長度只供比較手感</small></span
-            ><select id="period">
-              <option value="30">30 秒</option>
-              <option value="45">45 秒</option>
-              <option value="60" selected>60 秒（原作）</option>
-              <option value="90">90 秒</option>
-            </select></label
-          >
-          <label
-            ><span>直接送地圖<small>不用跟老傑夫買。沒有地圖，看不到路通往哪裡</small></span
-            ><input type="checkbox" id="hasMap"
-          /></label>
-          <label
-            ><span>直接送指南針<small>不用買，看得到面向哪一邊</small></span
-            ><input type="checkbox" id="hasCompass"
-          /></label>
-          <label
-            ><span>顯示倒數秒數<small>關掉後只能靠最後 3 秒的樹根聲與晃動</small></span
-            ><input type="checkbox" id="showTimer" checked
-          /></label>
-          <label
-            ><span>醉狂猿人<small>關掉就只走路、看換位。教學結束後才會出現</small></span
-            ><input type="checkbox" id="apes" checked
-          /></label>
-          <label
-            ><span>直接到巨樅下<small>不用穿過森林，專門練尼可拉斯，倒下就地重來</small></span
-            ><input type="checkbox" id="atTree"
-          /></label>
-          <label
-            ><span>時刻</span
-            ><select id="hour">
-              <option value="real">現實時間</option>
-              <option value="9.5" selected>上午</option>
-              <option value="16.4">傍晚</option>
-              <option value="0">午夜</option>
-            </select></label
-          >
-          <label
-            ><span>聖誕活動<small>巨型樅樹下是雪夜，背教者尼可拉斯會出現</small></span
-            ><input type="checkbox" id="xmas"
-          /></label>
           <label><span>減少閃爍與晃動</span><input type="checkbox" id="calm" /></label>
           <label><span>音量</span><input type="range" id="volume" min="0" max="1" step="0.05" value="0.6" /></label>
         </fieldset>

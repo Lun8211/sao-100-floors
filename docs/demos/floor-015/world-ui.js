@@ -19,6 +19,7 @@ import { createCraftDialog, enhanceLevel, enhanceMult, yieldOf, HAND_BONUS, MAX_
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { initSaoVfx } from '../../sao-vfx.js';
 import { Floor015WorldEngine } from './world-engine.js';
+import { detail } from './interaction-sounds.js';
 import { createFloor15Puzzle, stallForNpc } from './floor-systems.js';
 import { mountPuzzlePanel } from '../../shared/puzzles/puzzle-panel.js';
 import { discMapHtml, bindMap, loadPlaceNames, discGroups, drawDiscRadar, drawDiscOverview } from './disc/map.js';
@@ -1566,7 +1567,7 @@ function addEnhanceActs(addAct) {
   const strike = (quality) => {
     const res = engine.smithy.enhance(wep.id, { quality, opId: _newTxId() });
     if (!res.ok) return addToast(say('材料或柯爾不足，克勞斯把武器還給了你。', 'Not enough materials or Col—Klaus hands your weapon back.'), 'warn');
-    engine.audio.playHit(true);
+    detail(engine.audio,res.success?'forge':'fracture');
     if (res.success) {
       engine.celebrate();
       addToast(say(
@@ -1595,7 +1596,7 @@ function addEnhanceActs(addAct) {
       closeWindow();
       crafts.play('anvil').then((r) => {
         if (!r) return;
-        if (r.status === 'fail') { addToast(say('鐵坯冷裂了，這次沒有動到武器與材料。', 'The blank cracked cold—your weapon and materials were untouched.'), 'warn'); return; }
+        if (r.status === 'fail') { detail(engine.audio,'fracture'); addToast(say('鐵坯冷裂了，這次沒有動到武器與材料。', 'The blank cracked cold—your weapon and materials were untouched.'), 'warn'); return; }
         strike(r.quality);
         persistState(engine.state);
         engine._emitHud();
@@ -1621,6 +1622,7 @@ function addSmokeAct(addAct) {
         const inv = engine.lifeSkills.inventory;
         inv.add('fjord_fish', 1);
         if (!engine.lifeSkills.recipes.craft('smoke_fillet')?.ok) return;
+        detail(engine.audio,'fire');
         st.materials.fjord_fish = Math.max(0, (st.materials.fjord_fish || 0) - 1);
         st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + n;
         st.lifeSkills = engine.lifeSkills.toJSON();
@@ -2514,7 +2516,7 @@ function renderNpc() {
         if (st.col < repCost) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
         st.col -= repCost;
         st.durability = 100;
-        engine.audio.playHit(true);
+        detail(engine.audio,'repair');
         addToast(say('🔧 克勞斯替你仔細研磨除鏽，武器耐久度恢復 100%！', '🔧 Klaus grinds off the rust and hones your edge—durability back to 100%!'), 'good');
       }
     );
@@ -3362,7 +3364,7 @@ function useAction(action) {
       ? (SHOP_ITEM_EN[itemId] || ITEMS[itemId]?.en || MATERIAL_EN[itemId]?.name || itemId)
       : (SHOP_ITEM_LABELS[itemId] || ITEMS[itemId]?.name || MATERIALS[itemId]?.name || itemId);
     if (res?.ok) {
-      engine.audio.playUiPing(type === 'shopbuy' ? 980 : 860);
+      detail(engine.audio,type === 'shopbuy' ? 'buy' : 'sell');
       const chatter = pickShopChatter(shopId, type === 'shopbuy' ? 'buy' : 'sell', shopChatterTurn++, lang === 'en' ? 'en' : 'zh');
       npcQuoteOverride = lang === 'en' ? `“${chatter}”` : `「${chatter}」`;
       addToast(type === 'shopbuy'
@@ -3378,6 +3380,7 @@ function useAction(action) {
       const chatter = pickShopChatter(shopId, kind, turn, lang === 'en' ? 'en' : 'zh');
       npcQuoteOverride = lang === 'en' ? `“${chatter}”` : `「${chatter}」`;
       const why = SHOP_FAIL[r] || ['現在沒辦法成交', 'no deal right now'];
+      detail(engine.audio,'denied');
       addToast(say(`⚠ 交易沒有成立：${why[0]}`, `⚠ No trade: ${why[1]}`), 'warn');
     }
     if (sheet.open) show(page, true);

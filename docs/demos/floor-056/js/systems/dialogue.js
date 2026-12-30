@@ -38,6 +38,8 @@ function closeDialogue(){
 
 function advanceDialogue(){
   if(!kernel.dialogue)return;
+  if(!kernel.dialogue.lines||!kernel.dialogue.lines.length){
+    kernel.closeDialogue();return;}
   const line=kernel.dialogue.lines[kernel.dialogue.i]||"";
   if(kernel.dialogue.chars<line.length){kernel.dialogue.chars=line.length;return}
   kernel.dialogue.i++;kernel.dialogue.chars=0;kernel.SFX.ui();

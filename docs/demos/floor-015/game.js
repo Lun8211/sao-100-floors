@@ -15,6 +15,8 @@
  *   saves progress matching systems/save-schema.json, awards LA Bonus "碎潮曲刃 (Tide-Cleaver Falchion)".
  */
 
+import { WaterMotion } from './water-motion.js';
+import { detail } from './interaction-sounds.js';
 import { patchProgress } from './progress.js';
 import { createCombatFeel, createWarnings, createAilments } from './combat-kit.js';
 import { createBossMotion } from './boss-motion.js';
@@ -2006,6 +2008,7 @@ export class Floor015BossGame {
     this.waterMesh.position.y = 0.2;
     this.foamRing.position.y = 0.24;
 
+    this.waterMotion = new WaterMotion();
     this.player = {
       x: 0,
       y: 0,
@@ -2161,6 +2164,7 @@ export class Floor015BossGame {
       p.action = 'idle';
       p.air = 0.001;
       p.airV = JUMP.up; this.audio.jump(false, this.waterLevel > p.y + .05);
+      if (this.waterLevel > p.y + .05) detail(this.audio,'lift');
       this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 2 * JUMP.up / JUMP.fall, loop: false });
     } else if (act === 'attack') {
       if (p.riposteLeft > 0) this._startMove(HERO_MOVES.riposte, 'riposte');
@@ -2848,10 +2852,10 @@ export class Floor015BossGame {
       p.y = Math.max(surfY, p.y - 16 * dt);
     }
     p.onPlatform = p.y >= 4.8;
+    const jumping = p.air > 0;
     if (p.air > 0) {
       p.airV -= JUMP.fall * dt;
       p.air = Math.max(0, p.air + p.airV * dt);
-      if (!p.air) this.audio.jump(true, this.waterLevel > p.y + .05);
     }
     // Gentle buoyancy float if player falls into 4.2m deep water
     const renderY = (p.y < this.waterLevel - 0.9 && this.waterLevel > 2.0)
@@ -2860,6 +2864,9 @@ export class Floor015BossGame {
 
     this._constrainEntity(p, 0.55, false);
     this._keepOffBoss(p, dt);
+    const stride = mag * 6 * speedMult;
+    this.waterMotion.update(this.audio,p,renderY+p.air,this.waterLevel,jumping ? p.airV : 0,stride,dt);
+    if (jumping && !p.air && !this.waterMotion.wet) this.audio.jump(true,false);
     this.playerRig.root.position.set(p.x, renderY + p.air, p.z);
     this.playerRig.root.rotation.y = p.yaw;
     this.playerRig.cape.rotation.x = 0.18 + (mag > 0 ? 0.35 : 0.05) + Math.sin(this.elapsedFight * 5.2) * 0.06;
@@ -2868,7 +2875,7 @@ export class Floor015BossGame {
     if (mag > 0.01 && p.action === 'idle' && !p.air) {
       const foot = Math.floor(p.walkPhase / Math.PI);
       p.walkPhase += dt * (11.5 * speedMult);
-      if (Math.floor(p.walkPhase / Math.PI) !== foot) this.audio.playStep(this.waterLevel > p.y + 0.05);
+      if (Math.floor(p.walkPhase / Math.PI) !== foot && !this.waterMotion.step(this.audio,stride)) this.audio.playStep(false);
     }
     const targetSpd = (mag > 0.01 && p.action === 'idle') ? 0.85 * speedMult : (p.action === 'dodge' ? 1.0 : 0);
     this._pAnimSpeed = (this._pAnimSpeed || 0) + (targetSpd - (this._pAnimSpeed || 0)) * Math.min(1, dt * 12);

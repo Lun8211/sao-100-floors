@@ -437,7 +437,7 @@
         other: 'Other', notesTitle: 'Recent updates',
         notes: [
           ['In progress', '🔭 Exploration trial: stand at the Lectio viewpoint on the highest terrace to reveal a hidden alley intel point on the map; the intel only discloses an odds-reading hint and is logged — no odds change, no payout.'],
-          ['In progress', 'Tribula village open: northwest non-safe-zone village with church bell tower and rumour events (narrative only), reached by a switchback mountain path, no portal; the inter-city road is now a curved switchback with a cleared corridor. The old backdrop blue-dome cluster beside the road is now a mountain waystation: rest, well, supply shed, signpost and discovery log (no numeric rewards), with clues tying into the Tribula rumours.'],
+          ['In progress', 'Tribula village open: northwest non-safe-zone village with church bell tower and rumour events (narrative only), reached by a switchback mountain path, no portal; the inter-city road is now a curved switchback with a cleared corridor. The old backdrop blue-dome cluster beside the road is now a mountain waystation: rest, well, supply shed, signpost and discovery log (completing all 6 unlocks a one-time deterministic reward), with clues tying into the Tribula rumours.'],
           ['In progress', 'Lectio (the original main city) open: coastal mountain town embedded in the slope, switchback road and 40 buildings fully walkable; portal plaza, inn, market and port labour +300/day; spawn portal and south ferry link both ways. Hall static batching; design spec added; ❄️ manual snow filter toggle in the map (not date-bound).'],
           ['#604', 'SVG planning-map (zh/en), distant-scenery fusion, creature credits and bud-hare trial.'],
           ['#430', 'Complete map settings with topology map, plus demo performance tiers (mobile tier and step-down FPS scaling).'],
@@ -772,7 +772,7 @@ function findFreeLanding(x, z) {
 }
 let clipBase = null;
 if (clipFix) {
-  clipBase = mesh(new THREE.CircleGeometry(460, 64), new THREE.MeshBasicMaterial({ color: scene.fog.color.clone() }), 0, -0.55, 0);
+  clipBase = mesh(new THREE.CircleGeometry(460, 64), new THREE.MeshBasicMaterial({ color: scene.fog.color.clone() }), 0, -2.6, 0); // 降到草地裙邊（distant.js）與山城海床（-2.4）之下：原 -0.55 蓋住 -0.7 的裙邊，地面整片顯示成霧色
     clipBase.rotation.x = -Math.PI / 2;
   clipBase.castShadow = false;
   clipBase.receiveShadow = false;
@@ -1762,8 +1762,9 @@ let platformTarget = .3;
 let chips = 500, bet = null, anomaly = false;
 let casinoSys = null; // createCasino 後賦值；restore 對帳期間為 null，onChips 不回寫存檔
 // 確定收入任務旗標（對應 casino DETERMINISTIC）：只有現有玩法真的完成的才解鎖。
-// tutorial=教學局預設可領（實機回報全鎖後改：入門收入不設隱藏前置）、chamber=密室查扣籌碼箱、life=生活技能烹調完成（耐熱 buff）。三項共 700 真可領。
-// arena_quest／explore／broker 目前無對應任務完成旗標（鬥技場結算、Boss 擊破、情報購買都不是委託完成），
+// tutorial=教學局預設可領（實機回報全鎖後改：入門收入不設隱藏前置）、chamber=密室查扣籌碼箱、life=生活技能烹調完成（耐熱 buff）、explore=驛站探索 6/6。四項共 1000 真可領。
+// explore＝山路驛站＋骸骨草原探索 6/6 完整登錄後解鎖（見下方 discovery 接線）。
+// arena_quest／broker 目前無對應任務完成旗標（鬥技場結算、情報購買都不是委託完成），
 // 誠實維持 locked，不假裝可領；日後有委託系統再在此接 unlockDeterministic。
 const questFlags = { tutorial: false, chamber: false, arena_quest: false, explore: false, life: false, broker: false };
 function unlockDeterministic(id) {
@@ -1913,9 +1914,11 @@ casinoSys = createCasino({
   onBroker: () => lifeSkills.openNpcDialogue(),
   canClaim: canClaimDeterministic, // 無任務旗標的確定收入誠實 locked（見 questFlags 註解）
 });
-// 教學局 100 預設解鎖：確定收入 700（教學100＋密室300＋生活300）真可領，
-// 起始 500＋700=1200 湊向抗火套裝 2300，其餘靠賭桌判斷補足。
+// 教學局 100 預設解鎖：確定收入 1000（教學100＋密室300＋生活300＋探索300）真可領，
+// 起始 500＋1000=1500 湊向抗火套裝 2300，差額 800 由勞務 300/日補足（約 3 日）。
 unlockDeterministic('tutorial');
+// 載入補同步：探索紀錄已 6/6 但賭場存檔被重置時，重新解鎖 explore，避免永遠領不到。
+if (discovery.found().length >= DISCOVERY_POINTS.length) unlockDeterministic('explore');
 const idleSlice = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 120 }) : setTimeout(r, 0)));
 function ensureHall() {
   if (!hallReady) {
@@ -3027,11 +3030,12 @@ function nearestInteract() {
       for (const rum of TRIBULA_RUMOURS) cands.push({ x: rum.x, z: rum.z, r: rum.r,
         label: `${rum.label_zh} / ${rum.label_en}`,
         run: () => { setStatus(window.__F007_MENU__?.lang === 'en' ? rum.text_en : rum.text_zh); beep(392, .22); } });
-      // 山路驛站＋骸骨草原探索點：休息沿用旅店等價機制、調查入發現紀錄（零數值、只紀錄）
+      // 山路驛站＋骸骨草原探索點：休息沿用旅店等價機制、調查入發現紀錄；6/6 解鎖 explore +300（只解鎖一次、領取在兌換櫃）
       for (const pt of DISCOVERY_POINTS) cands.push({ x: pt.x, z: pt.z, r: pt.r,
         label: `${pt.label_zh} / ${pt.label_en}`,
         run: () => { const en = window.__F007_MENU__?.lang === 'en';
           const rec = discovery.record(pt.id);
+          if (rec.count >= rec.total) unlockDeterministic('explore');
           const tail = en ? ` 📖 Discovery ${rec.count}/${rec.total}${rec.isNew ? ' — logged' : ' — already logged'}.`
             : ` 📖 發現紀錄 ${rec.count}/${rec.total}${rec.isNew ? '，已登錄' : '，已有紀錄'}。`;
           setStatus((en ? pt.text_en : pt.text_zh) + tail); beep(pt.kind === 'rest' ? 660 : 523, .18); } });

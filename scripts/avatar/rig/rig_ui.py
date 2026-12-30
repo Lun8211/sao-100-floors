@@ -1,6 +1,6 @@
 """Panel of the standard 65 rig (sidebar of the 3D view, tab "Rig"): changes a limb over between IK and FK without moving the pose.
 
-In rig.blend: open the Scripting workspace, choose the text rig_ui.py, Run Script.
+In rig.blend it loads by itself where Auto Run Python Scripts is on. Otherwise: Scripting workspace, text rig_ui.py, Run Script.
 """
 import bpy
 
@@ -95,13 +95,16 @@ def controls(context):
 
 
 def register():
+    unregister()  # an earlier run of this script may have left its own classes
     for c in (RIG65_OT_switch, RIG65_PT_panel):
         bpy.utils.register_class(c)
 
 
 def unregister():
-    for c in (RIG65_PT_panel, RIG65_OT_switch):
-        bpy.utils.unregister_class(c)
+    for name in ("RIG65_PT_panel", "RIG65_OT_switch"):
+        old = getattr(bpy.types, name, None)
+        if old:
+            bpy.utils.unregister_class(old)
 
 
 if __name__ == "__main__":

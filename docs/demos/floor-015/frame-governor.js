@@ -15,12 +15,14 @@ const MIN_SCALE = 0.65;
  * slowdown within 15 s, raising pauses for 60 s, so resolution never see-saws.
  */
 export function createScaleController() {
-  let scale = 1;
+  let scale = 1, min = MIN_SCALE;
   let sum = 0, frames = 0, slow = 0, fast = 0;
   let clock = 0, raisedAt = -1e9, holdUntil = 0;
   const clearWindow = () => { sum = 0; frames = 0; };
   return {
     get scale() { return scale; },
+    /** A sharper full size must not raise the lowest size a slow GPU can fall back to. */
+    setFloor(value) { min = Math.min(MIN_SCALE, value); },
     reset(value = 1) {
       scale = value;
       slow = fast = 0;
@@ -40,11 +42,11 @@ export function createScaleController() {
       clearWindow();
       slow = ms > SLOW_MS ? slow + 1 : 0;
       fast = ms < FAST_MS ? fast + 1 : 0;
-      if (slow >= 2 && scale > MIN_SCALE) {
+      if (slow >= 2 && scale > min) {
         slow = 0;
         if (clock - raisedAt < 15) holdUntil = clock + 60;
         // Far below target: take a bigger step instead of many canvas reallocations.
-        scale = Math.max(MIN_SCALE, scale - (ms > 30 ? 0.2 : 0.1));
+        scale = Math.max(min, scale - (ms > 30 ? 0.2 : 0.1));
         return true;
       }
       if (fast >= 5 && scale < 1 && clock >= holdUntil) {
@@ -74,6 +76,7 @@ export function createFrameGovernor(renderer, onResize) {
     const nw = window.innerWidth, nh = window.innerHeight;
     const limit = pixelRatioLimit(nw, nh, window.devicePixelRatio, cap, budget);
     // A phone packs three device pixels into one: below one pixel per CSS pixel the picture falls apart into blocks
+    if (!coarse) control.setFloor(MIN_SCALE * Math.min(cap, 1) / limit);
     const next = Math.round(Math.max(limit * control.scale, coarse ? Math.min(limit, 1) : 0) * 100) / 100;
     if (nw === w && nh === h && next === ratio) return;
     w = nw; h = nh; ratio = next;
@@ -87,8 +90,8 @@ export function createFrameGovernor(renderer, onResize) {
   return {
     get scale() { return control.scale; },
     /** Quality mode changed: new cap, start again from full scale. */
-    configure(nextCap, desktopBudget = 2_100_000) {
-      cap = coarse ? nextCap * 1.5 : nextCap;
+    configure(nextCap, desktopBudget = 2_100_000, desktopCap = nextCap) {
+      cap = coarse ? nextCap * 1.5 : desktopCap;
       budget = coarse ? Math.min(950_000, desktopBudget) : desktopBudget;
       control.reset();
       warmup = 3;

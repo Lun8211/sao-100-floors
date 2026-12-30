@@ -175,6 +175,11 @@ function cancelMinigame(){
 }
 function updateRhythm(){
   if(!rhythm) return;
+  /* 走離互動點自動取消（原會鎖住提示直到打完，屬互動卡死） */
+  const anchor = rhythm.kind==="chisel" ? kernel.masonStatue : kernel.wellState;
+  if(anchor && Math.hypot(kernel.P.pos.x-anchor.x, kernel.P.pos.z-anchor.z) > 6.5){
+    cancelMinigame(); return;
+  }
   const now = kernel.perfTime, cfg = rhythm.cfg;
   const phase = ((now - rhythm.t0)/cfg.period) % 1;
   const pos = phase < .5 ? phase*2 : 2-phase*2;
@@ -265,7 +270,7 @@ function updateEscort(dt){
 function setupCrateJob(){
   const granary = kernel.buildings.find(b=>b.id==="granary");
   if(!granary) return;
-  const spots = [[-1.8,-2.2],[.6,-3.4],[2.0,-1.6]];
+  const spots = [[-1.7,-3.15],[1.2,-4.65],[-1.7,-7.65]]; // 2026-12-29b 糧袋列拉開後，搬箱點放列間走道
   crateSpawns = spots.map(s=>{
     const p = granary.local(s[0], s[1]);
     const g = new kernel.THREE.Group();
@@ -299,6 +304,23 @@ function pickupCrate(spawn){
   kernel.toast("扛起箱子 · 移動變慢，送到糧倉門外貨車旁", 3);
   if(kernel.SFX) kernel.SFX.ui();
   refresh();
+}
+function dropCrate(){
+  const st = kernel.expState;
+  if(!st.carrying) return false;
+  st.carrying = false;
+  const spawn = crateSpawns.find(s=>s.taken);
+  if(spawn){ /* 箱子放回玩家腳邊（可再扛起），不消失不卡任務 */
+    spawn.taken = false;
+    spawn.x = kernel.P.pos.x + Math.sin(kernel.P.yaw)*.9;
+    spawn.z = kernel.P.pos.z + Math.cos(kernel.P.yaw)*.9;
+    spawn.y = kernel.groundH(spawn.x, spawn.z);
+    spawn.group.position.set(spawn.x, spawn.y, spawn.z);
+    spawn.group.visible = true;
+  }
+  kernel.toast("放下糧箱 · 需要時再扛起", 2.2);
+  refresh();
+  return true;
 }
 function deliverCrate(){
   const st = kernel.expState;
@@ -383,7 +405,7 @@ function buildPoints(){
       label:()=>"雲帆櫃台 · 買賣與護送委託", fn:()=>kernel.expUI.showShop()});
   }
   if(gatekeeper){
-    const table = gatekeeper.local(.2,-2.3);
+    const table = gatekeeper.local(.15,-7.6);
     addPoint({id:"story", x:table.x, y:gatekeeper.floorY, z:table.z, r:3,
       label:()=>"聽守門人說故事 · 搖籃曲線索",
       fn:()=>{
@@ -393,7 +415,7 @@ function buildPoints(){
       }});
   }
   if(lodge){
-    const table = lodge.local(0,-2.2);
+    const table = lodge.local(.35,-8.0);
     addPoint({id:"lodge-map", x:table.x, y:lodge.floorY, z:table.z, r:3.2,
       label:()=>"看攻略組宿舍地圖",
       fn:()=>kernel.subtitle("攻略組宿舍", "地圖上兩條路：一條引怪入村，一條先取得村民信任。宿舍的床，睡的是輪班的人。", 5)});
@@ -614,6 +636,7 @@ export function register(context) {
   kernel.rhythmHit = rhythmHit;
   kernel.rhythmState = ()=>rhythm;
   kernel.cancelMinigame = cancelMinigame;
+  kernel.dropCrate = dropCrate;
   kernel.rhythmJudge = rhythmJudge;
   kernel.buyItem = buyItem;
   kernel.sellItem = sellItem;

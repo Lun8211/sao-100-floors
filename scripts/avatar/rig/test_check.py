@@ -65,6 +65,16 @@ class Joints(unittest.TestCase):
             g["skins"][0]["joints"].append(len(g["nodes"]) - 1)
         self.assertIn("ControlX: joint is not part of the standard", spoil(add))
 
+    def test_without_names(self):
+        def strip(g, n):
+            for item in g["nodes"] + g["meshes"]:
+                item.pop("name", None)
+        faults = spoil(strip)  # every joint is found by its place and parent, or reported; nothing breaks
+        self.assertTrue(any(f.startswith("Root: joint is called node ") for f in faults))
+        i = []
+        self.assertIn("HandL: joint is called node {} here", [f.replace(str(i[0]), "{}") for f in spoil(lambda g, n: (i.append(n["HandL"][0]), n["HandL"][1].pop("name")))])
+        self.assertEqual(check.titles([{"name": "Root"}, {}, {"name": ""}]), ["Root", "node 1", "node 2"])
+
     def test_moved_turned_scaled(self):
         self.assertTrue(any(f.startswith("HandL: ") and "mm away" in f for f in spoil(lambda g, n: n["HandL"][1]["translation"].__setitem__(0, 0))))
         self.assertTrue(any(f.startswith("EyeR: an axis is off by 2.00") for f in spoil(lambda g, n: n["EyeR"][1].update(rotation=[.0174524, 0, 0, .9998477]))))

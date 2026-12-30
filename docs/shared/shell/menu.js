@@ -188,6 +188,68 @@ export function createVolatileWatch({ read, notify, warn = () => {} }) {
   };
 }
 
+// 開機可能先收到儲存失效通知，接下來還要登入、掛載。等第一次真正進場才決定開機提示。
+export function watchSaveStorage({ save, ui, warn }) {
+  let starting = true;
+  let unreadable = false;
+  let bootProblem = null;
+  let viewOnly = false;
+  let shownNow = false;
+  const watch = createVolatileWatch({
+    read: () => save.persistent,
+    notify() {
+      // 提示共用同一個位置，同時發生時合成一則，並走獨立倒數避免被短訊息蓋掉。
+      const extra = viewOnly ? '還沒確認載入完成，續玩位置不變。' : '';
+      if (unreadable) ui.toast(`目前讀不到上次的進度，原存檔沒有被改寫。${extra}這次的${VOLATILE_NOTE}。`, 8000, { storage: true });
+      else if (bootProblem === 'unusable') ui.toast(`存檔格式有誤，無法接續進度。原檔未改動。${extra}這次的${VOLATILE_NOTE}。`, 8000, { storage: true });
+      else if (bootProblem === 'readonly') ui.toast(`存檔版本較新，無法接續進度。原檔未改動。${extra}這次的${VOLATILE_NOTE}。`, 8000, { storage: true });
+      else if (viewOnly) ui.toast(`${extra}這次的${VOLATILE_NOTE}。`, 8000, { storage: true });
+      else ui.toast(VOLATILE_NOTE);
+      shownNow = true;
+    },
+    warn,
+  });
+  save.onChange(() => {
+    if (!starting) {
+      viewOnly = false;
+      unreadable = false;
+      bootProblem = null;
+      watch.check();
+    }
+    ui.saveChanged();
+  });
+  return {
+    // 只在沒指定樓層、確實試過接回進度時呼叫。別把稍後才發生的寫入失敗說成讀不到。
+    afterRead(saved) {
+      unreadable = !saved && save.persistent === false;
+      bootProblem = !saved && (save.bootReadProblem === 'unusable' || save.bootReadProblem === 'readonly')
+        ? save.bootReadProblem
+        : null;
+    },
+    afterTravel(isViewOnly) {
+      if (!starting) return;
+      viewOnly = !!isViewOnly;
+      starting = false;
+      shownNow = false;
+      watch.check();
+      if (!shownNow && viewOnly && save.persistent !== false && (bootProblem === 'unusable' || bootProblem === 'readonly')) {
+        try {
+          const head = bootProblem === 'readonly'
+            ? '存檔版本較新，無法接續進度。原檔未改動。'
+            : '存檔格式有誤，無法接續進度。原檔未改動。';
+          ui.toast(`${head}還沒確認載入完成，續玩位置不變。`, 8000, { storage: true });
+          shownNow = true;
+        } catch (err) {
+          warn?.('[shell] 顯示開機存檔提示出錯', err);
+        }
+      }
+      viewOnly = false;
+      unreadable = false;
+      bootProblem = null;
+    },
+  };
+}
+
 // 建立存檔服務。建不起來（例如瀏覽器不讓這個頁面存資料）不能讓整個主程式停在啟動畫面：
 // 回傳一個什麼都存不了的替身和失敗說明，讓主程式顯示有出口的錯誤畫面
 export function guardedSave(create, warn = () => {}) {

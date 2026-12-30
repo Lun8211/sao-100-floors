@@ -59,7 +59,8 @@ persona:
     - {condition: "morality_f031 in [-19, 100] & trial_honorable_or_tactical", reaction: "主動發出中立商會招攬邀請，並開放專屬支線《古森琥珀的商路博弈》"}
     - {condition: "affinity_merchant >= 25", reaction: "解鎖第二幕高階談判暗語，雙秤雜貨鋪與一般補給品享 -15% 折扣"}
   dialogue_hooks:
-    - "花 300 Col 打聽『昨夜鎮裡與林子裡的消息』，可解鎖主線第二幕陣營代表招攬的高階談判選項"
+    - "花 300 Col 打聽『昨夜鎮裡與林子裡的消息』，可解鎖第一晚各方登門時更好的回答（商會：八五折）"
+    - "第一晚沒有答覆商會的玩家，之後可在櫃檯對話加入，當晚談好的待遇不變"
     - "調查旅宿後巷走私貨箱時對話，觸發通用支線《偽造的雙徽通行證》（可選交給白小滿寫入 flag_f031_sq_crest_merchants）"
     - "加入中立商會後對話，承接陣營專屬支線《古森琥珀的商路博弈》"
   world_flags:
@@ -71,6 +72,8 @@ persona:
       - {flag: "flag_f031_merchant_fair_price", effect: "稱讚玩家守住商譽，恢復雙秤雜貨鋪全額異常狀態淨化結晶庫存"}
       - {flag: "flag_f031_merchant_war_profiteer", effect: "語氣轉冷，雖收下暴利分紅但提醒決戰前淨化結晶將嚴重缺貨（每人限購 1 顆）"}
     sets:
+      - "flag_f031_side_merchants"
+      - "flag_f031_side_terms_won"
       - "flag_f031_sq_crest_merchants"
       - "flag_f031_merchant_fair_price"
       - "flag_f031_merchant_war_profiteer"
@@ -80,7 +83,7 @@ persona:
     - "無魔法世界觀，所有情報皆來自商路帳本與目擊證詞"
   price_or_service:
     - item: "灰石旅宿普通房"
-      price_col: 650
+      price_col: 600
       note: "每晚（Act IV 600–1,100 Col 基準）；提供安全過夜與夜晚勢力會面場所"
     - item: "昨夜鎮裡與林子裡的消息（座標與內幕級）"
       price_col: 300

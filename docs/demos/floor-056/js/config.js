@@ -42,7 +42,7 @@ kernel.BOSS56 = {
   arena: {x:0, z:-320, floorY:60, radius:34},   // 2026-12-23 擴大（原 30）：機關/邊界全依 radius 相對定位
   gate: {x:-30, z:-123.5},              // 迷宮塔南門封印門互動點
   village: {x:-15.5, z:3.2},            // 死亡/離開重生點（帕尼村廣場）
-  maxHp: 4200, bars: 7,                 // 7 血條概念縮放：UI 分段顯示
+  maxHp: 6300, hpBase: 4200, hpMul: 1.5, bars: 7, // 2026-12-29 血量加強：4200×1.5=6300（UI 明示倍率）；7 血條分段顯示
   phase2At: .60, phase3At: .25,         // 階段門檻（剩餘血量比例）
   height: 7.8, bodyRadius: 1.9,
   walkSpeed: [1.55, 1.95, 2.5],         // 各階段追擊速度 m/s
@@ -87,7 +87,7 @@ kernel.EXP56 = {
     {id:"mason-shop",     name:"石匠鋪",       kind:"mason"},
     {id:"gatekeeper-cottage", name:"守門人小屋", kind:"gatekeeper"},
   ],
-  stationHall: {x:43, z:19.5, ry:Math.PI, w:10.6, d:8.2, h:4.9, /* 2026-12-27 室內擴大：9.6x6.4→10.6x8.2 */ name:"雲帆商隊驛站大廳"},
+  stationHall: {x:43, z:19.5, ry:Math.PI, w:16.4, d:14.6, h:4.9, /* 2026-12-29b 再擴大：12.4x10.6→16.4x14.6（面積+82%，Jimmy 回報看不出變寬敞） */ name:"雲帆商隊驛站大廳"},
   startCoins: 120,
   shop: [
     {id:"whetstone", name:"上等磨石", price:35, desc:"劍刃保養，攻擊手感更俐落（收藏）"},

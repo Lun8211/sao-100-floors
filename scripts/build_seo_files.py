@@ -237,7 +237,7 @@ def collect_metrics(
         if d.is_dir() and re.match(r"^floor-\d{3}$", d.name)
     )
     models_list = (manifest or {}).get("models", [])
-    ext_models_count = len(models_list) if models_list else int(((manifest or {}).get("summary") or {}).get("model_count", 45))
+    ext_models_count = len(models_list) if models_list else int(((manifest or {}).get("summary") or {}).get("model_count", 48))
     f001_models_dir = DEMOS_DIR / "floor-001" / "models"
     f001_models_count = len(list(f001_models_dir.rglob("*.glb"))) if f001_models_dir.is_dir() else 22
     total_models_count = ext_models_count + f001_models_count
@@ -1186,7 +1186,7 @@ def build_demo_dir_html(metrics: dict, base_rel: str, lang: str) -> str:
         elif f["floor"] == 60:
             kind_tag = "NATIVE WEBGL2"
         elif f["floor"] == 61:
-            kind_tag = "3D WHITEBOX"
+            kind_tag = "3D (WIP)"
 
         primary_rel = primary_demo_rel(f["floor"], subpages)
         if lang == "en":
@@ -1236,6 +1236,7 @@ def build_demo_dir_html(metrics: dict, base_rel: str, lang: str) -> str:
         (f"{base_rel}shared/models/", "LAB · 3D CATALOG", f"Shared Models ({metrics['ext_models_count']}+{metrics['f001_models_count']})", "CC BY-SA 4.0 Meshopt PBR"),
         (f"{base_rel}shared/aincrad-ui/", "LAB · SYSTEM UI", "Shared SAO Menu UI", "19 SVG icons & zip"),
         (f"{base_rel}shared/aincrad-hud/", "LAB · TOUCH HUD", "Touch HUD (RFC-0004)", "Mobile dual-thumb controls"),
+        (f"{base_rel}shared/shell/", "LAB · TOWER SHELL", "RFC-0011 Shell Prototype", "Unified mount & floor switch"),
         (f"{base_rel}shared/link-start-demo.html", "LAB · LINK START", "Shared Login Overlay", "3-line drop-in intro"),
     ]
     for href, badge, title, note in shared_labs:

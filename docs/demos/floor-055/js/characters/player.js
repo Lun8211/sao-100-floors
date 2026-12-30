@@ -6,6 +6,8 @@
  * 匯出（kernel 共享）：dmgNumber, pc, player, playerSword, trail, updateDmgNumbers
  */
 
+import { interiorAt, sameInterior } from "../systems/expansion-logic.js";
+
 let kernel;
 let dmgPool, dmgIdx;
 
@@ -24,6 +26,12 @@ function updateDmgNumbers(dt){
     if(d.t<=0)return;
     d.t-=dt;d.y+=d.vy*dt;d.vy*=1-2.2*dt;
     if(d.t<=0){d.el.style.display="none";return}
+    /* fix29 傷害數字隔建築不穿透 */
+    if(kernel.player&&kernel.xInteriors){
+      var pIn=interiorAt(kernel.xInteriors,kernel.player.pos.x,kernel.player.pos.z,kernel.player.pos.y);
+      var dIn=interiorAt(kernel.xInteriors,d.x,d.z,Math.max(0,d.y-2.2));
+      if(!sameInterior(pIn,dIn)){d.el.style.display="none";return;}
+    }
     kernel._pv.set(d.x,d.y,d.z).project(kernel.camera);
     if(kernel._pv.z>1){d.el.style.display="none";return}
     d.el.style.display="block";

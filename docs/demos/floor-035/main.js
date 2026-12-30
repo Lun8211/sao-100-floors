@@ -104,10 +104,9 @@ const ui = {
     toast('打倒背教者尼可拉斯。得到：聖誕紀念飾品（每人每年一件）、古森琥珀樹脂。按 P 可以再打一次。', 9);
     $('result').textContent += '\n打倒了背教者尼可拉斯';
   },
-  cleared() {
-    const need = GOODS[MAP].price;
+  cleared(count) {
     toast(
-      `這一群解決了。你現在有 ${fight.me.col.toLocaleString()} Col。${!trade.has[MAP] && fight.me.col >= need ? '現在買得起地圖了，回入口找老傑夫。' : ''}`,
+      `${count > 1 ? `這群猿人（${count} 隻）解決了` : '這隻猿人解決了'}。你現在有 ${fight.me.col.toLocaleString()} Col。`,
       4.5,
     );
   },
@@ -145,24 +144,23 @@ const stall = await createStall({ scene, oak: forest.materials.oak });
 await sky.precompile();
 
 const opt = {
-  hasCompass: true,
-  apes: true,
-  period: 60,
-  hasMap: true,
-  showTimer: true,
-  hour: '9.5',
+  hasCompass: false,
+  hasMap: false,
   xmas: false,
   calm: matchMedia('(prefers-reduced-motion:reduce)').matches,
 };
 const now = new Date(Date.now() + 9 * 3600e3);
-opt.xmas = now.getUTCMonth() === 11 && now.getUTCDate() >= 11 && now.getUTCDate() <= 25;
-$('xmas').checked = opt.xmas;
+// 測試用網址：?hour=22 指定時刻；?xmas 不管日期都開聖誕活動；?tree 直接到巨樅下練尼可拉斯。
+const query = new URLSearchParams(location.search),
+  PERIOD = 60, // 原作：一分鐘換位
+  practice = query.has('tree');
+opt.xmas =
+  practice || query.has('xmas') || (now.getUTCMonth() === 11 && now.getUTCDate() >= 11 && now.getUTCDate() <= 25);
 $('calm').checked = opt.calm;
 let trade,
   talk = null,
   folded = false,
-  passed = false,
-  met = false,
+  passed = false, // 看圖測驗考過一次就不用再考
   mapAnim = 0,
   grid,
   dwell,
@@ -222,7 +220,7 @@ function enter(a, x, z, walk = false) {
   run.visited.add(a);
   run.entered++;
   buildArea(a);
-  fight.show(run.lesson < 4 ? -1 : a);
+  fight.show(a);
   player.set(x, forest.area.height(x, z), z);
   forest.resolve(player);
   player.y = forest.area.height(player.x, player.z);
@@ -238,7 +236,6 @@ function enter(a, x, z, walk = false) {
   } else cam.reset(); // 走過去時鏡頭跟著平移，不重來
   mapAnim++;
   $('map').classList.remove('changed'); // 離開後不留上一區的換位結果
-  teach('enter');
   drawMap();
 }
 async function travel(a, x, z, after) {
@@ -253,6 +250,14 @@ async function travel(a, x, z, after) {
 function leave(dir) {
   const to = grid.to(area, dir),
     back = EXIT - 2.5;
+  if (to >= 0 && noMap()) {
+    // 老傑夫不讓沒地圖的人進森林：退回入口裡面
+    const axis = dir === 'N' || dir === 'S' ? 'z' : 'x',
+      across = Math.abs(axis === 'z' ? player.x : player.z);
+    player[axis] = (dir === 'N' || dir === 'W' ? -1 : 1) * (across <= GAP ? EXIT - 1.5 : HALF - 2.5);
+    toast('老傑夫：「站住。沒有地圖，別進去。先過來找我。」', 4);
+    return;
+  }
   if (to < 0) {
     player.z = EXIT - 1.5;
     toast('這條路回密歇。村莊還沒做，先往森林裡走。');
@@ -303,7 +308,6 @@ function warp() {
   buildArea(area);
   forest.resolve(player);
   shuffleMap(old);
-  if (run.lesson === 2) return teach('warp', old);
   toast(
     opt.hasMap ? '森林換位了。你沒有移動，是這一區的路全部改接到別的地方。' : '森林換位了。剛才記住的路已經不能用。',
     4,
@@ -311,7 +315,6 @@ function warp() {
 }
 function crystal() {
   if (!playing || moving) return;
-  if (run.lesson < 4) return toast('教學結束後才能用轉移結晶。');
   if (!run.crystals) return toast('轉移結晶用完了。');
   let a;
   do a = Math.floor(Math.random() * grid.count);
@@ -328,11 +331,10 @@ function finish() {
   if (!opt.xmas) sound.arrive();
   const k = `打倒 ${fight.me.kills} 隻猿人`;
   toast(
-    `找到巨型樅樹。花了 ${mmss(run.time)}，走過 ${run.entered} 區，遇到 ${run.warps} 次換位，${k}。${opt.xmas ? '這裡安靜得不太對勁。' : '按 P 可以改設定再走一次。'}`,
+    `找到巨型樅樹。花了 ${mmss(run.time)}，走過 ${run.entered} 區，遇到 ${run.warps} 次換位，${k}。${opt.xmas ? '這裡安靜得不太對勁。' : '按 P 可以重新出發。'}`,
     opt.xmas ? 5 : 12,
   );
-  $('result').textContent =
-    `上一趟（換位 ${opt.period} 秒，${trade.has[MAP] ? '有' : '沒有'}地圖）\n${mmss(run.time)}，走過 ${run.entered} 區，換位 ${run.warps} 次，${k}`;
+  $('result').textContent = `上一趟\n${mmss(run.time)}，走過 ${run.entered} 區，換位 ${run.warps} 次，${k}`;
 }
 // 換位時，地圖上的連線從舊目的地掃到新目的地，旁邊列出「原本 → 現在」。
 function shuffleMap(old) {
@@ -354,69 +356,18 @@ function shuffleMap(old) {
     }
   }, 9000);
 }
-// 入口教學：0 往外走、1 走回來、2 原地等換位、3 看結果、4 結束。
+// 左上角的操作提示，戰鬥第一次遇到新對手時用。
 function guide(text) {
   $('guide').hidden = !text;
   $('guide').firstElementChild.textContent = text || '';
 }
-function teach(event, old) {
-  const home = grid.label(grid.entrance),
-    next = grid.label(grid.to(grid.entrance, 'N'));
-  if (run.lesson === 0) {
-    if (area === grid.entrance) guide(`1／3　往北走，走進隔壁的 ${next} 區。`);
-    else {
-      run.lesson = 1;
-      run.first = area;
-    }
-  }
-  // 沒照教學走回入口、自己往更遠的地方去：教學就此結束，不然整趟都不會有猿人。
-  if (run.lesson < 3 && area !== grid.entrance && area !== run.first) {
-    const { time, entered } = run;
-    endLesson();
-    Object.assign(run, { time, entered });
-    fight.bring(area);
-    return toast('你已經會走了，教學結束。借你的地圖和指南針先收回，想要就回入口找老傑夫買。小心，這裡有醉狂猿人。', 7);
-  }
-  if (run.lesson === 1) {
-    if (area !== grid.entrance)
-      guide(`2／3　你走到 ${grid.label(area)} 了，這只是走到隔壁，路沒有變。現在轉身，走回 ${home}。`);
-    else run.lesson = 2;
-  }
-  if (run.lesson === 2 && event !== 'warp') {
-    if (area === grid.entrance) {
-      dwell.elapsed = Math.max(0, dwell.period - 12);
-      guide(`3／3　回到 ${home} 了，路還是一樣。接下來留在這一區，看看待太久會怎樣。（示範先快轉到剩 12 秒）`);
-    } else guide(`3／3　走回 ${home}，在那裡等換位。`);
-  }
-  if (event === 'warp') {
-    run.lesson = 3;
-    const now = grid.to(area, 'N');
-    guide(
-      `這才是換位。你沒有移動，但北邊原本通往 ${grid.label(old[0])}，現在通往 ${grid.label(now)}。只有待滿 ${opt.period} 秒才會這樣。教學結束，借你的地圖和指南針要還了。去入口木門旁的綠白棚子找老傑夫，靠近按 F。`,
-    );
-    const mine = run;
-    setTimeout(() => {
-      if (run === mine && run.lesson === 3) endLesson();
-    }, 14000);
-  }
-}
-// 現在手上看得到什麼：買了才有；教學期間先借一份。
+// 還在入口、還沒買地圖
+const noMap = () => area === grid.entrance && !trade.has[MAP];
+// 現在手上看得到什麼：買了才有。
 function syncGear() {
-  const lent = run.lesson < 4;
-  opt.hasMap = lent || (trade.has[MAP] && !folded);
-  opt.hasCompass = lent || trade.has[COMPASS];
+  opt.hasMap = trade.has[MAP] && !folded;
+  opt.hasCompass = trade.has[COMPASS];
   $('compass').hidden = !opt.hasCompass;
-}
-function endLesson() {
-  run.lesson = 4;
-  run.time = 0;
-  run.warps = 0;
-  run.entered = 1;
-  guide('');
-  fight.show(area);
-  $('teach').checked = false;
-  syncGear();
-  drawMap();
 }
 function drawMap(old = null, sweep = 1) {
   const c = $('plan').firstElementChild,
@@ -513,29 +464,17 @@ function turnCompass() {
   $('facing').style.transform = `translate(-50%,-50%) rotate(${(-yaw).toFixed(3)}rad)`;
 }
 function readOptions() {
-  opt.period = +$('period').value;
-  opt.showTimer = $('showTimer').checked;
-  opt.hour = $('hour').value;
-  opt.xmas = $('xmas').checked;
   opt.calm = $('calm').checked;
-  opt.apes = $('apes').checked;
   fight.setEvent(opt.xmas);
-  if (opt.hour === 'real') clock.sync();
-  else clock.setHours(+opt.hour);
+  if (query.has('hour')) clock.setHours(+query.get('hour'));
+  else clock.sync(); // 跟全塔共用的塔鐘走：現實的日本時間
   sky.setReduceFlicker(opt.calm ? true : 'auto');
   sound.setVolume(+$('volume').value);
   fight.feel.setReducedMotion(opt.calm);
-  $('dwell').style.visibility = opt.showTimer ? '' : 'hidden';
-}
-// 選單可以直接給道具，方便比較有和沒有的差別。
-function giveFree() {
-  if ($('hasMap').checked) trade.has[MAP] = true;
-  if ($('hasCompass').checked) trade.has[COMPASS] = true;
-  syncGear();
 }
 function newRun(seed = (Math.random() * 1e9) | 0) {
   grid = new WarpGrid({ size: 6, seed });
-  dwell = new DwellClock(opt.period, TELEGRAPH);
+  dwell = new DwellClock(PERIOD, TELEGRAPH);
   // 地標沿對角線錯開，相鄰的兩區不會長一樣。
   const shift = Math.floor(mulberry32(seed)() * 6),
     marks = Array.from({ length: grid.count }, (_, a) => ((a % 6) + Math.floor(a / 6) * 2 + shift) % LANDMARKS.length);
@@ -550,19 +489,17 @@ function newRun(seed = (Math.random() * 1e9) | 0) {
     time: 0,
     done: false,
     found: false,
-    practice: playing && $('atTree').checked,
-    lesson: $('teach').checked ? 0 : 4,
+    practice: playing && practice,
   };
   guide('');
-  fight.reset(grid, seed, opt.apes);
+  fight.reset(grid, seed, true);
   fight.me.col = START_COL;
-  folded = passed = met = false;
+  folded = false;
   trade = createTrade({ purse: fight.me, now: () => run.time * 1000 });
-  giveFree();
+  syncGear();
   yaw = 0;
   pitch = 0.16;
   if (run.practice) {
-    run.lesson = 4;
     syncGear();
     run.found = true;
     enter(grid.goal, 0, 21);
@@ -586,7 +523,6 @@ $('menu').firstElementChild.addEventListener('submit', (e) => {
   e.preventDefault();
   sound.start();
   sound.hush(false);
-  if ($('atTree').checked) $('xmas').checked = true;
   readOptions();
   playing = true;
   newRun();
@@ -595,14 +531,10 @@ $('menu').firstElementChild.addEventListener('submit', (e) => {
   playing = true;
   lock();
   if (run.practice) toast('往前走近巨樅。', 4);
-  else if (!$('teach').checked) toast('左前方是老傑夫的攤位，靠近按 F。巨型樅樹在森林最北邊。', 6);
+  else toast('左前方是老傑夫的攤位，靠近按 F。買了地圖才能進森林。', 8);
 });
 $('resume').addEventListener('click', () => {
-  const held = opt.period;
   readOptions();
-  giveFree();
-  fight.setEnabled(opt.apes);
-  if (held !== opt.period) dwell = new DwellClock(opt.period, TELEGRAPH);
   $('menu').hidden = true;
   $('hud').hidden = false;
   playing = true;
@@ -626,7 +558,7 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === 'Space') jumpAsked = 0.14; // 落地前一瞬間按也算
-  if (e.code === 'KeyM' && run.lesson >= 4) {
+  if (e.code === 'KeyM') {
     if (!trade.has[MAP]) toast('你還沒有地圖。老傑夫在森林入口賣。', 2.5);
     else {
       folded = !folded;
@@ -636,11 +568,11 @@ addEventListener('keydown', (e) => {
     }
   }
   if (e.code === 'KeyF') pick.dispatch({ id: 'world.interact', target: pick.getInteractTarget() });
-  if (e.code === 'KeyK') run.lesson < 4 ? endLesson() : fight.skipLesson();
+  if (e.code === 'KeyK') fight.skipLesson();
   if (e.code === 'KeyE') fight.thrust();
   if (e.code === 'KeyZ') fight.drink();
   if (e.code.startsWith('Shift')) shiftAt = performance.now();
-  if (e.code === 'KeyT') crystal();
+  if (e.code === 'KeyT') noMap() ? toast('先跟老傑夫買地圖。', 2.5) : crystal();
   if (e.code === 'KeyP') openMenu();
 });
 addEventListener('keyup', (e) => {
@@ -730,10 +662,7 @@ function meet() {
   drag = 0;
   document.exitPointerLock?.();
   $('hud').classList.add('talking');
-  if (run.lesson < 3) return say('先把入口的教學走完，再來找我。不想走就按 K 跳過。', [{ label: '好', go: hush }]);
-  if (run.lesson === 3) endLesson();
-  counter(met ? '還要什麼？' : '城裡的店太遠，我先在這裡擺攤。巨型樅樹在最北邊；要怎麼走到，看你手上有什麼。');
-  met = true;
+  counter(noMap() ? '要進森林？先買地圖。沒有地圖的人，我不讓他從這裡進去。' : '還要什麼？');
 }
 function counter(text) {
   const item = (id) => {
@@ -758,6 +687,8 @@ function counter(text) {
   say(text, [item(COMPASS), item(MAP), item(POTION), { label: '離開', go: hush }]);
 }
 function sold(id) {
+  if (noMap() && id !== MAP && fight.me.col - GOODS[id].price < GOODS[MAP].price)
+    return counter('買了這個，你就沒錢買地圖了。先買地圖。');
   const r = trade.buy(id);
   if (!r.ok) return counter(REFUSE[r.reason] || `沒有成交（${r.reason}）。`);
   sound.coin();
@@ -765,7 +696,7 @@ function sold(id) {
   drawMap();
   counter(
     {
-      [MAP]: '拿好。路一換，就重新看一次。按 M 可以收起來。',
+      [MAP]: '拿好，可以進去了。巨型樅樹在最北邊。同一個地方站滿一分鐘，路就會換，換了就重新看一次。',
       [COMPASS]: '它只告訴你北邊在哪，不告訴你路通到哪。',
       [POTION]: '省著喝。',
     }[id],
@@ -794,7 +725,7 @@ function exam() {
       })),
     );
   };
-  say('你一個人？地圖只有一張的隊伍，我不賣；單人也一樣。不過今天是臨時攤位。看圖考三題，全對就破例賣你。', [
+  say('你一個人？地圖只有一張的隊伍，我不賣，單人也一樣。可是放你空手進去，更糟。看圖考三題，全對就破例賣你。', [
     { label: '考', go: () => ask(0) },
     { label: '先不要', go: () => counter('學會看圖再來。') },
   ]);
@@ -865,10 +796,9 @@ function simulate(dt) {
   }
   if (playing && !moving && !talk && !run.done) {
     // 跟老傑夫說話時不倒數
+    if (noMap()) return dwell.enter(); // 還沒買地圖，先不倒數、不計時
     run.time += dt;
-    if (run.lesson < 2 || (run.lesson === 2 && area !== grid.entrance))
-      dwell.enter(); // 教學還沒講到換位，先不倒數
-    else if (dwell.tick(dt)) warp();
+    if (dwell.tick(dt)) warp();
     else if (dwell.warning && !warned) {
       warned = true;
       sound.creak(TELEGRAPH);
@@ -923,10 +853,12 @@ function tick(dt, t) {
   } // 禮物袋的雪霧
   const night = sky.lighting?.night ?? 0;
   lantern.position.set(player.x, player.y + 3.6, player.z);
-  lantern.intensity = snowing ? 0 : night * 3.2;
+  // 太陽一弱就開始補光（黃昏、清晨也算），天色照樣變暗，但看得到路
+  const dim = snowing ? night : Math.max(night, 1 - Math.min(1, sun.intensity / 0.6));
+  lantern.intensity = snowing ? 0 : dim * 9;
   sun.intensity *= 1.5;
-  hemi.intensity *= snowing ? 2.2 : 3.2;
-  scene.environmentIntensity = snowing ? 1.5 : 2.1 + night * 0.9; // 補上樹冠間的散射光，天空模組每幀會重設燈光
+  hemi.intensity *= snowing ? 2.2 : 3.2 + dim * 5;
+  scene.environmentIntensity = snowing ? 1.5 : 2.1 + dim * 2.4; // 補上樹冠間的散射光，天空模組每幀會重設燈光
   forest.update(dt, { night, shake: opt.calm ? shake * 0.3 : shake });
   stall.update(dt, player, !!talk);
   const shown = pick.update([
@@ -941,18 +873,18 @@ function tick(dt, t) {
       `translate(${(((tag.x + 1) / 2) * innerWidth).toFixed(1)}px,${(((1 - tag.y) / 2) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
   if (playing && opt.hasCompass) turnCompass();
   if (playing) {
-    $('dwell').style.opacity = run.lesson < 2 ? 0 : 1;
+    $('dwell').style.opacity = noMap() ? 0 : 1;
     $('dwell').classList.toggle('warn', dwell.warning && !run.done);
     $('dwell').firstElementChild.hidden = run.done;
     $('dwell').children[1].textContent = run.done ? '抵達' : Math.ceil(dwell.left);
     $('dwell').lastElementChild.style.setProperty('--left', dwell.left / dwell.period);
   }
-  renderer.toneMappingExposure = 1 + night * 1.1; // 夜裡仍要看得見路
+  renderer.toneMappingExposure = 1 + dim * (snowing ? 1.1 : 1.5); // 夜裡仍要看得見路
   renderer.render(scene, camera);
 }
 readOptions();
 newRun(7);
-if (new URLSearchParams(location.search).has('debug'))
+if (query.has('debug'))
   window.f035 = {
     stall,
     get trade() {

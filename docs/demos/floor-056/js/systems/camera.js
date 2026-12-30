@@ -58,7 +58,7 @@ function updateCamera(dt,time){
      相機不被拉到貼背；家具/壁爐仍擋鏡頭防穿家具。 */
   const inside=typeof kernel.buildingAt==="function"&&kernel.buildingAt(kernel.P.pos.x,kernel.P.pos.z);
   const IC=kernel.INDOOR_CAM;
-  const effPitch=inside?kernel.clamp(kernel.P.camPitch,-.05,.22):kernel.P.camPitch;
+  const effPitch=inside?kernel.clamp(kernel.P.camPitch,-.18,.38):kernel.P.camPitch;
   const effDist=inside?IC.dist:kernel.P.camDist;
   const cp=Math.cos(effPitch),sp=Math.sin(effPitch);
   const right=new kernel.V3(Math.cos(kernel.P.camTheta),0,-Math.sin(kernel.P.camTheta));
@@ -114,6 +114,9 @@ kernel.camFrom = null;
 kernel.lookFrom = null;
 
 kernel.camLook = new kernel.V3(-24,5,-2);
-kernel.INDOOR_CAM = {offsetX:.42, dist:1.9, fov:62,
-  ignoreKinds:new Set(["house","houserock","door"])}; // 探針驗證用常數
+kernel.INDOOR_CAM = {offsetX:.42, dist:3.6, fov:66, /* 2026-12-29b 室內擴大後鏡頭拉遠，寬敞感才看得出來（原 2.6m/60°） */
+  /* 室內牆/屋頂會淡出透視，相機不被家具/壁爐/箱桶拉到貼背俯視
+     （原只忽略 house/door，家具擋鏡頭使 clear=.2、主角佔滿畫面） */
+  ignoreKinds:new Set(["house","houserock","door","furniture","fireplace",
+    "crate","barrel","sack","grainbin","plant","rail","stairside"])};
 }

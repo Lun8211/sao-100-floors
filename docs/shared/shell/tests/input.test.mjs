@@ -609,7 +609,7 @@ test('minimap 選項轉給觸控服務：介面建好時照它顯示或藏起', 
     return specifier.endsWith('aincrad-hud/hud.js') ? { url: ${JSON.stringify(stub)}, shortCircuit: true } : next(specifier, context);
   }`)}`);
   const top = fakePage();
-  Object.assign(top.doc, { head: { append() {} }, body: {}, createElement: () => ({}) });
+  Object.assign(top.doc, { head: { append(node) { node.onload?.(); } }, body: {}, createElement: () => ({}) });
   const values = { document: top.doc, window: top.win, Element: FakeElement, minimapCalls: [], matchMedia: () => ({ matches: true }) };
   const saved = Object.fromEntries(Object.keys(values).map((k) => [k, globalThis[k]]));
   Object.assign(globalThis, values);
@@ -1797,7 +1797,7 @@ function setupFaulty(t, { escMode = 'rfc0004', dispatch, reset, present, getInte
     });
     touch = createTouchService({
       log, load, isTouchDevice: () => true,
-      doc: { head: { append() {} }, body: {}, createElement: () => ({}) },
+      doc: { head: { append(node) { node.onload?.(); } }, body: {}, createElement: () => ({}) },
       onSystemMenu: (why) => menus.push(why),
       isSceneActive: () => ref.input?.owner === 'scene',
     });

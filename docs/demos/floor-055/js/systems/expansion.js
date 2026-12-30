@@ -163,7 +163,7 @@ function expansionInteractables() {
   add(-30.6, 16.2, 0, 3.2, "鍛造鋪 · 打鐵節奏小遊戲", () => mg.startForge());
   add(-26.4, 18.2, 0, 3.2, "鍛造鋪武器架 · 購買武器", () => kernel.openWeaponShop?.());
   add(30.2, 18.6, 0, 2.4, "軍需庫 · 領補給 / 整理裝備", openSupply);
-  add(-7.7, 29.6, 0, 3.2, "鐵砧食堂 · 點餐（限時 Buff）", openDiner);
+  add(-7.7, 31.6, 0, 3.2, "鐵砧食堂 · 點餐（限時 Buff）", openDiner);
   add(30.5, -3.4, 0, 3.4, mg?.type() === "training" ? "訓練挑戰進行中……" : "訓練場 · 30 秒木樁連擊挑戰",
     () => { if (!mg.active()) mg.startTraining(); });
   const v = P.tower.vista;
@@ -211,7 +211,7 @@ function expansionInteractables() {
     onLift ? "升降台 · 上城牆（站穩）" : (lift.y > 3 ? "升降台 · 叫台下來" : "升降台 · 站上台面按 E 上城牆"), liftFn);
   add(lift.x, lift.z, lift.topY + 0.24, 3.6,
     onLift ? "升降台 · 回地面（站穩）" : (lift.y > 3 ? "升降台 · 站上台面按 E 回地面" : "升降台 · 叫台上來"), liftFn);
-  add(34.6, -31.4, 0, 3.0, kernel.xSecretDoor?.target > 0.5 ? "武器架機關 · 關閉密門" : "武器架機關 · 有什麼在動……", () => {
+  add(37.0, -31.6, 0, 3.0, /* fix29b 兵營東擴，機關點隨武器架 */ kernel.xSecretDoor?.target > 0.5 ? "武器架機關 · 關閉密門" : "武器架機關 · 有什麼在動……", () => {
     const sd = kernel.xSecretDoor;
     sd.target = sd.target > 0.5 ? 0 : 1;
     kernel.sfx("gate"); kernel.shake = Math.max(kernel.shake, 0.2);
@@ -422,9 +422,8 @@ function updatePlaces(t, dt) {
   // campfire
   const cf = P.campfire;
   cf.flames.visible = cf.on;
+  if (kernel.flameSet) kernel.flameSet(cf.flames.userData.flameId, cf.on ? 1.45 : 0.001, cf.on);
   if (cf.on) {
-    const fl = 1 + Math.sin(t * 11) * 0.13 + Math.sin(t * 23 + 1) * 0.08;
-    cf.flames.scale.set(fl, 2 - fl, fl);
     cf.light.intensity = 34 + Math.sin(t * 13) * 8 + kernel.nightT * 22;
     if (Math.hypot(p.pos.x - cf.x, p.pos.z - cf.z) < 3.6 && p.hp > 0 && p.hp < p.maxHp) {
       p.hp = Math.min(p.maxHp, p.hp + dt * 300);
@@ -602,6 +601,7 @@ export async function init(context) {
     state: () => S, now: () => expT,
     iceSession: () => iceSession, resetIce: () => { iceSession = new Set(); },
   });
+  kernel.xMinigame = mg; /* fix29 Esc 強制取消用 */
   mg.initProps();
   // NPC 作息 wrap：作息 NPC 由 schedule 驅動，對話時交回原邏輯
   const origUpdateNPC = kernel.updateNPC;

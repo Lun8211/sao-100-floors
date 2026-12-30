@@ -32,6 +32,21 @@ function placeLabel(L,x,y,z,maxDist){
     var tIn=interiorAt(kernel.xInteriors,x,z,Math.max(0,y-2.1));
     if(!labelVisible(pIn,tIn,kernel.player.pos.y,Math.max(0,y-2.1))){
       L.el.style.display="none";L.bubble.style.display="none";return false;}
+    /* fix29 名牌視線：隔高牆（>2.2m 碰撞）不顯示，外部內容不穿建築 */
+    var px=kernel.player.pos.x,pz=kernel.player.pos.z,py=kernel.player.pos.y;
+    if(Math.hypot(x-px,z-pz)>2.2&&kernel.colliders){
+      if(!placeLabel.tall||placeLabel.tallN!==kernel.colliders.length){
+        placeLabel.tall=kernel.colliders.filter(function(c){return c.y1-c.y0>2.2;});
+        placeLabel.tallN=kernel.colliders.length;}
+      var blocked=false;
+      for(var si=1;si<10&&!blocked;si++){
+        var tt=si/10,sx2=px+(x-px)*tt,sz2=pz+(z-pz)*tt,sy2=py+1.6+((y-0.4)-(py+1.6))*tt;
+        for(var ci=0;ci<placeLabel.tall.length;ci++){var c=placeLabel.tall[ci];
+          if(c.off)continue;
+          if(sx2>c.x1&&sx2<c.x2&&sz2>c.z1&&sz2<c.z2&&sy2>c.y0&&sy2<c.y1){blocked=true;break;}}
+      }
+      if(blocked){L.el.style.display="none";L.bubble.style.display="none";return false;}
+    }
   }
   kernel._pv.set(x,y,z);
   var d=kernel._pv.distanceTo(kernel.camera.position);

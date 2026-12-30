@@ -3,6 +3,7 @@
 // ai_assisted: true
 import * as THREE from 'three';
 import { KIT_LAYER_NAMES } from './kit-layers.js';
+import { finishPerimeter } from './perimeter.js';
 import { createKitMaterial, createKitUniforms } from './kit-material.js';
 import { loadTextureArray } from './tex-array.js';
 import { loadField, field, fieldHeight, fieldControl, fieldSlope, walkHeight, deckAt, blocked, pushOut, siteAt, DISC_R, CORE_R } from './field.js';
@@ -16,6 +17,7 @@ import { CoreSwap } from './core-swap.js';
 import { DiscCrowd } from './crowd.js';
 import { DiscStory } from './quests.js';
 import { airUniforms } from './air.js';
+import { listShelters, nearestShelter, roofed, aimShelter, keepRainOut } from './shelter.js';
 import { sight } from '../sight.js';
 import { LITE, createCrashGuard } from '../phone-lite.js';
 import { onSouthQuay } from './south-quay.js';
@@ -56,7 +58,7 @@ export class DiscWorld {
     U.uKitA.value = tx.albedo; U.uKitN.value = tx.normal; this.textures = [tx.albedo, tx.normal, ...leaves]; this._sharp = LITE || !tx.compressed; // 沒有壓縮格式時，換上的會是同樣大小的另一份
     step(0.45, '紋理');
     const maps = buildFieldTextures(r);
-    this.terrain = new DiscTerrain(r, U, maps); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
+    this.terrain = new DiscTerrain(r, U, maps); this.textures.push(this.terrain.contact); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
     step(0.6, '地形');
     this.placer = await new DiscPlacer({ data: DATA, models: MODELS, kitU: U, material: createKitMaterial(U), thin: sight.patch(createKitMaterial(U), true), breakables: this.breakables = new Breakables(e) }).load();
     await this.placer.registerScenes(); this.core = new CoreSwap(this.placer, e); step(0.9, '聚落');
@@ -89,6 +91,7 @@ export class DiscWorld {
   /** 由外圈取代舊的遠景環、假海面與剪影；雲海與天際霧牆保留 */
   _takeOver() {
     const e = this.engine, v = e.vista; e.scene.add(this.group);
+    if (v?.wallMesh) finishPerimeter(v.wallMesh.material, this.U);
     if (v?.root) { const keep = new Set([v.cloudSea, v.wallMesh].filter(Boolean)); for (const o of v.root.children) { const g = o.geometry?.type, p = o.geometry?.parameters; if (keep.has(o) || (g === 'CircleGeometry' && p.radius > 5000) || (g === 'CylinderGeometry' && p.radiusTop > 4000)) continue; o.visible = false; } }
     e.reflectedDetails.push(this.water.group, this.flora.group, this.placer.group); e._shadowDirty = true; e.menuDirty = true;
     if (e.orbit) e.orbit.maxDistance = 5200;
@@ -143,13 +146,11 @@ export class DiscWorld {
     this._arrivalTimer = setTimeout(run, 16);
   }
 
-  /** 走得進去的墓室與礦坑（props.json 的 r：模型座標 x0,z0,x1,z1），雨不落進這裡 */
-  _hollowsNear(p) {
-    if (!this._hollows) { const { names, inst } = this.placer.place; this._hollows = inst.flatMap((e) => { const r = this.placer.props[names[e[0]]]?.r; return r ? [{ x: e[1], y: e[2], z: e[3], c: Math.cos(e[4]), s: Math.sin(e[4]), r }] : []; }); }
-    return this._hollows.filter((h) => Math.hypot(h.x - p.x, h.z - p.z) < 90);
-  }
-  inHollow(p) { return this.ready && this.sheltered(this._hollowsNear(p).filter((h) => Math.abs(p.y - h.y) < 4), p.x, p.z); }
-  sheltered(list, x, z) { return list.some((h) => { const dx = x - h.x, dz = z - h.z, u = dx * h.c - dz * h.s, v = dx * h.s + dz * h.c; return u > h.r[0] && u < h.r[2] && v > h.r[1] && v < h.r[3]; }); }
+  /** 玩家是不是在墓室、礦坑或鹽窟的屋頂下 */
+  inHollow(p) { return this.ready && this._shelters().some((h) => roofed(h, p)); }
+  /** 給長雨絲用：附近有遮蔽處時，回傳判斷某點是否在屋頂下的函式 */
+  dryTest(p) { const h = nearestShelter(this._shelters(), p), q = {}; return h && ((x, y, z) => { q.x = x; q.y = y; q.z = z; return roofed(h, q); }); }
+  _shelters() { return this._roofs ??= listShelters(this.placer.place, this.placer.props); }
 
   /** 四周至少有兩個方向能走出 11 公尺，才算在屋外 */
   outdoors(x, z) { const y = walkHeight(x, z, 200); let n = 0; for (let a = 0; a < 16; a++) { let ok = true; for (let t = 1.6; t < 11 && ok; t += 0.55) ok = !pushOut(x + Math.sin(a * 0.3927) * t, z + Math.cos(a * 0.3927) * t, y, 0.12, _p); if (ok && ++n > 1) return true; } return false; }
@@ -223,7 +224,9 @@ export class DiscWorld {
     else if (waterY > y + 0.1) { k = 'salt_mud'; zh = '淺灘'; f = 0.42; }
     else if (g < 19) { const wet = fieldSlope(x, z, 2) < 0.12; k = wet ? 'salt_mud' : 'basalt'; zh = wet ? '退潮泥灘' : '潮痕岩坡'; f = wet ? 0.46 : 0.6; }
     else if (fieldControl(x, z, 0) > 0.35) { zh = '夯土路'; f = 0.76; } else if (fieldControl(x, z, 1) > 0.3) { zh = '田地'; f = 0.66; } else if (fieldControl(x, z, 2) > 0.4) { k = 'wood'; zh = '林地松針'; f = 0.7; } else if (fieldSlope(x, z, 2) > 0.6) { zh = '岩坡'; f = 0.62; }
-    const o = out || {}; o.zone = p ? p.zone : g < 19 ? 'disc_gorge' : x < 0 ? 'disc_west' : 'disc_east';
+    // Choose the sound before translating the HUD surface name.
+    const footing = zh==='草地' || zh==='林地松針' || zh==='田地' ? 'grass' : zh==='夯土路' ? 'soil' : k;
+    const o = out || {}; o.footing = footing; o.zone = p ? p.zone : g < 19 ? 'disc_gorge' : x < 0 ? 'disc_west' : 'disc_east';
     const pName = p ? (isEn() ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name) : '';
     o.zoneZh = p
       ? say(`${p.name}（海拔 ${p.elev} m${p.safe ? '・安全圈' : ''}）`, `${pName} (Elev. ${p.elev}m${p.safe ? ' · Safe Zone' : ''})`)
@@ -235,13 +238,18 @@ export class DiscWorld {
   setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.5; b.minPx = mode === 'fast' ? 5 : 2.6; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); if (mode === 'cinema' && this.ready && !this._sharp) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
 
   _sync() {
-    const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos, cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const L = Math.max(LAMP[e.lightingMood] ?? 0.35, inCave ? 1.5 : 0); this._lamps(pp); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 0.9;
+    const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos; aimShelter(nearestShelter(this._shelters(), e.camera.position)); keepRainOut(e.nearWeather?.group); const cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const L = Math.max(LAMP[e.lightingMood] ?? 0.35, inCave ? 1.5 : 0); this._lamps(pp); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 0.9;
     airUniforms.uAirSun.value.copy(e.sun.position).sub(e.sun.target.position).normalize(); airUniforms.uCloudT.value = e.elapsed * 0.0052; airUniforms.uCloudK.value = e.lightingMood === 'afternoon' ? 1 : 0.5;
   }
 
   /** 最近的六盞燈火以逐像素光照亮牆面與地板 */
   _lamps(p) {
-    const e = this.engine, A = this.placer.lights, U = this.U.uLampP.value; if (this._lt && e.elapsed - this._lt < 0.3 && e.elapsed >= this._lt) return; this._lt = e.elapsed || 0.001; const best = this._lb ??= new Float64Array(12);
+    const e = this.engine, A = this.placer.lights, U = this.U.uLampP.value;
+    if (this._lt && e.elapsed-this._lt<.3 && e.elapsed>=this._lt &&
+        (p.x-this._lx)**2+(p.z-this._lz)**2<4 && A.length===this._nl) return;
+    this._lt = e.elapsed || .001;
+    this._lx = p.x; this._lz = p.z; this._nl = A.length;
+    const best = this._lb ??= new Float64Array(12);
     for (let i = 0; i < 6; i++) { best[i * 2] = 60 * 60; best[i * 2 + 1] = -1; }
     for (let k = 0; k < A.length; k++) { const a = A[k], d = (a[0] - p.x) ** 2 + (a[1] - p.y) ** 2 * 2 + (a[2] - p.z) ** 2; if (d >= best[10]) continue; let i = 5; while (i && best[i * 2 - 2] > d) { best[i * 2] = best[i * 2 - 2]; best[i * 2 + 1] = best[i * 2 - 1]; i--; } best[i * 2] = d; best[i * 2 + 1] = k; }
     for (let i = 0; i < 6; i++) { const a = A[best[i * 2 + 1]]; if (a) U[i].set(a[0], a[1], a[2], Math.min(2.2, a[3] || 1) * (1 - (best[i * 2] / 3600) ** 2)); else U[i].w = 0; }
@@ -251,7 +259,7 @@ export class DiscWorld {
     if (!this.ready) return; const e = this.engine, cam = e.camera; cam.updateMatrixWorld(); this._sync();
     const p = cam.position, d2 = p.x * p.x + p.z * p.z, h = e.renderer.domElement.height;
     const isOrbit = e.camMode === 'orbit' || p.y > 160;
-    this.terrain.update(cam); this.water.update(cam); this.flora.group.visible = true; this.flora.update(cam);
+    this.terrain.updateContact(p, this.placer.beds); this.terrain.update(cam); this.water.update(cam); this.flora.group.visible = true; this.flora.update(cam,this.terrain);
     for (const m of this.flora.rings) m.visible = d2 > (CORE_R - 130) ** 2 && p.y < 420; // 腳邊草環只在外圈附近出現
     if (this.flora.imp) { const showImp = isOrbit || d2 >= 320 * 320; for (const m of this.flora.imp) m.visible = showImp; }
     const shadowDirty = shadowDirtyOverride !== undefined ? Boolean(shadowDirtyOverride) : (e._shadowPass !== false && (Boolean(e._shadowDirty) || Boolean(e.renderer?.shadowMap?.needsUpdate) || (e.playerPos && Number.isFinite(e._lastShadowX) ? Math.hypot(e.playerPos.x - e._lastShadowX, e.playerPos.z - e._lastShadowZ) > 5.5 : true)));
@@ -288,5 +296,5 @@ export class DiscWorld {
   }
 
   get stats() { return { ...this.placer.stats, nodes: this.terrain.count }; }
-  dispose() { if (this._arrivalTimer) { clearTimeout(this._arrivalTimer); this._arrivalTimer = null; } this._arrivalQueue = null; this.story?.dispose(); this.crowd?.dispose(); this.herd?.dispose(); this.breakables?.dispose(); this.placer?.fixtures.dispose(); this.group.removeFromParent(); field.ready = false; for (const t of this.textures || []) t.dispose(); for (const b of this.placer?.batches || []) b.dispose(); this.placer?.lib?.dispose(); this.ready = false; }
+  dispose() { if (this._arrivalTimer) { clearTimeout(this._arrivalTimer); this._arrivalTimer = null; } this._arrivalQueue = null; this.story?.dispose(); this.crowd?.dispose(); this.herd?.dispose(); this.breakables?.dispose(); this.placer?.fixtures.dispose(); this.placer?.disposeScene('saltworks'); for (const mat of Object.values(this.placer?.mats || {})) mat.dispose(); this.group.removeFromParent(); field.ready = false; for (const t of this.textures || []) t.dispose(); for (const b of this.placer?.batches || []) b.dispose(); this.placer?.lib?.dispose(); this.ready = false; }
 }

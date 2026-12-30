@@ -14,6 +14,7 @@ const KINDS = ['townswoman', 'traveller', 'merchant', 'ranger', 'guard', 'smith'
 const NEAR_COUNT = 10;      // most people drawn in full detail at once
 const NEAR_DISTANCE = 16;
 const SHADOW_DISTANCE = 55;   // with nobody nearer than this, people cast no shadows: they would be a few pixels
+const SHADOW_REACH = 80;      // whoever is further away needs no shadow of their own
 const FAR_DISTANCE = 170;   // nobody is drawn beyond this; the town is smaller, so inside it nobody comes or goes
 const PACK_STEP = 2.5;      // sort out who is far away or behind the camera after it moves this far,
 const PACK_TURN = 0.2;      // or turns by this angle
@@ -27,20 +28,31 @@ function variation(index) {
   return t - Math.floor(t);
 }
 
+// Whoever stands between the camera and the player is left out of the picture, grain by grain, so that nobody blocks the view; so is whoever stands right beside the camera.
+// uFocus: what the camera looks at while somebody plays; w = 0 switches it off. Their shadow stays.
+const BLOCKING = `
+  vec3 view = uFocus.xyz - cameraPosition; vec3 there = instanceMatrix[3].xyz - cameraPosition; float along = dot(there.xz, view.xz) / max(dot(view.xz, view.xz), 0.01);
+  float aside = distance(there.xz, view.xz * along); float height = view.y * along - there.y;   // of the line of sight over their feet
+  vGone = uFocus.w * max(1.0 - smoothstep(0.45, 0.8, aside), 1.0 - smoothstep(1.5, 2.1, length(there.xz))) * smoothstep(-0.15, 0.0, along) * (1.0 - smoothstep(0.62, 0.78, along)) * step(-0.3, height) * step(height, 2.3);`;
+
 // Idle sway in the vertex shader. `far` people also vanish while their detailed twin is on screen;
 // the shadow pass keeps them, so shadows never change with the level of detail.
-function crowdMaterial(source, time, isFar) {
+function crowdMaterial(source, time, focus, cheer, isFar) {
   const material = source.clone();
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = time;
-    shader.vertexShader = `uniform float uTime;\n${isFar ? 'attribute float aNear;\n' : ''}${shader.vertexShader}`.replace(
+    shader.uniforms.uTime = time; shader.uniforms.uFocus = focus; shader.uniforms.uCheer = cheer;
+    shader.fragmentShader = `varying float vGone;\n${shader.fragmentShader}`.replace('#include <clipping_planes_fragment>',
+      `#include <clipping_planes_fragment>
+       if (vGone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;`);
+    shader.vertexShader = `uniform float uTime, uCheer; uniform vec4 uFocus; varying float vGone;\n${isFar ? 'attribute float aNear;\n' : ''}${shader.vertexShader}`.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
        float phase = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
        float bend = position.y * position.y * 0.012;
        transformed.x += sin(uTime * 0.9 + phase) * bend;
        transformed.z += sin(uTime * 1.3 + phase * 1.4) * bend * 0.6;
-       ${isFar ? 'transformed *= 1.0 - aNear;' : ''}`);
+       if (length(instanceMatrix[3].xz) < 22.0) transformed.y += uCheer * abs(sin(uTime * 5.5 + phase * 3.0)) * step(0.3, fract(phase * 7.0)) * 0.11;   // the stands jump for joy; the arena lies round the origin
+       ${isFar ? 'transformed *= 1.0 - aNear;' : ''}${BLOCKING}`);
   };
   material.customProgramCacheKey = () => `floor31-crowd-${isFar ? 'far' : 'near'}`;
   return material;
@@ -82,7 +94,7 @@ export async function createVillagers(people) {
 
   const group = new THREE.Group();
   group.name = 'floor31_villagers';
-  const time = { value: 0 };
+  const time = { value: 0 }; const cheer = { value: 0 }; const focus = { value: new THREE.Vector4() };
   const crowds = [];
   const everyone = [];
   const matrix = new THREE.Matrix4();
@@ -99,12 +111,12 @@ export async function createVillagers(people) {
     const farGeometry = far.geometry; const shadowBody = addShadowBody(far);
     const hidden = new THREE.InstancedBufferAttribute(new Float32Array(members.length), 1);
     farGeometry.setAttribute('aNear', hidden);
-    const farMesh = new THREE.InstancedMesh(farGeometry, crowdMaterial(far.material, time, true), members.length);
-    const nearMesh = new THREE.InstancedMesh(near.geometry, crowdMaterial(near.material, time, false), Math.min(NEAR_COUNT, members.length));
+    const farMesh = new THREE.InstancedMesh(farGeometry, crowdMaterial(far.material, time, focus, cheer, true), members.length);
+    const nearMesh = new THREE.InstancedMesh(near.geometry, crowdMaterial(near.material, time, focus, cheer, false), Math.min(NEAR_COUNT, members.length));
     farMesh.name = `villagers_${kind}_far`;
     nearMesh.name = `villagers_${kind}_near`;
     farMesh.castShadow = farMesh.receiveShadow = nearMesh.receiveShadow = true;
-    const crowd = { farMesh, nearMesh, hidden, all: members.length, seen: members.length };   // `seen` come first; everybody casts a shadow
+    const crowd = { farMesh, nearMesh, hidden, all: members.length, seen: members.length };   // how many of the first ones cast a shadow, and how many are drawn
     farMesh.onBeforeShadow = () => { shadowBody.before(); farMesh.count = crowd.all; };
     farMesh.onAfterShadow = () => { shadowBody.after(); farMesh.count = crowd.seen; };
     nearMesh.frustumCulled = false;
@@ -117,7 +129,7 @@ export async function createVillagers(people) {
       matrix.compose(new THREE.Vector3(person.x, person.y, person.z), rotation.setFromAxisAngle(up, person.yaw), new THREE.Vector3(size, size, size));
       const shade = 0.84 + variation(everyone.length + 500) * 0.16;
       tint.setRGB(shade, shade * (0.96 + v * 0.04), shade * (0.92 + v * 0.08));
-      const record = { crowd: k, slot, person, shown: true, drawn: true, seen: true, tint: tint.clone(), position: new THREE.Vector3(person.x, person.y + 1, person.z), near: matrix.clone().multiply(near.matrix), far: matrix.clone().multiply(far.matrix), distance: 0 };
+      const record = { crowd: k, slot, person, shown: true, drawn: true, seen: true, casts: true, tint: tint.clone(), position: new THREE.Vector3(person.x, person.y + 1, person.z), near: matrix.clone().multiply(near.matrix), far: matrix.clone().multiply(far.matrix), distance: 0 };
       farMesh.setMatrixAt(slot, record.far);
       farMesh.setColorAt(slot, record.tint);
       nearMesh.setColorAt(0, record.tint); // creates the colour buffer before the first compile
@@ -131,27 +143,27 @@ export async function createVillagers(people) {
   let casting = true;
   const lastPack = new THREE.Vector3(Infinity, 0, 0);
   const lastLook = new THREE.Vector3(); const look = new THREE.Vector3(); const toward = new THREE.Vector3();
-  // Those in view come first in every crowd, then those who only cast a shadow; the rest cost nothing. Returns whether anybody came or went.
+  // Both passes draw the first ones of a crowd. In view come first, then those who only cast a shadow: they are skipped in the picture.
+  // Where more people are far off than behind the camera, those far off come last instead: they are skipped in the shadow.
+  // The rest cost nothing. Returns whether the shadows changed.
   function pack(camera) {
     lastPack.copy(camera.position); lastLook.copy(look); let changed = false; let turned = false; let nearest = Infinity;
     const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.hypot(1, camera.aspect)) + VIEW_MARGIN; const edge = Math.cos(Math.min(half, Math.PI));
     for (const r of everyone) { const drawn = r.shown && r.position.distanceTo(camera.position) < FAR_DISTANCE; if (drawn !== r.drawn) { r.drawn = drawn; changed = true; }
       toward.subVectors(r.position, camera.position); const away = toward.length(); if (drawn) nearest = Math.min(nearest, away); const seen = drawn && (away < BESIDE || toward.dot(look) > edge * away);
-      if (seen !== r.seen) { r.seen = seen; turned = true; } }
+      if (seen !== r.seen) { r.seen = seen; turned = true; }
+      const casts = away < SHADOW_REACH + (r.casts ? 15 : 0); if (casts !== r.casts) { r.casts = casts; if (casts && drawn) changed = true; else turned = true; } }
     if (nearest < SHADOW_DISTANCE + (casting ? 7 : 0) !== casting) { casting = !casting; changed = true; for (const { farMesh } of crowds) farMesh.castShadow = casting; }
     if (!changed && !turned) return false;
-    for (const { farMesh } of crowds) farMesh.count = 0;
-    for (const first of [true, false]) for (const r of everyone) {
-      if (!r.drawn || r.seen !== first) continue;
-      const { farMesh } = crowds[r.crowd];
-      r.slot = farMesh.count;
-      farMesh.setMatrixAt(r.slot, r.far);
-      farMesh.setColorAt(r.slot, r.tint);
-      farMesh.count += 1;
-    }
-    for (const crowd of crowds) { const { farMesh } = crowd; crowd.all = farMesh.count; crowd.seen = 0; farMesh.visible = crowd.all > 0; farMesh.instanceMatrix.needsUpdate = farMesh.instanceColor.needsUpdate = true; }
-    for (const r of everyone) if (r.seen) crowds[r.crowd].seen += 1;
-    for (const { farMesh, seen } of crowds) farMesh.count = seen;
+    crowds.forEach((crowd, k) => {
+      const { farMesh } = crowd; const drawn = everyone.filter((r) => r.crowd === k && r.drawn);
+      const behind = drawn.filter((r) => !r.seen); const far = drawn.filter((r) => r.seen && !r.casts); const near = drawn.filter((r) => r.seen && r.casts);
+      const swap = far.length > behind.filter((r) => r.casts).length; const back = swap ? behind.filter((r) => r.casts) : behind;
+      const order = swap ? [...back, ...near, ...far] : [...near, ...far, ...back];
+      order.forEach((r, slot) => { r.slot = slot; farMesh.setMatrixAt(slot, r.far); farMesh.setColorAt(slot, r.tint); });
+      crowd.all = swap ? back.length + near.length : order.length; crowd.seen = swap ? order.length : near.length + far.length;
+      farMesh.count = crowd.seen; farMesh.visible = order.length > 0; farMesh.instanceMatrix.needsUpdate = farMesh.instanceColor.needsUpdate = true;
+    });
     lastCamera.x = Infinity;
     return changed;
   }
@@ -178,14 +190,16 @@ export async function createVillagers(people) {
     group,
     people,
     count: everyone.length,
-    /** Returns true when people came or went, so that the shadows need drawing again. */
-    update(camera, dt) {
-      time.value += dt;
+    /** `player`: what the camera must be able to see, or null. Returns true when people came or went, so that the shadows need drawing again. */
+    update(camera, dt, player = null) {
+      time.value += dt; if (player) focus.value.set(player.x, player.y, player.z, 1); else focus.value.w = 0;
       camera.getWorldDirection(look);
       const moved = (camera.position.distanceTo(lastPack) > PACK_STEP || look.angleTo(lastLook) > PACK_TURN) && pack(camera);
       if (camera.position.distanceTo(lastCamera) > LOD_STEP) pickNear(camera);
       return moved;
     },
+    /** 0 to 1: how much the people of the arena jump about. */
+    set cheer(v) { cheer.value = v; },
     /** Clear or restore everyone in one zone, e.g. the sparring people on the arena floor during the trial. */
     setZoneVisible(zone, visible) {
       for (const r of everyone) if (r.person.zone === zone) r.shown = visible;

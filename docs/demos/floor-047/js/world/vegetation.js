@@ -49,12 +49,17 @@ function buildTrees(){
   // 佈點
   const spots=[];
   function addTree(x,z,kind,s){
+    const sc=s||kernel.rr(.85,1.3);
     // 門前淨空：樹不擋建築門口進出（逐棟探針修正）
     if(kernel.buildings&&kernel.localToWorld)for(const b of kernel.buildings){
       const dp=kernel.localToWorld(b,b.doorX||0,b.d/2+1.3);
       if(Math.hypot(x-dp.x,z-dp.z)<3.4)return;
     }
-    spots.push({x,z,kind,s:s||kernel.rr(.85,1.3),ry:kernel.rr(0,kernel.TAU)})}
+    // 樹冠淨空（2026-12-29 修復 2）：樹冠簇最遠約 4.3m*scale，
+    // 樹幹距任一建築 footprint < 樹冠半徑+0.4 就不種，綠樹冠/樹枝不再穿天花板與床。
+    if(kernel.buildings&&kernel.ExpansionLogic&&
+      !kernel.ExpansionLogic.clearOfBuildings(kernel.buildings,x,z,4.3*sc+0.4))return;
+    spots.push({x,z,kind,s:sc,ry:kernel.rr(0,kernel.TAU)})}
   // 城鎮行道櫻
   for(const z of [8,-6,-16])for(const s of [-1,1])addTree(s*9.8,z+kernel.rr(-1,1),"sakura",kernel.rr(.95,1.15));
   for(let i=0;i<7;i++){const a=i/7*kernel.TAU+.5;if(Math.abs(Math.sin(a))>.9)continue;

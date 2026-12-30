@@ -309,6 +309,31 @@ test('期限和節拍是具名常數：預設 3000 毫秒、250 毫秒，建立�
   assert.equal(travelModule.RETIRE_TICK_MS, 250);
 });
 
+// 只替換時鐘與計時器，讓控制器自己取預設值。第一拍少 1 毫秒時能分辨 2999 和 3000。
+for (const firstMs of [250, 249]) {
+  test(`控制器預設值：一拍 250、累計到 3000 後下一拍才判（首拍 ${firstMs}）`, OPTS, async () => {
+    const w = makeWorld({ controllerOptions: { retireLimitMs: undefined, retireTickMs: undefined } });
+    w.add('town');
+    w.add('stuck', { unmount: never });
+    await w.controller.travel(80, 'stuck');
+    const toTown = w.controller.travel(80, 'town');
+    await flush();
+    assert.equal(w.timers.ticksPending(), 1, '第一支計時器應排在 250 毫秒');
+    await ticks(w, 1, firstMs);
+    await ticks(w, 11);
+    if (firstMs === 249) {
+      assert.equal(halted(w), false, '累計 2999，不得判定');
+      await ticks(w, 1, 1);
+    }
+    assert.equal(halted(w), false, '剛累計到 3000，不得判定');
+    assert.equal(w.timers.ticksPending(), 1, '還要等下一拍');
+    await ticks(w);
+    assert.equal(halted(w), true, '已滿 3000 的下一拍應判定');
+    assert.equal(await toTown, false);
+    assert.equal(w.timers.ticksPending(), 0);
+  });
+}
+
 test('換掉期限和節拍：期限 1000、一拍 100，第 11 拍才判', OPTS, async () => {
   const w = makeWorld({ controllerOptions: { retireLimitMs: 1000, retireTickMs: 100 } });
   w.add('town', { unmount: never });
@@ -1052,49 +1077,100 @@ test('重入：期限到的那一刻，主程式叫的解除函式裡同步叫�
 });
 
 // ══ 九、真的計時器：假時鐘驗不到計時器和事件迴圈的真實先後 ══
-// 這幾項用控制器預設的計時器（setTimeout）和 performance.now()。牆鐘時間寫進測試輸出，斷言給寬一點的範圍
+// 這幾項都用控制器預設的計時器（setTimeout / clearTimeout）和 performance.now()，
+// 不靠固定 sleep 猜節拍、也不拿實際花的秒數當通過條件的上限，機器很忙時也不會誤判
 
+// 防止節拍停止時測試永遠等不到結果。這是整項測試的保護時間，不用它判斷卸載是否正確。
+const REAL_TIMER_OPTS = { timeout: 60_000 };
 const busy = (ms) => { const end = performance.now() + ms; while (performance.now() < end) { /* 同步忙，不讓出主執行緒 */ } };
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function realWorld() {
-  const w = makeWorld({ controllerOptions: { setTimer: undefined, clearTimer: undefined, retireLimitMs: undefined, retireTickMs: undefined } });
+function realWorld(controllerOptions = {}) {
+  const w = makeWorld({
+    controllerOptions: {
+      setTimer: undefined,
+      clearTimer: undefined,
+      retireLimitMs: undefined,
+      retireTickMs: undefined,
+      ...controllerOptions,
+    },
+  });
   w.env.now = () => performance.now();
   return w;
 }
 
-test('真的計時器：unmount() 裡同步忙 5 秒，之後讓出一次事件迴圈才完成：不算逾時，那一趟成功', { timeout: 15000 }, async () => {
-  const w = realWorld();
+test('真的計時器：unmount() 裡同步忙超過期限，之後讓出一次事件迴圈才完成：不算逾時，那一趟成功', REAL_TIMER_OPTS, async () => {
+  const w = realWorld({ retireLimitMs: 600, retireTickMs: 150 });
   w.add('town');
-  w.add('busy', { unmount: async (ctx) => { busy(5000); await sleepMs(0); return ctx.scope.close(); } });
+  w.add('busy', { unmount: async (ctx) => { busy(1000); await sleepMs(0); return ctx.scope.close(); } });
   await w.controller.travel(80, 'busy');
   assert.equal(await w.controller.travel(80, 'town'), true);
   assert.notEqual(lastTravel(w).status, 'halted');
   assert.equal(w.ui.errors.length, 0);
 });
 
-test('真的計時器：先正常等到接近期限，再同步忙 5 秒，再讓出一次才完成：也不算逾時', { timeout: 20000 }, async () => {
-  const w = realWorld();
+test('真的計時器：先正常等到剛滿期限，再同步忙超過兩拍，再讓出一次才完成：也不算逾時', REAL_TIMER_OPTS, async () => {
+  const limitMs = 600;
+  const tickMs = 150;
+  const w = realWorld({ retireLimitMs: limitMs, retireTickMs: tickMs });
+  // 透過 env.now() 觀察控制器真的節拍，等到剛累計滿期限的那一拍才開始同步忙，避免靠固定等待秒數競速
+  let lastNow = 0;
+  let watching = false;
+  let last = 0;
+  let spent = 0;
+  let ticks = 0;
+  let reachedAt = null;
+  let resolveReached;
+  const reached = new Promise((r) => { resolveReached = r; });
+  w.env.now = () => {
+    const now = performance.now();
+    lastNow = now;
+    if (watching) {
+      ticks += 1;
+      if (reachedAt === null) {
+        spent += Math.min(Math.max(now - last, 0), tickMs);
+        last = now;
+        if (spent >= limitMs) {
+          reachedAt = ticks;
+          resolveReached();
+        }
+      }
+    }
+    return now;
+  };
   w.add('town');
-  w.add('busy', { unmount: async (ctx) => { await sleepMs(2700); busy(5000); await sleepMs(0); return ctx.scope.close(); } });
+  w.add('busy', {
+    unmount: async (ctx) => {
+      watching = true;
+      last = lastNow;
+      await reached;
+      busy(2 * tickMs + 150);
+      await sleepMs(0);
+      watching = false;
+      return ctx.scope.close();
+    },
+  });
   await w.controller.travel(80, 'busy');
   assert.equal(await w.controller.travel(80, 'town'), true);
   assert.notEqual(lastTravel(w).status, 'halted');
+  assert.equal(w.ui.errors.length, 0);
+  assert.ok(reachedAt !== null, '有等到累計滿期限的那一拍');
+  assert.equal(ticks, reachedAt + 1, '已到期限後的下一拍真的來晚並獲寬限一次，未等到再下一拍就收完');
 });
 
-test('真的計時器：unmount() 永遠不完成、主執行緒是空的：大約 3 秒多觸發（實際毫秒寫在輸出裡）', { timeout: 15000 }, async (t) => {
+test('真的計時器：unmount() 永遠不完成、主執行緒是空的：至少滿預設期限後才觸發停下來並收回綁定（實際毫秒寫在輸出裡）', REAL_TIMER_OPTS, async (t) => {
   const w = realWorld();
   w.add('town');
   w.add('stuck', { bind: true, unmount: never });
   await w.controller.travel(80, 'stuck');
   const t0 = performance.now();
-  const toTown = w.controller.travel(80, 'town');
-  while (!halted(w) && performance.now() - t0 < 8000) await sleepMs(20);
-  const took = Math.round(performance.now() - t0);
+  const result = await w.controller.travel(80, 'town');
+  const elapsed = performance.now() - t0;
+  const took = Math.round(elapsed);
   t.diagnostic(`unmount() 一直不回來，實際 ${took} 毫秒後停下來`);
   assert.equal(halted(w), true);
-  assert.ok(took >= 3000 && took <= 5000, `觸發時間 ${took} 毫秒不在 3000～5000`);
-  assert.equal(await toTown, false);
+  assert.equal(result, false);
+  assert.ok(elapsed >= travelModule.RETIRE_LIMIT_MS, `觸發時間 ${took} 毫秒早於預設期限 ${travelModule.RETIRE_LIMIT_MS}`);
   assert.deepEqual(bindingsLeft(w), { active: 0, subs: 0 });
 });
 
@@ -1488,7 +1564,7 @@ test('介面文件：判定逾時的那一刻做什麼、這一頁停下來之�
     '撤權之後新送的存檔請求回 `revoked`（已經開始的那一筆寫入會做完），`travel.request` 回 `false`，提示和新的訂閱沒有作用，取消訊號中止',
     '還沒開始寫安全點的場景直接收掉，包括已經進場、玩家正在玩的場景；正在寫安全點的場景寫完之後不進場，網址仍然嘗試更新成它，場景直接收掉',
     '所有等著的換層都以 `false` 結束，包括自己的 `load()`、`mount()` 或安全點寫入還沒回來的那一趟：對外馬上回 `false`，裡面的流程照舊走完（`load()` 晚回來就到此為止、不掛載，`mount()` 晚回來而且有拿到實例的照樣只補卸載一次，都不動畫面、存檔、網址和 `lastTravel`；正在寫安全點的不提早卸載，寫成功網址跟上、場景收掉）。`load()`、`mount()` 單獨一直不回來、而這一頁沒有停下來的情況，仍然沒有期限，見下面已知限制。`lastTravel` 記 `halted`，之後不再改動',
-    '停下來之前換層控制器畫的錯誤畫面上的按鈕（返回目前場景、重試、回到上一個場景、開原本的單層網址）在這一頁停下來之後再被呼叫，畫面、網址、操作權、`lastTravel` 都不變，也不會離開頁面。主程式啟動失敗的畫面和系統選單裡的按鈕不在這個範圍：程式留著舊按鈕再呼叫，仍然會照原本的作用執行（例如離開頁面）',
+    '停下來之前換層控制器畫的錯誤畫面上的按鈕（返回目前場景、重試、回到上一個場景、開原本的單層網址）在這一頁停下來之後再被呼叫，畫面、網址、操作權、`lastTravel` 都不變，也不會離開頁面（規則見「畫面上的按鈕」那一條）',
   ]) assert.ok(b.includes(text), `文件少了：${text}`);
   const c = docLine('- 逾時之後才回來的卸載');
   assert.ok(c.includes('逾時之後才回來的卸載（`unmount()` 才完成或丟錯、`scope` 才關完）和晚回來的 `load()`、`mount()` 不會再動到畫面、存檔、網址和 `lastTravel`，也不會改變這一頁已經停下來。`load()` 晚回來就到此為止，不掛載；`mount()` 晚回來而且有拿到實例，才補卸載一次'));
@@ -1544,7 +1620,7 @@ test('對照：按了「重新載入」（leaving）之後再叫換層，新的�
   await toArena;
 });
 
-test('對照：leaving 時舊的「返回目前場景」維持原本的行為（會收掉「正在重新載入」、把操作交給場景），這次沒有改', OPTS, async () => {
+test('leaving 時更早那張畫面上的「返回目前場景」：不做事，「正在重新載入」留著，操作權不交給場景', OPTS, async () => {
   const w = makeWorld({ controllerOptions: { checkFloorEntry: () => (rejecting.on ? { ok: false, code: 'descriptor-invalid', detail: 'x', message: '不合格' } : { ok: true }) } });
   w.add('town');
   w.add('arena');
@@ -1563,9 +1639,11 @@ test('對照：leaving 時舊的「返回目前場景」維持原本的行為（
   assert.equal(lastTravel(w).status, 'leaving');
   assert.equal(w.input.owner, 'travel');
   const cleared = w.ui.cleared;
+  const errors = w.ui.errors.length;
   back();
-  assert.equal(w.input.owner, 'scene', 'leaving 時它仍然把操作權交給場景');
-  assert.equal(w.ui.cleared, cleared + 1, 'leaving 時它仍然收掉畫面');
+  assert.equal(w.input.owner, 'travel', '操作權沒有交給場景');
+  assert.equal(w.ui.cleared, cleared, '「正在重新載入」那一張留著，沒有被收掉');
+  assert.equal(w.ui.errors.length, errors, '沒有畫別的畫面');
   commit.open();
   await toArena;
 });
@@ -1722,6 +1800,26 @@ test('已到期限之後來晚的一拍（離上一拍超過兩拍的長度，�
   await ticks(w, 1);
   assert.equal(halted(w), true, '下一拍準時、還沒收完：判');
   assert.equal(await toTown, false);
+});
+
+test('已到期限之後來晚的一拍獲寬限，在下一拍之前收完：不算逾時，那一趟成功', OPTS, async () => {
+  const w = makeWorld();
+  const hold = gate();
+  w.add('town');
+  w.add('arena');
+  w.add('slow', { unmount: async (ctx) => { await hold.pass(); return ctx.scope.close(); } });
+  await w.controller.travel(80, 'slow');
+  const toArena = w.controller.travel(80, 'arena');
+  await hold.entered;
+  await ticks(w, 12); // 累計 3000：已到
+  await ticks(w, 1, 5000); // 同步卡 5 秒，這一拍來晚：寬限一次
+  assert.equal(halted(w), false);
+  hold.open();
+  await flush();
+  await flush();
+  assert.equal(halted(w), false);
+  assert.equal(await toArena, true);
+  assert.equal(w.timers.ticksPending(), 0);
 });
 
 test('來晚的寬限同一段收拾工作只有一次：已到期限之後連續兩拍都來晚，第二拍判', OPTS, async () => {

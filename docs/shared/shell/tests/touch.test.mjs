@@ -7,7 +7,7 @@ const loadTouch = () => import('../services/touch.js');
 
 // ---- 假物件 ----
 function fakeDoc() {
-  const el = () => ({ children: [], append(node) { this.children.push(node); } });
+  const el = () => ({ children: [], append(node) { this.children.push(node); node.onload?.(); } });
   return { head: el(), body: el(), createElement: (tag) => ({ tagName: tag.toUpperCase() }) };
 }
 
@@ -89,6 +89,120 @@ test('不是觸控裝置：不載入、不加樣式表，detach 和 tick 可以�
   t.detach.tick();
   t.detach();
   t.detach();
+});
+
+test('樣式下載中不掛 HUD，暫時失敗後以同一份樣式重試', async () => {
+  const {service, doc, made} = await setup();
+  const links = [];
+  doc.head.append = (link) => {
+    links.push(link);
+    link.remove = () => { link.removed = true; };
+  };
+  const one = service.attach(fakeBinding().binding);
+  await flush();
+  assert.equal(made.huds.length, 0);
+  links[0].onerror();
+  assert.equal(links[0].removed, true);
+  assert.equal(links.length, 2);
+  links[1].onload();
+  await flush();
+  assert.equal(made.huds.length, 1);
+  one();
+});
+
+test('樣式連續兩次下載失敗：移除兩個失敗節點、記一次錯，下一次換場景再掛可成功', async () => {
+  const { service, doc, made, state } = await setup();
+  const links = [];
+  doc.head.append = (link) => {
+    links.push(link);
+    link.remove = () => { link.removed = true; };
+  };
+  const first = service.attach(fakeBinding().binding);
+  await flush();
+  links[0].onerror();
+  links[1].onerror();
+  await flush();
+  assert.equal(links.length, 2);
+  assert.equal(links[0].removed, true);
+  assert.equal(links[1].removed, true);
+  assert.equal(made.huds.length, 0);
+  assert.equal(service.touchHud.present, false);
+  assert.equal(state.errors.length, 1);
+  first();
+
+  const second = service.attach(fakeBinding().binding);
+  await flush();
+  assert.equal(links.length, 3);
+  links[2].onload();
+  await flush();
+  assert.equal(made.huds.length, 1);
+  assert.equal(service.touchHud.present, true);
+  second();
+});
+
+test('樣式首次下載途中場景離開才失敗：不再發起第二次重試', async () => {
+  const { service, doc, made } = await setup();
+  const links = [];
+  doc.head.append = (link) => {
+    links.push(link);
+    link.remove = () => { link.removed = true; };
+  };
+  const detach = service.attach(fakeBinding().binding);
+  await flush();
+  detach();
+  links[0].onerror();
+  await flush();
+  assert.equal(links[0].removed, true);
+  assert.equal(links.length, 1);
+  assert.equal(made.huds.length, 0);
+  assert.equal(service.touchHud.present, false);
+});
+
+test('樣式重試途中場景離開才載入完成：不建立孤兒 HUD', async () => {
+  const { service, doc, made } = await setup();
+  const links = [];
+  doc.head.append = (link) => {
+    links.push(link);
+    link.remove = () => { link.removed = true; };
+  };
+  const detach = service.attach(fakeBinding().binding);
+  await flush();
+  links[0].onerror();
+  assert.equal(links.length, 2);
+  detach();
+  links[1].onload();
+  await flush();
+  assert.equal(made.huds.length, 0);
+  assert.equal(service.touchHud.present, false);
+});
+
+test('兩個場景同時掛載遇上首次樣式失敗：共用同一輪重試，head 只留一個樣式節點', async () => {
+  const { service, doc, made } = await setup();
+  const activeLinks = [];
+  const allLinks = [];
+  doc.head.append = (link) => {
+    activeLinks.push(link);
+    allLinks.push(link);
+    link.remove = () => {
+      link.removed = true;
+      const i = activeLinks.indexOf(link);
+      if (i >= 0) activeLinks.splice(i, 1);
+    };
+  };
+  const a = service.attach(fakeBinding().binding);
+  const b = service.attach(fakeBinding().binding);
+  await flush();
+  assert.equal(allLinks.length, 1);
+  allLinks[0].onerror();
+  assert.equal(allLinks.length, 2);
+  assert.equal(activeLinks.length, 1);
+  allLinks[1].onload();
+  await flush();
+  assert.equal(activeLinks.length, 1);
+  assert.equal(made.huds.length, 2);
+  assert.equal(service.touchHud.present, true);
+  a();
+  b();
 });
 
 test('觸控裝置：兩次 attach 只載入一次、樣式表只加一次', async () => {

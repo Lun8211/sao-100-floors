@@ -22,7 +22,7 @@
       "file": "js/world/terrain-height.js",
       "title": "地形高度",
       "desc": "原始地形函數與高度格網，groundH(x,z) 是全場高度真相來源",
-      "lines": 66,
+      "lines": 82,
       "from": 309,
       "to": 344
     },
@@ -92,7 +92,7 @@
       "file": "js/world/terrain-mesh.js",
       "title": "地形網格與天穹",
       "desc": "地面網格、上層鋼鐵底盤與支柱",
-      "lines": 83,
+      "lines": 90,
       "from": 1157,
       "to": 1209
     },
@@ -100,7 +100,7 @@
       "file": "js/world/props.js",
       "title": "共用道具",
       "desc": "燈籠、木桶、柵欄等可重用場景零件",
-      "lines": 105,
+      "lines": 108,
       "from": 1211,
       "to": 1272
     },
@@ -108,7 +108,7 @@
       "file": "js/world/palisade-gate.js",
       "title": "木樁牆與西門",
       "desc": "不可破壞木樁牆、牆上走道、瞭望台、木門",
-      "lines": 215,
+      "lines": 228,
       "from": 1279,
       "to": 1429
     },
@@ -116,7 +116,7 @@
       "file": "js/world/village.js",
       "title": "帕尼村",
       "desc": "岩鑿屋、市集、鐵匠鋪、羊圈、小門",
-      "lines": 359,
+      "lines": 373,
       "from": 1463,
       "to": 1728
     },
@@ -140,7 +140,7 @@
       "file": "js/world/canyon.js",
       "title": "峽谷與遠景",
       "desc": "峽谷岩壁、拱門、落石、遠山",
-      "lines": 110,
+      "lines": 115,
       "from": 2029,
       "to": 2037
     },
@@ -148,7 +148,7 @@
       "file": "js/world/vegetation.js",
       "title": "植被散佈",
       "desc": "松樹、岩石、草叢、花、旗幟",
-      "lines": 213,
+      "lines": 217,
       "from": 2107,
       "to": 2119
     },
@@ -156,7 +156,7 @@
       "file": "js/world/story-places.js",
       "title": "劇情地點",
       "desc": "會議桌、公告欄、商隊驛站、迷宮塔封印門等",
-      "lines": 466,
+      "lines": 479,
       "from": 2199,
       "to": 2561
     },
@@ -164,7 +164,7 @@
       "file": "js/characters/geocrawler.js",
       "title": "Geocrawler 模型",
       "desc": "鐵甲大蛇野外 Boss 的建模",
-      "lines": 183,
+      "lines": 197,
       "from": 2606,
       "to": 2691
     },
@@ -268,7 +268,7 @@
       "file": "js/systems/input.js",
       "title": "輸入",
       "desc": "鍵盤、滑鼠拖曳、手機搖桿與觸控按鈕",
-      "lines": 119,
+      "lines": 211,
       "from": 5186,
       "to": 5224
     },
@@ -284,7 +284,7 @@
       "file": "js/systems/combat.js",
       "title": "戰鬥動作",
       "desc": "移動輸入、空中衝刺、劍技判定與傷害",
-      "lines": 378,
+      "lines": 414,
       "from": 5283,
       "to": 5478
     },
@@ -292,7 +292,7 @@
       "file": "js/systems/movement.js",
       "title": "玩家移動物理",
       "desc": "加速、跳躍、攻擊時間軸、步頻",
-      "lines": 253,
+      "lines": 270,
       "from": 5558,
       "to": 5650
     },
@@ -300,7 +300,7 @@
       "file": "js/characters/npc-ai.js",
       "title": "NPC 智能",
       "desc": "NPC 移動、避讓、名牌與作息",
-      "lines": 203,
+      "lines": 243,
       "from": 5758,
       "to": 5848
     },
@@ -308,7 +308,7 @@
       "file": "js/systems/dialogue.js",
       "title": "對話系統",
       "desc": "SAO 風對話泡泡、打字機、環境閒聊",
-      "lines": 341,
+      "lines": 343,
       "from": 5882,
       "to": 6148
     },
@@ -324,7 +324,7 @@
       "file": "js/characters/geocrawler-ai.js",
       "title": "Geocrawler 智能",
       "desc": "感知、頭部追蹤、身體碰撞、前搖攻擊",
-      "lines": 196,
+      "lines": 253,
       "from": 6533,
       "to": 6669
     },
@@ -340,7 +340,7 @@
       "file": "js/systems/camera.js",
       "title": "相機",
       "desc": "跟隨相機、碰撞拉近、震動",
-      "lines": 119,
+      "lines": 122,
       "from": 6715,
       "to": 6717
     },
@@ -378,13 +378,13 @@
       "file": "js/systems/furniture.js",
       "title": "家具互動",
       "desc": "床躺/椅凳坐/櫃開/物品查看拾取（比照55層，池化櫃門與光暈）",
-      "lines": 206
+      "lines": 261
     },
     {
       "file": "js/systems/telescope.js",
       "title": "望遠鏡互動",
       "desc": "目鏡眼位+FOV拉近自動環視整層，拖曳接手，E/Esc/移動退出",
-      "lines": 92
+      "lines": 109
     },
     {
       "file": "js/world/labyrinth-entrance.js",

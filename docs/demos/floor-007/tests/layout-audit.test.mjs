@@ -560,9 +560,34 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   const rec1 = createDiscoveryRecord(fake);
   const r1 = rec1.record('waystation-rest'), r2 = rec1.record('waystation-rest');
   const rec2 = createDiscoveryRecord(fake);
-  check('discovery record logs once + persists (zero reward)',
+  check('discovery record logs once + persists (reward unlocked by host at 6/6)',
     r1.isNew && !r2.isNew && r2.count === 1 && rec2.found().includes('waystation-rest')
     && r1.total === DISCOVERY_POINTS.length);
+  // PR1：探索 6/6 解鎖 explore +300；未滿不解鎖、只能領一次、重建後狀態保留
+  {
+    let chips2 = 500; const store2 = new Map();
+    const storage2 = { getItem: (k) => store2.get(k) ?? null, setItem: (k, v) => store2.set(k, v), removeItem: (k) => store2.delete(k) };
+    const c2 = createCasino({ getChips: () => chips2, onChips: (d) => { chips2 += d; }, storage: storage2, rng: () => 0.1 });
+    c2.unlockClaim('tutorial'); c2.unlockClaim('chamber'); c2.unlockClaim('life');
+    check('explore locked before 6/6 (reachable 700)', c2.getState().reachableDeterministic === 700
+      && c2.claimDeterministic('explore').ok === false && chips2 === 500);
+    const dStore = new Map();
+    const dFake = { getItem: (k) => dStore.get(k) ?? null, setItem: (k, v) => dStore.set(k, v) };
+    const dRec = createDiscoveryRecord(dFake);
+    let last = null;
+    for (const p of DISCOVERY_POINTS) last = dRec.record(p.id);
+    check('discovery 6/6 complete', last.count === last.total && last.total === 6);
+    if (last.count >= last.total) c2.unlockClaim('explore'); // 與 index.html 宿主接線同路徑
+    check('explore unlock raises reachable 700->1000', c2.getState().reachableDeterministic === 1000);
+    const claim1 = c2.claimDeterministic('explore'), claim2 = c2.claimDeterministic('explore');
+    check('explore claim +300 once only', claim1.ok && claim1.amount === 300 && chips2 === 800 && claim2.ok === false);
+    const c3 = createCasino({ getChips: () => chips2, onChips: (d) => { chips2 += d; }, storage: storage2, rng: () => 0.1 });
+    check('explore claimed state persists after rebuild', c3.getState().reachableDeterministic === 1000
+      && c3.claimDeterministic('explore').ok === false && chips2 === 800);
+    check('index wires discovery 6/6 + load resync to explore unlock',
+      indexSrc.includes("if (rec.count >= rec.total) unlockDeterministic('explore')")
+      && indexSrc.includes("discovery.found().length >= DISCOVERY_POINTS.length"));
+  }
   const blockedW = (x, z) => Math.hypot(x - WAYSTATION_MAIN.x, z - WAYSTATION_MAIN.z) < WAYSTATION_MAIN.r + .7
     || Math.hypot(x - WAYSTATION_WELL.x, z - WAYSTATION_WELL.z) < 2
     || Math.abs(x - WAYSTATION_SHED.x) < 4.4 && Math.abs(z - WAYSTATION_SHED.z) < 3.2

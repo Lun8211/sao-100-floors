@@ -60,7 +60,7 @@ persona:
     - {condition: "morality_f031 in [-49, -20] (灰名灰色傾向)", reaction: "神色冷峻，下令城門與要塞吊橋衛兵對玩家進行嚴格盤查，拒絕授與守秩軍職務"}
     - {condition: "morality_f031 ≤ -50 (橘名犯罪代碼)", reaction: "立刻拔劍警戒並通報全城衛兵追捕，要塞武庫與駐軍廳徹底封鎖拒絕服務"}
   dialogue_hooks:
-    - "試劍會正大光明取勝（flag_f031_trial_honorable_win）後於當晚會面，邀請加入守秩軍並談判待遇"
+    - "試劍會正大光明取勝（flag_f031_trial_honorable_win）後於當晚會面，邀請加入守秩軍並談判待遇；只登門一次，之後玩家要到要塞正門求見，由衛兵帶到駐軍大廳，當晚談好的待遇不變"
     - "加入守秩軍且善惡值 ≥ +10 時對話，承接陣營專屬支線《北門哨塔的肅清令》"
     - "提交通用支線《偽造的雙徽通行證》（flag_f031_sq_crest_garrison）或《暗影黑市的懸賞令》缺頁帳冊（flag_f031_sq_bounty_reported）"
   world_flags:
@@ -72,6 +72,8 @@ persona:
       - {flag: "flag_f031_order_turned_double", effect: "默許玩家以 1,600 Col 救命債策反哨兵為雙面線人（守秩軍 +20），隨即運用線人情報規劃第三幕北門秘道進攻路線"}
       - {flag: "flag_f031_order_faction_wins", effect: "結案後開放要塞武庫購買權限（精鍊秘銀／龍骨鋼武器成品 -10% 折扣）"}
     sets:
+      - "flag_f031_side_order"
+      - "flag_f031_side_terms_won"
       - "flag_f031_sq_crest_garrison"
       - "flag_f031_sq_bounty_reported"
       - "flag_f031_order_strict_arrest"

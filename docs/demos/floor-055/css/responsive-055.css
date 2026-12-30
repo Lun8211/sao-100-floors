@@ -1,0 +1,64 @@
+/* 第 55 層 小螢幕響應式（fix29b，Jimmy 2026-12-29 回報：小螢幕左側選單擠成一起重疊）
+   左欄（血條→委託→探索進度→武器→Buff）改緊湊尺寸 + 固定間距階梯，
+   委託文字最多 3 行截斷，避免動態文字把下層推擠重疊；右欄按鈕/背包/技能
+   同步壓縮間距。載入順序在 index.html 最後，覆寫 base/touch/expansion/shared-menu。 */
+@media (max-width:920px),(max-height:620px){
+  /* 左欄階梯：hp 10–82 / 委託 88–160 / 進度 166–224 / 武器 230 / Buff 264 */
+  #hpwrap{top:max(10px,env(safe-area-inset-top));left:10px;width:min(252px,44vw)}
+  #hpname{font-size:13px;gap:7px}
+  #hpbar{height:11px;margin-top:4px}
+  #stbar{height:5px;margin-top:3px}
+  #rep{margin-top:5px;gap:4px;font-size:9.5px;flex-wrap:wrap}
+  #rep span{padding:2px 6px}
+  #objective{top:88px;left:10px;max-width:min(232px,42vw);padding:6px 9px 6px 8px}
+  #objective .t{font-size:9px}
+  #objective .b{font-size:11px;line-height:1.45;margin-top:2px;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  #xProgress{top:166px!important;left:10px;max-width:min(232px,42vw);
+    font-size:10.5px;line-height:1.5;padding:4px 8px}
+  #weaponChip{top:230px!important;left:10px!important;font-size:10.5px!important;padding:4px 9px!important}
+  #xBuffs{top:264px!important;left:10px}
+  #xBuffs span{font-size:10px;padding:2px 7px}
+  #help{left:10px;bottom:8px;max-width:54vw;font-size:9.5px;line-height:1.65}
+  #stats{left:10px}
+  /* 右欄：地點→按鈕→背包→選單鈕→技能→音訊，間距 ≥6px 不重疊 */
+  #loc{top:max(10px,env(safe-area-inset-top));right:10px}
+  #loc .n{font-size:16px}
+  #loc .s,#clock{font-size:10px;margin-top:3px}
+  #compass{display:none}
+  #topbtns{right:10px;top:84px;gap:5px}
+  .tbtn{min-height:28px;padding:4px 9px;font-size:10.5px}
+  #inv{right:10px;bottom:198px;gap:4px;font-size:10px}
+  #inv span{padding:3px 8px}
+  #ac-menu-btn{right:12px;bottom:140px;width:48px;height:48px}
+  #ac-skills{right:8px;bottom:52px;transform:scale(.8);transform-origin:bottom right}
+  #saoAudPanel{right:8px!important;bottom:8px!important;transform:scale(.88);transform-origin:bottom right}
+  #bossbar{bottom:72px}
+  #toast{top:12%}
+  #dlg,#dlg.on{left:10px;right:10px;width:auto;max-width:none;transform:none}
+  .panel{max-height:92dvh;overflow:auto}
+  #ac-sheet .panel{max-height:calc(100dvh - 24px)}
+  #intro{bottom:10px;width:min(600px,96vw)}
+  #intro .card{padding:10px 14px}
+  #intro h1{font-size:22px;margin:2px 0 0}
+  #intro p{font-size:11.5px;line-height:1.55;margin:6px auto 8px}
+}
+@media (max-width:640px){
+  #hpwrap{width:min(210px,52vw)}
+  #objective{max-width:52vw}
+  #xProgress{max-width:52vw}
+  #help{display:none} /* 窄螢幕以觸控鈕為主，鍵盤提示讓位 */
+  #topbtns{top:80px}
+  #inv{display:none}  /* 窄螢幕背包欄讓位給技能/選單鈕，避免右欄擠疊 */
+  #ac-menu-btn{bottom:132px}
+}
+@media (max-height:460px){
+  /* 極矮視窗：左欄再壓一階，Buff 與武器合併階梯 */
+  #objective{top:82px}
+  #objective .b{-webkit-line-clamp:2}
+  #xProgress{top:146px!important}
+  #weaponChip{top:204px!important}
+  #xBuffs{top:236px!important}
+  #help{display:none}
+  #inv{display:none}
+}

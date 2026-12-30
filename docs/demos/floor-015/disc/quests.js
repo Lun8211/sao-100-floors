@@ -1,5 +1,6 @@
 // 外圈支線的執行端：指派有名字的居民、任務標記、互動點與對話選項。劇本文字在 story.js。
 // ai_assisted: true
+import { detail, questSound } from '../interaction-sounds.js';
 import * as THREE from 'three';
 import { payReward, persistState, WEATHERS } from '../world-data.js';
 import { FOLK, DISC_QUESTS, DISC_QUEST_MAP, currentStep, advanceStep } from './story.js';
@@ -237,6 +238,7 @@ export class DiscStory {
   _use(t) {
     const e = this.engine, s = this.state[t.q.id]; if (s?.status !== 'active' || currentStep(this.state, t.q) !== t.d) return;
     if (t.d.tide === 'low' && e.waterY > LOW) {
+      detail(e.audio,'denied');
       e.cb.onToast?.(say(
         `🌊 水位 ${e.waterY.toFixed(1)} m，還太深。等退潮到 ${LOW} m 以下再來。`,
         `🌊 Water is ${e.waterY.toFixed(1)}m—too deep. Wait until the tide drops below ${LOW}m.`
@@ -245,13 +247,14 @@ export class DiscStory {
     }
     const se = stepEn(t.q, s.step);
     if (t.d.k === 'puzzle') {
+      detail(e.audio,'puzzle');
       e.cb.onOpenPuzzle?.({ questId: t.q.id, kind: t.d.kind, title: isEn() && se?.title ? se.title : t.d.title, onSolved: () => { if (currentStep(this.state, t.q) === t.d) this._step(t.q); } });
       return;
     }
     if (t.d.timer) s.t0 = Date.now() / 1000;
     const gotIdx = s.got || 0;
     const line = (isEn() && Array.isArray(se?.say) && se.say[gotIdx]) ? se.say[gotIdx] : t.d.say?.[gotIdx];
-    e.audio.playUiPing?.(720); this._step(t.q, null, line);
+    detail(e.audio,questSound(t.d)); this._step(t.q, null, line);
   }
   _step(x, opt = null, line = '', optIdx = -1) {
     const st = this.state, e = this.engine, c = currentStep(st, x); if (!c) return;

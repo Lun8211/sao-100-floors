@@ -138,7 +138,8 @@ function buildUI() {
          t1: d.querySelector(".t1"), t2: d.querySelector(".t2"), t3: d.querySelector(".t3"),
          result: d.querySelector("#bossResult") };
   el.name.textContent = C().bossName;
-  el.sub.textContent = C().bossNameEn + " · DEMO 原創";
+  el.sub.textContent = C().bossNameEn + " · DEMO 原創 · HP " + C().maxHp +
+    "（原 " + C().hpBase + " × " + C().hpMul + " 加強）";
   const tbtns = document.getElementById("tbtns");
   if (tbtns) {
     const mk = (id, label) => { const b = document.createElement("button");
@@ -155,7 +156,8 @@ function updateBar() {
   el.segs.forEach((b, i) => b.style.transform = "scaleX(" + fills[i] + ")");
   el.bar.className = "on" + (S.phase > 1 ? " phase" + S.phase : "");
   el.phase.textContent = ["", "第一階段 · 守門", "第二階段 · 拔閂", "第三階段 · 開門狂暴"][S.phase] +
-    (S.weakT > 0 ? "　—　核心暴露！" : "");
+    "　HP " + Math.max(0, Math.ceil(S.hp)) + " / " + C().maxHp +
+    "（×" + C().hpMul + "）" + (S.weakT > 0 ? "　—　核心暴露！" : "");
 }
 let hintTimer = 0;
 function hint(text, cls, dur) {
@@ -276,7 +278,8 @@ function startFight() {
   kernel.bossCombat = true;                                  // 適應式 BGM 戰鬥層
   B.coreLight.intensity = 55;
   kernel.P.invuln = .8; // 跳過演出清剩餘無敵（進場給的8s），只留開戰緩衝
-  hint("SWITCH！核心暴露時集火 — Q 格擋彈反 · C 閃避", "switch", 4);
+  hint("守門巨像 HP " + C().maxHp + "（原 " + C().hpBase + " × " + C().hpMul +
+    " 加強）· SWITCH！核心暴露時集火 — Q 格擋彈反 · C 閃避", "switch", 4.6);
   kernel.subtitle("", "門縫裡透出暖黃光，像帕尼村的夜燈。牠把門閂橫在身前——此路不通。", 4.4);
   updateBar();
 }

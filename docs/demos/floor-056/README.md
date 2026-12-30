@@ -242,7 +242,8 @@ Boss 受擊判定擴大、望遠鏡 E 互動（鏡頭拉近環視、可退出）
 迷宮塔入口巨石/木門/守衛像基座歸位、迷宮塔入場視覺
 （旗幟/火盆/地面紋章/霧氣）。效能：植被分區 InstancedMesh
 frustum culling、距離隱藏、粒子與櫃門池化、每幀零配置熱點修正、
-不新增 PointLight；手機 FPS 未實測（PENDING）。
+不新增 PointLight；手機 FPS 未實測（PENDING，未實測不宣稱）。
+human_reviewed: true（層主 jimmy77733 已於 2026-12-30 逐字審校本 PR 內容）。
 
 共用資產（引用不複製）：市集商人 NPC
 `docs/shared/models/npcs/npc_potion_crystal_merchant.glb`、

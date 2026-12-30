@@ -20,13 +20,21 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/avatar/rig/build.py
 
 輸出三個交付檔與含控制器的 `rig.blend`。`rig.blend` 不收進倉庫。`rig.glb` 就是從這個含控制器的場景匯出的，裡面只有 65 骨與人偶。
 
+建議用這個方式在自己的電腦產生 `rig.blend`。不想重建的話，可以下載 #1125 當時做好的 [rig-controls.blend](https://github.com/YiShan8787/sao-100-floors/releases/download/avatar-rig-controls/rig-controls.blend)（464,834 bytes），開啟前先核對 SHA-256：
+
+```
+4ccdaa4b9d3413cd3b08660f4182026ce9d2f64641f13849da89d03011aa47ff
+```
+
+雜湊不符就不要開啟。下載檔內嵌的面板腳本是 #1125 的版本。自己重建的 `.blend` 每次雜湊都不同，不能拿來和它比。
+
 `scripts/avatar/rig/base.npz` 是從原始素體取出的幾何。要從頭重做，準備下方那個 `Base_Male.vrm`，再執行 `python -I scripts/avatar/rig/extract.py Base_Male.vrm scripts/avatar/rig/base.npz`（Python 3.11、NumPy 2.2.6）。
 
 ## 控制器
 
 用 Blender 4.5 開啟 `rig.blend`，選取 `Controls`，切到 Pose Mode。控制器在 `Controls` 這個獨立骨架裡，65 骨的 `Rig` 只跟著轉，所以擺姿勢選 `Controls`，匯出選 `Rig` 和人偶。藍色是角色左側，紅色是右側，黃色是中間。
 
-要用切換按鈕，先到 Scripting 工作區選文字檔 `rig_ui.py`，按 Run Script，按鈕會出現在 3D 視窗側邊欄（N 鍵）的 Rig 分頁。沒有執行它，控制器一樣能用。
+切換按鈕在 3D 視窗側邊欄（N 鍵）的 Rig 分頁，由檔案內嵌的 `rig_ui.py` 提供。Blender 偏好設定的 Auto Run Python Scripts 開啟時，開檔就會自動載入它。沒有開啟時，到 Scripting 工作區選文字檔 `rig_ui.py`，按 Run Script，重複執行也沒關係。沒有執行它，控制器一樣能用。
 
 | 控制器（`.L`、`.R` 為左右） | 用途 |
 |---|---|
@@ -73,7 +81,7 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/avatar/rig/check.py
 blender -b --factory-startup --python-exit-code 1 -P scripts/avatar/rig/check.py -- 輸出資料夾/rig.blend
 ```
 
-第一行是正式驗證器，由 #667 提供，用 Node 24.21.0 執行。其餘是補充：逐骨比對名稱、父骨、位置、軸向、比例與綁定矩陣，缺骨、多骨或改名時會指出是哪一根。第四行比對的是 Blender 重新匯入後的骨架。最後一行檢查控制器：靜止姿勢不變、控制器不會匯出、IK 與 FK 來回切換不動、關節限制有效、手腳大幅擺動時沒有突然翻轉。
+第一行是正式驗證器，由 #667 提供，用 Node 24.21.0 執行。其餘是補充：逐骨比對名稱、父骨、位置、軸向、比例與綁定矩陣，缺骨、多骨或改名時會指出是哪一根。第四行比對的是 Blender 重新匯入後的骨架。最後一行檢查控制器：靜止姿勢不變、控制器不會匯出、IK 與 FK 來回切換不動、手肘與膝蓋的限制在 IK 與 FK 都有效、手腳大幅擺動時沒有突然翻轉。
 
 `p3.mjs check` 顯示 `used: 64`，因為 `Root` 只負責整體位移，沒有綁任何點。
 

@@ -1,5 +1,6 @@
 // 小木桶與小木箱可以打壞：命中時收起模型與碰撞、噴出木片，離開後過一陣子復原。
 // ai_assisted: true · human_reviewed: true
+import { breakSound } from '../interaction-sounds.js';
 import * as THREE from 'three';
 import { field } from './field.js';
 /** 名稱 → [半徑, 高]（未縮放） */
@@ -23,7 +24,7 @@ export class Breakables {
   }
   _near(x, z, R, fn) { const i0 = Math.floor((x - R) / CS), i1 = Math.floor((x + R) / CS), j0 = Math.floor((z - R) / CS), j1 = Math.floor((z + R) / CS); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = this.grid.get(i * 8192 + j); if (l) for (const o of l) fn(o); } }
   /** 揮擊；回傳打壞的數量 */
-  strike(p, yaw, reach) { const fx = Math.sin(yaw), fz = Math.cos(yaw), hit = []; this._near(p.x, p.z, reach + 1, (o) => { if (!o.off && inSwing(o.x - p.x, o.z - p.z, o.y - p.y, o.r, reach, fx, fz)) hit.push(o); }); for (const o of hit) this.smash(o, fx, fz); if (hit.length) { const a = this.engine.audio; a?.playHit?.(false); this.count += hit.length; } return hit.length; }
+  strike(p, yaw, reach) { const fx = Math.sin(yaw), fz = Math.cos(yaw), hit = []; this._near(p.x, p.z, reach + 1, (o) => { if (!o.off && inSwing(o.x - p.x, o.z - p.z, o.y - p.y, o.r, reach, fx, fz)) hit.push(o); }); for (const o of hit) this.smash(o, fx, fz); if (hit.length) { breakSound(this.engine,hit,p); this.count += hit.length; } return hit.length; }
   _colliders(o) {
     const out = [], mid = (a, b) => (b === undefined ? a : (a + b) / 2), l = field.cols.get(Math.floor(o.x / CS) * 8192 + Math.floor(o.z / CS)) || [];
     for (const c of l) if (c.y1 > o.y && c.y0 < o.y + o.h && c.y1 < o.y + o.h + 0.6 && Math.hypot(mid(c.x, c.x2) - o.x, mid(c.z, c.z2) - o.z) < o.r * 0.8 && c.r < 1.1) out.push(c);

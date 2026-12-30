@@ -19,6 +19,20 @@ function steerActor(a,tx,tz,speed,dt,opts){
   const oldX=a.pos.x,oldZ=a.pos.z;
   if(d>.04&&speed>0){
     let mx=dx/d,mz=dz/d;
+    /* 卡地形脫困（2026-12-29）：想走卻被岩壁/陡坡/家具擋住時，
+       先沿切線繞行（方向固定一側、逾時換邊），仍卡住則小幅側移
+       到已驗證的空位。不靠傳送，玩家看得到 NPC 自己繞出來。 */
+    const det=a._detour||(a._detour={t:0,side:1,stuck:0});
+    const aheadH=kernel.groundH(a.pos.x+mx*1.1,a.pos.z+mz*1.1);
+    const steep=aheadH-a.pos.y>1.05;      // 前方陡坡/岩階：視為阻擋
+    if(det.t>0||steep){
+      if(steep&&det.t<=0){det.t=1.1;det.side*=-1;}
+      det.t-=dt;
+      const px=-mz*det.side,pz=mx*det.side;
+      mx=mx*.35+px*.94;mz=mz*.35+pz*.94;
+      const m=Math.hypot(mx,mz)||1;mx/=m;mz/=m;
+      speed*=1.12;
+    }
     // do not shove through the player: slow down and slip around them
     const px=a.pos.x-kernel.P.pos.x,pz=a.pos.z-kernel.P.pos.z,pd=Math.hypot(px,pz);
     if(kernel.P.started&&pd<1.25&&Math.abs(kernel.P.pos.y-a.pos.y)<2.2&&opts.playerBlock!==false){
@@ -43,6 +57,32 @@ function steerActor(a,tx,tz,speed,dt,opts){
   a.pos.y=kernel.groundH(a.pos.x,a.pos.z);
   const moved=Math.hypot(a.pos.x-oldX,a.pos.z-oldZ);
   a.moveSpeed=dt>0?moved/dt:0;
+  /* 脫困計時：有移動意圖但實際位移太小 → 啟動切線繞行；
+     連續卡 >2.6s → 沿切線側移 0.9m 到無碰撞空位（逐一驗證候選點） */
+  if(d>.7&&speed>0&&dt>0){
+    const det=a._detour||(a._detour={t:0,side:1,stuck:0});
+    if(a.moveSpeed<speed*.22){
+      det.stuck+=dt;
+      if(det.stuck>.55&&det.t<=0){det.t=1.25;det.side*=-1;}
+      if(det.stuck>2.6){
+        det.stuck=0;det.t=1.0;
+        const ux=dx/d,uz=dz/d;
+        for(const cand of [[-uz*det.side,ux*det.side],[uz*det.side,-ux*det.side],
+                           [ux*.6-uz*det.side*.8,uz*.6+ux*det.side*.8]]){
+          const nx=a.pos.x+cand[0]*.95,nz=a.pos.z+cand[1]*.95;
+          if(Math.abs(kernel.groundH(nx,nz)-a.pos.y)>1.3)continue;
+          let clear=true;
+          for(const c of kernel.nearbyColliders(nx,nz,1.1)){
+            if(c.enabled===false||c.owner===a)continue;
+            if(a.pos.y>=c.y1-.04||a.pos.y+1.8<=c.y0+.04)continue;
+            if(kernel.colliderPush(c,nx,nz,opts.radius||.38,a.pos.y)){clear=false;break;}
+          }
+          if(clear){a.pos.x=nx;a.pos.z=nz;
+            a.pos.y=kernel.groundH(nx,nz);break;}
+        }
+      }
+    }else det.stuck=0;
+  }
   if(a.moveSpeed>.08){
     a.gait+=moved/(opts.stride||.72)*Math.PI;
     if(opts.face!==false)

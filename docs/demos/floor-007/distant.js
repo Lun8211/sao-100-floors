@@ -13,7 +13,7 @@
 //    與邊界提示「前面的區域，以後再來探索吧」同一敘事。
 // 5. POI 方位與 900m 地圖一致：哈林森林 NW、迷宮塔 W（既有）、
 //    特里布拉 NW（既有）、山路驛站 NE（既有；Lectio 主城實體在 255,-205）、沃爾普塔 SW（本層補，暫定）。
-// eco：整層不建（既有 backdrop 仍在，eco 已減量）。
+// eco：只建地面裙邊（少了它會露出霧色底盤），其餘不建。
 export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}) {
   // 同源：POI/樹點讀 blockout.json（由 floor-007-plan.svg 匯出），
   // 載入失敗才用內建同值後備，地圖與遠景永遠同一座標。
@@ -22,10 +22,11 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
     return hit ? [hit.x, hit.z] : [fx, fz];
   };
   const VOLPUTA = poi('沃爾普塔', -255, 205);
+  const LECTIO_POS = poi('Lectio', 255, -205);
   const group = new THREE.Group(); group.name = 'distant';
   const tiers = []; // { mat, haze } 供天空時間同步霾色
   const stats = { calls: 0, tris: 0 };
-  if (eco || new URLSearchParams(location.search).has('nodistant')) {
+  if (new URLSearchParams(location.search).has('nodistant')) {
     return { group, stats, setHaze() {} };
   }
   scene.add(group);
@@ -122,22 +123,44 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   }
-  // 地面裙邊：terrain 平面只到 r180，田野/山腳以外原本懸空露背景。
-  // 補一圈低地環帶 r168–486（南向海灣除外），徑向色階銜接田野與山腳。
+  // 地面裙邊：主地形外圈多處低於海平面，田野／山腳以外原本露出霧色底盤。
+  // 內緣收到 r100 墊在主地形與廣場之下，主地形高於此面處自然蓋過；
+  // 高度與舊底盤同為 -0.55，遮蔽範圍不變，只把霧色換成草地色。
+  // 讓水兩處：南側海面範圍、山城海岸水域（待山城搬遷後再收）。
   function groundSkirt() {
-    const SEG = 160, rings = [[168, 0x9aa86b], [250, 0x8fa468], [360, 0x87a07a], [486, 0x93a894]];
-    const P = [], C = [], idx = [], cc = new THREE.Color();
-    let vi = 0;
+    const SEG = eco ? 120 : 220, radii = [];
+    for (let r = 100; r < 400; r += eco ? 24 : 13) radii.push(r);
+    radii.push(400, 440, 486);
+    const stops = [[100, 0x9aa86b], [250, 0x8fa468], [360, 0x87a07a], [486, 0x93a894]];
+    const dry = new THREE.Color(0xb3ad74), lush = new THREE.Color(0x7d9a5c);
+    const next = new THREE.Color(), cc = new THREE.Color();
+    const P = [], C = [], idx = [];
+    const step = (a, b, v) => smooth01((v - a) / (b - a));
+    const groundY = (x, z) => {
+      const sea = step(64, 78, z) * (1 - step(205, 225, Math.abs(x)));
+      const e = Math.hypot((x - LECTIO_POS[0]) / 92, (z - LECTIO_POS[1]) / 76);
+      const inland = x < 192 && z > -172; // 與山城泡沫線的陸側缺口同一條件
+      const cove = inland ? 0 : 1 - step(1.3, 1.42, e);
+      return -0.55 - 1.05 * sea - 2.65 * cove;
+    };
+    for (let i = 0; i <= SEG; i++) {
+      const a = (i / SEG) * Math.PI * 2;
+      for (const r of radii) {
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        let k = 0; while (k < stops.length - 2 && r > stops[k + 1][0]) k++;
+        cc.set(stops[k][1]).lerp(next.set(stops[k + 1][1]), (r - stops[k][0]) / (stops[k + 1][0] - stops[k][0]));
+        // 低頻色斑：乾草與濕草交錯，不成單色平面（座標決定，無隨機）
+        const n = Math.sin(x * 0.031 + Math.sin(z * 0.023) * 2.1) * Math.sin(z * 0.027 + Math.sin(x * 0.019) * 1.7);
+        cc.lerp(n > 0 ? dry : lush, Math.abs(n) * 0.5);
+        P.push(x, groundY(x, z), z); C.push(cc.r, cc.g, cc.b);
+      }
+    }
+    const R = radii.length;
     for (let i = 0; i < SEG; i++) {
-      const a0 = (i / SEG) * Math.PI * 2, a1 = ((i + 1) / SEG) * Math.PI * 2;
-      if (Math.sin((a0 + a1) / 2) > 0.62) continue; // 南向留海
-      for (let j = 0; j < rings.length - 1; j++) {
-        const quad = [[a0, j], [a1, j], [a1, j + 1], [a0, j + 1]];
-        for (const [a, jj] of quad) {
-          P.push(Math.cos(a) * rings[jj][0], -0.7 - jj * 0.4, Math.sin(a) * rings[jj][0]);
-          cc.set(rings[jj][1]); C.push(cc.r, cc.g, cc.b);
-        }
-        idx.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3); vi += 4;
+      if (Math.sin(((i + 0.5) / SEG) * Math.PI * 2) > 0.62) continue; // 南向留海
+      for (let j = 0; j < R - 1; j++) {
+        const p = i * R + j, q = p + R;
+        idx.push(p, q, p + 1, q, q + 1, p + 1);
       }
     }
     const g = new THREE.BufferGeometry();
@@ -146,7 +169,8 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   }
-  merged([[groundSkirt(), null, M(0, 0, 0)]], 0.24);
+  merged([[groundSkirt(), null, M(0, 0, 0)]], 0.24).name = 'ground-skirt';
+  if (eco) return finish(); // eco 只留地面，不建遠山／田野／樹
 
   // 遠山脊 r≈405（剪影級，南面海灣開口）
   // 天空斜切修復（P0）：遠脊原無 Lectio 缺口，r408 脊牆在 Lectio（距原點
@@ -260,6 +284,9 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
   instanced(new THREE.SphereGeometry(3.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
     0x2456a6, domes, 0.34);
 
+  return finish();
+
+  function finish() {
   group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
 
   // 天空時間同步：霧色混入各層材質（乘算近似霾化，夜晚自動壓暗偏藍）
@@ -278,4 +305,5 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
   }
   setHaze(scene.fog ? scene.fog.color : new THREE.Color(0xc4e2ea));
   return { group, stats, setHaze };
+  }
 }

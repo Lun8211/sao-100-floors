@@ -4,8 +4,8 @@ floor: 7
 currency: "VC（籌碼）"
 starting_chips: 500
 deterministic:
-  reachable: 700        # tutorial 100 + chamber 300 + life 300（getState().reachableDeterministic 計算，不寫死）
-  total: 1700           # 其餘 arena_quest 400 / explore 300 / broker 300 未解鎖誠實 locked
+  reachable: 1000       # tutorial 100 + chamber 300 + life 300 + explore 300（驛站探索 6/6；getState().reachableDeterministic 計算，不寫死）
+  total: 1700           # 其餘 arena_quest 400 / broker 300 未解鎖誠實 locked
 labour:
   daily_amount: 300     # 非下注勞務小遊戲：主城南岸港口搬貨，完成即付
   cap: "每日一次，localStorage 記日期（casino save labourDate），已領提示明日再來"
@@ -15,7 +15,7 @@ gear:
   sword: {id: sword, price: 1500}
   crystal: {id: crystal, price: 300}
   fire_set_total: 2300
-honest_gap: "起始 500 + 確定收入 700 = 1200；抗火裝 2300 差額 1100，可由勞務 300/日補（約 4 日）或賭桌判斷補足"
+honest_gap: "起始 500 + 確定收入 1000 = 1500；抗火裝 2300 差額 800，可由勞務 300/日補（約 3 日）"
 gambling:
   tide_lots: [{id: ping, p: 0.65, odds: 1.4}, {id: zhang, p: 0.50, odds: 1.9}, {id: an, p: 0.30, odds: 3.2}]
   tide_bet_cap: 100     # 單注上限（經濟審查修復）

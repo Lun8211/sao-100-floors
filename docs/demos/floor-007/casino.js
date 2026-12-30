@@ -32,7 +32,7 @@
 //    restored to the element that opened it.
 export const LOTS=[{id:'ping',name:'平潮',p:.65,odds:1.4},{id:'zhang',name:'漲潮',p:.50,odds:1.9},{id:'an',name:'暗潮',p:.30,odds:3.2}];
 export const GEAR=[{id:'cloak',name:'抗火披風',price:800},{id:'cloak_tribra',name:'耐熱披風・特里布拉製',price:0,hidden:true},{id:'sword',name:'破勢劍',price:1500},{id:'crystal',name:'回復水晶',price:300}];
-export const DETERMINISTIC=[{id:'tutorial',name:'潮汐教學局',amount:100,hint:'可直接領取'},{id:'chamber',name:'密室查扣',amount:300,hint:'密室查扣籌碼箱後自動入帳'},{id:'arena_quest',name:'鬥技場委託',amount:400,hint:'委託尚未開放'},{id:'explore',name:'探索潮汐碎片',amount:300,hint:'委託尚未開放'},{id:'life',name:'生活技能委託',amount:300,hint:'完成生活技能烹調後可領'},{id:'broker',name:'情報販子委託',amount:300,hint:'委託尚未開放'}]; // total 1700 / gear 2300 = 73.9%
+export const DETERMINISTIC=[{id:'tutorial',name:'潮汐教學局',amount:100,hint:'可直接領取'},{id:'chamber',name:'密室查扣',amount:300,hint:'密室查扣籌碼箱後自動入帳'},{id:'arena_quest',name:'鬥技場委託',amount:400,hint:'委託尚未開放'},{id:'explore',name:'驛站探索',amount:300,hint:'探索山路驛站與骸骨草原共 6 處後可領'},{id:'life',name:'生活技能委託',amount:300,hint:'完成生活技能烹調後可領'},{id:'broker',name:'情報販子委託',amount:300,hint:'委託尚未開放'}]; // total 1700 / gear 2300 = 73.9%
 export const INFO_COST=10, INFO_BONUS=.10, DAILY_INFO_CAP=10, DAILY_WAGER_CAP=2000;
 export const TIDE_BET_CAP=100; // 潮汐三籤單注上限（經濟審查修復，不改賠率）
 export const DAILY_LABOUR=300; // 非下注勞務小遊戲日上限（搬貨，完成即付）

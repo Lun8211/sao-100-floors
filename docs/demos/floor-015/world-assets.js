@@ -400,7 +400,7 @@ function _loadCachedPbr(url, rx, ry, isColor = false) {
   if (!entry) {
     const clones = [];
     const base = _texLoader.load(url, () => {
-      for (let i = 0; i < clones.length; i++) clones[i].needsUpdate = true;
+      for (const texture of clones.splice(0)) texture.needsUpdate = true;
     });
     base.wrapS = base.wrapT = THREE.RepeatWrapping;
     base.repeat.set(rx, ry);
@@ -411,13 +411,13 @@ function _loadCachedPbr(url, rx, ry, isColor = false) {
     return base;
   }
   if (entry.rx === rx && entry.ry === ry) return entry.base;
-  const dup = entry.base.clone();
+  const dup = new THREE.Texture(); // Texture.clone flags an undecoded image for upload.
   dup.wrapS = dup.wrapT = THREE.RepeatWrapping;
   dup.repeat.set(rx, ry);
   dup.anisotropy = 8;
   dup.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  if (entry.base.image) dup.needsUpdate = true;
-  entry.clones.push(dup);
+  dup.source = entry.base.source; if (dup.image) dup.needsUpdate = true;
+  if (!dup.image) entry.clones.push(dup);
   return dup;
 }
 
@@ -441,7 +441,7 @@ function loadFloor15Pbr(file, rx, ry, isColor = false) {
       .then((image) => {
         base.image = image;
         base.needsUpdate = true;
-        for (let i = 0; i < clones.length; i++) { clones[i].image = image; clones[i].needsUpdate = true; }
+        for (const texture of clones.splice(0)) texture.needsUpdate = true;
       })
       .catch((err) => { if (err?.name !== 'AbortError') console.warn(`Floor 015: ${file}`, err); });
     entry = { base, rx, ry, clones };
@@ -449,13 +449,13 @@ function loadFloor15Pbr(file, rx, ry, isColor = false) {
     return base;
   }
   if (entry.rx === rx && entry.ry === ry) return entry.base;
-  const dup = entry.base.clone();
+  const dup = new THREE.Texture(); // Texture.clone flags an undecoded image for upload.
   dup.wrapS = dup.wrapT = THREE.RepeatWrapping;
   dup.repeat.set(rx, ry);
   dup.anisotropy = 8;
   dup.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  if (entry.base.image) dup.needsUpdate = true;
-  entry.clones.push(dup);
+  dup.source = entry.base.source; if (dup.image) dup.needsUpdate = true;
+  if (!dup.image) entry.clones.push(dup);
   return dup;
 }
 
@@ -510,7 +510,7 @@ export function ensureBakedUv1AoMaterial(mesh, { aoMapIntensity = 1.0, envMapInt
     for (const tex of maps) {
       if (tex) {
         tex.anisotropy = 8;
-        tex.needsUpdate = true;
+        if (tex.image) tex.needsUpdate = true;
       }
     }
     if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;

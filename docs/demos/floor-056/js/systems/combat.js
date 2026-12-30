@@ -15,18 +15,38 @@ function actionLocked(){return loreOpen()||!!kernel.dialogue||!!kernel.uiPanelOp
 
 /* camera-relative movement input, shared by walking and the air dash */
 function moveInput(){
-  if(loreOpen()||kernel.uiPanelOpen)return {ix:0,iz:0,mag:0,wish:new kernel.V3()};
+  if(loreOpen()||kernel.uiPanelOpen){kernel.clickMove=null;
+    return {ix:0,iz:0,mag:0,wish:new kernel.V3()};}
   let ix=0,iz=0;
   if(kernel.keys.KeyW||kernel.keys.ArrowUp)iz+=1;
   if(kernel.keys.KeyS||kernel.keys.ArrowDown)iz-=1;
   if(kernel.keys.KeyA||kernel.keys.ArrowLeft)ix-=1;
   if(kernel.keys.KeyD||kernel.keys.ArrowRight)ix+=1;
   if(kernel.joy.on){ix+=kernel.joy.x;iz-=kernel.joy.y}
-  const mag=kernel.clamp(Math.hypot(ix,iz),0,1);
-  const fwd=new kernel.V3(-Math.sin(kernel.P.camTheta),0,-Math.cos(kernel.P.camTheta));
+  /* 移動基準 = 實際相機→玩家方向（非 camTheta 理論值）：
+     室內相機被牆/家具拉近或偏位時，W 永遠是畫面遠方、D 永遠是畫面右方，
+     修「室內控制方向相反」。相機貼太近時退回 camTheta。 */
+  let fwd=null;
+  if(kernel.camera&&kernel.P.started){
+    const dx=kernel.P.pos.x-kernel.camera.position.x;
+    const dz=kernel.P.pos.z-kernel.camera.position.z;
+    const d=Math.hypot(dx,dz);
+    if(d>.45)fwd=new kernel.V3(dx/d,0,dz/d);
+  }
+  if(!fwd)fwd=new kernel.V3(-Math.sin(kernel.P.camTheta),0,-Math.cos(kernel.P.camTheta));
   const right=new kernel.V3(-fwd.z,0,fwd.x);
   const wish=new kernel.V3();
-  if(mag>.05)wish.addScaledVector(fwd,iz).addScaledVector(right,ix).normalize();
+  let mag=kernel.clamp(Math.hypot(ix,iz),0,1);
+  if(mag>.05){
+    kernel.clickMove=null;               // 手動輸入取消點擊移動
+    wish.addScaledVector(fwd,iz).addScaledVector(right,ix).normalize();
+  }else if(kernel.clickMove&&kernel.P.started&&!kernel.dialogue){
+    const cm=kernel.clickMove;
+    const dx=cm.x-kernel.P.pos.x,dz=cm.z-kernel.P.pos.z;
+    const d=Math.hypot(dx,dz);
+    if(d<.55||performance.now()-cm.t>25000)kernel.clickMove=null;
+    else{wish.set(dx/d,0,dz/d);mag=kernel.clamp(d/1.4,.4,1);}
+  }
   return {ix:ix,iz:iz,mag:mag,wish:wish};
 }
 
@@ -219,10 +239,26 @@ function doInteract(){
   if(kernel.bossCinematicActive)return;
   if(!kernel.P.started)return;
   if(typeof kernel.dialogue!=="undefined"&&kernel.dialogue){kernel.advanceDialogue();return}
-  if(kernel.currentPrompt)kernel.currentPrompt.fn();
+  const p=kernel.currentPrompt;
+  if(p){
+    /* 防卡死：提示已過期（玩家已離開範圍）不執行；fn 例外不鎖死互動 */
+    if(p.target&&!p.quiet&&
+       Math.hypot(kernel.P.pos.x-p.target.x,kernel.P.pos.z-p.target.z)>5.2&&
+       !kernel.furniturePose){kernel.currentPrompt=null;return;}
+    try{p.fn()}catch(err){console.warn("[interact]",err);
+      kernel.currentPrompt=null;
+      if(kernel.toast)kernel.toast("互動暫時無法使用，已重置",2);}
+    return;
+  }
+  /* 抱箱時無提示按 E = 放下箱子（原只能送達點放下，卡住無法脫身） */
+  if(kernel.expState&&kernel.expState.carrying&&kernel.dropCrate)kernel.dropCrate();
 }
 
 function updatePrompts(){
+  /* 面板狀態看門狗：uiPanelOpen 殘留但實際無面板開啟 → 自動解除鎖移動 */
+  if(kernel.uiPanelOpen&&!kernel.sharedMenuOpen&&
+     !(kernel.expUI&&kernel.expUI.panelOpen&&kernel.expUI.panelOpen()))
+    kernel.uiPanelOpen=false;
   const dist=(x,z)=>Math.hypot(kernel.P.pos.x-x,kernel.P.pos.z-z);
   // 互動高度門檻與 expansionPrompt 一致 |Δy|<1.8（閣樓/井底不觸發地面點）
   const dyMax=kernel.INTERACT_DY||1.8;

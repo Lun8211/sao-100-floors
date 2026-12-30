@@ -1,15 +1,15 @@
 # SAO 100 Floors — 刀劍神域 100 層開源共創計畫
 
-> An unofficial, strictly non-commercial, open-source fan worldbuilding archive (The Seed World-Pack #001, v0.28.0) crafting all 100 floors of the Floating Castle of Steel (Aincrad). Currently live (2026-12-20): 61/100 floors illuminated, 67 floor dossiers built, 30 instant browser-playable worlds (28 WebGL/WebGPU 3D + 2 data-driven 2D), 67 shared 3D `.glb` assets (45 cross-floor Meshopt PBR + 22 Floor 001), and 35 Monument Builders under CC BY-SA 4.0 and MIT.
+> An unofficial, strictly non-commercial, open-source fan worldbuilding archive (The Seed World-Pack #001, v0.28.0) crafting all 100 floors of the Floating Castle of Steel (Aincrad). Currently live (2026-12-30): 68/100 floors illuminated, 75 floor dossiers built, 49 instant browser-playable worlds (48 WebGL/WebGPU 3D + 1 data-driven 2D), 86 shared 3D `.glb` assets (48 cross-floor Meshopt PBR + 38 Floor 001), and 61 Monument Builders under CC BY-SA 4.0 and MIT.
 
 Base URL: https://waterdolphinkiller.github.io/sao-100-floors/
 
 ## Core Observatory & Multilingual Portals
 
-- [SAO 100 Floors 3D Observatory (Traditional Chinese)](./): Interactive Three.js Aincrad 3D observatory, 30 playable demo showcase, 100-floor atlas, and Monument of Builders.
-- [SAO 100 Floors 3D Observatory (English)](en/): Full English edition covering 30 playable worlds, architecture specs, governance, and contribution portal.
-- [SAO 100 Floors 3D Observatory (Japanese / 日本語)](ja/): Japanese edition covering the uncharted Floors 76–99 frontier (11 open) and 30 live browser builds.
-- [100-Floor Text-First Encyclopedia (67 Dossiers)](floors/): Static crawlable HTML & Markdown pages for every built floor with physics/climate specs, boss mechanics, and Play links.
+- [SAO 100 Floors 3D Observatory (Traditional Chinese)](./): Interactive Three.js Aincrad 3D observatory, 49 playable demo showcase, 100-floor atlas, and Monument of Builders.
+- [SAO 100 Floors 3D Observatory (English)](en/): Full English edition covering 49 playable worlds, architecture specs, governance, and contribution portal.
+- [SAO 100 Floors 3D Observatory (Japanese / 日本語)](ja/): Japanese edition covering the uncharted Floors 76–99 frontier (12 open) and 49 live browser builds.
+- [100-Floor Text-First Encyclopedia (75 Dossiers)](floors/): Static crawlable HTML & Markdown pages for every built floor with physics/climate specs, boss mechanics, and Play links.
 - [Weekly Build Dispatch Reports](weekly/): Auto-generated ISO-week HTML & Markdown summaries tracking new 3D demos, lore updates, and contributor velocity.
 - [Technical Architecture & Innovation Dossier](tech-architecture.md): Deep factual digest of Cardinal neuro-symbolic simulation, transformed BSC5 sky, WebGPU/Rapier3D/WebGL2 multi-engine stack, AI integration contracts, and WebMCP.
 - [Live World-State JSON](world-state.json): Canonical machine-readable statistics, playable worlds catalog, shared labs, innovations, and feed endpoints.
@@ -30,28 +30,39 @@ Base URL: https://waterdolphinkiller.github.io/sao-100-floors/
 - [Verifiable Public Contribution Ledger & Immutable Weekly Snapshots](https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/): v1.1 team-first scoring archived permanently on the ledger-snapshots orphan Git branch with static prerendered HTML and Schema.org Dataset.
 - [Cardinal WebMCP Read-Only Browser Agent Tools](https://waterdolphinkiller.github.io/sao-100-floors/cardinal-webmcp.js): Zero-UI progressive-enhancement tool registration (document.modelContext / navigator.modelContext) for structured floor and playable-world queries.
 
-## Live Browser-Playable Worlds (30 Floors)
+## Live Browser-Playable Worlds (49 Floors)
 
 - [Floor 001: Town of Beginnings & Emerald Plains (3D WebGL/WebGPU)](demos/floor-001/): Keeper 社群共維護. 中世紀石砌王都、開闊溫帶草原、丘陵林地與古塔迷宮
 - [Floor 003: Zumfut & the Forest of Wavering Mists (3D WebGL/WebGPU)](demos/floor-003/): Keeper @BearTechnician. 古代巨木覆蓋的樓層、南部濃霧森林、掏空巨型猴麵包樹建成的樹洞城、精靈族據點
 - [Floor 005: Karluin & the Living Petri Ruins (3D WebGL/WebGPU)](demos/floor-005/): Keeper @Dawnowo1101. 地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城
 - [Floor 007: Eternal Summer, Lexio and the Volupta Monster Arena (3D WebGL/WebGPU)](demos/floor-007/): Keeper @kttcat. 常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔
+- [Floor 008: Windmill Plateau & Sea-of-Clouds Cliffs (3D WebGL/WebGPU)](demos/floor-008/): Keeper @tsengpo. 強風梯田高台、吊橋群、雲海斷崖與巨型風車塔群
 - [Floor 010: Bamboo Sea and the Samurai Town (3D WebGL/WebGPU)](demos/floor-010/): Keeper @james941022. 無邊竹海、和風城下町、山溪參道與竹海迷宮
-- [Floor 011: Taft and the Steel Bridge Canyon (2D Data-Driven Prototype)](demos/floor-011/): Keeper @james941022. 橋頭台地主城、三段鋼索吊橋與深峽谷、橋塔垂直迷宮
+- [Floor 011: Taft and the Steel Bridge Canyon (2D Data-Driven Prototype)](demos/floor-011/): Keeper 開放認領（初稿：@james941022）. 橋頭台地主城、三段鋼索吊橋與深峽谷、橋塔垂直迷宮
 - [Floor 015: Tidal Salt-Fjord & Cable Crossings (3D WebGL/WebGPU)](demos/floor-015/): Keeper @Lun8211. 深切內陸鹹水峽灣、結晶鹽灘、懸崖木石渡口城、高空鐵索吊籠網與沉潮海閘迷宮
-- [Floor 016: Salt Veins, Wetwood, and The Strike Hermit (3D WebGL/WebGPU)](demos/floor-016/): Keeper 開放認領（初稿：@roblox01011 × @isc777）. 鹽殼熱原、地下水脈、濕木林與蒸餾水道
-- [Floor 020: Sun Plain & the Ancient Stone Array (3D WebGL/WebGPU)](demos/floor-020/): Keeper @SYZBZ. 金色草原、巨石環陣、長影帶城鎮與東側迷宮塔
+- [Floor 016: The Drowned Wetwood and the Crocodile King (3D WebGL/WebGPU)](demos/floor-016/): Keeper @isc777（初稿：@roblox01011）. 濕地雨林、深水沼澤與鹽脈露頭
+- [Floor 020: Sun Plain & the Ancient Stone Array (3D WebGL/WebGPU)](demos/floor-020/3d.html): Keeper @SYZBZ. 金色草原、巨石環陣、長影帶城鎮與東側迷宮塔
 - [Floor 024: Panareze and Duel Island (3D WebGL/WebGPU)](demos/floor-024/): Keeper @YiShan8787. 淡水湖群島 / 浮橋港市 / 蘆葦淺灘
+- [Floor 025: Fortress of the First Tragedy (3D WebGL/WebGPU)](demos/floor-025/): Keeper @Complexcattt-1105. 黑石要塞 / 暴風雨斷崖與鐵鏽戰場
+- [Floor 026: The Great Tree and Bellwether (3D WebGL/WebGPU)](demos/floor-026/): Keeper @justatipfromthedeadsequoiatree. 開闊丘陵草原、中央山頂的巨樹、羊群步道、農牧與工匠三村、草皮下的空洞帶、敲地辨路的迷宮塔
 - [Floor 027: Ronbaru and the Dragon-Sleep Valley (3D WebGL/WebGPU)](demos/floor-027/): Keeper @james941022. 溪谷主城、針葉林坡、溫霧溪流、黑岩採掘面與龍眠迴廊迷宮
 - [Floor 028: Wolf Plains and the Blackrock Pass (3D WebGL/WebGPU)](demos/floor-028/): Keeper @clktease. 黑石要塞主城、狼之原丘陵草原與石造遺跡、針葉人狼森林、霧杉湖、之字形黑岩山道與黑石要塞塔迷宮
+- [Floor 029: Thin Ice Lake and Moorwick (3D WebGL/WebGPU)](demos/floor-029/): Keeper @dick12339-arch. 凍湖、針葉雪林、沉船灣、湖心升船塔迷宮
 - [Floor 030: Tricampana & The Thirty Rain Bells (3D WebGL/WebGPU)](demos/floor-030/): Keeper 優先保留：#61 @Weiqueren（初稿：@roblox01011）. 針葉林、雨幕梯田、黑岩排水峽、湖底銀沙沉澱池與排水鐘樓迷宮
+- [Floor 031: Greystone Village and Twin-Crest Citadel (3D WebGL/WebGPU)](demos/floor-031/): Keeper @angbp833-dotcom（初稿：@james941022）. 灰石鎮、雙徽要塞、地下暗影黑市、黑霧深林與礦脈峽谷
 - [Floor 032: Prism Falls and the Sheltered Vale (3D WebGL/WebGPU)](demos/floor-032/): Keeper @CyberNovaPixelPulse. 巨木山城、霧瀑群峰、幽光深林與地下河湖
 - [Floor 034: Hunting Grounds of the Beast Roads (3D WebGL/WebGPU)](demos/floor-034/): Keeper @jacky013579. 受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣
+- [Floor 035: Mishe & the Forest of Wandering (3D WebGL/WebGPU)](demos/floor-035/): Keeper @cccc4545（初稿：@roblox01011）. 中世紀歐式紅瓦白牆主街區密歇、北側廣大迷路森林（棋盤狀分區與一分鐘換位）、巨型樅樹、迷宮塔
+- [Floor 038: The Colossal Gorge & Automaton Temples (3D WebGL/WebGPU)](demos/floor-038/): Keeper @hozircon. 西北原始山林與山中湖、洞城與河谷平原、南方高原台地、東側巨構峽谷、貫穿全層且不可抵達的超巨型懸吊空橋與嵌入山體的巨構神殿
 - [Floor 040: Jaileum, the Prison City (3D WebGL/WebGPU)](demos/floor-040/): Keeper @chiaomao666. 監獄都市、寒風荒原、岩壁狹道與石造迷宮
 - [Floor 041: Eversummer Coast and Whitecat Town (3D WebGL/WebGPU)](demos/floor-041/): Keeper @michaelthwan. 內海、石灰岩丘陵、果園與溫泉
+- [Floor 043: Starbloom Fields and the Lone Tower (3D WebGL/WebGPU)](demos/floor-043/): Keeper @waterdolphinkiller. 五色花田、湖岸、礦脊、巨木林、地熱裂谷與岩臺
 - [Floor 045: The Glasswater City and the Gardens of a Thousand Falls (3D WebGL/WebGPU)](demos/floor-045/): Keeper @KuoBoss. 階梯運河、懸崖花園、溪谷濕地與瀑後水工遺跡
+- [Floor 046: Hidden-Spring City & the Celadon Water Garden (3D WebGL/WebGPU)](demos/floor-046/): Keeper @olivervvvv. 江南水城與水鄉野外 / 南宋式大池水園迷宮
 - [Floor 047: Floria, the Flower Garden & Hill of Memories (3D WebGL/WebGPU)](demos/floor-047/): Keeper @jimmy77733（初稿：@roblox01011）. 繁花草丘、情侶主街區、回憶之丘、巨大花之森與東北迷宮塔
-- [Floor 049: Myujen, the Hills and the Duskway (2D Data-Driven Prototype)](demos/floor-049/): Keeper @dimon-kee. 黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔
+- [Floor 049: Myujen, the Hills and the Duskway (3D WebGL/WebGPU)](demos/floor-049/): Keeper @dimon-kee. 黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔
+- [Floor 052: Hanging Granaries (3D WebGL/WebGPU)](demos/floor-052/): Keeper @dick12339-arch. 高空冷風、石拱糧城、麥田、峽谷斷橋、司秤塔迷宮
+- [Floor 054: Starfin Night in Laurel City (3D WebGL/WebGPU)](demos/floor-054/): Keeper @jerry860416-del. 雲海山脊、琥珀拱窗王城、宮苑湖谷與高地花徑
 - [Floor 055: Granzam, the Steel City (3D WebGL/WebGPU)](demos/floor-055/): Keeper @jimmy77733（初稿：@roblox01011）. 丘陵草原鋼鐵主城、乾旱峽谷迷宮區、西部雪原與西山水晶柱
 - [Floor 056: Pani Village and the Giant Tree Road (3D WebGL/WebGPU)](demos/floor-056/): Keeper @jimmy77733. 高山岩鑿村落 / 木樁圍牆 / 峽谷巢穴 / 巨樹棧道
 - [Floor 058: Glass-Tide Citadel: Mist-Locked Mirror Lake (3D WebGL/WebGPU)](demos/floor-058/): Keeper @dominickwan1025. 高鹽度鏡面內海 / 白色石柱海上神殿群島 / 潮汐平流低霧迷宮
@@ -59,13 +70,21 @@ Base URL: https://waterdolphinkiller.github.io/sao-100-floors/
 - [Floor 060: The City of Dreams (3D WebGL/WebGPU)](demos/floor-060/): Keeper @rg147258. 建造前線 / 半成品城鎮與工地
 - [Floor 061: Selmburg, the Castle-City on the Insect Lake (3D WebGL/WebGPU)](demos/floor-061/): Keeper @yijye. 近乎海洋的巨湖、山地小島群、湖心白花崗岩城堡城市、昆蟲型怪物生態與迷宮島
 - [Floor 068: Dolvarren, the Ashen Sanctuary (3D WebGL/WebGPU)](demos/floor-068/): Keeper @5000user5000. 寒帶高原、灰雪覆蓋的聖堂屋頂、埋藏於街谷的舊城與墓廊
+- [Floor 069: Hall of Fallen Arms (3D WebGL/WebGPU)](demos/floor-069/): Keeper @luckystar7810. 寒帶冰原 / 兵器冰柱群與鐵鍊懸索
+- [Floor 073: Spire of Echoes (3D WebGL/WebGPU)](demos/floor-073/): Keeper @Themaximum929. 濃霧漂浮圖書館城邦與聲學鏡室迷宮（Act VII 前線決意與絕望試煉）
+- [Floor 074: Kamdet & The Gleam Eyes (3D WebGL/WebGPU)](demos/floor-074/world/): Keeper @waqas86812. 褐色丘陵與平原、迷宮外圍老林、藍花草甸、黑曜石質迷宮與圓頂 Boss 房
 - [Floor 076: Arcturia, the Arc-Light Stratum (3D WebGL/WebGPU)](demos/floor-076/): Keeper @STYATSD. 雲海之上的鋼鐵工廠都市爐心市、停工多年的工廠與齒輪管線、弧流光帶、廢棄工廠與名冊牆
-- [Floor 080: Cloudbreak Point — High-Altitude Gale & Outer Steel Truss (3D WebGL/WebGPU)](demos/floor-080/): Keeper @jeffery0103. 雲海穿破高空、裸露外殼鋼架、低氣壓星穹懸橋與齒輪風道
+- [Floor 080: Cloudbreak Point — High-Altitude Gale & Outer Steel Truss (3D WebGL/WebGPU)](demos/floor-080/): Keeper 開放認領（初稿：@jeffery0103）. 雲海穿破高空、裸露外殼鋼架、低氣壓星穹懸橋與齒輪風道
 - [Floor 084: Astral Steel Citadel (3D WebGL/WebGPU)](demos/floor-084/): Keeper @Angus20030. 高空鋼構城鎮、外殼承重棧道、機械觀星設施
+- [Floor 085: Nidrat and the Stream Grotto (3D WebGL/WebGPU)](demos/floor-085/): Keeper @YiShan8787. 霧林 / 林道 / 湖畔 / 流水迴廊 / 石窟
+- [Floor 087: Silver Erosion & The Folded Sanctum (3D WebGL/WebGPU)](demos/floor-087/): Keeper @momo4091. 平流層銀白鋼石平原、層疊斷谷與摺鋼巨構
+- [Floor 090: Celestial Corridor (3D WebGL/WebGPU)](demos/floor-090/): Keeper @tommykm. 平流層星海與 v2.0 渾天星殿壓頂巨鐘・深炭板岩胡桃木 3D 花窗山城 × 89 層實心萬家燈火深淵（鋼鐵可見度 90%）
+- [Floor 093: The Undawned Sakura Court & Oathkeep (3D WebGL/WebGPU)](demos/floor-093/): Keeper @NatsusakaCalice. 平流層極夜騎士城 / 暖管櫻並木 / 黑鋼礦山 / 封印石庭
+- [Floor 095: Mirror-Steel Reflection Trial Temple Beneath the Starry Sea and Bright Moon (3D WebGL/WebGPU)](demos/floor-095/): Keeper @ABSDEATH. 沙漠 / 雪山 / 森林 / 南方城市（探索區地面為鏡面鋼）
 
 ## Shared Tower Labs & 3D Asset Library
 
-- [Shared 3D PBR Model Web Catalog (45 Cross-Floor + 22 F001 Assets)](shared/models/): Visual catalog and `.glb` downloads (`CC BY-SA 4.0`, Meshopt + 1K WebP PBR).
+- [Shared 3D PBR Model Web Catalog (48 Cross-Floor + 38 F001 Assets)](shared/models/): Visual catalog and `.glb` downloads (`CC BY-SA 4.0`, Meshopt + 1K WebP PBR).
 - [ACL Aincrad Creature Library](creature-library/): Versioned cross-floor monster catalog, previews, and trial integration packs.
 - [Kirito Multi-Form 3D Avatar Lab v2.0.0 (71 Motion Clips)](shared/avatar/): Cross-floor 46-bone rig, 8 weapons, Paladin shield, and Hitstop/ACAL inspector.
 - [AVATAR Unified Asset Library & AI Guide](shared/avatar/library.html): Searchable motion codes, 3D preview, weapon presets, and historical clip aliases.

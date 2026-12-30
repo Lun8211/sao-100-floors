@@ -29,9 +29,9 @@ function findInteract(){
        lineOfSightBlocked(kernel.colliders,p.x,p.y,p.z,x,ty,z))return;
     best={label:label,fn:fn,dist:dist};
   }
-  kernel.npcs.forEach(function(n){
+  try{ kernel.npcs.forEach(function(n){
     consider(n.x,n.z,3.2,"跟 "+n.def.name+" 說話",function(){kernel.openDialogue(n)},n.y);
-  });
+  }); }catch(err){ console.warn("[interact] npc source",err); }
   consider(0,7.6,3.6,"轉移門 · 選擇目的地",function(){kernel.openPanel("panelGate")});
   consider(9,11.5,3.4,"廣場公告欄",function(){
     kernel.openPanel("panelBoard");
@@ -61,19 +61,19 @@ function findInteract(){
     kernel.toast("第 55 層迷宮區","守層 Boss 原著未描寫、檔案殘缺。門後只有揚塵與前人的斷劍——這一層的答案，等層主來寫。",4.6);
     kernel.sfx("roar");
   });
-  if(kernel.expansionInteractables){ /* 世界擴充互動點（建築玩法/釣魚/探索/機關） */
+  try{ if(kernel.expansionInteractables){ /* 世界擴充互動點（建築玩法/釣魚/探索/機關） */
     kernel.expansionInteractables().forEach(function(it){
       consider(it.x,it.z,it.r,it.label,it.fn,it.y,it.door);
     });
-  }
-  if(kernel.furnitureInteractables){ /* 室內家具：床/椅/櫃/物品（最近者優先） */
+  } }catch(err){ console.warn("[interact] expansion source",err); }
+  try{ if(kernel.furnitureInteractables){ /* 室內家具：床/椅/櫃/物品（最近者優先） */
     kernel.furnitureInteractables().forEach(function(it){
       consider(it.x,it.z,it.r,it.label,it.fn,it.y);});
-  }
-  kernel.dummies.forEach(function(dm){
+  } }catch(err){ console.warn("[interact] furniture source",err); }
+  try{ kernel.dummies.forEach(function(dm){
     consider(dm.x,dm.z,2.4,"訓練假人（用劍技打它）",function(){kernel.startAttack()});
-  });
-  kernel.ingots.forEach(function(ig){
+  }); }catch(err){ console.warn("[interact] dummy source",err); }
+  try{ kernel.ingots.forEach(function(ig){
     if(ig.taken>0)return;
     consider(ig.x,ig.z,2.8,kernel.dragon.state==="sleep"?"悄悄採集水晶錠":"採集水晶錠",function(){
       ig.taken=120;ig.g.visible=false;kernel.player.ingot++;kernel.refreshHUD();kernel.sfx("chime");
@@ -84,8 +84,23 @@ function findInteract(){
         setTimeout(function(){kernel.toast("糟了","水晶碰撞的聲音，吵醒了西山之主。",3)},700);
       }
     });
-  });
+  }); }catch(err){ console.warn("[interact] ingot source",err); }
   return best;
+}
+
+/* fix29 互動卡死防護：Esc 一鍵清所有 modal 狀態，位置回到安全站位 */
+function forceCloseAllModals(){
+  try{ if(kernel.xMinigame&&kernel.xMinigame.active())kernel.xMinigame.cancel(); }catch(err){}
+  try{ if(kernel.closeSharedMenu)kernel.closeSharedMenu(); }catch(err){}
+  try{ kernel.closeDialogue(); }catch(err){ kernel.dlgNPC=null; }
+  try{ kernel.closePanels(); }catch(err){}
+  if(kernel.panelOpen==="xGame")kernel.panelOpen=null;
+  kernel.xCamOverride=null;
+  try{ if(kernel.furniturePose&&kernel.endFurniturePose)kernel.endFurniturePose(); }catch(err){}
+  if(kernel.setClickTarget)kernel.setClickTarget(null);
+  if(kernel.keys)for(var k in kernel.keys)kernel.keys[k]=false;
+  kernel.currentInteract=null;
+  if(kernel.syncModalUI)kernel.syncModalUI();
 }
 
 function doInteract(){
@@ -99,8 +114,14 @@ function doInteract(){
   /* 按下時用 kernel.findInteract 重算：boss.js 會包裝它加入塔門/風箱/餘燼等
      互動點，提示（loop.js）用的也是包裝版；直接呼叫本模組 findInteract
      會漏掉那些點，造成提示有、按 E 沒反應。 */
-  kernel.currentInteract=kernel.findInteract();
-  if(kernel.currentInteract)kernel.currentInteract.fn();
+  try{
+    kernel.currentInteract=kernel.findInteract();
+    if(kernel.currentInteract)kernel.currentInteract.fn();
+  }catch(err){
+    console.warn("[interact] doInteract failed, resetting modals",err);
+    forceCloseAllModals();
+    kernel.toast("互動","剛才的互動出了點問題，已重置，可以再試一次。",2.4);
+  }
 }
 
 function useHeal(){
@@ -119,6 +140,7 @@ export function register(context) {
   kernel.findInteract = findInteract;
   kernel.doInteract = doInteract;
   kernel.useHeal = useHeal;
+  kernel.forceCloseAllModals = forceCloseAllModals;
 }
 
 /** 依原單檔順序執行本模組的頂層敘述。 */

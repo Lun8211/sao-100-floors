@@ -101,7 +101,8 @@ export function createAlmanacService({
     let againSilent = false;
     let last = null; // 上一次算出來的快照
     let lastHourStart = null;
-    let lastFlashMs = -Infinity;
+    // 同一掛載中只記真正預告過的閃光。時鐘可能往回撥，較早的候選未必送過。
+    const announcedFlashes = new Set();
     // 每一次登記是一筆 { fn, addedAt }：同一個函式登記兩次是兩筆，取消再重訂也是新的一筆。
     // addedAt 是登記當下的時間，事件只送給「事情發生之前就已經在」的登記
     const changeSubs = new Set();
@@ -228,6 +229,10 @@ export function createAlmanacService({
     function runRound(silent) {
       clearTimer();
       const nowMs = clock();
+      // 回撥時，原本就在場的閃電訂閱從新的現在起仍有效。這一輪回呼才加入的仍用登記時間。
+      for (const entry of handlers.get('weather.lightning')) {
+        if (entry.addedAt > nowMs) entry.addedAt = nowMs;
+      }
       let snap;
       try { snap = deepFreeze(compute(nowMs)); } catch (err) {
         warn('[shell] 曆書合成出錯', err);
@@ -266,8 +271,10 @@ export function createAlmanacService({
         return null;
       }
       let wake = null;
+      const lightningSubs = handlers.get('weather.lightning');
       for (const f of flashes) {
-        if (!isNum(f?.ms) || f.ms <= lastFlashMs) continue;
+        if (!lightningSubs.size) return null;
+        if (!isNum(f?.ms) || f.ms < nowMs || announcedFlashes.has(f.ms)) continue;
         // 先看那一刻合成後的天氣是不是雷雨：不是就不發，也不拿它當醒來的時刻，
         // 不然晴天有人訂閱閃電時，計時器每隔十幾秒就被候選時刻叫醒一次
         let stormy = false;
@@ -277,9 +284,11 @@ export function createAlmanacService({
           wake = wake === null ? f.ms - LEAD_MS : Math.min(wake, f.ms - LEAD_MS);
           continue;
         }
-        lastFlashMs = f.ms;
+        // 只在有收件人的時候記下來，並在進入回呼前完成，避免同一輪重訂時重送。
+        if (![...lightningSubs].some((entry) => entry.addedAt < f.ms)) continue;
+        announcedFlashes.add(f.ms);
         const event = Object.freeze({ v: 1, floor, ms: f.ms, brightness: f.brightness, distanceM: f.distanceM });
-        notify(handlers.get('weather.lightning'), event, f.ms);
+        notify(lightningSubs, event, f.ms);
       }
       return wake;
     }
@@ -321,7 +330,6 @@ export function createAlmanacService({
       doc?.addEventListener?.('visibilitychange', onVisibility);
       last = null;
       lastHourStart = null;
-      lastFlashMs = clock();
       tick(true);
     }
 
@@ -419,6 +427,7 @@ export function createAlmanacService({
       stop();
       changeSubs.clear();
       for (const set of handlers.values()) set.clear();
+      announcedFlashes.clear();
       overrides.length = 0;
     });
     return api;

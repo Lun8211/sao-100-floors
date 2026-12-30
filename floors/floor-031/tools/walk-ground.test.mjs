@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { createGround, measureGround, packGround, unpackGround } from '../../../docs/demos/floor-031/walk-ground.js';
+import { waterBeds, createGround, measureGround, packGround, unpackGround } from '../../../docs/demos/floor-031/walk-ground.js';
 import { bellAnswered, bridgeLabel, bridgeZone, createLift, LIFT_SECONDS } from '../../../docs/demos/floor-031/assets/architecture/drawbridge-lift.js';
 import { walkAll } from './walk-all.mjs';
 
@@ -28,8 +28,26 @@ t('every outdoor landmark can be reached on foot from the teleport gate', () => 
   const doorOf = { 'boss-sanctum': [0, -195.8], 'black-market': [-92.3, -51.9], 'garrison-hall': [garrison.x + Math.sin(garrison.yaw) * front, garrison.z + Math.cos(garrison.yaw) * front] };
   for (const m of data.map.markers.filter((k) => k.world)) {
     const [x, z] = doorOf[m.id] ?? [m.world[0], m.world[2]];
-    assert.ok(been(x, z, m.house !== undefined || m.id === 'slum-alley' ? 9 : 4), m.id);
+    assert.ok(been(x, z, m.house !== undefined ? 9 : 4), m.id);
   }
+});
+t('the yards round the slum-alley landmark can be walked through, up to their back doors', () => {
+  const [x, , z] = mark('slum-alley'); assert.ok(been(x, z, 1), 'landmark');
+  for (const [a, b] of [[-104, -32.3], [-102.2, -42.4], [-101.2, -47.6]]) assert.ok(been(a, b, 1.7), `door at ${a} ${b}`);
+});
+t('where the land ends there is something to see: no walkable spot borders on a forbidden one without a wall within a metre', () => {
+  const { nx, nz, x0, z0, cell, floor, cap } = ground.grid; const NONE = -32768; const OPEN = 32767; const bare = [];
+  const solid = (c) => floor[c] === NONE && cap[c] !== OPEN;
+  for (let j = 5; j < nz - 5; j++) for (let i = 5; i < nx - 5; i++) {
+    const c = j * nx + i; if (floor[c] === NONE || ![1, -1, nx, -nx].some((d) => floor[c + d] === NONE && cap[c + d] === OPEN)) continue;
+    const x = x0 + (i + 0.5) * cell; const z = z0 + (j + 0.5) * cell; if (!been(x, z, 0.3)) continue;
+    let wall = false; for (let b = -4; b <= 4 && !wall; b++) for (let a = -4; a <= 4 && !wall; a++) wall = solid(c + a + b * nx);
+    if (!wall) bare.push([x, z]);
+  }
+  assert.ok(bare.length * cell < 3, `${bare.length} bare cells, e.g. ${JSON.stringify(bare.slice(0, 5))}`);
+});
+t('nothing in the slum looks open and is not: the yards one sees into from the lanes can be entered', () => {
+  for (const [x, z] of [[-94.3, 5.8], [-94.8, -14.2], [-91.1, -21.2], [-90.6, -27.2], [-79.6, -49.5], [-80.8, -53.4], [-82.8, -46.9], [-69, -58.8]]) assert.ok(been(x, z, 0.8), `yard at ${x} ${z}`);
 });
 t('bridge, gate and stairs climb through the three wards to the door of the sanctum', () => {
   const p = { ...ground.near(0, -70, 0, 1) };
@@ -141,5 +159,20 @@ t('a measured box: walls stop, kerbs do not, packing keeps every cell', () => {
   for (let i = 0; i < 50; i++) g.move(p, 0, 0.1); assert.ok(Math.abs(p.y - 0.15) < 0.02, p.y);
   for (let i = 0; i < 40; i++) g.move(p, 0.1, 0); assert.ok(p.x > 5, p.x);
   const back = unpackGround(loose(Buffer.from(packGround(grid)))); assert.deepEqual(back.floor, grid.floor); assert.deepEqual(back.cap, grid.cap);
+});
+t('rain falls on the open ground and not through roofs', () => {
+  assert.deepEqual(ground.lands(0, 20), { y: ground.height(0, 20, 0), splash: true }); assert.ok(!ground.covered({ x: 0, y: 1.7, z: 20 }), 'before the arena');
+  const gate = ground.lands(0, 79); assert.ok(gate.y > 2 && !gate.splash, `south gate: ${JSON.stringify(gate)}`); assert.ok(ground.covered({ x: 0, y: 1.7, z: 79 }), 'in the south gate');
+  assert.equal(ground.lands(9999, 0), null);
+});
+const beds = await waterBeds(ground.grid); const wetAt = (x, z) => beds.data[(Math.floor((z - beds.z0) / beds.cell) * beds.nx + Math.floor((x - beds.x0) / beds.cell)) * 2];
+t('puddles lie on level open ground, not under roofs or on stairs', () => {
+  assert.ok(wetAt(0, 20) > 0 && wetAt(0, 62) > 0, 'before the arena and on the plaza'); assert.equal(wetAt(0, 79), 0, 'in the south gate');
+  const { nx, nz, floor, cap } = ground.grid; let open = 0; let wet = 0;
+  for (let c = 1; c < nx * nz - 1; c++) {
+    if (floor[c] === -32768 || (cap[c] !== -32768 && cap[c] !== 32767)) assert.equal(beds.data[c * 2], 0); else { open += 1; if (beds.data[c * 2]) wet += 1; }
+    if (floor[c] !== -32768 && floor[c + 1] !== -32768 && Math.abs(floor[c + 1] - floor[c]) > 10) assert.equal(beds.data[c * 2], 0, 'a step');
+  }
+  assert.ok(wet / open > 0.5 && wet < open, `${wet} of ${open}`);
 });
 console.log(`${n} tests passed`);

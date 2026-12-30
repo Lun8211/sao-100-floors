@@ -50,3 +50,55 @@ body:not(.started) #saoAudioPanel{display:none!important}
 #lore47 .note{margin-top:13px;font-size:11px;color:#b9a7b2}
 #lore47 .close{position:absolute;top:10px;right:12px;appearance:none;border:0;background:none;color:#ffb7cf;
   font-size:20px;line-height:1;cursor:pointer;padding:6px}
+
+/* Tab 狀態面板（2026-12-29） */
+#status47{position:absolute;left:16px;top:calc(190px + env(safe-area-inset-top,0px));width:min(270px,72vw);
+  display:none;padding:13px 15px 11px;color:#f3e9ee;pointer-events:auto;
+  background:linear-gradient(155deg,rgba(24,16,28,.94),rgba(12,17,25,.92));
+  border:1px solid rgba(255,183,207,.5);border-left:4px solid #f2a81d;
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  backdrop-filter:blur(8px)}
+#status47.on{display:block}
+#status47 h2{margin:0 0 8px;font-size:16px;letter-spacing:.14em}
+#status47 h2 span{font-size:11px;color:#ffd98a}
+#status47 .rows div{display:flex;justify-content:space-between;gap:12px;padding:3.5px 0;
+  border-bottom:1px solid rgba(255,255,255,.09);font-size:12.5px}
+#status47 .rows span{color:#c9b8c4;letter-spacing:.12em}
+#status47 .rows b{font-weight:700;text-align:right}
+#status47 .ctl{margin:9px 0 0;font-size:10.5px;line-height:1.7;color:#b9a7b2}
+
+/* 花束收起/拿出選項（2026-12-29b）：chip 內常駐按鈕，隨時可主動收起，不再自動收起 */
+#flowerput{pointer-events:auto;cursor:pointer;margin-left:4px;padding:2px 10px;border-radius:999px;
+  border:1px solid rgba(255,183,207,.85);background:rgba(122,46,68,.88);color:#ffe3ee;
+  font-size:11.5px;font-weight:900;letter-spacing:.08em;line-height:1.5}
+#flowerput:hover{background:rgba(242,168,29,.92);color:#1c1305}
+#flowerchip{pointer-events:auto}
+
+/* 小螢幕響應式（2026-12-29b）：左側 HP/QUEST/狀態縮小堆疊不重疊，次要資訊隱藏 */
+@media (max-width:900px),(max-height:620px){
+  #hpwrap{top:calc(8px + env(safe-area-inset-top,0px));left:10px}
+  #hpname b{font-size:13px} #hpname span{font-size:10px}
+  #hpbar{width:min(210px,44vw);height:12px} #hpnum{font-size:9.5px;line-height:12px;right:16px}
+  #stbar{width:min(150px,32vw);height:6px}
+  .chip{font-size:10.5px;padding:1px 8px 1px 5px}
+  #quest{top:calc(82px + env(safe-area-inset-top,0px));left:10px;max-width:min(205px,46vw);padding:5px 14px 6px 9px}
+  #quest div{font-size:12px;line-height:1.35}
+  #quest em{font-size:10px;line-height:1.35}
+  #status47{top:calc(158px + env(safe-area-inset-top,0px));left:10px;width:min(238px,64vw);
+    max-height:calc(100dvh - 172px);overflow:auto;padding:10px 12px 8px}
+  #status47 h2{font-size:14px;margin-bottom:5px}
+  #status47 .rows div{padding:2.5px 0;font-size:11.5px}
+  #status47 .ctl{display:none}
+  #minimap{width:84px;height:84px}
+  #mapwrap{top:calc(8px + env(safe-area-inset-top,0px));right:10px}
+  #zonename{font-size:10.5px} #clock{font-size:9px}
+  #sysbtns{top:calc(128px + env(safe-area-inset-top,0px));right:10px;gap:5px}
+  .sysb{width:34px;height:34px} .sysb svg{width:16px;height:16px}
+}
+@media (max-width:640px),(max-height:500px){
+  #quest em{display:none}                 /* 次要說明隱藏，QUEST 只留標題 */
+  #quest{top:calc(88px + env(safe-area-inset-top,0px));max-width:min(175px,44vw)} /* 花束 chip 底緣 82px 下方留 6px */
+  #status47{top:calc(138px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 150px)}
+  #colrow .chip:not(#flowerchip){display:none} /* Col chip 次要，小螢幕只留花束選項 */
+  #flowerput{font-size:10.5px;padding:1px 8px}
+}

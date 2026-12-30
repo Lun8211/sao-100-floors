@@ -5,7 +5,10 @@
  * rideable high-altitude cableway, 5 NPCs, 5 quests (incl. @bruceko Lotti), 5 monster species,
  * 6 canonical items, tavern rumors, and seamless Boss Chamber portal -> ./boss.html.
  */
-
+import { detail } from './interaction-sounds.js';
+import { surfaceAtFeet, WaterMotion } from './water-motion.js';
+import { guardEye } from './disc/scene-cliffs.js';
+import { liftFor } from './camera-lift.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -365,7 +368,7 @@ export class Floor015WorldEngine {
     this.followCam = createFollowCamera({
       distance: 9.5,
       height: 1.85,
-      minDistance: 1.8,
+      minDistance: 0.03, // Allow retraction under narrow overhangs.
       wallGap: 0.45,
       bodyMargin: 0.45,
       probeRadius: 0.22,
@@ -393,6 +396,7 @@ export class Floor015WorldEngine {
     this._oreGlintIm = null;
     this.weaponMeshes = {};
     this.onGround = true;
+    this.waterMotion = new WaterMotion();
     this.onNiche = null; // { id, x, y, z } when standing atop a +20m Shelter Niche!
     this.ridingCage = null; // { cage, side, destSide, departed }
     this.waitingForCage = null; // { side, stationX, stationZ }
@@ -673,7 +677,8 @@ export class Floor015WorldEngine {
       this.useMirrorReflection = false;
       this._ensurePostPipeline();
     } else if (mode === 'balanced') {
-      this.drs?.configure(1.0);
+      // Windows display scaling (125 %, 150 %) makes one CSS pixel cover more than one screen pixel: draw them all, up to 1080p in total.
+      this.drs?.configure(1.0, 2_100_000, 2);
       applyShadowConfig(1024, 88);
       this.useMirrorReflection = false;
     } else {
@@ -2172,11 +2177,11 @@ export class Floor015WorldEngine {
     if (id === 'squall_showers') { type = 'rain'; intensity = 0.68; }
     else if (id === 'brine_valley_fog') { type = 'fog'; intensity = 0.72; }
     else if (id === 'gale_overcast') { type = 'rain'; intensity = 0.25; }
-    if (type === 'rain' && this.disc?.inHollow?.(this.playerPos)) { type = 'clear'; intensity = 0; } // 墓室與礦坑裡不下雨
+    const roof = !!this.disc?.inHollow?.(this.playerPos); // 屋頂下的雨滴由 disc/shelter.js 逐顆擋掉，這裡只收起鏡頭上的水珠
     const firstPerson = this.camMode === 'first';
     const reduceMotion = document.body.classList.contains('still');
     const windSpeed = w?.wind ?? 6;
-    const key = `${type}|${intensity}|${windSpeed}|${firstPerson}|${reduceMotion}`;
+    const key = `${type}|${intensity}|${windSpeed}|${firstPerson}|${reduceMotion}|${roof}`;
     if (key === this._lastNearWeatherKey) return;
     this._lastNearWeatherKey = key;
     this.nearWeather.setOptions({
@@ -2185,7 +2190,7 @@ export class Floor015WorldEngine {
       windDeg: 270,
       windSpeed,
       firstPerson,
-      droplets: true,
+      droplets: !roof,
       reduceMotion
     });
   }
@@ -2257,12 +2262,25 @@ export class Floor015WorldEngine {
     }
   }
 
+  /** 背後空間不足時平滑抬高視角；空間足夠就回到玩家選的角度 */
+  _cameraLift(yaw, dt) {
+    const st = this.followCam.state, lift = this._lift ??= { now: 0, goal: 0, at: -1 };
+    if (this.camMode !== 'third' || this.ridingCage || !st.pivot || !(this.camDist > 2.6)) lift.goal = 0;
+    else if (this.elapsed - lift.at > 0.12 || this.elapsed < lift.at) {
+      lift.at = this.elapsed;
+      lift.goal = st.arm < 2.6 || lift.goal > 0 ? liftFor(st.pivot, yaw, this.camPitch, this.followCam.options) : 0;
+    }
+    lift.now += (lift.goal - lift.now) * (1 - Math.exp(-7 * dt));
+    if (Math.abs(lift.goal - lift.now) < 1e-3) lift.now = lift.goal;
+    return lift.now;
+  }
+
   _castCameraRay(origin, dir, far) {
     const want = far;
     if (outside(origin.x, origin.z)) far = Math.min(far, castCliff(origin, dir, far)); // the rock face as it is drawn
-    const rock = far;
+    const rock = this.disc?.placer?.cameraLimit(origin, dir, far) ?? far;
     const step = 0.75;
-    for (let d = step; d <= far; d += step) {
+    for (let d = step; d <= rock; d += step) {
       const sx = origin.x + dir.x * d;
       const sy = origin.y + dir.y * d;
       const sz = origin.z + dir.z * d;
@@ -2312,6 +2330,7 @@ export class Floor015WorldEngine {
       this.staminaState = res.state;
       return true;
     }
+    detail(this.audio,'denied');
     this.cb.onToast?.(action === 'jump'
       ? say('⚡ 體力不足，無法跳躍！', '⚡ Not enough stamina to jump!')
       : say('⚡ 體力不足，無法閃避！', '⚡ Not enough stamina to dodge!'), 'warn');
@@ -2326,7 +2345,10 @@ export class Floor015WorldEngine {
   triggerJump() {
     if (!this._canStep() || this._dodgeDashTimer > 0 || !this._spendFootwork('jump')) return false;
     this.playerVel.y = 7.4;
-    this.onGround = false; this.audio.jump?.(false, this.currentSurface.surface, this.waterY > this.playerPos.y + .05);
+    this.onGround = false;
+    const wet = surfaceAtFeet(this) > this.playerPos.y + .045;
+    this.audio.jump?.(false, this.currentSurface.surface, wet);
+    if (wet) detail(this.audio,'lift');
     this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 0.74, loop: false }); // as long as the flight: 2 × 7.4 / 20
     return true;
   }
@@ -2374,7 +2396,7 @@ export class Floor015WorldEngine {
         return true;
       }
     }
-    this.audio.playDodge(false, this.waterY > this.playerPos.y + .05);
+    this.audio.playDodge(false, surfaceAtFeet(this) > this.playerPos.y + .045);
     return true;
   }
   toggleFirstPerson(forceMode = null) {
@@ -2802,6 +2824,7 @@ export class Floor015WorldEngine {
   useFillet() {
     const cnt = this.state.items['item-f015-smoked-fjord-fillet'] || 0;
     if (cnt <= 0) {
+      detail(this.audio,'denied');
       this.cb.onToast?.(say(
         '背包沒有《煙燻峽鹽魚排》了！可到東岸索爾特崖向托比亞斯購買。',
         'Out of Smoked Fjord-Salt Fillets! Buy more from Tobias in Saltledge.'
@@ -2818,7 +2841,7 @@ export class Floor015WorldEngine {
     this.state.lifeSkills = this.lifeSkills.toJSON();
     this.playerAvatar?.playAction?.('EatSnack', { fadeIn: 0.14 });
     persistState(this.state);
-    this.audio.playUiPing(660);
+    detail(this.audio,'eat');
     this.cb.onToast?.(say(
       '🍖 享用《索爾特崖煙燻峽鹽厚切魚排》！回復 380 HP，獲得 45 分鐘「驅寒穩息」。',
       '🍖 Ate Smoked Fjord-Salt Fillet! Restored 380 HP and gained 45m Warmth.'
@@ -2829,6 +2852,7 @@ export class Floor015WorldEngine {
   useOil() {
     const cnt = this.state.items['item-f015-salt-bath-oil'] || 0;
     if (cnt <= 0) {
+      detail(this.audio,'denied');
       this.cb.onToast?.(say(
         '背包沒有《鹽浴回火防鏽油》了！可找克勞斯或托比亞斯補給。',
         'Out of Salt-Bath Anti-Rust Oil! Restock from Klaus or Tobias.'
@@ -2845,7 +2869,7 @@ export class Floor015WorldEngine {
     this.state.lifeSkills = this.lifeSkills.toJSON();
     this.playerAvatar?.playAction?.('DrinkPotion', { fadeIn: 0.14 });
     persistState(this.state);
-    this.audio.playUiPing(820);
+    detail(this.audio,'oil');
     this.cb.onToast?.(say(
       `🧪 已塗抹《鹽浴回火防鏽油》！武器未來 ${hrs} 小時免疫鹽霧腐蝕損耗。`,
       `🧪 Coated blade with Salt-Bath Anti-Rust Oil! Immune to brine wear for ${hrs}h.`
@@ -2966,7 +2990,7 @@ export class Floor015WorldEngine {
     const p = this.playerPos, sky = this._feetSun ??= new THREE.Vector3(), bright = Math.min(1, this.sun.intensity / 1.6);
     sky.copy(this.sun.position).sub(this.sun.target.position);
     const ground = this.waterSplash.ground = getFloor15WalkableHeight(p.x, p.z, p.y);
-    if (this.waterSplash.update(dt, p, this.playerVel, this.waterY, bright)) this.audio.jump?.(true, 'salt_mud', true);
+    this.waterSplash.update(dt, p, this.playerVel, surfaceAtFeet(this), bright);
     const S = this.softShadows, G = getFloor15WalkableHeight, k = 0.35 + 0.65 * bright;
     S.begin(sky);
     if (this.playerGroup.visible && this.camMode !== 'first' && this.waterY < ground + 0.3) {
@@ -3847,6 +3871,7 @@ export class Floor015WorldEngine {
   _finishFish(result) {
     const n = yieldOf(result) && { common: 1, uncommon: 2, rare: 3, legendary: 5 }[result.rarity || 'common'];
     if (!this._finishGather('fjord_fish', n)) return;
+    detail(this.audio,'catch');
     this.cb.onToast?.(say(
       `🎣 釣到${result.name || '一尾魚'}${result.size ? `（${Math.round(result.size)} cm）` : ''}，獲得「峽灣鮮魚 ×${n}」。`,
       `🎣 Caught ${result.name || 'a fish'}${result.size ? ` (${Math.round(result.size)} cm)` : ''} — gained Fresh Fjord Fish ×${n}.`
@@ -3861,7 +3886,8 @@ export class Floor015WorldEngine {
   _executeInteractable(it) {
     if (!it || this.paused) return;
     const iron = it.type === 'fill_node' && ['sunken_iron', 'iron_ore'].includes(it.nodeDef?.kind);
-    if (!iron && !['ore', 'loot_chest', 'ladder_up', 'ladder_dn'].includes(it.type)) this.audio.playUiPing(840);
+    if (['npc','village_market','villager_talk','boss_portal'].includes(it.type)) this.audio.playUiPing(840);
+    if (['story','quest_board','ferry_schedule'].includes(it.type)) detail(this.audio,'notes');
     if (it.type === 'disc') {
       it.run();
       return;
@@ -3871,6 +3897,7 @@ export class Floor015WorldEngine {
       return;
     }
     if (it.type === 'inn') {
+      detail(this.audio,'rest');
       this.state.hp = this.state.hpMax;
       persistState(this.state);
       this.cb.onOpenRumors?.();
@@ -3882,6 +3909,7 @@ export class Floor015WorldEngine {
       const maxWind = this.state.world_flags.flag_f015_cableway_reinforced ? 16.0 : 14.0;
       if (weather.wind > maxWind) {
         this.waitingForCage = null;
+        detail(this.audio,'denied');
         this.cb.onToast?.(say(
           `🚩 瑪爾塔拉下停駛紅旗！目前陣風 ${weather.wind.toFixed(1)} m/s 超過 ${maxWind} m/s 安全紅線（完成瑪爾塔主索重絞可放寬至 16 m/s）！${this._calmHint(maxWind)}`,
           `🚩 Marta raised the red flag! Gusts at ${weather.wind.toFixed(1)} m/s exceed the ${maxWind} m/s limit (re-stranding the cables raises it to 16 m/s).${this._calmHint(maxWind)}`
@@ -3891,6 +3919,7 @@ export class Floor015WorldEngine {
       const fare = this.state.freeCablePass ? 0 : 15;
       if (this.state.col < fare) {
         this.waitingForCage = null;
+        detail(this.audio,'denied');
         this.cb.onToast?.(say('柯爾不足（單程票價 15 Col）！', 'Not enough Col (15 Col one-way fare)!'), 'warn');
         return;
       }
@@ -3898,6 +3927,7 @@ export class Floor015WorldEngine {
       if (docked) {
         this._boardCableCage(docked, it.side);
       } else {
+        detail(this.audio,'bell');
         const eta = this._getMinCageEtaSec(it.side);
         this.waitingForCage = { side: it.side, stationX: it.x, stationZ: it.z };
         const etaTxt = Number.isFinite(eta)
@@ -3916,6 +3946,7 @@ export class Floor015WorldEngine {
         q.status = 'active';
       }
       if (q.pipes[it.idx]) {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say('這根青銅共鳴水位管已打入完成！', 'This bronze resonance pipe is already driven in!'), 'info');
         return;
       }
@@ -3940,6 +3971,7 @@ export class Floor015WorldEngine {
     }
     if (it.type === 'ore') {
       if (it.cooldown > 0) {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say('這處風蝕精鋼礦脈剛採完，請稍候再來。', 'This Weathered Steel vein was just mined—check back shortly.'), 'info');
         return;
       }
@@ -3948,12 +3980,13 @@ export class Floor015WorldEngine {
         this.playerAvatar?.playAction?.('KneelInspect', { fadeIn: 0.12, duration: 1.4, loop: false });
         this.cb.onCraft?.('ore')?.then((r) => this._finishOre(it, r));
       } else {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say('這處風蝕精鋼礦脈目前無法採集。', 'This Weathered Steel vein cannot be mined right now.'), 'info');
       }
       return;
     }
     if (it.type === 'fishing') {
-      if (!this.lifeSkills.gather.start(it.id)?.ok) return;
+      if (!this.lifeSkills.gather.start(it.id)?.ok) { detail(this.audio,'denied'); return; }
       const w = WEATHERS[this.weatherIdx];
       this.cb.onCraft?.('fish', { hour: this.aincradClock.time.hours, weather: w.rain ? 'rain' : w.id === 'brine_valley_fog' ? 'fog' : 'clear' })?.then((r) => this._finishFish(r));
       return;
@@ -4026,6 +4059,7 @@ export class Floor015WorldEngine {
       const { x, z, yaw } = it.to;
       const y = it.to.y ?? getFloor15Height(x, z);
       if (this.waterY > y + 1.1) {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say(
           `🌊 旋梯下層已被海水淹沒（水位 ${this.waterY.toFixed(1)}m），請等待退潮。`,
           `🌊 Lower stairs are flooded (${this.waterY.toFixed(1)}m). Wait for low tide.`
@@ -4037,6 +4071,7 @@ export class Floor015WorldEngine {
       this.playerVel.set(0, 0, 0);
       this.playerYaw = yaw;
       this.camYaw = yaw + Math.PI;
+      detail(this.audio,'door');
       this.audio.playFootstep('basalt');
       this.cb.onToast?.(it.y > y
         ? say('🪜 沿石階往下走，已到達下層出口。', '🪜 Headed down the stone stairs to the lower exit.')
@@ -4045,6 +4080,7 @@ export class Floor015WorldEngine {
     }
     if (it.type === 'vault_decoy') {
       if (this.waterY > 1.2) {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say('🌊 目前水位超過 1.2m，沉鐵淬火室洞口被海水淹沒！', '🌊 Tide is above 1.2m—the Submerged Quench-Vault mouth is underwater!'), 'warn');
         return;
       }
@@ -4064,11 +4100,13 @@ export class Floor015WorldEngine {
     }
     if (it.type === 'vault_stele') {
       if (this.waterY > 1.2) {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say('🌊 需在最低潮（水位 < 1.2m）才能乾燥拓印石碑銘文！', '🌊 Wait for lowest tide (< 1.2m) to take a dry rubbing of the stele!'), 'warn');
         return;
       }
       const q = this.state.quests.quench_seal;
       if (q.status === 'available') q.status = 'active';
+      detail(this.audio,'notes');
       if (q.rubbed) {
         this.cb.onToast?.(say('已完成石碑銘文拓印！請帶回鹽崖鍛造街交給防鏽鐵匠克勞斯。', 'You already have the stele rubbing—bring it to Klaus on Brine-Smithy Row.'), 'info');
         return;
@@ -4097,6 +4135,7 @@ export class Floor015WorldEngine {
     if (it.type === 'winch') {
       const mq = this.state.quests.before_the_bell;
       if (mq.winches[it.idx]) {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say('這座青銅配重絞盤已鎖定就位。', 'This bronze counterweight winch is already locked in place.'), 'info');
         return;
       }
@@ -4131,7 +4170,7 @@ export class Floor015WorldEngine {
           g.hp = Math.round(g.hp * 0.5);
         }
       });
-      this.audio.playShatter();
+      detail(this.audio,'valve');
       this.cb.onToast?.(say(
         '🌊 主線分支 B：拉動西側副洩水閥！高壓水流將左翼重裝蟹衛沖離絞盤並震開雙螯防禦！',
         '🌊 Main Branch B: Pulled the west pressure valve! A high-pressure jet swept the Armored Guard off the winch and broke its guard!'
@@ -4149,6 +4188,7 @@ export class Floor015WorldEngine {
       const nd = it.nodeDef;
       const ndLabel = trFrozen(nd.label);
       if (nd.lowTideOnly && this.waterY > 1.65) {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say(
           '🌊 退潮水位降至 1.65m 以下後，「潮蝕沉鐵」才會露出！',
           '🌊 Tide-Worn Sunken Iron only surfaces once the tide drops below 1.65m!'
@@ -4156,6 +4196,7 @@ export class Floor015WorldEngine {
         return;
       }
       if (it.cooldown > 0) {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say(
           `「${nd.label}」剛採集完，尚需冷卻 ${Math.ceil(it.cooldown)} 秒。`,
           `${ndLabel} was just gathered—ready again in ${Math.ceil(it.cooldown)}s.`
@@ -4166,7 +4207,10 @@ export class Floor015WorldEngine {
       const nv = this.mapFill?.nodeVisuals?.get(nd.id);
       if (nv) nv.holder.scale.setScalar(0.55);
       this.playerAvatar?.playAction?.('KneelInspect', { fadeIn: 0.1, duration: 1.4, loop: false });
-      if (iron) this.audio.mine(); else this.audio.playHit(false);
+      if (iron) {
+        this.audio.mine();
+        if (nd.kind === 'sunken_iron') detail(this.audio,'lift');
+      } else detail(this.audio,nd.kind);
       if (nd.kind === 'sunken_iron') {
         this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
         const q = this.state.quests.quench_seal;
@@ -4223,6 +4267,7 @@ export class Floor015WorldEngine {
       const chName = trFrozen(ch.name);
       this.state.openedChests = this.state.openedChests || {};
       if (this.state.openedChests[ch.id]) {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say(`寶箱「${ch.name}」已經開啟過了。`, `${chName} has already been opened.`), 'info');
         return;
       }
@@ -4274,6 +4319,7 @@ export class Floor015WorldEngine {
       return;
     }
     if (it.type === 'shrine_refuge') {
+      detail(this.audio,'shrine');
       this.state.hp = Math.min(this.state.hpMax, this.state.hp + 150);
       const shLabel = trShrineLabel(it.shrineDef.label);
       const urgent = this.tidePhase.id === 'rising_surge' || this.tidePhase.id === 'high_tide' || (this.tidePhase.id === 'low_tide' && (4.0 - this.tideHours) * 60 <= 25);
@@ -4302,6 +4348,7 @@ export class Floor015WorldEngine {
       return;
     }
     if (it.type === 'village_rest') {
+      detail(this.audio,'rest');
       this.state.hp = this.state.hpMax;
       persistState(this.state);
       this.cb.onToast?.(say(
@@ -4312,6 +4359,7 @@ export class Floor015WorldEngine {
       return;
     }
     if (it.type === 'village_repair') {
+      detail(this.audio,'repair');
       this.state.durability = 100;
       persistState(this.state);
       this.cb.onToast?.(say(
@@ -4349,9 +4397,11 @@ export class Floor015WorldEngine {
     if (it.type === 'puzzle_device') {
       const q = this.state.quests[it.questId];
       if (q?.status === 'completed') {
+        detail(this.audio,'denied');
         this.cb.onToast?.(say('✅ 此機關已經校準／解鎖完畢！', '✅ This mechanism is already calibrated / unlocked!'), 'info');
         return;
       }
+      detail(this.audio,'puzzle');
       this.cb.onOpenPuzzle?.({
         questId: it.questId,
         kind: it.puzzleKind,
@@ -4598,14 +4648,15 @@ export class Floor015WorldEngine {
     this.rainLines.visible = w.rain;
     if (w.rain) {
       const posArr = this.rainLines.geometry.attributes.position.array;
-      const hollows = this.disc?.ready ? this.disc._hollowsNear(this.playerPos) : null;
+      const dry = this.disc?.ready ? this.disc.dryTest(this.playerPos) : null;
       for (let i = 0; i < this._rainPts.length; i++) {
         const pt = this._rainPts[i];
         pt.y -= dt * 36;
         if (pt.y < -4) pt.y = 36;
         const bx = this.playerPos.x + pt.x;
         const bz = this.playerPos.z + pt.z;
-        const by = hollows?.length && this.disc.sheltered(hollows, bx, bz) ? -500 : this.playerPos.y + pt.y - 6;
+        let by = this.playerPos.y + pt.y - 6;
+        if (dry && (dry(bx, by, bz) || dry(bx + 0.55, by - 2.2, bz))) by = -500;
         posArr[i * 6] = bx; posArr[i * 6 + 1] = by; posArr[i * 6 + 2] = bz;
         posArr[i * 6 + 3] = bx + 0.55; posArr[i * 6 + 4] = by - 2.2; posArr[i * 6 + 5] = bz;
       }
@@ -4776,6 +4827,7 @@ export class Floor015WorldEngine {
         const destX = destSide === 'east' ? 49.6 : -49.6;
         const destZ = 0;
         this.ridingCage = null;
+        detail(this.audio,'chains');
         this.playerPos.set(destX, getFloor15WalkableHeight(destX, destZ), destZ);
         this.playerVel.set(0, 0, 0);
         this.playerAvatar?.setForm?.('combat', { animate: false });
@@ -4819,6 +4871,8 @@ export class Floor015WorldEngine {
     if (this.bridgeMoves.left || this.keys['ArrowLeft']) ix -= 1;
     if (this.bridgeMoves.right || this.keys['ArrowRight']) ix += 1;
 
+    // The surface object is reused when crossing the disc boundary.
+    this._surfaceScratch.footing = null;
     const surf = getFloor15Surface(this.playerPos.x, this.playerPos.z, this.playerPos.y, this.waterY, this._surfaceScratch);
     // Check slime puddles from Reef-Mist Monitor (friction 0.22!)
     let effFriction = surf.friction;
@@ -4858,6 +4912,7 @@ export class Floor015WorldEngine {
     if (arrived) this.cb.onPlaceTitle?.(arrived.title, arrived.line);
 
     // Water depth drag (-25% unarmored/plate vs -6% Brine-Mist Coat!)
+    let landed = false, fallSpeed = this.playerVel.y;
     const waterDepth = Math.max(0, this.waterY - this.playerPos.y);
     let speedMult = 1.0;
     if (waterDepth > 0.35) {
@@ -4980,6 +5035,7 @@ export class Floor015WorldEngine {
       }
       const gndY = getFloor15WalkableHeight(nx, nz, this.playerPos.y);
       this.playerVel.y -= 20.0 * dt;
+      fallSpeed = this.playerVel.y;
       // Over deep water the body plunges, comes back up and floats chest-deep instead of dropping to the bed.
       const deep = this.waterY - gndY > 2.2 && this.playerPos.y < this.waterY + 0.3, floatY = this.waterY - 1.3 + 0.04 * Math.sin(this.elapsed * 2.1);
       if (deep && this.playerPos.y < floatY) {
@@ -4991,7 +5047,7 @@ export class Floor015WorldEngine {
       let ny = this.playerPos.y + this.playerVel.y * dt;
       if (ny <= gndY) {
         ny = gndY;
-        if (!this.onGround) this.audio.jump?.(true, getFloor15Surface(nx, nz, ny, this.waterY).surface, this.waterY > ny + .05);
+        landed = !this.onGround;
         this.playerVel.y = 0; this.onGround = true;
       }
       this.playerPos.set(nx, ny, nz);
@@ -5000,7 +5056,10 @@ export class Floor015WorldEngine {
     // Deep High-Tide Flood Safety Rescue (canon: never unfairly softlock, emergency hoist to +20m Niche!)
     // A few seconds afloat, then the wardens' line; also straight away if anything still holds the body far under.
     const swept = !this.onNiche && (this._swimT > 4 || this.waterY > this.playerPos.y + 4.5);
-    if (swept) this._swimT = 0;
+    if (swept) {
+      this._swimT = 0;
+      detail(this.audio,'rescue');
+    }
     if (swept && outside(this.playerPos.x, this.playerPos.z)) {
       this.state.hp = Math.max(120, this.state.hp - 95);
       const refuge = this.disc.refuge(this.playerPos.x, this.playerPos.z);
@@ -5024,18 +5083,27 @@ export class Floor015WorldEngine {
       ), 'warn');
     }
 
-    // Safe area passive HP recovery
     if (surf.safe && this.state.hp < this.state.hpMax) {
       this.state.hp = Math.min(this.state.hpMax, this.state.hp + dt * 48);
     }
 
     // Footstep sound & Avatar animation
     const horizSpd = Math.hypot(this.playerVel.x, this.playerVel.z);
+    const water = surfaceAtFeet(this);
+    this.waterMotion.update(this.audio,this.playerPos,this.playerPos.y,water,fallSpeed,horizSpd,dt);
+    if (landed && !this.waterMotion.wet) this.audio.jump?.(true, getFloor15Surface(this.playerPos.x,this.playerPos.z,this.playerPos.y,this.waterY).surface,false);
     if (this.onGround && horizSpd > 1.4) {
       this.stepTimer -= dt * (horizSpd / 6.5);
       if (this.stepTimer <= 0) {
         this.stepTimer = 0.44;
-        this.audio.playFootstep(waterDepth > 0.25 ? 'water' : surf.surfaceZh?.includes('草') ? 'grass' : surf.surface);
+        if (!this.waterMotion.step(this.audio,horizSpd)) {
+          const footing = surf.footing || (surf.surfaceZh?.includes('草') ? 'grass' : surf.surface);
+          if (footing==='soil') detail(this.audio,'soil');
+          else this.audio.playFootstep(footing);
+          if (!landed && this._rainWetness > .3 && !this.disc?.inHollow?.(this.playerPos)) {
+            detail(this.audio,'rainStep',{gain:this._rainWetness * Math.min(1,horizSpd/9)});
+          }
+        }
       }
     }
     this.playerGroup.position.copy(this.playerPos);
@@ -5623,12 +5691,13 @@ export class Floor015WorldEngine {
     const dist = cut ? 3.1 : this.camDist;
     const h = cut ? 1.45 : 1.85;
     const yaw = cut ? this.playerYaw + 0.5 : this.camYaw;
-    const pitch = cut ? 0.04 : this.camPitch;
+    const pitch = cut ? 0.04 : this.camPitch + this._cameraLift(yaw, dt);
     const px = this.playerPos.x, py = this.playerPos.y, pz = this.playerPos.z;
     const discReady = Boolean(this.disc?.ready);
     const ci = this._camIdle;
+    const shellVersion = this.disc?.placer?.shellVersion ?? 0;
     const st = this.followCam.state;
-    const camSettled = Boolean(st?.pivot)
+    const camSettled = Boolean(st?.pivot) && ci.shellVersion === shellVersion
       && Math.abs(px - ci.px) < 1e-4 && Math.abs(py - ci.py) < 1e-4 && Math.abs(pz - ci.pz) < 1e-4
       && Math.abs(yaw - ci.yaw) < 1e-4 && Math.abs(pitch - ci.pitch) < 1e-4
       && dist === ci.dist && h === ci.h && cut === ci.cut && discReady === ci.discReady
@@ -5643,12 +5712,17 @@ export class Floor015WorldEngine {
       ci.px = px; ci.py = py; ci.pz = pz;
       ci.yaw = yaw; ci.pitch = pitch; ci.dist = dist; ci.h = h;
       ci.cut = cut; ci.discReady = discReady;
+      ci.shellVersion = shellVersion;
       ci.lastArm = prevArm;
       ci.at = this.elapsed;
     }
     this.followCam.apply(this.camera, this.camMode === 'third' ? this.playerGroup : null);
 
     this.feel.apply(this.camera, dt, this.burst.cutting);
+    if (st?.pivot && st.arm < 1.8 && this.disc?.ready) {
+      guardEye(this.camera.position,st.pivot,this.followCam.options.cast,
+        this._eyeProbe ??= new THREE.Vector3());
+    }
   }
 
   _emitHud() {

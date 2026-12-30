@@ -1,3 +1,4 @@
+// ai_assisted: true · human_reviewed: false
 /**
  * SAO 100 Floors — Floor 015 gorge scene: continuous cliffs, sea gate, ferry towers, decks and cables.
  *
@@ -12,6 +13,8 @@
  * is missing the analytic terrain stays, and decks / towers are drawn as simple timber and stone blocks.
  */
 
+import { stitchSections } from './disc/rock-seams.js';
+import { rockSurface } from './disc/rock-surface.js';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -179,7 +182,7 @@ async function loadGroundTextures(fallbackMap, fallbackNormal) {
 function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.9, side: THREE.FrontSide });
   mat.name = slabOnTop ? 'f015_gorge_rock' : 'f015_gorge_shore';
-  mat.customProgramCacheKey = () => `f015-gorge-v4-${slabOnTop ? 'rock' : 'shore'}`;
+  mat.customProgramCacheKey = () => `f015-gorge-v6-${slabOnTop ? 'rock' : 'shore'}`;
   mat.onBeforeCompile = (sh) => {
     for (const key in ground) sh.uniforms[key] = { value: ground[key] };
     sh.uniforms.uWaterLevel = uniforms.uWaterLevel;
@@ -205,6 +208,7 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
       varying vec3 vWp;
       varying vec3 vWn;
       const vec3 F15_LUM = vec3(0.2126, 0.7152, 0.0722);
+      ${rockSurface}
       float f15Tide = 0.0, f15Rough = 0.93;
       vec3 f15N = vec3(0.0, 1.0, 0.0);
       float f15h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -222,18 +226,21 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
 
           // Bedded cliff rock on three planes: joints at 9 m, broad tone at 43 m.
           vec3 b = pow(abs(N0), vec3(4.0)); b /= b.x + b.y + b.z;
-          vec3 A = texture2D(uRockA, vWp.zy / 9.0).rgb * b.x + texture2D(uRockA, w / 9.0).rgb * b.y + texture2D(uRockA, vWp.xy / 9.0).rgb * b.z;
+          vec3 jp = bendJoints(vWp);
+          vec3 A = texture2D(uRockA, jp.zy / 9.0).rgb * b.x + texture2D(uRockA, w / 9.0).rgb * b.y + texture2D(uRockA, jp.xy / 9.0).rgb * b.z;
           vec3 F = texture2D(uRockA, vWp.zy / 43.0).rgb * b.x + texture2D(uRockA, w / 43.0).rgb * b.y + texture2D(uRockA, vWp.xy / 43.0).rgb * b.z;
-          vec2 ex = texture2D(uRockN, vWp.zy / 9.0).rg * 2.0 - 1.0, ey = texture2D(uRockN, w / 9.0).rg * 2.0 - 1.0, ez = texture2D(uRockN, vWp.xy / 9.0).rg * 2.0 - 1.0;
+          vec2 ex = texture2D(uRockN, jp.zy / 9.0).rg * 2.0 - 1.0, ey = texture2D(uRockN, w / 9.0).rg * 2.0 - 1.0, ez = texture2D(uRockN, jp.xy / 9.0).rg * 2.0 - 1.0;
           vec3 pn = vec3(0.0, -ex.y, ex.x) * b.x + vec3(ey.x, 0.0, -ey.y) * b.y + vec3(ez.x, -ez.y, 0.0) * b.z;
           float lum = dot(A, F15_LUM);
           vec3 rock = mix(A, A * F / 0.27, 0.6);
           // Harder and softer beds, with water stains running down from the ledges.
-          float bed = f15n(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)), stain = f15n(vec2(along * 0.55, h * 0.045)) * 0.65 + f15n(vec2(along * 1.9, h * 0.09)) * 0.35;
+          float bed = f15n(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)), run = jp.x + jp.z, stain = f15n(vec2(run * 0.31, h * 0.045)) * 0.42 + f15n(vec2(run * 0.83 + 5.0, h * 0.07)) * 0.33 + f15n(vec2(run * 2.3, h * 0.11)) * 0.25;
           rock *= (0.72 + 0.52 * bed) * (0.84 + 0.30 * m2);
-          rock = mix(rock, rock * vec3(0.46, 0.49, 0.53), smoothstep(0.52, 0.80, stain) * 0.75 * (1.0 - b.y));
-          rock = mix(rock, rock * vec3(0.55, 0.57, 0.60), smoothstep(0.50, 0.74, m1 * 0.55 + f15n(vec2(along * 0.11, h * 0.018)) * 0.45) * 0.7);
+          rock = mix(rock, rock * vec3(0.46, 0.49, 0.53), smoothstep(0.50, 0.86, stain) * 0.62 * (1.0 - b.y));
+          rock = mix(rock, rock * vec3(0.55, 0.57, 0.60), smoothstep(0.46, 0.86, m1 * 0.45 + f15n(vec2(run * 0.09, h * 0.03)) * 0.30 + m2 * 0.25) * 0.6);
           f15Rough = 0.96;
+          weatherRock(vWp, N0, dist, uRainWet, rock, f15Rough);
+          pn -= N0 * dot(N0,pn);
           ${slabOnTop ? `
           // Baked masks are per vertex: a steep triangle must not inherit the turf of its flat neighbour.
           vec3 fx = dFdx(vWp), fy = dFdy(vWp);
@@ -241,11 +248,14 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
           turf *= flat01;
           float up = clamp((vWn.y - 0.62) * 4.0, 0.0, 1.0) * flat01;
           // Salt spray dries in broad patches on the open rims, turf holds in the hollows between.
+          // The high-tide line carries on from the outer cliffs: algae below, bare rock above.
+          rock = mix(rock, rock * vec3(0.52, 0.57, 0.44), (1.0 - smoothstep(18.2, 20.4, h + ((m3 - 0.5) * 0.5 + (m4 - 0.5) * 0.3) * 3.0)) * (1.0 - up) * 0.48);
           float patchy = m2 * 0.5 + m3 * 0.35 + m4 * 0.15;
           salt = max(salt, up * smoothstep(0.50, 0.72, patchy) * 0.7 * step(2.5, h));
-          turf = max(turf, up * smoothstep(0.56, 0.36, patchy) * 0.95 * smoothstep(19.0, 24.0, h));` : `
+          salt *= smoothstep(16.5, 21.5, h + (m3 - 0.5) * 3.0); // rinsed off twice a day below the high-tide line
+          turf = max(turf, up * (1.0 - smoothstep(0.36, 0.56, patchy)) * 0.95 * smoothstep(19.0, 24.0, h));` : `
           // Foreshore: rippled sand and shingle between low rock plates; salt dries on the higher ones.
-          float steep = smoothstep(0.90, 0.72, N0.y + (m3 - 0.5) * 0.12);
+          float steep = (1.0 - smoothstep(0.72, 0.90, N0.y + (m3 - 0.5) * 0.12));
           vec3 sand = mix(texture2D(uSandA, w * 0.061).rgb, texture2D(uSandA, w / 3.4).rgb, nearK * 0.8);
           vec3 stone = mix(texture2D(uStoneA, w * 0.061).rgb, texture2D(uStoneA, w / 2.9).rgb, nearK * 0.85);
           vec3 crustA = mix(texture2D(uSaltA, w * 0.043).rgb, texture2D(uSaltA, w / 5.5).rgb, nearK * 0.7);
@@ -272,8 +282,8 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
           f15Tide = (1.0 - smoothstep(0.05, ${slabOnTop ? '1.6' : '0.9'} + lap * 2.0, above)) * (1.0 - tb * 0.5);
           c *= mix(vec3(1.0), vec3(0.50, 0.54, 0.56), f15Tide);
           c *= mix(1.0, 0.74, uRainWet * (1.0 - f15Tide));
-          float foam = smoothstep(0.34, 0.0, abs(above - 0.10 - lap)) * smoothstep(0.35, 0.75, f15n(w * 2.3 + uTime * 0.12));
-          c = mix(c, vec3(0.78, 0.84, 0.86), foam * 0.62 * smoothstep(0.84, 0.60, vWn.y));
+          float foam = (1.0 - smoothstep(0.0, 0.34, abs(above - 0.10 - lap))) * smoothstep(0.35, 0.75, f15n(w * 2.3 + uTime * 0.12));
+          c = mix(c, vec3(0.78, 0.84, 0.86), foam * 0.62 * (1.0 - smoothstep(0.60, 0.84, vWn.y)));
           f15N = normalize(N0 + pn * mix(0.95, 0.35, tb) * (1.0 - smoothstep(180.0, 420.0, dist)));
           diffuseColor.rgb = c * ao;
         }`
@@ -371,16 +381,20 @@ function sinkTerrainUnderGorge(terrain, ramps) {
  * Clears rock out of the walkways: tops that bulge over a stair or deck are pressed below it,
  * faces that lean into the way are moved back to its edge.
  */
-function clearWalkways(geometry, ramps) {
-  const p = geometry.attributes.position.array, n = geometry.attributes.normal.array;
-  // Seam vertices share a place but not a normal; they must move together or the rock tears open.
-  const key = (i) => `${Math.round(p[i] * 50)},${Math.round(p[i + 1] * 50)},${Math.round(p[i + 2] * 50)}`;
-  const keys = [], up = new Map();
-  for (let i = 0; i < p.length; i += 3) {
-    const k = key(i);
-    keys.push(k);
-    up.set(k, Math.min(up.get(k) ?? 1, n[i + 1]));
-  }
+function clearWalkways(parts, ramps) {
+  // The two copies of a section boundary must make the same decision
+  // (sink or push sideways), even when they carry different shading normals.
+  const up = new Map();
+  const keysByPart = parts.map(geometry => {
+    const p=geometry.attributes.position.array, n=geometry.attributes.normal.array;
+    const keys=[];
+    for(let i=0;i<p.length;i+=3) {
+      const k=[Math.round(p[i]*50),Math.round(p[i+1]*50),Math.round(p[i+2]*50)].join(',');
+      keys.push(k);
+      up.set(k,Math.min(up.get(k)??1,n[i+1]));
+    }
+    return keys;
+  });
   const ways = ramps.map((r) => ({
     ax: r.ax, az: r.az, bx: r.bx, bz: r.bz, at: (t) => stairY(r, t), reach: r.halfW + 0.9, headroom: 60, sink: 0.8, t0: 0.03, t1: 0.97
   }));
@@ -390,23 +404,25 @@ function clearWalkways(geometry, ramps) {
       ways.push({ ax: a[0], ay: a[1], az: a[2], bx: b[0], by: b[1], bz: b[2], reach: d.half + 1.1, headroom: 3.0, sink: 0.5, t0: 0, t1: 1 });
     }
   }
-  for (const w of ways) {
-    const dx = w.bx - w.ax, dz = w.bz - w.az, l2 = dx * dx + dz * dz;
-    for (let i = 0; i < p.length; i += 3) {
-      const t = ((p[i] - w.ax) * dx + (p[i + 2] - w.az) * dz) / l2;
-      if (t < w.t0 || t > w.t1) continue;
-      const ox = p[i] - w.ax - dx * t, oz = p[i + 2] - w.az - dz * t, off = Math.hypot(ox, oz);
-      const y = w.at ? w.at(t) : w.ay + (w.by - w.ay) * t;
-      if (off > w.reach || p[i + 1] < y - w.sink || p[i + 1] > y + w.headroom) continue;
-      if (up.get(keys[i / 3]) > 0.45 || w.headroom > 10 || off < 0.4) {
-        p[i + 1] = y - w.sink;
-      } else {
-        p[i] += (ox / off) * (w.reach - off);
-        p[i + 2] += (oz / off) * (w.reach - off);
+  for (let part=0;part<parts.length;part++) {
+    const p=parts[part].attributes.position.array, keys=keysByPart[part];
+    for (const w of ways) {
+      const dx = w.bx - w.ax, dz = w.bz - w.az, l2 = dx * dx + dz * dz;
+      for (let i = 0; i < p.length; i += 3) {
+        const t = ((p[i] - w.ax) * dx + (p[i + 2] - w.az) * dz) / l2;
+        if (t < w.t0 || t > w.t1) continue;
+        const ox = p[i] - w.ax - dx * t, oz = p[i + 2] - w.az - dz * t, off = Math.hypot(ox, oz);
+        const y = w.at ? w.at(t) : w.ay + (w.by - w.ay) * t;
+        if (off > w.reach || p[i + 1] < y - w.sink || p[i + 1] > y + w.headroom) continue;
+        if (up.get(keys[i / 3]) > 0.45 || w.headroom > 10 || off < 0.4) {
+          p[i + 1] = y - w.sink;
+        } else {
+          p[i] += (ox / off) * (w.reach - off);
+          p[i + 2] += (oz / off) * (w.reach - off);
+        }
       }
     }
   }
-  return geometry;
 }
 
 /** One GLB mesh as an indexed float geometry in model space. `masks` keeps the baked rock masks. */
@@ -942,7 +958,7 @@ export function buildFloor15Scene({
         g.scene.traverse((o) => {
           if (!o.isMesh) return;
           if (o.material.name.startsWith('gorge_shore')) shoreParts.push(bakeMesh(o, true));
-          else rockParts.push(clearWalkways(bakeMesh(o, true), ramps));
+          else rockParts.push(bakeMesh(o, true));
         });
       }
       // Dispose temporary GLB source geometries and unused embedded textures once baked into BatchedMeshes
@@ -963,6 +979,8 @@ export function buildFloor15Scene({
           }
         });
       }
+      stitchSections(rockParts);
+      clearWalkways(rockParts, ramps);
       // last section: bakeh.py leaves it out of the height field
       rockParts.push(buildSaltPillars(heightAt));
       const stacks = buildRefugeStacks(heightAt); // stands until the masonry refuge replaces it

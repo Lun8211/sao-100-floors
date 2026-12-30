@@ -38,9 +38,15 @@
       "file": "js/world/geometry.js",
       "title": "幾何收集器",
       "desc": "靜態幾何依材質合併、屋頂稜柱",
-      "lines": 104,
+      "lines": 110,
       "from": 583,
       "to": 626
+    },
+    {
+      "file": "js/world/flame-fx.js",
+      "title": "統一火焰特效",
+      "desc": "fix29 shader 交叉面火焰+餘燼粒子全層合批，取代黃錐/方塊假火",
+      "lines": 150
     },
     {
       "file": "js/systems/collision.js",
@@ -62,7 +68,7 @@
       "file": "js/world/building-parts.js",
       "title": "建築零件庫",
       "desc": "尖頂、燈籠籠、岩石碰撞等共用零件",
-      "lines": 152,
+      "lines": 154,
       "from": 737,
       "to": 825
     },
@@ -77,8 +83,8 @@
     {
       "file": "js/world/fortress.js",
       "title": "血盟騎士團總部",
-      "desc": "鋼鐵高塔、玫瑰窗、銀槍、雕像騎士",
-      "lines": 359,
+      "desc": "鋼鐵高塔、玫瑰窗、銀槍、雕像騎士；fix29b 大廳21.2x13.0/兩翼15.6x10.8外擴",
+      "lines": 378,
       "from": 1006,
       "to": 1006
     },
@@ -93,8 +99,8 @@
     {
       "file": "js/world/town.js",
       "title": "城鎮生活區",
-      "desc": "民房、鍛冶巷、訓練場、倉庫、商隊驛站、廣場",
-      "lines": 817,
+      "desc": "民房、鍛冶巷、訓練場、倉庫、商隊驛站、廣場；fix29b 鐵匠19x12.2/倉庫21x17.6/兵營浴場公寓擴建",
+      "lines": 875,
       "from": 1183,
       "to": 1462
     },
@@ -166,7 +172,7 @@
       "file": "js/ui/labels.js",
       "title": "名牌與泡泡",
       "desc": "浮動名牌與對話泡泡",
-      "lines": 66,
+      "lines": 81,
       "from": 3015,
       "to": 3040
     },
@@ -174,7 +180,7 @@
       "file": "js/characters/npcs.js",
       "title": "NPC 群像與智能",
       "desc": "作息、感知、對話、避讓",
-      "lines": 378,
+      "lines": 406,
       "from": 3043,
       "to": 3243
     },
@@ -206,7 +212,7 @@
       "file": "js/characters/player.js",
       "title": "玩家本體",
       "desc": "玩家狀態、劍光軌跡、傷害數字",
-      "lines": 93,
+      "lines": 101,
       "from": 3915,
       "to": 3957
     },
@@ -230,7 +236,7 @@
       "file": "js/systems/interaction.js",
       "title": "互動系統",
       "desc": "水晶錠採集與互動點",
-      "lines": 131,
+      "lines": 153,
       "from": 4206,
       "to": 4269
     },
@@ -238,7 +244,7 @@
       "file": "js/systems/input.js",
       "title": "輸入",
       "desc": "鍵盤、滑鼠、手機觸控、二段跳與空中衝刺",
-      "lines": 215,
+      "lines": 275,
       "from": 4280,
       "to": 4383
     },
@@ -254,7 +260,7 @@
       "file": "js/systems/loop.js",
       "title": "主迴圈",
       "desc": "每幀更新、戰鬥、相機、驗收掛鉤 window.__game",
-      "lines": 493,
+      "lines": 535,
       "from": 4437,
       "to": 4773
     },
@@ -268,7 +274,13 @@
       "file": "js/systems/furniture.js",
       "title": "室內家具互動",
       "desc": "床躺下休息、椅子坐下、櫃子打開查看、物品查看拾取（統一登記）",
-      "lines": 119
+      "lines": 140
+    },
+    {
+      "file": "js/world/interiors-055.js",
+      "title": "室內擴建",
+      "desc": "fix29b 全建築多區擴建：總部接待/檔案/醫務、鐵匠煤倉/辦公室、倉庫辦公室、兵營軍械間、浴場更衣、公寓臥室，家具間距拉開",
+      "lines": 168
     },
     {
       "file": "js/systems/skill-vfx.js",
@@ -277,10 +289,16 @@
       "lines": 137
     },
     {
+      "file": "js/world/art-polish.js",
+      "title": "美術補強",
+      "desc": "拱門/火盆列/紅旗/雪松/冰柱（fix29 火焰併入 flame-fx、旗幟離牆）",
+      "lines": 271
+    },
+    {
       "file": "js/world/beautify-055.js",
       "title": "精緻化共用資產",
       "desc": "winter-christmas-pack 雪松/燈柱/火盆/雪堆/攤位、env_fountain 噴泉、castle_stone CC0 PBR 城牆、城門衛兵、紅旗風吹 shader；程序 fallback 先行、GLB 非同步升級、InstancedMesh 合批、LOD1/距離隱藏",
-      "lines": 469
+      "lines": 444
     }
   ],
   "css": [
@@ -313,6 +331,11 @@
       "file": "css/touch.css",
       "desc": "手機觸控與操作按鈕",
       "lines": 60
+    },
+    {
+      "file": "css/responsive-055.css",
+      "desc": "fix29b 小螢幕左欄/右欄響應式不重疊",
+      "lines": 64
     }
   ]
 }

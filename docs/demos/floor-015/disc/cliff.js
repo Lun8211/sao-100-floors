@@ -1,6 +1,6 @@
 // 岩壁的實際外形：地形著色器會把陡坡沿法線推出或收進幾公尺，這裡用同一組公式算出同樣的面，
 // 讓鏡頭與碰撞看得到玩家看到的那片岩石。改動 terrain.js 的推擠公式時，兩邊要一起改。
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 import { field, fieldHeight, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.js';
 
 const STEP = CELL / 4, SIDE = 16, SPAN = STEP * SIDE; // 最近一級地形網格：每格約 1.05 公尺，16 格一塊
@@ -53,11 +53,24 @@ export function shown(x, z, out, at = 0) {
 }
 
 const cache = new Map();
+let cachedField;
 /** 一塊 16×16 格的岩面；沒有陡坡時回傳 null */
 function chunk(ci, cj) {
   const key = ci * 8192 + cj; let c = cache.get(key); if (c !== undefined) { cache.delete(key); cache.set(key, c); return c; }
   const W = SIDE + 1, p = new Float32Array(W * W * 3), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; let steep = 0;
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = (j * W + i) * 3; steep = Math.max(steep, shown(ci * SPAN + i * STEP - DISC_R, cj * SPAN + j * STEP - DISC_R, p, k)); for (let a = 0; a < 3; a++) { if (p[k + a] < lo[a]) lo[a] = p[k + a]; if (p[k + a] > hi[a]) hi[a] = p[k + a]; } }
+  // A protected rim, road or cliff foot can have *zero displacement*
+  // while remaining a steep wall. Keep its triangles for camera rays. Include
+  // the one-texel border used by bilinear height sampling at patch edges.
+  if (!steep && field.relief) {
+    const d=field.relief, cells=SIDE/4;
+    for(let j=Math.max(0,cj*cells-1);j<=Math.min(N-1,(cj+1)*cells) && !steep;j++) {
+      for(let i=Math.max(0,ci*cells-1);i<=Math.min(N-1,(ci+1)*cells);i++){
+        const k=4*(j*N+i);
+        if((d[k]-127.5)**2+(d[k+1]-127.5)**2>78**2){steep=1;break;}
+      }
+    }
+  }
   c = steep > 0 ? { p, lo, hi } : null; cache.set(key, c); if (cache.size > 96) cache.delete(cache.keys().next().value); return c;
 }
 function meets(c, o, d, far) {
@@ -67,7 +80,9 @@ const O = [0, 0, 0], D3 = [0, 0, 0];
 /** 射線碰到岩面正面的距離；沒有碰到則為 Infinity。只看外圈陡坡，平地由高度場處理。 */
 export function castCliff(from, dir, far) {
   if (!field.ready && !field.relief) return Infinity;
-  O[0] = from.x; O[1] = from.y; O[2] = from.z; D3[0] = dir.x; D3[1] = dir.y; D3[2] = dir.z; const PAD = 8, g = (v) => Math.floor((v + DISC_R) / SPAN), ex = from.x + dir.x * far, ez = from.z + dir.z * far; let best = far, W = SIDE + 1, found = false;
+  // A rebuilt height/normal atlas invalidates previously sampled triangles.
+  if (cachedField !== field.relief) { cache.clear(); cachedField=field.relief; }
+  O[0] = from.x; O[1] = from.y; O[2] = from.z; D3[0] = dir.x; D3[1] = dir.y; D3[2] = dir.z; const PAD = 9, g = (v) => Math.floor((v + DISC_R) / SPAN), ex = from.x + dir.x * far, ez = from.z + dir.z * far; let best = far, W = SIDE + 1, found = false;
   for (let cj = g(Math.min(from.z, ez) - PAD); cj <= g(Math.max(from.z, ez) + PAD); cj++) for (let ci = g(Math.min(from.x, ex) - PAD); ci <= g(Math.max(from.x, ex) + PAD); ci++) {
     const c = chunk(ci, cj); if (!c || !meets(c, O, D3, best)) continue; const p = c.p;
     for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {

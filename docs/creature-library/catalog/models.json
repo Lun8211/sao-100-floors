@@ -594,7 +594,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5081,
+        "line": 5149,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -616,7 +616,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5081,
+        "line": 5149,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -638,7 +638,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5081,
+        "line": 5149,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -660,7 +660,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5081,
+        "line": 5149,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -682,7 +682,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5081,
+        "line": 5149,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 576,
+        "line": 578,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 3047,
+        "line": 3054,
         "anchor": "_updateBoss(dt) {"
       }
     ],
