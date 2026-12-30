@@ -62,8 +62,8 @@ test('the weapon meets a player who stands still, and only in the steps that are
   for (const kind of Object.keys(kinds)) for (const attack of kinds[kind].attacks.filter(a => a.strike)) {
     const foes = field([kind],{far:2.8}), [foe] = foes.all, body = [{id:'hero',capsules:[{a:[0,.3,0],b:[0,1.5,0],radius:.26}]}];
     until(foes,starts(foe,attack.id));
-    // These may begin from a little farther off than they reach: here they are close enough.
-    const close = {'goldperch bite':1.4,'guard slam':1.35}[kind+' '+attack.id];
+    // It may begin from farther off than it reaches: here it is close enough.
+    const close = {'goldperch bite':1.4}[kind+' '+attack.id];
     if (close) { const k = Math.min(1,close/distance(foes,foe)); foe.x *= k; foe.z *= k; }
     let hit = 0, at = 0;
     while (foe.plan === attack) {

@@ -78,7 +78,7 @@ export const foes = {
     rest:['idle'],notice:{clip:'growl',steps:60},stand:'idle',threat:'growl',hit:['hit',36],death:['death',120],
     poise:{most:620,steps:32,calm:150},
     attacks:[
-      {id:'bite',range:[1.1,1.55],warn:33,lock:24,end:78,damage:520,parry:true,clips:[[0,'bite']],
+      {id:'bite',range:[1.1,1.46],warn:33,lock:24,end:78,damage:520,parry:true,clips:[[0,'bite']],
         strike:[37,43],thick:.1,side:0,pause:[50,110]},
       {id:'leap',range:[2.5,3.9],warn:40,lock:34,end:108,damage:780,heavy:true,parry:true,clips:[[0,'leap']],
         rush:[40,68,2.4],fit:[1.2,2.9,1],lift:[[40,0],[46,.3],[58,.45],[68,0]],strike:[48,70],thick:.2,side:0,weak:[70,108],pause:[70,130]}
@@ -173,7 +173,7 @@ export const foes = {
     attacks:[
       {id:'punch',range:[1.4,3.7],warn:60,lock:46,end:228,damage:1400,heavy:true,parry:true,clips:[[0,'punch']],
         strike:[62,70],carry:3.5,thick:.26,side:-.78,weak:[90,192],front:true,pause:[50,100]},
-      {id:'slam',range:[0,1.45],warn:57,lock:46,end:156,damage:1200,heavy:true,parry:true,clips:[[0,'slam']],
+      {id:'slam',range:[0,1.3],warn:57,lock:46,end:156,damage:1200,heavy:true,parry:true,clips:[[0,'slam']],
         strike:[60,68],thick:.25,side:.7,pause:[50,100]},
       // The gate in front of its wheel lets only a share through.
       {id:'block',range:[0,3.6],warn:0,lock:40,end:110,clips:[[0,'block']],shield:[18,96],lets:.3,side:0,pause:[0,20]}
