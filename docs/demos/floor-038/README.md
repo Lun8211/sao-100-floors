@@ -35,7 +35,7 @@ python -m http.server 8038 --bind 127.0.0.1 --directory docs
 本層的純世界驗證（不需瀏覽器）：
 
 ```bash
-for t in m10 m22 m24 m26 m31 m32 m33; do node docs/demos/floor-038/$t-verify.mjs; done
+for t in m8 m10 m22 m24 m26 m31 m32 m33; do node docs/demos/floor-038/$t-verify.mjs; done
 ```
 
 `m22-verify.mjs` 會拿程式內的城外規劃與定案稿 `m22-plan-03.svg` 逐點比對。瀏覽器內的檢查以 `m3.html?qa=1`、`?qa=8`、`?qa=10` 等參數執行。`m1.html?qa=1`、`m2.html?qa=1` 是下山道與初見視野兩組模組的回歸檢查頁。

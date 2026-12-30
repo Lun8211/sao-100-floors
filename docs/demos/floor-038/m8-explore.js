@@ -411,10 +411,10 @@ export function createExplore(api) {
     const el = $('m8-stick'), knob = el.firstElementChild;
     el.hidden = false;
     const move = (e) => { const r = el.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), l = Math.max(1, Math.hypot(dx, dy) / 42); stick.x = dx / 42 / l; stick.y = -dy / 42 / l; knob.style.transform = `translate(${stick.x * 32}px, ${-stick.y * 32}px)`; };
-    const end = () => { stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; };
-    el.addEventListener('pointerdown', (e) => { stick.id = e.pointerId; el.setPointerCapture(e.pointerId); move(e); });
+    const end = (e) => { if (e.pointerId !== stick.id) return; stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; syncUrl(); }; // 只用搖桿走也要記下位置
+    el.addEventListener('pointerdown', (e) => { if (stick.id !== null) return; stick.id = e.pointerId; el.setPointerCapture(e.pointerId); move(e); });
     el.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) move(e); });
-    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, end); // 只認按住搖桿的那根手指；失去捕捉也算放開，搖桿才不會卡死
   }
   $('m8-back').onclick = () => api.exitExplore();
   $('m8-mode').onclick = toggleMode;
