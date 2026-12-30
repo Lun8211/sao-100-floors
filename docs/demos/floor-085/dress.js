@@ -3,11 +3,11 @@
 import * as T from '../floor-041/three.module.min.js';
 import { glb } from './glb.js';
 import { image, need } from './files.js';
-import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, dirtShown, PASSAGE, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
+import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, dirtShown, PASSAGE, MAZE_TREES, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
 import { SPOTS } from './quest.js';
 import { blobField } from './kit.js';
 import { surfaceAt } from './nature.js';
-import { terrainAt } from './ground.js';
+import { addShell, addSolid, terrainAt } from './ground.js';
 import { Collider } from './collide.js';
 import { thinProp } from './sight.js';
 import { cloneMaterial, patchMaterial } from '../../shared/anime/patch-material.js';
@@ -298,7 +298,7 @@ export class Instancer {
 export const nearSpot = (x, y, r = 3.5) => Object.values(SPOTS).some((p) => Math.hypot(p.x - x, p.y - y) < r + (p.r || 0));
 
 // ── 樹木：四種樹各三級（精模／低模／交叉卡），依鏡頭距離與視錐每次重排實例 ──
-const DARK = new T.Color(0.5, 0.47, 0.45), WHITE = new T.Color(1, 1, 1);
+const DARK = new T.Color(0.5, 0.47, 0.45), WHITE = new T.Color(1, 1, 1), SHADE = new T.Color(0.6, 0.66, 0.74);
 // 近景模型與遠景卡片交接帶（10 公尺）以螢幕抖動交叉淡入，走動時不再整棵跳換
 const TREE_U = { cam: { value: new T.Vector3() }, near: { value: 70 } };
 export function treeFade(m, near, U = TREE_U, band = 10) {
@@ -321,6 +321,12 @@ vTW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   };
   c.customProgramCacheKey = () => `treefade${near ? 1 : 0}${band}${m.uuid}`;
   return c;
+}
+/** 固定的樹（迷樹）照身體高度那一段樹幹量碰撞，粗細與斜度都對得上；地標的板根張得開，沿根排小圓 */
+export function standTree(collider, geometry, t) {
+  const m = new T.Matrix4().makeRotationY(t.ry).scale(new T.Vector3(t.s, t.sy, t.s)).setPosition(t.x, t.h, -t.y);
+  if (t.s > 2) addShell(collider, geometry, m, 'tree'); else addSolid(collider, geometry, m, 'tree', { ry: t.ry });
+  return m;
 }
 export class Trees {
   constructor(scene, env, lowSpec, collider, keepOut) {
@@ -349,12 +355,14 @@ export class Trees {
       const sc = 0.85 + r() * 0.5;
       list[kind].push({ x: px, y: py, h: surfaceAt(px, py) - 0.25, s: sc, sy: sc * sy, ry: r() * 6.283, dark: id === 'shroud', maze: id === 'maze' });
     }
+    for (const k of Object.keys(list)) list[k] = list[k].filter((t) => !MAZE_TREES.some((o) => Math.hypot(o.x - t.x, o.y - t.y) < 2.6 * o.s)); // 不跟固定的樹長在一起
+    for (const o of MAZE_TREES) list[o.kind].push({ ...o, h: surfaceAt(o.x, o.y) - 0.25, sy: o.s, maze: true, fixed: true });
     this.kinds = [];
     this.total = 0;
     for (const [kind, arr] of Object.entries(list)) {
       if (!arr.length) continue;
       this.total += arr.length;
-      for (const t of arr) collider.addCircle(t.x, t.y, 0.45 * t.s, 'tree');
+      for (const t of arr) { if (t.fixed) standTree(collider, env.assets[kind].parts.main, t); else collider.addCircle(t.x, t.y, 0.45 * t.s, 'tree'); }
       const lv = (name, nearLv) => Object.entries(env.assets[name].parts).map(([k, g]) => {
         const im = new T.InstancedMesh(g, nearLv ? thinProp(treeFade(env.mats[k], true)) : treeFade(env.mats[k], false), arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
       });
@@ -396,12 +404,16 @@ export class Trees {
         m4.compose(v.set(t.x, t.h, -t.y), q.setFromAxisAngle(up, t.ry), s.set(t.s, t.sy, t.s));
         // 霧林道：樹幹與樹冠壓暗（實例色）
         // 交接帶內兩種都畫，著色器抖動互補
-        if (d < NEAR + 1) { for (const im of k.near) { im.setMatrixAt(n, m4); im.setColorAt(n, t.dark ? DARK : t.tint || WHITE); } n++; }
-        if (d > NEAR - 11) { for (const im of k.far) im.setMatrixAt(f, m4); f++; }
+        if (d < NEAR + 1) { for (const im of k.near) { im.setMatrixAt(n, m4); im.setColorAt(n, t.dark ? DARK : t.shade || t.tint || WHITE); } n++; }
+        if (d > NEAR - 11) { for (const im of k.far) { im.setMatrixAt(f, m4); im.setColorAt(f, t.shade || WHITE); } f++; }
       }
       for (const im of k.near) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
-      for (const im of k.far) { im.count = f; im.visible = f > 0; im.instanceMatrix.needsUpdate = true; }
+      for (const im of k.far) { im.count = f; im.visible = f > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     }
+  }
+  /** 迷樹的樹人背後（離路更遠的那邊）的樹壓暗一階，樹人的輪廓才分得出來 */
+  shadeBehind(foes) {
+    for (const f of foes) { const road = routeDist(f.hx, f.hy); for (const k of this.kinds) for (const t of k.arr) if (t.maze && Math.hypot(t.x - f.hx, t.y - f.hy) < 18 && routeDist(t.x, t.y) > road) t.shade = SHADE; }
   }
   set shadows(on) { for (const k of this.kinds) for (const im of k.near) im.castShadow = on; }
 }

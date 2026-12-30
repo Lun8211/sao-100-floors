@@ -109,6 +109,17 @@ export const WAY = (() => {
   return ROUTE.flatMap((p, i) => (!on[i] ? [p] : [PASSAGE.at(PASSAGE.to(p.x, p.y)[0], 0), ...(i === last ? [PASSAGE.at(PASSAGE.tail + 1, 0)] : [])]));
 })();
 
+/** 迷樹一帶固定的樹：第一棵是中央地標，其餘是外圈兩環樹牆。正路上不種；扭樹往外斜，離路 16 公尺外才種，不在路上搭成拱門。s 為模型倍率，ry 為模型 +x（扭樹斜出去的那邊）的朝向 */
+export const MAZE_TREES = (() => {
+  const m = NODES.find((n) => n.id === 'maze'), out = [{ x: m.x + 6, y: m.y + 10, kind: 'tree_twist', s: 2.2, ry: Math.atan2(10, 6) }];
+  for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * 6.28 + ring * 0.2, d = 36 + ring * 20, x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d, road = routeDist(x, y);
+    if ((i + ring * 5) % 6 === 0 || road < 5) continue;
+    out.push({ x, y, kind: road < 16 || i % 5 === 0 ? 'tree_oak' : 'tree_twist', s: 1.15 + (i % 4) * 0.08, ry: a + Math.sin(i * 2.4) * 0.6 });
+  }
+  return out;
+})();
+
 export const routeLength = () => {
   let s = 0;
   for (let i = 0; i < NODES.length - 1; i++) s += Math.hypot(NODES[i + 1].x - NODES[i].x, NODES[i + 1].y - NODES[i].y);

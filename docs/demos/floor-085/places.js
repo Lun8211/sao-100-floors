@@ -2,7 +2,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist } from './data.js';
 import { Kit, G, LIFT, cutStone, onFloor, poolLight, roofGeo, arch } from './kit.js';
-import { HALL } from './ground.js';
+import { HALL, terrainAt } from './ground.js';
 import { worldMaterial, GRASS_HOLES } from './dress.js';
 import { patchMaterial } from '../../shared/anime/patch-material.js';
 import { thinWall } from './sight.js';
@@ -54,6 +54,24 @@ function stake(k, x, y, rot = 0) {
   for (let i = 0; i < 3; i++) k.add(G.box, '#f5f2ea', x, h + 1.0 + i * 0.28, -y, 0, rot, 0, 0.29, 0.12, 0.29);
 }
 
+// 迷樹往湖畔的淺溝：貼著地面的一條帶子，溝緣濕泥、中間細水；兩端收尖。t 為 0（迷樹）到 1（湖畔）
+export function brookAt(t) {
+  const m = node('maze'), lk = node('lake'), x0 = m.x + 14, y0 = m.y - 16;
+  return { x: x0 + (lk.x - 40 - x0) * t, y: y0 + (lk.y - 30 - y0) * t + Math.sin(t * 9) * 4 };
+}
+export function brook(from = 0, to = 1) {
+  const BANDS = [[-1.25, '#5f6a3c'], [-0.62, '#40392a'], [-0.45, '#3f7f86'], [0.45, '#4a929a'], [0.62, '#40392a'], [1.25, '#5f6a3c']].map(([o, c]) => [o, new T.Color(c)]), LIFT_BY = 0.07;
+  const row = (t) => { const p = brookAt(t), a = brookAt(t - 1e-3), b = brookAt(t + 1e-3), L = Math.hypot(b.x - a.x, b.y - a.y), nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, w = Math.min(1, 0.05 + t * 25, 0.05 + (1 - t) * 25) * (1 + 0.18 * Math.sin(t * 47));
+    return { t, at: BANDS.map(([o]) => { const x = p.x + nx * o * w, y = p.y + ny * o * w; return [x, terrainAt(x, y) + LIFT_BY, -y]; }) }; };
+  // 地形三角面的摺線處才切細，平的地方一段到底
+  const rows = [row(from)], n = Math.round((to - from) * 40), flat = (p, q) => [0.25, 0.5, 0.75].every((u) => p.at.every((v, i) => { const w = q.at[i], x = v[0] + (w[0] - v[0]) * u, z = v[2] + (w[2] - v[2]) * u; return Math.abs(v[1] + (w[1] - v[1]) * u - LIFT_BY - terrainAt(x, -z)) < 0.045; }));
+  const lay = (q, deep) => { const p = rows.at(-1); if (deep && !flat(p, q)) { lay(row((p.t + q.t) / 2), deep - 1); lay(q, deep - 1); } else rows.push(q); };
+  for (let i = 1; i <= n; i++) lay(row(from + (to - from) * i / n), 3);
+  const pos = [], col = [];
+  for (let i = 1; i < rows.length; i++) for (let j = 0; j + 1 < BANDS.length; j++) for (const [r, b] of [[i - 1, j], [i, j], [i - 1, j + 1], [i - 1, j + 1], [i, j], [i, j + 1]]) { pos.push(...rows[r].at[b]); col.push(...BANDS[b][1].toArray()); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+}
+
 export function buildZones(scene, col) {
   const k = new Kit(), r = rng(9);
   // 三道白漆木樁：尼德拉特→湖畔沿路每 30 公尺
@@ -92,32 +110,10 @@ export function buildZones(scene, col) {
     k.add(G.cyl6, '#efe6d2', x, H(x, y) + 0.4, -y, 0, 0, 0, 0.4, 0.8, 0.4);
     k.add(new T.SphereGeometry(0.6, 8, 4, 0, 6.29, 0, 1.6), '#c8502e', x, H(x, y) + 0.8, -y);
   }
-  // 迷樹：三岔根與環狀樹牆、細溝浮葉
-  const m = node('maze');
-  const rx = m.x + 6, ry = m.y + 10, rh = H(rx, ry);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * 6.28 + 0.4;
-    k.add(G.cyl6, '#4a382a', rx + Math.cos(a) * 3, rh + 0.3, -(ry + Math.sin(a) * 3), Math.PI / 2, 0, -a + 1.57, 0.6, 6, 0.5);
-  }
-  k.add(G.cyl10, '#4a382a', rx, rh + 5, -ry, 0, 0, 0.1, 2.6, 10, 2.6);
-  col.addCircle(rx, ry, 1.5, 'tree');
-  k.add(G.ico1, '#3f5e3a', rx, rh + 12, -ry, 0, 0, 0, 14, 8, 14);
-  for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * 6.28 + ring * 0.2; if ((i + ring * 5) % 6 === 0) continue;
-    const d = 36 + ring * 20, x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d;
-    if (Math.hypot(x - m.x, y - m.y) < 10) continue;
-    const near = ROUTE.some((p) => Math.hypot(p.x - x, p.y - y) < 7); if (near) continue;
-    k.add(G.cyl6, '#4d3b2e', x, H(x, y) + 3, -y, 0.2 * Math.sin(i), 0, 0.25 * Math.cos(i), 1.2, 7, 1.2);
-    col.addCircle(x, y, 0.7, 'tree');
-    k.add(G.ico, '#4f6e43', x, H(x, y) + 7, -y, 0, i, 0, 6, 4, 6);
-  }
-  // 細溝：迷樹往湖畔
+  // 迷樹：地標與樹牆是 MAZE_TREES（data.js），跟森林一起畫；這裡是往湖畔的淺溝與浮葉
   const lk = node('lake');
-  for (let i = 0; i <= 30; i++) {
-    const t = i / 30, x = m.x + 14 + (lk.x - 40 - m.x - 14) * t, y = m.y - 16 + (lk.y - 30 - m.y + 16) * t + Math.sin(t * 9) * 4;
-    k.add(G.box, '#3c8aa0', x, H(x, y) + 0.06, -y, 0, Math.atan2(lk.y - m.y, lk.x - m.x), 0, 12, 0.08, 0.9);
-    if (i % 3 === 0) k.add(G.box, '#c99a3a', x, H(x, y) + 0.14, -y, 0, i, 0, 0.5, 0.04, 0.3);
-  }
+  k.parts.push(brook(0, 0.5), brook(0.5, 1)); // 分兩段，手機各跟著自己的區域收放
+  for (let i = 0; i <= 30; i += 3) { const p = brookAt(i / 30); k.add(G.box, '#c99a3a', p.x, terrainAt(p.x, p.y) + 0.11, -p.y, 0, i, 0, 0.5, 0.04, 0.3); }
   // 湖畔：扁石、坡頂斜伸的燈花與半截白漆木樁
   k.add(G.cyl10, '#8d8f8a', lk.x + 30, H(lk.x + 30, lk.y) + 0.2, -(lk.y + 4), 0, 0, 0, 5, 0.6, 3.6);
   const tx = lk.x + 20, ty = lk.y + 46;
