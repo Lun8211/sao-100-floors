@@ -21,7 +21,7 @@ python -m http.server 8038 --bind 127.0.0.1 --directory docs
 
 - 操作：WASD 行走、拖曳轉頭、Shift 跑步、R 重置；面板可切換視點與導覽路線。
 - 手機：左下搖桿走路、拖曳畫面轉頭、右下「跑步」按一下切換。面板收在左上 ☰，功能和電腦相同；直放、橫放都可以，途中轉向也可以。
-- 手機介面在 `m8-phone.js`，只有觸控裝置會載入，電腦不變。轉向與防放大用 `docs/shared/phone`。
+- 手機介面在 `m8-phone.js`，只有觸控裝置會載入，電腦不變。轉向、防放大、自動降解析度用 `docs/shared/phone` 與 `docs/shared/dynres`；網址加 `?dynres=0` 不降解析度。
 - 程式：`m3.html`／`m3.js` 為主程式，其餘 `mNN-*.js` 依開發階段分檔（地形、下山道、城外、城區、民房、重要建築、石紋與鋪面），由 `m3.js` 依網址參數載入。
 - 素材：`assets/corycion-house.glb`、`assets/m18/mouth.glb` 為本層以程式產生的模型；`assets/m18/` 的三組地面／岩石貼圖取自 Poly Haven（CC0），來源見 `assets/m18/CREDITS_CC0.json`。其餘貼圖沿用第 1 層共用 PBR 貼圖或由程式產生，樹木沿用第 41、74 層素材，天空與水面使用 `docs/shared/`。
 

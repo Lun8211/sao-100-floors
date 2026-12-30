@@ -2,6 +2,7 @@
 // 開發面板、原本的開發控制列、座標與說明原樣搬進左上 ☰ 的面板裡，預設收起；功能一項不少，程式仍在原本的檔案。
 import { watchOrientation } from '../../shared/phone/orient.js';
 import { stopZoom } from '../../shared/phone/zoom.js';
+import { createDynres, enabled } from '../../shared/dynres/dynres.js';
 
 // 四邊的留白。選擇器都以 html.m8-phone 開頭，才蓋得過各模組自己的樣式
 const EDGE = `
@@ -77,6 +78,33 @@ const RUN = `
 html.m8-phone #m8-run-touch { position: fixed; z-index: 12; right: calc(var(--pr) + 12px); bottom: calc(var(--pb) + 40px); width: 68px; height: 68px; padding: 0; border-radius: 50%; color: var(--ink); font-size: 15px; font-weight: 600; }
 html.m8-phone #m8-run-touch[aria-pressed="true"] { border-color: var(--gold); background: rgba(231, 195, 107, 0.92); color: #1b1408; }`;
 
+// 每幀超過 25 ms（低於 40 FPS）持續一秒才降，最低到七成；回到 18.5 ms 以內（約 55 FPS）滿三秒再一級一級調回，來回跳時最多等 12 秒
+const PACE = { high: 25, low: 18.5, floor: 0.7, backoff: 4 }, LOAD_MAX = 120000;
+/** 共用 dynres 只看快慢，不看降了有沒有用。這裡補一步：降到最低兩秒後，每幀時間沒有少一成（例如 iPhone 低耗電模式固定 30 幀），就回到原本解析度並停在那裡。
+ *  判斷可能碰上一時的停頓，所以有用但還是慢的時候，二十秒後從頭再試一次，只試一次。 */
+export function createPace(on, apply) {
+  let dyn, held, run, recent, again, tried; // run：這一輪開始降之前的每幀時間，與最後一次降的時刻；again：什麼時候再試
+  const slow = () => { const s = recent.map((r) => r[1]).sort((a, b) => a - b); return s[Math.floor(s.length * 0.9)]; };
+  const begin = () => { dyn = createDynres({ on, ...PACE }); held = false; run = null; recent = []; again = 0; };
+  const restart = () => { begin(); tried = false; };
+  restart();
+  return {
+    get scale() { return held ? 1 : dyn.scale; }, get held() { return held; },
+    restart() { restart(); apply(); },
+    reset(ts) { dyn.reset(ts); run = null; recent = []; },
+    sample(ts, ms) {
+      if (!on || held) return;
+      const was = dyn.scale; dyn.sample(ts, ms);
+      if (ms <= dyn.config.pause) recent.push([ts, ms]);
+      while (recent.length && ts - recent[0][0] > dyn.config.window) recent.shift();
+      if (dyn.scale < was) { run = { ms: run && ts - run.at < 5000 ? run.ms : slow(), at: ts }; recent = []; }
+      else if (dyn.scale > was) { run = null; recent = []; again = 0; }
+      else if (run && dyn.scale === PACE.floor && recent.length && ts - run.at > 2000) { const now = slow(); held = now > run.ms * 0.9; run = null; if (!held && now > PACE.high && !tried) { tried = true; again = ts + 20000; } }
+      else if (again && ts > again) begin();
+      if (held || this.scale !== was) apply();
+    },
+  };
+}
 // 按下就生效：iPhone 上另一根手指還按著搖桿時不會送出 click。隨後補來的 click 不重複算；讀屏軟體與鍵盤只有 click，照常有反應
 function onTap(b, run) {
   let done = false;
@@ -84,7 +112,7 @@ function onTap(b, run) {
   b.addEventListener('click', () => { if (done) done = false; else run(); });
 }
 
-/** 在建立世界之前呼叫，載入中也有效。q：網址參數。世界建好後再呼叫 mount(api)。 */
+/** 在建立世界之前呼叫，載入中也有效。q：網址參數。世界建好後再呼叫 mount(api, apply)。 */
 export function startPhone(q, doc = document, win = window) {
   const $ = (id) => doc.getElementById(id), root = doc.documentElement, hud = $('m8-hud');
   const make = (tag, id, text, label) => { const e = doc.createElement(tag); e.id = id; e.className = 'glass'; if (text) e.textContent = text; if (label) e.setAttribute('aria-label', label); return e; };
@@ -112,14 +140,24 @@ export function startPhone(q, doc = document, win = window) {
   hud.append(run);
   onTap(run, () => $('m8-run').click());
 
+  // ---- 解析度：慢的時候自動降，順了再調回（?dynres=0 關閉；自測與量測時不動）
+  let apply = () => {}, last = null;
+  const pace = createPace(enabled(q.get('dynres')) && !q.has('qa') && !q.has('bench'), () => apply());
+  const state = (k) => (win[k] && win[k].state) || '';
+  const loading = (ts) => ts < LOAD_MAX && (doc.body.dataset.m135 === 'loading' || ['__m22', '__m23', '__m25'].some((k) => /loading|world/.test(state(k)))); // 建城時的停頓不算慢
+  doc.addEventListener('visibilitychange', () => { last = null; if (pace.held) pace.restart(); }); // 回到頁面時重新判斷：可能已經關掉低耗電模式
+
   return {
     sheet, setOpen, get open() { return open; },
+    pace, get scale() { return pace.scale; },
     setRun: (on) => run.setAttribute('aria-pressed', String(on)),
     onTurn: (f) => win.matchMedia('(orientation: portrait)').addEventListener('change', f),
-    mount(a) { api = a; },
+    mount(a, f) { api = a; apply = f; },
     /** 每幀畫之前呼叫（毫秒） */
     frame(ts) {
       const e = api && api.explore(), on = !!(e && e.active);
+      const ms = last === null ? null : ts - last; last = ts;
+      if (on && ms !== null && !loading(ts)) pace.sample(ts, ms); else pace.reset(ts);
       if (!on) return;
       if (end.hidden !== !e.tour()) end.hidden = !e.tour();
       if (!greeted) { greeted = true; e.toast('左下搖桿走路，拖曳畫面轉頭，右下按鈕跑步'); }

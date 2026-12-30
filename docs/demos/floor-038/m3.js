@@ -504,7 +504,8 @@ async function main() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   if (!renderer.capabilities.isWebGL2) throw new Error('需要 WebGL2');
   const dprCap = mobile ? 1.25 : 1.55;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, dprCap));
+  const ratio = () => Math.min(devicePixelRatio, dprCap) * (phone ? phone.scale : 1); // 手機慢的時候自動降，見 m8-phone.js
+  renderer.setPixelRatio(ratio());
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1038,7 +1039,7 @@ async function main() {
     if (e.code.startsWith('Arrow')) { anim = null; e.preventDefault(); }
   });
   addEventListener('resize', () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, dprCap));
+    renderer.setPixelRatio(ratio());
     renderer.setSize(innerWidth, innerHeight, false);
     for (const m of fatMats) m.resolution.set(innerWidth, innerHeight);
     fitRef = fitDist(0, 42); maxDist = fitDist(0, 90) * 1.5;
@@ -1195,7 +1196,7 @@ async function main() {
   $('m8-walk').onclick = () => enterExplore('walk');
   $('m8-fly').onclick = () => enterExplore('fly');
   window.__m3 = api;
-  if (phone) phone.mount(api);
+  if (phone) phone.mount(api, () => { renderer.setPixelRatio(ratio()); dirty = true; });
   const startView = q.get('view');
   if (QA) import('./m3-qa.js').then((m) => m.runQa(api)).catch((e) => report('QA 模組失敗', e));
   else if (q.get('qa') === '8') enterExplore('walk', { quiet: true }).then((ex) => ex && import('./m8-qa.js').then((m) => m.runQa8(api, ex))).catch((e) => report('M8 QA 模組失敗', e));

@@ -456,6 +456,7 @@ export function createExplore(api) {
     p.set('az', bearing().toFixed(1)); p.set('el', (-st.pitch * R2D * -1).toFixed(1));
     if (devOn) p.set('dev', 1);
     if (q.get('sky') === '0') p.set('sky', 0);
+    if (q.get('dynres') === '0') p.set('dynres', 0);
     if (q.get('grid')) p.set('grid', q.get('grid'));
     if (M13) p.set('m13', M13.mode);
     if (M13 && M13.city) { p.set('count', M13.city.want); if (q.get('near')) p.set('near', q.get('near')); }
