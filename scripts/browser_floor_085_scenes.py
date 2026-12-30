@@ -42,8 +42,8 @@ TEXTURES = """() => {
   window.__texBytes = () => { let n = 0; for (const m of size.values()) for (const k in m) n += m[k]; return n; };
 }"""
 
-LOOK = """([x, y, yaw, pitch, dist, open]) => { const f = __f085; f.setNight(false); f.quest.s.step = 4; f.quest.s.sluice = { spied: true, plate: open }; f.story.syncSluice(true);
-  f.place(x, y, yaw); f.fight.pc.hp = 1e9; const s = f.state; s.pitch = pitch; s.dist = dist; advance(40); f.place(x, y, yaw); s.pitch = pitch; s.dist = dist; advance(30); }"""
+LOOK = """([x, y, yaw, pitch, dist, open]) => { const f = __f085; window.fullHp ??= f.fight.pc.hp; f.setNight(false); f.quest.s.step = 4; f.quest.s.sluice = { spied: true, plate: open }; f.story.syncSluice(true);
+  f.place(x, y, yaw); f.fight.pc.hp = fullHp; const s = f.state; s.pitch = pitch; s.dist = dist; advance(40); f.place(x, y, yaw); s.pitch = pitch; s.dist = dist; advance(30); f.fight.pc.hp = fullHp; }"""
 TURN = """([x, y, yaw]) => { const f = __f085, best = { triangles: 0, calls: 0, mb: 0 }; f.fight.pc.hp = 1e9; f.place(x, y, yaw); advance(12);
   for (let i = 0; i < 4; i++) { advance(1); const p = show(); best.triangles = Math.max(best.triangles, Math.round(p.triangles)); best.calls = Math.max(best.calls, p.calls); best.mb = Math.max(best.mb, __texBytes() / 1e6); } return best; }"""
 DRAW = "() => { advance(1); const p = show(); return { triangles: p.triangles, calls: p.calls, mb: __texBytes() / 1e6 }; }"

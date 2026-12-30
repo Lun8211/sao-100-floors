@@ -64,6 +64,15 @@ test('引道對準橋心、貼著地面，走上去的高度跟畫的一樣；�
   for (const { side, deck, up, top } of p.ends) for (const sg of [-1, 1]) { const q = PASSAGE.at(deck - up * 0.8, sg * (STAIR.half + STAIR.pier / 2)), e = PASSAGE.at(deck - up * 0.8, sg * (STAIR.half - 0.42)); assert.ok(col.blocked(q.x, q.y, 0.05), `${side} 墩子擋路`); assert.ok(!col.blocked(e.x, e.y, 0.4), `${side} 貼著墩子走`); assert.ok(seen([path], q.x, q.y) > top + 0.3, `${side} 墩子比橋面高`); }
 });
 
+test('土路與石窟路面貼著地形：草地不凸出來，路面也不懸空', () => {
+  const { G, routes, name } = p, a = [0, 1, 2].map(() => new T.Vector3()), q = new T.Vector3(); let worst = 1, high = 0;
+  for (const { geometry: g } of routes.children) for (let t = 0; t < g.index.count; t += 3) {
+    a.forEach((v, k) => v.fromBufferAttribute(g.attributes.position, g.index.getX(t + k)));
+    for (let i = 0; i <= 8; i++) for (let j = 0; i + j <= 8; j++) { q.set(0, 0, 0).addScaledVector(a[0], i / 8).addScaledVector(a[1], j / 8).addScaledVector(a[2], 1 - (i + j) / 8); const up = q.y - G.terrainAt(q.x, -q.z); worst = Math.min(worst, up); high = Math.max(high, up); }
+  }
+  assert.ok(worst > 0.01 && high < 0.25, `${name} 離地 ${worst.toFixed(3)} 到 ${high.toFixed(3)}`); // 手機在兩種地形格距交界處最高
+});
+
 test('橋旁不畫土路，兩邊石板路以外照舊；地圖與標記照看得到的路走', () => {
   const strips = p.routes.children?.length ? p.routes.children : [p.routes], vis = (x, y) => { ray.set(new T.Vector3(x, 90, -y), down); return ray.intersectObjects(strips, true).length > 0; };
   for (const q of ROUTE) { const [s, o] = PASSAGE.to(q.x, q.y); if (Math.abs(o) > 20 || s < 60 || s > PASSAGE.tail + 60) continue; if (s > PASSAGE.road + 8 && s < PASSAGE.tail - 8) { assert.equal(dirtShown(q.x, q.y), 0); assert.ok(!vis(q.x, q.y), `土路還在 ${s}`); } if (s < PASSAGE.road - 6 || s > PASSAGE.join) assert.equal(dirtShown(q.x, q.y), 1); }

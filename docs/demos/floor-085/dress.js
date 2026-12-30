@@ -122,8 +122,8 @@ cr *= mix(vec3(0.82, 0.84, 0.86), vec3(0.74, 0.6, 0.53), strata * 0.6); // 目�
 cr = mix(cr, vec3(0.36, 0.5, 0.26), smoothstep(0.72, 0.9, an.y * 3.0 - 1.4) * 0.55 * (1.0 - 0.85 * smoothstep(1180.0, 1230.0, -vW.z))); // 石窟內崖腳不鋪亮綠苔
 // 目標卡 street/bounty P0：土路邊緣以雜訊打散硬邊，邊帶混細砂礫，路心保持清楚
 vec4 sp = vSplat;
-{ float st = (1.0 - smoothstep(0.8, 0.95, normalize(vWN).y)) * (1.0 - smoothstep(34.0, 48.0, distance(q, vec2(-108.0, -1355.0)))); // 機關房牆面：地磚紋在陡面拉成魚鱗，改岩面，收成冷灰、降對比
-  sp.w += sp.y * st; sp.y *= 1.0 - st; cr = mix(cr, mix(vec3(dot(cr, vec3(0.3, 0.59, 0.11))), vec3(0.4), 0.45) * vec3(0.92, 0.97, 1.06), st * 0.85); }
+{ float st = (1.0 - smoothstep(0.8, 0.95, normalize(vWN).y)) * (1.0 - smoothstep(34.0, 48.0, distance(q, vec2(-108.0, -1355.0)))); // 機關房牆面：地磚紋在陡面拉成魚鱗，留一半，其餘改岩面，收成冷灰、降對比
+  sp.w += sp.y * st * 0.5; sp.y *= 1.0 - st * 0.5; cr = mix(cr, mix(vec3(dot(cr, vec3(0.3, 0.59, 0.11))), vec3(0.4), 0.45) * vec3(0.92, 0.97, 1.06), st * 0.85); }
 float edge = sp.x * (1.0 - sp.x) * 4.0;
 float en = texture2D(t_grass, q / 3.1 + 0.23).g + 0.5 * texture2D(t_grass, q / 1.3 + 0.71).r - 0.75;
 sp.x = clamp(sp.x + en * edge * 0.85, 0.0, 1.0);

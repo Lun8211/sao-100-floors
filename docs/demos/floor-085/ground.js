@@ -6,6 +6,7 @@ import { FLOOR, LAKE, NODES, WATER_LEVEL, heightAt, signedDist } from './data.js
 export const CAVE_BOX = { x0: -238, x1: 126, y0: 1176, y1: 1512 }; // 石窟谷道用細網格補丁
 export const CAVE_STEP = { low: 8, high: 4 }, TERRAIN_STEP = { low: 24, high: 14 }; // 手機地形格距 24：流水迴廊壓到 42k 以下
 const R = FLOOR.radius + 20, OX = FLOOR.center.x - R, OY = FLOOR.center.y - R;
+export const TERRAIN_AT = [OX, OY]; // 粗網格的原點
 const inside = (x, y, B) => x >= B.x0 && x <= B.x1 && y >= B.y0 && y <= B.y1;
 
 // 湖內頂點壓到水面下：粗網格內插會把淺灘抬出水面（白天看到一片沙地蓋住湖水）

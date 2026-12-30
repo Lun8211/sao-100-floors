@@ -109,7 +109,7 @@ export function culverts() {
 
 // 水：沿主槽流動的亮紋，兩岸與石脊旁的水色較深
 function flowing(time) {
-  return patchMaterial(new T.MeshLambertMaterial({ color: '#2b7f96', transparent: true, opacity: 0.88, depthWrite: false }), 'channel-flow', (sh) => {
+  return patchMaterial(new T.MeshLambertMaterial({ color: '#1a4650', transparent: true, opacity: 0.88, depthWrite: false }), 'channel-flow', (sh) => {
     sh.uniforms.uFlow = time;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFl = position.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFl; uniform float uFlow;').replace('#include <color_fragment>', `#include <color_fragment>
