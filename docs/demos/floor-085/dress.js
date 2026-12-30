@@ -46,7 +46,7 @@ export async function loadEnv(lowSpec, one = () => {}) {
   // 每個資產：依材質分組合併成單一幾何（套件節點皆無變換）
   const assets = {};
   for (const root of gltf.scene.children) {
-    const parts = {}, cols = [], points = {};
+    const parts = {}, cols = [], points = {}; let crown = null;
     root.updateMatrixWorld(true);
     root.traverse((o) => {
       if (o.name.startsWith('P_')) { const p = new T.Vector3(); o.getWorldPosition(p); (points[o.name.replace(/_\d+$/, '')] ||= []).push(p); }
@@ -54,11 +54,23 @@ export async function loadEnv(lowSpec, one = () => {}) {
       const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
       if (o.name.startsWith('COL_')) { g.computeBoundingBox(); cols.push(g.boundingBox.clone()); return; }
       const k = /cardglow/.test(o.material.name) ? 'cardglow' : (o.material.name.match(/env85_(\w+?)(\.|$)/) || [])[1] || 'main';
-      (parts[k] ||= []).push(g);
+      (parts[k] ||= []).push(g); if (/^TreeTwist_Crown/.test(o.name)) crown = g;
     });
     assets[root.name] = { parts: Object.fromEntries(Object.entries(parts).map(([k, gs]) => [k, mergeGeos(gs)])), cols, points };
+    if (crown) { const at = parts.main.indexOf(crown), before = parts.main.slice(0, at).reduce((n, g) => n + g.attributes.position.count, 0), main = assets[root.name].parts.main, to = new Float32Array(main.attributes.position.count * 3); to.set(toCores(crown), before * 3); main.setAttribute('toCore', new T.BufferAttribute(to, 3)); }
   }
   return { assets, mats, ground, cards, atlas };
+}
+
+/** 樹冠的內芯是幾團互不相連的實心塊：每個頂點到自己那一團中心的向量 */
+export function toCores(geo) {
+  const P = geo.attributes.position, ix = geo.index, of = Array.from({ length: P.count }, (_, i) => i), top = (i) => { while (of[i] !== i) i = of[i] = of[of[i]]; return i; };
+  const same = new Map(); for (let i = 0; i < P.count; i++) { const k = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => v.toFixed(3)).join(); if (same.has(k)) of[top(i)] = top(same.get(k)); else same.set(k, i); }
+  for (let t = 0; t < ix.count; t += 3) for (const k of [1, 2]) of[top(ix.getX(t + k))] = top(ix.getX(t));
+  const box = new Map(), v = new T.Vector3(), out = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) { const k = top(i); if (!box.has(k)) box.set(k, new T.Box3()); box.get(k).expandByPoint(v.fromBufferAttribute(P, i)); }
+  for (let i = 0; i < P.count; i++) box.get(top(i)).getCenter(v).sub(new T.Vector3().fromBufferAttribute(P, i)).toArray(out, i * 3);
+  return out;
 }
 
 // 目標卡 street P0：攤位前、整備鋪與旅店門口不長草片
@@ -302,7 +314,7 @@ const DARK = new T.Color(0.5, 0.47, 0.45), WHITE = new T.Color(1, 1, 1), SHADE =
 // 近景模型與遠景卡片交接帶（10 公尺）以螢幕抖動交叉淡入，走動時不再整棵跳換
 const BIG = 2; // 放大超過這個倍率的樹（迷樹的地標）看起來近得多，交接的距離跟著倍率拉遠
 const TREE_U = { cam: { value: new T.Vector3() }, near: { value: 70 } };
-export function treeFade(m, near, U = TREE_U, band = 10) {
+export function treeFade(m, near, U = TREE_U, band = 10, cores = false) {
   const c = m.clone(), prev = m.onBeforeCompile;
   c.onBeforeCompile = (sh, r) => {
     prev?.call(c, sh, r);
@@ -314,13 +326,19 @@ float ts = length(instanceMatrix[0].xyz); vTD = distance((modelMatrix * instance
 #else
 vTD = distance((modelMatrix * vec4(transformed, 1.0)).xz, uTC.xz);
 #endif`);
+    if (cores) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 toCore;').replace('float ts = length(instanceMatrix[0].xyz);', `float ts = length(instanceMatrix[0].xyz);
+if (ts > ${BIG.toFixed(1)} && dot(toCore, toCore) > 0.0) { transformed += toCore * 0.75;
+#ifdef USE_INSTANCING_COLOR
+vColor.rgb *= 0.3;
+#endif
+}`); // 放大的樹：葉片之間看得到樹冠的內芯，收小、壓暗成葉隙裡的陰影
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTD; uniform float uTN;')
       .replace('void main() {', `void main() {
   float tf = smoothstep(uTN - ${band.toFixed(1)}, uTN, vTD);
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (${near ? 'ign < tf' : 'ign >= tf'}) discard;`);
   };
-  c.customProgramCacheKey = () => `treefade${near ? 1 : 0}${band}${m.uuid}`;
+  c.customProgramCacheKey = () => `treefade${near ? 1 : 0}${band}${cores ? 'c' : ''}${m.uuid}`;
   return c;
 }
 /** 固定的樹（迷樹）照身體高度那一段樹幹量碰撞，粗細與斜度都對得上；地標的板根張得開，沿根排小圓 */
@@ -365,7 +383,7 @@ export class Trees {
       this.total += arr.length;
       for (const t of arr) { if (t.fixed) standTree(collider, env.assets[kind].parts.main, t); else collider.addCircle(t.x, t.y, 0.45 * t.s, 'tree'); }
       const lv = (name, nearLv) => Object.entries(env.assets[name].parts).map(([k, g]) => {
-        const im = new T.InstancedMesh(g, nearLv ? thinProp(treeFade(env.mats[k], true)) : treeFade(env.mats[k], false), arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
+        const im = new T.InstancedMesh(g, nearLv ? thinProp(treeFade(env.mats[k], true, TREE_U, 10, !!g.attributes.toCore)) : treeFade(env.mats[k], false), arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
       });
       this.kinds.push({ arr, near: lv(kind, true), far: lv(`${kind}_card`, false) });
     }
@@ -374,7 +392,7 @@ export class Trees {
     { const TINTS = [new T.Color(1.12, 1.08, 0.78), new T.Color(0.78, 0.92, 0.78), new T.Color(1.0, 0.9, 0.74)];
       for (const t of Object.values(list).flat()) if (t.maze) { const z = Math.sin(t.x * 0.045 + Math.cos(t.y * 0.037) * 1.8) + Math.sin(t.y * 0.052 - t.x * 0.02); t.tint = TINTS[z > 0.5 ? 0 : z < -0.5 ? 1 : 2]; } }
     { const mz = Object.values(list).flat().filter((t) => t.maze && routeDist(t.x, t.y) < 40); for (const t of mz) TREE_FERNS.push([t.x, t.y, t.s]);
-      if (!lowSpec && mz.length) scene.add(blobField(mz.map((t) => [t.x, t.y, 4.2 * t.s]), heightAt, 'maze-roots')); }
+      if (!lowSpec && mz.length) scene.add(blobField(mz.filter((t) => t.s <= BIG).map((t) => [t.x, t.y, 4.2 * t.s]), heightAt, 'maze-roots')); }
     // R18：shroud-roots 弧形貼花已移除（pick.py 確認為淺色弧）
     this.last = new T.Vector3(1e9, 0, 0); this.lastDir = new T.Vector3();
     this.frustum = new T.Frustum(); this.pm = new T.Matrix4(); this.sphere = new T.Sphere();

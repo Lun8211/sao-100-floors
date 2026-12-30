@@ -119,3 +119,9 @@ test('迷宮的地標：從路上看過去整棵用近景模型，不停在遠�
   const band = low ? 32 : 70; for (const d of [8, 20, band - 6, band * 1.4]) assert.deepEqual(from(d), [true, false], `${p.name} ${d} 公尺`);
   assert.deepEqual(from(band * t.s + 20), [false, true], `${p.name} 遠處用卡片`);
 });
+
+test('放大的樹：樹冠每一團內芯各自往自己的中心收', async () => {
+  const { toCores, mergeGeos } = await import(ROOT + 'dress.js'), at = [new T.Vector3(2, 5, 0), new T.Vector3(2.8, 5.5, 0.4)]; // 兩團疊在一起，也不能混成一團
+  const g = mergeGeos(at.map((c) => new T.SphereGeometry(1, 12, 8).translate(...c.toArray()))), to = toCores(g), half = g.attributes.position.count / 2;
+  for (let i = 0; i < half * 2; i++) { const c = new T.Vector3().fromBufferAttribute(g.attributes.position, i).add(new T.Vector3().fromArray(to, i * 3)); assert.ok(c.distanceTo(at[i < half ? 0 : 1]) < 1e-3, `頂點 ${i}`); }
+});
