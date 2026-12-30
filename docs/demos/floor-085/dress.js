@@ -3,7 +3,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { glb } from './glb.js';
 import { image, need } from './files.js';
-import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, dirtShown, PASSAGE, MAZE_TREES, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
+import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, dirtShown, PASSAGE, northPathDist, MAZE_TREES, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
 import { SPOTS } from './quest.js';
 import { blobField } from './kit.js';
 import { surfaceAt } from './nature.js';
@@ -485,7 +485,7 @@ vGW = transformed.xz;`);
       if (Math.hypot(x, y) < 24.5 || caveDist(x, y) < 18 || signedDist(x, y, RIDGE) < -2) continue;
       const rt = routeDist(x, y);
       if (rt < 2.6 && dirtShown(x, y) > 0.5 && r() < 0.92) continue;
-      { const [s, o] = PASSAGE.to(x, y); if (s > PASSAGE.road - 1 && s < PASSAGE.tail && Math.abs(o) < (s < PASSAGE.stair - 0.5 ? 2.5 : 6.3)) continue; } // 目標卡 corridor P0：引道、踏階與橋下不長草
+      { const [s, o] = PASSAGE.to(x, y); if ((s > PASSAGE.road - 1 && s < PASSAGE.foot + 0.3 && Math.abs(o) < (s < PASSAGE.stair - 0.5 ? 2.5 : s < PASSAGE.tail ? 6.3 : 3.2)) || northPathDist(x, y) < 2.4) continue; } // 目標卡 corridor P0：引道、踏階與橋下不長草
       // 目標卡 shroud P1：霧林道路心草更少，植被收回路肩、成簇
       if (x < -120 && x > -300 && y > 140 && y < 320) { if (rt < 6 && r() < 0.9) continue; if (Math.sin(x * 0.19 + Math.cos(y * 0.13) * 2) * Math.cos(y * 0.17) < -0.15 && r() < 0.8) continue; }
       if (GRASS_HOLES.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr) && r() < 0.85) continue;

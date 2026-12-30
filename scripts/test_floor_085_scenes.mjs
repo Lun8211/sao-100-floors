@@ -10,7 +10,7 @@ registerHooks({ resolve: (name, ctx, next) => (name === 'three' ? { url: new URL
 
 const ROOT = '../docs/demos/floor-085/';
 const T = await import('../docs/demos/floor-041/three.module.min.js');
-const { NODES, MAZE_TREES, routeDist, PASSAGE, ROUTE, WAY, dirtShown, onPaving, heightAt } = await import(ROOT + 'data.js');
+const { NODES, MAZE_TREES, routeDist, PASSAGE, NORTH_PATH, northPathDist, ROUTE, WAY, dirtShown, onPaving, heightAt } = await import(ROOT + 'data.js');
 const { Collider } = await import(ROOT + 'collide.js');
 const near = (a, b, tol, note) => assert.ok(Math.abs(a - b) <= tol, `${note}：${a} 應為 ${b}`);
 const down = new T.Vector3(0, -1, 0), ray = new T.Raycaster();
@@ -20,22 +20,37 @@ const seen = (list, x, y) => { ray.set(new T.Vector3(x, 90, -y), down); return r
 async function passage(low) {
   globalThis.__f085LowSpec = low;
   const G = await import(ROOT + 'ground.js'), { passagePath, STAIR } = await import(ROOT + 'set-pieces.js'), { buildTerrain, buildRoute } = await import(ROOT + 'nature.js');
-  const col = new Collider(), first = PASSAGE.at(PASSAGE.head + 4, 0), top = heightAt(first.x, first.y) + 0.8, before = Object.fromEntries([-0.5, 0.5].map((o) => { const q = PASSAGE.at(PASSAGE.stair - 1, o); return [o, G.groundAt(q.x, q.y)]; }));
-  G.layDeck(first.x, first.y, top, 4.05, 2.6, Math.atan2(PASSAGE.uy, PASSAGE.ux)); // 橋面（models.js）
-  const path = passagePath({ ground: {} }, col, low, top), terrain = buildTerrain(low, new T.MeshBasicMaterial()), routes = buildRoute({}, low);
-  return { low, name: low ? '手機' : '桌機', G, STAIR, col, path, terrain, routes, top, before };
+  const col = new Collider(), tops = [PASSAGE.head + 4, PASSAGE.tail - 4].map((s) => { const q = PASSAGE.at(s, 0), top = heightAt(q.x, q.y) + 0.8; G.layDeck(q.x, q.y, top, 4.05, 2.6, Math.atan2(PASSAGE.uy, PASSAGE.ux)); return top; }); // 頭尾兩節橋面（models.js）
+  const path = passagePath({ ground: {} }, col, low, ...tops), terrain = buildTerrain(low, new T.MeshBasicMaterial()), routes = buildRoute({}, low);
+  // 兩頭的踏階：foot 腳下、deck 橋面邊緣、up 往橋上走的方向
+  const ends = [{ side: '南', foot: PASSAGE.stair, deck: PASSAGE.head, up: 1, top: tops[0] }, { side: '北', foot: PASSAGE.foot, deck: PASSAGE.tail, up: -1, top: tops[1] }];
+  return { low, name: low ? '手機' : '桌機', G, STAIR, col, path, terrain, routes, ends };
 }
 const low = process.env.F085_LOW === '1', p = await passage(low);
 // 手機的地形格距不同，另開一個行程整份再跑一次
 if (!low) test('手機', () => { const env = { ...process.env, F085_LOW: '1' }; delete env.NODE_TEST_CONTEXT; const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env, encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout); });
 
-test('踏階：腳下的高度跟畫出來的每一級一樣，四級走上 0.7 公尺', () => {
-  const { G, STAIR, path, top, name } = p, heights = [];
-  for (const o of [-1.7, -0.8, 0, 0.8, 1.7]) for (let i = 0; i < STAIR.steps; i++) for (const t of [0.05, 0.19, 0.33]) {
-    const q = PASSAGE.at(PASSAGE.stair + i * STAIR.tread + t, o), h = seen([path], q.x, q.y); near(G.groundAt(q.x, q.y), h, 0.01, `${name} 第 ${i + 1} 級`); if (!o && t === 0.19) heights.push(h);
+test('橋兩頭的踏階：腳下的高度跟畫出來的每一級一樣，四級走上橋面', () => {
+  const { G, STAIR, path, ends } = p;
+  for (const { side, foot, up, top } of ends) {
+    const name = `${p.name}${side}邊`, heights = [];
+    for (const o of [-1.7, -0.8, 0, 0.8, 1.7]) for (let i = 0; i < STAIR.steps; i++) for (const t of [0.05, 0.19, 0.33]) {
+      const q = PASSAGE.at(foot + up * (i * STAIR.tread + t), o), h = seen([path], q.x, q.y); near(G.groundAt(q.x, q.y), h, 0.01, `${name} 第 ${i + 1} 級`); if (!o && t === 0.19) heights.push(h);
+    }
+    const g = PASSAGE.at(foot - up * 0.3, 0), h0 = G.groundAt(g.x, g.y); near(heights.at(-1), top, 1e-3, `${name} 最上一級跟橋面齊`);
+    [h0, ...heights].forEach((h, i, a) => { if (i) assert.ok(h - a[i - 1] > 0.1 && h - a[i - 1] < 0.24, `${name} 每級 ${(h - a[i - 1]).toFixed(3)}`); });
   }
-  const foot = PASSAGE.at(PASSAGE.stair - 0.3, 0), h0 = G.groundAt(foot.x, foot.y); near(heights.at(-1), top, 1e-3, '最上一級跟橋面齊');
-  [h0, ...heights].forEach((h, i, a) => { if (i) assert.ok(h - a[i - 1] > 0.1 && h - a[i - 1] < 0.24, `${name} 每級 ${(h - a[i - 1]).toFixed(3)}`); });
+});
+
+test('北邊的石板路：從踏階彎回土路，貼著地面、踩得到、沒有缺口', () => {
+  const { G, path, terrain, routes, col, name } = p, all = NORTH_PATH, joint = all.at(-1); near(routeDist(joint.x, joint.y), 0, 0.01, '接在土路中央'); assert.equal(dirtShown(joint.x, joint.y), 1);
+  assert.ok(PASSAGE.to(all[0].x, all[0].y)[1] < 1e-9, '從踏階正中央開始');
+  for (let i = 1; i < all.length; i++) { const a = all[i - 1], b = all[i], L = Math.hypot(b.x - a.x, b.y - a.y), nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+    if (i > 1) { const z = all[i - 2], turn = Math.acos(((a.x - z.x) * (b.x - a.x) + (a.y - z.y) * (b.y - a.y)) / L / Math.hypot(a.x - z.x, a.y - z.y)); assert.ok(turn < 0.45, `${name} 急彎 ${turn.toFixed(2)}`); }
+    for (const t of [0.03, 0.5, 0.97]) for (const o of [-1.4, -0.7, 0, 0.7, 1.4]) { const x = a.x + (b.x - a.x) * t + nx * o, y = a.y + (b.y - a.y) * t + ny * o, s = PASSAGE.to(x, y)[0]; if (s < PASSAGE.foot + 0.05 || (i === all.length - 1 && t > 0.9)) continue;
+      const h = seen([path], x, y); assert.ok(h !== null, `${name} 石板路缺口 ${s.toFixed(1)},${o}`); near(G.groundAt(x, y), h, 0.05, `${name} 石板路 ${s.toFixed(1)},${o}`); assert.ok(h > seen([terrain], x, y), `${name} 石板路埋進地裡 ${s.toFixed(1)},${o}`); assert.ok(onPaving(x, y)); assert.ok(!col.blocked(x, y, 0.4), `${name} 路上被擋 ${s.toFixed(1)},${o}`); } }
+  const strips = routes.children?.length ? routes.children : [routes], end = PASSAGE.at(PASSAGE.join + 4, 0), after = ROUTE.find((q) => PASSAGE.to(q.x, q.y)[0] > PASSAGE.join && Math.abs(PASSAGE.to(q.x, q.y)[1]) < 60); assert.equal(northPathDist(end.x, end.y) < 2, false);
+  for (let t = 0; t < 1; t += 0.1) assert.ok(seen(strips, joint.x + (after.x - joint.x) * t, joint.y + (after.y - joint.y) * t) !== null, `${name} 接口以後沒有土路 ${t.toFixed(1)}`);
 });
 
 test('引道對準橋心、貼著地面，走上去的高度跟畫的一樣；兩側矮墩擋路，中間走得過', () => {
@@ -45,15 +60,16 @@ test('引道對準橋心、貼著地面，走上去的高度跟畫的一樣；�
     let l = 0, r = 0; for (let o = 1.5; o < 2.6; o += 0.02) { const a = PASSAGE.at(s, o), b = PASSAGE.at(s, -o); if (seen([path], a.x, a.y) !== null) l = o; if (seen([path], b.x, b.y) !== null) r = o; } uneven.add(l.toFixed(1)); near(l, r, 0.55, '對準橋心');
   }
   assert.ok(uneven.size >= 3, '兩緣不齊');
-  for (let s = road; s < head; s += 0.1) { const q = PASSAGE.at(s, 0); assert.ok(!col.blocked(q.x, q.y, 0.4), `${name} 路中央被擋 ${s}`); }
-  for (const sg of [-1, 1]) { const q = PASSAGE.at(head - 0.8, sg * (STAIR.half + STAIR.pier / 2)), e = PASSAGE.at(head - 0.8, sg * (STAIR.half - 0.42)); assert.ok(col.blocked(q.x, q.y, 0.05), '墩子擋路'); assert.ok(!col.blocked(e.x, e.y, 0.4), '貼著墩子走'); assert.ok(seen([path], q.x, q.y) > p.top + 0.3, '墩子比橋面高'); }
+  for (const [from, to] of [[road, head], [PASSAGE.tail, PASSAGE.foot]]) for (let s = from; s < to; s += 0.1) { const q = PASSAGE.at(s, 0); assert.ok(!col.blocked(q.x, q.y, 0.4), `${name} 路中央被擋 ${s}`); }
+  for (const { side, deck, up, top } of p.ends) for (const sg of [-1, 1]) { const q = PASSAGE.at(deck - up * 0.8, sg * (STAIR.half + STAIR.pier / 2)), e = PASSAGE.at(deck - up * 0.8, sg * (STAIR.half - 0.42)); assert.ok(col.blocked(q.x, q.y, 0.05), `${side} 墩子擋路`); assert.ok(!col.blocked(e.x, e.y, 0.4), `${side} 貼著墩子走`); assert.ok(seen([path], q.x, q.y) > top + 0.3, `${side} 墩子比橋面高`); }
 });
 
-test('橋旁不畫土路，引道南邊與橋北邊照舊；地圖與標記照看得到的路走', () => {
+test('橋旁不畫土路，兩邊石板路以外照舊；地圖與標記照看得到的路走', () => {
   const strips = p.routes.children?.length ? p.routes.children : [p.routes], vis = (x, y) => { ray.set(new T.Vector3(x, 90, -y), down); return ray.intersectObjects(strips, true).length > 0; };
-  for (const q of ROUTE) { const [s, o] = PASSAGE.to(q.x, q.y); if (Math.abs(o) > 20 || s < 60 || s > PASSAGE.tail + 60) continue; if (s > PASSAGE.road + 8 && s < PASSAGE.tail - 8) { assert.equal(dirtShown(q.x, q.y), 0); assert.ok(!vis(q.x, q.y), `土路還在 ${s}`); } if (s < PASSAGE.road - 6) assert.equal(dirtShown(q.x, q.y), 1); }
+  for (const q of ROUTE) { const [s, o] = PASSAGE.to(q.x, q.y); if (Math.abs(o) > 20 || s < 60 || s > PASSAGE.tail + 60) continue; if (s > PASSAGE.road + 8 && s < PASSAGE.tail - 8) { assert.equal(dirtShown(q.x, q.y), 0); assert.ok(!vis(q.x, q.y), `土路還在 ${s}`); } if (s < PASSAGE.road - 6 || s > PASSAGE.join) assert.equal(dirtShown(q.x, q.y), 1); }
   assert.ok(ROUTE.filter((q) => dirtShown(q.x, q.y) < 1).length <= 8, '只有這一段');
-  for (let s = PASSAGE.road + 1; s < PASSAGE.tail; s += 3) { const q = PASSAGE.at(s, 0); assert.ok(onPaving(q.x, q.y)); const d = Math.min(...WAY.slice(1).map((b, i) => { const a = WAY[i], dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(a.x + dx * t - q.x, a.y + dy * t - q.y); })); assert.ok(d < 1.2, `標記離橋心 ${d.toFixed(1)} 公尺 s=${s}`); }
+  const walk = []; for (let s = PASSAGE.road + 1; s < PASSAGE.foot; s += 3) walk.push(PASSAGE.at(s, 0));
+  for (const q of [...walk, ...NORTH_PATH]) { const s = PASSAGE.to(q.x, q.y)[0]; assert.ok(onPaving(q.x, q.y)); const d = Math.min(...WAY.slice(1).map((b, i) => { const a = WAY[i], dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(a.x + dx * t - q.x, a.y + dy * t - q.y); })); assert.ok(d < 1.2, `標記離橋心 ${d.toFixed(1)} 公尺 s=${s}`); }
   const n = NODES.find((q) => q.id === 'passage'); assert.ok(onPaving(n.x, n.y));
 });
 
