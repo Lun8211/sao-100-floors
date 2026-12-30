@@ -14,7 +14,7 @@ export function createCine(renderer, camera, { tier = 'high', time = { value: 0 
   const bright = new THREE.WebGLRenderTarget(2, 2, { type, depthBuffer: false }), glow = bright.clone();
   const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (r = 0, g = 0, b = 0) => new THREE.Color(r, g, b);
   const u = {
-    picture: { value: surface.texture }, depth: { value: surface.depthTexture }, bright: { value: bright.texture }, glow: { value: glow.texture }, texel: { value: new THREE.Vector2() }, stretch: { value: new THREE.Vector2() }, frustum: { value: new THREE.Vector2() }, eyeToWorld: { value: camera.matrixWorld }, worldToClip: { value: new THREE.Matrix4() },
+    wake29:{value:new THREE.Vector4(0,0,9,0)}, beacon: { value: new THREE.Vector4(0,0,0,-1) }, picture: { value: surface.texture }, depth: { value: surface.depthTexture }, bright: { value: bright.texture }, glow: { value: glow.texture }, texel: { value: new THREE.Vector2() }, stretch: { value: new THREE.Vector2() }, frustum: { value: new THREE.Vector2() }, eyeToWorld: { value: camera.matrixWorld }, worldToClip: { value: new THREE.Matrix4() },
     sun: { value: V3(0, 1, 0) }, sunSpot: { value: V3() }, air: { value: C(.4, .5, .6) }, airGlow: { value: C(1, .9, .7) }, exposure: { value: 1 }, haze: { value: .0016 }, hazeH: { value: 62 }, clouds: { value: 0 }, shafts: { value: 0 }, bloom: { value: .1 }, split: { value: 1 }, danger: { value: 0 }, night: { value: 0 }, lampLevel: { value: 0 }, indoor: { value: 0 }, wet: { value: 1 }, time, noiseT: { value: noise },
     lamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, lampTint: { value: C(1, .56, .22) }, vol: { value: 0 }, grain: { value: .012 }, contactOn: { value: 1 } };
   const eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.PlaneGeometry(2, 2), mats = [];
@@ -34,7 +34,7 @@ export function createCine(renderer, camera, { tier = 'high', time = { value: 0 
       if(sunSpot.z*shafts>0.){ vec2 stride=(sunSpot.xy-coord)*.86/float(BEAM); vec2 at=coord+stride*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583)))); for(int j=0;j<BEAM;j++){ beam+=texture2D(bright,at).a*(1.-float(j)*.7/float(BEAM)); at+=stride; } beam/=float(BEAM); }
       #endif
       gl_FragColor=vec4(light/12.,beam*sunSpot.z); }`);
-  const develop = pass(`uniform sampler2D picture,depth,glow; uniform vec2 texel,stretch,frustum; uniform mat4 eyeToWorld,worldToClip; uniform vec3 sun,air,airGlow,lampTint; uniform float contactOn,vol,grain,exposure,haze,hazeH,clouds,shafts,bloom,split,danger,night,lampLevel,time,indoor,wet; uniform vec4 lamps[${LAMPS}];
+  const develop = pass(`uniform vec4 beacon,wake29; uniform sampler2D picture,depth,glow; uniform vec2 texel,stretch,frustum; uniform mat4 eyeToWorld,worldToClip; uniform vec3 sun,air,airGlow,lampTint; uniform float contactOn,vol,grain,exposure,haze,hazeH,clouds,shafts,bloom,split,danger,night,lampLevel,time,indoor,wet; uniform vec4 lamps[${LAMPS}];
     float zAt(vec2 uv){ return frustum.x*frustum.y/(frustum.y+textureLod(depth,uv,0.).r*(frustum.x-frustum.y)); }
     vec3 eyeAt(vec2 uv){ return vec3((uv-.5)*stretch,-1.)*zAt(uv); }
     vec3 slope(vec3 p,vec2 d){ vec3 a=eyeAt(coord+d)-p,b=p-eyeAt(coord-d); return abs(a.z)<abs(b.z)?a:b; }
@@ -70,6 +70,50 @@ export function createCine(renderer, camera, { tier = 'high', time = { value: 0 
         #endif
         if(clouds>0.){ vec2 uv=(world.xz-world.y*sun.xz/max(sun.y,.12))/74.+vec2(time*.016,time*.007); float cover=smoothstep(.50,.72,noise(uv)*.68+noise(uv*2.3+7.)*.32); float lit=smoothstep(.018,.23,dot(c,vec3(.2126,.7152,.0722))); c*=1.-cover*clouds*lit*vec3(1.,.93,.82); }
         if(lampLevel>0.){ float L=0.; for(int i=0;i<${LAMPS};i++){ vec3 d=world-lamps[i].xyz; L+=max(0.,-lamps[i].w)/(1.+dot(d,d)*.16)*(1.-smoothstep(5.,13.,length(d))); } c+=(c+.004)*lampTint*L*lampLevel; }
+        // 天窗斜光。把視線投到垂直光束的截面，只積分相機到深度緩衝之間的弦長。
+        if(beacon.w>=0.){
+          vec2 slopeSun=vec2(-.81,.46), uv=world.xz-world.y*slopeSun;
+          vec2 origin=camP.xz-camP.y*slopeSun, ray=uv-origin;
+          float len=max(.001,length(ray)), reach=length(path);
+          ray/=len;
+          float veil=0., pool=0.;
+          for(int i=0;i<5;i++){
+            float k=float(i)-2.;
+            vec2 center=vec2(2.+k*3.2,-7.+k*2.65);
+            float radius=i==2?3.3:(i==1||i==4?1.48:.57);
+            vec2 delta=center-origin;
+            float along=dot(delta,ray);
+            vec2 off=delta-ray*along;
+            float chord=sqrt(max(0.,radius*radius-dot(off,off)));
+            float extent=clamp(along+chord,0.,len)-clamp(along-chord,0.,len);
+            float alt=camP.y+path.y*clamp(along/len,0.,1.);
+            veil+=extent*min(4.,reach/len)*smoothstep(0.,14.,alt);
+            pool+=1.-smoothstep(.36*radius,1.54*radius,length(uv-center));
+          }
+          vec2 rel=world.xz-beacon.xy;
+          float focus=1.-smoothstep(4.,12.,length(rel));
+          float ice=1.-smoothstep(.12,.55,abs(world.y));
+          float shadow=exp(-dot(rel,rel)*.117)*ice*beacon.z;
+          vec3 shaft=mix(vec3(.38,.79,1.42),vec3(1.5,.75,.29),beacon.w);
+          float detail=.68+.32*sin(dot(uv,vec2(.71,-.94))*8.);
+          c*=mix(vec3(.5,.6,.74),vec3(1.07),focus)+pool*shaft*(.35+.42*detail);
+          c*=1.-shadow*.81;
+          // 由落蹄點向外推進的冰霧波前。依實際深度取樣，只折射冰面附近。
+          if(wake29.z<1.15 && wake29.w>0. && world.y<2.4){
+            vec2 delta=world.xz-wake29.xy;
+            float d=length(delta),t=wake29.z;
+            float edge=d-wake29.w*(.17+1.23*t);
+            float fade=smoothstep(0.,.09,t)*(1.-smoothstep(.4,1.15,t));
+            float plume=exp(-edge*edge*.56-max(world.y,0.)*1.85)*fade;
+            if(plume>.005){
+              vec2 axis=(worldToClip*vec4(delta.x,0.,delta.y,0.)).xy;
+              vec2 offset=axis/max(length(axis),.01)*plume*.008;
+              c=mix(c,texture2D(picture,clamp(coord+offset,.001,.999)).rgb,.46*plume);
+              c+=vec3(.28,.76,1.18)*plume*(.32+1.38*exp(-edge*edge*15.));
+            }
+          }
+          c+=shaft*(min(veil*.026,.32)+ice*pool*.068*detail*(1.-shadow));
+        }
         c=atmosphere(c,path,camP.y); }
       // 燈光體積：每盞燈在視線上的光霧 ∫1/(h²+t²)dt，再用高度噪聲讓霧有濃淡
       if(vol>0.){ vec3 rd=(eyeToWorld*vec4(p,0.)).xyz; float D=min(length(rd),160.); rd=normalize(rd); float V=0.; for(int i=0;i<${LAMPS};i++){ float w=abs(lamps[i].w); if(w<.001) continue; vec3 o=lamps[i].xyz-camP; float b=dot(o,rd),h=sqrt(max(.02,dot(o,o)-b*b)); if(h>9.) continue; float a=(atan((D-b)/(h+.18))+atan(b/(h+.18)))/(h+.18); V+=w*max(0.,a-.16)*(1.-smoothstep(3.,9.,h))/(1.+.0016*dot(o,o)); } c+=lampTint*V*vol*(.7+.6*noise(coord*vec2(5.,3.)+time*.05)); }

@@ -7,7 +7,7 @@
   },
   "043": {
     "content": "守層三形態 Boss、五大野外首領與十大野怪 3D 模型與預覽圖",
-    "status": "已上傳並登記清單（[主倉 PR #921](https://github.com/waterdolphinkiller/sao-100-floors/pull/921)，鎖定 commit `9d80690d`）"
+    "pr": 921
   },
   "069": {
     "content": "建築與碰撞體、兵器冰柱、道具、霜鈴與冰原熊模型",

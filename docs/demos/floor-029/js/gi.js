@@ -1,8 +1,9 @@
+import {volumeGLSL} from './afterlight.js';
 // 先烘好的間接光。做法學第 61 層 gi.js（MIT，SAO 100 Floors Contributors）：每一格記住看得到多少天空、太陽從雪地和牆面彈來多少；
 // 冷暖造型光、牆腳和簷下壓暗、只落在看得到天空處的積雪、月光邊緣也是第 61 層的做法，數值照這一層重調；
 // 本層另外烘了路燈和窗光（含牆的遮擋和一次彈射），圖的格式、烘焙程式和著色器為重寫。用法見 sao-shared/render/README.md
 import * as THREE from 'three';
-const HEAD = `
+const HEAD = volumeGLSL+`
 uniform sampler2D tGi; uniform vec4 uGiB,uGi; uniform vec3 uGiSun,uGiLamp,uGiLow; uniform vec2 uGiW; uniform vec4 uGfD,uGfK,uGfM; uniform vec3 uGfW,uGfC,uGfU; float giO=1.,giH=9.;
 vec3 giT(vec2 p,float x,float y){ return texture2D(tGi,vec2((x+p.x)/3.,1.-(y+p.y)/3.)).rgb; }
 // P、N、R：世界座標的位置、法線、反射方向
@@ -28,6 +29,7 @@ const CALL = `
   giRad=radiance;
   #endif
   giLight(giP,giN,giR,hemisphereLights[0].skyColor,hemisphereLights[0].groundColor,irradiance,iblIrradiance,giRad);
+  if(echoGain>.0)irradiance+=echoAt(giP+giN*.5)*(.78-.22*giN.y);
   { float kd=.5+.5*dot(giN,uGfD.xyz),ku=smoothstep(.5,.95,giN.y); vec3 kt=mix(mix(uGfC,uGfW,kd*kd*(3.-2.*kd)),uGfU,ku); kt*=mix(1.-uGfK.x,1.,max(smoothstep(-.2,2.7,giH),ku))*(1.-uGfK.w*smoothstep(.15,.85,-giN.y)); kt=mix(vec3(1.),kt,uGfD.w*(1.-.68*smoothstep(110.,480.,length(vViewPosition)))); irradiance*=kt;
   #if defined( RE_IndirectSpecular )
   iblIrradiance*=kt;

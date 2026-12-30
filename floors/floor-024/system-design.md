@@ -1219,7 +1219,7 @@ N 為 Node，B 為瀏覽器，R 為效能與截圖，V 為影片。
 | --- | --- | --- |
 | `floor-024:growth` | `{"version":1,"level":38,"exp":0,"str":0,"agi":0}` | `player.level`、`player.exp`、`player.hp_max` |
 | `floor-024:bag` | `{"version":1,"items":[{"id":"…","section":"material","count":1}]}` | `inventory` |
-| `floor-024:board` | `{"version":1,"day":"2026-12-19","cards":[{"template":"…","params":{},"state":"taken","progress":{}}]}`：當天的單子與進度 | 本層自有，不併入 |
+| `floor-024:board` | `{"version":1,"day":"2026-12-19","cards":[{"template":"…","params":{},"state":"taken","progress":{}}]}`：當天的單子與進度。已交件但報酬還沒發的範本另記在 `unpaid`，發完就拿掉 | 本層自有，不併入 |
 | `floor-024:quest-log` | #414 任務日誌（模組預設鍵是 `aincrad-quest-log.v1`，本層存檔只收 `floor-024` 開頭的鍵，所以先用這個鍵）：每個範本 `f024:board-<範本>` 的接取與「已領獎」。舊存檔的 `claimed` 清單第一次載入時搬進來，搬完才從 `floor-024:board` 刪掉 | 依 #414、#386 決定 |
 
 ### 平衡模擬（暫定）
