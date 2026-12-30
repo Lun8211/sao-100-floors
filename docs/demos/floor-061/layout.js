@@ -25,6 +25,7 @@ export const FLOOR_EDGE = 2600;              // 整层半径（外圈支柱）
 // Math.sin / cos / atan2 / exp / log 各家 JS 引擎算法不同，最后一位小数会不一样（实测 node 和 Edge 有 3%~17% 的输入不同）；
 //   城是「随机撒点、合格才盖」，一点点差会被放大成整串不同的房子 → 不同浏览器看到的城不一样，node 跑的检查也对不上网页。
 //   这里照 fdlibm 的做法自己算：只用加减乘除、Math.round / floor、Math.sqrt（这些 IEEE 规定每家都一模一样），误差约 1e-16。
+import { RK, rockH } from './rockplan.js'; import { ROCK_TREES } from './rocktree.js';   // 八座无名小岛（2026-12-29 重做）
 import { dsin, dcos, datan2, dhypot, dlog, dexp, dpow, rng, noise2, fbm, ridged, smoothstep } from './dmath.js';   // 2026-12-26 拆成单独一支
 export { dsin, dcos, datan2, dhypot, dlog, dexp, dpow, rng, noise2, fbm, ridged, smoothstep };
 export const angDiff = (a, b) => datan2(dsin(a - b), dcos(a - b));
@@ -347,14 +348,14 @@ export const ISLETS = [
   { id: 'labyrinth', v: 'low', name: '迷宮區', x: 1820, z: -560, R: 537.4, H: 120, seed: 13, kind: 'rock' },   // v＝迷宫区的标签。2026-12-25：面积 2 倍（R 380 × √2）；往城那边挪 230 m，不然伸出这一层的边
   { id: 'beach', name: '夕暮沙灘', x: -1700, z: -150, R: 170, H: 12, seed: 15, kind: 'sand' },
   { id: 'conifer', name: '針葉島', x: 900, z: -240, R: 142, H: 85, seed: 14, kind: 'forest' },   // 2026-12-27 整座重做：形状在 conplan.js（R、H 只给别处认大小用）
-  { id: 'rock-a', x: -1150, z: -1350, R: 70, H: 30, seed: 21, kind: 'rock' },   // 别挡在广场看岛、看柱子那条线上
-  { id: 'rock-b', x: 900, z: -1700, R: 85, H: 40, seed: 22, kind: 'rock' },
-  { id: 'rock-c', x: -1400, z: -1500, R: 60, H: 34, seed: 23, kind: 'rock' },
-  { id: 'rock-d', x: 1450, z: -1550, R: 65, H: 30, seed: 24, kind: 'rock' },
-  { id: 'rock-e', x: 650, z: 450, R: 40, H: 16, seed: 25, kind: 'rock' },
-  { id: 'rock-f', x: -750, z: 620, R: 50, H: 20, seed: 26, kind: 'rock' },
-  { id: 'rock-g', x: -250, z: -2400, R: 75, H: 36, seed: 27, kind: 'rock' },
-  { id: 'rock-h', x: 1650, z: 150, R: 55, H: 26, seed: 28, kind: 'rock' },
+  { id: 'rock-a', x: -1150, z: -1350, R: 70, H: 38, seed: 21, kind: 'rock' },   // 别挡在广场看岛、看柱子那条线上
+  { id: 'rock-b', x: 900, z: -1700, R: 85, H: 49, seed: 22, kind: 'rock' },
+  { id: 'rock-c', x: -1400, z: -1500, R: 60, H: 49, seed: 23, kind: 'rock' },
+  { id: 'rock-d', x: 1450, z: -1550, R: 65, H: 37, seed: 24, kind: 'rock' },
+  { id: 'rock-e', x: 650, z: 450, R: 40, H: 19, seed: 25, kind: 'rock' },
+  { id: 'rock-f', x: -750, z: 620, R: 50, H: 21, seed: 26, kind: 'rock' },
+  { id: 'rock-g', x: -250, z: -2400, R: 75, H: 52, seed: 27, kind: 'rock' },
+  { id: 'rock-h', x: 1650, z: 150, R: 55, H: 33, seed: 28, kind: 'rock' },
 ];
 export const PILLAR = { x: 1919, z: -560 };   // 迷宫柱（顶到天花板）；在主岛正东：从广场朝东看在岛后面、岩峰右边一点，柱脚被城挡住（照原作）
 // 夕暮沙滩的天然岩拱（2026-12-24 搬到南岸、横跨沙滩）：站在沙滩上往东看，岩拱在左、洞底下是走得过去的沙地，右边是海、城和夕阳；从洞里正好看得到城
@@ -381,6 +382,7 @@ function sandDune(x, z, t) {
 }
 const CON0 = { id: 'conifer', x: 900, z: -240, R: 110, H: 55, seed: 14, kind: 'forest', old: 1 };   // 重做以前的針葉島：只用来让别的岛的树、帆船照旧抽到同样的乱数
 export function isletH(isl, x, z, plain = false) { if (isl.id === 'conifer' && !isl.old) return coniH(x, z);   // 針葉島：照 conplan.js
+  if (RK[isl.id] && !isl.old) return rockH(isl.id, x, z);   // 无名小岛：照 rockplan.js
   if (isl.v === 'low') return labH(x, z);   // 迷宮島：照 labplan.js（没有 v 的那份旧岛只给帆船抽位置用）
     // plain＝不加沙丘（种树的时候用：树的位置跟以前一样）
   const dx = x - isl.x, dz = z - isl.z;
@@ -1163,6 +1165,7 @@ export function buildIslets(seed = 610) {
       const [lx, lz] = conAt(CON_LODGE.s, CON_LODGE.t), [dx, dz] = conAt(CON_DOCK.head.s, CON_DOCK.head.t1), yaw = datan2(IC.z - isl.z, IC.x - isl.x) + Math.PI / 2;
       out.push({ ...isl, trees: coniTrees(), huts: [{ x: lx, z: lz, w: CON_LODGE.w, d: CON_LODGE.d, yaw, kind: 'cabin' }, { x: dx, z: dz, w: 3, d: 14, yaw, kind: 'dock' }] }); continue;
     }
+    if (RK[isl.id]) { out.push({ ...isl, trees: ROCK_TREES[isl.id].trees.map(([x, z, s, k]) => (k === 2 ? { x, z, s, type: 'round' } : { x, z, s, type: 'conifer', k: k ? 'fir' : 'pine' })), huts: [] }); continue; }   // 无名小岛（排在最后面，不用照旧抽乱数）
     const R = isl.v === 'low' ? rng(seed + 61) : R00; if (isl.v === 'low') for (let i = 0; i < 2144; i++) R00();   // 迷宫岛放大（2026-12-25）用自己的乱数；原来那串照旧跳过它以前用掉的个数，别的岛的树一棵都没动
     const trees = [], huts = [];
     const dens = isl.kind === 'forest' ? 0.016 : isl.kind === 'sand' ? 0.0012 : 0.004;
@@ -1197,7 +1200,8 @@ export function buildIslets(seed = 610) {
 
 // ---------- 船：湖上的帆船、等船码头和水门港口系着的小船 ----------
 const LAB0 = { id: 'labyrinth', x: 2050, z: -560, R: 380, H: 120, seed: 13, kind: 'rock' };   // 放大以前的迷宫岛：只用来让帆船照旧抽到同样的位置
-const groundOld = (x, z) => { let h = islandH(x, z); for (const q of ISLETS) { const i = q.v === 'low' ? LAB0 : q.id === 'conifer' ? CON0 : q; if (Math.abs(x - i.x) < i.R * 1.5 && Math.abs(z - i.z) < i.R * 1.5) h = Math.max(h, isletH(i, x, z)); } return h; };
+const ROCK0 = { 'rock-a': 30, 'rock-b': 40, 'rock-c': 34, 'rock-d': 30, 'rock-e': 16, 'rock-f': 20, 'rock-g': 36, 'rock-h': 26 };   // 重做以前的高度：只给帆船照旧抽位置用
+const groundOld = (x, z) => { let h = islandH(x, z); for (const q of ISLETS) { const i = q.v === 'low' ? LAB0 : q.id === 'conifer' ? CON0 : ROCK0[q.id] ? { ...q, H: ROCK0[q.id], old: 1 } : q; if (Math.abs(x - i.x) < i.R * 1.5 && Math.abs(z - i.z) < i.R * 1.5) h = Math.max(h, isletH(i, x, z)); } return h; };
 const offLab = (x, z) => { const L = labIslet('low'), d = dhypot(x - L.x, z - L.z), need = isletShoreR(L, datan2(z - L.z, x - L.x)) + 170; return d >= need ? [x, z] : [L.x + ((x - L.x) * need) / d, L.z + ((z - L.z) * need) / d]; };   // 离岸不到 170 m 的往外挪
 export function buildBoats(seed = 616) {
   const R = rng(seed), out = [];

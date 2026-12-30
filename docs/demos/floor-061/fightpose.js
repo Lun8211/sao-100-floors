@@ -100,7 +100,7 @@ export function buildFighter(H, animate) {
   // 手上的剑：鞘里那把的分身；TIP＝剑尖离握把多远、GUARD＝剑刃从哪里开始
   const TIP = { kirito: 1.022, asuna: 1.122, yuuki: 1.035 }[id], GUARD = 0.13, sword = H.back.clone(true); sword.rotation.set(0, 0, 0); sword.position.set(0, 0, 0); sword.scale.setScalar(1); sword.visible = false; sword.name = 'fight-sword'; sword.traverse((n) => { if (n.isMesh) { n.layers.set(1); n.frustumCulled = false; n.visible = true; } }); H.holder.add(sword);
   // 安全裤：动作大，裙子底下多穿一件深色短裤（同一副骨架、同一批顶点，只多画那几面）。平常走路、拍照不穿，看不出来
-  const wear = []; { const L = []; H.holder.traverse((n) => { if (n.isSkinnedMesh) L.push(n); }); (SPATS[id] || []).forEach((q, i) => { const n = L[i], g = n && n.geometry; if (!g || (g.userData.tris0 /* 后面接了省面版（herolod.js），原本那几面还在最前面 */ || (g.index ? g.index.count : g.attributes.position.count) / 3) !== q.n) { console.warn('安全裤对不上模型：' + id); return; } const ix = []; for (let j = 0; j < q.r.length; j += 2) for (let t = q.r[j] * 3; t < (q.r[j] + q.r[j + 1]) * 3; t++) ix.push(g.index ? g.index.getX(t) : t);
+  const wear = []; { const L = []; H.holder.traverse((n) => { if (n.isSkinnedMesh) L.push(n); }); (SPATS[H.fine ? id + '_fine' : id] || []).forEach((q, i) => { if (!q.r.length) return; const n = L[i], g = n && n.geometry; if (!g || (g.userData.tris0 /* 后面接了省面版（herolod.js），原本那几面还在最前面 */ || (g.index ? g.index.count : g.attributes.position.count) / 3) !== q.n) { console.warn('安全裤对不上模型：' + id); return; } const ix = []; for (let j = 0; j < q.r.length; j += 2) for (let t = q.r[j] * 3; t < (q.r[j] + q.r[j + 1]) * 3; t++) ix.push(g.index ? g.index.getX(t) : t);
     const g2 = new THREE.BufferGeometry(); for (const a in g.attributes) g2.setAttribute(a, g.attributes[a]); g2.setIndex(ix); const m = new THREE.SkinnedMesh(g2, new THREE.MeshBasicMaterial({ name: '安全裤', color: 0x0d0c12, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.name = 'spats'; m.position.copy(n.position); m.quaternion.copy(n.quaternion); m.scale.copy(n.scale); m.bind(n.skeleton, n.bindMatrix); m.frustumCulled = false; m.layers.set(0); /* 不用画进地上的影子（裙子盖着） */ m.visible = false; n.parent.add(m); wear.push(m); }); }
   const bb = new THREE.Box3(); sword.traverse((n) => { if (n.isMesh) { n.geometry.computeBoundingBox(); bb.union(n.geometry.boundingBox); } }); const wide = bb.max.x - bb.min.x >= bb.max.z - bb.min.z;   // 剑刃是左右宽还是前后宽
   const quats = names.map((n) => B[n].bone.quaternion), save = () => ({ q: quats.map((q) => q.clone()), o: V() }), keep = (s) => { quats.forEach((q, i) => s.q[i].copy(q)); s.o.copy(r.off); return s; }, blend = (s, e) => { quats.forEach((q, i) => { qt.copy(q); q.copy(s.q[i]).slerp(qt, e); }); r.off.lerpVectors(s.o, ot.copy(r.off), e); };
@@ -170,7 +170,7 @@ export function buildFighter(H, animate) {
       if (t > T.a && t - dt < T.b + 0.10) trace(KEY[T.m], (x) => place(T, x), max(T.a, t - dt), min(t, T.b + 0.10)); if (t >= T.e) go('ready', { mix: 0.12 });
     } else if (typeof S.k === 'function') S.k(t, dt, api); else { POSE[S.k](t, tmp); const end = { dash: 0.56, hurt: 0.40, slide: (S.air || 0.34) + 0.74, heal: 0.72 }[S.k]; if (end && t >= end) go('ready', { mix: 0.14 }); }
     if (S.mixT < 1) { S.mixT = min(1, S.mixT + dt / max(0.001, S.mixD)); blend(A, S.mixT * S.mixT * (3 - 2 * S.mixT)); }
-    coat(); r.seat(); finish(dt);
+    coat(); r.seat(); if (H.flow) H.flow.step(dt); finish(dt);
   }
   // 剑光带：这一格里剑尖走过哪里（一格切成好几段，不管一秒几格，弧线都是圆的）。K＝关键姿势、f(秒)＝第几个位置
   const a2 = new Float32Array(N);

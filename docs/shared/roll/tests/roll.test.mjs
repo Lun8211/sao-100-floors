@@ -123,6 +123,25 @@ test('whoever leaves in the middle of a roll gets his pose back, and can roll ag
   assert.ok(roll.start(0, 0));
 });
 
+test('bones that carry plain meshes only: the roll has no skin to measure and still is made of numbers', () => {
+  const { root, bones } = figure(SKELETONS.native), skins = []; root.traverse((n) => { if (n.isSkinnedMesh) skins.push(n); });
+  for (const skin of skins) skin.removeFromParent();
+  bones.head.add(new T.Mesh(new T.BoxGeometry(0.2, 0.2, 0.2)));
+  const pose = () => JSON.stringify(Object.values(bones).map((b) => [b.quaternion.toArray(), b.position.toArray()])), before = pose(), body = createRollBody(T, { root, bones: SKELETONS.native });
+  for (const back of [false, true]) for (let i = 1; i <= 30; i++) {
+    body.apply({ share: i / 30, back, turn: 0.3 }); root.updateMatrixWorld(true);
+    for (const b of Object.values(bones)) finite(b.matrixWorld.elements, b.name);
+  }
+  body.release(); assert.equal(pose(), before);
+});
+
+test('release() before the animation keeps what the animation sets in the middle of a roll', () => {
+  const { root, bones } = figure(SKELETONS.native), body = createRollBody(T, { root, bones: SKELETONS.native }), set = (a) => bones.head.quaternion.setFromAxisAngle(new T.Vector3(0, 1, 0), a);
+  set(0.1); body.apply({ share: 0.5, back: false, turn: 0 });
+  body.release(); set(0.4); body.apply(null);
+  near(bones.head.quaternion.angleTo(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), 0.4)), 0, 1e-6);
+});
+
 test('the point of a sword keeps off the ground, and a missing bone is named', () => {
   const { root, bones } = figure(SKELETONS.native), sword = new T.Object3D(); bones.handR.add(sword);
   const body = createRollBody(T, { root, bones: SKELETONS.native, sword: { object: sword, length: 0.9 } });

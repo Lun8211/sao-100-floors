@@ -122,7 +122,23 @@ test('換檔中止後，別頁換進原文相同的進度，重讀仍靠換檔�
     const [, one, two] = await Promise.all([a.load(), old(), old()]);
     assert.deepEqual([one.reason, two.reason, seen.calls], ['replaced','replaced',0]);
     assert.equal(base.map.get(SLOT), before);
-    assert.equal((await old()).persistent, true);
+    const next = await old();
+    if (mode === 'guard') {
+      assert.deepEqual([next.ok, next.persistent, seen.calls, seen.storage, seen.replaced], [true, true, 1, 0, 1]);
+    } else {
+      assert.deepEqual([seen.storage, seen.replaced], [1, 0]);
+      assert.equal(base.map.get(SLOT), before);
+      if (mode === 'memory') assert.deepEqual([next.ok, next.persistent, seen.calls], [true, false, 1]);
+      else assert.deepEqual([next.status, next.reason, seen.calls], ['readonly', 'replaced', 0]);
+      assert.equal(base.map.get(SLOT), before);
+      const fresh = openSave({ floor: 15, channel: null, adapter: base, legacy: null });
+      const loaded = await fresh.load();
+      assert.deepEqual([loaded.status, loaded.persistent], ['ok', true]);
+      const written = await fresh.patch((w) => w.setWorld({ name: 'fresh' }));
+      assert.deepEqual([written.ok, written.persistent], [true, true]);
+      assert.equal(JSON.parse(base.map.get(SLOT)).floor015_world.name, 'fresh');
+      fresh.close();
+    }
   }
 });
 

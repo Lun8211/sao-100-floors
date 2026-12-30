@@ -11,18 +11,6 @@
 import * as THREE from 'three'; import { slice } from './passes.js';
 
 const CELL = 40, HC = 12, ND = 256, NS = 76, NB = 1024, HD = 8, NK = 96;   // 小格几米；挡视线的高度图一格几米；看几个方向、每个方向走几步（一步 HC 米）；房子：看 NB 个方向、每 HD 米记一次、记 NK 次
-// 很远才看的省面版：点并到 cell 米一格，挤成一条线的、重叠的三角面拿掉。格子比那时候的一个像素还小，看不出来（2026-12-26）。颜色要有、没有贴图座标
-export function farMesh(g, cell) {
-  const A = g.attributes, P = A.position.array, C = A.color.array, Q = A.normal.array, ix = g.index && g.index.array, n = ix ? ix.length : A.position.count, id = new Map(), S = [], at = new Uint32Array(A.position.count), seen = new Set(), p = [], q = [], c = [];
-  for (let i = 0; i < at.length; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], k = (Math.round(x / cell) + 4096) * 67108864 + (Math.round(y / cell) + 4096) * 8192 + Math.round(z / cell) + 4096; let v = id.get(k); if (v === undefined) { id.set(k, (v = S.length / 4)); S.push(0, 0, 0, 0); } at[i] = v; S[v * 4] += x; S[v * 4 + 1] += y; S[v * 4 + 2] += z; S[v * 4 + 3]++; }
-  const N = S.length / 4; for (let v = 0; v < N; v++) for (let k = 0; k < 3; k++) S[v * 4 + k] /= S[v * 4 + 3];
-  for (let t = 0; t < n; t += 3) {
-    const I = ix ? [ix[t], ix[t + 1], ix[t + 2]] : [t, t + 1, t + 2], V = I.map((i) => at[i]); if (V[0] === V[1] || V[1] === V[2] || V[0] === V[2]) continue;
-    const m = V[0] < V[1] && V[0] < V[2] ? 0 : V[1] < V[2] ? 1 : 2, key = (V[m] * N + V[(m + 1) % 3]) * N + V[(m + 2) % 3]; if (seen.has(key)) continue; seen.add(key);   // 同一片、同一面朝外的只留一片
-    for (let j = 0; j < 3; j++) { const v = V[j] * 4, i = I[j] * 3; p.push(S[v], S[v + 1], S[v + 2]); q.push(Q[i], Q[i + 1], Q[i + 2]); c.push(C[i], C[i + 1], C[i + 2]); }
-  }
-  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(q, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); o.computeBoundingSphere(); return o;
-}
 export function cellCut({ renderer, camera, on = true }) {
   const gl = renderer && renderer.getContext ? renderer.getContext() : null, ext = on && gl && gl.getExtension ? gl.getExtension('WEBGL_multi_draw') : null, recs = [], st = { cells: 0, full: 0, drawn: 0, hidden: 0, ms: 0 };
   let cur = null, frame = -1, skip = false; const eyeOf = (cam) => ({ cam, was: new Float32Array(32), pl: new Float32Array(20), pn: new Float32Array(5), f: -1 }), VM = eyeOf(camera), VS = eyeOf(null), { was, pl, pn } = VM, M = new THREE.Matrix4(); let VR = null; const info = renderer && renderer.info ? renderer.info.render : null;
@@ -61,25 +49,40 @@ export function cellCut({ renderer, camera, on = true }) {
   // 一个大网格里装很多样东西、各占一段编号，而且随时在换（街上的树、花盆，见 dress.js）：照每样东西的球挑，看不到的那几段不送（2026-12-25）
   //   list()＝现在有哪几段 [{ i0 从第几个编号、ni 几个、dead 拿掉了、ball: [x, y, z, 半径] }]；top()＝一共用到第几个编号（编号一个 4 字节）。别的镜头照旧整个画
   //   shade(样, 影子镜头)＝太阳影子那一趟这样东西要画哪一段 → 回 [从第几个编号, 几个]，不投回 null；照影子镜头挑范围外的（2026-12-28。以前影子整批画，一趟二、三十万片）。样.nm＝平常画的只有前几个编号（后面接着的是影子专用的省面版）
-  function bag(mesh, list, top, shade = null) {
-    if (!ext) return mesh; const r = { C: new Int32Array(1024), O: new Int32Array(1024), n: 0, sum: 0, full: 0 };
+  //   mir(样)＝湖面倒影那一趟画哪一段；没给＝倒影照旧整个画（2026-12-29 rockpile.js）
+  function bag(mesh, list, top, shade = null, mir = null) {
+    if (!ext) return mesh; const r = { C: new Int32Array(1024), O: new Int32Array(1024), n: 0, sum: 0, full: 0 }, v = { C: new Int32Array(1024), O: new Int32Array(1024), n: 0, sum: 0, full: 0 };
     mesh.onBeforeRender = (R, s, cam) => {
-      if (cam !== camera || R.getContext() !== gl) return; sync(cam); if (skip) return;
+      if (R.getContext() !== gl || !mesh.geometry.drawRange.count) return; if (mir && VR && cam === VR.cam) { if (skip) return; look(VR); const L = list(), a = VR.pl, b = VR.pn; let n = 0, sum = 0, end = -1; for (const q of L) { if (q.dead) continue; const [x, y, z, r0] = q.ball; let out = false; for (let p = 0; p < 5 && !out; p++) { const k = p * 4; out = a[k] * x + a[k + 1] * y + a[k + 2] * z + a[k + 3] < -r0 * b[p]; } if (out || hidden(x - r0, y + r0, z - r0, x + r0, z + r0)) continue; const w = mir(q); if (!w[1]) continue; if (w[0] === end) v.C[n - 1] += w[1]; else { v.C[n] = w[1]; v.O[n++] = w[0] * 4; } end = w[0] + w[1]; sum += w[1]; } v.n = n; v.sum = sum; v.full = top(); if (sum < v.full) cur = v; return; }
+      if (cam !== camera) return; sync(cam); if (skip) return;
       const L = list(); if (r.C.length < L.length) { r.C = new Int32Array(L.length * 2); r.O = new Int32Array(L.length * 2); } let n = 0, sum = 0, end = -1;
       for (const q of L) { if (q.dead || (q.ball && away(q.ball))) continue; const ni = q.nm || q.ni; if (q.i0 === end) r.C[n - 1] += ni; else { r.C[n] = ni; r.O[n++] = q.i0 * 4; } end = q.i0 + ni; sum += ni; }
       r.n = n; r.sum = sum; r.full = top(); if (sum < r.full) cur = r; st.bag = L.length; st.bagOn = n;
     };
-    mesh.onAfterRender = () => done(r); mesh.userData.cells = true;
+    mesh.onAfterRender = () => { done(r); done(v); }; mesh.userData.cells = true;
     if (shade) {
       const w = { C: new Int32Array(1024), O: new Int32Array(1024), n: 0, sum: 0, full: 0, by: 4 }; let part = w; mesh.userData.slices = true;
       mesh.onBeforeShadow = (R, o, cam, sc) => {
-        if (R.getContext() !== gl || skip) return; VS.cam = sc; look(VS); const L = list(), { pl: a, pn: b } = VS; if (w.C.length < L.length) { w.C = new Int32Array(L.length * 2); w.O = new Int32Array(L.length * 2); } let n = 0, sum = 0, end = -1;
+        if (R.getContext() !== gl || skip || !mesh.geometry.drawRange.count) return; VS.cam = sc; look(VS); const L = list(), { pl: a, pn: b } = VS; if (w.C.length < L.length) { w.C = new Int32Array(L.length * 2); w.O = new Int32Array(L.length * 2); } let n = 0, sum = 0, end = -1;
         for (const q of L) { if (q.dead) continue; if (q.ball) { const [x, y, z, r0] = q.ball; let out = false; for (let p = 0; p < 4; p++) { const k = p * 4; if (a[k] * x + a[k + 1] * y + a[k + 2] * z + a[k + 3] < -r0 * b[p]) { out = true; break; } } if (out) continue; } const s = shade(q); if (!s) continue; if (s[0] === end) w.C[n - 1] += s[1]; else { w.C[n] = s[1]; w.O[n++] = s[0] * 4; } end = s[0] + s[1]; sum += s[1]; }
         w.n = n; w.sum = sum; w.full = top(); part = slice(w, mesh); if (part.sum < w.full) cur = part;
       };
       mesh.onAfterShadow = () => done(part);
     }
     return mesh;
+  }
+  // 编号表后面接着几份省面版的网格（2026-12-29 rockpile.js 的 tiers）：lists＝每一份 [从第几个编号, 几个]（第 0 份＝平常画的细的）、cells＝每一份的小格 { at, box }（没有＝整份画）、pick1('v' 画面／'s' 影子／'m' 倒影)＝这一趟用第几份
+  function tier(mesh, lists, cells, pick1) {
+    if (!ext) return mesh; const nc = cells ? Math.max(...cells.map((c) => c.at.length)) : 1, r = { C: new Int32Array(nc), O: new Int32Array(nc), n: 0, n2: 0, sum: 0, full: 0 }, own = [mesh.onBeforeRender, mesh.onAfterRender, mesh.onBeforeShadow, mesh.onAfterShadow];
+    const set = (k, v) => {
+      const m = pick1(k), [i0, ni] = lists[m], g = mesh.geometry, by = g.index.array.BYTES_PER_ELEMENT, c = cells && cells[m]; r.full = g.drawRange.count; if (!r.full) return;   /* 暖机：画零个 */ if (!c) { if (!m) return; r.n = ni ? 1 : 0; r.C[0] = r.sum = ni; r.O[0] = i0 * by; cur = r; return; }
+      const { at, box } = c, pl = v.pl, np = k === 's' ? 16 : 20; let n = 0, sum = 0, last = -2; for (let q = 0; q + 1 < at.length; q++) {
+        const b = q * 6; let out = false; for (let p = 0; p < np && !out; p += 4) if (pl[p] * (pl[p] > 0 ? box[b + 3] : box[b]) + pl[p + 1] * (pl[p + 1] > 0 ? box[b + 4] : box[b + 1]) + pl[p + 2] * (pl[p + 2] > 0 ? box[b + 5] : box[b + 2]) + pl[p + 3] < 0) out = true; if (out || (k !== 's' && hidden(box[b], box[b + 4], box[b + 2], box[b + 3], box[b + 5]))) continue;
+        const e = at[q + 1] - at[q]; sum += e; if (last === q - 1) r.C[n - 1] += e; else { r.C[n] = e; r.O[n++] = (i0 + at[q]) * by; } last = q;
+      } r.n = n; r.sum = sum; cur = r;
+    };
+    mesh.onBeforeRender = function (R, s, cam, ...q) { if (R.getContext() === gl && !skip) { if (cam === camera) { sync(cam); set('v', VM); } else if (VR && cam === VR.cam) { look(VR); set('m', VR); } } own[0].call(this, R, s, cam, ...q); }; mesh.onAfterRender = function (...q) { done(r); own[1].apply(this, q); };
+    mesh.onBeforeShadow = function (R, o, cam, sc, ...q) { if (R.getContext() === gl && !skip) { VS.cam = sc; look(VS); set('s', VS); } own[2].call(this, R, o, cam, sc, ...q); }; mesh.onAfterShadow = function (...q) { done(r); own[3].apply(this, q); }; mesh.userData.cells = true; return mesh;
   }
   function away([x, y, z, R]) {   // 这个球整个在画面外、或整个躲在山后面
     for (let p = 0; p < 5; p++) { const k = p * 4; if (pl[k] * x + pl[k + 1] * y + pl[k + 2] * z + pl[k + 3] < -R * pn[p]) return true; }
@@ -94,6 +97,17 @@ export function cellCut({ renderer, camera, on = true }) {
   }
   function horizon(e) {   // 从镜头往 256 个方向走，记下「走到第几步为止，最高挡到多斜」
     eye.copy(e); for (let i = 0; i < ND; i++) { let s = -1e9; for (let k = 0; k < NS; k++) { const d = (k + 0.5) * HC, gx = Math.floor((e.x + dx[i] * d - hx) / HC), gz = Math.floor((e.z + dz[i] * d - hz) / HC); if (k > 1 && gx >= 0 && gz >= 0 && gx < hw && gz < hh) { const v = (H[gz * hw + gx] - e.y) / d; if (v > s) s = v; } S[i * NS + k] = s; } }
+  }
+  // ---- 脚下这座小岛（2026-12-29）：主岛那张高度图只有主岛。站在小岛中间，岛边的石头、大半个湖面都被自己岛上的小丘挡住了还在画 ----
+  //   每座小岛一张 LC 米一格的「附近最低的地有多高」；人在哪座岛上就用哪张，往 256 个方向每 LC 米记一次「走到这里为止，最高挡到多斜」。保守：九格里最低的那一点、再矮三十公分
+  const LC = 4, LN = 48, ISL = []; let LO = null; const SL = new Float32Array(ND * LN);
+  function isle(P, e = null) {
+    let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const tx = e ? e[12] : 0, ty = e ? e[13] : 0, tz = e ? e[14] : 0; if (e && Math.abs(e[0] - 1) + Math.abs(e[5] - 1) + Math.abs(e[10] - 1) > 1e-6) return; for (let i = 0; i < P.length; i += 3) if (P[i + 1] + ty > 0.6) { a = Math.min(a, P[i] + tx); c = Math.max(c, P[i] + tx); b = Math.min(b, P[i + 2] + tz); d = Math.max(d, P[i + 2] + tz); } if (a > c) return;
+    const w = Math.ceil((c - a) / LC) + 3, h = Math.ceil((d - b) / LC) + 3, x0 = a - LC, z0 = b - LC, L = new Float32Array(w * h).fill(1e9), G = new Float32Array(w * h).fill(-1e9); for (let i = 0; i < P.length; i += 3) { const gx = Math.floor((P[i] + tx - x0) / LC), gz = Math.floor((P[i + 2] + tz - z0) / LC); if (gx < 0 || gz < 0 || gx >= w || gz >= h) continue; const k = gz * w + gx, y = P[i + 1] + ty; if (y < L[k]) L[k] = y; }
+    for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { let m = 1e9; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const v = L[(j + q) * w + i + p]; if (v < m) m = v; if (v > 1e8 && !p && !q) m = -1e9; } G[j * w + i] = m > 1e8 ? -1e9 : m - 0.3; } ISL.push({ x0, z0, w, h, G }); eye.x = 1e9; was.fill(0);
+  }
+  function nearby(e) {
+    LO = null; for (const q of ISL) { const gx = (e.x - q.x0) / LC, gz = (e.z - q.z0) / LC; if (gx < 0 || gz < 0 || gx >= q.w || gz >= q.h) continue; LO = q; const { G, w, h } = q; for (let i = 0; i < ND; i++) { let s = -1e9; for (let k = 0; k < LN; k++) { const d = (k + 0.5) * LC, x = Math.floor(gx + (dx[i] * d) / LC), z = Math.floor(gz + (dz[i] * d) / LC); if (k > 1 && x >= 0 && z >= 0 && x < w && z < h) { const v = (G[z * w + x] - e.y) / d; if (v > s) s = v; } SL[i * LN + k] = s; } } return; }
   }
   // ---- 房子：每一栋是一个实心的盒子，只算到屋檐（屋顶是斜的，不算）。每个方向记下「走到几米为止，最高挡到多斜」----
   //   保守：一小格方向要整格都被挡住才算（两栋贴在一起的，各挡半格也算）；离多远用最远的那个角；贴着镜头、镜头在里面的不算
@@ -126,15 +140,23 @@ export function cellCut({ renderer, camera, on = true }) {
     return false;
   }
   function hidden(x0, y1, z0, x1, z1) {   // 这一格整个躲在山或房子后面吗（每个方向各自要被其中一样挡住）
-    if (PL.length && shade(x0, y1, z0, x1, z1)) return true; if (!H && !HN) return false; const ex = eye.x, ez = eye.z, ax = Math.max(x0 - ex, 0, ex - x1), az = Math.max(z0 - ez, 0, ez - z1), dn = Math.hypot(ax, az); if (dn < (HN ? 9 : 5 * HC)) return false;
+    if (PL.length && shade(x0, y1, z0, x1, z1)) return true; if (!H && !HN && !LO) return false; const ex = eye.x, ez = eye.z, ax = Math.max(x0 - ex, 0, ex - x1), az = Math.max(z0 - ez, 0, ez - z1), dn = Math.hypot(ax, az); if (dn < (HN || LO ? 9 : 5 * HC)) return false;
     const df = Math.hypot(Math.max(Math.abs(x0 - ex), Math.abs(x1 - ex)), Math.max(Math.abs(z0 - ez), Math.abs(z1 - ez))), top = y1 + 2 - eye.y, hill = !!H && dn >= 5 * HC, k = Math.min(NS - 1, Math.floor(dn / HC) - 2), need = (top > 0 ? top / dn : top / df) + 0.012;   // 2026-12-26：0.004 → 0.012。以前东边街上往西看，远处一条石墙被误当成躲在山后面
-    const tp = y1 + 0.3 - eye.y, needH = (tp > 0 ? tp / dn : tp / df) + 0.003, kh = Math.min(NK - 1, Math.floor(dn / HD)), mx = (x0 + x1) / 2 - ex, mz = (z0 + z1) / 2 - ez, c = Math.atan2(mz, mx), h = Math.asin(Math.min(1, Math.hypot(x1 - x0, z1 - z0) / 2 / Math.max(1, Math.hypot(mx, mz)))), a0 = Math.floor((c - h) / DA), a1 = Math.floor((c + h) / DA);
-    for (let a = a0; a <= a1; a++) { const i = a & (NB - 1); if (HN && B[i * NK + kh] >= needH) continue; if (hill) { const j = i >> 2; if (S[j * NS + k] >= need && S[((j + 1) & (ND - 1)) * NS + k] >= need) continue; } return false; }
+    const tp = y1 + 0.3 - eye.y, needH = (tp > 0 ? tp / dn : tp / df) + 0.003, kh = Math.min(NK - 1, Math.floor(dn / HD)), mx = (x0 + x1) / 2 - ex, mz = (z0 + z1) / 2 - ez, c = Math.atan2(mz, mx), h = Math.asin(Math.min(1, Math.hypot(x1 - x0, z1 - z0) / 2 / Math.max(1, Math.hypot(mx, mz)))), a0 = Math.floor((c - h) / DA), a1 = Math.floor((c + h) / DA), own = LO && dn >= 14, kl = Math.min(LN - 1, Math.floor(dn / LC) - 1), tl = y1 + 0.5 - eye.y, needL = (tl > 0 ? tl / dn : tl / df) + 0.015;   // own＝脚下这座小岛的地挡得住吗
+    for (let a = a0; a <= a1; a++) { const i = a & (NB - 1); if (HN && B[i * NK + kh] >= needH) continue; if (own) { const j = i >> 2; if (SL[j * LN + kl] >= needL && SL[((j + 1) & (ND - 1)) * LN + kl] >= needL) continue; } if (hill) { const j = i >> 2; if (S[j * NS + k] >= need && S[((j + 1) & (ND - 1)) * NS + k] >= need) continue; } return false; }
     return true;
+  }
+  // 站在小岛上看得到湖吗：每个方向从近到远，第一处没被自己岛上的地挡住的水面在几米外。st.shore＝画面里最近的那一处（0＝不知道、1e9＝完全看不到）
+  function ashore() {
+    const w = camera.matrixWorld.elements, P = camera.projectionMatrix.elements, c = Math.atan2(-w[10], -w[8]), py = Math.abs(w[9]), hf = py > 0.75 ? Math.PI : Math.min(Math.PI, Math.atan(1 / P[0]) / Math.sqrt(1 - py * py) + py * 0.6 + 0.05), D = (2 * Math.PI) / ND, a0 = Math.floor((c - hf) / D), a1 = Math.ceil((c + hf) / D), e = eye, q = LO, gx = (e.x - q.x0) / LC, gz = (e.z - q.z0) / LC; let near = 1e9;
+    for (let a = a0; a <= a1; a++) {
+      const i = a & (ND - 1); for (let k = 1; k < LN; k++) { const d = (k + 0.5) * LC; if (d >= near) break; const x = Math.floor(gx + (dx[i] * d) / LC), z = Math.floor(gz + (dz[i] * d) / LC); if (x >= 0 && z >= 0 && x < q.w && z < q.h && q.G[z * q.w + x] > 0.1) continue; if (-e.y / d + 0.012 >= SL[i * LN + k - 1]) { near = d; break; } }
+      const s = SL[i * LN + LN - 1] - 0.012, d = s < 0 ? -e.y / s : 1e9; if (d < near && d > (LN - 1) * LC) near = d;
+    } st.shore = near; return near < 6000;
   }
   // 看得到湖吗：画面里每个方向往外走，走到湖那一步时视线还没被山或房子挡住就算看得到（岸边那圈宁可当成湖；别的岛附近照旧当看得到）
   function lake() {
-    sync(); if (!H || skip) return true; const e = eye, gx0 = (e.x - hx) / HC, gz0 = (e.z - hz) / HC; if (gx0 < 0 || gz0 < 0 || gx0 >= hw || gz0 >= hh || e.y < 0.5) return true;
+    sync(); st.shore = 0; if (LO && !skip && eye.y > 0.5) return ashore(); if (!H || skip) return true; const e = eye, gx0 = (e.x - hx) / HC, gz0 = (e.z - hz) / HC; if (gx0 < 0 || gz0 < 0 || gx0 >= hw || gz0 >= hh || e.y < 0.5) return true;
     const w = camera.matrixWorld.elements, P = camera.projectionMatrix.elements, c = Math.atan2(-w[10], -w[8]), py = Math.abs(w[9]), hf = py > 0.75 ? Math.PI : Math.min(Math.PI, Math.atan(1 / P[0]) / Math.sqrt(1 - py * py) + py * 0.6 + 0.05), a0 = Math.floor((c - hf) / DA), a1 = Math.ceil((c + hf) / DA);
     for (let a = a0; a <= a1; a++) { const i = a & (NB - 1), j = i >> 2, X = bx9[i] / HC, Z = bz9[i] / HC; for (let k = 1; k < NS; k++) { const d = (k + 0.5) * HC, gx = Math.floor(gx0 + X * d), gz = Math.floor(gz0 + Z * d); if (gx >= 0 && gz >= 0 && gx < hw && gz < hh && H[gz * hw + gx] > 0.4) continue; const v = -e.y / d; if (v + 0.004 < B[i * NK + Math.min(NK - 1, Math.floor(d / HD))]) continue; if (v + 0.012 < S[j * NS + k] && v + 0.012 < S[((j + 1) & (ND - 1)) * NS + k]) continue; return true; } }
     return false;
@@ -171,7 +193,7 @@ export function cellCut({ renderer, camera, on = true }) {
   const pos = new THREE.Vector3();
   function update() {   // 镜头动了才叫（第一个要画的网格会发现镜头跟上次不一样）
     const t0 = performance.now(); frame++; st.full = st.drawn = st.hidden = 0;
-    pos.setFromMatrixPosition(camera.matrixWorld); if ((H || HN) && eye.distanceToSquared(pos) > 0.0004) { if (H) horizon(pos); else eye.copy(pos); if (HN) skyline(pos); } st.ms = performance.now() - t0;
+    pos.setFromMatrixPosition(camera.matrixWorld); if ((H || HN || ISL.length) && eye.distanceToSquared(pos) > 0.0004) { if (H) horizon(pos); else eye.copy(pos); if (HN) skyline(pos); nearby(pos); } st.ms = performance.now() - t0;
   }
   function planes(v) {   // 左右、上下、近（远的那一面不用管）
     const e = M.multiplyMatrices(v.cam.projectionMatrix, v.cam.matrixWorldInverse).elements, { pl, pn } = v; for (let p = 0, k = 0; p < 5; p++) { const a = p >> 1, s = p & 1 ? -1 : 1; for (let i = 0; i < 4; i++) pl[k++] = e[i * 4 + 3] + s * e[i * 4 + a]; pn[p] = Math.hypot(pl[k - 4], pl[k - 3], pl[k - 2]); }
@@ -192,7 +214,7 @@ export function cellCut({ renderer, camera, on = true }) {
   }
   const unveil = () => { if (!hid.length) return; for (const o of hid) o.visible = true; hid.length = 0; };
   return {
-    add, bag, flat, batch, behind, land, houses, pillar, lake, veil, unveil, recs, on: !!ext, mirror(cam) { VR = eyeOf(cam); }, dirty() { was.fill(0); }, hold(on) { held = on; if (on) SE.copy(eye); },
+    add, bag, tier, flat, batch, behind, land, isle, get own() { return LO; }, houses, pillar, lake, veil, unveil, recs, on: !!ext, mirror(cam) { VR = eyeOf(cam); }, dirty() { was.fill(0); }, hold(on) { held = on; if (on) SE.copy(eye); },
     get eye() { return eye; }, big: () => big.map((q) => [q.o.name, q.n, q.box.min.toArray().map(Math.round), q.box.max.toArray().map(Math.round)]),   // 检查用
     probe: (k) => ({ ...(k === undefined ? 0 : ((skip = !k), 0)), ...st, meshes: recs.length, on: !!ext }),
   };

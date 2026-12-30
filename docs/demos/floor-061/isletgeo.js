@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { IC, PILLARS, footR, isletH, noise2, fbm, smoothstep } from './layout.js';
 import { smoothDisc, discH, spotsOn, knollGeo } from './hill.js';
 import { conLand, conTop } from './conland.js';
+import { RK } from './rockplan.js'; import { rockLand } from './rockland.js'; import { ROCK_TREES } from './rocktree.js';
 import { AX, HARBOR, TW, at as labAt, labH, nearRoad, nearStream, roadLine } from './labplan.js';
 import { labColor, labFarGeo, labLandGeo, labLandTop } from './labland.js';
 
@@ -73,6 +74,7 @@ const sizeOf = (isl) => { const rad = isl.R * 1.45; return { rad, dR: isl.kind =
 const offOf = (isl) => (x, z, d) => (isl.v && labNear(isl.v, x, z, d)) || (isl.foot && Math.hypot(x - isl.foot.x, z - isl.foot.z) < isl.foot.rb + d) || isl.huts.some((h) => Math.hypot(x - h.x, z - h.z) < Math.max(h.w, h.d) * 0.75 + d);
 export function isletGeo(isl) {
   if (isl.id === 'conifer') return conLand({ C, fbm, noise2, rockCol, finish: terrainGeo, set: (k) => { terrRock = k; }, knollGeo, spotsOn, isl });   // 針葉島（2026-12-27 整座重做）：conland.js
+  if (RK[isl.id]) return rockLand({ C, fbm, noise2, rockCol, finish: terrainGeo, set: (k) => { terrRock = k; }, isl, bush: ROCK_TREES[isl.id].bush.map(([x, z, s]) => ({ x, z, s, type: 'round', bush: 1 })) });   // 无名小岛（2026-12-29 重做）
   if (isl.v === 'low') {   // 迷宮島（2026-12-26 整座重建）：网格在 labland.js；半埋的石头、灌木照旧撒
     const colL = labColor({ C, fbm, noise2, rockCol, moss: LAB_MOSS, set: (k) => { terrRock = k; }, steepK: [0.20, 0.36] }), paint = (g) => { const p = g.attributes.position, Y = Float32Array.from({ length: p.count }, (_, i) => p.getY(i)); let i = 0; return terrainGeo(g, () => Y[i++], colL); };
     const land = labLandGeo(paint), top = labLandTop((globalThis.__labPos = land.attributes.position.array.slice(), land.attributes.position)), H = (x, z) => top(x, z) ?? labH(x, z), S = { x: isl.x, z: isl.z, R: isl.R * 0.97, seed: isl.seed * 3 }, near = (L, x, z, d) => L.some((t) => Math.hypot(t.x - x, t.z - z) < d), off = (x, z, m) => nearRoad(x, z, m) || nearStream(x, z, m) || Math.hypot(x - TW.x, z - TW.z) < TW.rb + 6 + m, r = { land, far: labFarGeo(paint), knolls: null, bush: [] };
@@ -117,6 +119,6 @@ export function isletGeo(isl) {
   return r;
 }
 // 地画好以后：(x, z) 那里真正画出来多高（太靠边、路和码头旁边回 null）
-export function isletTop(isl, pos, g) { if (isl.id === 'conifer') return conTop(g); if (isl.v === 'low') return labLandTop(pos); const { rad, dR, dS } = sizeOf(isl), H = discH(pos, isl.x, isl.z, rad, dR, dS), offP = offOf(isl); return (x, z) => (Math.hypot(x - isl.x, z - isl.z) > rad * 0.8 || offP(x, z, 9) ? null : H(x, z)); }
+export function isletTop(isl, pos, g) { if (RK[isl.id]) return null;   /* rockisle.js 自己填 */ if (isl.id === 'conifer') return conTop(g); if (isl.v === 'low') return labLandTop(pos); const { rad, dR, dS } = sizeOf(isl), H = discH(pos, isl.x, isl.z, rad, dR, dS), offP = offOf(isl); return (x, z) => (Math.hypot(x - isl.x, z - isl.z) > rad * 0.8 || offP(x, z, 9) ? null : H(x, z)); }
 // 是不是同一批岛（另外那条线自己排的，跟主程式排的要一样）
 export const isletKey = (L) => L.map((i) => [i.id, i.v, i.R, i.trees.length, i.trees.reduce((s, t) => s + t.x + t.z * 3 + t.s * 7, 0), i.foot && [i.foot.x, i.foot.top, i.foot.rb], i.huts.map((h) => [h.x, h.z, h.w])].join()).join('|');

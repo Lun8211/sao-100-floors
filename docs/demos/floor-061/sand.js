@@ -119,7 +119,9 @@ function logGeo(path, sides, seed) {
     for (let k = 0; k < sides; k++) { const t = (k / sides) * 6.2832, q = r * (1 + 0.28 * (vn(k * 1.3 + seed, i * 0.35, 8) - 0.5) + 0.12 * (vn(k * 3.1, i * 0.9 + seed, 9) - 0.5)); P.push(x + (A.x * Math.cos(t) + B.x * Math.sin(t)) * q, y + (A.y * Math.cos(t) + B.y * Math.sin(t)) * q, z + (A.z * Math.cos(t) + B.z * Math.sin(t)) * q); }
   }
   for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) { const a = i * sides + k, b = i * sides + ((k + 1) % sides); I.push(a, b, a + sides, b, b + sides, a + sides); }
-  for (const [e, s] of [[0, 1], [n - 1, -1]]) { const c = P.length / 3; P.push(path[e][0], path[e][1], path[e][2]); for (let k = 0; k < sides; k++) { const a = e * sides + k, b = e * sides + ((k + 1) % sides); if (s > 0) I.push(c, b, a); else I.push(c, a, b); } }
+  for (const [e, s] of [[0, 1], [n - 1, -1]]) {   // 断口：自己一圈点（跟树身分开打光，边才利），圈边参差、中间凹一点
+    const q = path[e], w = path[e + s], l = Math.hypot(w[0] - q[0], w[1] - q[1], w[2] - q[2]) || 1, dx = (w[0] - q[0]) / l, dy = (w[1] - q[1]) / l, dz = (w[2] - q[2]) / l, o = P.length / 3; for (let k = 0; k < sides; k++) { const a = (e * sides + k) * 3, j = -q[3] * 0.55 * vn(k * 2.3 + seed, e, 12); P[a] += dx * j; P[a + 1] += dy * j; P[a + 2] += dz * j; P.push(P[a], P[a + 1], P[a + 2]); } const c = P.length / 3; P.push(q[0] + dx * q[3] * 0.25, q[1] + dy * q[3] * 0.25, q[2] + dz * q[3] * 0.25); for (let k = 0; k < sides; k++) { const a = o + k, b = o + ((k + 1) % sides); if (s > 0) I.push(c, b, a); else I.push(c, a, b); }
+  }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 // 扇贝：一片有棱的扇子鼓起来
@@ -152,8 +154,8 @@ function shapes(half, lv = 0) {
   });
   // 漂木：一根晒白的树干，几截断枝
   out.log = [0, 1, 2].map((k) => {
-    const T = kit(), L = 3.0 + 1.6 * R(), n = half ? 7 : 11, path = Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return [(t - 0.5) * L, 0.06 + 0.16 * Math.sin(t * 2.6 + k) * (k === 1 ? 1.5 : 0.7) * (t - 0.2), 0.24 * Math.sin(t * 3.4 + k * 2) * L * 0.2, (0.12 - 0.075 * t) * (1 + 0.38 * Math.exp(-t * 11))]; }), c = WOOD[k], col = (v) => v3(c, 0.8 + 0.4 * vn(v.x * 1.4, v.z * 6 + v.y * 6, k)), uvO = (i, v) => [v.y * 26 + v.z * 26, v.x * 2.2];
-    T.add(logGeo(lv ? path.filter((_, i) => i % 2 === 0) : path, half ? 6 : lv ? 5 : 9, k * 5 + 2), col, 1, null, null, uvO);
+    const T = kit(), L = 3.0 + 1.6 * R(), n = half ? 7 : 11, path = Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return [(t - 0.5) * L, 0.06 + 0.16 * Math.sin(t * 2.6 + k) * (k === 1 ? 1.5 : 0.7) * (t - 0.2), (0.20 * Math.sin(t * 3.4 + k * 2) + 0.07 * Math.sin(t * 9.1 + k)) * L * 0.2, (0.118 - 0.040 * t) * (1 + 0.30 * Math.exp(-t * 9) + 0.10 * Math.sin(t * 19 + k * 3) * (1 - t))]; }), c = WOOD[k], col = (v) => v3(c, 0.8 + 0.4 * vn(v.x * 1.4, v.z * 6 + v.y * 6, k)), uvO = (i, v) => [v.y * 26 + v.z * 26, v.x * 2.2];
+    T.add(logGeo(lv ? path.filter((_, i) => i % 2 === 0) : path, half ? 6 : lv ? 5 : 11, k * 5 + 2), col, 1, null, null, uvO);
     for (let b = 0; b < 3; b++) { const i = 3 + Math.floor(R() * (n - 4)), q = path[i], a = R() * 6.28, up = 0.1 + 0.3 * R(), l = 0.3 + 0.55 * R(), r = q[3] * 0.38; T.add(logGeo([[q[0], q[1], q[2], r], [q[0] + Math.cos(a) * l * 0.4 + 0.1, q[1] + up * l * 0.55, q[2] + Math.sin(a) * l * 0.45, r * 0.7], [q[0] + Math.cos(a) * l + 0.2, q[1] + up * l, q[2] + Math.sin(a) * l, r * 0.3]], lv ? 3 : 5, b + k * 3), col, 1, null, null, uvO); }
     return T.done(150);
   });

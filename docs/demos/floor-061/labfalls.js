@@ -148,16 +148,16 @@ const PLATE_FS = /* glsl */`uniform sampler2D tMist; uniform float uOn, uRow; va
 
 // ───────── 远的那份：一条条细细会动的白线＋脚下一点雾，一次画完 ─────────
 const FAR_VS = LIGHT + FOGV + /* glsl */`
-attribute vec4 aK, aW; varying vec4 vK; varying vec3 vC; uniform float uPx;   // aK＝横（-1～1）、掉了几秒、落到几成、哪一种（0～1 水、2 雾）；aW＝往旁边的方向（x、z）、半宽、随机
-void main() { vec3 p = position; vK = aK; float dc = length(cameraPosition - p), hw = max(aW.z, dc * uPx * 0.9); vec4 mvPosition; if (aK.w > 1.5) { mvPosition = viewMatrix * vec4(p, 1.0); mvPosition.xy += aK.xy * aW.z; } else { p.xz += aW.xy * (aK.x * hw); mvPosition = viewMatrix * vec4(p, 1.0); }
+attribute vec4 aK, aW; varying vec4 vK; varying vec3 vC; varying float vFd; uniform float uPx;   // aK＝横（-1～1）、掉了几秒、落到几成、哪一种（0～1 水、2 雾）；aW＝往旁边的方向（x、z）、半宽、随机
+void main() { vec3 p = position; vK = aK; float dc = length(cameraPosition - p), hw = max(aW.z, dc * uPx * 0.9); vFd = smoothstep(2500.0, 3400.0, dc); vec4 mvPosition; if (aK.w > 1.5) { mvPosition = viewMatrix * vec4(p, 1.0); mvPosition.xy += aK.xy * aW.z; } else { p.xz += aW.xy * (aK.x * hw); mvPosition = viewMatrix * vec4(p, 1.0); }
   vK.w += fract(aW.w) * 0.49; float s = towerSun(p + vec3(0.0, 1.0, 0.0)); vec3 V = normalize(cameraPosition - p); vC = skyL(0.4) * 1.1 + uSunC * s * (0.52 + 1.2 * pow(max(-dot(V, uSunD), 0.0), 5.0)); gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`;
 const FAR_FS = /* glsl */`
 #include <fog_pars_fragment>
-uniform float uT; uniform vec3 uTeal; varying vec4 vK; varying vec3 vC; float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); } float n1(float x) { float i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
+uniform float uT; uniform vec3 uTeal; varying vec4 vK; varying vec3 vC; varying float vFd; float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); } float n1(float x) { float i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
 void main() { float a, sd = fract(vK.w) * 90.0; vec3 cc = vec3(0.90, 0.95, 0.97); if (vK.w > 0.75 && vK.w < 1.5) { a = smoothstep(1.0, 0.86, abs(vK.x)) * 0.86; cc = uTeal * 0.78; } else if (vK.w > 1.5) { float r = length(vK.xy); a = smoothstep(1.0, 0.0, r) * (0.26 + 0.10 * sin(uT * 0.35 + sd)); } else { float x = vK.x, q = vK.y - mod(uT, 600.0); float n = n1(q * 1.7 + sd) * 0.55 + n1(q * 4.3 + sd + x * 1.5) * 0.45; n = smoothstep(0.18, 0.82, n); a = smoothstep(1.0, 0.35, abs(x) + 0.35 * (n - 0.5)) * mix(0.92, 0.45 + 0.60 * n, smoothstep(0.0, 0.3, vK.z)) * smoothstep(1.0, 0.95, vK.z); }
-  if (a < 0.004) discard; gl_FragColor = vec4(vC * cc, a);` + OUT + '}';
+  a *= 1.0 - 0.78 * vFd; if (a < 0.004) discard; gl_FragColor = vec4(vC * cc * (1.0 - 0.35 * vFd), a);` + OUT + '}';
 
 export const WATER = { GROUND, LOOK, FALL_VS, FALL_FS, SURF_VS, SURF_FS, DROP_VS, DROP_FS, MIST_VS, MIST_FS, PLATE_VS, PLATE_FS, FAR_VS, FAR_FS, dropY, dropT };   // 針葉島的瀑布（confall.js）用同一套水
 
@@ -276,9 +276,11 @@ export function buildLabFalls(ctx) {
 
     // ⑦ 高度图：地形＋石头从正上方拍一张（左右两条溪各占一半）
     const rt = new THREE.WebGLRenderTarget(lo ? 512 : 1024, lo ? 512 : 1024, { type: THREE.HalfFloatType, format: THREE.RGFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: true });
-    { const mt = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTW: U.uTW, uAx: U.uAx, uSd: { value: 1 } }, vertexShader: 'uniform vec4 uTW, uAx; uniform float uSd; varying float vY; void main() { vec2 q = position.xz - uTW.xy; float s = dot(q, uAx.xy), t = q.y * uAx.x - q.x * uAx.y; vY = position.y; gl_Position = vec4((s - 150.0) / 550.0 * 2.0 - 1.0, (uSd * t - 60.0) / 285.0 * 2.0 - 1.0, -position.y / 1000.0, 1.0); }', fragmentShader: 'varying float vY; void main() { gl_FragColor = vec4(vY - 60.0, 0.0, 0.0, 1.0); }' }), sc = new THREE.Scene(), cam = new THREE.Camera(); for (const g of [ctx.land().geometry, rg]) { const m = new THREE.Mesh(g, mt); m.frustumCulled = false; sc.add(m); }
-      await rest(); await ctx.compile(sc, cam, sc); const r0 = renderer.getRenderTarget(), ac = renderer.autoClear, cc0 = renderer.getClearColor(new THREE.Color()), ca0 = renderer.getClearAlpha(), sm = renderer.shadowMap.needsUpdate, sz = rt.width; renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(rt); renderer.setClearColor(new THREE.Color().setRGB(-85, 0, 0, THREE.LinearSRGBColorSpace), 1); renderer.autoClear = false; renderer.clear();
-      for (const sd of [-1, 1]) { mt.uniforms.uSd.value = sd; rt.viewport.set(0, sd > 0 ? sz / 2 : 0, sz, sz / 2); renderer.setRenderTarget(rt); renderer.render(sc, cam); } rt.viewport.set(0, 0, sz, sz); renderer.setRenderTarget(r0); renderer.autoClear = ac; renderer.setClearColor(cc0, ca0); renderer.shadowMap.needsUpdate = sm; mt.dispose(); }
+    { const mt = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTW: U.uTW, uAx: U.uAx, uSd: { value: 1 } }, vertexShader: 'uniform vec4 uTW, uAx; uniform float uSd; varying float vY; void main() { vec2 q = position.xz - uTW.xy; float s = dot(q, uAx.xy), t = q.y * uAx.x - q.x * uAx.y; vY = position.y; gl_Position = vec4((s - 150.0) / 550.0 * 2.0 - 1.0, (uSd * t - 60.0) / 285.0 * 2.0 - 1.0, -position.y / 1000.0, 1.0); }', fragmentShader: 'varying float vY; void main() { gl_FragColor = vec4(vY - 60.0, 0.0, 0.0, 1.0); }' }), sc = new THREE.Scene(), cam = new THREE.Camera(), two = [ctx.land().geometry, rg].map((g) => { const m = new THREE.Mesh(g, mt); m.frustumCulled = false; sc.add(m); return m; });
+      await rest(); await ctx.compile(sc, cam, sc);
+      const shot = (sd, k) => { const r0 = renderer.getRenderTarget(), ac = renderer.autoClear, cc0 = renderer.getClearColor(new THREE.Color()), ca0 = renderer.getClearAlpha(), sm = renderer.shadowMap.needsUpdate, sz = rt.width; renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(rt); renderer.setClearColor(new THREE.Color().setRGB(-85, 0, 0, THREE.LinearSRGBColorSpace), 1); renderer.autoClear = false; if (sd < 0 && !k) renderer.clear(); two.forEach((m, i) => { m.visible = i === k; });
+        mt.uniforms.uSd.value = sd; rt.viewport.set(0, sd > 0 ? sz / 2 : 0, sz, sz / 2); renderer.setRenderTarget(rt); renderer.render(sc, cam); rt.viewport.set(0, 0, sz, sz); renderer.setRenderTarget(r0); renderer.autoClear = ac; renderer.setClearColor(cc0, ca0); renderer.shadowMap.needsUpdate = sm; };
+      for (const sd of [-1, 1]) for (const k of [0, 1]) { shot(sd, k); await rest(); }   /* 左右、地和石头分四格拍：挤在同一格会多画 42 万个三角形 */ mt.dispose(); }
     U.tH.value = rt.texture; [U.tF.value, U.tS.value, U.tM.value] = await TX;
 
     const mist = mesh(mg, mat('迷宮島的水雾', MIST_VS, MIST_FS), 0, false), MS = new THREE.Scene(), MR = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), UP = { tMist: { value: MR.texture }, uOn: { value: 1 }, uRow: { value: 100 } }, plate = mesh(quad(4, [PLATE, PG]), mat('迷宮島贴回去的水雾', PLATE_VS, PLATE_FS), 6, false), c0 = new THREE.Color(); Object.assign(plate.material.uniforms, UP); mist.frustumCulled = false; MS.add(mist);

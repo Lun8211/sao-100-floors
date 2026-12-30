@@ -1,0 +1,16 @@
+{
+  "demo": "docs/demos/floor-007/index.html",
+  "ready_timeout_ms": 60000,
+  "settle_ms": 20000,
+  "sample_ms": 2000,
+  "budgets": {
+    "desktop": { "draw_calls": 800 },
+    "phone": { "draw_calls": 800 }
+  },
+  "views": [
+    { "name": "volupta-overview", "query": "menu=off&time=noon", "camera": { "position": [150, 98, 168], "target": [-6, 2, -24] } },
+    { "name": "spawn-street", "query": "menu=off&time=noon", "camera": { "position": [0, 2.4, 54], "target": [0, 3.2, 18] },
+      "budgets": { "desktop": { "draw_calls": 650 }, "phone": { "draw_calls": 650 } } },
+    { "name": "lectio-overview", "query": "menu=off&time=noon", "camera": { "position": [255, 155, -62], "target": [255, 24, -222] } }
+  ]
+}

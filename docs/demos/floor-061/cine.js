@@ -9,6 +9,8 @@
 import { worldNow } from './clock.js';
 import { RES } from './res.js';
 import * as THREE from 'three';
+import { CI, LODGE, at as conAt } from './conplan.js';
+const HB = (() => { const [x, z] = conAt(LODGE.s + 1.6, LODGE.t - 2.6), h = LODGE.face; return { x, z, c: CI.ca * Math.cos(h) - CI.sa * Math.sin(h), s: CI.sa * Math.cos(h) + CI.ca * Math.sin(h), a: 4.75, b: 6.6, y: LODGE.y + 15 }; })();   // 大木屋的方块：中心、朝哪（往城那边）、前后左右各半长
 
 // 每个时间：env＝环境反光多强；dust＝浮尘 [颜色, 亮度]；petal＝花瓣不透明度；birds＝鸟显不显示
 const LOOK = {
@@ -28,7 +30,7 @@ export function buildCine({ scene, camera, renderer, params, fxLevel, castle, pl
 
   // ---------- ① 环境反光 ----------
   const pmrem = fxLevel > 1 ? new THREE.PMREMGenerator(renderer) : null;
-  const envs = {};
+  const envs = {}; let mixR = null, mixM = null, mixS = null, mixC = null;   // mix＝慢慢换时间时混出来的那张（见 blend）
   function envFor(name, skyTex) {
     if (!pmrem || !skyTex) return null;
     if (!envs[name]) envs[name] = pmrem.fromEquirectangular(skyTex).texture;
@@ -36,7 +38,7 @@ export function buildCine({ scene, camera, renderer, params, fxLevel, castle, pl
   }
 
   // ---------- ② 浮尘 / 萤火虫 ----------
-  const BOX = new THREE.Vector3(46, 18, 46);
+  const BOX = new THREE.Vector3(46, 18, 46), HUT = `vec2 hq = (hp.xz - vec2(${HB.x.toFixed(2)}, ${HB.z.toFixed(2)})) * mat2(${HB.c.toFixed(5)}, ${HB.s.toFixed(5)}, ${(-HB.s).toFixed(5)}, ${HB.c.toFixed(5)}); if (abs(hq.x) < ${HB.a.toFixed(2)} && abs(hq.y) < ${HB.b.toFixed(2)} && hp.y < ${HB.y.toFixed(2)}) vA = 0.0;`;   // 針葉島大木屋里没有花瓣、萤火虫
   function points(n, seed, size, vsExtra) {
     const g = new THREE.BufferGeometry(), a = new Float32Array(n * 3), s = new Float32Array(n);
     let r = seed; const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -56,6 +58,7 @@ export function buildCine({ scene, camera, renderer, params, fxLevel, castle, pl
           float d = max(0.4, -mv.z);
           gl_PointSize = clamp(uSize * (0.5 + aS) * uVH / d, 1.0, 22.0);
           vA = edge * smoothstep(0.6, 2.5, d) * (0.45 + 0.55 * sin(uT * (0.6 + aS) + aS * 40.0) * 0.5 + 0.275);   // 贴脸的不画；一闪一闪
+          ${size > 0.01 ? 'vec3 hp = p + uCam; ' + HUT : ''}
         }`,
       fragmentShader: /* glsl */`
         uniform vec3 uC; uniform float uK; varying float vA;
@@ -112,7 +115,7 @@ export function buildCine({ scene, camera, renderer, params, fxLevel, castle, pl
           vec3 wp = p + uCam + R * (position * (0.07 + 0.05 * w));
           vec4 mv = viewMatrix * vec4(wp, 1.0);
           gl_Position = projectionMatrix * mv;
-          vC = aCol; vUv2 = uv; vA = edge * smoothstep(1.3, 3.4, -mv.z) * step(w, 0.999);
+          vC = aCol; vUv2 = uv; vA = edge * smoothstep(1.3, 3.4, -mv.z) * step(w, 0.999); vec3 hp = p + uCam; ${HUT}
           vLit = 0.55 + 0.45 * abs(n.y);                                           // 翻到正面朝天时亮一下
         }`,
       fragmentShader: /* glsl */`
@@ -184,6 +187,22 @@ export function buildCine({ scene, camera, renderer, params, fxLevel, castle, pl
       return env ? L.hemiK : 1;   // 半球光要乘的倍数
     },
     // 慢慢换时间时（map.js fadeTime）：这个时间的浮尘、花瓣从没有慢慢出现；鸟过三成才出来。g＝1 平常
+    // 环境反光：两个时间的图照比例混成一张，ka、kb＝各乘多亮；不给名字＝换完了，用回原来的。回 false＝没有环境图（省电画质），叫的人照旧自己对齐亮度
+    blend(a, b, ka, kb) {
+      if (!a) { if (mixR && scene.environment === mixR.texture) { scene.environment = envs[time]; scene.environmentIntensity = LOOK[time].env; } return false; }
+      const A = envs[a], B = envs[b]; if (!A || !B || !A.mipmaps || !A.mipmaps.length || A.mipmaps[0].width !== B.mipmaps[0].width) return false;
+      if (!mixR) {   // 跟 three 自己做的那种一模一样：六个面、每面六层（越小层越粗糙）
+        mixR = new THREE.WebGLCubeRenderTarget(A.mipmaps[0].width, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: false, type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace, depthBuffer: false }); for (const m of A.mipmaps) mixR.texture.mipmaps.push({ width: m.width, height: m.height }); mixR.texture.name = '混合的環境反光'; mixR.texture.isPMREMTexture = true;
+        mixM = new THREE.ShaderMaterial({ uniforms: { tA: { value: null }, tB: { value: null }, uK: { value: new THREE.Vector2() }, uF: { value: 0 }, uL: { value: 0 } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, fog: false, fragmentShader: `uniform samplerCube tA, tB; uniform vec2 uK; uniform float uF, uL;
+void main() { vec2 s = 2.0 * gl_FragCoord.xy / vec2(textureSize(tA, int(uL))) - 1.0; vec3 d = uF < 0.5 ? vec3(1.0, -s.y, -s.x) : uF < 1.5 ? vec3(-1.0, -s.y, s.x) : uF < 2.5 ? vec3(s.x, 1.0, s.y) : uF < 3.5 ? vec3(s.x, -1.0, -s.y) : uF < 4.5 ? vec3(s.x, -s.y, 1.0) : vec3(-s.x, -s.y, -1.0);
+  gl_FragColor = vec4(textureLod(tA, d, uL).rgb * uK.x + textureLod(tB, d, uL).rgb * uK.y, 1.0); }` });
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const m = new THREE.Mesh(g, mixM); m.frustumCulled = false; mixS = new THREE.Scene(); mixS.add(m); mixC = new THREE.Camera();
+      }
+      const u = mixM.uniforms; if (scene.environment !== mixR.texture || u.tA.value !== A || u.tB.value !== B || Math.abs(u.uK.value.x - ka) + Math.abs(u.uK.value.y - kb) > 6e-4) {   // 差不到千分之一就不重混
+        u.tA.value = A; u.tB.value = B; u.uK.value.set(ka, kb); const rt = renderer.getRenderTarget(); mixR.texture.mipmaps.forEach((q, l) => { mixR.viewport.set(0, 0, q.width, q.width); u.uL.value = l; for (let f = 0; f < 6; f++) { u.uF.value = f; renderer.setRenderTarget(mixR, f, l); renderer.render(mixS, mixC); } }); renderer.setRenderTarget(rt);
+      }
+      scene.environment = mixR.texture; scene.environmentIntensity = 1; return true;
+    },
     gain(g) { const L = LOOK[time]; dust.material.uniforms.uK.value = L.dust[1] * g; petals.material.uniforms.uK.value = L.petal * g; birds.visible = L.birds && g > 0.3; },
     // 开场预热：三个时间的环境图先做好（不然第一次切时间要现做，卡一下）
     warm(skyTexByName) { for (const [n, t] of Object.entries(skyTexByName)) envFor(n, t); },

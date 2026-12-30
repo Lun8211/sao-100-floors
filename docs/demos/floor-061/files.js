@@ -3,7 +3,12 @@
 //   這支不匯入 three.js：背後的線（geow.js 的 Worker）和 Node 裡的檢查也會用到。貼圖在 later.js 統一接到這裡
 import { createAssets } from '../../shared/assets/assets.js';
 
-const FLOOR = new URL('./', import.meta.url).href, OPT = { base: FLOOR, manifest: './asset-manifest.json', stallMs: 30000 }, PAGE = typeof window !== 'undefined' && typeof document !== 'undefined';
+// 素材清單自己計時：共用載入器的 stallMs 只管素材本身，管不到讀清單。15 秒沒讀完就停、再試一次；還是不行就算沒載到（開場會說明、可以重試），一分鐘內不再等
+const LIST_MS = 15000, LIST_TRY = 2; let list = null;
+const readOnce = async (url) => { const stop = new AbortController(); let t = 0; const late = new Promise((_, no) => { t = setTimeout(() => { const e = new Error(`素材清單 ${LIST_MS / 1000} 秒沒有讀完`); no(e); stop.abort(e); }, LIST_MS); }); try { return await Promise.race([late, (async () => { const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw new Error(`讀不到素材清單（HTTP ${r.status}）`); return r.text(); })()]); } finally { clearTimeout(t); } };
+const readList = (url) => list ??= (async () => { for (let n = 1; ; n++) try { return await readOnce(url); } catch (e) { if (n >= LIST_TRY) { setTimeout(() => { list = null; }, 60000); throw e; } } })();
+const get = (url, opt) => (new URL(url, FLOOR).pathname.endsWith('/asset-manifest.json') ? readList(url).then((s) => new Response(s)) : fetch(url, opt));
+const FLOOR = new URL('./', import.meta.url).href, OPT = { base: FLOOR, manifest: './asset-manifest.json', stallMs: 30000, fetch: get }, PAGE = typeof window !== 'undefined' && typeof document !== 'undefined';
 let near = null, back = null;
 // 要告訴開場畫面（index.html）的兩件事：f61wait＝下載的人太多、要等幾秒；f61lost＝這個檔載不到。背後那幾條線（Worker）裡的，先傳回主程式（hear）
 const tell = (type, detail) => { if (PAGE) window.dispatchEvent(new CustomEvent(type, { detail })); else if (typeof WorkerGlobalScope !== 'undefined') self.postMessage({ f61: type, detail }); };

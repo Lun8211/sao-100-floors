@@ -2,7 +2,7 @@
 // 只有平移和缩放，不用 OrbitControls（转到正上方会卡住）。
 import * as THREE from 'three';
 import { buildSky } from './sky.js';
-import { NG, addNight, buildLamps, PIER_GLASS_Y } from './lamp.js';   // 全城的灯：玻璃灯罩、光晕、照在东西上的光（2026-12-24）
+import { NG, addNight, buildLamps } from './lamp.js';   // 全城的灯：玻璃灯罩、光晕、照在东西上的光（2026-12-24）
 import { buildGI } from './gi.js';   // 第十批：在电脑上用光线追踪先算好的光（窄巷暗、广场亮、石板把阳光弹到墙上）
 import { planRoofs, buildRoofs, earlyRoof } from './roof.js';   // 主岛每一栋的屋顶（2026-12-24 第十一批：一栋一个样）
 import { buildAsunaHome } from './asuna_home.js';   // 第 9 段：亚丝娜家的室内
@@ -10,14 +10,17 @@ import { buildTerrace } from './terrace.js';
 import { buildGateDress } from './gates.js';   // 水门、天阶的细部（2026-12-21）   // 路面挖平、真的梯级、挡土墙（2026-12-21）
 import { buildTexKit, TK_GLSL } from './texkit.js';
 import { buildWater, wetShore } from './water.js';   // 湖水（2026-12-24）
+import { RING as DK_RING, BOLL as DK_BOLL, toWorld as dkWorld } from './plazaplan.js';
 import { buildBoatKit, PAINTS } from './boats.js';   // 湖上的船（2026-12-23，全部自己搭）
+import { buildPlaza } from './plaza.js';   // 转移门广场（2026-12-28 整座重做）
+import { FIRES as PZ_FIRES, GRAND as PZ_GRAND, LAMP as PZ_LAMP, LAMPS as PZ_LAMPS, LANS as PZ_LANS, MON as PZ_MON, inPool, padTop, plazaBlocks, plazaCuts } from './plazaplan.js'; import { PZ_AIR } from './pzair.js';
 import { buildHero } from './hero.js';       // 可以操作的角色：桐人、亚丝娜，第三人称镜头（2026-12-20）
 import { buildCine } from './cine.js';       // 电影感的「空气」：环境反光、浮尘、花瓣、飞鸟（2026-12-20）
 import { MT } from './mountain.js';
 import { STONES_READY } from './stonebin.js';   // 山、岸、石头摆在哪（一开网页就先在背景拿）
 import { loadGround } from './groundbin.js';   // 先算好的地面（2026-12-24）
 import * as LF from './lodfade.js'; import { buildLows } from './lowidx.js'; import { buildLabRoad } from './labroad.js'; import { buildLabTower } from './labtower.js'; import { buildLabFalls } from './labfalls.js'; import { buildLabCrag } from './labcrag.js'; import { buildLabGuard } from './labguard.js'; import { cityFar } from './cityfar.js'; import { buildLabCloud } from './labcloud.js';   // 迷宮島（2026-12-26 整座重建）
-import { buildConRock } from './conrock.js'; import { buildConPath } from './conpath.js'; import { buildConLodge } from './conlodge.js'; import { buildConFall } from './confall.js'; import { buildConAir } from './conair.js'; import { buildConUnder } from './conunder.js'; import * as CON from './conplan.js'; import { CON_FLOOR } from './confloor.js'; import { CON_AIR } from './conair.js';
+import { buildRockIsles } from './rockisle.js'; import { RK } from './rockplan.js'; import { buildConRock } from './conrock.js'; import { buildConPath } from './conpath.js'; import { buildConLodge } from './conlodge.js'; import { buildConFall } from './confall.js'; import { buildConAir } from './conair.js'; import { buildConUnder } from './conunder.js'; import * as CON from './conplan.js'; import { CON_FLOOR } from './confloor.js'; import { CON_AIR } from './conair.js';
 import { openGeow, tapeRec, cols } from './geow.js'; import { BED_Y, C, rockCol, isletGeo, isletTop, isletKey, setIslets, labPath, labNear } from './isletgeo.js'; import { openBake } from './bake.js';   // 其他先算好存起来的：房子、路、门、树……（2026-12-25）
 import { FAR, lite, makeQueue } from './lite.js';   // 先用远看版的着色器开场，完整版在后台编
 import { PXK, PXK_GLSL, bakeNoise, NZ_GLSL, earlyCompile } from './noise.js';   // 乱数花纹的小图
@@ -39,7 +42,7 @@ import { buildTrees } from './fartree.js';   // 岛上的树：近看是真的�
 import { RES, resDriver, RES_GLSL } from './res.js';   // 动态清晰度：走动时少画一点、停下来全精细（2026-12-24）
 import { buildPasses } from './passes.js';   // 倒影、影子两趟画省面版（2026-12-28）
 import { buildClumps } from './clump.js';   // 屋顶、城堡、城墙一小堆一小堆挑着画（2026-12-28）
-import { cellCut, farMesh } from './leaf.js';   // 看不到的地面、路、墙不送显卡（2026-12-24）
+import { cellCut } from './leaf.js';   // 看不到的地面、路、墙不送显卡（2026-12-24）
 import { depthFirst } from './depthfirst.js';   // 先画深度：被挡住的不用算颜色（2026-12-24）
 import { copeEdges } from './stone.js';   // 压顶石的边角（2026-12-24）
 import { makePave } from './pave.js';   // 脚下的石头：石板、卵石、梯级、广场、树坑（2026-12-24）
@@ -47,7 +50,7 @@ import { buildClickGo } from './clickgo.js';   // 左键点地面自己走过去
 import { worldNow, WIND_U } from './clock.js';   // 世界的钟：拍照模式可以让它停住（2026-12-25）
 import { buildWarp } from './warp.js';   // 传送的转场，跟剪影片一样（2026-12-25）
 import { buildLater, prime } from './later.js';   // 先开门、再慢慢搬；图片在背景解码（2026-12-25）
-import { buildAreas, IN_CITY } from './area.js';   // 站在哪一区（走进去就打出地名，2026-12-25）
+import { buildAreas, IN_CITY, ISLE } from './area.js';   // 站在哪一区（走进去就打出地名，2026-12-25）
 import { treeWalls } from './ground.js';   // 地面这一包：树分块、路面和铺石板地面的花纹（2026-12-20）
 import { buildPeople, outfit, strideOf, PPL_READY, STILL } from './people.js';   // 行人：身体、脸、衣服、走路的姿势、脚下的影子（2026-12-24）
 import {
@@ -68,6 +71,7 @@ const EN = {
 };
 EN['底下是湖，先帶你到最近的岸上'] = 'Only water below. Taking you to the nearest shore';
 EN['城堡裡面沒有開放，先帶你到大門口'] = 'The castle interior is closed. Taking you to the main gate';
+for (const k in ISLE) EN[ISLE[k][0]] = ISLE[k][1];   // 八座小岛
 const T = (s) => (LANG === 'en' && EN[s]) || s;
 if (LANG === 'en') {
   document.documentElement.lang = 'en';
@@ -160,7 +164,7 @@ const SHADOW = (() => {
     sun.target.position.copy(c); sun.target.updateMatrixWorld();
     sun.position.set(c.x + T.dir[0] * 1800, c.y + T.dir[1] * 1800, c.z + T.dir[2] * 1800);
     Object.assign(sun.shadow.camera, { left: -h, right: h, top: h, bottom: -h }); sun.shadow.camera.updateProjectionMatrix();
-    half = h; dirty = true; asks++;
+    half = h; dirty = true; asks++; { const f = h < 150; sun.shadow.bias = f ? -0.00005 : -0.0003; sun.shadow.normalBias = f ? 0.16 : 0.8; }   // 广场那一档一格只有 5 公分：往外挪少一点，线脚、柱头底下才留得住影子
   }
   const api = {
     foot: false,   // 正在走路：影子盖的范围永远固定（换大小的那一下，全部影子的边会跳一下；城堡盖在高台上，以前走几步就换一次）
@@ -170,7 +174,10 @@ const SHADOW = (() => {
       // 跟着镜头：步行 / 飞行，或镜头离地不到 200 m（带 cam= 的贴地机位、鸟瞰拉得很近）；广场 / 拱门照旧盖广场（那两个视角要最清楚的影子）
       const v = state.view, atPlaza = v === 'plaza' || v === 'gate';
       const alt = Math.max(0, camera.position.y - Math.max(0, groundH(camera.position.x, camera.position.z)));
-      if (!atPlaza && (v === 'custom' || alt < 200)) {
+      // 人在广场、码头上（2026-12-28）：固定盖住整座广场和码头，一格 5 公分（平常走路一格 16 公分）——线脚、柱头、拱洞的影子边才利落，走来走去也不用重画
+      const dP = Math.hypot(camera.position.x - PLAZA.x - 22, camera.position.z - PLAZA.z);
+      if (atPlaza || (v === 'custom' && camera.position.y < 70 && dP < (mode === 'plaza' ? 130 : 112))) { api.foot = false; if (mode !== 'plaza') { fit(PLAZA.x + 22, PLAZA.z, 112); mode = 'plaza'; } }
+      else if (v === 'custom' || alt < 200) {
         camera.getWorldDirection(fwd); fwd.y = 0;
         if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
         fwd.normalize();
@@ -178,7 +185,7 @@ const SHADOW = (() => {
         const cx = camera.position.x + fwd.x * ahead, cz = camera.position.z + fwd.z * ahead;
         if (mode !== 'follow' || Math.hypot(cx - last.x, cz - last.z) > h * 0.1 || Math.abs(h - half) > half * 0.15) { last.set(cx, 0, cz); fit(cx, cz, h); mode = 'follow'; }
       } else if (mode !== 'fixed') {
-        if (atPlaza) fit(PLAZA.x, PLAZA.z, 160); else fit(IC.x, IC.z, 780);
+        fit(IC.x, IC.z, 780);
         mode = 'fixed';
       }
       if (dirty) { renderer.shadowMap.needsUpdate = true; dirty = false; draws++; }
@@ -245,7 +252,7 @@ if (gtD < 0.999) {
 }`);
 }
 // 扫描石材（texkit.js）做的石头也吃这张图：广场码头、迷宫岛的石头
-// 站在水里的石头（广场、码头）：贴着水面一圈深绿的水苔，往上一截是湿的（2026-12-24 第十批）
+// 站在水里的石头（主岛的水门）：贴着水面一圈深绿的水苔，往上一截是湿的（2026-12-24 第十批）
 const wetFoot = (mat) => {
   const p = mat.onBeforeCompile, k = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {
@@ -254,16 +261,11 @@ const wetFoot = (mat) => {
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 { vec3 wP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz; float a = wP.x + wP.z * 0.7, n = wfN(vec2(a * 1.3, wP.y * 2.0)) * 0.6 + wfN(vec2(a * 4.7, wP.y * 6.0)) * 0.4, al = 1.0 - smoothstep(0.1 + 0.28 * n, 0.24 + 0.5 * n, wP.y), wt = 1.0 - smoothstep(0.5 + 0.5 * n, 0.8 + 0.9 * n, wP.y);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.58, 0.58, 0.55), wt * 0.85); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.062, 0.028) * (0.6 + 0.9 * n), al * 0.85); roughnessFactor = mix(roughnessFactor, 0.34, wt * 0.8); wfK = wt;
-  vec2 dq = vec2(wP.x - ${PIER.x0.toFixed(2)}, wP.z - ${PIER.z.toFixed(2)}); if (vTkN.y > 0.9 && abs(wP.y - ${PIER.y.toFixed(2)}) < 0.04 && dq.x > 0.0 && dq.x < ${(PIER.len + 1).toFixed(1)} && abs(dq.y) < ${(PIER.w / 2).toFixed(1)}) {
-    vec2 sz = vec2(0.92, 1.46); float rw = floor(dq.x / sz.x), sx = dq.y / sz.y + 0.5 * mod(rw, 2.0) + 0.2 * wfH(vec2(rw, 3.0)); vec2 c = vec2(rw, floor(sx)), f = vec2(fract(dq.x / sz.x), fract(sx)), em = min(f, 1.0 - f) * sz, aw = fwidth(dq) + 1e-4;
-    float fd = 1.0 - smoothstep(0.12, 0.5, max(aw.x, aw.y)), jt = (1.0 - smoothstep(0.008, 0.02 + aw.x, em.x) * smoothstep(0.008, 0.02 + aw.y, em.y)) * fd, r1 = wfH(c), r2 = wfH(c + 37.0), walk = 1.0 - smoothstep(2.0, 6.5, abs(dq.y + 0.8 * sin(dq.x * 0.13))), n2 = wfN(dq * 1.7), n3 = wfN(dq * 6.1);
-    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 0.87, 0.89), vec3(1.12, 1.07, 0.98), r1) * (0.94 + 0.12 * r2), fd) * mix(vec3(1.0), vec3(1.09, 1.08, 1.06), walk) * (0.88 + 0.24 * n2);
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.14, 0.12, 0.095), vec3(0.07, 0.092, 0.036), smoothstep(0.35, 0.7, n2 * 0.5 + n3 * 0.5) * (1.0 - 0.8 * walk)), jt * 0.75); float dmp = smoothstep(0.55, 0.8, wfN(dq * 0.45 + 9.0)) * (1.0 - 0.6 * walk); diffuseColor.rgb *= 1.0 - 0.3 * dmp; roughnessFactor = mix(roughnessFactor, 0.55, dmp * 0.8);
-  } }`);
+}`);
   };
   mat.customProgramCacheKey = () => k + '|wf'; return mat;
 };
-const nightLit = (mat) => { const p = mat.onBeforeCompile, k = mat.customProgramCacheKey(); mat.onBeforeCompile = (sh, r) => { p.call(mat, sh, r); addNightGround(sh, 'vTkP'); }; mat.customProgramCacheKey = () => k + '|ng'; return mat; };
+const nightLit = (mat, w = '', s = '1.0') => { const p = mat.onBeforeCompile, k = mat.customProgramCacheKey(); mat.onBeforeCompile = (sh, r) => { p.call(mat, sh, r); if (w) addNight(sh, 'vTkP', w, 'diffuseColor.rgb', 0.12, ` * ${w} * ${s}`); else addNightGround(sh, 'vTkP'); }; mat.customProgramCacheKey = () => k + '|ng' + w + (w && s); return mat; };   // w＝灯照得到几成（转移门广场：火盆底下有盆影）、s＝亮面的反光再乘几成
 const col = (hex) => new THREE.Color(hex);
 // 天空渐层（贴成全景背景）：stops＝[[从上往下的位置 0~1（0.5＝地平线）, 颜色], …]；glowDir＝太阳那个方向再亮一圈
 function skyGradient(stops, glowDir) {
@@ -304,7 +306,7 @@ const sunGlow = (() => {
 const glowDir = new THREE.Vector3();
 const R = rng(6161);
 
-const CUT = cellCut({ renderer, camera, on: params.get('cut') !== '0' }), PASS = buildPasses({ renderer, before: () => CUT.unveil(), split: LITE || PHONE || params.get('shsplit') === '0' ? null : { sun, scene, spare: () => { const t = sunMap(); renderer.initRenderTarget(t); return t; }, most: () => (!window.__mapReady || WARP.on || PHO ? 1 : window.__timeFade && window.__timeFade() ? 2 : 5), again: SHADOW.again, asks: () => SHADOW.asks, edits: () => SHADOW.edits, hold: (on) => { SHADOW.busy = on; CUT.hold(on); } } }), LOWS = buildLows({ url: new URL('./data/low_a.bin', import.meta.url).href, cut: CUT, pass: PASS, zoom: () => Math.max(1, camera.projectionMatrix.elements[5] / 1.732) }); window.__lows = LOWS;   // ?cut=0＝关掉来比较
+const CUT = cellCut({ renderer, camera, on: params.get('cut') !== '0' }), PASS = buildPasses({ renderer, before: () => CUT.unveil(), split: LITE || PHONE || params.get('shsplit') === '0' ? null : { sun, scene, spare: () => { const t = sunMap(); renderer.initRenderTarget(t); return t; }, most: () => (!window.__mapReady || WARP.on || PHO ? 1 : window.__timeFade && window.__timeFade() ? 2 : 12), again: SHADOW.again, asks: () => SHADOW.asks, edits: () => SHADOW.edits, hold: (on) => { SHADOW.busy = on; CUT.hold(on); } } }), LOWS = buildLows({ url: new URL('./data/low_a.bin', import.meta.url).href, cut: CUT, pass: PASS, zoom: () => Math.max(1, camera.projectionMatrix.elements[5] / 1.732) }); window.__lows = LOWS;   // ?cut=0＝关掉来比较
 window.__pass = PASS;   // 检查用：影子图画到第几格
 const CLUMP = buildClumps({ renderer, camera, cut: CUT, on: params.get('clump') !== '0' });   // ?clump=0＝关掉来比较
 const DEPTH1 = depthFirst({ on: FX_LEVEL > 1 && params.get('df') !== '0', clump: CLUMP });   // ?df=0＝关掉来比较
@@ -614,58 +616,7 @@ function hipGeo() {
   g.computeVertexNormals();
   return g;
 }
-const squareTaper = (rTop, rBot) => { const g = new THREE.CylinderGeometry(rTop, rBot, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0).toNonIndexed(); g.computeVertexNormals(); return g; };   // 方尖碑一样的方柱
 
-// ---------- 广场用的小工具（2026-12-19 转移门广场做细） ----------
-// 旋转体：profile＝[[半径, 高], …]；ribs＝几道竖棱，amp＝凹进去多深（占半径的比例）；
-// flute＝true 是竖槽（棱是尖的、槽是圆的，柱身用），false 是瓜棱（一瓣瓣鼓起来，柱头用）
-function latheRib(profile, seg, ribs = 0, amp = 0, flute = true) {
-  const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg);
-  if (ribs) {
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i), s = Math.abs(Math.sin((ribs * Math.atan2(x, z)) / 2));
-      const k = flute ? 1 - amp * s : 1 - amp * (1 - s);
-      p.setX(i, x * k); p.setZ(i, z * k);
-    }
-  }
-  g.computeVertexNormals();
-  if (!ribs) {   // 光面的旋转体：接缝那一列（第一列和最后一列同一个位置）法线取平均，免得看到一条竖线
-    const n = g.attributes.normal, np = profile.length;
-    for (let j = 0; j < np; j++) {
-      const a = j, b = seg * np + j, x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1;
-      n.setXYZ(a, x / l, y / l, z / l); n.setXYZ(b, x / l, y / l, z / l);
-    }
-  }
-  return g;
-}
-// 马蹄拱门洞的边：从左起拱点 (-ho, ys) 往外鼓（最宽处半宽 Rw，比 ho 宽）、绕过顶、回到右起拱点 (ho, ys)
-// e＝0 是圆顶（拱廊），e＞0 是尖顶（大门：左右两段圆弧的圆心各往对面挪 e）
-function horseshoePts(ho, ys, Rw, e, n = 14) {
-  const Rl = Rw + e, yc = ys + Math.sqrt(Math.max(0, Rl * Rl - (ho + e) * (ho + e)));
-  let a0 = Math.atan2(ys - yc, -ho - e); if (a0 < 0) a0 += Math.PI * 2;   // 左起拱点相对左圆心 (e, yc) 的角度
-  const aTop = Math.acos(-e / Rl);                                        // 顶点（x＝0）
-  const left = [];
-  for (let k = 0; k <= n; k++) { const a = a0 + ((aTop - a0) * k) / n; left.push([e + Rl * Math.cos(a), yc + Rl * Math.sin(a)]); }
-  const right = left.slice(0, -1).reverse().map(([x, y]) => [-x, y]);
-  return { pts: [...left, ...right], yc, apex: yc + Math.sqrt(Rl * Rl - e * e) };
-}
-// 大门门框（设定稿）：宽 W，从 yA 到 yTop；门洞两边的「耳朵」往下垂到 yE（x 在 ho~xe 之间）；hs＝horseshoePts 的结果
-function gateFrameGeo(W, yA, yTop, xe, yE, ho, hs, depth) {
-  const s = new THREE.Shape();
-  s.moveTo(-W / 2, yA); s.lineTo(-xe, yA); s.lineTo(-xe, yE); s.lineTo(-ho, yE);
-  for (const [x, y] of hs.pts) s.lineTo(x, y);
-  s.lineTo(ho, yE); s.lineTo(xe, yE); s.lineTo(xe, yA); s.lineTo(W / 2, yA); s.lineTo(W / 2, yTop); s.lineTo(-W / 2, yTop); s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
-}
-// 拱廊的一段墙：宽 L，从 y0 到 yTop，底下开一个钥匙孔门洞（下面窄 2·ho，上面圆顶马蹄）
-function arcadePanelGeo(L, y0, yTop, ho, hs, depth) {
-  const s = new THREE.Shape();
-  s.moveTo(-L / 2, y0); s.lineTo(-ho, y0);
-  for (const [x, y] of hs.pts) s.lineTo(x, y);
-  s.lineTo(ho, y0); s.lineTo(L / 2, y0); s.lineTo(L / 2, yTop); s.lineTo(-L / 2, yTop); s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
-}
 // 跟 mergeParts 一样，但每个零件可以带一个颜色（part.col），合并成顶点颜色（材质要开 vertexColors）
 const mergeColored = (parts) => mergeBase(parts, true);
 
@@ -927,7 +878,7 @@ const ISLETS_AT = scene.children.length, addIslets = async () => { const n0 = sc
   islets.forEach((isl, i) => {
     const q = IG ? IG.L[i] : isletGeo(isl), rad = isl.R * 1.45, m = new THREE.Mesh(q.land, terrainMat); m.name = 'isl-' + isl.id; m.receiveShadow = true; scene.add(m); isl.land = m; isl.bush = q.bush;
     if (isl.kind !== 'sand') { isl.knoll = buildKnolls({ scene, mat: terrainMat, geo: q.knolls, key: isl.id + (isl.v || ''), cast: isl.id === 'labyrinth' }); isl.topH = isletTop(isl, q.land.attributes.position, q.land); }
-    if (q.far) { const f = new THREE.Mesh(q.far, terrainMat); f.name = m.name + '-far'; f.receiveShadow = true; f.visible = false; scene.add(f); ISL_LOD.push([isl, m, f, isl.id === 'conifer' ? 360 : rad + 650]); }   // 离岛边 650 米外换粗的
+    if (q.far) { const f = new THREE.Mesh(q.far, terrainMat); f.name = m.name + '-far'; f.receiveShadow = true; f.visible = false; scene.add(f); ISL_LOD.push([isl, m, f, isl.id === 'conifer' ? 360 : RK[isl.id] ? rad + 330 : rad + 650]); }   // 针葉島离岛边 360 米、无名小岛离中心（半径＋330）米、其他离岛边 650 米外换粗的
   });
   scene.children.splice(ISLETS_AT, 0, ...scene.children.splice(n0));
 };
@@ -937,7 +888,7 @@ EARLY(); await BOOT.step('正在掛上天空…', 0.3);
 const water = new THREE.Mesh(new THREE.CircleGeometry(FLOOR_EDGE, 220).rotateX(-Math.PI / 2));   // 材质见下面 WATER（water.js）
 water.position.set(FLOOR_C.x, 0, FLOOR_C.z); water.renderOrder = 2;
 const bed = new THREE.Mesh(new THREE.CircleGeometry(FLOOR_EDGE, 220).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#284F5C', roughness: 1 }));
-bed.position.set(FLOOR_C.x, BED_Y, FLOOR_C.z);
+bed.position.set(FLOOR_C.x, BED_Y, FLOOR_C.z); bed.renderOrder = 1.5;   // 实心的东西都画完再画湖底：被地板、墙、山挡住的不用算
 scene.add(water, bed);
 // 天、云、天花板（2026-12-24 第十批）：全部在 sky.js 用同一条公式画——天花板（上一层的底）颜色就是它背后的天，只多一点大梁的淡影，所以边看不出来了
 const SKY = buildSky({ renderer, half: HALF, floor: FLOOR_C, noCloud: !!params.get('noclouds'),
@@ -1471,7 +1422,7 @@ function addGroundDetail(m) {
         '}',
         PAVE.terrain('vTW', 'tPk'),
         // 沙滩（2026-12-22）：r − g＞0 是沙、＜0 是草，中间那一大片渐变切成有草簇的边；沙子贴石头面的颗粒 + 风吹的细波纹，近水一圈湿的深一点
-        'float rkN = tNoise(vTW.xz * 0.055 + 3.0) * 0.5 + tNoise(vTW.xz * 0.21 + 7.0) * 0.27 + tNoise(vTW.xz * 0.9) * 0.14 + tNoise(vTW.xz * 3.3 + 1.0) * 0.09, rkLo = 1.0 - smoothstep(82.0, 100.0, vTW.y), rkV = clamp(vRock, 0.0, 1.0), rkS = rkV; vec3 gwX = dFdx(vTW), gwY = dFdy(vTW); { vec3 f9 = cross(gwX, gwY); float s9 = 1.0 - abs(f9.y) / max(length(f9), 1e-9); rkS = max(rkS, max(smoothstep(0.2, 0.36, s9) * (1.0 - smoothstep(2.4, 4.0, vTW.y)), smoothstep(0.3, 0.42, s9) * (1.0 - smoothstep(9.0, 13.0, vTW.y))) * step(vPave * (1.0 - stK), 0.01)); }   // 水边照这个三角面真的多陡算',
+        'float rkN = tNoise(vTW.xz * 0.055 + 3.0) * 0.5 + tNoise(vTW.xz * 0.21 + 7.0) * 0.27 + tNoise(vTW.xz * 0.9) * 0.14 + tNoise(vTW.xz * 3.3 + 1.0) * 0.09, rkLo = 1.0 - smoothstep(82.0, 100.0, vTW.y), rkV = clamp(vRock, 0.0, 1.0), rkS = rkV; vec3 gwX = dFdx(vTW), gwY = dFdy(vTW); { vec3 f9 = cross(gwX, gwY); float s9 = 1.0 - abs(f9.y) / max(length(f9), 1e-9); if (length(vTW.xz - vec2(854.1, -264.5)) < 72.0) s9 = min(s9, 1.0 - normalize(vTN).y + 0.03); rkS = max(rkS, max(smoothstep(0.2, 0.36, s9) * (1.0 - smoothstep(2.4, 4.0, vTW.y)), smoothstep(0.3, 0.42, s9) * (1.0 - smoothstep(9.0, 13.0, vTW.y))) * step(vPave * (1.0 - stK), 0.01)); }   // 水边照这个三角面真的多陡算',
         'float rkQ = rkS + (rkN - 0.5) * 0.6 + (tNoise(1.0 - normalize(vTN).y > 0.2 ? vec2(abs(vTN.x) > abs(vTN.z) ? vTW.z : vTW.x, vTW.y) * 9.0 : vTW.xz * 11.0) - 0.5) * 0.1 * (1.0 - smoothstep(0.02, 0.12, fwidth(vTW.x) + fwidth(vTW.z))), rkW = clamp(fwidth(rkQ) * 0.9, 0.008, 0.05), rkE = mix(rkV, smoothstep(0.37 - rkW, 0.37 + rkW, rkQ), rkLo);   // rkE＝切过边的「是不是岩石」（82 米以下）',
         'if (rkV > 0.02 && rkE < 0.99) diffuseColor.rgb = mix(diffuseColor.rgb, clamp((diffuseColor.rgb - vec3(0.262, 0.254, 0.247) * rkV) / max(1.0 - rkV, 0.35), vec3(0.02), vec3(0.75)), rkLo * (1.0 - tPk));   // 不是岩石的那边：把混进来的灰色减掉，还原成沙、草自己的颜色',
         'float sdK = (1.0 - tPk) * (1.0 - mix(smoothstep(0.02, 0.2, vRock), rkE, rkLo)) * (1.0 - smoothstep(9.0, 14.0, vTW.y - 14.0 * step(length(vTW.xz - vec2(-1700.0, -150.0)), 246.0))) * step(vPave, 1.5);',   // 沙滩岛的丘顶有 14 米高，也要画沙
@@ -1485,7 +1436,7 @@ function addGroundDetail(m) {
         // 2026-12-22：陡不陡照平滑的法线算，只有高山（90 m 以上）才照单个三角面——城里照三角面算会变成一块块半透明的灰片
                         'tRk = rkE * (1.0 - tPk);', MTN.PRE,
         MTN.COLOR,   // 全部岩石（大山、城里露出来的、岸边、小岛）都在 mtmat.js ＋ crag.js 画（2026-12-24：以前小岛和岸边是另一套比较粗的）
-        '{ float rw = mtK * rkLo; if (rw > 0.01 && vTW.y < 4.2) { vec2 w9 = vec2(abs(vTN.x) > abs(vTN.z) ? vTW.z : vTW.x, vTW.y), q9 = w9 * vec2(1.4, 1.6); float wn = tNoise(q9 * 0.55) * 0.5 + tNoise(q9 * 2.3 + 7.0) * 0.3 + tNoise(w9 * 7.0 + 3.0) * 0.2, y9 = vTW.y - 0.9 * (wn - 0.5) + 0.62 * step(1.5, vRock) * step(vRock, 2.5), al = 1.0 - smoothstep(0.22, 0.62, y9), wt = 1.0 - smoothstep(1.0, 1.55, y9), pk = smoothstep(0.85, 1.2, y9) * (1.0 - smoothstep(1.35, 2.0, y9)), p9 = fwidth(vTW.y) + fwidth(vTW.x);',
+        '{ float rw = mtK * rkLo; if (rw > 0.01 && vTW.y < 4.2) { vec2 w9 = vRock > 4.5 && vTN.y > 0.62 ? vTW.xz : vec2(abs(vTN.x) > abs(vTN.z) ? vTW.z : vTW.x, vTW.y), q9 = w9 * vec2(1.4, 1.6); float wn = tNoise(q9 * 0.55) * 0.5 + tNoise(q9 * 2.3 + 7.0) * 0.3 + tNoise(w9 * 7.0 + 3.0) * 0.2, y9 = vTW.y - 0.9 * (wn - 0.5) + 0.62 * step(1.5, vRock) * step(vRock, 2.5), al = 1.0 - smoothstep(0.22, 0.62, y9), wt = 1.0 - smoothstep(1.0, 1.55, y9), pk = smoothstep(0.85, 1.2, y9) * (1.0 - smoothstep(1.35, 2.0, y9)), p9 = fwidth(vTW.y) + fwidth(vTW.x);',
         '  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.555, 0.54), wt * rw); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.425, 0.38) * (0.65 + 0.6 * tNoise(w9 * 27.0)), pk * rw * 0.7 * mix(0.35, smoothstep(0.5, 0.66, tNoise(w9 * 5.0) * 0.6 + tNoise(w9 * 17.0) * 0.4), 1.0 - smoothstep(0.05, 0.3, p9 * uPxK)));',
         '  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.055, 0.07, 0.026), vec3(0.12, 0.14, 0.045), wn) * (0.6 + 0.8 * tNoise(w9 * vec2(17.0, 5.0))), al * 0.9 * rw); mtWet = wt * rw; } }',   // 岩石泡水的地方
       ].join('\n'))
@@ -1708,7 +1659,7 @@ for (const isl of islets) for (const h of isl.huts) {
     }
     if (h.gone) s.set(0, 0, 0); slabs.setMatrixAt(i, m.compose(p, q, s)); slabs.setColorAt(i, col);
   });
-  slabs.visible = flats.some((h) => !MSM_HOUSES.has(h) && !h.gone);
+  { const e = slabs.instanceMatrix.array, c = slabs.instanceColor && slabs.instanceColor.array; let n = 0; for (let i = 0; i < flats.length; i++) { if (!(Math.hypot(e[i * 16], e[i * 16 + 1], e[i * 16 + 2]) > 0)) continue; if (n !== i) { e.copyWithin(n * 16, i * 16, i * 16 + 16); if (c) c.copyWithin(n * 3, i * 3, i * 3 + 3); } n++; } slabs.count = n; slabs.visible = n > 0; }   // 缩成 0 的不送：一千七百个空盒子，画面、倒影、影子各白送两万个三角形（2026-12-29）
   for (const im of [walls, roofs, slabs]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
   DEPTH1.add(walls, { near: 220 }); { const L = [], e = walls.instanceMatrix.array, n = lay.asuna; for (let i = 0; i < allHouses.length; i++) { const k = i * 16, w = Math.hypot(e[k], e[k + 2]), d = Math.hypot(e[k + 8], e[k + 10]); if (w > 1 && d > 1 && !allHouses[i].gone && Math.hypot(e[k + 12] - n.x, e[k + 14] - n.z) > 1) L.push([e[k + 12], e[k + 14], e[k] / w, e[k + 2] / w, w / 2, d / 2, e[k + 13] + e[k + 5]]); } CUT.houses(L); }   // 房子也挡视线（leaf.js）。亚丝娜家进得去、窗看得出去：不算
   HOUSE_COL = walls.instanceColor.array;   // 每栋墙的颜色（线性色），真零件照它配色
@@ -1897,7 +1848,7 @@ const PEOPLEG = await GEOW.take('people'), PEOPLE = (() => {
   // 检查用：上一帧真的画出来的人站在哪（直接拿 update 算好的位置）
   const sample = () => people.filter((p) => !off && p.frame === frame)
     .map((p) => ({ i: people.indexOf(p), x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), kind: p.rd.kind, o: +p.o.toFixed(2), half: p.rd.half }));
-  return { R_DRAW, stats, update, sample, people, stand, still, probe: PB, hide(v) { mute = !!v; } };
+  return { R_DRAW, stats, update, sample, people, stand, still, probe: PB, hide(v) { mute = !!v; }, get hidden() { return mute; } };
 })();
 window.__peopleProbe = () => ({ ...PEOPLE.stats, rDraw: PEOPLE.R_DRAW });
 window.__peopleSample = PEOPLE.sample; window.__peopleAll = () => PEOPLE.people; window.__peopleStill = Object.assign(() => PEOPLE.still, { PB: PEOPLE.probe });   // 检查用（拍近照）
@@ -2055,235 +2006,30 @@ window.__castle = CASTLE_OBJ.probe;   // 检查用：城堡几个面、几个光
 
 EARLY(); await BOOT.step('正在鋪轉移門廣場…', 0.15);
 // ---------- 转移门广场（西边湖上）、等船码头、路灯 ----------
-// 广场的零件先按「原点、大门朝北（-z）」摆好，合并以后整块转 -90 度（北 → 东）再搬到 PLAZA
-// 走路用：PLAZA_SOLID＝挡人的东西（方：w × d、转 yaw、top 多高；圆：r、H 多高；low＝矮的，不挡镜头），PLAZA_STEP＝石碑底下的台阶 [x 方向半宽, z 方向半宽, 比石板高几米]，从最高那级排起
-const PLAZA_SOLID = [], PLAZA_STEP = [];
-const plazaToWorld = (lx, lz) => [PLAZA.x - lz, PLAZA.z + lx];   // 跟 rotateY(-90°) 一样：本地北（-z）→ 世界东（+x）
+//   2026-12-28 整座拆掉重做：图纸 plazaplan.js、砌石头 plazakit.js、立起来 plaza.js；这里只管跟整层接起来的事（挡人、台阶、人、灯、远近）
+// 走路用：PLAZA_SOLID＝挡人的东西（方：w × d、转 yaw、top 多高；圆：r、H 多高；low＝矮的，不挡镜头），padTop(往东几米, 往南几米)＝圆坛、石台的台阶在这一点比石板高几米
+const PLAZA_SOLID = plazaBlocks();
+const plazaHear = (x, y, z) => { const dx = x - PLAZA.x, dz = z - PLAZA.z, F = PZ_GRAND.pool.f * Math.SQRT1_2; if (Math.hypot(dx, dz) > 75) return null; const fx = PLAZA.x + (dx < 0 ? -F : F), fz = PLAZA.z + (dz < 0 ? -F : F), f = 0.34 / (1 + (Math.hypot(x - fx, y - PLAZA.y - 1.5, z - fz) / 5) ** 2); return f < 0.012 ? null : { f, fx, fz, r: 0, rx: fx, rz: fz }; };   // 最近那座喷泉的水声（借瀑布那条声音，小声一点；sound.js 的 e.q）
+const plazaToWorld = (lx, lz) => [PLAZA.x - lz, PLAZA.z + lx];   // 广场自己的座标（大门朝 -z）→ 世界（大门朝东 +x）
+const PLAZA_WAIT = () => !PLAZAK.ok && Math.hypot(camera.position.x - PLAZA.x, camera.position.z - PLAZA.z) < 420;   // 广场的贴图还没到、人又在旁边：开门、传送的黑幕多等一下，免得看到素色的广场忽然换掉（2026-12-29）
+const PLAZAK = buildPlaza({ scene, renderer, camera, sun, nightLit, geo: await GEOW.take('plaza'), half: HALF, lo: FX_LEVEL < 2, pass: PASS, CUT, dirty: () => SHADOW.markDirty(), compile: (o, c = camera, s = scene) => backKit.compile(o, c, s), lamps: () => { const Q = { day: 0, dusk: 0.55, night: 1 }, a = Q[state.time]; return [a, duskNow()]; } });   // lamps＝[夜灯亮几成, 几成黄昏]（石头、地面、灯玻璃照它换颜色）
 {
-  const Y = PLAZA.y, SEG = 4 * Math.round(PLAZA.r * 0.6), KP = PLAZA.r / 40;   // SEG＝圆边切几段（一段约 2.6 米）；KP＝比最早那版大几倍（2026-12-25 放大）
-  const plazaStone = wetFoot(TK.apply(new THREE.MeshStandardMaterial({ color: '#CDBFA8', roughness: 0.85 }), { set: 'stone', T: 3.4, cyl: [PLAZA.x, PLAZA.z, PLAZA.r], hue: 0.35 }));
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(PLAZA.r, PLAZA.r + 0.8, Y + 6, SEG, 1, true), plazaStone);
-  drum.position.set(PLAZA.x, (Y - 6) / 2 + 0.01, PLAZA.z); drum.castShadow = drum.receiveShadow = true; scene.add(drum);
-  // 地面：一圈圈同心排的石砖（原作：每圈一块块砖错缝排；转移门石台那一圈颜色深、外沿一道深色圆环；最外一圈是大块石板）
-  //   2026-12-20 改成在着色器里画（ground.js 的 PAVE.plaza；排法、每圈多宽、石台那圈深色、最外一圈大石板都照旧）：
-  //   以前画在一张 2048 的贴图上，一米只有 25 个像素，走近了缝是糊的、石板是平的一块色；现在跟路面同一套石头（深浅、倒角、裂纹、污斑），
-  //   石台外沿那道深色圆环换成主街那种蓝灰嵌石。颜色从偏黄的米色（#D8CBB3）改成暖白花岗岩，比拱廊的石头（#CDBFA8）亮一级
-  const top = new THREE.Mesh(new THREE.CircleGeometry(PLAZA.r, SEG + 32).rotateX(-Math.PI / 2), PAVE.plaza(new THREE.MeshStandardMaterial({ color: '#D3CCBF', roughness: 0.8 }), PLAZA.x, PLAZA.z, PLAZA.r));
-  top.position.set(PLAZA.x, Y + 0.02, PLAZA.z); top.receiveShadow = true; scene.add(top);
-
-  // ======== 2026-12-19：照原作动画转移门那张 + 设定稿线稿 ========
-  // 零件分三种材质合并：带颜色的石头（柱子、底座、尖饰、碑）、砖墙（大门门框、拱廊墙、码头；砖缝按世界坐标画）、深色（碑文、女儿墙小孔）
-  const stoneMatP = nightLit(TK.apply(PAVE.grain(new THREE.MeshStandardMaterial({ color: '#FFFFFF', vertexColors: true, roughness: 0.85 })), { set: 'face', T: 1.15, org: [PLAZA.x, PLAZA.z], hue: 0.3, amp: 0.72, q8: true }));   // 2026-12-20 加一点石头的质感（深浅、雨痕、颗粒；造型和颜色不动）
-  const brickMatP = wetFoot(nightLit(TK.apply(new THREE.MeshStandardMaterial({ color: '#CDBCA2', roughness: 0.88 }), { set: 'stone', T: 2.9, org: [PLAZA.x, PLAZA.z], hue: 0.35, top: 'face', Ttop: 3.1 })));
-  const TONE = { main: '#CDBFA8', dark: '#B3A288', light: '#DFD5C3', deep: '#9C8A70' };
-  const stone = [], brick = [], dark = [];
-  const UB = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), UBc = new THREE.BoxGeometry(1, 1, 1);
-  const SB = (w, h, d, pos, col = TONE.main, ry = 0) => stone.push({ geo: UB, pos, scale: [w, h, d], col, ry });
-  const urnGeo = latheRib([[0, 0], [0.5, 0], [0.55, 0.22], [0.32, 0.42], [0.7, 0.85], [0.78, 1.1], [0.6, 1.42], [0.22, 1.6], [0.3, 1.75], [0.1, 2.1], [0, 2.7]], 16);
-  const discG = new THREE.CylinderGeometry(0.42, 0.42, 0.2, 14).rotateX(Math.PI / 2);   // 圆花饰 / 圆章（朝 z）
-
-  // 底座外圈一道线脚
-  { const band = new THREE.Mesh(new THREE.CylinderGeometry(PLAZA.r + 0.35, PLAZA.r + 0.35, 0.5, SEG, 1, true), plazaStone);
-    band.position.set(PLAZA.x, Y - 0.25, PLAZA.z); band.receiveShadow = true; scene.add(band); }
-
-  // ---- 大门（设定稿）：方座 → 竖槽柱身 → 细颈 → 瓜棱柱头 → 喇叭托 → 方托盘；托盘上一块砖砌门框（尖顶马蹄门洞，两边「耳朵」垂到柱头下面），
-  //      门框顶上一排圆花饰 + 檐口；两根柱子正上方各一根砖砌方墩，顶上瓶形尖饰
-  const gz = -PLAZA.r + 3.5, GX = 9.4, GD = 2.6;
-  const fluteGeo = latheRib([[1.36, 0], [1.3, 7], [1.12, 14.8]], 60, 20, 0.07, true);
-  const neckGeo = latheRib([[0.86, -0.3], [1.22, -0.02], [1.26, 0.15], [1.26, 0.35], [1.05, 0.5], [1.18, 0.65], [1.2, 0.8], [0.86, 1.05]], 32);   // 上下两头往里收、插进柱身和瓜棱里（2026-12-23：以前凹槽那里看得穿）
-  const melonGeo = latheRib([[1.05, 0], [1.6, 0.5], [2.2, 1.4], [2.35, 2.0], [2.0, 2.9], [1.45, 3.4]], 64, 16, 0.09, false);
-  const bellGeo = latheRib([[1.0, -0.3], [1.52, -0.02], [1.75, 0.35], [2.75, 0.8]], 32);
-  for (const sx of [-GX, GX]) {
-    SB(3.9, 1.2, 3.9, [sx, Y, gz], TONE.dark);            // 方座（两层 + 一道线脚）
-    { const [x, z] = plazaToWorld(sx, gz); PLAZA_SOLID.push({ x, z, w: 3.9, d: 3.9, yaw: 0, top: Y + 2.6 }, { x, z, r: 1.3, H: Y + 23 }); }   // 挡人：方座；上面那段柱身只给滑鼠点画面用
-    SB(3.4, 2.4, 3.4, [sx, Y + 1.2, gz]);
-    SB(3.7, 0.3, 3.7, [sx, Y + 3.6, gz], TONE.light);
-    stone.push({ geo: fluteGeo, pos: [sx, Y + 3.9, gz], col: TONE.main });     // 竖槽柱身 3.9 → 18.7
-    stone.push({ geo: neckGeo, pos: [sx, Y + 18.7, gz], col: TONE.light });    // 细颈 → 19.5
-    stone.push({ geo: melonGeo, pos: [sx, Y + 19.5, gz], col: TONE.main });    // 瓜棱柱头 → 22.9
-    stone.push({ geo: bellGeo, pos: [sx, Y + 22.9, gz], col: TONE.light });    // 喇叭托 → 23.7
-    SB(6.2, 0.9, 6.2, [sx, Y + 23.7, gz]);                 // 方托盘 → 24.6
-    brick.push({ geo: UB, pos: [sx, Y + 24.6, gz], scale: [1.9, 8.2, GD + 0.2] });   // 方墩 → 32.8（冒出门框顶约 1.8 m，照设定稿）
-    SB(2.4, 0.45, GD + 0.6, [sx, Y + 32.8, gz], TONE.light);
-    stone.push({ geo: urnGeo, pos: [sx, Y + 33.25, gz], col: TONE.light });    // 瓶形尖饰
-  }
-  {
-    const yA = Y + 24.6, yTop = Y + 31.0, yE = Y + 15.6, xe = GX - 0.95, ho = 4.9;
-    const hs = horseshoePts(ho, Y + 16.2, 6.4, 1.4, 18);   // 最宽 12.8 m，尖顶约离地 28.5 m（e＝1.4：设定稿的门洞顶是明显的尖）
-    brick.push({ geo: gateFrameGeo(2 * GX, yA, yTop, xe, yE, ho, hs, GD), pos: [0, 0, gz] });
-    for (const s of [-1, 1]) { const xo = xe + 0.05; for (const [xi, y, h, d, c] of [[ho - 0.32, 0.12, 0.42, 0.55, TONE.light], [ho + 0.05, -0.18, 0.3, 0.2, TONE.main], [ho + 0.75, -0.44, 0.26, -0.15, TONE.light], [ho + 1.6, -0.66, 0.22, -0.55, TONE.main]]) SB(xo - xi, h, GD + d, [s * (xo + xi) / 2, yE + y - h, gz], c); }
-    SB(2 * GX + 0.6, 0.3, GD + 0.5, [0, yTop - 1.6, gz], TONE.light);           // 圆花饰下面一道线脚
-    for (let k = 0; k < 19; k++) {                                              // 一排圆花饰（前后两面）
-      const x = -GX + 1.5 + ((2 * GX - 3) * k) / 18;
-      for (const sz of [-1, 1]) stone.push({ geo: discG, pos: [x, yTop - 0.72, gz + sz * (GD / 2 + 0.06)], col: TONE.light });
-    }
-    SB(2 * GX + 1.2, 0.5, GD + 0.9, [0, yTop, gz]);                             // 檐口
-  }
-
-  // ---- 两边弧形拱廊（原作动画转移门那张 + 设定稿）：横纹方座 → 上细下粗的方柱 → 柱头；柱子上面一面砖墙，开钥匙孔形（圆顶马蹄）门洞；
-  //      墙顶：一排小托架 → 檐口 → 带一排小方孔的女儿墙 → 压顶；每根柱子正上方一根砖砌方墩冒出女儿墙，顶上瓶形尖饰；柱子之间靠里摆蘑菇形系船柱
-  const ra = PLAZA.r - 1.4, WD = 1.6, yW0 = Y + 9.0, yW1 = Y + 15.0;   // 拱洞里不吊灯（2026-12-19）
-  const taperGeo = squareTaper(0.46, 0.86);
-  const bollardGeo = latheRib([[0, 0], [0.32, 0], [0.3, 0.12], [0.22, 0.2], [0.2, 0.6], [0.3, 0.68], [0.4, 0.74], [0.4, 0.84], [0.25, 0.92], [0, 0.95]], 12);
-  // 从大门一边离门 15° 的地方开始（第一根柱子离门柱约 4.6 m：原作两张、设定稿都是紧挨着门柱开始），整圈绕到大门另一边
-  //   （2026-12-19：以前只有大门两边各一段，背面朝西那半圈空着）
-  const aG = Math.acos(13.99 / ra);   // 第一根柱子的角度：离大门中线 13.99 米（半径 40 的时候＝1.2）
-  for (const [a0, a1] of [[-aG, Math.PI + aG]]) {
-    const n = Math.round(((a1 - a0) * ra) / 8.5);
-    const P = (k) => { const a = a0 + ((a1 - a0) * k) / n; return [Math.cos(a) * ra, Math.sin(a) * ra, a]; };
-    for (let k = 0; k <= n; k++) {
-      const [x, z, a] = P(k), ry = -(a + Math.PI / 2);   // 方柱的面朝着广场中心
-      { const [wx, wz] = plazaToWorld(x, z); PLAZA_SOLID.push({ x: wx, z: wz, w: 2.3, d: 2.3, yaw: a, top: Y + 1.2 }, { x: wx, z: wz, w: 1.5, d: 1.5, yaw: a, top: Y + 8 }); }   // 挡人：柱脚；上面那段同上
-      let y = Y;
-      for (const [w, h, col] of [[2.3, 0.5, TONE.dark], [1.95, 0.3, TONE.main], [2.1, 0.22, TONE.light], [1.75, 0.5, TONE.main], [1.95, 0.2, TONE.light]]) { const bd = y === Y ? 0.12 : 0; SB(w, h + bd, w, [x, y - bd, z], col, ry); y += h; }
-      stone.push({ geo: taperGeo, pos: [x, y, z], scale: [1, yW0 - 0.75 - y, 1], ry, col: TONE.main });
-      SB(1.45, 0.3, 1.45, [x, yW0 - 0.75, z], TONE.light, ry); SB(1.8, 0.24, 1.8, [x, yW0 - 0.45, z], TONE.main, ry);   // 柱头
-      { const e = k === 0 ? 1 : k === n ? -1 : 0, w = e ? 2.45 : 3.3, o = e * 0.42, tx = Math.cos(a + Math.PI / 2) * o, tz = Math.sin(a + Math.PI / 2) * o; SB(w - 0.3, 0.12, 2.3, [x + tx, yW0 - 0.21, z + tz], TONE.main, ry); SB(w, 0.16, 2.56, [x + tx, yW0 - 0.1, z + tz], TONE.light, ry); }   // 托住拱脚的石板
-      SB(1.34, Y + 17.9 - yW0 - 0.05, WD + 0.72, [x, yW0 + 0.05, z], TONE.main, ry); SB(1.6, 0.22, WD + 0.96, [x, Y + 17.42, z], TONE.main, ry);   // 石柱身、帽石下面一道线脚
-      SB(1.85, 0.3, WD + 1.12, [x, Y + 17.9, z], TONE.light, ry);
-      stone.push({ geo: urnGeo, pos: [x, Y + 18.2, z], scale: [0.62, 0.62, 0.62], col: TONE.light });
-      if (k === n) continue;
-      const [xb, zb] = P(k + 1), L = Math.hypot(xb - x, zb - z), mx = (x + xb) / 2, mz = (z + zb) / 2, ryw = -Math.atan2(zb - z, xb - x);
-      const hoA = (L - 3.0) / 2, hsA = horseshoePts(hoA, yW0 + 0.7, hoA * 1.16, 0, 12);
-      brick.push({ geo: arcadePanelGeo(L - 1.2, yW0, yW1, hoA, hsA, WD), pos: [mx, 0, mz], ry: ryw });
-      const tx = (xb - x) / L, tz = (zb - z) / L, nx = -tz, nz = tx;
-      const nC = Math.max(3, Math.round((L - 1.6) / 0.75));
-      for (let c = 0; c < nC; c++) {
-        const f = (c + 0.5) / nC - 0.5, cx = mx + tx * f * (L - 1.6), cz = mz + tz * f * (L - 1.6);
-        for (const sd of [-1, 1]) {
-          SB(0.32, 0.38, 0.3, [cx + nx * sd * (WD / 2 + 0.12), yW1 - 0.38, cz + nz * sd * (WD / 2 + 0.12)], TONE.light, ryw);   // 小托架
-        }
-      }
-      // 墙顶（设定稿）：檐口 → 一圈圆花饰的矮墙 → 镂空小栏杆（原作里那排「小方孔」就是栏杆柱子之间的空隙）→ 扶手，每段中间一个小圆顶
-      SB(L, 0.4, WD + 0.6, [mx, yW1, mz], TONE.main, ryw);                                       // 檐口 15.0 → 15.4
-      brick.push({ geo: UB, pos: [mx, yW1 + 0.4, mz], scale: [L, 0.9, WD - 0.1], ry: ryw });     // 圆花饰那一圈矮墙 → 16.3
-      const nR = Math.max(4, Math.round((L - 1.4) / 0.62));
-      for (let c = 0; c < nR; c++) {
-        const f = (c + 0.5) / nR - 0.5, cx = mx + tx * f * (L - 1.4), cz = mz + tz * f * (L - 1.4);
-        for (const sd of [-1, 1]) stone.push({ geo: discG, pos: [cx + nx * sd * ((WD - 0.1) / 2 + 0.03), yW1 + 0.85, cz + nz * sd * ((WD - 0.1) / 2 + 0.03)], scale: [0.5, 0.5, 0.5], ry: ryw, col: TONE.light });
-      }
-      SB(L, 0.16, WD + 0.1, [mx, yW1 + 1.3, mz], TONE.light, ryw);                              // 栏杆底座 → 16.46
-      const nP = Math.max(5, Math.round((L - 1.2) / 0.55));
-      for (let c = 0; c <= nP; c++) {                                                           // 栏杆柱子（薄片，横穿墙厚）
-        const f = c / nP - 0.5;
-        SB(0.16, 0.55, WD - 0.3, [mx + tx * f * (L - 1.2), yW1 + 1.46, mz + tz * f * (L - 1.2)], TONE.main, ryw);
-      }
-      SB(L, 0.13, WD - 0.2, [mx, yW1 + 2.01, mz], TONE.light, ryw);                             // 扶手 → 17.14
-      stone.push({ geo: urnGeo, pos: [mx, yW1 + 2.14, mz], scale: [0.3, 0.3, 0.3], col: TONE.light });   // 小圆顶
-      const br = (ra - 2.4) / ra;
-      stone.push({ geo: bollardGeo, pos: [mx * br, Y, mz * br], col: TONE.dark });               // 系船柱
-      { const [wx, wz] = plazaToWorld(mx * br, mz * br); PLAZA_SOLID.push({ x: wx, z: wz, r: 0.36, low: 1 }); }
-    }
-  }
-
-  // ---- 转移门石台（原作动画 + 设定稿）：两级台阶的底座；顶面斜的碑（刻着碑文，面朝西边＝站在广场里朝大门看的那面），
-  //      碑后两角小方柱带尖饰、中间一道矮栏；左右各两根方尖碑（方座正面一个圆章 → 三层台阶 → 碑身 → 小尖顶）；台面上两个卷草花纹
-  const iMon = stone.length, OBEL = [[-5.7, 4.0, 1.0], [5.7, 4.0, 1.0], [-4.6, 1.2, 0.92], [4.6, 1.2, 0.92]];   // 石台从这里开始（最后整个缩成一半）；OBEL＝四根方尖碑 [x, z, 大小]
-  SB(13.2, 0.42, 10.6, [0, Y, 0], TONE.dark);
-  SB(11.6, 0.42, 9.0, [0, Y + 0.42, 0]);
-  SB(10.4, 0.14, 7.8, [0, Y + 0.84, 0], TONE.light);
-  const yD = Y + 0.98;
-  {
-    const tab = new THREE.Shape();   // 碑的侧面（x＝朝西的前后方向，y＝高）
-    tab.moveTo(-1.8, 0); tab.lineTo(1.9, 0); tab.lineTo(1.9, 0.55); tab.lineTo(-0.2, 3.25); tab.lineTo(-1.8, 3.25); tab.closePath();
-    const tabGeo = new THREE.ExtrudeGeometry(tab, { depth: 6.6, bevelEnabled: false }).translate(0, 0, -3.3).rotateY(-Math.PI / 2);
-    stone.push({ geo: tabGeo, pos: [0, yD, 0], col: TONE.light });
-    // 碑文：斜面上四行淡淡刻上去的小字（一条条细长块，贴着斜面，颜色只比碑深一点；原作不是黑字）
-    const sl = Math.hypot(2.1, 2.7), rxS = Math.atan2(-2.1, 2.7), nY = 2.1 / sl, nZ = 2.7 / sl;
-    [[0.3, 5.0], [0.46, 4.1], [0.6, 3.1], [0.76, 4.4]].forEach(([t, w]) => {
-      stone.push({ geo: UBc, pos: [0, yD + 0.55 + 2.7 * t + nY * 0.02, 1.9 - 2.1 * t + nZ * 0.02], scale: [w, 0.08, 0.04], rx: rxS, col: TONE.deep });
-    });
-    stone.push({ geo: UBc, pos: [0, yD + 0.55 + 2.7 * 0.92 + nY * 0.02, 1.9 - 2.1 * 0.92 + nZ * 0.02], scale: [5.6, 0.05, 0.04], rx: rxS, col: TONE.deep });   // 上边一道细线
-    for (const sx of [-3.05, 3.05]) {
-      SB(0.5, 3.6, 0.5, [sx, yD, -1.55], TONE.main); SB(0.72, 0.22, 0.72, [sx, yD + 3.6, -1.55], TONE.light);
-      stone.push({ geo: urnGeo, pos: [sx, yD + 3.82, -1.55], scale: [0.42, 0.42, 0.42], col: TONE.light });
-    }
-    SB(5.6, 0.35, 0.3, [0, yD + 3.25, -1.55], TONE.main);   // 碑后一道矮栏
-    // 卷草花纹（台面前两角，深色细线圈）
-    const curl = new THREE.TorusGeometry(0.5, 0.05, 5, 18, Math.PI * 1.6).rotateX(-Math.PI / 2);
-    for (const sx of [-1, 1]) {
-      stone.push({ geo: curl, pos: [sx * 3.6, yD + 0.01, 2.6], ry: sx > 0 ? 0.6 : -2.2, col: TONE.deep });
-      stone.push({ geo: curl, pos: [sx * 4.2, yD + 0.01, 3.1], scale: [0.55, 1, 0.55], ry: sx > 0 ? 2.4 : 0.4, col: TONE.deep });
-    }
-    const obShaft = squareTaper(0.21, 0.43), obTip = new THREE.CylinderGeometry(0, 0.21, 0.55, 4).rotateY(Math.PI / 4).translate(0, 0.275, 0);
-    const obel = (x, z, s) => {
-      SB(1.5 * s, 1.5 * s, 1.5 * s, [x, Y, z], TONE.main);
-      stone.push({ geo: discG, pos: [x, Y + 0.78 * s, z + 0.76 * s], scale: [0.95 * s, 0.95 * s, 0.4], col: TONE.dark });   // 正面圆章
-      let y = Y + 1.5 * s;
-      for (const [w, h] of [[1.3, 0.28], [1.12, 0.28], [0.95, 0.3]]) { SB(w * s, h * s, w * s, [x, y, z], TONE.light); y += h * s; }
-      stone.push({ geo: obShaft, pos: [x, y, z], scale: [s, 3.7 * s, s], col: TONE.main });
-      stone.push({ geo: obTip, pos: [x, y + 3.7 * s, z], scale: [s, s, s], col: TONE.light });
-    };
-    for (const q of OBEL) obel(...q);
-  }
-  // 石台整个缩成一半（2026-12-19）：原作广场那张，石台右边两个人跟石台差不多远，
-  //   拿人的身高当尺子量，碑约 3 m 宽、2 m 高，方尖碑约 3 m 高——以前做的（碑 6.6 m 宽、方尖碑 6.6 m 高）是原作的两倍大
-  const MS = 0.5;
-  for (let i = iMon; i < stone.length; i++) {
-    const e = stone[i];
-    e.pos = [e.pos[0] * MS, Y + (e.pos[1] - Y) * MS, e.pos[2] * MS];
-    e.scale = (e.scale || [1, 1, 1]).map((v) => v * MS);
-  }
-  // 挡人：碑（连后面两根小方柱）、四根方尖碑；台阶两级一共高半米，踩得上去（本地 x 方向＝世界 z 方向）
-  for (const [x, z, w, d, h] of [[0, 0, 6.82, 3.82, 3.4], ...OBEL.map(([x, z, s]) => [x, z, 1.5 * s, 1.5 * s, 5.8 * s])]) { const [wx, wz] = plazaToWorld(x * MS, z * MS); PLAZA_SOLID.push({ x: wx, z: wz, w: d * MS, d: w * MS, yaw: 0, top: Y + h * MS }); }
-  for (const [w, d, h] of [[10.4, 7.8, 0.98], [11.6, 9.0, 0.84], [13.2, 10.6, 0.42]]) PLAZA_STEP.push([(d * MS) / 2, (w * MS) / 2, h * MS]);
-
   // ---- 广场上的人（看大小用；原作转移门那张石台右边有两个人、设定稿里也画了几个）：身高约 1.7 m 的简单小人
   {
     // 2026-12-24 改用街上行人同一套（people.js；站着不动，会呼吸、转头看看）：每三个里一个女的，有几个戴帽子、披披风
     let pn = 0;
-    const person = (x, z, yaw, cloth, low, y0 = Y) => {
+    const person = (x, z, yaw, cloth, low, y0 = PLAZA.y + padTop(-z, x)) => {   // 站在圆坛上的人跟着抬高
       const j = pn++, [wx, wz] = plazaToWorld(x, z); PEOPLE.stand(wx, y0, wz, yaw - Math.PI / 2, j % 3 === 1 ? 1 : 0, (j % 4 === 2 ? 1 : 0) + (j % 5 === 0 ? 2 : 0), cloth, low);
     };
     for (const [x, z, yaw, cl, lo] of [
       [8.7, 3.5, -0.4, '#23252D', '#1C1D22'], [10.6, 5.2, 2.7, '#EDE7DC', '#E4DDD0'],   // 石台右边两个人（原作）
-      [-14 * KP, 9 * KP, 1.1, '#6B4A38', '#3A3030'], [-15.6, 8.1, -2.0, '#4F5F52', '#383C36'],
-      [6.5 * KP, 19 * KP, 2.9, '#3E5466', '#2E3238'], [-5, 23, 0.5, '#7A2E2E', '#3A2A2A'],
-      [-22 * KP, -14 * KP, 1.9, '#8A7A5A', '#4A4038'], [24 * KP, -17 * KP, -1.3, '#5A5A6E', '#33343C'],
+      [-3.4, 26.4, 1.1, '#6B4A38', '#3A3030'], [-2.2, 27.6, -2.0, '#4F5F52', '#383C36'],
+      [36.8, 9.4, 2.9, '#3E5466', '#2E3238'], [-26.5, 2.6, 0.5, '#7A2E2E', '#3A2A2A'],
+      [-31.1, -25.8, 1.9, '#8A7A5A', '#4A4038'], [34, -27, -1.3, '#5A5A6E', '#33343C'],
     ]) person(x, z, yaw, cl, lo);
     for (const [x, z, yaw, cl] of [[-6.6, -PLAZA.r - 21, 0, '#4A3E58'], [-5.3, -PLAZA.r - 22.2, 2.9, '#B89A6A'], [9.1, -PLAZA.r - 32, 1.571, '#2F4A48']]) person(x, z, yaw, cl, '#2A2A2E', PIER.y);   // 码头上等船的人
   }
 
-  // ---- 等船码头：大拱门往前（本地 -z）伸出去 PIER.len 米，宽 PIER.w；两边一道矮石沿（码头面铺砖）
-  {
-    const X = PIER.w / 2, L = PIER.len, Z0 = -PLAZA.r + 2, Y = PIER.y, zc = Z0 - L / 2, bx = (w, h, d, pos) => brick.push({ geo: UBc, pos, scale: [w, h, d] }), CC = new Map();
-    const chBox = (w, h, d, b) => {   // 倒角的石块：六个面、十二条斜边、八个小角（44 个三角形）
-      const key = [w, h, d, b].map((v) => v.toFixed(3)).join(); if (CC.has(key)) return CC.get(key);
-      const S = [w / 2, h / 2, d / 2], C = [], pt = (c, k) => [0, 1, 2].map((q) => c[q] * (S[q] - (q === k ? 0 : b))), T = [], tri = (a, e, f) => { const n = [(e[1] - a[1]) * (f[2] - a[2]) - (e[2] - a[2]) * (f[1] - a[1]), (e[2] - a[2]) * (f[0] - a[0]) - (e[0] - a[0]) * (f[2] - a[2]), (e[0] - a[0]) * (f[1] - a[1]) - (e[1] - a[1]) * (f[0] - a[0])]; T.push(...a, ...(n[0] * a[0] + n[1] * a[1] + n[2] * a[2] > 0 ? [...e, ...f] : [...f, ...e])); }, quad = (a, e, f, g) => { tri(a, e, f); tri(a, f, g); };
-      for (let i = 0; i < 8; i++) C.push([i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]);
-      for (let k = 0; k < 3; k++) for (const sg of [-1, 1]) { const u = (k + 1) % 3, v = (k + 2) % 3, at = (a, e) => { const c = [0, 0, 0]; c[k] = sg; c[u] = a; c[v] = e; return c; }; quad(pt(at(-1, -1), k), pt(at(1, -1), k), pt(at(1, 1), k), pt(at(-1, 1), k)); }
-      for (let k = 0; k < 3; k++) for (const a of [-1, 1]) for (const e of [-1, 1]) { const u = (k + 1) % 3, v = (k + 2) % 3, at = (m) => { const c = [0, 0, 0]; c[k] = m; c[u] = a; c[v] = e; return c; }; quad(pt(at(-1), u), pt(at(1), u), pt(at(1), v), pt(at(-1), v)); }
-      for (const c of C) tri(pt(c, 0), pt(c, 1), pt(c, 2));
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); CC.set(key, g); return g;
-    };
-    const TN = [TONE.main, TONE.light, '#D6CAB5', '#C8B99F'], ST = (w, h, d, pos, i, b = 0.035) => stone.push({ geo: chBox(w, h, d, b), pos, scale: [1, 1, 1], col: TN[Math.floor(fHash(i, 3, 7, 61) * 4)] });
-    // 泡在水里的石台、里面的肚子、码头面（两边留 0.9 米给压顶石）
-    bx(PIER.w, 2, L, [0, -0.5, zc]); bx(PIER.w - 1.4, Y - 0.38 + 1.5, L - 0.7, [0, (Y - 0.38 - 1.5) / 2, zc + 0.35]); bx(PIER.w - 1.8, 0.4, L - 0.9, [0, Y - 0.2, zc + 0.45]); for (const sx of [-1, 1]) bx(0.4, Y - 0.88, 0.4, [sx * (X - 0.7), 0.5 + (Y - 0.88) / 2, Z0 - L + 0.7]);
-    // 一面墙：n 格扁拱，跟原来的墙面齐（墙上的系船铁环才贴得住：拱顶做低，铁环那个高度是整面石头），拱里面往里挖 0.7 米；拱脚中间的石墩凸出 6 公分
-    const wall = (len, n, place, ry) => {
-      const bw = 1.1, sp = len / n, H = Y - 0.58 - 0.5, W = sp - bw, s = new THREE.Shape();
-      s.moveTo(-sp / 2, 0); s.lineTo(-W / 2, 0); s.lineTo(-W / 2, 0.3); s.absellipse(0, 0.3, W / 2, 0.62, Math.PI, 0, true); s.lineTo(W / 2, 0); s.lineTo(sp / 2, 0); s.lineTo(sp / 2, H); s.lineTo(-sp / 2, H); s.closePath();
-      const g = new THREE.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -0.35); if (ry) g.rotateY(Math.PI / 2);
-      for (let k = 0; k < n; k++) place(-len / 2 + (k + 0.5) * sp, 0.5, 0.35, (pos) => brick.push({ geo: g, pos }));
-      for (let k = 0; k <= n; k++) { const e = k === 0 || k === n, w = e ? bw / 2 + 0.06 : bw - 0.16, t = -len / 2 + k * sp + (k === 0 ? bw / 4 - 0.03 : k === n ? 0.03 - bw / 4 : 0); place(t, 0.5 + 0.36, 0.09, (pos) => brick.push({ geo: ry ? chBox(0.3, 0.72, w, 0.03) : chBox(w, 0.714, 0.3, 0.03), pos })); }
-    };
-    for (const sx of [-1, 1]) wall(L, 10, (t, y, d, f) => f([sx * (X - d), y, zc + t]), true);
-    wall(PIER.w, 4, (t, y, d, f) => f([t, y, Z0 - L + d]), false);
-    // 石线、压顶石、矮石沿（一块块，缝 2 公分；每块颜色差一点点）
-    bx(PIER.w + 0.08, 0.17, L + 0.04, [0, Y - 0.495, zc]);
-    const nb = Math.round(L / 2.4), bl = L / nb; let q = 0;
-    for (const sx of [-1, 1]) for (let k = 0; k < nb; k++) { const z = Z0 - (k + 0.5) * bl; ST(1.02, 0.42, bl - 0.02, [sx * (X - 0.4), Y - 0.2, z], q++); ST(0.6, 0.7, bl - 0.02, [sx * (X - 0.3), Y + 0.35, z], q++, 0.06); }
-    const ne = Math.round((PIER.w - 2.0) / 2.3), be = (PIER.w - 1.82) / ne; for (let k = 0; k < ne; k++) ST(be - 0.02, 0.42, 1.0, [-(PIER.w - 1.82) / 2 + (k + 0.5) * be, Y - 0.2, Z0 - L + 0.4], q++);
-  }
-
-  for (const [g, mat] of [[mergeColored(stone), stoneMatP], [mergeParts(brick), brickMatP], [mergeParts(dark), slateMat]]) {
-    g.rotateY(-Math.PI / 2);
-    const mm = new THREE.Mesh(g, mat); mm.name = 'plaza-' + (mat === stoneMatP ? 'stone' : mat === brickMatP ? 'brick' : 'dark'); mm.position.set(PLAZA.x, 0, PLAZA.z); mm.castShadow = mm.receiveShadow = true; scene.add(mm); { const go = () => (window.__mapReady ? LOWS.load().then(() => LOWS.pair(mm, { at0: [PLAZA.x, 0, PLAZA.z] }) && NO_FAR(mm)) : setTimeout(go, 400)); go(); }
-    if (mat === stoneMatP) { const f = new THREE.Mesh(farMesh(g, 0.55), mat); f.position.copy(mm.position); f.receiveShadow = true; f.visible = false; f.userData.farLod = true; scene.add(f); ISL_LOD.push([PLAZA, mm, f, 1300, 0.94]); }   // 主岛上看过来两公里外：整座广场只有几十个像素宽
-  }
-  // 路灯：码头左手边（朝东看＝北侧）4 盏等船灯，排在码头后半段（照原作）
-  const lamps = [];
-  for (let k = 0; k < 4; k++) { const [x, z] = plazaToWorld(-(PIER.w / 2 - 1), -PLAZA.r + 2 - 18 - k * 9.5); lamps.push([x, PIER.y, z]); PLAZA_SOLID.push({ x, z, r: 0.42 }); }
   // 主街：动画夜景里的灯是挂在楼面上的壁灯——每栋主街楼正面中间一盏，离地约 4.6 米（横街缺口那里就没有）
   const wallLamps = [];
   const ax = -Math.cos(PHI_A), az = -Math.sin(PHI_A);
@@ -2298,15 +2044,11 @@ const plazaToWorld = (lx, lz) => [PLAZA.x - lz, PLAZA.z + lx];   // 跟 rotateY(
     const hf = houseFloors(h);
     wallLamps.push([x, h.base + hf.g0 + hf.FH + 0.9, z, fx / fl, fz / fl]);   // 二楼地板上面 0.9 m（跟着一楼地板走；以前是离地 4.6 m）   // 最后两个＝从墙朝街的方向
   }
-  // ---- 夜晚的假灯光：记下每盏灯的灯晕、地上 / 墙上的光圈（在「夜晚的灯光」那段一起画）
-  for (const [x, y, z] of lamps) { NIGHT.halos.push([x, y + PIER_GLASS_Y, z, 5.6, LAMP_WARM, { k: 'pier', zone: 'plaza' }]); NIGHT.fix.push({ k: 'pier', x, y, z, yaw: 0, s: 1 }); }
+  // ---- 夜晚的灯光：记下每盏灯的灯晕、地上 / 墙上的光圈（在「夜晚的灯光」那段一起画）；码头四盏灯的铁杆、玻璃跟码头一起砌（pzquay.js），这里只有光
+  for (const [lx, lz] of PZ_LAMPS) { const [x, z] = plazaToWorld(lx + PZ_LAMP.arm, lz); NIGHT.halos.push([x, PIER.y + PZ_LAMP.drop, z, 5.6, LAMP_WARM, { k: 'quay', zone: 'plaza' }]); }
   for (const [x, y, z, nx, nz] of wallLamps) { const yaw = Math.atan2(nz, nx); NIGHT.halos.push([x, y, z, 2.7, LAMP_WARM, { k: 'wall', yaw }]); NIGHT.fix.push({ k: 'wall', x, y, z, yaw, s: 1 }); }
-  // 转移门（原作：转移门启动时发蓝白色的光）：四根方尖碑尖上各一团淡青色的光、石台外面那道深色圆环发亮
-  for (const [lx, lz, s] of [[-5.7, 4.0, 1.0], [5.7, 4.0, 1.0], [-4.6, 1.2, 0.92], [4.6, 1.2, 0.92]]) {
-    const [x, z] = plazaToWorld(lx * MS, lz * MS);
-    NIGHT.halos.push([x, Y + 6.61 * s * MS + 0.1, z, 2.2, GATE_CYAN, { k: 'cyan' }]);
-  }
-  NIGHT.ring = [PLAZA.x, Y + 0.12, PLAZA.z, 7.2];
+  // 转移门入夜以后透出蓝白色的光：四根方尖碑尖上各一点青光（石环缝里那两道在 plaza.js）
+  for (const [lx, lz] of PZ_MON.ob) { const [x, z] = plazaToWorld(lx, lz); NIGHT.halos.push([x + Math.sign(x - PLAZA.x) * 0.257, PLAZA.y + PZ_MON.obh - 0.465, z + Math.sign(z - PLAZA.z) * 0.257, 0.45, GATE_CYAN, { k: 'cyan' }]); }   // 蜻蜓柱：光点缩小、降到金尖顶下缘朝外的那个角，不盖住蜻蜓
 }
 
 EARLY(); await BOOT.step('正在立起迷宮柱…', 0.75);
@@ -2317,7 +2059,7 @@ EARLY(); await BOOT.step('正在立起迷宮柱…', 0.75);
 //   ctx.first(网格, { minArea })＝这张网格的大块面「深度先画」（depthfirst.js），被它挡住的就不用算颜色
 DEPTH1.mark();   // 到这里为止登记的都是主岛的：离城很远时不用先画深度（那么小，没有什么被挡住）
 const LABQ = { t: 0, j: {}, d: 1e9 }, labRest = async (f = false) => { const n = performance.now() - LABQ.t; if (n < (WARP.held ? 40 : WARP.on ? 8 : 5) && !(f && n > 1.5)) return; await new Promise((r) => (WARP.held || document.hidden ? setTimeout(r, 0) : requestAnimationFrame(() => setTimeout(r, 0)))); LABQ.t = performance.now(); };   // 平常一格最多忙 5 毫秒；转场盖满了画面不用顺，一口气做 40 毫秒
-LAB.solid = []; const LABX = [], LABNEAR = [], LABK = { cut: CUT.on, rest: labRest, shape: async (job, key, gen) => { const q = await (LABQ.j[job] || (LABQ.j[job] = HALF || FX_LEVEL < 2 ? Promise.resolve(null) : GEOW.take(job))), v = q && q[key]; if (v) { q[key] = null; return v; } const S = gen(); for (;;) { const n = S.next(); if (n.done) return n.value; await labRest(); } }, scene, camera, renderer, sun, TK, NIGHT, LAMP_WARM, P: PILLARS[LAB.v], v: LAB.v, lo: FX_LEVEL < 2 || HALF, half: HALF, ceil: CEILING, nightLit, night: addNightGround, mergeColored, airTop: (m, c) => airTop(m, c), params, time: () => state.time, land: () => islets.find((q) => q.v === LAB.v).land,
+LAB.solid = []; const LABX = [], LABNEAR = [], LABK = { cut: CUT.on, CUT, rest: labRest, shape: async (job, key, gen) => { const q = await (LABQ.j[job] || (LABQ.j[job] = HALF || FX_LEVEL < 2 ? Promise.resolve(null) : GEOW.take(job))), v = q && q[key]; if (v) { q[key] = null; return v; } const S = gen(); for (;;) { const n = S.next(); if (n.done) return n.value; await labRest(); } }, scene, camera, renderer, sun, TK, NIGHT, LAMP_WARM, P: PILLARS[LAB.v], v: LAB.v, lo: FX_LEVEL < 2 || HALF, half: HALF, ceil: CEILING, nightLit, night: addNightGround, mergeColored, airTop: (m, c) => airTop(m, c), params, time: () => state.time, land: () => islets.find((q) => q.v === LAB.v).land,
   gi: (o) => GI.attach(o), late: (o) => LATER.add(o), compile: (o, c = camera, sc = scene) => backKit.compile(o, c, sc), near: (d, go) => LABNEAR.push({ d, go, on: false, ok: false }), dirty: () => { renderer.shadowMap.needsUpdate = true; }, first: (o, q) => { const m = DEPTH1.add(o, q); if (m) m.userData.labCut = true; return m; } };
 for (const m of [buildLabRoad({ ...LABK, geo: await GEOW.take('lab') }), buildLabTower(LABK), buildLabFalls(LABK), buildLabCrag(LABK), buildLabGuard(LABK), buildLabCloud(LABK)]) { LABX.push(m); if (m.solids) LAB.solid.push(...m.solids); m.n0 = m.solids ? m.solids.length : 0; } window.__labx = LABX; LABK.near(1500, () => CITYFAR.load()); { const go = () => (window.__mapReady ? LOWS.load() : setTimeout(go, 400)); go(); } CUT.pillar(PILLARS[LAB.v].x, PILLARS[LAB.v].z, 143, 88, 376, 420);   // 塔是实心的：站在迷宮島上，整格躲在塔后面的不送
 // 三角形照 40 米一格挑，镜头外面的不画（leaf.js 的 cellCut，主岛早就这样做）：站在塔旁边的时候，塔、回廊、岩石以前背后的也整块画
@@ -2334,11 +2076,14 @@ let labT = 0, labWarm = 0; const LAB_WAIT = () => LABNEAR.some((q) => !q.ok && L
 };
 // ---------- 針葉島（2026-12-27 整座重做）----------
 //   图纸 conplan.js；地 conland.js、松树 conpine.js（flora.js 的 pine）、瀑布和溪 confall.js、岩石 conrock.js、山径和营火 conpath.js、木屋码头吊桥 conlodge.js、光柱薄雾萤火虫 conair.js。接法跟迷宮島一样
+let LODGE_IN = null;   // 針葉島的大木屋（可以走进去，2026-12-29）：inRoom(x, z)＝在屋里、roof＝屋顶
 const CONX = [{ update(dt, t, d) { if (d < 1400 && (window.__mapReady || WARP.cover)) CON_FLOOR.load(renderer); } }], CONNEAR = [], CON_ISL = islets.find((q) => q.id === 'conifer'), CONK = { ...LABK, land: () => CON_ISL.land, H: (x, z) => CON_ISL.topH(x, z) ?? CON.coniH(x, z), near: (d, go) => CONNEAR.push({ d, go, on: false, ok: false }), isl: CON_ISL };
-for (const m of [buildConRock(CONK), buildConPath(CONK), buildConLodge(CONK), buildConFall(CONK), buildConAir(CONK), buildConUnder(CONK)]) { CONX.push(m); if (m.solids) LAB.solid.push(...m.solids); m.n0 = m.solids ? m.solids.length : 0; } window.__conx = CONX; { const w = CONX.find((m) => m.wet); if (w) LAB.wet2 = (x, z) => w.wet(x, z); }
+for (const m of [buildConRock(CONK), buildConPath(CONK), buildConLodge(CONK), buildConFall(CONK), buildConAir(CONK), buildConUnder(CONK)]) { CONX.push(m); if (m.solids) LAB.solid.push(...m.solids); m.n0 = m.solids ? m.solids.length : 0; } window.__conx = CONX; LODGE_IN = CONX.find((m) => m.inRoom) || null; CONK.renderer = renderer; CONK.pass = PASS; CONK.snap = (rt, face, cam, k = 0, np = 1) => { CONK.snapped = true; const sm = renderer.shadowMap, n = sm.needsUpdate, old = renderer.getRenderTarget(), fc = renderer.getActiveCubeFace(); sm.needsUpdate = false; renderer.setRenderTarget(rt, face); CUT.veil(scene); PASS.gpart(k, np, scene, cam, () => renderer.render(scene, cam)); CUT.unveil(); renderer.setRenderTarget(old, fc); sm.needsUpdate = n; };   /* 木屋的窗玻璃拍四周（一面分几格） */ CONK.who = () => (WALK.on && WALK.mode === 'walk' && !INDOOR ? WALK.pos : null);   // who＝人站在哪（大门自己开）
+  { const w = CONX.find((m) => m.wet); if (w) LAB.wet2 = (x, z) => w.wet(x, z); }
 { const D = CONX.filter((m) => m.deck), old = LAB.deck; LAB.deck = (x, z) => { if (Math.abs(x - CON.CI.x) > 260 || Math.abs(z - CON.CI.z) > 260) return old(x, z); let y = null; for (const m of D) { const h = m.deck(x, z); if (h !== null && (y === null || h > y)) y = h; } return y; }; }
 { const go = () => (window.__mapReady ? LOWS.load().then(() => { const L = []; scene.traverse((o) => { if (o.isMesh && /^(castle-w[0-9]+|gates-stone|abbey-far|crags-[a-z0-9]+)$/.test(o.name)) L.push(o); }); const one = () => { const o = L.shift(); if (!o) return; LOWS.far(o); requestAnimationFrame(one); }; one(); }) : setTimeout(go, 400)); go(); }   // 城墙、水门、修道院、岩峰的很远版：一格做一样，不会卡
-{ const go = () => (window.__mapReady ? LOWS.load().then(() => { for (const q of islets) if (q.land) { LAB_CUT(q.land); NO_FAR(q.land); } }) : setTimeout(go, 400)); go(); }   // 每座小岛的地：远的换省面的；没有省面的那几座照旧只切小格
+{ const go = () => (window.__mapReady ? LOWS.load().then(() => { for (const q of islets) if (q.land) { LAB_CUT(q.land); NO_FAR(q.land); q.land.updateMatrixWorld(true); CUT.isle(q.land.geometry.attributes.position.array, q.land.matrixWorld.elements); /* 站在这座岛上时，它自己的地也挡视线（leaf.js） */ } }) : setTimeout(go, 400)); go(); }   // 每座小岛的地：远的换省面的；没有省面的那几座照旧只切小格
+const ROCKS = buildRockIsles({ scene, mat: terrainMat, islets, camera, CUT, dirty: LABK.dirty, lo: LABK.lo, give: GEOW.take('isles'), compile: LABK.compile });   // 八座无名小岛的岩石（2026-12-29 重做；rockisle.js）
 const CONCUT = [], CON_CUT = (o) => { if (LABCUT.has(o) || o.userData.lowOf) return; LABCUT.add(o); const g = o.geometry; o.updateMatrixWorld(true); if (LOWS.pair(o, { at0: o.matrixWorld.elements.slice() })) return; if (!g.index || g.index.count < 3000 || (Object.prototype.hasOwnProperty.call(o, 'onBeforeRender') && !(o.userData.lf && o.userData.lf.raw))) return; o.updateMatrixWorld(true); CUT.add(o, { at0: o.matrixWorld.elements.slice(), seg: o.userData.cut || 0 }); g.index.needsUpdate = true; };   // 排队切，一格切一个，不会卡一下
 const CON_LATE = () => { for (const m of CONX) if (m.solids) while (m.n0 < m.solids.length) LAB.add(m.solids[m.n0++]); scene.traverse((o) => { if (o.isMesh && /^con(path-\d|rock-rock|lodge-(near|mid))/.test(o.name) && !LABCUT.has(o) && !CONCUT.includes(o)) CONCUT.push(o); if (o.userData.noMirror && LAB.nomir && !LAB.nomir.includes(o)) LAB.nomir.push(o); }); }, CONQ = { d: 1e9, t: 0 }, CON_WAIT = () => CONQ.d < 330 && CONNEAR.some((q) => !q.ok && CONQ.d < q.d), CON_GO = (q) => { if (q.on) return; q.on = true; Promise.resolve().then(q.go).catch((e) => console.warn('針葉島：' + (e.stack || e))).then(() => LOWS.load()).then(() => { q.ok = true; CON_LATE(); }); };
 const CON_TICK = () => { const n = performance.now(), dt = Math.min(0.1, (n - CONQ.t) / 1000), c = camera.position, d = (CONQ.d = Math.hypot(c.x - CON.CI.x, c.z - CON.CI.z)); CONQ.t = n; if (CONCUT.length) CON_CUT(CONCUT.shift()); if (WARP.cover || (window.__mapReady && !WARP.on)) for (const q of CONNEAR) if (d < q.d) CON_GO(q); for (const m of CONX) if (m.update) m.update(dt, n / 1000, d); };
@@ -2430,15 +2175,31 @@ const BOATG = await GEOW.take('boats'), BOATS = (() => {
     const hit = (go) => { for (let i = 3; i <= 33; i++) { const q = (i / 36) * Math.PI, s = Math.sin(q) * go, c = Math.cos(y0 + q), n = Math.sin(y0 + q); for (let j = 0; j <= 10; j++) for (const w of [-1.4, 1.4]) { const lz = (j - 4.7) * f.s, lx = w * f.s * (j > 7 ? (10.5 - j) / 3.5 : 1); if (landY(P.x + gx * s + lx * c + lz * n, P.z + gz * s - lx * n + lz * c) > -0.7) return true; } } return false; };
     while (d < 16 && hit(d)) d += 0.5; return [gx * d, gz * d];
   });
+  // 广场旁边停的船（2026-12-28 照设定集线稿）：大门左右各一艘收着羽毛高帆的阿拉伯式木船（拱廊第 2～3 间外面，船头朝大门），两边再各两艘划桨小船
+  //   [哪种, 哪一边（1＝面对大门时右手边）, 从大门方向转过去几弧度, 离边石几米, 船身半宽, 放大, 漆色]；帆从第 2 间拱洞的正中间露出来
+  for (const [k, sd, a, gap, hb, s, c] of [['plume', 1, 0.512, 1.2, 1.62, 1.18, 0], ['plume', -1, 0.512, 1.2, 1.62, 1.18, 2], ['skiffA', 1, 0.335, 0.6, 0.95, 0.95, 3], ['skiffB', 1, 0.785, 0.7, 0.95, 0.95, 4], ['skiffB', -1, 0.345, 0.7, 0.95, 0.95, 1], ['skiffA', -1, 0.775, 0.6, 0.95, 0.95, 5]]) {
+    const r = PLAZA.r + gap + hb * s, [x, z] = dkWorld(r * Math.sin(sd * a), -r * Math.cos(a)); fleet.push({ s, sail: k === 'plume', x, z, yaw: sd > 0 ? Math.PI - a : a, ph: 1.7 * fleet.length, kind: 'moored', dock: { k, sd, c } });
+  }
   const moving = fleet.filter((f) => f.kind !== 'moored');
   const BK = buildBoatKit(TK, BOATG || undefined), hireBoat = hire, ferryBoat = ferry;
-  const kindOf = (f, i) => (f === ferryBoat ? 'ferry' : f.sail ? 'sail' : i % 2 || f === hireBoat ? 'skiffA' : 'skiffB');
+  const kindOf = (f, i) => (f.dock ? f.dock.k : f === ferryBoat ? 'ferry' : f.sail ? 'sail' : i % 2 || f === hireBoat ? 'skiffA' : 'skiffB');
   // 靠码头的船：船身贴着码头边停（护舷垫刚好碰到墙）；划桨船原来缩成 0.75 倍，人站旁边太小，放大到 0.95
   const extra = [];   // 木桩、墙上的铁环：{ kind, x, y, z, ry }
-  const lines = [];   // 缆绳：{ f 哪艘, a 岸上那头 [x, y, z], l 船上那头（船自己的座标） }
+  const lines = [];   // 缆绳：{ f 哪艘, a 岸上那头 [x, y, z], l 船上那头（船自己的座标）；两头都在岸上的写 w（世界座标） }
+  const HITCH = 0.185;   // 套在系船柱上的绳圈多大（＝柱身的粗细）；套在 0.56 米高：pzquay.js 自己缠的那几圈在它下面
   fleet.forEach((f, i) => {
     f.k = kindOf(f, i); if (!f.sail) f.s = 0.95;
     if (f.kind !== 'moored') return;
+    if (f.dock) {   // 广场外圈：船头船尾各一条缆绳，拴到最近的系船柱上；船比石板低的，绳子先搭在边石上再垂下去
+      const { k, sd } = f.dock, big = k === 'plume', c = Math.cos(f.yaw), n = Math.sin(f.yaw), Y = PLAZA.y;
+      for (const l of big ? [[0.86 * sd, 2.96, 3.52], [1.18 * sd, 3.38, -3.64]] : [[0.12 * sd, 0.74, 2.5], [0.42 * sd, 0.7, -2.5]]) {
+        const wx = f.x + (l[0] * c + l[2] * n) * f.s, wz = f.z + (l[2] * c - l[0] * n) * f.s, A = Math.abs(Math.atan2(wz - PLAZA.z, wx - PLAZA.x)), a = sd * (DK_RING.a0 + (Math.max(0, Math.round((A - DK_RING.a0) / DK_RING.da - 0.5)) + 0.5) * DK_RING.da), [bx, bz] = dkWorld(DK_BOLL.r * Math.sin(a), -DK_BOLL.r * Math.cos(a));
+        if (!extra.some((e) => e.kind === 'hitch' && Math.hypot(e.x - bx, e.z - bz) < 0.1)) extra.push({ kind: 'hitch', x: bx, y: Y + 0.56, z: bz, ry: a, s: HITCH }); const d = Math.hypot(wx - bx, wz - bz), ux = (wx - bx) / d, uz = (wz - bz) / d, p0 = [bx + ux * HITCH, Y + 0.59, bz + uz * HITCH], wy = l[1] * f.s;
+        let t = 0; while (t < d && Math.hypot(bx + ux * t - PLAZA.x, bz + uz * t - PLAZA.z) < PLAZA.r - 0.03) t += 0.02; const lip = [bx + ux * t, Y + 0.036, bz + uz * t], end = [lip[0] + ux * 0.094, lip[1] - 0.066, lip[2] + uz * 0.094];   // 缆绳从哪里越过边石：先平平地搭上去，经过一个弯头再往下垂
+        if (p0[1] + ((wy - p0[1]) * t) / d > Y + 0.16) lines.push({ f, a: p0, l }); else { extra.push({ kind: 'bend', x: lip[0], y: lip[1], z: lip[2], ry: Math.atan2(ux, uz) }); lines.push({ f, a: p0, w: lip }, { f, a: end, l }); }
+      }
+      return;
+    }
     const sk = f.k !== 'sail', bow = sk ? [0, 0.72, 2.75] : [0, 1.12, 3.98], hb = sk ? 0.86 : 1.22;
     if (Math.abs(f.z - PIER.z) < PIER.w && f.x > PIER.x0 && f.x < PIER.x0 + PIER.len) {
       const sd = Math.sign(f.z - PIER.z), wz = PIER.z + sd * PIER.w / 2; f.yaw = Math.PI / 2; f.z = wz + sd * (hb * f.s + 0.2);
@@ -2454,7 +2215,7 @@ const BOATG = await GEOW.take('boats'), BOATS = (() => {
   const ships = new THREE.BatchedMesh(fleet.length + extra.length + lines.length + 8, allG.reduce((n, g) => n + g.attributes.position.count, 0), allG.reduce((n, g) => n + g.index.count, 0), BK.mat), gid = {}, tc = new THREE.Color();
   for (const [k, g] of GL) gid[k] = g.map((o) => ships.addGeometry(o));
   // 多近换哪一级（米）：大船 34 / 110 / 320、小船 24 / 80 / 220、木桩铁环 14 / 50 / 120
-  const LODD = { sail: [34, 110, 320], ferry: [40, 120, 340], skiffA: [24, 80, 220], skiffB: [24, 80, 220], pile: [14, 50, 120], ring: [10, 30, 80], line: [14, 40, 90] };
+  const LODD = { sail: [34, 110, 320], ferry: [40, 120, 340], skiffA: [24, 80, 220], skiffB: [24, 80, 220], pile: [14, 50, 120], ring: [10, 30, 80], line: [14, 40, 90], plume: [32, 130, 360], hitch: [12, 40, 90], bend: [14, 40, 90] };
   const lodOf = (k, d2) => { const D = LODD[k]; return d2 < D[0] * D[0] ? 0 : d2 < D[1] * D[1] ? 1 : d2 < D[2] * D[2] ? 2 : 3; };
   // 换级：新的一级慢慢显出来、旧的一级借一个备用位子慢慢消失（颜色的第 4 格＝淡到几成，见 props.js 的 fadeGLSL）；细的换粗要多走一成（站在边界上不会来回闪）
   const SPARE = [], FADES = [], c4 = new THREE.Vector4(), lastC = new THREE.Vector3(), BFADE = 0.9; let quick = true;
@@ -2470,10 +2231,10 @@ const BOATG = await GEOW.take('boats'), BOATS = (() => {
       if (e >= 1) { ships.setVisibleAt(f.sp, false); SPARE.push(f.sp); f.o.fade = null; FADES.splice(i, 1); } else { c4.w += 2; ships.setColorAt(f.sp, c4); ships.getMatrixAt(f.o.inst, m); ships.setMatrixAt(f.sp, m); }
     }
   };
-  fleet.forEach((f, i) => { f.inst = ships.addInstance(gid[f.k][3]); f.lod = 3; ships.setColorAt(f.inst, f.paint = new THREE.Color(PAINTS[f === ferryBoat ? 0 : (i * 5 + 1) % PAINTS.length])); });
+  fleet.forEach((f, i) => { f.inst = ships.addInstance(gid[f.k][3]); f.lod = 3; ships.setColorAt(f.inst, f.paint = new THREE.Color(PAINTS[f.dock ? f.dock.c : f === ferryBoat ? 0 : (i * 5 + 1) % PAINTS.length])); });
   for (const e of [...extra, ...lines]) { e.inst = ships.addInstance(gid[e.kind || 'line'][3]); e.lod = 3; ships.setColorAt(e.inst, e.paint = new THREE.Color('#FFFFFF')); }
   for (let i = 0; i < 8; i++) { const sp = ships.addInstance(gid.line[3]); ships.setVisibleAt(sp, false); SPARE.push(sp); }
-  for (const e of extra) ships.setMatrixAt(e.inst, new THREE.Matrix4().makeRotationY(e.ry).setPosition(e.x, e.y, e.z));
+  for (const e of extra) ships.setMatrixAt(e.inst, new THREE.Matrix4().makeRotationY(e.ry).scale(new THREE.Vector3().setScalar(e.s || 1)).setPosition(e.x, e.y, e.z));
   ships.frustumCulled = false; ships.sortObjects = false; ships.name = 'boats'; scene.add(ships);
   // 尾浪：船尾一条散开的白沫＋两边斜着往外的一排排短浪，样子在 water.js（WAKE_FS）
   const wake = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, 10, 24).rotateX(-Math.PI / 2).translate(0, 0, 0.5),
@@ -2507,7 +2268,7 @@ const BOATG = await GEOW.take('boats'), BOATS = (() => {
     }
     f.cur = { x, z, yaw, go, spd };
     const near = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 < 500 * 500, H = seaAt && near ? seaAt(x, z, f.s * (f.sail ? 8 : 5.4)) : null, sy = Math.sin(yaw), cy = Math.cos(yaw);   // H＝[水面多高, 往 x 斜多少, 往 z 斜多少]
-    e.set(0.014 * Math.sin(t * 1.1 + f.ph * 2) - (H ? Math.atan(H[1] * sy + H[2] * cy) : 0), yaw, heel + 0.024 * Math.sin(t * 0.9 + f.ph) + (H ? Math.atan(H[1] * cy - H[2] * sy) : 0));   // 照浪的斜度摇，再加一点点自己的晃
+    e.set(0.014 * Math.sin(t * 1.1 + f.ph * 2) - (H ? Math.atan(H[1] * sy + H[2] * cy) : 0), yaw, heel + (f.dock ? 0.012 : 0.024) * Math.sin(t * 0.9 + f.ph) + (H ? Math.atan(H[1] * cy - H[2] * sy) : 0));   // 照浪的斜度摇，再加一点点自己的晃
     q.setFromEuler(e);
     m.compose(p.set(x, H ? H[0] : 0.08 * Math.sin(t * 1.3 + f.ph), z), q, sc.set(f.s, f.s, f.s));
     return m;
@@ -2516,7 +2277,7 @@ const BOATG = await GEOW.take('boats'), BOATS = (() => {
     const t = tSim !== null ? tSim : (worldNow() - t0) / 1000;
     let wi = 0;
     const now = wasMoor === null ? 'day' : state.time;   // 第一次更新时 state 还没建好
-    BK.mat.userData.sail.value = now === 'night' ? 0.01 : now === 'dusk' ? 0.07 : 0.14;
+    BK.mat.userData.sail.value = now === 'night' ? 0.01 : now === 'dusk' ? 0.07 : 0.14; BK.mat.userData.sailT.value = wasMoor === null ? 0 : 0.6 * duskNow();
     BK.mat.userData.lamp.value = now === 'night' ? 1.5 : now === 'dusk' ? 1.0 : 0.25;
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     let nearMoor = false;
@@ -2525,7 +2286,7 @@ const BOATG = await GEOW.take('boats'), BOATS = (() => {
       place(f, t);
       ships.setMatrixAt(f.inst, m);
       const d2 = (f.cur.x - cx) ** 2 + (f.cur.z - cz) ** 2 + cy ** 2; setLod(f, f.k, d2);
-      if (f.kind === 'moored' && d2 < 100 * 100) { nearMoor = true; for (const l of lines) if (l.f === f) l.b = (l.b || new THREE.Vector3()).set(...l.l).applyMatrix4(m); }
+      if (f.kind === 'moored' && d2 < 100 * 100) { nearMoor = true; for (const l of lines) if (l.f === f) { l.b = (l.b || new THREE.Vector3()).set(...(l.w || l.l)); if (!l.w) l.b.applyMatrix4(m); } }
       if (f.kind !== 'moored') {
         const c = f.cur, L = 30 * f.s * Math.max(0.001, c.spd), Wd = 21 * f.s;
         c.wakeL = L;
@@ -2573,14 +2334,13 @@ EARLY(); await BOOT.step('正在點燈…', 0.1);
 const nightGroup = new THREE.Group(); nightGroup.visible = false; scene.add(nightGroup);
 const NIGHT_U = { uVH: { value: 1 }, uFog: { value: new THREE.Vector2(1e8, 2e8) } };   // 画面高几个像素、雾从多远到多远（每帧更新）
 const POOL_GAIN = 0.42, HALO_GAIN = 0.72;
-// 圆形发光贴图（贴在地上、墙上的光圈用；灯晕在着色器里自己画）：kind＝'pool' 中间亮、边缘柔柔地没掉；数字＝一道圆环（亮在半径那么多的地方）
-function nightTex(kind) {
+// 圆形发光贴图（贴在地上、墙上的光圈用；灯晕在着色器里自己画）：中间亮、边缘柔柔地没掉
+function nightTex() {
   const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N;
   const g = cv.getContext('2d'), img = g.createImageData(N, N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const r = Math.hypot(i + 0.5 - N / 2, j + 0.5 - N / 2) / (N / 2);
     const a = r >= 1 ? 0
-      : typeof kind === 'number' ? (Math.exp(-(((r - kind) / 0.07) ** 2)) * 0.9 + Math.exp(-(((r - kind) / 0.2) ** 2)) * 0.25) * (1 - THREE.MathUtils.smoothstep(r, 0.9, 1))   // 最外面一成淡到没有（以前到边上还有两成亮，突然没了，看得到一格一格的边）
       : (1 - r * r) ** 2.2;
     const o = (j * N + i) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = 255; img.data[o + 3] = Math.min(255, a * 255);
   }
@@ -2588,7 +2348,7 @@ function nightTex(kind) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const POOL_TEX = nightTex('pool'), RING_TEX = nightTex(0.875);
+const POOL_TEX = nightTex();
 // ① 灯晕 / ③ 窗灯：list＝[[x, y, z, 世界大小 m, 颜色], …]；fade＝[a, b]：一个像素代表的米数在 a~b 之间时从无到有（只在远处显示）
 function glowPoints(list, { minPx = 2.5, fade = [0, 0], gain = HALO_GAIN } = {}) {
   const n = list.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), nrm = new Float32Array(n * 2), c = new THREE.Color();
@@ -2754,14 +2514,15 @@ water.userData.noGI = true;   // 先算好的光；湖面自己有倒影，不�
 PARTS.setFlora(DRESS.flora, DRESS.U);   // 花箱和爬墙藤用同一张植物合图
 window.__dressSpots = DRESS.spots; window.__dressBy = DRESS.byKind; window.__dressForce = DRESS.force; window.__dressHold = DRESS.hold; window.__dressMade = DRESS.made;   // 检查用：每种小东西摆在哪
 window.__dressProbe = DRESS.probe;   // 检查用：摆了几样、现在几个三角面、重搭几次
+// 转移门广场的十六盏池角提灯、六座铜火盆（2026-12-29）：排在最后面登记，前面每一盏灯的编号（深浅、偏色照编号算）才不会变
+for (const [lx, lz] of PZ_LANS) { const [x, z] = plazaToWorld(lx, lz); NIGHT.halos.push([x, PLAZA.y + PZ_GRAND.lan.y, z, 2.2, LAMP_WARM, { k: 'pool', zone: 'plaza' }]); }
+for (const [lx, lz] of PZ_FIRES) { const [x, z] = plazaToWorld(lx, lz), q = PZ_GRAND.fire; NIGHT.halos.push([x, PLAZA.y + q.h - 0.04 + 1.05 * q.s, z, 4.2, '#FFBE82', { k: 'bowl', s: q.s, zone: 'plaza' }]); }
+if (NIGHT.late) NIGHT.halos.push(...NIGHT.late);   // 木屋屋里的灯：排在最后，前面的灯才不会变深浅
 for (const h of NIGHT.halos) if (!h[5]) h[5] = { k: 'glow' };
-const LAMPS = buildLamps({ scene, renderer, NIGHT, houses: allHouses, main: MAIN_R, winLit: await GEOW.take('winlight'), labV: () => LAB.v, depth: FX_LEVEL > 1, off: !!params.get('nolamps'), wins: winGround, bake: BAKE });
+const LAMPS = buildLamps({ scene, renderer, NIGHT, houses: allHouses, main: MAIN_R, winLit: await GEOW.take('winlight'), labV: () => LAB.v, depth: FX_LEVEL > 1, off: !!params.get('nolamps'), wins: winGround, bake: BAKE, cuts: [...plazaCuts(), ...PEOPLE.still.filter((p) => Math.hypot(p.x - PLAZA.x, p.z - PLAZA.z) < 110).map((p) => [p.x, p.z, -0.25, p.y + 1.72])] });   // cuts＝广场上会挡住火光的东西（柱子、石墩、站着的人）
 window.__lamps = LAMPS;
 // 星星、星河：2026-12-24 起画在天空里（sky.js 的 stars）
-{ // 转移门的圆环
-  const [x, y, z, r] = NIGHT.ring;
-  nightGroup.add(glowDecals([[x, y, z, 0, 1, 0, r, GATE_CYAN]], RING_TEX, 0.55));
-}
+nightGroup.add(PLAZAK.glow);   // 转移门：石环缝里透出来的光（plaza.js）
 // 测试用：夜晚的东西有没有开、各有几个
 window.__nightProbe = () => ({
   time: state.time, on: nightGroup.visible, uLit: facadeU.uLit.value,
@@ -2847,12 +2608,12 @@ const VIEWS = {
   oblique: { target: [0, 58, -720], pos: [0, 30, 1580], fov: 35, time: 'dusk', fog: [2000, 9000] },        // 照动画那个远景的角度
   // 照原作转移门那张：站在石台后面约 30 m、高约 10 m，朝东微微往下看（地平线在画面上面三分之一）
   //   移轴（2026-12-19）：相机放平、地平线放在画面从上往下 27.7% 的地方（跟以前往下看 8° 的构图一样，但门柱、拱廊的柱子都笔直，跟原作一样）
-  plaza: { target: [PLAZA.x - 30 + 1000, PLAZA.y + 10, PLAZA.z], pos: [PLAZA.x - 30, PLAZA.y + 10, PLAZA.z], fov: 35, shift: 0.277, time: 'dusk', fog: [3000, 14000] },
+  plaza: { target: [PLAZA.x - 29.2 + 1000, PLAZA.y + 8.8, PLAZA.z], pos: [PLAZA.x - 29.2, PLAZA.y + 8.8, PLAZA.z], fov: 35, shift: 0.272, time: 'dusk', fog: [3000, 14000] },
   // 照原作大拱门那张（和设定集两张）：站在石台旁边、低低地仰看大拱门，拱门里是岛、柱子和顶上那块斜石块
   // 照原作「大拱门里的岛和迷宫区」：站在石台和大门中间（离大门约 30 m）、人眼高度，往上仰约 21 度——门框整个入镜、两边看得到拱廊、岛在门洞里、太阳在右边
   //   2026-12-19 改移轴：原作这张门柱笔直、门洞里的岛和柱子很大＝从远一点的地方用长焦拍、相机放平、地平线压在画面下面 87%。
-  //   站在石台正上方（离大门约 51 m）、离地 8 m（2026-12-25 廣場放大：大门没动，石台往西挪了，以前是站在石台后面）；以前贴近大门（30 m）用广角往上仰，门柱往里斜、岛变得很小
-  gate: { target: [PLAZA.x + PLAZA.r - 55 + 1000, PLAZA.y + 8, PLAZA.z], pos: [PLAZA.x + PLAZA.r - 55, PLAZA.y + 8, PLAZA.z], fov: 34.6, shift: 0.87, time: 'dusk', fog: [3000, 14000] },
+  //   站在石台后面一点（离大门 67 m）、离地 10.7 m（2026-12-28 大门重做、变 45 米高；高度、门多宽、地平线、右边拱洞里的夕阳都照原作那张量的）；以前贴近大门（30 m）用广角往上仰，门柱往里斜、岛变得很小
+  gate: { target: [PLAZA.x - 14 + 1000, PLAZA.y + 9.9, PLAZA.z], pos: [PLAZA.x - 14, PLAZA.y + 9.9, PLAZA.z], fov: 34.6, shift: 0.866, time: 'dusk', fog: [3000, 14000] },
 };
 const LOW_VIEWS = ['oblique', 'plaza', 'gate', 'custom'];
 const state = { view: 'island', time: 'day', target: new THREE.Vector3(), fov: 32, shift: 0.5 };
@@ -2941,6 +2702,7 @@ EARLY(); await BOOT.step('正在找落腳的地方…', 0.1);
 // ?walk=1 一打开就步行（主街下面、水门旁边朝城堡）；?fly=1 一打开就飞；带 cam / look / camg=1 就从那里开始；?joy=1 电脑上也显示摇杆（检查用）
 let STAIR_DECK = null, EXT = null;   // 亚丝娜家门前的平台和台阶（走得上去）、外观零件（HOME 填）
 const HERO = buildHero({ scene, camera, params, lang: LANG, night: addNightGround, moon: TIMES.night.dir, renderer, sun, half: HALF, shadeK: () => (state.time === 'day' ? 0.66 : state.time === 'dusk' ? 0.5 : 0.16) });   // 步行时跟在身后看的角色（?hero=0 关掉）
+CONK.hero = () => HERO.root;   // 木屋拍窗玻璃时先把人藏起来
 window.__heroProbe = HERO.probe;
 let HALL = null;   // 正在穿过迷宮區的大门（den.js 给的：路线、地板多高、镜头能退到哪）；on 是 false 就当作没有
 let INDOOR = null;   // 在亚丝娜家里面时＝HOME 给的 { floorY, collide }（第 9 段）；在守层王的房间里＝den.js 给的（多一个 den: true）
@@ -2971,8 +2733,8 @@ const WALK = (() => {
   for (const [x0, z0, x1, z1] of TERR.parSegs) addTo(Math.min(x0, x1) - 1, Math.min(z0, z1) - 1, Math.max(x0, x1) + 1, Math.max(z0, z1) + 1, { t: 1, a: [x0, z0], b: [x1, z1], r: 0.2, H: 0 });   // 路边的矮墙、天阶的栏杆墙（2026-12-21：以前走路能穿过去）
   for (const s of RAMPARTS.wall) addTo(Math.min(s.a[0], s.b[0]) - 3, Math.min(s.a[1], s.b[1]) - 3, Math.max(s.a[0], s.b[0]) + 3, Math.max(s.a[1], s.b[1]) + 3, { t: 1, a: s.a, b: s.b, r: 1.6, H: 8 });
   for (const t of [...lay.towers, ...RAMP_ENDS.towers, { x: WG.x - 22, z: WG.z + 2, r: 6.5 }, { x: WG.x + 22, z: WG.z + 2, r: 6.5 }]) addTo(t.x - t.r - 1, t.z - t.r - 1, t.x + t.r + 1, t.z + t.r + 1, { t: 2, x: t.x, z: t.z, r: t.r, H: 12 });
-  LAB.add = (q) => addTo(q.x - q.r - 1, q.z - q.r - 1, q.x + q.r + 1, q.z + q.r + 1, q.h ? { t: 0, h: q.h } : { t: 2, x: q.x, z: q.z, r: q.r, H: q.r > 9 ? 400 : q.r > 1 ? 2 : 0 }); LAB.solid.forEach(LAB.add);   // 迷宮區（2026-12-25）：大柱子、门楼、火盆、灯柱、大石头（以前会直接穿进柱子里）
-  for (const q of PLAZA_SOLID) { const r = q.r || Math.hypot(q.w, q.d) / 2; addTo(q.x - r - 1, q.z - r - 1, q.x + r + 1, q.z + r + 1, q.r ? { t: 2, x: q.x, z: q.z, r: q.r, H: q.H || 0, low: q.low } : { t: 0, h: q }); }   // 廣場（2026-12-25）：石碑、方尖碑、大门柱、拱廊柱、系船柱、码头的灯（以前会直接穿过去）
+  LAB.add = (q) => addTo(q.x - q.r - 1, q.z - q.r - 1, q.x + q.r + 1, q.z + q.r + 1, q.h ? { t: 0, h: q.h, low: q.low } : { t: 2, x: q.x, z: q.z, r: q.r, H: q.r > 9 ? 400 : q.r > 1 ? 2 : 0 }); LAB.solid.forEach(LAB.add);   // 迷宮區（2026-12-25）：大柱子、门楼、火盆、灯柱、大石头（以前会直接穿进柱子里）
+  for (const q of PLAZA_SOLID) { const r = q.r || Math.hypot(q.w, q.d) / 2; addTo(q.x - r - 1, q.z - r - 1, q.x + r + 1, q.z + r + 1, q.r ? { t: 2, x: q.x, z: q.z, r: q.r, H: q.H || 0, low: q.low } : { t: 0, h: q, low: q.low }); }   // 廣場（2026-12-25）：石碑、方尖碑、大门柱、拱廊柱、系船柱、码头的灯（以前会直接穿过去）
   // 树（2026-12-24）：树干挡人；针叶树的枝一直长到地面，连枝叶一起挡（靠路、靠房子的收小，不堵路）
   for (const [L, cone] of [[TREE_SWAP.round, false], [TREE_SWAP.con, true]]) for (const t of L) {
     if (t.gone) continue; const r0 = (cone ? 0.07 : 0.1) * t.s; let r = r0; if (cone && t.k !== 'pine') { const R = TERR.roadInfo(t.x, t.z), H = Math.abs(t.x) < 760 ? TERR.houseDist(t.x, t.z) : 9; r = Math.max(r0, Math.min(0.5 * t.s, R ? R.edge - 0.3 : 9, H - 1.1)); }
@@ -2983,18 +2745,19 @@ const WALK = (() => {
     if (STAIR_DECK) { const d = STAIR_DECK(x, z); if (d !== null) return d; }   // 亚丝娜家门前的平台和台阶
     { const d = GATE_DRESS.quayDeck(x, z); if (d !== null) return d; }           // 水门前的平台、码头台、下到水里的大台阶
     if ((x > 1100 || (x > 660 && Math.abs(z + 240) < 250)) && LAB.deck) { const d = LAB.deck(x, z); if (d !== null) return d; }   // 迷宮區的平台、石板路、码头
-    if (Math.hypot(x - PLAZA.x, z - PLAZA.z) <= PLAZA.r - 0.5) { for (const [a, b, h] of PLAZA_STEP) if (Math.abs(x - PLAZA.x) <= a && Math.abs(z - PLAZA.z) <= b) return PLAZA.y + h; return PLAZA.y + 0.02; }   // 先看是不是站在石碑的台阶上； 石板面画在 PLAZA.y 上面 2 厘米（以前鞋子陷进去 2 厘米、点地的标记被石板盖住，2026-12-25）
-    if (x >= PLAZA.x + PLAZA.r - 3 && x <= PLAZA.x + PLAZA.r - 2 + PIER.len - 0.5 && Math.abs(z - PLAZA.z) <= PIER.w / 2 - 0.8) return PIER.y;
+    const rP = Math.hypot(x - PLAZA.x, z - PLAZA.z), onQ = x > PLAZA.x && Math.abs(z - PLAZA.z) <= PIER.w / 2 - 0.8;   // onQ＝正对着码头那一段：可以一路走到边、下一级弧形台阶、再到码头面
+    if (rP <= PLAZA.r - (onQ ? 0 : 0.5)) { const h = rP < 14 ? padTop(x - PLAZA.x, z - PLAZA.z) : 0; return PLAZA.y + (h || 0.02); }   // 先看是不是站在圆坛、石碑的台阶上； 石板面画在 PLAZA.y 上面 2 厘米（以前鞋子陷进去 2 厘米、点地的标记被石板盖住，2026-12-25）
+    if (onQ && rP <= PLAZA.r + 0.45) return PLAZA.y - 0.2; if (onQ && x <= PLAZA.x + PLAZA.r - 2 + PIER.len - 0.5) return PIER.y;
     return null;
   };
   const groundAt = (x, z) => {
     const d = deckAt(x, z); if (d !== null) return d;
-    for (const q of islets) if (q.topH && Math.abs(x - q.x) < q.R * 1.2 && Math.abs(z - q.z) < q.R * 1.2) { const y = q.topH(x, z); if (y !== null && y > 3) return y; }
+    for (const q of islets) if (q.topH && Math.abs(x - q.x) < q.R * 1.2 && Math.abs(z - q.z) < q.R * 1.2) { const y = q.topH(x, z); if (y !== null && (y > 3 || (q.id.startsWith('rock-') && y > Math.max(0, groundH(x, z)) + 0.3))) return y; }   // 无名小岛：矮石头也算，人不会走进石头里
     const g = Math.max(0, groundH(x, z)), road = TERR.onRoad(x, z), r = ringTopW(x, z);   // ringTopW：城堡脚下的岩坡比地形高半米到一米多，不算它脚会埋进草里
     if (!road && (g > 95 || (g > 66 && abbeyDist(x, z) < 26))) { const y = landTop(x, z); if (y > -1e8) return Math.max(y, r); }   // 城堡脚下、大山上：踩在看得到的那层地面上
     return Math.max(g + (road ? 0.35 : 0), r);
   };
-  const dry = (x, z) => (x > 1100 && LAB.wet && LAB.wet(x, z) ? false : deckAt(x, z) !== null || (groundH(x, z) > 0.3 && !(x > 660 && x < 1100 && LAB.wet2 && LAB.wet2(x, z))));   // 湖面是 0；wet2＝針葉島的水潭
+  const dry = (x, z) => ((x > 1100 && LAB.wet && LAB.wet(x, z)) || inPool(x - PLAZA.x, z - PLAZA.z) ? false : deckAt(x, z) !== null || (groundH(x, z) > 0.3 && !(x > 660 && x < 1100 && LAB.wet2 && LAB.wet2(x, z))));   // 湖面是 0；wet2＝針葉島的水潭
   // 撞到就推出去（推最浅的那一边＝贴着墙滑）；跑两遍，墙角夹着也推得出去
   function collide(x, z) {
     for (let it = 0; it < 2; it++) for (const o of cells.get(Math.floor(x / G) + ',' + Math.floor(z / G)) || []) {
@@ -3036,7 +2799,7 @@ const WALK = (() => {
   const clearEye = (x, z) => clearOf(x, z, 0.35, false, true), clearCam = (x, z) => clearOf(x, z, 0.35, true, true);   // 镜头用：比镜头矮的（系船柱）都不算；拉远以后树也不算
   // 滑鼠点画面用：从镜头打出去的线走到 (x, z) 这里、高 y，有没有碰到房子、墙、塔、大柱子（树、矮墙、灯柱不算，点得到后面的地）
   function solidAt(x, z, y) {
-    if (ROCKARCH.hit(x, z, 0.05) && y < groundAt(x, z) + 3) return true;
+    if (ROCKARCH.hit(x, z, 0.05) && y < groundAt(x, z) + 3) return true; if (LODGE_IN && x > 700 && x < 1100 && LODGE_IN.roof(x, z, y)) return true;   // 針葉島大木屋的屋顶
     for (const o of cells.get(Math.floor(x / G) + ',' + Math.floor(z / G)) || []) {
       if (o.t === 0) { const h = o.h, c = Math.cos(h.yaw), s = Math.sin(h.yaw), dx = x - h.x, dz = z - h.z, a = Math.abs(dx * c + dz * s), b = Math.abs(-dx * s + dz * c); if (a < h.w / 2 && b < h.d / 2 && (h.top === undefined || y < h.top + Math.max(0, 1 - Math.min((2 * a) / h.w, (2 * b) / h.d)) * Math.min(h.w, h.d) * 0.42 + 0.3)) return true; continue; }
       if (!o.H) continue; let d; if (o.t === 1) { const vx = o.b[0] - o.a[0], vz = o.b[1] - o.a[1], t = Math.max(0, Math.min(1, ((x - o.a[0]) * vx + (z - o.a[1]) * vz) / (vx * vx + vz * vz || 1))); d = Math.hypot(x - o.a[0] - vx * t, z - o.a[1] - vz * t); } else d = Math.hypot(x - o.x, z - o.z);
@@ -3070,13 +2833,18 @@ const WALK = (() => {
         const a = (k / n) * Math.PI * 2, cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
         if (!dry(cx, cz) || ROCKARCH.hit(cx, cz, 0.5)) continue;   // 岩拱的石头里也不能站（以前从空中按 F 降落会落进石头肚子里，2026-12-25 检查抓到）
         const [px, pz] = collide(cx, cz);
-        if (Math.hypot(px - cx, pz - cz) < 0.01 && dry(px, pz) && !shut(px, pz)) return [px, pz];
+        if (Math.hypot(px - cx, pz - cz) < 0.01 && dry(px, pz) && !shut(px, pz) && !(LODGE_IN && LODGE_IN.closed(px, pz))) return [px, pz];
       }
     }
     return null;
   }
   // 太陡走不上去（2026-12-23 检查：从街上往挡土墙走，人先埋进墙里、再一下子被抬到 6～10 米高的墙顶）：一小步跳高 0.7 米以上，或前面半米升高 1.1 米以上（约 66 度）
-  const tooSteep = (x, z) => { const dx = x - pos.x, dz = z - pos.y, L = Math.hypot(dx, dz); if (L < 1e-6) return false; const y = groundAt(pos.x, pos.y), k = Math.max(1, 0.5 / L); return groundAt(x, z) - y > 0.7 || groundAt(pos.x + dx * k, pos.y + dz * k) - y > 1.1; };
+  // 針葉島、无名小岛（2026-12-29 检查抓到：离山路十来步就掉进瀑布脚下的石坑，四面都爬不上来）：往下也用同一个限度，走得下去的一定走得回来。
+  // 万一人飞下来停在一小块石头顶上：推着边走 1.2 秒，量到能走的地方很小（pocket）才放行 2.5 秒，让他跳下来
+  const CLIFFY = islets.filter((q) => q.id === 'conifer' || q.id.startsWith('rock-')); let loose = 0, edge = false, wideX = 1e9, wideZ = 0; const cliff = (x, z) => CLIFFY.some((q) => Math.abs(x - q.x) < q.R * 1.2 && Math.abs(z - q.z) < q.R * 1.2);
+  const tooSteep = (x, z) => { const dx = x - pos.x, dz = z - pos.y, L = Math.hypot(dx, dz); if (L < 1e-6) return false; const y = groundAt(pos.x, pos.y), k = Math.max(1, 0.5 / L), a = groundAt(x, z) - y, b = groundAt(pos.x + dx * k, pos.y + dz * k) - y; if (a > 0.7 || b > 1.1) return true; if (loose > 0 || (a > -0.7 && b > -1.1) || !cliff(x, z)) return false; edge = true; return true; };
+  // 从这里走得到的地方是不是不到 64 平方米（40 公分一格慢慢铺开）
+  const pocket = (max = 400) => { const px = pos.x, pz = pos.y, S = new Set(['0,0']), Q = [[0, 0]]; for (let n = 0; n < Q.length && Q.length < max; n++) { const [i, j] = Q[n]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (i + a) + ',' + (j + b); if (S.has(k)) continue; pos.set(px + i * 0.4, pz + j * 0.4); const x = px + (i + a) * 0.4, z = pz + (j + b) * 0.4; if (dry(x, z) && clearOf(x, z) && !tooSteep(x, z)) { if (groundAt(x, z) < 2.2) { pos.set(px, pz); return false; } S.add(k); Q.push([i + a, j + b]); } } } pos.set(px, pz); return Q.length < max; };   // 铺到岸边＝没有被困
   // 被陡坡挡住时沿着墙脚滑：走的方向去掉「往上」那一份
   const along = (mx, mz) => { const L = Math.hypot(mx, mz) || 1, x = pos.x + (mx / L) * 0.45, z = pos.y + (mz / L) * 0.45, e = 0.4, gx = groundAt(x + e, z) - groundAt(x - e, z), gz = groundAt(x, z + e) - groundAt(x, z - e), g = Math.hypot(gx, gz); if (g < 0.3) return null; const tx = -gz / g, tz = gx / g, k = mx * tx + mz * tz; return Math.abs(k) < L * 0.08 ? null : [tx * k, tz * k]; };
   // 斜斜地擦着高墙走：左前、右前 34 公分有比人高很多的地（1.3 米以上）就不再靠过去，改成沿着墙走。以前会贴到 10 公分，镜头没地方站（2026-12-28 检查抓到）
@@ -3086,6 +2854,14 @@ const WALK = (() => {
   // 卡在墙角（两道墙夹出来的小口袋）：roam＝从那里往四面八方试走，最远走得到几米；pry＝哪边都出不去，才挪到最近、走得开的地方（1.5 米以内、差不多一样高）
   let jamT = 0, jamX = 0, jamZ = 0; const roam = (x0, z0, far = 0.5) => { const px = pos.x, pz = pos.y; let best = 0; for (let h = 0; h < 16 && best < far; h++) { const a = yaw + Math.PI + h * Math.PI / 8, ux = -Math.sin(a) * 0.08, uz = -Math.cos(a) * 0.08; pos.set(x0, z0); for (let k = 0, ok = true; k < 12 && ok; k++) { ok = false; for (const [ax, az] of [[ux, uz], [ux, 0], [0, uz]]) { const [nx, nz] = collide(pos.x + ax, pos.y + az); if (dry(nx, nz) && clearOf(nx, nz) && !tooSteep(nx, nz) && !brush(nx, nz)) { pos.set(nx, nz); ok = true; break; } } } best = Math.max(best, Math.hypot(pos.x - x0, pos.y - z0)); } pos.set(px, pz); return best; };
   const pry = () => { if (roam(pos.x, pos.y) >= 0.5) return; const x = pos.x, z = pos.y, y = groundAt(x, z); for (let r = 0.15; r < 1.55; r += 0.14) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r; if (dry(nx, nz) && clearOf(nx, nz) && Math.abs(groundAt(nx, nz) - y) < 0.7 && roam(nx, nz) >= 0.5) { pos.set(nx, nz); return; } } };
+  // 屋外走一小步：整步走不过去就试试沿着墙脚滑、只走 x、只走 z（贴着岸边滑）。不进湖、推完不能还压在墙里（本来就压着的话照走，才出得来）
+  const hop = (mx, mz) => { for (let q = 0, go = [[mx, mz], [mx, 0], [0, mz]]; q < go.length; q++) {
+    const [ax, az] = go[q], [nx, nz] = collide(pos.x + ax, pos.y + az); if (!dry(nx, nz) || !(clearOf(nx, nz) || !clearOf(pos.x, pos.y))) continue;
+    if (tooSteep(nx, nz) || (!go[q].wall && brush(nx, nz))) { if (!q) { const t = along(mx, mz); if (t) { t.wall = true; go.splice(1, 0, t); } } continue; } pos.set(nx, nz); return true;
+  } return false; };
+  // 试走（clickgo.js 找路用）：从 (x, z) 往 (tx, tz) 一小步一小步走，回传真的会走到哪里；人不会动
+  const trial = (x, z, tx, tz) => { const px = pos.x, pz = pos.y, e = edge, h = hits; pos.set(x, z); for (let n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.15) + 3; n > 0; n--) { const dx = tx - pos.x, dz = tz - pos.y, L = Math.hypot(dx, dz), s = Math.min(1, 0.15 / L); if (L < 0.05 || !hop(dx * s, dz * s)) break; } const r = [pos.x, pos.y]; pos.set(px, pz); edge = e; hits = h; return r; };
+  const loosen = () => { pry(); if (pocket()) loose = 2.5; return [pos.x, pos.y]; };   // 点地面自己走时发现困在石缝里：跟按着 W 顶 1.2 秒一样，先挪开、放行往下跳
   const yawTo = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));   // 从 (x, z) 朝 (tx, tz) 看的 yaw
   const ceilY = () => CEILING - 30;
   // 滑鼠（2026-12-25）：GO＝点地面自己走（clickgo.js）；dash＝飞行时滚轮推的那一段；lookAgo＝多久没转头了；turn＝镜头自己转的速度；far＝屋里放大了画面
@@ -3123,20 +2899,15 @@ const WALK = (() => {
       if (man || go) {
         const sp = Math.min((keys.has('shift') ? RUN : SPEED) * dt, go ? go.left : 1e9), nS = Math.max(1, Math.ceil(sp / 0.31)), fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // 每小步最多 31 厘米（一秒 60 格时跑步刚好一步）：以前电脑慢的时候一步 1 米多，会直接穿过墙
         const mx = ((go ? go.x : fx * f + rx * s) * sp) / nS, mz = ((go ? go.z : fz * f + rz * s) * sp) / nS;
-        // 湖里不去：整步走不过去就试试只走 x 或只走 z（贴着岸边滑）
-        for (let kS = 0; kS < nS; kS++) for (let q = 0, go = [[mx, mz], [mx, 0], [0, mz]]; q < go.length; q++) {
-          const [ax, az] = go[q], [nx, nz] = IN ? IN.collide(pos.x + ax, pos.y + az) : collide(pos.x + ax, pos.y + az);   // 屋里：室内墙和家具挡路
-          // 屋外：不进湖、推完不能还压在墙里（本来就压着的话照走，才出得来）
-          if (IN ? IN.free(nx, nz) : dry(nx, nz) && (clearOf(nx, nz) || !clearOf(pos.x, pos.y))) { if (!IN && (tooSteep(nx, nz) || (!go[q].wall && brush(nx, nz)))) { if (!q) { const t = along(mx, mz); if (t) { t.wall = true; go.splice(1, 0, t); } } continue; } pos.set(nx, nz); break; }
-        }
-        if (!IN) { if (Math.hypot(pos.x - jamX, pos.y - jamZ) > 0.3) { jamT = 0; jamX = pos.x; jamZ = pos.y; } else if ((jamT += dt) > 1.2) { jamT = 0; pry(); } }   // 按着走了 1.2 秒还在原地：看看是不是卡住了
+        for (let kS = 0; kS < nS; kS++) if (!IN) hop(mx, mz); else for (const [ax, az] of [[mx, mz], [mx, 0], [0, mz]]) { const [nx, nz] = IN.collide(pos.x + ax, pos.y + az); if (IN.free(nx, nz)) { pos.set(nx, nz); break; } }   // 屋里：室内墙和家具挡路
+        if (!IN) { if (Math.hypot(pos.x - jamX, pos.y - jamZ) > 0.3) { jamT = 0; jamX = pos.x; jamZ = pos.y; } else if ((jamT += dt) > 1.2) { jamT = 0; pry(); if (edge) { if (pocket()) loose = 2.5; else if (Math.hypot(pos.x - wideX, pos.y - wideZ) > 4) { wideX = pos.x; wideZ = pos.y; if (pocket(4200)) { loose = 2.5; wideX = 1e9; } } } } edge = false; loose = Math.max(0, loose - dt); }   // 按着走了 1.2 秒还在原地：看看是不是卡住了
       }
       eyeY += ((IN ? IN.floorY : groundAt(pos.x, pos.y)) + EYE - eyeY) * Math.min(1, dt * 10);
     }
     camera.position.set(pos.x, eyeY, pos.y);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     // 有角色时：镜头从眼睛改到角色身后（屋里、飞行时照旧第一人称）
-    SHADOW.foot = mode === 'walk'; HERO.place({ x: pos.x, y: eyeY - EYE, z: pos.y, yaw, pitch, third: mode === 'walk' && (!INDOOR || !!INDOOR.den), run: keys.has('shift'), dt, ...(IN && IN.den ? { clearOf: IN.clear, groundAt: IN.ground, clearCam: IN.clear } : { clearOf: clearEye, groundAt, clearCam }) }); if (GO) GO.paint(dt);
+    SHADOW.foot = mode === 'walk'; HERO.place({ x: pos.x, y: eyeY - EYE, z: pos.y, yaw, pitch, third: mode === 'walk' && (!INDOOR || !!INDOOR.den), run: keys.has('shift'), dt, ...(IN && IN.den ? { clearOf: IN.clear, groundAt: IN.ground, clearCam: IN.clear } : { clearOf: clearEye, groundAt, clearCam, block: LODGE_IN && CONQ.d < 420 ? LODGE_IN.block : null }) }); if (GO) GO.paint(dt);
     state.target.set(pos.x - Math.sin(yaw) * 10, eyeY, pos.y - Math.cos(yaw) * 10);   // 标签、比例尺那边用得到
   }
   function setMode(m) {
@@ -3190,7 +2961,7 @@ const WALK = (() => {
   }
   // 快速移动：步行 / 飞行时站到那个地点（平常鸟瞰过去，在地点按钮那边）。SPAWN＝特别指定站哪里、朝哪里看
   const SPAWN = {
-    plaza: () => [PLAZA.x - 16, PLAZA.z, yawTo(0, 0, 1, 0)],                                   // 广场西边，朝东看大拱门
+    plaza: () => [PLAZA.x - 21, PLAZA.z, yawTo(0, 0, 1, 0)],                                   // 广场西边，朝东看大拱门
     pier: () => [PLAZA.x + PLAZA.r + PIER.len - 8, PLAZA.z, yawTo(0, 0, 1, 0)],                // 码头尽头，朝东看湖和城
     'water-gate': () => null,                                                                   // 跟 ?walk=1 一样：主街下面
     gate: () => [UG.x - (UG.x - WG.x) * 0.06, UG.z - (UG.z - WG.z) * 0.06, yawTo(UG.x, UG.z, CG.x, CG.z)],   // 城门前面朝城堡（往下 6%）
@@ -3269,7 +3040,7 @@ const WALK = (() => {
     hold(v) { paused = v; if (v) { keys.clear(); joy.x = joy.y = 0; vert = 0; setJoyKnob(0, 0); } last = performance.now(); },   // 看鳥瞰地图时先停下来，关掉再接着走
     snap: () => (on ? { at: INDOOR && INDOOR.den ? [...INDOOR.at, 0, 0] : [pos.x, pos.y, yaw, flyY, pitch], mode } : null),   // 现在站哪、朝哪（图鉴看完要回来）
     slide(T, v, up = 0) { if (on && mode === 'fly') glide = { t: 0, T, v, k: 1, x: -Math.sin(yaw), z: -Math.cos(yaw), y: up }; }, get gliding() { return !!glide; },
-    enter, exit, travel, goto, toggleFly, standAt, shut, clearOf, dry, groundAt, deckAt,
+    enter, exit, travel, goto, toggleFly, standAt, shut, cliff, trial, loosen, clearOf, dry, groundAt, deckAt,
     // 直接站到 (x, z)、朝 yw；y＝地板高度（null＝那里的地面）——进出亚丝娜家用
     teleport(x, z, yw, y, pt = 0) { pos.set(x, z); yaw = yw; pitch = pt; eyeY = (y === null ? groundAt(x, z) : y) + EYE; step(0); },
     aim(yw, pt) { yaw = yw; pitch = pt; }, get pitch() { return pitch; }, eyeClear: clearEye,   // 穿过大门的时候慢慢把镜头转正（den.js）
@@ -3304,7 +3075,7 @@ const WALK = (() => {
 // 镜头附近真的草（grass.js）：哪里是草照画出来的地面那张网（石板几成、岩石几成、颜色），避开房子、墙、路、平台、花盆、树干、门口
 const GRASS = buildGrass({ cut: CUT,
   scene, camera, renderer, flora: DRESS.flora, clock: WIND_U, half: FX_LEVEL < 2, small: HALF, params, terr: TERR, night: addNightGround,
-  lands: [{ geo: ISLAND.meshes[0].geometry, idx: ISLAND.idx }, ...islets.filter((i) => i.kind !== 'sand').map((i) => ({ mesh: i.land, geo: i.land.geometry, isle: { x: i.x, z: i.z, R: i.R * 1.45 }, thin: i.kind === 'forest' ? 0.26 : 0, lab: i.v || null })), ABBEY_OBJ.lawn],
+  lands: [{ geo: ISLAND.meshes[0].geometry, idx: ISLAND.idx }, ...islets.filter((i) => i.kind !== 'sand').map((i) => ({ mesh: i.land, geo: i.land.geometry, isle: { x: i.x, z: i.z, R: i.R * 1.45 }, thin: i.kind === 'forest' ? 0.36 : 0, lab: i.v || null })), ABBEY_OBJ.lawn],
   solid: (x, z) => !WALK.clearOf(x, z, 0.09) || TERR.houseDist(x, z) < 0.04,
   deck: (x, z, y) => { const d = WALK.deckAt(x, z); return d !== null && d > y - 0.3; },
   avoid: (x, z, y) => Math.hypot(x - PILLAR.x, z - PILLAR.z) < 760 && labNear(LAB.v, x, z, 4.5),
@@ -3398,6 +3169,11 @@ const MAP = (() => {
     const b = document.createElement('button'); b.className = 'mk'; b.innerHTML = `<i>${d.no}</i>${T(d.name)}`; b.addEventListener('pointerdown', (e) => e.stopPropagation());
     b.addEventListener('click', (e) => { e.stopPropagation(); WARP.hold(); close(); WALK.travel(d); }); marks.appendChild(b); pins.push([b, d.x, d.z, hAt(d.x, d.z), d.id === 'labyrinth' ? { w: 0 } : null]);
   });
+  // 八座小岛的名字（2026-12-30）：牌子贴着岛，点了就去那座岛。摆在岛的哪一边由 ui.js 算（钉在岛的下缘，撞到别的字再挪）
+  for (const q of ISLETS) if (ISLE[q.id]) {
+    const e = document.createElement('button'), z = q.z + q.R * 1.15; e.className = 'mi'; e.type = 'button'; e.textContent = T(ISLE[q.id][0]); e.isl = [q.x, q.z, q.R]; e.addEventListener('pointerdown', (v) => v.stopPropagation());
+    e.addEventListener('click', (v) => { v.stopPropagation(); WARP.hold(); close(); WALK.goto(q.x, q.z); }); marks.appendChild(e); pins.push([e, q.x, z, hAt(q.x, z), null]);
+  }
   const spot = () => (INDOOR && INDOOR.den ? INDOOR.at : WALK.on ? WALK.pos : [state.target.x, state.target.z, null]);
   const rim = document.getElementById('mapRim');
   function paintRim() {   // 看得到这一层的边时：外面盖成深蓝，镶一圈金边和刻度
@@ -3496,7 +3272,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 // 步行时左键点地面＝自己走过去（2026-12-25）
 const CLICKGO = WALK.go = buildClickGo({ scene, camera, canvas, w: {
-  pos: () => WALK.pos, free: WALK.clearOf, dry: WALK.dry, ground: WALK.groundAt, solid: WALK.solidAt, road: TERR.onRoad, half: HALF, pixels: () => renderer.domElement.height, up: (t) => renderer.initTexture(t), bright: () => (INDOOR ? 1.05 : { day: 1.75, dusk: 1.3, night: 0.95 }[state.time] || 1.3),
+  cliff: WALK.cliff, trial: WALK.trial, loosen: WALK.loosen, pos: () => WALK.pos, free: WALK.clearOf, dry: WALK.dry, ground: WALK.groundAt, solid: WALK.solidAt, road: TERR.onRoad, half: HALF, pixels: () => renderer.domElement.height, up: (t) => renderer.initTexture(t), bright: () => (INDOOR ? 1.05 : { day: 1.75, dusk: 1.3, night: 0.95 }[state.time] || 1.3),
   room: () => (INDOOR ? { y: INDOOR.floorY, top: INDOOR.top, free: (x, z) => { const [a, b] = INDOOR.collide(x, z); return Math.hypot(a - x, b - z) < 0.01 && INDOOR.free(x, z); } } : null),
 } });
 window.__go = CLICKGO;   // 检查用
@@ -3539,6 +3315,13 @@ EARLY(); await BOOT.step('正在調光…', 0.2);
 //   ② 泛光：比门槛亮的地方（路灯、亮窗、夕阳、湖面的碎金光）缩小成 1/2 → 1/4 → 1/8 → 1/16，一路模糊再一路放大加回来
 //   ③ 合成：颜色 × AO + 泛光，四个角稍微暗一点（暗角）
 // FX_LEVEL：0＝全关（跟以前一样直接画到画面上）；1＝泛光、暗角（手机默认）；2＝再加 AO、湖面倒影（电脑默认）。?fx=0/1/2 可以硬指定
+// 换时间换到几成了（慢慢换的途中 0～1，曲线跟 tickTimeFade 同一条；平常＝1）、现在有几成是黄昏
+function duskNow() { return state.time === 'dusk' ? 1 : 0; }
+// 黄昏的转移门广场要换几成橘红（调色、湖水照它）：离广场 150 米内＝全部、520 米外＝0；面向夕阳全开（原著那个方向），慢慢转过身就退到三成——背着太阳看是紫色的天配金色的墙，冷暖都在才有层次
+function plazaNear() {
+  const p = camera.position, h = Math.min(1, Math.max(0, (520 - Math.hypot(p.x - PLAZA.x, p.y - PLAZA.y, p.z - PLAZA.z)) / 370)); if (!h) return 0;
+  const e = camera.matrixWorld.elements, S = TIMES.dusk.dir, l = Math.hypot(e[8], e[10]) || 1, a = -(e[8] * S[0] + e[10] * S[2]) / l / Math.hypot(S[0], S[2]), t = Math.min(1, Math.max(0, (a + 0.45) / 1.3)); return h * h * (3 - 2 * h) * (0.3 + 0.7 * t * t * (3 - 2 * t)) * (1 - 0.65 * Math.min(1, Math.max(0, (p.y - PLAZA.y - 24) / 46)));   /* 飞高了往下看：收淡，留住深青色的湖配暖色的石头 */
+}
 // 贴地吗：贴地的视角，或镜头离地不到 250 m（带 cam= 的贴地机位 state.view 还是 island）
 const camLow = () => LOW_VIEWS.includes(state.view) || camera.position.y - Math.max(0, groundH(camera.position.x, camera.position.z)) < 250;
 const FX = (() => {
@@ -3552,7 +3335,14 @@ const FX = (() => {
     day: { ao: [0.9, 0.95, 1.0], sh: [0.94, 1.0, 1.07], hi: [1.07, 1.0, 0.9], sat: 1.07, vig: 0.25, con: [1.1, 0.2, 0.06, 1], gb: [0.7, 0.5], ae: [0.215, 0.42, 0.92, 1.55] },
     dusk: { ao: [1, 1, 1], sh: [0.95, 0.99, 1.08], hi: [1.04, 1.0, 0.95], sat: 1.04, vig: 0.34, con: [1.05, 0.18, 0, 1], gb: [0.35, 0], ae: [0.16, 0.45, 0.95, 1.5] },
     night: { ao: [1, 1, 1], sh: [0.97, 1.0, 1.05], hi: [1.03, 1.0, 0.96], sat: 1.02, vig: 0.34, con: [1.04, 0.18, 0, 1], gb: [0.6, 0], ae: [0.03, 0.2, 1.0, 1.18], pk: 1 },
+    plaza: { ao: [1, 0.96, 0.92], sh: [1.22, 0.94, 0.74], hi: [1.11, 0.965, 0.79], sat: 1.04, vig: 0.42, con: [1.31, 0.20, 0.07, 1], gb: [0.35, 0.3], ae: [0.135, 0.45, 0.85, 1.5] },   // 黄昏的转移门广场（见 gradeOf）
   };
+  // 黄昏的转移门广场：照原著那张调成橘红（石头、湖水、云的影子不再偏紫）。离广场 150 米内全开、520 米外没有，飞过去的路上慢慢变，别的地方照旧
+  const PZG = {}; let pzgK = -1;
+  function gradeOf(t) {
+    const D = GRADE[t], k = t === 'dusk' ? plazaNear() : 0; if (!k) return D;
+    if (k !== pzgK) { pzgK = k; for (const n in D) { const a = D[n], b = GRADE.plaza[n]; PZG[n] = Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * k) : a + (b - a) * k; } } return PZG;
+  }
   const BLOOM = { day: [1.5, 0.07], dusk: [1.3, 0.08], night: [0.6, 0.26] };
   // 电影感（2026-12-20）：只有 FX_LEVEL 2（电脑）才开；?cine=0 整包关掉（对照用）
   //   rays＝光柱 [多亮的地方算光源（色调映射之前）, 强度]：从太阳 / 月亮在画面上的位置往外拉，被房子、拱门挡住的地方留下一道道暗条
@@ -3708,7 +3498,7 @@ const FX = (() => {
   const compMat = mat(/* glsl */`
     #undef texture2D
     #define texture2D(s, q) textureLod(s, q, 0.0)   // 不写成这样的话，下面那几段「需要才算」的，显卡每个点都会照算一遍（2026-12-28）
-    uniform sampler2D tColor, tAO, tBloom, tZ, tRays, tFocus, tStreak; uniform vec4 uCon; uniform vec2 uGB; uniform sampler2D tExp; uniform float uAE; uniform float uAO, uBloom, uVig, uSat, uRays, uDof, uDofPx, uGrain, uCA, uStreak, uT; uniform vec3 uAOTint, uShT, uHiT, uRayC; uniform vec2 uRes;
+    uniform float uStar, uStarA; uniform vec2 uStarP; uniform sampler2D tColor, tAO, tBloom, tZ, tRays, tFocus, tStreak; uniform vec4 uCon; uniform vec2 uGB; uniform sampler2D tExp; uniform float uAE; uniform float uAO, uBloom, uVig, uSat, uRays, uDof, uDofPx, uGrain, uCA, uStreak, uT; uniform vec3 uAOTint, uShT, uHiT, uRayC; uniform vec2 uRes;
     varying vec2 vUv;${RES_GLSL}
     // 照真镜头的算法（跟 1/距离 的差成正比）：对焦在几米外的近物时背景糊得多；对焦在远处时几十米外的东西都清楚，只有贴脸的才糊
     uniform float uPurk; uniform float uDofFar; uniform sampler2D tHalo; uniform float uHalo; uniform float uDoor;   // uDoor＝正在看迷宮區大门里面（doorway.js）
@@ -3747,6 +3537,14 @@ const FX = (() => {
         vec3 ry = texture2D(tRays, vUv + rp * vec2(1.0, 1.0)).rgb + texture2D(tRays, vUv + rp * vec2(-1.0, 1.0)).rgb + texture2D(tRays, vUv + rp * vec2(1.0, -1.0)).rgb + texture2D(tRays, vUv + rp * vec2(-1.0, -1.0)).rgb;
         c += ry * 0.25 * uRays * uRayC;
       }
+      if (uStar > 0.0) {   // 广场的夕阳：八道短芒、一道横的暖光、外面淡淡一圈
+        vec2 sd = (vUv - uStarP) * vec2(uStarA, 1.0); float sr = length(sd), sv = smoothstep(0.25, 1.6, dot(texture2D(tStreak, uStarP).rgb, vec3(0.33, 0.34, 0.33))) * uStar;
+        if (sv > 0.0 && sr < 0.9) {
+          float sk = 0.0; for (int i = 0; i < 4; i++) { float an = 0.262 + float(i) * 0.7854; sk += exp(-abs(sd.x * sin(an) - sd.y * cos(an)) / (0.0009 + 0.010 * sr)) * exp(-sr / (i == 1 || i == 3 ? 0.036 : 0.024)); }
+          float hz = exp(-abs(sd.y) / 0.0026) * exp(-abs(sd.x) / 0.25) + 0.30 * exp(-abs(sd.y) / 0.011) * exp(-abs(sd.x) / 0.10), rg = exp(-pow((sr - 0.062) / 0.010, 2.0)); vec2 pb = sd - (uStarP - 0.5) * vec2(uStarA, 1.0) * 0.17;   // pb＝镜片里一小片淡紫的光斑（原著洒在拱廊顶上）
+          c += sv * (vec3(1.0, 0.66, 0.36) * (sk * 0.80) + vec3(1.0, 0.34, 0.16) * hz * 0.80 + mix(vec3(1.0, 0.35, 0.25), vec3(1.0, 0.75, 0.35), smoothstep(0.054, 0.070, sr)) * rg * 0.07 + vec3(0.90, 0.26, 0.52) * exp(-dot(pb, pb) / 0.0080) * 0.10);
+        }
+      }
       if (uStreak > 0.0) {   // 横向拉丝：很亮的灯往左右拉出一道淡蓝的光
         vec3 st = vec3(0.0); float sx = 6.0 / uRes.x;
         for (int i = -6; i <= 6; i++) st += texture2D(tStreak, vUv + vec2(float(i) * sx * 2.2, 0.0)).rgb * (1.0 - abs(float(i)) / 7.0);
@@ -3769,7 +3567,7 @@ const FX = (() => {
       vec2 q = vUv - 0.5;
       c *= 1.0 - uVig * smoothstep(0.12, 0.5, dot(q, q)); if (inD > 0.0) c = mix(c, c0D, inD);
       gl_FragColor = vec4(c, 1.0);
-    }`, { uS, uSm, uShp, tZ: { value: zRT.texture }, tRays: { value: raysRT.texture }, tAir: { value: null }, uAir: { value: 0 }, uAirP: { value: new THREE.Vector2(1, 1) }, tFocus: { value: null }, tStreak: { value: null }, tHalo: { value: null }, uHalo: { value: 0 }, uDoor: { value: 0 }, uRays: { value: 0 }, uDof: { value: 0 }, uDofPx: { value: 5 }, uDofFar: { value: 0 }, uPurk: { value: 0 }, uGrain: { value: 0 }, uCA: { value: 0 }, uStreak: { value: 0 }, uT: { value: 0 }, uRayC: { value: new THREE.Vector3(1, 1, 1) }, uRes: { value: new THREE.Vector2(4, 4) },
+    }`, { uS, uSm, uShp, tZ: { value: zRT.texture }, tRays: { value: raysRT.texture }, tAir: { value: null }, uAir: { value: 0 }, uAirP: { value: new THREE.Vector2(1, 1) }, tFocus: { value: null }, tStreak: { value: null }, tHalo: { value: null }, uStar: { value: 0 }, uStarA: { value: 1.78 }, uStarP: { value: new THREE.Vector2(0.5, 0.5) }, uHalo: { value: 0 }, uDoor: { value: 0 }, uRays: { value: 0 }, uDof: { value: 0 }, uDofPx: { value: 5 }, uDofFar: { value: 0 }, uPurk: { value: 0 }, uGrain: { value: 0 }, uCA: { value: 0 }, uStreak: { value: 0 }, uT: { value: 0 }, uRayC: { value: new THREE.Vector3(1, 1, 1) }, uRes: { value: new THREE.Vector2(4, 4) },
       tColor: { value: null }, tAO: { value: null }, tBloom: { value: null }, uAO: { value: 0 }, uBloom: { value: 0 }, uVig: { value: 0.32 }, uSat: { value: 1 }, uCon: { value: new THREE.Vector4(1, 0.18, 0, 1) }, uGB: { value: new THREE.Vector2(0, 0) }, tExp: { value: null }, uAE: { value: 0 }, uAOTint: { value: new THREE.Vector3(1, 1, 1) }, uShT: { value: new THREE.Vector3(1, 1, 1) }, uHiT: { value: new THREE.Vector3(1, 1, 1) } });
   const auto = params.get('fx') === null, drv = resDriver({ camera });   // 没用 ?fx= 硬指定画质时才会自动调
   let W = 4, H = 4, depthTex = null, outRT = null, inRT = null, redoMat = null, PT = null, zNow = false;   // PT＝传送门的画面（portal.js）、zNow＝远近那张图是不是这一格的
@@ -3825,7 +3623,7 @@ const FX = (() => {
         blurMat.uniforms.tAO.value = aoB.texture; blurMat.uniforms.uDir.value.set(0, 1 / aoA.height); pass(blurMat, aoA);
       }
       const MX = mixO && mixO.e < 1 ? mixO : null, mx = (a, b) => (MX ? a + (b - a) * MX.e : b);   // 慢慢换时间中：从旧时间的数字走到新时间的
-      const B0 = BLOOM[state.time], BA = MX ? BLOOM[MX.from] : B0, [th, bk] = [mx(BA[0], B0[0]), mx(BA[1], B0[1])];
+      const B0 = BLOOM[state.time], BA = MX ? BLOOM[MX.from] : B0, [th, bk] = [mx(BA[0], B0[0]), mx(BA[1], B0[1]) * (1 - 0.5 * duskNow() * plazaNear())];   // 广场的夕阳：泛光减半，太阳是一颗圆的、有芒的，不是一大团白
       preMat.uniforms.tColor.value = readBuffer.texture; preMat.uniforms.uTexel.value.set(0.5 / W, 0.5 / H); preMat.uniforms.uTh.value = th / (r.toneMappingExposure || 1);
       pass(preMat, down[0]);
       for (let i = 1; i < 4; i++) { downMat.uniforms.t.value = down[i - 1].texture; downMat.uniforms.uTexel.value.set(1 / down[i - 1].width, 1 / down[i - 1].height); pass(downMat, down[i]); }
@@ -3835,7 +3633,7 @@ const FX = (() => {
       }
       compMat.uniforms.uHalo.value = cine && LAMPS.halo(r, camera, zRT.texture, haloRT, haloRT.width, haloRT.height) ? 1 : 0; compMat.uniforms.tHalo.value = haloRT.texture;
       compMat.uniforms.tColor.value = readBuffer.texture; compMat.uniforms.tAO.value = aoA.texture; compMat.uniforms.uAO.value = aoOn && depthTex ? 1 : 0;
-      compMat.uniforms.tBloom.value = up[0].texture; compMat.uniforms.uBloom.value = bloomOn ? bk : 0; const G1 = GRADE[state.time], GA = MX ? GRADE[MX.from] : G1, G = MX ? { vig: mx(GA.vig, G1.vig), sat: mx(GA.sat, G1.sat), ae: G1.ae.map((v, i) => mx(GA.ae[i], v)), con: G1.con.map((v, i) => mx(GA.con[i], v)), gb: G1.gb.map((v, i) => mx(GA.gb[i], v)), pk: mx(GA.pk || 0, G1.pk || 0), ao: G1.ao.map((v, i) => mx(GA.ao[i], v)), sh: G1.sh.map((v, i) => mx(GA.sh[i], v)), hi: G1.hi.map((v, i) => mx(GA.hi[i], v)) } : G1;
+      compMat.uniforms.tBloom.value = up[0].texture; compMat.uniforms.uBloom.value = bloomOn ? bk : 0; const G1 = gradeOf(state.time), GA = MX ? gradeOf(MX.from) : G1, G = MX ? { vig: mx(GA.vig, G1.vig), sat: mx(GA.sat, G1.sat), ae: G1.ae.map((v, i) => mx(GA.ae[i], v)), con: G1.con.map((v, i) => mx(GA.con[i], v)), gb: G1.gb.map((v, i) => mx(GA.gb[i], v)), pk: mx(GA.pk || 0, G1.pk || 0), ao: G1.ao.map((v, i) => mx(GA.ao[i], v)), sh: G1.sh.map((v, i) => mx(GA.sh[i], v)), hi: G1.hi.map((v, i) => mx(GA.hi[i], v)) } : G1;
       compMat.uniforms.uVig.value = vigOn ? G.vig : 0; compMat.uniforms.uSat.value = G.sat; compMat.uniforms.uCon.value.set(...G.con); compMat.uniforms.uGB.value.set(...G.gb); compMat.uniforms.uPurk.value = G.pk || 0;
       compMat.uniforms.uAOTint.value.set(...G.ao); compMat.uniforms.uShT.value.set(...G.sh); compMat.uniforms.uHiT.value.set(...G.hi);
       const U = compMat.uniforms;
@@ -3845,6 +3643,7 @@ const FX = (() => {
       U.uDof.value = cine && low ? CN.dof[0] * dofBoost : 0; U.uDofPx.value = CN.dof[1] * dofBoost * H / 1080; U.uDofFar.value = dofBoost > 1 ? 1 : 0; U.tFocus.value = focusCur.texture;
       const CA_ = MX ? CINE[MX.from] : CN;
       U.uGrain.value = cine ? mx(CA_.grain, CN.grain) : 0; U.uCA.value = cine ? mx(CA_.ca, CN.ca) : 0; U.uStreak.value = cine && bloomOn ? mx(CA_.streak, CN.streak) : 0; U.tStreak.value = up[1].texture;
+      { const q = raysMat.uniforms.uSun.value, sk = raysK > 0 && bloomOn && q.x > -0.05 && q.x < 1.05 && q.y > -0.05 && q.y < 1.05 ? duskNow() * plazaNear() : 0; U.uStar.value = sk; U.uStarP.value.copy(q); U.uStarA.value = W / H; U.uStreak.value *= 1 - 0.8 * sk; }   // 广场的夕阳：星芒（淡蓝的拉丝跟橘红不搭，这时收掉）
       if (SH) { vigNow = U.uVig.value; U.uVig.value = U.uDof.value = U.uGrain.value = U.uCA.value = 0; }
       U.uT.value = (performance.now() * 0.001) % 100; U.uRes.value.set(W, H);
       pass(compMat, writeBuffer); outRT = writeBuffer; inRT = readBuffer;
@@ -3933,7 +3732,7 @@ const WATER = (() => {
   let LAKE = buildWater(SEA_OPT); const U = LAKE.U;
   water.frustumCulled = false; BOATS.sea = (x, z, len) => LAKE.wave(x, z, -groundH(x, z), len);   // 船跟着浪摇
   water.material = LAKE.mat; BOATS.wake.material = LAKE.wake;   // 星星太小太暗，水里照不出来（以前倒影里一条条白的）
-  const vc = new THREE.PerspectiveCamera(); CUT.mirror(vc); CLUMP.mirror(vc); let mirN = 0, mirAt = -9;   /* 第几格、上次在第几格画的倒影 */ vc.layers.set(0); vc.layers.enable(3);   // 第 3 层＝只给倒影看的灯光晕（lamp.js）
+  const vc = new THREE.PerspectiveCamera(); CUT.mirror(vc); CLUMP.mirror(vc); const TQ = new THREE.Quaternion(), TL = new THREE.Quaternion(); let spinX = 0, spinY = 0, cold = false; let mirN = 0, mirAt = -9, rtA = rt, rtB = null, MJ = null; const mirC = new THREE.Vector3(1e9, 0, 0);   /* 第几格、上次在第几格画的倒影 */ vc.layers.set(0); vc.layers.enable(3);   // 第 3 层＝只给倒影看的灯光晕（lamp.js）
   const rotM = new THREE.Matrix4(), look = new THREE.Vector3(), tgt = new THREE.Vector3(), plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4(), N = new THREE.Vector3(0, 1, 0), O = new THREE.Vector3();
   const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   let lastT = worldNow(), active = false, seen = true, seenN = 0;
@@ -3969,8 +3768,8 @@ const WATER = (() => {
     setTime(name) { LAKE.setTime(name, TIMES[name]); },   // 换时段：湖水的颜色、光路、风、泡沫
     warm() {   // 准备好之前：拍水深图；倒影画布先开到真的大小、清一次（画面大小变了，render 里照样会重开）
       const db = renderer.getDrawingBufferSize(new THREE.Vector2());
-      rt.setSize(Math.max(1, Math.round(db.x / 3)), Math.max(1, Math.round(db.y / 3)));
-      renderer.setRenderTarget(rt); renderer.clear(); renderer.setRenderTarget(null); LAKE.shore();   // 岸线图先拍好
+      rtA.setSize(Math.max(1, Math.round(db.x / 3)), Math.max(1, Math.round(db.y / 3)));
+      renderer.setRenderTarget(rtA); renderer.clear(); renderer.setRenderTarget(null); LAKE.shore();   // 岸线图先拍好
     },
     fans() { return LAKE.fans; },
     render() {
@@ -3978,13 +3777,18 @@ const WATER = (() => {
       const now = worldNow(); U.uT.value += Math.min(0.1, (now - lastT) / 1000); lastT = now; WET_U.uT.value = U.uT.value; if (U.uWetR) WET_U.uWetR.value = U.uWetR.value;
       camera.updateMatrixWorld(); LAKE.shore();
       const low = camLow() && camera.position.y > 0.3 && camera.position.y < 900; if (!low) seen = true; else if (FX_LEVEL > 1 || seenN++ % 12 === 0) seen = CUT.on ? CUT.lake() : lakeInView();   // 2026-12-28：连房子挡住的也算进去；看不到湖就不画倒影、不画水面
-      LAKE.tick(water, camera, seen);   // 水面的网格跟着镜头、这一刻的浪（看不到湖就不算）
+      U.uWarm.value = duskNow() * plazaNear(); LAKE.tick(water, camera, seen);   // 水面的网格跟着镜头、这一刻的浪（看不到湖就不算）
       active = this.on && FX_LEVEL > 1 && low && seen;
       U.uReflK.value = active ? 1 : 0; water.visible = !low || seen;
-      mirN++; if (!active) return;
-      if (renderer.shadowMap.needsUpdate && !WARP.on) { if (mirAt === mirN - 1) return; renderer.shadowMap.needsUpdate = false; SHADOW.again(); }   // 影子图和倒影不挤在同一格：上一格画过倒影 → 倒影先用上一格那张；没画过 → 影子晚一格再画（两样都要的时候就轮流）
+      const snapped = CONK.snapped; CONK.snapped = false; mirN++; TQ.copy(TL).invert().multiply(camera.quaternion); TL.copy(camera.quaternion); spinY = Math.max(Math.abs(2 * TQ.y), spinY * 0.8); spinX = Math.max(Math.abs(2 * TQ.x), spinX * 0.8);   /* 这一格左右、上下转了多少 */ if (!active) { MJ = null; return; }
+      if (snapped && mirAt === mirN - 1 && mirC.distanceTo(camera.position) < 0.5) return;   // 这一格刚拍了木屋的窗玻璃：湖面倒影先用上一格那张
+      if (renderer.shadowMap.needsUpdate) { if (mirAt === mirN - 1) return; renderer.shadowMap.needsUpdate = false; SHADOW.again(); }   // 影子图和倒影不挤在同一格：上一格画过倒影 → 倒影先用上一格那张；没画过 → 影子晚一格再画（两样都要的时候就轮流）
       const db = renderer.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(1, Math.round(db.x / 3)), h = Math.max(1, Math.round(db.y / 3));
-      if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
+      cold = false; if (rtA.width !== w || rtA.height !== h) { rtA.setSize(w, h); MJ = null; cold = true; }   // 改视窗大小：旧的那张没了，这一次要一格画完，不然湖面会黑几格
+      // 重的地方分两三格画（passes.js 的 mpart）：先画到 rtB，画完才跟 rtA 对调。跑得快、传送、拍照：一格画完。画到一半人已经走开两米：重来
+      const step = mirC.distanceTo(camera.position); mirC.copy(camera.position); if (MJ && (WARP.on || PHO || step > 0.5 || MJ.at.distanceTo(camera.position) > 2)) MJ = null;
+      const parts = MJ ? MJ.n : cold || WARP.on || PHO || !window.__mapReady || step > 0.5 ? 1 : PASS.mparts(), more = MJ && MJ.k > 0; if (parts > 1 && (!rtB || rtB.width !== w || rtB.height !== h)) { if (!rtB) rtB = rtA.clone(); rtB.setSize(w, h); }
+      if (!more) {
       // 镜子里的镜头（three.js Reflector 的做法）：位置、看的点、头顶方向都对湖面翻过来，再用 lookAt 摆正
       camera.updateMatrixWorld();
       rotM.extractRotation(camera.matrixWorld);
@@ -3993,8 +3797,8 @@ const WATER = (() => {
       tgt.set(look.x, -look.y, look.z);
       vc.up.set(0, 1, 0).applyMatrix4(rotM); vc.up.y = -vc.up.y;
       vc.lookAt(tgt); vc.far = camera.far; vc.updateMatrixWorld();
-      vc.projectionMatrix.copy(camera.projectionMatrix);
-      U.uReflMat.value.copy(BIAS).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
+      vc.projectionMatrix.copy(camera.projectionMatrix); if (parts > 1) { const pe = vc.projectionMatrix.elements, wide = (e, s) => 1 / Math.tan(Math.min(1.35, Math.atan(1 / e) + Math.min(0.26, 0.03 + s * (2 * parts - 1)))); pe[0] = wide(pe[0], spinY); pe[5] = wide(pe[5], spinX); }   /* 分格的看宽一点，转得越快越宽：画完、用到下一张换上来以前，镜头又转过去了 */
+      if (parts > 1) MJ = { k: 0, n: parts, at: camera.position.clone(), mat: new THREE.Matrix4().copy(BIAS).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse) }; else U.uReflMat.value.copy(BIAS).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
       // 斜切近平面（Lengyel）：把近平面换成湖面，湖面以下的东西不进镜子
       plane.setFromNormalAndCoplanarPoint(N, O).applyMatrix4(vc.matrixWorldInverse);
       clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
@@ -4003,11 +3807,13 @@ const WATER = (() => {
       clip.multiplyScalar(2 / clip.dot(q));
       e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1; e[14] = clip.w;
       vc.projectionMatrixInverse.copy(vc.projectionMatrix).invert();
+      }
       const vh = NIGHT_U.uVH.value;
       NIGHT_U.uVH.value = h; PXK.value = 1;   // 夜里的灯晕按画面高度算大小
       water.visible = false; const NM = LAB.nomir.filter((o) => o.visible); for (const o of NM) o.visible = false;   // 迷宮島的小东西（水雾、溪、碎石）不进倒影
       const shN = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false;   // 影子图留给正常那一趟重画：倒影的镜头看不到树、花盆、遮阳棚，让它先画的话街上的树影会整片不见（2026-12-23）
-      renderer.setRenderTarget(rt); CUT.veil(scene); PASS.mirror(() => renderer.render(scene, vc)); CUT.unveil(); renderer.setRenderTarget(null); renderer.shadowMap.needsUpdate = shN; mirAt = mirN;
+      renderer.setRenderTarget(MJ ? rtB : rtA); CUT.veil(scene); PASS.mpart(MJ ? MJ.k : 0, parts, scene, vc, () => renderer.render(scene, vc)); CUT.unveil(); renderer.setRenderTarget(null); renderer.shadowMap.needsUpdate = shN; mirAt = mirN;
+      if (MJ && ++MJ.k >= MJ.n) { [rtA, rtB] = [rtB, rtA]; U.uReflMat.value.copy(MJ.mat); MJ = null; } U.tRefl.value = rtA.texture;
       water.visible = true; for (const o of NM) o.visible = true; NIGHT_U.uVH.value = vh; PXK.value = RES.s;
     },
   };
@@ -4022,8 +3828,8 @@ const CLOUDS = (() => {
   const dressSea = () => { const sea = water.material, has = (q) => { if (!sea.fragmentShader.includes(q)) console.warn('湖水的着色器改了，天水之间的过渡没接上：' + q.slice(0, 40)); return q; };
   Object.assign(sea.uniforms, SKY.U);
   { const a0 = sea.fragmentShader.indexOf('vec3 skyAt(vec3 R) {'), a1 = sea.fragmentShader.indexOf(String.fromCharCode(10), a0); if (a0 < 0) console.warn('湖水的 skyAt 不见了');
-    else sea.fragmentShader = sea.fragmentShader.slice(0, a0) + SKY.BASE_GLSL + 'vec3 skyAt(vec3 R) { return skyBase(normalize(vec3(R.x, max(R.y, 0.0), R.z))); }' + sea.fragmentShader.slice(a1); }
-  sea.fragmentShader = sea.fragmentShader.replace(has('  gl_FragColor = vec4(max(col, 0.0), alpha);'), `  { float hk = smoothstep(0.3, 1.0, length(a - vec2(${FLOOR_C.x.toFixed(1)}, ${FLOOR_C.z.toFixed(1)})) / ${FLOOR_EDGE.toFixed(1)}) * smoothstep(400.0, 2300.0, d); hk = max(hk, smoothstep(0.945, 0.998, length(a - vec2(${FLOOR_C.x.toFixed(1)}, ${FLOOR_C.z.toFixed(1)})) / ${FLOOR_EDGE.toFixed(1)})); hk *= 1.0 - smoothstep(0.2, 0.55, V.y); /* 往下看就不化开 */ col = mix(col, skyBase(normalize(vec3(-V.x, 0.0, -V.z))), pow(hk, 1.4) * 0.9); alpha = mix(alpha, 1.0, hk); }
+    else sea.fragmentShader = sea.fragmentShader.slice(0, a0) + SKY.BASE_GLSL + 'vec3 skyAt(vec3 R) { vec3 n = normalize(vec3(R.x, max(R.y, 0.0), R.z)); return pzSky(skyBase(n), n, uSunD); }' + sea.fragmentShader.slice(a1); }
+  sea.fragmentShader = sea.fragmentShader.replace(has('  gl_FragColor = vec4(max(col, 0.0), alpha);'), `  { float hk = smoothstep(0.3, 1.0, length(a - vec2(${FLOOR_C.x.toFixed(1)}, ${FLOOR_C.z.toFixed(1)})) / ${FLOOR_EDGE.toFixed(1)}) * smoothstep(400.0, 2300.0, d); hk = max(hk, smoothstep(0.945, 0.998, length(a - vec2(${FLOOR_C.x.toFixed(1)}, ${FLOOR_C.z.toFixed(1)})) / ${FLOOR_EDGE.toFixed(1)})); hk *= 1.0 - smoothstep(0.2, 0.55, V.y); /* 往下看就不化开 */ vec3 hn = normalize(vec3(-V.x, 0.0, -V.z)); col = mix(col, pzSky(skyBase(hn), hn, uSunD), pow(hk, 1.4) * 0.9); alpha = mix(alpha, 1.0, hk); }
   gl_FragColor = vec4(max(col, 0.0), alpha);`);
   sea.needsUpdate = true; }; dressSea();
   // 外圈支柱和顶上那圈环：隔着两公里多的空气，越远、越往上越淡，最后化在天光里
@@ -4040,7 +3846,7 @@ const CLOUDS = (() => {
     update() {
       const now = worldNow(), dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (fade) SKY.mix(fade[0], state.time, fade[1]);
-      SKY.U.uRib.value.z = CEILING; SKY.update(dt, camera, IC.x, IC.z);
+      SKY.U.uRib.value.z = CEILING; SKY.U.uPz.value.x = duskNow() * plazaNear(); SKY.update(dt, camera, IC.x, IC.z);
       m.visible = camLow() && camera.position.y < CEILING;
       const bg = m.visible ? null : skyTex[state.time]; if (scene.background !== bg) scene.background = bg;   // 天球盖住整个画面，背景就不用再画一次
       if (scene.fog && m.visible) { base.set(TIMES[state.time].sky); if (fade) base.lerpColors(b2.set(TIMES[fade[0]].sky), base, fade[1]); SKY.fog(scene.fog.color, camera, base); }   // 雾：朝哪边看就用那边地平线的颜色
@@ -4053,19 +3859,32 @@ window.__skyProbe = () => SKY.probe();
 function airTop(m, ceil) {
   const p0 = m.onBeforeCompile, k0 = m.customProgramCacheKey.bind(m)(), NL = String.fromCharCode(10), uH = ceil === null ? SKY.U.uRib : { value: new THREE.Vector4(0, 0, ceil, 0) }; m.transparent = true;
   m.onBeforeCompile = (sh, r) => {
-    p0.call(m, sh, r); sh.uniforms.uAirH = uH; sh.uniforms.uAirK = AIRK; sh.uniforms.uAirS = SKY.U.uSunD;
+    p0.call(m, sh, r); sh.uniforms.uAirH = uH; sh.uniforms.uAirK = AIRK; sh.uniforms.uAirS = SKY.U.uSunD; if (ceil === null) { sh.uniforms.uPz = SKY.U.uPz; sh.uniforms.uPzC = SKY.U.uPzC; }
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + NL + 'varying vec3 vSkP;').replace('#include <project_vertex>', ['#include <project_vertex>', '{ vec4 sk = vec4(transformed, 1.0);', '#ifdef USE_INSTANCING', 'sk = instanceMatrix * sk;', '#endif', 'vSkP = (modelMatrix * sk).xyz; }'].join(NL));
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + NL + 'varying vec3 vSkP; uniform vec4 uAirH; uniform vec3 uAirK, uAirS;').replace('#include <dithering_fragment>', ['#include <dithering_fragment>', '{ float skD = length(vSkP - cameraPosition), skH = vSkP.y / max(uAirH.z, 1.0);',
-      ceil === null ? 'float fr = smoothstep(420.0, 2600.0, skD), rq = fract(vSkP.y / 46.0); gl_FragColor.rgb *= 1.0 - (0.34 - 0.2 * fr) * smoothstep(0.0, 0.02, rq) * (1.0 - smoothstep(0.035, 0.06, rq)); gl_FragColor.a = (cameraPosition.y < 0.0 ? 0.5 : 1.0) * mix(0.95, 0.38, fr) * smoothstep(-2.0, mix(8.0, 16.0, fr), vSkP.y) * (1.0 - smoothstep(0.42, 0.97, skH)) * (1.0 - uAirH.w); }' : ['float skF = smoothstep(500.0, 3000.0, skD), lm = abs(dot(normalize(vNormal), normalize(vViewPosition))), rb = fract(vSkP.y / 23.0), pa = atan(vSkP.z - uPC.y, vSkP.x - uPC.x);', '#ifdef USE_FOG',
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + NL + 'varying vec3 vSkP; uniform vec4 uAirH; uniform vec3 uAirK, uAirS;' + (ceil === null ? SKY.PZ_GLSL : '')).replace('#include <dithering_fragment>', ['#include <dithering_fragment>', '{ float skD = length(vSkP - cameraPosition), skH = vSkP.y / max(uAirH.z, 1.0);',
+      ceil === null ? 'float fr = smoothstep(420.0, 2600.0, skD), rq = fract(vSkP.y / 46.0);' + NL + '#ifdef USE_FOG' + NL + 'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 0.46 * smoothstep(200.0, 600.0, skD) * (1.0 - smoothstep(1100.0, 2000.0, skD)));' + NL + '#endif' + NL + ' gl_FragColor.rgb *= 1.0 - (0.34 - 0.2 * fr) * smoothstep(0.0, 0.02, rq) * (1.0 - smoothstep(0.035, 0.06, rq)); gl_FragColor.a = (cameraPosition.y < 0.0 ? 0.5 : 1.0) * mix(0.95, 0.38, fr) * smoothstep(-2.0, mix(8.0, 16.0, fr), vSkP.y) * (1.0 - smoothstep(0.42, 0.97, skH)) * (1.0 - uAirH.w); gl_FragColor.rgb *= pzLow(normalize(vSkP - cameraPosition), uAirS); }' : ['float skF = smoothstep(500.0, 3000.0, skD), lm = abs(dot(normalize(vNormal), normalize(vViewPosition))), rb = fract(vSkP.y / 23.0), pa = atan(vSkP.z - uPC.y, vSkP.x - uPC.x);', '#ifdef USE_FOG',
         'float f1 = skF * step(fogFar, 5e7), low = 1.0 - smoothstep(0.55, 0.78, uAirK.x);   // low＝太阳低的时候（黄昏、夜晚）',
         'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * uAirK, mix(0.56, 0.9, low) * f1); gl_FragColor.rgb *= mix(1.0, mix(0.80, 1.07, smoothstep(0.0, 0.85, lm)) * (1.0 - 0.05 * smoothstep(0.0, 0.08, rb) * (1.0 - smoothstep(0.16, 0.24, rb))), skF);',
         'gl_FragColor.rgb += fogColor * 0.42 * low * f1 * smoothstep(0.15, 0.9, dot(normalize(vNormal), normalize((viewMatrix * vec4(uAirS, 0.0)).xyz))) * (1.0 - smoothstep(0.05, 0.5, lm));   // 向阳（月亮）那边一条光边',
         'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 0.42 * f1 * exp(-max(vSkP.y - 60.0, 0.0) / 60.0));   // 柱脚沉在低处的薄雾里', '#endif',
+        '#ifdef USE_FOG',
+        '// 2600 米外（从转移门广场看是 4000 米）：上面那种「整片混进雾色」会变成一块平平的色块 → 重新照圆柱的明暗画一次，颜色只用那边的天色调出来，所以空气感还在；2600 米以内一个点都不动',
+        'float fK = smoothstep(2600.0, 3700.0, skD) * step(fogFar, 5e7); if (fK > 0.0) {',
+        'vec2 rn = normalize(vSkP.xz - uPC), vw = normalize(cameraPosition.xz - uPC), sd = normalize(uAirS.xz); sd = normalize(sd - vw * min(dot(sd, vw), 0.0) * 0.9);   // 太阳在塔后面时把光往旁边挪一点：原著是半边暗、半边亮，不是整面背光',
+        'vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz); float st = pNz(vec2(ltAn * 3.0 + 20.0, vSkP.y * 0.055)) * 0.55 + pNz(vec2(ltAn * 11.0 + 50.0, vSkP.y * 0.14)) * 0.45 - 0.5;   // st＝横着拉长的深浅（原著塔身那种一道道的横纹；角度用从大门算的那个，接缝才在塔背后）',
+        'float lx = mix(dot(rn, sd), dot(nW.xz, sd), 0.20 - 0.08 * uTm.x) + st * 0.34, L = smoothstep(-0.30, 0.96, lx);',
+        'float by = fract(ltAn / 0.26179939), rib = smoothstep(0.30, 0.42, by) * (1.0 - smoothstep(0.58, 0.70, by)), ring = smoothstep(0.0, 0.10, rb) * (1.0 - smoothstep(0.20, 0.34, rb));   // 一间一根的扶壁（直的要比横的清楚，不然像铁桶）、一层一道的檐；最上面沉在那圈云的影子里',
+        'float ao = mix(1.0, clamp(ltA * 1.15, 0.0, 1.0), 0.34) * (1.0 + (0.20 - 0.10 * uTm.x) * (rib - 0.4)) * (1.0 - 0.05 * ring) * (1.0 + 0.22 * st) * (1.0 - 0.34 * smoothstep(0.66, 0.90, skH) * (1.0 - uTm.z));',
+        'vec3 cS = fogColor * (uTm.x * vec3(0.25, 0.275, 0.335) + uTm.y * vec3(0.075, 0.095, 0.30) + uTm.z * vec3(0.42, 0.44, 0.50)), cL = fogColor * (uTm.x * vec3(0.92, 0.67, 0.53) + uTm.y * vec3(1.22, 0.86, 0.50) + uTm.z * vec3(1.9, 1.8, 1.6));   // 背光、向光',
+        'vec3 fc = mix(cS, cL, L) * ao + ltE * 0.30 * uTm.z; vec3 hz = fogColor * (uTm.x * vec3(1.04, 0.99, 0.95) + uTm.y * mix(vec3(0.36, 0.42, 0.75), vec3(1.25, 1.15, 0.95), L) + uTm.z * vec3(1.1));',
+        'fc = mix(fc, hz, 0.09 + (0.72 - 0.20 * uTm.x) * exp(-max(vSkP.y - 78.0, 0.0) / 78.0));   // 底下沉在湖面的雾里',
+        'gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, fK); gl_FragColor.a *= (1.0 - fK * 0.62 * smoothstep(0.74, 0.92, skH + st * 0.12)) * (1.0 - fK * smoothstep(0.86, 0.94, skH)); }   // 越往上越化进天光',
+        '#endif',
         'float wis = pNz(vec2(pa * 2.7, vSkP.y * 0.021)) * 0.6 + pNz(vec2(pa * 6.1 + 7.0, vSkP.y * 0.047)) * 0.4; gl_FragColor.a *= 1.0 - smoothstep(mix(0.885, 0.87, skF), 0.985, skH + (wis - 0.5) * 0.15); }'].join(NL)].join(NL));
   };
   if (ceil === null) { const q0 = m.onBeforeCompile; m.depthWrite = false; m.onBeforeCompile = (sh, r) => { q0(sh, r);   // 柱身的直沟（法线左右摆；两公里外看不到就收掉）
     sh.vertexShader = sh.vertexShader.replace('varying vec3 vSkP;', 'varying vec3 vSkP, vPl;').replace('vSkP = (modelMatrix * sk).xyz; }', 'vSkP = (modelMatrix * sk).xyz; vPl = transformed; }');
-    sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vSkP;', 'varying vec3 vSkP, vPl;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + NL + '{ float pa = atan(vPl.z, vPl.x); normal = normalize(normal + (viewMatrix * vec4(-sin(pa), 0.0, cos(pa), 0.0)).xyz * cos(pa * 18.0) * 0.6 * (1.0 - smoothstep(500.0, 1500.0, length(vSkP - cameraPosition)))); }'); }; }
+    sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vSkP;', 'varying vec3 vSkP, vPl;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + NL + '{ float pa = atan(vPl.z, vPl.x); normal = normalize(normal + (viewMatrix * vec4(-sin(pa), 0.0, cos(pa), 0.0)).xyz * cos(pa * 18.0) * 0.42 * (1.0 - smoothstep(0.45, 1.5, fwidth(pa * 18.0))) * (1.0 - smoothstep(500.0, 1500.0, length(vSkP - cameraPosition)))); }'); }; }
   m.customProgramCacheKey = () => k0 + (ceil === null ? '|air0' : '|air1');
   return m;
 }
@@ -4342,7 +4161,7 @@ window.__homeToWorld = (lx, lz) => HOME.toWorld(lx, lz);   // 拍图用：室内
 // 看的点决定朝哪、抬头低头多少；切过去时上方中间跳出名字 2 秒
 const VIEWPOINTS = [
   ['碼頭・隔湖看城', 'walk', PLAZA.x + PLAZA.r + PIER.len - 8, PLAZA.z, -100, 60, -720],
-  ['轉移門廣場', 'walk', PLAZA.x - 16, PLAZA.z, PLAZA.x + 400, 20, PLAZA.z],
+  ['轉移門廣場', 'walk', PLAZA.x - 21, PLAZA.z, PLAZA.x + 400, 20, PLAZA.z],
   ['主街・往城堡', 'walk', -8, -400, -30, 40, -600],
   ['城門下', 'walk', -28.6, -582.7, -42, 60, -716],
   ['城門上空・看城堡', 'fly', UG.x + (UG.x - CG.x) * 0.25, UG.z + (UG.z - CG.z) * 0.25, CASTLE.x, CASTLE.y + 25, CASTLE.z, 45],   // 站在天阶中间仰头会被最上面那段陡坡挡住
@@ -4505,7 +4324,7 @@ const GALLERY = (() => {
       pick: () => { const d = norm(WG.x - IC.x, WG.z - IC.z); return fixed([WG.x + d[0] * 110, 16, WG.z + d[1] * 110], [WG.x, 9, WG.z]); } },
     { id: 'wall', cat: '建築', name: '臨湖城牆和塔樓', en: 'Lakeside wall & towers', desc: '沿著湖岸一圈的白石城牆，每隔約六十米一座圓塔、石板尖頂。',
       pick: () => { const t = nearest(lay.towers, WG.x + 180, WG.z), d = norm(t.x - IC.x, t.z - IC.z); return fixed([t.x + d[0] * 85, 22, t.z + d[1] * 85], [t.x, 10, t.z]); } },
-    { id: 'plaza', cat: '建築', name: '轉移門廣場', en: 'Teleport Gate Plaza', desc: '湖上的圓形廣場：中間是轉移門，外圈拱廊；碼頭從這裡出發。', pick: () => orbit([PLAZA.x, (PLAZA.y || 0) + 6, PLAZA.z], PLAZA.r * 1.3, PLAZA.r * 0.75, { spin: 0.07 }) },
+    { id: 'plaza', cat: '建築', name: '轉移門廣場', en: 'Teleport Gate Plaza', desc: '湖上的圓形廣場：中間是轉移門，外圈拱廊；碼頭從這裡出發。', pick: () => orbit([PLAZA.x, (PLAZA.y || 0) + 6, PLAZA.z], PLAZA.r * 2.0, PLAZA.r * 1.05, { spin: 0.07 }) },
     { id: 'pier', cat: '建築', name: '碼頭', en: 'Pier', desc: '廣場往湖心城伸出去的長碼頭；渡船在盡頭靠岸。', pick: () => { const [x, z] = PIER_END(); return orbit([x, 2, z], 55, 24); } },
     { id: 'labyrinth', cat: '建築', name: '迷宮區', en: 'Labyrinth', desc: '東邊大島上的迷宮塔，一直頂到上一層。門口站著兩尊巨像，大道從碼頭一路爬上來。', pick: () => orbit([PILLAR.x - 90, 150, PILLAR.z], 960, 110, { spin: 0.04, a0: 2.62 }) },   // 从正面看起
     { id: 'window', cat: '零件', name: '方窗：窗框、窗楣、窗台、百葉、花箱', en: 'Square windows: frames, lintels, sills, shutters, flower boxes', desc: '鏡頭附近的房子才搭真零件（八十米內）；百葉一對打開貼在牆上，每棟一種顏色。', pick: () => wallShot((P) => !P.isArch && P.nShut > 0 && P.flower.length > 0, 1.5, 11) },
@@ -4527,9 +4346,9 @@ const GALLERY = (() => {
       pick: () => treeShot('conifer', 5, 1.2) },
     { id: 'arch', cat: '自然', name: '夕暮沙灘的岩拱', en: 'Rock arch', desc: '西邊沙灘上的天然岩拱。', pick: () => orbit([ARCH.x, 12, ARCH.z], 84, 9, { spin: 0.06 }) },
     { id: 'peak', cat: '自然', name: '岩峰', en: 'Rock Peak', desc: '城堡後面的岩峰，島上最高的地方。', pick: () => orbit([PEAK.x, gH(PEAK.x, PEAK.z) - 90, PEAK.z], 540, 50, { spin: 0.05 }) },
-    { id: 'islet', cat: '自然', name: '湖上的小島', en: 'Islet', desc: '湖上散著的小島，有的上面有小屋和樹。',
-      pick: () => { const isl = islets.filter((i) => !i.v).sort((a, b) => (b.huts || []).length - (a.huts || []).length || b.R - a.R)[0];   // 小屋最多那座（最大那座是岩拱的沙滩，跟「岩拱」重复）
-        return orbit([isl.x, 4, isl.z], isl.R * 2.4, isl.R * 0.5, { spin: 0.08 }); } },
+    { id: 'islet', cat: '自然', name: '湖上的小島', en: 'Islet', desc: '湖上散著八座小島，一座一個樣子，名字也照樣子取。這一座是石門島，伸出一道天然石拱，底下過得了船。',
+      pick: () => { const isl = islets.find((i) => i.id === 'rock-d') || islets.find((i) => !i.v);   // 伸进海里的天然石拱那座（rockplan.js）
+        return isl.id === 'rock-d' ? orbit([isl.x - 12, 12, isl.z - 26], 150, 16, { spin: 0.05, a0: 2.3 }) : orbit([isl.x, 4, isl.z], isl.R * 2.4, isl.R * 0.5, { spin: 0.08 }); } },   // a0＝从看得穿石拱的那一面看起
     { id: 'sail', cat: '湖上', name: '帆船', en: 'Sailboat', desc: '湖上繞圈的單桅帆船：一條條疊起來的船板、繩梯、帆上繡城徽，每艘漆色不同；後面拖一道白浪。', pick: () => follow(boat((b) => b.kind === 'loop' && b.sail), 16, 6) },
     { id: 'ferry', cat: '湖上', name: '渡船', en: 'Ferry', desc: '碼頭到水門的渡船：條紋遮陽篷、軟墊長椅、繩欄杆、四盞燈；沿航線來回，兩頭各停二十五秒。', pick: () => follow(boat((b) => b.kind === 'route' && b.s > 1), 26, 9) },
     { id: 'rowboat', cat: '湖上', name: '租的小船', en: 'Rental boat', desc: '水門港到針葉島的划槳小船：看得到肋骨、船槳、野餐籃和水桶。', pick: () => follow(boat((b) => b.kind === 'route' && b.s < 1), 12, 5) },
@@ -4730,7 +4549,7 @@ window.__lateReady = false; let late = () => {}, lateOn = false; const soonLate 
   for (const o of hidden) o.visible = false;
   lateP.add(lateG); SHADOW.reset();
   // 图片都载完、解码好才往下（它们一开网页就在载，平常这时候早就好了）：不然会先看到没贴图的墙
-  const pics = [CASTLE_OBJ, MTN, ABBEY_OBJ, DRESS, TK, PAVE]; await Promise.all([giReady, SKY.ready(), ...pics.map((o) => o.ready)]);
+  const pics = [CASTLE_OBJ, MTN, ABBEY_OBJ, DRESS, TK, PAVE]; if (PLAZA_WAIT()) pics.push(PLAZAK);   /* 一打开就站在广场旁边的：广场的贴图也等 */ await Promise.all([giReady, SKY.ready(), ...pics.map((o) => o.ready)]);
   BOOT.log.push([Math.round(performance.now()), '图片都解码好了']);
   // 开好以后再做的杂事，一格做一样：别的时间的天空和反光图（不然第一次切时间要现做，卡一下）、还没传给显卡的贴图、后处理少用到的几支着色器
   for (const o of pics) for (const t of typeof o.textures === 'function' ? o.textures() : o.textures) LATER.chore('贴图', () => renderer.initTexture(t));
@@ -4775,7 +4594,7 @@ renderer.setAnimationLoop(() => {
   GALLERY.update();                // 素材图鉴：绕著那件东西转 / 跟著船和人
   PARTS.update(camera);   // 镜头走远了就重搭附近房子的真零件
   ROOFS.update(camera);   // 走近的屋顶现做脊瓦、檐沟、檐口的瓦
-  HERO.tick(WALK.on && !AIR.on); FX.dof(HERO.shown ? 0.4 : 1);   // 不在步行了就把角色收起来；有角色时景深调弱（角色在近处，背景不能糊成一片）
+  HERO.tick(WALK.on && !AIR.on); FX.dof(LODGE_IN && CONQ.d < 420 && LODGE_IN.inRoom(camera.position.x, camera.position.z) ? 0.3 : HERO.shown ? 0.4 : 1);   // 不在步行了就把角色收起来；有角色时景深调弱（角色在近处，背景不能糊成一片）
   CINEFX.update(camLow());         // 浮尘、花瓣、鸟：跟着镜头
   MTN.sun(sun.position, sun.target.position);
   ABBEY_OBJ.update(camera, performance.now() / 1000, worldNow() / 1000);   // 修道院：走近的那几块慢慢换精细版
@@ -4791,8 +4610,9 @@ renderer.setAnimationLoop(() => {
   GRASS.update();                  // 附近的草：近的先长、远的变矮
   DEN_TICK();          // 拱门里守层王的房间
   for (const [q, m, f, r, b = 1] of ISL_LOD) { const d = Math.hypot(camera.position.x - q.x, camera.position.y, camera.position.z - q.z) * (b < 1 ? Math.min(1, 1.732 / camera.projectionMatrix.elements[5]) : 1), on = d < r * (m.visible ? 1 : b); m.visible = on; f.visible = !on; }   // b＝换回细的要再走近几成（在交界上来回走不会一直换）；这种还照镜头拉近几倍算
+  ROCKS.tick(performance.now() / 1000);
   for (const q of islets) if (q.knoll) q.knoll.m.visible = Math.hypot(camera.position.x - q.x, camera.position.y, camera.position.z - q.z) < q.R + 420;   // 小岛上的石头：远了不画
-  LAB_TICK(); CON_TICK();
+  LAB_TICK(); CON_TICK(); { const h = HERO.at; PLAZAK.update(worldNow(), camera, h); NG.uPzH.value.set(h ? h.x : 0, h ? h.y : -1e4, h ? h.z : 0, h && HERO.seen !== false ? 1 : 0); NG.uPzF.value = PEOPLE.hidden ? 0 : 1; }   // 角色也会挡住火光、踩出水纹
   CLOUDS.update();
   PXK.value = RES.s;   // 走动时少画几成（照像素大小换精细度的地方都乘它）
   if (nightGroup.visible) {   // 夜晚的灯晕要知道画面多高、雾从哪里开始
@@ -4830,7 +4650,7 @@ const denBtn = (t) => { const b = document.getElementById('homeBtn'); if (t) b.t
 // 迷宮區的大门（bronze.js）：电脑一开好就在背景载、手机走近或传送过去才载；平常关着
 //   以前要等开好 9 秒、又不在转场里才去载：一打开就传送过去，只看到一个黑门洞（2026-12-26）→ 马上载，转场盖着多等它一下（GATE_LATE）
 let GATE = null, gateAsk = !DENL, gateOk = !DENL;
-const doorNear = (c, d) => Math.hypot(c.x - denDoor.x, c.z - denDoor.z) < d, GATE_LATE = () => WARP.cover && WARP.held < 9000 && ((!gateOk && doorNear(camera.position, 420)) || LAB_WAIT() || CON_WAIT());
+const doorNear = (c, d) => Math.hypot(c.x - denDoor.x, c.z - denDoor.z) < d, GATE_LATE = () => WARP.cover && WARP.held < 9000 && ((!gateOk && doorNear(camera.position, 420)) || LAB_WAIT() || CON_WAIT() || PLAZA_WAIT());
 function GATE_TICK(c) {
   if (c && HALF && !doorNear(c, 420)) return; gateAsk = true;
   const [x, z] = DENL.at(DENL.rb + 10.3, 0); import('./bronze.js').then((m) => { GATE = window.__gate = m.outerGate({ renderer, scene, camera, night: backKit.night, gi: backKit.gi, compile: backKit.compile, at: [x, DENL.P.ground + 3.2, z], yaw: Math.atan2(DENL.ca, DENL.sa), size: 11, lo: FX_LEVEL < 2 || HALF, late: (g) => LATER.add(g), dirty: () => { renderer.shadowMap.needsUpdate = true; } }); return GATE.ready; }).then(() => { gateOk = true; }, (e) => { gateOk = true; console.warn('迷宮區的大门没载到：' + e.message); });
@@ -4874,15 +4694,15 @@ window.__ui = {
     const on = WALK.on, c = camera.position, P = INDOOR && INDOOR.den ? INDOOR.at : on ? WALK.pos : [c.x, c.z], x = P[0], z = P[1], sh = { day: 1, dusk: 0.7, night: 0.35 }[state.time]; let w = groundH(x, z) <= 0.02 ? 0 : 140, n = 0;
     for (const r of [3, 6, 10, 16, 26, 40, 62, 95]) { if (w < 140) break; for (let i = 0; i < 14; i++) { const a = i * 0.4488 + r; if (groundH(x + Math.cos(a) * r, z + Math.sin(a) * r) <= 0.02) { w = r; break; } } }
     for (const L of [PEOPLE.people, PEOPLE.still]) for (const p of L) { if (p.show > sh) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < 45) n += 1 / (1 + d / 9); }
-    const gr = !on ? '' : INDOOR ? (INDOOR.den ? 'stone' : 'wood') : WALK.deckAt(x, z) !== null ? 'stone' : islets.some((q) => q.kind === 'sand' && Math.hypot(x - q.x, z - q.z) < q.R * 1.1) ? 'sand' : TERR.onRoad(x, z) ? 'stone' : 'grass';
-    return { t: state.time, on, fly: WALK.mode === 'fly', in: !!INDOOR, third: HERO.shown, x, y: AIR.on ? AIR.eye : c.y, z, yaw: this.pose().yaw, w, n, gr, cx: CASTLE.x, cz: CASTLE.z, px: PLAZA.x, pz: PLAZA.z, q: INDOOR ? null : ((CONQ.d < 420 && CONX.find((m) => m.hear)) || LABX.find((m) => m.hear)).hear(x, AIR.on ? AIR.eye : c.y, z) };
+    const gr = !on ? '' : INDOOR ? (INDOOR.den ? 'stone' : 'wood') : WALK.deckAt(x, z) !== null ? (LODGE_IN && CONQ.d < 420 && LODGE_IN.deck(x, z) !== null ? 'wood' : 'stone') : islets.some((q) => q.kind === 'sand' && Math.hypot(x - q.x, z - q.z) < q.R * 1.1) ? 'sand' : TERR.onRoad(x, z) ? 'stone' : 'grass';
+    return { t: state.time, on, fly: WALK.mode === 'fly', in: !!INDOOR || !!(LODGE_IN && CONQ.d < 420 && LODGE_IN.inRoom(x, z)), third: HERO.shown, x, y: AIR.on ? AIR.eye : c.y, z, yaw: this.pose().yaw, w, n, gr, cx: CASTLE.x, cz: CASTLE.z, px: PLAZA.x, pz: PLAZA.z, q: INDOOR ? null : plazaHear(x, AIR.on ? AIR.eye : c.y, z) || ((CONQ.d < 420 && CONX.find((m) => m.hear)) || LABX.find((m) => m.hear)).hear(x, AIR.on ? AIR.eye : c.y, z) };
   },
   // 现在站在哪一区（ui.js 一秒问四次）：没在走＝''。走路时不会在湖上；飞得高（离地 45 米以上）只分大地方，城里哪条街上空都是「賽爾姆堡」
   area() {
     if (!WALK.on) return ''; if (INDOOR) return INDOOR.den ? 'labyrinth' : 'asuna'; const [x, z] = WALK.pos, id = AREAS.at(x, z); if (WALK.mode !== 'fly') return id === 'lake' ? '' : id;
     return IN_CITY.has(id) && (AIR.on ? AIR.eye : camera.position.y) - Math.max(0, groundH(x, z)) > 45 ? 'city' : id;
   },
-  inCity: (id) => IN_CITY.has(id), areaAt: (x, z) => AREAS.at(x, z),
+  isles: ISLE, inCity: (id) => IN_CITY.has(id), areaAt: (x, z) => AREAS.at(x, z),
   pose() { const c = camera.position, t = state.target; if (WALK.on) { const [x, z, yaw] = INDOOR && INDOOR.den ? INDOOR.at : WALK.pos; return { on: true, x, z, yaw, tx: x, tz: z, fly: WALK.mode === 'fly', h: Math.max(0, (AIR.on ? AIR.eye : c.y) - Math.max(0, groundH(x, z))) }; } return { on: false, x: c.x, z: c.z, yaw: Math.hypot(t.x - c.x, t.z - c.z) < 1 ? 0 : Math.atan2(c.x - t.x, c.z - t.z), tx: t.x, tz: t.z }; },
 };
 // 检查用（道路拍照检查）：画面上这一点是哪个物体——名字链、几何属性、材质颜色

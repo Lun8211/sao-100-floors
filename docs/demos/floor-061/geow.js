@@ -24,10 +24,12 @@ const JOBS = {
   async hut(imp, IN) { const q = IN('w.hut'), M = await imp('./islet.js'), t = tapePlay(q.tape), r = M.hutGeo({ cab: q.cab, dock: q.dock, top: q.top, H: t }); t.end(); return r; },
   async con(imp) { const M = await imp('./conlodge.js'); return { lodge: runAll(M.lodgeNear(small)) }; },
   async islets(imp) { const [M, Y] = await Promise.all([imp('./isletgeo.js'), imp('./layout.js')]), L = Y.buildIslets(); M.setIslets(L); return { key: M.isletKey(L), L: L.map((i) => M.isletGeo(i)) }; },
+  async isles(imp) { const [C, P] = await Promise.all([imp('./rockcarve.js'), imp('./rockplan.js')]), o = {}; for (const D of P.RKL) o[D.id] = [runAll(C.rockJob({ k: D.id, lv: 'far' })), runAll(C.rockJob({ k: D.id, lv: 'vfar' }))]; return o; },   // 八座无名小岛的岩石：远的、很远的
   async crag(imp, IN) { const [C, S] = await Promise.all([imp('./crags.js'), imp('./stonebin.js')]), t = tapePlay(IN('w.crag')); await S.STONES_READY; const r = C.cragGeo(t); t.end(); return r; },
   async shore(imp) { const [C, S] = await Promise.all([imp('./shore.js'), imp('./stonebin.js')]); await S.STONES_READY; return C.shoreGeo(); },
   async winlight(imp, IN, q) { return (await imp('./lamp.js')).winLight(q); },
   async people(imp) { const M = await imp('./people.js'); await M.PPL_READY; return M.peopleGeo(); },
+  async plaza(imp) { return (await imp('./plazakit.js')).plazaGeo(); },   // 转移门广场的石头（plazakit.js）
   async boats(imp) { return (await imp('./boats.js')).boatGeo(); },
   async flora(imp) { return (await imp('./flora.js')).floraGeo(); },
   async green(imp) { return (await imp('./castlegreen.js')).greenGeo(); },
@@ -39,8 +41,8 @@ const runAll = (g) => { for (;;) { const q = g.next(); if (q.done) return q.valu
 const GIVE = new Set(['winlight']);   // 资料由主程式当场交过来的（GEOW.give）
 const NEED = new Set(['abbeyFar', 'abbeyNear', 'roof', 'crag']);   // 要用到存档的
 // 哪条线做什么（照主程式要用的先后排）。电脑核心多（8 个以上）开六条：城堡近处那份不用排在屋顶后面等；手机、小电脑开四条（多开反而抢来抢去、也占记忆体）
-const LINES4 = [['abbeyFar', 'boats'], ['roof', 'abbeyNear', 'winlight'], ['people', 'lab', 'trees', 'labstone'], ['islets', 'crag', 'shore', 'flora', 'green', 'labrock', 'con']];
-const LINES6 = [['islets', 'crag', 'shore', 'labrock'], ['abbeyFar', 'con'], ['abbeyNear', 'green'], ['roof', 'winlight'], ['people', 'lab', 'labstone'], ['boats', 'trees', 'flora']];
+const LINES4 = [['abbeyFar', 'boats'], ['roof', 'abbeyNear', 'winlight'], ['people', 'plaza', 'lab', 'trees', 'labstone'], ['islets', 'crag', 'shore', 'flora', 'green', 'isles', 'labrock', 'con']];
+const LINES6 = [['islets', 'crag', 'shore', 'labrock'], ['abbeyFar', 'isles', 'con'], ['abbeyNear', 'green'], ['roof', 'winlight'], ['people', 'plaza', 'lab', 'labstone'], ['boats', 'trees', 'flora']];
 
 // 答案照次序录下来 / 放出来
 export function tapeRec(fn) { const L = [], f = (...a) => { const v = fn(...a); L.push(v); return v; }; f.tape = () => Float64Array.from(L); return f; }

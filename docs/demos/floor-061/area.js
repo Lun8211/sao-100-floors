@@ -1,7 +1,19 @@
 // 站在哪一区（2026-12-25）：给座标，回那一区的代号；打字在 ui.js
-//   · 名字全部用原本就有的，没有新编：12 个地点＝layout.js 的 DISTRICTS；城里其他地方＝賽爾姆堡；湖上＝巨湖、没名字的小岛＝山地小島（这两个是 floors/floor-061/README.md 的写法）
+//   · 12 个地点＝layout.js 的 DISTRICTS；城里其他地方＝賽爾姆堡；湖上＝巨湖（floors/floor-061/README.md 的写法）；八座小岛＝下面的 ISLE（本层原创，照岛的样子起的，2026-12-30 层主点头）
 //   · 范围照真的路和地形划：主街、天階、湖濱街跟着路走，城堡照外墙，离岛照岸线。改了路，范围会自己跟着变
 import { IC, PEAK, PHI0, PHI1, WG, UG, CG, PLAZA, PIER, ISLETS, inCity, islandT, shoreR, rawH, ridgePZ, abbeyDist, isletShoreR } from './layout.js';
+
+// 八座小岛：代号 → 名字、英文、一句话（样子照 rockplan.js）
+export const ISLE = {
+  'rock-a': ['方臺島', 'Table Isle', '四面懸崖，頂上是平的', 'Cliffs all round, flat on top'],
+  'rock-b': ['月牙島', 'Crescent Isle', '彎彎的月牙，抱著一灣淺水', 'A crescent around a shallow bay'],
+  'rock-c': ['石林島', 'Pillar Isle', '一群高石柱，柱頂長著樹', 'Tall stone pillars topped with trees'],
+  'rock-d': ['石門島', 'Arch Isle', '天然的石拱伸進湖裡', 'A natural arch reaching into the lake'],
+  'rock-e': ['琴鍵島', 'Piano-Key Isle', '六角石柱像琴鍵，一級一級下到水裡', 'Six-sided columns stepping into the water'],
+  'rock-f': ['白菇島', 'Mushroom Isle', '白沙灘上立著蘑菇岩', 'Mushroom rocks on white sand'],
+  'rock-g': ['斜風島', 'Windslope Isle', '一整片斜草坡，盡頭是大斷崖', 'One long slope ending in a great cliff'],
+  'rock-h': ['裂峽島', 'Rift Isle', '島從中間裂開，水道穿過去', 'Split in two by a narrow channel'],
+};
 
 // 离一条弯弯的路多远（米）；路先收成一串数字，一次算完约 0.02 毫秒
 const pack = (roads, kind) => { const L = []; for (const r of roads) if (r.kind === kind) for (let i = 0; i < r.pts.length - 1; i++) L.push(r.pts[i][0], r.pts[i][1], r.pts[i + 1][0], r.pts[i + 1][1]); return Float64Array.from(L); };
@@ -31,7 +43,7 @@ export function buildAreas({ roads, asuna, labV = () => 'low' }) {
       return inCity(x, z) || (fan && t >= 0.957) ? 'city' : 'peak';   // 城墙外那一圈沙滩也算城；其余都是山
     }
     let land = r < 1100 ? r - shoreR(Math.atan2(z - IC.z, x - IC.x)) : 1e9;
-    for (const q of ISLETS) { if (q.v && q.v !== labV()) continue; if (Math.abs(x - q.x) > q.R * 1.4 + 60 || Math.abs(z - q.z) > q.R * 1.4 + 60) continue; const d = shore(q, x, z); if (d < 4) return /^rock/.test(q.id) ? 'rock' : q.id; if (d < land) land = d; }
+    for (const q of ISLETS) { if (q.v && q.v !== labV()) continue; if (Math.abs(x - q.x) > q.R * 1.4 + 60 || Math.abs(z - q.z) > q.R * 1.4 + 60) continue; const d = shore(q, x, z); if (d < 4) return q.id; if (d < land) land = d; }
     return Math.min(land, dp - PLAZA.r) > 55 && !(px > -40 && px < PIER.len + 60 && pz < 60) ? 'lake' : '';
   }
   return { at };

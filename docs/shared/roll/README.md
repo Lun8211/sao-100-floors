@@ -36,7 +36,9 @@ if (roll.safe) return;
 
 角色在翻滾途中退場（換人、換層）時，呼叫他的 `body.release()` 與 `roll.stop()`，否則再上場時還停在翻滾的姿勢。
 
-`root` 站在地面上、面向 +Z，換算縮放後以公尺計。要在角色站直時建立，建立時會量一次模型。翻滾期間請保持 `root` 的朝向，側滾的轉身由模組處理。
+`body.release()` 每幀都要放在 `mixer.update(dt)` 前面；漏掉的話，下一次 `apply()` 會用上一幀的姿勢蓋掉新的動畫。
+
+`root` 站在地面上、面向 +Z，換算縮放後以公尺計。要在角色站直時建立，建立時會量一次模型；只量 `SkinnedMesh`，骨頭上只掛一般 `Mesh` 的角色照樣能滾，但不會做貼地修正。翻滾期間請保持 `root` 的朝向，側滾的轉身由模組處理。
 
 `bones` 必填 `hips spine head upperR lowerR upperL lowerL thighR calfR thighL calfL`，選填 `chest neck handR handL footR footL`，值是骨頭名稱。`SKELETONS.native` 是共用模型庫自帶骨架的角色，`SKELETONS.auto` 是 `rig-loader.js` 自動綁骨的角色。
 

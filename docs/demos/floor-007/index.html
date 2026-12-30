@@ -3758,6 +3758,31 @@ if (proofView) {
     if (PROOF.night && !state.night) document.querySelector('[data-gimmick="daynight"]')?.click();
   }
 }
+// Demo 驗收口（docs/shared/acceptance）：場景建好後掛 __demo，probe 以 ready() 等待、
+// setView 固定機位量 draw_calls。setView 同步 controls.target，否則 OrbitControls
+// 每幀 update 會把鏡頭拉回舊目標；步行模式先退出，避免跟隨鏡頭覆寫機位。
+window.__demo = {
+  renderer, scene, camera,
+  setView(view) {
+    if (explore.on) setExplore(false);
+    document.body.classList.add('clean', 'f007-entered');
+    // 驗收截圖不留登入／loading 遮罩（menu=off 仍會 launch 登入 overlay）。
+    document.querySelector('.sao-ls-overlay')?.remove();
+    document.getElementById('f007Loading')?.remove();
+    const p = view?.camera?.position, t = view?.camera?.target;
+    const place = () => {
+      if (p) camera.position.set(p[0], p[1], p[2]);
+      if (t) controls.target.set(t[0], t[1], t[2]);
+    };
+    // 阻尼殘量會在 update 時再推鏡頭：先關阻尼 update 清殘量，再重定位一次定案。
+    const damping = controls.enableDamping;
+    controls.enableDamping = false;
+    place(); controls.update();
+    place(); controls.update();
+    controls.enableDamping = damping;
+    camera.updateMatrixWorld();
+  },
+};
 window.__F007_LOADING__?.stage('scene', '場景就緒，準備第一幀…');
 // 第一幀前定案光影管線（loading 畫面撐住，逾時 2.5 秒放行不無限等）並預編譯 shader，
 // 避免 coast 就緒後切色調映射全場景重編譯、或首幀現編譯造成進場卡頓。

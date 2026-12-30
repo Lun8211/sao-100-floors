@@ -35,6 +35,7 @@ function storage(t, raw) {
           const request = {};
           queueMicrotask(() => {
             request.result = data.get(key);
+            if (!request.onsuccess) return; // 一次讀兩個鍵時，只有主檔那筆會處理結果
             request.onsuccess();
             if (aborted || (db.failCommit && pending.size)) return tx.onabort();
             for (const [k, value] of pending) data.set(k, value);

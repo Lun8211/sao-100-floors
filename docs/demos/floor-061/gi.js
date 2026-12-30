@@ -61,7 +61,7 @@ const TIME = { day: [0.42, 1.7, 1, 0], dusk: [0.55, 1.9, 0, 1], night: [1.15, 0,
 export function buildGI({ renderer, sun, castle, params, half, moon = [0, 1, 0] }) {
   const px = (v) => { const t = new THREE.DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; }, U = { tGi: { value: px([128, 128, 128, 0]) }, uGi: { value: new THREE.Vector4(0, 0.42, 1.25, 0) }, uGiSun: { value: new THREE.Color(0, 0, 0) }, uGiW: { value: new THREE.Vector2(1, 0) }, uMoD: { value: new THREE.Vector4(0, 1, 0, 0) }, uKy: { value: new THREE.Vector4(0, 1, 0, 0) }, uKw: { value: new THREE.Vector3(1, 1, 1) }, uKc: { value: new THREE.Vector3(1, 1, 1) }, uKu: { value: new THREE.Vector3(1, 1, 1) }, uKf: { value: new THREE.Vector4() }, uKs: { value: new THREE.Vector4() } };
   const FT = {}; for (const [n, F] of Object.entries(FORM)) { const l = Math.hypot(...F.dir); FT[n] = [[U.uKy.value, new THREE.Vector4(F.dir[0] / l, F.dir[1] / l, F.dir[2] / l, 1)], [U.uKw.value, new THREE.Vector3(...F.w)], [U.uKc.value, new THREE.Vector3(...F.c)], [U.uKu.value, new THREE.Vector3(...F.u)], [U.uKf.value, new THREE.Vector4(...F.f)], [U.uKs.value, new THREE.Vector4(...F.s)]]; } let form = FT.day;
-  const off = params && params.get('nogi') !== null, G = GLSL(castle.x, castle.z), done = new WeakSet(); let ready = false, moT = 0, tgt = TIME.day, last = 0, first = true, ms = 0;
+  const off = params && params.get('nogi') !== null, G = GLSL(castle.x, castle.z), done = new WeakSet(); let mixF = null, ready = false, moT = 0, tgt = TIME.day, last = 0, first = true, ms = 0;
   // 把这一段光接到一棵东西底下每个受光的材质上（要在第一次编译以前叫；同一个材质只接一次）
   function attach(root) {
     if (off) return 0; let n = 0;
@@ -97,6 +97,9 @@ export function buildGI({ renderer, sun, castle, params, half, moon = [0, 1, 0] 
   }
   return {
     U, attach, load, has: (m) => done.has(m), setTime(n) { tgt = TIME[n] || TIME.day; form = FT[n] || FT.day; moT = n === 'night' ? 1 : 0; const l = Math.hypot(...moon); U.uMoD.value.set(moon[0] / l, moon[1] / l, moon[2] / l, U.uMoD.value.w); },
+    mix(a, b, e) {   // 慢慢换时间（map.js 的 tickTimeFade 每格叫）：目标＝两个时间照进度混。以前自己半秒就换完，别的走十秒 → 一开始全场先暗两三成再亮回来
+      const A = TIME[a], B = TIME[b], Fa = FT[a] || FT.day, Fb = FT[b] || FT.day; if (!A || !B) return; tgt = A.map((v, i) => v + (B[i] - v) * e); moT = (a === 'night' ? 1 - e : 0) + (b === 'night' ? e : 0); if (!mixF) mixF = Fa.map(([v, t]) => [v, t.clone()]); mixF.forEach(([, t], i) => t.copy(Fa[i][1]).lerp(Fb[i][1], e)); form = mixF;
+    },
     update(now) {   // 每帧：图载好就慢慢淡进来；换时间跟着慢慢变；太阳多亮、什么颜色直接看那盏太阳
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; U.uGiSun.value.copy(sun.color).multiplyScalar(sun.intensity); const g = U.uGi.value, w = U.uGiW.value, e = first ? 1 : 1 - Math.exp(-dt * 2.2);
       g.x = ready ? Math.min(1, g.x + dt / 0.9) : 0; g.y += (tgt[0] - g.y) * e; g.z += (tgt[1] - g.z) * e; w.x += (tgt[2] - w.x) * e; w.y += (tgt[3] - w.y) * e; U.uMoD.value.w += (moT - U.uMoD.value.w) * e; if (!this.hold) for (const [v, t] of form) v.lerp(t, e); first = false;

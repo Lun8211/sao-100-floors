@@ -165,7 +165,7 @@ export function makePave() {
     '  if (along) { jt.y = kind < 0.5 && at > 6.38 ? 0.2 : 0.0; if (jt.y == 0.0) { jt.x = 0.35; stg = 0.0; } }',
     // 梯级：一级一条整的石踏步。id＝第几级、D＝踏面多深、dn / db＝离前沿 / 离里面那个角几米
     '  bool one = false; float stp = 0.0, dn = 9.0, db = 9.0, sid = 0.0;',
-    '  if (riser || tread) { stp = 1.0; sid = riser ? floor(s * 7.0 + 0.5) : floor(vPW2.y * 6.06 + 0.5); float D = clamp((abs(dx.y) + abs(dy.y)) / max(wW, 1e-5), 0.2, 3.0); if (tread) { dn = (1.0 - vRoad.w) * D; db = vRoad.w * D; }',
+    '  if (riser || tread) { stp = 1.0; sid = riser ? floor(s * 7.0 + 0.5) : floor(vPW2.y * 6.06 + 0.5); float D = vRoad.w > 0.9995 ? 0.3 : clamp((abs(dx.y) + abs(dy.y)) / max(wW, 1e-5), 0.2, 3.0); if (tread) { dn = (1.0 - vRoad.w) * D; db = vRoad.w * D; }',
     '    if (inl < 0.5) { col = mix(SLAB, KERB, 0.4); if (!(tread && D > 0.9)) { one = true; cob = false; along = false; sd = 14.0; sz = vec2(1.35, 9.0); jt = vec2(0.5, 0.0); stg = 0.0; edge = 9.0; } } else if (riser) { one = true; along = false; sz = vec2(9.0); jt = vec2(0.0); }',
     '    wear = tread && one ? (1.0 - smoothstep(0.25, 0.85, at / hw)) * (1.0 - 0.6 * smoothstep(0.05, 0.3, dn)) : (riser ? 0.0 : wear); }',
     '  vec2 g; float k, mo = 0.0; vec3 tint = vec3(1.0);',
@@ -281,73 +281,6 @@ export function makePave() {
     m.customProgramCacheKey = () => 'road-wall-3';
     return m;
   };
-  // 转移门广场的地面：一圈圈同心排的石板（原作：每圈一块块错缝排；转移门石台那一圈颜色深、外沿一道深色圆环；最外一圈是大块石板）
-  //   石头跟路面同一套（pvStone）；人走得多的地方磨得很亮：黄昏朝太阳看，地上一道长长的金光（原作那张）
-  const PLAZA = [
-    '{',
-    '  pvTn = vec3(0.0); pvP = vPZ.xz; pvN0 = normalize(vNormal);',
-    '  vec2 dP = vPZ.xz - uPlz.xy, ddx = dFdx(pvP), ddy = dFdy(pvP); float r = max(length(dP), 0.01), th = atan(dP.y, dP.x); vec2 er = dP / r, et = vec2(-er.y, er.x);',
-    '  float aa = max(abs(ddx.x) + abs(ddy.x), abs(ddx.y) + abs(ddy.y)), fade = 1.0 - smoothstep(0.16, 0.6, aa * uPxK);',
-    // 从里到外：0 石台底下的深色圆 → 6.05～6.6 深色石带 → 一圈圈石板，每六圈夹一圈窄的深色石带 → 外沿石带 → 最外一圈大石板
-    '  float R0 = uPlz.z - 1.6, W = 0.66, r0, r1, len = 0.98, sd, dark = 0.0, gap = 0.0045; vec2 jt = vec2(0.5, 0.0);',
-    '  if (r > R0) { r0 = R0; r1 = uPlz.z; len = 2.1; sd = 90.0; }',
-    '  else if (r > R0 - 0.36) { r0 = R0 - 0.36; r1 = R0; len = 0.8; sd = 91.0; dark = 1.0; }',
-    '  else if (r > 6.6) { float G = (R0 - 6.96) / floor((R0 - 6.96) / 4.49 + 0.5), gi = floor((r - 6.6) / G), rg = r - 6.6 - gi * G, nb = G - 0.3, w = nb / 7.0, j = min(floor(rg / w), 7.0); if (j > 6.5) { r0 = 6.6 + gi * G + nb; r1 = r0 + 0.3; len = 0.62; dark = 0.8; } else { r0 = 6.6 + gi * G + j * w; r1 = r0 + w; len = 0.8 + 0.5 * pvHash(vec2(j, gi + 40.0)); } sd = 2.0 + gi * 8.0 + j; }',
-    '  else if (r > 6.05) { r0 = 6.05; r1 = 6.6; len = 0.72; sd = 92.0; dark = 1.0; }',
-    '  else { float j = floor(r / 0.55); r0 = j * 0.55; r1 = r0 + 0.55; len = 0.8; sd = 70.0 + j; dark = 0.42; }',
-    '  float rm = 0.5 * (r0 + r1), n = max(5.0, floor(6.2831853 * rm / len + 0.5)), ln = 6.2831853 * rm / n, kr = rm / r;',
-    '  vec2 q = vec2((th / 6.2831853 + pvHash(vec2(sd, 3.0))) * n * ln, r - r0), qx = vec2(dot(ddx, et) * kr, dot(ddx, er)), qy = vec2(dot(ddy, et) * kr, dot(ddy, er));',
-    '  float n1 = pvNoise(pvP * 0.8 + 7.0) * 0.6 + pvNoise(pvP * 3.1) * 0.4, wear = 0.35 + 0.65 * smoothstep(0.3, 0.62, pvNoise(pvP * 0.16 + 5.0) * 0.6 + n1 * 0.4); wear *= 1.0 - 0.7 * smoothstep(R0 - 3.0, R0 + 0.8, r);',
-    '  pvStone(q, qx, qy, q, vec2(ln, r1 - r0), gap, 0.0, jt, n, sd, wear);',
-    '  float k = pvS1.x; pvSt = 1.0 - pvS1.y; vec3 wz = pvWeather(pvP, aa);',
-    `  vec3 col = mix(mix(vec3(0.455, 0.402, 0.328), vec3(0.385, 0.342, 0.286), step(0.62, pvHash(vec2(sd, 8.0)))), vec3(0.165, 0.160, 0.165), dark * (1.0 - smoothstep(0.7, 2.2, aa * uPxK) * step(0.5, dark))) * k * ${TINT}pvS2.z);`,
-    '  float mo = smoothstep(0.45, 0.72, pvNoise(pvP * 0.45 + 77.0) * 0.6 + n1 * 0.4 + 0.25 * smoothstep(R0 - 4.0, uPlz.z, r));',
-    '  col *= wz.x * (1.0 - 0.16 * smoothstep(R0 - 1.0, uPlz.z, r) * n1);',
-    '  diffuseColor.rgb = mix(pvGrout(pvP, mo) * mix(1.7, 1.0, fade), col, pvSt); pvS2.xy += pvS3; pvTn.xy = (et * pvS2.x + er * pvS2.y) * fade * mix(1.0, 0.62, wear); pvRg = mix(0.95, pvS1.w + 0.035 - 0.06 * dark, pvSt);',
-    '  float wet = smoothstep(0.6, 0.78, pvNoise(pvP * 0.19 + 13.0) * 0.72 + 0.28 * n1) * (1.0 - smoothstep(0.5, 2.0, aa * uPxK)); diffuseColor.rgb *= 1.0 - 0.28 * wet; pvRg = mix(pvRg, 0.3, wet * 0.7);',
-    '  { vec4 lf = pvLeaf(pvP, aa, 0.006 + 0.05 * smoothstep(R0 - 3.0, R0, r)); diffuseColor.rgb = mix(diffuseColor.rgb, lf.rgb, lf.a); pvTn.xy *= 1.0 - lf.a; }',
-    '}',
-  ].join('\n');
-  const plaza = (m, cx, cz, R) => {
-    m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, U, FACE); sh.uniforms.uPlz = { value: new THREE.Vector3(cx, cz, R) };
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vPZ;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPZ = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-        .replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.split('shadowNormalBias').join('shadowNormalBias * 0.12'));
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vPZ;\nuniform vec3 uPlz;\n' + FDECL + FRAG + '\n' + STONE)
-        .replace('#include <color_fragment>', '#include <color_fragment>\n' + PLAZA)
-        .replace('#include <roughnessmap_fragment>', ROUGH)
-        .replace('#include <normal_fragment_maps>', NORMAL)
-        .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.split('directionalLightShadow.shadowBias').join('directionalLightShadow.shadowBias * 0.1'));
-      addNight(sh, 'vPZ');   // 夜里：码头那排灯照得到广场边上
-    };
-    return m;
-  };
-  // 石头零件（广场的石碑台、柱子、底座）加一点质感：照世界座标的两层深浅 + 细颗粒，造型、颜色不动
-  const grain = (m) => {
-    m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, U);
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vSG;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSG = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vSG;\n' + FRAG)
-        .replace('#include <color_fragment>', [
-          '#include <color_fragment>',
-          '{',
-          '  vec3 q = vSG; float aaS = max(fwidth(q.x), max(fwidth(q.y), fwidth(q.z)));',
-          '  float n1 = pvNoise(q.xz * 0.9 + q.y * 0.7), n2 = pvNoise(vec2(q.x + q.z, q.y) * 3.1 + 5.0), n3 = pvNoise(vec2(q.x - q.z, q.y * 0.35) * 6.0);',   // n3：竖着拉长＝雨水往下流的痕迹
-          '  float kS = 1.0 + (n1 - 0.5) * 0.12 + ((n2 - 0.5) * 0.09 + (n3 - 0.5) * 0.07) * (1.0 - smoothstep(0.05, 0.3, aaS));',
-          '  kS *= 1.0 + (pvHash(floor(q.xz * 70.0) + floor(q.y * 70.0)) - 0.5) * 0.08 * (1.0 - smoothstep(0.004, 0.018, aaS));',
-          '  diffuseColor.rgb *= kS;',
-          '}',
-        ].join('\n'));
-    };
-    return m;
-  };
-
   // ---------- 边界小图：每一格记「离最近的墙或路边几米、那条边朝哪、沿着边走了几米」；下半张记树冠盖到几成 ----------
   //   T＝terrace.js（路的取样点）、houses＝房子、trees＝树。约 60 毫秒
   let EDGE = null;
@@ -476,5 +409,5 @@ export function makePave() {
     }); return n;
   }
   const nzS = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
-  return { U, FACE, ready, textures, FRAG, STONE, STONE1, FDECL, ROAD, ROUGH, terrain, NORMAL, plaza, grain, wall, flat, edgeCalc, edgeMap, buildPits, pitsFor, freeEdge, edge: () => EDGE };
+  return { U, FACE, ready, textures, FRAG, STONE, STONE1, FDECL, ROAD, ROUGH, terrain, NORMAL, wall, flat, edgeCalc, edgeMap, buildPits, pitsFor, freeEdge, edge: () => EDGE };
 }

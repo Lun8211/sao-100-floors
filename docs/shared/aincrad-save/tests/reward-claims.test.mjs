@@ -75,11 +75,13 @@ test('參數不對丟 TypeError，存檔不變', async () => {
 });
 
 test('全部重新開始：領獎紀錄跟著進度清掉，可以再領；搬過舊進度的紀錄照樣留著', async () => {
-  const a = memoryAdapter(), s = at(30, a);
+  const a = memoryAdapter(), notices = [], s = at(30, a, { onReplaced: (n) => notices.push(n) });
   const move = (w) => w.once('old-save', () => { w.addCol(100); });
   await s.patch(move); await pay(s);
   assert.equal((await at(80, a).replace(null, YES)).ok, true);
   assert.deepEqual(seen(a), [0, undefined]);
+  assert.equal((await s.load()).status, 'ok'); // 明確採用新進度
+  assert.equal(notices.length, 1);
   assert.deepEqual([(await pay(s)).value, (await pay(s)).value, (await s.patch(move)).value], [true, false, 'already']);
   assert.equal(stored(a).player.col, 2500);
 });
@@ -141,7 +143,12 @@ test('以前用自己的旗標記領獎：照 MIGRATION 的寫法，搬舊存檔
   t.after(() => { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; });
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'sao_floor030_save' ? JSON.stringify({ col: 5000 + 2500 + 300, questStep: 7 }) : null) } });
   const move = (s) => moveOldSave(s, () => assert.fail('不用問'));
-  const swap = async (s, a, file) => assert.equal((await at(15, a).replace(file, YES)).ok, true); // 另一個分頁匯入同一份已領過的舊檔
+  const swap = async (s, a, file, notices) => {
+    const before = notices.length;
+    assert.equal((await at(15, a).replace(file, YES)).ok, true);
+    const loaded = await s.load();
+    assert.deepEqual([loaded.status, loaded.persistent, notices.length], ['ok', true, before + 1]);
+  }; // 另一個分頁匯入同一份已領過的舊檔，本頁重新載入後繼續
   for (const [what, paid, steps, col] of [
     ['領過，再搬舊存檔', true, [mark, move, claim], 2800],
     ['領過，只重來本層再領', true, [mark, reset, claim], 2500],
@@ -151,10 +158,10 @@ test('以前用自己的旗標記領獎：照 MIGRATION 的寫法，搬舊存檔
     ['領過，補記後換回舊備份，只重來本層再領', true, [mark, swap, reset, claim], 2500],
     ['領過，補記後換回舊備份，再搬舊存檔', true, [mark, swap, move, claim], 2800],
   ]) {
-    const a = memoryAdapter(), s = at(30, a);
+    const a = memoryAdapter(), notices = [], s = at(30, a, { onReplaced: (n) => notices.push(n) });
     await s.patch((w) => { if (paid) w.addCol(2500); w.setWorld({ quest_paid: paid }); w.setFlag('flag_f030_done', true); }); // 舊寫法留下的
     const file = a.map.get(SLOT);
-    for (const step of steps) await step(s, a, file);
+    for (const step of steps) await step(s, a, file, notices);
     assert.deepEqual(seen(a), [col, { f030: ['quest'] }], what);
     assert.equal('flag_f030_done' in stored(a).world_flags, !steps.includes(reset), what);
   }

@@ -44,7 +44,17 @@ void main() {
 }`;
 
 // ---------- 平常画天用的公式 ----------
-const BASE_GLSL = /* glsl */`
+// 黄昏的转移门广场（uPz.x＝几成，map.js 每格给；别的时候＝0，什么都不变）：太阳四周的云被照透——厚的地方橘红、薄的地方金黄，那里是整张画最亮的地方；
+//   背着太阳那边贴着湖面的天沉成暗褐红，拱廊才跳得出来。天空、湖面远处、倒影、外圈支柱都用这一条，接起来才没有缝。d＝看的方向、s＝太阳的方向
+const PZ_GLSL = /* glsl */`
+uniform vec4 uPz; uniform vec3 uPzC;
+vec3 pzLow(vec3 d, vec3 s) { return mix(vec3(1.0), vec3(0.50, 0.34, 0.33), uPz.x * smoothstep(24.0, 48.0, degrees(acos(clamp(dot(d, s), -1.0, 1.0)))) * (1.0 - smoothstep(5.0, 17.0, degrees(asin(clamp(d.y, -1.0, 1.0)))))); }
+vec3 pzSky(vec3 c, vec3 d, vec3 s) {
+  if (uPz.x < 0.001) return c; float a = degrees(acos(clamp(dot(d, s), -1.0, 1.0))), l = dot(c, vec3(0.2126, 0.7152, 0.0722)), b = uPz.z + uPz.w * l / (1.0 + 0.9 * l);
+  return mix(c, b * mix(vec3(1.42, 0.50, 0.15), uPzC, smoothstep(0.16, 0.85, b)), 0.80 * uPz.x * exp(-a * a / uPz.y)) * pzLow(d, s);
+}
+`;
+const BASE_GLSL = PZ_GLSL + /* glsl */`
 uniform vec3 uSk[10]; uniform vec3 uSunD, uGlowC, uCityC; uniform vec4 uGlowP, uCity;
 // 天的底色（没有云）：d＝看的方向。前五个颜色是背太阳那边（地平线、4 度、12 度、32 度、头顶），后五个是太阳那边
 vec3 skyBase(vec3 d) {
@@ -113,6 +123,7 @@ vec3 skyColor(vec3 d, vec3 cam, float px) {
   // ---- 云 ----
   if (uKm.x > 0.001) c = mix(skyBase0(d) * (1.0 - kA.a) + kA.rgb, skyBase1(d) * (1.0 - kB.a) + kB.rgb, uKm.x) + (c - c0) * (1.0 - cl.a);   // 正在换时间：两片天空各自画好再换（c - c0＝星河、太阳月亮这些另外加上去的）
   else c = c * (1.0 - cl.a) + cl.rgb;
+  c = pzSky(c, d, uSunD);
   c += uCityC * uCity.z * 0.45 * cl.a * exp(-max(e, 0.0) / 5.0);   // 低处的云底被城的灯映暖一点点
   return c;
 }
@@ -184,7 +195,7 @@ export function buildSky({ renderer, half = false, dirs, floor, noise = null, no
   // ---- 画天用的数字（天、天花板、湖面、支柱共用同一份）----
   const U = { tMW: { value: NT.mw }, tMoon: { value: NT.moon }, uGal: { value: galMatrix() }, uMeA: { value: new THREE.Vector4() }, uMeB: { value: new THREE.Vector3(0, 1, 0) }, uStP: { value: new THREE.Vector4(1, 1, 1, 0) }, tKa: { value: blank }, tKb: { value: blank }, uKm: { value: new THREE.Vector4(0, 1, 1, 4096) }, uDiD: { value: new THREE.Vector4(0, 1, 0, 1) }, uDiA: { value: new THREE.Vector2(0, 1) }, uSk2: { value: Array.from({ length: 20 }, () => new THREE.Vector3()) }, uSun2: { value: [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0)] }, uGl2: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uGp2: { value: [new THREE.Vector4(1, 1, 1, 1), new THREE.Vector4(1, 1, 1, 1)] }, tD: { value: tD }, uSk: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uGlowC: { value: new THREE.Vector3() }, uGlowP: { value: new THREE.Vector4() }, uCityC: { value: new THREE.Vector3() }, uCity: { value: new THREE.Vector4(1, 0, 0, 0) },
     uDrift: { value: new THREE.Vector4() }, uStar: { value: new THREE.Vector4() }, uRib: { value: new THREE.Vector4() },
-    uDiscC: { value: new THREE.Vector3() }, uDisc: { value: new THREE.Vector4() }, uDiscK: { value: 1 }, uCloud: { value: noCloud ? 0 : 1 }, uT: { value: 0 } };
+    uDiscC: { value: new THREE.Vector3() }, uDisc: { value: new THREE.Vector4() }, uDiscK: { value: 1 }, uCloud: { value: noCloud ? 0 : 1 }, uT: { value: 0 }, uPz: { value: new THREE.Vector4(0, 700, 0.12, 2.0) }, uPzC: { value: new THREE.Vector3(1.24, 0.90, 0.36) } };   // uPz＝[广场黄昏几成（map.js 每格给）, 金色铺多宽, 保底多亮, 照原来的亮度放大几倍]
   const MAP = [['glowC', 'uGlowC'], ['glowP', 'uGlowP'], ['disc', 'uDisc'], ['discC', 'uDiscC'], ['star', 'uStar'], ['rib', 'uRib'], ['cityC', 'uCityC']];
   let cityK = 0, fogK = 0.5, drK = 0, pair = ['day', 'day', 1];
   // 把现在要用的两张云接上：大的到了用大的，还没到先用小的
@@ -229,8 +240,8 @@ void main() { float az = (vUv.x - 0.5) * 6.2831853, el = (vUv.y - 0.5) * 3.14159
   function env(name, ground, k = 1) {
     if (envs[name]) return envs[name].texture;
     const rt = new THREE.WebGLRenderTarget(1024, 512, { type: THREE.HalfFloatType, depthBuffer: false }); rt.texture.mapping = THREE.EquirectangularReflectionMapping; const big = TX[name].big; TX[name].big = null;   // 反光图一律照小的那张云拍：大的先到、后到都一样
-    const cur = [renderer.getRenderTarget(), renderer.autoClear], dk = U.uDiscK.value; mix(name, name, 1); U.uDiscK.value = 0; U.uCity.value.z = 0; em.uniforms.uGr.value.set(ground[0], ground[1], ground[2]); em.uniforms.uK.value = k; const mk = dirs[name].key; if (mk) { const q = V3(mk).normalize(); em.uniforms.uMoE.value.set(q.x, q.y, q.z, dirs[name].keyK || 1); } else em.uniforms.uMoE.value.w = 0;
-    renderer.autoClear = false; draw(em, rt); renderer.setRenderTarget(cur[0]); renderer.autoClear = cur[1]; TX[name].big = big; mix(now, now, 1); U.uDiscK.value = dk;
+    const cur = [renderer.getRenderTarget(), renderer.autoClear], dk = U.uDiscK.value, pz = U.uPz.value.x; mix(name, name, 1); U.uDiscK.value = 0; U.uPz.value.x = 0; U.uCity.value.z = 0; em.uniforms.uGr.value.set(ground[0], ground[1], ground[2]); em.uniforms.uK.value = k; const mk = dirs[name].key; if (mk) { const q = V3(mk).normalize(); em.uniforms.uMoE.value.set(q.x, q.y, q.z, dirs[name].keyK || 1); } else em.uniforms.uMoE.value.w = 0;
+    renderer.autoClear = false; draw(em, rt); renderer.setRenderTarget(cur[0]); renderer.autoClear = cur[1]; TX[name].big = big; mix(now, now, 1); U.uDiscK.value = dk; U.uPz.value.x = pz;
     return (envs[name] = rt).texture;
   }
   const envDone = half ? null : soonEnv(renderer);
@@ -240,7 +251,7 @@ void main() { float az = (vUv.x - 0.5) * 6.2831853, el = (vUv.y - 0.5) * 3.14159
   const v = new THREE.Vector3(), f = new THREE.Vector3(), tmp = new THREE.Color(); let clock = 0;
   const S5 = (x) => { const s = x * x * (3 - 2 * x); return s + (s * s - s) * 0.35; };
   return {
-    U, dome, ceilMat, BASE_GLSL, env, freeEnv() { for (const n in envs) envs[n].dispose(); em.dispose(); if (envDone) envDone(); },   // 环境反光做好以后，拍出来的全景图就不用留在显卡里了
+    U, dome, ceilMat, BASE_GLSL, PZ_GLSL, env, freeEnv() { for (const n in envs) envs[n].dispose(); em.dispose(); if (envDone) envDone(); },   // 环境反光做好以后，拍出来的全景图就不用留在显卡里了
     mix(a, b, e) { now = b; if (!TX[b].big) want(b, true); mix(a, b, e); },
     setTime(n) { now = n; want(n, true); mix(n, n, 1); for (const k in TX) if (k !== n) { if (TX[k].big) { TX[k].big.dispose(); TX[k].big = TX[k].ask.big = null; } else if (TX[k].ask.big) TX[k].drop = true; } TX[n].drop = false; },   // 换好了：别的时间的大图放掉
     // 等现在这个时间的云都到齐（开网页时、拍照前用）；opened()＝开好了，其他两个时间的档先下载到浏览器里（电脑才做），换时间就不用等网路

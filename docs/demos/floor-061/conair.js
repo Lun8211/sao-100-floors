@@ -45,7 +45,7 @@ export function buildConAir(ctx) {
   ctx.near(700, async () => {
     const L = new THREE.TextureLoader(), url = (n) => new URL('./textures/' + n, import.meta.url).href, load = async (n) => { const t = await L.loadAsync(url(n)); if (t.image.decode) await t.image.decode().catch(() => {}); t.colorSpace = THREE.NoColorSpace; t.flipY = false; return t; }, [a, n] = await Promise.all([load('cn_air.png'), load('lw_mist.jpg')]);
     a.generateMipmaps = false; a.minFilter = THREE.LinearFilter; a.premultiplyAlpha = false; n.wrapS = n.wrapT = THREE.RepeatWrapping; r.initTexture(a); r.initTexture(n); U.tA.value = a; U.tN.value = n; U.tSh.value = sun.shadow.map.depthTexture;
-    const G = new THREE.Group(); for (const m of [mM, mB]) { const o = new THREE.Mesh(tri.geometry, m); o.frustumCulled = false; G.add(o); } await ctx.compile(G); ready = true;
+    const G = new THREE.Group(); for (const m of [mM, mB]) { const o = new THREE.Mesh(tri.geometry, m); o.frustumCulled = false; G.add(o); } await ctx.compile(G, C, S); /* 照真的画的那个小场景编：那里没有灯，跟大场景编出来的不是同一支 */ ready = true;
   });
   // 后期那一段叫的（map.js 的 effect.render）：tZ＝离镜头几米那张小图；回传雾光（rgb＝加上去的光、a＝后面的东西剩几成），没有就 null
   CON_AIR.draw = (cam, tZ, w0, h0) => {

@@ -115,7 +115,7 @@ await startFloor();
 
 - **`save` 的方法除了 `onChange()` 和 `close()`，都回傳 Promise，要 `await`。** 例如 `if (!(await save.isUnlocked(80)))`；少了 `await`，條件永遠不成立。`patch` 回呼裡的 `w` 則全部是同步的。
 - **有進度就存，不要等玩家離開頁面。** 寫入是非同步的，在 `pagehide`、`visibilitychange` 裡才 `patch`，多半來不及寫完。換頁前先等 `save.patch(…)` 完成。確認 `ok` 和 `persistent` 都是 `true` 再換頁。若只存到記憶體，請先保留本頁並提醒玩家匯出。
-- **建議加上 `onReplaced` 並在提示時重新載入頁面。** 未啟用的舊分頁仍可能把舊旗標、樓層狀態和通關紀錄寫進新存檔。範圍及限制見「[其他](#其他)」。
+- **別的分頁重新開始或匯入時，舊分頁預設不會再寫入正式主檔（每次存檔都重開連線的樓層除外）；建議仍加上 `onReplaced` 並在提示時重新載入頁面。** 沒傳 `onReplaced` 時，模組會改存記憶體（`fallback: 'readonly'` 時轉為唯讀），呼叫一次 `onStorageIssue`（`reason: 'replaced'`、`notice: REPLACED_NOTICE`），並在瀏覽器畫面頂端顯示內建換檔提示條；加上 `onReplaced` 才能由樓層統一停寫並重整。範圍及限制見「[其他](#其他)」。
 - **每次 `patch` 都要看 `ok`。** 有一個欄位不合格（例如 HP 是小數、寫了別層的旗標），整筆都不會寫入，也不會丟錯；原因在 `reason`。
 - **顯示「已存檔」之前，也要看 `persistent`。** `ok` 是 `true`、`persistent` 是 `false`，表示只存在記憶體，關掉或重新整理分頁就沒了。這時告訴玩家進度沒有存下來，請先匯出備份。匯入和重新開始也一樣：`persistent` 是 `false` 時不要重新載入頁面，否則剛換好的進度會不見。
 - **先等本層的存檔排完再匯出。** `exportFile()` 會等同一個 `save` 已收到的操作。匯出後先看 `ok`，再看 `restorable`。若已觸發下載但目前匯不回來，請提醒玩家保留原存檔。
@@ -353,11 +353,13 @@ const worn = await save.patch((w) => {
 - 網址帶 `?dev=1`：略過解鎖檢查，整個 session 只讀不寫（開發用），`patch` 一律失敗。
 - `await save.isUnlocked(n)`、`isUnlocked(doc, n)`（匯入的函式，同步）：第 n 層是否已解鎖。第 1 層永遠開放；在 `unlocked_floors` 裡，或第 n−1 層的 Boss 已經打倒，也算解鎖。要不要擋玩家進入，由各層自己決定。
 - `save.onChange(cb)`：別的分頁寫入時會通知（BroadcastChannel `aincrad-save`），回傳取消函式。換層或卸載時先呼叫取消函式，再呼叫 `save.close()` 關掉模組自己開的 channel；樓層自己用 `openSave({ channel })` 傳進來的 channel，模組不會替它關。只存在記憶體的寫入不廣播。
-- `openSave({ floor, onReplaced })` 適用於共用同一份正式 IndexedDB 主檔的新版分頁。首次成功 `load()` 或寫入後開始比對。別的分頁成功 `replace()` 或 `importFile()` 時，尚未讀取新進度的分頁會收到 `onReplaced({ notice })`。`notice` 是中英文提示 `REPLACED_NOTICE`。過期的 `patch()` 整筆拒絕並回傳 `{ ok: false, status: 'rejected', reason: 'replaced', notice }`。
+- `openSave({ floor, onReplaced })` 預設就會比對換檔狀態，不傳 `onReplaced` 也一樣（適用於共用同一份正式 IndexedDB 主檔的新版分頁）。首次成功 `load()` 或寫入後開始比對。別的分頁成功 `replace()` 或 `importFile()` 時：
+  - **有傳 `onReplaced`**：行為不變——尚未讀取新進度的分頁會收到 `onReplaced({ notice })`（`notice` 是中英文提示 `REPLACED_NOTICE`），過期的 `patch()` 整筆拒絕並回傳 `{ ok: false, status: 'rejected', reason: 'replaced', notice }`，重新 `load()` 後可恢復正式寫入。
+  - **沒傳 `onReplaced`（且非唯讀 session）**：比照寫入失敗後的衝突處理，改存記憶體（`persistent: false`；`fallback: 'readonly'` 時轉為唯讀並回傳 `reason: 'replaced'`），不再寫入正式主檔、不再鏡像也不再廣播；同時呼叫一次 `onStorageIssue({ backend, reason: 'replaced', notice: REPLACED_NOTICE })`，並在瀏覽器畫面上方顯示一條共用的換檔提示條（同一頁多個 session 共用一條，提供「關閉」按鈕，重整由玩家自行操作；非瀏覽器環境與唯讀 session 不顯示）。玩家可先匯出記憶體裡的進度，重新整理或開新 session 後才恢復正式存檔。
   - 訊息能提前通知，沒有收到時也會在寫入交易或下一次正常讀取發現。重新讀取前多次換檔可合併提示。自己確認換檔成功會採用新進度。
-  - 收到提示就停止操作與自動存檔，建議 `location.reload()`。若要留在頁面，取消排定的舊寫入，等 `load()` 回傳 `ok` 或 `empty`，用該結果重建遊戲狀態與畫面。期間若再次換檔，重新讀取後才恢復操作。
-  - `load()` 讀到新進度時也可能觸發通知，且成功後會立即採用新的比較基準。選單查詢與 `onChange` 裡的讀取也要注意。請勿在提示內存舊資料。單純呼叫 `isUnlocked()` 不會重設基準。
-  - 提供換檔通知回呼且後端支援時，才會在一般讀寫完整核對換檔序號。未提供回呼時，一般寫入仍合併差額。失敗重試會核對可用原文，確認換檔未成功且取得序號後，下一筆存檔也會核對該序號。主檔原文完全相同的換檔可能無法辨識。使用舊模組或未支援本機序號的後端，本機序號遺失、損壞或整庫重建後剛好重號，或讀取成功卻繼續傳入舊遊戲資料，都可能失去保護。`localStorageAdapter` 僅適合單一分頁。
+  - 收到提示就停止操作與自動存檔，建議 `location.reload()`。若要留在頁面（有接 `onReplaced`），取消排定的舊寫入，等 `load()` 回傳 `ok` 或 `empty`，用該結果重建遊戲狀態與畫面。期間若再次換檔，重新讀取後才恢復操作。
+  - `load()` 發現別頁換檔時，有接 `onReplaced` 的 session 可採用新進度並重建畫面。未接回呼的非唯讀 session 會保留舊畫面進度並降級，重讀前已排隊的舊寫入回 `replaced`。新開 session 才能正式寫入新檔。選單查詢與 `onChange` 裡的讀取也要注意。單純呼叫 `isUnlocked()` 不會重設基準。
+  - 預設在一般讀寫即核對本機換檔序號，且平常一般存檔仍合併差額；從未 `load()` 過、每次新開連線直接 `patch()` 的短命寫入會以當下主檔為準，不誤擋。使用舊模組或未支援本機序號的後端，本機序號遺失、損壞或整庫重建後剛好重號，或讀取成功卻繼續傳入舊遊戲資料，都可能失去保護。`localStorageAdapter` 僅適合單一分頁。
   - 本機序號存在同一個資料庫的 `main-swap`，每次換檔在同一筆交易裡更新，不進存檔和匯出檔。自己寫的後端要支援時，`read`、`update` 的寫法見 `save.js` 的「儲存後端」。
 - `openSave({ floor, adapter: localStorageAdapter() })`：改存 `localStorage['aincrad-save.main']`（例如沒有 IndexedDB 的測試環境），API 不變。不能拿舊鍵 `sao_save_state` 當主鍵。**只給單一分頁或測試用，不要用在正式樓層**：兩個分頁共用同一份主檔時，存檔可能少一筆，而且兩邊都回報成功（預設的 IndexedDB 沒有這個問題）。另外，localStorage 的多個鍵**不是** IndexedDB 那樣的原子交易。模組先寫隔離副本，主檔最後寫；隔離副本寫不進去（例如空間不足）時主檔不變、回報失敗，但可能留下一份多餘的隔離副本。
 

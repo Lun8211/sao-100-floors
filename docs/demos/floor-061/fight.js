@@ -11,7 +11,7 @@ import { buildBladeFx } from './bladefx.js';
 import { buildHud } from './fighthud.js';
 import { struck, away, reach } from './fighthit.js';
 import { tAt, lag } from './bladeway.js';
-import { isHard } from './hard.js';
+import { isHard, setHard } from './hard.js';
 
 const { PI, sin, cos, abs, min, max, hypot, atan2, exp, random } = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, wrap = (a) => atan2(sin(a), cos(a)), rr = (a, b) => a + (b - a) * random();
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;   // 电脑设了「减少动态效果」：镜头不震
@@ -28,7 +28,7 @@ const TELL = {
 
 export async function buildFight({ R, hero, cam, me, lang = 'zh', touch = false, lo = false, snd = null, params = new URLSearchParams(), onLeave = () => {}, step = null }) {
   const EN = lang === 'en', TT = (a, b) => (EN ? b : a), AI = R.AI, S = AI.S, W = AI.war, Z = AI.size, H = W.HURT; let SK = null; try { SK = await import('./fightskill.js'); } catch { }   // 没有劍技那个档：照样能打，只是没有 E
-  await hero.ready; const rig0 = hero.rig(); if (!rig0) throw new Error('人物没有站好'); const F = [], start0 = WHO.findIndex((w) => w.id === rig0.H.who.id); for (let i = 0; i < 3; i++) { hero.switchTo(i, true); const g = hero.rig(); if (g && g.H && g.H.back && g.H.who.id === WHO[i].id) F[i] = buildFighter(g.H, g.animate); } if (!F.some(Boolean)) throw new Error('三个人的剑都没有载到'); const has = (i) => (F[i] ? i : F.findIndex(Boolean)), lead0 = has(max(0, start0)); hero.switchTo(lead0, true); const rig = hero.rig(), alive = () => F.map((f, i) => !!f && !KO[i]);
+  await hero.ready; const rig0 = hero.rig(); if (!rig0) throw new Error('人物没有站好'); const F = [null, null, null], start0 = WHO.findIndex((w) => w.id === rig0.H.who.id); for (let i = 0; i < 3; i++) { hero.switchTo(i, true); const g = hero.rig(); if (g && g.H && g.H.back && g.H.who.id === WHO[i].id) F[i] = buildFighter(g.H, g.animate); } if (!F.some(Boolean)) throw new Error('三个人的剑都没有载到'); const has = (i) => (F[i] ? i : F.findIndex(Boolean)), lead0 = has(max(0, start0)); hero.switchTo(lead0, true); const rig = hero.rig(), alive = () => F.map((f, i) => !!f && !KO[i]);
   const FX = buildBladeFx({ scene: R.scene, lo });
   const V = () => new THREE.Vector3(), v1 = V(), v2 = V(), v3 = V(), hd = V(), foc = V(), at = V(), old = V(), dir = V();
 
@@ -57,7 +57,7 @@ export async function buildFight({ R, hero, cam, me, lang = 'zh', touch = false,
     if (!G.on) return; if (k === 'atk') { held.atk = down; if (down) push1('atk'); } else if (down && (k === 'dash' || k === 'skill' || k === 'heal')) push1(k); else if (down && /^sw/.test(k)) swap(+k[2]); else if (down && k === 'next') { for (const d of [1, 2]) { const i = (ME.i + d) % 3; if (F[i] && !KO[i]) { swap(i); break; } } }   /* Q＝换下一个站着的人 */
   }
   const MAP = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r', shift: 'run' }, typing = (e) => e.target && e.target.closest && e.target.closest('input, select, textarea');
-  const kd = (e) => { if (!G.on || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return; const k = e.key.toLowerCase(); if (G.over) { if (k === 'escape') { stopEv(e); leave('esc'); } else if (k !== 'enter' && k !== 'tab' && k !== ' ') stopEv(e); else e.stopImmediatePropagation(); return; } if (MAP[k]) keys.add(MAP[k]); else if (k === 'j') { if (!e.repeat) key('atk', true); } else if (k === ' ' || k === 'l') { if (!e.repeat) key('dash', true); } else if (k === 'e' || k === 'k') { if (!e.repeat) key('skill', true); } else if (k === 'r' || k === 'f') { if (!e.repeat) key('heal', true); } else if (k === 'q') { if (!e.repeat) key('next', true); } else if (/^[123]$/.test(k)) key('sw' + (k - 1), true); else if (k === 'escape') leave('esc'); stopEv(e); };
+  const kd = (e) => { if (!G.on || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return; const k = e.key.toLowerCase(); if (G.over) { const hd = k.startsWith('arrow') && e.target && e.target.closest && e.target.closest('.hdP'); if (hd) { stopEv(e); setHard(!isHard()); const on = hd.querySelector('[aria-checked=true]'); if (on) on.focus(); return; }   /* 難度开关：方向键切换 */ if (k === 'escape') { stopEv(e); leave('esc'); } else if (k !== 'enter' && k !== 'tab' && k !== ' ') stopEv(e); else e.stopImmediatePropagation(); return; } if (MAP[k]) keys.add(MAP[k]); else if (k === 'j') { if (!e.repeat) key('atk', true); } else if (k === ' ' || k === 'l') { if (!e.repeat) key('dash', true); } else if (k === 'e' || k === 'k') { if (!e.repeat) key('skill', true); } else if (k === 'r' || k === 'f') { if (!e.repeat) key('heal', true); } else if (k === 'q') { if (!e.repeat) key('next', true); } else if (/^[123]$/.test(k)) key('sw' + (k - 1), true); else if (k === 'escape') leave('esc'); stopEv(e); };
   const stopEv = (e) => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, ku = (e) => { const k = e.key.toLowerCase(); if (MAP[k]) keys.delete(MAP[k]); if (k === 'j') key('atk', false); if (G.on) e.stopImmediatePropagation(); };
   // 滑鼠：左键按着＝砍（拖着也会转）、右键＝闪、按住滚轮拖＝只转视角（跟外面走路一样，2026-12-27）
   //   几个键一起按时，浏览器只在第一个键按下时发 pointerdown、全部放开才发 pointerup，中间的变化夹在 pointermove 里（e.button >= 0）→ 两边都要看，按着滚轮才照样能砍、能闪

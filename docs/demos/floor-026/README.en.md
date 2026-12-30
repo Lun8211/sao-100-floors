@@ -27,6 +27,9 @@ A small first version you can walk around in: the hill, the tree, one flock and 
 | Mouse wheel | | Closer or farther |
 | E | The button on the screen | Sit, stand, climb out |
 | M | The Sound button | Sound on or off |
+| The switch in the Controls list | The same switch | Less flicker |
+
+**Less flicker** is a switch for people who feel unwell when a picture flashes or moves a lot. When it's on, the stars and lamps stay steady, the wind is gentler, the picture never shakes, and the camera doesn't swing round when you sit down. Until you press it, it follows your computer's own setting for less movement. The page remembers your choice.
 
 Address options: `?lang=en` or `zh`, `?time=morning`, `afternoon`, `sunset` or `night`, `?at=tree` to start beside the trunk, `?quality=smooth` for slower computers, `?quality=fine` for full detail on a phone, `?dynres=0` to keep the sharpness fixed. For testing: `?test=1` skips the start screen, and `?day=6` runs the whole day in six minutes.
 
@@ -38,13 +41,13 @@ The town and villages, the shepherd and the other characters, quests, health, mo
 
 | In `js/` | What it does |
 |:--|:--|
-| `main.js`, `text.js`, `map.js` | Starts everything; every word on the page; places from `map.yaml` |
+| `boot.js`, `main.js`, `text.js`, `map.js` | Shows a message when something can't be loaded; starts everything; every word on the page; places from `map.yaml` |
 | `land.js`, `ground.js`, `grass.js`, `stones.js`, `far.js` | The hill, what grows and lies on it, and everything seen from it |
 | `tree.js`, `tree-shape.js`, `tree-mesh.js`, `tree-look.js`, `petals.js`, `shade.js` | The Great Tree, its falling petals and its shade |
 | `day.js`, `mist.js`, `lights.js`, `post.js` | The two-hour day, morning mist, windows and the scout's lantern, the final picture |
 | `flock.js`, `flock-shape.js`, `flock-look.js`, `flock-life.js`, `flock-route.js`, `flock-day.js`, `birds.js` | The animals: bodies, fleece, habits, the day's route, who does what |
 | `hollows.js`, `pit.js`, `escape.js` | Where and when the ground falls, what a hole looks like, the way out |
-| `player.js`, `touch.js`, `rest.js` | You, walking by touch, sitting |
+| `player.js`, `touch.js`, `rest.js`, `calm.js` | You, walking by touch, sitting, the Less flicker switch |
 | `sound.js`, `gusts.js` | What you hear, following `floors/floor-026/audio.md` |
 
 `build.js` holds small helpers for putting shapes together. `sky.json` is this floor's sky preset.
@@ -65,5 +68,5 @@ Code is MIT, content is CC BY-SA 4.0, like the rest of the project.
 ## Limits and checks
 
 - This floor's own limits: under 120 draw calls and 1.2 million triangles in any view. The worst view measured was 111 calls and 1.12 million triangles.
-- Checked in one desktop browser: walking, sitting from every open side of the trunk, a full day, the flock's whole route, 100 days of hollow places, falling in and climbing out, both languages, reduced motion, sound on and off, and phone-sized windows.
+- Checked in one desktop browser: walking, sitting from every open side of the trunk, a full day, the flock's whole route, 100 days of hollow places, falling in and climbing out, both languages, less flicker, messages for failed loading, sound on and off, and phone-sized windows.
 - **Not checked:** a real phone, other browsers, how smoothly it runs on slower computers, and the Chinese wording by a reader of Chinese.

@@ -93,10 +93,10 @@
       "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
     },
     "audio/bgm_conifer.ogg": {
-      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
-      "bytes": 754973,
-      "sha256": "9c88171ca120368980ce4e22b42f9e20c9f64740492b3ba04176ca9437aca84d",
-      "blob": "c4bb0bf052ee86448dcdc6305bfa14e7cb73e1b4",
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1042440,
+      "sha256": "acab6299220469ebbeba3de6800ef79da568bb69e12565a746aeade2d974c2e8",
+      "blob": "803f2a1cbd398c5e9fe1ff3abf6abebc16bda669",
       "license": "CC-BY-4.0",
       "author": "Scott Buckley",
       "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
@@ -120,10 +120,10 @@
       "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
     },
     "audio/bgm_gate.ogg": {
-      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
-      "bytes": 898483,
-      "sha256": "f12ca22644654c1a1cd70f79ec64d7bf44b2ba2e3ad6ea5a264f33b32a6bef56",
-      "blob": "57f1f5b8daed8ba943f15580d0997777a97eb78c",
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1197248,
+      "sha256": "b5d8848acd9ffd7ed70b5a9e73dd9d5a224c289f2b18101de49ea7194dbea8b8",
+      "blob": "579a6f7e00f8e87528aa43add223d5e4f8729579",
       "license": "CC-BY-4.0",
       "author": "Scott Buckley",
       "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
@@ -1569,37 +1569,37 @@
       "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
     },
     "data/bake_a.bin": {
-      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
-      "bytes": 2631831,
-      "sha256": "8bd49816037db2950eff48b50ae6621245810dee16bfa2837d71f253abdb612c",
-      "blob": "ff5903abc0841d891ff2a5887a63579e34a5541c",
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 2719964,
+      "sha256": "c019268dba87cddefc61541fb9ac6f44cbd42431977fb6519ded5ace3a7941c5",
+      "blob": "b390c86dd36f6fe1992072193d0719cd4c7452f8",
       "license": "CC-BY-SA-4.0",
       "author": "yijye",
       "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
     },
     "data/bake_b.bin": {
-      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
-      "bytes": 434958,
-      "sha256": "1cc69ba02fbc3dd6c117fec01cb449b49804ca378cb7ef92200d6ab477c78caa",
-      "blob": "5ce41b9b89982d47360814962097b8edb0c7c76a",
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 454174,
+      "sha256": "78c787cce0c084e00f60363f1610f466ea185074415079fbf20e3a95706ce779",
+      "blob": "4569b4aeec1d257b70fc08de481128b1e6233285",
       "license": "CC-BY-SA-4.0",
       "author": "yijye",
       "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
     },
     "data/bake_w.bin": {
-      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
-      "bytes": 279702,
-      "sha256": "9e914db04a427581562551ab7a2de2e3bae9687e3ff46ea63b51de079901cb05",
-      "blob": "8b0d7dba9227aec95e41a6d5179fd7445e19e13d",
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 279868,
+      "sha256": "5326ce635e65f26b60b1828f806535c65c9b72e8e1e7ca6ac700a318b9ede430",
+      "blob": "b1974528172a9687de4886aff26c44cc91edf0e1",
       "license": "CC-BY-SA-4.0",
       "author": "yijye",
       "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
     },
     "data/cl_ao.bin": {
-      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
-      "bytes": 138673,
-      "sha256": "02ff1a0eeeac557071a04cc162e88750db065a18eb4a22c4a7e708ee73cdcde8",
-      "blob": "e13ce906f0c3926a1e31d83b00d196e83da7a737",
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 129633,
+      "sha256": "c0025150bf70b83264d7115a4eb25f1ef9e36e780bda1833b5b6e0718ab4e65f",
+      "blob": "2d5a38d28d01b80bfd2b0ec664ab922d7fd8a006",
       "license": "CC-BY-SA-4.0",
       "author": "yijye",
       "note": "第 61 層針葉島：林地、木屋、蕨葉"
@@ -1649,6 +1649,15 @@
       "author": "yijye",
       "note": "第 61 層守層王大殿的光和地圖"
     },
+    "data/lb_mesh.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 771068,
+      "sha256": "d364bf7957ea0f90ad9452a1e284f5d1f10070c5b1be81b300fe1e5626045e11",
+      "blob": "66a3c076e6ed54d9c87d7477396c14a7addb2f13",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
     "data/lg_mesh.bin": {
       "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
       "bytes": 450810,
@@ -1658,11 +1667,38 @@
       "author": "yijye",
       "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
     },
+    "data/lh_mesh.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1971476,
+      "sha256": "19cc42f15f0ff455354076c94749f9ae2579b308635986af6316904040d40515",
+      "blob": "6ef112221baf8ea9df17abb53e1c0170751c9c5f",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "data/lo_low.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1008625,
+      "sha256": "4ba6eeb07c7cd4d7034494eb116c6e458f091e87ac918c48beedc34535c36b1f",
+      "blob": "e7ae741b31860e8b93df4c6d82f70881f43e9cf6",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "data/lo_mesh.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 2187923,
+      "sha256": "4054b60b2ebfaa70c4714d2babb0d36e36d1858f1e5a8cd63ea660417fd1f302",
+      "blob": "3ae782d39c45406f3c69b73169ab1f622a05d272",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
     "data/low_a.bin": {
-      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
-      "bytes": 1502751,
-      "sha256": "390f89c1049f9ed8db8e5f16e66c68c8837cbbf91c2a93ad2a0e9d57cdab4360",
-      "blob": "8190ca24bba6a7c627976a90a6cb990898f0f901",
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1325869,
+      "sha256": "115b909c32040667a7048a83a945905b34a28a135d6c627f80bd6f58683fa0c8",
+      "blob": "c43e7ebfb5777f5a6557a93700891199080e6c84",
       "license": "CC-BY-SA-4.0",
       "author": "yijye",
       "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
@@ -2018,6 +2054,78 @@
       "author": "yijye",
       "note": "第 61 層守層王大殿的光和地圖"
     },
+    "textures/lb_d0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 130030,
+      "sha256": "a650ebf21eab2c13ee0d8c161296097e100cc9b37fd4f0ca6dba7a919e59b48b",
+      "blob": "fc6b51d01b53c9afd370947ad4904380bc5eb5b1",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_d1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 122292,
+      "sha256": "00069ce0af9ab7bbf1169be23e8dd1ebbed53e33911deeb968da0a4c1ef8ac4e",
+      "blob": "63664f111d28bf53d332ba11283fde61bbf339ae",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_d2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 122412,
+      "sha256": "8b8c38aae5000734cf0b9485c57c670b8b2d2802d38ffc406d78ba4a61207e03",
+      "blob": "74820dd13d592595388dff2d5f00e2d3a6617b8d",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_d3.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 125464,
+      "sha256": "3431529d9c63bf15a94dee26a1f7c4e86530a2f6e14459e0d2c5f534e74d7016",
+      "blob": "1e7487b83a7796644047351cfef02a35c7a31ba3",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_l0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 55842,
+      "sha256": "a301391f00315fababb60640c7d636b01b81a7e223767c6139622142e8f7cb51",
+      "blob": "95b678897c35732aef7462b2f96bb72cd9ea6d1a",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_l1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 39090,
+      "sha256": "aab264be398cd18c03ccbdc767a3321fceb71eaf0c391fbce8cbeb361edec14a",
+      "blob": "942c850797444b65ed2370846ca99268ec4133ba",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_l2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 14980,
+      "sha256": "44d4465554fbc20c4aa3dfd69c44c1ea8eff833260258f0fde84a431446883f7",
+      "blob": "b2177f04cc2e9ffa502b01e8c944996ecfa775c9",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_l3.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 169652,
+      "sha256": "d56cc9032fe8aabe64c522b5ebc65df95318c49955f204295a8a3ddb19e3f51f",
+      "blob": "de483bbaaa157e46d6ffec4fa2b09700877c3eb6",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
     "textures/lc_cloud.webp": {
       "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
       "bytes": 210572,
@@ -2035,6 +2143,393 @@
       "license": "CC-BY-SA-4.0",
       "author": "yijye",
       "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lh_art_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 496886,
+      "sha256": "65b3b4ac9460a43cfa6c93102e1beba889ef192970e20f50a6276f92f031949c",
+      "blob": "3cdd9838b3a46e04023e61b357ad9e3b92f99482",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_art_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 335192,
+      "sha256": "0634954791b4783259d3c8dba22701c78f1163329c74af63daf73f7efc66f6f7",
+      "blob": "65bca474515aa91afee0ecf6e934af26630a94cd",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_d0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 461784,
+      "sha256": "422852a964e03a73c29c264932338e81cb99652a813a4deaafa487e29cc3bc17",
+      "blob": "d4e510c066b84e52c012be09ec395403c3009760",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_d1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 444326,
+      "sha256": "4a7fb3a24cd3f3359d8694beac66090b29d645f62b0c5902a98ce6b595c3baca",
+      "blob": "cb204019857f51a456bea6ec90ddafeeb046254a",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_d2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 487296,
+      "sha256": "e4e99abd4a47fc328f449e7eb440f05b56e0024960fa105c375361ad47a50469",
+      "blob": "4ca2fc0bd772c7bf59f9890d026d5807981c8276",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_d3.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 437574,
+      "sha256": "339236eb56b171d504cb4adca9897efdbb764fb1e5d3eb80d6018a414b05d624",
+      "blob": "9f1abec8e733c989f2b8d882d3c6991e79a78e04",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_d4.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 459492,
+      "sha256": "06ab02e2093bee53b6285a70a5507175bb9ebcf2d962fae34d37076beadb312f",
+      "blob": "5e0f703243904018fd76c2ed20c059c9be306e50",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 466950,
+      "sha256": "9e1b68cbd707dce16b7a17176ce59a8c4874bc972782bbae29a272343bca6b72",
+      "blob": "60270252a6be8d440a1d767646f4c751e03fa70b",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 449264,
+      "sha256": "a92754d677286c718ba255bf1da17faa2254f890fa73ff7a7df8023b86a8ccd6",
+      "blob": "306c1b0b4d70a92f776d56c874b8d0d7ed1caae2",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 337688,
+      "sha256": "5cc83cb95d1109ae25050ae3d74431300546505f07b79211f64ce9faf454305b",
+      "blob": "a1105c0603809c3e31290a3bd551446ae37c8c63",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l3_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 190834,
+      "sha256": "ddfdf2f2f21fcfe247c39c938e5317941b639653ba6b3478efa80c2a7d3817d5",
+      "blob": "54e28d4f9e5601a2ecfd6492e5b702212b467760",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l3_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 330842,
+      "sha256": "7918159c2408ca2e5f3777a5b34a3c2e83eb5c0adf508db8b984d635a338a116",
+      "blob": "488a44d6d3c7cb4ef88f1d41cac4334481f9d4f5",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l4.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 436340,
+      "sha256": "be4a9c595a61e44ce835afe814185f642bfb32c36e814f5808c8313cf4c3fc4b",
+      "blob": "a59e16353246ab22b2ab3f684830b7bdded322bb",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 77526,
+      "sha256": "1a8129b65d02b2260ebf7d7a0c274a99ba49d36d3f47543146f5a6fcbcf83272",
+      "blob": "ca724ee8f80f39eeaf55b5bc66c38c1b0b8f22f0",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 113782,
+      "sha256": "b2fe396a5094945d1743837086fe4fd881e20b7b9bc4388a075777207a17a9da",
+      "blob": "4a92d9f0a50dbaf6396cb614a02c8bf251f30b36",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_10.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 53382,
+      "sha256": "df254c92066d52abc377842955fddb2c15a2133c8646eb2c4737c597fab00369",
+      "blob": "6908d74b4b9fa06d4d5e2a5b4f355dd01d938744",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_11.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 446658,
+      "sha256": "e6ffaaab9674210b0b0b7d58bc20475105bce95e124f32337899cd2c504c7ef2",
+      "blob": "56542b49d9a0b8f865e3a2cd9f4eeb0ec0243ea6",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 68376,
+      "sha256": "e5922644faeb454f0ac29a22666bd6e34129762fa84199762f8d5f818079c550",
+      "blob": "91ea1497d89d276e7cbc34e571e79c68745cb5a8",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_3.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 372120,
+      "sha256": "0d07a4c9a06aa6a4f306d65035a4667caafb810df5aa84c6406817a103d00de0",
+      "blob": "3e2b0b24be7a061c94c2d40c2321ab6c510724b7",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_4.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 328374,
+      "sha256": "7f2523b01c17959c50428264eb47be4fde5cf3c85ae4fd9a20914b35afc2283d",
+      "blob": "727d3255b6174d28f70a5a1f415b18b59677fb76",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_5.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 339986,
+      "sha256": "86ce83d792cafd741b5ac2538b1dbe65e2071633588932707c1d9f48285a27d0",
+      "blob": "f8abdb9ff8ed544bd0a4e99cb19506cbdb442d7d",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_6.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 210548,
+      "sha256": "e2806a08263274f4313962dc407088475f78dc04b72af8410bb57f6258c933cc",
+      "blob": "124e78392976e23f2823723d4d5d26c28c4c1b18",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_7.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 287554,
+      "sha256": "aaa1a7a1c43f8a348258f8f8b7127c7870a87774725198afe5df834c0ab01527",
+      "blob": "7c44ef6e38b93837ad695432a29d2a7f76996129",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_8.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 284844,
+      "sha256": "8ea00f45f1eefd1a857a0cfd79d939060f607a018af6de98afca19edd320a07a",
+      "blob": "4d879c934a36304954fce003363914bdc633cf27",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_9.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 284930,
+      "sha256": "4ead42bacc64931705ae0ce3236d10fd3ffb29ba55937949d4e881cfc87da00d",
+      "blob": "ddba9b849eeebc870bbcc59529429db54b8e5d0e",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 62386,
+      "sha256": "c35893ed11b9159d697df44444141a62ffb417213118821292cf580796bc5146",
+      "blob": "f2db9710e93ba2b7ff5d743df9dd2016c9d8e4a4",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 79022,
+      "sha256": "c20f0c0a6fcb1b65c42c6c6f0a0a8b63a0d041b445bca5f13ac988382720b001",
+      "blob": "ebcc75efed871034b37ce536b5ea30074c2818b9",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_10.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 73742,
+      "sha256": "e28c2a534006cd96e314c31f2d2a86119b98089ec7033b550c3494ac6b0f4d56",
+      "blob": "57b67aaf92fead5da84bd7aab8b13c6f59156f48",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_11.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 183104,
+      "sha256": "be144b566d557976f88dd2e49846568e41e4033e1ca7ff06e7d14dc30f9a35ad",
+      "blob": "b2d49e4149cb3e7194aa4d3dfc2664e6d6fd1970",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 185404,
+      "sha256": "7d345c4ac306759a19e66d121311c75f0811451c9868bd11ccecee2afec3c583",
+      "blob": "c0f67fd1c16be977e48aca3560bc35fc74001143",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_3.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 268358,
+      "sha256": "ed4464150aa2ee6df640380349099788c3cfa9e50243ed1d810de6cc4481cce8",
+      "blob": "b11b02af64ab3052733ff9919cdb0d5930f34fca",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_4.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 131868,
+      "sha256": "88c319af0326ee9b2aefe4b67d2c78291d5ee0bf0ec20778c022507ed8c9f7c0",
+      "blob": "69ed1111d626e6a42cb474c993173099416f39fa",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_5.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 210596,
+      "sha256": "60abc9b2cc8b21fc7d1a56ee312975cbe2d89be548001b0799f41e1aad4e17c7",
+      "blob": "a3d18629f40e49d50cad67cce5ad8cd0134e9eaf",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_6.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 212928,
+      "sha256": "6d365e5f9302cf0427b1f09a26eb139002f4f5ecda4e75b85d37449f518e2934",
+      "blob": "6a04c896d4f16094801b26949867435837989a3f",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_7.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 97638,
+      "sha256": "eca2e735f6b3b25410adc4da702ce15d06f2c7a630d0a5f0ab354c7bcbdf9b77",
+      "blob": "3d3c3b6c0dea435b1533127a68601ce777858505",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_8.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 245208,
+      "sha256": "84a12c02957f58fb528fe6fd3f055baa3204908555d5273e9d96fc9c1e08d618",
+      "blob": "db95486fc88b6fe8e459f6f8912c728e26665ee8",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_9.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 237548,
+      "sha256": "64e81eebc3a812e33565dfc9dba18ad01f4bc6c004811724610716a785cd1410",
+      "blob": "7dbc35fcdeaea239ad6038b23d5f8e3d12eb8487",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_a_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 197768,
+      "sha256": "f79435e8b30eccdb3db65d35250d00123f74454b2057308cef08e709754d6202",
+      "blob": "39e5b8abaf75a26cccea71212e955f165a6877c2",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_a_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 489300,
+      "sha256": "30eafd7b6f8205a544abc740b6cc6758d18e88c6edbfc3c9b2c88f8175b6f0ec",
+      "blob": "b81bfc3a662f37194d1d072245e071fb33cf62d2",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_b.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 282450,
+      "sha256": "dbeed476c5014529f57904608b487b3f1559cbd08a81cca9c01becf389d06a77",
+      "blob": "15952079556668e67159c12c42605c9c1195277b",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_d_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 272512,
+      "sha256": "15cf1dc5966a220d3c2fc0641b55f5fb3357ebba7383ff5dd9330f1b1c5c9234",
+      "blob": "f4ec9e50e2be2942ad083dc3e27d299ffe08aefb",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_d_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 292836,
+      "sha256": "df32254e3834d9fc54eaf67a6541a2004b3ec4685188b8fc36eebdaa5d883bdc",
+      "blob": "ff83a1ec89efe5771855130f850d907e980c2c0f",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_s.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 404814,
+      "sha256": "707cb8cd5ffb9063df145007da2cecd377f59f1680f711212100fc6cd9e7deb4",
+      "blob": "150954e2f112310a9e8bbab842445cd0b1b1fc3a",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
     },
     "textures/lq_ao.webp": {
       "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
@@ -2215,6 +2710,96 @@
       "license": "CC-BY-SA-4.0",
       "author": "yijye",
       "note": "第 61 層街上的行人：衣服、臉、頭髮"
+    },
+    "textures/pz_ao.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 397666,
+      "sha256": "81c094879d53d0f784d56bbef1f88e8bf282dad5ddb74579503ee2edbdfd34c7",
+      "blob": "97fcbdbf48230c41e4db8c16490d7f58cbef2aa0",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_b_a.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 270938,
+      "sha256": "6deea920629fb9b77f5e83a80c0e5117394b7a69eda6b28359effae8f1824104",
+      "blob": "fb5477afaadbe05506283246084e41245904e256",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_b_n.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 476506,
+      "sha256": "c50c112a5fabd2354dafefd409bc582e3514b02990e44f160e5f8511b1b75dec",
+      "blob": "8866784f1be6c075a3b99dfbb4f066a0b9219bbf",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_f_a.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 426494,
+      "sha256": "519c0afc81e77072b32ca183221f7080c0e44e75cf582053b511e7b8738b2995",
+      "blob": "53418f1c9d7612fc51c773e93179baa30c0bf043",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_f_n.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 465602,
+      "sha256": "d86bccc7061042441be41fff9a09f5538c77cdc1f4557424b3674a6e9ea69980",
+      "blob": "2dd71faa10c9c312116ba139066a1b390158634c",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_fl.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 78544,
+      "sha256": "9dd055eb96f18af43bd7535183d38e712c0fc7de5d4d0c9c1d7ea51412be7b9b",
+      "blob": "1872d7ac5dc5ab210d965f916ed0feb2ff16abbc",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_fly.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 106982,
+      "sha256": "47a36537bc6b9a40f8eff457f348cc66c2c4fdcad95dccc8c8972bacdd1e708c",
+      "blob": "7ddc15e55a113fc2739fe011cf3d75b107ed5f66",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_o.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 496188,
+      "sha256": "0650c6fba25c2193411e1a30d6228925301dfb3b58d9dfe20f73781aa6cf167b",
+      "blob": "778257fca030007fe6584b1dd190dc577cda3daa",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_s.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 225220,
+      "sha256": "464a2a2d4dc26536c72ab237519697d7d35fbeed651c4fa7654dd6c791c89bf7",
+      "blob": "7f19b5261fa962b23e6bc500be351befe779bf0e",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_tp.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 453924,
+      "sha256": "f1813046ec183b553cae34dba9687d8ee4141244088a3c8d4bfd182af90f07a5",
+      "blob": "e26ae55530870da4d7b8372d1eeae1487e860fef",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
     },
     "textures/sky_day_0.webp": {
       "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
@@ -2424,10 +3009,10 @@
       "note": "第 61 層換人按鈕的頭像：拿共用人物模型拍的"
     },
     "textures/ui_thumbs.webp": {
-      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
-      "bytes": 283870,
-      "sha256": "2a7cb55afeb4293f186f0607fa22459fe7aefc5f5d23a0f9fd0c42224eede737",
-      "blob": "363640b54e9c72ad598669e5949230e9cc1550ae",
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 323184,
+      "sha256": "8699db22eb6093c0db0b08766c7e4c5eb26391c200a4c041972c7615ce411430",
+      "blob": "71c34e7a488509f7dd102165e5725e56e1488cd3",
       "license": "CC-BY-SA-4.0",
       "author": "yijye",
       "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
@@ -2440,6 +3025,51 @@
       "license": "CC0-1.0",
       "author": "Poly Haven",
       "note": "第 61 層介面的石牆：Sandstone Blocks 05 打好光"
+    },
+    "textures/yuuki_color.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 121004,
+      "sha256": "891c3b2c78f2e208cde04bd06a3b79fa37b99ceed36f1a8436d8aa32eac30ea7",
+      "blob": "241a6ccb8737a7dc2c692909ef8f874b25e8b01c",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型（waterdolphinkiller）、yijye（改作）",
+      "note": "第 61 層的有紀精細版：改作自共用素材 hero_yuuki、arms_yuuki（磨細、頭髮細絲、裙子骨架、劍帶）"
+    },
+    "textures/yuuki_photo.glb": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1962652,
+      "sha256": "398950bb23a58d8a166efbc00495bf48da7c3062eb98d4c15e574c923718d340",
+      "blob": "4b4a6136d760f37b114c6545d4754345e8670ae9",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型（waterdolphinkiller）、yijye（改作）",
+      "note": "第 61 層的有紀精細版：改作自共用素材 hero_yuuki、arms_yuuki（磨細、頭髮細絲、裙子骨架、劍帶）"
+    },
+    "textures/yuuki_surface.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 21552,
+      "sha256": "a36726ef6f0672fb0a4268e73c87632bfecb689c707ebd5a3eb01fe9792abd03",
+      "blob": "e63d367c347a4be35aace978d0b217883f088ba3",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型（waterdolphinkiller）、yijye（改作）",
+      "note": "第 61 層的有紀精細版：改作自共用素材 hero_yuuki、arms_yuuki（磨細、頭髮細絲、裙子骨架、劍帶）"
+    },
+    "textures/yuuki_sword.glb": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 97292,
+      "sha256": "55bf1ba927f6f6beaec2b2101867b17757e6225aa3cdf4b94c8ba1e5c902cb75",
+      "blob": "6e74a5b8cca760336c35d29fa21c9c97d1f1466d",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型（waterdolphinkiller）、yijye（改作）",
+      "note": "第 61 層的有紀精細版：改作自共用素材 hero_yuuki、arms_yuuki（磨細、頭髮細絲、裙子骨架、劍帶）"
+    },
+    "textures/yuuki_walk.glb": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 650728,
+      "sha256": "bd7fa41503cd84de3b594888cecd5167f0ba074cfcd2fc0ede3a4f7cb2258ec2",
+      "blob": "21031ad0eb62de37fb18a684e8c19899181e2951",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型（waterdolphinkiller）、yijye（改作）",
+      "note": "第 61 層的有紀精細版：改作自共用素材 hero_yuuki、arms_yuuki（磨細、頭髮細絲、裙子骨架、劍帶）"
     }
   }
 }

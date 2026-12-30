@@ -19,8 +19,8 @@ function grid(NA, ST) {   // 所有点 + 三角形
   return { P, idx };
 }
 // 路边、溪边、水边的三角形再切细一次：一条边一条边地决定切不切，两边的三角形一起切，所以不会有缝
-function refine({ P, idx }, minLen = 1.0) {
-  const M = new Map(), out = [], want = (s, t, y) => { const p = pathL(s, t); if (p && p[0] < 3.1) return true; const [d, , w] = brookL(s, t); if (d < w + 2.4 || POOLS.some((o) => hypot(s - o.s, t - o.t) < o.r + 2)) return true; if (abs(y) < 0.55) { const [f, r] = pol(s, t); return r < 80 && abs(f) < 1.15; } return false; };
+function refine({ P, idx }, minLen = 1.0, only = null) {   // only＝只切这一带
+  const M = new Map(), out = [], want = (s, t, y) => { if (only) return only(s, t); const p = pathL(s, t); if (p && p[0] < 3.1) return true; const [d, , w] = brookL(s, t); if (d < w + 2.4 || POOLS.some((o) => hypot(s - o.s, t - o.t) < o.r + 2)) return true; if (abs(y) < 0.55) { const [f, r] = pol(s, t); return r < 80 && abs(f) < 1.15; } return false; };
   const mid = (a, b) => { const k = a < b ? a * 2097152 + b : b * 2097152 + a; let m = M.get(k); if (m !== undefined) return m; m = -1; const x = (P[a * 3] + P[b * 3]) / 2, z = (P[a * 3 + 2] + P[b * 3 + 2]) / 2; if (hypot(P[a * 3] - P[b * 3], P[a * 3 + 2] - P[b * 3 + 2]) > minLen) { const [s, t] = toL(x, z); if (want(s, t, (P[a * 3 + 1] + P[b * 3 + 1]) / 2)) { m = P.length / 3; P.push(x, hL(s, t), z); } } M.set(k, m); return m; };
   for (let i = 0; i < idx.length; i += 3) {
     const a = idx[i], b = idx[i + 1], c = idx[i + 2], p = mid(a, b), q = mid(b, c), r = mid(c, a), n = (p >= 0) + (q >= 0) + (r >= 0);
@@ -49,7 +49,7 @@ export function conColor({ C, fbm, noise2, rockCol, set }) {
   };
 }
 export function conLand({ finish, set, knollGeo, spotsOn, isl, ...P }) {
-  const make = (q) => { const g = toGeo(q), p = g.attributes.position.array; let i = 0; return finish(g, () => p[i++ * 3 + 1], conColor({ ...P, set })); }, land = make(refine(grid(NA, STEPS))), far = make(grid(230, STEPS2));
+  const make = (q) => { const g = toGeo(q), p = g.attributes.position.array; let i = 0; return finish(g, () => p[i++ * 3 + 1], conColor({ ...P, set })); }, camp = (r) => (s, t) => hypot(s - CAMP.s, t - CAMP.t) < r, land = make(refine(refine(refine(refine(grid(NA, STEPS)), 1.0, camp(11)), 0.8, camp(10)), 0.5, camp(9))), far = make(grid(230, STEPS2));
   const H = conTop(land), S = { x: isl.x, z: isl.z, R: isl.R * 0.9, seed: 77 }, near = (x, z, d) => isl.trees.some((t) => hypot(t.x - x, t.z - z) < d);
   const knolls = knollGeo(spotsOn(S, (x, z) => H(x, z) ?? -9, 46, (x, z, y, cv, sl) => { const [s, t] = toL(x, z), p = pathL(s, t); return y < 4 || sl > 0.8 || (p && p[0] < 4) || brookL(s, t)[0] < 9 || hypot(s - LODGE.s, t - LODGE.t) < 24 || hypot(s - CAMP.s, t - CAMP.t) < 9 || hypot(s - LOOK.s, t - LOOK.t) < 14 || near(x, z, 3) ? 0 : 0.15 + 0.7 * ss(0.15, 1.1, cv); }));
   return { land, far, knolls, bush: [] };

@@ -81,5 +81,10 @@ export function buildHeroShade({ renderer, scene, root, sun, shadeK, half = fals
     }
     rug.visible = true; ms = performance.now() - t0;
   }
-  return { update, hide() { rug.visible = false; }, rug, rt, U, probe: () => ({ low: LOWP, on: rug.visible, k: +U.uSK.value.toFixed(3), len: +U.uDir.value.z.toFixed(2), ms: +ms.toFixed(2) }) };
+  // 要换上另一份人物以前：剪影的省面表、画剪影的程式先备好，一格做一块（2026-12-30；不先备，换上去那一格会卡 0.3 秒）
+  async function warm(o, next, pin) {
+    const L1 = []; o.traverse((m) => { if (m.isMesh) L1.push(m); });
+    for (const m of L1) { await next(); lowOf(m); const a = m.material, kids = m.children, rt0 = renderer.getRenderTarget(); let p; m.children = []; m.material = S.overrideMaterial; try { renderer.setRenderTarget(rt); p = renderer.compileAsync(m, cam, S); } finally { m.material = a; m.children = kids; renderer.setRenderTarget(rt0); } await p; if (pin) { await next(); pin(S.overrideMaterial); } }
+  }
+  return { update, warm, hide() { rug.visible = false; }, rug, rt, U, probe: () => ({ low: LOWP, on: rug.visible, k: +U.uSK.value.toFixed(3), len: +U.uDir.value.z.toFixed(2), ms: +ms.toFixed(2) }) };
 }

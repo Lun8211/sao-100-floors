@@ -4,9 +4,12 @@
 //   · 凹处的明暗自己烤：把全部石头和地铺成一张一米一格的高度图，每个顶点往十个方向看，天被挡掉几成就暗几成，存在顶点颜色里（69＝不变暗；mtmat.js 读它）
 //   · 远的那份开网页时就做（断崖和海蚀柱的轮廓）；近的走到 700 米内才做，切成五块，看不到的那几块显卡自己会跳过
 import * as THREE from 'three';
+import { NEAR, buildPile, lowOf } from './rockpile.js';
 import { BROOK, CI, FALLS, HORN, HW, LODGE, DECK, CAMP, LOOK, PATHS, POOLS, STACK, STACKS, at, brookL, coniH, hL, pathL, pt, slice, slopeL, toL } from './conplan.js';
 import { rng, noise2 } from './dmath.js';
-import * as LF from './lodfade.js';   // 换远近模型时慢慢渐变
+import { carveRock, pierShape, stoneShape, terrainRock, TE, TN } from './concarve.js';   // 走近了：把石头雕细（2026-12-29）
+import { cliffGeo } from './concliff.js';   // 断崖的细版在另外一条线算
+import * as LF from './lodfade.js'; import { surfMat } from './surf.js';   // 换远近模型时慢慢渐变
 
 const { PI, abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math, TAU = PI * 2, D2R = PI / 180;
 const cl = (x, a = 0, b = 1) => min(b, max(a, x)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -15,10 +18,11 @@ const yawL = (ds, dt) => atan2(CI.sa * ds + CI.ca * dt, CI.ca * ds - CI.sa * dt)
 const radial = (deg) => [-cos(deg * D2R), sin(deg * D2R)];                       // 从湾心往外的方向（本地座标）
 
 // ═════════ 一、把一块形状放进袋子 ═════════
-const bag = () => ({ p: [], n: [], i: [], w: [] });
+const bag = () => ({ p: [], n: [], i: [], w: [], c: [] });   // c＝每一点多凸（0.5＝平），只有雕过的才有意义
 const FN = [], ACC = [];
 // V 顶点、F 三角面：转角小于 cr 的面磨圆，大于的留利边。wet＝湿几成（0/1）
-function emit(b, V, F, cr, wet = 0) {
+function emit(b, V, F, cr, wet = 0, CV = null) {
+  if (b.raw) { b.raw(V, F, wet); return; }   // 只要粗的形状，拿去雕
   const nf = F.length / 3, nv = V.length / 3; FN.length = 0; while (ACC.length < nv) ACC.push([]); for (let i = 0; i < nv; i++) ACC[i].length = 0;
   for (let f = 0; f < nf; f++) { const a = F[f * 3] * 3, q = F[f * 3 + 1] * 3, c = F[f * 3 + 2] * 3, ux = V[q] - V[a], uy = V[q + 1] - V[a + 1], uz = V[q + 2] - V[a + 2], vx = V[c] - V[a], vy = V[c + 1] - V[a + 1], vz = V[c + 2] - V[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = sqrt(x * x + y * y + z * z); if (l < 1e-7) { FN.push(null); continue; } FN.push([x / l, y / l, z / l, l]); for (let k = 0; k < 3; k++) ACC[F[f * 3 + k]].push(f); }
   const seen = new Map();
@@ -27,7 +31,7 @@ function emit(b, V, F, cr, wet = 0) {
     for (let k = 0; k < 3; k++) {
       const v = F[f * 3 + k]; let x = 0, y = 0, z = 0; for (const g of ACC[v]) { const M = FN[g]; if (M[0] * N[0] + M[1] * N[1] + M[2] * N[2] > cr) { x += M[0] * M[3]; y += M[1] * M[3]; z += M[2] * M[3]; } } const l = sqrt(x * x + y * y + z * z) || 1; x /= l; y /= l; z /= l;
       const key = v * 1e6 + round((x + 1) * 24) * 2500 + round((y + 1) * 24) * 50 + round((z + 1) * 24); let id = seen.get(key);
-      if (id === undefined) { id = b.p.length / 3; seen.set(key, id); b.p.push(V[v * 3], V[v * 3 + 1], V[v * 3 + 2]); y += 0.16 * (1 - abs(y)); const m = 1 / sqrt(x * x + y * y + z * z); b.n.push(x * m, y * m, z * m); b.w.push(wet); }   // 直立的面法线往上抬一点点：跟旁边斜斜的崖壁吃到差不多的天光
+      if (id === undefined) { id = b.p.length / 3; seen.set(key, id); b.p.push(V[v * 3], V[v * 3 + 1], V[v * 3 + 2]); y += 0.16 * (1 - abs(y)); const m = 1 / sqrt(x * x + y * y + z * z); b.n.push(x * m, y * m, z * m); b.w.push(wet); b.c.push(CV ? CV[v] : 0.5); }   // 直立的面法线往上抬一点点：跟旁边斜斜的崖壁吃到差不多的天光
       b.i.push(id);
     }
   }
@@ -163,6 +167,8 @@ function inner(H) {
   for (let d = -118; d < 119;) { const q = slice(d * D2R), k = cl(q.H / 50, 0.35, 1), n = noise2(d * 0.09 + 5, 11, 671), z = (0.6 + 1.5 * R() ** 1.6 + (R() < 0.13 ? 1.5 + 3.2 * R() : 0)) * mix(0.7, 1, k), r = q.ro - 3 + 10 * R() * R() + z * 0.4; d += ((z * 1.1 + mix(4.2, 0.2, n)) / q.ro) / D2R; const [s, t] = pt(d, r); drop(s, t, z, { g: max(-1.2 - 0.3 * z, hL(s, t)), up: 0.15 + 0.2 * R(), q: 9 + 12 * R(), gy: -1.6, sec: d < -38 ? 0 : d < 38 ? 1 : 2 }); }
   // ⑨ 吊桥那根柱子的顶上：边上一圈矮石头（对着吊桥那边空着）
   { const a0 = atan2(HORN.t - STACK.t, HORN.s - STACK.s); for (let k = 0; k < 17; k++) { const a = a0 + 0.42 + (k / 16.5) * (TAU - 0.84), z = 0.42 + 0.5 * R(), o = STACK.r - 0.6 - 0.3 * R(); drop(STACK.s + cos(a) * o, STACK.t + sin(a) * o, z, { g: STACK.y, up: 0.25, gy: STACK.y - 0.3, sec: 3, rim: 1 }); } }
+  { const Q = rng(5077), J = (w, r) => hL(CAMP.s + r * cos(w), CAMP.t + r * sin(w)); for (let d = 146; d < 276;) { const w = d * D2R; let j = 3.4; while (j < 8 && J(w, j) < CAMP.y + 0.75) j += 0.1; const z = 0.95 + 0.75 * Q() ** 1.4, k = Q(), put = (o, r, y) => { const s = CAMP.s + o * cos(w), t = CAMP.t + o * sin(w), [x, y1] = at(s, t); if (pd(s, t) < HW + max(r[0], r[2]) * 1.15 + 0.35) return; S.push({ x, z: y1, y, r, yaw: -yawL(cos(w), sin(w)) + PI / 2 + (Q() - 0.5) * 0.7, tilt: (Q() - 0.5) * 0.35, roll: (Q() - 0.5) * 0.35, seed: floor(Q() * 1e5), q: 15 + 5 * Q(), sec: 4, gy: CAMP.y - 0.6 }); };
+    if (j < 7.8) { put(max(3.55 + z * 0.8, j + 0.25), [z * 1.25, z * (0.95 + 0.35 * k), z * 0.85], CAMP.y + z * 0.45); put(j + 1.9 + 0.5 * Q(), [z * 1.05, z * 0.8, z * 0.9], J(w, j + 2) + 0.05 * z); } d += ((z * 2.0) / (j + 0.6)) / D2R; } }
   return { C, S };
 }
 
@@ -194,6 +200,19 @@ function shade(G, b, C, from, to) {   // 每个顶点看得到几成天
     const a = W ? S / W : 0.4; C[k] = C[k + 1] = C[k + 2] = round(69 * mix(0.36, 1.16, Math.pow(a, 0.8))); }
 }
 
+// ═════════ 五之二、雕细 ═════════
+//   顶点颜色：红＝凹处多暗、绿＝离地多高（69＝不管，越小越贴地：沾着土和青苔）、蓝＝多凸（69＝平，越大越是磨亮的棱）
+const CELL = 18, SHOW = 34, MAKE = 60, isStone = (o) => !!o.r;
+const SHP = new WeakMap(), shape = (o) => { let s = SHP.get(o); if (!s) { if (isStone(o)) { M4.compose(V3.set(0, 0, 0), QA.setFromEuler(EU.set(o.tilt || 0, -(o.yaw || 0), o.roll || 0, 'YXZ')), ONE); s = stoneShape(o, DIP, M4.elements.slice()); } else s = pierShape(o, ...at(o.s, o.t), DIP); SHP.set(o, s); } return s; };
+function carve1(b, o, H, near) {   // 一块石头放进袋子：near＝走近看的细版
+  const st = isStone(o), m = st ? max(...o.r) : max(o.a, o.b), [s, t] = st ? toL(o.x, o.z) : [o.s, o.t], p = pathL(s, t), d = max(0, (p ? p[0] : 40) - m), k = min(...(st ? o.r : [o.a, o.b])), e = near ? min(mix(0.21, 0.62, ss(3, 18, st ? d : max(d, (o.y1 - o.y0) * 0.85))), max(0.10, k * 0.16)) : min(1.5, max(0.34, k * 0.8));
+  return carveRock(shape(o), e, st && o.gy < -50 ? null : H, b, o.wet || 0);
+}
+// 陡坡的岩壳：哪里可以长（路、溪、水潭、瀑布、木屋、看台、营地旁边不长）
+const shellK = (x, z) => { const [s, t] = toL(x, z), p = pathL(s, t); if (!p || p[0] > 30 || p[0] < HW + 0.2) return 0; const q = brookL(s, t); let k = ss(HW + 0.2, HW + 1.1, p[0]) * ss(q[2] + 0.8, q[2] + 2.4, q[0]); for (const o of POOLS) k *= ss(o.r + 0.5, o.r + 2, hypot(s - o.s, t - o.t)); return k * ss(LODGE.r - 1, LODGE.r + 2, hypot(s - LODGE.s, t - LODGE.t)) * ss(2.9, 3.4, hypot(s - CAMP.s, t - CAMP.t)) * ss(LOOK.r, LOOK.r + 2, hypot(s - LOOK.s, t - LOOK.t)) * (s > DECK.s0 - 1 && s < DECK.s1 + 3 && t > DECK.t0 - 1 && t < DECK.t1 + 1 ? 0 : 1); };
+function fine(b, o, H) { for (const q of carve1(b, o, H, true)) void q; }
+function tint(b, C, H) { for (let v = 0; v < b.c.length; v++) { const k = v * 3, h = b.p[k + 1] - H(b.p[k], b.p[k + 2]); C[k + 1] = v >= b.shell ? 69 : round(69 * cl(h / 1.5)); C[k + 2] = round(138 * cl(b.c[v])); } }
+
 // ═════════ 六、盖起来 ═════════
 const pack = (a) => { const o = new Int16Array(a.length); for (let i = 0; i < o.length; i++) o[i] = a[i] * 32767; return o; };
 function geo(b, C) {
@@ -201,7 +220,7 @@ function geo(b, C) {
   g.setIndex(new THREE.BufferAttribute(n > 65535 ? Uint32Array.from(b.i) : Uint16Array.from(b.i), 1)); g.computeBoundingSphere(); return g;
 }
 export function buildConRock(ctx) {
-  const T0 = performance.now(), { scene, lo } = ctx, L = cliffs(), solids = [], info = window.__conrock = { boot: 0, far: 0, near: null }; let far = null, near = null, wide = null, nOn = false;
+  const T0 = performance.now(), { scene, lo } = ctx, L = cliffs(), solids = [], info = window.__conrock = { boot: 0, far: 0, near: null }; let far = null, near = null, wide = null, nOn = false, cells = [], secs = [], pile = null, busy = false, GH = null, HH = null;
   const box = (c) => { const e = [cos(c.yaw), sin(c.yaw)], [x0, z0] = at(c.s, c.t), k = (c.back || 0) * 0.5, x = x0 - e[0] * k, z = z0 - e[1] * k, w = c.a * 1.9 + (c.back || 0) * 0.5, d = c.b * 1.96; solids.push({ x, z, r: hypot(w, d) / 2, h: { x, z, w, d, yaw: c.yaw, top: c.y1 } }); };
   for (const c of L) if (!c.stack && c.y1 > c.H * 0.86) box(c);   // 崖边：顶上走得到的那些才挡人（顺便当护栏，人不会从那里滑下去）
   const mat = ctx.land().material; { const b = bag(); for (const c of L) if (c.big) pier(b, c, 0); slab(b, 0); far = new THREE.Mesh(geo(b), mat); far.name = 'conrock-far'; far.castShadow = far.receiveShadow = true; scene.add(far); info.far = b.i.length / 3; } info.boot = +(performance.now() - T0).toFixed(1);
@@ -209,20 +228,50 @@ export function buildConRock(ctx) {
   const rest = () => new Promise((r) => { let ok = false; const go = () => { if (!ok) { ok = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); });
   ctx.near(700, async () => {
     const T = performance.now(); let a = T, work = 0, long = 0; const turn = async (f = false) => { const n = performance.now() - a; if (n > 6 || f) { work += n; long = max(long, n); await rest(); a = performance.now(); } };
-    const H = (x, z) => (ctx.H && ctx.H(x, z)) ?? coniH(x, z), B = Array.from({ length: 5 }, bag), N = inner(H); await turn(true);
-    for (const c of L) { pier(B[c.sec], c, lo ? (c.big ? 1 : 0) : c.big && (c.b > 5 || c.stack) ? 2 : 1); await turn(); }
-    slab(B[1], 1); for (const c of N.C) { pier(B[4], c, c.fine && !lo ? 2 : 1); await turn(); box(c); }
-    N.S.sort((p, q) => (max(...q.r) >= 1.0) - (max(...p.r) >= 1.0)); const cut = new Array(5).fill(0); let small = false; for (const o of N.S) { const m = max(...o.r); if (lo && m < 0.5) continue; if (m < 1.0 && !small) { small = true; B.forEach((b, k) => { cut[k] = b.i.length; }); } stone(B[o.sec], o, o.lv ? (lo ? min(2, o.lv) : o.lv) : m > 1.5 ? 2 : 1); await turn(); if (o.cap || m < 0.75) continue; const w = o.r[0] * 1.62, d = o.r[2] * 1.62; solids.push({ x: o.x, z: o.z, r: hypot(w, d) / 2, h: { x: o.x, z: o.z, w, d, yaw: o.yaw, top: o.y + o.r[1] * 0.85 } }); }
+    const H = (x, z) => (ctx.H && ctx.H(x, z)) ?? coniH(x, z), B = Array.from({ length: 5 }, bag), N = inner(H), CM = new Map(), cellOf = (x, z) => { const i = floor(x / CELL), j = floor(z / CELL), k = i + ',' + j; let c = CM.get(k); if (!c) CM.set(k, c = { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, L: [], T: [], b: bag(), co: null, fi: null, on: false }); return c; }; await turn(true);
+    const SM = new Map(), secOf = (c) => { let k; if (c.stack) { let m = 1e9; [STACK, ...STACKS].forEach((S, n) => { const d = hypot(S.s - c.s, S.t - c.t); if (d < m) { m = d; k = 'k' + n; } }); } else k = 'c' + floor((c.d + 125) / 10); let s = SM.get(k); if (!s) SM.set(k, s = { k, L: [], P: [], b: bag(), co: null, mi: null, fi: null, lo: null, st: 0, e: c.stack ? null : [0, 0], walk: false }); return s; };
+    for (const c of L) { const k = lo ? null : secOf(c); if (k) { const [x, z] = at(c.s, c.t); k.L.push(c); k.P.push([x, z, max(c.a, c.b)]); if (k.e) { k.e[0] += cos(c.yaw); k.e[1] += sin(c.yaw); } if (c.flat || [HORN, LOOK].some((o) => hypot(o.s - c.s, o.t - c.t) < 26 + max(c.a, c.b))) k.walk = true; } pier(k ? k.b : B[c.sec], c, lo ? (c.big ? 1 : 0) : c.big && (c.b > 5 || c.stack) ? 2 : 1); await turn(); }
+    secs = [...SM.values()]; for (const s of secs) { if (s.e) { const l = hypot(...s.e) || 1; s.e[0] /= l; s.e[1] /= l; } s.lb = bag(); for (const c of s.L) pier(s.lb, c, 0); }
+    slab(B[1], 1); for (const c of N.C) { const q = cellOf(...at(c.s, c.t)); q.L.push(c); if (lo) pier(q.b, c, 1); else for (const k of carve1(q.b, c, H, false)) { void k; await turn(); } await turn(); box(c); }
+    N.S.sort((p, q) => (max(...q.r) >= 1.0) - (max(...p.r) >= 1.0)); const cut = new Array(5).fill(0); let small = false; for (const o of N.S) { const m = max(...o.r); if (lo && m < 0.5) continue; if (m < 1.0 && !small) { small = true; B.forEach((b, k) => { cut[k] = b.i.length; }); } { const q = !lo && (o.sec === 4 ? m >= 1 : o.sec === 3 && m >= 0.5) ? cellOf(o.x, o.z) : null; if (q) { q.L.push(o); for (const k of carve1(q.b, o, H, false)) { void k; await turn(); } } else stone(B[o.sec], o, o.lv ? (lo ? min(2, o.lv) : o.lv) : m > 1.5 ? 2 : 1); } await turn(); if (o.cap || m < 0.75) continue; const w = o.r[0] * 1.62, d = o.r[2] * 1.62; solids.push({ x: o.x, z: o.z, r: hypot(w, d) / 2, h: { x: o.x, z: o.z, w, d, yaw: o.yaw, top: o.y + o.r[1] * 0.85 } }); }
     // 烤明暗：先铺地（两米一格，中间补），再盖上全部石头
     const G = new Float32Array(GN * GN).fill(-40); for (let j = 0; j < GN; j += 2) { for (let i = 0; i < GN; i += 2) G[j * GN + i] = coniH(CI.x + i - GR, CI.z + j - GR); await turn(); } for (let j = 0; j < GN; j += 2) for (let i = 1; i < GN; i += 2) G[j * GN + i] = (G[j * GN + i - 1] + G[j * GN + i + 1]) / 2; for (let j = 1; j < GN; j += 2) for (let i = 0; i < GN; i++) G[j * GN + i] = (G[(j - 1) * GN + i] + G[(j + 1) * GN + i]) / 2; await turn();
-    for (const b of B) { raster(G, b); await turn(); } const col = []; for (const b of B) { const n = b.p.length / 3, C = new Uint8Array(n * 3); for (let k = 0; k < n; k += 1500) { shade(G, b, C, k, min(n, k + 1500)); await turn(); } col.push(C); }
+    { const W = TE * TN, seen = new Set(); for (let z = CI.z - 175; z < CI.z + 175; z += 2) { for (let x = CI.x - 175; x < CI.x + 175; x += 2) { const i = floor(x / W), j = floor(z / W), k = i + ',' + j; if (seen.has(k)) continue; const y = H(x, z); if (!(y > 1.5) || hypot(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1)) / 2 < (y < 6 ? 0.7 : 0.95) || shellK(x, z) < 0.3) continue; seen.add(k); cellOf((i + 0.5) * W, (j + 0.5) * W).T.push([i, j]); } await turn(); } }   // 哪几块有陡坡
+    cells = [...CM.values()]; for (const b of [...B, ...cells.map((c) => c.b), ...secs.map((c) => c.b)]) { raster(G, b); await turn(); } GH = G; HH = H; const col = []; for (const b of B) { const n = b.p.length / 3, C = new Uint8Array(n * 3); for (let k = 0; k < n; k += 1500) { shade(G, b, C, k, min(n, k + 1500)); await turn(); } col.push(C); }
     const g = new THREE.Group(); g.name = 'conrock-near'; for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(geo(B[k], col[k]), mat); m.name = 'conrock-rock' + k; m.castShadow = m.receiveShadow = true; m.userData.cut = cut[k]; m.userData.all = B[k].i.length; g.add(m); await turn(true); }
+    const PT = []; for (const c of [...cells, ...secs]) { const C = new Uint8Array(c.b.p.length); shade(G, c.b, C, 0, C.length / 3); c.tri = c.b.i.length / 3; if (c.tri) { c.pc = PT.length; PT.push({ g: geo(c.b, C), on: true }); } if (c.lb) { const D = new Uint8Array(c.lb.p.length); shade(G, c.lb, D, 0, D.length / 3); if (c.lb.i.length) { c.pl = PT.length; PT.push({ g: geo(c.lb, D), on: false }); } c.lb = null; } c.b = null; await turn(); }
+    pile = buildPile({ CUT: ctx.CUT, mat, name: 'conrock-pile', parts: PT, home: g, camera: ctx.camera }); await turn(true);   // 七十几块并成一张（2026-12-29）：pc＝粗的那块在堆里第几、pl＝背面的省面块
     await ctx.compile(g); g.visible = false; scene.add(g); near = g; if (ctx.dirty) ctx.dirty();
+    info.cells = cells.map((c) => [round(c.x), round(c.z), c.L.length, c.tri, 0]);
     info.near = { tri: B.map((b) => b.i.length / 3), piers: L.length + N.C.length, stones: N.S.length, work: round(work), long: +long.toFixed(1), all: round(performance.now() - T), solids: solids.length }; info.near.total = info.near.tri.reduce((s, v) => s + v, 0);
   });
+  // 走近的那一格：一块一块雕，一次最多占 6 毫秒，雕好了才换上去
+  async function carve(c) {
+    busy = true; const T = performance.now(), b = bag(); let a = T, work = 0; const turn = async () => { const n = performance.now() - a; if (n > 6) { work += n; await rest(); a = performance.now(); } };
+    for (const o of c.L) for (const q of carve1(b, o, HH, true)) { void q; await turn(); } b.shell = b.p.length / 3; for (const [i, j] of c.T) for (const q of terrainRock(i * TN, j * TN, HH, shellK, b, DIP)) { void q; await turn(); } const n = b.p.length / 3, C = new Uint8Array(n * 3); for (let k = 0; k < n; k += 1200) { shade(GH, b, C, k, min(n, k + 1200)); await turn(); } tint(b, C, HH); await turn();
+    const m = new THREE.Mesh(geo(b, C), mat); m.name = 'conrock-fine'; m.castShadow = m.receiveShadow = true; m.visible = false; near.add(m); c.fi = m; lowOf(ctx.CUT, m, ctx.camera, NEAR); const k = cells.indexOf(c); info.cells[k][4] = b.i.length / 3; info.carve = { n: (info.carve?.n || 0) + 1, work: round((info.carve?.work || 0) + work), last: round(performance.now() - T) }; busy = false;
+  }
+  const uFT = { value: 0 }, foam = () => surfMat(uFT);   // 断崖脚的浪花（surf.js）
+  let cbusy = false; async function carveSec(s, lv) {   // lv：1＝中的（0.9 米一格）、2＝细的（0.38 米一格）；在另外一条线算（concliff.js）
+    cbusy = true; const T = performance.now(), r = await cliffGeo({ L: s.L, e: lv === 1 ? 0.9 : 0.38, dip: DIP, foam: lv === 1 }, { a: GH, r: GR }, rest), n = r.p.length / 3, g = new THREE.BufferGeometry(); await rest();
+    g.setAttribute('position', new THREE.BufferAttribute(r.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(r.n, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(r.c, 3, true)); g.setAttribute('aPave', new THREE.BufferAttribute(new Uint8Array(n), 1)); g.setAttribute('aRock', new THREE.BufferAttribute(new Uint8Array(n).fill(5), 1)); g.setIndex(new THREE.BufferAttribute(r.i, 1)); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.name = lv === 1 ? 'conrock-cliff-mid' : 'conrock-cliff-fine'; m.castShadow = m.receiveShadow = true; m.visible = false; near.add(m); s[lv === 1 ? 'mi' : 'fi'] = m; lowOf(ctx.CUT, m, ctx.camera, lv === 1 ? undefined : NEAR); if (r.fp.length) { const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.BufferAttribute(r.fp, 3)); h.setAttribute('aU', new THREE.BufferAttribute(r.fu, 1)); h.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(r.fp.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); h.computeBoundingSphere(); s.fm = new THREE.Mesh(h, foam()); s.fm.name = 'conrock-foam'; s.fm.renderOrder = 3; s.fm.userData.noMirror = true; s.fm.receiveShadow = true; s.fm.visible = false; await ctx.compile(s.fm); /* 先编好再上场：以前第一次出现当场编，停 0.1 秒（2026-12-29） */ near.add(s.fm); } info.sec = info.sec || {}; info.sec[s.k + '-' + lv] = [r.i.length / 3, round(performance.now() - T)]; cbusy = false;
+  }
+  const part = (s, k, on) => { if (k === 1 || k === 2) { const m = k === 1 ? s.mi : s.fi; if (m) LF.show(m, on); } else { const i = k ? s.pl : s.pc; if (i !== undefined) pile.show(i, on); } };   // 断崖一段的四种样子：0 粗、1 中、2 细、3 背面省面
+  function secsTick(P) {   // 回：还有没有要雕的
+    let ch = false, want = null, wd = 1e9; const wet = coniH(P.x, P.z) < 0.5; for (const s of secs) {
+      let d = 1e9, out = -1e9; for (const p of s.P) { const x = P.x - p[0], z = P.z - p[1]; d = min(d, hypot(x, z) - p[2]); if (s.e) out = max(out, x * s.e[0] + z * s.e[1]); } const h = s.st, see = s.e ? out > (h === 1 || h === 2 ? -8 : -5) : wet || d < 130, w1 = see && d < (h === 1 || h === 2 ? 275 : 260), w2 = see && d < (h === 2 ? 46 : 40), st = w2 && s.fi ? 2 : (w1 || w2) && s.mi ? 1 : s.pl !== undefined && ((!see && d > (h === 3 ? 60 : 68)) || d > (h === 3 ? 370 : 390)) ? 3 : 0;
+      if (st !== h) { part(s, h, false); part(s, st, true); s.st = st; if (s.fm) LF.show(s.fm, st === 1 || st === 2); ch = true; } if (s.bad || !see) continue; const lv = !s.mi && d < 290 ? 1 : s.mi && !s.fi && d < 66 ? 2 : 0; if (lv && d + (lv === 2 ? 0 : 20) < wd) { wd = d + (lv === 2 ? 0 : 20); want = [s, lv]; }
+    }
+    if (want && !cbusy) carveSec(...want).catch((e) => { console.warn('針葉島雕断崖出错', e); want[0].bad = true; cbusy = false; }); if (ch && ctx.dirty) ctx.dirty(); return !!want || cbusy;
+  }
+  function cellsTick(P) {
+    let ch = false, want = null, wd = MAKE; for (const c of cells) { const d = hypot(max(0, abs(P.x - c.x) - CELL / 2), max(0, abs(P.z - c.z) - CELL / 2)), on = !!c.fi && d < (c.on ? SHOW + 5 : SHOW); if (on !== c.on) { c.on = on; LF.show(c.fi, on); if (c.pc !== undefined) pile.show(c.pc, !on); ch = true; } if (!c.fi && c.L.length + c.T.length && d < wd) { wd = d; want = c; } }
+    uFT.value = performance.now() / 1000 % 3600; const cw = secsTick(P); info.todo = !!want || cw || busy; if (want && !busy) carve(want).catch((e) => { console.warn('針葉島雕石头出错', e); want.L = []; want.T = []; busy = false; }); if (ch && ctx.dirty) ctx.dirty();
+  }
   return {
     solids,
     deck(x, z) { const [s, t] = toL(x, z); if (hypot(s - STACK.s, t - STACK.t) < STACK.r - 0.15) return STACK.y; return onSlab(s, t) ? LOOK.y : null; },
-    update(dt, t, d) { void dt; void t; if (!near) return; const on = d < (nOn ? 780 : 740); if (on !== nOn) { nOn = on; LF.show(near, on); LF.show(far, !on); if (ctx.dirty) ctx.dirty(); } const w = d > (wide ? 300 : 330); if (w !== wide) { wide = w; for (const m of near.children) if (!m.userData.lfClone) LF.range(m, 0, w ? m.userData.cut : m.userData.all); } },   // 离岛 300 米外不画一米以下的小石头
+    update(dt, t, d) { void dt; void t; if (!near) return; const on = d < (nOn ? 780 : 740); if (on !== nOn) { nOn = on; LF.show(near, on); pile.all(on); if (on) for (const c of cells) if (c.fi) LF.show(c.fi, c.on); if (on) for (const s of secs) { for (const k of [1, 2]) part(s, k, k === s.st); if (s.fm) LF.show(s.fm, s.st === 1 || s.st === 2); } LF.show(far, !on); if (ctx.dirty) ctx.dirty(); } const w = d > (wide ? 300 : 330); if (w !== wide) { wide = w; for (const m of near.children) if (!m.userData.lfClone && m.userData.all) LF.range(m, 0, w ? m.userData.cut : m.userData.all); } if (on && !lo && ctx.camera) cellsTick(ctx.camera.position); if (on && ctx.camera) pile.tick(); if (!on) info.todo = false; },   // 离岛 300 米外不画一米以下的小石头
   };
 }

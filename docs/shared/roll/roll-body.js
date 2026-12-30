@@ -120,6 +120,7 @@ export function createRollBody(T, {root, bones:names, middle, loose = null, head
   const ahead = V(), high = p => inside(p).y-p.dot(ahead);
   const lowestNow = () => { root.updateWorldMatrix(true,true); return lowest(outer,high,work); };
   function lift(by) {
+    if (!Number.isFinite(by)) return; // no skin to measure (plain meshes on the bones): the height of the roll itself has to do
     bones.hips.position.copy(bones.hips.parent.worldToLocal(root.localToWorld(point(bones.hips).add(work.set(0,by,0)).divideScalar(size))));
     root.updateWorldMatrix(false,true);
   }
@@ -152,7 +153,8 @@ export function createRollBody(T, {root, bones:names, middle, loose = null, head
   const still = {right:[0,0,0,0,0,0],left:[0,0,0,0,0,0],hips:[0,0,0]};
   return {
     bones,
-    // Before the animation of the floor runs. Only needed when that animation does not set every bone in every frame.
+    // Call it in every frame before the animation of the floor runs (mixer.update). apply() begins with it too, but by then it would
+    // put the pose of the last frame over the one the animation has just set.
     release,
     // roll: {share, back, turn} of createRoll().step(), or null when there is none. grade: how much the ground rises per metre the
     // way the body looks. narrow: 0 to 1, how much the sword has to stand up beside a wall.

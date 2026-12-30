@@ -1,0 +1,86 @@
+// conshell.js — 第 61 层 針葉島大木屋的外面（2026-12-29）
+//   模型和光都先在电脑上做好（制作工具/ 的 out_a、out_b、bake_out.py）：
+//     lo_mesh.bin 外墙、屋顶、平台、门板；lo_s.webp 天光剩几成；lo_a.webp 太阳弹光、太阳月亮照不照得到；lo_b.webp 屋里的灯透窗洒出来、炉火、门廊灯和灯串；lo_d.webp 光从哪边来
+//   材质跟屋里共用同一组（conhall.js 的 U.tM）；太阳、天光、雾还是走整层那一套，所以跟旁边的树和石头对得上
+//   影子图、湖面倒影照旧用旧的省面外壳（passes.js 的 swap），细的只在主画面画
+//   窗玻璃：走近时从屋前拍一张四周的方块照片，照角度映出来（换时段重拍，一格拍一面）
+import { tiers } from './rockpile.js';
+import { bitmap } from './imgcut.js';
+import * as THREE from 'three';
+const { min, max, abs, sin } = Math, TOPS = [1.3, 0.8, 0.3, 1.0, 1.0, 0.10, 0.02, 0.5, 1.0];   // 每样最亮代表多少（packimg_out.py 同一组数）
+const bmp = bitmap;
+const tex2 = (im, an = 1) => { const t = new THREE.Texture(im); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = an > 1; t.minFilter = an > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = an; t.needsUpdate = true; return t; };
+
+export async function buildShell({ ctx, base, matrix, hall }) {
+  const { renderer, scene, rest } = ctx, { loadGround } = await import('./groundbin.js'), G = await loadGround([new URL('./data/lo_mesh.bin', import.meta.url).href]); if (!G || !G.pos) throw new Error('木屋外面的模型没载到'); const M = G.meta, S = M.S, nv = G.pos.length / 3; await rest();
+  // ───── 点 ─────
+  const P = new Float32Array(nv * 3), O = new Int16Array(nv * 2), T = new Uint16Array(nv * 4), C = new Uint8Array(nv * 4); for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = G.pos[i * 3 + k] / 2000; C[i * 4 + k] = G.col[i * 3 + k]; } C[i * 4 + 3] = G.mat[i]; O[i * 2] = G.oct[i * 2] * 64; O[i * 2 + 1] = G.oct[i * 2 + 1] * 64; T[i * 4] = G.uv[i * 2]; T[i * 4 + 1] = G.uv[i * 2 + 1]; T[i * 4 + 2] = G.lm[i * 2]; T[i * 4 + 3] = G.lm[i * 2 + 1]; } await rest();
+  const A = { position: new THREE.BufferAttribute(P, 3), aO: new THREE.BufferAttribute(O, 2, true), aT: new THREE.BufferAttribute(T, 4, true), aC: new THREE.BufferAttribute(C, 4, true) };
+  // ───── 烤好的光：四张灰的收成一张四格的 ─────
+  const an = min(8, renderer.capabilities.getMaxAnisotropy()), [is, ia, ib, id] = await Promise.all(['lo_s', 'lo_a', 'lo_b', 'lo_d'].map((n) => bmp(base + n + '.webp'))); await rest();
+  const PK = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { t: { value: null }, n: { value: S } }, vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'precision highp float; uniform sampler2D t; uniform int n; out vec4 o; void main() { ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(t, p, 0).r, texelFetch(t, p + ivec2(n, 0), 0).r, texelFetch(t, p + ivec2(0, n), 0).r, texelFetch(t, p + ivec2(n, n), 0).r); }' })), PS = new THREE.Scene(), PC = new THREE.Camera(); PK.frustumCulled = false; PS.add(PK);   // 两张共用一支显卡程式，先在背后编好再画（2026-12-29：当场编会停 0.1 秒）
+  const pack = async (im) => { const rt = new THREE.WebGLRenderTarget(S, S, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 2 }); rt.texture.colorSpace = THREE.NoColorSpace; const t = tex2(im); PK.material.uniforms.t.value = t; const a = renderer.getRenderTarget(); renderer.setRenderTarget(rt); const w = renderer.compileAsync(PS, PC); renderer.setRenderTarget(a); await w; const old = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(PS, PC); renderer.setRenderTarget(old); t.dispose(); im.close(); return rt.texture; };
+  const tA = await pack(ia); await rest(); const tB = await pack(ib); await rest(); PK.geometry.dispose(); PK.material.dispose(); const tS = tex2(is, 2), tD = tex2(id); for (const t of [tS, tD]) renderer.initTexture(t); is.close(); id.close(); await rest();
+  const U = { loM: { value: hall.U.tM.value }, loTs: { value: hall.U.uTs.value }, loTS: { value: tS }, loTA: { value: tA }, loTB: { value: tB }, loTD: { value: tD }, loSw: { value: new THREE.Vector3(1, 0, 0) }, loG: { value: new THREE.Vector4(0, 0, 0, 0) }, loF: { value: 1.8 } };
+  // ───── 材质：接在整层共用的那套灯光后面 ─────
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, side: THREE.DoubleSide }); mat.name = '木屋外墙'; mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aO; attribute vec4 aT, aC; varying vec3 vTkP, vLn, vLc; varying vec4 vLt; flat varying float vLm;')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(aO, 1.0 - abs(aO.x) - abs(aO.y)); if (objectNormal.z < 0.0) objectNormal.xy = (1.0 - abs(objectNormal.yx)) * vec2(objectNormal.x >= 0.0 ? 1.0 : -1.0, objectNormal.y >= 0.0 ? 1.0 : -1.0); objectNormal = normalize(objectNormal);\n#ifdef USE_TANGENT\nvec3 objectTangent = vec3(tangent.xyz);\n#endif')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLn = mat3(modelMatrix) * objectNormal; vTkP = (modelMatrix * vec4(position, 1.0)).xyz; vLc = aC.rgb * aC.rgb * 1.6; vLm = floor(aC.a * 255.0 + 0.5); vLt = vec4(aT.xy * (65535.0 / 2048.0), aT.zw * (65535.0 / 16.0 / ${S}.0));`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vTkP, vLn, vLc; varying vec4 vLt; flat varying float vLm; uniform highp sampler2DArray loM; uniform vec4 loTs[12]; uniform sampler2D loTS, loTA, loTB, loTD; uniform vec3 loSw; uniform float loF; uniform vec4 loG;   // loSw＝白天、黄昏、夜里各几成；loG＝窗光、炉火、门廊灯串各多亮、灯罩多亮
+vec3 loN, loGN, loS; vec4 loA, loB; float loR = 0.8, loMt = 0.0, loSun = 1.0; vec3 loEm = vec3(0.0);
+float loDir(vec3 d, vec3 n, vec3 g) { float a = min(0.95, length(d)); d /= max(a, 1e-3); return mix(1.0, clamp(max(dot(n, d), 0.0) / max(dot(g, d), 0.2), 0.0, 2.0), a); }`)
+      .replace('#include <color_fragment>', `{ int m = int(vLm + 0.5); vec3 N = normalize(vLn), n = N, c = vLc; vec2 dx = dFdx(vLt.xy), dy = dFdy(vLt.xy); vec3 px = dFdx(vTkP), py = dFdy(vTkP);
+  if (m < 12) { vec4 t = textureGrad(loM, vec3(vLt.xy, float(m)), dx, dy); float l = t.r * 2.0; if (m == 0) l = mix(1.0, l, 0.72); loR = t.a; vec2 g = (t.gb - 0.5) * 4.0; vec3 a = cross(py, N), b = cross(N, px), T = a * dx.x + b * dy.x, B = a * dx.y + b * dy.y; float tl = dot(T, T), bl = dot(B, B); if (tl > 1e-20 && bl > 1e-20) { T *= inversesqrt(tl); B *= inversesqrt(bl); n = normalize(N - T * g.x - B * g.y); }
+    c *= vec3(l, pow(l, 1.05), pow(l, 1.12)); if (m < 2) loR = loR + 0.10; if (m == 8) { loMt = 0.35; loR += 0.06; } if (m == 3) loR += 0.05; }
+  else if (m == 12) loR = 0.14; else if (m == 13) { loR = 0.3; loMt = 0.92; } else if (m == 14) loR = 0.52; else if (m == 16) loR = 0.96; else if (m == 22) { loR = 0.8; loEm = c * vec3(1.0, 0.66, 0.34) * loG.w * 3.2; } else if (m == 24) { loEm = c * loG.w * 1.05; c *= 0.10; loR = 0.10; }
+  { vec3 nx = dFdx(N), ny = dFdy(N); loR = pow(min(1.0, loR * loR * loR * loR + min(0.4, dot(nx, nx) + dot(ny, ny))), 0.25); }
+  loN = n; loGN = N; loS = texture2D(loTS, vLt.zw).rgb; loS *= loS * ${TOPS[0].toFixed(2)}; loS = pow(loS, vec3(0.52)) * mix(loF, 1.0, smoothstep(0.45, 0.9, loS.g));   /* 被遮住的地方提亮：眼睛在暗的地方会自己适应（露天的屋顶、平台不提） */ loA = texture2D(loTA, vLt.zw); loA.xy *= loA.xy * vec2(${TOPS[1].toFixed(2)}, ${TOPS[2].toFixed(2)}); loB = texture2D(loTB, vLt.zw); loB.xyz *= loB.xyz * vec3(${TOPS[5].toFixed(3)}, ${TOPS[6].toFixed(3)}, ${TOPS[7].toFixed(3)}); loSun = dot(loSw, vec3(loA.z, loB.w, loA.w)); diffuseColor.rgb = c; }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(loR, 0.08, 1.0);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = loMt;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(loN, 0.0)).xyz);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += loEm;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= loSun; reflectedLight.directSpecular *= loSun;')
+      .replace('#include <aomap_fragment>', `{ vec2 du = vec2(vLt.z * 0.5, vLt.w); vec3 d0 = texture2D(loTD, du).rgb * 2.0 - 1.0, d1 = texture2D(loTD, du + vec2(0.5, 0.0)).rgb * 2.0 - 1.0; float k0 = loDir(d0, loN, loGN), k1 = loDir(d1, loN, loGN); reflectedLight.indirectDiffuse *= loS * k0; reflectedLight.indirectSpecular *= min(1.0, loS.g * loS.g);
+#if NUM_DIR_LIGHTS > 0
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * directionalLights[0].color * vec3(1.06, 0.92, 0.74) * (loA.x * 1.8 * loSw.x + loA.y * 2.2 * loSw.y + loA.x * loSw.z) * k0;
+#endif
+  vec3 E = vec3(1.0, 0.55, 0.24) * (loB.x * loG.x) + vec3(1.0, 0.42, 0.13) * (loB.y * loG.y) + vec3(1.0, 0.62, 0.30) * (loB.z * loG.z); float q = max(E.r, 1e-5); E *= min(1.0, (0.8 + 0.8 * (1.0 - exp(-max(0.0, q - 0.8) / 0.8))) / q);   // 灯旁边太亮的慢慢压住
+  vec3 V = normalize(cameraPosition - vTkP); float a = min(0.95, length(d1)); vec3 D = d1 / max(a, 1e-3), H = normalize(D + V); float r = clamp(loR + (1.0 - a) * 0.4, 0.12, 1.0), al = r * r, nh = max(dot(loN, H), 0.0), nl = max(dot(loN, D), 0.0), nv = max(dot(loN, V), 1e-3), dq = nh * nh * (al * al - 1.0) + 1.0, k = al * 0.5;
+  totalEmissiveRadiance += diffuseColor.rgb * (1.0 - loMt) * E * k1 + min(E * a * 3.14159 / max(dot(loGN, D), 0.2) * nl * al * al / (3.14159 * dq * dq) * 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k) + 1e-3), vec3(3.0)) * mix(vec3(0.04), diffuseColor.rgb, loMt) * (1.0 + 12.0 * pow(1.0 - max(dot(V, H), 0.0), 5.0)); }`);
+  }; mat.customProgramCacheKey = () => 'conshell1';
+  // ───── 分块（0＝门板，会转） ─────
+  const meshes = [], hinge = new THREE.Matrix4(), t1 = new THREE.Matrix4().makeTranslation(5.42, 0, 6.25), t2 = new THREE.Matrix4().makeTranslation(-5.42, 0, -6.25), noop = () => {};
+  const block = (I, m, name) => { const g = new THREE.BufferGeometry(); for (const k in A) g.setAttribute(k, A[k]); g.setIndex(new THREE.BufferAttribute(I, 1)); const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; for (const v of I) for (let k = 0; k < 3; k++) { const x = P[v * 3 + k]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; } g.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); const o = new THREE.Mesh(g, m); o.name = name; o.matrixAutoUpdate = false; o.matrix.copy(matrix); o.receiveShadow = true; o.renderOrder = -60; /* 外墙先画：后面被挡住的屋里、山就不用算 */ o.visible = false; scene.add(o); o.updateMatrixWorld(true); return o; };
+  for (let b = 0; b + 1 < M.cuts.length; b++) if (M.cuts[b + 1] > M.cuts[b]) meshes.push(block(Uint32Array.from(G.idx.subarray(M.cuts[b], M.cuts[b + 1])), mat, 'conlodge-shell-' + b)); await rest();
+  // 人在屋里时只画窗外看得到的那一小份（平常不画：layers 关着，conhall.js 画屋里那一格才打开）
+  const inner = []; for (let b = 0; b < 3; b++) if (M.inC[b + 1] > M.inC[b]) { const o = block(Uint32Array.from(G.see3.subarray(M.inC[b], M.inC[b + 1])), mat, 'conlodge-shell-in' + b); o.layers.mask = 0; inner.push(o); }
+  // 离 14、28、60 米外用的省面编号表（isle_src/lodge/thin_lodge.mjs 先算好）；没载到、对不上就照旧画细的
+  let low = null; if (ctx.CUT && ctx.CUT.on) { const q = await loadGround([new URL('./data/lo_low.bin', import.meta.url).href]), h = q && q.meta; if (h && h.shell && h.shell[0] === nv && h.shell[1] === G.idx.length / 3 && h.hall[0] === M.hall[0] && h.hall[1] === M.hall[1]) { low = { CUT: ctx.CUT, camera: ctx.camera, one: (n) => (q[n + '#3'] ? Uint32Array.from(q[n + '#3']) : null), of: (n) => (q[n + '#1'] && q[n + '#3'] ? [1, 2, 3].map((k) => Uint32Array.from(q[n + '#' + k])) : null) }; for (const o of meshes) { const r = low.of('s' + o.name.split('-').pop()); if (r) tiers(ctx.CUT, o, ctx.camera, r, [14, 28, 60]); } } else console.warn('针葉島：木屋的省面编号表没载到或对不上，照旧画细的'); await rest(); }
+  const door = meshes[0]; door.frustumCulled = false; const swing = (a) => { door.matrix.copy(matrix).multiply(t1).multiply(hinge.makeRotationY(-a)).multiply(t2); door.matrixWorldNeedsUpdate = true; }; swing(0);
+  // ───── 窗玻璃：倒影 ─────
+  const gp = [], gn = [], gq = [], put = (L, n, s) => { for (const p of L) { gp.push(...p); gn.push(...n); gq.push(s); } }, W = M.WINS; let sd = 0;
+  const quad = (o, x, n, w, h) => { const q = (u, v) => [o[0] + x[0] * u * w / 2, o[1] + v * h / 2, o[2] + x[2] * u * w / 2]; put([q(-1, -1), q(1, -1), q(1, 1), q(-1, -1), q(1, 1), q(-1, 1)], n, ++sd * 0.37); }; for (const [o, x, n, w, h] of M.GLS) quad([o[0] - n[0] * 0.02, o[1], o[2] - n[2] * 0.02], x, n, w, h);
+  for (const [a, b] of [[-3.1, -1.1], [-1.1, 1.1], [1.1, 3.1]]) for (const [c, d] of [[0.26, 1.75], [1.75, 3.25], [3.25, 4.66]]) for (const [e, f] of [[a, (a + b) / 2], [(a + b) / 2, b]]) quad([(e + f) / 2, (c + d) / 2, 6.262], [1, 0, 0], [0, 0, 1], f - e, d - c);
+  { const T = (x) => 13.54 - 1.25 - 1.2 * abs(x); for (let i = 0; i < 8; i++) { const a = -3.1 + i * 0.775, b = a + 0.775, y0 = 5.06, s = (++sd) * 0.37; put([[a, y0, 6.262], [b, y0, 6.262], [b, T(b), 6.262], [a, y0, 6.262], [b, T(b), 6.262], [a, T(a), 6.262]], [0, 0, 1], s); } } void W;
+  const crt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cube = new THREE.CubeCamera(1.2, 6000, crt), UG = { tC: { value: crt.texture }, uOn: { value: 0 }, uK: { value: 1 } };
+  const gm = new THREE.ShaderMaterial({ uniforms: UG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'attribute float aS; varying vec3 vW, vN; varying vec2 vQ; varying float vS; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vW = p.xyz; vN = mat3(modelMatrix) * normal; vS = aS; vQ = vec2(abs(normal.x) > 0.5 ? position.z : position.x, position.y); gl_Position = projectionMatrix * viewMatrix * p; }',
+    fragmentShader: `uniform samplerCube tC; uniform float uOn, uK; varying vec3 vW, vN; varying vec2 vQ; varying float vS; void main() { vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.0) discard; vec3 t = normalize(vec3(N.z, 0.0, -N.x)); float s = vS * 6.2831;   // 每片玻璃歪一点点、有点水波：倒影在格子之间会错开，像老玻璃
+  vec2 w = vec2(sin(vQ.x * 4.1 + vQ.y * 2.3 + s) + 0.6 * sin(vQ.y * 7.3 + s * 2.0), sin(vQ.y * 3.7 - vQ.x * 1.9 + s * 3.0)) * 0.0045 + vec2(sin(s * 5.0), cos(s * 7.0)) * 0.010; vec3 n = normalize(N + t * w.x + vec3(0.0, w.y, 0.0)), r = reflect(-V, n); float f = 0.05 + 0.95 * pow(1.0 - max(dot(n, V), 0.0), 5.0); vec3 e = textureLod(tC, r, 0.0).rgb; gl_FragColor = vec4(min(e, vec3(6.0)) * f * uK * 1.25 * uOn, f * 0.9 + 0.05); }` }); gm.name = '木屋窗玻璃（屋外看）';
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute(gn, 3)); gg.setAttribute('aS', new THREE.Float32BufferAttribute(gq, 1)); const glass = new THREE.Mesh(gg, gm); glass.name = 'conlodge-shell-glass'; glass.renderOrder = 2; glass.userData.noMirror = true; glass.matrixAutoUpdate = false; glass.matrix.copy(matrix); glass.visible = false; scene.add(glass); glass.updateMatrixWorld(true);
+  cube.position.set(0.6, 2.6, 10.5).applyMatrix4(matrix); cube.updateMatrixWorld(true); let face = 0, part = 0, stale = true, shotAt = '', wait = 0, odd = false; const NP = 3;   // 一面分三格拍、隔一格拍一次（2026-12-29）：以前一面六十几万个三角形，刚好跟湖面倒影撞在同一格
+ 
+  const shoot = (hide) => { if (cube.coordinateSystem !== renderer.coordinateSystem) { cube.coordinateSystem = renderer.coordinateSystem; cube.updateCoordinateSystem(); cube.updateMatrixWorld(true); } const was = hide.map((o) => o.visible); for (const o of hide) o.visible = false; crt.texture.generateMipmaps = face === 5 && part === NP - 1; ctx.snap(crt, face, cube.children[face], part, NP); hide.forEach((o, i) => { o.visible = was[i]; }); if (++part >= NP) { part = 0; if (++face > 5) { face = 0; stale = false; } } };
+  // ───── 每一格 ─────
+  const FI = { day: 2.6, dusk: 2.1, night: 1.8 }, SW = { day: [1, 0, 0], dusk: [0, 1, 0], night: [0, 0, 1] }, LG = { day: [2, 4, 0.0, 0.10], dusk: [42, 80, 8.5, 0.85], night: [48, 90, 10.5, 1] }, sw = [1, 0, 0], lg = [4, 6, 0, 0.1]; let first = true; noop();
+  return {
+    low, meshes, inner, glass, mat, gm, U, UG, tris: G.idx.length / 3, see: [Uint32Array.from(G.see1), Uint32Array.from(G.see2), ...(G.see4 ? [Uint32Array.from(G.see4)] : [])], hallOf: M.hall, swing, SW, LG, reshoot: () => { stale = true; face = part = 0; },
+    // hide＝拍倒影时先藏起来的（屋里、门、烟）；near＝人离得够近
+    tick(dt, t, tmn, near, hide) {
+      const k = first ? 1 : min(1, dt * 1.7), a = SW[tmn] || SW.day, b = LG[tmn] || LG.day; first = false; for (let i = 0; i < 3; i++) sw[i] += (a[i] - sw[i]) * k; for (let i = 0; i < 4; i++) lg[i] += (b[i] - lg[i]) * k; U.loSw.value.set(...sw); U.loF.value += ((FI[tmn] || 2) - U.loF.value) * k;
+      const fl = 1 + 0.10 * sin(t * 11.3) + 0.08 * sin(t * 17.9 + 1) + 0.06 * sin(t * 6.1 + 2), cf = 1 + 0.018 * sin(t * 9.1) + 0.014 * sin(t * 13.7); U.loG.value.set(lg[0] * cf, lg[1] * fl, lg[2] * cf, lg[3] * cf);
+      if (tmn !== shotAt) { shotAt = tmn; stale = true; face = part = 0; wait = 1.6; } wait = max(0, wait - dt); UG.uOn.value += ((stale ? 0 : 1) - UG.uOn.value) * min(1, dt * 3);   /* 旧的倒影先淡掉，六面拍完再亮起来 */
+      if (near && stale && wait <= 0 && (odd = !odd)) shoot([...meshes, glass, ...hide]);
+    },
+  };
+}

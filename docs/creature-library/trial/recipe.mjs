@@ -6,7 +6,7 @@ export function recipe(floor) {
   const start = trail
     ? 'ready = true;'
     : '.then(() => { renderer.shadowMap.needsUpdate = true; return loadNpcGlbs(); })'
-  const tick = trail ? 'time += dt;' : 'town.update(dt);'
+  const tick = trail ? 'time += dt;' : 'town.update(dt, player.pos);'
   const entry = trail ? 'app.js' : 'main.js'
   const args = trail ? 'trail032(scene, canTraverse)' : 'gate034(town, FENCE_R)'
   const point = trail ? '{x: p.x, z: -p.y}' : 'player.pos'

@@ -28,19 +28,16 @@ import { createDynres, enabled } from '../../../shared/dynres/dynres.js';
 import { watchOrientation } from '../../../shared/phone/orient.js';
 import { stopZoom } from '../../../shared/phone/zoom.js';
 import './mist.js';
-import { say, write, setLanguage, getLanguage } from './text.js';
+import { say, setLanguage, getLanguage } from './text.js';
+import { fail, failed } from './boot.js';
+import { calm, onCalm, setCalm } from './calm.js';
 
 const $ = id => document.getElementById(id), query = new URLSearchParams(location.search);
 const testing = query.has('test'); // skips the start screen, for checking pictures
-const still = matchMedia('(prefers-reduced-motion: reduce)');
-write(); document.body.classList.toggle('touch', onTouch()); watchOrientation(); if (onTouch()) stopZoom();
+document.body.classList.toggle('touch', onTouch()); watchOrientation(); if (onTouch()) stopZoom();
 $('language').onclick = () => setLanguage(getLanguage() === 'en' ? 'zh' : 'en');
 $('help').onclick = () => { const open = $('controls').toggleAttribute('hidden') === false; $('help').setAttribute('aria-expanded', open); };
 
-function fail(key, error) {
-  if (error) console.error(error);
-  const p = $('loading'); p.hidden = false; p.dataset.say = key; p.classList.add('failed'); p.setAttribute('role', 'alert'); write();
-}
 let noteTimer = 0;
 function note(key) {
   const n = $('note'); if (n.dataset.say === key && !n.hidden) return;
@@ -70,6 +67,8 @@ async function start() {
   const preset = await loadPreset(new URL('../sky.json', import.meta.url).href);
   const sky = new AincradSky({ renderer, scene, camera, preset, quality: 'auto' }), clock = new AincradClock();
   const day = createDay({ sky, clock, start: query.get('time'), length: Number(query.get('day')) || undefined }); // ?time=night and ?day=6 (minutes) are for checking
+  onCalm(on => { sky.setReduceFlicker(on); const b = $('calm'); b.setAttribute('aria-checked', on); b.dataset.say = on ? 'on' : 'off'; b.textContent = say(b.dataset.say); });
+  $('calm').onclick = e => { setCalm(!calm.matches); if (calm.matches) note('calmed'); if (e.detail) canvas.focus({ preventScroll: true }); };
   measureLand();
   const ground = createGround(scene), stones = createStones(scene), tree = createTree(scene, renderer);
   ground.finish();
@@ -79,7 +78,7 @@ async function start() {
   soundLabel(); $('sound').onclick = e => { sound.set(!sound.on); if (e.detail) canvas.focus({ preventScroll: true }); }; // pressed by keyboard, it keeps the focus
   const solid = [...stones.solid, ...tree.solid], herd = createFlockDay({ flock, solid, tree });
   const pitsSeen = createPits(scene), hollows = createHollows({ route: herd.route, life: herd.life, rocks: stones.rocks, draw: pitsSeen }), birds = createBirds(scene);
-  const player = createPlayer({ canvas, camera, solid, tall: tree.tall, still, onKey: (code, walking) => code === 'KeyM' ? (sound.set(!sound.on), true) : rest.key(code, walking) || escape.key(code), onFall: () => note('fell'), onStep: (x, z, running) => sound.step(sound.surface(x, z), running), onEdge: () => note(player.at.z > 300 ? 'edge' : 'edgeHill') });
+  const player = createPlayer({ canvas, camera, solid, tall: tree.tall, still: calm, onKey: (code, walking) => code === 'KeyM' ? (sound.set(!sound.on), true) : rest.key(code, walking) || escape.key(code), onFall: () => note('fell'), onStep: (x, z, running) => sound.step(sound.surface(x, z), running), onEdge: () => note(player.at.z > 300 ? 'edge' : 'edgeHill') });
   scene.add(player.body);
   if (query.get('at') === 'tree') player.place(.3, 9, Math.PI); // for checking: start beside the trunk
   const rest = createRest({ player, tree, canvas, hud: $('hud'), button: $('rest') }), escape = createEscape({ player, canvas, button: $('climb') });
@@ -93,12 +92,13 @@ async function start() {
   await sky.precompile({ renderTarget: post.target });
 
   const aim = new THREE.Vector3();
-  let hints = true, time = 0, before = performance.now(), place = '', fixed = null;
+  let hints = true, time = 0, flame = 0, before = performance.now(), place = '', fixed = null;
   function step(dt) {
-    time += dt; windClock.value += dt * (still.matches ? .35 : 1); landUniforms.uDrift.value = time;
+    time += dt; if (!calm.matches) flame += dt; windClock.value += dt * (calm.matches ? .35 : 1); landUniforms.uDrift.value = time;
     player.update(dt, time); rest.update(dt); escape.update();
-    if (fixed) { camera.position.set(...fixed.from); camera.lookAt(...fixed.to); }
-    if (hollows.shake && !still.matches) { const s = hollows.shake * .035; camera.position.x += s * Math.sin(time * 61); camera.position.y += s * Math.sin(time * 73 + 1); }
+    if (fixed?.position) camera.position.set(...fixed.position);
+    if (fixed?.target) camera.lookAt(...fixed.target);
+    if (hollows.shake && !calm.matches) { const s = hollows.shake * .035; camera.position.x += s * Math.sin(time * 61); camera.position.y += s * Math.sin(time * 73 + 1); }
     camera.updateMatrixWorld();
     const now = clock.tick(dt); day.tick(dt); sky.update(now, dt); // the tower clock first, so both agree on the date at midnight
     // Shadows follow you, moving in whole steps so their edges don't shimmer.
@@ -109,8 +109,8 @@ async function start() {
     // The light turns in small steps, so the edges of shadows don't crawl.
     if (aim.dot(lit.keyDir) < .9999993) aim.copy(lit.keyDir);
     sun.position.copy(sun.target.position).addScaledVector(aim, 260);
-    tree.update(lit, still.matches ? null : sound.airTime); ground.update(camera, lit); stones.update(camera); grass.update(camera, player.at, lit); hollows.update(dt, { player, minute: day.minute, head: herd.route.head(day.minute), resting: rest.seconds > 0 }); herd.warn(hollows.active); herd.update(dt, { player, rest, day }); pitsSeen.update(lit); birds.update(dt, { flock: herd.beasts, camera, player: player.at, awake: !herd.asleep && lit.sunHeight > 0, scared: hollows.active?.stop && hollows.active.t < 6 ? hollows.active : null }); flock.mesh.visible = !herd.asleep; if (!herd.asleep) flock.update(dt, camera); far.update(time, lit, scene.fog);
-    lights.update(time, lit, scene.fog, camera, canvas.height, day, player.at);
+    tree.update(lit, calm.matches ? null : sound.airTime); ground.update(camera, lit); stones.update(camera); grass.update(camera, player.at, lit); hollows.update(dt, { player, minute: day.minute, head: herd.route.head(day.minute), resting: rest.seconds > 0 }); herd.warn(hollows.active); herd.update(dt, { player, rest, day }); pitsSeen.update(lit); birds.update(dt, { flock: herd.beasts, camera, player: player.at, awake: !herd.asleep && lit.sunHeight > 0, scared: hollows.active?.stop && hollows.active.t < 6 ? hollows.active : null }); flock.mesh.visible = !herd.asleep; if (!herd.asleep) flock.update(dt, camera); far.update(time, lit, scene.fog);
+    lights.update(flame, lit, scene.fog, camera, canvas.height, day, player.at);
     sound.update(dt, { camera, player, day, rest, lights, herd, hollows });
     post.render(scene, camera, lit);
     if (hints && player.walked > 14) { hints = false; if (!$('controls').hidden) $('help').click(); }
@@ -125,10 +125,15 @@ async function start() {
     step(dt);
     requestAnimationFrame(frame);
   }
-  // For the shared picture checks (docs/shared/acceptance).
-  window.__demo = { renderer, scene, camera, player, rest, sound, tree, sky, day, lights, flock, herd, hollows, birds, clock, sun, step, groundAt, setView(from, to) { fixed = from ? { from, to } : null; } };
+  // For the shared picture checks (docs/shared/acceptance), which send one view. Two points work too. setView() gives the camera back.
+  function setView(view, to) {
+    const { position, target } = Array.isArray(view) ? { position: view, target: to } : view?.camera ?? {};
+    fixed = position || target ? { position, target } : null;
+  }
+  window.__demo = { renderer, scene, camera, player, rest, sound, tree, sky, day, lights, flock, herd, hollows, birds, clock, sun, step, groundAt, setView };
   step(.016);
   await signedIn;
+  if (failed()) return; // the picture was lost while the start screen was up
   if (!testing) sound.start();
   $('loading').hidden = true; $('hud').hidden = false; document.body.classList.add('playing'); canvas.focus({ preventScroll: true });
   player.enable(true); before = performance.now(); if (!avatar || avatar.isProceduralRig) note('plain');

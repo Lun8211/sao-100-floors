@@ -13,6 +13,7 @@ const WORDS = {
   rest: ['Sit under the tree', '坐在樹下'], restKeys: ['E, close to the trunk', '靠近樹幹時按 E'],
   mute: ['Sound on or off', '開關聲音'], muteKeys: ['M', 'M'], soundOn: ['Sound: on', '聲音：開'], soundOff: ['Sound: off', '聲音：關'],
   noSound: ['Some sounds couldn’t be loaded, so it may be quiet here.', '有些聲音載入失敗，這裡可能會很安靜。'],
+  calm: ['Less flicker', '減少閃爍'], on: ['On', '開'], off: ['Off', '關'], calmed: ['Stars and lamps hold steady, the wind is gentler, and the picture won’t shake.', '星光和燈火不再閃爍，風會小一些，畫面也不會搖晃。'],
   climb: ['Climb out', '爬出去'], fell: ['The ground gave way. Look for a dead root to climb.', '腳下的地塌了。找找看有沒有枯根可以爬。'],
   sit: ['Sit down', '坐下'], stand: ['Stand up', '站起來'],
   language: ['中文', 'English'], languageLabel: ['Switch to Chinese', '切換成英文'],

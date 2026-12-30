@@ -210,7 +210,7 @@ body.walking.idle #ui > .stay { opacity: .35; }
 body.mapping #ui, body.mapping #heroBar, body.mapping #labels, body.mapping #homeBtn, body.mapping #toast { visibility: hidden !important; } body.mapping #ui * { visibility: hidden !important; }
 #mapDlg .mk { position: absolute; left: 0; top: 0; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; cursor: pointer; font-size: 1.03rem; font-weight: 700; letter-spacing: .05em; color: #1B2A42; }
 .mk svg { width: 2.15rem; height: 2.15rem; position: relative; z-index: 1; } .mk span { position: absolute; left: 1.6rem; top: 50%; transform: translateY(-50%); background: rgba(11, 24, 54, .93); color: var(--ink); border: 1px solid var(--gold); padding: .14rem .7rem .18rem 1.1rem; white-space: nowrap; box-shadow: 0 2px 4px rgba(6, 13, 26, .4); } .mk.L span { left: auto; right: 1.6rem; padding: .14rem 1.1rem .18rem .7rem; }
-#mapDlg .mk.none { display: none; } .mk.only span { display: none; } .mk:hover, .mk:focus-visible { z-index: 6; } .mk:hover span, .mk:focus-visible span { display: block; background: #6B4715; color: #FFF6DF; }
+#mapDlg .mk.none { display: none; } #mapMarks .mi { position: absolute; left: 0; top: 0; cursor: pointer; white-space: nowrap; font-size: 1.03rem; font-weight: 700; line-height: 1.3; letter-spacing: .05em; background: rgba(11, 24, 54, .93); color: var(--ink); border: 1px solid var(--gold); padding: .12rem .65rem .16rem; box-shadow: 0 2px 4px rgba(6, 13, 26, .4); } #mapMarks .mi::after { content: ""; position: absolute; inset: -.5rem 0; } #mapMarks .mi:hover, #mapMarks .mi:focus-visible { z-index: 6; background: #6B4715; color: #FFF6DF; } #mapMarks .mi.none { visibility: hidden; } body.m #mapMarks .mi { font-size: .86rem; letter-spacing: .03em; padding: .08rem .45rem .12rem; } html[lang=en] body.m #mapMarks .mi { font-size: .72rem; letter-spacing: 0; padding: .08rem .32rem .12rem; } .mk.only span { display: none; } .mk:hover, .mk:focus-visible { z-index: 6; } .mk:hover span, .mk:focus-visible span { display: block; background: #6B4715; color: #FFF6DF; }
 #mapMe { position: absolute; left: 0; top: 0; width: 5rem; height: 5rem; pointer-events: none; z-index: 3; background: var(--meA) center / contain no-repeat; } #mapMe.dir { background-image: var(--meB); }
 #mapMeTx { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font-size: .96rem; font-weight: 700; color: #fff; background: #B22A22; padding: .08rem .55rem .12rem; }
 #mapHead { position: absolute; left: calc(1.7vw + 1.8rem); top: calc(2.6vh + 3.6rem); padding: .75rem 1.3rem .85rem 1.2rem; background: rgba(9, 20, 46, .94); box-shadow: inset 0 0 0 1px rgba(216, 181, 102, .7), inset 0 0 0 4px rgba(9, 20, 46, .9), inset 0 0 0 5px rgba(216, 181, 102, .3); pointer-events: none; } #mapHead small { font-size: 1rem; color: var(--pale); letter-spacing: .2em; font-weight: 600; } #mapHead h2 { margin: 0; font-size: 2.6rem; letter-spacing: .2em; line-height: 1.25; } #mapHead p { margin: .35rem 0 0; padding-top: .45rem; border-top: 1px solid var(--gold); font-size: 1.08rem; font-weight: 600; }
@@ -257,7 +257,7 @@ body.m .side { min-width: 0; width: auto; } body.m .grp > span + span { display:
 body.m #galPane { left: calc(.5rem + var(--sl)); right: calc(.5rem + var(--sr)); bottom: .5rem; top: 46%; } body.m #galPane .in { padding: 4.3rem 1rem .4rem; } body.m #galPane .hd { display: none; } body.m #galPane .find { margin-bottom: .3rem; } body.m #cats { display: flex; overflow-x: auto; margin: 0 0 .5rem; scrollbar-width: none; } body.m #cats button { min-width: 3.1rem; }
 body.m #galInfo { left: calc(1.1rem + var(--sl)); right: calc(1.1rem + var(--sr)); width: auto; bottom: auto; top: calc(1rem + var(--st)); } body.m #galInfo::before { inset: calc(-1rem - var(--st)) -1.1rem -1.5rem calc(-1.1rem - var(--sl)); width: auto; height: auto; background: linear-gradient(180deg, rgba(5, 11, 28, .85), rgba(5, 11, 28, .5) 65%, rgba(5, 11, 28, 0)); } body.m #galInfo b { font-size: 1.5rem; margin: .1rem 0 .2rem; } body.m #galInfo p { font-size: 1rem; line-height: 1.6; } body.m .pn { margin-top: .2rem; }
 body.m #about { right: .5rem; left: .5rem; width: auto; } body.m #about .in { padding: 2.6rem 1.5rem 4.4rem; -webkit-mask-image: linear-gradient(#000 calc(100% - 3.4rem), transparent calc(100% - 2.2rem)); mask-image: linear-gradient(#000 calc(100% - 3.4rem), transparent calc(100% - 2.2rem)); } body.m #about .cr { font-size: .87rem; line-height: 1.62; } body.m #about h2 { font-size: 1.9rem; } body.m #about .txt { font-size: 1.02rem; line-height: 1.56; margin-top: .5rem; } body.m #about .crest { width: 3rem; height: 4rem; } body.m #about .grp { margin: .7rem 0 .4rem; } body.m #about dl { grid-template-columns: repeat(3, 1fr); row-gap: .4rem; } body.m #about dl div:nth-child(4) { border: 0; } body.m #about .keys, body.m #about .kh { display: none; }
-body.m #bigname { left: calc(1.2rem + var(--sl)); bottom: calc(11.5rem + var(--sb)); } body.m #bigname h2 { font-size: 2.9rem; letter-spacing: .06em; } html[lang=en] body.m #bigname h2 { font-size: 2.1rem; } body.m #bigname p { font-size: 1.1rem; letter-spacing: .04em; }
+body.m.naming #toast { bottom: calc(20.5rem + var(--sb)); } body.m #bigname { left: calc(1.2rem + var(--sl)); bottom: calc(11.5rem + var(--sb)); } body.m #bigname h2 { font-size: 2.9rem; letter-spacing: .06em; } html[lang=en] body.m #bigname h2 { font-size: 2.1rem; } body.m #bigname p { font-size: 1.1rem; letter-spacing: .04em; }
 body.m #homeBtn, body.touch #homeBtn { bottom: calc(12.4rem + var(--sb)); min-height: 4.4rem; font-size: 1.1rem !important; } body.m #hint { font-size: 1rem; letter-spacing: .02em; } body.m #toast { bottom: 13rem; font-size: 1.05rem; white-space: normal; width: 86vw; text-align: center; }
 body.m #helpAll { bottom: 1rem; padding: 4.2rem 1.6rem .8rem; } body.m #helpAll .ks { grid-template-columns: 1fr; gap: .6rem; } body.m #soundBox { width: 26rem; bottom: 1rem; padding: 4.7rem 1.4rem .7rem; } body.m #soundBox .vol { grid-template-columns: 1.5rem 6.9rem 1fr 2rem; gap: .6rem; }
 body.m #mapView { left: calc(.6rem + var(--sl)); right: calc(.6rem + var(--sr)); top: .6rem; bottom: 9rem; } body.m #mapHead { left: calc(1.4rem + var(--sl)); top: 4.1rem; padding: 0; background: none; box-shadow: none; } body.m #mapHead small, body.m #mapHead h2 { display: none; } body.m #mapHead p { border: 0; font-size: 1rem; padding: 0; margin: 0; } body.m #mapBar { left: calc(.6rem + var(--sl)); right: calc(.6rem + var(--sr)); max-width: 27rem; margin: 0 auto; top: auto; bottom: 1rem; justify-content: space-between; gap: 0; } body.m .tool { width: 3.4rem; height: 3.7rem; font-size: .9rem; letter-spacing: 0; } body.m .tool .ic { width: 1.4rem; height: 1.4rem; }
@@ -352,6 +352,62 @@ body.m[data-open] > #sao-seo-backlink, body.touch[data-open] > #sao-seo-backlink
 <link rel="modulepreload" href="./stone.js">
 <link rel="modulepreload" href="./stonebin.js">
 <link rel="modulepreload" href="./vine.js">
+<link rel="modulepreload" href="./cityfar.js">
+<link rel="modulepreload" href="./clump.js">
+<link rel="modulepreload" href="./clumpgeo.js">
+<link rel="modulepreload" href="./conair.js">
+<link rel="modulepreload" href="./concarve.js">
+<link rel="modulepreload" href="./concliff.js">
+<link rel="modulepreload" href="./confall.js">
+<link rel="modulepreload" href="./confloor.js">
+<link rel="modulepreload" href="./conland.js">
+<link rel="modulepreload" href="./conlodge.js">
+<link rel="modulepreload" href="./conpath.js">
+<link rel="modulepreload" href="./conplan.js">
+<link rel="modulepreload" href="./conrock.js">
+<link rel="modulepreload" href="./conroom.js">
+<link rel="modulepreload" href="./conthru.js">
+<link rel="modulepreload" href="./conunder.js">
+<link rel="modulepreload" href="./dmath.js">
+<link rel="modulepreload" href="./labcloud.js">
+<link rel="modulepreload" href="./labcourt.js">
+<link rel="modulepreload" href="./labcrag.js">
+<link rel="modulepreload" href="./labfalls.js">
+<link rel="modulepreload" href="./labguard.js">
+<link rel="modulepreload" href="./labhall.js">
+<link rel="modulepreload" href="./labkit.js">
+<link rel="modulepreload" href="./labland.js">
+<link rel="modulepreload" href="./labmason.js">
+<link rel="modulepreload" href="./labplan.js">
+<link rel="modulepreload" href="./labroad.js">
+<link rel="modulepreload" href="./labthru.js">
+<link rel="modulepreload" href="./labtower.js">
+<link rel="modulepreload" href="./lodfade.js">
+<link rel="modulepreload" href="./lowidx.js">
+<link rel="modulepreload" href="./passes.js">
+<link rel="modulepreload" href="./plaza.js">
+<link rel="modulepreload" href="./plazakit.js">
+<link rel="modulepreload" href="./plazaplan.js">
+<link rel="modulepreload" href="./pzair.js">
+<link rel="modulepreload" href="./pzarc.js">
+<link rel="modulepreload" href="./pzfloor.js">
+<link rel="modulepreload" href="./pzfly.js">
+<link rel="modulepreload" href="./pzgate.js">
+<link rel="modulepreload" href="./pzgrand.js">
+<link rel="modulepreload" href="./pzkit.js">
+<link rel="modulepreload" href="./pzmon.js">
+<link rel="modulepreload" href="./pzquay.js">
+<link rel="modulepreload" href="./pzstone.js">
+<link rel="modulepreload" href="./pztp.js">
+<link rel="modulepreload" href="./pzwater.js">
+<link rel="modulepreload" href="./rockcarve.js">
+<link rel="modulepreload" href="./rockisle.js">
+<link rel="modulepreload" href="./rockland.js">
+<link rel="modulepreload" href="./rockpile.js">
+<link rel="modulepreload" href="./rockplan.js">
+<link rel="modulepreload" href="./rockthin.js">
+<link rel="modulepreload" href="./rocktree.js">
+<link rel="modulepreload" href="./surf.js">
 </head>
 <body>
 <div id="boot" role="status">

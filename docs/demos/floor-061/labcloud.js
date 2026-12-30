@@ -11,11 +11,11 @@ const WALL = 149;   // 塔顶那一截外墙离中心几米
 
 const VS = /* glsl */`
 #include <fog_pars_vertex>
-attribute vec4 iA, iB; uniform vec4 uTW; uniform vec3 uSunD; uniform float uT, uPass, uHigh; varying vec2 vQ, vUvA; varying vec4 vS; varying vec3 vP; varying float vD;   // iA＝绕到几度、离中心几米、多高、半宽；iB＝哪一朵（0～5）、左右反过来、多浓、来回飘几弧度
+attribute vec4 iA, iB; uniform vec4 uTW; uniform vec3 uSunD; uniform float uT, uPass, uHigh; varying vec2 vQ, vUvA; varying vec4 vS; varying vec3 vP; varying float vD, vF;   // vF＝离塔 2600 米外几成（从转移门广场看是 1）；iA＝绕到几度、离中心几米、多高、半宽；iB＝哪一朵（0～5）、左右反过来、多浓、来回飘几弧度
 void main() {
   float a = iA.x + sin(uT * 0.021 + iA.x * 5.0) * iB.w; vec3 c = vec3(uTW.x + cos(a) * iA.y, iA.z + 2.5 * sin(uT * 0.05 + iA.x * 7.0), uTW.y + sin(a) * iA.y), V = cameraPosition - c; float d = length(V); V /= max(d, 1e-3);
   vec3 R = normalize(cross(vec3(0.0, 1.0, 0.0), abs(V.y) > 0.999 ? vec3(1.0, 0.0, 0.0) : V)), U = cross(V, R); vec2 q = position.xy; float back = step(dot(c.xz - uTW.xy, cameraPosition.xz - uTW.xy), 0.0);
-  vP = c + R * (q.x * iA.w) + U * (q.y * iA.w * 0.5); vQ = q; vec2 t = vec2(q.x * iB.y, -q.y) * 0.5 + 0.5; vUvA = (vec2(mod(iB.x, 2.0), floor(iB.x * 0.5)) + clamp(t, 0.004, 0.996)) * vec2(0.5, 1.0 / 6.0);
+  vF = smoothstep(2600.0, 3700.0, distance(cameraPosition.xz, uTW.xy)); c.y -= vF * (4.0 + 20.0 * fract(iA.x * 3.7)); vP = c + R * (q.x * iA.w) + U * (q.y * iA.w * 0.5); vQ = q; vec2 t = vec2(q.x * iB.y, -q.y) * 0.5 + 0.5; vUvA = (vec2(mod(iB.x, 2.0), floor(iB.x * 0.5)) + clamp(t, 0.004, 0.996)) * vec2(0.5, 1.0 / 6.0);
   float k = iB.z * smoothstep(14.0, 80.0, d) * (1.0 - uHigh); vS = vec4(dot(uSunD, R) * iB.y, dot(uSunD, U), dot(uSunD, V), k);
   vD = dot(c.xz - uTW.xy, normalize(cameraPosition.xz - uTW.xy)); vec4 mvPosition = viewMatrix * vec4(vP, 1.0), p = projectionMatrix * mvPosition; if (uPass < 0.5) { vec4 p2 = projectionMatrix * (mvPosition + vec4(0.0, 0.0, min(80.0, 0.35 * d), 0.0)); p.z = p2.z / p2.w * p.w; }   // 塔前面的：比深浅的时候当作近 80 米（板子是斜的，下半截会插进塔里）
   gl_Position = abs(back - uPass) < 0.5 && k > 0.004 ? p : vec4(2.0, 2.0, 2.0, 1.0);
@@ -23,7 +23,7 @@ void main() {
 }`;
 const FS = /* glsl */`
 #include <fog_pars_fragment>
-uniform sampler2D tC; uniform vec4 uTW; uniform vec3 uSunC, uSkyC, uGndC; uniform vec2 uLit; uniform float uRim; uniform float uPass; varying vec2 vQ, vUvA; varying vec4 vS; varying vec3 vP; varying float vD;
+uniform sampler2D tC; uniform vec4 uTW; uniform vec3 uSunC, uSkyC, uGndC; uniform vec2 uLit; uniform float uRim, uDu; uniform vec3 uSunD; uniform float uPass; varying vec2 vQ, vUvA; varying vec4 vS; varying vec3 vP; varying float vD, vF;
 void main() {
   vec4 a = texture2D(tC, vUvA), b = texture2D(tC, vUvA + vec2(0.0, 0.5)); float al = max(0.0, b.b - 0.03) * 1.031 * vS.w;   /* 减掉一点点：压图留在云外面的细边不要 */ if (uPass < 0.5) { vec2 cd = normalize(cameraPosition.xz - uTW.xy); float x = dot(vP.xz - uTW.xy, vec2(-cd.y, cd.x)); al *= smoothstep(-16.0, 34.0, vD + 80.0 - sqrt(max(uTW.z * uTW.z - x * x, 0.0))); }   // 塔身比这朵云还靠近镜头的地方慢慢淡掉，不会有一条切口
   if (al < 0.004) discard; vec3 s = vS.xyz, w = s * s; float li = w.x * (s.x > 0.0 ? a.r : a.b) + w.y * (s.y > 0.0 ? a.g : b.g) + w.z * (s.z > 0.0 ? mix(0.60, 0.94, a.g) : b.r);
@@ -32,12 +32,20 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
+#ifdef USE_FOG
+  if (vF > 0.0) {   // 从很远看：不要边上那圈亮线，形状糊软一点、照太阳那边亮另一边暗，颜色用那边的天色调（跟天上的云同一种光）；2600 米以内不动
+    vec4 fa = texture2D(tC, vUvA, 1.6), fb = texture2D(tC, vUvA + vec2(0.0, 0.5), 1.6); vec2 sd = normalize(uSunD.xz), cd = normalize(cameraPosition.xz - uTW.xy); vec2 rt = vec2(cd.y, -cd.x); rt *= sign(dot(rt, sd) + 1e-4);
+    float gx = dot(vP.xz - uTW.xy, rt) / 260.0, lf = (s.x > 0.0 ? fa.r : fa.b) * 0.60 + fa.g * 0.40; lf = smoothstep(mix(0.12, 0.26, uDu), mix(0.85, 0.98, uDu), lf * mix(mix(0.80, 0.55, uDu), 1.20, smoothstep(-1.1, 0.9, gx)));
+    vec3 lo = fogColor * mix(vec3(0.86, 0.78, 0.74), vec3(0.17, 0.25, 0.62), uDu), hi = mix(vec3(0.96, 0.98, 1.0), fogColor * vec3(1.15, 1.02, 0.90), uDu);
+    float sa = smoothstep(0.12, 0.95, min(fb.b, b.b * 1.6)); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(lo, hi, lf), vF); gl_FragColor.a = mix(gl_FragColor.a, al / max(b.b, 0.02) * sa * 0.92, vF);
+  }
+#endif
   gl_FragColor.rgb *= gl_FragColor.a;
 }`;
 
 export function buildLabCloud(ctx) {
   const { scene, camera, sun, lo, half } = ctx, hemi = scene.children.find((o) => o.isHemisphereLight) || { color: new THREE.Color(1, 1, 1), groundColor: new THREE.Color(0.4, 0.4, 0.4), intensity: 1 }, col = () => ({ value: new THREE.Color() });
-  const U = { tC: { value: null }, uTW: { value: new THREE.Vector4(TW.x, TW.z, WALL, 0) }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uSunC: col(), uSkyC: col(), uGndC: col(), uT: { value: 0 }, uHigh: { value: 0 }, uLit: { value: new THREE.Vector2(1.25, 1) }, uRim: { value: 1.6 } };
+  const U = { tC: { value: null }, uTW: { value: new THREE.Vector4(TW.x, TW.z, WALL, 0) }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uSunC: col(), uSkyC: col(), uGndC: col(), uT: { value: 0 }, uHigh: { value: 0 }, uLit: { value: new THREE.Vector2(1.25, 1) }, uRim: { value: 1.6 }, uDu: { value: 0 } };
   const rnd = dice(6127), A = [], B = [], D = PI / 180, put = (deg, r, y, w, id, k, sway = 0.05) => { A.push(AX.a + deg * D, r, y, w); B.push(id, rnd() < 0.5 ? -1 : 1, k, sway * (0.6 + 0.8 * rnd())); }, j = (v) => v * (rnd() - 0.5), few = lo || half;
   // deg＝从大门方向算几度（正的＝北边，站在码头看塔是左手边）；w＝半宽几米
   for (let i = 0; i < 6; i++) put(i * 60 + 25 + j(26), 55 + 45 * rnd(), 446 + j(16), 128 + 52 * rnd(), [1, 2, 0, 1, 2, 4][i], 1, 0.03);   // 盖住塔顶（从高一点的地方看也看不到顶）
@@ -54,7 +62,7 @@ export function buildLabCloud(ctx) {
     get info() { return { 几朵: g.instanceCount, 好了: !!U.tC.value }; },
     update(dt, t, d) {
       const c0 = sun.color, day = ss(-0.10, 0.12, (c0.r - c0.b) / max(c0.r, c0.g, c0.b, 1e-3)), h = max(ss(470, 640, camera.position.y), 1 - day), on = !!U.tC.value && h < 0.99 && d < 9000; for (const o of M) o.visible = on; if (!on) return; U.uHigh.value = h; U.uT.value = t % 36000;
-      v.copy(sun.position).sub(sun.target.position).normalize(); U.uSunD.value.copy(v); { const c = sun.color, l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, k = 0.85 * ss(0.12, 0.42, v.y) * ss(0.25, 0.6, sun.intensity / PI); U.uSunC.value.setRGB(c.r + (l * 1.0 - c.r) * k, c.g + (l * 0.99 - c.g) * k, c.b + (l * 0.965 - c.b) * k).multiplyScalar(sun.intensity / PI); const q = (1 - ss(0.12, 0.34, v.y)) * ss(0.25, 0.6, sun.intensity / PI); U.uLit.value.set((1.25 + 0.22 * k) * (1 - 0.70 * q), (1 + 0.12 * k) * (1 - 0.35 * q)); U.uRim.value = 1.6 * (1 - 0.62 * q); }  /* 白天的云是白的：太阳的暖色只留一点（天上的云也是）；黄昏太阳很低、逆着光：整朵压暗，只留边上一圈亮；夜晚照旧 */ U.uSkyC.value.copy(hemi.color).multiplyScalar(hemi.intensity / PI); U.uGndC.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity / PI);
+      v.copy(sun.position).sub(sun.target.position).normalize(); U.uSunD.value.copy(v); { const c = sun.color, l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, k = 0.85 * ss(0.12, 0.42, v.y) * ss(0.25, 0.6, sun.intensity / PI); U.uSunC.value.setRGB(c.r + (l * 1.0 - c.r) * k, c.g + (l * 0.99 - c.g) * k, c.b + (l * 0.965 - c.b) * k).multiplyScalar(sun.intensity / PI); const q = (1 - ss(0.12, 0.34, v.y)) * ss(0.25, 0.6, sun.intensity / PI); U.uLit.value.set((1.25 + 0.22 * k) * (1 - 0.70 * q), (1 + 0.12 * k) * (1 - 0.35 * q)); U.uRim.value = 1.6 * (1 - 0.62 * q); U.uDu.value = q; }  /* 白天的云是白的：太阳的暖色只留一点（天上的云也是）；黄昏太阳很低、逆着光：整朵压暗，只留边上一圈亮；夜晚照旧 */ U.uSkyC.value.copy(hemi.color).multiplyScalar(hemi.intensity / PI); U.uGndC.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity / PI);
     },
   };
 }

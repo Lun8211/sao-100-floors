@@ -522,9 +522,9 @@ export function buildDressing(ctx) {
   }
   // 夜里：主街新路灯的灯晕、地上的暖光（NIGHT.ground＝夜灯光照图；主街路面比旁边高，不贴圆片）
   for (const [x, y, z, yaw, s] of avLamps) NIGHT.halos.push([x, y, z, 3.6, LAMP_WARM, { k: 'street', s, yaw }]);
-  // 壁灯、城门灯、石柱灯、门灯、码头高灯、迷宫区路灯的铁件（造型在 lamp.js 的 FIX）
+  // 壁灯、城门灯、石柱灯、门灯、迷宫区路灯的铁件（造型在 lamp.js 的 FIX）
   {
-    const LV = { wall: [8, 13, 21, 46, 170], gate: [12, 20, 30, 66, 260], post: [9, 15, 22, 46, 180], lab: [9, 15, 22, 46, 180], door: [6, 9, 13, 26, 70], pier: [18, 32, 50, 130, 1e9] }, FT = {};
+    const LV = { wall: [8, 13, 21, 46, 170], gate: [12, 20, 30, 66, 260], post: [9, 15, 22, 46, 180], lab: [9, 15, 22, 46, 180], door: [6, 9, 13, 26, 70] }, FT = {};
     for (const kd in LV) { const mkF = (q, lite) => { const k = kit(lite); FIX[kd](k.sk, q); return k.done(); }, a = [mkF(1), mkF(2), mkF(3)]; fineOf(a, (v) => (v === -2 ? mkF(1, true) : mkF(0)), LV[kd][0], LV[kd][1]); FT[kd] = a; }
     for (const f of NIGHT.fix) { const it = put(f.x, f.y, f.z, f.yaw, f.s, FT[f.k], LV[f.k].slice(2)); if (f.v) it.tv = f.v; }
   }

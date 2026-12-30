@@ -39,12 +39,13 @@
     <dt class="keys" data-say="zoom">Closer or farther</dt><dd class="keys" data-say="zoomKeys">Mouse wheel</dd>
     <dt data-say="rest">Sit under the tree</dt><dd class="keys" data-say="restKeys">E, close to the trunk</dd><dd class="fingers" data-say="restTouch">Tap the button by the trunk</dd>
     <dt class="keys" data-say="mute">Sound on or off</dt><dd class="keys" data-say="muteKeys">M</dd>
+    <dt id="calmName" data-say="calm">Less flicker</dt><dd><button type="button" id="calm" role="switch" aria-checked="false" aria-labelledby="calmName" data-say="off">Off</button></dd>
   </dl>
   <p id="note" role="status" hidden></p>
-  <p id="building" data-say="building">Early build: the hill and the Great Tree so far.</p>
+  <p id="building" data-say="building">Early build: the hill, the Great Tree, the flock and the hollow ground so far.</p>
 </div>
 <button type="button" id="rest" class="act" aria-keyshortcuts="E" hidden><span data-say="sit">Sit down</span> <kbd aria-hidden="true">E</kbd></button>
 <button type="button" id="climb" class="act" aria-keyshortcuts="E" hidden><span data-say="climb">Climb out</span> <kbd aria-hidden="true">E</kbd></button>
-<script type="module" src="./js/main.js"></script>
+<script type="module" src="./js/boot.js"></script>
 </body>
 </html>

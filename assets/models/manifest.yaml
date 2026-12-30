@@ -436,7 +436,7 @@ shared_3d_library_v2:
       art_style: "anime-stylized"
       canon_note: "跨篇致敬：取材自 Mother's Rosario（ALO 新生艾恩葛朗特第 24 層）的絕劍優紀，為第 24 層選用造型；與艾恩葛朗特正史（SAO 2022–2024）時間線區隔，不代表她出現在原版浮游城。"
       animations: []
-      floors_usable: ["024"]
+      floors_usable: ["024", "061"]
       license: "CC BY-SA 4.0"
     - id: arms
       category: "weapons"
@@ -470,7 +470,7 @@ shared_3d_library_v2:
       compression: "none"
       art_style: "anime-stylized"
       animations: []
-      floors_usable: ["024"]
+      floors_usable: ["024", "061"]
       license: "CC BY-SA 4.0"
     - id: npc_assault_light_knight
       category: "npcs"

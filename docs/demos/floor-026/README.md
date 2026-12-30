@@ -29,6 +29,9 @@ human_reviewed: false
 | 滾輪 | | 拉近拉遠 |
 | E | 畫面上的按鈕 | 坐下、站起來、爬出去 |
 | M | 「聲音」按鈕 | 開關聲音 |
+| 「操作」清單裡的開關 | 同一個開關 | 減少閃爍 |
+
+**減少閃爍**是給看到閃動或晃動會不舒服的人用的。打開後，星光和燈火不再閃爍，風會小一些，畫面不會搖晃，坐下時鏡頭也不再繞過去。還沒按過之前，會跟著電腦的「減少動態效果」設定。頁面會記住你的選擇。
 
 網址參數：`?lang=en`、`zh`；`?time=morning`、`afternoon`、`sunset`、`night`；`?at=tree` 從樹旁開始；`?quality=smooth` 給較慢的電腦；`?quality=fine` 讓手機用完整細節；`?dynres=0` 固定解析度。測試用：`?test=1` 跳過開場，`?day=6` 六分鐘跑完一天。
 
@@ -40,13 +43,13 @@ human_reviewed: false
 
 | `js/` 裡 | 用途 |
 |:--|:--|
-| `main.js`、`text.js`、`map.js` | 啟動與每幀順序；頁面上的所有文字；取自 `map.yaml` 的地點 |
+| `boot.js`、`main.js`、`text.js`、`map.js` | 載入失敗時顯示訊息；啟動與每幀順序；頁面上的所有文字；取自 `map.yaml` 的地點 |
 | `land.js`、`ground.js`、`grass.js`、`stones.js`、`far.js` | 山丘、山丘上的東西，以及從山上看出去的一切 |
 | `tree.js`、`tree-shape.js`、`tree-mesh.js`、`tree-look.js`、`petals.js`、`shade.js` | 大樹、落花與樹蔭 |
 | `day.js`、`mist.js`、`lights.js`、`post.js` | 兩小時的一天、晨霧、窗光與斥候的燈籠、最後的畫面處理 |
 | `flock.js`、`flock-shape.js`、`flock-look.js`、`flock-life.js`、`flock-route.js`、`flock-day.js`、`birds.js` | 動物：身體、毛、習性、一天的路線、各自的角色 |
 | `hollows.js`、`pit.js`、`escape.js` | 哪裡塌、何時塌，坑的樣子，出來的路 |
-| `player.js`、`touch.js`、`rest.js` | 玩家、觸控走路、坐下 |
+| `player.js`、`touch.js`、`rest.js`、`calm.js` | 玩家、觸控走路、坐下、減少閃爍的開關 |
 | `sound.js`、`gusts.js` | 聲音，依 `floors/floor-026/audio.md` |
 
 `build.js` 是組合造型的小工具。`sky.json` 是本層的天空設定。
@@ -67,5 +70,5 @@ human_reviewed: false
 ## 上限與檢查
 
 - 本層自訂上限：任何視角低於 120 次繪製、120 萬個三角面。實測最重的視角是 111 次、112 萬。
-- 在一個桌面瀏覽器檢查過：走路、從樹幹每個能坐的方向坐下、完整的一天、羊群全程路線、100 天的空洞位置、掉進坑裡再爬出來、兩種語言、減少動態效果、開關聲音，以及手機大小的視窗。
+- 在一個桌面瀏覽器檢查過：走路、從樹幹每個能坐的方向坐下、完整的一天、羊群全程路線、100 天的空洞位置、掉進坑裡再爬出來、兩種語言、減少閃爍、載入失敗的訊息、開關聲音，以及手機大小的視窗。
 - **還沒檢查**：實體手機、其他瀏覽器、較慢電腦上的流暢度，以及由中文讀者校對中文。

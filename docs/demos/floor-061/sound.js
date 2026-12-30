@@ -76,7 +76,7 @@ function flush() {
 //     · 三分钟内走回来：从刚才停的地方接着放
 //     · 夜里那一区的曲子柔一点；那一区的档载不到就先放时间那一首
 const SONG = { day: 'bgm_day', dusk: 'bgm_dusk', night: 'bgm_night', home: 'bgm_home' }, songs = new Map(), dead = new Set(), left = new Map();
-const AREA_SONG = { plaza: 'plaza', pier: 'pier', 'water-gate': 'water-gate', lakeside: 'lakeside', avenue: 'avenue', gate: 'gate', castle: 'castle', asuna: 'home', peak: 'peak', labyrinth: 'labyrinth', beach: 'beach', conifer: 'conifer', lake: 'lake', rock: 'lake' };
+const AREA_SONG = { plaza: 'plaza', pier: 'pier', 'water-gate': 'water-gate', lakeside: 'lakeside', avenue: 'avenue', gate: 'gate', castle: 'castle', asuna: 'home', peak: 'peak', labyrinth: 'labyrinth', beach: 'beach', conifer: 'conifer', lake: 'lake' }; for (const k of 'abcdefgh') AREA_SONG['rock-' + k] = 'lake';   // 八座小岛放湖上那首
 for (const k of Object.values(AREA_SONG)) SONG[k] = 'bgm_' + k; const TIMED = { day: 1, dusk: 1, night: 1, home: 1 };
 async function song(id) {   // 解开的一首歌约三十多 MB：手机只留一首、电脑留两首
   let o = songs.get(id); if (!o) { o = decode(SONG[id], TOUCH ? 32000 : 0); songs.set(id, o); for (const k of songs.keys()) { if (songs.size <= (TOUCH ? 1 : 2)) break; if (k !== id) songs.delete(k); } }
@@ -112,7 +112,7 @@ function begin(fadeInMs) {
   if (!bgm || !want) return; const el = bgm.elements.get(want), at = el ? el.currentTime : 0, back = at > 3 && performance.now() - (left.get(want) ?? -1e9) < 180e3;   // back＝刚离开不久又回来：接着放
   plays++; startT = performance.now(); note('音乐', want, back ? '接着 ' + Math.round(at) : ''); soft(); bgm.play(want, { fadeInMs, restart: !back });
 }
-const byArea = (a) => { const k = AREA_SONG[a]; return k && !dead.has(k) ? k : st.t; }, pick = () => (st.in ? 'home' : byArea(st.on ? st.area : ''));
+const byArea = (a) => { const k = AREA_SONG[a]; return k && !dead.has(k) ? k : st.t; }, pick = () => (st.in && st.area !== 'conifer' ? 'home' : byArea(st.on ? st.area : ''));   // 針葉島的大木屋里照样放針葉島那首
 function soft() { const n = want && !TIMED[want] && st.t === 'night'; ramp(bus.mlp.frequency, n ? 3200 : 20000, 0.9); ramp(bus.mk.gain, n ? 0.82 : 1, 0.9); }
 function music(wait = 0, fadeMs = 1900, fadeIn = 2600) { if (st.den) { if (want) left.set(want, performance.now()); want = ''; clearTimeout(gapT); if (bgm) bgm.stop({ fadeMs: 1300 }); return; } const id = pick(); if (!bgm || !SONG[id] || id === want) return; if (want) left.set(want, performance.now()); want = id; clearTimeout(gapT); bgm.stop({ fadeMs }); if (wait > 300 && !plain) song(id); gapT = setTimeout(() => begin(fadeIn), wait); }   // 等的时候先解开，换过去才不会空一段
 // 走到别的一区了没（look 一秒叫四次）
@@ -173,6 +173,7 @@ watch('#bigname', { attributes: true, attributeFilter: ['class'] }, (el) => {   
 { let tx = ''; watch('#galInfo b', { childList: true, characterData: true, subtree: true }, (el) => { if (el.textContent === tx) return; tx = el.textContent; if (has('gallery')) cue('glide', 57, { g: 0.8 }); }); }
 // 「到了」那一声：平常出发后 0.85 秒；转场的门还盖着（第一次去、那边还没画好）就等它打开。只响一次：打出大地名那边看 tpT
 let landT = 0; const landing = (ms, tp) => { clearTimeout(landT); landT = setTimeout(() => { if (window.__warp && window.__warp().phase === 'hold') return landing(120, tp); goT = performance.now(); if (tp) tpT = goT; cue('arrive', 80); }, ms); };
+window.addEventListener('f61door', (e) => cue(e.detail ? 'door_open' : 'door_shut', 46, { g: 0.55 }));   // 針葉島大木屋的门（2026-12-29）
 window.addEventListener('f61go', () => { goT = performance.now(); cue('go', 95); landing(1050, goT - tpT < 400); });   // 跟着转场一起来的：大地名晚一点才打出来，那时候别再响一次「到了」
 let tpT = -1e9; window.addEventListener('f61warp', (e) => { if (e.detail === 'door') return; clearTimeout(landT); tpT = goT = performance.now(); if (e.detail === 'vista') return cue('vista', 87); cue('go', 95); landing(850, true); });   // 转场一开始就响，新画面对好焦的时候再响一声（warp.js）
 { let t = 0, bellW = 0; window.addEventListener('f61time', (e) => { const n = e.detail; clearTimeout(t); t = setTimeout(() => { if (n === st.t) return; st.t = n; cue('t_' + n, 90); if (!st.in) music(1500, 1300); if (bus) soft(); clearTimeout(bellW); if (n !== 'day') bellW = setTimeout(() => bell(n === 'dusk' ? 3 : 1), 5500); }, 0); }); }   // 地图拍照时会来回换两次，只看最后一次
