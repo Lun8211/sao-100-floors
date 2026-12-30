@@ -1,4 +1,4 @@
-"""第 85 層機關房、流水迴廊、迷宮：改動前後同鏡頭對照，並實際走一遍槽邊、石脊、踏階與樹幹。
+"""第 85 層機關房、流水迴廊、迷宮：改動前後同鏡頭對照，並實際走一遍槽邊、石脊、橋兩頭的踏階與樹幹。
 python scripts/browser_floor_085_scenes.py --part pictures --size laptop|portrait|landscape [--before abb67d523] [--shots DIR]
 python scripts/browser_floor_085_scenes.py --part walk --size laptop|portrait|landscape [--shots DIR]
 一次一份，各約一分鐘。pictures：每個場景存 前｜後 並排圖，列出整幀的三角面、繪製次數與貼圖記憶體。
@@ -20,7 +20,7 @@ from browser_floor_085_roll import SETUP
 SIZES = {"laptop": (1280, 720, "laptop"), "portrait": (390, 844, "phone"), "landscape": (844, 390, "phone")}
 BUDGET = {"laptop": ("calls", 110), "phone": ("triangles", 50000)}
 # 場景：x, y, 朝向, 俯角, 鏡頭距離, 導板是否已轉對
-VIEWS = {"sluice": (-110.9, 1353.2, -0.507, 0.44, 13, False), "sluice-ridge": (-110.9, 1353.2, -0.507, 0.44, 13, True), "corridor": (100, 1035, 0, 0.3, 12, False), "maze": (-243.859, 735.406, 0.62, 0.2, 11, False)}
+VIEWS = {"sluice": (-110.9, 1353.2, -0.507, 0.44, 13, False), "sluice-ridge": (-110.9, 1353.2, -0.507, 0.44, 13, True), "corridor": (100, 1035, 0, 0.3, 12, False), "corridor-north": (97.28, 1132.91, 2.692, 0.35, 9, False), "maze": (-243.859, 735.406, 0.62, 0.2, 11, False)}
 
 # 記下每張貼圖佔的顯示記憶體（位元組），__texBytes() 回傳總和
 TEXTURES = """() => {
@@ -57,8 +57,16 @@ RIDGE = """() => { const f = __f085, s = f.state, near = C.atChannel(-4, 0); f.p
   const side = [-1, 1].map((k) => { const p = C.atChannel(0, 0), r = go(p.x, p.y, across + k * Math.PI / 2, 60); return +Math.abs(C.inChannel(...r)[1]).toFixed(2); });
   return { wait, top: +(top - C.CHANNEL.rim).toFixed(3), far: +a.toFixed(2), gap: +gap.toFixed(3), jump: +jump.toFixed(3), side }; }"""
 FELL = """(open) => { const f = __f085, s = f.state; f.quest.s.sluice.plate = open; f.story.syncSluice(true); const out = []; for (const [a, b] of [[0, 6], [-2, -5], [2, 8], [1, 0]]) { const p = C.atChannel(a, b); if (ok(p.x, p.y)) continue; const q = go(p.x, p.y, across + Math.PI / 2, 40), [e] = C.inChannel(...q); out.push([a, b, +e.toFixed(2), ok(...q)]); } return out; }"""
-STEPS = """() => { const f = __f085, s = f.state, P = D.PASSAGE, yaw = Math.atan2(P.ux, P.uy), out = []; for (const o of [-1.4, 0, 1.4]) { const p = P.at(P.stair - 5, o); let last = null, jump = 0, back = 0, off = 0; const q = go(p.x, p.y, yaw, 170, () => { const h = feet(); if (last !== null) { jump = Math.max(jump, h - last); back = Math.max(back, last - h); } last = h; off = Math.max(off, Math.abs(h - f.ground(s.x, s.y))); });
-    const [e, c] = P.to(...q); out.push({ from: o, along: +(e - P.head).toFixed(2), o: +c.toFixed(2), height: +(feet() - f.ground(...Object.values(P.at(P.stair - 1, 0)))).toFixed(2), jump: +jump.toFixed(3), back: +back.toFixed(3), off: +off.toFixed(3) }); } return out; }"""
+# 橋兩頭的踏階，各上下一趟。只看踏階到腳下 1.6 公尺以內：rise 是最高一格往上、drop 最高一格往下，off 是腳和地面最多差多少
+STEPS = """() => { const f = __f085, s = f.state, P = D.PASSAGE, along = Math.atan2(P.ux, P.uy), out = [];
+  for (const [side, foot, deck, up] of [['south', P.stair, P.head, 1], ['north', P.foot, P.tail, -1]]) for (const way of ['up', 'down']) for (const o of [-1.4, 0, 1.4]) {
+    const dir = way === 'up' ? up : -up, from = P.at(way === 'up' ? foot - up * 4 : deck + up * 4, o), low = f.ground(...Object.values(P.at(foot - up, 0))); let last = null, rise = 0, drop = 0, off = 0;
+    const q = go(from.x, from.y, along + (dir > 0 ? 0 : Math.PI), 150, () => { const h = feet(), t = P.to(s.x, s.y)[0]; if ((t - foot) * up < -1.6) { last = null; return; } if (last !== null) { rise = Math.max(rise, h - last); drop = Math.max(drop, last - h); } last = h; off = Math.max(off, Math.abs(h - f.ground(s.x, s.y))); }), [e, c] = P.to(...q);
+    out.push({ side, way, from: o, past: +((way === 'up' ? e - deck : foot - e) * up).toFixed(2), o: +c.toFixed(2), height: +(f.ground(...Object.values(P.at(deck + up, 0))) - low).toFixed(2), feet: +(feet() - f.ground(...q)).toFixed(2), rise: +rise.toFixed(3), drop: +drop.toFixed(3), off: +off.toFixed(3) }); } return out; }"""
+# 沿北邊的石板路從橋上走到土路：每一點朝下一點走，回傳最後離終點多遠、離路最遠多少
+NORTH = """() => { const f = __f085, s = f.state, P = D.PASSAGE, way = [P.at(P.tail - 4, 0), ...D.NORTH_PATH], key = (type) => dispatchEvent(new KeyboardEvent(type, { code: 'KeyW', bubbles: true })); f.place(way[0].x, way[0].y, 0); s.pitch = .35; s.dist = 9; advance(2); let i = 1, n = 0, off = 0; key('keydown');
+  while (i < way.length && n < 900) { const p = way[i]; if (Math.hypot(p.x - s.x, p.y - s.y) < .8) { i++; continue; } s.camYaw = Math.atan2(p.x - s.x, p.y - s.y); f.fight.pc.hp = 1e9; f.fight.pc.status = {}; advance(1); n++; if (P.to(s.x, s.y)[0] > P.foot + .5) off = Math.max(off, D.northPathDist(s.x, s.y)); }
+  key('keyup'); advance(20); return { reached: i - 1, of: way.length - 1, frames: n, off: +off.toFixed(2), road: +D.routeDist(s.x, s.y).toFixed(2), dirt: D.dirtShown(s.x, s.y) }; }"""
 TRUNKS = """() => { const f = __f085, out = []; for (const i of [0, 1, 4, 14]) { const t = D.MAZE_TREES[i]; let tried = 0, stuck = 0; const stop = []; for (let k = 0; k < 6; k++) { const w = k * Math.PI / 3, x = t.x - Math.sin(w) * 5, y = t.y - Math.cos(w) * 5; if (!ok(x, y)) continue; tried++; let least = 9; go(x, y, w, 90, () => { least = Math.min(least, Math.hypot(f.state.x - t.x, f.state.y - t.y)); }); stop.push(least); const q = [f.state.x, f.state.y], r = go(...q, w + Math.PI, 40); if (!ok(...q) || Math.hypot(r[0] - q[0], r[1] - q[1]) < 1) stuck++; }
     out.push([t.kind, tried, stop.length ? +Math.min(...stop).toFixed(2) : null, stop.length ? +Math.max(...stop).toFixed(2) : null, stuck]); } return out; }"""
 
@@ -162,8 +170,13 @@ def walk(b, size, shots):
         assert r and all(free and abs(a) >= 3.39 for _, _, a, free in r), r
     r = ev(STEPS)
     print(f"{size} steps: {r}", flush=True)
-    assert all(q["along"] > 1 and 0.6 < q["height"] < 0.95 and q["jump"] < 0.24 and q["back"] < 0.03 and q["off"] < 0.25 for q in r), r
+    assert len(r) == 12 and all(q["past"] > 1 and 0.6 < q["height"] < 0.95 and abs(q["feet"]) < 0.05 and q["off"] < 0.25 and max(q["rise"], q["drop"]) < 0.24 for q in r), r
+    assert all(q["drop" if q["way"] == "up" else "rise"] < 0.03 for q in r), r
     snap("steps")
+    r = ev(NORTH)
+    print(f"{size} north path: {r}", flush=True)
+    assert r["reached"] == r["of"] and r["off"] < 1.2 and r["road"] < 1.5, r
+    snap("north")
     r = ev(TRUNKS)
     print(f"{size} trunks: [kind, tries, nearest, farthest stop, stuck] {r}", flush=True)
     assert sum(q[1] for q in r) >= 12 and not any(q[4] for q in r), r
