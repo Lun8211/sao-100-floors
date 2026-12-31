@@ -24,3 +24,8 @@ out/
 /docs/floors/
 /docs/weekly/
 /docs/dictionary/catalog.json
+/docs/dictionary/en/
+/docs/dictionary/ja/
+/docs/dictionary/categories/
+/docs/dictionary/index.md
+/docs/dictionary/terms.jsonld

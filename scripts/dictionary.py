@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 
+from build_dictionary_seo import generate_dictionary_seo
 from build_site_data import parse_index, enrich_from_floor_dirs
 from item_index import FRONTMATTER, KEY_LINE, scalar, build_index
 
@@ -358,6 +359,9 @@ def main():
     if args.build:
         (ROOT / SITE / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
         (ROOT / BUNDLE).write_text(bundle, encoding="utf-8", newline="\n")
+        if (ROOT / SITE / "index.html").is_file():
+            seo_stats = generate_dictionary_seo(ROOT, catalog)
+            print(f"SEO/GEO: {seo_stats['locales']} locales, {seo_stats['categories']} category catalogs, terms.jsonld, Markdown companions.")
     elif (ROOT / BUNDLE).read_text(encoding="utf-8") != bundle:
         raise ValueError(f"{BUNDLE} 已落後，請執行 python scripts/dictionary.py --build")
     print(f"Dictionary: {len(catalog['floors'])} floors, {len(official)} entries, {len(catalog['sources'])} source records.")

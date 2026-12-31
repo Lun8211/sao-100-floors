@@ -63,6 +63,19 @@ jobs:
             python scripts/dictionary.py --check
           fi
           node --test docs/shared/i18n/tests/i18n.test.mjs docs/demos/floor-093/tests/i18n.test.mjs
+      - name: Check canon glossary consistency on changed files (warnings only)
+        continue-on-error: true
+        run: |
+          {
+            echo '### Canon glossary lint (--warn)'
+            echo '```'
+            if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              python scripts/glossary_lint.py --base HEAD^1 --warn
+            else
+              python scripts/glossary_lint.py --warn --limit 20
+            fi
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Shared asset loader and external asset manifests
         run: |
           node --test "docs/shared/assets/tests/*.test.mjs" scripts/asset_manifest.test.mjs scripts/asset_index.test.mjs scripts/asset_backup.test.mjs scripts/asset_upload.test.mjs scripts/sync_hf_readme.test.mjs

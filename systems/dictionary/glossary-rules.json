@@ -1,0 +1,18 @@
+{
+  "canon.term.safe-zone": {
+    "avoid": [
+      "安全區",
+      "セーフゾーン",
+      "Safe Area"
+    ],
+    "note": "原著錨點統一採用「安全圈 / 圏内 / Safe Zone」。"
+  },
+  "canon.term.teleport-gate": {
+    "avoid": [
+      "傳送門",
+      "テレポートゲート",
+      "Warp Gate"
+    ],
+    "note": "原著錨點統一採用「轉移門 / 転移門 / Teleport Gate」。"
+  }
+}

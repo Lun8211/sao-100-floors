@@ -6,33 +6,94 @@ const repo = 'https://github.com/waterdolphinkiller/sao-100-floors';
 const draftKey = 'aincrad.dictionary.draft.v1';
 const limit = 45;
 const kinds = ['ui', 'term', 'floor', 'place', 'item', 'npc', 'boss', 'quest', 'skill', 'guild'];
-const locale = createI18n({ bundles: DICTIONARY_UI, preference: document.documentElement.dataset.previewLanguage });
+const docEl = document.documentElement;
+const assetBase = docEl.dataset.dictBase || './';
+const siteHome = docEl.dataset.siteHome || '../';
+const locale = createI18n({ bundles: DICTIONARY_UI, preference: docEl.dataset.previewLanguage });
 const { t } = locale;
-const scopeName = scope => scope.startsWith('floor') ? t('scope.floor', { number: Number(scope.slice(5)) }) : t('scope.' + scope);
+
+const scopeName = scope => scope.startsWith('floor')
+  ? t('scope.floor', { number: Number(scope.slice(5)) })
+  : t('scope.' + scope);
+
+const scopeBadgeCode = scope => {
+  if (!scope) return 'ALL';
+  if (scope === 'common') return 'SYS';
+  if (scope === 'canon') return 'CANON';
+  return 'F' + scope.slice(5);
+};
+
+function splitFloorName(raw = '') {
+  const m = raw.match(/^(.+?)[（(](.+)[）)]$/);
+  return m ? { main: m[1].trim(), sub: m[2].trim() } : { main: raw, sub: '' };
+}
+
 const languageFields = new Map();
+const scopeCounts = new Map();
 let catalog, official;
 let rows = [];
+let filteredMatches = [];
 let current = null;
 let editing = null;
 let draft = null;
 let shown = limit;
 let notice = ['loading'];
+let toastTimer = null;
+let pickerTarget = 'scope'; // 'scope' | 'edit-scope'
+let pickerRange = 'all';
+let pickerActiveIdx = 0;
+let pickerItems = [];
+let cmdActiveIdx = 0;
+let cmdItems = [];
 
 function element(tag, text, className) {
   const el = document.createElement(tag);
-  el.textContent = text;
+  if (text !== undefined && text !== null) el.textContent = text;
   if (className) el.className = className;
   return el;
 }
 
+function showToast(message) {
+  const node = $('toast');
+  if (!node) return;
+  node.textContent = message;
+  node.hidden = false;
+  node.style.animation = 'none';
+  void node.offsetWidth;
+  node.style.animation = '';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.hidden = true; }, 2200);
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(t('copied', { value: text.length > 36 ? text.slice(0, 36) + '…' : text }));
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    try { document.execCommand('copy'); } catch { /* clipboard unavailable */ }
+    area.remove();
+    showToast(t('copied', { value: text.length > 36 ? text.slice(0, 36) + '…' : text }));
+  }
+}
+
 function dictionaryPath(scope) {
-  return scope.startsWith('floor') ? 'floors/floor-' + scope.slice(5) + '/dictionary.json' : 'systems/dictionary/' + scope + '.json';
+  return scope.startsWith('floor')
+    ? 'floors/floor-' + scope.slice(5) + '/dictionary.json'
+    : 'systems/dictionary/' + scope + '.json';
 }
 
 function repoLink(path, { history = false, title = path } = {}) {
   const [file, line] = path.split('#');
   const link = element('a', title);
-  link.href = repo + '/' + (history ? 'commits' : 'blob') + '/main/' + file.split('/').map(encodeURIComponent).join('/') + (line && !history ? '#' + encodeURIComponent(line) : '');
+  link.href = repo + '/' + (history ? 'commits' : 'blob') + '/main/'
+    + file.split('/').map(encodeURIComponent).join('/')
+    + (line && !history ? '#' + encodeURIComponent(line) : '');
   link.target = '_blank';
   link.rel = 'noopener';
   return link;
@@ -58,63 +119,258 @@ function displayName(row) {
   return { text: row.id, language: null };
 }
 
+function positionLangThumb() {
+  const nav = $('display-language');
+  const thumb = nav?.querySelector('.lang-thumb');
+  const active = nav?.querySelector('[aria-current="true"]');
+  if (!thumb || !active) return;
+  thumb.style.width = active.offsetWidth + 'px';
+  thumb.style.transform = `translateX(${active.offsetLeft - 3}px)`;
+}
+
+function syncPickerTrigger(selectId, codeId, textId) {
+  const val = $(selectId).value;
+  $(codeId).textContent = scopeBadgeCode(val);
+  if (!val) {
+    $(textId).textContent = t('allScopes');
+    return;
+  }
+  const floor = catalog?.floors?.[val];
+  $(textId).textContent = floor ? `${scopeName(val)} · ${splitFloorName(floor.name).main}` : scopeName(val);
+}
+
+function syncQuickPills() {
+  const status = $('state').value;
+  for (const pill of $('quick-pills').querySelectorAll('[data-quick]')) {
+    pill.setAttribute('aria-pressed', String(pill.dataset.quick === status));
+  }
+  const hasFilter = Boolean($('search').value.trim() || $('scope').value || $('kind').value || $('state').value);
+  $('reset-filters').hidden = !hasFilter;
+  $('search-clear').hidden = !$('search').value;
+}
+
+function updateTelemetry() {
+  if (!catalog) return;
+  const canonCount = catalog.entries.filter(r => r.scope === 'canon').length;
+  const total = rows.length || 1;
+  const zhCount = rows.filter(r => Boolean(r.text['zh-Hant'])).length;
+  const enCount = rows.filter(r => Boolean(r.text.en)).length;
+  const jaCount = rows.filter(r => Boolean(r.text.ja)).length;
+  const zhPct = Math.round((100 * zhCount) / total);
+  const enPct = Math.round((100 * enCount) / total);
+  const jaPct = Math.round((100 * jaCount) / total);
+
+  $('kpi-entries').textContent = String(catalog.entries.length);
+  $('kpi-entries-sub').textContent = t('kpiEntriesSub', { canon: canonCount });
+  $('kpi-sources').textContent = catalog.sources.length.toLocaleString();
+  const kindCount = new Set(catalog.sources.map(s => s.kind)).size;
+  $('kpi-sources-sub').textContent = t('kpiSourcesSub', { kinds: kindCount });
+  $('kpi-floors').textContent = String(Object.keys(catalog.floors).length);
+
+  $('cov-zh').style.width = zhPct + '%';
+  $('cov-en').style.width = enPct + '%';
+  $('cov-ja').style.width = jaPct + '%';
+  $('cov-zh-pct').textContent = zhPct + '%';
+  $('cov-en-pct').textContent = enPct + '%';
+  $('cov-ja-pct').textContent = jaPct + '%';
+
+  $('pill-missing-en').textContent = `${t('missingShort', { code: 'EN' })} (${rows.length - enCount})`;
+  $('pill-missing-ja').textContent = `${t('missingShort', { code: 'JA' })} (${rows.length - jaCount})`;
+}
+
 function canLeaveEditor() { return $('editor').hidden || !editing.dirty || confirm(t('editDiscard')); }
+
+function rowMatches(row, query, scopeVal, kindVal, status) {
+  if (scopeVal && row.scope !== scopeVal) return false;
+  if (kindVal && row.kind !== kindVal) return false;
+  if (status) {
+    if (status === 'canon') {
+      if (row.scope !== 'canon' && !row.anchor) return false;
+    } else if (status === 'source') {
+      if (!row.sourceOnly) return false;
+    } else if (status === 'published') {
+      if (row.sourceOnly) return false;
+    } else if (status.startsWith('missing-')) {
+      const lang = status.slice(8);
+      if (row.text[lang] && !(row.description?.['zh-Hant'] && !row.description[lang])) return false;
+    }
+  }
+  if (query) {
+    return [row.id, row.source, ...Object.values(row.text), ...Object.values(row.description ?? {})]
+      .some(value => value?.toLowerCase().includes(query));
+  }
+  return true;
+}
 
 function displayList() {
   const query = $('search').value.trim().toLowerCase();
+  const scopeVal = $('scope').value;
+  const kindVal = $('kind').value;
   const status = $('state').value;
-  const missing = status.startsWith('missing-') ? status.slice(8) : null;
-  const matches = rows.filter(row =>
-    (!$('scope').value || row.scope === $('scope').value)
-    && (!$('kind').value || row.kind === $('kind').value)
-    && (!status || (
-      missing ? !row.text[missing] || (row.description?.['zh-Hant'] && !row.description[missing])
-        : (status === 'source') === row.sourceOnly
-    ))
-    && (!query || [row.id, row.source, ...Object.values(row.text), ...Object.values(row.description ?? {})]
-      .some(value => value?.toLowerCase().includes(query))));
+  syncQuickPills();
+
+  filteredMatches = rows.filter(row => rowMatches(row, query, scopeVal, kindVal, status));
   const fragment = document.createDocumentFragment();
-  for (const row of matches.slice(0, shown)) {
+  if (!filteredMatches.length) {
+    const empty = element('li', t('noResultsHint'), 'empty-state');
+    fragment.append(empty);
+  }
+  for (const row of filteredMatches.slice(0, shown)) {
     const name = displayName(row);
-    const nameNode = element('span', name.text);
-    if (name.language) nameNode.lang = name.language;
-    const button = element('button', '');
-    button.append(nameNode);
+    const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'entry-btn';
     if (row === current) button.setAttribute('aria-current', 'true');
-    const state = row.sourceOnly ? t('sourceOnly') : t('status.' + row.status);
-    const captions = [scopeName(row.scope), t('kind.' + row.kind), state];
-    if (name.language && name.language !== locale.locale) captions.push(t('fallback', { language: catalog.locales[name.language] }));
-    button.append(element('span', captions.join(' · '), 'meta'));
+
+    const top = element('div', '', 'entry-top');
+    const titleSpan = element('span', name.text, 'entry-title');
+    if (name.language) titleSpan.lang = name.language;
+    const dots = element('span', '', 'lang-dots');
+    for (const [code, label] of [['zh-Hant', '繁'], ['en', 'EN'], ['ja', 'JA']]) {
+      dots.append(element('span', label, 'l-dot ' + (row.text[code] ? 'ok' : 'miss')));
+    }
+    top.append(titleSpan, dots);
+
+    const idLine = element('span', row.id, 'entry-id-line');
+    const badges = element('div', '', 'entry-badges');
+    badges.append(element('span', scopeBadgeCode(row.scope), 'tag scope'));
+    badges.append(element('span', t('kind.' + row.kind), 'tag kind'));
+    if (row.scope === 'canon' || row.anchor) badges.append(element('span', t('scope.canon'), 'tag canon'));
+    badges.append(element('span', row.sourceOnly ? t('sourceOnly') : t('status.' + row.status), 'tag ' + (row.sourceOnly ? 'source' : row.status)));
+    if (name.language && name.language !== locale.locale) {
+      badges.append(element('span', t('fallback', { language: t('langName.' + name.language) }), 'tag fallback'));
+    }
+
+    button.append(top, idLine, badges);
     button.addEventListener('click', () => {
       if (!canLeaveEditor()) return;
-      showRecord(row);
-      for (const active of $('results').querySelectorAll('[aria-current]')) active.removeAttribute('aria-current');
-      button.setAttribute('aria-current', 'true');
+      selectEntry(row);
     });
     const item = document.createElement('li');
     item.append(button);
     fragment.append(item);
   }
   $('results').replaceChildren(fragment);
-  $('count').textContent = matches.length ? Math.min(shown, matches.length) + ' / ' + matches.length : t('noResults');
-  $('more').hidden = shown >= matches.length;
+  $('count').textContent = filteredMatches.length
+    ? `${Math.min(shown, filteredMatches.length)} / ${filteredMatches.length}`
+    : t('noResults');
+  $('more').hidden = shown >= filteredMatches.length;
+}
+
+function selectEntry(row, { focus = true, updateUrl = true } = {}) {
+  showRecord(row, { focus });
+  for (const active of $('results').querySelectorAll('[aria-current]')) active.removeAttribute('aria-current');
+  const idx = filteredMatches.indexOf(row);
+  if (idx >= 0) {
+    const btn = $('results').querySelectorAll('.entry-btn')[idx];
+    btn?.setAttribute('aria-current', 'true');
+  }
+  if (updateUrl && row) {
+    const url = new URL(location.href);
+    url.searchParams.set('entry', row.id);
+    history.replaceState(null, '', url);
+  }
+  if (window.innerWidth <= 900) $('workspace').classList.add('show-detail');
 }
 
 function permissions(scope) {
   if (scope === 'canon') return t('protected');
   if (scope === 'common') return t('sharedReview');
   const floor = catalog.floors[scope];
-  const keeper = floor.keeper && floor.keeper !== '—' ? floor.keeper : t('noKeeper');
+  const keeper = floor?.keeper && floor.keeper !== '—' ? floor.keeper : t('noKeeper');
   return t('floorReview', { keeper });
 }
 
-function field(list, name, value, language) {
+function renderOverviewDashboard() {
+  $('detail-badges').replaceChildren();
+  $('detail-quick-actions').replaceChildren();
+  $('detail-title').textContent = t('detail');
+  $('detail-title').lang = locale.locale;
+
+  const missingJa = rows.filter(r => !r.text.ja).length;
+  const missingEn = rows.filter(r => !r.text.en).length;
+  const canonN = rows.filter(r => r.scope === 'canon' || r.anchor).length;
+  const uiN = rows.filter(r => r.kind === 'ui').length;
+
+  const wrap = document.createElement('div');
+  wrap.append(element('p', t('overviewLead'), 'muted'));
+
+  const grid = element('div', '', 'overview-grid');
+  const missions = [
+    ['BOUNTY · JA', t('missionJa'), t('missionJaSub', { count: missingJa }), () => applyQuickFilter('', '', 'missing-ja')],
+    ['BOUNTY · EN', t('missionEn'), t('missionEnSub', { count: missingEn }), () => applyQuickFilter('', '', 'missing-en')],
+    ['PROTECTED', t('missionCanon'), t('missionCanonSub') + ` (${canonN})`, () => applyQuickFilter('', '', 'canon')],
+    ['RUNTIME UI', t('missionUi'), t('missionUiSub') + ` (${uiN})`, () => applyQuickFilter('', 'ui', 'published')],
+  ];
+  for (const [kicker, heading, sub, handler] of missions) {
+    const card = element('button', '', 'mission-card');
+    card.type = 'button';
+    card.append(element('span', kicker), element('strong', heading), element('small', sub));
+    card.addEventListener('click', handler);
+    grid.append(card);
+  }
+  wrap.append(grid);
+
+  const flow = element('div', '', 'workflow-strip');
+  flow.append(element('h3', t('flowTitle')));
+  const steps = element('ol', '', 'workflow-steps');
+  for (const [num, txt] of [['01', t('flow1')], ['02', t('flow2')], ['03', t('flow3')]]) {
+    const li = document.createElement('li');
+    li.append(element('strong', 'STEP ' + num), element('span', txt));
+    steps.append(li);
+  }
+  flow.append(steps);
+  wrap.append(flow);
+  $('record').replaceChildren(wrap);
+}
+
+function applyQuickFilter(scopeVal, kindVal, stateVal) {
+  $('scope').value = scopeVal;
+  $('kind').value = kindVal;
+  $('state').value = stateVal;
+  syncPickerTrigger('scope', 'scope-trigger-code', 'scope-trigger-text');
+  shown = limit;
+  displayList();
+}
+
+function metaCell(grid, label, value, { full = false, language } = {}) {
   if (!value) return;
-  const data = element('dd', typeof value === 'string' ? value : '');
-  if (language) data.lang = language;
-  if (typeof value !== 'string') data.append(value);
-  list.append(element('dt', name), data);
+  const box = element('div', '', 'meta-item' + (full ? ' full' : ''));
+  const dd = element('dd', typeof value === 'string' ? value : '');
+  if (language) dd.lang = language;
+  if (typeof value !== 'string') dd.append(value);
+  box.append(element('dt', label), dd);
+  grid.append(box);
+}
+
+function buildPlaceholderPreview(row) {
+  const tokenSet = new Set();
+  for (const source of [...Object.values(row.text || {}), ...Object.values(row.description || {})]) {
+    for (const m of source.matchAll(/\{(\w+)\}/g)) tokenSet.add(m[1]);
+  }
+  if (!tokenSet.size) return null;
+  const box = element('div', '', 'preview-box');
+  box.append(element('h4', t('previewTitle')));
+  const inputsRow = element('div', '', 'preview-inputs');
+  const vars = {};
+  const sampleOut = element('p', '', 'preview-output');
+  const render = () => {
+    const base = row.text[locale.locale] || row.text['zh-Hant'] || '';
+    sampleOut.textContent = base.replace(/\{(\w+)\}/g, (tok, k) => vars[k] || tok);
+  };
+  for (const key of tokenSet) {
+    vars[key] = key;
+    const lbl = document.createElement('label');
+    lbl.append(element('code', `{${key}}`));
+    const inp = document.createElement('input');
+    inp.value = key;
+    inp.addEventListener('input', () => { vars[key] = inp.value; render(); });
+    lbl.append(inp);
+    inputsRow.append(lbl);
+  }
+  render();
+  box.append(inputsRow, sampleOut);
+  return box;
 }
 
 function showRecord(row, { focus = true } = {}) {
@@ -122,39 +378,114 @@ function showRecord(row, { focus = true } = {}) {
   $('editor').hidden = true;
   $('review').hidden = true;
   $('record').hidden = false;
-  $('record').replaceChildren();
-  const name = row ? displayName(row) : { text: t('detail'), language: null };
-  $('detail-title').textContent = name.text;
-  $('detail-title').lang = name.language || locale.locale;
   if (!row) {
-    $('record').append(element('p', t('firstRecord')));
+    renderOverviewDashboard();
     return;
   }
-  const dl = document.createElement('dl');
-  field(dl, t('inputId'), row.id);
-  field(dl, t('permissions'), permissions(row.scope));
-  for (const [language, label] of Object.entries(catalog.locales)) {
-    field(dl, label, row.text[language] || t('untranslated'), row.text[language] ? language : null);
-    field(dl, t('description', { language: label }), row.description?.[language], language);
-  }
-  field(dl, t('note'), row.note);
-  if (row.anchor) field(dl, t('anchor'), t('anchorInfo'));
-  if (row.source) field(dl, t('source'), repoLink(row.source));
-  if (!row.sourceOnly) field(dl, t('history'), repoLink(dictionaryPath(row.scope), { history: true, title: t('viewHistory') }));
-  if (row.references?.length) {
-    const links = document.createElement('ul');
-    for (const path of row.references) {
-      const item = document.createElement('li');
-      item.append(repoLink(path));
-      links.append(item);
+
+  const name = displayName(row);
+  $('detail-title').textContent = name.text;
+  $('detail-title').lang = name.language || locale.locale;
+
+  const badgeRow = $('detail-badges');
+  badgeRow.replaceChildren(
+    element('span', scopeBadgeCode(row.scope) + ' · ' + scopeName(row.scope), 'tag scope'),
+    element('span', t('kind.' + row.kind), 'tag kind'),
+    element('span', row.sourceOnly ? t('sourceOnly') : t('status.' + row.status), 'tag ' + (row.sourceOnly ? 'source' : row.status)),
+  );
+  if (row.scope !== 'canon' && row.anchor) badgeRow.append(element('span', t('scope.canon'), 'tag canon'));
+
+  const quick = $('detail-quick-actions');
+  const copyIdBtn = element('button', t('copyId'), 'btn-chip');
+  copyIdBtn.type = 'button';
+  copyIdBtn.addEventListener('click', () => copyText(row.id));
+  const copyLinkBtn = element('button', t('copyLink'), 'btn-chip');
+  copyLinkBtn.type = 'button';
+  copyLinkBtn.addEventListener('click', () => {
+    const url = new URL(location.href);
+    url.searchParams.set('entry', row.id);
+    copyText(url.toString());
+  });
+  quick.replaceChildren(copyIdBtn, copyLinkBtn);
+
+  const frag = document.createDocumentFragment();
+
+  // 3-column Trilingual Matrix Cards
+  const matrix = element('div', '', 'locale-matrix');
+  for (const [code, label] of Object.entries(catalog.locales)) {
+    const hasText = Boolean(row.text[code]);
+    const card = element('div', '', 'locale-card' + (hasText ? '' : ' is-missing'));
+    const head = element('div', '', 'locale-card-head');
+    head.append(element('strong', label), element('code', code));
+    card.append(head);
+    const term = element('p', hasText ? row.text[code] : t('untranslated'), 'locale-term' + (hasText ? '' : ' is-empty'));
+    if (hasText) term.lang = code;
+    card.append(term);
+    if (row.description?.[code]) {
+      const desc = element('p', row.description[code], 'locale-desc');
+      desc.lang = code;
+      card.append(desc);
     }
-    field(dl, t('references'), links);
+    if (!hasText) {
+      const cta = element('button', t('translateThis', { language: t('langName.' + code) }), 'btn-chip');
+      cta.type = 'button';
+      cta.addEventListener('click', () => {
+        showEditor(row.scope, row.sourceOnly ? null : raw(row), row.sourceOnly ? row : null);
+        languageFields.get(code)?.text?.focus();
+      });
+      card.append(cta);
+    }
+    matrix.append(card);
   }
-  $('record').append(dl);
-  const edit = element('button', t(row.sourceOnly ? 'fromSource' : 'edit'));
-  edit.type = 'button';
-  edit.addEventListener('click', () => showEditor(row.scope, row.sourceOnly ? null : raw(row), row.sourceOnly ? row : null));
-  $('record').append(edit);
+  frag.append(matrix);
+
+  // Live Interpolation Preview (only when placeholders exist)
+  const previewNode = buildPlaceholderPreview(row);
+  if (previewNode) frag.append(previewNode);
+
+  // Code Integration Snippet for floor authors
+  const snippet = element('div', '', 'snippet-box');
+  const sHead = element('div', '', 'snippet-head');
+  sHead.append(element('span', t('snippetTitle')));
+  const jsExpr = `t('${row.id}')`;
+  const htmlExpr = `<span data-i18n="${row.id}"></span>`;
+  snippet.append(sHead);
+  for (const expr of [jsExpr, htmlExpr]) {
+    const sRow = element('div', '', 'snippet-code-row');
+    sRow.append(element('code', expr));
+    const cp = element('button', t('copy'), 'btn-chip');
+    cp.type = 'button';
+    cp.addEventListener('click', () => copyText(expr));
+    sRow.append(cp);
+    snippet.append(sRow);
+  }
+  frag.append(snippet);
+
+  // Structured Metadata Grid
+  const grid = element('dl', '', 'meta-grid');
+  metaCell(grid, t('inputId'), row.id);
+  metaCell(grid, t('permissions'), permissions(row.scope));
+  if (row.note) metaCell(grid, t('note'), row.note, { full: true });
+  if (row.anchor) metaCell(grid, t('anchor'), t('anchorInfo'), { full: true });
+  if (row.source) metaCell(grid, t('source'), repoLink(row.source));
+  if (!row.sourceOnly) metaCell(grid, t('history'), repoLink(dictionaryPath(row.scope), { history: true, title: t('viewHistory') }));
+  if (row.references?.length) {
+    const ul = element('ul', '', 'ref-chips');
+    for (const path of row.references) {
+      const li = document.createElement('li');
+      li.append(repoLink(path));
+      ul.append(li);
+    }
+    metaCell(grid, t('references'), ul, { full: true });
+  }
+  frag.append(grid);
+
+  const editBtn = element('button', t(row.sourceOnly ? 'fromSource' : 'edit'), 'btn-amber');
+  editBtn.type = 'button';
+  editBtn.addEventListener('click', () => showEditor(row.scope, row.sourceOnly ? null : raw(row), row.sourceOnly ? row : null));
+  frag.append(editBtn);
+
+  $('record').replaceChildren(frag);
   if (focus) $('detail-title').focus();
 }
 
@@ -163,15 +494,57 @@ function raw(row) {
   return data;
 }
 
+function updateTokenCheck() {
+  const status = $('token-status');
+  const extract = text => [...(text ?? '').matchAll(/\{\w+\}/g)].map(m => m[0]).sort().join(',');
+  const baseText = languageFields.get('zh-Hant')?.text.value ?? '';
+  const baseDesc = languageFields.get('zh-Hant')?.description.value ?? '';
+  const baseT = extract(baseText);
+  const baseD = extract(baseDesc);
+  if (!baseT && !baseD) {
+    status.hidden = true;
+    return;
+  }
+  for (const [code, inputs] of languageFields) {
+    if (code === 'zh-Hant') continue;
+    if (inputs.text.value.trim() && extract(inputs.text.value) !== baseT) {
+      status.hidden = false;
+      status.className = 'token-status warn';
+      status.textContent = t('tokenWarn', { language: t('langName.' + code), tokens: baseT || '—' });
+      return;
+    }
+    if (inputs.description.value.trim() && extract(inputs.description.value) !== baseD) {
+      status.hidden = false;
+      status.className = 'token-status warn';
+      status.textContent = t('tokenWarn', { language: t('langName.' + code), tokens: baseD || '—' });
+      return;
+    }
+  }
+  status.hidden = false;
+  status.className = 'token-status ok';
+  status.textContent = t('tokenOk', { tokens: [baseT, baseD].filter(Boolean).join(' · ') });
+}
+
+function updateCharCounters() {
+  for (const [, inputs] of languageFields) {
+    inputs.textCount.textContent = `${[...inputs.text.value].length} / 240`;
+    inputs.descCount.textContent = `${[...inputs.description.value].length} / 800`;
+  }
+}
+
 function showEditor(scope, before, source, previous = before, reason = '') {
   editing = { before, dirty: false };
   $('record').hidden = true;
   $('review').hidden = true;
   $('editor').hidden = false;
+  $('detail-badges').replaceChildren(element('span', scopeBadgeCode(scope), 'tag scope'));
+  $('detail-quick-actions').replaceChildren();
   $('detail-title').textContent = t(before ? 'editTitle' : 'add');
   $('detail-title').lang = locale.locale;
   $('edit-scope').value = scope;
   $('edit-scope').disabled = !!before;
+  $('edit-scope-trigger').disabled = !!before;
+  syncPickerTrigger('edit-scope', 'edit-scope-code', 'edit-scope-text');
   $('key').readOnly = !!before;
   $('key').value = previous?.id ?? scope + '.';
   $('edit-kind').value = previous?.kind ?? (source?.kind === 'floor' ? 'place' : source?.kind) ?? 'ui';
@@ -184,12 +557,16 @@ function showEditor(scope, before, source, previous = before, reason = '') {
   $('reason').value = reason;
   $('deprecated').checked = previous?.status === 'deprecated';
   updatePermissions();
+  updateCharCounters();
+  updateTokenCheck();
+  if (window.innerWidth <= 900) $('workspace').classList.add('show-detail');
   $('detail-title').focus();
 }
 
 function updatePermissions() {
   const scope = $('edit-scope').value;
   $('permissions').textContent = permissions(scope);
+  $('permissions').className = 'perm-banner' + (scope === 'canon' ? ' is-canon' : '');
   $('source').required = scope === 'canon';
   $('remove').hidden = !editing.before || scope === 'canon' || !!official.get(editing.before.id)?.references.length;
 }
@@ -264,18 +641,113 @@ function normalize(value) {
 
 const draftId = proposal => (proposal.change.after ?? proposal.change.before).id;
 
+function flattenForDiff(obj) {
+  if (!obj) return {};
+  const flat = { id: obj.id, kind: obj.kind, status: obj.status };
+  for (const code of Object.keys(catalog.locales)) {
+    flat[`text.${code}`] = obj.text?.[code] ?? '';
+    flat[`description.${code}`] = obj.description?.[code] ?? '';
+  }
+  flat.source = obj.source ?? '';
+  flat.note = obj.note ?? '';
+  return flat;
+}
+
+function renderSemanticDiff(before, after) {
+  const b = flattenForDiff(before);
+  const a = flattenForDiff(after);
+  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])];
+  const changes = keys.filter(k => (b[k] ?? '') !== (a[k] ?? ''));
+  const container = $('semantic-diff');
+  if (!changes.length) {
+    container.replaceChildren(element('p', t('diffEmpty'), 'muted'));
+    return;
+  }
+  const table = element('table', '', 'diff-table');
+  const thead = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  for (const label of [t('fieldCol'), t('before'), t('after')]) headRow.append(element('th', label));
+  thead.append(headRow);
+  const tbody = document.createElement('tbody');
+  for (const k of changes) {
+    const tr = document.createElement('tr');
+    tr.append(element('td', k), element('td', b[k] || '—', 'diff-old'), element('td', a[k] || '—', 'diff-new'));
+    tbody.append(tr);
+  }
+  table.append(thead, tbody);
+  container.replaceChildren(table);
+}
+
+function githubEditUrl(scope) {
+  const path = dictionaryPath(scope);
+  const hasPublishedInScope = scope === 'common' || scope === 'canon'
+    || catalog.entries.some(entry => entry.scope === scope);
+  if (hasPublishedInScope) {
+    return `${repo}/edit/main/${path.split('/').map(encodeURIComponent).join('/')}`;
+  }
+  const dir = path.slice(0, path.lastIndexOf('/'));
+  return `${repo}/new/main/${dir.split('/').map(encodeURIComponent).join('/')}?filename=dictionary.json`;
+}
+
+function buildProposalMarkdown(proposal) {
+  const { scope, change: { before, after, reason } } = proposal;
+  const id = draftId(proposal);
+  const target = dictionaryPath(scope);
+  const b = flattenForDiff(before);
+  const a = flattenForDiff(after);
+  const fields = [...new Set([...Object.keys(b), ...Object.keys(a)])]
+    .filter(k => (b[k] ?? '') !== (a[k] ?? ''));
+  const tableRows = fields.length
+    ? fields.map(k => `| \`${k}\` | ${String(b[k] || '—').replace(/\|/g, '\\|')} | ${String(a[k] || '—').replace(/\|/g, '\\|')} |`).join('\n')
+    : '| — | — | — |';
+  const jsonBlock = JSON.stringify(proposal, null, 2);
+  return [
+    `## 詞典提案：\`${id}\`（${scope}）`,
+    '',
+    `- **目標檔案**：\`${target}\``,
+    `- **修改原因**：${reason}`,
+    `- **審核說明**：${permissions(scope)}`,
+    '',
+    '### 欄位變更',
+    '',
+    '| 欄位 | 修改前 | 修改後 |',
+    '| :--- | :--- | :--- |',
+    tableRows,
+    '',
+    '### 提案 JSON（可直接交由維護者執行套用）',
+    '',
+    '```json',
+    jsonBlock,
+    '```',
+    '',
+    '### 套用指令',
+    '',
+    '```bash',
+    `python scripts/dictionary.py --apply ${id}.proposal.json`,
+    'python scripts/dictionary.py --check',
+    '```',
+  ].join('\n');
+}
+
 function renderReview() {
   $('record').hidden = true;
   $('editor').hidden = true;
   $('review').hidden = false;
+  $('detail-badges').replaceChildren(element('span', scopeBadgeCode(draft.scope), 'tag scope'));
+  $('detail-quick-actions').replaceChildren();
   $('detail-title').textContent = t('draft');
   $('detail-title').lang = locale.locale;
   const { scope, change: { before, after, reason } } = draft;
   $('review-message').textContent = permissions(scope) + ' ' + t('reviewReason', { reason });
+  $('review-message').className = 'perm-banner' + (scope === 'canon' ? ' is-canon' : '');
+  renderSemanticDiff(before, after);
   $('before').textContent = before ? JSON.stringify(before, null, 2) : t('created');
   $('after').textContent = after ? JSON.stringify(after, null, 2) : t('deleted');
   $('review-path').textContent = dictionaryPath(scope);
   $('apply-command').textContent = 'python scripts/dictionary.py --apply ' + draftId(draft) + '.proposal.json';
+  const ghEdit = $('github-edit');
+  if (ghEdit) ghEdit.href = githubEditUrl(scope);
+  if (window.innerWidth <= 900) $('workspace').classList.add('show-detail');
 }
 
 function preview(proposal, { save = true } = {}) {
@@ -284,12 +756,13 @@ function preview(proposal, { save = true } = {}) {
   draft = proposal;
   let stored = !save;
   if (save) {
-    try { localStorage.setItem(draftKey, JSON.stringify(proposal)); stored = true; } catch { /* 可下載備份 */ }
+    try { localStorage.setItem(draftKey, JSON.stringify(proposal)); stored = true; } catch { /* backup downloadable */ }
   }
   $('view-draft').hidden = false;
   renderReview();
   $('review-title').focus();
   announce(stored ? 'draftReady' : 'draftStorage');
+  if (save) showToast(t('draftReady'));
 }
 
 function submit(after) {
@@ -303,23 +776,215 @@ function submit(after) {
 
 function registerFields(code, language) {
   const fieldset = document.createElement('fieldset');
-  fieldset.append(element('legend', language));
+  fieldset.append(element('legend', `${language} (${code})`));
   const inputs = {};
-  for (const [key, tag, max, message] of [['text', 'input', 240, 'name'], ['description', 'textarea', 800, 'description']]) {
+  for (const [key, tag, max, message, countKey] of [
+    ['text', 'input', 240, 'name', 'textCount'],
+    ['description', 'textarea', 800, 'description', 'descCount'],
+  ]) {
     const label = document.createElement('label');
+    const head = element('span', '', 'label-head');
     const caption = element('span', t(message, { language }));
+    const counter = element('span', `0 / ${max}`, 'char-count');
+    head.append(caption, counter);
     const input = document.createElement(tag);
     input.id = (key === 'text' ? 'term-' : 'description-') + code;
     input.lang = code;
     input.maxLength = max;
     input.required = key === 'text' && code === 'zh-Hant';
-    label.append(caption, input);
+    label.append(head, input);
     fieldset.append(label);
     inputs[key] = input;
     inputs[key + 'Label'] = caption;
+    inputs[countKey] = counter;
   }
   languageFields.set(code, inputs);
   $('translation-fields').append(fieldset);
+}
+
+/* ——— Custom Searchable Scope / Floor Picker (replaces 102-row native select) ——— */
+function buildScopeCounts() {
+  scopeCounts.clear();
+  for (const row of rows) {
+    const cur = scopeCounts.get(row.scope) || { official: 0, sources: 0 };
+    if (row.sourceOnly) cur.sources += 1;
+    else cur.official += 1;
+    scopeCounts.set(row.scope, cur);
+  }
+}
+
+function openScopePicker(targetSelectId) {
+  if (!catalog) return;
+  pickerTarget = targetSelectId;
+  pickerRange = 'all';
+  pickerActiveIdx = 0;
+  $('scope-search').value = '';
+  for (const tab of $('strata-tabs').querySelectorAll('[role="tab"]')) {
+    tab.setAttribute('aria-selected', String(tab.dataset.range === 'all'));
+  }
+  renderScopePicker();
+  $('scope-picker').showModal();
+  requestAnimationFrame(() => $('scope-search').focus());
+}
+
+function renderScopePicker() {
+  const query = $('scope-search').value.trim().toLowerCase();
+  const includeAll = pickerTarget === 'scope';
+  const currentVal = $(pickerTarget).value;
+  const options = [];
+  if (includeAll) {
+    options.push({
+      value: '', code: 'ALL', title: t('allScopes'),
+      sub: t('allScopeSub', { total: rows.length, official: catalog.entries.length, sources: catalog.sources.length }),
+      isCore: true, count: '',
+    });
+  }
+  options.push(
+    { value: 'common', code: 'SYS', title: t('scope.common'), sub: t('sharedReview'), isCore: true, count: formatScopeCount('common') },
+    { value: 'canon', code: 'CANON', title: t('scope.canon'), sub: t('protected'), isCore: true, count: formatScopeCount('canon') },
+  );
+  for (const [scopeKey, floor] of Object.entries(catalog.floors)) {
+    const num = Number(scopeKey.slice(5));
+    const parts = splitFloorName(floor.name);
+    const keeper = floor.keeper && floor.keeper !== '—' ? floor.keeper : t('noKeeper');
+    options.push({
+      value: scopeKey,
+      code: 'F' + scopeKey.slice(5),
+      num,
+      title: `${scopeName(scopeKey)} · ${parts.main}`,
+      sub: [parts.sub, keeper].filter(Boolean).join(' · '),
+      isCore: false,
+      count: formatScopeCount(scopeKey),
+    });
+  }
+
+  pickerItems = options.filter(opt => {
+    if (pickerRange === 'core' && !opt.isCore) return false;
+    if (pickerRange.includes('-')) {
+      if (opt.isCore) return false;
+      const [lo, hi] = pickerRange.split('-').map(Number);
+      if (opt.num < lo || opt.num > hi) return false;
+    }
+    if (!query) return true;
+    return `${opt.value} ${opt.code} ${opt.num ?? ''} ${opt.title} ${opt.sub}`.toLowerCase().includes(query);
+  });
+
+  if (pickerActiveIdx >= pickerItems.length) pickerActiveIdx = 0;
+  const frag = document.createDocumentFragment();
+  pickerItems.forEach((opt, i) => {
+    const li = document.createElement('li');
+    const btn = element('button', '', 'scope-opt' + (i === pickerActiveIdx ? ' is-active' : ''));
+    btn.type = 'button';
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', String(opt.value === currentVal));
+    btn.append(element('span', opt.code, 'scope-opt-badge' + (opt.isCore ? ' is-core' : '')));
+    const body = element('span', '', 'scope-opt-body');
+    body.append(element('span', opt.title, 'scope-opt-title'), element('span', opt.sub, 'scope-opt-sub'));
+    btn.append(body);
+    if (opt.count) btn.append(element('span', opt.count, 'scope-opt-count'));
+    btn.addEventListener('click', () => commitScopeSelection(opt.value));
+    li.append(btn);
+    frag.append(li);
+  });
+  $('scope-list').replaceChildren(frag);
+  $('scope-picker-count').textContent = t('scopeMatches', { count: pickerItems.length });
+}
+
+function formatScopeCount(scope) {
+  const c = scopeCounts.get(scope) || { official: 0, sources: 0 };
+  if (!c.official && !c.sources) return '';
+  return `${c.official}/${c.sources}`;
+}
+
+function commitScopeSelection(value) {
+  const sel = $(pickerTarget);
+  sel.value = value;
+  if (pickerTarget === 'scope') {
+    syncPickerTrigger('scope', 'scope-trigger-code', 'scope-trigger-text');
+    shown = limit;
+    displayList();
+  } else {
+    syncPickerTrigger('edit-scope', 'edit-scope-code', 'edit-scope-text');
+    const keyParts = $('key').value.split('.');
+    $('key').value = [value, ...keyParts.slice(1)].join('.');
+    updatePermissions();
+  }
+  $('scope-picker').close();
+}
+
+/* ——— Cardinal Quick Command Palette (Ctrl/Cmd+K) ——— */
+function openCommandPalette() {
+  if (!catalog) return;
+  $('cmd-input').value = '';
+  cmdActiveIdx = 0;
+  renderCommandPalette();
+  $('cmd-palette').showModal();
+  requestAnimationFrame(() => $('cmd-input').focus());
+}
+
+function renderCommandPalette() {
+  const q = $('cmd-input').value.trim().toLowerCase();
+  const baseActions = [
+    { badge: 'ACT', title: t('add'), sub: 'N05 · New proposal', run: () => { if (canLeaveEditor()) showEditor($('scope').value || 'common', null); } },
+    { badge: 'FLT', title: t('missionJa'), sub: t('missingFilter', { language: '日本語' }), run: () => applyQuickFilter('', '', 'missing-ja') },
+    { badge: 'FLT', title: t('missionEn'), sub: t('missingFilter', { language: 'English' }), run: () => applyQuickFilter('', '', 'missing-en') },
+    { badge: 'FLT', title: t('scope.canon'), sub: t('missionCanonSub'), run: () => applyQuickFilter('', '', 'canon') },
+    { badge: 'FLR', title: t('chooseScope'), sub: t('scopePickerSub'), run: () => openScopePicker('scope') },
+    ...Object.entries(catalog.locales).map(([code, label]) => ({
+      badge: code.toUpperCase(),
+      title: label,
+      sub: t('language'),
+      run: () => switchLocale(code),
+    })),
+  ];
+
+  const matchingTerms = q
+    ? rows.filter(r => [r.id, ...Object.values(r.text)].some(v => v?.toLowerCase().includes(q))).slice(0, 8).map(r => ({
+      badge: scopeBadgeCode(r.scope),
+      title: displayName(r).text,
+      sub: r.id,
+      run: () => { if (canLeaveEditor()) selectEntry(r); },
+    }))
+    : [];
+
+  const matchingFloors = q
+    ? Object.entries(catalog.floors).filter(([k, f]) => `${k} ${f.name}`.toLowerCase().includes(q)).slice(0, 4).map(([k, f]) => ({
+      badge: 'F' + k.slice(5),
+      title: `${scopeName(k)} · ${splitFloorName(f.name).main}`,
+      sub: f.keeper || t('noKeeper'),
+      run: () => applyQuickFilter(k, '', ''),
+    }))
+    : [];
+
+  cmdItems = [
+    ...matchingTerms,
+    ...matchingFloors,
+    ...baseActions.filter(a => !q || `${a.title} ${a.sub}`.toLowerCase().includes(q)),
+  ];
+  if (cmdActiveIdx >= cmdItems.length) cmdActiveIdx = 0;
+  const frag = document.createDocumentFragment();
+  cmdItems.forEach((item, i) => {
+    const li = document.createElement('li');
+    const btn = element('button', '', 'cmd-opt' + (i === cmdActiveIdx ? ' is-active' : ''));
+    btn.type = 'button';
+    btn.setAttribute('role', 'option');
+    btn.append(element('span', item.badge, 'scope-opt-badge is-core'));
+    const body = element('span', '', 'scope-opt-body');
+    body.append(element('span', item.title, 'scope-opt-title'), element('span', item.sub, 'scope-opt-sub'));
+    btn.append(body);
+    btn.addEventListener('click', () => { $('cmd-palette').close(); item.run(); });
+    li.append(btn);
+    frag.append(li);
+  });
+  $('cmd-list').replaceChildren(frag);
+}
+
+function switchLocale(code) {
+  locale.setLocale(code);
+  const url = new URL(location.href);
+  url.searchParams.set('lang', locale.locale);
+  history.replaceState(null, '', url);
+  translatePage();
 }
 
 function translatePage() {
@@ -328,14 +993,15 @@ function translatePage() {
     if (link.dataset.locale === locale.locale) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   }
+  positionLangThumb();
   document.title = t('title');
   const home = $('home');
-  const base = home.dataset.base || (home.dataset.base = home.getAttribute('href'));
-  home.href = base + (locale.locale === 'zh-Hant' ? '' : locale.locale + '/');
+  home.href = siteHome.includes('/en/') || siteHome.includes('/ja/')
+    ? (locale.locale === 'zh-Hant' ? '../../' : `../../${locale.locale}/`)
+    : siteHome + (locale.locale === 'zh-Hant' ? '' : locale.locale + '/');
   $('notice').textContent = t(...notice);
   if (!catalog) {
     $('detail-title').textContent = t('detail');
-    $('record').replaceChildren(element('p', t('firstRecord')));
     return;
   }
   for (const select of [$('scope'), $('edit-scope')]) {
@@ -344,18 +1010,23 @@ function translatePage() {
       option.textContent = scopeName(option.value) + (floor ? ' · ' + floor.name : '');
     }
   }
+  syncPickerTrigger('scope', 'scope-trigger-code', 'scope-trigger-text');
+  syncPickerTrigger('edit-scope', 'edit-scope-code', 'edit-scope-text');
   for (const select of [$('kind'), $('edit-kind')]) {
     for (const option of select.options) if (option.value) option.textContent = t('kind.' + option.value);
   }
   for (const [code, inputs] of languageFields) {
-    if (code !== 'zh-Hant') $('state').querySelector('[value="missing-' + code + '"]').textContent = t('missingFilter', { language: catalog.locales[code] });
-    inputs.textLabel.textContent = t('name', { language: catalog.locales[code] });
-    inputs.descriptionLabel.textContent = t('description', { language: catalog.locales[code] });
+    const localizedName = t('langName.' + code);
+    if (code !== 'zh-Hant') $('state').querySelector('[value="missing-' + code + '"]').textContent = t('missingFilter', { language: localizedName });
+    inputs.textLabel.textContent = t('name', { language: localizedName });
+    inputs.descriptionLabel.textContent = t('description', { language: localizedName });
   }
+  updateTelemetry();
   if (!$('editor').hidden) {
     $('detail-title').textContent = t(editing.before ? 'editTitle' : 'add');
     $('detail-title').lang = locale.locale;
     updatePermissions();
+    updateTokenCheck();
   } else if (!$('review').hidden) renderReview();
   else showRecord(current, { focus: false });
   displayList();
@@ -366,7 +1037,7 @@ async function start() {
   const embedded = $('dictionary-data');
   if (embedded) catalog = JSON.parse(embedded.textContent);
   else {
-    const response = await fetch('./catalog.json');
+    const response = await fetch(assetBase + 'catalog.json');
     if (!response.ok) throw new InvalidProposal('loadFailure');
     catalog = await response.json();
   }
@@ -376,8 +1047,10 @@ async function start() {
     ...catalog.entries.map(row => ({ ...row, sourceOnly: false })),
     ...catalog.sources.map(row => ({ ...row, sourceOnly: true })),
   ];
+  buildScopeCounts();
+
   for (const [code, label] of Object.entries(catalog.locales)) {
-    if (![...$('display-language').children].some(link => link.dataset.locale === code)) {
+    if (![...$('display-language').querySelectorAll('[data-locale]')].some(link => link.dataset.locale === code)) {
       const link = element('a', label);
       link.href = '?lang=' + encodeURIComponent(code);
       link.lang = code;
@@ -395,38 +1068,167 @@ async function start() {
     if (value !== 'floor') $('edit-kind').add(new Option('', value));
   }
   for (const id of ['add', 'import']) $(id).disabled = false;
+
   const params = new URLSearchParams(location.search);
   if ([...$('scope').options].some(option => option.value === params.get('scope'))) $('scope').value = params.get('scope');
+  if ([...$('kind').options].some(option => option.value === params.get('kind'))) $('kind').value = params.get('kind');
+  if (params.get('q')) $('search').value = params.get('q');
+
   translatePage();
-  $('preview-index')?.remove();
   announce('counts', { entries: catalog.entries.length, sources: catalog.sources.length });
+
+  const entryParam = params.get('entry');
+  if (entryParam) {
+    const target = rows.find(r => r.id === entryParam);
+    if (target) selectEntry(target, { focus: false, updateUrl: false });
+  }
+
   try {
     const saved = localStorage.getItem(draftKey);
     if (saved) preview(JSON.parse(saved), { save: false });
   } catch (error) {
     announce('draftLoad', { error: error instanceof InvalidProposal ? error.message : t('invalidFile') });
   }
+  requestAnimationFrame(positionLangThumb);
 }
 
+/* ——— Event Wiring ——— */
+window.addEventListener('resize', positionLangThumb);
 $('display-language').addEventListener('click', event => {
   const link = event.target.closest('[data-locale]');
   if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  locale.setLocale(link.dataset.locale);
-  const url = new URL(location.href);
-  url.searchParams.set('lang', locale.locale);
-  history.replaceState(null, '', url);
-  translatePage();
+  switchLocale(link.dataset.locale);
 });
+
 for (const id of ['search', 'scope', 'kind', 'state']) $(id).addEventListener('input', () => {
   if (!catalog) return;
   shown = limit;
   displayList();
 });
+$('search-clear').addEventListener('click', () => {
+  $('search').value = '';
+  shown = limit;
+  displayList();
+  $('search').focus();
+});
+$('quick-pills').addEventListener('click', event => {
+  const btn = event.target.closest('[data-quick]');
+  if (!btn || !catalog) return;
+  $('state').value = btn.dataset.quick;
+  shown = limit;
+  displayList();
+});
+$('reset-filters').addEventListener('click', () => {
+  $('search').value = '';
+  applyQuickFilter('', '', '');
+});
+for (const card of document.querySelectorAll('[data-quick-state]')) {
+  card.addEventListener('click', () => {
+    if (!catalog) return;
+    $('state').value = card.dataset.quickState;
+    shown = limit;
+    displayList();
+    $('workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+$('kpi-floors-btn').addEventListener('click', () => openScopePicker('scope'));
+$('scope-trigger').addEventListener('click', () => openScopePicker('scope'));
+$('edit-scope-trigger').addEventListener('click', () => openScopePicker('edit-scope'));
+$('mobile-back').addEventListener('click', () => $('workspace').classList.remove('show-detail'));
+
+$('strata-tabs').addEventListener('click', event => {
+  const tab = event.target.closest('[data-range]');
+  if (!tab) return;
+  pickerRange = tab.dataset.range;
+  pickerActiveIdx = 0;
+  for (const el of $('strata-tabs').querySelectorAll('[role="tab"]')) {
+    el.setAttribute('aria-selected', String(el === tab));
+  }
+  renderScopePicker();
+});
+$('scope-search').addEventListener('input', () => { pickerActiveIdx = 0; renderScopePicker(); });
+$('scope-search').addEventListener('keydown', event => {
+  if (!pickerItems.length) return;
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    pickerActiveIdx = (pickerActiveIdx + 1) % pickerItems.length;
+    renderScopePicker();
+    $('scope-list').children[pickerActiveIdx]?.scrollIntoView({ block: 'nearest' });
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    pickerActiveIdx = (pickerActiveIdx - 1 + pickerItems.length) % pickerItems.length;
+    renderScopePicker();
+    $('scope-list').children[pickerActiveIdx]?.scrollIntoView({ block: 'nearest' });
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    commitScopeSelection(pickerItems[pickerActiveIdx].value);
+  }
+});
+
+$('cmd-open').addEventListener('click', openCommandPalette);
+$('cmd-input').addEventListener('input', () => { cmdActiveIdx = 0; renderCommandPalette(); });
+$('cmd-input').addEventListener('keydown', event => {
+  if (!cmdItems.length) return;
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    cmdActiveIdx = (cmdActiveIdx + 1) % cmdItems.length;
+    renderCommandPalette();
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    cmdActiveIdx = (cmdActiveIdx - 1 + cmdItems.length) % cmdItems.length;
+    renderCommandPalette();
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    const chosen = cmdItems[cmdActiveIdx];
+    $('cmd-palette').close();
+    chosen.run();
+  }
+});
+
+for (const dialog of document.querySelectorAll('dialog.optical-dialog')) {
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog || event.target.closest('[data-dialog-close]')) dialog.close();
+  });
+}
+
+// Global keyboard power shortcuts
+document.addEventListener('keydown', event => {
+  const tag = document.activeElement?.tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    if ($('cmd-palette').open) $('cmd-palette').close();
+    else openCommandPalette();
+    return;
+  }
+  if (typing || $('scope-picker').open || $('cmd-palette').open) return;
+  if (event.key === '/') {
+    event.preventDefault();
+    $('search').focus();
+  } else if (event.key.toLowerCase() === 'j' && filteredMatches.length) {
+    const idx = current ? filteredMatches.indexOf(current) : -1;
+    const next = filteredMatches[Math.min(filteredMatches.length - 1, idx + 1)];
+    if (next && canLeaveEditor()) selectEntry(next, { focus: false });
+  } else if (event.key.toLowerCase() === 'k' && filteredMatches.length) {
+    const idx = current ? filteredMatches.indexOf(current) : 1;
+    const prev = filteredMatches[Math.max(0, idx - 1)];
+    if (prev && canLeaveEditor()) selectEntry(prev, { focus: false });
+  } else if (event.key.toLowerCase() === 'e' && current && $('editor').hidden) {
+    event.preventDefault();
+    showEditor(current.scope, current.sourceOnly ? null : raw(current), current.sourceOnly ? current : null);
+  } else if (event.key.toLowerCase() === 'c' && current) {
+    copyText(current.id);
+  } else if (event.key === 'Escape' && $('workspace').classList.contains('show-detail')) {
+    $('workspace').classList.remove('show-detail');
+  }
+});
+
 $('more').addEventListener('click', () => { shown += limit; displayList(); });
 $('edit-scope').addEventListener('change', () => {
   const key = $('key').value.split('.');
   $('key').value = [$('edit-scope').value, ...key.slice(1)].join('.');
+  syncPickerTrigger('edit-scope', 'edit-scope-code', 'edit-scope-text');
   updatePermissions();
 });
 $('add').addEventListener('click', () => {
@@ -445,7 +1247,11 @@ $('file').addEventListener('change', async event => {
   event.target.value = '';
 });
 $('editor').addEventListener('submit', event => { event.preventDefault(); submit(readEntry()); });
-$('editor').addEventListener('input', () => { editing.dirty = true; });
+$('editor').addEventListener('input', () => {
+  editing.dirty = true;
+  updateCharCounters();
+  updateTokenCheck();
+});
 $('remove').addEventListener('click', () => { if ($('reason').reportValidity()) submit(null); });
 $('cancel').addEventListener('click', () => {
   if (canLeaveEditor()) {
@@ -464,7 +1270,7 @@ $('discard').addEventListener('click', () => {
   if (!confirm(t('draftDiscard'))) return;
   draft = null;
   $('view-draft').hidden = true;
-  try { localStorage.removeItem(draftKey); } catch { /* 沒有可用的本機儲存 */ }
+  try { localStorage.removeItem(draftKey); } catch { /* storage unavailable */ }
   showRecord(current);
   announce('draftDiscarded');
 });
@@ -477,4 +1283,23 @@ $('export').addEventListener('click', () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
+$('copy-apply').addEventListener('click', () => copyText($('apply-command').textContent));
+$('copy-markdown')?.addEventListener('click', () => {
+  if (!draft) return;
+  copyText(buildProposalMarkdown(draft));
+});
+$('github-issue')?.addEventListener('click', () => {
+  if (!draft) return;
+  const title = `[詞典提案] ${draftId(draft)} (${draft.scope})`;
+  const body = buildProposalMarkdown(draft);
+  const fullUrl = `${repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  if (fullUrl.length <= 7000) {
+    window.open(fullUrl, '_blank', 'noopener');
+    return;
+  }
+  copyText(body);
+  showToast(t('githubBodyCopied'));
+  window.open(`${repo}/issues/new?title=${encodeURIComponent(title)}`, '_blank', 'noopener');
+});
+
 start().catch(error => announce(error.key || 'loadFailure', error.variables));

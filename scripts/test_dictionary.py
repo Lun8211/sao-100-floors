@@ -1,10 +1,14 @@
 """Regression tests for applying proposals against the published dictionary."""
+import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import build_dictionary_seo
 import dictionary
+import glossary_lint
 
 
 class DictionaryTests(unittest.TestCase):
@@ -73,6 +77,128 @@ class DictionaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "text.ja"):
             self.propose(translated, invalid)
         self.assertEqual(dictionary.read_scope(self.scope)[original["id"]], translated)
+
+    def test_seo_geo_outputs_have_closed_jsonld_hreflang_and_idempotency(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        template = (repo_root / "docs/dictionary/index.html").read_text(encoding="utf-8")
+        site = self.root / "docs/dictionary"
+        site.mkdir(parents=True)
+        (site / "index.html").write_text(template, encoding="utf-8")
+        catalog = {
+            "version": 1,
+            "locales": dictionary.LANGUAGES,
+            "floors": {"floor001": {"name": "起點之鎮（Town of Beginnings）", "keeper": "社群"}},
+            "entries": [{
+                "id": "canon.term.teleport-gate",
+                "scope": "canon",
+                "kind": "term",
+                "text": {"zh-Hant": "轉移門", "en": "Teleport Gate", "ja": "転移門"},
+                "description": {"zh-Hant": "跨層傳送。", "en": "Travel gate.", "ja": "転移施設。"},
+                "source": "systems/CORE_MECHANICS_SPEC.md#L92",
+                "status": "active",
+                "references": [],
+            }],
+            "sources": [{
+                "id": "boss-floor-001",
+                "scope": "floor001",
+                "kind": "boss",
+                "text": {"zh-Hant": "伊爾方", "en": "Illfang"},
+                "source": "floors/floor-001/boss.md",
+            }],
+        }
+        # Run twice to confirm full idempotency
+        stats1 = build_dictionary_seo.generate_dictionary_seo(self.root, catalog)
+        first_zh = (site / "index.html").read_text(encoding="utf-8")
+        stats2 = build_dictionary_seo.generate_dictionary_seo(self.root, catalog)
+        second_zh = (site / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(stats1, {"locales": 3, "categories": 1})
+        self.assertEqual(stats1, stats2)
+        self.assertEqual(first_zh, second_zh)
+        for rel, expected_lang in (("index.html", "zh-Hant"), ("en/index.html", "en"), ("ja/index.html", "ja")):
+            html_txt = (site / rel).read_text(encoding="utf-8")
+            self.assertIn(f'lang="{expected_lang}"', html_txt)
+            self.assertIn('hreflang="zh-Hant"', html_txt)
+            self.assertIn('hreflang="en"', html_txt)
+            self.assertIn('hreflang="ja"', html_txt)
+            self.assertIn('rel="alternate" type="text/markdown"', html_txt)
+            self.assertIn("轉移門", html_txt)
+            self.assertNotIn("FAQPage", html_txt)
+            self.assertNotIn("seo-faq", html_txt)
+            blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html_txt, re.S)
+            self.assertEqual(len(blocks), 1)
+            self.assertNotIn("&amp;", blocks[0])
+            data = json.loads(blocks[0])
+            nodes = data["@graph"]
+            ids = {n["@id"] for n in nodes if isinstance(n, dict) and "@id" in n}
+            refs = set(re.findall(r'"@id"\s*:\s*"([^"]+)"', blocks[0]))
+            self.assertEqual(refs - ids, set())
+        self.assertTrue((site / "terms.jsonld").is_file())
+        self.assertTrue((site / "categories/boss/index.html").is_file())
+        self.assertTrue((site / "categories/boss/index.md").is_file())
+        # Deleting a source category must purge stale generated category directory on rebuild
+        empty_catalog = {**catalog, "sources": []}
+        build_dictionary_seo.generate_dictionary_seo(self.root, empty_catalog)
+        self.assertFalse((site / "categories/boss").exists())
+
+    def test_glossary_lint_reads_canon_dynamically_and_ignores_deleted_rules(self):
+        shared = self.root / "systems/dictionary"
+        shared.mkdir(parents=True)
+        (shared / "canon.json").write_text(json.dumps([{
+            "id": "canon.term.teleport-gate",
+            "kind": "term",
+            "text": {"zh-Hant": "轉移門", "en": "Teleport Gate", "ja": "転移門"},
+            "source": "spec.md",
+            "status": "active",
+        }], ensure_ascii=False), encoding="utf-8")
+        (shared / "glossary-rules.json").write_text(json.dumps({
+            "canon.term.teleport-gate": {"avoid": ["傳送門", "Warp Gate"]},
+            "canon.term.deleted-term": {"avoid": ["舊詞"]},
+        }, ensure_ascii=False), encoding="utf-8")
+        sample = self.root / "floors/floor-001/guide.md"
+        sample.parent.mkdir(parents=True)
+        sample.write_text("前往傳送門\n```\n傳送門\n```\n舊詞\n", encoding="utf-8")
+        rules = glossary_lint.load_rules(self.root)
+        self.assertEqual([r["id"] for r in rules], ["canon.term.teleport-gate"])
+        hits = glossary_lint.scan_file(sample, self.root, rules)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["found"], "傳送門")
+        self.assertEqual(hits[0]["line"], 1)
+
+    def test_entity_graph_auto_links_existing_floor_and_creature_hubs(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        template = (repo_root / "docs/dictionary/index.html").read_text(encoding="utf-8")
+        site = self.root / "docs/dictionary"
+        site.mkdir(parents=True)
+        (site / "index.html").write_text(template, encoding="utf-8")
+        (self.root / "floors/floor-001").mkdir(parents=True)
+        (self.root / "docs/creature-library").mkdir(parents=True)
+        (self.root / "docs/creature-library/index.html").write_text("<!doctype html>", encoding="utf-8")
+        catalog = {
+            "version": 1,
+            "locales": dictionary.LANGUAGES,
+            "floors": {"floor001": {"name": "起點之鎮", "keeper": "社群"}},
+            "entries": [{
+                "id": "canon.term.safe-zone", "scope": "canon", "kind": "term",
+                "text": {"zh-Hant": "安全圈", "en": "Safe Zone", "ja": "圏内"},
+                "status": "active", "references": [],
+            }],
+            "sources": [{
+                "id": "boss-floor-001", "scope": "floor001", "kind": "boss",
+                "text": {"zh-Hant": "伊爾方"}, "source": "floors/floor-001/boss.md",
+            }],
+        }
+        build_dictionary_seo.generate_dictionary_seo(self.root, catalog)
+        graph = json.loads((site / "terms.jsonld").read_text(encoding="utf-8"))
+        ids = {n["@id"] for n in graph["@graph"]}
+        self.assertIn("https://waterdolphinkiller.github.io/sao-100-floors/floors/#collection", ids)
+        self.assertIn("https://waterdolphinkiller.github.io/sao-100-floors/creature-library/#catalog", ids)
+        boss_html = (site / "categories/boss/index.html").read_text(encoding="utf-8")
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', boss_html, re.S)
+        boss_graph = json.loads(blocks[0])
+        b_ids = {n["@id"] for n in boss_graph["@graph"] if "@id" in n}
+        b_refs = set(re.findall(r'"@id"\s*:\s*"([^"]+)"', blocks[0]))
+        self.assertEqual(b_refs - b_ids, set())
+        self.assertIn("https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-001/#floor", b_ids)
 
 
 if __name__ == "__main__":
