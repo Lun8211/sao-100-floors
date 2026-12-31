@@ -159,7 +159,7 @@ export class NpcQuestSystem {
     n.marker = marker;
 
     const label = this._makeLabel(() => t("npc." + n.id + ".name") + "・" + t("npc." + n.id + ".role"));
-    if (label) { label.position.y = h + 0.3; g.add(label); n.label = label; }
+    if (label) { label.position.y = h + 0.36; g.add(label); n.label = label; }
 
     const ring = new T.Mesh(new T.RingGeometry(0.55, 0.68, 24), new T.MeshBasicMaterial({ color: n.accent, transparent: true, opacity: 0.55, side: T.DoubleSide }));
     ring.rotation.x = -Math.PI / 2;
@@ -182,7 +182,7 @@ export class NpcQuestSystem {
       c.width = 256; c.height = 64;
       const tex = new T.CanvasTexture(c);
       const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-      spr.scale.set(2.4, 0.6, 1);
+      spr.scale.set(1.8, 0.45, 1);
       spr.userData.f27Text = textFn;
       spr.userData.f27Canvas = c;
       this._paintLabel(spr);
@@ -303,9 +303,19 @@ export class NpcQuestSystem {
     else if (o.id === "letter_wall") mesh = new T.Mesh(new T.BoxGeometry(2.6, 1.8, 0.1), this._mat(0x6b4a32));
     else if (o.kind === "collect") mesh = new T.Mesh(new T.DodecahedronGeometry(0.45), this._mat(o.color, { metalness: 0.3, roughness: 0.5 }));
     else if (o.id === "hunter_hut") mesh = new T.Mesh(new T.ConeGeometry(2.4, 3, 4), this._mat(o.color));
-    else if (o.id === "boss_gate") mesh = new T.Mesh(new T.BoxGeometry(6, 7, 0.8), this._mat(o.color, { metalness: 0.5 }));
-    else mesh = new T.Mesh(new T.CylinderGeometry(0.35, 0.45, 1.1, 8), this._mat(o.color));
-    mesh.position.y = o.id === "bulletin" ? 1.4 : o.id === "letter_wall" ? 1.6 : o.id === "boss_gate" ? 3.5 : o.id === "hunter_hut" ? 1.5 : 0.55;
+    else if (o.id === "boss_gate") {
+      // Orient double iron-bound stone gate perpendicular to the X-axis Dragon Corridor.
+      const gateGrp = new T.Group();
+      const slab = new T.Mesh(new T.BoxGeometry(0.85, 7.6, 8.2), this._mat(0x4b5c6e, { metalness: 0.42, roughness: 0.62 }));
+      const seam = new T.Mesh(new T.BoxGeometry(0.95, 7.4, 0.22), this._mat(0x283440, { metalness: 0.68, roughness: 0.42 }));
+      const seal = new T.Mesh(new T.BoxGeometry(0.98, 0.35, 3.6), this._mat(0x7fd4ff, { emissive: 0x3b8ec4, emissiveIntensity: 0.9, roughness: 0.25 }));
+      seal.position.y = 0.6;
+      gateGrp.add(slab, seam, seal);
+      mesh = gateGrp;
+    } else if (o.id === "shoal_survey") {
+      mesh = new T.Mesh(new T.OctahedronGeometry(0.32, 0), this._mat(0x8be2ff, { emissive: 0x388ac2, emissiveIntensity: 0.75, roughness: 0.22, metalness: 0.15 }));
+    } else mesh = new T.Mesh(new T.CylinderGeometry(0.35, 0.45, 1.1, 8), this._mat(o.color));
+    mesh.position.y = o.id === "bulletin" ? 1.4 : o.id === "letter_wall" ? 1.6 : o.id === "boss_gate" ? 3.8 : o.id === "hunter_hut" ? 1.5 : o.id === "shoal_survey" ? 0.75 : 0.55;
     mesh.castShadow = true;
     g.add(mesh);
     o.mesh = mesh;
@@ -407,7 +417,7 @@ export class NpcQuestSystem {
     if (s.bellArrayLit) setColor("corridor_bell", 0xffd27a, 0xaa7a20);
     if (s.hotPool === "removed") { const p = this.obj("hot_pool"); if (p && p.group) p.group.scale.set(1, 0.15, 1); setColor("hot_pipe", 0x555555); }
     if (s.hotPool === "regulated") setColor("hot_pipe", 0x7fd4ff, 0x225577);
-    if (s.bossGateOpen) { const g = this.obj("boss_gate"); if (g && g.mesh) { g.mesh.rotation.y = Math.PI / 2; g.mesh.position.x = 3.2; } }
+    if (s.bossGateOpen) { const g = this.obj("boss_gate"); if (g && g.mesh) { g.mesh.rotation.y = Math.PI / 2; g.mesh.position.z = 4.2; } }
     if (s.letterWall === "gap") setColor("letter_wall", 0xc8b08a);
     if (s.letterWall === "sealed") setColor("letter_wall", 0x8a6a4a, 0x332211);
     if (s.hutLamp === false) setColor("hunter_hut", 0x3a3030);

@@ -1097,7 +1097,7 @@ function simplifyTemplateForPhone(root, targetTris) {
       },
     },
   });
-  // Subtle anime-style silhouette rim lift on NPCs so they pop cleanly against the PBR snow town
+    // Subtle anime-style silhouette rim lift on NPCs & field monsters so they pop cleanly against the PBR snow town
   const nRootInit = scene.getObjectByName('floor27-content-npcs-quests');
   if (nRootInit) {
     nRootInit.traverse(o => {
@@ -1107,6 +1107,18 @@ function simplifyTemplateForPhone(root, targetTris) {
         if (!m.emissive) continue;
         m.emissive.set(0x2d4b6e);
         m.emissiveIntensity = Math.max(m.emissiveIntensity || 0, 0.24);
+      }
+    });
+  }
+  const mRootInit = scene.getObjectByName('floor27-content-monsters');
+  if (mRootInit) {
+    mRootInit.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m.emissive || m.emissiveIntensity >= 0.22) continue;
+        m.emissive.set(0x1f334a);
+        m.emissiveIntensity = 0.22;
       }
     });
   }
