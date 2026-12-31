@@ -1,4 +1,4 @@
-// AI-assisted（Claude Code，claude-opus-5-6）· 第 38 層 M8 試走入口的純邏輯驗證（Node，不需瀏覽器與 three）。human_reviewed: false
+// AI-assisted（Claude Code，claude-opus-5-6）· 第 38 層 M8 試走入口的純邏輯驗證（Node，不需瀏覽器與 three）。human_reviewed: true
 // 用法（在 docs/demos/floor-038）：node m8-verify.mjs。離開碼 1＝有失敗。直接取出 play.html、m8-explore.js 等檔的程式來跑，周邊用假物件代替；m8-phone.js 整個執行。
 import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), rows = [], add = (n, ok, d) => rows.push([n, ok, d]);

@@ -1,4 +1,4 @@
-// AI-assisted（Claude Code）· 第 38 層手機版介面。只有觸控裝置會由 m3.js 載入；電腦不載入，版面與操作不變。human_reviewed: false
+// AI-assisted（Claude Code）· 第 38 層手機版介面。只有觸控裝置會由 m3.js 載入；電腦不載入，版面與操作不變。human_reviewed: true
 // 開發面板、原本的開發控制列、座標與說明原樣搬進左上 ☰ 的面板裡，預設收起；功能一項不少，程式仍在原本的檔案。
 import { watchOrientation } from '../../shared/phone/orient.js';
 import { stopZoom } from '../../shared/phone/zoom.js';
