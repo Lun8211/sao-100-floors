@@ -3,6 +3,13 @@
 //
 // 第 10、80 層的城鎮沿用原本可玩的單層頁面。
 
+function floor010CrystalAllowed(win) {
+  const position = win.__demo?.scene?.getObjectByName('floor010-player')?.position;
+  const health = win.document.querySelector('.f10v-nums')?.textContent.match(/^HP\s+(\d+)\s*\//)?.[1];
+  // 原竹取町入口在 (0, 47)。只在實際角色仍靠近入口、原頁 HUD 顯示 HP 大於零時開放。
+  return Boolean(position && Number(health) > 0 && Math.hypot(position.x, position.z - 47) <= 12);
+}
+
 export const FLOORS = {
   10: {
     floor: 10,
@@ -23,8 +30,9 @@ export const FLOORS = {
             params: { nolinkstart: '1', shot: 'town' },
             title: '第 10 層 竹取町',
             readyWhen: (win) => win.document.documentElement.dataset.floor010Demo === 'ready',
-            failedWhen: (win) => win.document.documentElement.dataset.floor010BootError,
-            crystalAllowed: (win) => win.__demo?.crystalAllowed?.() === true,
+            failedWhen: (win) => win.performance?.getEntriesByType?.('navigation')?.[0]?.responseStatus >= 400
+              && '竹取町頁面無法載入',
+            crystalAllowed: floor010CrystalAllowed,
           });
         },
       },

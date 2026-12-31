@@ -87,11 +87,6 @@
     </div>
   </div>
   <dialog id="floor010Menu"></dialog>
-  <script type="module">
-    import('./js/core/main.js').catch((error) => {
-      document.documentElement.dataset.floor010BootError = '竹取町無法載入';
-      console.error('[floor-010] 啟動失敗', error);
-    });
-  </script>
+  <script type="module" src="./js/core/main.js"></script>
 </body>
 </html>

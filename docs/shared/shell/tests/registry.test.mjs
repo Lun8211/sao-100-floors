@@ -39,10 +39,10 @@ test('第 80 層的描述檔通過掛載前檢查', () => {
   assert.equal(result.ok, true, result.detail);
 });
 
-// 用假的框架和子頁掛載第 80 層城鎮。elements 是子頁裡找得到的元素。
-async function mountTown(t, elements) {
+// 用假的框架和子頁掛載已登錄的城鎮。elements 是子頁裡找得到的元素。
+async function mountTown(t, elements, { floor = 80, winProps = {} } = {}) {
   let onLoad;
-  const win = { document: { getElementById: (id) => elements[id] ?? null, querySelectorAll: () => [] } };
+  const win = { document: { getElementById: (id) => elements[id] ?? null, querySelectorAll: () => [] }, ...winProps };
   const frame = {
     contentWindow: win,
     contentDocument: win.document,
@@ -60,7 +60,7 @@ async function mountTown(t, elements) {
   });
   const services = { input: { attachDocument: () => () => {} }, ui: { splash() {} } };
   const context = { signal: abort.signal, scope: createScope('test', { warn() {} }), log: { warn() {} } };
-  const mod = await FLOORS[80].scenes.town.load();
+  const mod = await FLOORS[floor].scenes.town.load();
   return mod.mount({ appendChild: () => queueMicrotask(() => onLoad()) }, services, context);
 }
 
@@ -80,6 +80,31 @@ test('城鎮：失敗但沒有說明文字，一樣丟錯', LIMIT, async (t) => 
 test('城鎮：沒有失敗標記、載入畫面收起，照常就緒', LIMIT, async (t) => {
   const page = { f80Loading: classes('done'), f80LoadingText: { textContent: '進場' } };
   assert.equal((await mountTown(t, page)).status, 'ready');
+});
+
+test('竹取町：使用原頁就緒標記、實際角色位置與 HUD 生命值', LIMIT, async (t) => {
+  const position = { x: 0, z: 47 };
+  const health = { textContent: 'HP 100 / 100　SP 100 / 100' };
+  const town = await mountTown(t, {}, {
+    floor: 10,
+    winProps: {
+      document: {
+        documentElement: { dataset: { floor010Demo: 'ready' } },
+        querySelector: () => health,
+        querySelectorAll: () => [],
+      },
+      __demo: { scene: { getObjectByName: (name) => name === 'floor010-player' ? { position } : null } },
+    },
+  });
+  assert.equal(town.status, 'ready');
+  assert.equal(town.crystalAllowed(), true);
+  position.z = 60;
+  assert.equal(town.crystalAllowed(), false);
+  position.z = 47;
+  health.textContent = 'HP 0 / 100';
+  assert.equal(town.crystalAllowed(), false);
+  await town.unmount();
+  assert.equal(town.crystalAllowed(), false);
 });
 
 // 暫時在登錄表多放一層壞掉的描述檔
