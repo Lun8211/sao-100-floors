@@ -20,6 +20,8 @@ import { decideBootDestination, readSavedForBoot, TRIAL_DEFAULT_FLOOR } from './
 import { createAlmanacService, resolveTowerClock, readAlmanacNow, readAlmanacForecast } from './services/almanac.js';
 import { composeSnapshot, forecast as forecastAlmanac, checkConfig as checkAlmanacConfig } from '../almanac/compose.js';
 import { lightningBetween } from '../almanac/weather.js';
+import { loadItemCatalog } from '../items/catalog.mjs';
+import { newCrystalOperation } from '../items/crystals.mjs';
 
 const log = {
   info: (...a) => console.info(...a),
@@ -88,6 +90,12 @@ const controller = createTravelController({
   env: {
     setUrl(floor, scene) {
       history.replaceState(null, '', destinationUrl(location.href, floor, scene).href);
+    },
+    clearDestination() {
+      const url = new URL(location.href);
+      url.searchParams.delete('floor');
+      url.searchParams.delete('scene');
+      history.replaceState(null, '', url.href);
     },
     setTitle(text) { document.title = text; },
     createSlot() {
@@ -173,6 +181,27 @@ function escapeMenu() {
   if (!ui.backMenu()) closeMenu();
 }
 
+let catalogLoad;
+const readItemCatalog = () => (catalogLoad ??= loadItemCatalog().catch(err => {
+  catalogLoad = null;
+  log.warn('[shell] 物品目錄讀取失敗', err);
+  return null;
+}));
+let crystalInFlight = false;
+async function useTravelCrystal(dest) {
+  const from = controller.current;
+  if (crystalInFlight || !controller.crystalAllowed(from) || typeof save.crystalRoute !== 'function') return;
+  crystalInFlight = true;
+  try {
+    const catalog = await readItemCatalog();
+    const route = await save.crystalRoute(from, dest, catalog);
+    if (!route || !ui.menuOpen || from !== controller.current) return '目前無法使用轉移結晶。';
+    await travel(dest.floor, dest.scene, { kind: 'crystal', crystal: { ...route, from, catalog, operation: newCrystalOperation() } });
+  } finally {
+    crystalInFlight = false;
+  }
+}
+
 ui.setHandlers({
   onMenu: openMenu,
   onResume: closeMenu,
@@ -188,7 +217,16 @@ ui.setHandlers({
   onEscLogClear: () => input.clearEscLog(),
   loadAlmanac: () => menuState().dev?.almanac ?? { snapshot: null, forecast: [] },
   // 存檔服務可能沒有背包、備份狀態、匯出和測試物品這幾個函式；沒有時，選單顯示「存檔還沒接上」
-  loadInventory: () => (typeof save.inventory === 'function' && controller.current ? save.inventory(controller.current.floor) : { status: 'missing' }),
+  loadInventory: async () => {
+    const from = controller.current;
+    if (!from || typeof save.inventory !== 'function') return { status: 'missing' };
+    const catalog = await readItemCatalog();
+    if (from !== controller.current) return { status: 'missing' };
+    const destinations = controller.crystalAllowed(from) ? listDestinations().filter(d =>
+      (d.floor !== from.floor || d.scene !== from.scene) && FLOORS[d.floor].scenes[d.scene].crystal_town === true) : [];
+    return save.inventory(from.floor, { destinations, catalog });
+  },
+  onCrystalTravel: useTravelCrystal,
   loadBackup: () => (typeof save.backupStatus === 'function' && controller.current ? save.backupStatus(controller.current.floor) : null),
   // 選單現在查存檔有沒有保存（開著選單時才壞掉也要知道），不用打開時的快照
   isPersistent: () => save.persistent,

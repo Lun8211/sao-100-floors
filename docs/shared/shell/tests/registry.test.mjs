@@ -15,7 +15,7 @@ test('第 80 層三個場景都查得到', () => {
     assert.deepEqual(resolveDestination(80, scene), { floor: 80, scene });
     assert.deepEqual(resolveDestination('80', scene), { floor: 80, scene });
   }
-  assert.deepEqual(listDestinations().map((d) => d.scene), ['town', 'arena', 'yard']);
+  assert.deepEqual(scenesOf(80), ['town', 'arena', 'yard']);
 });
 
 test('沒給場景 ID：用這一層的預設場景', () => {
@@ -119,7 +119,9 @@ test('清單：scenes 壞掉的樓層整層略過，好的照樣在', (t) => {
 test('清單：樓層本身不是物件也略過', (t) => {
   for (const entry of [null, undefined, 'x']) {
     withFloor(t, 81, entry);
-    assert.deepEqual(listDestinations().map((d) => d.scene), GOOD_80, String(entry));
+    assert.deepEqual(scenesOf(81), [], String(entry));
+    assert.deepEqual(scenesOf(80), GOOD_80, String(entry));
+    assert.deepEqual(scenesOf(10), ['town'], String(entry));
   }
 });
 
@@ -155,10 +157,14 @@ test('loginTitleFor：title 不是字串、缺 title、樓層壞掉或沒登錄�
   assert.equal(registry.loginTitleFor(99), '');
 });
 
-// ── 登錄表只有提案人自己的樓層 ──
+// ── 已登錄的結晶城鎮 ──
 
-test('登錄表只有第 80 層', () => {
-  assert.deepEqual(Object.keys(FLOORS), ['80']);
+test('結晶轉移由第 10、80 層城鎮接入', () => {
+  assert.deepEqual(resolveDestination(10), { floor: 10, scene: 'town' });
+  assert.deepEqual(listDestinations().filter(({ floor, scene }) => FLOORS[floor].scenes[scene].crystal_town)
+    .map(({ floor, scene }) => [floor, scene]), [[10, 'town'], [80, 'town']]);
+  const check = checkFloorEntry(FLOORS[10], { available: ['input', 'ui'] });
+  assert.equal(check.ok, true, check.detail);
 });
 
 // ── 有第二層時的一般行為（用假的登錄表，不依賴真的登錄表放了哪些樓層）──
@@ -188,7 +194,7 @@ test('第二層：預設場景和指定場景都查得到，沒登錄的場景�
 
 test('第二層：目的地清單照樓層編號由小到大，名稱是「NF 標題」，第 80 層的三筆還在', (t) => {
   withFloor(t, 7, fakeFloor(7));
-  assert.deepEqual(listDestinations().map((d) => `${d.floor}/${d.scene}`), ['7/main', '7/side', '80/town', '80/arena', '80/yard']);
+  assert.deepEqual(listDestinations().map((d) => `${d.floor}/${d.scene}`), ['7/main', '7/side', '10/town', '80/town', '80/arena', '80/yard']);
   assert.deepEqual(listDestinations().filter((d) => d.floor === 7).map((d) => d.title), ['7F 主場景', '7F 側場景']);
 });
 

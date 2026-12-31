@@ -1,9 +1,40 @@
 // 已登錄的樓層與場景。網址只接受這裡登錄過的識別碼（RFC-0011 §2.4）。
 // 欄位沿用 RFC-0011 §2.3 的描述檔草案；zone_id 先留空，對應世界包區域 id 時再補。
 //
-// 試驗範圍暫僅掛載第 80 層（原由提案人 @jeffery0103 維護，現已開放認領共創）。其他樓層照舊從原本的單層網址開啟。
+// 第 10、80 層的城鎮沿用原本可玩的單層頁面。
 
 export const FLOORS = {
+  10: {
+    floor: 10,
+    module_api: 1,
+    title: '第 10 層：和風竹林與武士之城',
+    renderer: 'three-r170',
+    zone_id: null,
+    entry: 'town',
+    scenes: {
+      town: {
+        title: '竹取町',
+        safe_point: 'town-gate',
+        crystal_town: true,
+        load: async () => {
+          const { createLegacyFrameModule } = await import('./adapters/legacy-frame.js');
+          return createLegacyFrameModule({
+            url: new URL('../../demos/floor-010/index.html', import.meta.url).href,
+            params: { nolinkstart: '1', shot: 'town' },
+            title: '第 10 層 竹取町',
+            readyWhen: (win) => win.document.documentElement.dataset.floor010Demo === 'ready',
+            failedWhen: (win) => win.document.documentElement.dataset.floor010BootError,
+            crystalAllowed: (win) => win.__demo?.crystalAllowed?.() === true,
+          });
+        },
+      },
+    },
+    legacy_skip_login: { nolinkstart: '1' },
+    required: ['input', 'ui'],
+    optional: [],
+    actions: [],
+    hud_slots: [],
+  },
   80: {
     floor: 80,
     module_api: 1,
@@ -16,6 +47,7 @@ export const FLOORS = {
       town: {
         title: '赫利奧斯破雲站',
         safe_point: 'gate',
+        crystal_town: true,
         load: async () => {
           const { createLegacyFrameModule } = await import('./adapters/legacy-frame.js');
           return createLegacyFrameModule({
@@ -23,6 +55,7 @@ export const FLOORS = {
             params: { linkstart: '0' }, // 原頁已支援：主程式登入過一次，子頁不再重播
             forward: ['tdQ', 'tier', 'tdTime'], // 轉送畫質與天空時間參數，便於對照量測
             title: '第 80 層 赫利奧斯破雲站',
+            crystalAllowed: (win) => win.document.getElementById('f80Loading')?.classList.contains('done') === true,
             // 用原頁現有的載入畫面判斷就緒，不改原頁
             readyWhen: (win) => !!win.document.getElementById('f80Loading')?.classList.contains('done'),
             progress: (win) => win.document.getElementById('f80LoadingText')?.textContent,

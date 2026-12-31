@@ -231,6 +231,7 @@ Promise.allSettled([avatarReady, landmarksReady, bossReady]).then((results) => {
     camera,
     setView,
     compiled,
+    crystalAllowed: () => player.state.php > 0 && Math.hypot(player.state.px, player.state.pz - 47) <= 12,
   };
   document.documentElement.dataset.floor010Demo = 'ready';
 }).catch((err) => {

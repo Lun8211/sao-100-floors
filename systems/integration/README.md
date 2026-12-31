@@ -70,6 +70,7 @@ status: integration_guide
 |S50|全層地圖：縮放、拖動、雙指，主角方向、目標距離、不重疊的地名、傳送清單，直式與橫式版面|可用|docs/shared/floor-map/README.md docs/shared/floor-map/panel.js#createFloorMap docs/shared/floor-map/view.js#RULES,createFrame,pointAt,projector,rimMark,metres,scaleBar docs/shared/floor-map/labels.js#createFitter,overlap docs/shared/floor-map/marks.js#paintMarks,arrow,text,INK,FONT docs/shared/floor-map/gestures.js#mapGestures,TAP docs/shared/floor-map/floor-map.css|
 |S51|下載失敗、停住或很慢時的處理：必要的檔案再試一次後問玩家，可以沒有的檔案不擋遊戲|可用|docs/shared/steady-load/README.md docs/shared/steady-load/steady-load.js#createRetry,createDownloads,WORDS,AGAIN|
 |S52|顯示卡的貼圖記憶體：看不到的地方放掉貼圖、走近之前放回，陰影貼圖只留一份深度|可用|docs/shared/texture-rest/README.md docs/shared/texture-rest/texture-rest.js#createPlaceRest,createRest,onlyOf docs/shared/texture-rest/lean-shadow.js#leanShadow|
+|S55|N03：讀全塔物品定義，或在存檔交易中使用回復、解毒及轉移結晶|可用+原型|systems/items/README.md systems/items/id-history.json systems/items/legacy-issued.json docs/shared/items/README.md scripts/build_item_catalog.py scripts/browser_n03_crystal_travel.py docs/shared/items/catalog.mjs#loadItemCatalog,resolveItem,resolveFloorItem docs/shared/items/crystals.mjs#createCrystalEngine,crystalCount,consumeCrystal,newCrystalOperation docs/shared/items/test-gym.html docs/shared/items/test-gym.mjs docs/shared/items/test-gym.css|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -380,6 +381,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S52　顯示卡的貼圖記憶體
 
 適用：整層的貼圖同時留在顯示卡，手機或筆電的記憶體過高。先讀 `docs/shared/texture-rest/README.md`。`createPlaceRest({scene,places,up})` 依「哪些東西在哪裡才看得到」放掉與放回貼圖；只有裡外兩種狀態時用 `createRest` 與 `onlyOf`（來源：第 24 層的 `outside-rest.js`）。`leanShadow(T,renderer,light)` 讓陰影貼圖只留一份深度，要在第一個畫面之前叫。第 85 層先採用。和 S03 的 `texture-budget.js` 是不同的事：那邊在載入時縮圖或合併相同的圖。驗走一整趟的最高用量與最久一幀、傳送、換主角、畫面前後相同，執行 `node --test "docs/shared/texture-rest/tests/*.test.mjs"`。編號可能依其他進行中的共用項目調整。
+
+### S55　共用物品目錄與結晶
+
+目錄適用於道具名稱、翻譯、分類與樓層命名對照。先讀 [維護規則](../items/README.md#n03-共用物品目錄)，確認正式發放 ID 和樓層草稿。結晶先讀 [S06/S40 接入與驗證](../../docs/shared/items/README.md)。S40 第 10、80 層城鎮在實際進場就緒後，同一筆存檔寫入扣物、回執和續玩位置。其他玩法可接共用執行期傳入 S16 狀態和目的地載入接點；一般路石仍可用 S29。執行 `python scripts/test_build_item_catalog.py`、`node --test docs/shared/items/tests/*.test.mjs` 和 `python scripts/browser_n03_crystal_travel.py`，驗證失敗、連點、雙向轉移與重新載入。
 
 ### 新增或更新共用系統
 

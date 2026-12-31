@@ -14,6 +14,8 @@ What counts as a definition / reference:
   - YAML / JSON under floors/ or systems/items/: a mapping with item_id plus a
     name field (name_zh, name_en, name) -> definition; item_id alone -> reference.
     An inline `la_item: {id: x, name_zh: y}` is read the same way.
+    An item in the top-level items list of an items/items.yaml legacy catalog
+    may use id, type, and code_id for item_id, category, and game_id.
   - Any key ending in _item_id (la_item_id, linked_item_id ...) in YAML / JSON,
     or written as `la_item_id: x` in floor Markdown -> reference.
 Two definitions of one item_id are the same item when the name and category
@@ -28,6 +30,7 @@ Usage (from the repository root, stdlib only):
 from __future__ import annotations
 
 import argparse
+from itertools import combinations
 import json
 import os
 import re
@@ -35,8 +38,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NAME_KEYS = ("name_zh", "name_en", "name")
-COMPARE_KEYS = ("name_zh", "name_en", "name", "category")
+NAME_KEYS = ("name_zh", "name_en", "name_ja", "name")
+COMPARE_KEYS = (*NAME_KEYS, "category")
+CATALOG_FIELDS = (
+    "status", "key_item", "world_exclusive", "origin_floor", "rarity", "base_price_col",
+    "weight_kg", "durability_max", "game_id", "crystal_kind", "legacy_crystal_slot", "description_zh",
+    "description_en", "description_ja",
+)
 FRONTMATTER = re.compile(r"^\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|$)", re.S)
 KEY_LINE = re.compile(r"^(\s*)(-\s+)?([A-Za-z_][\w]*)\s*:\s*(.*?)\s*$")
 FLOW_MAP = re.compile(r"\{([^{}]*\bitem_id\s*:[^{}]*)\}")
@@ -59,6 +67,7 @@ class Index:
     def __init__(self) -> None:
         self.definitions: dict[str, list[dict]] = {}
         self.references: dict[str, list[dict]] = {}
+        self.metadata: dict[tuple[str, str, int], dict] = {}
 
     def add(self, fields: dict, source: str, line: int) -> None:
         item_id = str(fields.get("item_id") or "").strip()
@@ -67,6 +76,7 @@ class Index:
                      **{k: str(fields[k]) for k in COMPARE_KEYS if fields.get(k) not in (None, "")}}
             if any(k in entry for k in NAME_KEYS):
                 self.definitions.setdefault(item_id, []).append(entry)
+                self.metadata[item_id, source, line] = {k: fields[k] for k in CATALOG_FIELDS if k in fields}
             else:
                 self.references.setdefault(item_id, []).append({"source": source, "line": line})
         for key, value in fields.items():
@@ -157,7 +167,20 @@ def yaml_blocks(lines: list[str]):
 
 def scan_yaml(path: Path, rel: str, index: Index) -> None:
     lines = path.read_text(encoding="utf-8").splitlines()
+    legacy_rows = set()
+    if Path(rel).parent.name == "items" and path.stem == "items":
+        in_items = False
+        for i, line in enumerate(lines):
+            if re.match(r"^[a-zA-Z_][\w-]*:", line):
+                in_items = bool(re.fullmatch(r"items:\s*(?:#.*)?", line))
+            if in_items and re.match(r"^  -\s+id\s*:", line):
+                lines[i] = re.sub(r"^(  -\s+)id(\s*:)", r"\1item_id\2", line, count=1)
+                legacy_rows.add(i + 1)
     for fields, no in yaml_blocks(lines):
+        if no in legacy_rows:
+            for old, new in (("type", "category"), ("code_id", "game_id")):
+                if old in fields:
+                    fields.setdefault(new, fields[old])
         index.add(fields, rel, no)
 
 
@@ -180,6 +203,18 @@ def scan_json(path: Path, rel: str, index: Index) -> None:
     walk(data)
 
 
+def scan_source(path: Path, rel: str, index: Index) -> None:
+    suffix = path.suffix.lower()
+    if suffix == ".md":
+        if "items" in Path(rel).parts[:-1] and path.name.lower() != "readme.md":
+            scan_markdown_item(path, rel, index)
+        scan_markdown_refs(path, rel, index)
+    elif suffix in (".yaml", ".yml"):
+        scan_yaml(path, rel, index)
+    elif suffix == ".json":
+        scan_json(path, rel, index)
+
+
 def build_index(root: Path) -> Index:
     index = Index()
     roots = [root / "systems" / "items", root / "floors"]
@@ -190,17 +225,7 @@ def build_index(root: Path) -> Index:
             dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d != "node_modules")
             for name in sorted(filenames):
                 path = Path(dirpath) / name
-                rel = path.relative_to(root).as_posix()
-                suffix = path.suffix.lower()
-                in_items = "items" in path.relative_to(root).parts[:-1]
-                if suffix == ".md":
-                    if in_items and name.lower() != "readme.md":
-                        scan_markdown_item(path, rel, index)
-                    scan_markdown_refs(path, rel, index)
-                elif suffix in (".yaml", ".yml"):
-                    scan_yaml(path, rel, index)
-                elif suffix == ".json":
-                    scan_json(path, rel, index)
+                scan_source(path, path.relative_to(root).as_posix(), index)
     return index
 
 
@@ -212,13 +237,11 @@ def same_item(a: dict, b: dict) -> bool:
 def find_conflicts(index: Index) -> list[dict]:
     out = []
     for item_id, defs in sorted(index.definitions.items()):
-        variants: list[dict] = []
-        for d in defs:
-            if any(same_item(v, d) for v in variants):
-                continue
-            if variants:
-                out.append({"item_id": item_id, "a": variants[0], "b": d})
-            variants.append(d)
+        # 比較所有組合，避免資訊不全的定義同時匹配兩件不同的物品。
+        conflict = next(((a, b) for a, b in combinations(defs, 2) if not same_item(a, b)), None)
+        if conflict:
+            a, b = conflict
+            out.append({"item_id": item_id, "a": a, "b": b})
     return out
 
 

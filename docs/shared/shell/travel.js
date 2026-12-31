@@ -28,7 +28,7 @@ const LEAVING_TEXT = '正在重新載入…';
 const LEAVE_FAILED_TEXT = '重新載入沒有成功，請再試一次';
 const MENU_FAILED_TEXT = '選單現在開不了，請再試一次';
 // 樓層回傳的物件上，選用的幾項和它們該有的型別
-const OPTIONAL_MEMBERS = [['beforeUnmount', 'function'], ['activate', 'function'], ['focus', 'function'], ['debug', 'function'], ['kind', 'string']];
+const OPTIONAL_MEMBERS = [['beforeUnmount', 'function'], ['activate', 'function'], ['focus', 'function'], ['debug', 'function'], ['kind', 'string'], ['crystalAllowed', 'function']];
 
 // 讀樓層給的物件上的一個屬性，只讀這一次：屬性可以是 getter，每次讀到的可以不同，讀的時候也可以丟錯
 // typeof 的結果換成玩家和樓主看得懂的中文
@@ -458,8 +458,8 @@ export function createTravelController(deps) {
     phase = next;
     if (next === 'halted') { settleHalt(stuck); return; }
     // 開機首次寫入尚未成功時，不能把暫定目的地寫進網址。下一頁要重新讀取最新存檔。
-    leavingTo = keepBootUrl() ? null : { floor: dest.floor, scene: dest.scene };
-    record(travelSeq, { to: `${dest.floor}/${dest.scene}`, status: 'leaving' });
+    leavingTo = !dest || keepBootUrl() ? null : { floor: dest.floor, scene: dest.scene };
+    record(travelSeq, { to: dest ? `${dest.floor}/${dest.scene}` : 'save', status: 'leaving' });
     if (leavingTo) updateUrl(dest);
     signalLeaving();
     goReload();
@@ -546,9 +546,13 @@ export function createTravelController(deps) {
     if (disposed || phase !== 'running' || watch.seq !== travelSeq || attempt.stage !== 'preparing' || attempt.slowMount !== watch) return;
     const back = lastGood;
     // 順序：重試、回到上一個場景（有上一個成功進場的、而且不是同一個才有）、開原本的單層網址。每一次畫出來的按鈕各是一組（paint 各包一個號碼）
-    const actions = [['重試', () => startTravel(dest.floor, dest.scene)]];
-    if (back && (back.floor !== dest.floor || back.scene !== dest.scene)) actions.push(['回到上一個場景', () => startTravel(back.floor, back.scene)]);
-    actions.push(['開原本的單層網址', leaveTo(dest.floor)]);
+    const actions = attempt.crystalFrom
+      ? [['取消轉移', () => travel(attempt.crystalFrom.floor, attempt.crystalFrom.scene, { kind: 'fallback', restore: true })]]
+      : [['重試', () => startTravel(dest.floor, dest.scene)]];
+    if (!attempt.crystalFrom) {
+      if (back && (back.floor !== dest.floor || back.scene !== dest.scene)) actions.push(['回到上一個場景', () => startTravel(back.floor, back.scene)]);
+      actions.push(['開原本的單層網址', leaveTo(dest.floor)]);
+    }
     try {
       showError(MOUNT_SLOW_TEXT, actions, watch, true); // 這一頁不在跑就沒有畫；畫的時候 paint 負責登記（shown、hintOnScreen）
     } catch (err) { log.warn('[shell] 顯示載入太久的提示出錯', err); }
@@ -612,7 +616,7 @@ export function createTravelController(deps) {
   // 永遠回 false，不丟錯；收尾本身出錯時至少把序號和紀錄收乾淨
   // via 是這一趟是怎麼來的（見 travel）：回退那一趟自己失敗時看 origin，自動回退帶著原本那一串的 chain
   async function failTravel({ dest, to, seq, attempt, failure, error, done, via }) {
-    const { origin, chain } = via;
+    const { origin, chain, crystal, restore } = via;
     try {
       if (attempt) {
         // 已經正式進場（current 指著它）之後才出錯：拆掉的就是目前場景，current 不能還指著它
@@ -634,6 +638,19 @@ export function createTravelController(deps) {
       try { log.error(`[shell] ${failure === 'commit-failed' ? '提交' : '掛載'} ${dest.floor}F/${dest.scene} 失敗`, error); } catch { /* 記錄壞了也不能卡住 */ }
       const reason = errorText(error);
       done(failure, { reason });
+      if (crystal) {
+        if (error?.uncertain || attempt?.paidCommitted) {
+          showError(reason, [['重新讀取存檔', () => endPage(null)]]);
+        } else {
+          ui.toast('轉移失敗，沒有消耗結晶');
+          await travel(crystal.from.floor, crystal.from.scene, { kind: 'fallback', restore: true, chain });
+        }
+        return false;
+      }
+      if (restore) {
+        showError(reason, [['回到上一個場景', () => travel(dest.floor, dest.scene, { kind: 'fallback', restore: true })]]);
+        return false;
+      }
       // 不先畫會重試舊目的地的按鈕。這一頁已確認存檔不同，只能重新讀檔。
       if (failure === 'commit-failed' && save.bootConflict) {
         if (!disposed) showError(reason, [['重新載入', () => { if (!disposed) endPage(dest); }]]);
@@ -704,7 +721,7 @@ export function createTravelController(deps) {
   // 本體整個包在 try 裡，不重新縮排（diff 才小）；參數的解構也在 try 裡：第三個參數給 null 照樣丟 TypeError
   async function travelRun(floorN, sceneId, options, out, fail) {
   try {
-    const { kind = 'start', chain = null, origin = null } = options === undefined ? {} : options;
+    const { kind = 'start', chain = null, origin = null, crystal = null, restore = false } = options === undefined ? {} : options;
     const report = kind !== 'fallback';
     // 換層一律晚一個微任務才開始：外面的程式在主程式叫它的當下同步叫換層，不會在主程式這一段呼叫的中間開始
     await null;
@@ -721,12 +738,15 @@ export function createTravelController(deps) {
       return out(false);
     }
     const to = `${dest.floor}/${dest.scene}`;
+    if (crystal && (runningSeq !== 0 || current !== crystal.from || !crystalAllowed(current)
+        || !FLOORS[dest.floor]?.scenes?.[dest.scene]?.crystal_town
+        || (dest.floor === current.floor && dest.scene === current.scene))) return out(false);
     // 一串：從外面的入口或已經正式進場的場景要求換層開始；之後「還沒正式進場的掛載的轉交」和「自動回退」都接在同一串後面。
     // asked 是這一串要求過的目的地。轉交（relay）要去這裡面的目的地不受理：到這裡再問一次（services.travel.request 提出的時候問過一次）
     const asked = chain ?? new Set();
     if (kind === 'relay' && asked.has(to)) return out(false);
     asked.add(to);
-    const via = { kind, origin, chain: asked };
+    const via = { kind, origin, chain: asked, crystal, restore };
     const def = FLOORS[dest.floor];
     let shared;
     if (checkFloorEntry) {
@@ -810,6 +830,7 @@ export function createTravelController(deps) {
       scope.defer(() => saveGrant.revoke());
       // 一建好就登記：後面任何一步出錯，失敗收尾都找得到它、收得乾淨
       const attempt = { ...dest, instance: undefined, scope, abort, saveGrant, stage: 'preparing', almanac: null };
+      if (crystal) attempt.crystalFrom = crystal.from;
       attempt.settled = new Promise((resolve) => { attempt.settle = resolve; });
       ctx.attempt = attempt;
       attempt.limit = { work: 0, timer: null, last: 0, spent: 0, reached: false, graced: false, justVisible: false }; // 收拾的期限：工作數、節拍、累計
@@ -1026,7 +1047,7 @@ export function createTravelController(deps) {
           attempt.invalid = true;
           throw new Error(`mount 回傳的 status 只能是 ready、view-only 或不寫，這次是 ${errorText(state.value)}`);
         }
-        // 選用的五項：讀不到就當成沒有提供，照常進場
+        // 選用的場景成員讀不到時，照常進場。
         for (const [name, kind] of OPTIONAL_MEMBERS) {
           const read = readProp(instance, name);
           if (read.failed) {
@@ -1041,16 +1062,28 @@ export function createTravelController(deps) {
 
         // 嵌入的舊頁還沒確認載入完成：照常進場，但安全點不前進
         const viewOnly = state.value === 'view-only';
-        if (!viewOnly) {
+        if (crystal && viewOnly) throw new Error('未能確認目的地已就緒');
+        if (!viewOnly && !restore) {
+          // 交易期間重整要由 S06 取續玩點，網址不可把玩家送回出發地。
+          if (crystal) env.clearDestination?.();
           attempt.stage = 'committing'; // 從這裡開始不能回頭：新的請求等這次的結果，不拆它
-          const stopWatching = watchSlowCommit(attempt, dest, `前往 ${dest.floor}F ${sceneDef.title}…`);
+          const stopWatching = watchSlowCommit(attempt, crystal ? null : dest, `前往 ${dest.floor}F ${sceneDef.title}…`);
           let committed;
-          try { committed = await save.commitTravel(dest.floor, dest.scene, sceneDef.safe_point); } finally { stopWatching(); }
+          try {
+            if (crystal) {
+              committed = await save.commitCrystalTravel({ ...dest, safePoint: sceneDef.safe_point }, crystal.from, crystal);
+            } else if (sceneDef.crystal_town) {
+              committed = await save.commitTravel(dest.floor, dest.scene, sceneDef.safe_point, true);
+            } else {
+              committed = await save.commitTravel(dest.floor, dest.scene, sceneDef.safe_point);
+            }
+          } finally { stopWatching(); }
           if (!committed.ok) {
             if (seq !== travelSeq) throw new DOMException('superseded', 'AbortError'); // 沒寫進去，不算進過場
             failure = 'commit-failed';
-            throw new Error(committed.reason);
+            throw Object.assign(new Error(committed.reason), { uncertain: committed.uncertain === true });
           }
+          if (crystal) attempt.paidCommitted = true;
           if (phase !== 'running') {
             // 決定重讀存檔後就保持原網址，包括舊頁在離開時才寫完的情況。
             if (phase !== 'leaving' || leavingTo) updateUrl(dest);
@@ -1093,8 +1126,14 @@ export function createTravelController(deps) {
   } catch (err) { fail(err); }
   }
 
+  function crystalAllowed(scene = current) {
+    if (!scene || !FLOORS[scene.floor]?.scenes?.[scene.scene]?.crystal_town) return false;
+    try { return scene.instance?.crystalAllowed?.() === true; } catch { return false; }
+  }
+
   return {
     travel,
+    crystalAllowed,
     noteRejected,
     unmountCurrent,
     get current() { return current; },

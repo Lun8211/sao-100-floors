@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>N03 結晶測試台</title>
+  <link rel="stylesheet" href="./test-gym.css">
+  <script type="module" src="./test-gym.mjs"></script>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">艾恩葛朗特 · N03</p>
+    <h1>結晶測試台</h1>
+    <p>操作測試存檔，檢查轉移成功、載入失敗、連點和重送的結果。</p>
+  </header>
+  <p id="notice" role="status">正在讀取物品目錄…</p>
+  <section aria-labelledby="snapshot-title">
+    <h2 id="snapshot-title">目前狀態</h2>
+    <dl class="snapshot">
+      <div><dt>場景</dt><dd id="scene">—</dd></div>
+      <div><dt>轉移結晶</dt><dd id="stock">—</dd></div>
+      <div><dt>回復結晶</dt><dd id="heals">—</dd></div>
+      <div><dt>生命</dt><dd id="health">—</dd></div>
+      <div><dt>續玩位置</dt><dd id="resume">—</dd></div>
+      <div><dt>存檔修訂號</dt><dd id="revision">—</dd></div>
+    </dl>
+  </section>
+  <section aria-labelledby="controls-title">
+    <h2 id="controls-title">測試操作</h2>
+    <div class="settings">
+      <label>轉移情境
+        <select id="scenario">
+          <option value="ok">成功載入</option>
+          <option value="failure">載入失敗</option>
+          <option value="slow">載入超時</option>
+          <option value="forbidden">結晶無效區</option>
+          <option value="unvisited">未曾到訪目的地</option>
+          <option value="locked">麻痺，動作鎖定</option>
+        </select>
+      </label>
+      <label>重設用轉移結晶數量
+        <input id="seed" type="number" min="0" max="20" step="1" value="2" inputmode="numeric">
+      </label>
+    </div>
+    <div class="buttons">
+      <button id="use" type="button" disabled>使用轉移結晶</button>
+      <button id="burst" type="button" disabled>連點 10 次</button>
+      <button id="replay" type="button" disabled>重送上一筆請求</button>
+      <button id="cancel" type="button" disabled>取消載入</button>
+      <button id="heal" type="button" disabled>使用回復結晶</button>
+      <button id="reset" type="button" disabled>重設測試</button>
+    </div>
+    <p class="hint">本頁使用隔離的記憶體存檔及模擬目的地。重設後可從第一層重跑，實際扣物和續玩點仍由共用存檔交易執行。</p>
+  </section>
+  <section aria-labelledby="log-title">
+    <h2 id="log-title">操作紀錄</h2>
+    <ol id="log"></ol>
+  </section>
+  <details>
+    <summary>物品目錄查詢</summary>
+    <label>輸入 item_id 或名稱<input id="search" type="search" placeholder="例如 f024_crystal"></label>
+    <ul id="results"></ul>
+  </details>
+</main>
+</body>
+</html>

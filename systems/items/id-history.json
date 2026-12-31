@@ -1,0 +1,31 @@
+{
+  "aliases": {},
+  "retired": [],
+  "published": [
+    "item-crystal-antidote",
+    "item-crystal-corridor",
+    "item-crystal-healing",
+    "item-crystal-teleport",
+    "item-f003-elven-belt-pouch",
+    "item-f003-owen-son-map",
+    "item-f003-ropepuller-gloves",
+    "item-f003-sound-map",
+    "item-f015-brine-mist-coat",
+    "item-f015-hemp-cleat-boots",
+    "item-f015-salt-bath-oil",
+    "item-f015-smoked-fjord-fillet",
+    "item-f015-tide-cleaver-falchion",
+    "item-f015-tide-gauge-dial",
+    "item-f016-qilike-fang",
+    "item-f029-third-crossing-banner",
+    "item-f054-hem-guards",
+    "item-f068-blank-nameplate",
+    "item_f074_ledger_copy",
+    "item_f074_plate_oil",
+    "item_f074_recovery_potion",
+    "item_f074_retreat_cloth",
+    "item_f074_shield_voucher",
+    "item_f074_survey_lamp",
+    "item_f074_survey_paper"
+  ]
+}

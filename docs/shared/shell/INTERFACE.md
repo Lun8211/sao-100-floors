@@ -56,6 +56,7 @@
   - `title`：字串，必填。場景的顯示名稱。
   - `title_en`：字串，選用。場景的英文顯示名稱，先留位置。**主程式現在還沒有拿它顯示任何東西。** 有寫的話要是非空字串，不寫也可以。
   - `safe_point`：字串，必填。玩家回到這個場景時站的位置。它和場景 ID 是兩回事。
+  - `crystal_town`：布林值，選填。設定 `true` 才列入 N03 結晶目的地。目的場景必須就緒，且存檔記載已解鎖與到訪。
   - `load`：函式，必填。回傳樓層模組，見第 3 節。
   - `renderer`：字串，選用。這個場景的繪圖方式和整層不同時才寫。只是說明用，主程式還沒有拿它做事（尚未實作）。格式要是非空字串，不寫也可以。
 
@@ -103,6 +104,7 @@ export async function mount(host, services, context) { /* … */ return instance
 | `beforeUnmount({ deadlineMs })` | 否 | 換層前的收尾，例如聲音淡出。可以回傳 Promise。`deadlineMs` 是主程式最多等的毫秒數。見第 5 節。 |
 | `status` | 否 | 只有嵌入舊頁用，值是 `'ready'` 或 `'view-only'`。沒寫就當 `'ready'`。 |
 | `debug()` | 否 | 給測試讀的狀態，不能有個資和存檔內容。 |
+| `crystalAllowed()` | 否 | 同步回傳 `true` 才能從該城鎮的目前位置使用轉移結晶。 |
 
 ## 4. 服務
 

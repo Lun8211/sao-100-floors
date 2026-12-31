@@ -297,10 +297,11 @@ function itemRows(data, category) {
 const itemList = (data, category) => {
   const rows = itemRows(data, category);
   if (!rows.length) return '<li class="shell-empty">這一類目前沒有物品</li>';
-  // 這一輪物品只能看：用 li，不用按鈕
+  const routes = category === 'consumable' ? listed(data.crystalRoutes) : [];
   return rows.map((r) => `<li class="shell-item"><span class="shell-item-name">${esc(r.name)}`
     + `${r.durability != null ? `<small>耐久 ${esc(r.durability)}</small>` : ''}`
-    + `${r.equipped ? '<em class="shell-tag">已裝備</em>' : ''}</span><span class="shell-qty">×${esc(r.qty)}</span></li>`).join('');
+    + `${r.equipped ? '<em class="shell-tag">已裝備</em>' : ''}</span><span class="shell-qty">×${esc(r.qty)}</span></li>`).join('')
+    + routes.map((d, index) => `<li>${button('crystal-travel', '轉移至 ' + esc(d.title) + '（消耗 1 顆）', ` data-index="${index}"`)}</li>`).join('');
 };
 function storagePage(data, category) {
   if (data.status === 'loading') return section('物品', note('讀取中…'));
@@ -562,11 +563,11 @@ export function createShellMenu({
     noticeTimer = timers.set(() => { noticeTimer = null; noticeText = null; menu.mode(footerText()); paintStatus(); }, NOTICE_MS);
   };
   // 呼叫會回傳一句話的處理函式，把那句話顯示在頁尾；丟錯顯示「操作失敗」
-  const say = async (name) => {
+  const say = async (name, ...args) => {
     if (typeof handlers[name] !== 'function') return;
     const mine = opens;
     let text;
-    try { text = await handlers[name](); } catch (err) { console.error('[shell] 選單操作出錯', err); text = '操作失敗'; }
+    try { text = await handlers[name](...args); } catch (err) { console.error('[shell] 選單操作出錯', err); text = '操作失敗'; }
     if (typeof text === 'string' && text && isOpen && mine === opens) notice(text);
   };
 
@@ -659,6 +660,10 @@ export function createShellMenu({
     else if (action === 'back') back();
     else if (TAB_PAGES.includes(action) && (action !== 'dev' || state.dev)) show(action);
     else if (action === 'inv-cat' && page === 'storage') selectCategory(target.dataset.cat);
+    else if (action === 'crystal-travel' && page === 'storage' && category === 'consumable') {
+      const dest = inventory.crystalRoutes?.[Number(target.dataset.index)];
+      if (dest) say('onCrystalTravel', dest);
+    }
     else if (action === 'backup-export') exportBackup();
     else if (action === 'almanac-refresh' && state.dev) refreshAlmanac();
     else if (action === 'grant-test-items' && state.dev?.canGrant === true) say('onGrantTestItems');

@@ -201,6 +201,7 @@ function findFieldProblem(entry) {
     const problem = need(isId(id), at, '的 ID 要是 1–32 字的小寫英數和連字號', id)
       ?? need(isObject(scene), at, '要是物件', scene)
       ?? need(isId(scene.safe_point), `${at}.safe_point`, '要是 1–32 字的小寫英數和連字號', scene.safe_point)
+      ?? need(scene.crystal_town === undefined || typeof scene.crystal_town === 'boolean', `${at}.crystal_town`, '要是布林值', scene.crystal_town)
       ?? need(isText(scene.title), `${at}.title`, '要是非空字串', scene.title)
       ?? need(scene.title_en === undefined || isText(scene.title_en), `${at}.title_en`, '要是非空字串', scene.title_en)
       ?? need(typeof scene.load === 'function', `${at}.load`, '要是函式', scene.load)

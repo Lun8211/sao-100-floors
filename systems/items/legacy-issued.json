@@ -1,0 +1,16 @@
+{
+  "items": [
+    {"item_id": "item-f003-owen-son-map", "name_zh": "半張地圖", "name_en": "Half a map", "category": "key_item", "origin_floor": 3},
+    {"item_id": "item-f003-ropepuller-gloves", "name_zh": "拉繩人手套", "name_en": "Rope-puller's gloves", "category": "key_item", "origin_floor": 3},
+    {"item_id": "item-f003-sound-map", "name_zh": "霧緣小徑音標圖", "name_en": "Sound map of the mist edge", "category": "key_item", "origin_floor": 3},
+    {"item_id": "item-f016-qilike-fang", "name_zh": "琦利克王牙", "name_en": "Fang of Qilike", "category": "material", "origin_floor": 16},
+    {"item_id": "item-f068-blank-nameplate", "name_zh": "空白銘牌", "name_en": "Blank Nameplate", "category": "material", "origin_floor": 68},
+    {"item_id": "item_f074_ledger_copy", "name_zh": "賽拉的名冊抄本", "name_en": "Copy of Sera's ledger", "category": "material", "origin_floor": 74},
+    {"item_id": "item_f074_plate_oil", "name_zh": "重甲保養油", "name_en": "Plate oil", "category": "consumable", "origin_floor": 74},
+    {"item_id": "item_f074_recovery_potion", "name_zh": "回復藥水", "name_en": "Recovery potion", "category": "consumable", "origin_floor": 74},
+    {"item_id": "item_f074_retreat_cloth", "name_zh": "退路旗布", "name_en": "Retreat flag cloth", "category": "material", "origin_floor": 74},
+    {"item_id": "item_f074_shield_voucher", "name_zh": "盾牌維修券", "name_en": "Shield repair voucher", "category": "consumable", "origin_floor": 74},
+    {"item_id": "item_f074_survey_lamp", "name_zh": "測繪提燈", "name_en": "Survey lamp", "category": "material", "origin_floor": 74},
+    {"item_id": "item_f074_survey_paper", "name_zh": "測繪紙", "name_en": "Survey paper", "category": "material", "origin_floor": 74}
+  ]
+}
