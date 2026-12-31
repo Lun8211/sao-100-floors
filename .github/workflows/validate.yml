@@ -53,6 +53,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Validate the game dictionary and locale runtime
+        run: |
+          python scripts/test_dictionary.py
+          python scripts/test_item_index.py
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python scripts/dictionary.py --check --base HEAD^1
+          else
+            python scripts/dictionary.py --check
+          fi
+          node --test docs/shared/i18n/tests/i18n.test.mjs docs/demos/floor-093/tests/i18n.test.mjs
       - name: Shared asset loader and external asset manifests
         run: |
           node --test "docs/shared/assets/tests/*.test.mjs" scripts/asset_manifest.test.mjs scripts/asset_index.test.mjs scripts/asset_backup.test.mjs scripts/asset_upload.test.mjs scripts/sync_hf_readme.test.mjs
@@ -105,7 +115,6 @@ jobs:
           python scripts/test_check_autonomous_agent_pr.py
           python scripts/test_inventory_totals.py
           python scripts/test_demo_acceptance.py
-          python scripts/test_item_index.py
           python scripts/test_check_import_exports.py
           python scripts/inventory_totals.py --warn
           python scripts/build_site_data.py

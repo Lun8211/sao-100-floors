@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="查詢與維護百層共創專案的繁體中文、英文和日文介面、遊戲術語和樓層詞條。">
+  <title>遊戲詞典｜百層觀測站</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./dictionary.mjs"></script>
+</head>
+<body>
+<header class="top">
+  <a href="../" id="home" data-i18n="home">百層觀測站</a>
+  <nav id="display-language" class="language-links" aria-label="顯示語言" data-i18n-label="language">
+    <a href="?lang=zh-Hant" lang="zh-Hant" data-locale="zh-Hant" aria-current="true">繁體中文</a>
+    <a href="?lang=en" lang="en" data-locale="en">English</a>
+    <a href="?lang=ja" lang="ja" data-locale="ja">日本語</a>
+  </nav>
+</header>
+<main>
+  <header class="intro">
+    <div><h1 data-i18n="dictionary">遊戲詞典</h1><p data-i18n="intro">查詢全塔術語、樓層資料與遊戲介面翻譯。</p></div>
+    <div class="actions">
+      <button id="view-draft" type="button" data-i18n="viewDraft" hidden>查看草稿</button>
+      <button id="import" type="button" data-i18n="import" disabled>匯入草稿</button>
+      <button id="add" type="button" data-i18n="add" disabled>新增詞條</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <p id="notice" role="status">載入詞條中…</p>
+  <noscript><p>請啟用 JavaScript 以搜尋和編輯詞條。</p></noscript>
+  <div class="workspace">
+    <section class="browse" aria-label="詞條搜尋" data-i18n-label="searchFilters">
+      <div class="filters">
+        <label><span data-i18n="search">搜尋</span><input id="search" type="search" data-i18n-placeholder="searchPlaceholder"></label>
+        <label><span data-i18n="scope">範圍</span><select id="scope"><option value="" data-i18n="allScopes">全部範圍</option></select></label>
+        <label><span data-i18n="kind">類型</span><select id="kind"><option value="" data-i18n="allKinds">全部類型</option></select></label>
+        <label><span data-i18n="state">狀態</span><select id="state"><option value="" data-i18n="allStates">全部狀態</option><option value="published" data-i18n="publishedFilter">已發布與廢止</option><option value="source" data-i18n="sourceOnly">倉庫來源</option></select></label>
+      </div>
+      <div class="results-head"><h2 data-i18n="entries">詞條</h2><span id="count" aria-live="polite"></span></div>
+      <ul id="results"></ul>
+      <button id="more" type="button" data-i18n="more" hidden>顯示更多</button>
+    </section>
+    <section class="detail" aria-labelledby="detail-title">
+      <h2 id="detail-title" tabindex="-1">詞條內容</h2>
+      <div id="record"><p>選擇一筆詞條，查看譯文、來源和引用。</p></div>
+      <form id="editor" hidden>
+        <label><span data-i18n="scope">範圍</span><select id="edit-scope" required></select></label>
+        <p id="permissions" class="muted"></p>
+        <label><span data-i18n="inputId">識別碼</span><input id="key" required maxlength="120" spellcheck="false"></label>
+        <label><span data-i18n="kind">類型</span><select id="edit-kind" required></select></label>
+        <div id="translation-fields" class="translations"></div>
+        <label><span data-i18n="repoPath">倉庫來源路徑</span><input id="source" maxlength="240" spellcheck="false" data-i18n-placeholder="repoPathExample"></label>
+        <label><span data-i18n="note">維護備註</span><textarea id="note" maxlength="500"></textarea></label>
+        <label><span data-i18n="reason">修改原因</span><textarea id="reason" required maxlength="500"></textarea></label>
+        <label class="checkbox"><input id="deprecated" type="checkbox"><span data-i18n="markDeprecated">標記廢止，保留既有引用</span></label>
+        <div class="actions">
+          <button id="save" type="submit" data-i18n="save">儲存草稿並預覽</button>
+          <button id="remove" type="button" data-i18n="remove" hidden>提出刪除</button>
+          <button id="cancel" type="button" data-i18n="cancel">取消</button>
+        </div>
+      </form>
+      <section id="review" hidden aria-labelledby="review-title">
+        <h3 id="review-title" tabindex="-1" data-i18n="review">變更預覽</h3>
+        <p id="review-message"></p>
+        <div class="diff"><div><h4 data-i18n="before">修改前</h4><pre id="before"></pre></div><div><h4 data-i18n="after">修改後</h4><pre id="after"></pre></div></div>
+        <div class="actions">
+          <button id="export" type="button" data-i18n="export">下載 PR 提案</button>
+          <button id="edit-draft" type="button" data-i18n="editDraft">返回編輯</button>
+          <button id="discard" type="button" data-i18n="discard">丟棄草稿</button>
+          <a href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/dictionary/README.md" data-i18n="guide">提交與審核指南</a>
+        </div>
+        <p><span data-i18n="reviewPath">目標檔案</span> <code id="review-path"></code></p>
+        <p data-i18n="localCommand">下載後在倉庫根目錄套用</p>
+        <pre><code id="apply-command"></code></pre>
+      </section>
+    </section>
+  </div>
+</main>
+</body>
+</html>
