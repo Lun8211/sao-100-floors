@@ -42,6 +42,7 @@ LOCALE_META = {
         "archive_desc": "以下詞條於建站時由倉庫原始資料預先渲染，無須 JavaScript 即可完整檢索與引用；覆蓋全塔共用介面、原著錨點及 8 大遊戲實體分類。",
         "categories_title": "遊戲實體分類總表",
         "official_title": "正式發布詞條（全塔共用與原著錨點）",
+        "faq_title": "常見問題（FAQ）",
         "md_label": "Markdown 純文字索引",
         "jsonld_label": "JSON-LD 知識圖譜",
         "back_dict": "返回互動詞典",
@@ -62,6 +63,32 @@ LOCALE_META = {
         "scope_common": "全塔共用",
         "scope_canon": "原著錨點",
         "scope_floor": "第 {n} 層",
+        "faqs": [
+            (
+                "SAO 100 Floors 遊戲詞典收錄哪些詞條與資料？",
+                "詞典整合全塔共用介面字串（common）、受保護的原著錨點術語（canon）與單層字典（floor-NNN），並自動索引 100 個樓層、Boss、NPC、道具／裝備、地點、任務、技能與公會來源紀錄，支援繁體中文、英文與日文查詢。",
+            ),
+            (
+                "「全塔共用」、「原著錨點」與「樓層詞條」有什麼差別？",
+                "common. 前綴供跨層選單與共用系統使用，由維護者審核；canon. 前綴為受保護的原著錨點，須附倉庫來源並禁止刪除；floorNNN. 前綴由各層層主與協作者維護，只影響該樓層內容，路徑與前綴會由 CI 自動驗證。",
+            ),
+            (
+                "「轉移門／転移門」或「安全圈／圏内」等原著譯名如何維持一致？",
+                "統一以 systems/dictionary/canon.json 為單一資料源，並搭配 glossary-rules.json 記錄常見誤譯變體（例如「傳送門」、「安全區」）。PR 提交時 CI 會執行 glossary_lint.py --warn 提示非一致寫法，不阻斷早期創作，同時幫助全塔逐步統一。",
+            ),
+            (
+                "不會使用 Git 或命令列，怎麼補譯缺少的英文或日文？",
+                "在詞典篩選「缺 EN」或「缺 JA」，點選詞條按「提出修改」或「以此來源新增詞條」，填完譯文與修改原因後即可點擊「送出 GitHub 提案（免指令）」自動預填 Issue，或按「在 GitHub 網頁編輯」直接開網頁版 PR。",
+            ),
+            (
+                "開發新樓層的 3D 介面時，怎麼接入共用三語執行期（N05）？",
+                "引入 docs/shared/i18n/i18n.mjs 並合併 docs/shared/i18n/common.mjs 與本層字典，介面節點標記 data-i18n、data-i18n-label 或使用 t('識別碼') 即可即時切換三語，並預設依 ?lang=、呼叫端偏好、本機偏好、瀏覽器語言與繁中順序解析。",
+            ),
+            (
+                "專案早期資料一直修改、改名或刪除，詞典會不會出現過期或壞連結？",
+                "不會。倉庫來源紀錄會在每次推送至 main 及每 6 小時 GitHub Pages 排程自動重掃重建，過期分類目錄也會先清空再生成；8 大分類總表避免產生大量單筆 stub 頁造成 404，而仍被程式碼靜態引用的正式詞條須先標記廢止才能移除。",
+            ),
+        ],
     },
     "en": {
         "path": "/en/",
@@ -80,6 +107,7 @@ LOCALE_META = {
         "archive_desc": "Pre-rendered at build time from repository specifications so crawlers and readers can inspect every canon anchor, shared UI key, and entity category without JavaScript.",
         "categories_title": "Entity Category Tables",
         "official_title": "Published Entries (Tower-Wide & Canon Anchors)",
+        "faq_title": "Frequently Asked Questions",
         "md_label": "Markdown companion",
         "jsonld_label": "JSON-LD graph",
         "back_dict": "Back to interactive dictionary",
@@ -100,6 +128,32 @@ LOCALE_META = {
         "scope_common": "Tower-wide",
         "scope_canon": "Canon anchor",
         "scope_floor": "Floor {n}",
+        "faqs": [
+            (
+                "What terms and data are included in the SAO 100 Floors Game Dictionary?",
+                "It combines tower-wide UI strings (common), protected canon anchors (canon), and per-floor dictionaries with an auto-built index of 100 floors, bosses, NPCs, items, locations, quests, skills, and guilds in Traditional Chinese, English, and Japanese.",
+            ),
+            (
+                "What is the difference between tower-wide, canon anchor, and floor entries?",
+                "common. keys power shared menus and systems reviewed by maintainers; canon. keys are protected lore terms requiring a repository source citation and cannot be deleted; floorNNN. keys belong to their floor keeper and are validated automatically by CI.",
+            ),
+            (
+                "How are canon terms like Teleport Gate or Safe Zone kept consistent across floors?",
+                "systems/dictionary/canon.json acts as the single source of truth alongside variant patterns in glossary-rules.json. On pull requests, CI runs glossary_lint.py --warn to gently flag inconsistent variants without blocking early-stage writing.",
+            ),
+            (
+                "Can I submit missing English or Japanese translations without using Git or a CLI?",
+                "Yes. Filter by missing EN or JA, open an entry, add your translation and reason, then click Submit on GitHub (No CLI) to open a pre-filled Issue or Edit JSON on GitHub to create a browser-based pull request directly.",
+            ),
+            (
+                "How do I connect a new 3D floor UI to the shared N05 trilingual runtime?",
+                "Import docs/shared/i18n/i18n.mjs, merge docs/shared/i18n/common.mjs with your floor dictionary, and mark DOM nodes with data-i18n / data-i18n-label or call t('key'). Locale resolves in order: ?lang=, caller preference, localStorage, browser language, then zh-Hant.",
+            ),
+            (
+                "Will frequent early-stage renames or deletions break the dictionary?",
+                "No. Repository source records rebuild automatically on every push to main and every 6 hours on GitHub Pages, stale category folders are cleared before regeneration, and entries still referenced in code must be marked deprecated before removal.",
+            ),
+        ],
     },
     "ja": {
         "path": "/ja/",
@@ -118,6 +172,7 @@ LOCALE_META = {
         "archive_desc": "ビルド時にリポジトリ資料から事前レンダリングされており、JavaScript 無効環境や検索エンジン・AIクローラーからもすべての公開項目とカテゴリ一覧を参照できます。",
         "categories_title": "ゲーム要素カテゴリ別一覧",
         "official_title": "公開済み項目（全層共通・原作準拠）",
+        "faq_title": "よくある質問（FAQ）",
         "md_label": "Markdown 版",
         "jsonld_label": "JSON-LD グラフ",
         "back_dict": "インタラクティブ辞典へ戻る",
@@ -138,6 +193,32 @@ LOCALE_META = {
         "scope_common": "全層共通",
         "scope_canon": "原作準拠",
         "scope_floor": "第{n}層",
+        "faqs": [
+            (
+                "SAO 100 Floors ゲーム辞典にはどの用語や資料が収録されていますか？",
+                "全層共通の画面テキスト（common）、保護された原作準拠アンカー（canon）、各層の辞典データに加え、100層・ボス・NPC・アイテム・場所・クエスト・スキル・ギルドのリポジトリ資料を繁中・英語・日本語で自動索引化しています。",
+            ),
+            (
+                "「全層共通」「原作準拠」「各層項目」の違いは何ですか？",
+                "common. は全層共通のUI文字列（メンテナー審査）、canon. は出典必須・削除禁止の原作準拠用語、floorNNN. は各層の担当者と協力者が管理する層固有項目で、プレフィックスとパスは CI で自動検証されます。",
+            ),
+            (
+                "「転移門」や「圏内」などの原作表記はどのように統一されていますか？",
+                "systems/dictionary/canon.json を単一の基準とし、glossary-rules.json に揺れやすい表記を記録しています。PR では glossary_lint.py --warn が非ブロッキングで警告を出し、初期開発を止めずに表記統一を支援します。",
+            ),
+            (
+                "Git やコマンドラインを使わずに不足している日本語・英語訳を提案できますか？",
+                "はい。「日本語の訳が未登録」などで絞り込み、訳文と変更理由を入力して「GitHubで提案を送信（CLI不要）」から自動入力された Issue を開くか、「GitHub上でJSONを編集」からブラウザだけで PR を作成できます。",
+            ),
+            (
+                "新しい層の 3D 画面を共通多言語ランタイム（N05）に接続する方法は？",
+                "docs/shared/i18n/i18n.mjs を読み込み、common.mjs と層固有辞典を統合して data-i18n 属性や t('ID') を使うだけで3言語に即時切り替えできます。言語優先順は ?lang=、呼び出し側の設定、ローカル保存、ブラウザ言語、繁中です。",
+            ),
+            (
+                "開発初期で資料の編集や削除が頻繁に起きても、辞典は壊れませんか？",
+                "壊れません。リポジトリ資料は main への push および6時間ごとの Pages ビルドで自動再生成され、古いカテゴリフォルダも先に清掃されます。コードから参照中の公開項目は廃止マークを付けてから削除する安全設計です。",
+            ),
+        ],
     },
 }
 
@@ -316,6 +397,7 @@ def _page_jsonld(catalog: dict, locale: str) -> dict:
     crumb_id = f"{page_url}#breadcrumb"
     set_id = f"{page_url}#termset"
     ds_id = f"{page_url}#dataset"
+    faq_id = f"{page_url}#faq"
 
     term_nodes = []
     for entry in catalog["entries"]:
@@ -401,6 +483,19 @@ def _page_jsonld(catalog: dict, locale: str) -> dict:
                 ],
             },
             {
+                "@type": "FAQPage",
+                "@id": faq_id,
+                "inLanguage": locale,
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": q,
+                        "acceptedAnswer": {"@type": "Answer", "text": a},
+                    }
+                    for q, a in meta["faqs"]
+                ],
+            },
+            {
                 "@type": "WebPage",
                 "@id": page_id,
                 "url": page_url,
@@ -411,6 +506,7 @@ def _page_jsonld(catalog: dict, locale: str) -> dict:
                 "breadcrumb": {"@id": crumb_id},
                 "mainEntity": {"@id": set_id},
                 "about": {"@id": ds_id},
+                "hasPart": [{"@id": faq_id}],
             },
         ],
     }
@@ -499,6 +595,10 @@ def _static_archive_html(catalog: dict, locale: str) -> str:
             f'</article>'
         )
 
+    faq_items = "".join(
+        f'<details><summary>{html.escape(q)}</summary><p>{html.escape(a)}</p></details>'
+        for q, a in meta["faqs"]
+    )
     return (
         f'<section class="seo-archive glass-panel" aria-labelledby="seo-archive-title">\n'
         f'  <div class="seo-archive-head">\n'
@@ -517,6 +617,10 @@ def _static_archive_html(catalog: dict, locale: str) -> str:
         f'  <div class="seo-cat-grid">{"".join(cat_cards)}</div>\n'
         f'  <h3 class="seo-subhead">{html.escape(meta["official_title"])} ({stats["entries"]})</h3>\n'
         f'  <div class="seo-term-grid">{"".join(entry_cards)}</div>\n'
+        f'  <div class="seo-faq">\n'
+        f'    <h3 class="seo-subhead">{html.escape(meta["faq_title"])}</h3>\n'
+        f'    <div class="seo-faq-grid">{faq_items}</div>\n'
+        f'  </div>\n'
         f'</section>'
     )
 
@@ -557,6 +661,9 @@ def _markdown_companion(catalog: dict, locale: str) -> str:
         lines.append(
             f"| `{entry['id']}` | {t.get('zh-Hant', '—')} | {t.get('en', '—')} | {t.get('ja', '—')} | {_scope_label(entry['scope'], locale)} | {src} |"
         )
+    lines.extend(["", f"## {meta['faq_title']}", ""])
+    for q, a in meta["faqs"]:
+        lines.extend([f"### {q}", "", a, ""])
     return "\n".join(lines).rstrip() + "\n"
 
 
