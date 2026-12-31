@@ -116,7 +116,15 @@ export class Floor27Content {
       }
       if (e.type === "scaldDamage") this.combat.hurtPlayer(e.damage, { species: "heat", uid: "heat" });
     }
-    if (paused) return this.getHudState();
+    if (paused) {
+      // Keep NPC AnimationMixers running during dialogue so Talk animations play cleanly
+      // while combat, breath meters, and quest timers stay paused.
+      const animDt = state.animDt != null ? Math.max(0, Math.min(0.1, Number(state.animDt) || 0)) : (state.dialogueOpen ? dt : 0);
+      if (state.dialogueOpen && animDt > 0 && typeof this.quests.updateAnimations === "function") {
+        this.quests.updateAnimations(animDt, this.playerRef || state.player);
+      }
+      return this.getHudState();
+    }
     const sdt = dt * (this.boss.active ? this.boss.timeScale : 1);
     this.quests.update(sdt, state);
     this.combat.update(sdt, Object.assign({}, state, { bossActive }));

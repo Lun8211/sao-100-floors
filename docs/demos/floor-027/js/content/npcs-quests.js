@@ -257,11 +257,27 @@ export class NpcQuestSystem {
           for (const clip of clips) {
             const key = String(clip.name || "").trim().toLowerCase();
             if (!key) continue;
-            actions[key] = mixer.clipAction(clip);
+            const act = mixer.clipAction(clip);
+            if (key === "wave") {
+              act.setLoop(this.THREE.LoopOnce, 1);
+              act.clampWhenFinished = true;
+            }
+            actions[key] = act;
           }
           n.mixer = mixer;
           n.actions = actions;
           n.activeAnim = null;
+          n.waveCooldown = 0;
+          n.wavePlayed = false;
+          n.waveElapsed = 0;
+          n.waveDuration = actions.wave ? Math.max(0.8, actions.wave.getClip().duration || 1.6) : 1.6;
+          mixer.addEventListener("finished", (ev) => {
+            if (actions.wave && ev.action === actions.wave && n.activeAnim === "wave") {
+              n.wavePlayed = true;
+              n.waveCooldown = 14.0;
+              this._transitionNpcAnim(n, "idle", 0.3);
+            }
+          });
           n.group.userData.npcAnimations = Object.keys(actions);
           if (actions.idle) {
             actions.idle.play();
@@ -1200,6 +1216,65 @@ export class NpcQuestSystem {
     return null;
   }
 
+  _transitionNpcAnim(n, wantKey, fade = 0.28) {
+    if (!n || !n.mixer || !n.actions) return;
+    const nextKey = n.actions[wantKey] ? wantKey : (n.actions.idle ? "idle" : null);
+    if (!nextKey || nextKey === n.activeAnim) return;
+    const prev = n.activeAnim ? n.actions[n.activeAnim] : null;
+    const next = n.actions[nextKey];
+    next.reset().setEffectiveWeight(1).fadeIn(fade).play();
+    if (prev) prev.fadeOut(fade);
+    n.activeAnim = nextKey;
+    n.waveElapsed = nextKey === "wave" ? 0 : 0;
+    if (n.group) n.group.userData.npcActiveAnim = nextKey;
+  }
+
+  _updateNpcAnimation(n, dt, d) {
+    if (!n.mixer || !n.actions) return;
+    if (n.waveCooldown > 0) n.waveCooldown = Math.max(0, n.waveCooldown - dt);
+    if (d > 8.5) n.wavePlayed = false;
+
+    const talking = !!(this.dialogue && this.dialogue.speaker === n.id);
+    if (talking) {
+      // Closing dialogue should return smoothly to Idle without immediately re-waving.
+      n.wavePlayed = true;
+      n.waveCooldown = Math.max(n.waveCooldown || 0, 6.0);
+      this._transitionNpcAnim(n, "talk", 0.24);
+    } else if (n.moving) {
+      this._transitionNpcAnim(n, "walk", 0.24);
+    } else if (d < 5.6 && !n.wavePlayed && (n.waveCooldown || 0) <= 0 && n.actions.wave) {
+      this._transitionNpcAnim(n, "wave", 0.26);
+    } else if (n.activeAnim === "wave") {
+      n.waveElapsed = (n.waveElapsed || 0) + dt;
+      if (n.waveElapsed >= (n.waveDuration || 1.6)) {
+        n.wavePlayed = true;
+        n.waveCooldown = 14.0;
+        this._transitionNpcAnim(n, "idle", 0.3);
+      }
+    } else {
+      this._transitionNpcAnim(n, "idle", 0.28);
+    }
+    if (n.group && n.group.visible) n.mixer.update(dt);
+  }
+
+  /** Lightweight update called while dialogue is open so Talk animations keep playing. */
+  updateAnimations(dt, playerOrPos) {
+    if (!this.THREE) return;
+    const pos = readPosition(playerOrPos) || this.breath.playerPos;
+    for (const n of this.npcs) {
+      if (!n.group || !n.mixer) continue;
+      n.group.visible = n.visible;
+      const d = dist2(pos, n.pos);
+      if (d < 9) {
+        const want = Math.atan2(pos.x - n.pos.x, pos.z - n.pos.z);
+        let diff = want - n.group.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        n.group.rotation.y += diff * Math.min(1, dt * 4);
+      }
+      this._updateNpcAnimation(n, dt, d);
+    }
+  }
+
   _updateVisuals(dt, pos) {
     if (!this.THREE) return;
     const time = this.breath.time;
@@ -1216,18 +1291,7 @@ export class NpcQuestSystem {
         n.group.rotation.y += diff * Math.min(1, dt * 4);
       }
       if (n.mixer && n.actions) {
-        const talking = !!(this.dialogue && this.dialogue.speaker === n.id);
-        const wantAnim = talking ? "talk" : (d < 5.6 ? "wave" : (n.moving ? "walk" : "idle"));
-        const nextKey = n.actions[wantAnim] ? wantAnim : (n.actions.idle ? "idle" : null);
-        if (nextKey && nextKey !== n.activeAnim) {
-          const prev = n.activeAnim ? n.actions[n.activeAnim] : null;
-          const next = n.actions[nextKey];
-          next.reset().setEffectiveWeight(1).fadeIn(0.28).play();
-          if (prev) prev.fadeOut(0.28);
-          n.activeAnim = nextKey;
-          n.group.userData.npcActiveAnim = nextKey;
-        }
-        if (n.group.visible) n.mixer.update(dt);
+        this._updateNpcAnimation(n, dt, d);
       } else if (n.body) {
         n.body.position.y = Math.sin(time * 1.6 + n.phaseOff) * 0.015; // breathing idle
       }

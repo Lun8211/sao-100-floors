@@ -277,10 +277,10 @@ def build_chalet_a(low, texdir, out_path):
     add_window(timber, window, 0, plinth_h + f1_h + 1.12, ud * 0.5, 1.1, 0.96, "+z")
     add_window(timber, window, -1.65, plinth_h + 1.48, -bd * 0.5, 0.95, 1.02, "-z")
     add_window(timber, window, 1.65, plinth_h + 1.48, -bd * 0.5, 0.95, 1.02, "-z")
-    add_window(timber, window, 0, plinth_h + 1.48, bw * 0.5, 0.95, 1.02, "+x")
-    add_window(timber, window, 0, plinth_h + 1.48, -bw * 0.5, 0.95, 1.02, "-x")
-    add_window(timber, window, 0, plinth_h + f1_h + 1.05, uw * 0.5, 0.9, 0.9, "+x")
-    add_window(timber, window, 0, plinth_h + f1_h + 1.05, -uw * 0.5, 0.9, 0.9, "-x")
+    add_window(timber, window, bw * 0.5, plinth_h + 1.48, 0, 0.95, 1.02, "+x")
+    add_window(timber, window, -bw * 0.5, plinth_h + 1.48, 0, 0.95, 1.02, "-x")
+    add_window(timber, window, uw * 0.5, plinth_h + f1_h + 1.05, 0, 0.9, 0.9, "+x")
+    add_window(timber, window, -uw * 0.5, plinth_h + f1_h + 1.05, 0, 0.9, 0.9, "-x")
 
     # Main overhanging pitched gable roof + ridge beam
     roof_len = uw + 1.4
@@ -381,10 +381,10 @@ def build_chalet_b(low, texdir, out_path):
     add_window(timber, window, -2.5, plinth_h + 1.62, -bd * 0.5, 1.05, 1.12, "-z")
     add_window(timber, window, 2.5, plinth_h + 1.62, -bd * 0.5, 1.05, 1.12, "-z")
     add_window(timber, window, 0, plinth_h + f1_h + 1.22, -ud * 0.5, 1.15, 1.04, "-z")
-    add_window(timber, window, 0, plinth_h + 1.62, bw * 0.5, 1.15, 1.1, "+x")
-    add_window(timber, window, 0, plinth_h + 1.62, -bw * 0.5, 1.15, 1.1, "-x")
-    add_window(timber, window, 0, plinth_h + f1_h + 1.22, uw * 0.5, 1.05, 1.0, "+x")
-    add_window(timber, window, 0, plinth_h + f1_h + 1.22, -uw * 0.5, 1.05, 1.0, "-x")
+    add_window(timber, window, bw * 0.5, plinth_h + 1.62, 0, 1.15, 1.1, "+x")
+    add_window(timber, window, -bw * 0.5, plinth_h + 1.62, 0, 1.15, 1.1, "-x")
+    add_window(timber, window, uw * 0.5, plinth_h + f1_h + 1.22, 0, 1.05, 1.0, "+x")
+    add_window(timber, window, -uw * 0.5, plinth_h + f1_h + 1.22, 0, 1.05, 1.0, "-x")
 
     # Main roof (ridge along X) + cross-gable wing roof (ridge along Z)
     roof_len = uw + 1.6

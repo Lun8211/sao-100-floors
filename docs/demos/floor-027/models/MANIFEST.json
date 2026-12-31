@@ -18,8 +18,8 @@
   "model_count": 18,
   "file_count": 36,
   "all_pass": true,
-  "total_bytes_full": 6574864,
-  "total_bytes_low": 3145044,
+  "total_bytes_full": 6574904,
+  "total_bytes_low": 3145124,
   "models": [
     {
       "id": "house027_v1",
@@ -2435,7 +2435,7 @@
       "low": "chalet027_a_low.glb",
       "low_file": "chalet027_a_low.glb",
       "full": {
-        "bytes": 125736,
+        "bytes": 125772,
         "kb": 122.8,
         "triangles": 1436,
         "vertices": 2874,
@@ -2476,7 +2476,7 @@
         "pass": true
       },
       "low_stats": {
-        "bytes": 70632,
+        "bytes": 70648,
         "kb": 69.0,
         "triangles": 968,
         "vertices": 1938,
@@ -2529,7 +2529,7 @@
       "low": "chalet027_b_low.glb",
       "low_file": "chalet027_b_low.glb",
       "full": {
-        "bytes": 129636,
+        "bytes": 129640,
         "kb": 126.6,
         "triangles": 1660,
         "vertices": 3324,
@@ -2570,8 +2570,8 @@
         "pass": true
       },
       "low_stats": {
-        "bytes": 80124,
-        "kb": 78.2,
+        "bytes": 80188,
+        "kb": 78.3,
         "triangles": 1492,
         "vertices": 2988,
         "materials": 6,

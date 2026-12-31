@@ -309,6 +309,10 @@ function simplifyTemplateForPhone(root, targetTris) {
   }
   function closeDialog() {
     state.dialogOpen = false;
+    if (state.contentDialog && contentCtl?.closeDialogue) {
+      state.contentDialog = false;
+      contentCtl.closeDialogue();
+    }
     ui.dialog.style.display = 'none';
     input.reset('dialog');
     canvas.focus({ preventScroll: true });
@@ -672,7 +676,13 @@ function simplifyTemplateForPhone(root, targetTris) {
   });
 
   // keyboard fallback for arrows + Floor 27 combat hotkeys (Skill: 1/2/R, Switch: T, Parry: Q, Dodge: Space)
+  // Plus Escape to close open dialogue (desktop.mjs is paused while state.dialogOpen is true).
   addEventListener('keydown', e => {
+    if (e.code === 'Escape' && state.dialogOpen && !state.menuOpen) {
+      e.preventDefault();
+      closeDialog();
+      return;
+    }
     if (modalOpen() || e.target instanceof HTMLInputElement) return;
     if (e.code === 'ArrowUp') input.held.forward = true;
     if (e.code === 'ArrowDown') input.held.back = true;
@@ -804,7 +814,7 @@ function simplifyTemplateForPhone(root, targetTris) {
     { id: 'arena', safe: false, x: 174, z: 0, r: 23 },
   ];
   const CONTENT_NPCS = {
-    shen: { x: 34, z: 24.5 }, awu: { x: 55, z: -21 }, tao: { x: 0, z: -26 },
+    shen: { x: 34, z: 24.5 }, awu: { x: 55, z: -21 }, tao: { x: -3.2, z: -22.2 },
     bai: { x: 1, z: 11 }, lu: { x: 20, z: -24 }, gu: { x: 14, z: -24 },
   };
   const CONTENT_OBJECTS = {
@@ -841,7 +851,7 @@ function simplifyTemplateForPhone(root, targetTris) {
     // Animated shared NPCs (Corin / Marla): load each instance with its own Skeleton + AnimationClips
     // so AnimationMixer drives Idle / Talk / Walk / Wave independently, while sharing textures.
     if (ANIMATED_NPC_IDS.has(id)) {
-      const targetTris = isMobile ? 1200 : 4800;
+      const targetTris = isMobile ? 1050 : 3600;
       const gltf = await new Promise((res, rej) => getSmartGltfLoader().load(url, res, undefined, rej));
       const prepared = prepareBudgetSkinnedModel(gltf, { targetTris, targetHeight: 1.68, castShadow: !isMobile });
       if (!prepared) {
@@ -872,7 +882,7 @@ function simplifyTemplateForPhone(root, targetTris) {
 
     // Shared NPC/monster GLBs are 45k–196k tris. Quadric-simplify into Gold budgets
     // so the real PBR characters stay readable instead of collapsing into blobs.
-    const targetTris = isNpc ? (isMobile ? 1500 : 6200) : (isMonster ? (isMobile ? 1800 : 7800) : (isMobile ? 2200 : 9000));
+    const targetTris = isNpc ? (isMobile ? 1150 : 4400) : (isMonster ? (isMobile ? 1800 : 7200) : (isMobile ? 2200 : 8500));
     let cached = contentModelCache.get(url);
     if (!cached) {
       cached = new Promise((res, rej) => getSmartGltfLoader().load(url, g => res(g.scene), undefined, rej))
@@ -1375,6 +1385,7 @@ function simplifyTemplateForPhone(root, targetTris) {
     if (content?.present) {
       const hudState = updateContent(content, simDt, ctx, {
         player: playerRoot.position, facing: player.yaw, paused: frozen,
+        animDt: state.menuOpen ? 0 : dt,
         dialogueOpen: state.dialogOpen, running: input.held.sprint, night: (sky.lighting?.night ?? 1) > 0.5,
       });
       if (contentCtl && hudState) applyContentHud(hudState);
@@ -1422,20 +1433,22 @@ function simplifyTemplateForPhone(root, targetTris) {
       hemi.intensity = Math.max(hemi.intensity, 1.05);
       if (scene.fog) {
         scene.fog.color.set(0x284566);
-        scene.fog.density = 0.0044;
+        scene.fog.density = 0.0024;
       }
       if (ridgeMesh?.material) {
-        ridgeMesh.material.color.set(0x3a5470);
-        ridgeMesh.material.emissive.set(0x16263a);
-        ridgeMesh.material.emissiveIntensity = 0.44;
+        ridgeMesh.material.color.set(0x88aad0);
+        ridgeMesh.material.emissive.set(0x335376);
+        ridgeMesh.material.emissiveIntensity = 0.58;
       }
       if (ridgeFarMesh?.material) {
-        ridgeFarMesh.material.color.set(0x4b6682);
-        ridgeFarMesh.material.emissive.set(0x1e334c);
-        ridgeFarMesh.material.emissiveIntensity = 0.48;
+        ridgeFarMesh.material.color.set(0xb0cae4);
+        ridgeFarMesh.material.emissive.set(0x4b7098);
+        ridgeFarMesh.material.emissiveIntensity = 0.66;
       }
       if (skirtMesh?.material) {
-        skirtMesh.material.color.set(0xaec2d8);
+        skirtMesh.material.color.set(0xc8d8e8);
+        skirtMesh.material.emissive?.set(0x1f2f44);
+        skirtMesh.material.emissiveIntensity = 0.62;
       }
       const cs = canopyShell();
       if (cs?.material?.uniforms?.uOpacity) cs.material.uniforms.uOpacity.value = 0.36;
@@ -1450,20 +1463,22 @@ function simplifyTemplateForPhone(root, targetTris) {
       hemi.intensity = Math.max(hemi.intensity, 0.96);
       if (scene.fog) {
         scene.fog.color.set(0x8cb2d4);
-        scene.fog.density = 0.0036;
+        scene.fog.density = 0.0021;
       }
       if (ridgeMesh?.material) {
-        ridgeMesh.material.color.set(0x7ca2c4);
-        ridgeMesh.material.emissive.set(0x4c78a0);
-        ridgeMesh.material.emissiveIntensity = 0.38;
+        ridgeMesh.material.color.set(0x8ab0d0);
+        ridgeMesh.material.emissive.set(0x527ea6);
+        ridgeMesh.material.emissiveIntensity = 0.42;
       }
       if (ridgeFarMesh?.material) {
-        ridgeFarMesh.material.color.set(0x8cb4d6);
-        ridgeFarMesh.material.emissive.set(0x5c8ab2);
-        ridgeFarMesh.material.emissiveIntensity = 0.42;
+        ridgeFarMesh.material.color.set(0xa4c4e2);
+        ridgeFarMesh.material.emissive.set(0x6c96be);
+        ridgeFarMesh.material.emissiveIntensity = 0.48;
       }
       if (skirtMesh?.material) {
         skirtMesh.material.color.set(0x8ea88e);
+        skirtMesh.material.emissive?.set(0x1f3024);
+        skirtMesh.material.emissiveIntensity = 0.20;
       }
       const cs = canopyShell();
       if (cs?.material?.uniforms?.uOpacity) cs.material.uniforms.uOpacity.value = 0.06;
