@@ -106,10 +106,14 @@ export function createPace(on, apply) {
   };
 }
 // 按下就生效：iPhone 上另一根手指還按著搖桿時不會送出 click。隨後補來的 click 不重複算；讀屏軟體與鍵盤只有 click，照常有反應
+// 補來的 click 緊接在放開之後；被取消或過了這段時間還沒來就不再等，免得擋掉下一次鍵盤或輔助操作
+const CLICK_WAIT = 700;
 function onTap(b, run) {
-  let done = false;
-  b.addEventListener('pointerdown', () => { done = true; run(); });
-  b.addEventListener('click', () => { if (done) done = false; else run(); });
+  let until = 0;
+  b.addEventListener('pointerdown', () => { until = Infinity; run(); });
+  b.addEventListener('pointerup', () => { if (until) until = performance.now() + CLICK_WAIT; });
+  b.addEventListener('pointercancel', () => { until = 0; });
+  b.addEventListener('click', () => { const repeat = performance.now() < until; until = 0; if (!repeat) run(); });
 }
 
 /** 在建立世界之前呼叫，載入中也有效。q：網址參數。世界建好後再呼叫 mount(api, apply)。 */
