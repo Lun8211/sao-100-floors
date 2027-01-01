@@ -1,6 +1,8 @@
 // canal-bridge.js — 中央廣場外圍水道內環與跨渠橋（放射 6＋南主橋；北軸由賭場高架橋跨越）。
 // 幾何參數單一真相源 ALLEYS.canal（terrain.js）：水面/渠壁/橋面/碰撞/地圖共用，不手寫第二套。
 import { ALLEYS } from './terrain.js';
+import { createWaterMaterial } from '../../shared/water/water-material.js'; // S35 共用水面
+import { fillDepth } from '../../shared/water/water-core.js';
 
 export const CANAL = ALLEYS.canal;
 const TAU = Math.PI * 2;
@@ -44,7 +46,15 @@ export function buildCanal(THREE, mat, scene, { eco = false } = {}) {
     const m = new THREE.Mesh(geo, material);
     m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; m.name = name; g.add(m); return m;
   };
-  flat(new THREE.RingGeometry(r0, r1, 128), mat.water, waterY, 'canal-water');
+  // S35 共用水面：環帶網格＋水深屬性（岸邊 0→渠心 waterY-bedY），泡沫/波紋/天色反射由共用 shader；失敗降級本層 mat.water。
+  let water = null;
+  try {
+    const geo = new THREE.RingGeometry(r0, r1, eco ? 96 : 192, 4).rotateX(-Math.PI / 2);
+    geo.setAttribute('depth', new THREE.BufferAttribute(fillDepth(geo.attributes.position.array, waterY,
+      (x, z) => waterY - Math.sin(Math.PI * Math.min(1, Math.max(0, (Math.hypot(x, z) - r0) / (r1 - r0)))) * (waterY - bedY)), 1));
+    water = createWaterMaterial(THREE, { preset: 'grotto', phone: eco, depthFull: waterY - bedY, foamDepth: .06, waveScale: .35, waveHeight: 0, alpha: [.78, .94] });
+    const m = new THREE.Mesh(geo, water.material); m.position.y = waterY; m.name = 'canal-water'; g.add(m);
+  } catch { flat(new THREE.RingGeometry(r0, r1, 128), mat.water, waterY, 'canal-water'); }
   flat(new THREE.RingGeometry(r0 - .2, r1 + .2, 128),
     new THREE.MeshStandardMaterial({ color: 0x2e4a4a, roughness: .95 }), bedY, 'canal-bed');
   // 渠壁：內外岸各一圈直壁（白大理石），頂緣金邊線；橋口處金邊/低欄斷開。
@@ -103,5 +113,5 @@ export function buildCanal(THREE, mat, scene, { eco = false } = {}) {
   const bpIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.06, .08, .64, 7), mat.white, railPosts.length);
   railPosts.forEach(([x, y, z], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); bpIM.setMatrixAt(i, dummy.matrix); });
   bpIM.castShadow = true; bpIM.name = 'canal-bridge-posts'; g.add(bpIM);
-  return { group: g, bridges: CANAL_BRIDGES.length };
+  return { group: g, bridges: CANAL_BRIDGES.length, update: (dt, env) => water?.update(dt, env) };
 }
