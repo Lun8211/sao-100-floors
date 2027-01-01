@@ -47,6 +47,12 @@ import { calm, onCalm, setCalm } from './calm.js';
 
 const $ = id => document.getElementById(id), query = new URLSearchParams(location.search);
 const testing = query.has('test'); // skips the start screen, for checking pictures
+// The start screen picks its name box by itself, a moment after it opens. On a phone that brings up the keyboard, which
+// held sideways covers everything. So that first time is undone; the keyboard still opens when somebody taps the box.
+function keepKeyboardShut() {
+  const undo = e => { if (e.target.matches('.sao-ls-login-input')) { stop(); e.target.blur(); } }, stop = () => removeEventListener('focusin', undo);
+  addEventListener('focusin', undo); setTimeout(stop, 1000);
+}
 document.body.classList.toggle('touch', onTouch()); watchOrientation(); if (onTouch()) stopZoom();
 $('language').onclick = () => setLanguage(getLanguage() === 'en' ? 'zh' : 'en');
 $('help').onclick = () => { const open = $('controls').toggleAttribute('hidden') === false; $('help').setAttribute('aria-expanded', open); };
@@ -75,6 +81,7 @@ async function start() {
 
   // The start screen runs while the hill is being made.
   const signedIn = testing ? Promise.resolve() : launchLinkStartLogin({ floorNumber: 26, floorTitle: say('name'), allowCustomId: true, muted: true });
+  if (!testing && onTouch()) keepKeyboardShut();
   await new Promise(r => setTimeout(r, testing ? 0 : 560)); // let it cover the page before the heavy work starts
   const starData = loadSkyData(), avatarLoad = loadKiritoAvatar({ offhandPreset: null });
   const preset = await loadPreset(new URL('../sky.json', import.meta.url).href);

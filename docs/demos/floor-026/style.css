@@ -29,6 +29,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #stick { position: fixed; left: -58px; top: -58px; width: 116px; height: 116px; border: 2px solid var(--line); border-radius: 50%; background: rgba(22, 30, 20, .28); pointer-events: none; }
 #stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: rgba(240, 213, 140, .62); }
 #stick.run { border-color: var(--gold); }
+/* iPhones zoom in on any text box with letters under 16px, and the page would then stay zoomed (the start screen's name box). */
+.touch .sao-ls-login-input { font-size: 16px; min-width: 0; }
 .fingers, .touch .keys { display: none; }
 .touch .fingers { display: block; }
 .touch .act kbd { display: none; }
@@ -69,6 +71,15 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 @media (max-width: 640px), (max-height: 520px) {
   .talking #building { visibility: hidden; }
   .talking #words { bottom: max(var(--foot), env(safe-area-inset-bottom)); }
+}
+/* A phone held sideways is too low for everything at once: the controls list goes before the line at the bottom,
+   and whatever you are saying or hearing goes before the list. The questions stand two by two, below the title. */
+@media (max-height: 520px) {
+  #controls:not([hidden]) ~ #building, .talking #controls { visibility: hidden; }
+  body:has(#questions:not([hidden])) #controls { visibility: hidden; }
+  body:has(#controls:not([hidden])) .act { left: 38%; } /* clear of the list */
+  #questions { grid-template-columns: auto auto; }
+  #speech { font-size: 18px; padding: 5px 18px 8px; }
 }
 @media (max-width: 640px) {
   .sign { max-width: 100%; }
