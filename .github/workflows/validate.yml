@@ -54,10 +54,17 @@ jobs:
         with:
           node-version: "22"
       - name: Validate the game dictionary and locale runtime
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           python scripts/test_dictionary.py
           python scripts/test_item_index.py
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -n "$PR_BASE_SHA" ]; then
+            if ! git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+              git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
+            fi
+            python scripts/dictionary.py --check --base "$PR_BASE_SHA"
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             python scripts/dictionary.py --check --base HEAD^1
           else
             python scripts/dictionary.py --check
@@ -65,17 +72,24 @@ jobs:
           node --test docs/shared/i18n/tests/i18n.test.mjs docs/demos/floor-093/tests/i18n.test.mjs
       - name: Check canon glossary consistency on changed files (warnings only)
         continue-on-error: true
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          rc=0
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -n "$PR_BASE_SHA" ]; then
+            out="$(python scripts/glossary_lint.py --base "$PR_BASE_SHA" --warn 2>&1)" || rc=$?
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            out="$(python scripts/glossary_lint.py --base HEAD^1 --warn 2>&1)" || rc=$?
+          else
+            out="$(python scripts/glossary_lint.py --warn --limit 20 2>&1)" || rc=$?
+          fi
           {
             echo '### Canon glossary lint (--warn)'
-            echo '```'
-            if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-              python scripts/glossary_lint.py --base HEAD^1 --warn
-            else
-              python scripts/glossary_lint.py --warn --limit 20
-            fi
-            echo '```'
+            echo '````'
+            printf '%s\n' "$out"
+            echo '````'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
       - name: Shared asset loader and external asset manifests
         run: |
           node --test "docs/shared/assets/tests/*.test.mjs" scripts/asset_manifest.test.mjs scripts/asset_index.test.mjs scripts/asset_backup.test.mjs scripts/asset_upload.test.mjs scripts/sync_hf_readme.test.mjs

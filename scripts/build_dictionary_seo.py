@@ -12,17 +12,21 @@ Zero external dependencies (Python stdlib only, UTF-8). Invoked by
 from __future__ import annotations
 
 from collections import Counter
+import hashlib
 import html
 import json
+import os
 from pathlib import Path
 import re
 import shutil
+import tempfile
 from urllib.parse import quote
 
 BASE_URL = "https://waterdolphinkiller.github.io/sao-100-floors"
 REPO_URL = "https://github.com/waterdolphinkiller/sao-100-floors"
 DICT_URL = f"{BASE_URL}/dictionary"
 OG_IMAGE = f"{BASE_URL}/og-image.jpg"
+FLOOR_SCOPE_RE = re.compile(r"floor(?:00[1-9]|0[1-9][0-9]|100)")
 
 LOCALE_META = {
     "zh-Hant": {
@@ -237,7 +241,38 @@ CATEGORY_ORDER = ("floor", "boss", "npc", "item", "place", "quest", "skill", "gu
 
 
 def _safe_jsonld(data: dict) -> str:
-    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return (
+        json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
+def _md_cell(value: str) -> str:
+    return re.sub(r"\r\n|\r|\n", " ", str(value)).replace("|", "\\|").replace("`", "&#96;")
+
+
+def _md_code_span(value: str) -> str:
+    clean = re.sub(r"\r\n|\r|\n", " ", str(value)).replace("|", "\\|")
+    longest = max((len(m.group(0)) for m in re.finditer(r"`+", clean)), default=0)
+    fence = "`" * (longest + 1)
+    pad = " " if clean.startswith("`") or clean.endswith("`") else ""
+    return f"{fence}{pad}{clean}{pad}{fence}"
+
+
+def _write_text_atomic(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp-", dir=path.parent)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(text)
+        os.replace(tmp_path, path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def _replace_marker(text: str, marker: str, inner: str) -> str:
@@ -253,7 +288,7 @@ def _scope_label(scope: str, locale: str) -> str:
         return meta["scope_common"]
     if scope == "canon":
         return meta["scope_canon"]
-    if scope.startswith("floor") and scope[5:].isdigit():
+    if FLOOR_SCOPE_RE.fullmatch(scope):
         return meta["scope_floor"].format(n=int(scope[5:]))
     return scope
 
@@ -438,6 +473,7 @@ def _page_jsonld(catalog: dict, locale: str) -> dict:
                 "name": "SAO 100 Floors",
                 "url": f"{BASE_URL}/",
                 "publisher": {"@id": org_id},
+                "url": page_url,
                 "inLanguage": ["zh-Hant", "en", "ja"],
             },
             {
@@ -454,6 +490,7 @@ def _page_jsonld(catalog: dict, locale: str) -> dict:
                 "name": meta["title"],
                 "description": meta["description"],
                 "url": page_url,
+                "url": page_url,
                 "inLanguage": ["zh-Hant", "en", "ja"],
                 "license": "https://creativecommons.org/licenses/by-sa/4.0/",
                 "hasDefinedTerm": [{"@id": n["@id"]} for n in term_nodes],
@@ -464,6 +501,7 @@ def _page_jsonld(catalog: dict, locale: str) -> dict:
                 "@id": ds_id,
                 "name": f"SAO 100 Floors Dictionary Index ({locale})",
                 "description": meta["description"],
+                "url": page_url,
                 "url": page_url,
                 "inLanguage": ["zh-Hant", "en", "ja"],
                 "license": "https://creativecommons.org/licenses/by-sa/4.0/",
@@ -586,7 +624,7 @@ def _static_archive_html(catalog: dict, locale: str) -> str:
         entry_cards.append(
             f'<article class="seo-term" id="seo-term-{html.escape(entry["id"], quote=True)}">'
             f'<div class="seo-term-head">'
-            f'<a class="seo-term-title" href="{dict_prefix}?entry={quote(entry["id"])}" lang="{locale}">{html.escape(title)}</a>'
+            f'<a class="seo-term-title" href="{dict_prefix}?entry={quote(entry["id"], safe="")}" lang="{locale}">{html.escape(title)}</a>'
             f'<span class="seo-term-id">{html.escape(entry["id"])}</span>'
             f'<span class="seo-term-scope">{html.escape(scope_text)}</span>'
             f'</div>'
@@ -608,7 +646,7 @@ def _static_archive_html(catalog: dict, locale: str) -> str:
         f'      <p class="muted">{html.escape(meta["archive_desc"])}</p>\n'
         f'    </div>\n'
         f'    <div class="seo-machine-links">\n'
-        f'      <a href="{meta["asset"]}index.md" class="chip-link">{html.escape(meta["md_label"])}</a>\n'
+        f'      <a href="./index.md" class="chip-link">{html.escape(meta["md_label"])}</a>\n'
         f'      <a href="{meta["asset"]}terms.jsonld" class="chip-link">{html.escape(meta["jsonld_label"])}</a>\n'
         f'      <a href="{meta["asset"]}catalog.json" class="chip-link">catalog.json</a>\n'
         f'    </div>\n'
@@ -657,9 +695,9 @@ def _markdown_companion(catalog: dict, locale: str) -> str:
     ])
     for entry in catalog["entries"]:
         t = entry.get("text") or {}
-        src = f"[{entry['source']}]({_source_url(entry['source'])})" if entry.get("source") else "—"
+        src = f"[{_md_cell(entry['source'])}]({_source_url(entry['source'])})" if entry.get("source") else "—"
         lines.append(
-            f"| `{entry['id']}` | {t.get('zh-Hant', '—')} | {t.get('en', '—')} | {t.get('ja', '—')} | {_scope_label(entry['scope'], locale)} | {src} |"
+            f"| {_md_code_span(entry['id'])} | {_md_cell(t.get('zh-Hant', '—'))} | {_md_cell(t.get('en', '—'))} | {_md_cell(t.get('ja', '—'))} | {_md_cell(_scope_label(entry['scope'], locale))} | {src} |"
         )
     lines.extend(["", f"## {meta['faq_title']}", ""])
     for q, a in meta["faqs"]:
@@ -731,11 +769,21 @@ def _category_html(kind: str, rows: list[dict], catalog: dict, valid_floors: set
     set_id = f"{page_url}#termset"
     term_refs = []
     term_nodes = []
+    seen_ids: set[str] = set()
     floor_nodes: dict[str, dict] = {}
-    for r in rows[:80]:
+    jsonld_limit = 80
+    for r in rows[:jsonld_limit]:
         t = r.get("text") or {}
         name = t.get("zh-Hant") or t.get("en") or r["id"]
-        tid = f"{page_url}#item-{quote(r['id'], safe='-_.')}"
+        scope = r.get("scope", "")
+        base_tid = f"{page_url}#item-{quote(r['id'], safe='-_.')}"
+        tid = base_tid
+        if tid in seen_ids:
+            digest = hashlib.sha1(f"{scope}|{r.get('source', '')}|{r['id']}".encode("utf-8")).hexdigest()[:8]
+            tid = f"{base_tid}-{digest}"
+            if tid in seen_ids:
+                continue
+        seen_ids.add(tid)
         alt = [t[c] for c in ("en", "ja") if t.get(c) and t[c] != name]
         node = {
             "@type": "DefinedTerm",
@@ -748,8 +796,7 @@ def _category_html(kind: str, rows: list[dict], catalog: dict, valid_floors: set
             node["alternateName"] = alt
         if r.get("source"):
             node["sameAs"] = _source_url(r["source"])
-        scope = r.get("scope", "")
-        if valid_floors and scope in valid_floors:
+        if valid_floors and FLOOR_SCOPE_RE.fullmatch(scope) and scope in valid_floors:
             floor_num = scope[5:]
             floor_id = f"{BASE_URL}/floors/floor-{floor_num}/#floor"
             if floor_id not in floor_nodes:
@@ -763,6 +810,7 @@ def _category_html(kind: str, rows: list[dict], catalog: dict, valid_floors: set
             node["subjectOf"] = {"@id": floor_id}
         term_nodes.append(node)
         term_refs.append({"@id": tid})
+    termset_desc = desc + (f"（JSON-LD 節錄前 {jsonld_limit} 筆，完整 {len(rows)} 筆見頁面表格與 Markdown 伴生檔。）" if len(rows) > jsonld_limit else "")
 
     jsonld = {
         "@context": "https://schema.org",
@@ -780,7 +828,7 @@ def _category_html(kind: str, rows: list[dict], catalog: dict, valid_floors: set
                 "@type": "DefinedTermSet",
                 "@id": set_id,
                 "name": f"{label_zh} · {label_en}",
-                "description": desc,
+                "description": termset_desc,
                 "url": page_url,
                 "inLanguage": ["zh-Hant", "en", "ja"],
                 "license": "https://creativecommons.org/licenses/by-sa/4.0/",
@@ -815,7 +863,7 @@ def _category_html(kind: str, rows: list[dict], catalog: dict, valid_floors: set
         ja = t.get("ja") or ""
         scope = r["scope"]
         scope_disp = _scope_label(scope, "zh-Hant")
-        if scope.startswith("floor") and scope[5:].isdigit():
+        if valid_floors and FLOOR_SCOPE_RE.fullmatch(scope) and scope in valid_floors:
             floor_num = scope[5:]
             scope_cell = f'<a href="../../../floors/floor-{floor_num}/" class="cat-floor-chip">{html.escape(scope_disp)}</a>'
         else:
@@ -825,14 +873,14 @@ def _category_html(kind: str, rows: list[dict], catalog: dict, valid_floors: set
             f'<a href="{html.escape(_source_url(src), quote=True)}" target="_blank" rel="noopener">{html.escape(src)}</a>'
             if src else "—"
         )
-        propose_href = f"../../?scope={quote(scope)}&kind={quote(kind)}&q={quote(r['id'])}"
+        propose_href = f"../../?scope={quote(scope, safe='')}&kind={quote(kind, safe='')}&q={quote(r['id'], safe='')}"
         hay = html.escape(f"{r['id']} {zh} {en} {ja} {scope_disp} {src}".lower(), quote=True)
         tr_rows.append(
             f'<tr data-filter="{hay}">'
             f'<td><code>{html.escape(r["id"])}</code></td>'
-            f'<td lang="zh-Hant">{html.escape(zh) if zh else "<span class=miss>待譯</span>"}</td>'
-            f'<td lang="en">{html.escape(en) if en else "<span class=miss>Missing</span>"}</td>'
-            f'<td lang="ja">{html.escape(ja) if ja else "<span class=miss>待譯</span>"}</td>'
+            f'<td lang="zh-Hant">{html.escape(zh) if zh else "<span class=\"miss\">待譯</span>"}</td>'
+            f'<td lang="en">{html.escape(en) if en else "<span class=\"miss\">Missing</span>"}</td>'
+            f'<td lang="ja">{html.escape(ja) if ja else "<span class=\"miss\">待譯</span>"}</td>'
             f'<td>{scope_cell}</td>'
             f'<td class="cat-src">{src_cell}</td>'
             f'<td><a class="cat-edit" href="{propose_href}">提案</a></td>'
@@ -888,9 +936,9 @@ def _category_html(kind: str, rows: list[dict], catalog: dict, valid_floors: set
         <p class="hero-lead">{html.escape(subtitle)}（{html.escape(label_ja)}）</p>
       </div>
       <div class="cat-kpis">
-        <div class="kpi-card"><span>總筆數</span><strong>{len(rows)}</strong></div>
-        <div class="kpi-card"><span>EN 覆蓋</span><strong>{en_pct}%</strong></div>
-        <div class="kpi-card"><span>JA 覆蓋</span><strong>{ja_pct}%</strong></div>
+        <div class="kpi-card"><span class="kpi-label">總筆數</span><strong class="kpi-value">{len(rows)}</strong></div>
+        <div class="kpi-card"><span class="kpi-label">EN 覆蓋</span><strong class="kpi-value">{en_pct}%</strong></div>
+        <div class="kpi-card"><span class="kpi-label">JA 覆蓋</span><strong class="kpi-value">{ja_pct}%</strong></div>
       </div>
     </div>
   </section>
@@ -952,9 +1000,9 @@ def _category_md(kind: str, rows: list[dict]) -> str:
     ]
     for r in rows:
         t = r.get("text") or {}
-        src = f"[{r['source']}]({_source_url(r['source'])})" if r.get("source") else "—"
+        src = f"[{_md_cell(r['source'])}]({_source_url(r['source'])})" if r.get("source") else "—"
         lines.append(
-            f"| `{r['id']}` | {t.get('zh-Hant', '—')} | {t.get('en', '—')} | {t.get('ja', '—')} | {_scope_label(r['scope'], 'zh-Hant')} | {src} |"
+            f"| {_md_code_span(r['id'])} | {_md_cell(t.get('zh-Hant', '—'))} | {_md_cell(t.get('en', '—'))} | {_md_cell(t.get('ja', '—'))} | {_md_cell(_scope_label(r['scope'], 'zh-Hant'))} | {src} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -966,33 +1014,35 @@ def generate_dictionary_seo(root: Path, catalog: dict) -> dict[str, int]:
     template = template_path.read_text(encoding="utf-8")
 
     # 1. Standalone DefinedTermSet JSON-LD graph (auto-links existing floor/creature hubs)
-    (site / "terms.jsonld").write_text(
+    _write_text_atomic(
+        site / "terms.jsonld",
         json.dumps(build_terms_jsonld(catalog, root), ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-        newline="\n",
     )
 
     # 2. Multi-locale HTML + Markdown companions (zh-Hant in-place, en/ and ja/ generated)
     for locale in ("zh-Hant", "en", "ja"):
         out_dir = site if locale == "zh-Hant" else site / locale
-        out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "index.html").write_text(_render_locale_page(template, catalog, locale), encoding="utf-8", newline="\n")
-        (out_dir / "index.md").write_text(_markdown_companion(catalog, locale), encoding="utf-8", newline="\n")
+        _write_text_atomic(out_dir / "index.html", _render_locale_page(template, catalog, locale))
+        _write_text_atomic(out_dir / "index.md", _markdown_companion(catalog, locale))
 
     # 3. Category hub pages covering all 1,226+ source records without thin stubs.
     # Always wipe generated categories/ first so deleted categories never leave stale pages.
     valid_floors = _existing_floor_dirs(root)
     categories_root = site / "categories"
-    shutil.rmtree(categories_root, ignore_errors=True)
+    if categories_root.is_symlink():
+        raise ValueError(f"Refusing to remove symlinked directory: {categories_root}")
+    if categories_root.exists():
+        if not categories_root.resolve().is_relative_to(site.resolve()):
+            raise ValueError(f"Unexpected categories path outside site root: {categories_root}")
+        shutil.rmtree(categories_root)
     cat_count = 0
     for kind in CATEGORY_ORDER:
         rows = [r for r in catalog["sources"] if r["kind"] == kind]
         if not rows:
             continue
         out_dir = categories_root / kind
-        out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "index.html").write_text(_category_html(kind, rows, catalog, valid_floors), encoding="utf-8", newline="\n")
-        (out_dir / "index.md").write_text(_category_md(kind, rows), encoding="utf-8", newline="\n")
+        _write_text_atomic(out_dir / "index.html", _category_html(kind, rows, catalog, valid_floors))
+        _write_text_atomic(out_dir / "index.md", _category_md(kind, rows))
         cat_count += 1
 
     return {"locales": 3, "categories": cat_count}

@@ -140,6 +140,7 @@ class DictionaryTests(unittest.TestCase):
         for rel, expected_lang in (("index.html", "zh-Hant"), ("en/index.html", "en"), ("ja/index.html", "ja")):
             html_txt = (site / rel).read_text(encoding="utf-8")
             self.assertIn(f'lang="{expected_lang}"', html_txt)
+            self.assertIn('href="./index.md"', html_txt)
             self.assertIn('hreflang="zh-Hant"', html_txt)
             self.assertIn('hreflang="en"', html_txt)
             self.assertIn('hreflang="ja"', html_txt)
@@ -224,6 +225,110 @@ class DictionaryTests(unittest.TestCase):
         b_refs = set(re.findall(r'"@id"\s*:\s*"([^"]+)"', blocks[0]))
         self.assertEqual(b_refs - b_ids, set())
         self.assertIn("https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-001/#floor", b_ids)
+
+    def test_seo_escapes_script_breakout_dedupes_ids_and_gates_missing_floor_links(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        template = (repo_root / "docs/dictionary/index.html").read_text(encoding="utf-8")
+        site = self.root / "docs/dictionary"
+        site.mkdir(parents=True)
+        (site / "index.html").write_text(template, encoding="utf-8")
+        (self.root / "floors/floor-001").mkdir(parents=True)
+        catalog = {
+            "version": 1,
+            "locales": dictionary.LANGUAGES,
+            "floors": {"floor001": {"name": "第一層", "keeper": ""}, "floor099": {"name": "未建檔層", "keeper": ""}},
+            "entries": [{
+                "id": "common.test.escape", "scope": "common", "kind": "ui",
+                "text": {"zh-Hant": "A|B `c`\n<!-- <script></script> -->", "en": "X|Y"},
+                "status": "active", "references": [],
+            }],
+            "sources": [
+                {"id": "dup-place", "scope": "floor001", "kind": "place", "text": {"zh-Hant": "A|B"}, "source": "floors/floor-001/a.md"},
+                {"id": "dup-place", "scope": "floor099", "kind": "place", "text": {"zh-Hant": "<!-- <script>"}, "source": "floors/floor-099/b.md"},
+            ],
+        }
+        build_dictionary_seo.generate_dictionary_seo(self.root, catalog)
+        place_html = (site / "categories/place/index.html").read_text(encoding="utf-8")
+        self.assertIn('href="../../../floors/floor-001/"', place_html)
+        self.assertNotIn('href="../../../floors/floor-099/"', place_html)
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', place_html, re.S)
+        self.assertEqual(len(blocks), 1)
+        self.assertNotIn("<!--", blocks[0])
+        self.assertNotIn("<script>", blocks[0])
+        graph = json.loads(blocks[0])
+        term_ids = [n["@id"] for n in graph["@graph"] if n.get("@type") == "DefinedTerm"]
+        self.assertEqual(len(term_ids), 2)
+        self.assertEqual(len(set(term_ids)), 2)
+        place_md = (site / "categories/place/index.md").read_text(encoding="utf-8")
+        self.assertIn("A\\|B", place_md)
+        self.assertNotIn("A|B", place_md)
+
+    def test_validate_rejects_nonstring_source_and_allows_non_zh_description_placeholders(self):
+        with self.assertRaisesRegex(ValueError, "來源"):
+            dictionary.validate({**self.entry, "source": []}, self.scope)
+        with self.assertRaisesRegex(ValueError, "來源"):
+            dictionary.validate({**self.entry, "source": None}, self.scope)
+        with self.assertRaisesRegex(ValueError, "JSON"):
+            dictionary.load('{"a": NaN}')
+        valid = {**self.entry, "description": {"en": "Exit {name}", "ja": "{name}の出口"}}
+        dictionary.validate(valid, self.scope)
+        with self.assertRaisesRegex(ValueError, "description.ja"):
+            dictionary.validate({**self.entry, "description": {"en": "Exit {name}", "ja": "出口"}}, self.scope)
+
+    def test_glossary_lint_handles_nested_fences_and_non_ascii_diff_paths(self):
+        import subprocess
+        sample = self.root / "floors/floor-001/地圖.md"
+        sample.parent.mkdir(parents=True)
+        sample.write_text("````md\n```\n傳送門\n```\n````\n傳送門\n", encoding="utf-8")
+        shared = self.root / "systems/dictionary"
+        shared.mkdir(parents=True)
+        (shared / "canon.json").write_text(json.dumps([{
+            "id": "canon.term.teleport-gate", "kind": "term",
+            "text": {"zh-Hant": "轉移門", "en": "Teleport Gate", "ja": "転移門"},
+            "source": "spec.md", "status": "active",
+        }], ensure_ascii=False), encoding="utf-8")
+        (shared / "glossary-rules.json").write_text(json.dumps({
+            "canon.term.teleport-gate": {"avoid": ["傳送門"]},
+        }, ensure_ascii=False), encoding="utf-8")
+        rules = glossary_lint.load_rules(self.root)
+        hits = glossary_lint.scan_file(sample, self.root, rules)
+        self.assertEqual([h["line"] for h in hits], [6])
+        with patch.object(subprocess, "check_output", return_value="floors/floor-001/地圖.md\0".encode("utf-8")):
+            files = glossary_lint.target_files(self.root, "HEAD^1")
+        self.assertEqual(files, [sample])
+
+    def test_area_places_coexists_with_map_yaml_and_reads_translations(self):
+        directory = self.root / "floors/floor-001"
+        source = directory / "areas/w12-east-ranch/environment.yaml"
+        source.parent.mkdir(parents=True)
+        source.write_text(
+            'zone_id: "floor-001-w12-east-ranch"\nzone_name: "東牧場"\nzone_name_en: "East Ranch"\nzone_name_ja: "東牧場"\n',
+            encoding="utf-8",
+        )
+        (directory / "map.yaml").write_text('zones:\n  - {id: "town", name_zh: "主城"}\n', encoding="utf-8")
+        floors = {1: {"name": "起點之鎮", "keeper": "", "canon_anchor": True}}
+        with patch.object(dictionary, "parse_index", return_value=floors), patch.object(dictionary, "enrich_from_floor_dirs"):
+            catalog = dictionary.build_catalog({})
+        places = {r["id"]: r for r in catalog["sources"] if r["kind"] == "place"}
+        self.assertIn("town", places)
+        self.assertEqual(places["floor-001-w12-east-ranch"]["text"]["en"], "East Ranch")
+        self.assertEqual(places["floor-001-w12-east-ranch"]["text"]["ja"], "東牧場")
+
+    def test_build_seo_files_refuses_partial_dictionary_hreflang(self):
+        import build_seo_files
+        fake_docs = self.root / "docs"
+        (fake_docs / "dictionary").mkdir(parents=True)
+        (fake_docs / "dictionary/index.html").write_text("<!doctype html>", encoding="utf-8")
+        # en/ and ja/ are absent (gitignored / unbuilt): sitemap must not emit broken reciprocal hreflang.
+        with (
+            patch.object(build_seo_files, "DOCS", fake_docs),
+            patch.object(build_seo_files, "DEMOS_DIR", fake_docs / "demos"),
+            patch.object(build_seo_files, "git_lastmod", return_value="2027-01-01"),
+        ):
+            build_seo_files.build_sitemap("2027-01-01", None)
+        sitemap = (fake_docs / "sitemap.xml").read_text(encoding="utf-8")
+        self.assertIn("<loc>https://waterdolphinkiller.github.io/sao-100-floors/dictionary/</loc>", sitemap)
+        self.assertNotIn('hreflang="en" href="https://waterdolphinkiller.github.io/sao-100-floors/dictionary/en/"', sitemap)
 
 
 if __name__ == "__main__":

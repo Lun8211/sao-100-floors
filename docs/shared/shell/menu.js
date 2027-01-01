@@ -134,9 +134,9 @@ const button = (action, text, extra = '') => `<button type="button" class="shell
 function shellSettings(state, volatile, locale) {
   const choices = locale ? Object.entries(COMMON_LOCALES).map(([code, label]) =>
     `<option value="${esc(code)}" lang="${esc(code)}"${locale.locale === code ? ' selected' : ''}>${esc(label)}</option>`).join('') : '';
-  const language = locale ? `<label class="shell-row"><span data-i18n="common.settings.language"></span>
+  const language = locale ? `<label class="shell-row"><span data-i18n="common.settings.language">介面語言</span>
     <select data-shell-language>${choices}</select></label>
-    <a class="shell-row" data-i18n="common.settings.dictionary" href="../../dictionary/?lang=${esc(locale.locale)}" target="_blank" rel="noopener"></a>` : '';
+    <a class="shell-row" data-i18n="common.settings.dictionary" href="../../dictionary/?lang=${encodeURIComponent(locale.locale)}" target="_blank" rel="noopener">遊戲詞典</a>` : '';
   return section('主程式',
     language,
     note('這些設定會交給樓層，要不要照做由各層決定。嵌入的舊頁用它自己的設定。'),
@@ -297,10 +297,10 @@ function itemRows(data, category, locale) {
   }));
   if (category === 'consumable') {
     const crystals = tabs.crystals ?? {};
-    const known = Object.fromEntries(CRYSTALS.map(([id, label, translation]) => [id, locale?.t(translation) || label]));
+    const known = Object.assign(Object.create(null), Object.fromEntries(CRYSTALS.map(([id, label, translation]) => [id, locale?.t(translation) || label])));
     for (const key of [...CRYSTALS.map(([id]) => id), ...Object.keys(crystals).filter((id) => !Object.hasOwn(known, id))]) {
       const qty = Number(crystals[key]);
-      if (qty > 0) rows.push({ name: known[key] ?? key, qty });
+      if (qty > 0) rows.push({ name: Object.hasOwn(known, key) ? known[key] : key, qty });
     }
   }
   return rows;
@@ -716,7 +716,7 @@ export function createShellMenu({
   });
 
   const onLevel = (e) => {
-    if (e.target.matches?.('[data-shell-language]')) {
+    if (e.target?.matches?.('[data-shell-language]')) {
       if (e.type === 'change') locale?.setLocale(e.target.value);
       return;
     }

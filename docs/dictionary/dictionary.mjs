@@ -65,21 +65,52 @@ function showToast(message) {
   toastTimer = setTimeout(() => { node.hidden = true; }, 2200);
 }
 
-async function copyText(text) {
+async function copyText(text, { toast = null } = {}) {
+  const short = text.length > 36 ? text.slice(0, 36) + '…' : text;
+  let ok = false;
   try {
-    await navigator.clipboard.writeText(text);
-    showToast(t('copied', { value: text.length > 36 ? text.slice(0, 36) + '…' : text }));
-  } catch {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch { /* fall back to execCommand */ }
+  if (!ok) {
     const area = document.createElement('textarea');
     area.value = text;
     area.style.position = 'fixed';
     area.style.opacity = '0';
     document.body.append(area);
     area.select();
-    try { document.execCommand('copy'); } catch { /* clipboard unavailable */ }
+    try { ok = Boolean(document.execCommand('copy')); } catch { ok = false; }
     area.remove();
-    showToast(t('copied', { value: text.length > 36 ? text.slice(0, 36) + '…' : text }));
   }
+  showToast(ok ? (toast || t('copied', { value: short })) : t('copyFailed'));
+  return ok;
+}
+
+function isMissingLocale(row, lang) {
+  return !row.text[lang] || Boolean(row.description?.['zh-Hant'] && !row.description[lang]);
+}
+
+function tokenSignature(text) {
+  return [...(text ?? '').matchAll(/\{\w+\}/g)].map(m => m[0]).sort().join(',');
+}
+
+function escapeMdCell(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/`/g, '&#96;')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n/g, '<br>');
+}
+
+function escapeMdInline(value) {
+  return String(value ?? '')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\r?\n/g, ' ');
 }
 
 function dictionaryPath(scope) {
@@ -156,6 +187,8 @@ function updateTelemetry() {
   const zhCount = rows.filter(r => Boolean(r.text['zh-Hant'])).length;
   const enCount = rows.filter(r => Boolean(r.text.en)).length;
   const jaCount = rows.filter(r => Boolean(r.text.ja)).length;
+  const missingEnCount = rows.filter(r => isMissingLocale(r, 'en')).length;
+  const missingJaCount = rows.filter(r => isMissingLocale(r, 'ja')).length;
   const zhPct = Math.round((100 * zhCount) / total);
   const enPct = Math.round((100 * enCount) / total);
   const jaPct = Math.round((100 * jaCount) / total);
@@ -174,8 +207,8 @@ function updateTelemetry() {
   $('cov-en-pct').textContent = enPct + '%';
   $('cov-ja-pct').textContent = jaPct + '%';
 
-  $('pill-missing-en').textContent = `${t('missingShort', { code: 'EN' })} (${rows.length - enCount})`;
-  $('pill-missing-ja').textContent = `${t('missingShort', { code: 'JA' })} (${rows.length - jaCount})`;
+  $('pill-missing-en').textContent = `${t('missingShort', { code: 'EN' })} (${missingEnCount})`;
+  $('pill-missing-ja').textContent = `${t('missingShort', { code: 'JA' })} (${missingJaCount})`;
 }
 
 function canLeaveEditor() { return $('editor').hidden || !editing.dirty || confirm(t('editDiscard')); }
@@ -192,7 +225,7 @@ function rowMatches(row, query, scopeVal, kindVal, status) {
       if (row.sourceOnly) return false;
     } else if (status.startsWith('missing-')) {
       const lang = status.slice(8);
-      if (row.text[lang] && !(row.description?.['zh-Hant'] && !row.description[lang])) return false;
+      if (!isMissingLocale(row, lang)) return false;
     }
   }
   if (query) {
@@ -259,11 +292,16 @@ function displayList() {
 
 function selectEntry(row, { focus = true, updateUrl = true } = {}) {
   showRecord(row, { focus });
-  for (const active of $('results').querySelectorAll('[aria-current]')) active.removeAttribute('aria-current');
   const idx = filteredMatches.indexOf(row);
+  if (idx >= shown) {
+    shown = Math.min(filteredMatches.length, Math.ceil((idx + 1) / limit) * limit);
+    displayList();
+  }
+  for (const active of $('results').querySelectorAll('[aria-current]')) active.removeAttribute('aria-current');
   if (idx >= 0) {
     const btn = $('results').querySelectorAll('.entry-btn')[idx];
     btn?.setAttribute('aria-current', 'true');
+    btn?.scrollIntoView({ block: 'nearest' });
   }
   if (updateUrl && row) {
     const url = new URL(location.href);
@@ -287,8 +325,8 @@ function renderOverviewDashboard() {
   $('detail-title').textContent = t('detail');
   $('detail-title').lang = locale.locale;
 
-  const missingJa = rows.filter(r => !r.text.ja).length;
-  const missingEn = rows.filter(r => !r.text.en).length;
+  const missingJa = rows.filter(r => isMissingLocale(r, 'ja')).length;
+  const missingEn = rows.filter(r => isMissingLocale(r, 'en')).length;
   const canonN = rows.filter(r => r.scope === 'canon' || r.anchor).length;
   const uiN = rows.filter(r => r.kind === 'ui').length;
 
@@ -352,11 +390,11 @@ function buildPlaceholderPreview(row) {
   const box = element('div', '', 'preview-box');
   box.append(element('h4', t('previewTitle')));
   const inputsRow = element('div', '', 'preview-inputs');
-  const vars = {};
+  const vars = Object.create(null);
   const sampleOut = element('p', '', 'preview-output');
   const render = () => {
     const base = row.text[locale.locale] || row.text['zh-Hant'] || '';
-    sampleOut.textContent = base.replace(/\{(\w+)\}/g, (tok, k) => vars[k] || tok);
+    sampleOut.textContent = base.replace(/\{(\w+)\}/g, (tok, k) => (Object.hasOwn(vars, k) && vars[k] ? vars[k] : tok));
   };
   for (const key of tokenSet) {
     vars[key] = key;
@@ -496,24 +534,30 @@ function raw(row) {
 
 function updateTokenCheck() {
   const status = $('token-status');
-  const extract = text => [...(text ?? '').matchAll(/\{\w+\}/g)].map(m => m[0]).sort().join(',');
-  const baseText = languageFields.get('zh-Hant')?.text.value ?? '';
-  const baseDesc = languageFields.get('zh-Hant')?.description.value ?? '';
-  const baseT = extract(baseText);
-  const baseD = extract(baseDesc);
-  if (!baseT && !baseD) {
+  const zhText = languageFields.get('zh-Hant')?.text.value ?? '';
+  const zhDesc = languageFields.get('zh-Hant')?.description.value ?? '';
+  const baseT = tokenSignature(zhText);
+  const nonEmptyDescs = [...languageFields]
+    .map(([code, inputs]) => [code, inputs.description.value.trim()])
+    .filter(([, val]) => val);
+  const descBaseline = zhDesc.trim() ? ['zh-Hant', zhDesc] : (nonEmptyDescs[0] ?? ['zh-Hant', '']);
+  const baseD = tokenSignature(descBaseline[1]);
+  const anyNonZhTextTokens = [...languageFields].some(
+    ([code, inputs]) => code !== 'zh-Hant' && inputs.text.value.trim() && tokenSignature(inputs.text.value),
+  );
+  const anyDescTokens = nonEmptyDescs.some(([, val]) => tokenSignature(val));
+  if (!baseT && !baseD && !anyNonZhTextTokens && !anyDescTokens) {
     status.hidden = true;
     return;
   }
   for (const [code, inputs] of languageFields) {
-    if (code === 'zh-Hant') continue;
-    if (inputs.text.value.trim() && extract(inputs.text.value) !== baseT) {
+    if (code !== 'zh-Hant' && inputs.text.value.trim() && tokenSignature(inputs.text.value) !== baseT) {
       status.hidden = false;
       status.className = 'token-status warn';
       status.textContent = t('tokenWarn', { language: t('langName.' + code), tokens: baseT || '—' });
       return;
     }
-    if (inputs.description.value.trim() && extract(inputs.description.value) !== baseD) {
+    if (code !== descBaseline[0] && inputs.description.value.trim() && tokenSignature(inputs.description.value) !== baseD) {
       status.hidden = false;
       status.className = 'token-status warn';
       status.textContent = t('tokenWarn', { language: t('langName.' + code), tokens: baseD || '—' });
@@ -590,7 +634,7 @@ function inspectProposal(proposal) {
   }
   const { scope, change: { before, after, reason } } = proposal;
   const token = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
-  if (typeof reason !== 'string' || !reason.trim() || reason.length > 500 || (!before && !after)
+  if (typeof reason !== 'string' || !reason.trim() || [...reason].length > 500 || (!before && !after)
       || before === undefined || after === undefined) {
     throw new InvalidProposal('invalidReason');
   }
@@ -614,23 +658,29 @@ function inspectProposal(proposal) {
     throw new InvalidProposal('invalidFields');
   }
   if (typeof after.text?.['zh-Hant'] !== 'string' || !after.text['zh-Hant'].trim()) throw new InvalidProposal('requiredZh');
-  for (const [values, max] of [[after.text, 240], [after.description ?? {}, 800]]) {
-    if (typeof values !== 'object' || Array.isArray(values)) throw new InvalidProposal('invalidText');
-    for (const [language, value] of Object.entries(values)) {
+  for (const [values, max, requireZh] of [[after.text, 240, true], [after.description === undefined ? {} : after.description, 800, false]]) {
+    if (!values || typeof values !== 'object' || Array.isArray(values)) throw new InvalidProposal('invalidText');
+    const entries = Object.entries(values);
+    for (const [language, value] of entries) {
       if (!languageFields.has(language) || typeof value !== 'string' || !value.trim() || [...value].length > max) {
         throw new InvalidProposal('invalidText');
       }
     }
-    const variables = text => [...(text ?? '').matchAll(/\{\w+\}/g)].map(match => match[0]).sort().join(',');
-    if (Object.values(values).some(value => variables(value) !== variables(values['zh-Hant']))) {
-      throw new InvalidProposal('invalidTokens');
+    if (entries.length) {
+      const baseKey = requireZh || Object.hasOwn(values, 'zh-Hant') ? 'zh-Hant' : entries[0][0];
+      const expected = tokenSignature(values[baseKey]);
+      if (entries.some(([, value]) => tokenSignature(value) !== expected)) {
+        throw new InvalidProposal('invalidTokens');
+      }
     }
   }
-  if (after.note !== undefined && (typeof after.note !== 'string' || after.note.length > 500)) throw new InvalidProposal('invalidNote');
-  if ((scope === 'canon' || after.source !== undefined)
-      && (typeof after.source !== 'string' || !/^[a-zA-Z0-9_. /-]+(?:#L[1-9]\d*)?$/.test(after.source)
-        || after.source.startsWith('/') || after.source.split('/').includes('..') || after.source.length > 240)) {
-    throw new InvalidProposal('invalidSource');
+  if (after.note !== undefined && (typeof after.note !== 'string' || [...after.note].length > 500)) throw new InvalidProposal('invalidNote');
+  if (scope === 'canon' || (after.source !== undefined && after.source !== '')) {
+    const filePart = typeof after.source === 'string' ? after.source.split('#', 1)[0] : '';
+    if (typeof after.source !== 'string' || !/^[a-zA-Z0-9_. /-]+(?:#L[1-9]\d*)?$/.test(after.source)
+        || filePart.startsWith('/') || filePart.split('/').includes('..') || after.source.length > 240) {
+      throw new InvalidProposal('invalidSource');
+    }
   }
 }
 
@@ -680,8 +730,12 @@ function renderSemanticDiff(before, after) {
 
 function githubEditUrl(scope) {
   const path = dictionaryPath(scope);
-  const hasPublishedInScope = scope === 'common' || scope === 'canon'
-    || catalog.entries.some(entry => entry.scope === scope);
+  const existingScopes = Array.isArray(catalog.existingDictionaryScopes)
+    ? new Set(catalog.existingDictionaryScopes)
+    : null;
+  const hasPublishedInScope = existingScopes
+    ? existingScopes.has(scope)
+    : (scope === 'common' || scope === 'canon' || catalog.entries.some(entry => entry.scope === scope));
   if (hasPublishedInScope) {
     return `${repo}/edit/main/${path.split('/').map(encodeURIComponent).join('/')}`;
   }
@@ -698,15 +752,15 @@ function buildProposalMarkdown(proposal) {
   const fields = [...new Set([...Object.keys(b), ...Object.keys(a)])]
     .filter(k => (b[k] ?? '') !== (a[k] ?? ''));
   const tableRows = fields.length
-    ? fields.map(k => `| \`${k}\` | ${String(b[k] || '—').replace(/\|/g, '\\|')} | ${String(a[k] || '—').replace(/\|/g, '\\|')} |`).join('\n')
+    ? fields.map(k => `| \`${k}\` | ${escapeMdCell(b[k] || '—')} | ${escapeMdCell(a[k] || '—')} |`).join('\n')
     : '| — | — | — |';
   const jsonBlock = JSON.stringify(proposal, null, 2);
   return [
     `## 詞典提案：\`${id}\`（${scope}）`,
     '',
     `- **目標檔案**：\`${target}\``,
-    `- **修改原因**：${reason}`,
-    `- **審核說明**：${permissions(scope)}`,
+    `- **修改原因**：${escapeMdInline(reason)}`,
+    `- **審核說明**：${escapeMdInline(permissions(scope))}`,
     '',
     '### 欄位變更',
     '',
@@ -762,7 +816,7 @@ function preview(proposal, { save = true } = {}) {
   renderReview();
   $('review-title').focus();
   announce(stored ? 'draftReady' : 'draftStorage');
-  if (save) showToast(t('draftReady'));
+  if (save) showToast(t(stored ? 'draftReady' : 'draftStorage'));
 }
 
 function submit(after) {
@@ -905,8 +959,10 @@ function commitScopeSelection(value) {
     displayList();
   } else {
     syncPickerTrigger('edit-scope', 'edit-scope-code', 'edit-scope-text');
-    const keyParts = $('key').value.split('.');
-    $('key').value = [value, ...keyParts.slice(1)].join('.');
+    const currentKey = $('key').value.trim();
+    const keyParts = currentKey ? currentKey.split('.') : [];
+    $('key').value = keyParts.length > 1 ? [value, ...keyParts.slice(1)].join('.') : `${value}.`;
+    if (editing) editing.dirty = true;
     updatePermissions();
   }
   $('scope-picker').close();
@@ -925,9 +981,9 @@ function openCommandPalette() {
 function renderCommandPalette() {
   const q = $('cmd-input').value.trim().toLowerCase();
   const baseActions = [
-    { badge: 'ACT', title: t('add'), sub: 'N05 · New proposal', run: () => { if (canLeaveEditor()) showEditor($('scope').value || 'common', null); } },
-    { badge: 'FLT', title: t('missionJa'), sub: t('missingFilter', { language: '日本語' }), run: () => applyQuickFilter('', '', 'missing-ja') },
-    { badge: 'FLT', title: t('missionEn'), sub: t('missingFilter', { language: 'English' }), run: () => applyQuickFilter('', '', 'missing-en') },
+    { badge: 'ACT', title: t('add'), sub: t('cmdNewProposal'), run: () => { if (canLeaveEditor()) showEditor($('scope').value || 'common', null); } },
+    { badge: 'FLT', title: t('missionJa'), sub: t('missingFilter', { language: t('langName.ja') }), run: () => applyQuickFilter('', '', 'missing-ja') },
+    { badge: 'FLT', title: t('missionEn'), sub: t('missingFilter', { language: t('langName.en') }), run: () => applyQuickFilter('', '', 'missing-en') },
     { badge: 'FLT', title: t('scope.canon'), sub: t('missionCanonSub'), run: () => applyQuickFilter('', '', 'canon') },
     { badge: 'FLR', title: t('chooseScope'), sub: t('scopePickerSub'), run: () => openScopePicker('scope') },
     ...Object.entries(catalog.locales).map(([code, label]) => ({
@@ -968,6 +1024,7 @@ function renderCommandPalette() {
     const btn = element('button', '', 'cmd-opt' + (i === cmdActiveIdx ? ' is-active' : ''));
     btn.type = 'button';
     btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', String(i === cmdActiveIdx));
     btn.append(element('span', item.badge, 'scope-opt-badge is-core'));
     const body = element('span', '', 'scope-opt-body');
     body.append(element('span', item.title, 'scope-opt-title'), element('span', item.sub, 'scope-opt-sub'));
@@ -1037,11 +1094,16 @@ async function start() {
   const embedded = $('dictionary-data');
   if (embedded) catalog = JSON.parse(embedded.textContent);
   else {
-    const response = await fetch(assetBase + 'catalog.json');
+    const init = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? { signal: AbortSignal.timeout(10000) }
+      : undefined;
+    const response = await fetch(assetBase + 'catalog.json', init);
     if (!response.ok) throw new InvalidProposal('loadFailure');
     catalog = await response.json();
   }
-  if (catalog.version !== 1 || !catalog.locales) throw new InvalidProposal('versionFailure');
+  if (catalog?.version !== 1 || !catalog.locales || !Array.isArray(catalog.entries) || !Array.isArray(catalog.sources) || !catalog.floors || typeof catalog.floors !== 'object') {
+    throw new InvalidProposal('versionFailure');
+  }
   official = new Map(catalog.entries.map(row => [row.id, row]));
   rows = [
     ...catalog.entries.map(row => ({ ...row, sourceOnly: false })),
@@ -1129,7 +1191,8 @@ for (const card of document.querySelectorAll('[data-quick-state]')) {
     $('state').value = card.dataset.quickState;
     shown = limit;
     displayList();
-    $('workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const scrollBehavior = matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    $('workspace').scrollIntoView({ behavior: scrollBehavior, block: 'start' });
   });
 }
 $('kpi-floors-btn').addEventListener('click', () => openScopePicker('scope'));
@@ -1149,7 +1212,7 @@ $('strata-tabs').addEventListener('click', event => {
 });
 $('scope-search').addEventListener('input', () => { pickerActiveIdx = 0; renderScopePicker(); });
 $('scope-search').addEventListener('keydown', event => {
-  if (!pickerItems.length) return;
+  if (event.isComposing || event.keyCode === 229 || !pickerItems.length) return;
   if (event.key === 'ArrowDown') {
     event.preventDefault();
     pickerActiveIdx = (pickerActiveIdx + 1) % pickerItems.length;
@@ -1169,15 +1232,17 @@ $('scope-search').addEventListener('keydown', event => {
 $('cmd-open').addEventListener('click', openCommandPalette);
 $('cmd-input').addEventListener('input', () => { cmdActiveIdx = 0; renderCommandPalette(); });
 $('cmd-input').addEventListener('keydown', event => {
-  if (!cmdItems.length) return;
+  if (event.isComposing || event.keyCode === 229 || !cmdItems.length) return;
   if (event.key === 'ArrowDown') {
     event.preventDefault();
     cmdActiveIdx = (cmdActiveIdx + 1) % cmdItems.length;
     renderCommandPalette();
+    $('cmd-list').children[cmdActiveIdx]?.scrollIntoView({ block: 'nearest' });
   } else if (event.key === 'ArrowUp') {
     event.preventDefault();
     cmdActiveIdx = (cmdActiveIdx - 1 + cmdItems.length) % cmdItems.length;
     renderCommandPalette();
+    $('cmd-list').children[cmdActiveIdx]?.scrollIntoView({ block: 'nearest' });
   } else if (event.key === 'Enter') {
     event.preventDefault();
     const chosen = cmdItems[cmdActiveIdx];
@@ -1194,15 +1259,17 @@ for (const dialog of document.querySelectorAll('dialog.optical-dialog')) {
 
 // Global keyboard power shortcuts
 document.addEventListener('keydown', event => {
-  const tag = document.activeElement?.tagName;
-  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (event.isComposing || event.keyCode === 229) return;
+  const activeEl = document.activeElement;
+  const tag = activeEl?.tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(activeEl?.isContentEditable);
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
     if ($('cmd-palette').open) $('cmd-palette').close();
     else openCommandPalette();
     return;
   }
-  if (typing || $('scope-picker').open || $('cmd-palette').open) return;
+  if (typing || event.ctrlKey || event.metaKey || event.altKey || $('scope-picker').open || $('cmd-palette').open) return;
   if (event.key === '/') {
     event.preventDefault();
     $('search').focus();
@@ -1214,7 +1281,7 @@ document.addEventListener('keydown', event => {
     const idx = current ? filteredMatches.indexOf(current) : 1;
     const prev = filteredMatches[Math.max(0, idx - 1)];
     if (prev && canLeaveEditor()) selectEntry(prev, { focus: false });
-  } else if (event.key.toLowerCase() === 'e' && current && $('editor').hidden) {
+  } else if (event.key.toLowerCase() === 'e' && current && $('editor').hidden && $('review').hidden) {
     event.preventDefault();
     showEditor(current.scope, current.sourceOnly ? null : raw(current), current.sourceOnly ? current : null);
   } else if (event.key.toLowerCase() === 'c' && current) {
@@ -1226,8 +1293,10 @@ document.addEventListener('keydown', event => {
 
 $('more').addEventListener('click', () => { shown += limit; displayList(); });
 $('edit-scope').addEventListener('change', () => {
-  const key = $('key').value.split('.');
-  $('key').value = [$('edit-scope').value, ...key.slice(1)].join('.');
+  const currentKey = $('key').value.trim();
+  const key = currentKey ? currentKey.split('.') : [];
+  $('key').value = key.length > 1 ? [$('edit-scope').value, ...key.slice(1)].join('.') : `${$('edit-scope').value}.`;
+  if (editing) editing.dirty = true;
   syncPickerTrigger('edit-scope', 'edit-scope-code', 'edit-scope-text');
   updatePermissions();
 });
@@ -1288,7 +1357,7 @@ $('copy-markdown')?.addEventListener('click', () => {
   if (!draft) return;
   copyText(buildProposalMarkdown(draft));
 });
-$('github-issue')?.addEventListener('click', () => {
+$('github-issue')?.addEventListener('click', async () => {
   if (!draft) return;
   const title = `[詞典提案] ${draftId(draft)} (${draft.scope})`;
   const body = buildProposalMarkdown(draft);
@@ -1297,8 +1366,8 @@ $('github-issue')?.addEventListener('click', () => {
     window.open(fullUrl, '_blank', 'noopener');
     return;
   }
-  copyText(body);
-  showToast(t('githubBodyCopied'));
+  const copied = await copyText(body, { toast: t('githubBodyCopied') });
+  if (!copied) showToast(t('githubBodyCopyFailed'));
   window.open(`${repo}/issues/new?title=${encodeURIComponent(title)}`, '_blank', 'noopener');
 });
 

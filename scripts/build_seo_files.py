@@ -439,11 +439,18 @@ def build_sitemap(today: str, lb_meta: dict | None = None) -> int:
         ("en/index.html", "/dictionary/en/", "0.85"),
         ("ja/index.html", "/dictionary/ja/", "0.85"),
     ]
+    dict_all_ready = all((dict_out / rel).is_file() for rel, _, _ in dict_locales)
+    dict_lastmod = max(
+        git_lastmod("systems/dictionary", today),
+        git_lastmod("docs/dictionary", today),
+    )
     for rel, url_path, prio in dict_locales:
         if (dict_out / rel).is_file():
-            add_url(f"{BASE_URL}{url_path}", git_lastmod("systems/dictionary", today), "weekly", prio, hreflang=True)
+            add_url(f"{BASE_URL}{url_path}", dict_lastmod, "weekly", prio, hreflang=dict_all_ready)
+            if dict_all_ready:
+                entries[-1]["hreflang_group"] = "dictionary"
     for page in sorted((dict_out / "categories").glob("*/index.html")) if (dict_out / "categories").is_dir() else []:
-        add_url(f"{BASE_URL}/dictionary/categories/{page.parent.name}/", today, "weekly", "0.78")
+        add_url(f"{BASE_URL}/dictionary/categories/{page.parent.name}/", dict_lastmod, "weekly", "0.78")
 
     # Note: dictionary locale pages get their own reciprocal hreflang triad.
     lines = [
@@ -457,7 +464,7 @@ def build_sitemap(today: str, lb_meta: dict | None = None) -> int:
         lines.append("  <url>")
         lines.append(f"    <loc>{html.escape(e['loc'])}</loc>")
         if e["hreflang"]:
-            if e["loc"].startswith(f"{BASE_URL}/dictionary/"):
+            if e.get("hreflang_group") == "dictionary":
                 lines.append(f'    <xhtml:link rel="alternate" hreflang="zh-Hant" href="{BASE_URL}/dictionary/" />')
                 lines.append(f'    <xhtml:link rel="alternate" hreflang="en" href="{BASE_URL}/dictionary/en/" />')
                 lines.append(f'    <xhtml:link rel="alternate" hreflang="ja" href="{BASE_URL}/dictionary/ja/" />')
@@ -783,13 +790,15 @@ def _write_llms_files(metrics: dict, builders: list[dict], lb_meta: dict | None)
             f"- [Floor {pad}: {en_name} ({kind})]({demo_rel}): Keeper {keeper}. {biome}"
         )
 
+    dict_cat_count = len(list((DOCS / "dictionary" / "categories").glob("*/index.html"))) if (DOCS / "dictionary" / "categories").is_dir() else 0
+    dict_cat_note = f"{dict_cat_count} entity category tables" if dict_cat_count else "entity category tables"
     llms_lines.extend([
         "",
         "## Shared Tower Labs & 3D Asset Library",
         "",
         f"- [Shared 3D PBR Model Web Catalog ({metrics['ext_models_count']} Cross-Floor + {metrics['f001_models_count']} F001 Assets)](shared/models/): Visual catalog and `.glb` downloads (`CC BY-SA 4.0`, Meshopt + 1K WebP PBR).",
         f"- [ACL Aincrad Creature Library](creature-library/): Versioned cross-floor monster catalog, previews, and trial integration packs.",
-        "- [Trilingual Game Dictionary (ZH / EN / JA)](dictionary/): Static-prerendered Glossary, `terms.jsonld` DefinedTermSet graph, 8 entity category tables, Markdown companions (`dictionary/index.md`), and WebMCP tools.",
+        f"- [Trilingual Game Dictionary (ZH / EN / JA)](dictionary/): Static-prerendered Glossary, `terms.jsonld` DefinedTermSet graph, {dict_cat_note}, Markdown companions (`dictionary/index.md`), and WebMCP tools.",
         f"- [Kirito Multi-Form 3D Avatar Lab v2.0.0 ({metrics['avatar_clips']} Motion Clips)](shared/avatar/): Cross-floor 46-bone rig, 8 weapons, Paladin shield, and Hitstop/ACAL inspector.",
         "- [AVATAR Unified Asset Library & AI Guide](shared/avatar/library.html): Searchable motion codes, 3D preview, weapon presets, and historical clip aliases.",
         f"- [Sky Lab — Shared Aincrad Sky {metrics['sky_version']}](demos/sky-lab/): JST tower clock, Meeus refraction, JPL Horizons planets, NASA 2001–2100 eclipses, transformed BSC5 star catalog, and reduceFlicker guard.",

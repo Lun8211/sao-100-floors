@@ -46,19 +46,21 @@ export function createMenu(sheet, tabs, floor='01') {
   let currentHeading;
   function mode(text){if(status.textContent!==text) status.textContent=text;}
   function setLabels(labels) {
+    if (!labels || typeof labels !== 'object') return;
     tabs = { ...tabs };
     for (const [index, id] of ids.entries()) {
+      if (!Object.hasOwn(labels, id) || !labels[id]) continue;
       const value = labels[id];
-      if (!value) continue;
       tabs[id] = [value, tabs[id][1]];
       const button = rail.children[index];
-      button.querySelector('span').textContent = value;
-      button.setAttribute('aria-label', value);
+      const span = button?.querySelector('span');
+      if (span) span.textContent = value;
+      button?.setAttribute('aria-label', value);
     }
-    if (currentHeading && labels[currentHeading]) title.textContent = tabs[currentHeading][0];
-    if (labels.nav) rail.setAttribute('aria-label', labels.nav);
-    if (labels.back) back.setAttribute('aria-label', labels.back);
-    if (labels.close) find('[data-action=close]').setAttribute('aria-label', labels.close);
+    if (currentHeading && Object.hasOwn(labels, currentHeading) && labels[currentHeading]) title.textContent = tabs[currentHeading][0];
+    if (Object.hasOwn(labels, 'nav') && labels.nav) rail.setAttribute('aria-label', labels.nav);
+    if (Object.hasOwn(labels, 'back') && labels.back) back?.setAttribute('aria-label', labels.back);
+    if (Object.hasOwn(labels, 'close') && labels.close) find('[data-action=close]')?.setAttribute('aria-label', labels.close);
   }
   // html 限呼叫端可信任的模板，名稱及樓層資料使用純文字。
   function render({id,heading=tabs[id],html,nav=true,hasBack=false,info='',animate=true}) {

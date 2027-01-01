@@ -2,10 +2,12 @@
 import argparse
 from collections import Counter
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 from build_dictionary_seo import generate_dictionary_seo
 from build_site_data import parse_index, enrich_from_floor_dirs
@@ -40,7 +42,22 @@ def load(text):
                 raise ValueError(f"重複 JSON 欄位：{key}")
             record[key] = value
         return record
-    return json.loads(text, object_pairs_hook=unique)
+    def reject_constant(token):
+        raise ValueError(f"不支援的 JSON 常數：{token}")
+    return json.loads(text, object_pairs_hook=unique, parse_constant=reject_constant)
+
+
+def write_text_atomic(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp-", dir=path.parent)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(text)
+        os.replace(tmp_path, path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def path_for(scope):
@@ -81,17 +98,18 @@ def validate(entry, scope):
         for value in values.values():
             if not isinstance(value, str) or not value.strip() or len(value) > limit:
                 raise ValueError(f"{key}: {field} 長度須在 1–{limit} 字元")
-        base_tokens = Counter(TOKEN.findall(values.get("zh-Hant", "")))
-        for locale, value in values.items():
-            if Counter(TOKEN.findall(value)) != base_tokens:
-                raise ValueError(f"{key}: {field}.{locale} 的插值變數須與繁中一致")
+        if values:
+            base_locale = "zh-Hant" if (required or "zh-Hant" in values) else next(iter(values))
+            base_tokens = Counter(TOKEN.findall(values.get(base_locale, "")))
+            for locale, value in values.items():
+                if Counter(TOKEN.findall(value)) != base_tokens:
+                    raise ValueError(f"{key}: {field}.{locale} 的插值變數須與{ '繁中' if base_locale == 'zh-Hant' else base_locale }一致")
     note = entry.get("note", "")
     if not isinstance(note, str) or len(note) > 500:
         raise ValueError(f"{key}: 維護備註過長")
     source = entry.get("source", "")
-    if source or scope == "canon":
-        if not repo_source(source):
-            raise ValueError(f"{key}: 請填寫有效的倉庫來源路徑")
+    if ("source" in entry and not isinstance(source, str)) or (scope == "canon" and not source) or (source and not repo_source(source)):
+        raise ValueError(f"{key}: 請填寫有效的倉庫來源路徑")
 
 
 def read_scope(scope, text=None, *, validate_sources=True):
@@ -171,8 +189,7 @@ def inventory():
             floor_map = directory / "map.yaml"
             if floor_map.is_file():
                 yield from map_places(floor_map, scope)
-            else:
-                yield from area_places(directory, scope)
+            yield from area_places(directory, scope)
     for folder in ("items", "skills", "bosses", "characters", "guilds"):
         for path in sorted((ROOT / "systems" / folder).rglob("*.md")):
             yield from spec_entry(path, "common", floor=False)
@@ -196,10 +213,15 @@ def inventory():
 def area_places(directory, scope):
     # 分區可以各自提供地名，欄位只取環境檔的最外層。
     for path in sorted(directory.glob("areas/*/environment.yaml")):
-        fields = top_level_fields(path.read_text(encoding="utf-8-sig"))
-        key, name = fields.get("zone_id"), fields.get("zone_name")
-        if key and name:
-            yield {"id": key, "scope": scope, "kind": "place", "text": {"zh-Hant": name},
+        fields = top_level_fields(path.read_text(encoding="utf-8-sig", errors="replace"))
+        key = fields.get("zone_id")
+        translations = {locale: value for locale, value in (
+            ("zh-Hant", fields.get("zone_name") or fields.get("name_zh")),
+            ("en", fields.get("zone_name_en") or fields.get("name_en")),
+            ("ja", fields.get("zone_name_ja") or fields.get("name_ja")),
+        ) if value}
+        if key and translations:
+            yield {"id": key, "scope": scope, "kind": "place", "text": translations,
                    "source": path.relative_to(ROOT).as_posix()}
 
 
@@ -211,7 +233,7 @@ def map_places(path, scope):
     level = None
     fields = {}
     records = []
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
         if re.match(r"^[a-zA-Z_][\w-]*:", line):
             records.append(fields)
             fields = {}
@@ -226,7 +248,7 @@ def map_places(path, scope):
             level = len(row[1])
             body = row[2]
             if body.startswith("{"):
-                for key, value in re.findall(r"(?:\{|,)\s*(id|name(?:_zh|_en|_ja)?|title_(?:zh|en|ja))\s*:\s*(\"[^\"]*\"|'[^']*'|[^,}]+)", body):
+                for key, value in re.findall(r"(?:\{|,)\s*(id|zone_id|area_id|name(?:_zh|_en|_ja)?|title_(?:zh|en|ja))\s*:\s*(\"(?:\\.|[^\"])*\"|'[^']*'|[^,}]+)", body):
                     fields[key] = scalar(value)
             elif match := KEY_LINE.fullmatch(body):
                 fields[match[3]] = scalar(match[4])
@@ -286,6 +308,7 @@ def build_catalog(official):
         "locales": LANGUAGES,
         "floors": {f"floor{n:03}": {"name": floor["name"], "keeper": floor["keeper"]}
                    for n, floor in sorted(floors.items())},
+        "existingDictionaryScopes": [s for s in scopes() if (ROOT / path_for(s)).is_file()],
         "entries": [
             {**entry, "scope": key.split(".")[0], "references": refs[key]}
             for key, entry in sorted(official.items())
@@ -309,7 +332,7 @@ def generated_bundle(official):
 
 def validate_removals(official, base):
     old = {}
-    files = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", base, "--", "floors", str(SHARED)], cwd=ROOT)
+    files = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", base, "--", "floors", SHARED.as_posix()], cwd=ROOT)
     paths = set(files.decode("utf-8").splitlines())
     for scope in scopes():
         path = path_for(scope).as_posix()
@@ -350,8 +373,9 @@ def apply_proposal(document):
         del entries[key]
     else:
         entries[key] = after
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dump([entries[key] for key in sorted(entries)]), encoding="utf-8", newline="\n")
+    if path.is_symlink() or not path.resolve().is_relative_to(ROOT.resolve()):
+        raise ValueError(f"拒絕寫入符號連結或倉庫外路徑：{path}")
+    write_text_atomic(path, dump([entries[key] for key in sorted(entries)]))
     print(f"Updated {path.relative_to(ROOT).as_posix()}. Review the diff before submitting a PR.")
 
 
@@ -373,19 +397,25 @@ def main():
     catalog = build_catalog(official)
     bundle = generated_bundle(official)
     if args.build:
-        (ROOT / SITE / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-        (ROOT / BUNDLE).write_text(bundle, encoding="utf-8", newline="\n")
+        write_text_atomic(ROOT / SITE / "catalog.json", json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n")
+        write_text_atomic(ROOT / BUNDLE, bundle)
         if (ROOT / SITE / "index.html").is_file():
             seo_stats = generate_dictionary_seo(ROOT, catalog)
             print(f"SEO/GEO: {seo_stats['locales']} locales, {seo_stats['categories']} category catalogs, terms.jsonld, Markdown companions.")
-    elif (ROOT / BUNDLE).read_text(encoding="utf-8") != bundle:
-        raise ValueError(f"{BUNDLE} 已落後，請執行 python scripts/dictionary.py --build")
+    else:
+        bundle_path = ROOT / BUNDLE
+        if not bundle_path.is_file():
+            raise ValueError(f"找不到 {BUNDLE}，請先執行 python scripts/dictionary.py --build")
+        if bundle_path.read_text(encoding="utf-8") != bundle:
+            raise ValueError(f"{BUNDLE} 已落後，請執行 python scripts/dictionary.py --build")
     print(f"Dictionary: {len(catalog['floors'])} floors, {len(official)} entries, {len(catalog['sources'])} source records.")
     for kind, count in sorted(Counter(row["kind"] for row in catalog["sources"]).items()):
         print(f"  {kind}: {count}")
 
 
 if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     try:
         main()
     except (ValueError, OSError, subprocess.CalledProcessError) as error:

@@ -42,10 +42,10 @@ human_reviewed: false
 
 `docs/shared/i18n/i18n.mjs` 提供語言選擇、純文字查詢、插值、缺鍵回退、DOM 標記更新和訂閱。預設選擇順序為網址 `?lang=`、傳入的樓層偏好、本機偏好、瀏覽器語言、繁中。呼叫端可傳入 `storage: null`，保留其既有偏好流程。
 
-`docs/shared/i18n/common.mjs` 由共用與原著錨點名稱產生。各層可在掛載時將共用字串與本層字串合併。正式資料仍在 JSON 來源維護。選單及 HUD 透過 `data-i18n`、`data-i18n-title`、`data-i18n-label` 更新文字及輔助標籤。動態內容可訂閱語言變更。用 `textContent` 或先跳脫字串後再交給原生選單模板。
+`docs/shared/i18n/common.mjs` 由共用與原著錨點名稱產生。各層可在掛載時將共用字串與本層字串合併。正式資料仍在 JSON 來源維護。選單及 HUD 透過 `data-i18n`、`data-i18n-title`、`data-i18n-label`、`data-i18n-placeholder` 更新文字及輔助標籤。動態內容可訂閱語言變更。用 `textContent` 或先跳脫字串後再交給原生選單模板。
 
-S40 的選單分頁、操作標籤和語言選擇展示共用三語字典。第 93 層的既有雙語介面展示如何保留本層詞庫與偏好並使用同一執行期。第 28 層的日文翻譯仍在自己的介面維護。接入其他樓層介面時，檢查長文字、焦點與遊戲狀態。
+S40 的選單分頁、操作標籤和語言選擇展示共用三語字典。第 93 層的既有雙語介面改接可在後續獨立 PR 跟進。第 28 層的日文翻譯仍在自己的介面維護。接入其他樓層介面時，檢查長文字、焦點與遊戲狀態。
 
-要加入新語言時，先在 `scripts/dictionary.py` 的 `LANGUAGES` 登記語言代碼及名稱，再補管理介面的 `docs/dictionary/dictionary-ui.mjs` 與共用詞條資料。重新建置後，編輯欄位、缺譯篩選、語言選單和校驗會使用同一組設定。
+要加入新語言時，先在 `scripts/dictionary.py` 的 `LANGUAGES` 登記語言代碼及名稱，再補 `scripts/build_dictionary_seo.py` 的 `LOCALE_META` 與語言清單、管理介面的 `docs/dictionary/dictionary-ui.mjs` 與共用詞條資料。重新建置後，編輯欄位、缺譯篩選、語言選單和校驗會使用同一組設定。
 
 本機執行 `python scripts/dictionary.py --build` 與 `python -m http.server 8000 --directory docs`，開啟 `http://localhost:8000/dictionary/`。Pages 部署時會自動重建索引。

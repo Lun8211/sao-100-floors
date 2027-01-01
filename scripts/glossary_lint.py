@@ -28,7 +28,7 @@ RULES_PATH = Path("systems/dictionary/glossary-rules.json")
 SCAN_DIRS = ("floors", "docs/demos")
 SCAN_SUFFIXES = {".md", ".yaml", ".yml", ".js", ".mjs", ".html"}
 SKIP_PARTS = {"tests", "test", "vendor", "node_modules"}
-FENCE_RE = re.compile(r"^\s*(```|~~~)")
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 
 
 def load_rules(root: Path) -> list[dict]:
@@ -69,10 +69,10 @@ def load_rules(root: Path) -> list[dict]:
 def target_files(root: Path, base: str | None) -> list[Path]:
     if base:
         out = subprocess.check_output(
-            ["git", "diff", "--name-only", "--diff-filter=ACMR", base, "--", *SCAN_DIRS],
+            ["git", "-c", "core.quotepath=false", "diff", "--name-only", "-z", "--diff-filter=ACMR", "--end-of-options", base, "--", *SCAN_DIRS],
             cwd=root,
-        ).decode("utf-8", errors="replace")
-        candidates = [root / line.strip() for line in out.splitlines() if line.strip()]
+        ).decode("utf-8", errors="surrogateescape")
+        candidates = [root / name for name in out.split("\0") if name]
     else:
         candidates = []
         for folder in SCAN_DIRS:
@@ -96,16 +96,22 @@ def scan_file(path: Path, root: Path, rules: list[dict]) -> list[dict]:
     findings: list[dict] = []
     rel = path.relative_to(root).as_posix()
     is_md = path.suffix.lower() == ".md"
-    in_fence = False
+    fence_marker: str | None = None
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return findings
     for lineno, line in enumerate(lines, start=1):
-        if is_md and FENCE_RE.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence or len(line) > 4000:
+        if is_md:
+            m = FENCE_RE.match(line)
+            if m:
+                token = m.group(1)
+                if fence_marker is None:
+                    fence_marker = token
+                elif token[0] == fence_marker[0] and len(token) >= len(fence_marker):
+                    fence_marker = None
+                continue
+        if fence_marker is not None or len(line) > 4000:
             continue
         for rule in rules:
             for variant, pat in rule["patterns"]:
@@ -125,14 +131,19 @@ def scan_file(path: Path, root: Path, rules: list[dict]) -> list[dict]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", help="Only scan files changed relative to this git ref.")
-    parser.add_argument("--warn", action="store_true", help="Report findings without failing CI (default).")
-    parser.add_argument("--strict", action="store_true", help="Exit 1 when any glossary warning is found.")
-    parser.add_argument("--json", action="store_true", help="Emit JSON report.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--warn", action="store_true", help="Report findings without failing CI (default).")
+    mode.add_argument("--strict", action="store_true", help="Exit 1 when any glossary warning is found.")
+    parser.add_argument("--json", action="store_true", help="Emit JSON report (findings capped at 200).")
     parser.add_argument("--limit", type=int, default=30, help="Max findings printed in text mode.")
     args = parser.parse_args()
 
     rules = load_rules(ROOT)
-    files = target_files(ROOT, args.base)
+    try:
+        files = target_files(ROOT, args.base)
+    except subprocess.CalledProcessError as error:
+        print(f"Glossary Lint error: failed to diff against '{args.base}' (exit {error.returncode}).", file=sys.stderr)
+        return 2
     findings: list[dict] = []
     for f in files:
         findings.extend(scan_file(f, ROOT, rules))
