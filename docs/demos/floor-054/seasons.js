@@ -1,6 +1,7 @@
 // MIT · ai_assisted: true · human_reviewed: true
 import * as T from 'three';
 import {windAt} from './flowers.js';
+import {clearing,fork} from './cliff-signs.js';
 // Recolour the leaves, never the gold navigation tiles. Rebuild each palette
 // from the same buffer to avoid bleaching on repeated seasonal changes.
 export function seasons(group,lake){
@@ -36,7 +37,14 @@ export function seasons(group,lake){
       if(snow)for(let i=0;i<ice.count;i++){
         const z=lake?20-i*.31:-23-i*.28;
         const edge=lake?4.2+(i%3)*.25:(i%2?1:-1)*(2.4+i%4);
-        place(ice,i,edge+.49*Math.sin(i*7),lake?-.52:.1,z,.7,.16,(i%3+2)*.22,0,i,0,i%2?0xd8f4ff:0xc2d4f3);
+        let x=edge+.49*Math.sin(i*7);
+        // Snow banks are wider than a clump of grass. Keep the whole bank
+        // off the stone fork and outside both sides of the practice lane.
+        if(!lake){
+          if(z>clearing.z-1&&z<clearing.south)x+=Math.sign(x)*4.4;
+          if(x<0&&z>fork.west[1][1]-1.2&&z<fork.west[0][1]+1.6)x-=6.6;
+        }
+        place(ice,i,x,lake?-.52:.1,z,.7,.16,(i%3+2)*.22,0,i,0,i%2?0xd8f4ff:0xc2d4f3);
       }
       if(snow){ice.instanceMatrix.needsUpdate=true;ice.instanceColor.needsUpdate=true}
     }

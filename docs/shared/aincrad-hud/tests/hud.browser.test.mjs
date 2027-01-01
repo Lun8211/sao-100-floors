@@ -769,3 +769,101 @@ test('鍵盤：模態面板開啟時呼叫 release()，立刻取消，之後放�
   assert.deepEqual(r.moves, []);
   assert.deepEqual(r.log, ['move.forward:start', 'move.forward:stop']);
 });
+
+// ---------- 5. 搖桿自訂位置與左／右半邊分流 ----------
+for (const [label, storageExpr] of [
+  ['預設版面（未移動搖桿）', 'null'],
+  ['只改搖桿大小與透明度但未改位置', `{ getItem:() => JSON.stringify({ v:1, landscape:{ stick:{ dx:0, dy:0, scale:1.2, opacity:.7 } }, portrait:{} }), setItem() {}, removeItem() {} }`],
+]) {
+  test(`搖桿（${label}）：左半邊任意處按下推動送移動，右半邊空白處滑動送轉鏡頭`, { skip }, async () => {
+    await freshPage(856, 393);
+    const r = await run(`
+      const { hud, log } = mk(null, { storage:${storageExpr} });
+      await frames(2);
+      const zone = hud.el.querySelector('.th-zone');
+      ptr('pointerdown', 200, 200, 3, zone);
+      ptr('pointermove', 260, 200, 3, window);
+      ptr('pointerup', 260, 200, 3, window);
+      const leftLog = log.slice();
+      log.length = 0;
+      ptr('pointerdown', 520, 200, 4, zone);
+      ptr('pointermove', 580, 200, 4, window);
+      ptr('pointerup', 580, 200, 4, window);
+      const rightLog = log.slice();
+      hud.destroy();
+      return { leftLog, rightLog };
+    `);
+    assert.ok(r.leftLog.includes('move.right:start'));
+    assert.ok(!r.leftLog.includes('camera.look:fire'));
+    assert.ok(r.rightLog.includes('camera.look:fire'));
+    assert.ok(!r.rightLog.some(s => s.startsWith('move.')));
+  });
+}
+
+test('搖桿移到右半邊後，未按搖桿時在左半邊滑動送轉鏡頭，不把搖桿吸回左邊也不送移動', { skip }, async () => {
+  await freshPage(856, 393);
+  const r = await run(`
+    const storage = { getItem:() => JSON.stringify({ v:1, landscape:{ stick:{ dx:443, dy:-6, scale:1, opacity:1 } }, portrait:{} }), setItem() {}, removeItem() {} };
+    const { hud, log } = mk(null, { storage });
+    await frames(2);
+    const zone = hud.el.querySelector('.th-zone');
+    const stick = hud.el.querySelector('.th-stick');
+    const before = mid(stick);
+    ptr('pointerdown', 200, 200, 3, zone);
+    ptr('pointermove', 260, 200, 3, window);
+    const during = mid(stick);
+    ptr('pointerup', 260, 200, 3, window);
+    hud.destroy();
+    return { before, during, log };
+  `);
+  assert.ok(r.before[0] >= 856 / 2);
+  assert.deepEqual(r.during, r.before);
+  assert.ok(r.log.includes('camera.look:fire'));
+  assert.ok(!r.log.some(s => s.startsWith('move.')));
+});
+
+test('搖桿移到右半邊後，雙指操作先落左指轉鏡頭、後落右指推搖桿，兩指不對調', { skip }, async () => {
+  await freshPage(856, 393);
+  const r = await run(`
+    const storage = { getItem:() => JSON.stringify({ v:1, landscape:{ stick:{ dx:443, dy:-6, scale:1, opacity:1 } }, portrait:{} }), setItem() {}, removeItem() {} };
+    const { hud, log } = mk(null, { storage });
+    await frames(2);
+    const zone = hud.el.querySelector('.th-zone');
+    const [sx, sy] = mid(hud.el.querySelector('.th-stick'));
+    ptr('pointerdown', 200, 200, 3, zone);
+    ptr('pointerdown', sx, sy, 4, zone);
+    ptr('pointermove', sx, sy - 65, 4, window);
+    const afterStick = log.slice();
+    ptr('pointermove', 260, 200, 3, window);
+    const afterLook = log.slice(afterStick.length);
+    ptr('pointerup', sx, sy - 65, 4, window);
+    ptr('pointerup', 260, 200, 3, window);
+    hud.destroy();
+    return { sx, afterStick, afterLook };
+  `);
+  assert.ok(r.sx >= 856 / 2);
+  assert.ok(r.afterStick.includes('move.forward:start'));
+  assert.ok(!r.afterStick.includes('camera.look:fire'));
+  assert.ok(r.afterLook.includes('camera.look:fire'));
+});
+
+test('搖桿貼近右緣時，單純點在圓圈右半側尚未推動，按下當下不誤送 move.right', { skip }, async () => {
+  await freshPage(856, 393);
+  const r = await run(`
+    const storage = { getItem:() => JSON.stringify({ v:1, landscape:{ stick:{ dx:900, dy:-6, scale:1, opacity:1 } }, portrait:{} }), setItem() {}, removeItem() {} };
+    const { hud, log } = mk(null, { storage });
+    await frames(2);
+    const zone = hud.el.querySelector('.th-zone');
+    const [sx, sy] = mid(hud.el.querySelector('.th-stick'));
+    ptr('pointerdown', 830, sy, 3, zone);
+    const onDown = log.slice();
+    ptr('pointermove', 780, sy, 3, window);
+    const afterPush = log.slice();
+    ptr('pointerup', 780, sy, 3, window);
+    hud.destroy();
+    return { sx, onDown, afterPush };
+  `);
+  assert.equal(Math.round(r.sx), 798);
+  assert.deepEqual(r.onDown, []);
+  assert.ok(r.afterPush.includes('move.left:start'));
+});

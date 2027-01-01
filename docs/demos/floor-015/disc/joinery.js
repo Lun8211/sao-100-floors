@@ -59,6 +59,14 @@ export function joinery(item, views, mesh) {
           }
         };
         lead(true,w); lead(false,h);
+        // Diamond tracery with an inner bevel. Use the window plane even on
+        // tilted or mirrored facades, with a gap for the existing crossbars.
+        const gem = (i,s,d) => at(w*(.5+.31*s*Math.cos(i*Math.PI/2)),
+          h*(.5+.31*s*Math.sin(i*Math.PI/2)),d);
+        for (let j=0;j<4;j++) {
+          mesh.face(K.bronze,gem(j,1,.004),gem(j+1,1,.004),gem(j+1,.94,.025),gem(j,.94,.025));
+          mesh.face(K.iron_forged,gem(j,.94,.025),gem(j+1,.94,.025),gem(j+1,.87,.006),gem(j,.87,.006));
+        }
       } else if (!glass && !block && Math.min(w,h)<0.66 && Math.max(w,h)>0.85) {
         const radius = Math.min(0.038,0.17*Math.min(w,h));
         for (const end of [0.12,0.88]) {

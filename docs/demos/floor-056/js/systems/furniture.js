@@ -45,6 +45,55 @@ function endPose() {
   const P = kernel.P;
   P.pos.set(pose.returnPos.x, pose.returnPos.y, pose.returnPos.z);
   P.vel.set(0, 0, 0); P.vy = 0; P.yaw = pose.returnYaw;
+  /* 取消後位置必須安全（Jimmy 鐵律）：候選落點逐一驗證——
+     原站位 → 家具前方 → 左右側 → 後方；驗證條件：不壓任何碰撞體、
+     腳下有支撐（地面/地板/閣樓）、不在牆體夾層。取第一個全過者。 */
+  const safeAt = (x, y, z) => {
+    if (kernel.nearbyColliders && kernel.colliderPush) {
+      for (const c of kernel.nearbyColliders(x, z, 1.1)) {
+        if (c.enabled === false) continue;
+        if (y >= c.y1 - .04 || y + 1.82 <= c.y0 + .04) continue;
+        if (kernel.colliderPush(c, x, z, .36, y)) return false;
+      }
+    }
+    if (kernel.highestSupport) {
+      const sup = kernel.highestSupport(x, z, y + .7);
+      if (sup.y < y - 1.1) return false;   // 落點下方懸空過高
+    }
+    /* 不穿牆落點：家具在室內時，落點必須同棟建築內（防螺旋搜尋跳牆外/岩縫） */
+    if (kernel.buildingAt && pose.item) {
+      const home = kernel.buildingAt(pose.item.x, pose.item.z, pose.item.y);
+      if (home) {
+        const at = kernel.buildingAt(x, z, y);
+        if (!at || at.id !== home.id) return false;
+      }
+    }
+    return true;
+  };
+  const it = pose.item, fx = Math.sin(it.yaw), fz = Math.cos(it.yaw);
+  const baseY = pose.returnPos.y;
+  const cands = [
+    [pose.returnPos.x, baseY, pose.returnPos.z],
+    [it.x + fx * 1.15, baseY, it.z + fz * 1.15],
+    [it.x + fz * 1.15, baseY, it.z - fx * 1.15],
+    [it.x - fz * 1.15, baseY, it.z + fx * 1.15],
+    [it.x - fx * 1.3, baseY, it.z - fz * 1.3],
+    [it.x + fx * 1.9, baseY, it.z + fz * 1.9],
+  ];
+  /* 擴大搜尋：以家具為心螺旋掃描（半徑 .9–3.4m、每圈 16 方位），
+     擴大後的室內必有安全落點；仍找不到才退回碰撞推出。 */
+  for (const r of [1.5, 2.1, 2.7, 3.4])
+    for (let i = 0; i < 16; i++) {
+      const a = it.yaw + i / 16 * Math.PI * 2;
+      cands.push([it.x + Math.sin(a) * r, baseY, it.z + Math.cos(a) * r]);
+    }
+  let placed = false;
+  for (const c of cands) {
+    if (safeAt(c[0], c[1], c[2])) { P.pos.set(c[0], c[1], c[2]); placed = true; break; }
+  }
+  if (!placed && kernel.resolveCollisions)
+    kernel.resolveCollisions(P.pos, .36, 1.82, { palisade: false });
+  kernel.lastCancelSafe = placed;   // 驗收掛鉤
   if (kernel.rig && kernel.rig.root) kernel.rig.root.rotation.x = 0;
 }
 
@@ -133,6 +182,12 @@ function updateFurniture(dt) {
   const pose = kernel.furniturePose;
   if (pose) {
     pose.t += dt;
+    if (Math.hypot(kernel.P.pos.x - pose.item.x,
+                   kernel.P.pos.z - pose.item.z) > 4) {
+      kernel.furniturePose = null;   // 已被傳送/重生帶離，不拉回原位
+      if (kernel.rig && kernel.rig.root) kernel.rig.root.rotation.x = 0;
+      return;
+    }
     const P = kernel.P;
     P.stamina = Math.min(P.maxStamina, P.stamina + dt * 26);
     if (pose.kind === "bed" && P.hp > 0 && P.hp < P.maxHp)

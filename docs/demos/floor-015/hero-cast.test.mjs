@@ -31,7 +31,11 @@ test('the swordswoman keeps to the file budget and is complete', () => {
   const size = (f) => (existsSync(here(f)) ? statSync(here(f)).size : external[f]?.bytes);
   for (const f of [...rig.files, 'swordswoman_sword.glb']) { const n = size(`models/disc/${f}`); assert.ok(n > 0 && n <= 3 * 1048576, `${f}: ${n}`); }
   const skin = size('textures/disc/swordswoman.webp'); assert.ok(skin > 0 && skin <= 500 * 1024, `skin: ${skin}`);
-  assert.ok(rig.triangles > 4.5e6, 'full polygons, not a decimated copy');
+  // Until 2026-12-30 the floor owner wanted full polygons (> 4.5 M). They then chose this reduced set from before/after pictures:
+  // fewer triangles than this showed dark specks along the gold trim.
+  assert.ok(rig.triangles > 1.35e6 && rig.triangles < 1.5e6, `triangles: ${rig.triangles}`);
+  const listed = Object.keys(external).filter((f) => /swordswoman_(body|hair)_/.test(f)).map((f) => f.split('/').pop());
+  assert.deepEqual(listed.sort(), [...rig.files].sort(), 'the manifest lists exactly the pieces she loads');
 });
 
 test('her skeleton answers to the shared clips, and every loose chain hangs from a real bone', () => {

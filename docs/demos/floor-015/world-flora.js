@@ -1,8 +1,12 @@
+import { treadUniforms, TREAD_GLSL } from './disc/tread.js';
+import { bladeClump, BLADE_GLSL, TURF_MARK } from './disc/blades.js';
 import * as THREE from 'three';
 import { markThin } from '../../shared/camera/see-through.js';
 import { sight } from './sight.js';
 import { buildTree, loadLeaves } from './disc/flora.js';
 import { trackDistance } from './world-gorge.js';
+import { onWard } from './town-wards.js';
+import { townSd, onFarm } from './town-plan.js';
 import { getFloor15Height, getFloor15WalkableHeight, isOnWalkableRamp } from './world-assets.js';
 
 /**
@@ -84,7 +88,7 @@ const SHAPES = {
 const TALL = new Set(['pine_a', 'pine_b', 'pine_c', 'pine_dead', 'gorse', 'reed']);
 
 export function createFlora(scene, ground) {
-  const uniforms = { uLf0: { value: blank() }, uLf1: { value: blank() }, uTime: { value: 0 }, ...ground.uniforms };
+  const uniforms = { uLf0: { value: blank() }, uLf1: { value: blank() }, ...ground.uniforms, ...treadUniforms };
   const plants = [];
   let batch = null, grass = null;
 
@@ -95,11 +99,8 @@ export function createFlora(scene, ground) {
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec3 aV; varying vec3 vV; varying vec2 vLf; uniform float uTime;')
+        .replace('#include <common>', '#include <common>\nattribute vec3 aV; varying vec3 vV; varying vec2 vLf;')
         .replace('#include <begin_vertex>', /* glsl */ `vec3 transformed = position;
-          { vec3 o = batchingMatrix[3].xyz; float ph = o.x * 0.21 + o.z * 0.17;
-            transformed.x += ( sin( uTime * 1.1 + ph ) + 0.4 * sin( uTime * 2.7 + ph + position.y ) ) * aV.z * 0.11;
-            transformed.z += sin( uTime * 1.4 + ph * 1.3 + position.x ) * aV.z * 0.06; }
           vV = aV; vLf = uv;`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uGroundA; varying vec3 vV; varying vec2 vLf;\n${LEAF_GLSL}`)
@@ -114,40 +115,63 @@ export function createFlora(scene, ground) {
         #endif`);
       if (!depth) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;');
     };
-    m.customProgramCacheKey = () => `f015-flora-${depth ? 'depth' : 'lit'}-3`;
+    m.customProgramCacheKey = () => `f015-flora-${depth ? 'depth' : 'lit'}-4`;
     return m;
   }
 
   function buildPlants() {
-    const geos = {}, ids = {}, col = new THREE.Color();
-    let v = 0, n = 0;
-    for (const k in SHAPES) { const g = geos[k] = SHAPES[k](); markThin(g, TALL.has(k), THREE.BufferAttribute); v += g.attributes.position.count; n += g.index.count; }
-    batch = new THREE.BatchedMesh(plants.length, v, n, sight.patch(plantMaterial(false), true));
-    batch.name = 'f015_flora_batch';
-    for (const k in geos) { ids[k] = batch.addGeometry(geos[k]); geos[k].dispose(); }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
-    for (const t of plants) {
-      t.id = batch.addInstance(ids[t.kind]);
-      batch.setMatrixAt(t.id, m.compose(p.set(t.x, t.y, t.z), q.setFromEuler(e.set(0, t.ry, 0)), s.set(t.s, t.sy, t.s)));
-      const k = 0.80 + 0.32 * ((t.x * 12.9 + t.z * 78.2) % 1 + 1) % 1;
-      batch.setColorAt(t.id, col.setRGB(k * (t.kind === 'pine_dead' ? 1.15 : 1), k, k * 0.95));
+    const geos = {}, col = new THREE.Color();
+    const litMat = sight.patch(plantMaterial(false), true);
+    const tallPlants = [], lowPlants = [];
+    for (const t of plants) (TALL.has(t.kind) ? tallPlants : lowPlants).push(t);
+    let vTall = 0, nTall = 0, vLow = 0, nLow = 0;
+    for (const k in SHAPES) {
+      const g = geos[k] = SHAPES[k]();
+      const tall = TALL.has(k);
+      markThin(g, tall, THREE.BufferAttribute);
+      if (tall) { vTall += g.attributes.position.count; nTall += g.index.count; }
+      else { vLow += g.attributes.position.count; nLow += g.index.count; }
     }
-    batch.computeBoundingBox();
-    batch.computeBoundingSphere();
-    batch.castShadow = batch.receiveShadow = true;
-    batch.customDepthMaterial = plantMaterial(true);
-    scene.add(batch);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
+    const fillBatch = (list, vCount, nCount, name, cast) => {
+      if (!list.length) return null;
+      const b = new THREE.BatchedMesh(list.length, vCount, nCount, litMat);
+      b.name = name;
+      const ids = {};
+      for (const k in geos) if (TALL.has(k) === cast) ids[k] = b.addGeometry(geos[k]);
+      for (const t of list) {
+        t.id = b.addInstance(ids[t.kind]);
+        b.setMatrixAt(t.id, m.compose(p.set(t.x, t.y, t.z), q.setFromEuler(e.set(0, t.ry, 0)), s.set(t.s, t.sy, t.s)));
+        const k = 0.80 + 0.32 * ((t.x * 12.9 + t.z * 78.2) % 1 + 1) % 1;
+        b.setColorAt(t.id, col.setRGB(k * (t.kind === 'pine_dead' ? 1.15 : 1), k, k * 0.95));
+      }
+      b.computeBoundingBox();
+      b.computeBoundingSphere();
+      b.castShadow = cast;
+      b.receiveShadow = true;
+      if (cast) b.customDepthMaterial = plantMaterial(true);
+      scene.add(b);
+      return b;
+    };
+    batch = fillBatch(tallPlants, vTall, nTall, 'f015_flora_batch', true);
+    fillBatch(lowPlants, vLow, nLow, 'f015_flora_low_batch', false);
+    for (const k in geos) geos[k].dispose();
   }
 
   /* ---- grass ring ---- */
   const N = 150, CELL = 0.52, HALF = N * CELL / 2, TOTAL = N * N;
   const OUTER_HIDE_R2 = (330 + HALF) * (330 + HALF);
   const site = new Float32Array(TOTAL * 4), look = new Float32Array(TOTAL * 4), tilt = new Float32Array(TOTAL * 2);
+  const gpuSite = new Float32Array(TOTAL * 4), gpuLook = new Float32Array(TOTAL * 4), gpuTilt = new Float32Array(TOTAL * 2);
   const owner = new Int32Array(TOTAL * 2).fill(1 << 30);
   const dirtyI = new Int32Array(TOTAL), dirtyJ = new Int32Array(TOTAL);
-  let siteAttr = null, lookAttr = null, tiltAttr = null;
+  // 腳邊 21 公尺內另畫一根根的草葉
+  const TURF_R = 21, TURF_MAX = 6000, turfSite = new Float32Array(TURF_MAX * 4), turfLook = new Float32Array(TURF_MAX * 4), turfTilt = new Float32Array(TURF_MAX * 2);
+  let turf = null, siteAttr = null, lookAttr = null, tiltAttr = null;
   let lastCi = 1 << 30, lastCj = 1 << 30, lastTickTime = -1e9;
   let dirtyFull = true, fullScan = 0, dirtyHead = 0, dirtyTail = 0, dirtyLen = 0;
+  let compactDirty = true, lastPackX = 1e9, lastPackZ = 1e9, lastPackFx = 0, lastPackFz = 0;
+  const _frustum = new THREE.Frustum(), _vp = new THREE.Matrix4();
   const hash = (i, j) => { let h = (Math.imul(i + 65536, 374761393) + Math.imul(j + 65536, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
   // Same value noise as the terrain shader, so dry tufts stand on dry ground and heather on heath.
   const frac = (v) => v - Math.floor(v), smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -166,7 +190,6 @@ export function createFlora(scene, ground) {
     return v;
   };
   const TOWNS = [
-    [-198, 0, 34, 34 * 34, 43 * 43],
     [216, 10, 34, 34 * 34, 43 * 43],
     [-195, 165, 28, 28 * 28, 37 * 37],
     [-243, 160, 24, 24 * 24, 33 * 33],
@@ -183,6 +206,9 @@ export function createFlora(scene, ground) {
     if (x > -138 && x < -70 && z > -49 && z < 52) return 0;
     if (x > 66 && x < 112 && z > -36 && z < 44) return 0;
     let d = 1;
+    if (onWard(x, z)) return 0;
+    if (z > 48 && z < 100 && x < -60 && x > -140 && onFarm(x, z)) return 0;
+    if (x < -124 && x > -290 && z > -106 && z < 103) { const s = townSd(x, z); if (s < 3) return 0; if (s < 12) d = (s - 3) / 9; }
     for (let t = 0; t < TOWNS.length; t++) {
       const tw = TOWNS[t];
       const dx = x - tw[0], dz = z - tw[1], d2 = dx * dx + dz * dz;
@@ -253,46 +279,144 @@ export function createFlora(scene, ground) {
     const cards = clumpGeometry(0, 2, 0, 1, 1), g = new THREE.InstancedBufferGeometry();
     g.index = cards.index;
     for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, cards.attributes[k]);
-    siteAttr = new THREE.InstancedBufferAttribute(site, 4).setUsage(THREE.DynamicDrawUsage);
-    lookAttr = new THREE.InstancedBufferAttribute(look, 4).setUsage(THREE.DynamicDrawUsage);
+    siteAttr = new THREE.InstancedBufferAttribute(gpuSite, 4).setUsage(THREE.DynamicDrawUsage);
+    lookAttr = new THREE.InstancedBufferAttribute(gpuLook, 4).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iSite', siteAttr);
     g.setAttribute('iLook', lookAttr);
-    tiltAttr = new THREE.InstancedBufferAttribute(tilt, 2).setUsage(THREE.DynamicDrawUsage);
+    tiltAttr = new THREE.InstancedBufferAttribute(gpuTilt, 2).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iTilt', tiltAttr);
-    g.instanceCount = N * N;
+    g.instanceCount = 0;
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, alphaTest: 0.42, roughness: 1, metalness: 0 });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 iSite, iLook; attribute vec2 iTilt; varying vec3 vG; varying vec2 vLf; uniform float uTime;')
+        .replace('#include <common>', `#include <common>\nattribute vec4 iSite, iLook; attribute vec2 iTilt; varying vec3 vG; varying vec2 vLf;${TREAD_GLSL}`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );')
         .replace('#include <begin_vertex>', /* glsl */ `
           float gk = iSite.w * ( 1.0 - smoothstep( ${(HALF * 0.66).toFixed(1)}, ${(HALF * 0.97).toFixed(1)}, distance( iSite.xz, cameraPosition.xz ) ) );
+          // Real blades take over near the eye; heather, fern and flowers stay as cards.
+          if ( iLook.x == 1.0 || iLook.x == 14.0 ) gk *= smoothstep( 13.0, 19.0, distance( iSite.xz, cameraPosition.xz ) );
           float ca = cos( iLook.y ), sa = sin( iLook.y );
           vec3 lp = vec3( position.x * iLook.w, position.y * gk, position.z * iLook.w ) * step( 0.02, gk );
           lp.xz = mat2( ca, sa, -sa, ca ) * lp.xz;
-          float gst = sin( uTime * 1.7 + iSite.x * 0.11 + iSite.z * 0.07 ) * 0.5 + sin( uTime * 3.1 + iSite.x * 0.6 ) * 0.22 + 0.55;
-          lp.x += gst * 0.20 * position.y * gk;
+          vec3 td = distance( iSite.xz, cameraPosition.xz ) < 34.0 ? treadAt( iSite.xyz ) : vec3( 0.0 );
+          lp.xz += td.xy * position.y * gk * 0.95; lp.y *= 1.0 - 0.72 * max( 0.0, td.z );
           lp.y += dot( iTilt, lp.xz );
           // Seen from above, blades lean away from the eye so that the crossed cards never read as an X.
           vec3 toEye = cameraPosition - iSite.xyz;
           float above = smoothstep( 0.30, 0.95, toEye.y / length( toEye ) );
           lp.xz -= normalize( toEye.xz + 1e-4 ) * position.y * gk * above * 1.5;
           vec3 transformed = iSite.xyz + lp;
-          vG = vec3( iLook.x, ( 0.42 + 0.58 * clamp( position.y, 0.0, 1.0 ) ) * iLook.z, 0.0 ); vLf = uv;`);
+          vG = vec3( iLook.x, ( 0.42 + 0.58 * clamp( position.y, 0.0, 1.0 ) ) * iLook.z, fract( iLook.z * 17.3 ) ); vLf = uv;`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vG; varying vec2 vLf;\n${LEAF_GLSL}`)
         .replace('#include <map_fragment>', /* glsl */ `{ vec4 a = leafTex( vLf, floor( vG.x + 0.5 ) );
-          float l = dot( a.rgb, vec3( 0.30, 0.59, 0.11 ) ); a.rgb = mix( vec3( l ), a.rgb, 0.60 ) * vec3( 1.10, 1.0, 0.86 ); a.rgb *= vG.x > 0.5 && vG.x < 1.5 ? 0.84 : vG.x > 13.0 ? 1.35 : 0.95;
+          float l = dot( a.rgb, vec3( 0.30, 0.59, 0.11 ) ); a.rgb = mix( vec3( l ), a.rgb, 0.66 ) * mix( vec3( 0.66, 0.92, 0.62 ), vec3( 1.12, 0.96, 0.78 ), vG.z ) * ( 0.70 + 0.40 * vG.y ); a.rgb *= vG.x > 0.5 && vG.x < 1.5 ? 0.84 : vG.x > 13.0 ? 1.35 : 0.95;
           diffuseColor = vec4( a.rgb * vG.y, a.a * smoothstep( -0.02, 0.20, 1.0 - vLf.y + ( fract( vLf.x * 7.3 ) - 0.5 ) * 0.10 ) ); }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          // Thin blades: some skylight and sunlight comes through, tips first, so shade stays green instead of grey.
+          totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.95, 1.10, 0.50 ) * vG.y * 0.16;
+          #if NUM_DIR_LIGHTS > 0
+            totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 1.05, 0.45 ) * directionalLights[ 0 ].color * 0.20 * vG.y * pow( max( 0.0, dot( normalize( -vViewPosition ), -directionalLights[ 0 ].direction ) ), 3.0 );
+          #endif`)
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;');
     };
-    m.customProgramCacheKey = () => 'f015-grass-2';
+    m.customProgramCacheKey = () => 'f015-grass-6';
     grass = new THREE.Mesh(g, m);
     grass.name = 'f015_grass';
     grass.frustumCulled = false;
     grass.receiveShadow = true;
     scene.add(grass);
+    buildTurf();
+  }
+
+  /** 腳邊真正的草葉，與外圈的草皮同一份形狀 */
+  function buildTurf() {
+    const clump = bladeClump(20, 0.44), g = new THREE.InstancedBufferGeometry();
+    g.index = clump.index;
+    for (const k in clump.attributes) g.setAttribute(k, clump.attributes[k]);
+    for (const [k, a, n] of [['iSite', turfSite, 4], ['iLook', turfLook, 4], ['iTilt', turfTilt, 2]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage));
+    g.instanceCount = 0;
+    const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1, metalness: 0 });
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, uniforms);
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', `#include <common>\nattribute vec4 iSite, iLook; attribute vec2 iTilt; attribute vec3 aV; varying vec4 vB;${TREAD_GLSL}${BLADE_GLSL}`)
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize( vec3( -iTilt.x, 1.0, -iTilt.y ) );')
+        .replace('#include <begin_vertex>', /* glsl */ `
+          float gk = 1.0 - smoothstep( 15.0, 20.5, distance( iSite.xz, cameraPosition.xz ) ), tall = iSite.w * 0.78;
+          mat2 turn = mat2( cos( iLook.y ), sin( iLook.y ), -sin( iLook.y ), cos( iLook.y ) );
+          vec3 lp = vec3( position.x, position.y * tall, position.z ) * gk; lp.xz += bladeSide( aV, distance( iSite.xyz, cameraPosition ) ) * min( 1.0, gk * 3.0 ); lp.xz = turn * lp.xz;
+          vec2 root = turn * uv; vec3 td = treadAt( iSite.xyz + vec3( root.x, 0.0, root.y ) );
+          lp.xz += td.xy * position.y * tall * 0.95; lp.y *= 1.0 - 0.72 * max( 0.0, td.z ); lp.y += dot( iTilt, lp.xz ) - 0.02;
+          vec3 transformed = iSite.xyz + lp;
+          vB = vec4( bladeHue( aV.x ), aV.y, iLook.z * ( 1.0 - 0.14 * max( 0.0, td.z ) ), step( iLook.x, 7.0 ) );`);
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec4 vB;')
+        .replace('#include <opaque_fragment>', TURF_MARK('1.0'))
+        .replace('#include <map_fragment>', /* glsl */ `{ vec3 body = mix( vec3( 0.105, 0.135, 0.040 ), vec3( 0.165, 0.150, 0.056 ), vB.w * 0.7 ) * mix( vec3( 0.84, 0.95, 0.86 ), vec3( 1.16, 1.06, 0.86 ), vB.x );
+          diffuseColor.rgb = body * vB.z * mix( 0.66, 1.25, vB.y ); }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.95, 1.10, 0.50 ) * vB.y * 0.16;`)
+        .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;');
+    };
+    m.customProgramCacheKey = () => 'f015-turf-4';
+    turf = new THREE.Mesh(g, m); turf.name = 'f015_turf'; turf.frustumCulled = false; turf.receiveShadow = true;
+    grass.add(turf); // 跟著整片草一起顯示或隱藏
+  }
+
+  function compactGrass(camera, force = false) {
+    if (!grass) return;
+    let useFrustum = false;
+    if (camera) {
+      const e = camera.matrixWorld.elements;
+      const cx = e[12], cz = e[14], fx = e[8], fz = e[10];
+      const camDelta = (cx - lastPackX) * (cx - lastPackX) + (cz - lastPackZ) * (cz - lastPackZ);
+      const dotF = fx * lastPackFx + fz * lastPackFz;
+      if (!force && !compactDirty && camDelta < 0.25 && dotF > 0.9994) return;
+      lastPackX = cx; lastPackZ = cz; lastPackFx = fx; lastPackFz = fz;
+      _vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      _frustum.setFromProjectionMatrix(_vp);
+      useFrustum = true;
+    } else if (!force && !compactDirty) {
+      return;
+    }
+    compactDirty = false;
+    const planes = _frustum.planes;
+    let out = 0, near = 0;
+    for (let k = 0; k < TOTAL; k++) {
+      const o = k * 4;
+      const w = site[o + 3];
+      if (w <= 0) continue;
+      const x = site[o], y = site[o + 1], z = site[o + 2];
+      if (useFrustum) {
+        let vis = true;
+        for (let p = 0; p < 6; p++) {
+          const pl = planes[p], n = pl.normal;
+          if (n.x * x + n.y * y + n.z * z + pl.constant < -2.6) { vis = false; break; }
+        }
+        if (!vis) continue;
+      }
+      const d4 = out * 4, d2 = out * 2, s2 = k * 2;
+      gpuSite[d4] = x; gpuSite[d4 + 1] = y; gpuSite[d4 + 2] = z; gpuSite[d4 + 3] = w;
+      gpuLook[d4] = look[o]; gpuLook[d4 + 1] = look[o + 1]; gpuLook[d4 + 2] = look[o + 2]; gpuLook[d4 + 3] = look[o + 3];
+      gpuTilt[d2] = tilt[s2]; gpuTilt[d2 + 1] = tilt[s2 + 1];
+      if (useFrustum && near < TURF_MAX && (look[o] === 1 || look[o] === 14) && (x - lastPackX) ** 2 + (z - lastPackZ) ** 2 < TURF_R * TURF_R) {
+        const n4 = near * 4; turfSite.set(gpuSite.subarray(d4, d4 + 4), n4); turfLook.set(gpuLook.subarray(d4, d4 + 4), n4);
+        turfTilt[near * 2] = tilt[s2]; turfTilt[near * 2 + 1] = tilt[s2 + 1]; near++;
+      }
+      out++;
+    }
+    turf.geometry.instanceCount = near; turf.visible = near > 0;
+    if (near) for (const k of ['iSite', 'iLook', 'iTilt']) { const a = turf.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, near * a.itemSize); a.needsUpdate = true; }
+    grass.geometry.instanceCount = out;
+    if (out > 0) {
+      siteAttr.clearUpdateRanges(); lookAttr.clearUpdateRanges(); tiltAttr.clearUpdateRanges();
+      siteAttr.addUpdateRange(0, out * 4);
+      lookAttr.addUpdateRange(0, out * 4);
+      tiltAttr.addUpdateRange(0, out * 2);
+      siteAttr.needsUpdate = lookAttr.needsUpdate = tiltAttr.needsUpdate = true;
+    }
   }
 
   return {
@@ -313,15 +437,13 @@ export function createFlora(scene, ground) {
       }).catch((e) => console.warn('[Floor015] leaf atlas unavailable:', e?.message || e));
     },
     /** Replants the cells that wrapped around the viewer, a slice per frame (`all` finishes at once). */
-    update(viewer, time, all = false) {
-      uniforms.uTime.value = time;
+    update(viewer, time, all = false, camera = null) {
       if (!grass) return;
       const hide = viewer.y > 105 || (viewer.x * viewer.x + viewer.z * viewer.z) > OUTER_HIDE_R2;
       if (grass.visible === hide) grass.visible = !hide;
       if (hide) return;
       const ci = Math.floor(viewer.x / CELL) - N / 2, cj = Math.floor(viewer.z / CELL) - N / 2;
       if (all) {
-        let changed = false;
         for (let b = 0; b < N; b++) {
           const j = cj + b;
           const row = ((j % N + N) % N) * N;
@@ -329,16 +451,13 @@ export function createFlora(scene, ground) {
             const i = ci + a;
             const k = row + ((i % N + N) % N);
             if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
-            if (plantTuft(i, j) >= 0) changed = true;
+            plantTuft(i, j);
           }
         }
         lastCi = ci; lastCj = cj; lastTickTime = time;
         dirtyFull = false; fullScan = 0; dirtyHead = dirtyTail = dirtyLen = 0;
-        if (changed) {
-          siteAttr.clearUpdateRanges(); lookAttr.clearUpdateRanges(); tiltAttr.clearUpdateRanges();
-          siteAttr.addUpdateRange(0, TOTAL * 4); lookAttr.addUpdateRange(0, TOTAL * 4); tiltAttr.addUpdateRange(0, TOTAL * 2);
-          siteAttr.needsUpdate = lookAttr.needsUpdate = tiltAttr.needsUpdate = true;
-        }
+        compactDirty = true;
+        compactGrass(camera, true);
         return;
       }
 
@@ -356,11 +475,17 @@ export function createFlora(scene, ground) {
         lastCi = ci; lastCj = cj;
       }
 
-      if (!dirtyFull && dirtyLen === 0) return;
-      if (time >= lastTickTime && (time - lastTickTime) < 0.04) return;
+      if (!dirtyFull && dirtyLen === 0) {
+        compactGrass(camera, false);
+        return;
+      }
+      if (time >= lastTickTime && (time - lastTickTime) < 0.04) {
+        compactGrass(camera, false);
+        return;
+      }
       lastTickTime = time;
 
-      let budget = 240, kMin = TOTAL, kMax = -1;
+      let budget = 240, anyChanged = false;
       if (dirtyFull) {
         const limit = Math.min(TOTAL, fullScan + 2250);
         for (; fullScan < limit && budget > 0; fullScan++) {
@@ -368,7 +493,7 @@ export function createFlora(scene, ground) {
           const i = ci + (((a - ci) % N) + N) % N, j = cj + (((b - cj) % N) + N) % N;
           if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
           const ck = plantTuft(i, j);
-          if (ck >= 0) { if (ck < kMin) kMin = ck; if (ck > kMax) kMax = ck; budget--; }
+          if (ck >= 0) { anyChanged = true; budget--; }
         }
         if (fullScan >= TOTAL) dirtyFull = false;
       } else {
@@ -381,17 +506,11 @@ export function createFlora(scene, ground) {
           const k = ((j % N + N) % N) * N + ((i % N + N) % N);
           if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
           const ck = plantTuft(i, j);
-          if (ck >= 0) { if (ck < kMin) kMin = ck; if (ck > kMax) kMax = ck; budget--; }
+          if (ck >= 0) { anyChanged = true; budget--; }
         }
       }
-      if (kMax >= kMin) {
-        const cnt = kMax - kMin + 1;
-        siteAttr.clearUpdateRanges(); lookAttr.clearUpdateRanges(); tiltAttr.clearUpdateRanges();
-        siteAttr.addUpdateRange(kMin * 4, cnt * 4);
-        lookAttr.addUpdateRange(kMin * 4, cnt * 4);
-        tiltAttr.addUpdateRange(kMin * 2, cnt * 2);
-        siteAttr.needsUpdate = lookAttr.needsUpdate = tiltAttr.needsUpdate = true;
-      }
+      if (anyChanged) compactDirty = true;
+      compactGrass(camera, false);
     }
   };
 }

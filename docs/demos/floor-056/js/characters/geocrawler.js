@@ -88,7 +88,11 @@ function buildSnake(){
   kernel.scene.add(snakeHead);
 }
 
-function snakeRadius(t){return .34+Math.sin(Math.min(1,t*1.12)*Math.PI*.82)*1.5*(1-t*.22)}
+function snakeRadius(t){
+  const base=.34+Math.sin(Math.min(1,t*1.12)*Math.PI*.82)*1.5*(1-t*.22);
+  /* 尾尖收細（原尾端半徑 .34  blunt 截面，接縫/斷口感明顯） */
+  return t<.07?base*(.32+.68*(t/.07)):base;
+}
 
 function snakePoint(t,time,out){
   snakeCurve.getPoint(kernel.clamp(t,0,1),out);
@@ -107,6 +111,11 @@ function snakePoint(t,time,out){
   if(kernel.snake.tailOffset&&t<.27){
     const k=Math.pow(1-t/.27,1.5);out.addScaledVector(kernel.snake.tailOffset,k);
   }
+  /* 整體移動偏移（擴大活動範圍，AI 驅動）：全長平移＋貼地修正 */
+  if(kernel.snake.bodyOffset){
+    out.x+=kernel.snake.bodyOffset.x;out.z+=kernel.snake.bodyOffset.z;
+    out.y+=kernel.snake.bodyOffset.y||0;
+  }
   return out;
 }
 
@@ -118,14 +127,19 @@ function updateSnake(time,dt){
     const dir=_sp2.sub(_sp).normalize();
     _sq.setFromUnitVectors(_sz,dir);
     const r=kernel.snakeRadius(t)*(1+Math.sin(time*1.1-t*10)*.022);
-    _sm.compose(_sp,_sq,_sv.set(r,r*.92,2.2));    // 節段拉長覆蓋間隙（封口端重疊）
+    /* 尾巴接縫封縫：節段長度依實際節距縮放（尾段半徑小但節距不變，
+       固定長度 2.2 在尾部/甩尾時拉開露縫）。長 = 節距×1.45 保證重疊。 */
+    const tNext0=Math.min(.965,(i+1)/(kernel.SNAKE_N-1)*.965);
+    kernel.snakePoint(tNext0,time,_sp3);
+    const segDist=_sp.distanceTo(_sp3);
+    const segLen=kernel.clamp(segDist*1.5/1.22,2.2,5.2);
+    _sm.compose(_sp,_sq,_sv.set(r,r*.92,segLen));
     snakeSegs.setMatrixAt(i,_sm);
     // 球關節放在本節與下一節中點，朝向兩節連線
-    const tNext=Math.min(.965,(i+1)/(kernel.SNAKE_N-1)*.965);
-    kernel.snakePoint(tNext,time,_sp3);
     _sup.copy(_sp).add(_sp3).multiplyScalar(.5);   // 中點（暫借 _sup，之後重設）
     const jr=r*.99;
-    _sm.compose(_sup,_sq,_sv.set(jr,jr*.92,jr*1.25));
+    /* 關節球沿節距拉長，尾部小半徑也填滿接縫 */
+    _sm.compose(_sup,_sq,_sv.set(jr,jr*.92,Math.max(jr*1.25,segDist*.62)));
     snakeJoints.setMatrixAt(i,_sm);
     _sup.set(0,1,0).applyQuaternion(_sq);
     _sm.compose(_sv.set(_sp.x+_sup.x*r*.86,_sp.y+_sup.y*r*.86,_sp.z+_sup.z*r*.86),_sq,

@@ -1,12 +1,13 @@
 // 規則送出的事件 → 畫面、聲音與訊息。正式 Demo 不認得的事件都在這張表；要加新事件就在這裡加一列。
 import { CFG, FINALE } from './rules/config.mjs';
+import { floating } from './rules/airborne.mjs';
 import { sin, cos, atan2, max } from '../core/math.mjs';
 import { oathEvents } from '../ui/oath.mjs';
 import { lookOf } from './fx/thirteen-fx.mjs';
 
 export function createEvents({
   path, game, xiii, sfx, S, flash, strikes, t, say, ctx, hud, me, cap, reform, sound, music, duel, ghosts, ring, items, fire,
-  shards, queue, barrage,
+  shards, queue, barrage, exposed,
 }) {
   // 地上的軌跡依序亮起
   const order = list => {
@@ -37,7 +38,7 @@ export function createEvents({
     strikes.crack({ x, z, f: b.f, size: 3 });
     strikes.dust({ x, z, size: 4.2 });
     strikes.chips({ x, z, kind: 'stone', size: 3, up: 1.1 });
-    strikes.chips({ x, z, kind: 'feather', size: 4.6, up: 1, color: '#8f6bff' });
+    strikes.chips({ x, z, kind: 'dusk', size: 4.6, up: 1, color: '#8f6bff' });
     for (const a of [g.ally, g.ally2]) {
       const dx = a.x - x,
         dz = a.z - z,
@@ -64,9 +65,20 @@ export function createEvents({
       play.artEnd(e);
       sound.intensity(1, 1400);
     },
+    // 櫻滅踏地：人還在空中的話，最後一刀彈不開，先說清楚
+    stomp: e => {
+      play.stomp(e);
+      // 放在她的圈旁邊：人飛得很高，放在他頭上會疊到血條。直拿時圈的上方是招式大字，所以放下面
+      if (floating(game().player)) hud.num(t('art.shut'), e.x, innerWidth < innerHeight ? -0.75 : 2.1, e.z, '#b9d6f2', true);
+    },
     // 分出勝負：前兆、熄燈與連擊壓低的配樂都放回來，不然回到別的地圖還是小聲的
     over: () => sound.intensity(1, 900),
     scratch: e => {
+      if (e.open) {
+        hud.hurt();
+        sfx('hurt', { gain: 0.8 });
+        return exposed(e);
+      }
       hud.num(
         (e.r === 'hit' ? '-' : '') + Math.max(1, Math.round(e.dmg)),
         e.x,
@@ -103,7 +115,7 @@ export function createEvents({
         say(t('say.counter'), t('say.counterSub'), 1.5, true);
       }
     },
-    // 步調升到頂：第一次說明，之後只有聲音與劍光。十三劍的節奏不受步調影響，那段期間不提
+    // 步調第一次升到頂，她從此認真到底。十三劍打到一半不插話
     keen: () => {
       if (game().boss.state === 'finale') return;
       cap.jolt?.(-0.8, 0.3, 0);

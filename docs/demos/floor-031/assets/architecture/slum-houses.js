@@ -8,9 +8,10 @@
  * Walls are one letter per bay: w lit window, v dark window, D door, - plain. Door frames are 1.3 x 2.3 m.
  */
 import * as THREE from 'three';
-import { createBuilder, mulberry32, SWATCHES } from './building-kit.js';
+import { createBuilder, mulberry32 } from './building-kit.js';
 import { archPanel, brazier, move, voussoirs } from './stonework.js';
 import { awning } from './town-houses.js';
+import { hang, layOut, rag, throwOver } from './washing.js';
 
 const W = 5.2;
 const D = 4.0;
@@ -353,50 +354,7 @@ const DESIGNS = {
 // Washing has its own dice, so the near and far version of a model hang the same clothes.
 let dice = Math.random;
 
-// Flat cloth w x h hanging from y = 0, coloured by one swatch. `wave` is the depth of its folds.
-function cloth(kit, swatch, w, h, at, rotation = [0, 0, 0], { flare = 1, wave = 0.05, top = 0 } = {}) {
-  const g = new THREE.PlaneGeometry(w, h, kit.detail ? 5 : 1, kit.detail ? 4 : 1);
-  g.translate(0, -h / 2, 0);
-  const p = g.attributes.position; const uv = g.attributes.uv; const phase = dice() * 6;
-  const [cx, cy] = [swatch % SWATCHES, Math.floor(swatch / SWATCHES)];
-  for (let i = 0; i < p.count; i++) {
-    const t = -p.getY(i) / h; const x = p.getX(i);
-    p.setXYZ(i, x * (1 + (flare - 1) * t), p.getY(i) - Math.cos(x * 7 + phase) * 0.03 * t, Math.sin(x * 11 + phase + t) * wave * (0.35 + t * 0.65) + top);
-    uv.setXY(i, (cx + 0.06 + uv.getX(i) * 0.88) / SWATCHES, (cy + 0.06 + uv.getY(i) * 0.88) / SWATCHES);
-  }
-  g.computeVertexNormals();
-  const matrix = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotation)).setPosition(...at);
-  kit.within(matrix, () => kit.push('cloth', g));
-}
-
-// One garment hanging from (x, y, z). Returns its width.
-const GARMENTS = {
-  sheet: [1.1, (kit, c, o) => cloth(kit, c, 1.05, 0.95 + dice() * 0.25, [0, 0, 0], undefined, o)],
-  towel: [0.5, (kit, c, o) => cloth(kit, c, 0.45, 0.6 + dice() * 0.2, [0, 0, 0], undefined, o)],
-  shirt: [0.95, (kit, c, o) => {
-    cloth(kit, c, 0.5, 0.72, [0, 0, 0], undefined, o);
-    for (const s of [-1, 1]) cloth(kit, c, 0.19, 0.55, [s * 0.27, -0.01, 0.005], [0, 0, s * 0.45], { ...o, wave: 0.02 });
-  }],
-  trousers: [0.5, (kit, c, o) => {
-    cloth(kit, c, 0.42, 0.28, [0, 0, 0], undefined, { ...o, wave: 0.02 });
-    for (const s of [-1, 1]) cloth(kit, c, 0.2, 0.72, [s * 0.115, -0.25, 0.004], [0, 0, s * 0.05], { ...o, wave: 0.03 });
-  }],
-  dress: [0.75, (kit, c, o) => {
-    cloth(kit, c, 0.36, 1.0, [0, 0, 0], undefined, { ...o, flare: 1.9 });
-    for (const s of [-1, 1]) cloth(kit, c, 0.15, 0.3, [s * 0.2, -0.01, 0.004], [0, 0, s * 0.7], { ...o, wave: 0.01 });
-  }],
-};
-const WARDROBE = ['shirt', 'trousers', 'sheet', 'dress', 'towel', 'shirt', 'sheet', 'trousers'];
-
-// Garments side by side along x from -length/2, as many as fit, hung at height sag(x).
-function hang(kit, length, sag = () => 0, options = {}, first = Math.floor(dice() * 8)) {
-  for (let x = -length / 2 + 0.05, i = first; ; i++) {
-    const [w, draw] = GARMENTS[WARDROBE[i % WARDROBE.length]];
-    if (x + w > length / 2) break;
-    kit.within(new THREE.Matrix4().makeRotationZ((dice() - 0.5) * 0.08).setPosition(x + w / 2, sag(x + w / 2), 0), () => draw(kit, Math.floor(dice() * SWATCHES ** 2), options));
-    x += w + 0.04 + dice() * 0.12;
-  }
-}
+const roll = () => dice();
 
 function line(kit, length, sag, parts = kit.detail ? 6 : 2) {
   for (let i = 0; i < parts; i++) { const a = -length / 2 + (i * length) / parts; const b = a + length / parts; kit.beam([a, sag(a), 0], [b, sag(b), 0], 0.025, 0.025, 'rope'); }
@@ -405,14 +363,14 @@ const sagging = (length, depth) => (x) => -depth * (1 - ((2 * x) / length) ** 2)
 
 const LINE = 3;     // length of the line models
 const WASHING = {
-  line(kit) { const sag = sagging(LINE, 0.16); line(kit, LINE, sag); hang(kit, LINE - 0.3, sag); },
+  line(kit) { const sag = sagging(LINE, 0.16); line(kit, LINE, sag); hang(kit, roll, LINE - 0.3, sag); },
   // Hung on nails against a wall or over a railing.
-  peg(kit) { const sag = sagging(1.7, 0.05); line(kit, 1.7, sag, 2); hang(kit, 1.7, sag, { wave: 0.03 }); },
+  peg(kit) { const sag = sagging(1.7, 0.05); line(kit, 1.7, sag, 2); hang(kit, roll, 1.7, sag, { wave: 0.025 }); },
   // Laid out on a roof: x along the ridge, y up the slope, z off the slates. Held down with stones.
   roof(kit) {
     for (const [x, y] of [[-1.35 + dice() * 0.3, 0.55], [0.1, 0.75 - dice() * 0.3], [1.35, 0.6]]) {
       const kind = pickWith(dice, ['sheet', 'sheet', 'shirt', 'dress', 'trousers']);
-      kit.within(new THREE.Matrix4().makeRotationZ((dice() - 0.5) * 0.5).setPosition(x, y, 0.02), () => GARMENTS[kind][1](kit, Math.floor(dice() * SWATCHES ** 2), { wave: 0.025 }));
+      kit.within(new THREE.Matrix4().makeRotationZ((dice() - 0.5) * 0.5).setPosition(x, y, 0.02), () => layOut(kit, roll, kind));
       if (kit.detail) for (const s of [-1, 1]) kit.box('brick', [0.22, 0.1, 0.07], [x + s * 0.22, y - 0.1, 0.07], [0, 0, 0.4 * s]);
     }
   },
@@ -422,9 +380,15 @@ const pickWith = (rng, list) => list[Math.floor(rng() * list.length)];
 // ---------- yards and alleys ----------
 
 const YARD = 5.4;   // along the row
+const YARD_WALK = 11;   // metres round the middle of the slum in which one can walk from yard to yard
+// More yards to walk through, on both sides of their middle wall: from the lanes one sees into them. [x, z] of each.
+const OPEN_YARDS = [[-92.3, 7.2], [-93.3, -15.2], [-91.9, -21.7], [-91.9, -27.1], [-83, -49], [-79.1, -52.7], [-73.4, -58.2], [-69.5, -61]];
+const BOARDED = { x: -92.5, z: -59.43, yaw: Math.atan2(-0.8, 0.6) };   // a slit beside a privy, too tight for a person
 // Yard between two rows that stand back to back: x along the rows, z across (depth 5 m). A brick wall with coping runs along the
 // middle, another closes the yard; privies, felt-covered coal sheds, rubble and washing fill the rest.
-function yard(kit, seed) {
+// `open` (1 or -1): nothing stands in the way on that side of the middle wall: no closing wall, no coal shed.
+// 2: both sides, and the privy stands back against the house.
+function yard(kit, seed, open = 0) {
   const rng = kit.rng; const wallAt = (rng() - 0.5) * 0.5;
   const brickRun = (x0, x1, z0, z1, h) => {
     const along = x1 - x0 > z1 - z0; const length = along ? x1 - x0 : z1 - z0; const at = [(x0 + x1) / 2, h / 2, (z0 + z1) / 2];
@@ -438,23 +402,29 @@ function yard(kit, seed) {
     }
   };
   brickRun(-YARD / 2, YARD / 2, wallAt - 0.12, wallAt + 0.12, 1.75);
-  brickRun(YARD / 2 - 0.24, YARD / 2, -2.5, 2.5, 1.5);
+  const side = seed % 2 ? 1 : -1;   // the privy stands on this side of the middle wall, the shed on the other
+  const both = open === 2;
+  if (!open) brickRun(YARD / 2 - 0.24, YARD / 2, -2.5, 2.5, 1.5);
+  else if (!both) brickRun(YARD / 2 - 0.24, YARD / 2, ...(open < 0 ? [wallAt, 2.5] : [-2.5, wallAt]), 1.5);
   // door through the middle wall
   for (const s of [-1, 1]) kit.box('plank', [0.95, 1.6, 0.05], [-0.4, 0.8, wallAt + s * 0.13]);
   // privy with a slate roof on one side, felt-roofed shed on the other
-  const side = seed % 2 ? 1 : -1; const px = -YARD / 2 + 1.0; const pz = side * 1.45;
-  kit.box('brick', [1.5, 2.0, 1.5], [px, 1.0, pz]);
+  const px = -YARD / 2 + 1.0; const pz = side * (both ? 1.95 : 1.45); const deep = both ? 1.1 : 1.5;
+  kit.box('brick', [1.5, 2.0, deep], [px, 1.0, pz]);
   kit.box('plank', [0.05, 1.7, 0.75], [px + 0.77, 0.9, pz]);
-  kit.slates([px - 0.9, 2.5, pz + side * 0.95], [px + 0.9, 2.5, pz + side * 0.95], [px - 0.9, 2.0, pz - side * 0.95], [px + 0.9, 2.0, pz - side * 0.95], 0.32);
-  kit.box('timber', [1.7, 0.42, 1.4], [px, 2.03, pz + side * 0.2]);
+  kit.slates([px - 0.9, 2.5, pz + side * (deep / 2 + 0.2)], [px + 0.9, 2.5, pz + side * (deep / 2 + 0.2)], [px - 0.9, 2.0, pz - side * (deep / 2 + 0.2)], [px + 0.9, 2.0, pz - side * (deep / 2 + 0.2)], 0.32);
+  kit.box('timber', [1.7, 0.42, deep - 0.1], [px, 2.03, pz + side * 0.2]);
   const sx = 1.4; const sz = -side * 1.65;
-  kit.box('plank', [1.9, 1.25, 1.3], [sx, 0.62, sz]);
-  const felt = new THREE.PlaneGeometry(2.2, 1.6, kit.detail ? 6 : 1, kit.detail ? 4 : 1); const q = felt.attributes.position;
-  if (kit.detail) for (let i = 0; i < q.count; i++) q.setZ(i, (rng() - 0.3) * 0.07);
-  felt.computeVertexNormals();
-  kit.push('canvas', felt, [sx, 1.33, sz], [-Math.PI / 2 + side * 0.08, 0, 0.05]);
+  const shed = !both && open !== -side;
+  if (shed) {
+    kit.box('plank', [1.9, 1.25, 1.3], [sx, 0.62, sz]);
+    const felt = new THREE.PlaneGeometry(2.2, 1.6, kit.detail ? 6 : 1, kit.detail ? 4 : 1); const q = felt.attributes.position;
+    if (kit.detail) for (let i = 0; i < q.count; i++) q.setZ(i, (rng() - 0.3) * 0.07);
+    felt.computeVertexNormals();
+    kit.push('canvas', felt, [sx, 1.33, sz], [-Math.PI / 2 + side * 0.08, 0, 0.05]);
+  }
   if (kit.detail) {
-    for (let i = 0; i < 5; i++) kit.box('brick', [0.24, 0.1, 0.13], [sx + (rng() - 0.5) * 1.7, 1.42, sz + (rng() - 0.5)], [0, rng() * 3, 0]);
+    if (shed) for (let i = 0; i < 5; i++) kit.box('brick', [0.24, 0.1, 0.13], [sx + (rng() - 0.5) * 1.7, 1.42, sz + (rng() - 0.5)], [0, rng() * 3, 0]);
     for (let i = 0; i < 9; i++) kit.box(i % 3 ? 'brick' : 'stone', [0.24, 0.12, 0.13], [(rng() - 0.5) * 4.4, 0.05, (rng() - 0.5) * 4.4], [rng(), rng() * 3, 0]);
     kit.barrel(0.7, side * 0.75, 0.7);
   }
@@ -462,12 +432,14 @@ function yard(kit, seed) {
   const post = -side * 0.6;
   for (const x of [-YARD / 2 + 0.05, YARD / 2 - 0.35]) kit.box('timber', [0.1, 2.75, 0.1], [x, 1.37, post]);
   const sag = sagging(YARD - 0.4, 0.28);
-  kit.within(new THREE.Matrix4().makeTranslation(-0.15, 2.65, post), () => { line(kit, YARD - 0.4, sag); hang(kit, YARD - 0.8, sag, {}, seed % 2 ? 2 : 6); });
-  for (const x of [0.75, 1.75]) {
-    const c = Math.floor(dice() * SWATCHES ** 2); const w = 0.6 + dice() * 0.3;
-    for (const s of [-1, 1]) cloth(kit, c, w, 0.45 + dice() * 0.35, [x, 1.87, wallAt + s * 0.1], [s * -0.12, s > 0 ? 0 : Math.PI, 0], { wave: 0.03, top: 0.1 });
-    cloth(kit, c, w, 0.42, [x, 1.88, wallAt - 0.21], [-Math.PI / 2, 0, 0], { wave: 0.01 });
-  }
+  kit.within(new THREE.Matrix4().makeTranslation(-0.15, 2.65, post), () => { line(kit, YARD - 0.4, sag); hang(kit, roll, YARD - 0.8, sag, {}, seed % 2 ? 2 : 6); });
+  for (const x of [0.75, 1.75]) throwOver(kit, roll, 0.6 + dice() * 0.3, [x, 1.87, wallAt]);
+}
+
+// Old boards nailed across a slit between two walls, 0.9 m along x.
+function boards(kit) {
+  for (let i = 0; i < 4; i++) { const h = 1.55 + kit.rng() * 0.3; kit.box('plank', [0.215, h, 0.045], [-0.34 + i * 0.226, h / 2, 0], [0, 0, (kit.rng() - 0.5) * 0.05]); }
+  for (const [y, turn] of [[0.45, 0.06], [1.2, -0.09]]) kit.box('timber', [0.95, 0.12, 0.05], [0, y, 0.045], [0, 0, turn]);
 }
 
 // Uneven setts and puddles for one stretch of alley, 5 m along z.
@@ -504,10 +476,10 @@ const CLUTTER = {
     for (const a of [-1, 1]) for (const b of [-1, 1]) kit.box('timber', [0.07, 0.42, 0.07], [a * 0.22, 0.21, b * 0.22]);
     kit.push('barrel', new THREE.CylinderGeometry(0.34, 0.27, 0.36, kit.detail ? 14 : 7, 1, true), [0, 0.63, 0]);
     kit.push('glass', new THREE.CircleGeometry(0.33, kit.detail ? 14 : 7), [0, 0.74, 0], [-Math.PI / 2, 0, 0]);
-    cloth(kit, 0, 0.35, 0.4, [0, 0.83, 0.31], [-0.15, 0, 0], { wave: 0.03 });
+    kit.within(new THREE.Matrix4().makeRotationX(-0.15).setPosition(0, 0.83, 0.31), () => rag(kit, roll, 0, 0.35, 0.4));
     kit.box('plank', [0.34, 0.05, 1.3], [0, 0.45, 1.25]);
     for (const z of [0.75, 1.75]) kit.box('timber', [0.3, 0.43, 0.06], [0, 0.21, z]);
-    cloth(kit, 9, 0.3, 0.3, [0, 0.5, 1.3], [-Math.PI / 2, 0, 0], { wave: 0.02 });
+    kit.within(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, 0.5, 1.3), () => rag(kit, roll, 9, 0.3, 0.3));
   },
 };
 
@@ -694,7 +666,7 @@ export function createSlumHouses(slum) {
   const at = (x, y, z, yaw = 0, scale = [1, 1, 1], tilt = [0, 0]) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt[0], yaw, tilt[1], 'YXZ')), new THREE.Vector3(...scale));
   const washing = (kind, variants) => model(`${kind}${Math.floor(rng() * variants)}`, WASHING[kind]);
-  const hangAt = (matrix, kind, variants) => add(washing(kind, variants), matrix, { cloth: new THREE.Color().setScalar(0.8 + rng() * 0.3) }, 22);
+  const hangAt = (matrix, kind, variants) => add(washing(kind, variants), matrix, { clothwash: new THREE.Color().setScalar(0.8 + rng() * 0.3) }, 22);
 
   const { spots, lanes } = slumPlan(slum);
   if (slum.marketEntrance) { const { x, z, yaw } = slum.marketEntrance; add(model('drain-house', drainHouse), at(x, -0.06, z, yaw), { brick: new THREE.Color(0.86, 0.84, 0.82) }, 48); }
@@ -764,6 +736,7 @@ export function createSlumHouses(slum) {
     }
   }
 
+  const openYards = new Map();   // they join `models` last: its size is the seed of the next model
   // Yards behind the rows that stand back to back, wherever both sides are built.
   for (const [a, b] of [[0, 1], [2, 3]]) for (const spot of spots) {
     if (spot.row !== b || spot.turned) continue;
@@ -777,6 +750,20 @@ export function createSlumHouses(slum) {
     add(model(`yard${Math.floor(rng() * 4)}`, yard), at(spot.x + back[0] * middle, -0.02, spot.z + back[1] * middle, spot.yaw + (rng() < 0.5 ? 0 : Math.PI), [spot.w / YARD, 1, reach / 5]), tints(), 24);
   }
 
+  // Round the `slum-alley` landmark one can walk through the yards, on the side of the town, from the passage south of them;
+  // through those of OPEN_YARDS on both sides.
+  const names = [...models.keys()];
+  for (const place of placements) {
+    const e = place.matrix.elements;
+    if (!/^yard\d$/.test(place.model)) continue;
+    const both = OPEN_YARDS.some(([x, z]) => Math.hypot(e[12] - x, e[14] - z) < 1);
+    if (!both && Math.hypot(e[12] - slum.center[0], e[14] - slum.center[1]) > YARD_WALK) continue;
+    const seed = 31050 + names.indexOf(place.model); const open = both ? 2 : e[8] > 0 ? 1 : -1;   // the seed model() gave it: the same yard, but open
+    place.model += both ? '-open' : open > 0 ? '-open-a' : '-open-b';
+    const make = (detail) => { const kit = createBuilder(seed, { detail }); dice = mulberry32(seed); yard(kit, seed, open); return kit.collect(); };
+    if (!openYards.has(place.model)) openYards.set(place.model, { far: make(false), near: make(true) });
+  }
+
   // Kitchen plots behind the outermost houses, and rubbish everywhere people walk.
   for (const spot of spots) {
     if (spot.row >= 4 && rng() < 0.7) {
@@ -788,6 +775,8 @@ export function createSlumHouses(slum) {
       add(model(`litter${Math.floor(rng() * 4)}`, litter), at(spot.x + Math.sin(spot.yaw) * reach + Math.cos(spot.yaw) * slip, 0.0, spot.z + Math.cos(spot.yaw) * reach - Math.sin(spot.yaw) * slip, rng() * 6.3, [0.7, 1, 0.7]), { ...tints(), plaster: ROCK }, 24);
     }
   }
+  for (const [name, drawn] of openYards) models.set(name, drawn);
+  add(model('boards', boards), at(BOARDED.x, 0, BOARDED.z, BOARDED.yaw), {}, 24);
   const entrance = slum.marketEntrance;
   return { models, placements, smoke, doors, plan: { spots: entrance ? [...spots, entrance] : spots, lanes } };
 }

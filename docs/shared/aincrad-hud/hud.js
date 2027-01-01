@@ -457,10 +457,20 @@ export function createTouchHud(opt = {}) {
     if (!mouseOk(e)) return;
     e.preventDefault();
     const left = e.clientX < W / 2;
+    // 玩家明確移動過搖桿時，改以自訂位置判定；移到右半邊時，左半邊留給轉鏡頭。
+    const so = getOverride(prefs, layout.orient, 'stick');
+    const stickMoved = so.dx !== 0 || so.dy !== 0;
+    const [sx, sy] = layout.stickRest;
+    const onStick = stickMoved && Math.hypot(e.clientX - sx, e.clientY - sy) <= R;
+    const floatLeft = !(stickMoved && sx >= W / 2) && left;
     const hasLook = [...pointers.values()].some(p => p.role === 'look');
-    if (left && stickPid === null) {
-      const x = Math.max(layout.sa.left + R + 4, Math.min(W / 2, e.clientX));
-      const y = Math.max(layout.sa.top + R + 4, Math.min(H - layout.sa.bottom - R - 4, e.clientY));
+    if ((floatLeft || onStick) && stickPid === null) {
+      const x = onStick
+        ? Math.max(layout.box.left, Math.min(layout.box.right, e.clientX))
+        : Math.max(layout.sa.left + R + 4, Math.min(W / 2, e.clientX));
+      const y = onStick
+        ? Math.max(layout.box.top, Math.min(layout.box.bottom, e.clientY))
+        : Math.max(layout.sa.top + R + 4, Math.min(H - layout.sa.bottom - R - 4, e.clientY));
       const p = track(e, { role:'stick', cx:x, cy:y });
       stickPid = e.pointerId;
       stick.classList.add('active');

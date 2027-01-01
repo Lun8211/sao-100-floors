@@ -1,0 +1,8 @@
+/* 第 55 層 S54 talk.css 接線：外觀由共用 talk.css 負責，這裡只放本層差異。
+   開關/按鍵/焦點仍由 js/systems/dialogue.js 處理；觸控鍵已由 body.modal-open 藏起。 */
+#dlg .us-talk-line{cursor:pointer}
+#dlgName{letter-spacing:.14em}
+#dlgRole{margin-left:10px;font-size:.78em;letter-spacing:.18em;color:var(--us-ink-2)}
+#dlgFac{margin-left:10px;font-size:.72em;letter-spacing:.14em;padding:2px 8px;border:1px solid var(--us-rule);border-radius:2px}
+#dlg .next{display:block;text-align:right;margin-top:4px;font-size:11px;letter-spacing:.2em;color:var(--us-ink-2);animation:blink 1.2s infinite}
+@keyframes blink{0%,100%{opacity:.35}50%{opacity:1}}

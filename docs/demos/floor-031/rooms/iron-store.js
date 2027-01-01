@@ -116,7 +116,7 @@ const RAYS = 20; const SHAFT = { x: -1.9, z: 5, yaw: 2.7 };   // where Zhou Yi w
 function start(scene) {
   const own = []; const keep = (thing) => { own.push(thing); return thing; };
   let duty = []; let zhou = null; let withZhou = false; let clock = 0; let alarm = 0; let noticed = false; let gone = false; let fire = 0;
-  const lights = keep(new THREE.MeshBasicMaterial({ color: 0xffcf7a, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  const lights = keep(new THREE.MeshBasicMaterial({ color: 0xffcf7a, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
   const guards = ROUNDS.map((_, n) => {
     const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((RAYS + 2) * 3), 3)); g.setIndex(Array.from({ length: RAYS }, (__, i) => [0, i + 1, i + 2]).flat());
     const beam = new THREE.Mesh(g, lights); beam.name = `store_sight_${n}`; beam.frustumCulled = false; beam.renderOrder = 2; beam.visible = false; scene.add(beam);

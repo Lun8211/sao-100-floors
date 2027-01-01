@@ -33,9 +33,9 @@ let uiTick = 0, cullTick = 0;
 const _m4 = () => new kernel.THREE.Matrix4();
 let tmpM, tmpQ, tmpE, tmpV, tmpS;
 
-function today() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function today(nowMs = Date.now()) {   // Asia/Taipei 00:00 換日（共用算法）
+  const d = new Date(nowMs + 8 * 3600e3);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
 function loadState() {
   const def = { collected: { crystal: [], badge: [], ice: [], chest: [], view: [] }, fish: {}, supplyDay: null, revealed: false, col: null };
@@ -92,9 +92,11 @@ function openSupply() {
       if (!c2.ok) { kernel.toast("軍需庫", "今天的份額領過了。奧黛特的帳本記得清清楚楚。", 3); return; }
       S.supplyDay = today();
       kernel.quest.supply = true; kernel.quest.supplyTaken = true;
-      p.heal += EXP_CFG.supply.heal; p.col += EXP_CFG.supply.rationCol; save();
+      kernel.addBoundPremium?.(EXP_CFG.supply.heal);
+      const rationCol = kernel.addCol ? kernel.addCol(EXP_CFG.supply.rationCol, { repeat: true }) : EXP_CFG.supply.rationCol;
+      save();
       kernel.sfx("heal"); kernel.refreshHUD(); kernel.checkQuestReady();
-      kernel.toast("軍需領取", `回復結晶 ×${EXP_CFG.supply.heal} ＋ 乾糧折現 ${EXP_CFG.supply.rationCol.toLocaleString("en-US")} 柯爾 · 已登記`, 3.4);
+      kernel.toast("軍需領取", `特級回復結晶（綁定）×${EXP_CFG.supply.heal} ＋ 乾糧折現 ${rationCol.toLocaleString("en-US")} 柯爾 · 已登記（綁定結晶不可賣/不可帶出）`, 3.4);
       openSupply();
     },
     gear() {
@@ -163,7 +165,7 @@ function expansionInteractables() {
   add(-30.6, 16.2, 0, 3.2, "鍛造鋪 · 打鐵節奏小遊戲", () => mg.startForge());
   add(-26.4, 18.2, 0, 3.2, "鍛造鋪武器架 · 購買武器", () => kernel.openWeaponShop?.());
   add(30.2, 18.6, 0, 2.4, "軍需庫 · 領補給 / 整理裝備", openSupply);
-  add(-7.7, 29.6, 0, 3.2, "鐵砧食堂 · 點餐（限時 Buff）", openDiner);
+  add(-7.7, 31.6, 0, 3.2, "鐵砧食堂 · 點餐（限時 Buff）", openDiner);
   add(30.5, -3.4, 0, 3.4, mg?.type() === "training" ? "訓練挑戰進行中……" : "訓練場 · 30 秒木樁連擊挑戰",
     () => { if (!mg.active()) mg.startTraining(); });
   const v = P.tower.vista;
@@ -211,7 +213,7 @@ function expansionInteractables() {
     onLift ? "升降台 · 上城牆（站穩）" : (lift.y > 3 ? "升降台 · 叫台下來" : "升降台 · 站上台面按 E 上城牆"), liftFn);
   add(lift.x, lift.z, lift.topY + 0.24, 3.6,
     onLift ? "升降台 · 回地面（站穩）" : (lift.y > 3 ? "升降台 · 站上台面按 E 回地面" : "升降台 · 叫台上來"), liftFn);
-  add(34.6, -31.4, 0, 3.0, kernel.xSecretDoor?.target > 0.5 ? "武器架機關 · 關閉密門" : "武器架機關 · 有什麼在動……", () => {
+  add(37.0, -31.6, 0, 3.0, /* fix29b 兵營東擴，機關點隨武器架 */ kernel.xSecretDoor?.target > 0.5 ? "武器架機關 · 關閉密門" : "武器架機關 · 有什麼在動……", () => {
     const sd = kernel.xSecretDoor;
     sd.target = sd.target > 0.5 ? 0 : 1;
     kernel.sfx("gate"); kernel.shake = Math.max(kernel.shake, 0.2);
@@ -272,15 +274,15 @@ function openChest(c) {
   c.opened = true;
   const first = collectOnce(S.collected, "chest", c.id);
   if (first) {
-    kernel.player.col += c.col;
-    kernel.player.heal += c.heal || 0;
+    if (kernel.addCol) kernel.addCol(c.col); else kernel.player.col += c.col;
+    if (c.heal) kernel.addBoundPremium?.(c.heal);
     if (c.ingot) kernel.player.ingot += c.ingot;
   }
   save(); refreshProgressUI(); kernel.refreshHUD();
   kernel.sfx("chime");
   kernel.burst(c.x, c.y + 1.2, c.z, 42, 0xffd98a, 3.4, 3);
   kernel.toast(`開啟${c.name}`,
-    first ? `${c.col.toLocaleString("en-US")} 柯爾${c.heal ? ` · 回復結晶 ×${c.heal}` : ""}${c.ingot ? ` · 水晶錠 ×${c.ingot}` : ""}`
+    first ? `${c.col.toLocaleString("en-US")} 柯爾${c.heal ? ` · 特級回復結晶（綁定）×${c.heal}` : ""}${c.ingot ? ` · 水晶錠 ×${c.ingot}` : ""}`
       : "空的——寶物已經拿過了。", 4);
 }
 
@@ -347,8 +349,8 @@ function updateCollectibles(t, dt) {
             iceSession.add(it.id);
             const firstAll = collectOnce(S.collected, "ice", it.id);
             if (S.collected.ice.length >= 10 && firstAll) {
-              kernel.player.col += 6000;
-              kernel.toast("冰晶全收集！", "凍結之湖的冰晶集齊了，獎勵 6,000 柯爾。冰晶會慢慢重新凝結。", 4);
+              const iceAllCol = kernel.addCol ? kernel.addCol(2200) : 2200;
+              kernel.toast("冰晶全收集！", `凍結之湖的冰晶集齊了，獎勵 ${iceAllCol.toLocaleString("en-US")} 柯爾。冰晶會慢慢重新凝結。`, 4);
               kernel.refreshHUD();
             } else kernel.toast("冰晶", `滑行收集 ${iceSession.size} / 10`, 1.8);
             if (iceSession.size >= 10 && mg.type() === "ice") mg.finishIce(false);
@@ -422,9 +424,8 @@ function updatePlaces(t, dt) {
   // campfire
   const cf = P.campfire;
   cf.flames.visible = cf.on;
+  if (kernel.flameSet) kernel.flameSet(cf.flames.userData.flameId, cf.on ? 1.45 : 0.001, cf.on);
   if (cf.on) {
-    const fl = 1 + Math.sin(t * 11) * 0.13 + Math.sin(t * 23 + 1) * 0.08;
-    cf.flames.scale.set(fl, 2 - fl, fl);
     cf.light.intensity = 34 + Math.sin(t * 13) * 8 + kernel.nightT * 22;
     if (Math.hypot(p.pos.x - cf.x, p.pos.z - cf.z) < 3.6 && p.hp > 0 && p.hp < p.maxHp) {
       p.hp = Math.min(p.maxHp, p.hp + dt * 300);
@@ -602,6 +603,7 @@ export async function init(context) {
     state: () => S, now: () => expT,
     iceSession: () => iceSession, resetIce: () => { iceSession = new Set(); },
   });
+  kernel.xMinigame = mg; /* fix29 Esc 強制取消用 */
   mg.initProps();
   // NPC 作息 wrap：作息 NPC 由 schedule 驅動，對話時交回原邏輯
   const origUpdateNPC = kernel.updateNPC;

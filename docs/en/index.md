@@ -18,10 +18,10 @@
 ## Current Live Progress
 
 <!-- SEO_MD_PROGRESS_START -->
-- **Structured Floor Dossiers**: 67 / 100 floors
-- **Tower Progress**: 61 / 100 illuminated (11 uncharted F76–F99 floors open)
-- **Instant Browser-Playable Worlds**: 30 floors (28 Three.js WebGL/WebGPU 3D worlds & prototypes + 2 data-driven 2D mechanic prototypes)
-- **Shared Tower Assets**: 67 shared 3D `.glb` models (45 cross-floor Meshopt PBR pack + 22 Floor 001 assets), 71-clip Kirito Avatar Lab v2.0.0 (`library.html`), Sky Lab v0.3, Near-Weather module, shared system menu & dual-thumb Touch HUD.
+- **Structured Floor Dossiers**: 75 / 100 floors
+- **Tower Progress**: 68 / 100 illuminated (12 uncharted F76–F99 floors open)
+- **Instant Browser-Playable Worlds**: 49 floors (48 Three.js WebGL/WebGPU 3D worlds & prototypes + 1 data-driven 2D mechanic prototypes)
+- **Shared Tower Assets**: 86 shared 3D `.glb` models (48 cross-floor Meshopt PBR pack + 38 Floor 001 assets), 71-clip Kirito Avatar Lab v2.0.0 (`library.html`), Sky Lab v0.3, Near-Weather module, shared system menu & dual-thumb Touch HUD.
 <!-- SEO_MD_PROGRESS_END -->
 
 ## Key Technical Innovations

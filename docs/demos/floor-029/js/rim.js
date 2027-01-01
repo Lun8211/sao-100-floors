@@ -76,6 +76,16 @@ export function rim(W){
     }
   }
   const geo=granite(),mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.92});
+  // 近看有石紋：雜訊差分改法線、水平斷層、裂縫、霜和積雪都用世界座標算
+  mat.onBeforeCompile=q=>{q.uniforms.rockN={value:W.noise};q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 rP,rN;').replace('#include <begin_vertex>','#include <begin_vertex>\nrP=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;rN=normalize(mat3(instanceMatrix)*(normal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz))));');
+    q.fragmentShader=q.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 rP,rN;uniform sampler2D rockN;
+float rockH(vec3 p){vec2 u=vec2(dot(p.xz,vec2(abs(rN.z)>abs(rN.x)?1.:0.,abs(rN.z)>abs(rN.x)?0.:1.)),p.y);float a=texture2D(rockN,u*vec2(.11,.045)).r,b=texture2D(rockN,u*vec2(.42,.23)+.3).a,c=texture2D(rockN,u*vec2(1.5,.9)).r;return a*.9+b*.42+c*.16-.55*smoothstep(.055,.0,abs(a-.5));}`)
+    .replace('#include <color_fragment>',`#include <color_fragment>
+float rh=rockH(rP),up=smoothstep(.35,.8,rN.y);diffuseColor.rgb*=mix(vec3(.46,.47,.52),vec3(1.12,1.08,1.02),smoothstep(.35,1.15,rh));
+diffuseColor.rgb*=.86+.14*sin(rP.y*3.4+rh*5.);float fr=smoothstep(.62,.95,rh+.25*rN.y+.25*exp(-rP.y*.55));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.87,.93),max(fr*.62,up*.9));`)
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+{float e=.07;vec3 g=vec3(rockH(rP+vec3(e,0.,0.))-rh,rockH(rP+vec3(0.,e,0.))-rh,rockH(rP+vec3(0.,0.,e))-rh)/e;vec3 gn=g-rN*dot(g,rN);normal=normalize(normal-(viewMatrix*vec4(gn,0.)).xyz*.34*(1.-up)*exp(-length(vViewPosition)*.012));}`);};mat.customProgramCacheKey=()=>'rim-rock';
   for(const list of cells.values()){
     const o=new T.InstancedMesh(geo,mat,list.length);
     list.forEach((m,i)=>o.setMatrixAt(i,m));

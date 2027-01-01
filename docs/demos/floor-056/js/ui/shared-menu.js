@@ -5,8 +5,12 @@
  * 共用模組相對 import 不複製；載入失敗 fail-soft 保留既有 HUD；?nomenu 關閉。
  * 任務版查證：上游無共用 quest UI，journal 分頁為容器，內容由本層既有任務狀態填入。
  * 二段跳/空中衝刺不改（本模組不攔 Space/Shift）。
+ * S54 正式接入（PR #1130，Jimmy 2026-12-31 定）：ui-skin 兩款 white/holo，
+ * floor:56 使選擇只記在本層（localStorage aincrad-ui.skin.v1.056），主色暫定
+ * 白款木門暖棕 #c07a2c、全息款紋章青綠 #37d6c8；載入失敗 fail-soft 保留原外觀。S54 已合併上游 main，正式以新 main 的
+ * ui-skin 為準；本地尚無新 main，同步後確認 bridge.css/check.js 再驗。
  */
-let kernel;
+let kernel; let skin=null; /* S54 ui-skin 實例（設定頁切換列用） */
 const CFG={"name": "帕尼村", "title": "木門與搖籃曲", "lv": "75", "weapon": "門閂大劍・守望者", "quest": "露露的搖籃曲與守門巨像", "attack": "queueAttack", "exploreTotal": 19};
 const TABS={profile:['角色','STATUS'],storage:['裝備','EQUIPMENT'],skills:['技能','SKILLS'],journal:['日誌','JOURNAL'],map:['地圖','MAP'],settings:['設定','SETTINGS']};
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -21,12 +25,11 @@ function questText(){
 }
 /* 探索進度：讀本層既有探索 UI 文字（55 mbadge「探索 got/total」、56 寶箱/石碑/觀景加總），讀不到顯示 0/總數，不造假。 */
 function exploration(){
- const src=[...document.querySelectorAll('#expQuest,.mbadge,#expTracker,[id*="exp" i]')]
-   .filter(el=>!el.closest('#ac-sheet')).map(el=>el.textContent).join(' ');
- const m=src.match(/探索\s*(\d+)\s*\/\s*(\d+)/);
- if(m)return [+m[1],+m[2]];
+ /* 只讀追蹤條收集列一處：舊寫法同時抓 #expRoot/#expTracker/#expPanel 等巢狀
+    元素，同一段文字被重複加總，探索總數膨脹（2026-12-31 正式接入修正）。 */
+ const src=document.querySelector('#expTracker .expCollect')?.textContent||'';
  let got=0,total=0,hit=false;
- for(const g of src.matchAll(/(?:寶箱|石碑|觀景|花種|水晶|軍徽|冰晶)\s*(\d+)\s*\/\s*(\d+)/g)){got+=+g[1];total+=+g[2];hit=true;}
+ for(const g of src.matchAll(/(?:寶箱|石碑|觀景)\s*(\d+)\s*\/\s*(\d+)/g)){got+=+g[1];total+=+g[2];hit=true;}
  return hit?[got,total]:[0,CFG.exploreTotal];
 }
 /* floor-001 town-ui.js silhouette() 原路徑 */
@@ -90,7 +93,7 @@ function pages(id){
    +row('journal','探索地圖','按 M 開啟既有地圖')
    +row('profile','跨層','轉移門依本層既有連結','seal')
    +'<p>新地標需先步行抵達。</p>';
- return caption('SYSTEM　/　設定')
+ return caption('SYSTEM　/　設定')+(skin?skin.control():'')
    +row('profile','BGM／音效','沿用本層既有聲音開關','skills')
    +row('profile','畫質','沿用既有自適應畫質','seal')
    +row('journal','共用介面','?nomenu 可關閉本面板','journal');
@@ -116,6 +119,11 @@ export async function init(context){
  });
  let menu;
  try{
+   /* S54：先接 ui-skin 再建選單，設定頁切換列與 --us-* 變數才齊；失敗保留原外觀 */
+   try{const sm=await import('../../../../shared/ui-skin/skin.js');
+     skin=sm.createUiSkin({floor:56,accent:{white:'#c07a2c',holo:'#37d6c8'}});
+     kernel.uiSkin=skin; await skin.ready;
+   }catch(e){console.info('[shared] ui-skin 未就緒，保留原外觀',e);}
    const mod=await import('../../../../shared/aincrad-ui/menu.js');
    const sheet=document.getElementById('ac-sheet'); if(!sheet)return;
    menu=mod.createMenu(sheet,TABS,'056');

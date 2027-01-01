@@ -1,6 +1,12 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // 近景五金與棚架支承。沿用原模型的座標、圖層與批次，遠景沿用封包內的 LOD。
+import { standard } from './standards.js';
+import { roofCaps, fittingsByTrade } from './metalwork.js';
+import { landing, isQuay } from './market-stairs.js';
 import { joinery } from './joinery.js';
+import { roofEdges } from './roof-edges.js';
+// 城裡的房屋在模型裡就已逐片鋪瓦，不必在載入時補屋簷
+const SLATED = /^s_(clockgate|courtblock|grandinn|guildfort|guildhall|markethall|terrace|westgate)$/;
 import { KIT_INDEX } from './kit-layers.js';
 
 const iron = KIT_INDEX.iron_forged, bronze = KIT_INDEX.bronze;
@@ -81,6 +87,34 @@ function counter(mesh) {
   for (let i = 0; i < 4; i++) mesh.face(bronze, stitch(i,1), stitch(i,0.82), stitch(i+1,0.82), stitch(i+1,1));
 }
 
+// Trace the lower hem of each baked awning. The cloth already has wind folds,
+// so a straight band along the pole would cut through the canvas.
+function valance(mesh, item, [P,,,,K]) {
+  const hem = new Array(15).fill(null);
+  const unit = item.sc/65535, front = item.off[2]+item.ext[2]*unit;
+  for (let i=item.v0; i<item.v0+item.nv; i++) {
+    if (K[i*4] !== KIT_INDEX.canvas) continue;
+    const [x,y,z] = item.off.map((b,k)=>b+P[i*4+k]*unit);
+    if (z<1.14 || y<1.8 || y>2.05) continue;
+    const j = Math.round(x/.234)+7;
+    if (!hem[j] || y<hem[j][1]) hem[j] = [x,y,z];
+  }
+  for (let j=0; j<14; j++) {
+    const a = hem[j], b = hem[j+1];
+    if (!a || !b) continue;
+    const at = (u,t,bias=0) => {
+      const [x,y,z] = a.map((v,k)=>v+u*(b[k]-v));
+      return [x,y+.008-t*(u===.5 ? .11 : .05),Math.min(front-.004,z+.003+t*.017)+bias];
+    };
+    for (const u of [0,.5]) {
+      const row = [at(u,1),at(u+.5,1),at(u+.5,0),at(u,0)];
+      mesh.face(KIT_INDEX.canvas,...row);
+      mesh.face(KIT_INDEX.canvas,...row.reverse());
+      mesh.face(bronze,at(u,1,.003),at(u+.5,1,.003),at(u+.5,.81,.003),at(u,.81,.003));
+    }
+  }
+}
+
 function rack(mesh, name) {
   // 後架兩層板高 0.5 / 1.05 公尺。布攤背面掛的是布匹。
   if (!name.startsWith('stall_cloth')) {
@@ -155,11 +189,12 @@ function detail(mesh, name) {
 
 export function fittings(item, lite = false, views = null) {
   const streetMesh = item.label === 'plaza' && item.cls === 'kit-3';
-  if (item.lod > 1 || (!streetMesh && item.cls !== 'kit')) return null;
+  const quay = isQuay(item), flag = item.cls === 'standard';
+  if (!flag && !quay && (item.lod > 1 || (!streetMesh && item.cls !== 'kit'))) return null;
   const dress = views && !lite && item.lod === 0 && item.cls === 'kit' &&
     !/^(goat|chicken|sheep|donkey|gull)/.test(item.label);
-  if (!streetMesh && !dress && !/^(stall_|canopy$|canopy_cream$|lamp_post$|fountain$|barrel(_salt|_water)?$|rail$)/.test(item.label)) return null;
-  const dye = /fish|cloth|cream|produce_b/.test(item.label) ? [9, 43, 54, 226] : [63, 9, 6, 226];
+  if (!flag && !quay && !streetMesh && !dress && !/^(stall_|canopy$|canopy_cream$|lamp_post$|fountain$|barrel(_salt|_water)?$|rail$)/.test(item.label)) return null;
+  const dye = flag ? [32, 29, 25, 235] : /fish|cloth|cream|produce_b/.test(item.label) ? [9, 43, 54, 226] : [63, 9, 6, 226];
   const vertices = [], indices = [];
   const mesh = {
     face(layer, a, b, c, d) {
@@ -167,8 +202,8 @@ export function fittings(item, lite = false, views = null) {
       const n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
       const len = Math.hypot(...n), normal = n.map(t => Math.round(t * 127 / len));
       const start = vertices.length, w = Math.hypot(...u), h = Math.hypot(...v);
-      const scale = layer === KIT_INDEX.carved_frieze ? 2 : layer === KIT_INDEX.ashlar_dark ? 3.2 : 1;
-      const tint = layer === KIT_INDEX.canvas ? dye : layer === bronze ? [245, 207, 148, 242] : [145, 140, 132, 222];
+      const scale = quay ? (layer === KIT_INDEX.rope ? 0.24 : layer === KIT_INDEX.planks_deck ? 2.4 : 2) : layer === KIT_INDEX.carved_frieze ? 2 : layer === KIT_INDEX.ashlar_dark ? 3.2 : 1;
+      const tint = mesh.tint ?? (layer === KIT_INDEX.canvas ? dye : layer === bronze ? [245, 207, 148, 242] : [145, 140, 132, 222]);
       for (const [p, s, t] of [[a,0,0],[b,w,0],[c,w,h],[d,0,h]]) {
         if (p) vertices.push({ p, normal, layer, s: s / scale, t: t / scale, tint });
       }
@@ -176,10 +211,18 @@ export function fittings(item, lite = false, views = null) {
       if (d) indices.push(start, start + 2, start + 3);
     }
   };
+  if (flag) standard(mesh,item.label.slice(9),item.lod);
+  if (quay) landing(mesh, item.lod);
   if (streetMesh) retainingWall(mesh);
   if (item.label.startsWith('stall_')) rack(mesh, item.label);
   if (!lite && item.lod === 0) detail(mesh, item.label);
-  if (dress) joinery(item, views, mesh);
+  if (dress && item.label.startsWith('stall_')) valance(mesh, item, views);
+  if (dress) {
+    joinery(item, views, mesh);
+    fittingsByTrade(item.label,mesh);
+    if (/^s_/.test(item.label) && !SLATED.test(item.label)) roofEdges(item, views, mesh);
+    if (/^(s_|house_|cottage_|barn|tavern|shrine|watchtower)/.test(item.label)) roofCaps(item,views,mesh);
+  }
   if (!vertices.length) return null;
   // 若未來替換了素材且尺寸不符，不讓無號整數座標繞回遠處。
   for (const v of vertices) {

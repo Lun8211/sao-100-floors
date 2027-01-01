@@ -51,3 +51,11 @@ test('a raise answered by a slowdown pauses raising instead of see-sawing', () =
   }
   assert.ok(changes <= 3, `${changes} changes in 60 s`);
 });
+
+test('Windows 125 % scaling still draws every 1080p pixel, and a slow GPU keeps its old lowest size', () => {
+  assert.equal(pixelRatioLimit(1536, 864, 1.25, 2, 2_100_000), 1.25);
+  const c = createScaleController();
+  c.setFloor(0.65 / 1.25);
+  for (let i = 0; i < 2000; i++) c.sample(0.05);
+  assert.ok(Math.abs(c.scale * 1.25 - 0.65) < 1e-9);
+});

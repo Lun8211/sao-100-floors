@@ -1,0 +1,663 @@
+{
+  "version": "standard-65-rc1",
+  "units": "metre",
+  "up": "+Y",
+  "forward": "+Z",
+  "left": "+X",
+  "rotation": "identity xyzw in GLB rest frame",
+  "positionTolerance": 0.002,
+  "angleToleranceDegrees": 1,
+  "budget": 3145728,
+  "bones": [
+    {
+      "name": "Root",
+      "parent": null,
+      "point": [
+        0,
+        0,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "Pelvis",
+      "parent": "Root",
+      "point": [
+        0,
+        0.9,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "Spine",
+      "parent": "Pelvis",
+      "point": [
+        0,
+        1,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "Spine2",
+      "parent": "Spine",
+      "point": [
+        0,
+        1.09,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "Spine3",
+      "parent": "Spine2",
+      "point": [
+        0,
+        1.18,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "Chest",
+      "parent": "Spine3",
+      "point": [
+        0,
+        1.28,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "point": [
+        0,
+        1.46,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "point": [
+        0,
+        1.53,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "Jaw",
+      "parent": "Head",
+      "point": [
+        0,
+        1.56,
+        0.07
+      ],
+      "role": "face"
+    },
+    {
+      "name": "EyeL",
+      "parent": "Head",
+      "point": [
+        0.035,
+        1.64,
+        0.079
+      ],
+      "role": "face"
+    },
+    {
+      "name": "ClavicleL",
+      "parent": "Chest",
+      "point": [
+        0.042,
+        1.408,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "ArmL",
+      "parent": "ClavicleL",
+      "point": [
+        0.17,
+        1.398,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "ForearmL",
+      "parent": "ArmL",
+      "point": [
+        0.32,
+        1.145,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "HandL",
+      "parent": "ForearmL",
+      "point": [
+        0.443,
+        0.925,
+        0.022
+      ],
+      "role": "body"
+    },
+    {
+      "name": "UpperTwistL",
+      "parent": "ArmL",
+      "point": [
+        0.24,
+        1.275,
+        0
+      ],
+      "role": "twist"
+    },
+    {
+      "name": "TwistL",
+      "parent": "ForearmL",
+      "point": [
+        0.38,
+        1.04,
+        0
+      ],
+      "role": "twist"
+    },
+    {
+      "name": "Thumb1L",
+      "parent": "HandL",
+      "point": [
+        0.464,
+        0.867,
+        0.064
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Thumb2L",
+      "parent": "Thumb1L",
+      "point": [
+        0.47700000000000004,
+        0.844,
+        0.064
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Thumb3L",
+      "parent": "Thumb2L",
+      "point": [
+        0.49,
+        0.821,
+        0.064
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Index1L",
+      "parent": "HandL",
+      "point": [
+        0.464,
+        0.867,
+        0.045
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Index2L",
+      "parent": "Index1L",
+      "point": [
+        0.47700000000000004,
+        0.844,
+        0.045
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Index3L",
+      "parent": "Index2L",
+      "point": [
+        0.49,
+        0.821,
+        0.045
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Middle1L",
+      "parent": "HandL",
+      "point": [
+        0.464,
+        0.867,
+        0.026000000000000002
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Middle2L",
+      "parent": "Middle1L",
+      "point": [
+        0.47700000000000004,
+        0.844,
+        0.026000000000000002
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Middle3L",
+      "parent": "Middle2L",
+      "point": [
+        0.49,
+        0.821,
+        0.026000000000000002
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Ring1L",
+      "parent": "HandL",
+      "point": [
+        0.464,
+        0.867,
+        0.007000000000000006
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Ring2L",
+      "parent": "Ring1L",
+      "point": [
+        0.47700000000000004,
+        0.844,
+        0.007000000000000006
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Ring3L",
+      "parent": "Ring2L",
+      "point": [
+        0.49,
+        0.821,
+        0.007000000000000006
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Little1L",
+      "parent": "HandL",
+      "point": [
+        0.464,
+        0.867,
+        -0.011999999999999997
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Little2L",
+      "parent": "Little1L",
+      "point": [
+        0.47700000000000004,
+        0.844,
+        -0.011999999999999997
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Little3L",
+      "parent": "Little2L",
+      "point": [
+        0.49,
+        0.821,
+        -0.011999999999999997
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "ThighL",
+      "parent": "Pelvis",
+      "point": [
+        0.088,
+        0.885,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "CalfL",
+      "parent": "ThighL",
+      "point": [
+        0.094,
+        0.47,
+        0.018
+      ],
+      "role": "body"
+    },
+    {
+      "name": "FootL",
+      "parent": "CalfL",
+      "point": [
+        0.1,
+        0.098,
+        -0.016
+      ],
+      "role": "body"
+    },
+    {
+      "name": "ToeL",
+      "parent": "FootL",
+      "point": [
+        0.1,
+        0.04,
+        0.115
+      ],
+      "role": "body"
+    },
+    {
+      "name": "ThighTwistL",
+      "parent": "ThighL",
+      "point": [
+        0.091,
+        0.67,
+        0
+      ],
+      "role": "twist"
+    },
+    {
+      "name": "CalfTwistL",
+      "parent": "CalfL",
+      "point": [
+        0.097,
+        0.28,
+        0
+      ],
+      "role": "twist"
+    },
+    {
+      "name": "EyeR",
+      "parent": "Head",
+      "point": [
+        -0.035,
+        1.64,
+        0.079
+      ],
+      "role": "face"
+    },
+    {
+      "name": "ClavicleR",
+      "parent": "Chest",
+      "point": [
+        -0.042,
+        1.408,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "ArmR",
+      "parent": "ClavicleR",
+      "point": [
+        -0.17,
+        1.398,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "ForearmR",
+      "parent": "ArmR",
+      "point": [
+        -0.32,
+        1.145,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "HandR",
+      "parent": "ForearmR",
+      "point": [
+        -0.443,
+        0.925,
+        0.022
+      ],
+      "role": "body"
+    },
+    {
+      "name": "UpperTwistR",
+      "parent": "ArmR",
+      "point": [
+        -0.24,
+        1.275,
+        0
+      ],
+      "role": "twist"
+    },
+    {
+      "name": "TwistR",
+      "parent": "ForearmR",
+      "point": [
+        -0.38,
+        1.04,
+        0
+      ],
+      "role": "twist"
+    },
+    {
+      "name": "Thumb1R",
+      "parent": "HandR",
+      "point": [
+        -0.464,
+        0.867,
+        0.064
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Thumb2R",
+      "parent": "Thumb1R",
+      "point": [
+        -0.47700000000000004,
+        0.844,
+        0.064
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Thumb3R",
+      "parent": "Thumb2R",
+      "point": [
+        -0.49,
+        0.821,
+        0.064
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Index1R",
+      "parent": "HandR",
+      "point": [
+        -0.464,
+        0.867,
+        0.045
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Index2R",
+      "parent": "Index1R",
+      "point": [
+        -0.47700000000000004,
+        0.844,
+        0.045
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Index3R",
+      "parent": "Index2R",
+      "point": [
+        -0.49,
+        0.821,
+        0.045
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Middle1R",
+      "parent": "HandR",
+      "point": [
+        -0.464,
+        0.867,
+        0.026000000000000002
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Middle2R",
+      "parent": "Middle1R",
+      "point": [
+        -0.47700000000000004,
+        0.844,
+        0.026000000000000002
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Middle3R",
+      "parent": "Middle2R",
+      "point": [
+        -0.49,
+        0.821,
+        0.026000000000000002
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Ring1R",
+      "parent": "HandR",
+      "point": [
+        -0.464,
+        0.867,
+        0.007000000000000006
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Ring2R",
+      "parent": "Ring1R",
+      "point": [
+        -0.47700000000000004,
+        0.844,
+        0.007000000000000006
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Ring3R",
+      "parent": "Ring2R",
+      "point": [
+        -0.49,
+        0.821,
+        0.007000000000000006
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Little1R",
+      "parent": "HandR",
+      "point": [
+        -0.464,
+        0.867,
+        -0.011999999999999997
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Little2R",
+      "parent": "Little1R",
+      "point": [
+        -0.47700000000000004,
+        0.844,
+        -0.011999999999999997
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "Little3R",
+      "parent": "Little2R",
+      "point": [
+        -0.49,
+        0.821,
+        -0.011999999999999997
+      ],
+      "role": "finger"
+    },
+    {
+      "name": "ThighR",
+      "parent": "Pelvis",
+      "point": [
+        -0.088,
+        0.885,
+        0
+      ],
+      "role": "body"
+    },
+    {
+      "name": "CalfR",
+      "parent": "ThighR",
+      "point": [
+        -0.094,
+        0.47,
+        0.018
+      ],
+      "role": "body"
+    },
+    {
+      "name": "FootR",
+      "parent": "CalfR",
+      "point": [
+        -0.1,
+        0.098,
+        -0.016
+      ],
+      "role": "body"
+    },
+    {
+      "name": "ToeR",
+      "parent": "FootR",
+      "point": [
+        -0.1,
+        0.04,
+        0.115
+      ],
+      "role": "body"
+    },
+    {
+      "name": "ThighTwistR",
+      "parent": "ThighR",
+      "point": [
+        -0.091,
+        0.67,
+        0
+      ],
+      "role": "twist"
+    },
+    {
+      "name": "CalfTwistR",
+      "parent": "CalfR",
+      "point": [
+        -0.097,
+        0.28,
+        0
+      ],
+      "role": "twist"
+    }
+  ]
+}

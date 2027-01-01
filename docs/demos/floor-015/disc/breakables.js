@@ -1,5 +1,7 @@
 // 小木桶與小木箱可以打壞：命中時收起模型與碰撞、噴出木片，離開後過一陣子復原。
 // ai_assisted: true · human_reviewed: true
+import { debris } from '../impact-sounds.js';
+import { breakSound } from '../interaction-sounds.js';
 import * as THREE from 'three';
 import { field } from './field.js';
 /** 名稱 → [半徑, 高]（未縮放） */
@@ -23,7 +25,7 @@ export class Breakables {
   }
   _near(x, z, R, fn) { const i0 = Math.floor((x - R) / CS), i1 = Math.floor((x + R) / CS), j0 = Math.floor((z - R) / CS), j1 = Math.floor((z + R) / CS); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = this.grid.get(i * 8192 + j); if (l) for (const o of l) fn(o); } }
   /** 揮擊；回傳打壞的數量 */
-  strike(p, yaw, reach) { const fx = Math.sin(yaw), fz = Math.cos(yaw), hit = []; this._near(p.x, p.z, reach + 1, (o) => { if (!o.off && inSwing(o.x - p.x, o.z - p.z, o.y - p.y, o.r, reach, fx, fz)) hit.push(o); }); for (const o of hit) this.smash(o, fx, fz); if (hit.length) { const a = this.engine.audio; a?.playHit?.(false); this.count += hit.length; } return hit.length; }
+  strike(p, yaw, reach) { const fx = Math.sin(yaw), fz = Math.cos(yaw), hit = []; this._near(p.x, p.z, reach + 1, (o) => { if (!o.off && inSwing(o.x - p.x, o.z - p.z, o.y - p.y, o.r, reach, fx, fz)) hit.push(o); }); for (const o of hit) this.smash(o, fx, fz); if (hit.length) { breakSound(this.engine,hit,p); this.count += hit.length; } return hit.length; }
   _colliders(o) {
     const out = [], mid = (a, b) => (b === undefined ? a : (a + b) / 2), l = field.cols.get(Math.floor(o.x / CS) * 8192 + Math.floor(o.z / CS)) || [];
     for (const c of l) if (c.y1 > o.y && c.y0 < o.y + o.h && c.y1 < o.y + o.h + 0.6 && Math.hypot(mid(c.x, c.x2) - o.x, mid(c.z, c.z2) - o.z) < o.r * 0.8 && c.r < 1.1) out.push(c);
@@ -39,6 +41,7 @@ export class Breakables {
   update(dt, now, p) {
     for (let i = this.down.length - 1; i >= 0; i--) { const o = this.down[i], d = Math.hypot(o.x - p.x, o.z - p.z); if ((now - o.t > BACK && d > 14) || d > 260 || now < o.t) { this.restore(o); this.down.splice(i, 1); } }
     const C = this.chips; if (!C.length) { this.mesh.count = 0; return; } let n = 0;
+    debris(this.engine,C,dt);
     for (let i = 0; i < C.length; i++) { const c = C[i]; c.t += dt; if (c.t > c.life) continue; c.vy -= 9.8 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.y < c.g + 0.02) { c.y = c.g + 0.02; if (c.vy < -1) c.vy *= -0.28; else c.vy = 0; const f = Math.exp(-7 * dt); c.vx *= f; c.vz *= f; c.wx *= f; c.wy *= f; if (Math.abs(c.wx) < 1) c.rx = Math.round(c.rx / Math.PI) * Math.PI; } c.rx += c.wx * dt; c.ry += c.wy * dt; const k = Math.min(1, (c.life - c.t) * 2.5); C[n++] = c; this.mesh.setMatrixAt(n - 1, _m.compose(_p.set(c.x, c.y, c.z), _q.setFromEuler(_e.set(c.rx, c.ry, 0)), _s.set(c.s[0] * k, c.s[1] * k, c.s[2] * k))); }
     C.length = n; this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true;
   }

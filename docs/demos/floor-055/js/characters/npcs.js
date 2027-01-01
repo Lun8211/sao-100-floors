@@ -64,9 +64,15 @@ function updateNPC(n,t,dt){
       n.wait-=dt;c.mode=def.mode||"idle";
       if(distP<7&&sameLevel)c.yaw=kernel.angLerp(c.yaw,Math.atan2(dx,dz),dt*1.6);
       else if(def.route)c.yaw=kernel.angLerp(c.yaw,n.homeYaw+Math.sin(t*0.24+n.x)*0.7,dt*0.7);
-    }else if(wd<0.45){
-      n.wait=wp[2]||2;n.wp++;
+    }else if(wd<0.45&&!n._detour){
+      n.wait=wp[2]||2;n.wp++;n._stuckN=0;n._stuckT=0;
     }else{
+      /* fix29 NPC 卡地形脫困：側步繞行(驗證不在碰撞內)→跳過路徑點 */
+      if(n._detour){
+        var ddx=n._detour.x-n.x,ddz=n._detour.z-n.z;
+        if(Math.hypot(ddx,ddz)<0.4||(n._detour.t-=dt)<=0)n._detour=null;
+        else{wx=ddx;wz=ddz;wd=Math.hypot(wx,wz);}
+      }
       var sp=n.speedW*(distP<2.2&&sameLevel?0.35:1);
       var vx=wx/wd*sp,vz=wz/wd*sp;
       /* steer around the player and each other */
@@ -75,10 +81,32 @@ function updateNPC(n,t,dt){
         var ox=n.x-o.x,oz=n.z-o.z,od=Math.hypot(ox,oz);
         if(od<1.5&&od>0.01&&Math.abs(o.y-n.y)<2){vx+=ox/od*1.2;vz+=oz/od*1.2;}}
       var vl=Math.hypot(vx,vz);if(vl>sp*1.25){vx*=sp*1.25/vl;vz*=sp*1.25/vl;}
+      var _ox=n.x,_oz=n.z;
       n.x+=vx*dt;n.z+=vz*dt;
       var p={x:n.x,z:n.z};
       if(!def.wall)kernel.collide(p,0.42,n.y);
       n.x=p.x;n.z=p.z;
+      if(!def.wall&&wd>0.7&&distP>3.2){
+        var moved=Math.hypot(n.x-_ox,n.z-_oz);
+        if(moved<sp*dt*0.28){
+          n._stuckT=(n._stuckT||0)+dt;
+          if(n._stuckT>1.2){
+            n._stuckT=0;n._stuckN=(n._stuckN||0)+1;
+            if(n._stuckN>=3){n._stuckN=0;n._detour=null;n.wp++;n.wait=0.4;}
+            else{
+              var side=(n._stuckN%2?1:-1),px2=-wz/wd*side,pz2=wx/wd*side;
+              for(var rr2=1.6;rr2<=3.4;rr2+=0.9){
+                var cand={x:n.x+px2*rr2+wx/wd*0.8,z:n.z+pz2*rr2+wz/wd*0.8};
+                var before={x:cand.x,z:cand.z};
+                kernel.collide(cand,0.42,n.y);
+                if(Math.hypot(cand.x-before.x,cand.z-before.z)<0.25){
+                  n._detour={x:cand.x,z:cand.z,t:3};break;}
+              }
+              if(!n._detour){n.wp++;n.wait=0.4;}
+            }
+          }
+        }else n._stuckT=0;
+      }
       c.speed=Math.hypot(vx,vz);
       c.mode=def.mode==="carry"?"carry":"idle";
       c.yaw=kernel.angLerp(c.yaw,Math.atan2(vx,vz),1-Math.pow(0.002,dt));

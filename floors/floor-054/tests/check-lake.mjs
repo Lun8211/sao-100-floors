@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import {cast,creel,lakeFish} from '../../../docs/demos/floor-054/angling.js';
 import {forecast} from '../../../docs/demos/floor-054/weather.js';
 import {composeSnapshot} from '../../../docs/shared/almanac/compose.js';
+import {FLOOR_WEATHER} from '../../../docs/shared/almanac/floor-weather.js';
+
+const lakeSnapshot=ms=>composeSnapshot(ms,54,{cycle:FLOOR_WEATHER[54]});
 const c={season:'spring',weather:'clear',hour:10};
 test('同一湖岸依天候、距離、時段與季節選魚，鯨不入池',()=>{
   const pool=(override={},distance)=>lakeFish({...c,...override},distance).map(x=>x.id);
@@ -46,8 +49,9 @@ test('S40 注入與離線塔鐘，季節跨日、停用與故障',()=>{
  for(const month of [3,6,9,12]){
   const ms=Date.UTC(2027,month-1,1)-32400000;
   for(const t of [ms-1,ms]){
-    assert.equal(forecast(t).towerSeason,composeSnapshot(t,54).season);
-    assert.equal(forecast(t).kind,composeSnapshot(t,54).weather.kind);
+    const expected=lakeSnapshot(t);
+    assert.equal(forecast(t).towerSeason,expected.season);
+    assert.equal(forecast(t).kind,expected.weather.kind);
   }
   assert.equal(forecast(ms,{almanac:{now(){throw Error('Offline')}}}).hour,0);
   assert.deepEqual(forecast(ms,{almanac:{now:()=>null}}),forecast(ms));
@@ -69,16 +73,29 @@ test('不同分頁釣到的魚分開結算，拒絕重送、無法讀取時保�
  await assert.rejects(a.land('c',fish));
  assert.equal(storage.get(key),'{"recent":[],"skills":{"bad":[]}}');
 });
+test('第 54 層的獨立釣台依清單切換陰、雨、晴，與共用曆書一致',()=>{
+ for(const [h,m,state,kind] of [[8,10,'lead_clouds','overcast'],[9,10,'needle_rain','rain'],[12,40,'silver_break','clear']]){
+   const t=Date.UTC(2027,1,9,h,m);
+   const {weather}=lakeSnapshot(t);
+   assert.deepEqual([weather.source,weather.shown,weather.kind],['cycle',state,kind]);
+   const local=forecast(t);
+   assert.deepEqual([local.kind,local.weather],[kind,kind]);
+ }
+});
+
 test('同刻 S40 與離線一致，明分排程雷雨、乾雷、壞時鐘和其他樓層',()=>{
  const storm=Date.parse('2027-02-09T08:10:00Z');
- const ongoing=ms=>({almanac:{now:()=>composeSnapshot(ms,54)}});
+ const ongoing=ms=>({almanac:{now:()=>lakeSnapshot(ms)}});
  for(const t of [storm,...Array.from({length:365},(_,day)=>Date.UTC(2027,0,day+1,3))]){
    const off=forecast(t),shared=forecast(t-100000,ongoing(t));
    assert.deepEqual(off,shared);
    assert.deepEqual(lakeFish(off),lakeFish(shared));
    assert.deepEqual(forecast(t,{almanac:{now:()=>({floor:55,season:'winter',weather:{kind:'fog'}})}}),off);
  }
- const at=forecast(storm);
+ // 樓層清單沒有雷雨，另用同一時刻的全塔排程驗證濕雷。
+ const tower=composeSnapshot(storm,54,{config:{mode:'tower'}});
+ assert.equal(tower.weather.source,'schedule');
+ const at=forecast(storm,{almanac:{now:()=>tower}});
  assert.equal(at.kind,'storm');assert.equal(at.weather,'rain');assert.equal(at.season,'spring');
  assert.deepEqual(lakeFish(at).map(f=>f.id),['pearl','veil','gold']);
  for(const [kind,expected] of [['storm','overcast'],['fog','overcast'],['snow','overcast'],['rain','rain'],['clear','clear']]){

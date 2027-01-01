@@ -32,6 +32,28 @@ function platformTop(x,z,refY){
   return best;
 }
 
+/* 點是否可站（2026-12-29 修復 1）：圓半徑 rad 不與任何同高度碰撞體重疊。
+ * 起身/脫困找空位用，避免還原到家具碰撞內被反覆推出卡死。 */
+function isFreeSpot(x,z,rad,refY){
+  for(const c of kernel.colliderNear(x,z)){
+    if(refY!==undefined&&c.y0!==undefined&&(refY<c.y0-0.45||refY>c.y1))continue;
+    const dx=x-c.x,dz=z-c.z;
+    if(c.r!==undefined){const rr2=c.r+rad;if(dx*dx+dz*dz<rr2*rr2)return false}
+    else{
+      if(Math.abs(dx)>c.hw+c.hd+rad+1||Math.abs(dz)>c.hw+c.hd+rad+1)continue;
+      const lx=dx*c.cos-dz*c.sin,lz=dx*c.sin+dz*c.cos;
+      const qx=kernel.clamp(lx,-c.hw,c.hw),qz=kernel.clamp(lz,-c.hd,c.hd);
+      const ox=lx-qx,oz=lz-qz;
+      if(ox*ox+oz*oz<rad*rad)return false;
+    }
+  }
+  if(kernel.dynamicColliders)for(const c of kernel.dynamicColliders){
+    const dx=x-c.x,dz=z-c.z,rr2=c.r+rad;
+    if(dx*dx+dz*dz<rr2*rr2)return false;
+  }
+  return true;
+}
+
 function resolveCollisions(p,rad,extra,refY){ /* refY: 角色腳底高度，樓上家具不擋樓下（y0/y1 範圍外略過） */
   for(let iter=0;iter<3;iter++){
     for(const c of kernel.colliderNear(p.x,p.z)){
@@ -60,8 +82,8 @@ function resolveCollisions(p,rad,extra,refY){ /* refY: 角色腳底高度，樓�
       const dx=p.x-c.x,dz=p.z-c.z,d2=dx*dx+dz*dz,rr2=c.r+rad;
       if(d2<rr2*rr2&&d2>1e-6){const d=Math.sqrt(d2);p.x=c.x+dx/d*rr2;p.z=c.z+dz/d*rr2}}
   }
-  const rr3=Math.hypot(p.x,p.z+18);
-  if(rr3>168){p.x*=168/rr3;p.z=-18+(p.z+18)*168/rr3}
+  const rr3=Math.hypot(p.x,p.z+10), rMax=(kernel.WILD_BOUNDARY_R||190)-2; /* 與野外花牆/movement 同界，舊 168 會擋住南區採集點 */
+  if(rr3>rMax){p.x*=rMax/rr3;p.z=-10+(p.z+10)*rMax/rr3}
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
@@ -70,6 +92,7 @@ export function register(context) {
   kernel.colCircle = colCircle;
   kernel.colBox = colBox;
   kernel.resolveCollisions = resolveCollisions;
+  kernel.isFreeSpot = isFreeSpot;
   kernel.addPlatform = addPlatform;
   kernel.platformTop = platformTop;
 }

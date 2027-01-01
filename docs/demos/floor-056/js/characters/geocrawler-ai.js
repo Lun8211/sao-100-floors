@@ -46,6 +46,18 @@ function startSnakeAttack(type,time){
     a.lunge.set(dx/d*cap,kernel.P.pos.y+1.0-kernel.snake.headPos.y,dz/d*cap);
     a.wind.set(-dx/d*1.9,1.55,-dz/d*1.9);
     kernel.snake.roarT=Math.max(kernel.snake.roarT,.85);kernel.SFX.roar();
+  }else if(type==="sweep"){
+    /* 新增招式：頭部橫掃（中距側面）——先後仰蓄力再橫掃半弧 */
+    let dx=kernel.P.pos.x-kernel.snake.headPos.x,dz=kernel.P.pos.z-kernel.snake.headPos.z;
+    const d=Math.hypot(dx,dz)||1;
+    a.wind.set(-dz/d*3.4,1.1,dx/d*3.4);
+    a.lunge.set(dz/d*6.4,-.4,-dx/d*6.4);
+    kernel.snake.roarT=Math.max(kernel.snake.roarT,.8);kernel.SFX.roar();
+  }else if(type==="quake"){
+    /* 新增招式：盤身震地（血量<55%）——雙段衝擊波 */
+    a.point=snakeNearestBody(time).p.clone();
+    a.wind.set(0,2.0,0);a.lunge.set(0,-.5,0);a.second=true;
+    kernel.snake.roarT=Math.max(kernel.snake.roarT,1);kernel.SFX.roar();
   }else if(type==="tail"){
     a.point=kernel.snakePoint(.045,time,new kernel.V3());
     let dx=kernel.P.pos.x-a.point.x,dz=kernel.P.pos.z-a.point.z;const d=Math.hypot(dx,dz)||1;
@@ -65,10 +77,20 @@ function updateSnakeAttack(dt){
   a.t+=dt;kernel.snake.attackT=a.t;
   const windDur=a.type==="bite"?.9:.78,hitAt=windDur+.3,end=hitAt+1.05;
   const off=a.type==="tail"?kernel.snake.tailOffset:kernel.snake.headOffset;
-  if(a.t<windDur)off.copy(a.wind).multiplyScalar(kernel.easeIO(a.t/windDur));
+  if(a.type==="quake"){
+    /* 震地只抬升/砸下整體蛇身 y，不覆寫游移 x/z（避免蛇身瞬移回巢） */
+    const bo=kernel.snake.bodyOffset;
+    if(a.t<windDur)bo.y=a.wind.y*kernel.easeIO(a.t/windDur);
+    else if(a.t<hitAt)bo.y=a.wind.y+(a.lunge.y-a.wind.y)*
+      kernel.easeIO((a.t-windDur)/.3);
+    else bo.y=a.lunge.y*(1-kernel.easeIO(kernel.clamp((a.t-hitAt)/1.05,0,1)));
+  }else if(a.t<windDur)off.copy(a.wind).multiplyScalar(kernel.easeIO(a.t/windDur));
   else if(a.t<hitAt)off.copy(a.wind).lerp(a.lunge,kernel.easeIO((a.t-windDur)/.3));
   else off.copy(a.lunge).multiplyScalar(1-kernel.easeIO(kernel.clamp((a.t-hitAt)/1.05,0,1)));
   kernel.snake.jawOpen=a.type==="bite"?(a.t<hitAt?.85:.3):.35;
+  if(a.type==="quake"&&a.second&&a.t>=hitAt+.55){
+    a.second=false;a.impacted=false;   // 第二段震波（同判定再觸發一次）
+  }
   if(!a.impacted&&a.t>=hitAt){
     a.impacted=true;
     const p=a.type==="slam"?a.point.clone():a.target.clone();
@@ -78,13 +100,16 @@ function updateSnakeAttack(dt){
     kernel.spawnShards(p,14,[0x8a7a62,0xb8a888,0x6d6252],.8);
     kernel.P.shake=Math.max(kernel.P.shake,.5);kernel.SFX.hurt(true);
     const d=Math.hypot(kernel.P.pos.x-p.x,kernel.P.pos.z-p.z);
-    const radius=a.type==="bite"?3.5:a.type==="tail"?4.4:6.8;
+    const radius=a.type==="bite"?3.5:a.type==="tail"?4.4:
+      a.type==="sweep"?5.6:a.type==="quake"?8.6:6.8;
     if(d<radius&&Math.abs(kernel.P.pos.y-kernel.groundH(kernel.P.pos.x,kernel.P.pos.z))<3.2)
-      kernel.damagePlayer(a.type==="bite"?16:a.type==="tail"?12:9,p,10.5);
+      kernel.damagePlayer(a.type==="bite"?16:a.type==="tail"?12:
+        a.type==="sweep"?14:a.type==="quake"?11:9,p,10.5);
   }
   if(a.t>=end){
     kernel.snake.attack=null;kernel.snake.attackCd=kernel.rr(2.4,3.6);kernel.snake.jawOpen=0;
     kernel.snake.headOffset.set(0,0,0);kernel.snake.tailOffset.set(0,0,0);
+    if(a.type==="quake")kernel.snake.bodyOffset.y=0;
   }
 }
 
@@ -95,6 +120,7 @@ function updateSnakeAI(dt,time){
     kernel.snake.alert=Math.max(0,kernel.snake.alert-dt*.35);kernel.snake.attack=null;kernel.snake.jawOpen=0;
     kernel.snake.headOffset.multiplyScalar(Math.max(0,1-dt*2));
     kernel.snake.tailOffset.multiplyScalar(Math.max(0,1-dt*2));
+    kernel.snake.bodyOffset.multiplyScalar(Math.max(0,1-dt*.25));
     return;
   }
   const dHead=Math.hypot(kernel.P.pos.x-kernel.snake.headPos.x,kernel.P.pos.z-kernel.snake.headPos.z);
@@ -133,11 +159,41 @@ function updateSnakeAI(dt,time){
       }
     }
   }
+  /* 擴大移動範圍：警戒時整體蛇身朝玩家游移（上限離巢 26m、不進村牆），
+     脫離警戒後緩慢回巢；平時小幅巡游。bodyOffset 由 snakePoint 全長套用。 */
+  {
+    const bo=kernel.snake.bodyOffset;
+    let tx=0,tz=0,spd=0;
+    if(kernel.snake.alert>=.85&&dHead>15&&body.d>8){
+      const dx=kernel.P.pos.x-kernel.snake.headPos.x;
+      const dz=kernel.P.pos.z-kernel.snake.headPos.z;
+      const d=Math.hypot(dx,dz)||1;
+      tx=bo.x+dx/d*14;tz=bo.z+dz/d*14;spd=2.35;
+    }else if(kernel.snake.alert<.25){
+      tx=Math.sin(time*.05)*7;tz=Math.cos(time*.037)*5;spd=.55; // 巡游
+    }
+    const dx=tx-bo.x,dz=tz-bo.z,dd=Math.hypot(dx,dz);
+    if(spd>0&&dd>.05){
+      const step=Math.min(dd,spd*dt);
+      bo.x+=dx/dd*step;bo.z+=dz/dd*step;
+      const rr2=Math.hypot(bo.x,bo.z);
+      if(rr2>26){bo.x*=26/rr2;bo.z*=26/rr2;}
+      /* 不進村：頭部 x 不得越過 -46（木樁牆外緩衝） */
+      const headHomeX=-78.5;
+      if(headHomeX+bo.x>-46)bo.x=-46-headHomeX;
+      bo.y=kernel.groundH(kernel.snake.headPos.x,kernel.snake.headPos.z)-
+           kernel.groundH(-78.5,3.6);
+      bo.y=kernel.clamp(bo.y,-2.5,2.5);
+    }
+  }
   if(kernel.snake.attack)updateSnakeAttack(dt);
   else if(kernel.snake.alert>=1&&kernel.snake.attackCd<=0){
     const tail=kernel.snakePoint(.045,time,new kernel.V3());
     const dTail=Math.hypot(kernel.P.pos.x-tail.x,kernel.P.pos.z-tail.z);
+    const hpFrac=kernel.snake.hp/kernel.snake.max;
     if(dTail<7.5)startSnakeAttack("tail",time);
+    else if(hpFrac<.55&&body.d<10&&kernel.rng()<.4)startSnakeAttack("quake",time);
+    else if(dHead>=9&&dHead<16&&kernel.rng()<.45)startSnakeAttack("sweep",time);
     else if(dHead<17.5)startSnakeAttack("bite",time);
     else if(body.d<7)startSnakeAttack("slam",time);
   }
@@ -179,7 +235,8 @@ export async function init(context) {
 _snakeTmp = new kernel.V3();
 _snakeBest = new kernel.V3();
 Object.assign(kernel.snake,{alert:0,attack:null,attackT:0,attackCd:2.2,contactCd:0,
-  headOffset:new kernel.V3(),tailOffset:new kernel.V3(),target:new kernel.V3(),roared:false,
+  headOffset:new kernel.V3(),tailOffset:new kernel.V3(),bodyOffset:new kernel.V3(),
+  target:new kernel.V3(),roared:false,
   perceiveT:0,stimulus:0,seenT:99,jawOpen:0,colliders:[]});
 
 for(let i=0;i<kernel.SNAKE_N;i+=2){

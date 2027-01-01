@@ -522,33 +522,11 @@ export async function createFight({ scene, camera, hero, forest, sound, body, pa
       });
       fx.clear();
     },
-    // 這一區沒有猿人時，把入口北邊固定的那一群搬過來（總數不變）。
-    bring(a) {
-      const from = grid.entrance - grid.size;
-      if (
-        !map.has(a) &&
-        map.has(from) &&
-        a !== grid.entrance &&
-        a !== grid.goal &&
-        !grid.links(grid.goal).includes(a)
-      ) {
-        map.set(a, map.get(from));
-        map.delete(from);
-        groups.delete(from);
-        show(a);
-      }
-    },
     skipLesson() {
       boss.skipHint();
       if (lesson > 0) {
         lesson = 0;
         guide('');
-      }
-    },
-    setEnabled(on) {
-      if (enabled !== on) {
-        enabled = on;
-        show(area);
       }
     },
     show,
@@ -654,7 +632,7 @@ export async function createFight({ scene, camera, hero, forest, sound, body, pa
           pending.push({ time: 480 + random() * 240, levels: map.get(area) });
           map.delete(area);
           groups.delete(area);
-          ui.cleared();
+          ui.cleared(pending.at(-1).levels.length);
         }
       }
       for (const p of pending) p.time -= dt;

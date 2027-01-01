@@ -237,7 +237,7 @@ def collect_metrics(
         if d.is_dir() and re.match(r"^floor-\d{3}$", d.name)
     )
     models_list = (manifest or {}).get("models", [])
-    ext_models_count = len(models_list) if models_list else int(((manifest or {}).get("summary") or {}).get("model_count", 45))
+    ext_models_count = len(models_list) if models_list else int(((manifest or {}).get("summary") or {}).get("model_count", 48))
     f001_models_dir = DEMOS_DIR / "floor-001" / "models"
     f001_models_count = len(list(f001_models_dir.rglob("*.glb"))) if f001_models_dir.is_dir() else 22
     total_models_count = ext_models_count + f001_models_count
@@ -455,11 +455,11 @@ def build_sitemap(today: str, lb_meta: dict | None = None) -> int:
                 "    </image:image>",
                 "    <video:video>",
                 f"      <video:thumbnail_loc>{OG_IMAGE}</video:thumbnail_loc>",
-                "      <video:title>SAO 100 Floors 10-Second Boss Battle Concept Teaser</video:title>",
-                "      <video:description>Concept teaser showcasing Aincrad Floor 1, 74, 75, and 100 Boss encounters from the open-source SAO 100 Floors worldbuilding archive.</video:description>",
+                "      <video:title>SAO 100 Floors 36-Second Official 3D Showcase Trailer</video:title>",
+                "      <video:description>36-second live Web3D trailer showcasing scenery and Boss encounters across Aincrad Floors 26, 41, 43, 61, 15, and 90.</video:description>",
                 f"      <video:content_loc>{TRAILER_URL}</video:content_loc>",
-                "      <video:duration>10</video:duration>",
-                "      <video:publication_date>2026-12-13</video:publication_date>",
+                "      <video:duration>36</video:duration>",
+                "      <video:publication_date>2026-12-31</video:publication_date>",
                 "      <video:family_friendly>yes</video:family_friendly>",
                 "    </video:video>",
             ])
@@ -873,8 +873,8 @@ def build_homepage_jsonld(lang: str, metrics: dict, floors_map: dict[int, dict])
         page_name = f"SAO 100 Floors — 艾恩葛朗特 3D 觀測站、{d} 座實機世界與百層共創圖譜"
         page_desc = f"互動式 Three.js 浮游鋼鐵之城觀測站、{d} 座免安裝瀏覽器 3D／2D 可玩樓層、1 至 100 層建設進度圖譜（已點亮 {lit}/100、{fd} 層建檔）、四級設定裁決法典與黑鐵宮建造者名錄。"
         game_name = "SAO 100 Floors — 艾恩葛朗特 3D 實機原型集"
-        trailer_name = "SAO 100 Floors 10 秒 Boss 戰概念預告（Floor 1 → 74 → 75 → 100）"
-        trailer_desc = "展示艾恩葛朗特第 1 層起點之鎮至高層 Boss 戰演出的 10 秒概念預告短片。"
+        trailer_name = "SAO 100 Floors 36 秒實機綜合預告（F026 → 041 → 043 → 061 → 015 → 090）"
+        trailer_desc = "實機錄製第 26、41、43、61、15、90 層風景與守層 Boss 招式演出的 36 秒 3D 綜合預告片。"
         itemlist_name = "精選免安裝 3D 實機樓層"
         faq_items = [
             (
@@ -906,8 +906,8 @@ def build_homepage_jsonld(lang: str, metrics: dict, floors_map: dict[int, dict])
         page_name = f"SAO 100 Floors — Interactive 3D Floating Castle Observatory, {d} Playable Worlds & Atlas"
         page_desc = f"Interactive Three.js 3D Floating Castle of Steel observatory, {d} browser-playable 3D/2D worlds ({d3} 3D + {d2} 2D), live 100-floor progress atlas ({lit}/100 illuminated, {fd} dossiers), 4-tier lore governance, and {bld} Monument Builders."
         game_name = "SAO 100 Floors — Playable 3D Browser Prototype Suite"
-        trailer_name = "SAO 100 Floors 10-Second Boss Battle Concept Teaser (Floor 1 → 74 → 75 → 100)"
-        trailer_desc = "10-second concept teaser showcasing Aincrad Floor 1, 74, 75, and 100 boss encounters from the open-source SAO 100 Floors archive."
+        trailer_name = "SAO 100 Floors 36-Second Official 3D Showcase Trailer (F026 → 041 → 043 → 061 → 015 → 090)"
+        trailer_desc = "36-second live Web3D trailer showcasing scenery and Boss encounters across Floors 26, 41, 43, 61, 15, and 90."
         itemlist_name = "Featured Instant Browser-Playable 3D Floors"
         faq_items = [
             (
@@ -939,8 +939,8 @@ def build_homepage_jsonld(lang: str, metrics: dict, floors_map: dict[int, dict])
         page_name = f"SAO 100 Floors — アインクラッド 3D 観測塔・{d}の実機ワールド＆100層アトラス"
         page_desc = f"インタラクティブ Three.js アインクラッド観測塔、インストール不要で遊べる{d}の実機3D／2D階層（{lit}/100点灯・{fd}階層収録）、4段階の改定裁定ルール、黒鉄宮ビルダーズ碑銘録（{bld}名）。"
         game_name = "SAO 100 Floors — ブラウザ実機 3D プロトタイプ群"
-        trailer_name = "SAO 100 Floors 10秒ボス戦コンセプトトレーラー（Floor 1 → 74 → 75 → 100）"
-        trailer_desc = "アインクラッド第1層はじまりの街から上層ボス戦演出を紹介する10秒コンセプトトレーラー。"
+        trailer_name = "SAO 100 Floors 36秒 実機総合トレーラー（F026 → 041 → 043 → 061 → 015 → 090）"
+        trailer_desc = "第26・41・43・61・15・90層の実機3D風景とボス技演出を収めた36秒総合トレーラー。"
         itemlist_name = "注目ブラウザ即プレイ可能 3D 階層"
         faq_items = [
             (
@@ -1140,8 +1140,8 @@ def build_homepage_jsonld(lang: str, metrics: dict, floors_map: dict[int, dict])
             "thumbnailUrl": OG_IMAGE,
             "contentUrl": TRAILER_URL,
             "encodingFormat": "video/mp4",
-            "uploadDate": "2026-12-13",
-            "duration": "PT10S",
+            "uploadDate": "2026-12-31",
+            "duration": "PT36S",
         },
         {
             "@type": "ItemList",
@@ -1186,7 +1186,7 @@ def build_demo_dir_html(metrics: dict, base_rel: str, lang: str) -> str:
         elif f["floor"] == 60:
             kind_tag = "NATIVE WEBGL2"
         elif f["floor"] == 61:
-            kind_tag = "3D WHITEBOX"
+            kind_tag = "3D (WIP)"
 
         primary_rel = primary_demo_rel(f["floor"], subpages)
         if lang == "en":
@@ -1236,6 +1236,7 @@ def build_demo_dir_html(metrics: dict, base_rel: str, lang: str) -> str:
         (f"{base_rel}shared/models/", "LAB · 3D CATALOG", f"Shared Models ({metrics['ext_models_count']}+{metrics['f001_models_count']})", "CC BY-SA 4.0 Meshopt PBR"),
         (f"{base_rel}shared/aincrad-ui/", "LAB · SYSTEM UI", "Shared SAO Menu UI", "19 SVG icons & zip"),
         (f"{base_rel}shared/aincrad-hud/", "LAB · TOUCH HUD", "Touch HUD (RFC-0004)", "Mobile dual-thumb controls"),
+        (f"{base_rel}shared/shell/", "LAB · TOWER SHELL", "RFC-0011 Shell Prototype", "Unified mount & floor switch"),
         (f"{base_rel}shared/link-start-demo.html", "LAB · LINK START", "Shared Login Overlay", "3-line drop-in intro"),
     ]
     for href, badge, title, note in shared_labs:

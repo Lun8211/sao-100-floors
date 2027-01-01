@@ -10,7 +10,8 @@ import { createShellUi } from '../ui.js';
 class FakeElement {
   constructor(tag) {
     Object.assign(this, { tag, attrs: {}, children: [], listeners: {}, className: '', hidden: false, disabled: false });
-    this.classList = { add() {}, remove() {} };
+    const classes = new Set();
+    this.classList = { add: (c) => { classes.add(c); }, remove: (c) => { classes.delete(c); }, contains: (c) => classes.has(c) };
   }
   setAttribute(k, v) {
     this.attrs[k] = String(v);
@@ -49,7 +50,7 @@ function setup(t, handlers) {
   const open = () => ui.openMenu(STATE);
   const dialog = () => all().find((e) => e.tag === 'dialog');
   const button = (text) => all().find((e) => e.tag === 'button' && e.textContent === text);
-  return { ui, all, open, dialog, button };
+  return { ui, root, all, open, dialog, button };
 }
 
 test('系統選單是一個 dialog.shell-menu，舊的自畫選單不在了', (t) => {
@@ -386,4 +387,259 @@ test('錯誤畫面的 busy 選項和 top 選項各自獨立', (t) => {
   assert.equal(ring().hidden, false);
   ui.error('出錯了', [], { top: true });
   assert.equal(ring().hidden, true);
+});
+
+// ── 忙碌狀態（轉圈）和置頂（蓋過登入遮罩）：四種組合，以及各個離開錯誤畫面的出口 ──
+
+const TOP = 'shell-ui-top';
+
+for (const [busy, top] of [[false, false], [true, false], [false, true], [true, true]]) {
+  test(`錯誤畫面 busy=${busy}、top=${top}：轉圈${busy ? '留著' : '藏起來'}，${top ? '有' : '沒有'}置頂的類別`, (t) => {
+    const { ui, root, all } = setup(t);
+    const ring = all().find((e) => e.className === 'ring');
+    ui.error('出錯了', [], { busy, top });
+    assert.equal(ring.hidden, !busy);
+    assert.equal(root.classList.contains(TOP), top);
+  });
+}
+
+test('置頂和忙碌各換各的：前一張置頂，下一張只帶 busy，置頂拿掉、轉圈在；再換成只帶 top，置頂回來、轉圈藏起來', (t) => {
+  const { ui, root, all } = setup(t);
+  const ring = all().find((e) => e.className === 'ring');
+  ui.error('出錯了', [], { top: true });
+  assert.equal(root.classList.contains(TOP), true);
+  assert.equal(ring.hidden, true);
+  ui.error('還在等', [], { busy: true });
+  assert.equal(root.classList.contains(TOP), false, '沒帶 top：前一張的置頂拿掉');
+  assert.equal(ring.hidden, false);
+  ui.error('出錯了', [], { top: true });
+  assert.equal(root.classList.contains(TOP), true);
+  assert.equal(ring.hidden, true);
+});
+
+test('置頂的錯誤畫面：過場、收起、清掉錯誤，每個出口都把置頂拿掉', (t) => {
+  const { ui, root } = setup(t);
+  for (const leave of [() => ui.splash('前往…'), () => ui.hideSplash(), () => ui.clearError()]) {
+    ui.error('出錯了', [], { top: true });
+    assert.equal(root.classList.contains(TOP), true);
+    leave();
+    assert.equal(root.classList.contains(TOP), false);
+  }
+});
+
+test('讀檔說明與場景提示各自到期，換層提示不會取消讀檔說明', (t) => {
+  const { ui, root } = setup(t);
+  const el = root.querySelector('.shell-toast');
+  const timers = new Map();
+  let id = 0;
+  t.mock.method(globalThis, 'setTimeout', (fn, ms) => { timers.set(++id, { fn, ms }); return id; });
+  t.mock.method(globalThis, 'clearTimeout', (n) => timers.delete(n));
+  const expire = (ms) => {
+    const pairs = [...timers].filter(([, v]) => v.ms === ms);
+    assert.equal(pairs.length, 1);
+    const [n, v] = pairs[0];
+    timers.delete(n);
+    v.fn();
+  };
+  ui.toast('只供檢視');
+  ui.toast('讀不到進度。只供檢視。', 8000, { storage: true });
+  assert.equal(el.textContent, '讀不到進度。只供檢視。');
+  ui.toast('前一則');
+  ui.toast('閃電預告');
+  assert.match(el.textContent, /讀不到進度.*閃電預告/);
+  assert.doesNotMatch(el.textContent, /前一則/);
+  expire(2200);
+  assert.equal(el.textContent, '讀不到進度。只供檢視。');
+  assert.equal(el.classList.contains('on'), true);
+  ui.toast('載入失敗，回到上一個安全點');
+  expire(8000);
+  assert.equal(el.textContent, '載入失敗，回到上一個安全點');
+  assert.equal(el.classList.contains('on'), true);
+  expire(2200);
+  assert.equal(el.classList.contains('on'), false);
+  assert.equal(timers.size, 0);
+});
+
+test('errorShown：一開始是假；錯誤畫面在時是真；過場、收起、清掉錯誤之後又是假', (t) => {
+  const { ui } = setup(t);
+  assert.equal(ui.errorShown, false);
+  for (const leave of [() => ui.splash('前往…'), () => ui.hideSplash(), () => ui.clearError()]) {
+    ui.error('出錯了', [['重試', () => {}]]);
+    assert.equal(ui.errorShown, true);
+    leave();
+    assert.equal(ui.errorShown, false);
+  }
+});
+
+test('errorShown：連著畫兩張錯誤畫面仍然是真；還在等的提示（busy）也算錯誤畫面在畫面上', (t) => {
+  const { ui } = setup(t);
+  ui.error('還在等', [], { busy: true });
+  assert.equal(ui.errorShown, true);
+  ui.error('出錯了', []);
+  assert.equal(ui.errorShown, true);
+});
+
+test('errorShown：按鈕拿到焦點的那一刻就已經是真（場景可能在這時同步呼叫過場）', (t) => {
+  const { ui } = setup(t);
+  const focus = FakeElement.prototype.focus;
+  t.after(() => { FakeElement.prototype.focus = focus; });
+  const seen = [];
+  FakeElement.prototype.focus = function focused() { seen.push(ui.errorShown); };
+  ui.error('出錯了', [['重試', () => {}]]);
+  assert.deepEqual(seen, [true]);
+});
+
+test('errorShown：畫的過程丟錯（焦點移動時丟錯）：錯誤照樣丟出去，旗標不留在真', (t) => {
+  const { ui } = setup(t);
+  const focus = FakeElement.prototype.focus;
+  t.after(() => { FakeElement.prototype.focus = focus; });
+  FakeElement.prototype.focus = function broken() { throw new Error('焦點出錯（測試用）'); };
+  assert.throws(() => ui.error('出錯了', [['重試', () => {}]]), /焦點出錯/);
+  assert.equal(ui.errorShown, false);
+});
+
+test('errorShown：前一張還在時，下一張畫到一半丟錯：旗標不留在真，之後的過場照常出來', (t) => {
+  const { ui, all } = setup(t);
+  ui.error('第一張', [['重試', () => {}]]);
+  const focus = FakeElement.prototype.focus;
+  t.after(() => { FakeElement.prototype.focus = focus; });
+  FakeElement.prototype.focus = function broken() { throw new Error('焦點出錯（測試用）'); };
+  assert.throws(() => ui.error('第二張', [['重試', () => {}]]));
+  assert.equal(ui.errorShown, false);
+  FakeElement.prototype.focus = focus;
+  ui.splash('前往…');
+  assert.equal(all().find((e) => e.className === 'msg').textContent, '前往…');
+});
+
+test('errorShown：前一張還在時，下一張在放按鈕之前就丟錯（動作清單壞掉）：旗標不留在真', (t) => {
+  const { ui } = setup(t);
+  ui.error('第一張', [['重試', () => {}]]);
+  assert.equal(ui.errorShown, true);
+  assert.throws(() => ui.error('第二張', [null]));
+  assert.equal(ui.errorShown, false);
+});
+
+test('重畫移除舊按鈕時同步呼叫過場，背景和選單仍鎖住', (t) => {
+  const { ui, root } = setup(t);
+  const msg = root.querySelector('.msg');
+  const menu = root.querySelector('.shell-menu-btn');
+  ui.error('載入太久', [['重試', () => {}]], { busy: true });
+  const seen = [];
+  const replace = msg.replaceChildren.bind(msg);
+  msg.replaceChildren = (...kids) => {
+    // 模擬舊按鈕被移除時的 focusout。這時 travel.js 已撤下舊的慢載入提示。
+    seen.push(ui.errorShown);
+    if (ui.errorShown !== true) ui.splash('場景同步更新');
+    replace(...kids);
+  };
+  ui.error('描述檔檢查沒過', [['開原本的單層網址', () => {}]]);
+  assert.deepEqual([seen, menu.inert, ui.errorShown], [[true], true, true]);
+  assert.equal(msg.querySelectorAll('button').length, 1);
+  ui.hideSplash();
+  assert.equal(ui.errorShown, false);
+  assert.equal(menu.inert, false);
+});
+
+test('不帶 busy 的錯誤畫面直接切回過場時，轉圈會恢復顯示並解開背景', (t) => {
+  const { ui, root } = setup(t);
+  const ring = root.querySelector('.ring');
+  const msg = root.querySelector('.msg');
+  const menu = root.querySelector('.shell-menu-btn');
+  ui.error('描述檔檢查沒過', [['開原本的單層網址', () => {}]]);
+  assert.equal(ring.hidden, true);
+  assert.equal(menu.inert, true);
+  assert.equal(ui.errorShown, true);
+  ui.splash('前往 80F 赫利奧斯破雲站…');
+  assert.equal(ring.hidden, false);
+  assert.equal(menu.inert, false);
+  assert.equal(ui.errorShown, false);
+  assert.equal(msg.textContent, '前往 80F 赫利奧斯破雲站…');
+});
+
+test('error 帶 onFocusError：按鈕已換好後移動焦點失敗，只呼叫回呼、不丟錯、新按鈕仍可用', (t) => {
+  const { ui, button } = setup(t);
+  const hits = [];
+  const warnings = [];
+  ui.error('第一張', [['舊', () => hits.push('舊')]]);
+  const focus = FakeElement.prototype.focus;
+  t.after(() => { FakeElement.prototype.focus = focus; });
+  FakeElement.prototype.focus = function broken() { throw new Error('焦點移動失敗'); };
+  assert.doesNotThrow(() => ui.error('第二張', [['新', () => hits.push('新')]], undefined, (err) => warnings.push(err.message)));
+  assert.deepEqual(warnings, ['焦點移動失敗']);
+  assert.equal(ui.errorShown, true);
+  assert.equal(button('舊'), undefined);
+  button('新').fire('click');
+  assert.deepEqual(hits, ['新']);
+});
+
+test('error 帶 onFocusError：換掉按鈕之前就失敗（動作清單壞掉），照常重設旗標並丟錯', (t) => {
+  const { ui } = setup(t);
+  const warnings = [];
+  ui.error('第一張', [['舊', () => {}]]);
+  assert.throws(() => ui.error('第二張', [null], undefined, (err) => warnings.push(err.message)));
+  assert.deepEqual(warnings, []);
+  assert.equal(ui.errorShown, false);
+});
+
+for (const site of ['button', 'classList', 'hidden']) {
+  test(`重畫在替換內容前中斷（${site}），前一張的旗標、置頂和背景鎖一起保留`, (t) => {
+    const { ui, root, button } = setup(t);
+    let hits = 0;
+    ui.error('第一張', [['仍然可用', () => { hits++; }]], { top: true });
+    const first = button('仍然可用');
+    const splash = root.querySelector('.shell-splash');
+    const stop = () => { throw new Error('重畫中斷'); };
+    if (site === 'button') t.mock.method(document, 'createElement', stop, { times: 1 });
+    if (site === 'classList') t.mock.method(root.classList, 'remove', stop, { times: 1 });
+    if (site === 'hidden') {
+      let v = splash.hidden, once = true;
+      Object.defineProperty(splash, 'hidden', {
+        configurable: true, get: () => v,
+        set(value) { if (once) { once = false; stop(); } v = value; },
+      });
+    }
+    assert.throws(() => ui.error('下一張', [['新', () => {}]], { busy: true }), /重畫中斷/);
+    assert.equal(ui.errorShown, true);
+    assert.equal(splash.hidden, false);
+    assert.equal(root.classList.contains('shell-ui-top'), true);
+    assert.equal(root.querySelector('.shell-menu-btn').inert, true);
+    assert.equal(button('仍然可用'), first);
+    first.fire('click');
+    assert.equal(hits, 1);
+  });
+}
+
+test('沒有舊畫面，兩次都畫不出來就還原背景鎖和遮罩，不繼續重試', (t) => {
+  const { ui, background, menuBtn, splash } = lockSetup(t);
+  ui.hideSplash();
+  let draws = 0;
+  t.mock.method(splash.querySelector('.msg'), 'replaceChildren', () => { draws++; throw new Error('仍然失敗'); });
+  assert.throws(() => ui.error('失敗', [['重試', () => {}]], { top: true }), /仍然失敗/);
+  assert.equal(draws, 2);
+  assert.equal(ui.errorShown, false);
+  assert.equal(splash.hidden, true);
+  assert.equal(menuBtn.inert, false);
+  assert.ok(background.every((el) => el.inert === false));
+});
+
+test('重畫失敗前別的畫面已接手，不重試、不解開新畫面的鎖', (t) => {
+  const { ui, root, button } = setup(t);
+  ui.hideSplash();
+  const msg = root.querySelector('.msg');
+  const replace = msg.replaceChildren.bind(msg);
+  let count = 0;
+  t.mock.method(msg, 'replaceChildren', (...nodes) => {
+    if (++count === 1) {
+      ui.error('接手', [['新的出口', () => {}]], { top: true });
+      throw new Error('外層重畫失敗');
+    }
+    return replace(...nodes);
+  });
+  assert.throws(() => ui.error('第一張', [['舊的出口', () => {}]], { busy: true }), /外層重畫失敗/);
+  assert.equal(count, 2);
+  assert.ok(button('新的出口'));
+  assert.equal(button('舊的出口'), undefined);
+  assert.equal(root.classList.contains('shell-ui-top'), true);
+  assert.equal(root.querySelector('.shell-menu-btn').inert, true);
+  assert.equal(ui.errorShown, true);
 });

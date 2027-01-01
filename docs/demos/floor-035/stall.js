@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
 import { mulberry32 } from './warp.js';
 import { STALL } from './forest.js';
+import { ageJeff, stoop } from './jeff-look.js';
 
 const SHARED = new URL('../../shared/models/', import.meta.url).href,
   TAU = Math.PI * 2;
@@ -361,6 +362,7 @@ export async function createStall({ scene, oak }) {
   jeff.group.traverse((o) => {
     if (o.isMesh) o.castShadow = o.receiveShadow = true;
   });
+  ageJeff(jeff);
   const spot = new THREE.Vector3(),
     head = new THREE.Vector3();
   let time = 0,
@@ -394,7 +396,8 @@ export async function createStall({ scene, oak }) {
           ? Math.max(-0.75, Math.min(0.75, Math.atan2(spot.x - 0.1, spot.z + 0.85)))
           : Math.sin(time * 0.23) * 0.3;
       turn += (want - turn) * Math.min(1, dt * 3);
-      jeff.updatePose?.({ speed: 0, walkPhase: 0, time });
+      jeff.updatePose({ speed: 0, walkPhase: 0, time });
+      stoop(jeff);
       jeff.group.rotation.y = turn * 0.6;
       if (jeff.bones) {
         jeff.bones.head.rotation.y += turn * 0.4;

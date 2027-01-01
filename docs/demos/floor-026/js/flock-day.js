@@ -16,7 +16,8 @@ const GOAT_LOOKS = [{ look: 1, size: 1.10, horns: 1.16 }, { look: 0, size: 1 }, 
 
 export function createFlockDay({ flock, solid, tree }) {
   for (let i = 0; i < GOATS + SHEEP; i++) flock.add(i < GOATS ? 'goat' : 'sheep', { seed: (i * .6180339 + .31) % 1, ...(i < GOATS ? GOAT_LOOKS[i] : { look: hash(i, 41) < .16 ? 3 : floor(3 * hash(i, 42)), size: .93 + .14 * hash(i, 43) }) });
-  const beasts = flock.beasts, still = [...solid]; solid.push(...beasts);
+  const beasts = [...flock.beasts], still = [...solid]; // the flock itself; the dog is added later and keeps his own hours
+  solid.push(...beasts);
   const life = createLife({ beasts, solid }), route = createRoute({ open: life.open }), P = { x: 0, z: 0, tx: 0, tz: 1 };
   const friend = beasts[FRIEND], heart = { x: 0, y: 0, z: 0 };
   let last = null, asleep = false, going = false, stands = 0;

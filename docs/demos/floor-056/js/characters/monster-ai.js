@@ -57,7 +57,7 @@ function updateDrops(dt,time){
     const y=d.p.y+Math.sin(time*2.4+d.t)*.14;
     setInstance(dropMesh,i,d.p.x,y,d.p.z,1,1.65,.55,0,time*1.8+d.t,0);
     if(kernel.P.started&&Math.hypot(kernel.P.pos.x-d.p.x,kernel.P.pos.z-d.p.z)<1.7&&Math.abs(kernel.P.pos.y+1-d.p.y)<2.4){
-      d.active=false;kernel.P.loot[d.name]=(kernel.P.loot[d.name]||0)+1;
+      d.active=false;if(kernel.addMaterial)kernel.addMaterial(d.name,1);else kernel.P.loot[d.name]=(kernel.P.loot[d.name]||0)+1;
       kernel.$("loot").textContent="◆ "+d.name+" ×"+kernel.P.loot[d.name];
       kernel.SFX.pickup();
       kernel.burst(d.p,22,{cols:[0x7df2ff,0xffffff,0xffd75e],s0:1,s1:4,g:-2,life:.8});
@@ -173,7 +173,7 @@ function animateCreature(c,dt,time){
   c.root.scale.setScalar(c.scale*(1+c.hitT*.045));
   const rel=kernel.P.started?kernel.clamp(kernel.angleDiff(c.yaw,
     Math.atan2(kernel.P.pos.x-c.pos.x,kernel.P.pos.z-c.pos.z)),-.72,.72):0;
-  if(c.type==="youngsnake"){
+  if(c.type==="youngsnake"||c.type==="snakemother"){
     for(let i=0;i<12;i++){
       const sway=Math.sin(c.gait*2.1-i*.82+time*1.15+c.phase)*(.1+i*.038)*(.45+mw);
       const s=1-i*.055;
@@ -340,7 +340,15 @@ function updateCreature(c,dt,time){
 }
 
 function updateCreatures(dt,time){
-  kernel.creatures.forEach(c=>updateCreature(c,dt,time));
+  /* 2026-12-30 野外擴充效能：>88m 怪物休眠（只跑死亡重生計時），
+     同屏啟用 AI 上限自然受距離限制，手機 FPS 仍 PENDING 待實測。 */
+  kernel.creatures.forEach(c=>{
+    if(c.deadT<=0&&kernel.P&&Math.hypot(kernel.P.pos.x-c.pos.x,kernel.P.pos.z-c.pos.z)>88){
+      if(c.root.visible)c.root.visible=false;
+      return;
+    }
+    updateCreature(c,dt,time);
+  });
   updateShards(dt);updateDrops(dt,time);updateButterflies(time);
 }
 

@@ -1,5 +1,6 @@
 import * as T from '../floor-041/three.module.min.js';
 import { random } from './chance.js';
+import { markMoving } from './temporal.js';
 
 // 廣場小動物的關節與習性。造型沿用原本的四種模型，只在顯示卡上轉動腿、頸、尾和翅膀。
 // 步幅由實際走過的距離推動，腳掌落地時不滑動。所有動作只看時間和附近的人與動物，不影響玩法。
@@ -149,6 +150,7 @@ function limber(mat, joint) {
     key = mat.customProgramCacheKey.call(mat);
   mat.onBeforeCompile = (s, renderer) => {
     base.call(mat, s, renderer);
+    markMoving(s);
     Object.assign(s.uniforms, joint);
     s.vertexShader = s.vertexShader
       .replace('void main() {', joints + '\nvoid main() {\nvec3 posed=position,facing=normal;\ncritter(posed,facing);')
@@ -851,13 +853,15 @@ export function menagerie(light, land) {
       minds[name](o, 0.001, { eye: { x: 1e6, z: 1e6 }, all: [], threats: [] });
       return o;
     });
-    groups.push({ name, animals, crews: troupe(parcel, name, proto, spots.length) });
+    const added = { name, animals, crews: troupe(parcel, name, proto, spots.length) };
+    groups.push(added);
     all.push(...animals);
-    write(null);
+    // 分批進場只初始化新組，不能清掉已在畫面上的動物範圍，或重設牠們的遠近網格。
+    write(null, null, [added]);
     return parcel;
   }
   // 只送出鏡頭看得到的，近的用原本的網格，遠的用輕量版。傳回每秒該畫幾張，看不到動物時為零。
-  function write(camera, size) {
+  function write(camera, size, collection = groups) {
     if (camera) {
       camera.updateMatrixWorld();
       view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -866,8 +870,8 @@ export function menagerie(light, land) {
     }
     let shown = 0,
       closest = 1e9;
-    patches.length = 0;
-    for (const { animals, crews } of groups) {
+    if (camera) patches.length = 0;
+    for (const { animals, crews } of collection) {
       for (const crew of crews) crew.count = 0;
       for (const o of animals) {
         if (o.cue?.hidden) continue;
@@ -877,7 +881,9 @@ export function menagerie(light, land) {
           ball.center.copy(P);
           ball.radius = 1.1;
           if (d > SIGHT || !view.intersectsSphere(ball)) continue;
-          if (d > FAR) crew = crews[1];
+          // 邊界留一小段回差，鏡頭呼吸時不在兩副網格之間來回切換。
+          o.distant = d > FAR + (o.distant ? 0 : 2);
+          if (o.distant) crew = crews[1];
           shown++;
           closest = min(closest, d);
           patches.push(patch(camera, o));

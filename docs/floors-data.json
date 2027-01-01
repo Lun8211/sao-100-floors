@@ -20,9 +20,9 @@
     ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -44,9 +44,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -68,9 +68,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -113,12 +113,14 @@
     "recommended_level": "13-18",
     "has_demo": true,
     "demo_kind": "3d",
-    "demo_subpages": [],
+    "demo_subpages": [
+      "labyrinth.html"
+    ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -140,9 +142,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -166,9 +168,9 @@
     ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -178,21 +180,21 @@
     "name_en": "Floor 8: Windmill Plateau & Sea-of-Clouds Cliffs",
     "canon_anchor": false,
     "diameter_km": 9.3,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@tsengpo",
     "folder": "floor-008",
     "biome": "強風梯田高台、吊橋群、雲海斷崖與巨型風車塔群",
     "recommended_level": "14-18",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -214,9 +216,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -238,9 +240,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -251,9 +253,9 @@
     "canon_anchor": true,
     "diameter_km": 9.0,
     "status": "review",
-    "status_label": "🔵 審核中",
-    "open_co_creation": false,
-    "keeper": "@james941022",
+    "status_label": "🔵 互動原型（開放共創）",
+    "open_co_creation": true,
+    "keeper": "開放認領（初稿：@james941022）",
     "folder": "floor-011",
     "biome": "橋頭台地主城、三段鋼索吊橋與深峽谷、橋塔垂直迷宮",
     "recommended_level": "21-24",
@@ -262,9 +264,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -286,9 +288,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -310,30 +312,30 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
     "floor": 14,
-    "name": "自由創作區",
-    "name_zh": "自由創作區",
-    "name_en": "",
+    "name": "十四石・寶石獅城（Fourteen Stones, the Gem-Lion City）",
+    "name_zh": "第 14 層：十四石・寶石獅城",
+    "name_en": "Floor 14: Fourteen Stones, the Gem-Lion City",
     "canon_anchor": false,
     "diameter_km": 8.7,
-    "status": "open",
-    "status_label": "⬜ 待認領",
+    "status": "draft",
+    "status_label": "🟡 建設中",
     "open_co_creation": false,
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "keeper": "@yuan0202",
+    "folder": "floor-014",
+    "biome": "晶脈峽谷 / 礦城",
+    "recommended_level": "25-29",
     "has_demo": false,
     "demo_kind": null,
     "demo_subpages": [],
     "modules": {
-      "map": false,
+      "map": true,
       "boss": false,
       "env": false,
       "audio": false
@@ -360,35 +362,36 @@
     ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
     "floor": 16,
-    "name": "鹽脈濕木與換殼隱者（Venasaltus Wetwood）",
-    "name_zh": "第 16 層：鹽脈濕木與換殼隱者",
-    "name_en": "Floor 16: Salt Veins, Wetwood, and The Strike Hermit",
+    "name": "濕木雨林與鱷魚王（Venasaltus Wetwood）",
+    "name_zh": "第 16 層：濕木雨林與鱷魚王",
+    "name_en": "Floor 16: The Drowned Wetwood and the Crocodile King",
     "canon_anchor": false,
     "diameter_km": 8.5,
     "status": "beta3d",
     "status_label": "🟣 3D 實機演進中",
-    "open_co_creation": true,
-    "keeper": "開放認領（初稿：@roblox01011 × @isc777）",
+    "open_co_creation": false,
+    "keeper": "@isc777（初稿：@roblox01011）",
     "folder": "floor-016",
-    "biome": "鹽殼熱原、地下水脈、濕木林與蒸餾水道",
+    "biome": "濕地雨林、深水沼澤與鹽脈露頭",
     "recommended_level": "28-32",
     "has_demo": true,
     "demo_kind": "3d",
     "demo_subpages": [
-      "boss.html"
+      "boss.html",
+      "classic.html"
     ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -410,9 +413,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -434,9 +437,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -458,9 +461,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -484,9 +487,9 @@
     ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -496,10 +499,10 @@
     "name_en": "Floor 21: Crimson Dune Sea & Tremorhold",
     "canon_anchor": false,
     "diameter_km": 8.0,
-    "status": "draft",
-    "status_label": "🟡 建設中",
-    "open_co_creation": false,
-    "keeper": "@jeffery0103",
+    "status": "open",
+    "status_label": "🤝 開放認領共創",
+    "open_co_creation": true,
+    "keeper": "開放認領（初稿：@jeffery0103）",
     "folder": "floor-021",
     "biome": "高原冷沙海 / 鉚接鋼骨島礁 / 邊境石砌岩城",
     "recommended_level": "34-37",
@@ -508,9 +511,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -532,8 +535,8 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
+      "boss": false,
+      "env": false,
       "audio": false
     }
   },
@@ -556,9 +559,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -568,8 +571,8 @@
     "name_en": "Floor 24: Panareze and Duel Island",
     "canon_anchor": true,
     "diameter_km": 7.7,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@YiShan8787",
     "folder": "floor-024",
@@ -581,7 +584,7 @@
     "modules": {
       "map": true,
       "boss": false,
-      "env": true,
+      "env": false,
       "audio": false
     }
   },
@@ -592,42 +595,42 @@
     "name_en": "Floor 25: Fortress of the First Tragedy",
     "canon_anchor": true,
     "diameter_km": 7.6,
-    "status": "review",
-    "status_label": "🔵 規格完備",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@Complexcattt-1105",
     "folder": "floor-025",
     "biome": "黑石要塞 / 暴風雨斷崖與鐵鏽戰場",
     "recommended_level": "39-43",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
     "floor": 26,
-    "name": "自由創作區",
-    "name_zh": "自由創作區",
-    "name_en": "",
+    "name": "大樹之丘與領頭羊鎮（The Great Tree & Bellwether）",
+    "name_zh": "第 26 層：大樹之丘與領頭羊鎮",
+    "name_en": "Floor 26: The Great Tree and Bellwether",
     "canon_anchor": false,
     "diameter_km": 7.5,
-    "status": "open",
-    "status_label": "⬜ 待認領",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
-    "has_demo": false,
-    "demo_kind": null,
+    "keeper": "@justatipfromthedeadsequoiatree",
+    "folder": "floor-026",
+    "biome": "開闊丘陵草原、中央山頂的巨樹、羊群步道、農牧與工匠三村、草皮下的空洞帶、敲地辨路的迷宮塔",
+    "recommended_level": "40-43",
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
-      "map": false,
+      "map": true,
       "boss": false,
       "env": false,
       "audio": false
@@ -652,9 +655,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -678,30 +681,30 @@
     ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
     "floor": 29,
-    "name": "自由創作區",
-    "name_zh": "自由創作區",
-    "name_en": "",
+    "name": "薄冰湖與繫舟鎮（Moorwick）",
+    "name_zh": "第 29 層：薄冰湖與繫舟鎮",
+    "name_en": "Floor 29: Thin Ice Lake and Moorwick",
     "canon_anchor": false,
     "diameter_km": 7.2,
-    "status": "open",
-    "status_label": "⬜ 待認領",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
-    "has_demo": false,
-    "demo_kind": null,
+    "keeper": "@dick12339-arch",
+    "folder": "floor-029",
+    "biome": "凍湖、針葉雪林、沉船灣、湖心升船塔迷宮",
+    "recommended_level": "43-46",
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
-      "map": false,
+      "map": true,
       "boss": false,
       "env": false,
       "audio": false
@@ -728,9 +731,9 @@
     ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -740,21 +743,23 @@
     "name_en": "Floor 31: Greystone Village and Twin-Crest Citadel",
     "canon_anchor": false,
     "diameter_km": 7.0,
-    "status": "review",
-    "status_label": "🔵 審核中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@angbp833-dotcom（初稿：@james941022）",
     "folder": "floor-031",
     "biome": "灰石鎮、雙徽要塞、地下暗影黑市、黑霧深林與礦脈峽谷",
     "recommended_level": "46-50",
-    "has_demo": false,
-    "demo_kind": null,
-    "demo_subpages": [],
+    "has_demo": true,
+    "demo_kind": "3d",
+    "demo_subpages": [
+      "map.html"
+    ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -773,12 +778,14 @@
     "recommended_level": "46-50",
     "has_demo": true,
     "demo_kind": "3d",
-    "demo_subpages": [],
+    "demo_subpages": [
+      "mobile/"
+    ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -826,9 +833,9 @@
     ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -838,21 +845,21 @@
     "name_en": "Floor 35: Mishe & the Forest of Wandering",
     "canon_anchor": true,
     "diameter_km": 6.6,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@cccc4545（初稿：@roblox01011）",
     "folder": "floor-035",
     "biome": "中世紀歐式紅瓦白牆主街區密歇、北側廣大迷路森林（棋盤狀分區與一分鐘換位）、巨型樅樹、迷宮塔",
     "recommended_level": "48-52",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -874,9 +881,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -910,20 +917,20 @@
     "name_en": "Floor 38: The Colossal Gorge & Automaton Temples",
     "canon_anchor": false,
     "diameter_km": 6.3,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@hozircon",
     "folder": "floor-038",
-    "biome": "高台俯瞰的河谷全景、河岸平原與原始叢林、東段高地峽谷、不可抵達的超巨型懸吊空橋與嵌入山體的巨構神殿",
+    "biome": "西北原始山林與山中湖、洞城與河谷平原、南方高原台地、東側巨構峽谷、貫穿全層且不可抵達的超巨型懸吊空橋與嵌入山體的巨構神殿",
     "recommended_level": "52-58",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
+      "boss": false,
+      "env": false,
       "audio": false
     }
   },
@@ -970,9 +977,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -997,9 +1004,9 @@
     ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1033,15 +1040,15 @@
     "name_en": "Floor 43: Starbloom Fields and the Lone Tower",
     "canon_anchor": false,
     "diameter_km": 5.8,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@waterdolphinkiller",
     "folder": "floor-043",
     "biome": "五色花田、湖岸、礦脊、巨木林、地熱裂谷與岩臺",
     "recommended_level": "59-63",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
@@ -1094,32 +1101,32 @@
     "modules": {
       "map": true,
       "boss": false,
-      "env": true,
+      "env": false,
       "audio": false
     }
   },
   {
     "floor": 46,
     "name": "藏春園城與天青水園（Hidden-Spring Town & the Celadon Water Garden）",
-    "name_zh": "第 46 層：藏春園城與天青水園",
-    "name_en": "Floor 46: Hidden-Spring Town & the Celadon Water Garden",
+    "name_zh": "第 46 層：藏春城與天青水園",
+    "name_en": "Floor 46: Hidden-Spring City & the Celadon Water Garden",
     "canon_anchor": false,
     "diameter_km": 5.5,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@olivervvvv",
     "folder": "floor-046",
-    "biome": "溫泉花街谷地 / 南宋式大池水園迷宮",
+    "biome": "江南水城與水鄉野外 / 南宋式大池水園迷宮",
     "recommended_level": "61-65",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1141,9 +1148,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1165,9 +1172,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1177,21 +1184,21 @@
     "name_en": "Floor 49: Myujen, the Hills and the Duskway",
     "canon_anchor": true,
     "diameter_km": 5.2,
-    "status": "review",
-    "status_label": "🔵 審核中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@dimon-kee",
     "folder": "floor-049",
     "biome": "黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔",
     "recommended_level": "66-70",
     "has_demo": true,
-    "demo_kind": "2d",
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1237,30 +1244,30 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
     "floor": 52,
-    "name": "自由創作區",
-    "name_zh": "自由創作區",
-    "name_en": "",
+    "name": "懸穀城與逆秤糧廊（Hanging Granaries）",
+    "name_zh": "第 52 層：懸穀城與逆秤糧廊",
+    "name_en": "Floor 52: Hanging Granaries",
     "canon_anchor": false,
     "diameter_km": 4.9,
-    "status": "open",
-    "status_label": "⬜ 待認領",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
-    "has_demo": false,
-    "demo_kind": null,
+    "keeper": "@dick12339-arch",
+    "folder": "floor-052",
+    "biome": "高空冷風、石拱糧城、麥田、峽谷斷橋、司秤塔迷宮",
+    "recommended_level": "68-72",
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
-      "map": false,
+      "map": true,
       "boss": false,
       "env": false,
       "audio": false
@@ -1292,23 +1299,23 @@
   },
   {
     "floor": 54,
-    "name": "自由創作區",
-    "name_zh": "自由創作區",
-    "name_en": "",
+    "name": "月桂城的候鯨夜（Starfin Night in Laurel City）",
+    "name_zh": "月桂城的候鯨夜",
+    "name_en": "Starfin Night in Laurel City",
     "canon_anchor": false,
     "diameter_km": 4.7,
-    "status": "open",
-    "status_label": "⬜ 待認領",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
-    "has_demo": false,
-    "demo_kind": null,
+    "keeper": "@jerry860416-del",
+    "folder": "floor-054",
+    "biome": "雲海山脊、琥珀拱窗王城、宮苑湖谷與高地花徑",
+    "recommended_level": "71-75",
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
-      "map": false,
+      "map": true,
       "boss": false,
       "env": false,
       "audio": false
@@ -1333,9 +1340,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1357,9 +1364,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1381,9 +1388,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1405,15 +1412,15 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
     "floor": 59,
     "name": "丹納克與風之高原（Danac）",
-    "name_zh": "第 59 層：丹納克與風之高原（Danac）",
+    "name_zh": "第 59 層：達納克與風之高原（Danac）",
     "name_en": "Floor 59: Danac & The Wind Plateau",
     "canon_anchor": true,
     "diameter_km": 4.2,
@@ -1426,12 +1433,14 @@
     "recommended_level": "77-79",
     "has_demo": true,
     "demo_kind": "3d",
-    "demo_subpages": [],
+    "demo_subpages": [
+      "boss.html"
+    ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1453,8 +1462,8 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
+      "boss": false,
+      "env": false,
       "audio": false
     }
   },
@@ -1465,8 +1474,8 @@
     "name_en": "Floor 61: Selmburg, the Castle-City on the Insect Lake",
     "canon_anchor": true,
     "diameter_km": 4.0,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@yijye",
     "folder": "floor-061",
@@ -1477,30 +1486,30 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
     "floor": 62,
-    "name": "自由創作區",
-    "name_zh": "自由創作區",
-    "name_en": "",
+    "name": "沉默船骸與霜凍港（Frosthaven）",
+    "name_zh": "第 062 層：沉默船骸與霜凍港",
+    "name_en": "Floor 62: The Silent Wreck & Frosthaven",
     "canon_anchor": false,
     "diameter_km": 3.9,
-    "status": "open",
-    "status_label": "⬜ 待認領",
+    "status": "draft",
+    "status_label": "🟡 建設中",
     "open_co_creation": false,
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "keeper": "@tabrislee-create",
+    "folder": "floor-062",
+    "biome": "寒帶冰岩海岸 / 高空低壓 / 凜冽風雪 / 血色暮光",
+    "recommended_level": "78-83",
     "has_demo": false,
     "demo_kind": null,
     "demo_subpages": [],
     "modules": {
-      "map": false,
+      "map": true,
       "boss": false,
       "env": false,
       "audio": false
@@ -1508,23 +1517,23 @@
   },
   {
     "floor": 63,
-    "name": "自由創作區",
-    "name_zh": "自由創作區",
-    "name_en": "",
+    "name": "霜脈溫室與銅閘堡（Frostvein Conservatory & Brassgate）",
+    "name_zh": "第 063 層：霜脈溫室與銅閘堡",
+    "name_en": "Floor 63: Frostvein Conservatory & Brassgate",
     "canon_anchor": false,
     "diameter_km": 3.8,
-    "status": "open",
-    "status_label": "⬜ 待認領",
+    "status": "draft",
+    "status_label": "🟡 建設中",
     "open_co_creation": false,
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "keeper": "@GgQaQ2016",
+    "folder": "floor-063",
+    "biome": "寒帶冰岩 / 前線補給堡 / 蒸氣暖渠與結霜梯田",
+    "recommended_level": "80-85",
     "has_demo": false,
     "demo_kind": null,
     "demo_subpages": [],
     "modules": {
-      "map": false,
+      "map": true,
       "boss": false,
       "env": false,
       "audio": false
@@ -1645,30 +1654,30 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
     "floor": 69,
-    "name": "自由創作區",
-    "name_zh": "自由創作區",
-    "name_en": "",
+    "name": "敗兵殿（Hall of Fallen Arms）",
+    "name_zh": "第 069 層：敗兵殿",
+    "name_en": "Floor 069: Hall of Fallen Arms",
     "canon_anchor": false,
     "diameter_km": 3.2,
-    "status": "open",
-    "status_label": "⬜ 待認領",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
-    "has_demo": false,
-    "demo_kind": null,
+    "keeper": "@luckystar7810",
+    "folder": "floor-069",
+    "biome": "寒帶冰原 / 兵器冰柱群與鐵鍊懸索",
+    "recommended_level": "86-90",
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
-      "map": false,
+      "map": true,
       "boss": false,
       "env": false,
       "audio": false
@@ -1741,9 +1750,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1753,21 +1762,21 @@
     "name_en": "Floor 73: Spire of Echoes",
     "canon_anchor": false,
     "diameter_km": 2.8,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@Themaximum929",
     "folder": "floor-073",
     "biome": "濃霧漂浮圖書館城邦與聲學鏡室迷宮（Act VII 前線決意與絕望試煉）",
     "recommended_level": "90-94",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1777,21 +1786,23 @@
     "name_en": "Floor 74: Kamdet & The Gleam Eyes",
     "canon_anchor": true,
     "diameter_km": 2.7,
-    "status": "open",
-    "status_label": "🤝 開放認領共創",
-    "open_co_creation": true,
-    "keeper": "開放認領（初稿：@roblox01011）",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "open_co_creation": false,
+    "keeper": "@waqas86812",
     "folder": "floor-074",
     "biome": "褐色丘陵與平原、迷宮外圍老林、藍花草甸、黑曜石質迷宮與圓頂 Boss 房",
     "recommended_level": "82-88",
-    "has_demo": false,
-    "demo_kind": null,
-    "demo_subpages": [],
+    "has_demo": true,
+    "demo_kind": "3d",
+    "demo_subpages": [
+      "world/"
+    ],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1813,9 +1824,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1837,9 +1848,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1861,9 +1872,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1922,9 +1933,9 @@
     "canon_anchor": false,
     "diameter_km": 2.1,
     "status": "beta3d",
-    "status_label": "🟣 3D 實機演進中",
-    "open_co_creation": false,
-    "keeper": "@jeffery0103",
+    "status_label": "🟣 3D 實機演進中（開放共創）",
+    "open_co_creation": true,
+    "keeper": "開放認領（初稿：@jeffery0103）",
     "folder": "floor-080",
     "biome": "雲海穿破高空、裸露外殼鋼架、低氣壓星穹懸橋與齒輪風道",
     "recommended_level": "100-104",
@@ -1933,9 +1944,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1957,9 +1968,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -1981,9 +1992,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -2005,9 +2016,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -2029,8 +2040,8 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
+      "boss": false,
+      "env": false,
       "audio": false
     }
   },
@@ -2041,15 +2052,15 @@
     "name_en": "Floor 85: Nidrat and the Stream Grotto",
     "canon_anchor": true,
     "diameter_km": 1.8,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@YiShan8787",
     "folder": "floor-085",
     "biome": "霧林 / 林道 / 湖畔 / 流水迴廊 / 石窟",
     "recommended_level": "105-108",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
@@ -2089,20 +2100,20 @@
     "name_en": "Floor 87: Silver Erosion & The Folded Sanctum",
     "canon_anchor": false,
     "diameter_km": 1.7,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@momo4091",
     "folder": "floor-087",
     "biome": "平流層銀白鋼石平原、層疊斷谷與摺鋼巨構",
     "recommended_level": "107-111",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
       "boss": false,
-      "env": true,
+      "env": false,
       "audio": false
     }
   },
@@ -2161,21 +2172,21 @@
     "name_en": "Floor 90: Celestial Corridor",
     "canon_anchor": false,
     "diameter_km": 1.55,
-    "status": "review",
-    "status_label": "🔵 規格完備",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@tommykm",
     "folder": "floor-090",
-    "biome": "平流層星海與遮天冷白鋼壓頂巨鐘・純白大理石柱廊 × 重慶 8D 無高樓千人奇幻山城（鋼鐵可見度 90%）",
+    "biome": "平流層星海與 v2.0 渾天星殿壓頂巨鐘・深炭板岩胡桃木 3D 花窗山城 × 89 層實心萬家燈火深淵（鋼鐵可見度 90%）",
     "recommended_level": "111-116",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -2233,21 +2244,21 @@
     "name_en": "Floor 93: The Undawned Sakura Court & Oathkeep",
     "canon_anchor": false,
     "diameter_km": 1.4,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@NatsusakaCalice",
     "folder": "floor-093",
     "biome": "平流層極夜騎士城 / 暖管櫻並木 / 黑鋼礦山 / 封印石庭",
     "recommended_level": "115-118",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -2257,10 +2268,10 @@
     "name_en": "Floor 94: The Cold-Forge Terraces & the Lone-Smoke Workshop (working title)",
     "canon_anchor": false,
     "diameter_km": 1.35,
-    "status": "draft",
-    "status_label": "🟡 建設中",
-    "open_co_creation": false,
-    "keeper": "@jeffery0103",
+    "status": "open",
+    "status_label": "🤝 開放認領共創",
+    "open_co_creation": true,
+    "keeper": "開放認領（初稿：@jeffery0103）",
     "folder": "floor-094",
     "biome": "平流層下緣的階梯鍛造城 / 拋光鏡面鋼原 / 落隕鐵碎坡 / 外殼風廊",
     "recommended_level": "117-119",
@@ -2269,9 +2280,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -2281,21 +2292,21 @@
     "name_en": "Floor 95: Mirror-Steel Reflection Trial Temple Beneath the Starry Sea and Bright Moon",
     "canon_anchor": false,
     "diameter_km": 1.3,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "open_co_creation": false,
     "keeper": "@ABSDEATH",
     "folder": "floor-095",
-    "biome": "鏡面鋼原 / 外緣鋼廊 / 頂部敞開的空中神殿",
+    "biome": "沙漠 / 雪山 / 森林 / 南方城市（探索區地面為鏡面鋼）",
     "recommended_level": "117-119",
-    "has_demo": false,
-    "demo_kind": null,
+    "has_demo": true,
+    "demo_kind": "3d",
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {
@@ -2389,9 +2400,9 @@
     "demo_subpages": [],
     "modules": {
       "map": true,
-      "boss": true,
-      "env": true,
-      "audio": true
+      "boss": false,
+      "env": false,
+      "audio": false
     }
   },
   {

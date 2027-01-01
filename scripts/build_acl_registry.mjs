@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Evidence inventory only. Never writes a species record or a release approval.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -146,9 +146,39 @@ function register({ id, name, model, format, stage, floors: ranges }) {
   }
 }
 
+// A single stale catalog can affect several floors. List every moved link
+// before checking the full inventory, including all non-location fields.
+export function movedAnchors(saved, current) {
+  const byId = new Map(saved.map(m => [m.id, m]))
+  const moved = []
+  for (const { id, sources } of current) {
+    const prior = byId.get(id)?.sources
+    if (!prior || !sources) continue
+    // Reserve all unchanged occurrences before pairing the rest in source order.
+    // Only consume the copy: build() still compares both complete inventories.
+    const remaining = prior.slice()
+    function take({ path, anchor, line }, matchLine) {
+      const index = remaining.findIndex(s =>
+        s.path === path && s.anchor === anchor && (!matchLine || s.line === line))
+      if (index !== -1) return remaining.splice(index, 1)[0]
+    }
+    const unmatched = sources.filter(source => !take(source, true))
+    for (const source of unmatched) {
+      const from = take(source, false)
+      if (from) moved.push({ id, path: source.path, from: from.line, to: source.line })
+    }
+  }
+  return moved
+}
+
 export function build() {
   const models = inventory()
-  assert.deepEqual(models, json('models'), 'Run node docs/creature-library/sync.mjs before rebuilding')
+  const saved = json('models')
+  const moved = movedAnchors(saved, models)
+  const hint = 'Run node docs/creature-library/sync.mjs before rebuilding'
+  if (moved.length) throw Error([hint, ...moved.map(({ id, path, from, to }) =>
+    id + ' ' + path + ' L' + from + ' → L' + to)].join('\n'))
+  assert.deepEqual(models, saved, hint)
   const assets = [...modelRows(models), trial()].map(register)
   assert.equal(new Set(assets.map(a => a.asset_id)).size, assets.length, 'Duplicate asset ID')
   for (const asset of assets) assert.match(asset.asset_id, /^[a-z][a-z0-9_]{0,63}$/)

@@ -609,7 +609,7 @@ export async function loadFloor15Kirito({
       }
       const poseDt = isFrozen ? 0 : safeDt;
       motion?.pose(poseDt, playing, state, currentMainAction);
-      lady?.dress(); lady?.clench(poseDt, sockets.rightHandSocket?.children.some((c) => c.visible), motion);
+      lady?.clench(poseDt, sockets.rightHandSocket?.children.some((c) => c.visible), motion);
       if (!playing) gait.pose({ armed: sockets.rightHandSocket?.children.some((c) => c.visible) });
       body.step(poseDt, { grounded, motion, target, busy: !!state.activeAction && !light });
       strands?.step(safeDt, { floor: grounded ? pivot.parent.matrixWorld.elements[13] : -Infinity }); lady?.feel();

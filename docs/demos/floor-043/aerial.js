@@ -1,6 +1,6 @@
 import { T } from './kit.js';
 import { dusk, pitDay } from './sky.js';
-import { umbraGLSL, umbraUniforms } from './umbra.js';
+import { umbraGLSL, umbraUniforms, readUmbra } from './umbra.js';
 import { openGLSL, wet } from './rain.js';
 import { paved } from './rain-plan.js';
 
@@ -15,10 +15,11 @@ const LIT = {
   // 塔頂的天坑：底盤裂開以後，日光斜切進來的那一道。濃度由 crater-scene.js 給。
   T02: pitDay.air,
 };
-export function aerial(renderer, scene, shared, full, reading) {
+export function aerial(renderer, scene, shared, full, reading, indirectShader) {
   const [raw, target] = [0, 1].map(
-    () =>
+    (pass) =>
       new T.WebGLRenderTarget(1, 1, {
+        count: pass === 1 ? 2 : 1,
         type: T.HalfFloatType,
         depthBuffer: false,
         minFilter: T.NearestFilter,
@@ -57,6 +58,7 @@ export function aerial(renderer, scene, shared, full, reading) {
  varying vec2 p;
  ${reading}
  ${umbraGLSL}
+ ${readUmbra}
  // 相鄰四格各錯開四分之一步，合成時四格平均，顆粒正好抵銷。
  float cell(vec2 q){ivec2 s=ivec2(q)&1;return .125+.25*float(s.x^s.y)+.5*float(s.y);}
  float grit(vec2 q){
@@ -68,33 +70,43 @@ export function aerial(renderer, scene, shared, full, reading) {
  void main(){
    float d=depth(p),jitter=cell(gl_FragCoord.xy);
    vec3 at=eyePoint(p,d);
+   vec3 n=cross(dFdx(at),dFdy(at));
+   n*=inversesqrt(max(dot(n,n),1.e-16));
    vec4 result=vec4(0.);
    if(beam>0.){
      float len=min(length(at),span);
      vec3 ray=normalize(at)*len;
-     vec4 a=toShade*eyeToWorld*vec4(0.,0.,0.,1.),b=toShade*eyeToWorld*vec4(ray,1.);
+     vec4 a=toShade[3],b=toShade*vec4(ray,1.);
+     // 平行光使用正交投影。相機與光線末端同在近圈時，中間十二個樣本均不必再選圈。
+     vec2 bound=max(abs(a.xy-.5),abs(b.xy-.5));
+     bool local=umbraTrait[0].z>.5 && max(bound.x,bound.y)<.49 && max(a.z,b.z)<1. && umbraCut.w==-1.;
+     float offset=umbraTrait[0].x+umbraTrait[0].y;
      float sum=0.,weight=0.;
      for(int i=0;i<12;i++){
-       float t=(float(i)+jitter)/12.;t*=t;
-       float w=2.*sqrt(t)*exp(-t*len*.017);
+       float u=(float(i)+jitter)/12.,t=u*u;
+       float w=2.*u*exp(-t*len*.017);
        vec4 s=mix(a,b,t);
+       weight+=w;
+       if(local){
+         sum+=w*step(s.z-offset,readUmbra(texelFetch(shade,ivec2(s.xy*umbraGrid.x),0)));
+         continue;
+       }
        vec3 q;
        int k=umbraRing(s.xyz/s.w,.01,q);
        // 陰影圖以外當作一半受光，邊界不會切出一條線。
-       sum+=w*(k<0?.62:step(q.z-umbraTrait[k].x-umbraTrait[k].y,unpackRGBAToDepth(texelFetch(shade,umbraCorner(k)+ivec2(q.xy*umbraGrid.x),0))))*(1.-umbraVeil(s.xyz/s.w));
-       weight+=w;
+       sum+=w*(k<0?.62:step(q.z-umbraTrait[k].x-umbraTrait[k].y,readUmbra(texelFetch(shade,umbraCorner(k)+ivec2(q.xy*umbraGrid.x),0))))*(1.-umbraVeil(s.xyz/s.w));
      }
      result.a=sum/weight*(1.-exp(-len*.021));
    }
    if(gloss>0.&&d<120.){
      vec3 world=(eyeToWorld*vec4(at,1.)).xyz;
-     vec3 n=cross(dFdx(at),dFdy(at));
-     n=normalize(n);
      vec3 up=normalize(vec3(eyeToWorld[0].y,eyeToWorld[1].y,eyeToWorld[2].y));
      if(world.y>-.12&&world.y<.13&&abs(dot(n,up))>.93){
        // 每塊石板的起伏把倒影拉長。低處積著一層薄水，倒影較清楚。
        // 淋到雨的地方積水更寬，簷下還是乾的。
        float rainy=soak>0.?soak*openSky(world,.012):0.,damp=max(nightfall*always,rainy);
+       // 簷下沒有積水和濕色時，沿反射方向步進也不會貢獻任何顏色。
+       if(always==0. && rainy==0.){gl_FragColor=result;return;}
        float puddle=smoothstep(.42-.09*rainy,.70-.09*rainy,grit(world.xz*.23)*.62+grit(world.xz*.71+9.)*.38);
        vec2 rough=(vec2(grit(world.xz*6.1),grit(world.xz*6.7+31.))-.5)*mix(.055,.014,puddle);
        // 遠處一塊石板不到一個像素，細起伏只會變成雜點，改成平順的面。
@@ -103,21 +115,23 @@ export function aerial(renderer, scene, shared, full, reading) {
        vec3 v=normalize(at),bump=normalize(up+transpose(mat3(eyeToWorld))*vec3(rough.x,0.,rough.y));
        vec3 r=reflect(v,bump);
        if(dot(r,up)<.02)r=normalize(r+up*(.03-dot(r,up)));
+       // 射線經過投影矩陣仍是齊次直線，步進與二分共用起點和方向。
+       vec4 base=projection*vec4(at,1.),delta=projection*vec4(r,0.);
        float t=.12+.2*jitter,before=0.,hit=0.;
        vec2 uv=p;
        for(int i=0;i<26;i++){
-         vec3 s=at+r*t;
-         if(s.z>-.05)break;
-         vec4 c=projection*vec4(s,1.);
+         float z=at.z+r.z*t;
+         if(z>-.05)break;
+         vec4 c=base+delta*t;
          uv=c.xy/c.w*.5+.5;
          if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))break;
-         float gap=-s.z-depth(uv);
+         float gap=-z-depth(uv);
          if(gap>.02&&gap<.35+t*.16){
            float lo=before,hi=t;
            for(int k=0;k<4;k++){
-             float m=.5*(lo+hi);vec3 w=at+r*m;vec4 e=projection*vec4(w,1.);
+             float m=.5*(lo+hi);vec4 e=base+delta*m;
              vec2 q=e.xy/e.w*.5+.5;
-             if(-w.z-depth(q)>.02){hi=m;uv=q;}else lo=m;
+             if(-(at.z+r.z*m)-depth(q)>.02){hi=m;uv=q;}else lo=m;
            }
            hit=1.;break;
          }
@@ -143,16 +157,21 @@ export function aerial(renderer, scene, shared, full, reading) {
   });
   // 四格輪流錯開的取樣，用一二一的權重剛好平均乾淨。深度差太多的鄰點不混入，輪廓不糊。
   const smooth = new T.ShaderMaterial({
-    name: 'aerial-smooth',
+    name: 'smooth-indirect',
     uniforms: { ...shared, raw: { value: raw.texture } },
     depthTest: false,
     depthWrite: false,
     vertexShader: full,
-    fragmentShader: `uniform sampler2D beauty,surface,raw;uniform float streetPass,horizonY;uniform vec2 pixel,clip,coarse;varying vec2 p;
+    fragmentShader: `uniform sampler2D beauty,surface,raw;uniform float streetPass,horizonY;uniform vec2 pixel,clip,coarse,viewSlope;varying vec2 p;
+ layout(location=1) out highp vec4 bounceAO;
+ uniform float skyline;
  ${reading}
+ ${indirectShader}
  void main(){
    ivec2 at=ivec2(gl_FragCoord.xy),far=textureSize(raw,0)-1;
    float d=depth(p),total=0.;vec4 sum=vec4(0.);
+   vec3 center=eyePoint(p,d);
+   bounceAO=indirectLight(d,center,surfaceNormal(center));
    for(int i=0;i<9;i++){
      ivec2 o=ivec2(i%3-1,i/3-1);
      float w=float((2-abs(o.x))*(2-abs(o.y)))/(.04+abs(depth(p+vec2(o)/coarse)-d)/d);
@@ -180,6 +199,7 @@ export function aerial(renderer, scene, shared, full, reading) {
       ready ||= performance.now();
     },
     texture: target.texture,
+    indirect: target.textures[1],
     each,
     used: (id) => !!LIT[id]?.[0],
     // 回傳光束顏色的濃度。這個機位用不到時整道工序跳過。
@@ -189,7 +209,7 @@ export function aerial(renderer, scene, shared, full, reading) {
       if (!row?.[0] || !sun.shadow.map) return 0;
       if (target.width !== w || target.height !== h) for (const t of [raw, target]) t.setSize(w, h);
       uniforms.shade.value = sun.shadow.map.texture;
-      uniforms.toShade.value.copy(sun.shadow.matrix);
+      uniforms.toShade.value.multiplyMatrices(sun.shadow.matrix,camera.matrixWorld);
       uniforms.eyeToWorld.value.copy(camera.matrixWorld);
       uniforms.projection.value.copy(camera.projectionMatrix);
       [uniforms.beam.value, uniforms.span.value, uniforms.gloss.value] = row;

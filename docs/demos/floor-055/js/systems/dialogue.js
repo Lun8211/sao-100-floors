@@ -28,8 +28,8 @@ function openDialogue(n){
   kernel.$("dlgRole").textContent=n.def.role;
   kernel.$("dlgFac").textContent=n.def.fac||"";
   kernel.$("dlgFac").style.color=n.def.fac==="神聖龍聯合"?"#2c4a7e":n.def.fac==="血盟騎士團"?"#a51f1c":"#6a5638";
-  var d=kernel.$("dlg");d.style.display="block";
-  requestAnimationFrame(function(){d.classList.add("on")});
+  var d=kernel.$("dlg");d.hidden=false;
+  requestAnimationFrame(function(){d.classList.add("on","talking")});
   kernel.sfx("chime");typeLine();
   if(kernel.AudioSys)kernel.AudioSys.speak(n.def.lines[0],n.def.name,n.def.role);
 }
@@ -62,8 +62,8 @@ function advanceDialogue(){
 function closeDialogue(){
   if(kernel.AudioSys)kernel.AudioSys.stopVoice();
   kernel.dlgNPC=null;clearInterval(dlgTimer);syncModalUI();
-  var d=kernel.$("dlg");d.classList.remove("on");
-  setTimeout(function(){if(!kernel.dlgNPC)d.style.display="none"},240);
+  var d=kernel.$("dlg");d.classList.remove("on","talking");
+  setTimeout(function(){if(!kernel.dlgNPC)d.hidden=true},240);
 }
 
 function dialogueReward(id){
@@ -78,8 +78,8 @@ function dialogueReward(id){
       kernel.quest.supply=true;kernel.refreshHUD();
       kernel.toast("軍需倉庫","今天的份額領過了。奧黛特的帳本記得清清楚楚。",2.6);kernel.checkQuestReady();
     }else{
-      kernel.quest.supplyTaken=true;kernel.quest.supply=true;kernel.player.heal+=2;kernel.refreshHUD();
-      kernel.toast("軍需領取","回復結晶 ×2　·　奧黛特已登記",2.6);kernel.sfx("heal");kernel.checkQuestReady();
+      kernel.quest.supplyTaken=true;kernel.quest.supply=true;kernel.addBoundPremium?.(2);kernel.refreshHUD();
+      kernel.toast("軍需領取","特級回復結晶（綁定）×2　·　奧黛特已登記（不可賣/不可帶出）",2.6);kernel.sfx("heal");kernel.checkQuestReady();
     }
   }else if(id==="dda"){kernel.gainRep(0,1,"盤查通過");}
   else if(id==="forge"){
@@ -109,6 +109,8 @@ function closePanels(){
 
 function doTeleport(dest,isPani){
   kernel.closePanels();kernel.initAudio();kernel.sfx("teleport");
+  if(kernel.tradeState&&kernel.tradeState().boundPremium>0)
+    setTimeout(function(){kernel.toast("綁定結晶留在 55 層","特級回復結晶（綁定）不可帶出，已留在格朗札姆。",3.6)},900);
   kernel.teleporting=1.6;
   kernel.portalCore.material.uniforms.uBoost.value=1;
   kernel.burst(0,3.4,4,80,0x9fd4f0,4,5);
@@ -151,7 +153,7 @@ dlgChar = 0;
 dlgTimer = null;
 kernel.panelOpen = null;
 
-kernel.$("dlg").addEventListener("click",function(){kernel.advanceDialogue()});
+kernel.$("dlg").addEventListener("click",function(e){if(e.target&&e.target.id==="dlgContinue")e.target.blur();kernel.advanceDialogue()});
 
 document.querySelectorAll("[data-close]").forEach(function(b){
   b.addEventListener("click",function(){kernel.closePanels()});});

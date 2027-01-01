@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- MIT · ai_assisted: true · human_reviewed: false -->
+<!-- MIT · ai_assisted: true · human_reviewed: true -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -17,7 +17,7 @@
 <div id="hud">
   <div id="vignette"></div><div id="red"></div>
   <section id="player">
-    <div id="plaque"><div><b id="handle">Rin</b><span id="level"></span></div>
+    <div id="plaque"><div><b id="handle">Kirito</b><span id="level"></span></div>
       <div class="bar hp"><i></i></div><div class="bar sp"><i></i></div>
       <small id="vitals"></small>
     </div>
@@ -44,17 +44,36 @@
 <div id="plan" hidden><div class="sweep"><b></b><i></i></div><div id="rail"><b></b><i></i></div><div id="pegs"><b></b><i></i></div></div><div id="answers"></div><button id="close" data-icon="close"></button></dialog>
 <div id="loading">054 &nbsp; ／ &nbsp; 月桂城</div>
 <script type="module">
+// The error screen must work even when the module graph itself cannot be fetched.
+function failed(error,ball=false){
+  console.error(error);
+  const screen=document.getElementById('loading');
+  screen.hidden=false;
+  screen.setAttribute('role','alert');
+  Object.assign(screen.style,{zIndex:1000,alignContent:'center',gap:'18px',textAlign:'center',
+    padding:'16px',boxSizing:'border-box',fontSize:'clamp(15px,3vw,20px)',lineHeight:'1.6',letterSpacing:'normal'});
+  const message=document.createElement('div'),en=document.createElement('div');
+  message.textContent=ball?'無法開啟舞會，請確認連線後重試。':'無法啟動，請確認連線與 WebGL 2 後重試。';
+  en.lang='en';
+  en.textContent=ball?'Could not load the ball. Check your connection and try again.':'Could not start. Check your connection and WebGL 2, then try again.';
+  message.append(en);
+  const retry=document.createElement('button');
+  retry.type='button';retry.textContent='重新載入 / Reload';
+  retry.style.cssText='min-height:44px;font:inherit;color:#132637;background:#ffe4a3;padding:8px 18px;border:2px solid #fff;border-radius:4px;cursor:pointer';
+  // A new page clears failed module fetches. Never reload automatically or replay gameplay.
+  retry.onclick=()=>location.reload();
+  screen.replaceChildren(message,retry);
+  for(const el of document.body.children)if(el!==screen)el.inert=true;
+  retry.focus();
+}
 if (new URLSearchParams(location.search).get('scene') === 'ball') {
   document.body.replaceChildren(document.getElementById('world'), document.getElementById('loading'));
   document.getElementById('loading').textContent='054  ·  候鯨舞會';
   document.getElementById('expedition-skin').media='not all';
   document.getElementById('ball-skin').media='all';
-  import('./ball.js').then(({start})=>start()).catch(error=>{
-    console.error(error);
-    document.getElementById('loading').textContent='無法開啟舞會 / Could not load the ball — '+error.message;
-  });
+  import('./ball.js').then(({start})=>start()).catch(error=>failed(error,true));
 } else {
-  import('./game.js');
+  import('./game.js').catch(error=>failed(error));
 }
 </script>
 </body></html>

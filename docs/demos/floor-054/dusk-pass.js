@@ -1,7 +1,9 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // F054. All screen passes use the real camera depth and linear scene light.
 // Dry scenes skip both the mirror pass and its animated actors.
 import * as T from 'three';
+import {innSconce} from './inn-house.js';
+import {gateLamp} from './south-gate.js';
 import {reflectedCast} from './reflected-cast.js';
 
 const vert=`
@@ -127,6 +129,22 @@ vec3 pools(vec3 p,vec3 base){
          lantern(p-vec3(3.66,2.94,-15.47));
  vec3 d=vec3(abs(p.x)-6.27,p.y-1.77,p.z-4.);
  l+=1.18*lantern(d*vec3(1.,1.,.67));
+ // Both porch lights and the shelf lamp share the existing depth pass.
+ if(p.x>3.6 && p.z>2. && p.z<13. && p.y<9.){
+   vec3 porch=vec3(p.x,p.y,abs(p.z-7.))-vec3(${innSconce.join(',')});
+   l+=.59*lantern(porch*vec3(1.61,1.62,1.923));
+   l+=.421*lantern((p-vec3(7.45,.69,8.606))*vec3(2.4,2.31,2.8));
+   l+=.628*lantern((p-vec3(7.97,5.12,9.22))*vec3(1.56,1.63,1.36));
+ }
+ // The sconce glass, halo and pool share the same surveyed centre. Fold
+ // the two jambs onto one axis. The depth pass already knows the surface.
+ if(p.z>13. && p.y<8.){
+   vec3 lamp=vec3(abs(p.x),p.y,p.z)-vec3(${gateLamp.join(',')});
+   l+=1.28*lantern(lamp*vec3(.84,.85,.91));
+   // The glass transom is a broad, dimmer source over the oak and bronze.
+   vec3 spill=(p-vec3(0.,4.32,20.02))*vec3(.82,.91,1.68);
+   l+=.58*lantern(spill);
+ }
  return l*vec3(1.,.49,.16)*(.036+min(base*1.2,vec3(.39)));
 }
 vec3 film(vec3 c){

@@ -17,7 +17,7 @@ function ensureOverlay() {
   overlay.id = "telescope-mask";
   overlay.style.cssText = "position:fixed;inset:0;pointer-events:none;" +
     "z-index:40;display:none;background:radial-gradient(circle at 50% 50%," +
-    "transparent 34vmin,rgba(4,8,12,.55) 42vmin,rgba(4,8,12,.96) 52vmin)";
+    "transparent 41vmin,rgba(4,8,12,.5) 49vmin,rgba(4,8,12,.96) 58vmin)";
   document.body.appendChild(overlay);
 }
 
@@ -27,12 +27,20 @@ function startTelescope(x, y, z, yaw, label) {
   ensureOverlay();
   /* view dir=(sinφ,cosφ)；既有相機 θ 使視線=-(sinθ,cosθ)，故 θ=φ+π */
   P.camTheta = (yaw || 0) + Math.PI;
-  P.camPitch = .06;
-  state = { x, y, z, t: 0, auto: true, lastTheta: P.camTheta,
+  P.camPitch = .02;
+  /* 眼位抬高+前移：原眼位貼三腳架高度，近處山壁/欄杆/木樁牆遮擋視野。
+     抬到 +1.35m 並沿初始視線前移 1.5m，越過遮擋物；且不低於地形+1.8。 */
+  const fx = Math.sin(yaw || 0), fz = Math.cos(yaw || 0);
+  const ex = x + fx * 1.5, ez = z + fz * 1.5;
+  let ey = y + 1.35;
+  if (kernel.groundH) ey = Math.max(ey, kernel.groundH(ex, ez) + 1.8);
+  state = { x: ex, y: ey, z: ez, t: 0, auto: true, lastTheta: P.camTheta,
+    centerTheta: P.camTheta, sweepDir: -1,
     label: label || "望遠鏡" };
   kernel.telescopeActive = true;
+  kernel.telescopeZoom = 2;
   if (overlay) overlay.style.display = "block";
-  kernel.toast(state.label + " · 拖曳環視整層（按 E 或移動鍵離開望遠鏡）", 3.4);
+  kernel.toast(state.label + " · 拖曳環視 · 滾輪變焦 1–5 倍（按 E 或移動鍵離開）", 3.6);
   if (kernel.SFX) kernel.SFX.ui();
   return true;
 }
@@ -41,6 +49,7 @@ function stopTelescope(silent) {
   if (!state) return;
   state = null;
   kernel.telescopeActive = false;
+  kernel.telescopeZoom = 2;
   if (overlay) overlay.style.display = "none";
   if (!silent) kernel.toast("離開望遠鏡", 1.6);
 }
@@ -58,9 +67,13 @@ function telescopeCamera(dt, time) {
   }
   /* 玩家拖曳（camTheta 被 input 改動）→ 停止自動環視 */
   if (Math.abs(P.camTheta - state.lastTheta) > .002) state.auto = false;
-  if (state.auto) P.camTheta -= dt * .07;   // 緩慢環視整層
+  if (state.auto) {
+    /* 自動環視改 ±65° 往返掃描（原整圈旋轉，半圈都在看山壁） */
+    P.camTheta += dt * .06 * state.sweepDir;
+    if (Math.abs(P.camTheta - state.centerTheta) > 1.14) state.sweepDir *= -1;
+  }
   state.lastTheta = P.camTheta;
-  const pitch = kernel.clamp(-P.camPitch + .04, -.42, .5);
+  const pitch = kernel.clamp(-P.camPitch + .02, -.55, .62);
   const phi = P.camTheta - Math.PI;
   const cp = Math.cos(pitch);
   _look.x = state.x + Math.sin(phi) * cp * 60;
@@ -74,8 +87,11 @@ function telescopeCamera(dt, time) {
   cam.position.z = kernel.damp(cam.position.z, ez, 7, dt);
   kernel.camLook.set(_look.x, _look.y, _look.z);
   cam.lookAt(kernel.camLook);
-  if (Math.abs(cam.fov - 27) > .05) {
-    cam.fov = kernel.damp(cam.fov, 27, 5, dt);
+  /* 滾輪變焦 1–5 倍：FOV = 54/倍率（1x=54° 廣視野、5x≈10.8°） */
+  const zoom = kernel.clamp(kernel.telescopeZoom || 2, 1, 5);
+  const wantFov = 54 / zoom;
+  if (Math.abs(cam.fov - wantFov) > .05) {
+    cam.fov = kernel.damp(cam.fov, wantFov, 6, dt);
     cam.updateProjectionMatrix();
   }
   P.shake *= Math.exp(-7 * dt);
@@ -85,6 +101,7 @@ function telescopeCamera(dt, time) {
 export function register(context) {
   kernel = context;
   kernel.telescopeActive = false;
+  kernel.telescopeZoom = 2;
   kernel.startTelescope = startTelescope;
   kernel.stopTelescope = stopTelescope;
   kernel.telescopeCamera = telescopeCamera;

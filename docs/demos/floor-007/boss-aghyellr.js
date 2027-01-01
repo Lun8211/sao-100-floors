@@ -563,65 +563,26 @@ export function buildAegeanBackdrop(THREE, scene, { eco = false, heightAt = null
     add(new THREE.TorusGeometry(18.55, .07, 5, seg + 16), steel, tx, arenaFloorY + 1.15, tz)
       .rotation.x = Math.PI / 2; // 護欄頂環
   }
-  // 骸骨草原：迷宮塔前巨型獸骨，肋骨拱成門框、頭骨半埋（遠景地標，零碰撞）
-  const bone = new THREE.MeshStandardMaterial({ color: 0xe9e2cf, roughness: .95 });
-  const gy = (x, z) => (heightAt ? heightAt(x, z) : 0); // 骸骨原 y=0，該處地形實測 +3.4，整組埋地
-  for (let i = 0; i < 6; i++) {
-    const rx = -118 + i * 5.5, rz = -12 + i * 1.5;
-    const rib = add(new THREE.TorusGeometry(9 - i * .7, .55, 6, 14, Math.PI), bone, rx, gy(rx, rz), rz);
-    rib.rotation.z = 0; rib.rotation.y = .5;
-  }
-  add(new THREE.CylinderGeometry(.8, 1.1, 34, 7), bone, -104, gy(-104, -4) + 1.2, -4).rotation.z = Math.PI / 2.15; // 脊椎斜躺
-  add(new THREE.SphereGeometry(4.2, 10, 8), bone, -88, gy(-88, 2) + 1.6, 2).scale.set(1.35, .75, 1); // 頭骨半埋
-  add(new THREE.ConeGeometry(1.1, 7, 7), bone, -84, gy(-84, -1) + 3.4, -1).rotation.z = -.9; // 斷角
+  // 骸骨草原的獸骨移到 map-landmarks.js：對齊規劃圖位置，逆風路從肋骨之間穿過
   // 哈林樹宮：巨樹＋藍頂亭
   add(new THREE.CylinderGeometry(2.2, 3.6, 22, 8), trunk, -60, 11, -150);
-  add(new THREE.SphereGeometry(15, 14, 10), green, -60, 30, -150).scale.y = .72;
+  { // 樹冠分成七團、各自起伏：遠看是一棵巨樹，近看有前後層次
+    const leaf = [green, new THREE.MeshStandardMaterial({ color: 0x86ad6c, roughness: 1 }), new THREE.MeshStandardMaterial({ color: 0x5f8a54, roughness: 1 })];
+    [[0, 33, 0, 11, 1], [9, 29, 3, 7.6, 0], [-9, 28.5, 2, 7.8, 0], [2, 28, 9.5, 7.2, 1], [-2, 28.5, -9.5, 7.4, 2], [7.5, 25.5, -7, 5.6, 2], [-7.5, 25.2, 8, 5.4, 0]].forEach(([dx, y, dz, r, m], k) => {
+      const g = new THREE.IcosahedronGeometry(r, eco ? 2 : 4), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, v = p.getY(i) / r, z = p.getZ(i) / r, n = 1 + .11 * Math.sin(x * 6 + k) * Math.sin(z * 6.5 + v * 4) + .06 * Math.sin(v * 11 + x * 5 + k * 2); p.setXYZ(i, x * n * r, v * n * r * .74, z * n * r); }
+      g.computeVertexNormals(); add(g, leaf[m], -60 + dx, y, -150 + dz);
+    });
+  }
   add(new THREE.ConeGeometry(6, 5, 8), cobalt, -60, 24, -138);
   // 特里布拉村已由 tribula.js 實體村落取代（教堂/主巷/傳聞事件），
   // 舊格狀白屋＋全藍頂遠景群移除，避免與真村重疊。
   // 東北舊遠景聚落（中央藍圓頂＋14 棟藍頂白屋）已轉化為山路驛站
   // 生活功能區（waystation.js：主屋休息／水井／補給棚／路牌／探索），
   // 背景圓屋全數移除、改非建築景觀，此處不再建遠景屋群。
-  // 草原丘陵遠景（北／西綠帶，補 biome 草原層次）
-  for (const [x, z, r, h] of [[-40, -185, 70, 16], [70, -180, 80, 13], [-185, 30, 65, 14], [185, -40, 60, 11]]) {
-    const hill = add(new THREE.SphereGeometry(r, 18, 10), green, x, -r + h, z);
-    hill.scale.y = .5;
-  }
-  // 遠景連接線（map.yaml provisional，視覺引導、零碰撞）：西往迷宮塔、東北往萊克西奧。
-  // 舊版整條 y≈0 平面，東線被脊線埋深達 30m（2026-12-15 Node 實測）；
-  // 改分段薄板逐段讀 heightAt 貼地（含俯仰），兩層（路緣＋路面）各 1 個 InstancedMesh。
-  // 命名 provisional：lore 雙路線（順風南緣／逆風經特里布拉）石板在 terrain.js ROUTES，
-  // 與此遠景線同名不同段，待 map.yaml 定版再統一；兩套皆不可達、無碰撞。
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 1 });
-  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8fae6d, roughness: 1 });
-  const groundAt = (x, z) => (heightAt ? heightAt(x, z) : 0);
-  const roadSegs = [];
-  for (const [x1, z1, x2, z2] of [[-40, -14, -134, -29]]) { // 東線已由之字山路實體取代，只留西往迷宮塔
-    const steps = Math.max(4, Math.round(Math.hypot(x2 - x1, z2 - z1) / 7));
-    for (let i = 0; i < steps; i++) {
-      const ax = x1 + (x2 - x1) * i / steps, az = z1 + (z2 - z1) * i / steps;
-      const bx = x1 + (x2 - x1) * (i + 1) / steps, bz = z1 + (z2 - z1) * (i + 1) / steps;
-      const ay = groundAt(ax, az), by = groundAt(bx, bz);
-      const horiz = Math.hypot(bx - ax, bz - az);
-      roadSegs.push({
-        x: (ax + bx) / 2, y: (ay + by) / 2, z: (az + bz) / 2,
-        len: Math.hypot(horiz, by - ay) + .3,
-        ry: -Math.atan2(bz - az, bx - ax), rz: Math.atan2(by - ay, horiz),
-      });
-    }
-  }
-  dummy.rotation.order = 'YXZ';
-  for (const [wdt, mat, lift] of [[9.4, edgeMat, .05], [7, roadMat, .11]]) {
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .1, 1), mat, roadSegs.length);
-    roadSegs.forEach((s, i) => {
-      dummy.position.set(s.x, s.y + lift, s.z);
-      dummy.rotation.set(0, s.ry, s.rz);
-      dummy.scale.set(s.len, 1, wdt);
-      dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
-    });
-    im.receiveShadow = true; g.add(im);
-  }
+  // 舊「草原丘陵」四顆壓扁球體因球心算錯，頂面一直低於地面，從未出現在畫面；
+  // 地貌改由 distant.js 裙邊與山脊負責，此處移除。
+  // 往迷宮塔與萊克西奧的道路已由 east-plain.js 道路表實體化，此處不再鋪遠景薄板
   dummy.rotation.order = 'XYZ';
   return g;
 }

@@ -98,6 +98,7 @@ python -m http.server 3000 --bind localhost --directory docs
 
 | 模組 | 用途 |
 | --- | --- |
+| `docs/shared/texture-rest/` | 看不到的地方不佔顯示卡 `createPlaceRest`（哪些東西在哪裡看得到列在 `rest.js`）、陰影貼圖只留一份深度 `leanShadow` |
 | `docs/shared/assets/assets.js` | 下載模型與貼圖 `createAssets` |
 | `docs/shared/life-skills/life-skills.js` | 背包 `createInventory` |
 | `docs/shared/quest-log/quest-log.js` | 主線與支線 `defineQuests`、`createQuestLog` |

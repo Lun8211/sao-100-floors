@@ -10,12 +10,13 @@ import { createFrameService } from './services/frame.js';
 import { createSettings } from './services/settings.js';
 import { createSaveService } from './services/save.js';
 import { createShellUi } from './ui.js';
-import { MENU_TO_SETTING, VOLATILE_NOTE, exportMessage, createVolatileWatch, guardedSave } from './menu.js';
+import { MENU_TO_SETTING, VOLATILE_NOTE, exportMessage, watchSaveStorage, guardedSave } from './menu.js';
 import { createSessionStore } from './services/session.js';
 import { createTravelController, createShellEntries, destinationUrl, reloadPlan } from './travel.js';
 import { checkFloorEntry } from './descriptor.js';
 import { createLoginHandoff, closeSystemMenu } from './focus-handoff.js';
 import { runLoginStep, showLoginFailure, showStartupFailure, legacyUrlSkippingLogin } from './boot-login.js';
+import { decideBootDestination, readSavedForBoot, TRIAL_DEFAULT_FLOOR } from './boot-destination.js';
 import { createAlmanacService, resolveTowerClock, readAlmanacNow, readAlmanacForecast } from './services/almanac.js';
 import { composeSnapshot, forecast as forecastAlmanac, checkConfig as checkAlmanacConfig } from '../almanac/compose.js';
 import { lightningBetween } from '../almanac/weather.js';
@@ -75,7 +76,10 @@ const almanac = createAlmanacService({
   doc: document,
 });
 
+// 只在登入結束後啟用。重試或轉交時，先完成的請求未必是玩家實際進入的場景。
+let noticeOnEntry = null;
 const controller = createTravelController({
+  onEntered: (viewOnly) => (bootLife.signal.aborted ? undefined : noticeOnEntry?.(viewOnly)),
   host, ui, input, save, frame, settings, session, log,
   registry: { FLOORS, resolveDestination },
   legacyUrlFor, createScope, almanac,
@@ -92,7 +96,7 @@ const controller = createTravelController({
       return slot;
     },
     openUrl(url) { location.assign(url); },
-    // 寫安全點太久時的「重新載入」：前往這次換層的目的地。按下的時候網址已經先換成目的地（setUrl），
+    // 開機核對原文期間 target 是 null，保留原網址重新讀檔。一般換層按下時已先換成目的地（setUrl），
     // 所以通常是直接重新整理；網址還不是目的地時用取代
     reload(target) {
       const plan = reloadPlan(location.href, target);
@@ -228,11 +232,15 @@ ui.setHandlers({
 });
 
 // 進度變成只存在記憶體時提示一次（進場時和遊戲途中儲存壞掉都一樣）。存檔服務在儲存出問題時會通知訂閱者
-const volatileWatch = createVolatileWatch({ read: () => save.persistent, notify: () => ui.toast(VOLATILE_NOTE), warn: (...a) => log.warn(...a) });
-save.onChange(() => { volatileWatch.check(); ui.saveChanged(); }); // 選單開著時也要馬上跟著變
+const storageNotice = watchSaveStorage({ save, ui, warn: (...a) => log.warn(...a) });
+
+const reloadThisPage = () => location.reload();
+const bootLife = new AbortController();
+let readingForBoot = !saveFailure && qs.get('floor') === null;
+addEventListener('pagehide', (e) => { if (!e.persisted) bootLife.abort(); });
 
 async function boot() {
-  const floorParam = qs.get('floor') ?? '80';
+  const floorParam = qs.get('floor') ?? String(TRIAL_DEFAULT_FLOOR);
   // 存檔服務建不起來就進不了任何一層：說明原因，留一顆能離開的按鈕，不能停在啟動畫面
   if (saveFailure) {
     log.error(`[shell] 存檔服務建立失敗：${saveFailure.detail}`);
@@ -240,13 +248,23 @@ async function boot() {
     ui.error(saveFailure.text, [['返回百層觀測塔', () => location.assign(new URL('../../index.html', import.meta.url).href)]]);
     return;
   }
-  // 樓層要整串都是數字，不接受 80abc 這種；寬鬆解析會把它當成 80
-  const strictFloor = /^\d+$/.test(floorParam) ? Number(floorParam) : NaN;
-  // 網址帶了沒登錄的場景時，改進這一層的預設場景
-  const want = Number.isInteger(strictFloor) ? (resolveDestination(strictFloor, qs.get('scene')) ?? resolveDestination(strictFloor)) : null;
-  if (!want) {
-    controller.noteRejected(`${floorParam}/${qs.get('scene') ?? ''}`, 'unknown-destination');
-    const n = strictFloor;
+  // 去哪裡：網址有寫樓層照網址；沒有就照存檔記的樓層和續玩位置；沒有存檔進試驗用的預設樓層
+  // 讀存檔等太久就畫提示、繼續等（不進任何樓層、不寫存檔）；讀到了收掉提示照結果走。讀不到時先選預設樓層，首次提交仍要確認主檔空白
+  const { saved } = qs.get('floor') === null ? await readSavedForBoot({
+    signal: bootLife.signal,
+    read: () => save.resumeInfo(TRIAL_DEFAULT_FLOOR),
+    reload: reloadThisPage,
+    showSlow: (text, actions, options) => ui.error(text, actions, options),
+    hideSlow: () => { ui.clearError(); ui.splash('主程式啟動中…'); },
+    warn: (...a) => log.warn(...a),
+  }) : { saved: null };
+  if (readingForBoot) storageNotice.afterRead(saved);
+  readingForBoot = false;
+  if (bootLife.signal.aborted) return;
+  const dest = decideBootDestination({ floorParam: qs.get('floor'), sceneParam: qs.get('scene'), saved, resolve: resolveDestination });
+  if (!dest.ok) {
+    controller.noteRejected(`${dest.from === 'url' ? floorParam : dest.floor}/${qs.get('scene') ?? ''}`, 'unknown-destination');
+    const n = dest.floor;
     // 一定要有一顆能離開的按鈕；和選單裡「返回百層觀測塔」去同一個地方
     const towerUrl = new URL('../../index.html', import.meta.url).href;
     const inRange = Number.isInteger(n) && n >= 1 && n <= 100;
@@ -256,6 +274,7 @@ async function boot() {
     ]);
     return;
   }
+  const want = { floor: dest.floor, scene: dest.scene };
   // 登入前先檢查描述檔：壞掉的樓層直接說明，不讓玩家登入完才看到
   const check = checkFloorEntry(FLOORS[want.floor], { available: AVAILABLE_SERVICES });
   if (!check.ok) {
@@ -295,13 +314,14 @@ async function boot() {
   } else {
     session.playerId = known;
   }
+  if (bootLife.signal.aborted) return;
+  noticeOnEntry = storageNotice.afterTravel;
   await travel(want.floor, want.scene);
-  volatileWatch.check(); // 進場時就沒有保存的話提示一次
 }
 
 // 讓自動測試與量測讀得到狀態（不含個資與存檔內容）
 window.__shell = {
-  travel: debugTravel,
+  travel: (floor, scene) => (readingForBoot || bootLife.signal.aborted ? Promise.resolve(false) : debugTravel(floor, scene)),
   get current() { const c = controller.current; return c && { floor: c.floor, scene: c.scene }; },
   get owner() { return input.owner; },
   get frameSubs() { return frame.size; },

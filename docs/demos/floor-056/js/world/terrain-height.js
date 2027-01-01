@@ -2,7 +2,7 @@
  * 第 56 層 帕尼村與巨樹古道 — 地形高度
  * 職責：原始地形函數與高度格網，groundH(x,z) 是全場高度真相來源
  * 來源：原單檔 index.html 第 309–344 行（逐字保留，只改模組邊界）
- * 依賴（kernel 共享）：FORT, TREE, clamp, fbm, lerp, sstep
+ * 依賴（kernel 共享）：EXP56, FORT, HOUSES, TREE, clamp, fbm, lerp, sstep
  * 匯出（kernel 共享）：groundH
  */
 
@@ -35,6 +35,38 @@ function rawGroundH(x,z){
   h=kernel.lerp(h,10.5,fortFlat*.94);
   // canyon floor stays a road
   if(x<-34){const f=kernel.sstep(11,5,dC)*kernel.sstep(-34,-46,x);h=kernel.lerp(h,-1.4+ (kernel.fbm(x*.1,z*.1)-.5)*.5,f*.9)}
+  /* 2026-12-30 野外擴充地形：南水車溪谷剖面＋梯田階＋對角平台壓平。
+     溪谷中心線 x=30+6sin(z*.03)（與 wild-expansion.js streamCenterX 同式），
+     谷底由 z40 的 +0.5 降至 z160 的 -2.5，兩側梯田每 9m 抬 .95m；
+     東北瞭望/東南遺跡/西南獸穴平台半徑 34→18m 平滑壓平。 */
+  if(z>26&&z<196){
+    const cx=30+6*Math.sin(z*.03), dx=Math.abs(x-cx);
+    const t=kernel.clamp((z-40)/120,0,1), prof=0.5-3.0*(t*t*(3-2*t));
+    const terrace=dx>7?Math.min(3,Math.floor((dx-7)/9)+1)*.95:0;
+    const w=(1-kernel.sstep(17,44,dx))*kernel.sstep(28,46,z)*(1-kernel.sstep(172,194,z));
+    if(w>0)h=kernel.lerp(h,prof+terrace,w*.94);
+  }
+  for(const pl of [[96,-84,9.2],[104,86,5.2],[-96,84,4.4]]){
+    const d=Math.hypot(x-pl[0],z-pl[1]);
+    const w=1-kernel.sstep(17,36,d);
+    if(w>0)h=kernel.lerp(h,pl[2]+(kernel.fbm(x*.06,z*.06)-.5)*.7,w*.92);
+  }
+  /* 2026-12-29b 建築地基壓平：岩屋室內再擴大（深14.2/內寬+1.2）後，
+     後段地形最高 +0.54m 會穿進室內地板；footprint 內壓到地板下
+     （岩鑿屋 -0.06、驛站 0.35），邊緣 1.8m 平滑過渡成裙座 apron，
+     外部玩家站在壓平區、牆體碰撞在 interiors.js 全周封口。 */
+  const flat=(bx,bz,ry,hw,front,back,target)=>{
+    const dx=x-bx,dz=z-bz,c=Math.cos(ry),s=Math.sin(ry);
+    const lx=dx*c-dz*s,lz=dx*s+dz*c;
+    const ex=Math.max(Math.abs(lx)-hw,0);
+    const ez=lz>front?lz-front:(lz<back?back-lz:0);
+    const w=1-kernel.sstep(0,1.8,Math.hypot(ex,ez));
+    if(w>0)h=kernel.lerp(h,target,w);
+  };
+  if(kernel.HOUSES)for(const hs of kernel.HOUSES)
+    flat(hs[0],hs[1],hs[2],(hs[3]+1.05)/2+1.1,1.7,-15.3,-.06);
+  if(kernel.EXP56){const sh=kernel.EXP56.stationHall;
+    flat(sh.x,sh.z,sh.ry,sh.w/2+1.1,2.2,-sh.d-1.1,.35);}
   return h;
 }
 

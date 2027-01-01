@@ -72,7 +72,7 @@ async function loadOne(entry, low, get) {
 }
 
 // player：第 85 層的玩家 Group（world.js 設定位置與 rotation.y = -yaw）
-export async function createHero(player, { low = false, prefer = 'kirito' } = {}) {
+export async function createHero(player, { low = false, prefer = 'kirito', before = () => {} } = {}) {
   fit();
   const cache = new Map();
   let cur = null, last = null, move = null, moveT = 0, narrow = 0, grade = 0, loose = 0, owed = 0, combo = 0, want = null, rolled = null;
@@ -83,7 +83,7 @@ export async function createHero(player, { low = false, prefer = 'kirito' } = {}
   async function use(id) {
     const entry = ROSTER.find((r) => r.id === id) || ROSTER[0];
     want = entry.id;
-    const h = await fetch(entry);
+    const h = await fetch(entry); if (cur && cur !== h) await before(h.holder); // 貼圖先分幾幀放上顯示卡，換人那一刻不停頓
     if (want !== entry.id || cur === h) return cur;
     if (cur) { settle(); cur.holder.removeFromParent(); }
     player.add(h.holder); cur = h; last = null; move = null; combo = 0;

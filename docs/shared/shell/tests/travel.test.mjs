@@ -6,10 +6,11 @@ import v8 from 'node:v8';
 import vm from 'node:vm';
 import { checkFloorEntry } from '../descriptor.js';
 import { FLOORS as REGISTERED, resolveDestination as resolveRegistered } from '../registry.js';
-import { createTravelController } from '../travel.js';
+import { createTravelController, destinationUrl } from '../travel.js';
+import { decideBootDestination } from '../boot-destination.js';
 import { createScope } from '../scope.js';
 import { createSaveService } from '../services/save.js';
-import { memoryAdapter } from '../../aincrad-save/save.js';
+import { createDefault, memoryAdapter } from '../../aincrad-save/save.js';
 
 const OPTS = { timeout: 5000 };
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -623,7 +624,7 @@ test('沒給檢查函式：照原本的方式運作，context.shared 是 undefin
 
 // ── 嵌入舊頁回報 view-only ──
 
-const VIEW_ONLY_TOAST = '這一頁還沒確認載入完成，進度先不記錄';
+const VIEW_ONLY_TOAST = '還沒確認載入完成，續玩位置不變';
 
 test('view-only：照常進場，但不提交、不更新最後成功的場景', OPTS, async () => {
   const w = makeWorld();
@@ -1351,10 +1352,10 @@ test('樓層拿到的 services 只有這幾個：input、frame、ui、save、set
 
 // 記下 forMount 收到什麼的假服務
 function fakeAlmanac({ checkConfig } = {}) {
-  const calls = { forMount: [], checkConfig: [] };
+  const calls = { forMount: [], checkConfig: [], checkFloors: [] };
   return {
     calls,
-    checkConfig: (config) => { calls.checkConfig.push(config); return checkConfig ? checkConfig(config) : config; },
+    checkConfig: (config, floor) => { calls.checkConfig.push(config); calls.checkFloors.push(floor); return checkConfig ? checkConfig(config) : config; },
     forMount(args) { calls.forMount.push(args); return { enabled: args.config !== false, tag: `almanac-${args.floor}` }; },
   };
 }
@@ -1450,6 +1451,37 @@ test('services.almanac：checkConfig 丟錯時不擋下這一層，記警告，�
   assert.deepEqual(almanac.calls.forMount[0].config, {});
   assert.equal(probe.services.almanac.tag, 'almanac-80');
   assert.equal(warnings.some((m) => m.includes('climate 格式不對')), true);
+});
+
+test('services.almanac：檢查描述檔的曆書設定時，把樓層一起交給 checkConfig', OPTS, async () => {
+  const almanac = fakeAlmanac();
+  const w = makeWorld({ almanac });
+  w.FLOORS[80].almanac = { holidays: false };
+  addServicesProbe(w);
+  await w.controller.travel(80, 'probe');
+  assert.deepEqual(almanac.calls.checkFloors, [80]);
+});
+
+test("services.almanac：用真的服務，描述檔寫 mode: 'cycle' 而這一層沒有清單，換層時就被檢查擋下：記警告、當成沒有設定、場景照常進", OPTS, async () => {
+  const { createAlmanacService } = await import('../services/almanac.js');
+  const composed = [];
+  const compose = (ms, floor, options) => {
+    composed.push(options.config);
+    return { v: 1, ms, floor, weather: { kind: 'clear', shown: null, intensity: 0, fadeS: 60, visibilityM: null, source: 'schedule', untilMs: null }, season: 'winter', holidays: [] };
+  };
+  const warnings = [];
+  const log = { warn: (...args) => warnings.push(args.join(' ')) };
+  const almanac = createAlmanacService({ compose, forecast: () => [], checkConfig: (c) => c, floorWeather: {}, clock: () => 1_800_000_000_000, log });
+  const w = makeWorld({ almanac });
+  w.log.warn = log.warn;
+  w.FLOORS[80].almanac = { mode: 'cycle', season: true };
+  const probe = addServicesProbe(w);
+  assert.equal(await w.controller.travel(80, 'probe'), true);
+  assert.equal(w.where(), '80/probe');
+  probe.services.almanac.now();
+  assert.deepEqual(composed.at(-1), {}, '當成沒有設定');
+  assert.equal(warnings.length, 1, warnings.join('\n'));
+  assert.match(warnings[0], /80F 曆書設定有問題，當成沒有設定/, '是換層時的檢查擋下的，不是服務事後才發現');
 });
 
 test('services.almanac：描述檔沒寫或寫 true，設定是空物件', OPTS, async () => {
@@ -3379,6 +3411,184 @@ test('對照組：只是繼續等、沒按「重新載入」：B 成功之後排
   assert.equal(w.svc.input.owner, 'scene');
   assert.equal(w.controller.lastTravel.status, 'ok');
   assert.equal(w.env.reloads, 0);
+});
+
+// 開機沒指定樓層時，「重新載入」要讓下一頁重新讀檔。
+for (const changed of [true, false]) {
+  test('照存檔進場，首次寫入尚未完成就重新載入，' + (changed ? '別頁換檔會擋下' : '原交易仍可完成'), OPTS, async () => {
+    const timers = fakeTimers();
+    const w = serviceWorld({ setTimer: timers.setTimer, clearTimer: timers.clearTimer });
+    assert.equal(await w.save.resumeInfo(80), null);
+    const other = serviceWorld();
+    assert.equal((await other.save.commitTravel(80, 'arena', 'entrance')).ok, true);
+    const next = other.backend.map.get('main');
+    const start = gate();
+    const update = w.backend.update;
+    w.backend.update = async (...args) => { await start.pass(); return update(...args); };
+    const pending = w.controller.travel(80, 'town');
+    await start.entered;
+    if (changed) w.backend.map.set('main', next);
+    timers.fireAll();
+    pressReload(w);
+    w.ui.errors.at(-1).actions[0][1]();
+    start.open();
+    assert.equal(await pending, false);
+    assert.deepEqual(w.env.reloadTargets, [null, null]);
+    assert.deepEqual(w.env.urls, []);
+    assert.equal(w.controller.current, null);
+    assert.equal(w.save.bootConflict, changed);
+    if (changed) assert.equal(w.backend.map.get('main'), next);
+    else assert.equal(sceneInDoc(w.backend.doc), 'town');
+    assert.deepEqual(labelsOf(w), ['再試一次']);
+  });
+}
+
+test('照存檔進場，第一次寫入發現衝突只畫一次重新載入，網址不加樓層', OPTS, async () => {
+  const w = serviceWorld();
+  await w.save.resumeInfo(80);
+  const other = serviceWorld();
+  assert.equal((await other.save.commitTravel(80, 'arena', 'entrance')).ok, true);
+  const next = other.backend.map.get('main');
+  w.backend.map.set('main', next);
+  assert.equal(await w.controller.travel(80, 'town'), false);
+  assert.equal(w.save.bootConflict, true);
+  assert.deepEqual(w.ui.errors.map((e) => e.actions.map(([text]) => text)), [['重新載入']]);
+  assert.match(w.ui.errors[0].text, /無法確認原本的進度/);
+  const retry = w.ui.errors[0].actions[0][1];
+  retry();
+  retry();
+  assert.deepEqual(w.env.urls, []);
+  assert.deepEqual(w.env.reloadTargets, [null]);
+  assert.equal(w.backend.map.get('main'), next);
+});
+
+for (const [label, broken, msgPattern] of [
+  ['損壞的存檔', '{壞掉的存檔', /損壞/],
+  ['較新版本的存檔', JSON.stringify({ ...createDefault(12, 'Tester'), schema_version: '2.0' }), /比較新的版本/],
+]) {
+  test(`照存檔進場遇見${label}：顯示原因與單層網址出口，不困在重新載入、不改網址、不寫主檔`, OPTS, async () => {
+    const w = serviceWorld();
+    w.backend.map.set('main', broken);
+    assert.equal(await w.save.resumeInfo(80), null);
+    assert.equal(await w.controller.travel(80, 'town'), false);
+    assert.equal(w.save.bootConflict, false);
+    assert.equal(w.save.bootWritePending, true);
+    assert.match(w.ui.errors[0].text, msgPattern);
+    assert.deepEqual(labelsOf(w), ['重試', '開原本的單層網址']);
+    assert.deepEqual(w.env.urls, []);
+    assert.equal(w.backend.map.get('main'), broken);
+  });
+}
+
+test('照存檔進場讀到壞檔後另一頁換入好的存檔：進場寫入擋下並顯示重新載入，不改網址、不寫主檔', OPTS, async () => {
+  const w = serviceWorld();
+  w.backend.map.set('main', '{壞掉的存檔');
+  assert.equal(await w.save.resumeInfo(80), null);
+  const other = serviceWorld();
+  assert.equal((await other.save.commitTravel(80, 'arena', 'entrance')).ok, true);
+  const good = other.backend.map.get('main');
+  w.backend.map.set('main', good);
+  assert.equal(await w.controller.travel(80, 'town'), false);
+  assert.equal(w.save.bootConflict, true);
+  assert.deepEqual(labelsOf(w), ['重新載入']);
+  assert.match(w.ui.errors[0].text, /無法確認原本的進度/);
+  assert.deepEqual(w.env.urls, []);
+  assert.equal(w.backend.map.get('main'), good);
+});
+
+test('照存檔進場，後端算出新內容但拒絕寫入，再試時仍要檢查原文', OPTS, async () => {
+  const w = serviceWorld();
+  await w.save.resumeInfo(80);
+  failFor(w.backend, 'town');
+  assert.equal(await w.controller.travel(80, 'town'), false);
+  assert.equal(w.save.bootConflict, false);
+  assert.equal(w.backend.map.has('main'), false);
+  w.backend.beforeWrite = null;
+  const other = serviceWorld();
+  assert.equal((await other.save.commitTravel(80, 'arena', 'entrance')).ok, true);
+  const next = other.backend.map.get('main');
+  w.backend.map.set('main', next);
+  assert.equal(await w.controller.travel(80, 'town'), false);
+  assert.equal(w.save.bootConflict, true);
+  assert.equal(w.backend.map.get('main'), next);
+});
+
+// 模擬瀏覽器重新整理。下一頁只能拿到網址和真正留下的主檔，不能沿用前一頁的記憶體。
+for (const mode of ['讀取例外', '無 IndexedDB', '提交例外', '只供檢視']) {
+  test(`照存檔進場，${mode}時不把暫定場景帶到下一頁`, OPTS, async () => {
+    const noDB = mode === '無 IndexedDB';
+    const local = noDB ? createSaveService({ indexedDB: null, channel: null }) : null;
+    if (local) services.push(local);
+    const w = serviceWorld(local ? { save: local } : {});
+    const first = local ?? w.save;
+    const data = createDefault(12, 'Tester');
+    data.progression.resume = { floor: 12, scene: 'hall', safe_point: 'entry' };
+    data.player.col = 172;
+    const preserved = JSON.stringify(data);
+    if (noDB || mode === '讀取例外') w.backend.map.set('main', preserved);
+    if (mode === '讀取例外') w.backend.read = async () => { throw new Error('read failed'); };
+    assert.equal(await first.resumeInfo(80), null);
+    // 後兩例在讀完空檔後才有另一頁換入進度。
+    if (mode === '提交例外') w.backend.update = async () => { throw new Error('write failed'); };
+    if (mode === '只供檢視') w.stats.town.status = 'view-only';
+    w.backend.map.set('main', preserved);
+    const start = 'https://example.invalid/shell/?linkstart=0#start';
+    let url = start;
+    w.env.setUrl = (floor, scene) => { url = destinationUrl(url, floor, scene).href; };
+    assert.equal(await w.controller.travel(80, 'town'), true);
+    assert.equal(first.persistent, mode === '只供檢視');
+    if (!first.persistent) assert.equal(await w.controller.travel(80, 'arena'), true);
+    assert.equal(w.backend.map.get('main'), preserved);
+
+    const next = serviceWorld();
+    next.backend.map.set('main', preserved);
+    const qs = new URL(url).searchParams;
+    const floorParam = qs.get('floor');
+    const saved = floorParam === null ? await next.save.resumeInfo(80) : null;
+    const dest = decideBootDestination({ floorParam, sceneParam: qs.get('scene'), saved, resolve: resolveRegistered });
+    if (dest.ok) await next.controller.travel(dest.floor, dest.scene);
+    assert.equal(next.backend.map.get('main'), preserved);
+    assert.equal(dest.reason, 'unregistered-floor');
+    assert.equal(dest.floor, 12);
+    assert.equal(url, start);
+  });
+}
+
+test('照存檔進場，先只供檢視，真正存成安全點後才換網址', OPTS, async () => {
+  const w = serviceWorld();
+  await w.save.resumeInfo(80);
+  w.stats.town.status = 'view-only';
+  assert.equal(await w.controller.travel(80, 'town'), true);
+  assert.deepEqual(w.env.urls, []);
+  assert.equal(await w.controller.travel(80, 'arena'), true);
+  assert.deepEqual(w.env.urls, ['80/arena']);
+  assert.equal(sceneInDoc(w.backend.doc), 'arena');
+});
+
+test('網址原已明寫樓層，只有記憶體仍維持明確換層規則', OPTS, async () => {
+  const save = createSaveService({ indexedDB: null, channel: null });
+  services.push(save);
+  const w = serviceWorld({ save });
+  assert.equal(await w.controller.travel(80, 'arena'), true);
+  assert.equal(save.persistent, false);
+  assert.deepEqual(w.env.urls, ['80/arena']);
+});
+
+test('照存檔進場成功後，下一次寫入等太久仍回到這次的目的地', OPTS, async () => {
+  const timers = fakeTimers();
+  const w = serviceWorld({ setTimer: timers.setTimer, clearTimer: timers.clearTimer });
+  await w.save.resumeInfo(80);
+  assert.equal(await w.controller.travel(80, 'town'), true);
+  const start = gate();
+  w.backend.beforeWrite = () => start.pass();
+  const pending = w.controller.travel(80, 'arena');
+  await start.entered;
+  timers.fireAll();
+  pressReload(w);
+  start.open();
+  assert.equal(await pending, false);
+  assert.deepEqual(w.env.reloadTargets, [{ floor: 80, scene: 'arena' }]);
+  assert.equal(w.env.urls.at(-1), '80/arena');
 });
 
 // ── 按下「重新載入」：先把網址換成目的地，再前往 ──

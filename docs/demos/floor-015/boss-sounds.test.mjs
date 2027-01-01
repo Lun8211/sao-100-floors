@@ -29,10 +29,10 @@ test('a warning that is broken off falls silent, and a missing file is reported 
   let n = 0;
   const clock = { later: (fn) => { timers.set(++n, fn); return n; }, cancel: (id) => timers.delete(id), random: () => 0.5, now: () => 0 };
   const s = createBossSounds((name) => { played.push(name); return true; }, clock);
-  assert.equal(s.tell('saw_sweep'), true);
+  assert.equal(s.tell('scythe'), true);
   assert.equal(played.length, 1);
-  assert.equal(timers.size, MOVE_SOUNDS.saw_sweep.tell.length - 1);
+  assert.equal(timers.size, MOVE_SOUNDS.scythe.tell.length - 1);
   s.hush();
   assert.equal(timers.size, 0);
-  assert.equal(createBossSounds(() => false, clock).swing('slam'), false);
+  assert.equal(createBossSounds(() => false, clock).swing('maul'), false);
 });

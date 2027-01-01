@@ -185,7 +185,7 @@ export function createGreystoneInn(material) {
 
   const sign = signMaterial([['灰石旅宿', `700 104px ${SERIF}`, 104], ['GREYSTONE INN', `600 42px ${SERIF}`, 194]], { background: '#4a3524', ink: '#e6cf9c', border: '#a88652' });
   const chalk = signMaterial(
-    [['本日', `600 60px ${SERIF}`, 90], ['招牌燉肉餐', `500 52px ${SERIF}`, 200], ['安神花草茶', `500 52px ${SERIF}`, 285], ['住宿 650 Col', `500 46px ${SERIF}`, 400]],
+    [['本日', `600 60px ${SERIF}`, 90], ['招牌燉肉餐', `500 52px ${SERIF}`, 200], ['安神花草茶', `500 52px ${SERIF}`, 285], ['住宿 600 Col', `500 46px ${SERIF}`, 400]],
     { background: '#1d2321', ink: '#d9ddd6', border: '#2c3431', width: 340, height: 512 });
   const root = build('greystone_inn', material, { sign, chalk });
   root.add(warmLight([2.7, 2.35, pz + 0.1])); // the warm pool under the porch corner

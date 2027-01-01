@@ -1,0 +1,1051 @@
+{
+ "profile": "standard-65-rc1",
+ "standard_sha256": "e592126fb3e1e317bc1ed8257e99edaf7d663cc5293d8def878c808d564a01dd",
+ "units": "metre",
+ "up": "+Y",
+ "forward": "+Z",
+ "left": "+X",
+ "rotation": "0 0 0 1 (xyzw) for every joint at rest",
+ "bones": [
+  {
+   "name": "Root",
+   "parent": null,
+   "role": "body",
+   "world": [
+    0,
+    0,
+    0
+   ],
+   "local": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "points": 0
+  },
+  {
+   "name": "Pelvis",
+   "parent": "Root",
+   "role": "body",
+   "world": [
+    0,
+    0.9,
+    0
+   ],
+   "local": [
+    0.0,
+    0.9,
+    0.0
+   ],
+   "points": 257
+  },
+  {
+   "name": "Spine",
+   "parent": "Pelvis",
+   "role": "body",
+   "world": [
+    0,
+    1,
+    0
+   ],
+   "local": [
+    0.0,
+    0.1,
+    0.0
+   ],
+   "points": 93
+  },
+  {
+   "name": "Spine2",
+   "parent": "Spine",
+   "role": "body",
+   "world": [
+    0,
+    1.09,
+    0
+   ],
+   "local": [
+    0.0,
+    0.09,
+    0.0
+   ],
+   "points": 74
+  },
+  {
+   "name": "Spine3",
+   "parent": "Spine2",
+   "role": "body",
+   "world": [
+    0,
+    1.18,
+    0
+   ],
+   "local": [
+    0.0,
+    0.09,
+    0.0
+   ],
+   "points": 122
+  },
+  {
+   "name": "Chest",
+   "parent": "Spine3",
+   "role": "body",
+   "world": [
+    0,
+    1.28,
+    0
+   ],
+   "local": [
+    0.0,
+    0.1,
+    0.0
+   ],
+   "points": 354
+  },
+  {
+   "name": "Neck",
+   "parent": "Chest",
+   "role": "body",
+   "world": [
+    0,
+    1.46,
+    0
+   ],
+   "local": [
+    0.0,
+    0.18,
+    0.0
+   ],
+   "points": 234
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "role": "body",
+   "world": [
+    0,
+    1.53,
+    0
+   ],
+   "local": [
+    0.0,
+    0.07,
+    0.0
+   ],
+   "points": 1047
+  },
+  {
+   "name": "Jaw",
+   "parent": "Head",
+   "role": "face",
+   "world": [
+    0,
+    1.56,
+    0.07
+   ],
+   "local": [
+    0.0,
+    0.03,
+    0.07
+   ],
+   "points": 148
+  },
+  {
+   "name": "EyeL",
+   "parent": "Head",
+   "role": "face",
+   "world": [
+    0.035,
+    1.64,
+    0.079
+   ],
+   "local": [
+    0.035,
+    0.11,
+    0.079
+   ],
+   "points": 98
+  },
+  {
+   "name": "ClavicleL",
+   "parent": "Chest",
+   "role": "body",
+   "world": [
+    0.042,
+    1.408,
+    0
+   ],
+   "local": [
+    0.042,
+    0.128,
+    0.0
+   ],
+   "points": 163
+  },
+  {
+   "name": "ArmL",
+   "parent": "ClavicleL",
+   "role": "body",
+   "world": [
+    0.17,
+    1.398,
+    0
+   ],
+   "local": [
+    0.128,
+    -0.01,
+    0.0
+   ],
+   "points": 164
+  },
+  {
+   "name": "ForearmL",
+   "parent": "ArmL",
+   "role": "body",
+   "world": [
+    0.32,
+    1.145,
+    0
+   ],
+   "local": [
+    0.15,
+    -0.253,
+    0.0
+   ],
+   "points": 121
+  },
+  {
+   "name": "HandL",
+   "parent": "ForearmL",
+   "role": "body",
+   "world": [
+    0.443,
+    0.925,
+    0.022
+   ],
+   "local": [
+    0.123,
+    -0.22,
+    0.022
+   ],
+   "points": 185
+  },
+  {
+   "name": "UpperTwistL",
+   "parent": "ArmL",
+   "role": "twist",
+   "world": [
+    0.24,
+    1.275,
+    0
+   ],
+   "local": [
+    0.07,
+    -0.123,
+    0.0
+   ],
+   "points": 104
+  },
+  {
+   "name": "TwistL",
+   "parent": "ForearmL",
+   "role": "twist",
+   "world": [
+    0.38,
+    1.04,
+    0
+   ],
+   "local": [
+    0.06,
+    -0.105,
+    0.0
+   ],
+   "points": 108
+  },
+  {
+   "name": "Thumb1L",
+   "parent": "HandL",
+   "role": "finger",
+   "world": [
+    0.464,
+    0.867,
+    0.064
+   ],
+   "local": [
+    0.021,
+    -0.058,
+    0.042
+   ],
+   "points": 52
+  },
+  {
+   "name": "Thumb2L",
+   "parent": "Thumb1L",
+   "role": "finger",
+   "world": [
+    0.47700000000000004,
+    0.844,
+    0.064
+   ],
+   "local": [
+    0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 28
+  },
+  {
+   "name": "Thumb3L",
+   "parent": "Thumb2L",
+   "role": "finger",
+   "world": [
+    0.49,
+    0.821,
+    0.064
+   ],
+   "local": [
+    0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 34
+  },
+  {
+   "name": "Index1L",
+   "parent": "HandL",
+   "role": "finger",
+   "world": [
+    0.464,
+    0.867,
+    0.045
+   ],
+   "local": [
+    0.021,
+    -0.058,
+    0.023
+   ],
+   "points": 63
+  },
+  {
+   "name": "Index2L",
+   "parent": "Index1L",
+   "role": "finger",
+   "world": [
+    0.47700000000000004,
+    0.844,
+    0.045
+   ],
+   "local": [
+    0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 38
+  },
+  {
+   "name": "Index3L",
+   "parent": "Index2L",
+   "role": "finger",
+   "world": [
+    0.49,
+    0.821,
+    0.045
+   ],
+   "local": [
+    0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 53
+  },
+  {
+   "name": "Middle1L",
+   "parent": "HandL",
+   "role": "finger",
+   "world": [
+    0.464,
+    0.867,
+    0.026000000000000002
+   ],
+   "local": [
+    0.021,
+    -0.058,
+    0.004
+   ],
+   "points": 55
+  },
+  {
+   "name": "Middle2L",
+   "parent": "Middle1L",
+   "role": "finger",
+   "world": [
+    0.47700000000000004,
+    0.844,
+    0.026000000000000002
+   ],
+   "local": [
+    0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 38
+  },
+  {
+   "name": "Middle3L",
+   "parent": "Middle2L",
+   "role": "finger",
+   "world": [
+    0.49,
+    0.821,
+    0.026000000000000002
+   ],
+   "local": [
+    0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 53
+  },
+  {
+   "name": "Ring1L",
+   "parent": "HandL",
+   "role": "finger",
+   "world": [
+    0.464,
+    0.867,
+    0.007000000000000006
+   ],
+   "local": [
+    0.021,
+    -0.058,
+    -0.015
+   ],
+   "points": 60
+  },
+  {
+   "name": "Ring2L",
+   "parent": "Ring1L",
+   "role": "finger",
+   "world": [
+    0.47700000000000004,
+    0.844,
+    0.007000000000000006
+   ],
+   "local": [
+    0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 38
+  },
+  {
+   "name": "Ring3L",
+   "parent": "Ring2L",
+   "role": "finger",
+   "world": [
+    0.49,
+    0.821,
+    0.007000000000000006
+   ],
+   "local": [
+    0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 53
+  },
+  {
+   "name": "Little1L",
+   "parent": "HandL",
+   "role": "finger",
+   "world": [
+    0.464,
+    0.867,
+    -0.011999999999999997
+   ],
+   "local": [
+    0.021,
+    -0.058,
+    -0.034
+   ],
+   "points": 54
+  },
+  {
+   "name": "Little2L",
+   "parent": "Little1L",
+   "role": "finger",
+   "world": [
+    0.47700000000000004,
+    0.844,
+    -0.011999999999999997
+   ],
+   "local": [
+    0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 38
+  },
+  {
+   "name": "Little3L",
+   "parent": "Little2L",
+   "role": "finger",
+   "world": [
+    0.49,
+    0.821,
+    -0.011999999999999997
+   ],
+   "local": [
+    0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 53
+  },
+  {
+   "name": "ThighL",
+   "parent": "Pelvis",
+   "role": "body",
+   "world": [
+    0.088,
+    0.885,
+    0
+   ],
+   "local": [
+    0.088,
+    -0.015,
+    0.0
+   ],
+   "points": 185
+  },
+  {
+   "name": "CalfL",
+   "parent": "ThighL",
+   "role": "body",
+   "world": [
+    0.094,
+    0.47,
+    0.018
+   ],
+   "local": [
+    0.006,
+    -0.415,
+    0.018
+   ],
+   "points": 96
+  },
+  {
+   "name": "FootL",
+   "parent": "CalfL",
+   "role": "body",
+   "world": [
+    0.1,
+    0.098,
+    -0.016
+   ],
+   "local": [
+    0.006,
+    -0.372,
+    -0.034
+   ],
+   "points": 140
+  },
+  {
+   "name": "ToeL",
+   "parent": "FootL",
+   "role": "body",
+   "world": [
+    0.1,
+    0.04,
+    0.115
+   ],
+   "local": [
+    0.0,
+    -0.058,
+    0.131
+   ],
+   "points": 54
+  },
+  {
+   "name": "ThighTwistL",
+   "parent": "ThighL",
+   "role": "twist",
+   "world": [
+    0.091,
+    0.67,
+    0
+   ],
+   "local": [
+    0.003,
+    -0.215,
+    0.0
+   ],
+   "points": 161
+  },
+  {
+   "name": "CalfTwistL",
+   "parent": "CalfL",
+   "role": "twist",
+   "world": [
+    0.097,
+    0.28,
+    0
+   ],
+   "local": [
+    0.003,
+    -0.19,
+    -0.018
+   ],
+   "points": 111
+  },
+  {
+   "name": "EyeR",
+   "parent": "Head",
+   "role": "face",
+   "world": [
+    -0.035,
+    1.64,
+    0.079
+   ],
+   "local": [
+    -0.035,
+    0.11,
+    0.079
+   ],
+   "points": 98
+  },
+  {
+   "name": "ClavicleR",
+   "parent": "Chest",
+   "role": "body",
+   "world": [
+    -0.042,
+    1.408,
+    0
+   ],
+   "local": [
+    -0.042,
+    0.128,
+    0.0
+   ],
+   "points": 168
+  },
+  {
+   "name": "ArmR",
+   "parent": "ClavicleR",
+   "role": "body",
+   "world": [
+    -0.17,
+    1.398,
+    0
+   ],
+   "local": [
+    -0.128,
+    -0.01,
+    0.0
+   ],
+   "points": 165
+  },
+  {
+   "name": "ForearmR",
+   "parent": "ArmR",
+   "role": "body",
+   "world": [
+    -0.32,
+    1.145,
+    0
+   ],
+   "local": [
+    -0.15,
+    -0.253,
+    0.0
+   ],
+   "points": 122
+  },
+  {
+   "name": "HandR",
+   "parent": "ForearmR",
+   "role": "body",
+   "world": [
+    -0.443,
+    0.925,
+    0.022
+   ],
+   "local": [
+    -0.123,
+    -0.22,
+    0.022
+   ],
+   "points": 185
+  },
+  {
+   "name": "UpperTwistR",
+   "parent": "ArmR",
+   "role": "twist",
+   "world": [
+    -0.24,
+    1.275,
+    0
+   ],
+   "local": [
+    -0.07,
+    -0.123,
+    0.0
+   ],
+   "points": 104
+  },
+  {
+   "name": "TwistR",
+   "parent": "ForearmR",
+   "role": "twist",
+   "world": [
+    -0.38,
+    1.04,
+    0
+   ],
+   "local": [
+    -0.06,
+    -0.105,
+    0.0
+   ],
+   "points": 108
+  },
+  {
+   "name": "Thumb1R",
+   "parent": "HandR",
+   "role": "finger",
+   "world": [
+    -0.464,
+    0.867,
+    0.064
+   ],
+   "local": [
+    -0.021,
+    -0.058,
+    0.042
+   ],
+   "points": 52
+  },
+  {
+   "name": "Thumb2R",
+   "parent": "Thumb1R",
+   "role": "finger",
+   "world": [
+    -0.47700000000000004,
+    0.844,
+    0.064
+   ],
+   "local": [
+    -0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 28
+  },
+  {
+   "name": "Thumb3R",
+   "parent": "Thumb2R",
+   "role": "finger",
+   "world": [
+    -0.49,
+    0.821,
+    0.064
+   ],
+   "local": [
+    -0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 34
+  },
+  {
+   "name": "Index1R",
+   "parent": "HandR",
+   "role": "finger",
+   "world": [
+    -0.464,
+    0.867,
+    0.045
+   ],
+   "local": [
+    -0.021,
+    -0.058,
+    0.023
+   ],
+   "points": 63
+  },
+  {
+   "name": "Index2R",
+   "parent": "Index1R",
+   "role": "finger",
+   "world": [
+    -0.47700000000000004,
+    0.844,
+    0.045
+   ],
+   "local": [
+    -0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 38
+  },
+  {
+   "name": "Index3R",
+   "parent": "Index2R",
+   "role": "finger",
+   "world": [
+    -0.49,
+    0.821,
+    0.045
+   ],
+   "local": [
+    -0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 53
+  },
+  {
+   "name": "Middle1R",
+   "parent": "HandR",
+   "role": "finger",
+   "world": [
+    -0.464,
+    0.867,
+    0.026000000000000002
+   ],
+   "local": [
+    -0.021,
+    -0.058,
+    0.004
+   ],
+   "points": 55
+  },
+  {
+   "name": "Middle2R",
+   "parent": "Middle1R",
+   "role": "finger",
+   "world": [
+    -0.47700000000000004,
+    0.844,
+    0.026000000000000002
+   ],
+   "local": [
+    -0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 38
+  },
+  {
+   "name": "Middle3R",
+   "parent": "Middle2R",
+   "role": "finger",
+   "world": [
+    -0.49,
+    0.821,
+    0.026000000000000002
+   ],
+   "local": [
+    -0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 53
+  },
+  {
+   "name": "Ring1R",
+   "parent": "HandR",
+   "role": "finger",
+   "world": [
+    -0.464,
+    0.867,
+    0.007000000000000006
+   ],
+   "local": [
+    -0.021,
+    -0.058,
+    -0.015
+   ],
+   "points": 60
+  },
+  {
+   "name": "Ring2R",
+   "parent": "Ring1R",
+   "role": "finger",
+   "world": [
+    -0.47700000000000004,
+    0.844,
+    0.007000000000000006
+   ],
+   "local": [
+    -0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 38
+  },
+  {
+   "name": "Ring3R",
+   "parent": "Ring2R",
+   "role": "finger",
+   "world": [
+    -0.49,
+    0.821,
+    0.007000000000000006
+   ],
+   "local": [
+    -0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 53
+  },
+  {
+   "name": "Little1R",
+   "parent": "HandR",
+   "role": "finger",
+   "world": [
+    -0.464,
+    0.867,
+    -0.011999999999999997
+   ],
+   "local": [
+    -0.021,
+    -0.058,
+    -0.034
+   ],
+   "points": 54
+  },
+  {
+   "name": "Little2R",
+   "parent": "Little1R",
+   "role": "finger",
+   "world": [
+    -0.47700000000000004,
+    0.844,
+    -0.011999999999999997
+   ],
+   "local": [
+    -0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 38
+  },
+  {
+   "name": "Little3R",
+   "parent": "Little2R",
+   "role": "finger",
+   "world": [
+    -0.49,
+    0.821,
+    -0.011999999999999997
+   ],
+   "local": [
+    -0.013,
+    -0.023,
+    0.0
+   ],
+   "points": 53
+  },
+  {
+   "name": "ThighR",
+   "parent": "Pelvis",
+   "role": "body",
+   "world": [
+    -0.088,
+    0.885,
+    0
+   ],
+   "local": [
+    -0.088,
+    -0.015,
+    0.0
+   ],
+   "points": 185
+  },
+  {
+   "name": "CalfR",
+   "parent": "ThighR",
+   "role": "body",
+   "world": [
+    -0.094,
+    0.47,
+    0.018
+   ],
+   "local": [
+    -0.006,
+    -0.415,
+    0.018
+   ],
+   "points": 95
+  },
+  {
+   "name": "FootR",
+   "parent": "CalfR",
+   "role": "body",
+   "world": [
+    -0.1,
+    0.098,
+    -0.016
+   ],
+   "local": [
+    -0.006,
+    -0.372,
+    -0.034
+   ],
+   "points": 140
+  },
+  {
+   "name": "ToeR",
+   "parent": "FootR",
+   "role": "body",
+   "world": [
+    -0.1,
+    0.04,
+    0.115
+   ],
+   "local": [
+    0.0,
+    -0.058,
+    0.131
+   ],
+   "points": 54
+  },
+  {
+   "name": "ThighTwistR",
+   "parent": "ThighR",
+   "role": "twist",
+   "world": [
+    -0.091,
+    0.67,
+    0
+   ],
+   "local": [
+    -0.003,
+    -0.215,
+    0.0
+   ],
+   "points": 155
+  },
+  {
+   "name": "CalfTwistR",
+   "parent": "CalfR",
+   "role": "twist",
+   "world": [
+    -0.097,
+    0.28,
+    0
+   ],
+   "local": [
+    -0.003,
+    -0.19,
+    -0.018
+   ],
+   "points": 111
+  }
+ ]
+}

@@ -1,0 +1,135 @@
+<!doctype html>
+<!-- ai_assisted: true · human_reviewed: false. No floor is loaded here; ?skin=holo opens the second look. -->
+<html lang="zh-Hant" data-ui-skin="white" data-ui-panel="sheet">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>介面風格範例</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Saira:ital,wght@0,400..700;1,700&display=swap">
+<link rel="stylesheet" href="../aincrad-ui/menu.css">
+<link rel="stylesheet" href="skin.css">
+<link rel="stylesheet" href="holo.css">
+<link rel="stylesheet" href="talk.css">
+<style>
+  /* the page's own part: a stand-in for the scene, and where things go */
+  body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; background: linear-gradient(#5f86a6, #b9c4c4 46%, #59664f 47%, #2b3329); }
+  body > :is(.hp, .map, .hand, .skills, .say, .toasts, .boss, .orbs) { position: absolute; }
+  .hp { left: 24px; top: 22px; } .hp .us-plate { width: min(430px, 52vw); }
+  .map { right: 24px; top: 22px; } .orbs { right: 216px; top: 22px; display: grid; gap: 10px; justify-items: center; }
+  .boss { left: 55%; top: 26px; width: min(560px, 34vw); transform: translateX(-50%); }
+  .hand { left: 24px; bottom: 24px; } .skills { right: 30px; bottom: 50px; }
+  .say { left: 50%; bottom: 22vh; transform: translateX(-50%); }
+  .toasts { right: 24px; top: 300px; }
+  .try { position: absolute; left: 24px; bottom: 130px; display: flex; flex-wrap: wrap; gap: 8px; }
+  body:has(.us-talk.talking) :is(.hand, .skills, .say, .try, .toasts) { visibility: hidden; }
+  @media (max-width: 1100px) { .boss { display: none; } }
+  @media (max-width: 700px) { .hand, .say { display: none; } .orbs { right: 24px; top: 250px; } .toasts { left: 24px; right: auto; top: 250px; } .map { transform: scale(.7); transform-origin: 100% 0; } .hp .us-plate { width: 56vw; } }
+</style>
+
+<div class="hp us-lean-l">
+  <div class="us-plate">
+    <span class="us-name">Kirito</span>
+    <div class="us-hp"><div class="us-hp-track" data-zone="ok"><div class="us-hp-trail" style="width:78%"></div><div class="us-hp-fill" style="width:72%"></div></div></div>
+    <div class="us-plate-under"><div class="us-sp"><div class="us-sp-fill" style="transform:scaleX(.8)"></div></div><div class="us-plate-tag"><span>864 / 1200</span><span>LV 27</span></div></div>
+  </div>
+  <div class="us-state"><span class="us-chip">耐久 18%</span></div>
+  <button type="button" class="us-quest" data-action="journal"><b>前往轉移門</b>和守門人談一談</button>
+</div>
+
+<div class="boss us-boss">
+  <div class="us-boss-title"><span class="us-boss-name">守層首領</span><span class="us-boss-phase p2">第二階段</span></div>
+  <div class="us-boss-frame"><div class="us-boss-rail"><div class="us-boss-trail" style="width:66%"></div><div class="us-boss-fill p2" style="width:58%"></div></div></div>
+  <div class="us-boss-foot"><div class="us-boss-teeth"><span class="us-tooth lit"></span><span class="us-tooth lit"></span><span class="us-tooth"></span></div><span>2,900 / 5,000</span></div>
+</div>
+
+<div class="orbs">
+  <button type="button" class="us-orb main" data-action="profile" aria-label="主選單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button type="button" class="us-orb" data-ui-skin-next aria-label="切換介面風格"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8 12 13 3 8ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></button>
+</div>
+<div class="map us-map us-lean-r">
+  <div class="us-map-dial"><svg class="us-map-ring" viewBox="0 0 176 176" aria-hidden="true"><circle cx="88" cy="88" r="84"/><circle class="left" cx="88" cy="88" r="84" pathLength="100" stroke-dasharray="100" stroke-dashoffset="35"/></svg>
+    <canvas class="us-map-canvas" width="154" height="154" style="background:#3c4a3a"></canvas></div>
+  <div class="us-zone"><span class="us-zone-dot"></span><span>轉移門廣場</span></div>
+</div>
+
+<div class="toasts us-toasts" id="toasts" role="status"></div>
+<button type="button" class="say us-prompt" data-talk="line"><kbd>E</kbd>和守門人交談</button>
+<div class="hand us-slots us-lean-l">
+  <button type="button" class="us-slot active" style="--i:0"><span class="ic" data-glyph="sword"></span><kbd>1</kbd><span class="nm">單手直劍</span></button>
+  <button type="button" class="us-slot" style="--i:1"><span class="ic" data-glyph="rapier"></span><kbd>2</kbd><span class="nm">細劍</span></button>
+  <i></i>
+  <button type="button" class="us-slot" style="--i:2"><span class="ic" data-glyph="crystal"></span><kbd>F</kbd><span class="n">3</span><span class="nm">回復結晶</span></button>
+</div>
+<div class="skills us-skills us-lean-r">
+  <button type="button" class="us-skill"><span class="ic" data-glyph="dash"></span><kbd>Z</kbd><span class="us-skill-name">音速衝擊</span></button>
+  <button type="button" class="us-skill cooling" style="--cd:.6"><span class="ic" data-glyph="main"></span><kbd>R</kbd><span class="us-skill-cd">4</span><span class="us-skill-name">垂直弧斬</span></button>
+  <button type="button" class="us-skill"><span class="ic" data-glyph="guard"></span><kbd>X</kbd><span class="us-skill-name">格擋</span></button>
+</div>
+<div class="try"><button type="button" class="us-btn" data-talk="line">對話：字幕</button><button type="button" class="us-btn" data-talk="panel">對話：橫幅</button></div>
+<section class="us-talk" id="talk" aria-label="對話"><img class="us-talk-face" alt="" hidden>
+  <p class="us-talk-line" aria-live="polite" hidden><b></b><span></span></p><div class="us-talk-answers" role="group" aria-label="回答"></div></section>
+<dialog id="window"></dialog>
+
+<script type="module">
+import { createMenu, settingsPanel, syncSettings } from '../aincrad-ui/menu.js';
+import { createUiSkin } from './skin.js';
+import { paintGlyphs } from './glyphs.js';
+
+const skin = createUiSkin({ accent: { white: '#f7a51c', holo: '#4fd2f7' } });
+const tabs = { profile: ['角色', 'STATUS'], storage: ['背包', 'ITEMS'], journal: ['任務', 'QUESTS'], settings: ['設定', 'SYSTEM'] };
+const prefs = { quality: 'auto', show: false, skip: false, quiet: false, radar: true, muted: false, effects: 70, ambient: 80 };
+const row = (name, sub, on = false) => `<button type="button" class="row" ${on ? 'aria-current="true"' : ''}><span>${name}<small>${sub}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${on ? 'm5 13 4 4L19 7' : 'm9 5 7 7-7 7'}"/></svg></button>`;
+const pages = {
+  profile: () => `<div class="us-status"><div class="us-status-id"><div><strong>Kirito</strong><span class="us-status-title">攻略組</span></div><div class="us-status-lv"><small>LV</small>27</div></div>
+    <dl class="us-status-bars"><div><dt>HP</dt><dd class="us-meter"><b style="width:72%"></b></dd><dd>864 / 1200</dd></div><div><dt>經驗</dt><dd class="us-meter xp"><b style="width:23%"></b></dd><dd>140 / 600</dd></div></dl></div>${row('單手直劍', '目前武器')}`,
+  storage: () => row('單手直劍', '已裝備', true) + row('細劍', '突刺') + row('回復結晶', '持有 3 個'),
+  journal: () => `<article class="us-card"><div class="us-tags"><span class="us-tag on">進行中</span></div><h3>前往轉移門</h3><p>守門人知道通往下一層的路。</p></article>`,
+  settings: () => skin.control() + settingsPanel(prefs)
+};
+const sheet = document.getElementById('window'), menu = createMenu(sheet, tabs, '00');
+let page = 'profile';
+function show(id) {
+  page = id;
+  menu.render({ id, html: pages[id](), info: '範例' });
+  if (id === 'settings') syncSettings(sheet, prefs);
+  if (!sheet.open) sheet.showModal();
+}
+function toast(text) {
+  const t = document.createElement('div');
+  t.className = 'us-toast good';
+  t.textContent = text;
+  setTimeout(() => t.remove(), 5000); // not animationend: with body.still nothing moves, and it never comes
+  document.getElementById('toasts').append(t);
+}
+// A stand-in for the floor's own conversation: talk.css brings the looks, all of this is the floor's work
+const talk = document.getElementById('talk'), [face, line, answers] = talk.children;
+face.src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 148"><path fill="#8b9aa6" d="M0 0h148v148H0z"/><path fill="#46525c" d="M74 26a27 27 0 0 1 27 27c0 18-12 32-27 32S47 71 47 53a27 27 0 0 1 27-27zM18 148c0-34 24-52 56-52s56 18 56 52z"/></svg>')}`;
+let from = null;
+function speak(words, list) {
+  line.hidden = false;
+  line.querySelector('b').textContent = '守門人：';
+  line.querySelector('span').textContent = words;
+  answers.innerHTML = list.map(([what, label, sub = '', cls = ''], i) => `<button type="button" class="us-answer ${cls}${i ? '' : ' on'}" data-say="${what}">${label}${sub && `<small>${sub}</small>`}</button>`).join('');
+  answers.firstChild.focus();
+}
+const lines = {
+  start: ['轉移門今天還沒有人過去。要往上走，先把裝備看一遍，上面的路不好走。', [['way', '上一層是什麼樣子？', '打聽消息'], ['gift', '我帶了你要的東西', '交出 回復結晶 ×1'], ['end', '先告辭了', '', 'quiet']]],
+  way: ['風很大，石階是濕的。走慢一點，別靠著外側。', [['start', '還有別的事想問'], ['end', '先告辭了', '', 'quiet']]],
+  gift: ['幫了大忙。這扇門我會替你留著。', [['end', '先告辭了', '', 'quiet']]]
+};
+function hush() { talk.classList.remove('talking'); line.hidden = true; answers.replaceChildren(); from?.focus(); }
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && talk.classList.contains('talking') && !sheet.open) hush(); });
+addEventListener('click', (e) => {
+  const opener = e.target.closest?.('[data-talk]'), say = e.target.closest?.('[data-say]')?.dataset.say;
+  if (opener) { from = opener; talk.className = `us-talk talking${opener.dataset.talk === 'panel' ? ' us-talk-panel' : ''}`; face.hidden = opener.dataset.talk !== 'panel'; speak(...lines.start); }
+  if (say === 'end') { hush(); toast('守門人點了點頭'); } else if (say) speak(...lines[say]);
+  const action = e.target.closest?.('[data-action]')?.dataset.action;
+  if (action === 'close') sheet.close(); else if (pages[action]) show(action);
+  const [kind, what] = action?.split('-') ?? [];
+  if (kind === 'quality') prefs.quality = what; else if (kind === 'toggle') prefs[what] = !prefs[what];
+  if (what) syncSettings(sheet, prefs);
+});
+paintGlyphs(document);
+toast('獲得 回復結晶 ×1');
+globalThis.uiSkin = skin;
+</script>
+</html>

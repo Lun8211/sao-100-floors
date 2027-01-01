@@ -9,28 +9,34 @@ test('every blow that hurts is announced for at least 0.9 s, follow-ups too', ()
   for (const list of Object.values(OPENINGS)) for (const o of list) for (const id of o.moves) assert.ok(BOSS_MOVES[id], id);
 });
 
-test('every opening can come up, and none repeats at once', () => {
+// 2026-12-31: Crassus was rebuilt, with new moves and openings that depend on distance, so every distance is rolled here.
+test('every opening can come up, and none repeats at once while another fits', () => {
   let seed = 7;
   const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (const phase of [1, 2, 3]) {
     const seen = new Set();
-    let last = '';
-    for (let i = 0; i < 3000; i++) {
-      const moves = pickString({ phase, hp: 0.05, dist: 6.5, pillars: 1, bridges: 1, last }, roll).join();
-      assert.notEqual(moves, last);
-      seen.add(last = moves);
+    for (const dist of [6, 12, 18, 25]) {
+      let last = '';
+      for (let i = 0; i < 1500; i++) {
+        const moves = pickString({ phase, hp: 0.05, dist, columns: 3, last }, roll).join();
+        assert.notEqual(moves, last);
+        seen.add(last = moves);
+      }
     }
     assert.equal(seen.size, OPENINGS[phase].length);
   }
 });
 
-test('nothing asks for a pillar or a cable that is gone, and combinations wait for lower HP', () => {
-  for (let i = 0; i < 400; i++) {
-    const late = pickString({ phase: 3, hp: 0.24, dist: 9, pillars: 0, bridges: 0 }, () => i / 400);
-    assert.ok(!late.includes('pillar_smash') && !late.includes('cable_cut'));
-    assert.equal(late.length, 1);
-    assert.equal(pickString({ phase: 1, hp: 1, dist: 6 }, () => i / 400).length, 1);
+test('nothing asks for a column that is gone, and combinations wait for lower HP', () => {
+  for (const dist of [6, 12, 18, 25]) for (let i = 0; i < 400; i++) {
+    assert.ok(!pickString({ phase: 2, hp: 0.3, dist, columns: 0 }, () => i / 400).includes('fell'));
+    assert.equal(pickString({ phase: 1, hp: 1, dist }, () => i / 400).length, 1);
   }
+});
+
+test('the same seed gives the same fight on every machine', () => {
+  const play = () => { let seed = 99; const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let last = ''; return Array.from({ length: 60 }, (_, i) => (last = pickString({ phase: 1 + i % 3, hp: 0.4, dist: 5 + i % 20, columns: 2, last }, roll).join())); };
+  assert.deepEqual(play(), play());
 });
 
 const total = (m) => m.hits.reduce((sum, [, x]) => sum + x, 0);

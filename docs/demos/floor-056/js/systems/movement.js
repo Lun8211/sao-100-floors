@@ -30,12 +30,17 @@ function respawnPlayer(){
   kernel.creatures.forEach(c=>{c.alert=0;c.state=c.tame?"graze":"patrol";c.lastSeen=null});
   kernel.snake.alert=0;kernel.snake.attack=null;kernel.snake.attackT=0;
   if(typeof kernel.closeDialogue==="function")kernel.closeDialogue();
+  kernel.clickMove=null;
+  if(kernel.endFurniturePose)kernel.endFurniturePose();
+  if(kernel.stopTelescope)kernel.stopTelescope(true);
+  kernel.uiPanelOpen=false;
   kernel.toast("你在帕尼村廣場醒來 · 守門人把你拖了回來",4.2);
   kernel.subtitle("守門人","活著回來就好。門外那東西，不值得拿命換速度。",4);
 }
 
 function damagePlayer(amount,from,knock){
   if(!kernel.P.started||kernel.P.invuln>0||kernel.P.hp<=0)return false;
+  amount=kernel.armorDamageMul?kernel.armorDamageMul(amount):amount; /* 防具減傷（trade.js） */
   kernel.P.hp=Math.max(0,kernel.P.hp-amount);kernel.P.invuln=.62;kernel.P.lastDamage=kernel.perfTime;kernel.P.hurtT=1;
   kernel.P.shake=Math.max(kernel.P.shake,kernel.clamp(amount*.045,.22,.68));
   kernel.SFX.hurt(amount>10);
@@ -59,7 +64,7 @@ function movePlayerPhysics(dt){
     const prevY=kernel.P.pos.y;
     kernel.P.pos.x+=kernel.P.vel.x*h;kernel.P.pos.z+=kernel.P.vel.z*h;
     const rr2=Math.hypot(kernel.P.pos.x,kernel.P.pos.z);
-    if(rr2>168&&!kernel.bossInArena){kernel.P.pos.x*=168/rr2;kernel.P.pos.z*=168/rr2}
+    if(rr2>196&&!kernel.bossInArena){kernel.P.pos.x*=196/rr2;kernel.P.pos.z*=196/rr2} /* 2026-12-30 野外擴充：邊界 168→196m（南溪谷+對角區） */
     if(!kernel.P.grounded){
       kernel.P.vy-=(kernel.P.dashT>0?5.2:21)*h;       // hang time through the dash
       kernel.P.pos.y+=kernel.P.vy*h;
@@ -209,6 +214,22 @@ function updatePlayer(dt,time){
     if(kernel.P.atkIdle>1.1)kernel.P.atkIdx=0;
   }
   kernel.movePlayerPhysics(dt);
+  /* 點擊移動受阻偵測：想走卻幾乎沒動 1.2s → 先改道繞行（nav-guide），
+     改道失敗/次數用完才取消並提示（不原地磨牆） */
+  if(kernel.clickMove&&mag>.05){
+    if(kernel.P.speed<.3){kernel.P._cmStuck=(kernel.P._cmStuck||0)+dt;
+      if(kernel.P._cmStuck>1.2){kernel.P._cmStuck=0;
+        if(!(kernel.navGuide&&kernel.navGuide.onStuck())){
+          kernel.clickMove=null;
+          kernel.toast("前方受阻 · 找不到繞行路線，點擊移動已取消",2.2);}}}
+    else kernel.P._cmStuck=0;
+  }else kernel.P._cmStuck=0;
+  if(kernel.clickMarker&&kernel.clickMarker.visible){
+    const m=kernel.clickMarker;
+    if(!kernel.clickMove){m.material.opacity-=dt*1.6;
+      if(m.material.opacity<=0)m.visible=false;}
+    else m.material.opacity=.65+Math.sin(time*6)*.25;
+  }
   if(kernel.P.grounded&&kernel.P.dashT>0)kernel.P.dashT=0;
   kernel.P.speed=Math.hypot(kernel.P.vel.x,kernel.P.vel.z);
   kernel.P.accel=kernel.damp(kernel.P.accel,(kernel.P.speed-kernel.P.prevSpeed)/Math.max(dt,.001),7,dt);

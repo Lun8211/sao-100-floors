@@ -337,7 +337,7 @@ export function createTownMaterials(extra = {}) {
   };
 }
 
-const NO_SHADOW = new Set(['glow', 'glass', 'lamp', 'ember', 'flame', 'potion', 'leafspray']);
+const NO_SHADOW = new Set(['rope', 'glow', 'glass', 'lamp', 'ember', 'flame', 'potion', 'leafspray']);
 
 /** `detail: false` builds the same shapes for distant viewing: no glazing bars, rafter ends, hoops or slate edges. */
 export function createBuilder(seed, { detail = true } = {}) {

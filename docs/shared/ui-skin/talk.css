@@ -1,0 +1,129 @@
+/* ai_assisted: true · human_reviewed: false
+ * Conversation (S54), optional: load it after skin.css and holo.css. Looks only. Who speaks, what the answers do, keys,
+ * focus and closing belong to the floor, or to the shared conversation (N06) once there is one.
+ *   <section class="us-talk talking">
+ *     <img class="us-talk-face" src="…" alt="">                      (only with .us-talk-panel, and only if there is one)
+ *     <p class="us-talk-line" aria-live="polite"><b>Name</b><span>Words</span></p>
+ *     <div class="us-talk-answers" role="group"><button type="button" class="us-answer on">Yes<small>more</small></button></div>
+ *   </section>
+ * Without .talking the line is a remark in passing. .us-talk-panel puts the words on a band along the bottom, not on the scene.
+ * Every --us-* has a value to fall back on: without a skin (skin.css did not load) a talk is plain, but can be read and answered. */
+.us-talk {
+  --talk-font: var(--us-font, system-ui, sans-serif); --talk-serif: var(--us-serif, serif); --talk-out: var(--us-out, ease-out);
+  --talk-ink: var(--us-ink, #30373d); --talk-ink-2: var(--us-ink-2, #566068); --talk-sheet: var(--us-sheet, rgba(248, 250, 251, .95)); --talk-window: var(--us-window, #f7f9fa);
+  --talk-hot: var(--us-hot, #30373d); --talk-on: var(--us-on, #fff); --talk-light: var(--us-light, #fff); --talk-glint: var(--us-glint, #fff);
+  --talk-name: color-mix(in srgb, var(--us-mark-ink, var(--talk-ink)) 50%, var(--talk-ink)); /* a pale accent stays readable on the band */
+  --talk-foot: max(7vh, 34px); --talk-rise: max(24vh, 190px); /* from the bottom: the words, and the lowest the answers may sit */
+  position: absolute; inset: 0; z-index: var(--us-talk-z, 45); /* over the touch keys (S08: 40) and the status (S36: 41) */
+  display: block; width: auto; max-width: none; height: auto; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; clip-path: none; transform: none; backdrop-filter: none;
+  pointer-events: none; font: 400 16px/1.5 var(--talk-font); letter-spacing: normal; text-transform: none; white-space: normal;
+}
+/* floors style bare section, p, b and small; none of that is meant for a talk */
+.us-talk :where(p, div, b, span, small, img) { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: inherit; color: inherit; }
+.us-talk, .us-talk * { box-sizing: border-box; } .us-talk[hidden], .us-talk [hidden] { display: none; }
+.us-talk.talking::before { content: ""; position: absolute; inset: auto 0 0; height: 40vh; background: linear-gradient(transparent, rgba(var(--us-scrim, 8, 14, 20), .74)); animation: us-talk-in .4s; }
+@keyframes us-talk-in { from { opacity: 0; } }
+
+/* while they talk: the answers above, the words below. Longer words push the answers up; what does not fit scrolls. */
+.us-talk.talking { display: grid; grid-template: minmax(0, 1fr) minmax(calc(var(--talk-rise) - var(--talk-foot)), auto) / minmax(0, 1fr); padding: 78px 0 var(--talk-foot); }
+
+/* the words: a subtitle over the scene */
+.us-talk-line { position: absolute; left: 50%; bottom: 150px; display: block; width: min(820px, 100% - 48px); padding: 4px 12px; transform: translateX(-50%); font: 600 clamp(18px, 1.5vw, 25px)/1.75 var(--talk-serif); text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: var(--talk-light); text-shadow: 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, .95), 0 0 14px rgba(0, 0, 0, .75); }
+.us-talk-line b { display: block; font: 600 17px/1.7 var(--talk-font); color: var(--talk-glint); }
+.us-talk-line.in { animation: us-talk-in .22s ease-out; }
+.us-talk.talking .us-talk-line { position: relative; inset: auto; grid-area: 2 / 1; place-self: end center; max-height: 44vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; transform: none; pointer-events: auto; }
+
+/* the answers: a short column on the right */
+.us-talk-answers { display: none; }
+.us-talk.talking .us-talk-answers { position: relative; grid-area: 1 / 1; place-self: end; display: flex; flex-direction: column; gap: 5px; width: min(380px, 44%); max-height: 100%; margin: 0 clamp(26px, 6vw, 110px) 0 0; padding: 6px 4px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
+button.us-answer { flex: none; display: block; place-content: normal; place-items: normal; width: auto; max-width: none; height: auto; min-height: 50px; margin: 0; padding: 9px 20px; border: 0; border-radius: 0; font: 600 16px/1.35 var(--talk-font); letter-spacing: normal; text-transform: none; text-align: left; overflow-wrap: anywhere; color: var(--talk-ink); background: var(--talk-sheet); box-shadow: 0 3px 12px rgba(0, 0, 0, .2); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; animation: us-answer-in .34s var(--talk-out) backwards; transition: background-color .14s, color .14s; }
+.us-answer:nth-child(2) { animation-delay: .04s; } .us-answer:nth-child(3) { animation-delay: .08s; } .us-answer:nth-child(n+4) { animation-delay: .12s; }
+@keyframes us-answer-in { from { opacity: 0; transform: translateX(22px); } }
+.us-answer small { display: block; font-size: 13px; font-weight: 400; color: var(--talk-ink-2); }
+button.us-answer.on { color: var(--talk-on); background: var(--talk-hot); } .us-answer.on small { color: inherit; }
+@media (hover: hover) { button.us-answer:hover:not(:disabled) { color: var(--talk-on); background: var(--talk-hot); } .us-answer:hover:not(:disabled) small { color: inherit; } }
+button.us-answer.quiet { align-self: flex-end; min-height: 44px; padding: 7px 26px; } /* go on, goodbye */
+button.us-answer:disabled { opacity: .55; cursor: default; }
+.us-talk button.us-answer:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; } /* inside: the column scrolls and would cut it off */
+
+/* the words on a band, with room for a face */
+.us-talk.us-talk-panel { --talk-foot: max(24px, env(safe-area-inset-bottom)); }
+.us-talk.us-talk-panel.talking::before { content: none; }
+.us-talk.us-talk-panel .us-talk-line { width: min(1080px, 100% - 48px); min-height: 116px; padding: 16px 28px 20px; font-size: clamp(17px, 1.25vw, 21px); text-align: left; text-wrap: pretty; color: var(--talk-ink); background: var(--talk-window); text-shadow: none; box-shadow: 0 6px 26px rgba(0, 0, 0, .28); }
+.us-talk.us-talk-panel .us-talk-line b { color: var(--talk-name); }
+.us-talk-face { display: none; }
+.us-talk.us-talk-panel.talking .us-talk-face:not([hidden]) { position: relative; z-index: 1; grid-area: 2 / 1; place-self: end start; display: block; width: 148px; height: 148px; margin-left: max(24px, 50% - 540px); object-fit: cover; object-position: 50% 0; }
+.us-talk.us-talk-panel .us-talk-face:not([hidden]) ~ .us-talk-line { padding-left: 172px; }
+
+/* any phone; the bottom right is left to the thumb only while nobody talks */
+@media (max-width: 760px), (max-height: 520px) {
+  .us-talk, .us-talk.us-talk-panel { --talk-foot: max(18px, env(safe-area-inset-bottom)); --talk-rise: 150px; }
+  .us-talk.talking { padding-top: 180px; }
+  .us-talk-line { bottom: 210px; width: calc(100% - 32px); font-size: 16px; line-height: 1.6; } .us-talk-line b { font-size: 14px; }
+  .us-talk.talking .us-talk-answers { gap: 4px; width: min(290px, 64%); margin-right: max(14px, env(safe-area-inset-right)); }
+  button.us-answer { min-height: 44px; padding: 7px 15px; font-size: 14.5px; } .us-answer small { font-size: 12px; }
+  .us-talk.us-talk-panel .us-talk-line { width: calc(100% - 20px); min-height: 104px; padding: 11px 16px 14px; font-size: 15.5px; }
+  .us-talk.us-talk-panel.talking .us-talk-face:not([hidden]) { width: 84px; height: 84px; margin-left: 10px; } .us-talk.us-talk-panel .us-talk-face:not([hidden]) ~ .us-talk-line { padding-left: 100px; }
+}
+/* on its side: next to each other */
+@media (max-height: 520px) and (orientation: landscape) {
+  .us-talk, .us-talk.us-talk-panel { --talk-foot: max(14px, env(safe-area-inset-bottom)); --talk-left: max(14px, env(safe-area-inset-left)); --talk-right: max(14px, env(safe-area-inset-right)); }
+  .us-talk-line { left: max(150px, var(--talk-left)); right: 310px; bottom: 14px; width: auto; transform: none; font-size: 15px; }
+  .us-talk.talking { grid-template: minmax(0, 1fr) / minmax(0, 1fr) min(290px, 40%); column-gap: 16px; padding: 64px var(--talk-right) var(--talk-foot) var(--talk-left); }
+  .us-talk.talking .us-talk-line { grid-area: 1 / 1; justify-self: stretch; width: auto; max-height: 100%; margin-left: calc(150px - var(--talk-left)); } /* clear of the stick */
+  .us-talk.us-talk-panel .us-talk-line { min-height: 84px; margin-left: 0; }
+  .us-talk.us-talk-panel.talking .us-talk-face:not([hidden]) { grid-area: 1 / 1; margin-left: 0; }
+  .us-talk.talking .us-talk-answers { grid-area: 1 / 2; width: 100%; margin: 0; padding-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .us-talk::before, .us-talk *, .us-talk *::before { animation: none !important; transition: none !important; } }
+
+/* ---------------------------------------------------------------- holo: a projected read-out
+ * The words stay bare on the scene, only framed by light; the answers are numbered plates of ruled glass. The numbers are
+ * the order of the answers, so a floor that takes the digit keys has them labelled. What moves is a ::before, which body.still stops. */
+[data-ui-skin="holo"] .us-talk {
+  --talk-lit: color-mix(in srgb, var(--us-accent) 62%, #fff);
+  --talk-cut: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px));
+  --talk-ruled: repeating-linear-gradient(0deg, color-mix(in srgb, var(--us-pale) 9%, transparent) 0 1px, transparent 1px 4px);
+  --talk-no: 46px; /* the room for a number */
+  counter-reset: answer;
+}
+[data-ui-skin="holo"] .us-talk.talking::before { background: linear-gradient(transparent, color-mix(in srgb, var(--us-deep) 78%, transparent)); }
+/* brackets of light round the words: four corners, two strokes each, nothing between them */
+[data-ui-skin="holo"] .us-talk:not(.us-talk-panel) .us-talk-line {
+  --b: var(--talk-lit); padding: 14px 34px 16px; filter: drop-shadow(0 0 5px var(--us-glow));
+  background: linear-gradient(var(--b), var(--b)) 0 0 / 26px 2px, linear-gradient(var(--b), var(--b)) 0 0 / 2px 15px, linear-gradient(var(--b), var(--b)) 100% 0 / 26px 2px, linear-gradient(var(--b), var(--b)) 100% 0 / 2px 15px,
+    linear-gradient(var(--b), var(--b)) 0 100% / 26px 2px, linear-gradient(var(--b), var(--b)) 0 100% / 2px 15px, linear-gradient(var(--b), var(--b)) 100% 100% / 26px 2px, linear-gradient(var(--b), var(--b)) 100% 100% / 2px 15px;
+  background-repeat: no-repeat;
+}
+/* the name on a wire, a node at each side */
+[data-ui-skin="holo"] .us-talk-line b { letter-spacing: .1em; }
+[data-ui-skin="holo"] .us-talk:not(.us-talk-panel) .us-talk-line b { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 3px; }
+[data-ui-skin="holo"] .us-talk:not(.us-talk-panel) .us-talk-line b::before, [data-ui-skin="holo"] .us-talk:not(.us-talk-panel) .us-talk-line b::after {
+  content: ""; width: clamp(40px, 9vw, 150px); height: 7px;
+  background: radial-gradient(circle at 50% 50%, var(--talk-lit) 0 3px, transparent 3.6px) 100% 50% / 7px 7px no-repeat, linear-gradient(90deg, transparent, var(--talk-lit)) 0 50% / calc(100% - 10px) 1.5px no-repeat;
+}
+[data-ui-skin="holo"] .us-talk:not(.us-talk-panel) .us-talk-line b::after { transform: scaleX(-1); }
+
+/* the answers */
+[data-ui-skin="holo"] .us-talk-answers { filter: drop-shadow(0 0 7px var(--us-glow)); }
+[data-ui-skin="holo"] button.us-answer {
+  position: relative; padding-left: calc(var(--talk-no) + 11px); clip-path: var(--talk-cut); box-shadow: inset 0 0 0 1.5px var(--us-line);
+  background: linear-gradient(var(--us-pale), var(--us-pale)) 100% 100% / 34px 3px no-repeat, linear-gradient(var(--us-pale), var(--us-pale)) calc(var(--talk-no) - 1px) 50% / 1px 56% no-repeat, var(--talk-ruled), var(--us-sheet);
+  animation-name: us-answer-beam;
+}
+@keyframes us-answer-beam { 0% { opacity: 0; clip-path: inset(48% 0 48% 0); } 45% { opacity: 1; clip-path: inset(44% 0 44% 0); } 100% { opacity: 1; clip-path: inset(0); } }
+[data-ui-skin="holo"] .us-answer:not(.quiet) { counter-increment: answer; }
+[data-ui-skin="holo"] .us-answer:not(.quiet)::after { content: counter(answer, decimal-leading-zero); content: counter(answer, decimal-leading-zero) / ""; position: absolute; left: 0; top: 50%; width: var(--talk-no); transform: translateY(-50%); font: 600 15px/1 var(--talk-font); font-variant-numeric: tabular-nums; letter-spacing: .06em; text-align: center; }
+[data-ui-skin="holo"] button.us-answer.quiet { padding-left: 26px; background: linear-gradient(var(--us-pale), var(--us-pale)) 100% 100% / 24px 3px no-repeat, var(--talk-ruled), var(--us-sheet); }
+[data-ui-skin="holo"] button.us-answer.on { background: linear-gradient(var(--talk-lit), var(--talk-lit)) 0 0 / 4px 100% no-repeat, linear-gradient(var(--talk-lit), var(--talk-lit)) 100% 100% / 34px 3px no-repeat, var(--us-pale); box-shadow: inset 0 0 0 1.5px var(--talk-lit); }
+[data-ui-skin="holo"] .us-answer.on::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .13) 50%, transparent 62%) no-repeat; animation: us-answer-scan 2.6s linear infinite; pointer-events: none; }
+@keyframes us-answer-scan { from { transform: translateX(-70%); } 60%, 100% { transform: translateX(70%); } }
+@media (hover: hover) { [data-ui-skin="holo"] button.us-answer:hover:not(:disabled) { background: linear-gradient(var(--talk-lit), var(--talk-lit)) 0 0 / 4px 100% no-repeat, var(--us-pale); } }
+
+/* the band */
+[data-ui-skin="holo"] .us-talk.us-talk-panel .us-talk-line { clip-path: var(--us-shape); background: linear-gradient(var(--us-pale), var(--us-pale)) 0 0 / 100% 3px no-repeat, linear-gradient(var(--us-pale), var(--us-pale)) 100% 100% / 90px 4px no-repeat, var(--talk-ruled), var(--us-window); box-shadow: inset 0 0 0 1.5px var(--us-line); }
+
+@media (max-width: 760px), (max-height: 520px) {
+  [data-ui-skin="holo"] .us-talk:not(.us-talk-panel) .us-talk-line { padding: 9px 16px 11px; }
+  [data-ui-skin="holo"] .us-talk { --talk-no: 38px; } [data-ui-skin="holo"] .us-answer:not(.quiet)::after { font-size: 13px; }
+}

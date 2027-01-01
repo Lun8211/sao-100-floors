@@ -280,25 +280,29 @@
     import { loadBlockout, landmarks } from './blockout-loader.js';
 
     // The game tells where the player is when it opens this page in its menu. That may be before the places have loaded.
+    let way = [];     // to the goal, if the player has asked for it: [x, z] in metres
+    let goals = [];   // quests: { x, z, sign: '!' offered or '?' under way, title, followed }
     let player = null; let showPlayer = null;   // { x, z, heading: 0 = south, or null indoors, room: name or null }
     window.addEventListener('message', ({ origin, source, data }) => {
       if (origin !== window.location.origin || window.parent === window || source !== window.parent || data?.type !== 'floor031:player') return;
       if (!Number.isFinite(data.x) || !Number.isFinite(data.z)) return;
       player = { x: data.x, z: data.z, heading: Number.isFinite(data.heading) ? data.heading : null, room: typeof data.room === 'string' ? data.room : null };
+      way = (Array.isArray(data.way) ? data.way : []).filter((p) => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]));
+      goals = (Array.isArray(data.goals) ? data.goals : []).filter((one) => Number.isFinite(one?.x) && Number.isFinite(one?.z) && (one.sign === '!' || one.sign === '?')).map(({ x, z, sign, title, followed }) => ({ x, z, sign, title: String(title), followed: !!followed }));
       showPlayer?.();
     });
 
     // Lore only. Positions, names, kinds and safe-zone flags come from blockout.json (shared with the 3D view).
     const LORE = {
       'teleport-plaza': { desc: '第 31 層抵達樞紐與區域事件觸發點。玩家步出廣場時即響起試劍會銅號並跳出活動公告。', sections: [{ title: '主要 NPC', items: ['林默（旅行玩家／觀光客・試劍會引導者）'] }] },
-      'greystone-inn': { desc: '中立商會與情報交換核心。招牌燉肉餐與安神花草茶提供情報交談氛圍，也可購買座標情報。', sections: [{ title: '主要 NPC', items: ['白小滿（旅宿老闆・中立商會情報核心）'] }, { title: '服務與價格', items: ['普通房：650 Col / 晚', '免費傳聞／座標情報：300 Col'] }] },
+      'greystone-inn': { desc: '中立商會與情報交換核心。招牌燉肉餐與安神花草茶提供情報交談氛圍，也可購買座標情報。', sections: [{ title: '主要 NPC', items: ['白小滿（旅宿老闆・中立商會情報核心）'] }, { title: '服務與價格', items: ['普通房：600 Col / 晚', '免費傳聞／座標情報：300 Col'] }] },
       'central-arena': { desc: '制式試劍會舉辦地。統一發放系統制式訓練木劍消除裝備差距，採安全圈決鬥規則（HP 降至 30% 或出界判負）。', sections: [{ title: '取勝三路徑', items: ['路徑 A 正大光明：吸引守秩軍與中立商會', '路徑 B 巧用規則：吸引中立商會', '路徑 C 下三濫手段：降低善惡值並吸引地下暗影黑市'] }, { title: '優勝獎勵', items: ['3,000 Col + EXP 6,000（個人獎勵）'] }] },
       'twin-scales': { labelOffsetY: -12, desc: '象徵公平交易的中立雜貨行，常備販售 Act IV 規格的結晶道具與調合材料。', sections: [{ title: '常備價格（Col）', items: ['高階回復結晶：1,600', '異常狀態淨化結晶：1,400', '轉移結晶：5,000', '煙塵粉材料 / 解毒藥水 / 磨刀石：350 / 400 / 250'] }] },
       'black-iron-smithy': { desc: '鍛冶師程硯秋的工坊，高地秘銀、黑鐵與龍骨鋼武器防具的鍛造據點。', sections: [{ title: '主要 NPC', items: ['程硯秋（系統鍛冶師 NPC）'] }, { title: '價格區間', items: ['精鍊秘銀／龍骨鋼武器：12,000–22,000 Col'] }] },
       'slum-alley': { desc: '位於鎮西低窪處的廉價通鋪區，由西門進出；巷弄深處的舊排水屋藏著鑄鐵排水柵暗門。', sections: [{ title: '住宿價格', items: ['貧民窟通鋪：100 Col / 晚（緊鄰黑市入口）'] }] },
       'black-market': { color: '#9B86D6', labelOffsetX: -20, labelOffsetY: -6, desc: '隱藏於灰石鎮地底舊排水道的法外黑市（圈外）。深處暗道直通雙徽殿堂地底密庫。', sections: [{ title: '進入條件', items: ['善惡值 ≤ -20（灰名／橘名／紅名）或持有 flag_f031_trial_dirty_win'] }, { title: '黑市首領 & 商店', items: ['首領：夜鴉', '聲望商店：Lv.1 原價 / Lv.2 85折 / Lv.3 7折（2,000–25,000 Col）'] }] },
-      'citadel-drawbridge': { desc: '鋼骨吊橋與雙徽重閘；城門懸掛白銀秩序之徽與漆黑暗影之徽。', sections: [{ title: '勢力設施', items: ['守秩軍總部、武庫、議事廳', '要塞景觀上房：1,200 Col / 晚'] }, { title: '主要 NPC', items: ['沈霜（女城主）、陸衡山（守秩軍執行官）'] }] },
-      'trap-corridor': { desc: '通往雙徽殿堂的要塞內部通道。路線 1 佈有連弩暗格與毒煙陷阱；路線 2 為狂暴守秩軍防線。', sections: [{ title: '路線差異', items: ['持沈霜情報可提前看見地面陷阱預覽'] }] },
+      'citadel-drawbridge': { desc: '鋼骨吊橋與雙徽重閘；城門懸掛白銀秩序之徽與漆黑暗影之徽。', sections: [{ title: '勢力設施', items: ['守秩軍總部、武庫、議事廳', '要塞景觀上房：1,100 Col / 晚'] }, { title: '主要 NPC', items: ['沈霜（女城主）、陸衡山（守秩軍執行官）'] }] },
+      'trap-corridor': { desc: '通往雙徽殿堂的要塞內部通道。路線 1 佈有擺斧、滾石、鍘刀與壁龕後的刺客；路線 2 為狂暴守秩軍防線。', sections: [{ title: '路線差異', items: ['持沈霜情報可提前看見地面陷阱預覽'] }] },
       'boss-sanctum': { color: '#C8A96A', labelOffsetY: -22, desc: '直徑 48 m、淨空 ≥18 m 的圓形石構殿堂，地面刻有黑白雙徽浮雕，下方連通黑市地底密道。', sections: [{ title: '雙路線 Boss（總 HP 600,000 / 6 條血）', items: ['路線 1：隱藏 Boss「暗影首領・夜鴉」', '路線 2：狂暴化 Boss「雙徽狂主・沈霜」'] }, { title: 'LA 專屬獎勵', items: ['雙徽平衡之戒（accessory）'] }] },
       'east-gate': { desc: '灰石鎮通往黑霧深林與秘銀礦谷的城門，雙塔夾道，鐵柵由絞盤與鐵鍊升降。出門後在岔路口分往深林與礦谷。', sections: [{ title: '相關委託', items: ['旅宿貨車與礦谷物證的調查路線由此出鎮'] }] },
       'west-gate': { desc: '灰石鎮通往貧民窟的城門。出門即是泥路與棚屋；沿巷弄往北可到舊排水屋，也就是黑市的入口。' },
@@ -396,6 +400,16 @@
 
     // The player: an arrow outdoors, a dot at the door of the room they are in.
     showPlayer = () => {
+      if (way.length > 1) for (const [stroke, wide] of [['#1D1408', 6], ['#FFC23D', 3]]) document.getElementById('base-survey').appendChild(createEl('polyline', { points: way.map(([x, z]) => `${x + 640},${z + 360}`).join(' '), fill: 'none', stroke, 'stroke-width': wide, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      for (const goal of goals) {
+        const g = writeOn('#base-survey', goal.x, goal.z, () => {}); g.classList.add('goal-mark'); const at = (tag, more) => g.appendChild(createEl(tag, more));
+        if (goal.followed) at('circle', { class: 'player-pulse', cy: -24, r: 14, fill: 'none', stroke: '#FFC23D', 'stroke-width': 2 });
+        at('path', { d: 'M 0,0 L -11,-17 A 13,13 0 1 1 11,-17 Z', fill: '#FFC23D', stroke: '#1D1408', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+        const sign = at('text', { y: -17, 'text-anchor': 'middle', style: 'font: 800 19px system-ui, sans-serif; fill: #1D1408' }); sign.textContent = goal.sign;
+        if (!goal.followed) { document.getElementById('viewport').appendChild(g); at('title', {}).textContent = goal.title; continue; }   // one name is enough: they stand close together
+        const name = at('text', { class: 'pin-label', x: 0, y: -44, 'text-anchor': 'middle', style: 'fill: #FFC23D' }); name.textContent = goal.title;
+        document.getElementById('viewport').appendChild(g);
+      }
       const g = writeOn('#base-survey', player.x, player.z, () => {}); g.id = 'player-mark';
       g.appendChild(createEl('circle', { class: 'player-pulse', r: 14, fill: 'none', stroke: '#FFD35C', 'stroke-width': 2 }));
       if (player.heading === null) g.appendChild(createEl('circle', { r: 8, fill: '#FFD35C', stroke: '#14161A', 'stroke-width': 2.5 }));
@@ -416,6 +430,7 @@
       const size = 1 / Math.max(scale, 0.7) ** 0.88 / Math.min(1, perUnit()) ** 0.85; const taken = [];
       for (const { el, x, y } of fixed) {
         el.setAttribute('transform', `translate(${x}, ${y}) scale(${size})`);
+        if (el.classList.contains('goal-mark')) { el.style.display = painted ? 'none' : ''; if (!painted) taken.push([x - 14 * size, y - 40 * size, x + 14 * size, y], [x - 48 * size, y - 56 * size, x + 48 * size, y - 40 * size]); }
         if (el.id === 'player-mark') {
           el.style.display = painted ? 'none' : ''; const w = el.textContent.length * 6 * size;
           if (!painted) taken.push([x - w, y - 33 * size, x + w, y - 16 * size], [x - 11 * size, y - 15 * size, x + 11 * size, y + 12 * size]);

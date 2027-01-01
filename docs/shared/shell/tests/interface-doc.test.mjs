@@ -937,35 +937,42 @@ test('文件寫的續玩位置欄位和例子（第 80 層的小院），和換�
   assert.ok(s.includes("`{ floor: 80, scene: 'yard', safe_point: 'yard-gate' }`"), '§5 的例子沒有寫第 80 層小院的完整內容');
 });
 
-test('§5 寫明續玩位置只有一格、主程式還不會讀它、舊的 world.shell 不再更新也不讀不清', () => {
+test('§5 寫明續玩位置只有一格、網址沒有寫樓層時主程式開機才讀它、舊的 world.shell 不再更新也不讀不清', () => {
   const s = sec('## 5. 換層', '## 6.');
   const line = s.split('\n').find((l) => l.includes('`progression.resume`'));
   assert.ok(line, '§5 沒有講 progression.resume 的那一條');
-  for (const word of ['只有一格', '不再寫樓層私有的', '還不會讀', '預設入口', '不再更新', '不讀', '不清']) {
+  for (const word of ['只有一格', '不再寫樓層私有的', '網址沒有寫樓層時', '預設入口', '不再更新', '不讀', '不清']) {
     assert.ok(line.includes(word), `§5 續玩位置那一條沒有「${word}」`);
   }
   assert.ok(line.includes('`floor<樓層>_world.shell`'), '§5 沒有寫舊版的欄位路徑');
+  assert.match(line.replaceAll('**', ''), /網址沒有寫樓層時才讀這個欄位和 `progression\.current_floor`/);
+  for (const old of ['還不會讀', '讀取是還沒做的功能']) assert.ok(!line.includes(old), `§5 續玩位置那一條還寫著舊的說法「${old}」`);
   assert.ok(!line.includes('暫時的位置'), '§5 還寫著「暫時的位置」');
 });
 
-test('INTERFACE 整份不再說場景和安全點放在世界資料的 shell 底下；實作狀態表寫 progression.resume 只寫、讀取還沒做', () => {
+test('INTERFACE 整份不再說場景和安全點放在世界資料的 shell 底下；實作狀態表寫 progression.resume 已實作、開機時讀續玩位置也已實作', () => {
   assert.ok(!/世界資料的 `shell` 底下/.test(doc), 'INTERFACE 還寫著場景和安全點放在世界資料的 shell 底下');
   const rows = doc.split('\n').filter((l) => l.startsWith('|'));
   const written = rows.find((l) => l.includes('`progression.resume`'));
   assert.ok(written, '實作狀態表沒有 progression.resume 那一列');
-  assert.ok(written.includes('已實作') && written.includes('只寫'), '實作狀態表沒有寫 progression.resume 目前只寫');
-  const read = rows.find((l) => l.includes('續玩位置') && l.includes('尚未實作'));
-  assert.ok(read, '實作狀態表沒有把「開機時讀續玩位置」列成尚未實作');
+  assert.ok(written.includes('已實作') && !written.includes('只寫'), '實作狀態表 progression.resume 那一列要寫已實作、不再寫只寫');
+  const read = rows.find((l) => l.includes('開機時讀續玩位置'));
+  assert.ok(read && read.includes('已實作') && read.includes('TRIAL_DEFAULT_FLOOR'), '實作狀態表沒有把「開機時讀續玩位置」列成已實作');
+  assert.match(read, /網址沒有寫樓層時，照存檔的目前樓層和續玩位置進場.*沒有存檔進 `TRIAL_DEFAULT_FLOOR`/);
+  assert.ok(!rows.some((l) => l.includes('續玩位置') && l.includes('尚未實作')), '實作狀態表還有續玩位置列成尚未實作');
+  assert.ok(!doc.includes('一律進描述檔的 `entry`'), 'INTERFACE 還寫著沒指定場景一律進描述檔的 entry');
 });
 
-test('README 的存檔服務那一列：續玩位置記在 progression.resume、目前只寫，兩份文件都不再說放在世界資料的 shell 底下', () => {
+test('README 的存檔服務那一列：續玩位置記在 progression.resume、開機時網址沒有寫樓層才讀，兩份文件都不再說放在世界資料的 shell 底下', () => {
   for (const [name, text] of [['INTERFACE', doc], ['README', readme]]) {
     assert.ok(!/世界資料的 `shell` 底下/.test(text), `${name} 還寫著場景和安全點放在世界資料的 shell 底下`);
   }
   const row = readme.split('\n').find((l) => l.startsWith('|') && l.includes('`services/save.js`'));
   assert.ok(row, 'README 沒有 services/save.js 那一列');
   assert.ok(row.includes('`progression.resume`'), 'README 的 services/save.js 那一列沒有寫 progression.resume');
-  assert.ok(row.includes('還不會讀'), 'README 的 services/save.js 那一列沒有寫主程式還不會讀續玩位置');
+  assert.ok(row.includes('開機時') && row.includes('`resumeInfo`'), 'README 的 services/save.js 那一列沒有寫開機時讀續玩位置（resumeInfo）');
+  assert.match(row, /開機時網址沒有寫樓層才讀它和目前樓層/);
+  for (const old of ['還不會讀', '目前只寫']) assert.ok(!row.includes(old), `README 的 services/save.js 那一列還寫著舊的說法「${old}」`);
   assert.ok(!row.includes('暫時的做法'), 'README 的 services/save.js 那一列還寫著暫時的做法');
 });
 
@@ -1495,10 +1502,13 @@ test('§4.7 說明：端午和萬聖節只調整季節排程，六個預設節�
   assert.ok(s.includes('六個預設節日合計 16 天會指定天氣，可能給出清單外的種類'), '§4.7 沒有寫 16 天的說明');
 });
 
-test('§4.7 訂閱者最後收到的那一份不寫成一定是最新的：寫出已知的例外，並指到 now()', () => {
+test('§4.7 訂閱者最後收到的那一份：取消又馬上重訂的唯一訂閱者也收得到之後的改變，不再寫成已知的例外', () => {
   const s = sec('### 4.7 `almanac`', '## 5.');
   assert.ok(!s.includes('最後收到的一定是最新的那一份'));
-  assert.ok(s.includes('通常最後收到的是最新的那一份') && s.includes('已知的例外') && s.includes('這時要拿最新的狀態請讀 `now()`'));
+  assert.ok(s.includes('通常最後收到的是最新的那一份'), '§4.7 沒有寫「通常最後收到的是最新的那一份」');
+  assert.ok(!s.includes('已知的例外'), '§4.7 還有「已知的例外」');
+  assert.ok(!s.includes('改變之後的那一份不會再送給它'), '§4.7 還說重訂的那一筆收不到之後的改變');
+  assert.ok(s.includes('唯一的訂閱者在回呼裡取消又馬上重新訂閱也一樣：新的那一筆在第一次回呼裡要求的改變，之後也會送給它'), '§4.7 沒有寫重訂的那一筆也收得到之後的改變');
 });
 
 test('§4.7 最終快照：第 80 層的清單項目種類和強度都是空值；最終快照還要看節日、設定和覆寫；解除覆寫後重算；預報不計暫時覆寫', () => {

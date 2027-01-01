@@ -1,7 +1,7 @@
 // 動態解析度：忽快忽慢維持 100%，真的太重才降，順了調回
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { createPace } = await import('../core/pace.mjs');
+const { createPace, createQueue } = await import('../core/pace.mjs');
 const { seeded } = await import('./bots.mjs');
 
 // cost(scale, 秒, 亂數) 回傳這一格的毫秒；回傳倍率的歷程與平均 FPS
@@ -84,4 +84,59 @@ test('更新率被鎖在 30 FPS：發現降了沒用就還原，不會整場都�
 test('降到底還是偏慢，但比原本快得多：留在最低，不還原', () => {
   const r = play(120, k => vsync(6 + 60 * k * k));
   assert.equal(r.scale, 0.6);
+});
+
+// 假的顯示卡：每一格要畫 draw 毫秒，一格畫完才畫下一格
+function card(draw) {
+  let t = 0,
+    free = 0;
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, SIGNALED: 3,
+    draw,
+    kept: 0, lost: false,
+    fenceSync() {
+      if (gl.lost) return null;
+      gl.kept++;
+      return { end: (free = Math.max(free, t) + gl.draw) };
+    },
+    deleteSync: () => gl.kept--,
+    flush() {},
+    getSyncParameter: f => (!gl.lost && t >= f.end ? 3 : 4),
+  };
+  const queue = createQueue(gl, { now: () => t });
+  // 螢幕每 slot 毫秒更新一次，跑 n 次。回傳畫了幾格、最久的一格從開始到畫完幾毫秒
+  const run = (n, slot = 1000 / 120) => {
+    let drawn = 0,
+      worst = 0;
+    for (let i = 0; i < n; i++, t += slot) {
+      if (queue.full()) continue;
+      queue.sent();
+      drawn++;
+      worst = Math.max(worst, free - t);
+    }
+    return { drawn, worst };
+  };
+  return { gl, queue, run };
+}
+
+test('排隊：畫得完的時候一格都不少', () => {
+  assert.equal(card(7).run(600).drawn, 600, '120 Hz 的電腦，一格 7 毫秒');
+  assert.equal(card(12).run(600, 1000 / 60).drawn, 600, '60 Hz 的螢幕，一格 12 毫秒');
+});
+
+test('排隊：畫不完的時候最多排三格，顯示卡也沒有閒著', () => {
+  const c = card(10),
+    r = c.run(1200); // 十秒
+  assert.ok(r.worst <= 30.1, `最久 ${r.worst.toFixed(1)} 毫秒`);
+  assert.ok(r.drawn >= 980, `十秒畫了 ${r.drawn} 格，顯示卡最多 1000 格`);
+  assert.ok(c.gl.kept <= 3, '記號有收掉');
+});
+
+test('排隊：顯示卡重設之後不會一直等，畫面會回來', () => {
+  const c = card(10);
+  c.run(60);
+  c.gl.lost = true;
+  assert.ok(c.run(60).drawn > 20, '半秒內就繼續畫');
+  c.gl.lost = false;
+  assert.ok(c.run(120).drawn > 90);
 });

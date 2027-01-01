@@ -14,7 +14,7 @@ function flag(x,y,z,ry,tex,w,h,phase){
   geo.translate(0,-(h||2.6)/2,0);
   var m=new kernel.THREE.Mesh(geo,kernel.std({map:tex,roughness:.9,side:kernel.THREE.DoubleSide}));
   m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=true;
-  m.userData={base:geo.attributes.position.array.slice(),phase:phase||kernel.rnd()*6.28,h:h||2.6};
+  m.userData={base:geo.attributes.position.array.slice(),phase:phase||kernel.rnd()*6.28,h:h||2.6,amp:1};
   kernel.scene.add(m);kernel.flagMeshes.push(m);return m;
 }
 
@@ -50,7 +50,9 @@ function windowUnit(x,y,z,ry,w,h,lit){
 }
 
 function lampPost(x,z,h){
-  h=h||4.4;
+  /* fix29 統一路燈：全層同一設計/高度 4.6m（原 4.4/4.8/廣場球燈/花環柱不一致）。
+     h 參數保留相容舊呼叫但不再改變造型；燈罩改球形（原透明方塊）。 */
+  h=4.6;
   kernel.lathe("darkSteel",x,0,z,[[0.34,0],[0.3,0.14],[0.13,0.3],[0.1,0.7],[0.16,0.85],[0.09,1.0]],12);
   kernel.cyl("darkSteel",x,h/2+0.4,z,0.055,0.085,h-0.6,10);
   kernel.torus("brass",x,h-0.55,z,0.16,0.035,{rx:Math.PI/2});
@@ -58,7 +60,7 @@ function lampPost(x,z,h){
   kernel.box("darkSteel",x,h+0.32,z,0.52,0.08,0.52);
   kernel.cone("darkSteel",x,h+0.62,z,0.46,0.5,4,{ry:Math.PI/4});
   kernel.sph("brass",x,h+0.95,z,0.08);
-  kernel.box("lampGlow",x,h,z,0.34,0.56,0.34,{nouv:1});
+  kernel.sph("lampGlow",x,h,z,0.21,{sy:1.35,seg:12});
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(s){
     kernel.box("darkSteel",x+s[0]*0.21,h,z+s[1]*0.21,0.05,0.66,0.05);});
   kernel.box("darkSteel",x,h-0.34,z,0.48,0.07,0.48);

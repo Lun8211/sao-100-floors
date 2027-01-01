@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 const { STOPS, PLAN, TREES, contours, landings, skips, stopOf } = await import('../scene/floor-plan.mjs');
 const { createJourney } = await import('../core/journey.mjs');
-const { SHAPES, BLOCKS, CITY } = await import('../scene/castle-map.mjs');
+const { SHAPES, BLOCKS, CITY, within } = await import('../scene/castle-map.mjs');
 const { trail, BEASTS, PAD, LINE, world } = await import('../scene/mountain-map.mjs');
 const { KINDS } = await import('../field/wild.mjs');
 const { GOLEM } = await import('../field/golem.mjs');
@@ -19,7 +19,7 @@ const open = STOPS.filter(s => !s.sealed),
 
 test('城裡的轉移點：站在街上，四周 60 公分沒有東西，離出口 8 公尺以上', () => {
   const on = (x, z) =>
-    SHAPES.some(s => (s.r ? Math.hypot(x - s.x, z - s.z) <= s.r : x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1)) &&
+    SHAPES.some(s => within(s, x, z)) &&
     BLOCKS.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + 0.35);
   for (const s of open.filter(s => s.zone === 'castle')) {
     for (let a = 0; a < 6.28; a += 0.4) assert.ok(on(s.x + Math.cos(a) * 0.6, s.z + Math.sin(a) * 0.6), s.id);

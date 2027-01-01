@@ -1,8 +1,8 @@
 // ai_assisted: true · human_reviewed: true
 // Pure camera solver for the Floor 015 Boss Arena (no Three.js dependency).
 // Lock-on keeps the over-the-shoulder framing, and gives way only so far that the hero stays in the picture.
-// Unlocked mode keeps horizontal facing fixed (-Z) and smoothly lifts the camera
-// over Crassus's carapace when the Boss sits between the camera and the player.
+// Unlocked mode keeps horizontal facing fixed (-Z) and stays low, so that Crassus always towers over the hero;
+// whatever of him comes between the camera and the hero is dissolved by his own material (uClear in crassus/skin.js).
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const smoothstep = (e0, e1, x) => {
@@ -19,9 +19,6 @@ export const BOSS_CAM_DEFAULTS = Object.freeze({
   freePitch: 0.34,
   pivotLift: 2.0,
   chestHeight: 1.1,
-  maxPitch: 1.12,        // steepest look-down (~64 deg); past that the hero is under the shell
-  liftDist: 11.0,        // chest-to-camera distance once fully lifted
-  sightMargin: 0.9,      // the sightline clears the shell by this much
   camClearance: 1.8,     // the camera itself stays this far above the shell
   maxCamY: 19.5,         // stay well below the 24m arena ceiling
   arenaRadius: 23.6,
@@ -31,19 +28,21 @@ export const BOSS_CAM_DEFAULTS = Object.freeze({
   maxStepPerSec: 30.0    // <= 0.5m per 1/60s frame
 });
 
-/**
- * Height of Crassus above boss.y at a world point, 0 outside the body.
- * Fitted to the vertices of boss_crassus.glb: the shell peaks at 6.3 m just ahead of the origin and
- * reaches 4 m back; the claws and head reach 6 m forward at about 3 m. `boss.size` enlarges all of it.
- */
+// Highest point of the standing Boss in every 2 m square of the running arena, read from the model's vertices on 2026-12-31 at `size` 2:
+// rows from 8 m behind his middle to 16 m ahead of it, columns from 14 m to one side to 14 m to the other. 0: nothing there.
+const SHELL = [
+  [0, 0, 6, 10, 10, 10, 10, 11, 11, 10, 10, 10, 7, 0, 0], [0, 4, 8, 11, 11, 11, 14, 14, 15, 15, 14, 14, 8, 0, 0], [0, 9, 10, 10, 15, 15, 14, 14, 14, 13, 14, 14, 11, 8, 0],
+  [0, 6, 11, 11, 14, 15, 14, 15, 15, 13, 12, 11, 11, 6, 0], [0, 8, 11, 11, 13, 13, 14, 15, 16, 16, 13, 11, 10, 8, 0], [0, 9, 11, 10, 11, 13, 13, 14, 13, 13, 13, 11, 10, 9, 0],
+  [0, 6, 10, 11, 11, 12, 13, 13, 13, 12, 11, 11, 10, 6, 0], [0, 4, 9, 9, 10, 10, 12, 12, 11, 12, 10, 10, 9, 4, 0], [0, 0, 7, 8, 8, 11, 12, 11, 11, 10, 10, 9, 9, 0, 0],
+  [0, 0, 5, 9, 9, 8, 8, 0, 8, 8, 7, 7, 0, 0, 0], [0, 0, 0, 7, 8, 7, 7, 0, 8, 7, 6, 3, 0, 0, 0], [0, 0, 0, 0, 5, 6, 6, 7, 7, 5, 4, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 5, 6, 4, 4, 0, 0, 0, 0, 0]
+];
+
+/** Height of Crassus above boss.y at a world point, 0 outside the body. `boss.size` enlarges all of it. */
 export function bossShellHeight(boss, x, z) {
   const yaw = boss.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), k = boss.size || 1, wx = (x - boss.x) / k, wz = (z - boss.z) / k;
-  const lx = wx * c - wz * s, lz = wx * s + wz * c;
-  const q = Math.hypot(lx / 4.5, (lz + 0.4) / 3.8);
-  const shell = q < 1 ? 3.7 + 2.7 * Math.pow(1 - q, 0.6) : 3.7 * (1 - smoothstep(1, 1.12, q));
-  const f = Math.hypot(lx / 4.6, (lz - 2.4) / 4.0);
-  // The gap between the two claws is open: a hero fighting face to face there is not covered by anything
-  return k * Math.max(shell, 3.1 * (1 - smoothstep(0.92, 1.06, f)) * smoothstep(0.7, 1.5, Math.abs(lx)));
+  const u = wx * c - wz * s + 7, v = wx * s + wz * c + 4, i = Math.floor(u), j = Math.floor(v), at = (n, m) => SHELL[m]?.[n] || 0;
+  const near = at(i, j) + (at(i + 1, j) - at(i, j)) * (u - i), far = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * (u - i);
+  return k / 2 * (near + (far - near) * (v - j));
 }
 
 /** Lock-on looks at the Boss; when that would push the hero out through the bottom edge, look lower. */
@@ -57,7 +56,7 @@ function keepHeroInFrame(pos, look, player, playerVisualY, o) {
 /**
  * Computes the target { position, lookAt } for the Boss arena camera.
  * In lock-on mode, `followPos` (from shared createFollowCamera) is kept unless a wall or the Boss itself is in the way.
- * In unlocked mode, keeps camera directly south (+Z) of player and lifts vertically over Crassus.
+ * In unlocked mode, keeps camera directly south (+Z) of player at a low angle.
  */
 export function computeBossCameraTarget({
   player,
@@ -91,35 +90,12 @@ export function computeBossCameraTarget({
     pos.y += o.lockLift * (1 - smoothstep(0.35, 0.85, room));
     const over = boss.under ? 0 : bossShellHeight(boss, pos.x, pos.z);
     if (over > 0) pos.y = Math.max(pos.y, boss.y + over + o.camClearance);
-    return { position: pos, lookAt: keepHeroInFrame(pos, look, player, playerVisualY, o), liftWeight: 0, hidden: false };
+    return { position: pos, lookAt: keepHeroInFrame(pos, look, player, playerVisualY, o) };
   }
 
-  // Unlocked mode: fixed -Z facing (camera strictly south of player, no horizontal twist).
-  // Only the pitch and the distance change, so WASD never swings around.
-  const chestY = playerVisualY + o.chestHeight;
-  const baseDz = Math.cos(o.freePitch) * o.freeDist;
-  const baseDy = o.pivotLift + Math.sin(o.freePitch) * o.freeDist - o.chestHeight;
-  const basePitch = Math.atan2(baseDy, baseDz);
-  const baseDist = Math.hypot(baseDz, baseDy);
-
-  let pitch = basePitch;
-  let hidden = false;
-  const solid = bossAlive && !boss.under;
-  if (solid) {
-    for (let s = 0.25; s <= baseDz; s += 0.25) {
-      const h = bossShellHeight(boss, player.x, player.z + s);
-      if (h <= 0) continue;
-      const need = Math.atan2(boss.y + h + o.sightMargin - chestY, s);
-      if (need > o.maxPitch) hidden = true;
-      // The shell right above the hero counts in gradually, so stepping under it does not kick the camera
-      pitch = Math.max(pitch, basePitch + (Math.min(o.maxPitch, need) - basePitch) * smoothstep(0.2, 1.2, s));
-    }
-    if (bossShellHeight(boss, player.x, player.z) + boss.y > playerVisualY + 1.7) hidden = true;
-  }
-  const liftWeight = clamp((pitch - basePitch) / (o.maxPitch - basePitch), 0, 1);
-  const dist = baseDist + (o.liftDist - baseDist) * liftWeight;
-  let dz = Math.cos(pitch) * dist;
-  let cy = chestY + Math.sin(pitch) * dist;
+  // Unlocked mode: fixed -Z facing (camera strictly south of player, no horizontal twist), so WASD never swings around.
+  let dz = Math.cos(o.freePitch) * o.freeDist;
+  const cy = Math.min(o.maxCamY, playerVisualY + o.pivotLift + Math.sin(o.freePitch) * o.freeDist);
 
   // Keep camera inside circular arena wall along +Z without changing X
   const maxR = o.arenaRadius - o.wallMargin;
@@ -130,24 +106,10 @@ export function computeBossCameraTarget({
     squeeze = Math.min(1, free / dz);
     dz = free;
   }
-
-  const cx = player.x;
-  const cz = player.z + dz;
-  if (solid) {
-    const under = bossShellHeight(boss, cx, cz);
-    if (under > 0) cy = Math.max(cy, boss.y + under + o.camClearance);
-  }
-  cy = Math.min(o.maxCamY, cy);
-
-  // Smoothly pull lookAt closer to player as camera lifts, so player stays well-centered in frame
-  const lookAheadZ = 5.0 * (1 - 0.78 * liftWeight) * squeeze * squeeze;
-  const look = {
-    x: player.x,
-    y: playerVisualY + 2.2 - 0.9 * liftWeight,
-    z: player.z - lookAheadZ
+  return {
+    position: { x: player.x, y: cy, z: player.z + dz },
+    lookAt: { x: player.x, y: playerVisualY + 2.2, z: player.z - 5 * squeeze * squeeze }
   };
-
-  return { position: { x: cx, y: cy, z: cz }, lookAt: look, liftWeight, hidden };
 }
 
 /**

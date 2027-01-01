@@ -1,3 +1,14 @@
+import {winchroom} from './winchroom.js';
+import {afterlight} from './afterlight.js';
+import {spill} from './spill.js';
+import {grandeur} from './grandeur.js';
+import {iceship} from './iceship.js';
+import {bowwave} from './bowwave.js';
+import {shaft} from './shaft.js';
+import {rubble} from './rubble.js';
+import {ruin} from './ruin.js';
+import {squall,fractureShader} from './squall.js';
+import {vault} from './vault.js';
 import { recordRelief } from './relief.js';
 // 升船塔：湖心的鋼骨高塔（外觀）、配重大廳、滿閘廳（Boss 房）
 import * as THREE from 'three';
@@ -40,7 +51,21 @@ class Hall { constructor(W, name) { this.W = W; this.name = name; this.g = new T
   floorY(x, z) { let h = 0; for (const d of this.decks) if (Math.abs(x - d.x) < d.w && Math.abs(z - d.z) < d.d) h = Math.max(h, d.y); return h; }
   light(x, y, z, c, i, r) { const l = new THREE.PointLight(c, i, r, 1.6); l.position.set(x, y, z); this.g.add(l); this.lights.push(l); return l; } }
 // 牆邊的火盆：模型來自冬季素材包
-function braziers(W, H, as, R, s) { const P = new Props(W.A.glb.winter.scene, { value: 2.2 }), f = []; H.pools = []; for (const a of as) { const x = Math.sin(a) * R, z = Math.cos(a) * R; P.put('brazier', x, 0, z, a, s); f.push([x, 1.42 * s, z, 1.05 * s]); H.pools.push([x, 1.9 * s, z, 1.5]); H.col.circle(x, z, .8 * s, 2.4); } P.build(H.g); H.g.add(flames(f, W.noise, W.su.uT)); }
+function braziers(W, H, as, R, s) { const P = new Props(W.A.glb.winter.scene, { value: 2.2 }), f = []; H.pools = []; for (const a of as) { const x = Math.sin(a) * R, z = Math.cos(a) * R; P.put('brazier', x, 0, z, a, s); f.push([x, 1.42 * s, z, 1.05 * s]); H.pools.push([x, 1.9 * s, z, 1.5]); H.col.circle(x, z, .8 * s, 2.4); } if(W.q.low&&H.R>25){
+    const k=inkit(new Kit());
+    for(const a of as)k.at(mat4(Math.sin(a)*R,0,Math.cos(a)*R,0,a),()=>{
+      k.cyl('stone',1,.82,.57,mat4(0,.28,0),'#556372',10);
+      k.cyl('iron',.68,.41,1.18,mat4(0,1.1,0),'#393444',8);
+      k.cyl('iron',.47,1.04,.66,mat4(0,1.91,0),'#764835',12);
+      k.cyl('iron',1.06,1.06,.16,mat4(0,2.21,0),'#d59244',12);
+      k.cyl('glow',.95,.86,.12,mat4(0,2.34,0),'#ffad40',10);
+      for(let j=0;j<6;j++){
+        const u=Math.sin(TAU*j/6),v=Math.cos(TAU*j/6);
+        k.beam('iron',[.44*u,1.54,.44*v],[1.22*u,2.84,1.22*v],.13,.13,'#30272a');
+      }
+    });
+    H.brazier=k.build(W.mats,{cast:false});H.g.add(H.brazier);
+  }else H.brazier=P.build(H.g).brazier; H.g.add(flames(f, W.noise, W.su.uT)); }
 const inkit = k => { const a = k.add.bind(k), map = { wood: 'woodin', stone: 'stonein', iron: 'ironin' }; k.add = (b, ...r) => a(map[b] || b, ...r); return k; };
 export function buildWeightHall(W) {
   const H = new Hall(W, '配重大廳'), k = inkit(new Kit()), R = 21, N = 18; H.R = R;
@@ -54,7 +79,7 @@ export function buildWeightHall(W) {
   // 中央升降台
   const lift = new THREE.Group(), kl = inkit(new Kit()); kl.cyl('iron', 4.3, 4.3, .34, mat4(0, .02, 0), '#6a707b', 28); kl.cyl('wood', 4.0, 4.0, .1, mat4(0, .22, 0), '#806c5a', 28); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + Math.PI / 4; chain(kl, [Math.sin(a) * 4.0, .3, Math.cos(a) * 4.0], [Math.sin(a) * 4.0, 19, Math.cos(a) * 4.0], .55, 'iron'); kl.box('iron', .5, .9, .5, mat4(Math.sin(a) * 4, .5, Math.cos(a) * 4, 0, a), '#8d929d'); } lift.add(kl.build(W.mats)); H.g.add(lift); H.lift = lift; H.decks.push({ x: 0, z: 0, w: 3.6, d: 3.6, y: .28 }); k.box('iron', .16, 1.15, .16, mat4(0, .8, -3.2), '#8d929d'); k.add('iron', new THREE.SphereGeometry(.14, 10, 8), mat4(0, 1.45, -3.2), '#c0a86e'); H.leverAt = { x: 0, y: 1.4, z: -3.2 };
   const r = rng(9); boat(k, mat4(-12, .7, 8, .1, .9, .5), 6, true, '#6f7f86', 2, .05); boat(k, mat4(12.5, .6, 9.5, 0, -.6, -.4), 5, true, '#8a5a4a', 4, .08); H.col.circle(-12, 8, 1.8, 2); H.col.circle(12.5, 9.5, 1.6, 2); for (let i = 0; i < 9; i++) { const a = 2.0 + r() * 2.3, x = Math.sin(a) * 18.4, z = Math.cos(a) * 18.4; k.box('wood', 1, 1, 1, mat4(x, .5, z, 0, r() * 3), '#806c5a'); H.col.circle(x, z, .75, 1.1); }
-  H.g.add(k.build(W.mats, { still: true })); braziers(W, H, [.55, 2.62, 3.66, 5.73], R - 2.2, 1.5); H.light(0, 11, 2, '#cfe2f8', 330, 46); for (const s of [1, -1]) H.light(s * 12.5, 4.8, 3, '#ffab5c', 170, 28); H.sun = { c: '#a8c4e6', i: .9, hemi: 1.0, hc: '#90aacb', gc: '#5a4c42', fog: '#18202c', fd: .010, expo: 1.2, pools: H.pools, lamp: 1.1 }; H.spawn = { x: 0, z: 17.2, a: Math.PI }; return H;
+  H.g.add(k.build(W.mats, { still: true })); braziers(W, H, [.55, 2.62, 3.66, 5.73], R - 2.2, 1.5); H.light(0, 11, 2, '#cfe2f8', 330, 46); for (const s of [1, -1]) H.light(s * 12.5, 4.8, 3, '#ffab5c', 170, 28); H.sun = { c: '#a8c4e6', i: .9, hemi: 1.0, hc: '#90aacb', gc: '#5a4c42', fog: '#18202c', fd: .010, expo: 1.2, pools: H.pools, lamp: 1.1 }; H.spawn = { x: 0, z: 17.2, a: Math.PI }; winchroom(H, W); return H;
 }
 export function buildLockHall(W) { // 滿閘廳
   const H = new Hall(W, '滿閘廳'), k = inkit(new Kit()), R = 27.5, N = 20; H.R = R;
@@ -62,12 +87,12 @@ export function buildLockHall(W) { // 滿閘廳
   for (let i = 0; i < N; i++) { const a = i / N * TAU, x = Math.sin(a) * (R + 1), z = Math.cos(a) * (R + 1), w = TAU * (R + 1) / N + .3; k.box('iron', w, 13, .8, mat4(x, 6.2, z, 0, a), i % 2 ? '#565c67' : '#5f6570'); k.box('stone', w + .6, 11, 2.6, mat4(x * 1.05, 18, z * 1.05, 0, a), '#5d606a'); k.box('iron', w, .5, 1.1, mat4(x * .985, 4.2, z * .985, 0, a), '#7d838e'); k.box('iron', w, .5, 1.1, mat4(x * .985, 8.4, z * .985, 0, a), '#7d838e'); H.col.box(x, z, w, 1.4, a);
     const b = a + TAU / N / 2, bx = Math.sin(b) * (R + .35), bz = Math.cos(b) * (R + .35); k.box('iron', 1.1, 24, 1.3, mat4(bx, 11.8, bz, 0, b), '#6b717d'); k.beam('iron', [bx, 23, bz], [Math.sin(b) * 9, 30, Math.cos(b) * 9], .8, 1.1, '#5c626d'); for (let j = 0; j < 7; j++) k.box('iron', .3, .3, .3, mat4(bx * .97, 1.5 + j * 2.2, bz * .97, 0, b), '#a5abb6'); if (i % 4 === 0) { k.box('glow', .5, .8, .3, mat4(bx * .965, 5.6, bz * .965, 0, b), '#ffc67a'); (H.halo ||= []).push([bx * .95, 5.6, bz * .95]); }
     k.push(mat4(x * .965, 0, z * .965, 0, a, 0)); icicles(k, -w / 2, w / 2, 12.6, -.4, 9, i + 40, 2.2); icicles(k, -w / 2, w / 2, 4.0, -.3, 6, i + 80, 1.0); k.pop(); }
-  k.add('iron', new THREE.TorusGeometry(R - .8, .5, 6, 56).rotateX(Math.PI / 2), mat4(0, 12.8, 0), '#767c88'); k.add('iron', new THREE.TorusGeometry(9, .8, 6, 36).rotateX(Math.PI / 2), mat4(0, 30, 0), '#5c626d'); k.add('stone', new THREE.RingGeometry(9, 34, 36).rotateX(Math.PI / 2), mat4(0, 31, 0), '#3a3d45');
+  k.add('iron', new THREE.TorusGeometry(R - .8, .32, 6, 56).rotateX(Math.PI / 2), mat4(0, 19.8, 0), '#767c88'); k.add('iron', new THREE.TorusGeometry(9, .8, 6, 36).rotateX(Math.PI / 2), mat4(0, 30, 0), '#5c626d'); // 往上是通天閘井（shaft.js）
   // 水位刻度與廢船
   for (let j = 1; j < 12; j++) k.box('glow', j % 5 ? .7 : 1.3, .1, .06, mat4(0, j, -(R + .55)), '#c9d6e2'); H.wrecks = []; for (const [m, L, c, sd, h, r] of [[mat4(-22, 1.6, -13, .4, .6, .9), 9, '#6f7f86', 3, .1, 3], [mat4(22.6, 1.2, -11, -.2, -.9, -.8), 8, '#7b5a4c', 5, .14, 2.8], [mat4(20, 1.4, 14, .3, 2.2, .7), 8, '#6b584a', 6, .12, 2.8], [mat4(-20.5, 1.2, 14.5, .1, -2.3, -.7), 7, '#74604d', 8, .1, 2.6]]) { const kb = inkit(new Kit()); boat(kb, m, L, true, c, sd, h); const o = kb.build(W.mats); H.g.add(o); const e = m.elements; H.wrecks.push({ x: e[12], z: e[14], r, hp: 2, o, c: H.col.circle(e[12], e[14], r, 5), gone: false }); }
   for (const a of [.6, 2.2, 3.8, 5.4]) chain(k, [Math.sin(a) * 15, 13, Math.cos(a) * 15], [Math.sin(a) * 12, 30, Math.cos(a) * 12], 1.3);
-  H.g.add(k.build(W.mats, { still: true })); // 天光柱
+  H.echo=afterlight(W.q.low);H.spill=spill(H);H.squall=squall(H);vault(H,k);fractureShader(H.iceMat,H);grandeur(H);H.vessel=iceship(H);H.surf=bowwave(H);shaft(H);H.rubble=rubble(H);ruin(H,W.q.low); H.g.add(k.build(W.mats, { still: true })); // 天光柱
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 15, 30, 32, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, ...ADD, uniforms: { uT: W.su.uT, uN: { value: W.noise }, uC: H.coneC = { value: new THREE.Color('#9cc6ee') } }, vertexShader: 'varying vec2 v; varying vec3 n,e; void main(){ v=uv; vec4 q=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); e=normalize(-q.xyz); gl_Position=projectionMatrix*q; }', fragmentShader: 'varying vec2 v; varying vec3 n,e; uniform float uT; uniform sampler2D uN; uniform vec3 uC; void main(){ float f=pow(abs(dot(n,e)),1.6); float s=texture2D(uN,vec2(v.x*3.,uT*.012+v.y*.12)).r; gl_FragColor=vec4(uC*f*(.10+.24*s)*smoothstep(0.,.35,v.y),1.); }' })); cone.position.y = 15; H.g.add(cone); H.cone = cone;
   braziers(W, H, [.32, 1.0, 2.14, 2.82, 3.46, 4.14, 5.28, 5.96], R - 1.9, 1.75);
-  H.light(0, 20, 0, '#cfe4ff', 420, 70); H.warm = [H.light(-19, 5, 8, '#ffb070', 95, 32), H.light(19, 5, -8, '#ffb070', 95, 32)]; H.sun = { c: '#d6e6fb', i: 2.7, hemi: 1.05, hc: '#96b6dc', gc: '#566070', fog: '#1b2938', fd: .0075, expo: 1.12, pools: H.pools, lamp: 1.1 }; H.spawn = { x: 0, z: 22, a: Math.PI }; return H;
+  H.light(0, 20, 0, '#cfe4ff', 420, 70); H.warm = [H.light(-19, 5, 8, '#ffb070', 95, 32), H.light(19, 5, -8, '#ffb070', 95, 32)]; H.sun = { c: '#c8e1ff', i: 2.4, hemi: .83, hc: '#96b6dc', gc: '#566070', fog: '#1b2938', fd: .0075, expo: 1.12, pools: H.pools, lamp: 1.1 }; H.spawn = { x: 0, z: 22, a: Math.PI }; return H;
 }

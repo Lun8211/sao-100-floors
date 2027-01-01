@@ -17,6 +17,29 @@ function moveToward(n,tx,tz,speed,dt,stopD){
   const dx=tx-n.pos.x,dz=tz-n.pos.z,d=Math.hypot(dx,dz);
   if(d<(stopD||.4)){n.speed=kernel.damp(n.speed,0,8,dt);return true}
   const desired=Math.atan2(dx,dz);
+  // 避障轉向（2026-12-29 修復 3）：前方 0.9m 有碰撞體就往較空的一側偏轉，
+  // 不再頂著家具/樹/牆同方向硬走。左右各探一點，選自由的一側。
+  if(kernel.isFreeSpot&&d>1.0){
+    const fx=Math.sin(desired),fz=Math.cos(desired);
+    const py=n._supY!==undefined?n._supY:kernel.groundH(n.pos.x,n.pos.z);
+    if(!kernel.isFreeSpot(n.pos.x+fx*.95,n.pos.z+fz*.95,.34,py)){
+      const side=(n._escSide||1);
+      const lx=n.pos.x+Math.cos(desired)*side*1.0+fx*.45;
+      const lz=n.pos.z-Math.sin(desired)*side*1.0+fz*.45;
+      const rx2=n.pos.x-Math.cos(desired)*side*1.0+fx*.45;
+      const rz2=n.pos.z+Math.sin(desired)*side*1.0+fz*.45;
+      const freeL=kernel.isFreeSpot(lx,lz,.34,py),freeR=kernel.isFreeSpot(rx2,rz2,.34,py);
+      if(freeL||freeR){
+        const tx2=freeL?lx:rx2,tz2=freeL?lz:rz2;
+        n.yaw=kernel.angLerp(n.yaw,Math.atan2(tx2-n.pos.x,tz2-n.pos.z),1-Math.exp(-7*dt));
+        n.speed=kernel.damp(n.speed,speed*.72,5,dt);
+        n.pos.x+=Math.sin(n.yaw)*n.speed*dt;
+        n.pos.z+=Math.cos(n.yaw)*n.speed*dt;
+        return false;
+      }
+    }
+  }
+
   n.yaw=kernel.angLerp(n.yaw,desired,1-Math.exp(-6*dt));
   const align=kernel.clamp(1-Math.abs(kernel.angDiff(n.yaw,desired))/1.4,.15,1);
   n.speed=kernel.damp(n.speed,speed*align*kernel.clamp(d/1.4,.35,1),5,dt);
@@ -163,13 +186,37 @@ function updateNPCs(t,dt){
         e.x=o.pos.x;e.z=o.pos.z;e.r=.34;_others.push(e)}
       kernel.resolveCollisions(n.pos,.34,_others,n._supY!==undefined?n._supY:kernel.groundH(n.pos.x,n.pos.z));
     }
-    // 卡住偵測：想走卻沒移動就跳過路點並側移
+    // 卡住偵測/脫困（2026-12-29 修復 3）：含作息 travel；1.0 秒窗口、
+    // 換邊側移（左右交替，不再同方向硬擠），作息路點插入繞行點、多次卡住跳過該路點。
     n.stuckT=(n.stuckT||0)+dt;
-    if(n.stuckT>1.8&&!(n.life&&n.life.state==='travel')){ /* 作息移動不側移，避免門口被彈開 */
-      if(n.lastPos&&n.speed>.55&&Math.hypot(n.pos.x-n.lastPos[0],n.pos.z-n.lastPos[1])<.22){
-        n.wp++;n.pauseT=0;n.target=null;
-        n.pos.x+=Math.cos(n.yaw)*1.1;n.pos.z-=Math.sin(n.yaw)*1.1;
-        kernel.resolveCollisions(n.pos,.34,null,n._supY!==undefined?n._supY:kernel.groundH(n.pos.x,n.pos.z));
+    if(n.stuckT>1.0){
+      const moved=n.lastPos?Math.hypot(n.pos.x-n.lastPos[0],n.pos.z-n.lastPos[1]):9;
+      const travelling=n.life&&n.life.state==='travel';
+      const wantMove=travelling||n.speed>.25;
+      if(wantMove&&kernel.ExpansionLogic&&kernel.ExpansionLogic.npcStuck(
+          {speed:Math.max(n.speed,travelling?.6:0),moved,windowSec:n.stuckT})){
+        n._escSide=-(n._escSide||1); // 換邊
+        const py=n._supY!==undefined?n._supY:kernel.groundH(n.pos.x,n.pos.z);
+        let escaped=false;
+        for(const side of [n._escSide,-n._escSide])for(const r of [.95,1.35]){
+          const nx=n.pos.x+Math.cos(n.yaw)*side*r-Math.sin(n.yaw)*.3;
+          const nz=n.pos.z-Math.sin(n.yaw)*side*r-Math.cos(n.yaw)*.3;
+          if(!kernel.isFreeSpot||kernel.isFreeSpot(nx,nz,.34,py)){
+            n.pos.x=nx;n.pos.z=nz;escaped=true;break;
+          }
+        }
+        if(!escaped)kernel.resolveCollisions(n.pos,.34,null,py);
+        n.yaw+=n._escSide*.9; // 轉向新方向再走
+        if(travelling&&n.life.queue.length){
+          const wp=n.life.queue[0];
+          wp._retries=(wp._retries||0)+1;
+          if(wp._retries>=3&&!wp.final)n.life.queue.shift(); // 跳過卡死的非終點路點
+          else if(!wp._detour){ // 插入側向繞行點
+            n.life.queue.unshift({x:n.pos.x+Math.cos(n.yaw)*n._escSide*1.6,
+              z:n.pos.z-Math.sin(n.yaw)*n._escSide*1.6,_detour:true});
+          }
+        }else if(n.route){n.wp++;n.pauseT=0}
+        else if(n.target)n.target=null;
       }
       n.lastPos=[n.pos.x,n.pos.z];n.stuckT=0;
     }

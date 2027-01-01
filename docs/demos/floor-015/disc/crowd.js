@@ -1,7 +1,8 @@
 // 外圈居民：約九百個站位，只畫玩家附近的數十人。骨架動作先烘成貼圖，同一種人一次繪製。
 // 模型沿用第 24 層鎮民與共用 NPC（tools 減面後打包成 data/people.bin），不另外下載原始檔。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
+import { SKYLIGHT_GLSL, skylight } from '../world-skylight.js';
 import { loadTextureArray } from './tex-array.js';
 import { gunzip, walkHeight, fieldHeight, fieldControl, pushOut } from './field.js';
 import { treeBlocks } from './flora.js';
@@ -295,9 +296,9 @@ export class DiscCrowd {
   _type(h, buf, B, layer) {
     const A = (T, k, s, norm) => new THREE.BufferAttribute(new T(buf, B + h[k][0], h[k][1]), s, norm), big = h.n > 65535, attrs = { position: A(Int16Array, 'P', 4, false), normal: A(Int8Array, 'N', 4, true), uv: A(Uint16Array, 'U', 2, true), aJ: A(Uint8Array, 'J', 4, false), aW: A(Uint8Array, 'W', 4, true) };
     const uni = { ...this.u, uJ: { value: h.joints }, uH0: { value: h.h }, uPA: this.uPA, uPN: this.uPN, uLayer: { value: layer } }, mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); mat.name = 'disc-crowd'; const real = !h.joints;
-    const vs = (s) => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec3 uCloth[${CLOTH.length}];\n${VERT}`); };
+    const vs = (s) => { Object.assign(s.uniforms, uni, skylight); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec3 uCloth[${CLOTH.length}];\n${VERT}`); };
     mat.onBeforeCompile = (s) => { vs(s); applyAir(s, 'vPw'); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, pp = position; person(pp, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = pp;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uPA, uPN; uniform float uLayer, uJ; varying vec2 vUv2; varying vec3 vPw, vCl; float gR2;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uPA, uPN; uniform float uLayer, uJ; varying vec2 vUv2; varying vec3 vPw, vCl; float gR2;\n' + SKYLIGHT_GLSL)
         .replace('#include <map_fragment>', /* glsl */`{ vec4 a = texture(uPA, vec3(vUv2, uLayer)); vec3 c = a.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 0.001), skin = step(c.b, c.g) * step(c.g, c.r) * smoothstep(0.30, 0.42, c.r) * smoothstep(0.12, 0.22, sat) * (1.0 - smoothstep(0.62, 0.78, sat)); float l = dot(c, vec3(0.3, 0.59, 0.11));
           if (uJ > 0.5) { vec3 k = mix(vec3(l), c, 0.62) * vCl * 0.74; k = mix(k, k * 0.72, smoothstep(0.55, 0.9, l)); c = mix(k, c * 0.80, skin); } float fade = 1.-smoothstep(3.,12.,distance(vPw,cameraPosition));
           float twill = sin(456.*vUv2.x)*cos(338.*vUv2.y);
@@ -306,8 +307,9 @@ export class DiscCrowd {
           diffuseColor.rgb = c*mix(vec3(1.),vec3(1.09,1.01,.94),skin);
           gR2 = clamp(a.a+.07*fade*twill*cloth,0.26,.94); }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR2;')
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float o = mix(0.30, 1.0, skyOpen(vPw, vec3(0.0, 1.0, 0.0)).x); reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= o; reflectedLight.indirectDiffuse += diffuseColor.rgb * lampPool() * 0.8; } // people in a narrow street stand in its shade')
         .replace('#include <normal_fragment_maps>', real ? /* glsl */`{ vec2 nx = texture(uPN, vec3(vUv2, uLayer)).rg * 2.0 - 1.0; vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vUv2), s1 = dFdy(vUv2); vec3 a1 = cross(q1, normal), b1 = cross(normal, q0), Tn = a1 * s0.x + b1 * s1.x, Bn = a1 * s0.y + b1 * s1.y; float d1 = max(dot(Tn, Tn), dot(Bn, Bn)), k1 = d1 == 0.0 ? 0.0 : inversesqrt(d1); normal = normalize(Tn * nx.x * k1 - Bn * nx.y * k1 + normal * sqrt(max(0.05, 1.0 - dot(nx, nx)))); }` : ''); };
-    mat.customProgramCacheKey = () => `f015-disc-crowd-${real ? 1 : 0}-1`;
+    mat.customProgramCacheKey = () => `f015-disc-crowd-${real ? 1 : 0}-2`;
     const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); dm.onBeforeCompile = (s) => { vs(s); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position, pn = vec3(0.0, 1.0, 0.0); person(transformed, pn);'); if (!/attribute vec2 uv|USE_UV/.test(s.vertexShader)) s.vertexShader = s.vertexShader; }; dm.customProgramCacheKey = () => 'f015-disc-crowd-d-1';
     const cap = 24, lods = ['I0', 'I1'].map((k) => { const g = new THREE.InstancedBufferGeometry(); for (const a in attrs) g.setAttribute(a, attrs[a]); g.setIndex(new THREE.BufferAttribute(new (big ? Uint32Array : Uint16Array)(buf, B + h[k][0], h[k][1]), 1)); const mk = (s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(s, a); return a; }; const o = { P: mk('iP'), A: mk('iA'), B: mk('iB'), n: 0 }; g.instanceCount = 0; const me = o.mesh = new THREE.Mesh(g, mat); me.customDepthMaterial = dm; me.frustumCulled = false; me.castShadow = true; me.receiveShadow = true; me.visible = false; me.name = `disc-crowd-${h.name}-${k}`; me.matrixAutoUpdate = false; this.group.add(me); return o; });
     return { h, lods, cap, mat, dm };

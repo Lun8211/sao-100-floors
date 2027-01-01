@@ -1,11 +1,1 @@
-/* 第 55 層 鋼鐵要塞格朗札姆 — 對話框（原單檔第 62–71 行） */
-/* dialogue */
-#dlg{position:fixed;z-index:9;left:50%;transform:translate(-50%,14px);bottom:calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(680px,93vw);background:linear-gradient(180deg,rgba(244,248,250,.97),rgba(214,226,233,.95));color:#1f2d38;border-radius:5px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:16px 20px 14px;display:none;opacity:0;transition:opacity .25s,transform .25s;cursor:pointer}
-#dlg.on{opacity:1;transform:translate(-50%,0)}
-#dlg .who{display:flex;align-items:baseline;gap:10px;border-bottom:1px solid rgba(60,85,105,.25);padding-bottom:7px}
-#dlg .who b{font-size:15.5px;letter-spacing:.14em}
-#dlg .who span{font-size:10.5px;letter-spacing:.18em;color:#5d7484}
-#dlg .who .fac{margin-left:auto;font-size:10px;letter-spacing:.14em;padding:2px 8px;border:1px solid rgba(60,85,105,.4);border-radius:2px}
-#dlgText{font-size:15px;line-height:1.85;min-height:56px;padding-top:9px;letter-spacing:.03em}
-#dlg .next{text-align:right;font-size:10.5px;letter-spacing:.2em;color:#6a8090;animation:blink 1.2s infinite}
-@keyframes blink{0%,100%{opacity:.35}50%{opacity:1}}
+/* 第 55 層 — 對話外觀改由共用 talk.css（docs/shared/ui-skin/talk.css）＋ css/s54-talk.css 處理；開關/打字機在 js/systems/dialogue.js */

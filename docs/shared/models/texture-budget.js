@@ -63,3 +63,20 @@ export function shareTextures(roots, keyOf) {
   });
   return spared;
 }
+
+/**
+ * The same for textures that have to stay apart, because one of them scrolls or repeats on its own: they keep their settings and take
+ * their pixels from the first one, so the graphics card holds the picture once. Call it before anything is drawn.
+ */
+export function shareSources(materials, keyOf) {
+  const first = new Map();
+  let spared = 0;
+  for (const m of materials) for (const [slot, t] of Object.entries(m)) {
+    const key = t?.isTexture && keyOf(m, slot);
+    if (!key) continue;
+    const kept = first.get(key);
+    if (!kept) first.set(key, t.source);
+    else if (kept !== t.source) { t.source = kept; spared++; }
+  }
+  return spared;
+}

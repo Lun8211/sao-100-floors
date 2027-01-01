@@ -129,6 +129,12 @@ export const FLOOR_WEATHER = Object.freeze({
     Object.freeze({ state: 'light_rain', weight: 15, kind: null }),
     Object.freeze({ state: 'clear_cold', weight: 10, kind: null }),
   ]),
+  26: Object.freeze([
+    Object.freeze({ state: 'clear', weight: 62, kind: null }),
+    Object.freeze({ state: 'thin_cloud', weight: 22, kind: null }),
+    Object.freeze({ state: 'valley_mist', weight: 12, kind: null }),
+    Object.freeze({ state: 'light_rain', weight: 4, kind: null }),
+  ]),
   27: Object.freeze([
     Object.freeze({ state: 'warm_mist_breath', weight: 45, kind: null }),
     Object.freeze({ state: 'clear_pine_light', weight: 30, kind: null }),
@@ -140,6 +146,12 @@ export const FLOOR_WEATHER = Object.freeze({
     Object.freeze({ state: 'cold_fog', weight: 25, kind: null }),
     Object.freeze({ state: 'overcast', weight: 12, kind: null }),
     Object.freeze({ state: 'sudden_storm', weight: 8, kind: null }),
+  ]),
+  29: Object.freeze([
+    Object.freeze({ state: 'light_snow', weight: 46, kind: 'snow' }),
+    Object.freeze({ state: 'clear_cold', weight: 34, kind: 'clear' }),
+    Object.freeze({ state: 'lake_mist', weight: 12, kind: 'fog' }),
+    Object.freeze({ state: 'sudden_blizzard', weight: 8, kind: 'snow' }),
   ]),
   30: Object.freeze([
     Object.freeze({ state: 'rain_curtain', weight: 42, kind: null }),
@@ -228,6 +240,16 @@ export const FLOOR_WEATHER = Object.freeze({
     Object.freeze({ state: 'clear_draft', weight: 30, kind: null }),
     Object.freeze({ state: 'rust_storm', weight: 15, kind: null }),
   ]),
+  52: Object.freeze([
+    Object.freeze({ state: 'cold_clear', weight: 52, kind: 'clear' }),
+    Object.freeze({ state: 'lead_cloud', weight: 36, kind: null }),
+    Object.freeze({ state: 'flour_haze', weight: 12, kind: 'fog' }),
+  ]),
+  54: Object.freeze([
+    Object.freeze({ state: 'lead_clouds', weight: 55, kind: 'overcast' }),
+    Object.freeze({ state: 'needle_rain', weight: 25, kind: 'rain' }),
+    Object.freeze({ state: 'silver_break', weight: 20, kind: 'clear' }),
+  ]),
   55: Object.freeze([
     Object.freeze({ state: 'clear_cold_wind', weight: 45, kind: null }),
     Object.freeze({ state: 'overcast', weight: 25, kind: null }),
@@ -266,15 +288,21 @@ export const FLOOR_WEATHER = Object.freeze({
     Object.freeze({ state: 'clear', weight: 35, kind: null }),
     Object.freeze({ state: 'ice_mist', weight: 25, kind: null }),
   ]),
+  63: Object.freeze([
+    Object.freeze({ state: 'clear', weight: 35, kind: null }),
+    Object.freeze({ state: 'blizzard', weight: 35, kind: null }),
+    Object.freeze({ state: 'ice_mist', weight: 30, kind: null }),
+  ]),
   68: Object.freeze([
     Object.freeze({ state: 'cold_clear', weight: 45, kind: null }),
     Object.freeze({ state: 'ash_drift', weight: 35, kind: null }),
     Object.freeze({ state: 'light_snow', weight: 20, kind: null }),
   ]),
   69: Object.freeze([
-    Object.freeze({ state: 'cold_clear', weight: 40, kind: null }),
-    Object.freeze({ state: 'diamond_dust', weight: 35, kind: null }),
-    Object.freeze({ state: 'blizzard', weight: 25, kind: null }),
+    Object.freeze({ state: 'overcast', weight: 40, kind: null }),
+    Object.freeze({ state: 'cold_clear', weight: 20, kind: null }),
+    Object.freeze({ state: 'diamond_dust', weight: 20, kind: null }),
+    Object.freeze({ state: 'blizzard', weight: 20, kind: null }),
   ]),
   72: Object.freeze([
     Object.freeze({ state: 'clear', weight: 55, kind: null }),
@@ -329,9 +357,10 @@ export const FLOOR_WEATHER = Object.freeze({
     Object.freeze({ state: 'diamond_dust_frost', weight: 5, kind: null }),
   ]),
   84: Object.freeze([
-    Object.freeze({ state: 'clear_sky', weight: 60, kind: null }),
-    Object.freeze({ state: 'passing_clouds', weight: 25, kind: null }),
-    Object.freeze({ state: 'high_wind', weight: 15, kind: null }),
+    Object.freeze({ state: 'clear_sky', weight: 50, kind: null }),
+    Object.freeze({ state: 'overcast', weight: 25, kind: null }),
+    Object.freeze({ state: 'rain', weight: 20, kind: null }),
+    Object.freeze({ state: 'snow', weight: 5, kind: null }),
   ]),
   85: Object.freeze([
     Object.freeze({ state: 'clear', weight: 40, kind: null }),

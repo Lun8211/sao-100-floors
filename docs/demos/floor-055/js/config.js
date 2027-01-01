@@ -6,6 +6,7 @@
  * 先驅初稿（@roblox01011，Issue #42），本實作沿用其 7 條血概念並保留署名。
  */
 
+import { ECO55 } from "./systems/economy-config.js";
 export const BOSS_CFG = {
   name: "裂谷鑄鐵君主",
   title: "巴爾幹 · 熔爐競技場之主",
@@ -34,7 +35,7 @@ export const BOSS_CFG = {
     moltenRain: { windup: 1.5, recover: 1.3, dmg: 950, blobs: 14, blobR: 2.7,
       fall: 0.85, cd: 26, phase: 3 },
   },
-  minion: { hp: 4200, dmg: 920, speed: 3.7, windup: 0.72, range: 2.9, col: 1600 },
+  minion: { hp: 4200, dmg: 920, speed: 3.7, windup: 0.72, range: 2.9, col: ECO55.daily.minion },
   /* 過熱循環：受擊/出招累積熱量 -> 狂暴（核心變白、加速）-> 熱浪排氣 -> 核心暴露冷卻窗口 */
   heat: {
     max: 100,
@@ -53,13 +54,13 @@ export const BOSS_CFG = {
     blockFaceCos: -0.25,              // 面向攻擊者判定（dot > 此值）
   },
   hitstop: { hit: 0.055, parry: 0.09, phase: 0.12, kill: 0.16 },
-  reward: { col: 120000, ingot: 3, la: "鑄鐵君主之錘", repeatCol: 30000 },
+  reward: { col: ECO55.oneTime.bossFirst, ingot: 3, la: "鑄鐵君主之錘", repeatCol: ECO55.daily.bossRepeat },
   /* 可控戰術物件（場景機關）：風箱冷卻 / 吊鉤重物 / 熔爐閥門 / 鑄錠堆 */
   gadgets: {
     bellows: { cd: 20, heatCut: 45, exposedExtend: 3.5, stagger: 0.9 },
     load:    { dmg: 5200, radius: 4.6, stagger: 2.2, rehoist: 45 }, // 占比微調 7.7%->6.2% 總血
     valve:   { cd: 24, dur: 4, dps: 2300, playerDps: 700, range: 13, fanHalf: 0.34 },
-    ingotPile: { hp: 1, col: 2400, healChance: 0.55, respawn: 50 },
+    ingotPile: { hp: 1, col: ECO55.daily.ingotPile, healChance: 0.55, respawn: 50 },
   },
   /* 演出（2026-12-23）：進場運鏡/擊殺慢動作/死亡結算，純演出不改數值 */
   presentation: {
@@ -70,7 +71,7 @@ export const BOSS_CFG = {
   },
   /* 競技場互動（2026-12-23）：熔渣柱/鍛爐餘燼增益點 */
   arenaProps: {
-    slagPillar: { heatCut: 12, col: 800, respawn: 45 },
+    slagPillar: { heatCut: 12, col: ECO55.daily.slagPillar, respawn: 45 },
     emberBuff: { dmgMul: 1.25, dur: 20, cd: 60 },
   },
   recordKey: "sao055-boss-ironlord",

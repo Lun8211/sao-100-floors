@@ -448,16 +448,14 @@ function buildArenaProps(group) {
   base.position.y = 0.28; g.add(base);
   const bowl = new T.Mesh(new T.CylinderGeometry(1.15, 0.7, 0.6, 18), MAT.brass);
   bowl.position.y = 0.85; g.add(bowl);
-  const flame = new T.Mesh(new T.ConeGeometry(0.62, 1.7, 14),
-    new T.MeshBasicMaterial({ color: 0xffa63e, transparent: true, opacity: 0.75,
-      blending: T.AdditiveBlending, depthWrite: false }));
-  flame.position.y = 1.95; g.add(flame);
+  /* fix29 增益火盆改 flame-fx shader 火焰（原黃錐） */
+  const flameId = kernel.registerFlame ? kernel.registerFlame(bx, A.y + 1.1, bz, 1.5) : -1;
   const ring = new T.Mesh(new T.RingGeometry(1.7, 1.95, 32),
     new T.MeshBasicMaterial({ color: 0xffc46a, transparent: true, opacity: 0.6,
       depthWrite: false, side: T.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.14; g.add(ring);
   kernel.solid(bx, bz, 2.6, 2.6, A.y, A.y + 1.4);
-  S.buff = { g, flame, ring, x: bx, z: bz, cd: 0 };
+  S.buff = { g, flameId, ring, x: bx, z: bz, cd: 0 };
   return { slag: S.slag, buff: S.buff };
 }
 
@@ -535,8 +533,7 @@ function update(t, dt) {
   if (S.buff) {
     const ready = S.buff.cd <= 0;
     const fl = 1 + Math.sin(t * 11) * 0.13 + Math.sin(t * 23) * 0.07;
-    S.buff.flame.scale.set(fl, ready ? 1 : 0.35, fl);
-    S.buff.flame.material.opacity = ready ? 0.75 : 0.3;
+    if (kernel.flameSet) kernel.flameSet(S.buff.flameId, ready ? 1.5 * fl : 0.55, true);
     S.buff.ring.material.opacity = ready ? 0.45 + Math.sin(t * 5) * 0.2 : 0.18;
     if (ready && Math.random() < rawDt * 6)
       kernel.burst(S.buff.x, A.y + 2.4, S.buff.z, 3, 0xffb45e, 1.2, 2.4);

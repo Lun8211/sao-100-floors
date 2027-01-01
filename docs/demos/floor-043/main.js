@@ -349,11 +349,13 @@ function showPhase(i) {
 const canvas = document.querySelector('canvas');
 const $ = (s) => document.querySelector(s),
   by = (id) => document.getElementById(id);
-if (!canvas.getContext('webgl2', { alpha: true, antialias: true })) {
+const args = new URLSearchParams(location.search);
+const powerPreference = args.get('quality') === 'high' ? 'high-performance' : 'default';
+if (!canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference })) {
   by('loading').textContent = '需要啟用 WebGL 2 · Please enable WebGL 2';
   throw Error('WebGL 2 unavailable');
 }
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference });
 renderer.info.autoReset = false;
 dock.send = (texture) => renderer.initTexture(texture);
 bakeCrag(renderer);
@@ -370,14 +372,14 @@ const flowers = meadows(scene),
   landforms = habitats(scene);
 const realms = realmScenes(scene, landforms);
 const light = climate(scene, renderer, camera);
-const crowd = instanceCulling(scene);
+const crowd = instanceCulling(scene, true);
 // 會投影的東西分兩批名單：固定的實例由 crowd 管，大街的擺設自己管。
 const shades = umbra(renderer, scene, light.sun, [
   crowd,
   { shade: (...a) => avenues?.shade(...a), lit: () => avenues?.lit() },
 ]);
 scene.matrixWorldAutoUpdate = false;
-const finish = studio(renderer, scene, (p) => footing(place.id, p) ?? 0);
+const finish = studio(renderer, scene, (p) => footing(place.id, p) ?? 0, crowd);
 // 天氣照塔的時刻排，看得到雨的地方才畫。
 const rain = rainfall({ renderer, scene, camera, sky: light.sky });
 let rained = 0,
@@ -798,7 +800,7 @@ function render(waterOnly) {
   }
   if (avenues && !avenues.held) avenues.update(camera, { show: alongStreet(), above: atlas, inner: !['C01', 'S01'].includes(here) });
   fauna = herd?.zoo ?? null;
-  fauna?.write(camera, renderer.getDrawingBufferSize(frameSize));
+  fauna?.write(camera, renderer.getDrawingBufferSize(frameSize).multiplyScalar(closeView() ? finish.share : 1).round());
   flowers(p, here, budget, evening, camera);
   realms.update(zone, p, budget, camera);
   if (address || shop >= 0 || /^[FEW]/.test(here)) spire.roof.visible = false;
@@ -828,6 +830,8 @@ function render(waterOnly) {
   scene.userData.townInspection = !!address;
   scene.userData.flowerFocus = macro ? camera.position.distanceTo(pivot) : 0;
   scene.userData.roamed = place.roamed;
+  scene.userData.townLight = scenery.revision + '/' + hour;
+  scene.userData.townBaked = !light.sky.live && hour !== 2 && !housing?.room && !address && shop < 0;
   scene.userData.meadowEco = (inField || zone >= 0) && budget < 0.75;
   // 花影隨風擺動，近處的陰影隔一小段時間重畫。
   if ((inField || zone >= 0) && clock.value - lastGardenShadow > (budget < 0.75 ? 0.4 : 0.18)) {
@@ -837,13 +841,14 @@ function render(waterOnly) {
   const mode = localTown ? 'shop' : here;
   // 位置一幀只算一次，主畫面、倒影和陰影共用。
   scenery.frame++;
-  scene.updateMatrixWorld();
+  // 場景根矩陣固定為單位矩陣。未進入的店鋪和區域，重新顯示時才更新整棵樹。
+  for (const branch of scene.children) if (branch.visible) branch.updateMatrixWorld(true);
   if (!warming && !cold) {
-    const scenes = [hour, shop, address?.id, background.visible, scenery.revision, land.visible, avenues?.root.visible, swap].join('/');
-    shades.refresh(camera, scenes, lastGardenShadow, scenery.detail, place.roamed && hour === shaded);
+    const scenes = [hour, shop, address?.id, background.visible, land.visible, avenues?.root.visible, swap].join('/');
+    shades.refresh(camera, scenes, lastGardenShadow, scenery.detail, place.roamed && hour === shaded, scenery.revision);
     shaded = hour;
     // 步行時鏡頭一直在動，細節以三分之一的高度換級，看不出差別，頂點少很多。
-    crowd.update(camera, canvas.height * (afoot() ? 0.34 : 1), mode === 'C01' ? 0.642 : null, atlas);
+    crowd.update(camera, canvas.height * (afoot() ? 0.34 : 1), mode === 'C01' ? 0.642 : null, atlas, scenes);
   }
   front.on = mode[0] === 'W';
   if (cold) {
@@ -1990,7 +1995,7 @@ function frame(now) {
     fauna?.advance(frameDt, afoot() ? trek.eye : camera.position);
     // 鏡頭剛停下的片刻不接手，拖曳視角途中不必為此多畫一次街景。
     if (!dirty && !playing && now - moved > 120 && now - lastWave >= 1000 / 31) {
-      pace = Math.max(fauna?.write(camera) ?? 0, afoot() ? 31 : 0);
+      pace = Math.max(fauna?.write(camera, renderer.getDrawingBufferSize(frameSize)) ?? 0, afoot() ? 31 : 0);
       astir = pace > 0 && now - lastWave >= 1000 / pace;
     }
   }
@@ -2010,7 +2015,7 @@ function frame(now) {
     ]);
     // 間接光開始換新的一份，底圖也要跟著換，不能只換動物周圍。
     if (finish.restless) dirty = true;
-  } else if (!pace && opened && !warming && !cold && !playing && now - moved > (company && motion ? 160 : 0)) {
+  } else if (!pace && !(motion && (afoot() || fauna?.patches.length)) && opened && !warming && !cold && !playing && now - moved > (company && motion ? 160 : 0)) {
     // 停下來以後補畫十幾幀，把畫面疊細，然後完全停下，不佔用顯示卡。
     drawn = finish.rest(scene, camera, closeView(), address || shop >= 0 || onAvenue() ? 'shop' : place.id);
   } else drawn = false;
@@ -2160,7 +2165,6 @@ systems.catch((e) => {
   text.system = ['系統選單載入失敗，請重新整理', 'System menu failed to load. Please refresh'];
   wording();
 });
-const args = new URLSearchParams(location.search);
 if (!args.has('quality') && prefs.quality !== 'auto') {
   quality = grades[prefs.quality];
   budget = quality === 'eco' ? 0.67 : 1;

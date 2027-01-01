@@ -81,11 +81,12 @@ function iceMaterial() {
 
 /* ---------- 瞭望塔（西南角，登高望遠） ---------- */
 function buildWatchtower(P) {
-  const cx = -43, cz = 28, W = 6.4, H = 11.3;
+  const cx = -44.5, cz = 29, W = 6.8, H = 11.3; /* fix29 移位擴大：原與雪原裝備店 footprint 重疊穿插 */
+  if (kernel.setBucketSuffix) kernel.setBucketSuffix("瞭望塔");
   const fz = cz - W / 2 + 0.25, bz = cz + W / 2 - 0.25, lx = cx - W / 2 + 0.25, rx = cx + W / 2 - 0.25;
   // walls (door gap in north wall fz, x -43.8..-42.2)
   const segs = [
-    [(lx - 43.8) / 2, fz, -43.8 - lx, true], [(-42.2 + rx) / 2, fz, rx + 42.2, true],
+    [(lx + cx - 0.8) / 2, fz, (cx - 0.8) - lx, true], [(cx + 0.8 + rx) / 2, fz, rx - (cx + 0.8), true],
     [cx, bz, W, true], [lx, cz, W - 0.5, false], [rx, cz, W - 0.5, false]];
   segs.forEach(sg => {
     kernel.box("stone", sg[0], 2.2, sg[1], sg[3] ? sg[2] : 0.5, 4.4, sg[3] ? 0.5 : sg[2]);
@@ -95,6 +96,7 @@ function buildWatchtower(P) {
   kernel.box("steel", cx, 7.15, fz, 1.6, 8.3, 0.5);           // lintel over door
   kernel.solid(cx, fz, 1.6, 0.6, 3.0, H);
   kernel.box("darkSteel", cx, 4.55, cz, W + 0.35, 0.34, W + 0.35); // steel band
+  if (kernel.setBucketSuffix) kernel.setBucketSuffix(null);
   kernel.box("wood", cx, 0.07, cz, W - 0.6, 0.14, W - 0.6);
   kernel.deck(cx, cz, W - 0.6, W - 0.6, 0.14);
   // corner turrets + caps
@@ -110,9 +112,9 @@ function buildWatchtower(P) {
       w[3] ? 0.1 : 0.55, 1.5, w[3] ? 0.55 : 0.1, { nouv: 1 }));
   // switchback stairs: 3 flights, rise 3.4 each, top platform y=10.2
   const flights = [
-    { z: cz + 2.35, x0: cx - 2.6, x1: cx + 2.6, y0: 0.14, y1: 3.54 },
-    { z: cz - 2.35, x0: cx + 2.6, x1: cx - 2.6, y0: 3.54, y1: 6.94 },
-    { z: cz + 2.35, x0: cx - 2.6, x1: cx + 2.6, y0: 6.94, y1: 10.34 },
+    { z: cz + 2.55, x0: cx - 2.75, x1: cx + 2.75, y0: 0.14, y1: 3.54 },
+    { z: cz - 2.55, x0: cx + 2.75, x1: cx - 2.75, y0: 3.54, y1: 6.94 },
+    { z: cz + 2.55, x0: cx - 2.75, x1: cx + 2.75, y0: 6.94, y1: 10.34 },
   ];
   flights.forEach((f, fi) => {
     const steps = 13;
@@ -162,7 +164,7 @@ function buildWatchtower(P) {
   }
   kernel.solid(cx - 1.7, cz - 1.9, 0.9, 0.9, 10.3, 12.2);
   kernel.lathe("darkSteel", cx + 1.9, 10.34, cz - 1.8, [[0.34, 0], [0.14, 0.2], [0.1, 0.72], [0.42, 0.92], [0.47, 1.05]], 12);
-  kernel.sph("lampGlow", cx + 1.9, 11.5, cz - 1.8, 0.3, { sy: 0.62 });
+  if (kernel.registerFlame) kernel.registerFlame(cx + 1.9, 11.35, cz - 1.8, 0.8); /* fix29 火盆火焰 */
   kernel.solid(cx + 1.9, cz - 1.8, 0.85, 0.85, 10.3, 11.8);
   kernel.box("wood", cx + 0.4, 11.05, cz + 0.6, 2.2, 0.12, 1.15);
   kernel.box("cream", cx + 0.4, 11.15, cz + 0.6, 1.85, 0.04, 0.9, { nouv: 1 });
@@ -173,13 +175,24 @@ function buildWatchtower(P) {
     kernel.addFurniture("item", cx - 1.7, 10.34, cz - 1.9, 0, "望遠鏡",
       { desc: "從望遠鏡看出去，西山水晶柱在冷光裡發亮。" });
     kernel.addFurniture("chair", cx + 1.6, 10.34, cz + 1.8, Math.PI, "瞭望塔椅子", { seatY: 0.5 });
-    kernel.addFurniture("cabinet", cx - 2.3, 0, cz - 2.2, 0, "塔底儲藏箱",
+    kernel.addFurniture("cabinet", cx - 2.55, 0, cz, Math.PI / 2, "塔底儲藏箱",
       { desc: "箱裡是備用油燈、繩索與乾糧。" });
   }
   kernel.box("wood", cx + 1.6, 10.8, cz + 1.8, 0.52, 0.09, 0.52);
   kernel.box("darkWood", cx + 1.6, 10.56, cz + 1.8, 0.12, 0.44, 0.12);
   // ground floor storage + door
-  kernel.crate(cx + 2.2, cz - 2.1, 0.95, 0.2); kernel.barrel(cx - 2.3, cz - 2.2);
+  kernel.crate(cx + 2.35, cz - 0.2, 0.95, 0.2); kernel.barrel(cx - 2.45, cz - 2.35);
+  kernel.box("cabinetWood", cx - 2.75, 1.05, cz, 0.5, 2.1, 1.9);
+  kernel.solid(cx - 2.75, cz, 0.62, 2.0, 0, 2.15);
+  kernel.box("wood", cx + 2.55, 3.54 + 0.46, cz + 1.6, 0.52, 0.09, 0.52); /* 東平台椅 */
+  kernel.box("darkWood", cx + 2.55, 3.54 + 0.22, cz + 1.6, 0.12, 0.44, 0.12);
+  if (kernel.addFurniture) {
+    kernel.addFurniture("chair", cx + 2.55, 3.54, cz + 1.6, -Math.PI / 2, "塔層平台椅", { seatY: 0.5 });
+    kernel.addFurniture("item", cx - 2.55, 6.94, cz - 1.6, Math.PI / 2, "塔層油燈架",
+      { desc: "油燈架上是備用燈油與火石，夜裡巡塔要用。" });
+  }
+  kernel.box("darkWood", cx - 2.8, 6.94 + 0.55, cz - 1.6, 0.45, 1.1, 1.4);
+  kernel.solid(cx - 2.8, cz - 1.6, 0.55, 1.5, 6.94, 8.1);
   const hinge = new kernel.THREE.Group(); hinge.position.set(cx - 0.78, 0, fz); kernel.scene.add(hinge);
   const leaf = new kernel.THREE.Mesh(new kernel.THREE.BoxGeometry(1.56, 2.95, 0.13),
     kernel.std({ map: kernel.texDoor, roughness: .65, metalness: .25 }));
@@ -187,7 +200,7 @@ function buildWatchtower(P) {
   const dcol = kernel.solid(cx, fz, 1.66, 0.5, 0, 3.0);
   kernel.xDoors.push({ kind: "swing", pivot: hinge, baseRy: 0, x: cx, z: fz, y: 0, open: 0, target: 0, col: dcol, name: "瞭望塔", swing: -2.75 });
   kernel.xInteriors.push({ name: "瞭望塔", x: cx, z: cz, w: W - 0.6, d: W - 0.6, h: H, doorX: cx, doorZ: fz, floors: 4, loftY: 10.34 });
-  sign(cx + 2.6, 3.9, fz - 0.42, Math.PI, "瞭望塔", "登高望遠 · 標記探索點", 3.4);
+  sign(cx, 3.9, fz - 0.42, Math.PI, "瞭望塔", "登高望遠 · 標記探索點", 3.4);
   P.tower = { x: cx, z: cz, topY: 10.34, vista: { x: cx - 0.6, y: 10.34, z: cz - 1.4 } };
 }
 
@@ -338,12 +351,10 @@ function buildCampfire(P) {
       { rx: Math.PI / 2.4, ry: a });
   }
   kernel.solid(cx, cz, 1.7, 1.7, 0, 0.8);
-  const flameMat = kernel.std({ color: 0xffc46a, emissive: 0xff7a1e, emissiveIntensity: 2.8, roughness: .6, transparent: true, opacity: .94 });
+  /* fix29 篝火改 shader 火焰+餘燼（原三黃錐）；flames 保留錨點相容 expansion 開關 */
   const flames = new kernel.THREE.Group(); flames.position.set(cx, 0.25, cz); kernel.scene.add(flames);
-  [[0, 0.85, 0, 0.42, 1.5], [0.24, 0.62, 0.14, 0.28, 1.05], [-0.24, 0.66, -0.12, 0.3, 1.15]].forEach(f => {
-    const m = new kernel.THREE.Mesh(new kernel.THREE.ConeGeometry(f[3], f[4], 10), flameMat);
-    m.position.set(f[0], f[1], f[2]); flames.add(m);
-  });
+  const flameId = kernel.registerFlame ? kernel.registerFlame(cx, 0.3, cz, 1.45) : -1;
+  flames.userData.flameId = flameId;
   const light = new kernel.THREE.PointLight(0xff8a30, 0, 17, 1.8);
   light.position.set(cx, 1.6, cz); kernel.scene.add(light);
   [[-1.7, 0.7, 0.5], [1.6, -0.8, -0.4], [0.3, 1.9, 1.57]].forEach(p => {
@@ -359,14 +370,20 @@ function buildControllables(P) {
   const glowMat = kernel.std({ color: 0xffd9a0, emissive: 0xffa63e, emissiveIntensity: 2.2, roughness: .4 });
   const lamps = [];
   [[-16, 4], [16, 4], [-16, 17], [16, 17]].forEach(p => {
-    kernel.lathe("darkSteel", p[0], 0, p[1], [[0.4, 0], [0.32, 0.16], [0.15, 0.34], [0.11, 0.8], [0.18, 0.95]], 12);
-    kernel.cyl("darkSteel", p[0], 2.7, p[1], 0.06, 0.09, 3.6, 10);
-    kernel.torus("brass", p[0], 4.35, p[1], 0.2, 0.04, { rx: Math.PI / 2 });
-    const bulb = new kernel.THREE.Mesh(new kernel.THREE.SphereGeometry(0.27, 14, 10), glowMat);
-    bulb.position.set(p[0], 4.72, p[1]); bulb.scale.y = 1.3; kernel.scene.add(bulb);
-    kernel.cone("darkSteel", p[0], 5.32, p[1], 0.55, 0.55, 4, { ry: Math.PI / 4 });
-    kernel.sph("brass", p[0], 5.72, p[1], 0.1);
-    kernel.solid(p[0], p[1], 0.6, 0.6, 0, 4.6);
+    /* fix29 與 lampPost 同一設計/高度（可開關版：燈罩獨立 mesh） */
+    const h = 4.6;
+    kernel.lathe("darkSteel", p[0], 0, p[1], [[0.34, 0], [0.3, 0.14], [0.13, 0.3], [0.1, 0.7], [0.16, 0.85], [0.09, 1.0]], 12);
+    kernel.cyl("darkSteel", p[0], h / 2 + 0.4, p[1], 0.055, 0.085, h - 0.6, 10);
+    kernel.torus("brass", p[0], h - 0.55, p[1], 0.16, 0.035, { rx: Math.PI / 2 });
+    kernel.box("darkSteel", p[0], h + 0.32, p[1], 0.52, 0.08, 0.52);
+    kernel.cone("darkSteel", p[0], h + 0.62, p[1], 0.46, 0.5, 4, { ry: Math.PI / 4 });
+    kernel.sph("brass", p[0], h + 0.95, p[1], 0.08);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(sd =>
+      kernel.box("darkSteel", p[0] + sd[0] * 0.21, h, p[1] + sd[1] * 0.21, 0.05, 0.66, 0.05));
+    kernel.box("darkSteel", p[0], h - 0.34, p[1], 0.48, 0.07, 0.48);
+    const bulb = new kernel.THREE.Mesh(new kernel.THREE.SphereGeometry(0.21, 12, 9), glowMat);
+    bulb.position.set(p[0], h, p[1]); bulb.scale.y = 1.35; kernel.scene.add(bulb);
+    kernel.solid(p[0], p[1], 0.55, 0.55, 0, 4);
     lamps.push(bulb);
   });
   const lampLight = new kernel.THREE.PointLight(0xffb45e, 0, 34, 1.7);
@@ -417,7 +434,7 @@ function buildControllables(P) {
 
   // barracks secret vault annex：兵營北牆與城牆內面（z=-34.4）之間只有 1.6m，
   // 原 2.9m 深密室大半埋進城牆碰撞體、寶箱拿不到；改寬 4.6m × 深 1.4m 的牆內密櫃。
-  const vx = 36, vz = -33.55;
+  const vx = 38.45, vz = -33.55; /* fix29b 兵營東擴，密櫃對齊新機關門 */
   kernel.box("stone", vx - 2.3, 1.7, vz, 0.4, 3.4, 1.5);
   kernel.box("stone", vx + 2.3, 1.7, vz, 0.4, 3.4, 1.5);
   kernel.box("stone", vx, 1.7, vz - 0.7, 5.0, 3.4, 0.4);
@@ -428,14 +445,14 @@ function buildControllables(P) {
   kernel.solid(vx + 2.3, vz, 0.55, 1.6, 0, 3.7);
   kernel.solid(vx, vz - 0.7, 5.1, 0.55, 0, 3.7);
   kernel.sph("lampGlow", vx, 2.7, vz, 0.2, { sy: 1.25 });
-  kernel.xInteriors.push({ name: "兵營密室", x: vx, z: vz, w: 4.5, d: 1.4, h: 3.4, doorX: 36, doorZ: -32.82, floors: 1 });
+  kernel.xInteriors.push({ name: "兵營密室", x: vx, z: vz, w: 4.5, d: 1.4, h: 3.4, doorX: 38.45, doorZ: -32.82, floors: 1 });
   P.vault = { x: vx, z: vz };
 }
 
 /* 閃爍粒子（池塘/冰湖/塔頂光塵） */
 function buildSparkles(P) {
   const N = 340, pos = new Float32Array(N * 3);
-  const centers = [[-26, -13, 7], [-68, 27, 16], [-43, 28, 6]];
+  const centers = [[-26, -13, 7], [-68, 27, 16], [-44.5, 29, 6.5]];
   for (let i = 0; i < N; i++) {
     const c = centers[i % 3], a = kernel.rnd() * 6.283, r = Math.sqrt(kernel.rnd()) * c[2];
     pos[i * 3] = c[0] + Math.cos(a) * r;

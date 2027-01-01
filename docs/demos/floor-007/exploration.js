@@ -1,14 +1,14 @@
 // exploration.js — 第 7 層探索最小驗證：一觀景點＋一隱藏情報點（純邏輯，無 Three/DOM 依賴）
-// 迴圈：站上 Lectio 最高階台地觀景點 → 地圖點亮情報點 → 走到巷弄末端取得情報。
+// 迴圈：站上 港區山城山脊觀景點 → 地圖點亮情報點 → 走到巷弄末端取得情報。
 // 情報零數值：只揭露賠率判讀提示並寫入本層發現紀錄；不改賠率、不發錢、不動經濟閉環。
 // 狀態只存本層鍵（共用探索存檔定案前不寫入）；已有自製互動/地圖沿用，不另造通用系統。
 
 export const EXPLORE_VIEWPOINT = {
-  id: 'lectio-viewpoint', x: 255, z: -246, r: 3.5,
-  label_zh: '🔭 Lectio 觀景點', label_en: '🔭 Lectio Viewpoint',
+  id: 'lectio-viewpoint', x: 292, z: -1, r: 3.5,
+  label_zh: '🔭 山城觀景點', label_en: '🔭 Harbour Hill Viewpoint',
 };
 export const EXPLORE_INTEL = {
-  id: 'lectio-alley-intel', x: 237, z: -236, r: 3.2,
+  id: 'lectio-alley-intel', x: 282, z: 29, r: 3.2,
   label_zh: '📜 調查巷尾情報', label_en: '📜 Investigate the alley intel',
   text_zh: '📜 情報：賠率牌的偏差不在數字本身——下注前先對照異常聲浪與機關狀態，聲浪偏向哪邊，哪邊的賠率就被壓低。讀懂聲浪，再決定押哪邊。',
   text_en: '📜 Intel: the bias is not in the numbers themselves — before betting, compare the anomaly buzz with the mechanism state; whichever side the buzz favours has its odds pressed down. Read the buzz, then decide.',

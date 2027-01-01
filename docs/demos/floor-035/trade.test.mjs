@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTrade, mapQuiz, MAP, COMPASS, POTION, GOODS, START_COL } from './trade.js';
-test('開局買得起指南針，買不起地圖；同樣的東西不會買兩次', () => {
+test('開局買得起地圖和指南針；同樣的東西不會買兩次', () => {
   const purse = { col: START_COL, potions: 3 },
     t = createTrade({ purse });
-  assert.equal(t.buy(MAP).reason, 'not_enough_col');
+  assert.equal(t.buy(MAP).ok, true);
   assert.equal(t.buy(COMPASS).ok, true);
-  assert.equal(purse.col, START_COL - GOODS[COMPASS].price);
+  assert.equal(purse.col, START_COL - GOODS[MAP].price - GOODS[COMPASS].price);
   assert.ok(t.has[COMPASS]);
   purse.col = 5000;
   assert.equal(t.buy(COMPASS).reason, 'bag_full');
@@ -20,8 +20,11 @@ test('藥水最多 5 瓶，錢和數量都對得上', () => {
   assert.equal(t.buy(POTION).reason, 'bag_full');
   assert.deepEqual(purse, { col: 700, potions: 5 });
 });
-test('一群三隻猿人最少給 780 Col，加上開局的錢買得起地圖', () => {
-  assert.ok(START_COL + 260 * 3 >= GOODS[MAP].price);
+test('錢不夠時買不到，也不會扣錢', () => {
+  const purse = { col: 100, potions: 3 },
+    t = createTrade({ purse });
+  assert.equal(t.buy(MAP).reason, 'not_enough_col');
+  assert.equal(purse.col, 100);
 });
 test('測驗的正確答案真的對應到路線', () => {
   const roads = [

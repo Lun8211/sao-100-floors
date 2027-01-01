@@ -17,6 +17,13 @@ export function tiled(image, sharp = 8) {
 const FLAT = ['frost', 'petals', 'rime', 'slab'],
   DATA = ['rime', 'slab', 'cloud'],
   ONE = ['rime', 'slab'];
+// Blender 算好的光（tools/lab/light/）。是數字不是顏色；不縮小、不重複
+export const baked = name => {
+  if (!stones()[name]) return null;
+  return (maps[name] ??= Object.assign(new THREE.Texture(stones()[name]), {
+    colorSpace: THREE.NoColorSpace, flipY: false, generateMipmaps: false, minFilter: THREE.LinearFilter, needsUpdate: true,
+  }));
+};
 export const tile = name => {
   if (!stones()[name]) return null;
   if (!maps[name]) {

@@ -134,20 +134,25 @@ function swarm(root, count) {
   m.count = 0;
   m.renderOrder = 3;
   root.add(m);
-  let next = 0;
+  let next = 0, active = false;
   return {
     m,
     // step(b, t) 擺位置，傳回 false 就收掉。b 有 p、dir、size、glow。
     put(color, step, more = {}) {
+      active = true;
       const b = bits[next];
       next = (next + 1) % count;
       Object.assign(b, { live: true, t: 0, p: new T.Vector3(), dir: new T.Vector3(0, -1, 0), size: 1, wide: 0.075, glow: 1, color, step, spin: random() * 6 }, more);
       return b;
     },
     update(dt) {
+      if (!active) return false;
+      active = false;
       let n = 0;
       bits.forEach((b, k) => {
         if (b.live && b.step(b, (b.t += dt)) === false) b.live = false;
+        // 延時出場或暫時暗掉的刀片仍要計時。
+        if (b.live) active = true;
         const on = b.live && b.t >= 0 && b.glow > 0.01;
         if (on) {
           n = k + 1;

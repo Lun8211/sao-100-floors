@@ -58,3 +58,9 @@
 #pad.solo .guard span { font-size: 18px; }
 #pad.solo .hand { display: block; right: calc(var(--r) + 14px); top: calc(var(--t) + 62px); bottom: auto; width: 46px; height: 46px; } #pad.solo .hand span { border-radius: 12px; font-size: 20px; }
 #pad.solo.left button:not(.hand, .menu) { right: auto; left: calc(var(--l) + var(--x) * 1px - var(--s) * .5px); } #pad.solo.left .tip { right: auto; left: 96px; }
+/* 換你接回來：Switch 與四個劍技鍵一下一下放大，點哪一招就用哪一招。填滿顏色的是只點 Switch 會用的。平常不動，不會多一層 */
+.relay #pad :is(.switch.can, .skill) span { animation: relay-pad .36s ease-in-out infinite alternate; }
+.relay #pad .switch.can span::after { content: var(--again); font-size: 11px; line-height: 1.1; font-weight: 400; }
+.relay #pad .skill span { border-color: #f0cf9a; color: #f0cf9a; } .relay #pad .skill.again span { background: rgba(196, 150, 78, .62); color: #fff; }
+@keyframes relay-pad { to { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .relay #pad :is(.switch.can, .skill) span { animation: none; } }

@@ -16,15 +16,15 @@ export function guests(parent,portrait=false){
     pairs[2]=[-3.52,-4.32,1.24];
     pairs[3]=[1.78,-5.52,-.75];
   }
-  const couples=pairs.map((_,i)=>createCouple(parent,i));
+  // Each pair drifts around its own tile once every 24 beats. The dancers
+  // take this as a function of the beat, so their feet can stay planted on
+  // the floor while the pair travels.
+  const couples=pairs.map(([x,z,angle],i)=>createCouple(parent,i,beats=>{
+    const swing=angle*3+beats*Math.PI/12;
+    return {x:x+.174*Math.sin(swing),z:z+.15*Math.cos(swing),yaw:angle+.21*Math.cos(swing*.5)};
+  }));
   const discs=pairs.map(([x,z])=>({x,z,radius:1.22}));
   return {discs,update(time,beats){
-    couples.forEach(({root,update},i)=>{
-      const [x,z,angle]=pairs[i];
-      const swing=angle*3+beats*Math.PI/12;
-      root.position.set(x+.174*Math.sin(swing),0,z+.15*Math.cos(swing));
-      root.rotation.y=angle+.21*Math.cos(swing*.5);
-      update(time,beats);
-    });
+    for(const couple of couples) couple.update(time,beats);
   },dispose(){couples.forEach(c=>c.dispose())}};
 }

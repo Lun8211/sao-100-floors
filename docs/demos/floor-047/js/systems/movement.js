@@ -19,12 +19,31 @@ function updatePlayer(t,dt){
   if(p.grounded&&p.stamina<100){p.stamina=Math.min(100,p.stamina+38*dt);
     if((t*8|0)!==((t-dt)*8|0))kernel.updateHUD()}
   let ix=0,iz=0;
-  if(kernel.started&&!kernel.cineLock&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!kernel.sharedMenuOpen&&!kernel.uiPanelOpen&&!p.sitting&&!p.lying){ /* cineLock：Boss 演出中凍結移動輸入；面板開啟凍結 */
+  if(kernel.started&&!kernel.cineLock&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!kernel.sharedMenuOpen&&!kernel.uiPanelOpen&&!kernel.tradeOpen&&!p.sitting&&!p.lying){ /* cineLock：Boss 演出中凍結移動輸入；面板開啟凍結 */
     if(kernel.keys.KeyW||kernel.keys.ArrowUp)iz+=1;
     if(kernel.keys.KeyS||kernel.keys.ArrowDown)iz-=1;
     if(kernel.keys.KeyA||kernel.keys.ArrowLeft)ix-=1;
     if(kernel.keys.KeyD||kernel.keys.ArrowRight)ix+=1;
     ix+=kernel.joyVec.x;iz-=kernel.joyVec.y;
+  }
+  // 花束手持（2026-12-29b）：取消自動收起，一直拿在手上，玩家用畫面「收起」選項/H 主動收起。
+  // 坐/躺時按移動鍵直接起身（修復 1，不必先找 E）
+  if((p.sitting||p.lying)&&(ix||iz)&&kernel.standUp)kernel.standUp();
+  // 點擊移動（修復 15）：左鍵短按設定 moveTarget；鍵盤/搖桿輸入立即取消
+  const mt=kernel.moveTarget;
+  if(mt){
+    if(ix||iz||p.atk||p.sitting||p.lying||kernel.dlgState||kernel.choiceEl||kernel.tradeOpen)kernel.moveTarget=null;
+    else{
+      mt.t-=dt;
+      const dx=mt.x-p.pos.x,dz=mt.z-p.pos.z,md=Math.hypot(dx,dz);
+      if(md<.38||mt.t<=0)kernel.moveTarget=null;
+      else{ // 轉成相機相對輸入，沿用既有速度/碰撞/動畫
+        const f0={x:-Math.sin(kernel.cam.yaw),z:-Math.cos(kernel.cam.yaw)};
+        const r0={x:-f0.z,z:f0.x};
+        iz=(dx*f0.x+dz*f0.z)/md;ix=(dx*r0.x+dz*r0.z)/md;
+        if(md<1.1){ix*=md/1.1;iz*=md/1.1} // 接近目標減速
+      }
+    }
   }
   const il=Math.hypot(ix,iz);
   if(il>1){ix/=il;iz/=il}
@@ -56,6 +75,27 @@ function updatePlayer(t,dt){
     if(bc){const e=_dynPool[_di]||(_dynPool[_di]={x:0,z:0,r:0});_di++;
       e.x=bc.x;e.z=bc.z;e.r=bc.r;_dyn.push(e)}}
   if(!p.sitting&&!p.lying)kernel.resolveCollisions(p.pos,.38,_dyn,p.y);
+  // 卡地形脫困（修復 1）：有移動意圖卻 1.2 秒幾乎沒位移 → 往輸入方向側移找空位
+  if(il>.25&&p.grounded&&!p.sitting&&!p.lying){
+    p._stuckT=(p._stuckT||0)+dt;
+    if(p._stuckT>1.2){
+      const moved=p._stuckPos?Math.hypot(p.pos.x-p._stuckPos[0],p.pos.z-p._stuckPos[1]):9;
+      if(moved<.16&&kernel.isFreeSpot){
+        const wa=Math.atan2(wish.x,wish.z);
+        for(const da of [.7,-.7,1.4,-1.4,2.2,-2.2])for(const r of [.75,1.1]){
+          const nx=p.pos.x+Math.sin(wa+da)*r,nz=p.pos.z+Math.cos(wa+da)*r;
+          if(kernel.isFreeSpot(nx,nz,.38,p.y)){p.pos.x=nx;p.pos.z=nz;kernel.moveTarget=null;break}
+        }
+      }
+      p._stuckT=0;p._stuckPos=[p.pos.x,p.pos.z];
+    }
+  }else{p._stuckT=0;p._stuckPos=[p.pos.x,p.pos.z]}
+  { /* 野外硬邊界：花牆環半徑內（wild-expansion WILD_BOUNDARY_R=190，留 2m 緩衝） */
+    const br=(kernel.WILD_BOUNDARY_R||190)-2, bd=Math.hypot(p.pos.x,p.pos.z+10);
+    if(bd>br){p.pos.x*=(br/bd);p.pos.z=-10+(p.pos.z+10)*(br/bd);
+      if(!p._boundToast||performance.now()-p._boundToast>6000){p._boundToast=performance.now();
+        kernel.toast("花牆擋住了去路——這是繁花之城的邊界","BOUNDARY",2200)}}
+  }
   const gy=kernel.floorSupport?kernel.floorSupport(p.pos.x,p.pos.z,p.y):kernel.groundH(p.pos.x,p.pos.z); /* 樓梯/樓板/平台支撐 */
   if(p.lying){p.y=p.lying.topY;p.vy=0;p.grounded=true;p.vel.x=p.vel.z=0} /* 躺床：固定床面高度 */
   else if(p.sitting&&p.sitting.y!==undefined){p.y=p.sitting.y+(p.sitting.yOff||0);p.vy=0;p.grounded=true} /* 坐椅/坐墊高度 */
@@ -95,7 +135,7 @@ function updatePlayer(t,dt){
     p.ch.root.rotation.set(-Math.PI/2+.07,p.yaw,0)} /* 躺臥：仰躺、頭朝床頭 */
   else{p.ch.root.rotation.order="XYZ";p.ch.root.rotation.set(0,p.yaw,0)}
   kernel.poseChar(p.ch,t,dt,{speed:(p.sitting||p.lying)?0:p.speed,
-    action:p.atk?null:(p.inspectT>0?"arrange":(p.hasFlower&&p.speed<1?"carry":"swordIdle")),
+    action:p.atk?null:(p.inspectT>0?"arrange":(p.hasFlower&&p.flowerHeld&&p.speed<1?"carry":"swordIdle")),
     sit:!!p.sitting,lie:!!p.lying,air:!p.grounded&&!p.lying,
     lookYaw:p.sitting?Math.sin(t*.3)*.5:0,lookPitch:p.sitting?-.08:(p.lying?.12:0)});
   if(p.atk)strike=kernel.attackPose(p.ch,p.atk,kernel.clamp(p.atkT,0,1));
@@ -141,10 +181,11 @@ function updatePlayer(t,dt){
   }else{
     if(!kernel.started)kernel.cam.yaw=Math.sin(t*.11)*.55;
     const inside=kernel.playerInside;
-    const smallIn=inside&&(inside.w*inside.d<=110); // 擴大後一般住家/店屋
-    const d=smallIn?kernel.ExpansionLogic.SMALL_INTERIOR_CAM_DIST /* 小室內相機 2.9m（擴大後放寬）＋碰撞縮距 */
-      :Math.min(kernel.cam.dist*(innerWidth<640?.86:1),inside?5.2:99);
-    const effPitch=inside?Math.max(kernel.cam.pitch,.12):kernel.cam.pitch; /* 室內俯仰下限 */
+    // 室內視野（修復 5）：建築擴大+牆屋頂透視後，室內可用 4.6–7.5m 距離俯瞰分區
+    const d=inside?Math.max(kernel.ExpansionLogic.SMALL_INTERIOR_CAM_DIST,
+        Math.min(kernel.cam.dist,7.5))
+      :kernel.cam.dist*(innerWidth<640?.86:1);
+    const effPitch=inside?kernel.clamp(kernel.cam.pitch,-.02,1.25):kernel.cam.pitch;
     const px=p.pos.x,py=p.y+1.72,pz=p.pos.z;
     cx=px+Math.sin(kernel.cam.yaw)*Math.cos(effPitch)*d;
     cz=pz+Math.cos(kernel.cam.yaw)*Math.cos(effPitch)*d;
@@ -173,7 +214,8 @@ function updatePlayer(t,dt){
       kernel.camera.position.y+=(Math.random()-.5)*kernel.cam.shake*.4;
     }
     if(sv){kernel.camera.position.x+=sv.view.x;kernel.camera.position.y+=sv.view.y;kernel.camera.position.z+=sv.view.z}
-    kernel.camera.lookAt(px+Math.sin(p.yaw)*.6,py+.25,pz+Math.cos(p.yaw)*.6);
+    // 視線沿相機前方（修復 5 室內方向相反感：舊版朝玩家 yaw 偏移，轉身時畫面橫移）
+    kernel.camera.lookAt(px-Math.sin(kernel.cam.yaw)*.7,py+.18,pz-Math.cos(kernel.cam.yaw)*.7);
     if(sv&&sv.view.roll)kernel.camera.rotateZ(sv.view.roll);
   }
   // 太陽陰影跟隨

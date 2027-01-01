@@ -31,7 +31,7 @@ function wallRun(x1,z1,x2,z2,gaps){ /* gaps: 女牆開口座標（外側巡邏�
       kernel.put("steel",kernel.prismGeo(horiz?1.0:0.9,0.8,horiz?0.9:1.0),bx,4.8,bz,{});
     }
     if(i%4===2){var lx=horiz?x:cx+(cx<0?1.78:-1.78),lz=horiz?cz+(cz<0?1.78:-1.78):z;
-      kernel.box("lampGlow",lx,4.5,lz,0.3,0.44,0.3,{nouv:1});
+      kernel.sph("lampGlow",lx,4.5,lz,0.2,{sy:1.3}); /* fix29 統一球形燈罩 */
       kernel.cone("darkSteel",lx,4.9,lz,0.34,0.34,4,{ry:Math.PI/4});}
   }
   /* 女牆碰撞分段，接口缺口不擋（巡邏橋由此接出） */

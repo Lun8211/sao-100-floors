@@ -1,6 +1,8 @@
 // 對話框：說話的人、一句話、可以選的回答。開著時整個畫面都接得到點擊，遊戲本身收不到。
 // say() 等玩家按下一步，ask() 等玩家選一個，都回傳 Promise；close() 之後還沒完成的一律回傳 null。
 const KEYS = new Set(['KeyF', 'KeyJ', 'Enter', 'NumpadEnter', 'Space']);
+// 沒有名字的居民：名稱就是身分，後面不用再寫一次
+const NAMELESS = new Set(['host', 'mother', 'granny', 'porter']);
 const HOLD = 0.28; // 剛出現的這幾秒不接受按鍵，免得一口氣按過頭
 
 export function createTalk({ t }) {
@@ -21,14 +23,15 @@ export function createTalk({ t }) {
     done = null;
     f?.(v);
   }
-  function show(name, text, options) {
+  // name：誰在說（文字的代號，例如 airi）；text：說什麼；options：可以選的回答，沒有就是按一下繼續
+  function show(name, text, options, vars) {
     finish(null);
     box.hidden = false;
     document.body.classList.add('talking');
     who.textContent = t(name + '.name');
     box.setAttribute('aria-label', who.textContent);
-    role.textContent = t(name + '.role');
-    line.textContent = t(text);
+    role.textContent = NAMELESS.has(name) ? '' : t(name + '.role');
+    line.textContent = t(text, vars);
     list = options;
     picks.replaceChildren(
       ...options.map((k, i) => {
@@ -81,8 +84,10 @@ export function createTalk({ t }) {
     get open() {
       return !box.hidden;
     },
-    say: (name, text) => show(name, text, []),
+    say: (name, text, vars) => show(name, text, [], vars),
     ask: (name, text, options) => show(name, text, options),
+    // 演一段戲：從頭到尾收起血條、小地圖與按鍵。沒有人說話的安靜鏡頭也不會冒出來
+    quiet: on => document.body.classList.toggle('staging', on),
     close() {
       box.hidden = true;
       document.body.classList.remove('talking');

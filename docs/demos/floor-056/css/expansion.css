@@ -4,7 +4,9 @@
   font-size:11.5px;line-height:1.65;color:#d7e6ee;letter-spacing:.06em;opacity:0;transition:opacity .6s;
   pointer-events:none;max-width:min(320px,72vw);backdrop-filter:blur(6px)}
 #expTracker .expCoins{color:#ffd75e;font-weight:700;letter-spacing:.14em}
-#expTracker .expQuest{color:#f2e7d5}
+#expTracker .expQuest{color:#f2e7d5;cursor:pointer;pointer-events:auto}
+#expTracker .expQuest:hover{color:#ffe9c8}
+#expTracker .expQuestHint{color:#ffd75e;font-size:10px;margin-left:6px;letter-spacing:.04em}
 #expTracker .expCollect{color:#9fc3d2;font-size:10.5px}
 #expPanel{position:fixed;z-index:22;left:50%;top:50%;transform:translate(-50%,-50%);
   width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 40px);overflow:auto;

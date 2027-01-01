@@ -1,6 +1,6 @@
 // tribula.js — Tribula 特里布拉村（第七層西北，非安全區村落）
-// 定位：險地前哨。無傳送門、無賭場、無市集大攤；核心是傳聞事件（純敘事、
-// 零數值：不加收入、不改賭場/抗火/Boss 數值、不做 PvP）。
+// 定位：險地前哨。無傳送門、無賭場、無市集大攤；核心是五處傳聞紀錄，
+// 集滿解鎖確定收入 +200（每處 40、只領一次），不改抗火/Boss 數值、不做 PvP。
 // 教堂為全村最高建築（鐘塔剪影）；村口警告牌「非安全區」；村後墓園與
 // 廢屋是傳聞落點。步行由主城西北外環沿之字山路抵達（非安全區的代價是路程）。
 // 規模：民宅 14 棟＋教堂 1＋廢屋 1＝16 棟（草案 12–18 棟內；14 棟民宅讓
@@ -13,7 +13,8 @@
 // （生物庫）。故沿用本層程序化 paper() 等價實作（同 second-city.js），
 // instanced 合批、calls 增量小。碰撞為座標式 OBB（index 讀 TRIBULA_COLLIDERS）。
 
-import { curveRoad } from './second-city.js'; // 曲線路心單一實作（單向依賴，無循環）
+import { addGroundDetail } from './ground-detail.js';
+import { curveRoad } from './road-curve.js'; // 曲線路心單一實作（單向依賴，無循環）
 
 export const TRIBULA = { name: 'Tribula', name_zh: '特里布拉', center: [-107, -98], rx: 29, rz: 23.5 };
 // 之字山路：主城西北外環 → 村口。折返彎圓弧化、路段帶緩彎，全程曲線；
@@ -67,14 +68,20 @@ function villageBase(x, z) {
   return h;
 }
 // 高度單一真相源：村內/路廊用村基與路面，邊緣漸入主地形（mainH 由 index 傳入）
+// 本區面片範圍與漸入權重（world-height.js 合成用；權重 0 處完全等於底層地形）
+export const TRIBULA_PATCH = { x0: -148, x1: -48, z0: -132, z1: -58 };
+const PATH_BOX = [...TRIBULA_PATH.map(([x, z]) => [x, z, 13]), ...[-1, 1].map((k) => [TRIBULA.center[0] + k * TRIBULA.rx * 1.28, TRIBULA.center[1] + k * TRIBULA.rz * 1.28, 0])]
+  .reduce((b, [x, z, m]) => [Math.min(b[0], x - m), Math.max(b[1], x + m), Math.min(b[2], z - m), Math.max(b[3], z + m)], [1e9, -1e9, 1e9, -1e9]);
+export function tribulaMaskAt(x, z) {
+  if (x < PATH_BOX[0] || x > PATH_BOX[1] || z < PATH_BOX[2] || z > PATH_BOX[3]) return 0; // 框外權重必為 0，不必逐段量路（建地形時占大宗）
+  return Math.max(1 - smoothstep(0.92, 1.28, ellipseE(x, z)), 1 - smoothstep(6, 13, tribulaPathInfo(x, z).d));
+}
 export function tribulaHeightAt(x, z, mainH = null) {
   const path = tribulaPathInfo(x, z);
   let h = villageBase(x, z);
   if (path.d < 10) h = lerp(h, path.y, 1 - smoothstep(3.0, 10, path.d));
-  const e = ellipseE(x, z);
-  const mask = Math.max(1 - smoothstep(0.92, 1.28, e), 1 - smoothstep(6, 13, path.d));
   if (mainH === null) return h;
-  return lerp(mainH, h, mask);
+  return lerp(mainH, h, tribulaMaskAt(x, z));
 }
 export function inTribulaWalkable(x, z) {
   return ellipseE(x, z) < 1.02 || tribulaPathInfo(x, z).d < 9;
@@ -101,6 +108,7 @@ export const TRIBULA_COLLIDERS = [
   { x: TRIBULA_RUIN.x, z: TRIBULA_RUIN.z, hw: 3.2, hd: 2.6, ry: TRIBULA_RUIN.ry },
   { x: TRIBULA_WELL.x, z: TRIBULA_WELL.z, hw: 1.1, hd: 1.1, ry: 0 },
 ];
+export const BLACK_CLOAK_TRAVELLER = Object.freeze({ x: -85, z: -124 }); // 佈告欄傳聞的本人
 // 傳聞事件點（純敘事）：index 讀此表掛互動，文案雙語、無獎勵無數值
 export const TRIBULA_RUMOURS = [
   { id: 'gate-sign', x: -89.2, z: -95.4, r: 3.6,
@@ -109,8 +117,8 @@ export const TRIBULA_RUMOURS = [
     text_en: '⚠️ The sign reads: "Tribula — not a safe zone. No anti-criminal code here. If you hear the bell at night, do not turn around." Someone added in charcoal: "The bell broke long ago."' },
   { id: 'rumour-board', x: -94, z: -93.2, r: 3.6,
     label_zh: '📌 看傳聞佈告欄', label_en: '📌 Read the rumour board',
-    text_zh: '📌 佈告欄只剩三張紙：「微笑棺木的人上週來過，買了鹽就走。」「教堂的鐘半夜自己響，數到七下就停。」「廢屋的門，推不開就別推第二次。」三張紙的筆跡一模一樣。',
-    text_en: '📌 Three notes remain: "Laughing Coffin came last week, bought salt and left." "The church bell rings by itself at night, seven times, then stops." "The ruin door — if it will not open, do not push twice." All three are in the same handwriting.' },
+    text_zh: '📌 佈告欄只剩三張紙：「披黑斗篷的旅人上週來過，買了鹽就走。」「教堂的鐘半夜自己響，數到七下就停。」「廢屋的門，推不開就別推第二次。」三張紙的筆跡一模一樣。',
+    text_en: '📌 Three notes remain: "A black-cloaked traveller came last week, bought salt and left." "The church bell rings by itself at night, seven times, then stops." "The ruin door — if it will not open, do not push twice." All three are in the same handwriting.' },
   { id: 'church', x: -117.5, z: -104.5, r: 4.2,
     label_zh: '⛪ 推教堂的門', label_en: '⛪ Push the church door',
     text_zh: '⛪ 門軸很澀，只開了一條縫。裡面有蠟燭味，和一排擦得很亮的長椅——非安全區的村子，教堂卻是全村最乾淨的地方。鐘塔上沒有鐘，只有繩子垂著，繩尾打了七個結。',
@@ -167,7 +175,7 @@ export function buildTribula(THREE, scene, { eco = false, mainHeightAt = null } 
 
   // ── 村基＋山路地形 patch：乾草/橄欖色、坡面岩土、路緣塵土 ──
   {
-    const X0 = -148, X1 = -48, Z0 = -132, Z1 = -58, SX = eco ? 84 : 132, SZ = eco ? 62 : 98;
+    const { x0: X0, x1: X1, z0: Z0, z1: Z1 } = TRIBULA_PATCH, SX = eco ? 84 : 132, SZ = eco ? 62 : 98;
     const geo = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, SX, SZ);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
@@ -192,7 +200,7 @@ export function buildTribula(THREE, scene, { eco = false, mainHeightAt = null } 
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    const terrain = new THREE.Mesh(geo, paper(THREE, 0xffffff, { vertexColors: true }));
+    const terrain = new THREE.Mesh(geo, addGroundDetail(THREE, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96 })));
     terrain.receiveShadow = true; terrain.name = 'tribula-terrain'; group.add(terrain);
   }
 
@@ -404,5 +412,40 @@ export function buildTribula(THREE, scene, { eco = false, mainHeightAt = null } 
     }
     im(new THREE.DodecahedronGeometry(.62, 0), paper(THREE, 0xffffff), edgeStones);
   }
+  // ── 爬藤：每屋兩叢貼牆、一盆門邊草藥；植物是這個村的識別 ──
+  im(new THREE.IcosahedronGeometry(1, 0), paper(THREE, 0xffffff), TRIBULA_HOUSES.flatMap((b, i) => { const s = i % 2 ? 1 : -1, green = [0x68785a, 0x75835f, 0x5c6c50][i % 3]; return [
+    { p: local(b, s * b.w * .46, b.h * .42, b.d * .5), ry: b.ry, s: [.75, b.h * .4, .3], c: green }, { p: local(b, s * b.w * .36, b.h * .68, b.d * .5), ry: b.ry + .3, s: [1.05, .6, .26], c: green }, { p: local(b, -s * b.w * .36, .4, b.d * .5 + .5), ry: i, s: [.42, .5, .42], c: i % 3 ? 0x75835f : 0x7d7690 }]; }), { shadow: false });
+  { // 黑斗篷旅人：純裝飾，站在村東樹宮方向的路旁；無碰撞、無互動、無數值
+    const { x, z } = BLACK_CLOAK_TRAVELLER, y = groundY(x, z), cloak = paper(THREE, 0xffffff, { side: THREE.DoubleSide });
+    im(new THREE.ConeGeometry(.5, 1.62, 7, 2, true).translate(0, .81, 0), cloak, [{ p: [x, y, z], ry: .4, s: [1, 1, .8], c: 0x17181d }]);
+    im(new THREE.SphereGeometry(.24, 7, 5), cloak, [{ p: [x, y + 1.58, z], s: [1, 1.15, 1.1], c: 0x1e2027 }, { p: [x - .1, y + 1.55, z + .15], s: [.62, .75, .5], c: 0x070709 }], { shadow: false }).name = 'black-cloak-traveller';
+  }
+
   return { group };
+}
+
+// 特里布拉傳聞紀錄：五點各 40、集滿 200；與驛站六點探索分開，不重複計算。
+export function createTribulaRecord({ storage, key = 'f007-tribula-rumours-v1', onComplete } = {}) {
+  const ids = new Set(TRIBULA_RUMOURS.map(r => r.id));
+  let seen = new Set();
+  try {
+    const raw = storage?.getItem?.(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) seen = new Set(parsed.filter(id => ids.has(id)));
+  } catch { seen = new Set(); }
+  const save = () => { try { storage?.setItem?.(key, JSON.stringify([...seen])); } catch {} };
+  return {
+    record(id) {
+      if (!ids.has(id) || seen.has(id)) return { ok: false, count: seen.size, total: ids.size, complete: seen.size === ids.size };
+      seen.add(id); save();
+      const complete = seen.size === ids.size;
+      if (complete) onComplete?.();
+      return { ok: true, count: seen.size, total: ids.size, complete };
+    },
+    has: id => seen.has(id),
+    count: () => seen.size,
+    total: () => ids.size,
+    complete: () => seen.size === ids.size,
+    reset() { seen.clear(); save(); },
+  };
 }

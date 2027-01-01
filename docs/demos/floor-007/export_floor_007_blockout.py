@@ -41,7 +41,8 @@ for name in ('geography', 'landmarks', 'houses'):
     for el in layer(name):
         a = el.attrib
         if el.tag.endswith('rect') and 'transform' in a:
-            angle, x, z = map(float, a['transform'][7:-1].split())
+            # translate(x z) rotate(angle)：rotate(a x z) 只繞點旋轉，圖上色塊會全疊在原點
+            x, z, angle = map(float, re.findall(r'-?[\d.]+', a['transform']))
             is_landmark = name == 'landmarks'
             data['boxes'].append([x, z, float(a['width']),
                                   float(a['height']), angle, is_landmark])

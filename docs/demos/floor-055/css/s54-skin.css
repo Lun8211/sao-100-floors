@@ -1,0 +1,165 @@
+/* 第 55 層 S54 正式接入（Jimmy 2026-12-31 決定）：HUD 吃 --us-* 兩款換裝
+   （white 白款鋼藍 #2e6da8 / holo 全息款冰青 #63cdf2，主色暫定待 Jimmy 定）。
+   載入順序最後：覆寫 base/touch/expansion/shared-menu/responsive 的寫死色，
+   但不動版面尺寸（responsive 的階梯間距保留）。所有色都成對使用
+   --us-sheet/--us-ink、--us-accent/--us-on，不假設 holo 是深底或淺底，
+   上游 ui-skin 更新（淺色玻璃深字等）時自動跟隨。
+   注意：本地 docs/shared/ui-skin 仍是 PR #1130 試接版（無 bridge.css/check.js）；
+   上游 main 合併版同步後需複查是否要載 bridge.css 並重跑截圖。 */
+html[data-ui-skin] body{font-family:var(--us-font,inherit)}
+
+/* ---------- 開選單隱藏 HUD（修 overlap：nav/標題與左上 HUD 重疊、選單鈕殘留） ---------- */
+body:has(#ac-sheet[open]) :is(.hud,#topbtns,#btns,#joy,#help,#inv,#ac-skills,#ac-menu-btn,
+  #saoAudPanel,#xProgress,#xBuffs,#xNav,#weaponChip,.lbl,.bubble,#stats,#sao-seo-backlink,
+  .nav-marker-label,.nav-edge){
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+.hud,#topbtns,#xProgress,#xBuffs,#weaponChip{transition:opacity .2s,visibility .2s}
+
+/* ---------- 選單殘留覆寫修正 ---------- */
+/* responsive-055 的 #ac-sheet .panel max-height 以 ID 權重壓 skin，正式接入拿掉上限，
+   高度交給 skin flex + #body-panel 捲動；手機直式 skin 已有 column 排版 */
+html[data-ui-skin] #ac-sheet .panel{max-height:none}
+/* panels.css .panel{transform:translate(-50%,-50%)} 在 white 款無 skin transform 可蓋，
+   panel 會被推到畫面外（實測 panelBox y=-540）；必須歸零，holo 傾斜另外還原 */
+#ac-sheet .panel{transform:none}
+html[data-ui-skin="holo"]:not([data-ui-lean="off"]) #ac-sheet .panel{
+  transform:perspective(1500px) rotateY(6deg);transform-origin:0 50%}
+/* weaponChip 樣式由 weapon-shop.js 執行期注入 head 尾端，同 ID 權重會蓋過本檔，提高權重 */
+html[data-ui-skin] #weaponChip{background:var(--us-sheet);color:var(--us-ink);border-color:var(--us-edge)}
+/* panels.css .panel header 的 padding/border 與 skin header 並存（標題下細線），清掉 */
+#ac-sheet .panel>header{padding:0;border-bottom:0}
+/* panels.css .panel header span{font-size:10.5px} 是給樓層面板副標，會壓小選單主標題 span */
+#ac-sheet .panel header h2 span{font-size:inherit;letter-spacing:inherit;color:inherit}
+/* aincrad menu.css 左欄軌道線/選取環與 skin 圓鈕重複，skin 模式隱藏 */
+html[data-ui-skin] #ac-sheet nav::before,html[data-ui-skin] #ac-sheet nav::after{display:none}
+
+/* ---------- 左上：HP / 聲望 / 委託 / 探索 / 武器 / Buff ---------- */
+#hpname{color:#fff;text-shadow:var(--us-shade,0 1px 4px #000)}
+#hpname .lv{color:var(--us-glint,#cfe3ee)}
+#hpbar,#stbar{background:var(--us-glass,rgba(10,16,22,.72));border-color:var(--us-edge,rgba(230,240,246,.85))}
+#stfill{background:linear-gradient(180deg,color-mix(in srgb,var(--us-warn,#e8a83e) 55%,#fff),var(--us-warn,#e8a83e) 55%,color-mix(in srgb,var(--us-warn,#e8a83e) 72%,#000))}
+#rep span,#inv span,#xProgress,#weaponChip{
+  background:var(--us-sheet,rgba(12,18,25,.66));color:var(--us-ink,#eef3f6);
+  border:1px solid var(--us-edge,rgba(210,226,236,.35))}
+#inv b,#xProgress b{color:var(--us-accent,#9fe8ff)}
+#xProgress .mbadge{background:var(--us-accent,#22303a);color:var(--us-on,#ffd24d);border-color:var(--us-edge,transparent)}
+#xBuffs span{background:var(--us-sheet,rgba(20,32,24,.72));color:var(--us-ink,#c9f2d4);border-color:var(--us-edge,rgba(159,232,176,.5))}
+#objective{background:var(--us-sheet,linear-gradient(90deg,rgba(10,17,24,.72),rgba(10,17,24,.25)));
+  color:var(--us-ink,#e6eef4);border-left:3px solid var(--us-accent,#ffb84d)}
+#objective .t{color:var(--us-accent,#ffb84d)}
+#objective .b{color:var(--us-ink,#e6eef4)}
+#objective.nav-clickable:hover{border-left-color:var(--us-glint,#ffd28a)}
+#objective.nav-clickable:focus-visible{outline-color:var(--us-accent,#ffb84d)}
+#objective .nav-hint{color:var(--us-accent,#ffcf87)}
+#objective .nav-guide-label{color:var(--us-ink,#ffe9c4);background:var(--us-inset,rgba(64,42,8,.55));border-color:var(--us-edge,rgba(255,184,77,.55))}
+
+/* ---------- 右上：地點 / 羅盤 / 按鈕 ---------- */
+#loc{text-shadow:var(--us-shade,0 1px 5px #000)}
+#loc .f{color:var(--us-glint,#b9cfdd)} #loc .n{color:#fff}
+#loc .s,#clock{color:var(--us-light-2,#d3e2ec)}
+#compassInner{color:var(--us-light-2,#dce9f1);text-shadow:var(--us-shade,0 1px 3px #000)}
+#compass::after{background:var(--us-accent,#ffb84d)}
+.tbtn{background:var(--us-sheet,rgba(13,20,28,.62));color:var(--us-ink,#e6eff5);border-color:var(--us-edge,rgba(215,232,242,.5))}
+.tbtn:hover{background:var(--us-accent,rgba(40,58,74,.8));color:var(--us-on,#fff)}
+
+/* ---------- 中央：互動提示 / Toast / Boss 條 / 導航標籤 ---------- */
+#prompt{background:var(--us-sheet,rgba(238,244,247,.94));color:var(--us-ink,#22303a)}
+#prompt .key{background:var(--us-accent,#22303a);color:var(--us-on,#fff)}
+#toast{color:#fff;text-shadow:var(--us-shade,0 2px 10px #000)}
+#toast .small{color:var(--us-light-2,#c9dbe7)}
+#toast .rule{background:linear-gradient(90deg,transparent,var(--us-edge,rgba(220,235,244,.9)),transparent)}
+#bossbar .bn{color:#fff;text-shadow:var(--us-shade,0 1px 5px #000)}
+#bossbar .bt{background:var(--us-glass,rgba(8,12,17,.75));border-color:var(--us-edge,rgba(225,238,246,.8))}
+#bossfill{background:linear-gradient(180deg,color-mix(in srgb,var(--us-danger,#e8543f) 55%,#fff),var(--us-danger,#e8543f) 50%,color-mix(in srgb,var(--us-danger,#e8543f) 72%,#000))}
+#xNav{background:var(--us-sheet,rgba(11,18,25,.78));color:var(--us-ink,#ffe9a8);border-color:var(--us-accent,rgba(255,210,77,.55))}
+.nav-marker-label{background:var(--us-sheet,rgba(10,17,24,.62));color:var(--us-ink,#fff)}
+.nav-marker-label.quest{color:var(--us-accent,#ffd28a);border-color:var(--us-edge,rgba(255,184,77,.5))}
+.nav-marker-label.click{color:var(--us-info,#bdefff);border-color:var(--us-edge,rgba(111,227,255,.45))}
+.nav-edge.quest{color:var(--us-accent,#ffd28a)} .nav-edge.quest .nav-edge-arrow{background:var(--us-accent,rgba(255,184,77,.92))}
+.nav-edge.click{color:var(--us-info,#bdefff)} .nav-edge.click .nav-edge-arrow{background:var(--us-info,rgba(111,227,255,.9))}
+.nav-edge .nav-edge-dist{background:var(--us-sheet,rgba(10,17,24,.58));color:var(--us-ink,#fff)}
+
+/* ---------- 左下提示 / 右下技能與選單鈕（shared-menu.css 已改 var，這裡補觸控層） ---------- */
+#help{color:var(--us-light-2,#b9cdd9);text-shadow:var(--us-shade,0 1px 4px #000)}
+#help b{color:var(--us-ink,#eef5f9);background:var(--us-sheet,rgba(16,25,34,.65));border-color:var(--us-edge,rgba(200,220,233,.35))}
+.abtn{background:var(--us-sheet,rgba(14,22,30,.55));color:var(--us-ink,#eaf2f7);border-color:var(--us-edge,rgba(220,235,244,.65))}
+.abtn svg{stroke:currentColor}
+.abtn:active,.abtn.held{background:var(--us-accent,rgba(224,138,46,.75));color:var(--us-on,#fff);border-color:var(--us-edge,#ffd9a8)}
+#btnAtk{background:color-mix(in srgb,var(--us-danger,#78221c) 42%,var(--us-sheet,rgba(14,22,30,.55)))}
+#joy{border-color:var(--us-edge,rgba(215,232,242,.4));background:var(--us-glass,radial-gradient(circle,rgba(20,30,40,.25),rgba(13,20,28,.5)))}
+#joyKnob{background:var(--us-sheet,rgba(226,238,245,.85));border:1px solid var(--us-edge,transparent)}
+/* 音訊面板是 inline style，只能 !important 蓋 */
+#saoAudPanel{background:var(--us-sheet,rgba(10,16,28,.72))!important;color:var(--us-ink,#e8f2ff)!important;border:1px solid var(--us-edge,transparent)}
+#saoAudPanel button{color:var(--us-ink,#e8f2ff)!important;border-color:var(--us-edge,#5b7aa6)!important}
+#saoAudPanel input{accent-color:var(--us-accent,#2e6da8)}
+#sao-seo-backlink{background:var(--us-sheet,rgba(8,10,14,.72))!important;color:var(--us-ink,#e6ce9e)!important;border-color:var(--us-edge,rgba(201,169,110,.38))!important}
+
+/* ---------- 世界標籤 / 對話泡泡 ---------- */
+.lbl .nm{color:#fff;text-shadow:var(--us-shade,0 1px 3px #000)}
+.lbl .nm small{color:var(--us-light-2,#bcd2df)}
+.lbl .cur{border-top-color:var(--us-life,#57d977)} .lbl.enemy .cur{border-top-color:var(--us-danger,#e84b3c)}
+.lbl .mbar{background:var(--us-glass,rgba(8,12,16,.78));border-color:var(--us-edge,rgba(230,240,246,.75))}
+.lbl .mfill{background:linear-gradient(180deg,color-mix(in srgb,var(--us-life,#3fae46) 55%,#fff),var(--us-life,#3fae46))}
+.lbl .mark{color:var(--us-warn,#ffd24d)} .lbl .mark.red{color:var(--us-danger,#ff5a45)}
+.bubble{background:var(--us-sheet,rgba(240,246,249,.96));color:var(--us-ink,#24333e)}
+.bubble::after{border-top-color:var(--us-sheet,rgba(240,246,249,.96))}
+
+/* ---------- 面板類（轉移門/公告/情報/對話/延伸/交易）：跟選單同款 ---------- */
+body>.panel,#extPanel{background:var(--us-window,var(--us-sheet,#f7f9fa));color:var(--us-ink,#1e2c37)}
+body>.panel header,#extPanel header{border-bottom-color:var(--us-rule,rgba(60,85,105,.25))}
+body>.panel header span,#extPanel .extMeta{color:var(--us-ink-2,#607687)}
+body>.panel h4,#extPanel .extCard h4{color:var(--us-mark-ink,#8a4a16)}
+body>.panel .x,#extPanel .extClose{color:var(--us-ink,#33475a);border-color:var(--us-rule,rgba(60,85,105,.45))}
+.dest,.xrow{background:var(--us-inset,rgba(255,255,255,.55));color:var(--us-ink,#1e2c37);border-color:var(--us-rule,rgba(70,95,115,.28))}
+.dest:hover,.xrow:hover:not([disabled]){background:var(--us-mark,#fff);color:var(--us-mark-ink,inherit);border-color:var(--us-accent,#e08a2e)}
+.dest .fl{color:var(--us-accent,#41586a)}
+.dest small,.xrow small{color:var(--us-ink-2,#61778a)}
+.dest .tag,.xrow .tag{color:var(--us-mark-ink,#a85d12);border-color:var(--us-accent,#d99a4e)}
+#extPanel .extCard{background:var(--us-inset,rgba(255,255,255,.6));border-color:var(--us-rule,rgba(70,95,115,.28))}
+#extPanel .extTab{background:var(--us-inset,rgba(255,255,255,.55));color:var(--us-ink,#33475a);border-color:var(--us-rule,rgba(60,85,105,.45))}
+#extPanel .extTab.on{background:var(--us-accent,#33475a);color:var(--us-on,#eef4f8);border-color:var(--us-accent,#33475a)}
+#extPanel .extBtn{background:var(--us-accent,#e08a2e);color:var(--us-on,#fff);border-color:var(--us-accent,#b97c2e)}
+#extPanel .extBtn.ghost{background:var(--us-inset,rgba(255,255,255,.6));color:var(--us-ink,#33475a);border-color:var(--us-rule,rgba(60,85,105,.45))}
+#extPanel .extBar{background:var(--us-inset,rgba(60,85,105,.22))}
+#extPanel .extBar i{background:linear-gradient(90deg,var(--us-accent,#e08a2e),var(--us-glint,#ffd98a))}
+.xprog .bar{background:var(--us-inset,rgba(30,44,55,.18))}
+.xprog .fill{background:linear-gradient(90deg,var(--us-info,#3d9cc8),var(--us-life,#8fe87a))}
+.xfish div{background:var(--us-inset,rgba(255,255,255,.5));border-color:var(--us-rule,rgba(70,95,115,.25))}
+.xfish small{color:var(--us-ink-2,#61778a)} .xfish .cnt{color:var(--us-mark-ink,#a85d12)}
+/* 交易面板（trade.css 深色寫死）：主表面與按鈕跟款，價格維持警示色系 */
+#trPanel,#trChoice{background:var(--us-window,rgba(6,15,23,.97));color:var(--us-ink,#dce9f0);border-color:var(--us-edge,rgba(216,201,164,.55))}
+.trHead{border-bottom-color:var(--us-rule,rgba(216,201,164,.35))}
+.trHead h2,.trPrevName,.trChoiceName{color:var(--us-ink,#f0e4cf)}
+.trSub,.trPrevCat,.trChoiceSub{color:var(--us-accent,#9fd8e8)}
+.trCoins,.trCardInfo .trPrice,.trQtyVal{color:var(--us-warn,#ffd75e)}
+.trGreet,.trPrevDesc{color:var(--us-ink,#e8dcc2)}
+.trBtn{background:var(--us-inset,rgba(24,48,64,.72));color:var(--us-ink,#e6f2f8);border-color:var(--us-edge,rgba(150,200,220,.45))}
+.trBtn:hover{background:var(--us-mark,rgba(44,84,108,.85));color:var(--us-mark-ink,inherit)}
+.trBtn.trTab.on,.trBtn.trBuy{background:var(--us-accent,rgba(122,84,28,.92));color:var(--us-on,#fff3d8);border-color:var(--us-accent,#ffd75e)}
+.trCard{background:var(--us-inset,rgba(16,32,44,.6));color:var(--us-ink,#dce9f0);border-color:var(--us-rule,rgba(127,212,232,.22))}
+.trCard:hover{border-color:var(--us-accent,rgba(216,201,164,.6))}
+.trCard.on{border-color:var(--us-accent,#ffd75e);background:var(--us-mark,rgba(66,50,20,.55))}
+.trCardInfo b{color:var(--us-ink,#f2e7d5)} .trCardInfo span,.trStatLab,.trHint{color:var(--us-ink-2,#9fc3d2)}
+.trPreview{border-color:var(--us-rule,rgba(216,201,164,.35));background:var(--us-inset,rgba(10,24,34,.72))}
+.trPrevEffect{color:var(--us-ink,#ffe9a8);background:var(--us-mark,rgba(66,50,20,.45));border-left-color:var(--us-accent,#ffd75e)}
+.trFoot{color:var(--us-ink-2,#7d97a6);border-top-color:var(--us-rule,rgba(127,212,232,.16))}
+
+/* ---------- 介紹卡 ---------- */
+#intro .card{background:var(--us-glass,linear-gradient(180deg,rgba(10,16,23,.38),rgba(10,16,23,.78)));
+  border-top-color:var(--us-edge,rgba(215,232,242,.55));border-bottom-color:var(--us-edge,rgba(215,232,242,.3));color:#fff}
+#intro .f{color:var(--us-glint,#a9c3d4)} #intro .en{color:var(--us-light-2,#c3d6e2)}
+#intro p{color:var(--us-light-2,#d8e5ed)} #intro .lic{color:var(--us-light-2,#8fa6b6)}
+#startBtn{background:var(--us-sheet,rgba(240,246,249,.96));color:var(--us-ink,#1d2b36)}
+#startBtn:hover{background:var(--us-accent,#ffb84d);color:var(--us-on,#1d2b36)}
+
+/* ---------- 手機寬度：選單與 HUD 不溢出（skin ≤760 直式已 column，這裡補樓層件） ---------- */
+@media (max-width:760px){
+  #ac-sheet .character{flex-wrap:wrap}
+  #ac-sheet .character>div{width:100%}
+  #objective{max-width:min(232px,52vw)}
+}
+@media (max-width:420px){
+  #hpwrap{width:min(210px,54vw)}
+  #loc .n{font-size:15px}
+  #ac-skills{transform:scale(.72)}
+}

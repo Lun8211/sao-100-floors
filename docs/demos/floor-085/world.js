@@ -59,14 +59,16 @@ import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 import { createFloorPhoto } from './group-photo-floor.js';
 import { createFeel, hitStop, browserVibrate } from '../../shared/feel/feel.js';
 import { buildP2Props, propFiles } from './p2-props.js';
-import { createTownsfolk } from './townsfolk.js';
+import { createTownsfolk, TOWN } from './townsfolk.js';
+import { createFloorRest } from './rest.js';
+import { leanShadow } from '../../shared/texture-rest/lean-shadow.js';
 import { createWeather } from './weather.js';
 import { fieldElites } from './elites.js';
 import { createBladeLight } from './blade-light.js';
 import { glb, loadEarly } from './glb.js';
 import { json, need, onBytes, picture, retry } from './files.js';
 import { createLoading, sendTextures, warmShaders } from './loading.js';
-import { loadCliffKit, cliffFiles, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
+import { loadCliffKit, cliffFiles, loadGateKit, shareCliff, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -102,6 +104,7 @@ if (!lowSpec) {
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 10, far: 300 });
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+  leanShadow(T, renderer, sun, { fine: false }); // 陰影貼圖只留一份 16 位元的深度
   sun.shadow.intensity = 0.8; sun.shadow.radius = 3; // 影子不壓死黑：留三成受光、邊緣再柔一點
 }
 scene.add(hemi, sun, sun.target);
@@ -188,12 +191,14 @@ const hallSet = buildHallDress(scene, env, lowSpec, collider);
 if (!lowSpec) {
   const fl = hallSet.meshes.find((m) => m.name === 'hall-floor'), env = picture(T, './textures/sky-night-1024.webp', ['#0a1330', '#1c2c55', '#33466e']);
   env.mapping = T.EquirectangularReflectionMapping;
+  // 圖到了就自己轉成立方貼圖（three.js 也會這樣轉，但會多留原圖與六份深度，共 8.7 MB）
+  env.ready.then(() => { const cube = new T.WebGLCubeRenderTarget(env.image.height, { depthBuffer: false }).fromEquirectangularTexture(renderer, env); env.dispose(); fl.material.envMap = cube.texture; });
   Object.assign(fl.material, { envMap: env, reflectivity: 0.35, combine: T.MixOperation, shininess: 140 });
   fl.material.color.set('#5d6c74'); fl.material.needsUpdate = true;
 }
 await loading.next('岩崖與石窟');
 const cliffKit = await loadCliffKit(lowSpec);
-const gateKit = await loadGateKit(lowSpec, cliffKit.cache);
+const gateKit = await loadGateKit(lowSpec, cliffKit.cache); shareCliff(cliffKit.cache);
 cliffKit.materials = [...cliffKit.cache.values()];
 const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider, gateKit);
 const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider), hallShafts = hallCliffs.meshes.find((m) => m.name === 'hall-shafts');
@@ -362,7 +367,7 @@ scene.add(player);
 // 正式角色：沿用第 24 層的英雄模型（hero.js）；載入失敗時保留上面的簡化人形
 // 主角預設桐人，可切換亞絲娜、有紀（Tab 依序、Shift+1/2/3 指定、選單「主角」鈕、手機共用介面的隊伍頭像）；預設開啟（桌機 hero_kirito.glb，手機 hero_kirito_phone.glb）；?hero=off 退回簡化人形
 await loading.next('主角');
-const hero = params.get('hero') === 'off' ? null : await createHero(player, { low: lowSpec, prefer: params.get('hero') || store.getItem(KEYS.hero) || 'kirito' }).catch((e) => { console.warn('hero', e); return null; });
+const hero = params.get('hero') === 'off' ? null : await createHero(player, { low: lowSpec, prefer: params.get('hero') || store.getItem(KEYS.hero) || 'kirito', before: (holder) => rest?.bring(holder) }).catch((e) => { console.warn('hero', e); return null; });
 if (hero) player.userData.rig.visible = false;
 
 const state = { x: 0, y: 14, yaw: Math.PI, camYaw: Math.PI, pitch: 0.32, dist: 9, night: false, lastNode: 'nidrat' };
@@ -407,7 +412,8 @@ if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id
 for (const f of foes.list) f.g.traverse((o) => { if (o.isMesh) lightBeast(o.material); });
 fight.useElites(fieldElites({ store, want: params.get('elites') })); // 「名字 [菁英]」，每次出現時擲一次（elites.js）
 const farHero = lowSpec && new FarHero();
-if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { lightLead(h.holder); farHero && farHero.add(h.holder); }).catch(() => {});
+const heroes = hero ? hero.party().map((p) => ({ id: p.id, holder: null })) : []; // 給 rest.js：沒在場上的人不佔顯示卡
+if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { heroes.find((o) => o.id === p.id).holder = h.holder; lightLead(h.holder); farHero && farHero.add(h.holder); }).catch(() => {});
 // 音速衝擊鍵（L）的特寫：先停住戰鬥、喊出招式名，再出招（burst.js，共用 docs/shared/burst）
 const burst = hero ? createHeroBurst({ chief: { view: () => entrance.view() }, fight, hero, foes, boss, state, collider, heightAt: groundAt, canvas: renderer.domElement }) : null;
 const entrance = createBossEntrance({ fight, boss, state, top: (x, y) => Math.max(meshTop(x, y), groundAt(x, y)), win: window });
@@ -531,12 +537,13 @@ const foot = { x: 1e9, y: 0, h: 0, off: 0 };
 
 // 倒下或重新整理之後從哪裡站起來：石廳退到前一站
 function standUp(id) { return NODES.find((n) => n.id === (id === 'hall' ? 'sluice' : id)) || NODES[0]; }
+let dark = ''; // 傳送的黑幕底下：先把那一區的貼圖放回顯示卡，再畫第一個畫面
 function travel(n) {
-  const to = landing(n);
+  const to = landing(n); dark = 'new';
   state.x = to.x; state.y = to.y; state.yaw = state.camYaw = to.yaw;
   hud.flash(`傳送至　${n.name}`);
   // 傳送淡入：遮住樹木分幀重建與草塊生成
-  const fd = document.getElementById('fade'); fd.classList.add('cut'); requestAnimationFrame(() => requestAnimationFrame(() => fd.classList.remove('cut')));
+  const fd = document.getElementById('fade'); fd.classList.add('cut'); const lift = () => (dark ? requestAnimationFrame(lift) : fd.classList.remove('cut')); requestAnimationFrame(() => requestAnimationFrame(lift));
 }
 
 const start = params.get('node');
@@ -829,7 +836,7 @@ function inputVec() {
   return [fx + sx, fy + sy];
 }
 function moveAngle() { const [fx, fy] = inputVec(); return Math.hypot(fx, fy) > 0.08 ? state.camYaw + Math.atan2(fx, fy) : undefined; }
-let covered = true, fpsAcc = 0, fpsN = 0, gameTime = 0; // gameTime：遊戲內累計秒數（每幀最多 0.05 秒，慢機器走得比時鐘慢）
+let rest = null, covered = true, fpsAcc = 0, fpsN = 0, gameTime = 0; // gameTime：遊戲內累計秒數（每幀最多 0.05 秒，慢機器走得比時鐘慢）
 const fpsEl = document.getElementById('fps');
 function frame() {
   const passed = clock.getDelta(), dt = Math.min(passed, 0.05), t = clock.elapsedTime;
@@ -1048,13 +1055,18 @@ function frame() {
   face.update(dt);
   if (lowSpec) chiefLight(entrance.entering);
   if (covered) return; // 載入畫面還蓋著：只決定看得到什麼，不畫
+  if (dark === 'new') { rest.settle(); dark = 'wait'; }
+  rest.update(dt);
+  if (dark && rest.waiting) { requestAnimationFrame(frame); return; }
+  dark = '';
   post.render(scene, camera);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps · ${stats().calls} calls · ${(stats().triangles / 1000).toFixed(1)}k tris`; fpsAcc = fpsN = 0; }
   requestAnimationFrame(frame);
 }
+rest = createFloorRest({ renderer, scene, camera, state, low: lowSpec, far: FAR, pieces, props: props.meshes, look: () => look, story, foes, boss, townsfolk, town: TOWN, flowers, blds, merged: scene.children.filter((o) => /-merged$/.test(o.name)), sky: skyset.maps, heroes });
 // 進場前編好看得到的著色器，第一個畫面也在載入畫面底下畫完，才把它拿掉
-frame();
+frame(); rest.settle(); dark = '';
 { const list = []; scene.traverseVisible((o) => { if (o.material) list.push(o); });
   await loading.begin('paint', 1);
   await sendTextures({ list, send: (x) => renderer.initTexture(x), at: (n, all) => loading.count(n, all), wait: () => loading.say('') });
@@ -1070,7 +1082,7 @@ live.hud = hud; if (store.problem()) hud.flash(store.problem());
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), nodes: NODES, setNight, hud,
-  hero, burst, entrance, hallView, switchHero, photo, townsfolk, weather, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
+  hero, burst, entrance, hallView, switchHero, photo, townsfolk, weather, photoEstimate: () => photoEstimate, sylvern, get rest() { return rest; }, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, store, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4), ground: groundAt, canClimb,
   get gameTime() { return gameTime; },
   get quality() { return { level, trim, scale: dynres.scale, ratio: renderer.getPixelRatio(), fixed: fixedLevel, ...look }; },

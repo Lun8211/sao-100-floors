@@ -66,8 +66,14 @@ import * as mSharedHud from './ui/shared-hud.js';
 import * as mSharedModels from './world/shared-models.js';
 import * as mNpcToon from './characters/npc-toon.js'; /* 2026-12-27 一般 NPC toon+合併 */
 import * as mBeautify from './world/beautify-047.js'; /* 2026-12-27 精緻化接線/env 遠景 */
+import * as mTrade from './systems/trade.js'; /* 2026-12-30 交易/親密度/防具/素材 */
+import * as mWild from './world/wild-expansion.js'; /* 2026-12-30 野外擴大/邊界/採集 */
+import * as mWildMon from './characters/wild-monsters.js'; /* 2026-12-30 野外新怪 */
+import * as mExtLife from './systems/ext-life.js'; /* 2026-12-31 每日/生活/支線/S07 */
+import * as mExtUi from './ui/ext-ui.js'; /* 2026-12-31 延伸面板 */
+import * as mNavGuide from './systems/nav-guide.js'; /* 2026-12-31 導航引導 */
 
-const modules = [mSharedMenu, m40, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, mSky, mSkyBridge, m33, m34, m35, mSkillVfx, m36, m38, m39, m41, m42, m43, mWeapon, m44, m45, m46, mNpcToon, mBeautify, m37, mSharedHud, mSharedModels];
+const modules = [mSharedMenu, m40, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, mSky, mSkyBridge, m33, m34, m35, mSkillVfx, m36, m38, m39, m41, m42, m43, mWeapon, mTrade, mWild, mWildMon, mExtLife, mExtUi, mNavGuide, m44, m45, m46, mNpcToon, mBeautify, m37, mSharedHud, mSharedModels];
 
 // 原單檔把 Three.js 與 addons 打包成全域 THREE；模組版用 importmap 載入，
 // 再組回同形狀的物件，場景程式碼一行不用改。

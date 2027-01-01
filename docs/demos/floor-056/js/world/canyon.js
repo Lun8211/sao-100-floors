@@ -80,6 +80,11 @@ function buildCanyon(){
     const r=kernel.rr(50,66),x=Math.cos(a)*r,z=Math.sin(a)*r,h=kernel.rr(7,15),gy=kernel.groundH(x,z);
     const sx=kernel.rr(7,12),sz=kernel.rr(6,10),ry=kernel.rr(0,3);
     if(Math.hypot(x-47,z-10)<17||Math.hypot(x-kernel.TREE.x,z-kernel.TREE.z)<20)continue;
+    /* 2026-12-29b 建築擴大後 crag 不壓 footprint：驛站中心距離與岩屋後段 */
+    if(Math.hypot(x-43,z-27)<22)continue;
+    if((kernel.HOUSES||[]).some(hs=>{const c=Math.cos(hs[2]),s=Math.sin(hs[2]),
+      dx=x-hs[0],dz=z-hs[1],lx=dx*c-dz*s,lz=dx*s+dz*c;
+      return Math.abs(lx)<(hs[3]+1.05)/2+7&&lz<3&&lz>-21.2;}))continue;
     const g=kernel.rockGeo(i*6.1+3,20,.42,.38),o=Object.assign({sx:sx,sy:h*.68,sz:sz,ry:ry},kernel.wallUV(Math.PI*(sx+sz),h*1.36,5.2));
     kernel.put("rock",g,x,gy+h*.26,z,o);
     kernel.collideRock(g,x,gy+h*.26,z,o,{y0:gy-2,y1:gy+h,kind:"crag"})}

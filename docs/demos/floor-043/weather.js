@@ -10,7 +10,6 @@ export function weather({ alb, bump, fine, type, seed }) {
     rugged = pitted.includes(type);
   const A = alb,
     B = bump,
-    Q = new Uint8ClampedArray(alb.length),
     gain = patina ? 2.11 : type === 'paving' ? 2.22 : type === 'marquetry' ? 1.74 : 1.25,
     spread = rugged ? 46 : 30;
   for (let v = 0, k = 0; v < N; v++) {
@@ -33,12 +32,11 @@ export function weather({ alb, bump, fine, type, seed }) {
         A[j + 2] += d;
       }
       const e = d * 0.49 + pores * 0.25;
+      // Three.js 用紅色讀高度、綠色讀粗糙度。兩者共用同一張線性貼圖。
       B[j] += e;
-      B[j + 1] += e;
-      B[j + 2] += e;
-      Q[j] = Q[j + 1] = Q[j + 2] = 202 + f * 0.65 + pores;
-      Q[j + 3] = 255;
+      B[j + 1] = 202 + f * 0.65 + pores;
+      B[j + 3] = 255;
     }
   }
-  return { alb: A, bump: B, rough: Q };
+  return { alb: A, bump: B };
 }

@@ -196,6 +196,32 @@ export async function loadGround(url) {
   return createGround(unpackGround(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
 }
 
+// ---------- rain ----------
+
+/**
+ * Where water can stand, two bytes per cell: R = 0 no (roof, wall, slope or step) or 1 to 255, higher in hollows and along walls;
+ * G = height of the solid thing there, 0.4 m a step from -30 m up, 0 = nothing. pools.js draws with it.
+ * Takes about 0.2 s for the whole floor, so it stops for `rest()` now and then.
+ */
+export async function waterBeds({ x0, z0, nx, nz, cell, floor, cap }, rest = null) {
+  const data = new Uint8Array(nx * nz * 2); const far = Math.round(1 / cell);
+  const beside = [1, -1, nx, -nx]; const around = beside.map((d) => d * far);
+  for (let j = 0; j < nz; j++) { if (rest && j % 80 === 79) await rest(); for (let i = 0; i < nx; i++) {
+    const c = j * nx + i; const top = cap[c];
+    if (floor[c] === NONE) { if (top !== NONE && top !== OPEN) data[c * 2 + 1] = Math.min(255, Math.max(1, Math.round((top / 100 + 30) / 0.4))); continue; }
+    if (top !== NONE && top !== OPEN) continue;                                        // under a roof
+    if (i < far || j < far || i >= nx - far || j >= nz - far) continue;
+    let low = 0; let level = true;
+    for (const d of beside) if (floor[c + d] !== NONE && Math.abs(floor[c + d] - floor[c]) > 10) level = false;   // a band of paving is no step, a stair is
+    if (Math.abs(floor[c + 1] - floor[c - 1]) > 10 && floor[c + 1] !== NONE && floor[c - 1] !== NONE) level = false;
+    if (Math.abs(floor[c + nx] - floor[c - nx]) > 10 && floor[c + nx] !== NONE && floor[c - nx] !== NONE) level = false;
+    if (!level) continue;
+    for (const d of around) low += floor[c + d] === NONE ? 4 : Math.max(-12, Math.min(12, floor[c + d] - floor[c]));   // cm; walls keep water in
+    data[c * 2] = Math.min(255, Math.max(1, Math.round(128 + low * 3)));
+  } }
+  return { x0, z0, nx, nz, cell, data };
+}
+
 // ---------- walking ----------
 
 /** Questions a walking player asks. `people`: round things that are not in the grid, [{ x, y, z, radius }]. */
@@ -219,6 +245,7 @@ export function createGround(grid, people = []) {
   // A piece of ground that is there at times: { x0, x1, z0, z1, wall: [z0, z1] }, or null when it can be walked on.
   let gap = null;
   const inGap = (c) => { const x = x0 + ((c % nx) + 0.5) * cell; const z = z0 + (Math.floor(c / nx) + 0.5) * cell; return x > gap.x0 && x < gap.x1 && z > gap.z0 && z < gap.z1; };
+  /** Can nobody step onto cell `c` from height y? */
   const closed = (c, y) => c < 0 || (gap !== null && inGap(c)) || floor[c] === NONE || Math.abs(floor[c] / 100 - y) > REACH;
 
   // Push a circle out of closed cells and people. Returns false if it still does not fit.
@@ -274,5 +301,14 @@ export function createGround(grid, people = []) {
     }
     return 1;
   }
-  return { grid, height, move, fits, near, sight, setPeople, setGap(zone) { gap = zone; } };
+  /** Is there a roof over this point? */
+  function covered({ x, y, z }) { const c = at(x, z); return c >= 0 && cap[c] !== NONE && cap[c] !== OPEN && y * 100 < cap[c]; }
+  /** Where something falling from the sky ends: { y, splash }; splash = on ground one can walk on. null = not measured here. */
+  function lands(x, z) {
+    const c = at(x, z); if (c < 0) return null;
+    const roofed = cap[c] !== NONE && cap[c] !== OPEN;
+    if (roofed) return { y: cap[c] / 100, splash: false };
+    return floor[c] === NONE ? null : { y: floor[c] / 100, splash: true };
+  }
+  return { grid, height, move, fits, near, sight, covered, lands, closed, setPeople, setGap(zone) { gap = zone; } };
 }

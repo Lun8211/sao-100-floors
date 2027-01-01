@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · One Step Back. Town errands and the raid can proceed in either order.
+// MIT · ai_assisted: true · human_reviewed: true · One Step Back. Town errands and the raid can proceed in either order.
 import {LAKE_TURN,BLUFF} from './lake-landmarks.js';
 import {hamper,net,pegs} from './linen-rail.js';
 import {createActor} from './actors.js';
@@ -31,7 +31,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
       rails.hide();steps.hide();
     }
     if(u===1&&Math.hypot(g.p.x-origin.x,g.p.z-origin.z)>7){
-      q.visible=false;retreat=null;
+      q.visible=false;retreat=null;g.archReview?.clear();
     }
   }
   let looking=0;
@@ -51,7 +51,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     showDrawing(done);
   }
   function reset(){
-    looking=0;
+    looking=0;g.archReview?.clear();
     if(g.zone==='outside'){
       const gate=state().frames[0];retreat=null;
       gate.reset(!has('sample'));
@@ -82,6 +82,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     if(!party.decided())return ui.note(L('先到北門與小雨會合','Meet Rain at the gate first'));
     if(rehearsal!=='meet')return;
     retreat=null;origin={x:g.p.x,z:g.p.z};
+    g.archReview?.begin(origin,has('teach')?'oak':'rain');
     steps.show(origin.x,origin.z,true);
     if(!runner){
       runner=createActor(has('teach')?'oak':'partner');
@@ -106,11 +107,13 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     t+=dt;
     if(retreat)return stepAside(dt);
     if(rehearsal==='draw'&&yielded(origin,g.p)){
+      g.archReview?.yielded(g.p,t);
       steps.hide();rails.through(0);rehearsal='dash';t=0;
     }
     const loc=runner.root.position;
     if(rehearsal==='dash'){
       if(laneBlocked(g.p)){
+        g.archReview?.blocked(g.p,loc,t);   // before t and the actor are reset
         rehearsal='meet';rails.brake();steps.show(origin.x,origin.z,true);t=0;
         retreat={x:loc.x,z:loc.z,side:g.p.x>=0?-1:1};
         stepAside(0);
@@ -157,16 +160,16 @@ export function story(g,journal,ui,sfx,save,visit,attend){
         L('「晚一刻點燈，我替你們看花攤。」',' “Light the lamps a little later. I’ll watch the flowers.”'))+
       L('\n柏岑「妳怎麼知道我有來接班？」\n禾沫「我留半塊餅。下一趟要是還在，我就去敲你的門。」\n兩人看完班表，點了頭。',
         '\n“How did you know I made it in?”\nHemo “I leave half a biscuit. If it’s still there, I knock on your door.”\nThey read the schedules and nod.'),
-      [[L('輪穿 · 守燈小徑','Share · Shortcut'),()=>decide(true)],[L('剪兩領 · 旅店折價','Split · Cheaper inn'),()=>decide(false)]],ticket());
+      [[L('輪穿 · 守燈小徑','Share · Shortcut'),input=>decide(true,input)],[L('剪兩領 · 旅店折價','Split · Cheaper inn'),input=>decide(false,input)]],ticket(),false,{propose:true});
     ui.say(shuo(),journal.coatComplete?(has('shared')?L('「今天留了一整塊餅，兩個人各掰走一半。」','“One biscuit in the coat. Half for each of them.”'):L('「兩個人並排吃飯。多出來的衣架，我往中間挪了一格。」','“Two capes, side by side. I moved the spare hanger to the middle.”')):L('「桂花攤找禾沫，掛燈亭找柏岑。對過袖口，傍晚再回來。」','“Hemo works the flower stall. Baicen works the high one. Check both cuffs and come back at dusk.”'));
   }
-  function decide(share){
+  function decide(share,confirm){
     ui.say(shuo(),share?L('兩班輪穿，過了花冠門可走守燈小徑。房價仍是 2,400 Col。有人請假，另一人就得親手送衣。','Share the coat to use the lamplighters’ path after opening the arch. Rooms stay at 2,400 Col.'):
       L('兩人一起照料桂花攤，放棄守燈小徑。旅店收了兩人的花茶，每晚只收 2,100 Col。','Both tend the flowers. The path stays closed, but the inn offers rooms for 2,100 Col in exchange for tea.'),
       [[L('確定交票','Confirm'),()=>save(share?'shared':'split',{phase:'evening'},()=>ui.say(L('兩個人的一件','One Coat, Two Shifts'),
         (share?L('柏岑把一塊完整的餅塞進長衣，禾沫從另一頭掰走半塊。\n取得守燈小徑通行證　＋850 Col','Baicen slips a biscuit into the coat. Hemo breaks off half from the other side.\nShortcut pass   +850 Col'):
         L('兩件短披肩在風中鼓起。兩人第一次並肩站在花冠鋪外吃餅。\n餘溫旅店每晚 2,100 Col　＋850 Col','Two capes billow in the wind. They eat side by side for the first time.\nRooms 2,100 Col   +850 Col')),[],'SIDE QUEST   /   COMPLETE'))],
-        [L('擱下剪刀','Put down the shears')]],L('只能選一次','A permanent decision'));
+        [L('擱下剪刀','Put down the shears')]],L('只能選一次','A permanent decision'),false,{confirm});
   }
   function handOverLatch(){
     return ui.say(hemo(),L('「娘不想拿床單把窗塞死？好，我留一掌寬。你聽，平常這時候……」','“Mother wants the window open? I’ll leave it a palm wide. Listen. Every evening around this time…”'),
@@ -333,6 +336,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
         add('arch',0,-47,L('花冠門','Laurel Arch'),L('請','Invite ')+id+L('試劍',' to strike'),
           rehearsal==='meet'?practise:null,1.85,2.55);
       }
+      if(journal.trial)add('trial-retreat',0,-13.3,L('北門 · 撤退點','North gate · Retreat'),L('安全撤退，帶回本趟收穫','Retreat safely and keep your finds'),()=>g.trial.retreat('gate'),2.3,2.3);
       add('gallery',0,-62,L('王冠迴廊','Crown Gallery'),L('進入王冠迴廊','Enter the gallery'),()=>has('sample')?visit('tower','entry'):ui.note(L('先和同伴打開花冠門','Practise at the arch first')),4,2.8);
     }else if(g.zone==='tower'){
       const [first,second]=state().frames;
@@ -347,6 +351,11 @@ export function story(g,journal,ui,sfx,save,visit,attend){
           [[L('前往梯口','Visit the stairs'),()=>visit('boss','clear')]]);
         if(!journal.world.lift||!journal.world.brake)return ui.note(L('先通過兩座金扉','Pass both gates first'));
         if(!party.decided())return party.speak(brief);
+        if(journal.trial)return ui.say(L('王街盡頭 · 最後撤退點','End of Kingsway · Last retreat'),
+          L('門後是阿斯特。進門之後不能撤退，倒下就失去本趟還沒帶回的東西。現在撤退可以把本趟收穫帶回去。',
+            'Aster waits behind these doors. There is no retreat inside, and defeat loses whatever this run has not brought back. Retreat now to keep this run’s finds.'),
+          [[L('再想想','Not yet')],[L('推門迎戰 · 雙人','Open the doors · Duo'),()=>{g.raidSize=2;visit('boss','entry')}],
+           [L('從這裡撤退，帶回','Retreat here and keep'),()=>g.trial.retreat('doors')]],'ONE LIFE   /   054');
         const ally=has('raid')?L('小雨','Rain'):L('樫','Oak');
         ui.say(L('王街盡頭 · 阿斯特','End of Kingsway · Aster'),ally+
           L('「他把短鉤收回腰間了。站進金圈，等我舉劍。」\n按 F 或 Q 回應，斜後退讓出劍路。等他跪下就上前連斬。每兩條血需再換一次手。\n閃開直刺，退到紅扇外或按 K 格擋。柱邊按 Q 喊退，退到紅區外可讓鉤卡住。南門可撤退。',
@@ -365,6 +374,8 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     }
     return pts;
   }
+  // One-life trial: only the road to the boss, plus the two marked retreat points.
+  const trialPoints=['rain','zhou','gallery','out','bronze','trial-retreat'];
   function primary(){
     const q=(id,a,b)=>({id,text:L(a,b)});
     if(g.zone==='lake')return journal.world.checkpoint==='north'?q('toPlaza','沿石階回花冠鋪','Follow the stairs back to the florist'):q('toGate','沿湖向北穿過斷拱','Go north through the lakeside arch');
@@ -422,5 +433,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     return [L('月桂城','Laurel City'),L('安全區　／　花冠鋪','SAFE ZONE')];
   }
   function dispose(){relay?.dispose();runner?.dispose();rails?.dispose();steps?.dispose()}
-  return {get relayActive(){return !!relay?.moving()},points,objective,reset,update,area,epilogue,dispose,get rehearsal(){return rehearsal},get stopped(){return !!retreat}};
+  return {get relayActive(){return !!relay?.moving()},
+    get gateOccupants(){return g.zone==='tower'?relay?.occupants:undefined},
+    points:journal.trial?()=>points().filter(q=>trialPoints.includes(q.id)):points,objective,reset,update,area,epilogue,dispose,get rehearsal(){return rehearsal},get stopped(){return !!retreat}};
 }

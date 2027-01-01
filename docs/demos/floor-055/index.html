@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-ui-skin="white" data-ui-panel="sheet">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -41,6 +41,7 @@
 <link rel="modulepreload" href="./js/systems/expansion.js" />
 <link rel="modulepreload" href="./js/systems/furniture.js" />
 <link rel="modulepreload" href="./js/systems/input.js" />
+<link rel="modulepreload" href="./js/systems/nav-guide.js" />
 <link rel="modulepreload" href="./js/systems/interaction.js" />
 <link rel="modulepreload" href="./js/systems/loop.js" />
 <link rel="modulepreload" href="./js/systems/minigames.js" />
@@ -50,6 +51,16 @@
 <link rel="modulepreload" href="./js/systems/sky-bridge.js" />
 <link rel="modulepreload" href="./js/systems/sky-system.js" />
 <link rel="modulepreload" href="./js/systems/weapon-shop.js" />
+<link rel="modulepreload" href="./js/systems/economy-config.js" />
+<link rel="modulepreload" href="./js/systems/armor.js" />
+<link rel="modulepreload" href="./js/systems/trade.js" />
+<link rel="modulepreload" href="./js/ui/trade-ui.js" />
+<link rel="modulepreload" href="./js/characters/wild-monsters.js" />
+<link rel="modulepreload" href="./js/world/wild-expansion.js" />
+<link rel="modulepreload" href="./js/systems/ext55-logic.js" />
+<link rel="modulepreload" href="./js/systems/i18n55.js" />
+<link rel="modulepreload" href="./js/systems/ext55.js" />
+<link rel="modulepreload" href="./js/ui/ext55-ui.js" />
 <link rel="modulepreload" href="./js/ui/expansion-ui.js" />
 <link rel="modulepreload" href="./js/ui/hud.js" />
 <link rel="modulepreload" href="./js/ui/labels.js" />
@@ -96,8 +107,19 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第55層 格朗札姆 — 鋼鐵之城","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-055/","description":"SAO 100 Floors 第 55 層「鋼鐵要塞格朗札姆（Grandzam）」瀏覽器實機世界（層主：@jimmy77733（初稿：@roblox01011））：丘陵草原鋼鐵主城、乾旱峽谷迷宮區、西部雪原與西山水晶柱。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css" />
 <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css" />
+<!-- S54 正式接入（PR #1130，Jimmy 2026-12-31 決定）：兩款介面風格（white/holo），
+     每層獨立儲存（aincrad-ui.skin.v1.055）；樓層樣式在其後，s54-skin.css 最後載入做 HUD 換裝與覆寫修正 -->
+<link rel="stylesheet" href="../../shared/ui-skin/skin.css" />
+<link rel="stylesheet" href="../../shared/ui-skin/holo.css" />
+<link rel="stylesheet" href="../../shared/ui-skin/talk.css" />
 <link rel="stylesheet" href="./css/shared-hud.css" />
 <link rel="stylesheet" href="./css/shared-menu.css" />
+<link rel="stylesheet" href="./css/trade.css" />
+<link rel="stylesheet" href="./css/ext55.css" />
+<link rel="stylesheet" href="./css/nav-guide.css" />
+<link rel="stylesheet" href="./css/responsive-055.css" /><!-- fix29b 小螢幕左欄不重疊 -->
+<link rel="stylesheet" href="./css/s54-skin.css" /><!-- S54 HUD 換裝＋選單覆寫修正 -->
+<link rel="stylesheet" href="./css/s54-talk.css" /><!-- S54 talk.css 對話接線，最後載入 -->
 </head>
 <body class="ui-modal modal-open"><!-- modal-open: 介紹卡開啟時隱藏周邊操作列，startGame 後移除 -->
 <canvas id="gl"></canvas>
@@ -126,9 +148,9 @@
 <div class="hud" id="inv">
   <span>回復結晶 <b id="invHeal">3</b>　Q 使用</span>
   <span>水晶錠 <b id="invIngot">0</b></span>
-  <span>柯爾 <b id="invCol">128,400</b></span>
+  <span>柯爾 <b id="invCol">0</b></span>
 </div>
-<div class="hud" id="help"><b>W A S D</b> 移動　<b>拖曳</b> 視角　<b>Shift</b> 衝刺　<b>空白</b> 二段跳 · 空中再按衝刺<br><b>左鍵 / J</b> 劍技三連　<b>E</b> 互動對話　<b>Q</b> 回復結晶　<b>N</b> 晝夜　<b>M</b> 探索地圖<br><b>C</b> 閃避（無敵幀）　<b>V</b> 按住格擋（剛按下=彈反）　東峽谷迷宮塔門：出征登記後挑戰守層 Boss</div>
+<div class="hud" id="help"><b>W A S D / 左鍵點擊</b> 移動　<b>長按左鍵 / 右鍵拖曳</b> 視角　<b>Shift</b> 衝刺　<b>空白</b> 二段跳 · 空中再按衝刺<br><b>J / 點敵人</b> 劍技三連　<b>E</b> 互動對話　<b>Q</b> 回復結晶　<b>N</b> 晝夜　<b>M</b> 探索地圖　<b>Tab</b> 狀態<br><b>C</b> 閃避（無敵幀）　<b>V</b> 按住格擋（剛按下=彈反）　東峽谷迷宮塔門：出征登記後挑戰守層 Boss</div>
 <div id="stats"></div>
 
 <div id="topbtns">
@@ -146,7 +168,11 @@
 </div>
 <div id="joy"><div id="joyKnob"></div></div>
 
-<div id="dlg"><div class="who"><b id="dlgName"></b><span id="dlgRole"></span><span class="fac" id="dlgFac"></span></div><div id="dlgText"></div><div class="next">E / 點擊　繼續 ▾</div></div>
+<!-- S54 talk.css：NPC 對話外觀（底部橫幅），開關/按鍵仍由 dialogue.js 處理 -->
+<section id="dlg" class="us-talk us-talk-panel" aria-label="對話" hidden>
+  <p class="us-talk-line" aria-live="polite"><b><span id="dlgName"></span><small id="dlgRole"></small><small class="fac" id="dlgFac"></small></b><span id="dlgText"></span><small class="next">E / 點擊　繼續 ▾</small></p>
+  <div class="us-talk-answers" role="group"><button type="button" class="us-answer quiet" id="dlgContinue">繼續 ▸</button></div>
+</section>
 
 <div class="panel" id="panelGate">
   <header><b>轉移門</b><span>TELEPORT GATE · GRANZAM</span><button class="x" data-close aria-label="關閉">✕</button></header>
@@ -172,7 +198,7 @@
     <h4>三種氣候，一條大道</h4>
     <p>西門外是初夏仍積雪的雪原與西山，水晶柱群在冷光裡發亮，夜行性的白龍 X'rphan 棲於山頂深坑；東門外乾旱峽谷揚塵，迷宮塔入口就在裂谷盡頭。出城前先選對裝備，別想一套走到底。</p>
     <h4>可以做的事</h4>
-    <p>建築都可開門進入：鍛造鋪打鐵節奏強化、軍需庫領補給整理裝備、食堂點餐 Buff、訓練場 30 秒連擊挑戰、西南瞭望塔登高標記探索點。NPC 會進建築作息、夜裡回兵營。西北釣魚池可釣魚集圖鑑，西門外凍結之湖可冰面滑行收集冰晶；還有隱藏寶箱、觀景點、收集品與吊橋/篝火/路燈/升降台/機關門可操作（M 開探索地圖）。也可登西牆巡邏、開關城門、看公告欄、白天進龍巢採水晶錠、夜裡挑戰醒來的白龍，或從轉移門前往 56 層帕尼村。東峽谷迷宮塔門可向東門守衛辦理出征登記，進入熔爐競技場挑戰守層 Boss「裂谷鑄鐵君主・巴爾幹」（7 條血、多階段、機關可利用）。</p>
+    <p>建築都可開門進入：鍛造鋪打鐵節奏強化、軍需庫領補給整理裝備、食堂點餐 Buff、訓練場 30 秒連擊挑戰、西南瞭望塔登高標記探索點。NPC 會進建築作息、夜裡回兵營。西北釣魚池可釣魚集圖鑑，西門外凍結之湖可冰面滑行收集冰晶；還有隱藏寶箱、觀景點、收集品與吊橋/篝火/路燈/升降台/機關門可操作（M 開探索地圖）。也可登西牆巡邏、開關城門、看公告欄、白天進龍巢採水晶錠、夜裡挑戰醒來的白龍，或從轉移門前往 56 層帕尼村。商城相關 NPC 都可交易（閒聊累積親密度、有機會殺價；防具三欄位減傷上限 45%）；南門外松林有灰狼群與伐木營，經東西門繞城北上可達無名村，野外素材可賣給商人。Cardinal 定價：1 晚旅店 2,200 柯爾，可重複收入每日上限 8,800，軍需送/撿的特級結晶綁定本層不可賣。東峽谷迷宮塔門可向東門守衛辦理出征登記，進入熔爐競技場挑戰守層 Boss「裂谷鑄鐵君主・巴爾幹」（7 條血、多階段、機關可利用）。</p>
     <h4>考據與原創</h4>
     <p style="font-size:12px;color:#5d7484">正典錨點：鋼鐵之城、血盟總部、三氣候、西山水晶柱與白龍、水晶錠、凍骨（Frozen Bone）、轉移門廣場。三氣候方位為配合 Demo 探索動線之空間配置。本層守層 Boss 原著未描寫；「裂谷鑄鐵君主・巴爾幹」概念出自先驅初稿（@roblox01011，Issue #42），本實作沿用其 7 條血概念並保留署名，熔爐競技場與戰鬥為原創。街景分區、NPC 姓名與委託為本計畫原創補完。粉絲共創原型，無官方素材；《刀劍神域》為川原礫／KADOKAWA 之作品，本頁與官方無關。程式與程序化美術為本原型原創。</p>
   </div>

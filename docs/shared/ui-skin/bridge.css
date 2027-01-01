@@ -1,0 +1,28 @@
+/* ai_assisted: true · human_reviewed: false
+ * Interface skins (S54), optional: gives pages built on floor-001/interface.css (its own file or a copy) the skin's colours.
+ * Link it after the floor's own sheets. It acts only while a skin is on, and changes colours only: sizes and places stay.
+ * Rules of the floor that start with an ID (#window, #confirm) still win and have to be changed on the floor. */
+[data-ui-skin] dialog {
+  --ink: var(--us-ink); --mute: var(--us-ink-2); --amber: var(--us-accent); --paper: var(--us-window); --ui: var(--us-font);
+}
+/* pages of the shared menu */
+[data-ui-skin] .ac-menu .label { color: var(--us-mark-ink); }
+[data-ui-skin] .ac-menu .panel p { color: var(--us-ink-2); }
+[data-ui-skin] .ac-menu .character { color: var(--us-ink-2); }
+[data-ui-skin] .ac-menu .character strong { color: var(--us-ink); }
+[data-ui-skin] .ac-menu .character .figure { color: var(--us-ink-2); }
+[data-ui-skin] .ac-menu .figure-slot:hover .figure { color: var(--us-mark-ink); }
+[data-ui-skin] .ac-menu .meter { background: var(--us-inset); }
+[data-ui-skin] .ac-menu .meter b { background: #0f8f63; }
+[data-ui-skin] .ac-menu .meter.xp b { background: #b06a00; }
+[data-ui-skin] .ac-menu :is(.sky button, .lesson-tabs button) { color: var(--us-ink); background: var(--us-inset); border-color: transparent; }
+[data-ui-skin] .ac-menu .lesson-tabs small { color: inherit; }
+[data-ui-skin] .ac-menu :is(.sky, .lesson-tabs) button[aria-pressed="true"] { color: var(--us-on); background: var(--us-pick); box-shadow: none; }
+/* a page of cards on the scene ("open") has no sheet under these */
+[data-ui-skin][data-ui-panel="open"] .ac-menu .character { padding: 16px 20px; margin-bottom: 5px; background: var(--us-sheet); }
+[data-ui-skin][data-ui-panel="open"] .ac-menu #body-panel > :is(.label, p) { color: var(--us-light); text-shadow: var(--us-shade); }
+/* the floor's own small windows */
+[data-ui-skin] dialog:not(.ac-menu) .panel { color: var(--us-ink); background: var(--us-window); border-color: var(--us-rule); box-shadow: inset 0 3px var(--us-accent); }
+[data-ui-skin] dialog:not(.ac-menu) .panel p { color: var(--us-ink-2); }
+[data-ui-skin] dialog:not(.ac-menu) .choice svg { background: var(--us-yes); }
+[data-ui-skin] dialog:not(.ac-menu) .choice button + button svg { background: var(--us-no); }

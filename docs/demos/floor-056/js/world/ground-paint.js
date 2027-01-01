@@ -44,6 +44,20 @@ kernel.groundC = kernel.cnv(2048,2048,(g,W,H)=>{const R=kernel.mulberry(5601);
   const NORTH=[[-8,-3],[-10,-18],[-11,-35],[-15,-52],[-20,-66],[-24,-76]];
   const EAST=[[36,2],[52,1],[68,-3],[84,-9],[96,-13]];
   [WEST,NORTH,EAST].forEach(p=>{road(p,6.4,"#6d5f4a",.55);road(p,4.6,"#7d6d55",.9);road(p,3.2,"#8a7a60",.85)});
+  /* 2026-12-30 野外擴充地面：南溪谷路/溪流帶/梯田色塊＋對角小徑 */
+  const SOUTH=[[24,26],[22,44],[20,70],[18,100],[16,130],[14,158]];
+  const NE=[[52,-8],[68,-34],[82,-58],[92,-76]];
+  const SE=[[52,18],[70,42],[88,64],[98,78]];
+  const SW=[[-30,22],[-52,44],[-72,62],[-88,76]];
+  [SOUTH,NE,SE,SW].forEach(p=>{road(p,4.6,"#6d5f4a",.45);road(p,3.0,"#7d6d55",.8)});
+  for(let z=36;z<170;z+=4){const cx=30+6*Math.sin(z*.03);
+    g.globalAlpha=.75;g.fillStyle="#3d7d8f";
+    g.beginPath();g.ellipse(X(cx),Y(z),3.4*S,2.6*S,0,0,7);g.fill();
+    g.globalAlpha=.5;g.fillStyle="#5a6d42";
+    [-1,1].forEach(sd=>{g.beginPath();
+      g.ellipse(X(cx+sd*15),Y(z),8*S,2.4*S,0,0,7);g.fill()});
+  }
+  g.globalAlpha=1;
   // wheel ruts + stones along roads
   [WEST,NORTH,EAST].forEach(pts=>{for(let i=0;i<pts.length-1;i++){
     const[a,b]=[pts[i],pts[i+1]],n=Math.hypot(b[0]-a[0],b[1]-a[1])*7;

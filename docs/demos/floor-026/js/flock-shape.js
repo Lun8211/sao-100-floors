@@ -8,15 +8,15 @@ import { roll, clamp, mix, smooth, hash } from './land.js';
 
 const { hypot, sin, cos, exp, PI, max, min } = Math;
 // What a surface is made of. The material (flock-look.js) reads this.
-export const HAIR = 0, WOOL = 1, HORN = 2, EYE = 3, BRASS = 4, SKIN = 5;
+export const HAIR = 0, WOOL = 1, HORN = 2, EYE = 3, BRASS = 4, SKIN = 5, COLLIE = 6;
 const SIDES = [['L', 1], ['R', -1]];
 
-// ---- Bones. Both animals use the same names in the same order. ----
-function jointsOf({ spine, legs }) {
+// ---- Bones. Every animal uses the same names in the same order; the dog (dog-shape.js) hangs three of them elsewhere. ----
+export function jointsOf({ spine, legs, on = {} }) {
   const joints = {}, add = (name, parent, at) => { joints[name] = { parent, at }; };
   add('hips', null, spine.hips); add('chest', 'hips', spine.chest); add('neck', 'chest', spine.neck); add('nape', 'neck', spine.nape); add('head', 'nape', spine.head); add('jaw', 'head', spine.jaw);
   for (const [s, k] of SIDES) add('ear' + s, 'head', [spine.ear[0] * k, spine.ear[1], spine.ear[2]]);
-  add('horns', 'head', spine.horns); add('tail', 'hips', spine.tail); add('bell', 'neck', spine.bell); add('beard', 'jaw', [0, spine.jaw[1] - .070, spine.jaw[2] + .092]);
+  add('horns', on.horns ?? 'head', spine.horns); add('tail', 'hips', spine.tail); add('bell', on.bell ?? 'neck', spine.bell); add('beard', 'jaw', spine.beard ?? [0, spine.jaw[1] - .070, spine.jaw[2] + .092]);
   for (const [leg, { hip, knee, hock, parent }] of Object.entries(legs)) for (const [s, k] of SIDES) {
     const at = ([x, y, z]) => [x * k, y, z];
     add(`${leg}Upper${s}`, parent, at(hip)); add(`${leg}Lower${s}`, `${leg}Upper${s}`, at(knee)); add(`${leg}Foot${s}`, `${leg}Lower${s}`, at(hock));
@@ -42,8 +42,8 @@ for (const animal of [GOAT, SHEEP]) animal.joints = jointsOf(animal);
 export const BONES = Object.keys(GOAT.joints), boneIndex = createSkeleton(GOAT.joints).boneIndex;
 
 // ---- Flesh ----
-const pair = shape => ({ mirrored: true, ...shape });
-const both = ({ from: [x, y, z], to: [u, v, w], ...rest }) => [1, -1].map(k => ({ from: [x * k, y, z], to: [u * k, v, w], ...rest }));
+export const pair = shape => ({ mirrored: true, ...shape });
+export const both = ({ from: [x, y, z], to: [u, v, w], ...rest }) => [1, -1].map(k => ({ from: [x * k, y, z], to: [u * k, v, w], ...rest }));
 GOAT.body = [
   { from: [0, .575, .235], to: [0, .565, -.02], radius: [.160, .176], flat: .72, bone: 'chest', blend: .09 },
   { from: [0, .560, -.02], to: [0, .590, -.35], radius: [.184, .145], flat: .86, bone: 'hips', blend: .10 },
@@ -99,7 +99,7 @@ function along(animal, x, y, z) {
     sum += w * mix(at[i - 1], at[i], t); all += w;
   }
   const s = sum / all, out = {}; let left = 1;
-  for (let j = CHAIN.length - 1; j > 0; j--) { const k = smooth(s, at[j + 1] - SOFT[j], at[j + 1] + SOFT[j]) , w = min(left, k * left); out[CHAIN[j]] = w; left -= w; }
+  for (let j = CHAIN.length - 1; j > 0; j--) { const soft = SOFT[j] * (animal.soft ?? 1), k = smooth(s, at[j + 1] - soft, at[j + 1] + soft), w = min(left, k * left); out[CHAIN[j]] = w; left -= w; }
   out.hips = left;
   return out;
 }
@@ -107,7 +107,7 @@ function near(shape, x, y, z, side) {
   const [ax, ay, az] = shape.from, dx = shape.to[0] - ax, dy = shape.to[1] - ay, dz = shape.to[2] - az, u = x * side - ax, v = y - ay, w = z - az, t = clamp((u * dx + v * dy + w * dz) / (dx * dx + dy * dy + dz * dz));
   return { d: hypot(u - dx * t, v - dy * t, w - dz * t) - mix(shape.radius[0], shape.radius[1], t), t };
 }
-function bindFlesh(geometry, animal) {
+export function bindFlesh(geometry, animal) {
   const { position, skinIndex, skinWeight } = geometry.attributes, limbs = animal.body.filter(s => s.mirrored);
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i), weights = along(animal, x, y, z);
@@ -121,23 +121,23 @@ function bindFlesh(geometry, animal) {
   }
   return geometry;
 }
-function putWeights(index, weight, i, weights) {
+export function putWeights(index, weight, i, weights) {
   const top = Object.entries(weights).filter(w => w[1] > .002).sort((a, b) => b[1] - a[1]).slice(0, 4), all = top.reduce((s, w) => s + w[1], 0);
   for (let k = 0; k < 4; k++) { index.setComponent(i, k, top[k] ? boneIndex[top[k][0]] : 0); weight.setComponent(i, k, top[k] ? top[k][1] / all : 0); }
 }
 // Locks of hair come with a front and a back. The material draws both sides, so one is enough.
-function oneSided(coat) {
+export function oneSided(coat) {
   for (const name in coat.attributes) { const a = coat.attributes[name], n = a.itemSize, out = new a.array.constructor(a.array.length / 2); for (let i = 0; i < a.count; i += 12) out.set(a.array.subarray(i * n, (i + 6) * n), i / 2 * n); coat.setAttribute(name, new THREE.BufferAttribute(out, n)); }
   return coat;
 }
-function madeOf(geometry, stuff) {
+export function madeOf(geometry, stuff) {
   geometry.setAttribute('stuff', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count).fill(stuff), 1));
   return geometry;
 }
 
 // ---- Tubes: legs, horns, ears, tails, the bell ----
 // rings: { p: middle, r: [across, along], bones } ; paint(t, angle, ring) gives the colour
-function loft(rings, sides, stuff, paint) {
+export function loft(rings, sides, stuff, paint) {
   const n = rings.length, position = [], color = [], index = [], X = new THREE.Vector3(1, 0, 0), T = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), g = new THREE.BufferGeometry();
   rings.forEach((ring, i) => {
     const a = rings[max(0, i - 1)].p, b = rings[min(n - 1, i + 1)].p;
@@ -157,13 +157,13 @@ function loft(rings, sides, stuff, paint) {
   return madeOf(g, stuff);
 }
 const fixed = hex => { const c = new THREE.Color(hex), out = [c.r, c.g, c.b]; return () => out; };
-const mirror = (g, on) => { // the other side of the body
+export const mirror = (g, on) => { // the other side of the body
   if (!on) return g; const p = g.attributes.position, m = g.attributes.normal, s = g.attributes.skinIndex, i = g.index.array;
   for (let k = 0; k < p.count; k++) { p.setX(k, -p.getX(k)); m.setX(k, -m.getX(k)); for (let j = 0; j < 4; j++) { const name = BONES[s.getComponent(k, j)]; if (name.endsWith('L')) s.setComponent(k, j, boneIndex[name.slice(0, -1) + 'R']); } }
   for (let k = 0; k < i.length; k += 3) [i[k], i[k + 1]] = [i[k + 1], i[k]];
   return g;
 };
-const twice = make => [make(), mirror(make(), true)];
+export const twice = make => [make(), mirror(make(), true)];
 
 // A leg from inside the body down to the hoof. thick: how stout, 1 is a goat.
 function leg(animal, which, detail, thick) {

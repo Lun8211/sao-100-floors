@@ -73,6 +73,8 @@ Every zone, trade route, and raid tactic on Floor 15 revolves around a strict **
   - *Twin-Pendulum Tide Bell Tower (South)*: Landmark where cartographers and tide-listeners trade calibrated daily tide charts and shelter-niche coordinates.
   - *Main Triple Suspension Cableway (East)*: Three forged steel cables carrying 6 counterweight waterwheel-driven timber-iron cages across the 650 m chasm (`15 Col` one-way, 3 min ride; halted when crosswinds exceed `14 m/s`, or `16 m/s` once reinforced).
   - *Brine-Smithy Row (North)*: High-carbon & weathered steel smithies selling anti-rust oil (uncoated steel suffers **+20% durability corrosion** in salt-spray combat), hemp-cleat boots, and sky-crystal sand.
+  - *Wards on both banks*: the city wall closes a circle across the fjord and takes in the Windmill Saltern, Saltledge, the vanguard camp, Reefcove Village and the old sluice ruins; two grand inns, a covered market hall, courtyard blocks and terraces.
+  - *Order of the Tidelamp Headquarters (south-east bank)*: a player guild original to this floor, unrelated to any canon guild, and the only guild seat here. Its great door is closed in the demo; the hall behind it is kept hollow for a later interior.
 - **East Salt-Harvest Village — Saltledge (`+28 m`, 1.8 km East)**: Terraced cliffside village producing smoked fjord-salt fillets and brine-mist leather coats; regional relay warehouse of the cross-floor **Cloud-Sail Caravan** linking Floor 008 and Floor 022.
 - **North Vanguard Outpost — Anchorpost (`+22 m`, 1.4 km from Labyrinth)**: Rock-shelter staging camp standing 4 m above high tide, where DKB and ALS frontline squads regroup between tide windows.
 

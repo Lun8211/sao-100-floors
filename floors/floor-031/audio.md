@@ -64,7 +64,7 @@ original_pioneer: "@james941022"
 ### 變體 B：路線 2 狂暴化 Boss 戰《雙徽狂主・沈霜》（Berserk Boss — Shen Shuang）
 - **BPM / 拍號 / 調性**：134 BPM → 144 BPM · 4/4 拍 · C 小調
 - **核心編曲與機制連動**：
-  - **開場演出**：白銀秩序之徽原典被捏碎的清脆金屬爆裂聲，緊接著系統安全限幅器解除的過載蜂鳴與重甲大劍拖地火星聲。
+  - **開場演出**：白銀秩序之徽原典被捏出裂痕的清脆金屬龜裂聲，緊接著系統安全限幅器鬆脫的過載蜂鳴與重甲大劍拖地火星聲。血量 40% 轉階段時，銀徽才徹底碎裂，發出金屬爆裂聲，並緊接大劍一分為二的金屬分離聲；「背水一戰・終末突刺」前，雙劍重新扣合時發出一聲清脆厚重的金屬扣合聲。
   - **戰鬥全程（高攻速與五連斬週期，144 BPM）**：交響弦樂狂風暴雨式十六分音符推進，沉重定音鼓與軍鼓敲擊出近乎失控的壓迫感；每次高傷重斬前必有 ≥0.8 秒的大劍蓄力風壓與低音銅管咆哮（獨立空間聽覺前搖）。在沈霜打出「五連斬」後的 **2.5 秒散熱硬直期間（144 BPM 下精準對應 6 拍／1.5 小節休止）**，高速弦樂驟停，僅留冷冽鋼琴與金屬散熱嘶鳴聲，明確提示攻略組發動 Switch 輪替輸出，6 拍結束後全編制於強拍重新炸裂接回。
 - **結尾**：無論哪一條路線分出勝負，Boss 化為多邊形碎片消散後均不接浮誇勝利交響樂，而是回歸「白銀秩序動機」與「漆黑暗影動機」重新合流的平穩弦樂尾奏，伴隨通往第 32 層階梯石門緩緩開啟的沉重石摩擦聲。
 - **AI / 編曲參考 Prompt**：`Tragic high-speed swordswoman boss battle after breaking system limiter, furious orchestral string ostinato, heavy timpani and snare percussion, greatsword wind-up roar before heavy slashes, sudden 6-beat rhythmic drop with cold piano and metallic steam hiss signaling switch window, intense and bittersweet, no choir, no fantasy magic sounds, seamless loop, 134 to 144 BPM, 4/4 time, C minor`

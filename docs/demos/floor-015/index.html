@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-ui-skin="white" data-ui-panel="open">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -13,7 +13,7 @@
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600&family=Saira:ital,wght@0,400;0,500;0,600;0,700;1,600;1,700&display=swap" rel="stylesheet" />
 
   <script type="importmap">
   {
@@ -29,17 +29,23 @@
   <link rel="preload" href="../../shared/sky/data/eclipses.json" as="fetch" crossorigin />
   <link rel="preload" href="../../shared/sky/data/dome-heights.json" as="fetch" crossorigin />
 
-  <!-- Floor styles first, then official shared Aincrad UI & Touch HUD stylesheets -->
-  <link rel="stylesheet" href="./world-ui.css?v=7" />
-  <link rel="stylesheet" href="./place-titles.css" />
-  <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1" />
   <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css?v=1" />
+  <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1" />
+  <!-- S54: the shared interface skins; skin.js picks one. The floor keeps places, sizes and its own pages -->
+  <link rel="stylesheet" href="../../shared/ui-skin/skin.css?v=3" />
+  <link rel="stylesheet" href="../../shared/ui-skin/holo.css?v=3" />
+  <link rel="stylesheet" href="../../shared/ui-skin/talk.css?v=2" />
+  <link rel="stylesheet" href="./ui-base.css?v=1" />
+  <link rel="stylesheet" href="./world-ui.css?v=11" />
+  <link rel="stylesheet" href="./place-titles.css" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="第 15 層：潮汐鹽峽與懸索渡口（完整 3D 探索世界）| SAO 100 Floors" />
   <meta name="twitter:description" content="SAO 100 Floors 第 15 層「潮汐鹽峽與懸索渡口（Brinehold）」瀏覽器實機世界（層主：@Lun8211）：深切內陸鹹水峽灣、結晶鹽灘、懸崖木石渡口城、高空鐵索吊籠網與沉潮海閘迷宮。免安裝點擊即玩。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 15 層：潮汐鹽峽與懸索渡口（完整 3D 探索世界）| SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/","description":"SAO 100 Floors 第 15 層「潮汐鹽峽與懸索渡口（Brinehold）」瀏覽器實機世界（層主：@Lun8211）：深切內陸鹹水峽灣、結晶鹽灘、懸崖木石渡口城、高空鐵索吊籠網與沉潮海閘迷宮。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+  <link rel="stylesheet" href="./arrival.css">
+  <script type="module" src="./arrival-screen.js"></script>
 </head>
 <body>
   <canvas id="world-canvas" aria-label="第 15 層潮汐鹽峽與懸索渡口 3D 完整世界"></canvas>
@@ -49,24 +55,21 @@
   <!-- Arrival Hero Overlay -->
   <div id="title-overlay">
     <div class="hero-box">
-      <div class="hero-tag">AINCRAD ACT II · FLOOR 15 · 直徑 8.6 公里全域可走</div>
-      <h1 class="hero-title">第 15 層：潮汐鹽峽與懸索渡口</h1>
-      <p class="hero-desc">
-        整座直徑 8.6 公里的圓盤都走得到：白殼鹽灘峽谷切開東西兩岸，沿途是布萊恩港、索爾特崖、白殼階梯鹽場與錨石站鹽晶窟市，高地上散布牧場、風車坡、礦坑、墓園、要塞、燈塔與攻略組前進營，共 53 個外圈地點。<br>
-        64 位有名字的居民、27 條任務劇本（含 <code>@bruceko</code> 洛緹支線與 4 座共用解謎機關）、4 間共用買賣商店與 18 公尺動態潮汐，直通守層 Boss「斷潮重螯・克萊斯」！
-      </p>
+      <div class="hero-tag">艾恩葛朗特　第 15 層</div>
+      <h1 class="hero-title">潮汐鹽峽與懸索渡口</h1>
+      <p class="hero-desc">潮水每天兩次漲高十八公尺，淹沒整座峽谷。趁低潮穿過鹽灘，找出通往沉潮海閘塔的路，守層者就在塔頂等著。</p>
       <div class="cta-row">
-        <button type="button" class="btn-primary" id="btn-enter-world">
+        <button type="button" class="us-btn main" id="btn-enter-world">
           <span data-icon="seal"></span>
-          <span id="enter-world-label">LINK START · 進入第 15 層世界</span>
+          <span id="enter-world-label">LINK START</span>
         </button>
-        <button type="button" class="btn-secondary" id="btn-enter-orbit">
+        <button type="button" class="us-btn" id="btn-enter-orbit">
           <span data-icon="eye"></span>
-          <span id="enter-orbit-label">全層俯瞰視角（觀潮模擬）</span>
+          <span id="enter-orbit-label">俯瞰全層</span>
         </button>
-        <a class="btn-secondary" id="link-hero-boss" href="./boss.html">
+        <a class="us-btn" id="link-hero-boss" href="./boss.html">
           <span data-icon="sword"></span>
-          <span id="hero-boss-label">直赴克萊斯 Boss 決戰廳</span>
+          <span id="hero-boss-label">直接挑戰守層 Boss</span>
         </a>
       </div>
     </div>
@@ -87,55 +90,47 @@
 
   <!-- Live Exploration NerveGear HUD -->
   <div id="hud-layer" inert>
-    <!-- Top-Left Player Status -->
-    <div class="player-hud">
-      <div class="hp-shell">
-        <div class="hp-head">
-          <span>⚔ <span id="hud-player-name">KIRITO</span> <small id="hud-title" style="font-weight:400;color:var(--tide);font-size:10.5px;">攻略先遣劍士</small></span>
-          <span class="hp-meta" id="hud-lv-col">LV 27 · 2,800 Col</span>
-        </div>
-        <div class="hp-track" id="hud-hp-track" data-zone="ok">
-          <div class="hp-trail" id="hud-hp-trail"></div>
-          <div class="hp-fill" id="hud-hp-fill"></div>
-        </div>
-        <div class="hp-sub">
-          <span id="hud-hp-text">HP 1200 / 1200</span>
-          <span id="hud-dur-text">耐久 100%</span>
-        </div>
-        <div class="sp-row" title="體力（SP）與裝備負重（S16）">
-          <div class="sp-track"><div class="sp-fill" id="hud-sp-fill"></div></div>
-          <span class="sp-text" id="hud-sp-text">SP 100</span>
+    <!-- Top left: life, breath, trouble, the next thing to do -->
+    <div class="player-hud us-lean-l">
+      <div class="us-plate">
+        <span class="us-name" id="hud-player-name">KIRITO</span>
+        <div class="us-hp"><div class="us-hp-track" id="hud-hp-track" data-zone="ok">
+          <div class="us-hp-trail" id="hud-hp-trail"></div>
+          <div class="us-hp-fill" id="hud-hp-fill"></div>
+        </div></div>
+        <div class="us-plate-under">
+          <div class="us-sp" id="hud-sp" role="img"><div class="us-sp-fill" id="hud-sp-fill"></div></div>
+          <div class="us-plate-tag"><span id="hud-hp-text">1200 / 1200</span><span id="hud-lv">LV 27</span></div>
         </div>
       </div>
-      <div class="status-strip">
-        <div class="zone-pill"><span class="zone-dot" id="hud-zone-dot"></span><span id="hud-zone-text">主城：索橋鎮・布萊恩港（+32m 安全圈）</span></div>
-        <div class="surface-pill" id="hud-surface-text">地表：防滑玄武岩板 · μ=0.76 · 晴朗銳光</div>
-        <button type="button" class="quest-pill" id="hud-quest" data-action="journal" title="開啟任務日誌" hidden></button>
+      <div class="us-state">
+        <span class="us-chip" id="hud-dur" hidden></span>
+        <span class="us-chip" id="hud-slip" hidden></span>
       </div>
+      <button type="button" class="us-quest" id="hud-quest" data-action="journal" hidden></button>
     </div>
 
-    <!-- Top-Center Live Tide & Steel Pillar Telemetry (click to open Observatory) -->
-    <button type="button" class="tide-bar" data-action="tools" title="點擊開啟潮汐、天氣與光影觀測工具" aria-label="潮汐狀態與觀測工具">
-      <span class="tide-phase-badge" id="hud-tide-phase">低潮通行窗</span>
-      <span class="tide-metric">水位 <span id="hud-water-y">0.2 m</span> / 18m</span>
-      <span class="tide-metric">鋼柱共鳴 <span id="hud-hz">68 Hz</span></span>
-      <span class="tide-metric" id="hud-surge-wrap">距急漲 <span id="hud-surge-min">168 分</span></span>
-      <span class="tide-metric alert" id="hud-lab-wrap" hidden>海閘提前 <span id="hud-lab-min">159 分</span></span>
-    </button>
+    <!-- Top right: the map; the ring around it runs down until the water comes -->
+    <div class="us-map us-lean-r">
+      <div class="us-map-dial">
+        <svg class="us-map-ring" viewBox="0 0 176 176" aria-hidden="true"><circle cx="88" cy="88" r="84"/><circle class="left" id="hud-tide-ring" cx="88" cy="88" r="84" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
+        <canvas class="us-map-canvas" id="radar-canvas" width="152" height="152"></canvas>
+        <button type="button" id="radar-mode" class="us-map-mode">全層</button>
+      </div>
+      <div class="us-zone"><span class="us-zone-dot" id="hud-zone-dot"></span><span id="hud-zone-text">布萊恩港</span></div>
+      <button type="button" class="tide-bar" data-action="tools">
+        <span class="tide-phase-badge" id="hud-tide-phase">低潮</span>
+        <span class="tide-metric water"><span data-tide="water">水位</span> <b id="hud-water-y">0.2 m</b></span>
+        <span class="tide-metric"><span data-tide="surge">漲潮</span> <b id="hud-surge-min">168 分</b></span>
+        <span class="tide-metric alert" id="hud-lab-wrap" hidden><span data-tide="lab">海閘</span> <b id="hud-lab-min">159 分</b></span>
+      </button>
+      <div class="radar-coords" id="hud-coords" hidden></div>
+    </div>
 
-    <!-- Top-Right Clean Aincrad SVG Orbs (Main Menu + Quick Tools) -->
     <div class="top-orbs">
-      <button type="button" class="sao-orb" id="btn-pov-mode" title="目前 3P，點擊切換第一人稱 (C)" aria-label="目前第三人稱，點擊切換第一人稱">切1P</button>
-      <button type="button" class="sao-orb" id="btn-cam-mode" title="切換冒險視角 / 全圖俯瞰軌道視角 (V)" aria-label="切換俯瞰軌道視角">
-        <span data-icon="eye"></span>
-      </button>
-      <button type="button" class="sao-orb" id="btn-lang-top" title="中文 / English" aria-label="切換語言">EN</button>
-      <button type="button" class="sao-orb boss-orb" data-action="boss" title="前往沉潮海閘塔頂層 Boss 戰（斷潮重螯・克萊斯）" aria-label="直赴 Boss 戰">
-        <span data-icon="sword"></span>
-      </button>
-      <button type="button" class="sao-orb sys-main" id="system" data-action="profile" aria-label="開啟主選單 (M)" aria-haspopup="dialog" title="系統主選單 (M)">
-        <span data-icon="menu"></span>
-      </button>
+      <button type="button" class="us-orb main" id="system" data-action="profile" aria-label="開啟主選單 (M)" aria-haspopup="dialog" title="主選單 (M)"><span data-icon="menu"></span></button>
+      <button type="button" class="us-orb" id="btn-pov-mode">3P</button>
+      <button type="button" class="us-orb" id="btn-cam-mode" title="俯瞰全層 (V)" aria-label="切換俯瞰視角"><span data-icon="eye"></span></button>
     </div>
 
     <div id="zone-banner" role="status">
@@ -150,76 +145,43 @@
     </div>
 
     <!-- Floating SAO Sword Skill Callout Banner -->
-    <div id="skill-callout" role="status" aria-live="polite"></div>
+    <div class="us-callout" id="skill-callout" role="status" aria-live="polite"></div>
 
     <!-- Live Hit & Total Damage Combo Badge -->
-    <div id="combo-hud" hidden>
+    <div class="us-combo" id="combo-hud" hidden>
       <strong id="combo-hits">0</strong>
-      <span class="combo-lbl">HITS</span>
+      <span class="combo-lbl">HIT</span>
       <small id="combo-dmg">0 DMG</small>
     </div>
 
-    <button type="button" id="interact-prompt" disabled></button>
+    <button type="button" class="us-prompt" id="interact-prompt" disabled></button>
     <section id="talk-view" aria-label="對話"></section>
-    <div id="toast-feed" aria-live="polite"></div>
+    <div class="us-toasts" id="toast-feed" aria-live="polite"></div>
 
-    <!-- Bottom-Right SAO Circular Sword Skill Cluster (matching reference video!) -->
-    <div id="skill-cluster" aria-label="劍技快捷按鈕">
-      <button type="button" class="sk-btn sk-burst" id="sk-burst" title="爆氣奧義 [T]">
-        <svg class="sk-ring" viewBox="0 0 64 64" aria-hidden="true">
-          <circle class="sk-ring-bg" cx="32" cy="32" r="28" />
-          <circle class="sk-ring-fg" id="sk-burst-ring" cx="32" cy="32" r="28" stroke-dasharray="175.93" stroke-dashoffset="105.56" />
-        </svg>
-        <span class="sk-pct" id="sk-burst-pct">40%</span>
-        <small id="sk-burst-lbl">[T] 四方斬</small>
-      </button>
-      <button type="button" class="sk-btn sk-main" id="sk-main" title="主力劍技 [R / 右鍵]">
-        <span class="sk-name" id="sk-main-lbl">垂直弧斬</span>
-        <kbd>R</kbd>
-        <span class="sk-cd" id="sk-main-cd" hidden></span>
-      </button>
-      <button type="button" class="sk-btn sk-guard" id="sk-guard" title="格擋 / 彈反 [X]">
-        <span class="sk-name">格擋</span>
-        <kbd>X</kbd>
-        <span class="sk-cd" id="sk-guard-cd" hidden></span>
-      </button>
-      <button type="button" class="sk-btn sk-dash" id="sk-dash" title="突進劍技 [Z]">
-        <span class="sk-name" id="sk-dash-lbl">音速衝擊</span>
-        <kbd>Z</kbd>
-        <span class="sk-cd" id="sk-dash-cd" hidden></span>
-      </button>
-      <button type="button" class="sk-btn sk-dodge" id="sk-dodge" title="閃避 [SHIFT]">
-        <span class="sk-name">閃避</span>
-        <kbd>⇧</kbd>
-      </button>
-      <button type="button" class="sk-btn sk-atk" id="sk-atk" title="普通攻擊 [左鍵 / J]">
-        <span class="sk-name">攻擊</span>
-        <kbd>J</kbd>
+    <!-- Bottom right: sword skills. Attack and dodge have nothing to wait for, so they need no button here -->
+    <div id="skill-cluster" class="us-skills us-lean-r">
+      <button type="button" class="us-skill" id="sk-dash"><span class="ic" data-glyph="dash"></span><kbd>Z</kbd><span class="us-skill-cd" id="sk-dash-cd" hidden></span><span class="us-skill-name" id="sk-dash-lbl">音速衝擊</span></button>
+      <button type="button" class="us-skill" id="sk-main"><span class="ic" data-glyph="main"></span><kbd>R</kbd><span class="us-skill-cd" id="sk-main-cd" hidden></span><span class="us-skill-name" id="sk-main-lbl">垂直弧斬</span></button>
+      <button type="button" class="us-skill" id="sk-guard"><span class="ic" data-glyph="guard"></span><kbd>X</kbd><span class="us-skill-cd" id="sk-guard-cd" hidden></span><span class="us-skill-name" id="sk-guard-lbl">格擋</span></button>
+      <button type="button" class="us-skill" id="hb-switch"><span class="ic" data-glyph="switch"></span><kbd>Q</kbd><span class="us-skill-name">Switch</span></button>
+      <button type="button" class="us-skill burst" id="sk-burst">
+        <svg class="us-skill-ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" id="sk-burst-ring" cx="32" cy="32" r="28" stroke-dasharray="175.93" stroke-dashoffset="105.56"/></svg>
+        <span class="ic" data-glyph="burst"></span><kbd>T</kbd><span class="us-skill-pct" id="sk-burst-pct">40%</span><span class="us-skill-name" id="sk-burst-lbl">四方斬</span>
       </button>
     </div>
 
-    <!-- Bottom-Left Live 2D Canvas Fjord Mini-Radar -->
-    <div class="radar-wrap">
-      <canvas id="radar-canvas" width="152" height="152" title="點擊開啟第 15 層地圖與快速傳送"></canvas>
-      <button type="button" id="radar-mode" class="radar-mode">全層</button>
-      <div class="radar-coords" id="hud-coords">X -104 · Y 32.0m · Z 2 · 60 FPS</div>
+    <!-- Bottom left: weapons and what hangs on the belt -->
+    <div class="us-slots us-lean-l">
+      <button type="button" class="us-slot active" id="hb-hammer" data-wep="hammer" style="--i:0"><span class="ic" data-glyph="hammer"></span><kbd>1</kbd><span class="nm"></span></button>
+      <button type="button" class="us-slot" id="hb-sword" data-wep="sword" style="--i:1"><span class="ic" data-glyph="sword"></span><kbd>2</kbd><span class="nm"></span></button>
+      <button type="button" class="us-slot" id="hb-rapier" data-wep="rapier" style="--i:2"><span class="ic" data-glyph="rapier"></span><kbd>3</kbd><span class="nm"></span></button>
+      <button type="button" class="us-slot" id="hb-falchion" data-wep="falchion" style="--i:3" disabled><span class="ic" data-glyph="falchion"></span><kbd>4</kbd><span class="nm"></span></button>
+      <i aria-hidden="true"></i>
+      <button type="button" class="us-slot" id="hb-fillet" style="--i:4.4"><span class="ic" data-glyph="fillet"></span><kbd>F</kbd><span class="nm"></span><span class="n" id="hb-fillet-cnt">3</span></button>
+      <button type="button" class="us-slot" id="hb-oil" style="--i:5.4"><span class="ic" data-glyph="oil"></span><kbd>G</kbd><span class="nm"></span><span class="n" id="hb-oil-cnt">2</span></button>
     </div>
 
-    <!-- Bottom-Center Combat & Consumable Hotbar -->
-    <div class="hotbar">
-      <button type="button" class="hb-slot active" id="hb-hammer" data-wep="hammer"><span class="hb-key">[1] 打擊</span><span>精鋼戰錘</span></button>
-      <button type="button" class="hb-slot" id="hb-sword" data-wep="sword"><span class="hb-key">[2] 斬擊</span><span>防鏽直劍</span></button>
-      <button type="button" class="hb-slot" id="hb-rapier" data-wep="rapier"><span class="hb-key">[3] 突刺</span><span>潮霧細劍</span></button>
-      <button type="button" class="hb-slot" id="hb-falchion" data-wep="falchion" disabled><span class="hb-key">[4] LA</span><span>碎潮曲刃</span></button>
-      <button type="button" class="hb-slot" id="hb-skill"><span class="hb-key">[R] 劍技</span><span>強擊破甲</span></button>
-      <button type="button" class="hb-slot" id="hb-switch"><span class="hb-key">[Q] 連攜</span><span>Switch!</span></button>
-      <button type="button" class="hb-slot" id="hb-fillet"><span class="hb-key">[F] 魚排</span><span id="hb-fillet-cnt">×3</span></button>
-      <button type="button" class="hb-slot" id="hb-oil"><span class="hb-key">[G] 防鏽油</span><span id="hb-oil-cnt">×2</span></button>
-    </div>
-
-    <div class="controls-hint" id="controls-hint">
-      <kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>閃避・跑 <kbd>SPACE</kbd>跳躍 <kbd>J</kbd>普攻 <kbd>Z</kbd>突進 <kbd>R</kbd>主力 <kbd>X</kbd>格擋 <kbd>T</kbd>爆氣 <kbd>Q</kbd>Switch <kbd>E</kbd>互動 <kbd>K</kbd>技能
-    </div>
+    <div class="us-hints" id="controls-hint"></div>
   </div>
 
   <!-- Shared Aincrad Touch HUD mounts here via createTouchHud() in world-ui.js -->
@@ -228,6 +190,6 @@
   <dialog id="window" aria-labelledby="heading"></dialog>
   <dialog id="confirm" aria-labelledby="question"></dialog>
 
-  <script type="module" src="./world-ui.js?v=8"></script>
+  <script type="module" src="./world-ui.js?v=12"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@
 import { isRewardClaimed } from '../../shared/aincrad-save/save.js';
 import { FLOOR, START_CLAIM, readProgress, patchLatest, unpaid } from './progress.js';
 import { heroId } from './hero-cast.js';
+import { SPAWN } from './town-plan.js';
 import { adopt, mergeLevel, mergeWorld, SHOWN } from './save-merge.js';
 import { discCatalog, discQuestState, backfillOuterQuestFlags } from './disc/story.js';
 
@@ -168,9 +169,9 @@ export const LANDMARKS = {
     id: 'plaza',
     name: '布萊恩港・轉移門廣場',
     zone: 'brinehold',
-    x: -98.5, z: 0, elev: 32,
+    x: SPAWN.x, z: SPAWN.z, elev: 32,
     safe: true,
-    note: '海拔 +32m 安全圈主城西側轉移門拱廊'
+    note: '全層最大的城鎮・轉移門、公會大廳、潮鐘門、市集街與四個街區'
   },
   belltower: {
     id: 'belltower',
@@ -232,7 +233,7 @@ export const LANDMARKS = {
     id: 'fen',
     name: '海霧鹽沼（西南濕地）',
     zone: 'fen',
-    x: -96, z: 102, elev: 4.0,
+    x: -96, z: 158, elev: 4.0,
     safe: false,
     note: '常年鹹濕白霧・礁霧蜥棲地與沼澤韌革產區'
   },
@@ -262,11 +263,11 @@ export const LANDMARKS = {
   },
   west_bazaar: {
     id: 'west_bazaar',
-    name: '海風市集・西崖貿易廣場',
+    name: '海風市集・南門市集街',
     zone: 'west_bazaar',
-    x: -198, z: 0, elev: 32,
+    x: -186, z: 58, elev: 32,
     safe: true,
-    note: '西側外環繁華市集・費利克斯雜貨、米娜鍛造攤與潮鐘禮拜堂'
+    note: '布萊恩港主城通往南門的市集街・兩側攤位與商家'
   },
   nw_ruins: {
     id: 'nw_ruins',
@@ -474,7 +475,7 @@ export const TAVERN_RUMORS = [
     title: '異聞三：《沉潮海閘塔原本有第五根鹽柱？》',
     source: '前封測開荒老兵',
     body: '「封測時頂層 Boss 廳中央原本還有一根最粗的第五根中心鹽柱，能把斷潮重螯・克萊斯死死卡在半場之外安全繞圈打；正式版開服後卻憑空消失，只剩廳底碎鹽基座與北壁斷裂青銅鎖鏈——沒人敢再拍胸脯保證封測打法正式版一定行。」',
-    hint: '💡 實戰情報：正式版克萊斯在 Phase 3 滿潮（4.2m）會發動「斷柱撞擊」，刻意撞垮完整鹽柱，但右爪會卡柱硬直 3.2 秒（×1.95 Break）！'
+    hint: '💡 實戰情報：克萊斯衝撞時只走直線。讓完好的石柱留在自己背後再側閃，牠撞上去就會露出破綻（×1.95 Break）！'
   }
 ];
 
@@ -716,7 +717,7 @@ export const NPC_DEFS = [
     name: '市集商人・費利克斯',
     en: 'Felix the Bazaar Merchant',
     role: '海風市集總管（S19 商店）',
-    x: -190, z: -8, elev: 32, rotY: 0.25,
+    x: -208.5, z: 24.5, elev: 32, rotY: 2.45,
     coatHex: 0x4b3b2a, trimHex: 0x38bdf8, hairHex: 0x5c4632,
     catchphrase: '「西崖海風市集天天有新貨！想寄急件鹽箱去東岸嗎？報酬絕不虧待！」',
     shopId: 'brinehold_bazaar',
@@ -727,7 +728,7 @@ export const NPC_DEFS = [
     name: '見習鍛造師・米娜',
     en: 'Mina the Apprentice Armorer',
     role: '海風市集裝備坊 · 燈塔潮鐘委託',
-    x: -206, z: -16, elev: 32, rotY: -0.35,
+    x: -215.5, z: -20, elev: 32, rotY: 1.0,
     coatHex: 0x6b2f3f, trimHex: 0xe2c894, hairHex: 0xd98aa0,
     catchphrase: '「聽說南東岬角大燈塔的潮鐘跟西崖有和聲共鳴，能幫我去敲一次對音嗎？」',
     shopId: 'smithy_exchange',
@@ -758,7 +759,7 @@ export const NPC_DEFS = [
     name: '斥候・奧托',
     en: 'Scout Otto',
     role: '西南鹽沼／礁灣漁村偵察員',
-    x: -102.5, z: 113.5, elev: 4, rotY: -0.9,
+    x: -102.5, z: 169.5, elev: 4, rotY: -0.9,
     coatHex: 0x3b4d3b, trimHex: 0xa38b6d, hairHex: 0x52463a,
     catchphrase: '「礁灣碼頭藏著一隻走私鹽庫密碼箱，聽說解開 1A2B 暗號就能打開它！」',
     shopId: 'wharf_fishmonger',

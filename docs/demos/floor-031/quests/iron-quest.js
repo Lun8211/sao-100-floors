@@ -2,7 +2,7 @@
  * Zhou Yi's quest: 灰燼下的鐵器鋪 (floors/floor-031/quests/quest-f031-sq-ironworks.md). Stages, flags and karma follow its state machine:
  *   available (S0) -> investigate (S1) -> infiltrate (S2) -> truth (S3) -> reported (S4A) or avenged (S4B); the endings exclude each other.
  * Every step is something to do with F. No DOM and no three.js; the guards are in store-guards.js.
- * Not here: S5_expired (the main story is not built), Col, EXP and standing (the page has no purse).
+ * Not here: S5_expired (the main story is not built), Col, EXP and standing (not paid out yet; the page has a purse since quests/night-visit.js).
  */
 const FLAGS = { reported: 'flag_f031_sq_ironworks_reported', avenged: 'flag_f031_sq_ironworks_avenged' };
 export const MENTORED = 'flag_f031_sq_rival_mentored';
@@ -17,12 +17,12 @@ export const IRON_NOTES = {
   avenged: ['已完成：焚毀帳冊', '走私帳冊已成灰。得到「周家鋪印黑鐵錠」。周翊正在避風頭。', 'The smugglers’ ledger is ash. You keep a black iron ingot with the Zhou stamp. Zhou Yi is lying low.'],
 };
 
-/** `locked()`: do conditions hold on this floor? `mentored()`: is Zhou Yi won over? `karma()`: the player's karma. */
-export function createIronQuest({ locked = () => false, mentored = () => true, karma = () => 0 } = {}) {
-  let stage = 'available';
-  let ring = false;       // found in the rubble
-  let clue = null;        // how the fire was explained: 'talk', 'craft' or 'dig'
-  let bay = false;        // the right bay is known
+/** `locked()`: do conditions hold on this floor? `mentored()`: is Zhou Yi won over? `karma()`: the player's karma. `saved`: what save() has returned. */
+export function createIronQuest({ locked = () => false, mentored = () => true, karma = () => 0, saved = null } = {}) {
+  let stage = Object.hasOwn(IRON_NOTES, saved?.stage ?? '') ? saved.stage : 'available';
+  let ring = stage !== 'available' && (stage !== 'investigate' || saved.ring === true);   // found in the rubble
+  let clue = ['available', 'investigate'].includes(stage) ? null : ['talk', 'craft', 'dig'].includes(saved.clue) ? saved.clue : 'talk';   // how the fire was explained
+  let bay = !!clue && (clue !== 'talk' || saved.bay === true);   // the right bay is known
   const say = (zh, en, more = {}) => ({ text: `${zh} ${en}`, karma: 0, ...more });
   const solve = (how, zh, en) => { clue = how; bay = how !== 'talk'; stage = 'infiltrate'; return say(zh, en, { action: 'Clue found' }); };
   const searching = () => stage === 'investigate' && ring;
@@ -87,7 +87,9 @@ export function createIronQuest({ locked = () => false, mentored = () => true, k
     },
   };
   return {
-    get stage() { return stage; },
+    get stage() { return stage; }, save: () => ({ stage, ring, clue, bay }),
+    /** Would Zhou Yi tell the player about it now? */
+    get offered() { return stage === 'available' && !(locked() && !mentored()); },
     has: (step) => Object.hasOwn(steps, step),
     /** { zh, en } or null when there is nothing to do. */
     label(step) { const words = steps[step].label(); return words && { zh: words[0], en: words[1] }; },
@@ -97,6 +99,14 @@ export function createIronQuest({ locked = () => false, mentored = () => true, k
     get guards() { return stage === 'infiltrate' || stage === 'truth' ? { talk: [1], craft: [0, 1], dig: [0, 1, 2] }[clue] : []; },
     /** Where Zhou Yi is: 'arena', 'ruin', 'store' or null while he lies low. */
     get zhou() { return { available: 'arena', investigate: 'ruin', infiltrate: 'store', truth: 'store', reported: 'arena', avenged: null }[stage]; },
+    /** What to do next, one line; '' = nothing. */
+    get goal() {
+      return { investigate: ring ? '問問廢墟旁的老住戶，或自己找出起火的原因。' : '到貧民窟西邊的廢墟，翻找瓦礫。', infiltrate: '從廢墟東邊的格柵下去，找出帳冊。', truth: '把帳冊交給駐軍大廳的陸衡山，或在庫房燒掉它。' }[stage] ?? '';
+    },
+    /** Where that is: { room (null = outdoors), step }, or null. */
+    get target() {
+      return { investigate: { room: null, step: ring ? 'neighbour' : 'rubble' }, infiltrate: { room: 'iron-store', step: bay ? 'desk' : 'shelf' }, truth: { room: 'garrison-hall', step: 'officer' } }[stage] ?? null;
+    },
     /** What Lin Mo adds once the player has signed up, or null. */
     linMo() {
       if (stage === 'available') return locked() && !mentored() ? null : say('林默：「阿翊收劍後總往西門外走。你有空的話，陪陪他。」', 'Lin Mo: “After practice he always goes out by the west gate. Keep him company, if you can.”').text;

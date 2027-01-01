@@ -44,11 +44,18 @@ export async function image(url) {
 }
 export const json = async (url) => JSON.parse(new TextDecoder().decode(await bytes(url)));
 
-/** 可以沒有的貼圖：先給底色（由上到下的顏色），圖好了換上去。沒下載到就一直是底色，之後再試 */
-export function picture(T, url, colours) {
+// 先解開並上下翻好的圖，送進顯示卡時不必再等解圖；瀏覽器不會翻的話就用原來的圖
+async function unpacked(img) {
+  let asked = false;
+  const b = await createImageBitmap(img, { get imageOrientation() { asked = true; return 'flipY'; }, premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  if (asked) return b; b.close(); return null;
+}
+
+/** 可以沒有的貼圖：先給底色（由上到下的顏色），圖好了換上去。沒下載到就一直是底色，之後再試。again：這張會離開顯示卡再回來，先解開 */
+export function picture(T, url, colours, { again = false } = {}) {
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 4; c.height = 64;
   const fade = g.createLinearGradient(0, 0, 0, 64); colours.forEach((k, i) => fade.addColorStop(i / Math.max(1, colours.length - 1), k)); g.fillStyle = fade; g.fillRect(0, 0, 4, 64);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
-  t.ready = patient(url, image).then((img) => { t.dispose(); t.image = img; t.needsUpdate = true; });
+  t.ready = patient(url, image).then(async (img) => { const b = again && await unpacked(img).catch(() => null); t.dispose(); if (b) t.flipY = false; t.image = b || img; t.needsUpdate = true; });
   return t;
 }

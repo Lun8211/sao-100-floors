@@ -8,9 +8,9 @@ name_zh: "第 26 層：大樹之丘與領頭羊鎮"
 name_en: "Floor 26: The Great Tree and Bellwether"
 strata_act: 3
 ai_assisted: true
-ai_role: "地點與距離依 README.md；路線、高度、村內地標與空洞帶範圍由 AI 補上，層主已讀完英文版說明，中文註解待雙語核對"
+ai_role: "地點與距離依 README.md；路線、高度、村內地標與空洞帶範圍由 AI 補上，層主已讀完英文版說明；中文註解由 @Lun8211 校對（讀完全文）"
 human_curator: "@justatipfromthedeadsequoiatree"
-human_reviewed: false
+human_reviewed: true
 
 coordinate_system:
   origin: "大樹樹幹中心"
@@ -49,8 +49,8 @@ zones:
     landmarks:
       - { id: "trunk", name_zh: "樹幹", pos: { x: 0.0, y: 0.0 }, radius_m: 7.0 }
       - { id: "stripped-bark", name_zh: "被啃光的樹皮", pos: { x: 7.0, y: 0.0 }, note: "樹幹東側；寫入 flag_f026_stripped_bark_seen" }
-      - { id: "goat-branches", name_zh: "山羊站的低枝", pos: { x: 28.0, y: 8.0 } }
-      - { id: "nesting-branches", name_zh: "鳥築巢的枝", pos: { x: -30.0, y: 5.0 }, note: "只有西側還活著的枝上有巢" }
+      - { id: "goat-branches", name_zh: "山羊站的低樹枝", pos: { x: 28.0, y: 8.0 } }
+      - { id: "nesting-branches", name_zh: "鳥築巢的樹枝", pos: { x: -30.0, y: 5.0 }, note: "只有西側還活著的枝上有巢" }
       - { id: "meeting-spot", name_zh: "三座村開會的草地", pos: { x: 0.0, y: -30.0 } }
 
   - id: "f026-bellwether"
@@ -137,7 +137,7 @@ hollow_zones:                           # 草皮底下可能是空的範圍；�
   - { id: "hollow-east-slope", name_zh: "東坡", center: { x: 400.0, y: 60.0 }, radius_m: 320.0, density: "highest" }
   - { id: "hollow-eastfallow", name_zh: "東麥村外的麥田", center: { x: 1520.0, y: -480.0 }, radius_m: 190.0, density: "high" }
   - { id: "hollow-south-basin", name_zh: "大樹與梁木村之間的窪地", center: { x: 420.0, y: -1380.0 }, radius_m: 250.0, density: "medium" }
-  - { id: "hollow-west-pasture", name_zh: "牧鈴村草場", center: { x: -1500.0, y: -250.0 }, radius_m: 150.0, density: "lowest", note: "西側最少，偶爾才有" }
+  - { id: "hollow-west-pasture", name_zh: "牧鈴村牧場", center: { x: -1500.0, y: -250.0 }, radius_m: 150.0, density: "lowest", note: "西側最少，偶爾才有" }
 
 hollow_changes:                         # 樹下會議以後，空洞帶怎麼變；細節見 README.md 第 3 節
   flag_f026_goats_moved: "塌陷一天比一天少，每一片空洞帶都慢慢縮小"
@@ -150,7 +150,7 @@ fence:                                  # 各讓一步時才出現
   center: { x: 0.0, y: 0.0 }
   radius_m: 140.0
   bearing_deg: [30.0, 150.0]            # 從正北順時針量，圍住東側的露根
-  note: "用會館的木料做的，玩家每天都得去修"
+  note: "用會館的木材做的，玩家每天都得去修"
 
 flock_trail:                            # 羊走的路：永遠是實地，不會塌
   safe_half_width_m: 3.0

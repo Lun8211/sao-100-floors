@@ -6,6 +6,7 @@
   <title>第 31 層：灰石鎮與雙徽要塞（3D 地圖）| SAO 100 Floors</title>
   <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1" />
   <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css" />
+  <link rel="stylesheet" href="../../shared/status-hud/status-hud.css" />
   <script type="importmap">
   {
     "imports": {
@@ -76,10 +77,6 @@
       opacity: 0; transition: opacity 0.25s ease;
     }
     #hud-layer.visible { opacity: 1; }
-    #hud-layer .player-hud {
-      position: absolute; top: 16px; left: 16px;
-      width: min(320px, 68vw); pointer-events: none;
-    }
     #hud-system {
       position: absolute; top: 16px; right: 16px; width: 48px; height: 48px;
       border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.8);
@@ -99,43 +96,48 @@
     body.playable #hud-bottom {
       visibility: hidden;
     }
-    .sao-hp-shell {
-      display: flex; align-items: stretch; gap: 8px;
-      background: rgba(12, 20, 32, 0.72); border: 1px solid rgba(235, 231, 223, 0.28);
-      border-radius: 7px; padding: 7px 10px; backdrop-filter: blur(8px);
-    }
-    .sao-hp-nameplate { min-width: 92px; display: flex; align-items: center; gap: 7px; font-weight: 700; }
-    .sao-hp-crest { width: 18px; height: 18px; border: 1px solid var(--gold); transform: rotate(45deg); }
-    .sao-hp-gauge-col { flex: 1; }
-    .sao-hp-frame { height: 8px; background: rgba(235, 231, 223, 0.16); border-radius: 999px; overflow: hidden; }
-    .sao-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #4fbf89, #a8ddbf); }
-    .sao-hp-subrow { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: var(--dim); }
     #guide {
-      position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+      position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);
       padding: 8px 14px; background: rgba(16, 20, 26, 0.86); border-inline: 1px solid rgba(235, 231, 223, 0.55);
       color: #fff; font-size: 12px; letter-spacing: 0.05em; opacity: 0; transition: opacity 0.25s;
     }
     #guide.visible { opacity: 1; }
+    #duel-hud {
+      position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); text-align: center;
+      color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); font-size: 13px;
+    }
+    #duel-hud .names { display: flex; justify-content: space-between; margin-bottom: 4px; font-weight: 700; }
+    #duel-hud .gauge { position: relative; height: 10px; border-radius: 999px; background: rgba(10, 16, 24, 0.7); border: 1px solid rgba(235, 231, 223, 0.45); overflow: hidden; }
+    #duel-hud .gauge b { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c9573f, #f0a35e); }
+    #duel-hud .gauge i { position: absolute; left: 30%; top: 0; bottom: 0; width: 2px; background: #fff; }
+    #duel-hud .breath { height: 4px; margin-top: 3px; border-radius: 999px; background: rgba(10, 16, 24, 0.6); overflow: hidden; }
+    #duel-hud .breath b { display: block; height: 100%; width: 100%; background: #8fd3f0; }
+    #duel-call { min-height: 46px; margin-top: 8px; font-size: 30px; font-weight: 800; letter-spacing: 0.08em; }
+    @media (max-width: 720px) { #duel-hud { top: 104px; } }
+    @media (orientation: landscape) { body.touch #duel-hud { top: 46px; } }   /* clear of the prompt */
+    #hud-layer .sh-hp i { position: relative; }
+    body.duel #hud-layer .sh-hp i::before { content: ""; position: absolute; z-index: 1; left: 30%; top: 0; bottom: 0; width: 2px; background: #fff; }
     #skill-bar {
       position: absolute; right: 24px; bottom: 24px; display: flex; gap: 12px; pointer-events: none;
     }
     #skill-bar button {
       position: relative; width: 54px; height: 54px; border-radius: 50%; pointer-events: auto;
       border: 1px solid rgba(235, 231, 223, 0.82); background: radial-gradient(circle at 50% 70%, #34526b, #122237 72%);
-      color: #63edff; box-shadow: inset 0 0 0 3px #15253c, 0 3px 12px rgba(16, 33, 59, 0.5);
+      color: var(--accent); touch-action: none; padding: 0; box-shadow: inset 0 0 0 3px #15253c, 0 3px 12px rgba(16, 33, 59, 0.5);
       display: grid; place-items: center; cursor: pointer;
     }
-    #skill-bar button:nth-child(2) { color: #ffbb55; }
-    #skill-bar button:nth-child(3) { color: #b7a0ff; }
     #skill-bar kbd {
       position: absolute; left: -3px; top: -3px; width: 19px; height: 19px;
       border: 1px solid rgba(235, 231, 223, 0.7); border-radius: 4px;
       background: #1a2b41; color: #fff; font: 650 11px/17px ui-monospace, monospace;
     }
     #skill-bar svg {
-      width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.8;
-      stroke-linecap: round; stroke-linejoin: round;
+      width: 80%; height: 80%; filter: drop-shadow(0 0 4px currentColor); pointer-events: none;
     }
+    #skill-bar button:disabled { opacity: 0.52; }
+    #skill-bar button.holding { border-color: #ffcf76; box-shadow: 0 0 16px #ffc366; }
+    #skill-bar button.lit { border-color: var(--accent); box-shadow: 0 0 17px var(--accent), inset 0 0 17px var(--accent); }
+    #skill-bar.busy button:not(.lit) { opacity: 0.58; }
     #skill-bar span {
       position: absolute; bottom: -7px; white-space: nowrap; padding: 1px 6px;
       background: rgba(21, 35, 55, 0.94); color: #fff; border-radius: 2px; font-size: 10px;
@@ -289,8 +291,11 @@
       width: 40px; padding-left: 4px; background: #ffedcb; border: 0;
     }
     #system-sheet #practice .lesson-actions {
-      display: flex; gap: 8px; margin-top: 10px;
+      display: flex; gap: 8px; margin: 10px 0;
     }
+    #system-sheet #practice .lesson-actions button { flex: 1; min-height: 44px; background: #fff; border: 1px solid #b8c7d1; color: #28374a; font-weight: 600; cursor: pointer; }
+    #system-sheet #practice .lesson-actions #beat { background: #295772; color: #fff; }
+    #system-sheet #practice[data-state="success"] #glyph { filter: drop-shadow(0 0 8px #61ffce); }
 
     #hud-bottom {
       position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 10;
@@ -314,37 +319,154 @@
     .bar-label { font-size: 11px; color: var(--ivory); text-shadow: 0 1px 3px #000; white-space: nowrap; }
     .btn.path { border-color: rgba(139, 168, 184, 0.7); }
     .btn[aria-disabled="true"] { border-style: dashed; color: var(--dim); cursor: not-allowed; }
-    /* Where the player is, and what F does here */
-    #whereabouts { margin-top: 6px; padding-left: 2px; font-size: 12px; color: var(--ivory); text-shadow: 0 1px 3px #000, 0 0 8px #000; }
-    #whereabouts small { display: block; font-size: 10.5px; color: #cfdbe2; }
+    /* What F does here */
     #use-prompt {
-      position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%); pointer-events: auto; cursor: pointer;
+      position: absolute; left: 50%; bottom: max(23%, 164px); transform: translateX(-50%); pointer-events: auto; cursor: pointer;
       display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 7px 16px 7px 9px; white-space: nowrap;
       border: 1px solid rgba(235, 231, 223, 0.7); border-radius: 7px; background: rgba(16, 24, 36, 0.88); color: #fff; font-size: 13px;
     }
     #use-prompt[hidden] { display: none; }
+    /* in the trial nothing may cover the two who fight */
+    body.duel:not(.touch) #use-prompt { bottom: 18px; }
+    body.duel:not(.touch) #dialogue-toast { bottom: 64px; }
     #use-prompt:hover { border-color: #ffbf57; }
     #use-prompt kbd { min-width: 24px; border: 1px solid rgba(235, 231, 223, 0.7); border-radius: 4px; background: #1a2b41; font: 650 13px/22px ui-monospace, monospace; text-align: center; }
     #use-prompt small { color: #cfdbe2; font-size: 11px; }
+    /* An answer is wanted: what was asked, and two or three things to say */
+    /* The arrow to the next goal; at the edge of the screen it points out of it. A tap draws the way on the small map, like T. */
+    #way { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; color: #ffe7a8; pointer-events: auto; cursor: pointer; will-change: transform; }
+    #way[hidden] { display: none; }
+    /* The small map, see mini-map.js: under the two buttons at the top right. */
+    #mini { position: absolute; right: 16px; top: 68px; width: 168px; display: grid; justify-items: center; gap: 7px; color: #f4efe2; }
+    #mini :is(.disc, .far) { pointer-events: auto; cursor: pointer; color: inherit; font: inherit; }
+    #mini .disc { position: relative; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: #1a211f; box-shadow: 0 0 0 2px rgba(12, 16, 22, 0.85), 0 0 0 3.5px #b89a5e, 0 5px 16px rgba(0, 0, 0, 0.45); }
+    #mini canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+    #mini .far { min-height: 26px; padding: 2px 11px; border: 1px solid rgba(184, 154, 94, 0.75); border-radius: 999px; background: rgba(12, 16, 22, 0.86); font: 600 12px/20px system-ui, sans-serif; white-space: nowrap; }
+    #mini .far[aria-pressed="true"] { border-color: #ffc83f; color: #ffdc87; } #mini kbd { margin-left: 7px; padding: 0 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); font: 650 11px ui-monospace, monospace; }
+    #mini :is(.disc, .far)[hidden] { display: none; } #mini :is(.disc, .far):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    #tip { position: absolute; right: 16px; top: 278px; box-sizing: border-box; width: 226px; padding: 10px 13px; border-right: 3px solid #ffc83f; background: rgba(12, 16, 22, 0.88); color: #fff; opacity: 0; transform: translateX(14px); transition: opacity 0.3s, transform 0.3s; }
+    #tip.visible { opacity: 1; transform: none; } #tip b { display: block; margin-bottom: 3px; color: #ffd36b; font-size: 12px; } #tip p { margin: 0; font-size: 14px; line-height: 1.55; } #tip span { display: block; margin-top: 4px; color: #cbd3da; font-size: 12px; } #tip span:empty { display: none; }
+    #tip.high { top: 68px; } body.still #tip { transition: none; }
+    #hud-layer:has(#choice:not([hidden])) #tip, body.duel :is(#mini, #tip) { visibility: hidden; }
+    #way i { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; }
+    #way svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
+    #way .tip { opacity: 0; } #way.edge .tip { opacity: 1; }
+    #way b { position: absolute; top: 15px; left: 0; transform: translateX(-50%); padding: 0 7px; border-radius: 999px; background: rgba(10, 14, 20, 0.62); font: 700 12px/19px system-ui, sans-serif; white-space: nowrap; }
+    #way.plain i { visibility: hidden; } #way.plain b { top: -26px; }
+    /* The last eight */
+    #list { position: fixed; inset: 0; z-index: 44; display: grid; place-items: center; padding: 12px; background: rgba(5, 9, 14, 0.72); color: #f1e9d8; }
+    #list[hidden] { display: none; }
+    #list > div { width: min(860px, 100%); max-height: 100%; overflow: auto; padding: 18px 22px; border: 1px solid #b48a45; border-radius: 6px; background: linear-gradient(#26211b, #191612); box-shadow: 0 14px 46px rgba(0, 0, 0, 0.6); }
+    #list h2 { margin: 0; font-size: 20px; letter-spacing: 0.1em; color: #f6cf80; text-align: center; } #list h2 small { display: block; color: #cbbd9f; font-size: 12px; font-weight: 500; }
+    #list .tree { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 30px; margin: 14px 0 12px; }
+    #list .round { position: relative; padding-top: 20px; display: flex; flex-direction: column; justify-content: space-around; gap: 8px; min-width: 0; } #list .round > span { position: absolute; top: 0; left: 0; right: 0; color: #cbbd9f; font-size: 12px; text-align: center; }
+    #list .bout { position: relative; border: 1px solid #57493a; border-radius: 4px; background: #2d2720; }
+    #list .bout p { display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 4px 9px; font-size: 14px; line-height: 1.45; white-space: nowrap; } #list .bout p + p { border-top: 1px solid #453a2e; }
+    #list .bout small { overflow: hidden; color: #b7a98d; font-size: 11px; line-height: 20px; text-overflow: ellipsis; } #list .won { color: #ffd98e; font-weight: 700; } #list .lost { color: #8f8472; } #list .lost > span { text-decoration: line-through; }
+    #list .me > span { color: #8fe0ff; } #list .next { border-color: #ffbf57; box-shadow: 0 0 0 1px #ffbf57, 0 0 18px rgba(255, 191, 87, 0.28); }
+    #list .round + .round .bout::before { content: ''; position: absolute; right: 100%; top: 50%; width: 29px; border-top: 1px solid #7a6547; }
+    #list .said { margin: 0 0 6px; font-size: 14px; line-height: 1.6; } #list .tip { margin: 0; color: #ffd98e; font-size: 13px; line-height: 1.6; }
+    #list footer { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
+    #list button { min-width: 128px; min-height: 44px; padding: 6px 18px; border: 1px solid #b48a45; border-radius: 4px; background: #332b22; color: #f1e9d8; font: 600 15px inherit; font-family: inherit; cursor: pointer; } #list button:first-child { background: #b9812c; color: #1a130a; } #list button:hover { filter: brightness(1.15); } #list kbd { margin-right: 8px; font: 700 12px ui-monospace, monospace; }
+    body.listing :is(#hud-layer, .th-root) { visibility: hidden; } body.listing #dialogue-toast { opacity: 0; } body.touch #list kbd { display: none; }
+    @media (max-width: 720px) { #list > div { padding: 14px 10px; } #list .tree { gap: 0 14px; } #list .round + .round .bout::before { width: 14px; } #list .bout p { padding: 4px 6px; font-size: 13px; } #list .bout small.work { display: none; } #list button { min-width: 0; flex: 1; } }
+    @media (max-height: 480px) { #list > div { padding: 8px 14px; } #list h2 { font-size: 16px; } #list h2 small { display: none; } #list .tree { margin: 6px 0; } #list .round { gap: 4px; } #list .bout p { padding: 0 9px; } #list footer { margin-top: 6px; } #list button { min-height: 40px; } }
+    /* The winner of the trial, over the last picture of the film */
+    #film .crown { position: absolute; z-index: 1; right: 7vw; top: 50%; width: min(310px, 78vw); transform: translateY(-50%); border: 1px solid #e8e2d4; background: rgba(246, 244, 238, 0.94); color: #2b2a28; text-align: center; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45); animation: crown 420ms ease-out both; }
+    #film .crown[hidden] { display: none; }
+    #film .crown header { padding: 9px; border-bottom: 1px solid #cfc7b6; font-size: 13px; letter-spacing: 0.16em; color: #6a6254; } #film .crown strong { display: block; margin: 14px 10px 2px; font-size: 27px; letter-spacing: 0.06em; overflow-wrap: anywhere; } #film .crown em { display: block; color: #b3761b; font: 800 15px/1.4 system-ui, sans-serif; letter-spacing: 0.28em; }
+    #film .crown dl { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 18px 16px; border-top: 1px solid #d8d1c2; font-size: 14px; } #film .crown :is(dt, dd) { margin: 0; padding: 7px 4px; border-bottom: 1px solid #d8d1c2; } #film .crown dt { text-align: left; color: #6a6254; } #film .crown dd { text-align: right; font-weight: 700; }
+    @keyframes crown { from { opacity: 0; clip-path: inset(49% 0); } to { opacity: 1; clip-path: inset(0); } }
+    @media (orientation: portrait) { #film .crown { right: 50%; top: auto; bottom: 14vh; transform: translateX(50%); } #film .crown strong { margin-top: 9px; font-size: 22px; } #film .crown dl { margin: 8px 16px 10px; } #film .crown :is(dt, dd) { padding: 4px; } }
+    @media (max-height: 480px) { #film .crown header { padding: 5px; } #film .crown strong { margin-top: 7px; font-size: 21px; } #film .crown dl { margin: 7px 14px 9px; } #film .crown :is(dt, dd) { padding: 3px; } }
+    @media (prefers-reduced-motion: reduce) { #film .crown { animation: none; } }
+    /* Journal: the quest that the arrow follows */
+    .follow { display: inline-block; min-height: 36px; margin: 2px 0 10px; padding: 4px 14px; border: 1px solid #b8862f; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; } .follow[aria-pressed="true"] { background: #f0c469; color: #2a1d08; }
+    #purse { position: absolute; left: 20px; top: 122px; padding: 3px 11px; background: rgba(19, 41, 51, 0.85); color: #f2d9a2; font: 700 13px/1.5 system-ui, sans-serif; }
+    #purse[hidden] { display: none; }
+    #purse i { position: absolute; left: calc(100% + 10px); top: 3px; white-space: nowrap; font-style: normal; text-shadow: 0 1px 3px #000; animation: purse 3s ease-out forwards; }
+    #purse .gain { color: #a7f3d0; } #purse .cost { color: #ffc2ad; }
+    @keyframes purse { 0% { opacity: 0; transform: translateY(8px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+    #board { position: fixed; inset: 0; z-index: 44; color: #33261a; }
+    #board[hidden] { display: none; }
+    body.reading :is(#hud-layer, .th-root, #dialogue-toast) { visibility: hidden; }
+    #board .spots { visibility: hidden; } #board .spots.ready { visibility: visible; }
+    #board .spots button { position: absolute; margin: 0; padding: 0; border: 2px solid transparent; border-radius: 3px; background: none; cursor: pointer; }
+    #board .spots button.new::after { content: ""; position: absolute; right: -5px; top: -5px; width: 11px; height: 11px; border: 2px solid #33230f; border-radius: 50%; background: #ffbf57; }
+    #board .spots button:focus-visible { outline: 3px solid #ffbf57; outline-offset: 5px; }
+    @media (hover: hover) { #board .spots button:hover:not([aria-current="true"]) { border-color: #ffdf9e; } }
+    #board aside { position: absolute; right: 28px; top: 50%; display: flex; flex-direction: column; box-sizing: border-box; width: min(400px, 38vw); max-height: calc(100% - 40px); transform: translateY(-50%); border: 1px solid #b08d55; border-radius: 6px; background: #efe3c6; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); }
+    #board header { padding: 11px 18px; border-radius: 5px 5px 0 0; background: #4a3524; color: #ecd6a4; font: 700 16px/1.4 "Noto Serif TC", "PMingLiU", serif; letter-spacing: 0.08em; }
+    #board article { overflow: auto; padding: 18px 24px 14px; font-family: "Noto Serif TC", "PMingLiU", serif; }
+    #board .kind { display: inline-block; padding: 1px 9px; border: 1px solid #8c2a1f; color: #8c2a1f; font-size: 13px; font-weight: 700; }
+    #board h2 { margin: 10px 0 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(51, 38, 26, 0.4); color: #33261a; font-size: 23px; line-height: 1.3; }
+    #board p { margin: 0 0 9px; color: #33261a; font-size: 16px; line-height: 1.7; }
+    #board dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 14px 0 10px; font-size: 14px; } #board dt { color: #75562f; font-weight: 700; } #board dd { margin: 0; }
+    #board .from { text-align: right; font-weight: 700; } #board .waits { padding: 6px 10px; background: rgba(140, 42, 31, 0.1); color: #7a2419; font-size: 14px; }
+    #board footer { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid rgba(51, 38, 26, 0.25); } #board output { min-width: 48px; text-align: center; font: 700 14px system-ui, sans-serif; }
+    #board footer button { min-width: 44px; min-height: 44px; border: 1px solid #75562f; border-radius: 5px; background: #e0cfa6; color: #33261a; font: 700 15px system-ui, sans-serif; cursor: pointer; } #board footer button:focus-visible { outline: 3px solid #8c2a1f; outline-offset: 2px; }
+    #board footer [data-board="last"], #board footer [data-board="next"] { font-size: 22px; } #board footer [data-board="close"] { margin-left: auto; padding: 0 14px; }
+    #board kbd { margin-right: 8px; padding: 2px 7px; border-radius: 3px; background: #33261a; color: #efe3c6; font: 650 12px ui-monospace, monospace; } body.touch #board kbd { display: none; }
+    @media (max-width: 640px) and (orientation: portrait) { #board aside { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 56%; transform: none; border-radius: 10px 10px 0 0; } #board header { display: none; } #board article { padding: 14px 18px 8px; } #board h2 { margin: 7px 0 9px; font-size: 20px; } #board p { font-size: 15px; } }
+    @media (max-height: 520px) { #board aside { right: 12px; width: 44vw; max-height: calc(100% - 16px); } #board header { display: none; } #board article { padding: 12px 16px 4px; } #board h2 { margin: 6px 0 8px; padding-bottom: 6px; font-size: 19px; } #board p { margin-bottom: 5px; font-size: 15px; line-height: 1.55; } #board footer { padding: 6px 10px; } }
+    #choice { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(460px, calc(100vw - 32px)); padding: 12px; pointer-events: auto; border: 1px solid var(--gold); border-radius: 8px; background: rgba(16, 20, 26, 0.94); color: var(--ivory); }
+    #choice[hidden] { display: none; }
+    #choice p { margin: 0 2px 10px; font-size: 14px; line-height: 1.55; }
+    #choice button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-top: 6px; padding: 7px 10px; border: 1px solid rgba(235, 231, 223, 0.45); border-radius: 6px; background: rgba(38, 54, 78, 0.75); color: #fff; font: inherit; font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer; }
+    #choice button:focus-visible { border-color: #ffbf57; background: rgba(60, 82, 112, 0.9); }
+    @media (hover: hover) { #choice button:hover { border-color: #ffbf57; background: rgba(60, 82, 112, 0.9); } }   /* a finger leaves no mark on an answer */
+    #choice kbd { flex: none; min-width: 24px; border: 1px solid rgba(235, 231, 223, 0.7); border-radius: 4px; background: #1a2b41; font: 650 13px/22px ui-monospace, monospace; text-align: center; }
+    #choice small { display: block; color: #cfdbe2; font-size: 12px; }
+    #hud-layer:has(#choice:not([hidden])) :is(#guide, #skill-bar) { visibility: hidden; }   /* 1 2 3 are the answers now */
+    body.touch #choice { bottom: 16px; } body.touch #choice kbd { display: none; }
+    body.touch:has(#choice:not([hidden])) :is(.th-attack, .th-skill, .th-dodge, .th-stick) { visibility: hidden; }   /* no fighting while one answers */
+    @media (orientation: landscape) { body.touch #choice { left: 16px; transform: none; width: min(400px, 48vw); padding: 9px; } body.touch #choice p { margin-bottom: 6px; } body.touch:has(#choice:not([hidden])) :is(.sh-lv, .sh-place) { visibility: hidden; } }   /* whoever speaks stands on the right */
     /* Touch: the shared HUD draws the stick and the buttons */
     body.touch #hud-layer { z-index: 41; }
-    body.touch #hud-layer .player-hud { left: 76px; width: min(230px, 44vw); }
     body.touch :is(#skill-bar, #use-prompt, #hud-system) { display: none; }
-    body.touch :is(.th-hp, .th-stats, .th-wheelbtn, .th-jump, .th-skill.empty, .th-skill[aria-label^="爆發"]) { display: none; }   /* nothing on this floor uses them yet */
-    body.touch .sao-hp-nameplate { min-width: 0; }
-    body.touch .sao-hp-subrow { white-space: nowrap; }
-    body.touch .sao-hp-subrow span + span { display: none; }
+    body.touch :is(.th-stats, .th-wheelbtn, .th-jump, .th-skill.empty) { display: none; }   /* nothing on this floor uses them yet */
     body.touch #leave-game { right: 16px; }
+    body.touch.tipping .sh-objective { visibility: hidden; }   /* the tip says the same */
+    body.touch #mini { top: 62px; width: 96px; gap: 5px; } body.touch #mini kbd { display: none; } body.touch #tip { top: 204px; width: 200px; } body.touch #tip.high { top: 62px; }
+    @media (max-height: 520px) { body.touch #mini { top: 54px; width: 88px; } body.touch #tip { top: 54px; right: 116px; } body.touch #tip.high { right: 16px; } }
+    #hud-layer:has(#duel-hud:not([hidden])) #guide { display: none; }
+    @media (max-width: 720px) { body.touch #dialogue-toast { bottom: 172px; width: max-content; max-width: calc(100vw - 32px); } }   /* above the buttons */
+    @media (min-width: 721px) and (max-height: 520px) { body.touch #dialogue-toast { left: calc(50vw - 78px); width: max-content; max-width: calc(100vw - 450px); } }   /* between the stick and the buttons */
     body.touch #guide { bottom: auto; top: 124px; width: max-content; max-width: calc(100vw - 32px); }
+    @media (orientation: portrait) { body.touch #guide { top: 290px; } }
     #leave-game {
       position: absolute; top: 24px; right: 76px; pointer-events: auto; cursor: pointer; min-height: 32px;
       padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.8);
       background: rgba(21, 37, 61, 0.68); color: #fff; font-size: 12px;
     }
     #leave-game:hover { background: #ffbf57; color: #0f172a; }
+    /* Shared status layer: no experience on this page, so its bar says nothing */
+    #hud-layer .sh-lv i { visibility: hidden; }
+    #hud-layer .sh-place { white-space: nowrap; font-size: 14px; }
+    #hud-layer .sh-objective { font-weight: 500; font-size: 13px; }
+    body:not(.touch) #hud-layer .sh-objective { bottom: calc(18px + var(--sb)); }
+    /* Question of the skill page */
+    #confirm { margin: auto; width: min(378px, 90vw); padding: 24px; border: 1px solid #fff; border-top: 5px solid #ffc255; background: #f0f5f9; color: #243346; text-align: center; font-size: 14px; }
+    #confirm::backdrop { background: rgba(16, 32, 48, 0.4); }
+    #confirm h2 { font-size: 18px; margin-bottom: 8px; }
+    #confirm div { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+    #confirm button { min-width: 96px; min-height: 44px; border: 1px solid #b8c7d1; background: #fff; color: #28374a; font: 600 14px inherit; cursor: pointer; }
+    #confirm button[value="yes"] { background: #295772; color: #fff; }
     #fade { position: fixed; inset: 0; z-index: 9; background: #05070a; opacity: 0; pointer-events: none; transition: opacity 220ms ease; }
     #fade.dark { opacity: 1; }
     @media (prefers-reduced-motion: reduce) { #fade { transition: none; } }
+    /* The opening film: black bars, one line of text, a way out. */
+    #film { position: fixed; inset: 0; z-index: 60; }
+    #film::before, #film::after { content: ''; position: absolute; left: 0; right: 0; height: 11vh; background: #05070a; }
+    #film::before { top: 0; } #film::after { bottom: 0; }
+    #film .shade { position: absolute; inset: 0; background: #05070a; }
+    #film p { position: absolute; z-index: 1; left: 24px; right: 24px; bottom: calc(11vh + 18px); margin: 0; text-align: center; color: var(--ivory); font-size: clamp(16px, 2.4vw, 24px); line-height: 1.6; letter-spacing: 0.06em; text-shadow: 0 1px 3px #000, 0 0 14px #000; }
+    #film button { position: absolute; z-index: 1; right: max(16px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); min-width: 76px; min-height: 44px; border: 1px solid rgba(235, 231, 223, 0.6); border-radius: 999px; background: rgba(10, 16, 24, 0.7); color: var(--ivory); font: inherit; font-size: 14px; cursor: pointer; }
+    body.film :is(#hud-layer, .th-root, #dialogue-toast) { visibility: hidden; }
+    #save-note { position: fixed; z-index: 60; top: 64px; left: 50%; width: max-content; max-width: min(440px, calc(100vw - 32px)); margin: 0; padding: 10px 14px; transform: translateX(-50%); border: 1px solid #e08a4a; border-radius: 6px; background: rgba(38, 20, 12, 0.96); color: #fff; font-size: 14px; line-height: 1.55; pointer-events: none; } #save-note[hidden] { display: none; }
+    #notice { position: fixed; z-index: 45; top: 108px; left: 50%; width: min(420px, calc(100vw - 40px)); transform: translate(-50%, -10px); padding: 14px 18px; border: 1px solid var(--gold); border-radius: 8px; background: rgba(16, 20, 26, 0.94); color: var(--ivory); text-align: center; opacity: 0; pointer-events: none; transition: 260ms ease; }
+    #notice.visible { opacity: 1; transform: translate(-50%, 0); }
+    #notice small { display: block; color: var(--gold); font-size: 13px; letter-spacing: 0.12em; } #notice b { display: block; margin: 4px 0; font-size: 18px; } #notice span { font-size: 14px; }
     @media (max-width: 720px) {
       #hud-info, #hud-title .sub { display: none; }
       #hud-title h1 { font-size: 13px; }
@@ -380,38 +502,36 @@
   <div id="load-error" role="alert" hidden></div>
   <div id="dialogue-toast" role="status" aria-live="polite"></div>
   <div id="hud-layer" inert>
-    <div class="player-hud">
-      <div class="sao-hp-shell">
-        <div class="sao-hp-nameplate"><span class="sao-hp-crest"></span><span>Kirito</span></div>
-        <div class="sao-hp-gauge-col">
-          <div class="sao-hp-frame"><div class="sao-bar-fill"></div></div>
-          <div class="sao-hp-subrow"><span>100 / 100</span><span>LV. 46</span></div>
-        </div>
-      </div>
-      <div id="whereabouts" role="status" aria-live="polite"></div>
+    <div id="status"></div>
+    <div id="guide">WASD 移動 · Shift 奔跑 · 拖曳轉視角 · F 進門／交談 · 空白鍵 閃避 · 點擊揮劍 · 右鍵彈反 · 1 2 3 劍技 · T 地圖路線 · M 選單</div>
+    <div id="duel-hud" hidden>
+      <div class="names"><span id="duel-name"></span><span id="duel-time"></span></div>
+      <div class="gauge" role="meter" aria-label="對手 HP" aria-valuemin="0" aria-valuemax="100"><b id="duel-foe"></b><i></i></div>
+      <div class="breath" title="體力"><b id="duel-breath"></b></div>
+      <div id="duel-call" role="status" aria-live="polite"></div>
     </div>
-    <div id="guide">WASD 移動 · Shift 奔跑 · 拖曳轉視角 · F 進門／交談 · 空白鍵 閃避 · M 選單</div>
     <button id="use-prompt" type="button" hidden></button>
-    <div id="skill-bar" role="group" aria-label="技能快捷欄">
-      <button type="button" data-slot="1" aria-label="1 試劍">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3.5h6v6L9 21l-2-2-3 1 1-3-2-2L14.5 3.5Z"/><path d="M7 14l3 3"/></svg>
-        <kbd>1</kbd><span>試劍</span>
-      </button>
-      <button type="button" data-slot="2" aria-label="2 彈反">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 17 7M13 5h6v6"/><path d="M4 14l6 6"/></svg>
-        <kbd>2</kbd><span>彈反</span>
-      </button>
-      <button type="button" data-slot="3" aria-label="3 閃避">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h9M4 7h6M4 17h6"/><path d="M14 6l6 6-6 6"/></svg>
-        <kbd>3</kbd><span>閃避</span>
-      </button>
-    </div>
+    <button id="way" type="button" aria-label="顯示去目的地的路 T" hidden><i><svg viewBox="-13 -13 26 26" aria-hidden="true"><path class="tip" d="M0 -21 6 -12H-6Z" fill="#ffc23d" stroke="#1d1408" stroke-width="1.4"/><path d="M0 -9 9 0 0 9-9 0Z" fill="#ffc23d" stroke="#1d1408" stroke-width="2"/><path d="M0-4 4 0 0 4-4 0Z" fill="#fff3c4"/></svg></i><b></b></button>
+    <div id="mini"><button class="disc" type="button" aria-label="打開地圖" hidden><canvas></canvas></button><button class="far" type="button" aria-label="在地圖上畫出路線 T" aria-pressed="false" hidden><span></span><kbd>T</kbd></button></div>
+    <div id="tip" role="status" aria-live="polite"><b></b><p></p><span></span></div>
+    <div id="choice" role="group" aria-labelledby="choice-text" hidden><p id="choice-text" role="status" aria-live="polite"></p><div></div></div>
+    <div id="purse" role="status" hidden><b></b></div>
     <button id="leave-game" type="button">回到全景 Leave</button>
     <button id="hud-system" type="button" aria-label="主選單 M" aria-haspopup="dialog">≡</button>
   </div>
   <dialog id="system-sheet" aria-labelledby="heading"></dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-text"></p><div><button value="yes">確定</button><button value="no">取消</button></div></form></dialog>
 
   <div id="fade" aria-hidden="true"></div>
+  <div id="film" hidden><div class="shade"></div><p role="status" aria-live="polite"></p><button type="button">略過</button><div class="crown" role="status" hidden></div></div>
+  <section id="list" role="dialog" aria-label="試劍會對戰表" hidden><div><h2>一年一度試劍會<small></small></h2><div class="tree"></div><p class="said"></p><p class="tip"></p><footer><button type="button" data-list="go"></button><button type="button" data-list="stay"><kbd>Esc</kbd>等一下</button></footer></div></section>
+  <section id="board" aria-label="灰石鎮佈告欄" hidden>
+    <div class="spots"></div>
+    <aside><header></header><article aria-live="polite"></article>
+      <footer><button type="button" data-board="last" aria-label="上一張">‹</button><output></output><button type="button" data-board="next" aria-label="下一張">›</button><button type="button" data-board="close"><kbd>F</kbd>離開</button></footer></aside>
+  </section>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <p id="save-note" role="alert" hidden></p>
   <div id="hud-bottom">
     <nav class="bar-group" id="path-bar" aria-label="相連地點 Paths" hidden></nav>
     <div class="bar-group">
@@ -419,19 +539,36 @@
       <button class="btn" id="interior-toggle" type="button" hidden>進入 Enter</button>
     </div>
     <div class="bar-group" id="place-bar"></div>
-    <div class="bar-group" id="weather-bar"></div>
+    <div class="bar-group" id="weather-bar" role="group" aria-label="天氣 Weather"></div>
+    <div class="bar-group" id="time-bar" role="group" aria-label="時刻 Time"></div>
   </div>
 
   <script type="module">
-    import { FLOOR_META, WEATHER_PRESETS } from './world-data.js';
+    import { FLOOR_META, SKY_TIMES, WEATHER_PRESETS } from './world-data.js';
     import { startFloor31Viewer } from './world-engine.js';
     import { startFloor31Game } from './floor31-game.js';
+    import { createMiniMap } from './mini-map.js';
+    import { NOTICE, readingTime } from './quests/arrival.js';
+    import { blowHorn } from './quests/horn.js';
+    import { knock } from './quests/knock.js';
+    import { nightNote } from './quests/night-visit.js';
+    import { inCol, sideFlags, SIDES } from './quests/factions.js';
+    import { createProgress, REWARD } from './quests/progress.js';
+    import { openSave } from '../../shared/aincrad-save/save.js';
+    import { BOARD_TITLE, NOTICES, turnTo } from './quests/notices.js';
+    import { bracket, ENTRANTS, LIST_LINES, nameOf, ROUNDS, TIPS } from './quests/tournament.js';
+    import { crowdSound } from './quests/crowd-sound.js';
     import { QUEST_NOTES, questFlags } from './quests/drain-quest.js';
     import { IRON_NOTES, ironFlags } from './quests/iron-quest.js';
     import { doorInto, linksFrom, linkStatus, STORE_GRATE, storeOpen, trialFlags } from './links.js';
     import { createMenu, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1';
     import { createActionBridge } from '../../shared/aincrad-hud/action-bridge.js';
     import { createTouchHud } from '../../shared/aincrad-hud/hud.js';
+    import { createStatusHud } from '../../shared/status-hud/status-hud.js';
+    import { hpMax } from '../../shared/stats/stats-core.js';
+    // the same address as practice.js uses, or there would be two quick bars
+    import { highlight, lessons, mountBar, readSlot, slotSummary } from '../floor-001/palette.js?v=2';
+    import { createPractice } from '../floor-001/practice.js?v=2';
     import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 
     const statsEl = document.getElementById('hud-stats');
@@ -458,7 +595,6 @@
     const dialogueToast = document.getElementById('dialogue-toast');
     const hudLayer = document.getElementById('hud-layer');
     const guide = document.getElementById('guide');
-    const whereabouts = document.getElementById('whereabouts');
     const usePrompt = document.getElementById('use-prompt');
     const sheet = document.getElementById('system-sheet');
     const tabs = {
@@ -476,12 +612,20 @@
       show: false,
       skip: false,
       quiet: false,
-      radar: false,
+      radar: true,
       muted: false,
       effects: 70,
       ambient: 80,
     };
-    let selectedSkill = 0;
+    const LEVEL = 46;
+    const HP = hpMax(LEVEL);
+    const calm = () => prefs.quiet || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const TRIAL_NOTES = {
+      open: '到中央演武場找林默報名。先打四強賽，再跟周翊打決賽。你怎麼贏決賽，會決定哪一方勢力找上你。',
+      honorable: '正大光明取勝。賞金 3,000 Col，善惡值 +20，守秩軍與中立商會都注意到你了。',
+      tactical: '巧用規則取勝。賞金 3,000 Col，善惡值不變，中立商會注意到你了。',
+      dirty: '用下三濫手段取勝。賞金 3,000 Col，善惡值 -25，衛兵記住了你的臉，地下暗影黑市注意到你了。',
+    };
     let mapFrame = null;
     let mapMessageController = null;
     let game = null;
@@ -490,15 +634,27 @@
     const sliceState = {
       phase: 'arrival',
       morality: 0,
-      faction: 'Neutral',
+      col: 0,
+      earned: false,
+      faction: null,
       outcome: null,
+      round: 'semi',
+      goals: [],
+      night: 'idle',
+      side: null,
+      terms: 'basic',
+      joined: null,
+      considering: [],
+      lodging: null,
+      boughtNews: false,
+      goal: '',
       linmoSeen: false,
       quest: 'available',
       ironworks: 'available',
       lastAction: 'Awaiting Lin Mo',
     };
 
-    const travelState = () => ({ visitor: visitor || !DOOR_LOCKS, karma: sliceState.morality, flags: new Set([...trialFlags(sliceState.outcome), ...questFlags(sliceState.quest), ...ironFlags(sliceState.ironworks)]) });
+    const travelState = () => ({ visitor: visitor || !DOOR_LOCKS, karma: sliceState.morality, flags: new Set([...trialFlags(sliceState.outcome), ...questFlags(sliceState.quest), ...ironFlags(sliceState.ironworks), ...sideFlags(sliceState.side, sliceState.terms === 'better')]) });
     const doorStatus = (id) => { const door = doorInto(links, id); return door ? linkStatus(door, id, travelState()) : 'open'; };
 
     // Places with a room of their own get a button to go in and out.
@@ -648,6 +804,42 @@
       </button>`;
     }
 
+    // Shared layer: place, level, HP, what to do next and the name of a sword skill. Only the trial of swords costs HP.
+    const status = createStatusHud({ name: '31F', root: document.getElementById('status'), foldKey: '', labels: { max: '建議 46–50' } });
+    status.render({ hp: { now: HP, max: HP }, growth: { level: LEVEL } });
+    const shown = {};             // what the bars of the trial say now, see showDuel
+    function showObjective() {
+      status.render({ objective: shown.on ? `打到${shown.who}剩 30% 血量，或把他逼出白線。` : sliceState.goal });
+    }
+    let titleFrame = 0;
+    function showSkill(id) {
+      highlight(id);
+      document.getElementById('skill-bar').classList.toggle('busy', id !== null);
+      if (id === null) return;
+      cancelAnimationFrame(titleFrame);
+      const start = performance.now(); const name = `${lessons[id][1]}　${lessons[id][0]}`;
+      const step = () => {
+        const age = (performance.now() - start) / 1000;
+        status.render({ combat: age < 1 && game ? { title: { name, x: 0.56, y: 0.42, age } } : null });
+        if (age < 1 && game) titleFrame = requestAnimationFrame(step);
+      };
+      step();
+    }
+    const confirmBox = document.getElementById('confirm');
+    function question(title, text, yes) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-text').textContent = text;
+      confirmBox.returnValue = '';
+      confirmBox.onclose = () => { if (confirmBox.returnValue === 'yes') yes(); };
+      confirmBox.showModal();
+    }
+    // The skill page and the quick bar are the shared ones of floor 1; which skill is on which key is kept for all floors.
+    const practice = createPractice(() => {}, () => !calm(), question, (id) => {
+      if (!game) { showDialogue('先按 LINK START 進入樓層。 Press LINK START first.'); return; }
+      sheet.close(); game.useSkill(id);
+    });
+    mountBar((id) => game?.useSkill(id), (id) => { if (sheet.open) return; showPage('skills'); if (id !== null) practice.select(id); });
+
     function profilePage() {
       return `<div class="character">
         <button data-action="storage" aria-label="檢視隨身裝備" class="figure-slot">
@@ -657,13 +849,14 @@
           </svg>
         </button>
         <div><div class="label">LEVEL 46</div><strong>Kirito</strong>
-          <div class="meter"><b></b></div>HP 100 / 100
+          <div class="meter"><b></b></div>HP ${HP} / ${HP}
           <div class="meter xp"><b style="width:${50 + sliceState.morality / 2}%"></b></div>善惡值 ${sliceState.morality}
-          <p>Floor 031 · ${sliceState.faction}</p>
+          <p>持有 ${inCol(sliceState.col)}</p>
+          <p>Floor 031 · ${sliceState.side ? SIDES[sliceState.side].zh : '還沒加入任何勢力'}</p>
         </div>
       </div>
       ${row('storage', '制式訓練木劍', '目前裝備 · PROCEDURAL WOODEN SWORD', 'check', true)}
-      ${row('skills', '技能快捷欄', '1 試劍　2 彈反　3 閃避', 'skills')}
+      ${row('skills', '技能快捷欄', slotSummary(), 'skills')}
       ${row('journal', '試劍記錄', sliceState.outcome ? `已完成：${sliceState.outcome}` : '尚未完成', 'journal')}`;
     }
 
@@ -675,55 +868,30 @@
         <p>Floor 031 demo 使用程序化木劍；未複製 Floor 001 的武器模型。</p>`;
     }
 
-    function skillsPage() {
-      const lessons = [
-        ['Horizontal', '水平斬', 0, '標準', '#63edff'],
-        ['Slant', '斜斬', -38, '輕快', '#ffbb55'],
-        ['Vertical', '垂直斬', -90, '舒緩', '#b7a0ff'],
-      ];
-      const [en, zh, angle, tempo, tint] = lessons[selectedSkill];
-      return `<section id="practice" aria-label="初始技能練習">
-        <div class="lesson-tabs">${lessons.map(([lessonEn, lessonZh], i) =>
-          `<button data-action="lesson-${i}" aria-pressed="${i === selectedSkill}">${lessonZh}<small>${lessonEn}</small></button>`
-        ).join('')}</div>
-        <div class="lesson-view" style="--tint:${tint}">
-          <svg class="sigil" viewBox="0 0 152 152" aria-hidden="true">
-            <g fill="none" stroke="currentColor">
-              <circle cx="76" cy="76" r="68" opacity=".3"/>
-              <circle cx="76" cy="76" r="61" stroke-dasharray="1 7" stroke-width="4" opacity=".55"/>
-              <path d="M76 4v13m0 118v13M4 76h13m118 0h13" stroke-width="2"/>
-              <circle cx="76" cy="76" r="49" opacity=".4"/>
-              <g transform="rotate(${angle} 76 76)">
-                <path d="M16 82 Q74 58 136 75 Q64 67 16 82Z" fill="currentColor"/>
-                <path d="M16 82Q74 98 136 75" opacity=".8"/>
-              </g>
-            </g>
-          </svg>
-          <div><small>${tempo}</small><h3>${en}</h3><div id="binding">已登錄　[ ${selectedSkill + 1} ]</div><div id="result" role="status">準備就緒</div></div>
-        </div>
-        <div id="slot-editor">${lessons.map((lesson, i) =>
-          `<div><button data-action="lesson-${i}" aria-pressed="${i === selectedSkill}">${lesson[1]}</button><select aria-label="欄位 ${i + 1} 快捷鍵"><option ${i === 0 ? 'selected' : ''}>1</option><option ${i === 1 ? 'selected' : ''}>2</option><option ${i === 2 ? 'selected' : ''}>3</option></select></div>`
-        ).join('')}</div>
-        <p>點擊技能或按 1、2、3 發動。Floor 031 demo 使用演示動作。</p>
-        <div class="lesson-actions"><button data-action="demo-skill">場景試演</button></div>
-      </section>`;
+    // Which quest the mark and the way on the map lead to.
+    function followButton(id) {
+      const goal = game && sliceState.goals.find((one) => one.id === id && (one.sign === '?' || id === 'main')); if (!goal) return '';
+      return `<button type="button" class="follow" data-action="follow-${id}" aria-pressed="${goal.followed}">${goal.followed ? '箭頭正指向這裡' : '跟著這個任務走'}</button>`;
     }
 
     function journalPage() {
       return `<div class="label">第 31 層試劍會　/　${sliceState.outcome ? '已完成' : '未完成'}</div>
         <h3>制式試劍會</h3>
-        <p>${sliceState.outcome ? `已選擇 ${sliceState.outcome} 結果。` : '先到中央演武場與林默交談，再回到這裡選擇取勝方式。'}</p>
-        ${row('trial-honorable', '正大光明', 'Morality +20 · Order', 'check')}
-        ${row('trial-tactical', '巧用規則', 'Morality +0 · Neutral', 'next')}
-        ${row('trial-dirty', '下三濫手段', 'Morality -25 · Black Market', 'next')}
+        <p>${TRIAL_NOTES[sliceState.outcome ?? 'open']}</p>${sliceState.outcome ? '' : `${sliceState.round === 'final' ? '<p><b>你已經進決賽。</b></p>' : ''}${followButton('main')}`}
+        ${sliceState.outcome ? '' : `<p>點擊揮劍　右鍵彈反（地上的橘色填滿時按下，紅色斜線擋不住）　空白鍵閃避　1 2 3 劍技（傷害加倍，但收招前不能走也不能彈反）<br>血量降到 30% 或踏出白線就算輸，輸了可以再比。</p>
+        <p><b>正大光明</b>　靠彈反與劍技打到他剩 30%。<br><b>巧用規則</b>　閃開讓他撲空，等他喘不過氣，再把他逼出白線。<br><b>下三濫手段</b>　靠近時按 G 或點提示，踢起黃土。只要踢過一次，贏了也算這一種。</p>`}
+        <div class="label">晚上的訪客　/　${nightNote({ ...sliceState, thinking: sliceState.considering.length })[0]}</div>
+        <h3>敲門的人</h3>
+        <p>${nightNote({ ...sliceState, thinking: sliceState.considering.length })[1]}</p>${sliceState.night === 'rested' && !sliceState.side ? sliceState.goals.filter(({ id }) => id.startsWith('main')).map(({ id, text }) => `<p>${text}</p>${followButton(id)}`).join('') : sliceState.outcome ? followButton('main') : ''}
         <div class="label">黑市委託　/　${QUEST_NOTES[sliceState.quest][0]}</div>
         <h3>排水道深處的暗門鑰匙</h3>
-        <p>${QUEST_NOTES[sliceState.quest][1]}<br>${QUEST_NOTES[sliceState.quest][2]}</p>
+        <p>${QUEST_NOTES[sliceState.quest][1]}<br>${QUEST_NOTES[sliceState.quest][2]}</p>${followButton('drain')}
         <div class="label">周翊　/　${IRON_NOTES[sliceState.ironworks][0]}</div>
         <h3>灰燼下的鐵器鋪</h3>
-        <p>${IRON_NOTES[sliceState.ironworks][1]}<br>${IRON_NOTES[sliceState.ironworks][2]}</p>
+        <p>${IRON_NOTES[sliceState.ironworks][1]}<br>${IRON_NOTES[sliceState.ironworks][2]}</p>${followButton('iron')}
         ${row('map', '地圖記錄', '30 個 Floor 031 地標', 'map')}
-        ${row('skills', '操作手冊', '移動、視角與技能快捷鍵', 'skills')}`;
+        ${row('skills', '操作手冊', '移動、視角與技能快捷鍵', 'skills')}
+        ${game ? row('film', '重看開場', '在室外、沒有決鬥時可以看', 'next') : ''}`;
     }
 
     function settingsPage() {
@@ -740,7 +908,7 @@
       if (id === 'settings') return settingsPage();
       if (id === 'profile') return profilePage();
       if (id === 'storage') return storagePage();
-      if (id === 'skills') return skillsPage();
+      if (id === 'skills') return practice.markup();
       if (id === 'journal') return journalPage();
       return '';
     }
@@ -762,6 +930,7 @@
     function showPage(id) {
       if (!tabs[id]) return;
       if (id !== 'map') disposeMapFrame();
+      practice.stop();
       const first = !sheet.open;
       const lastFocus = document.activeElement;
       menu.render({
@@ -770,6 +939,7 @@
         html: pageHtml(id),
         info: id === 'map' ? (game ? '步行中僅供查閱，視角由角色控制' : '選地標後按「在 3D 中查看」移動 3D 視角') : '探索模式',
       });
+      if (id === 'skills') practice.bind();
       if (first) sheet.showModal();
       const focus = sheet.querySelector('nav [aria-pressed="true"]') || sheet.querySelector('[data-action="close"]');
       focus?.focus({ preventScroll: true });
@@ -777,22 +947,120 @@
         mapFrame = document.getElementById('floor31-map-frame');
         attachMapMessageListener();
         const frame = mapFrame;
-        frame.addEventListener('load', () => { if (game && frame === mapFrame) frame.contentWindow.postMessage({ type: 'floor031:player', ...game.getMapSpot() }, window.location.origin); });
+        frame.addEventListener('load', () => { if (game && frame === mapFrame) frame.contentWindow.postMessage({ type: 'floor031:player', ...game.getMapSpot(), goals: sliceState.goals.filter((one) => !one.secret && one.x !== null).map(({ sign, title, x, z, followed }) => ({ sign, title, x, z, followed })) }, window.location.origin); });
       }
       if (first) sheet.dataset.lastFocus = lastFocus?.id || '';
     }
 
     function refreshMenu() {
       const current = sheet.dataset.page;
-      if (sheet.open && current && current !== 'map') showPage(current);
+      if (sheet.open && current && current !== 'map' && current !== 'skills') showPage(current);
     }
 
     function showDialogue(message) {
       clearTimeout(dialogueTimer);
+      guide.classList.remove('visible');   // both stand in the same place
       dialogueToast.textContent = message;
       dialogueToast.classList.add('visible');
-      dialogueTimer = setTimeout(() => dialogueToast.classList.remove('visible'), Math.max(2600, message.length * 45));
+      dialogueTimer = setTimeout(() => dialogueToast.classList.remove('visible'), readingTime(message) * 1000);
     }
+
+    // A question with answers: keys 1 to 3, a click or a finger. It stays until one is given.
+    const choiceBox = document.getElementById('choice');
+    function showChoice(now) {
+      choiceBox.hidden = !now;
+      if (!now) return;
+      clearTimeout(dialogueTimer); dialogueToast.classList.remove('visible');
+      document.getElementById('choice-text').textContent = now.text;
+      choiceBox.querySelector('div').replaceChildren(...now.options.map(({ text, note }, i) => {
+        const button = document.createElement('button'); button.type = 'button';
+        const key = document.createElement('kbd'); key.textContent = i + 1; const words = document.createElement('span'); words.textContent = text;
+        if (note) { const small = document.createElement('small'); small.textContent = note; words.append(small); }
+        button.append(key, words); button.addEventListener('click', () => game?.choose(i));
+        return button;
+      }));
+    }
+
+    // The notice board: the papers hang in the room (rooms/notice-board.js), the one being read is shown here in large print.
+    const boardLayer = document.getElementById('board'); const boardPaper = boardLayer.querySelector('article'); const boardSpots = boardLayer.querySelector('.spots');
+    const element = (tag, text, name) => { const e = document.createElement(tag); e.textContent = text; if (name) e.className = name; return e; };
+    boardSpots.replaceChildren(...NOTICES.map(({ title }, i) => { const b = element('button', ''); b.type = 'button'; b.setAttribute('aria-label', title); b.addEventListener('click', () => game?.readNotice(i)); return b; }));
+    for (const [name, step] of [['last', -1], ['next', 1]]) boardLayer.querySelector(`[data-board="${name}"]`).addEventListener('click', () => game?.readNotice(turnTo(boardShown, step)));
+    boardLayer.querySelector('[data-board="close"]').addEventListener('click', () => game?.closeBoard());
+    let boardShown = 0; boardLayer.querySelector('header').textContent = BOARD_TITLE[0];
+    function showBoard(now) {
+      const first = !!now && boardLayer.hidden;
+      boardLayer.hidden = !now; document.body.classList.toggle('reading', !!now); if (!now) return;
+      if (first) { clearTimeout(dialogueTimer); dialogueToast.classList.remove('visible'); }
+      if (first || now.n !== boardShown) {
+        boardShown = now.n; const { kind, title, from, lines, place, reward, waits } = NOTICES[now.n]; const facts = document.createElement('dl');
+        for (const [name, value] of [['地點', place], ['報酬', reward]]) if (value) facts.append(element('dt', name), element('dd', value));
+        boardPaper.replaceChildren(element('small', kind, 'kind'), element('h2', title), ...lines.map((line) => element('p', line)), facts, element('p', from, 'from'), ...(waits ? [element('p', '這個委託還沒開放', 'waits')] : []));
+        boardPaper.scrollTop = 0; boardLayer.querySelector('output').textContent = `${now.n + 1} / ${NOTICES.length}`;
+      }
+      [...boardSpots.children].forEach((b, i) => { b.classList.toggle('new', !now.seen.includes(NOTICES[i].id)); b.setAttribute('aria-current', String(i === now.n)); if (now.spots) { const [x, y, w, h] = now.spots[i]; Object.assign(b.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }); } });
+      if (now.spots) boardSpots.classList.add('ready'); else if (first) boardSpots.classList.remove('ready');
+      if (first) boardLayer.querySelector('[data-board="next"]').focus({ preventScroll: true });
+    }
+    /** The part of the screen that the reading panel leaves to the board. */
+    function boardSpace() {
+      const { left, top } = boardLayer.querySelector('aside').getBoundingClientRect(); const { innerWidth: w, innerHeight: h } = window;
+      if (boardLayer.hidden) return { left: 0, top: 0, width: w, height: h };
+      return left > w * 0.2 ? { left: 12, top: 12, width: left - 24, height: h - 24 } : { left: 8, top: 8, width: w - 16, height: top - 16 };
+    }
+
+    // The list of the last eight, before each bout: who is still in, and who comes next.
+    const listLayer = document.getElementById('list');
+    listLayer.querySelector('[data-list="go"]').addEventListener('click', () => game?.closeList(true)); listLayer.querySelector('[data-list="stay"]').addEventListener('click', () => game?.closeList());
+    function showList(now) {
+      listLayer.hidden = !now; document.body.classList.toggle('listing', !!now); if (!now) return;
+      const { quarter, semi, final } = bracket(now.round); const next = now.round === 'final' ? final[0] : semi[0];
+      const bout = (one) => { const box = element('div', '', one === next ? 'bout next' : 'bout'); box.append(...[one.a, one.b].map((id) => { const line = element('p', '', [one.won && (one.won === id ? 'won' : 'lost'), id === 'me' && 'me'].filter(Boolean).join(' ')); line.append(element('span', nameOf(id, playerName))); const note = one.note && one.won !== id ? one.note : ENTRANTS[id]?.work; if (note) line.append(element('small', note, note === one.note ? '' : 'work')); return line; })); return box; };
+      listLayer.querySelector('.tree').replaceChildren(...[['八強', quarter], ['四強', semi], ['決賽', final]].map(([name, bouts]) => { const column = element('div', '', 'round'); column.append(element('span', name), ...bouts.map(bout)); return column; }));
+      const { zh, foe } = ROUNDS[now.round]; listLayer.querySelector('h2 small').textContent = `下一場：${zh}　你 對 ${ENTRANTS[foe].zh}`; listLayer.querySelector('.said').textContent = LIST_LINES[now.round]; listLayer.querySelector('.tip').textContent = TIPS[now.round];
+      const go = listLayer.querySelector('[data-list="go"]'); go.replaceChildren(element('kbd', 'F'), `開始${zh}`); go.focus({ preventScroll: true });
+    }
+
+    // The arrow to the next goal. It moves with every frame, so nothing but its transform changes then.
+    const way = document.getElementById('way'); const wayMark = way.querySelector('i'); const wayFar = way.querySelector('b'); let wayShown = '';
+    way.addEventListener('click', () => { game?.showWay(); way.blur(); });
+    function showWay(now) {
+      if (way.hidden === !!now) way.hidden = !now; if (!now) return;
+      way.style.transform = `translate(${now.x.toFixed(1)}px, ${now.y.toFixed(1)}px)`; wayMark.style.transform = `rotate(${now.edge ? now.turn : 0}rad)`;
+      const key = `${now.far} ${now.edge} ${now.plain}`; if (key === wayShown) return; wayShown = key; wayFar.textContent = `${now.far} m`; way.className = now.edge ? 'edge' : now.plain ? 'plain' : '';
+    }
+    /** The pixels in which it may stand: clear of the bars, the prompt and the buttons for the thumbs. */
+    function waySpace() {
+      const { innerWidth: w, innerHeight: h } = window; const fingers = document.body.classList.contains('touch');
+      if (fingers) return h > w ? { left: 34, right: w - 34, top: 190, bottom: h * 0.56 } : { left: w * 0.29, right: w * 0.74, top: 64, bottom: h * 0.62 };
+      return { left: 60, right: w - 215, top: 150, bottom: h - 250 };
+    }
+
+    // The small map, and beside it what is new: quests/way-help.js decides when.
+    const mini = document.getElementById('mini'); const disc = mini.querySelector('.disc'); const farButton = mini.querySelector('.far'); const farText = farButton.querySelector('span'); const miniMap = createMiniMap(mini.querySelector('canvas')); let farShown = '';
+    disc.addEventListener('click', () => { disc.blur(); showPage('map'); }); farButton.addEventListener('click', () => { game?.showWay(); farButton.blur(); });
+    function showMini(now) {
+      const none = !now || !prefs.radar; if (disc.hidden !== none) { disc.hidden = none; tip.classList.toggle('high', none); }
+      const aimless = none || now.far === null; if (farButton.hidden !== aimless) farButton.hidden = aimless; if (none) return;
+      miniMap.update(now); const key = `${now.far} ${now.asked}`; if (aimless || key === farShown) return; farShown = key; farText.textContent = `${now.asked ? '路線　' : ''}${now.far} m`; farButton.setAttribute('aria-pressed', String(now.asked));
+    }
+    const tip = document.getElementById('tip'); let tipTimer = 0;
+    function showTip({ title, text, where }) {
+      clearTimeout(tipTimer); if (guide.classList.contains('visible') || document.getElementById('notice').classList.contains('visible')) { tipTimer = setTimeout(showTip, 400, { title, text, where }); return; }   // one thing at a time
+      document.body.classList.add('tipping'); tip.querySelector('b').textContent = title; tip.querySelector('p').textContent = text; tip.querySelector('span').textContent = where; tip.classList.add('visible');
+      tipTimer = setTimeout(() => { tip.classList.remove('visible'); document.body.classList.remove('tipping'); }, Math.max(6, readingTime(text + where)) * 1000);
+    }
+
+    // The player's money, and for a moment what has just been earned or paid.
+    const purse = document.getElementById('purse'); let purseShown = 0;
+    function showPurse() {
+      purse.hidden = !sliceState.earned; const hp = document.querySelector('.sh-hp')?.getBoundingClientRect(); if (hp?.height) Object.assign(purse.style, { left: `${hp.left}px`, top: `${hp.bottom + 5}px` });
+      const change = sliceState.col - purseShown; purseShown = sliceState.col; if (!change) return;
+      purse.querySelector('b').textContent = inCol(sliceState.col); if (!sliceState.earned) return;
+      const note = element('i', `${change > 0 ? '+' : '−'}${inCol(Math.abs(change))}`, change > 0 ? 'gain' : 'cost'); purse.querySelector('i')?.remove(); purse.append(note); note.addEventListener('animationend', () => note.remove());
+    }
+
+    window.addEventListener('resize', showPurse);
 
     function showGuide() {
       guide.classList.add('visible');
@@ -804,30 +1072,90 @@
       usePrompt.hidden = !next;
       touch?.hud.unregisterInteract('use');
       if (!next) return;
-      const key = document.createElement('kbd'); key.textContent = 'F';
-      const en = document.createElement('small'); en.textContent = next.en;
+      const key = document.createElement('kbd'); key.textContent = next.press ?? 'F';
+      const en = document.createElement('small'); en.textContent = next.en ?? '';   // no English yet where the text is still a draft
       usePrompt.replaceChildren(key, next.zh, en);
-      touch?.hud.registerInteract({ id: 'use', label: [next.zh, next.en], icon: next.kind === 'talk' ? 'read' : 'open' });
+      touch?.hud.registerInteract({ id: 'use', label: [next.zh, next.en ?? ''], icon: next.kind === 'talk' ? 'read' : 'open' });
     }
     function showWhereabouts(mark, room) {
       const at = room ?? mark;
-      const en = document.createElement('small'); en.textContent = at ? at.name_en : 'Floor 31';
-      whereabouts.replaceChildren(at ? at.name_zh : '第 31 層野外', en);
+      status.render({ place: at ? `${at.name_zh}　${at.name_en}` : '第 31 層野外　Floor 31' });
+    }
+
+    // The opening film: until one has met Lin Mo; again from the journal.
+    const filmLayer = document.getElementById('film'); const filmText = filmLayer.querySelector('p'); const filmShade = filmLayer.querySelector('.shade'); const crown = filmLayer.querySelector('.crown');
+    let filmSeen = false;   // on this visit
+    let playerName = '';    // from the login
+    const horn = () => { if (!prefs.muted) blowHorn(prefs.effects / 100); };
+    let noticeTimer = 0; let firstArrival = true;   // the notice is for those who have just arrived
+    function showFilm(now) {
+      if (now && filmLayer.hidden) { filmLayer.hidden = false; document.body.classList.add('film'); }
+      if (!now) {
+        filmLayer.hidden = true; crown.hidden = true; document.body.classList.remove('film');
+        filmSeen = true;
+        if (game && firstArrival) showArrival();
+        firstArrival = false;
+        return;
+      }
+      if (filmText.textContent !== now.text) filmText.textContent = now.text;
+      filmShade.style.opacity = now.dark;
+      if (now.horn) horn(); if (now.crowd && !prefs.muted) crowdSound(now.crowd, prefs.effects / 100);
+      if (crown.hidden === !!now.result) {
+        crown.hidden = !now.result; if (!now.result) return;
+        const facts = document.createElement('dl'); for (const [name, value] of [['賞金', inCol(now.result.col)], ['經驗值', `${REWARD.exp.toLocaleString('en-US')} EXP`], ['獎品', '試劍會獎盃']]) facts.append(element('dt', name), element('dd', value));
+        crown.replaceChildren(element('header', '一年一度試劍會'), element('strong', nameOf('me', playerName)), element('em', '冠軍'), facts);
+      }
+    }
+    filmLayer.querySelector('button').addEventListener('click', () => game?.skipFilm());
+    // The announcement on the plaza, and how to walk.
+    function showArrival() {
+      if (sliceState.outcome) { showGuide(); return; }   // no news for whoever has won it
+      const parts = ['small', 'b', 'span'].map((tag, i) => { const e = document.createElement(tag); e.textContent = NOTICE[i]; return e; });
+      const notice = document.getElementById('notice'); notice.replaceChildren(...parts); notice.classList.add('visible'); horn();
+      clearTimeout(noticeTimer); noticeTimer = setTimeout(() => notice.classList.remove('visible'), 5200);
+      showGuide();
+    }
+
+    // The trial of swords: both health bars, his stamina, the time left, and short calls.
+    const duelHud = document.getElementById('duel-hud'); const duelCall = document.getElementById('duel-call');
+    const CALLS = { begin: '開始', parried: '彈反！', blocked: '被擋下', hurt: '中劍', turned: '擋下第一劍', broken: '擋不住！往後退', winded: '他喘不過氣了', sand: '黃土遮眼', missed: '撲空' };
+    let callTimer = 0;
+    function call(text, stay = 900) { clearTimeout(callTimer); duelCall.textContent = text; callTimer = setTimeout(() => duelCall.replaceChildren(), stay); }
+    function showDuel(now) {
+      if (now?.event) { if (now.event === 'count') call(String(now.n), 1000); else if (now.event === 'end') return; else if (CALLS[now.event]) call(CALLS[now.event]); return; }
+      const set = (key, value, apply) => { if (shown[key] !== value) { shown[key] = value; apply(value); } };
+      if (now && shown.who !== now.who.zh) { shown.who = now.who.zh; document.getElementById('duel-name').textContent = `${ROUNDS[now.round].zh}　${now.who.zh}　Lv.${now.who.level}`; }
+      set('on', !!now, (on) => { duelHud.hidden = !on; document.body.classList.toggle('duel', on); showObjective(); if (!on) { clearTimeout(callTimer); duelCall.replaceChildren(); } });
+      const me = Math.round(now?.me ?? 100);
+      set('me', me, () => { const hp = Math.round((HP * me) / 100); status.render({ hp: { now: hp, max: HP } }); touch?.hud.setHp(hp, HP); });
+      if (!now) return;
+      set('foe', Math.round(now.foe), (v) => { const bar = document.getElementById('duel-foe'); bar.style.width = `${v}%`; bar.parentElement.setAttribute('aria-valuenow', v); });
+      set('breath', Math.round(now.stamina), (v) => { document.getElementById('duel-breath').style.width = `${v}%`; });
+      set('time', Math.ceil(now.left), (v) => { document.getElementById('duel-time').textContent = `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; });
+      set('result', now.result, (v) => { if (v) call(v.win ? '勝利' : v.by === 'time' ? '時限到' : '落敗', 1800); });
     }
 
     // Fingers: the shared touch HUD instead of the keys.
     let touch = null;
+    let skillTurn = 0;
+    // One button for the three slots of the quick bar: every press is the next one.
+    function nextSkill(instance) {
+      const bound = [...document.querySelectorAll('#skill-bar kbd')].map((key) => readSlot(key.textContent)).filter((id) => id !== null);
+      if (!bound.length || !instance.useSkill(bound[skillTurn % bound.length])) return false;
+      skillTurn += 1; return true;
+    }
     function startTouch(instance) {
       if (!matchMedia('(pointer: coarse)').matches) return;
       const bridge = createActionBridge({
         dispatch({ id, phase, dx, dy }) {
           if (sheet.open) return 'rejected';
           if (id.startsWith('move.') && id !== 'move.sprint' && id !== 'move.jump') instance.hold(id, phase === 'start');
-          else if (id === 'move.sprint') { if (phase === 'tap') instance.activateSkill(3); else instance.run(phase === 'hold'); }
+          else if (id === 'move.sprint') { if (phase === 'tap') instance.dodge(); else instance.run(phase === 'hold'); }
           else if (id === 'camera.look') instance.turnCamera(dx, dy);
           else if (id === 'world.interact') return instance.interact() ? 'accepted' : 'rejected';
-          else if (id === 'combat.attack') instance.activateSkill(1);
-          else if (id === 'combat.skill') instance.activateSkill(2);
+          else if (id === 'combat.attack') instance.attack();
+          else if (id === 'combat.skill') return nextSkill(instance) ? 'accepted' : 'rejected';
+          else if (id === 'combat.burst') instance.parry();
           else if (id === 'ui.back') showPage('profile');
           else return 'unsupported';
           return 'accepted';
@@ -835,14 +1163,19 @@
         reset: () => instance.releaseInput(),
       });
       touch = { hud: createTouchHud({ bridge }) };
-      touch.hud.setSkills([{ id: 'parry', label: ['彈反', 'Parry'] }]);
+      touch.hud.setSkills([{ id: 'skill', label: ['劍技', 'Skill'], icon: 'skill' }, { id: 'parry', label: ['彈反', 'Parry'], icon: 'sword' }]);
+      touch.hud.setHp(HP, HP);
       document.body.classList.add('touch');
+      document.documentElement.dataset.hud = 'shared';   // the status layer makes room
+      status.render({});
       guide.textContent = '左側搖桿移動 · 拖曳右側轉視角 · 長按閃避鍵奔跑 · 靠近門按提示進入';
     }
     function stopTouch() {
       touch?.hud.destroy();
       touch = null;
       document.body.classList.remove('touch');
+      delete document.documentElement.dataset.hud;
+      status.render({});
     }
 
     function mayEnter({ room }, from) {
@@ -857,13 +1190,26 @@
       return status === 'open';
     }
 
+    // The shared save, see quests/progress.js. ?dev=1 begins afresh and keeps nothing.
+    const saveNote = document.getElementById('save-note'); let saveNoteTimer = 0;
+    function tellSave(words) { saveNote.textContent = words; saveNote.hidden = false; clearTimeout(saveNoteTimer); saveNoteTimer = setTimeout(() => { saveNote.hidden = true; }, 12000); }
+    const session = openSave({ floor: 31, onStorageIssue: ({ notice }) => tellSave(notice.zh), onReplaced: () => location.reload() });
+    const progress = createProgress(session, { say: tellSave, onCol: (col) => game?.setCol(col) });
+    addEventListener('pagehide', () => session.close(), { once: true });
+    addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
+
     function startGame() {
       if (gamePromise) return gamePromise;
-      gamePromise = startFloor31Game(viewer, {
+      firstArrival = true;
+      gamePromise = progress.load().then((saved) => startFloor31Game(viewer, {
+        saved, onKeep: progress.keep,
         isMenuOpen: () => sheet.open,
         behindFade,
         mayEnter,
         doorLocks: () => DOOR_LOCKS,
+        skills: { readSlot },
+        onSkill: showSkill,
+        calm,
         hasFlag: (flag) => travelState().flags.has(flag),
         onPrompt: showPrompt,
         onPlace: showWhereabouts,
@@ -875,22 +1221,31 @@
           }
         },
         onDialogue: showDialogue,
+        onDuel: showDuel,
+        onFilm: showFilm,
+        onChoice: showChoice,
+        onBoard: showBoard, boardSpace,
+        onList: showList, onWay: showWay, waySpace, onMap: showMini, onTip: showTip, miniMap: () => prefs.radar, touchScreen: () => !!touch,
+        onKnock: (at) => { if (!prefs.muted) knock(at, prefs.effects / 100); },
+        film: !filmSeen && !saved.world?.met, playerName,
         onStateChange(state) {
           Object.assign(sliceState, state);
+          showObjective(); showPurse();
           refreshMenu();
         },
         onAction(label) {
           sliceState.lastAction = label;
           statsEl.textContent = `seed=${FLOOR_META.seed} · ${label}`;
         },
-      }).then((instance) => {
+      })).then((instance) => {
         game = instance;
         document.body.classList.add('playable');
         hudLayer.inert = false;
         hudLayer.classList.add('visible');
         visitor = false;
+        showTime('live');
         startTouch(instance);
-        showGuide();
+        if (!document.body.classList.contains('film')) { firstArrival = false; showArrival(); }
         window.__FLOOR31_GAME__ = instance;
         return instance;
       }).catch((error) => {
@@ -919,17 +1274,15 @@
     document.getElementById('leave-game').addEventListener('click', leaveGame);
     document.getElementById('system-viewer').addEventListener('click', () => showPage('profile'));
     document.getElementById('hud-system').addEventListener('click', () => showPage('profile'));
-    document.getElementById('skill-bar').addEventListener('click', (event) => {
-      const button = event.target.closest('[data-slot]');
-      if (button) game?.activateSkill(Number(button.dataset.slot));
-    });
+    sheet.addEventListener('close', () => practice.stop());
     document.getElementById('link-start').addEventListener('click', () => {
       launchLinkStartLogin({
         floorNumber: 31,
         floorTitle: '灰石鎮與雙徽要塞',
         floorSubtitle: 'FLOOR 031 // GREYSTONE VILLAGE & TWIN-CREST CITADEL',
         allowCustomId: true,
-        onComplete: () => {
+        onComplete: ({ playerId } = {}) => {
+          playerName = playerId;
           statsEl.textContent = `seed=${FLOOR_META.seed} · LINK START ready`;
           void startGame();
         },
@@ -949,10 +1302,13 @@
         showPage(action);
         return;
       }
+      if (action.startsWith('follow-')) { game?.follow(action.slice(7)); refreshMenu(); return; }
+      if (action === 'film') { sheet.close(); void game?.showFilm(); return; }
       if (action.startsWith('quality-')) {
         const quality = action.slice('quality-'.length);
         if (['auto', 'detail', 'smooth'].includes(quality)) {
           prefs.quality = quality;
+          viewer.setQuality(quality);
           syncSettings(sheet, prefs);
         }
         return;
@@ -961,6 +1317,7 @@
         const key = action.slice('toggle-'.length);
         if (Object.hasOwn(prefs, key)) {
           prefs[key] = !prefs[key];
+          if (key === 'quiet') document.body.classList.toggle('still', prefs.quiet);   // the shared sky and menu follow it
           syncSettings(sheet, prefs);
         }
         return;
@@ -975,20 +1332,6 @@
       }
       if (action === 'home') {
         location.href = '../../';
-        return;
-      }
-      if (action.startsWith('lesson-')) {
-        selectedSkill = Number(action.slice('lesson-'.length));
-        showPage('skills');
-        return;
-      }
-      if (action === 'demo-skill') {
-        game?.activateSkill(selectedSkill + 1);
-        return;
-      }
-      if (action.startsWith('trial-')) {
-        const outcome = action.slice('trial-'.length);
-        game?.chooseOutcome(outcome);
         return;
       }
       if (action.startsWith('weather-')) {
@@ -1042,6 +1385,20 @@
       });
       weatherBar.appendChild(btn);
     }
+
+    // Another time of day, for the view from above. A player in the town has the hour of the story.
+    const timeBar = document.getElementById('time-bar');
+    function showTime(time) {
+      viewer.setTime(time);
+      timeBar.querySelectorAll('.btn').forEach((b) => { b.classList.toggle('active', b.dataset.time === time); b.setAttribute('aria-pressed', String(b.dataset.time === time)); });
+    }
+    for (const [time, label] of Object.entries(SKY_TIMES)) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn'; btn.dataset.time = time; btn.textContent = label;
+      btn.addEventListener('click', () => showTime(time));
+      timeBar.appendChild(btn);
+    }
+    showTime('live');
 
     window.__FLOOR31_VIEWER__ = viewer;
     window.addEventListener('pagehide', () => {

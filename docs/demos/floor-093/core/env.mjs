@@ -5,6 +5,7 @@ import { swiftRoots } from './captain-roots.mjs';
 import { fuse } from './fuse.mjs';
 import { enliven } from './motion.mjs';
 import { refineCaptain } from '../models/captain-armour.mjs';
+import { petalWings } from '../models/captain-wings.mjs';
 export * from '../models/captain.mjs';
 const kept = new WeakMap();
 export function makeEnv(renderer) {
@@ -27,7 +28,10 @@ export function buildCaptain(o = {}) {
   for (const s of [c.sword, c.second]) if (s) fuse(s.group);
   if (o.plain) return c;
   if (c.roots) swiftRoots(c.roots);
-  if (fine) refineCaptain(c, o.env, quality);
+  if (fine) {
+    refineCaptain(c, o.env, quality);
+    petalWings(c, o.env, quality);
+  }
   enliven(c, { role: o.echo ? 'echo' : 'boss' });
   if (fine) captain.now = c;
   return c;

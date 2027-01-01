@@ -34,6 +34,7 @@ function frame(dt,realDt){
     kernel.updatePlayer(t,dt);
     kernel.updateNPCs(t,dt);
     kernel.updateMonsters(t,dt);
+    if(kernel.updateWild)kernel.updateWild(dt);
     if(kernel.updateBoss)kernel.updateBoss(t,dt);
     if(kernel.bossCine)kernel.bossCine.update(t,realDt||dt); /* 運鏡覆寫在玩家相機之後 */
     kernel.updateAmbient(t,dt);

@@ -14,6 +14,8 @@ let camFocus, camDir, camQ, camDesired;let _swordBase,_swordTip; /* 共用劍光
 function zoneAt(x,z){
   if(kernel.player.pos.y>20&&Math.hypot(x-84,z-2)<33)return "熔爐競技場 · 守層 Boss";
   if(x<-52)return Math.hypot(x-kernel.NEST.x,z-kernel.NEST.z)<20?"西山 · 白龍巢穴":x<-74?"西山水晶柱群":"西部雪原";
+  if(z>52)return Math.hypot(x-18,z-96)<20?"南松林 · 伐木營":"南松林";
+  if(z<-52)return Math.hypot(x,z+108)<30?"北無名村":"北境野外";
   if(x>52)return x>88?"迷宮區 · 裂谷盡頭":"乾旱峽谷";
   if(kernel.player.pos.y>5)return "城牆巡邏道";
   if(z<-13&&Math.abs(x)<24)return "血盟騎士團總部前";
@@ -67,6 +69,32 @@ function updatePlayer(t,dt){
   }
   var mag=Math.hypot(ix,iz);
   if(mag>1){ix/=mag;iz/=mag;mag=1;}
+  /* fix29 左鍵點擊移動：無手動輸入時朝 clickTarget 走；手動/對話/面板取消。
+     nav-guide：朝 A* waypoint 走（被地形擋住自動繞行）；卡住先重規劃改道，
+     仍失敗才停止＋提示。進度以剩餘路徑長計（繞行時直線距離可能暫時變大）。 */
+  if(mag>0.12||kernel.dlgNPC||kernel.panelOpen){if(kernel.clickTarget)kernel.setClickTarget(null);}
+  else if(kernel.clickTarget&&p.atkT<=0){
+    var _ct=kernel.clickTarget;
+    var _nav=kernel.navGuide?kernel.navGuide.steer():null;
+    var _tx=_nav?_nav.x:_ct.x,_tz=_nav?_nav.z:_ct.z;
+    var _dx=_tx-p.pos.x,_dz=_tz-p.pos.z,_cd=Math.hypot(_dx,_dz);
+    var _finalD=Math.hypot(_ct.x-p.pos.x,_ct.z-p.pos.z);
+    if(_finalD<0.45){kernel.setClickTarget(null);}
+    else{
+      _ct.t=(_ct.t||0)+dt;
+      var _prog=(kernel.navGuide&&kernel.navGuide.remaining()!=null)?kernel.navGuide.remaining():_finalD;
+      if(_ct.lastD===undefined||_prog<_ct.lastD-0.05){_ct.lastD=_prog;_ct.stuck=0;}
+      else{_ct.stuck=(_ct.stuck||0)+dt;
+        if(_ct.stuck>1.4){
+          if(kernel.navGuide&&kernel.navGuide.replan()){_ct.stuck=0;_ct.lastD=undefined;}
+          else{kernel.setClickTarget(null);kernel.toast("移動","前方被擋住了、也繞不過去，已停止移動，換個位置點點看。",2);}}}
+      if(kernel.clickTarget&&_cd>0.01){
+        var _fx=Math.sin(kernel.camYaw),_fz=Math.cos(kernel.camYaw);
+        var _rx=-Math.cos(kernel.camYaw),_rz=Math.sin(kernel.camYaw);
+        iz=(_dx/_cd)*_fx+(_dz/_cd)*_fz; ix=(_dx/_cd)*_rx+(_dz/_cd)*_rz; mag=1;
+      }
+    }
+  }
   p.sprinting=(kernel.keys.ShiftLeft||kernel.keys.ShiftRight||kernel.touchRun)&&mag>0.15;
   var maxSp=(p.sprinting?9.2:4.6)*(p.speedMul||1); /* 擴充 Buff 移動倍率 */
   if(p.atkT>0)maxSp*=0.35;
@@ -105,7 +133,7 @@ function updatePlayer(t,dt){
   var cp={x:p.pos.x,z:p.pos.z};
   for(var si=0;si<steps;si++){
     p.pos.x+=stepX;p.pos.z+=stepZ;
-    p.pos.x=kernel.clamp(p.pos.x,-128,112);p.pos.z=kernel.clamp(p.pos.z,-76,82);
+    p.pos.x=kernel.clamp(p.pos.x,-128,112);p.pos.z=kernel.clamp(p.pos.z,-140,150); /* 野外擴充：北無名村/南松林 */
     cp.x=p.pos.x;cp.z=p.pos.z;
     kernel.collide(cp,0.46,p.pos.y);
     /* NPC bodies are solid too */
@@ -226,18 +254,20 @@ function updateCamera(dt){
     return;
   }
   /* 瞭望塔頂：臂長縮到 2.6m、maxPitch 限制拉入屋簷下（不穿錐頂/柱） */
-  var towerTop=p.pos.y>=9.5&&p.pos.x>-46.4&&p.pos.x<-39.6&&p.pos.z>24.6&&p.pos.z<31.4;
+  var towerTop=p.pos.y>=9.5&&p.pos.x>-48.2&&p.pos.x<-40.8&&p.pos.z>25.2&&p.pos.z<32.8;
+  var indoor=kernel.insideBuilding||null; /* fix29 室內透視+控制方向 */
   var effPitch=towerTop?Math.min(kernel.camPitch,0.22):kernel.camPitch;
   var targetDist=kernel.camDist+(p.sprinting&&p.speedNow>6?1.4:0);
   if(towerTop)targetDist=Math.min(targetDist,2.6);
+  if(indoor&&!towerTop)targetDist=Math.min(Math.max(targetDist,5.2),7.2);
   var fovT=(p.sprinting&&p.speedNow>6.5?64:55)-(kernel.skillVfx?kernel.skillVfx.view.fov:0);
   if(Math.abs(kernel.camera.fov-fovT)>0.05){kernel.camera.fov=kernel.lerp(kernel.camera.fov,fovT,dt*4);kernel.camera.updateProjectionMatrix();}
   /* 暫存向量重用，逐幀零配置；碰撞體仍線性掃描（命中即 break），空間格網未做 */
   var focus=camFocus.set(p.pos.x,p.pos.y+2.05,p.pos.z);
   var dir=camDir.set(-Math.sin(kernel.camYaw)*Math.cos(effPitch),Math.sin(effPitch)+0.16,-Math.cos(kernel.camYaw)*Math.cos(effPitch)).normalize();
   var dist=targetDist;
-  /* boom collision: pull in before walls */
-  for(var s=1.2;s<=targetDist;s+=0.55){
+  /* boom collision: pull in before walls（室內外殼淡出，不拉近翻側，避免控制方向相反） */
+  for(var s=indoor?targetDist+1:1.2;s<=targetDist;s+=0.55){
     var q=camQ.copy(focus).addScaledVector(dir,s);
     var blocked=false;
     for(var i=0;i<kernel.colliders.length;i++){var c=kernel.colliders[i];
@@ -246,7 +276,29 @@ function updateCamera(dt){
     if(blocked||q.y<kernel.groundAt(q.x,q.z,q.y)+0.5){dist=Math.max(1.6,s-0.7);break;}
   }
   var desired=camDesired.copy(focus).addScaledVector(dir,dist);
-  desired.y=Math.max(desired.y,kernel.groundAt(desired.x,desired.z,desired.y)+0.7,0.7);
+  if(indoor)desired.y=Math.max(desired.y,p.pos.y+1.1);
+  else desired.y=Math.max(desired.y,kernel.groundAt(desired.x,desired.z,desired.y)+0.7,0.7);
+  /* fix29 牆/屋頂淡出透視：玩家所在建築（或相機落入的建築）外殼淡到 0.16 */
+  if(kernel.fadeShellMeshes){
+    var fadeName=indoor?indoor.name:null;
+    if(!fadeName&&kernel.xInteriors)for(var ii=0;ii<kernel.xInteriors.length;ii++){
+      var it=kernel.xInteriors[ii];
+      if(Math.abs(desired.x-it.x)<it.w/2+0.6&&Math.abs(desired.z-it.z)<it.d/2+0.6&&
+         desired.y<(it.h||6)+2&&p.pos.y<(it.h||6)+2){fadeName=it.name;break;}}
+    for(var fi=0;fi<kernel.fadeShellMeshes.length;fi++){
+      var fm=kernel.fadeShellMeshes[fi],mt=fm.material;
+      var tgt=(fm.userData.fadeShell===fadeName)?0.16:1;
+      var cur=fm.userData.fadeCur===undefined?1:fm.userData.fadeCur;
+      cur+=(tgt-cur)*Math.min(1,dt*7);if(Math.abs(tgt-cur)<0.01)cur=tgt;
+      fm.userData.fadeCur=cur;
+      if(cur<0.995){mt.transparent=true;mt.opacity=cur;mt.depthWrite=false;fm.castShadow=false;}
+      else if(mt.transparent&&fm.userData.fadeMat!=="glass"){mt.transparent=false;mt.opacity=1;mt.depthWrite=true;fm.castShadow=true;}
+      var srcM=kernel.MAT[fm.userData.fadeMat];
+      if(srcM&&mt.emissiveIntensity!==undefined&&srcM.emissiveIntensity!==undefined)
+        mt.emissiveIntensity=srcM.emissiveIntensity;
+    }
+    kernel.fadeShellName=fadeName;
+  }
   if(towerTop)desired.y=Math.min(desired.y,13.35); /* 屋簷下限高 */
   if(!updateCamera.init){kernel.camera.position.copy(desired);updateCamera.init=true;}
   else kernel.camera.position.lerp(desired,1-Math.pow(0.0000015,dt));
@@ -265,14 +317,15 @@ function updateCamera(dt){
 }
 
 function updateWorld(t,dt){
+  if(kernel.flameTick)kernel.flameTick(); /* fix29 統一火焰每幀更新 */
   /* flags in the steel-city wind */
   kernel.flagMeshes.forEach(function(f){
     if(!f.visible)return; /* 距離剔除的旗幟跳過頂點更新 */
     var pos=f.geometry.attributes.position,base=f.userData.base,ph=f.userData.phase,h=f.userData.h;
     for(var i=0;i<pos.count;i++){
       var x=base[i*3],y=base[i*3+1],k=-y/h;
-      pos.setZ(i,Math.sin(t*3.4+ph+x*2.6-y*1.7)*0.17*k+Math.sin(t*6.1+ph*2-y*3.4)*0.06*k);
-      pos.setX(i,x+Math.sin(t*2.2+ph-y*1.2)*0.09*k*k);
+      var amp=f.userData.amp||1;pos.setZ(i,(Math.sin(t*3.4+ph+x*2.6-y*1.7)*0.17*k+Math.sin(t*6.1+ph*2-y*3.4)*0.06*k)*amp);
+      pos.setX(i,x+Math.sin(t*2.2+ph-y*1.2)*0.09*k*k*amp);
     }
     pos.needsUpdate=true;
   });
@@ -316,14 +369,14 @@ function updateWorld(t,dt){
   /* weather particles around the player */
   var px=kernel.player.pos.x,pz=kernel.player.pos.z;
   var snowAmt=kernel.clamp((-px-6)/46,0,1)*0.9+0.12;
-  kernel.snowPts.material.opacity=snowAmt*0.9;
+  kernel.snowPts.material.opacity=snowAmt*0.9*(kernel.insideBuilding?0.12:1); /* fix29 雪不穿室內 */
   var sp=kernel.snowPts.geometry.attributes.position;
   for(var i=0;i<kernel.snowSeed.length;i++){var s=kernel.snowSeed[i];
     var yy=((s[1]*26-t*(1.6+s[3]))%26+26)%26;
     sp.setXYZ(i,px+((s[0]*70+t*(2.4+s[3]*2))%70)-35,yy,pz+(s[2]*70-35)+Math.sin(t+s[0]*9)*1.4);
   }
   sp.needsUpdate=true;
-  kernel.dustPts.material.opacity=kernel.clamp((px-30)/40,0,1)*0.5;
+  kernel.dustPts.material.opacity=kernel.clamp((px-30)/40,0,1)*0.5*(kernel.insideBuilding?0.12:1);
   if(kernel.dustPts.material.opacity<=0.001){
     kernel.dustPts.visible=false; /* 不在峽谷：早退，不更新也不上傳粒子緩衝 */
   }else{
@@ -392,6 +445,8 @@ function frame(){
     if(Math.abs((kernel.nightT||0)-(frame.appliedNight==null?-1:frame.appliedNight))>0.01){
       frame.appliedNight=kernel.nightT||0;kernel.applySky();
     }
+    var lampOn=!!(kernel.lampBuffActive55&&kernel.lampBuffActive55());
+    if(frame.lampOn!==lampOn){frame.lampOn=lampOn;kernel.applySky();} /* 燈油到期亮度回復 */
     if(kernel.started)updatePlayer(t,dt);
     else{ /* idle cinematic drift behind the title */
       kernel.camYaw=Math.PI+0.32+Math.sin(t*0.07)*0.16;
@@ -404,7 +459,9 @@ function frame(){
     if(kernel.updateBoss)kernel.updateBoss(t,dt);
     updateWorld(t,dt);
     if(kernel.updateExpansion)kernel.updateExpansion(t,dt); /* 世界擴充 */
+    if(kernel.updateWild)kernel.updateWild(t,dt); /* 野外擴充 */
     if(kernel.skillVfx)kernel.skillVfx.update(dt);
+    if(kernel.navGuide)kernel.navGuide.update(dt,t); /* 導航引導線/標記/邊緣指示 */
     updateCamera(dt);
     kernel.updateDmgNumbers(dt);
     /* interaction prompt */
