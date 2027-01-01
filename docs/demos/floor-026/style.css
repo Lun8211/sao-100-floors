@@ -60,7 +60,11 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .resting #hud { opacity: 0; }
 #rest.faded { opacity: 0; pointer-events: none; }
 #rest.faded:focus-visible { opacity: 1; pointer-events: auto; transition-duration: .15s; }
-.still #hud, .still #rest, .still #speech { transition-duration: .01s; }
+/* The website's own link fades too. Its look is set inside the link itself, so this needs !important. Reaching it with the keyboard shows it again. */
+#sao-seo-backlink { transition: opacity 1.6s ease; }
+.resting #sao-seo-backlink:not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
+#sao-seo-backlink:focus-visible { transition-duration: .15s; }
+.still #hud, .still #rest, .still #speech, .still #sao-seo-backlink { transition-duration: .01s; }
 /* On a small screen, while someone speaks, their words take the bottom line, clear of the controls list. */
 @media (max-width: 640px), (max-height: 520px) {
   .talking #building { visibility: hidden; }
