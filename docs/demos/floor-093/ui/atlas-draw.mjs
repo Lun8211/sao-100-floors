@@ -34,7 +34,13 @@ function paths() {
     city: make(p => p.arc(city.x, city.z, city.r, 0, PI * 2)),
     streets: make(p => {
       for (const s of streets)
-        if (s.r) {
+        if (s.r1) {
+          // 南門外平台：一段弧
+          p.moveTo(s.x + sin(s.half) * s.r1, s.z + cos(s.half) * s.r1);
+          p.arc(s.x, s.z, s.r1, PI / 2 - s.half, PI / 2 + s.half);
+          p.arc(s.x, s.z, s.r0, PI / 2 + s.half, PI / 2 - s.half, true);
+          p.closePath();
+        } else if (s.r) {
           p.moveTo(s.x + s.r, s.z);
           p.arc(s.x, s.z, s.r, 0, PI * 2);
         } else p.rect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0);

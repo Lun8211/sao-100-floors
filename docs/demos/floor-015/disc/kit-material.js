@@ -469,8 +469,12 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
             glint += energy*facing*mix(lobe,lobe*lobe*lobe,1.-roughnessFactor);
           }
           float polish = 1.-roughnessFactor;
+          if (abs(vKLayer - ${KIT_INDEX.rope}.0) < 0.5)
+            totalEmissiveRadiance += diffuseColor.rgb * vec3(0.26,0.235,0.19) * uEvening * (1.0-kDay);
           skyLamp = lampCurve(skyLamp); // tighter pools: one lantern, one circle of light, darkness between them
-          totalEmissiveRadiance += uLampColor*uLampPower*uPool*(1. - .7*kDay)*(diffuseColor.rgb*(ls*1.8 + skyLamp*mix(1.0, 0.25, smoothstep(-0.05, -0.55, ln.y)*kDay)*mix(kPave > 0.5 ? 10.0 : 7.0, 8.5, kDay)/(1. + .35*skyLamp*(1.-kDay)))*mix(2.4, 1.0, clamp(kSky.x*1.5 - 0.3, 0.0, 1.0)*kDay + 1.0 - kDay)
+          totalEmissiveRadiance += uLampColor*uLampPower*uPool*(1. - .7*kDay)*(diffuseColor.rgb*(ls*mix(1.8,2.2,uEvening) + skyLamp*mix(
+            mix(1.0, 0.25, (1.0-smoothstep(-0.55,-0.05,ln.y))*kDay)*mix(kPave > 0.5 ? 10.0 : 7.0, 8.5, kDay),
+            mix(0.54, 1.0, smoothstep(-0.55, 0.15, ln.y))*mix(kPave > 0.5 ? 8.5 : 5.2, 7.0, kDay), uEvening)/(1. + .35*skyLamp*(1.-kDay)))*mix(2.4, 1.0, clamp(kSky.x*1.5 - 0.3, 0.0, 1.0)*kDay + 1.0 - kDay)
             + glint*polish*polish*mix(.53,2.6,max(kPool,kDew)));
           // Water bounce on the first metres above the tide. The reflected
           // light reaches the underside of piers and breaks across rough stone.
@@ -485,18 +489,22 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
           float cw = 1.0 - smoothstep(0.62, 1.0, distance(vKPos, uCaveP.xyz) / uCaveP.w);
           if (cw > 0.0) {
             float skylight = smoothstep(-0.3, 0.9, ln.y);
-            vec3 fill = mix(vec3(0.29,0.24,0.22), vec3(0.56,0.61,0.68), skylight);
+            vec3 fill = mix(vec3(0.25,0.26,0.31), vec3(0.54,0.63,0.76), skylight);
+            // Side light from the open arch lets the timbers read against the rock.
+            float edgeLight = max(0., dot(ln, vec3(-0.64,0.48,0.60))) * (1.-nv);
+            fill += vec3(0.22,0.34,0.47) * edgeLight;
+            fill = mix(mix(vec3(0.29,0.24,0.22), vec3(0.56,0.61,0.68), skylight), fill, uEvening);
             totalEmissiveRadiance += diffuseColor.rgb * fill * cw * mix(0.38,1.0,vKTint.a * kInst.x);
           } }`)
       .replace('#include <aomap_fragment>', /* glsl */`{
         float open = mix(0.26, 1.0, kSky.x);
         { float upw = (normal * mat3(viewMatrix)).y; reflectedLight.indirectDiffuse *= mix(vec3(0.60, 0.63, 0.68), vec3(1.10, 1.22, 1.42), smoothstep(-0.85, 0.45, upw)) * mix(0.66, 1.0, smoothstep(0.0, 3.2, kSky.z)) * mix(mix(0.38, 1.0, clamp(kSky.y * 1.3, 0.0, 1.0)), 1.0, smoothstep(-0.75, -0.05, upw)) * (kPave > 0.5 ? vec3(0.92, 0.80, 0.68) : mix(vec3(1.0), vec3(0.90, 0.80, 0.66), smoothstep(110.0, 260.0, distance(cameraPosition, vKPos)))); // the haze adds blue of its own
           // The sky picture is brown below the horizon. Undersides over ground in the shade see grey stone instead.
-          float under = smoothstep(0.1, -0.6, upw) * (1.0 - 0.75 * clamp(kSky.y, 0.0, 1.0)); vec3 L3 = vec3(0.3, 0.55, 0.15); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * vec3(0.96, 1.0, 1.08) * dot(reflectedLight.indirectDiffuse, L3) / max(1e-3, dot(diffuseColor.rgb, L3)), under); }
+          float under = (1.0 - smoothstep(-0.6, 0.1, upw)) * (1.0 - 0.75 * clamp(kSky.y, 0.0, 1.0)); vec3 L3 = vec3(0.3, 0.55, 0.15); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * vec3(0.96, 1.0, 1.08) * dot(reflectedLight.indirectDiffuse, L3) / max(1e-3, dot(diffuseColor.rgb, L3)), under); }
         // Undersides glow only where the ground before them is lit. Joints and narrow places see less sky.
         reflectedLight.indirectDiffuse *= mix(1.0, kCav, 0.75) * mix(kPave > 0.5 ? 0.28 : 0.60, 1.0, open) * 1.26; reflectedLight.indirectSpecular *= open;
         #if NUM_DIR_LIGHTS > 0
-        { vec3 wn = normal * mat3(viewMatrix); reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * (vec3(.118,.096,.072) * kSky.y * (1.0 - 0.72 * max(wn.y, 0.0)) + vec3(.48,.38,.26) * min(skyWall, 0.8) * (0.4 + 0.6 * kSky.x)) * kCav * (1.0 - kCover * 0.6) * mix(1.0, mix(0.10, 0.75, smoothstep(0.25, 0.7, kSky.y)), smoothstep(-0.05, -0.55, wn.y));
+        { vec3 wn = normal * mat3(viewMatrix); reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * (vec3(.118,.096,.072) * kSky.y * (1.0 - 0.72 * max(wn.y, 0.0)) + vec3(.48,.38,.26) * min(skyWall, 0.8) * (0.4 + 0.6 * kSky.x)) * kCav * (1.0 - kCover * 0.6) * mix(1.0, mix(0.10, 0.75, smoothstep(0.25, 0.7, kSky.y)), (1.0 - smoothstep(-0.55, -0.05, wn.y)));
           // Shade is lit too: the open sky falls in from above and in front, the trodden ground sends some of it back up.
           // Both have a direction, so ledges catch light, undersides stay dark and every stone keeps its form.
           float range = distance(cameraPosition, vKPos); if (range < 125.0) { vec3 gw = normalize(vKNrm); if (kPave < 0.5) gw *= faceDirection; float day = clamp(dot(directionalLights[0].color, vec3(0.06)), 0.0, 1.0);

@@ -121,8 +121,10 @@
      同步後須確認 bridge.css 是否需另加 link、並跑 check.js 再驗（2026-12-31 註） -->
 <link rel="stylesheet" href="../../shared/ui-skin/skin.css" />
 <link rel="stylesheet" href="../../shared/ui-skin/holo.css" />
+<link rel="stylesheet" href="../../shared/ui-skin/talk.css" />
 <link rel="stylesheet" href="./css/shared-hud.css" />
 <link rel="stylesheet" href="./css/shared-menu.css" />
+<link rel="stylesheet" href="./css/s54-talk.css" />
 <style>
 /* 2026-12-29b 小螢幕響應式（Jimmy 回報左側選單重疊）：
    ≤900px 寬或 ≤560px 高時，左上玩家牌縮小、樓層標題下移第二列、
@@ -172,11 +174,11 @@
 <div id="hurt"></div>
 <div id="labels"></div>
 <div id="ambientBubble"></div>
-<div id="dialogue" role="dialog" aria-label="對話">
-  <div class="who"><b id="dialogueName"></b><span id="dialogueTitle"></span></div>
-  <div id="dialogueText"></div>
-  <div id="dialogueNext">E ▸</div>
-</div>
+<!-- S54 talk.css：NPC 對話外觀（底部橫幅，取代原 NPC 頭上泡泡），開關/按鍵仍由 dialogue.js 處理 -->
+<section id="dialogue" class="us-talk us-talk-panel" role="dialog" aria-label="對話" hidden>
+  <p class="us-talk-line" aria-live="polite"><b><span id="dialogueName"></span><small id="dialogueTitle"></small></b><span id="dialogueText"></span><small id="dialogueNext">E ▸</small></p>
+  <div class="us-talk-answers" role="group"><button type="button" class="us-answer quiet" id="dialogueContinue">繼續 ▸</button></div>
+</section>
 <div id="err"></div>
 
 <div class="hud" id="plate">

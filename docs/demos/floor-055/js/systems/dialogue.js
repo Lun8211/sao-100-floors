@@ -28,8 +28,8 @@ function openDialogue(n){
   kernel.$("dlgRole").textContent=n.def.role;
   kernel.$("dlgFac").textContent=n.def.fac||"";
   kernel.$("dlgFac").style.color=n.def.fac==="神聖龍聯合"?"#2c4a7e":n.def.fac==="血盟騎士團"?"#a51f1c":"#6a5638";
-  var d=kernel.$("dlg");d.style.display="block";
-  requestAnimationFrame(function(){d.classList.add("on")});
+  var d=kernel.$("dlg");d.hidden=false;
+  requestAnimationFrame(function(){d.classList.add("on","talking")});
   kernel.sfx("chime");typeLine();
   if(kernel.AudioSys)kernel.AudioSys.speak(n.def.lines[0],n.def.name,n.def.role);
 }
@@ -62,8 +62,8 @@ function advanceDialogue(){
 function closeDialogue(){
   if(kernel.AudioSys)kernel.AudioSys.stopVoice();
   kernel.dlgNPC=null;clearInterval(dlgTimer);syncModalUI();
-  var d=kernel.$("dlg");d.classList.remove("on");
-  setTimeout(function(){if(!kernel.dlgNPC)d.style.display="none"},240);
+  var d=kernel.$("dlg");d.classList.remove("on","talking");
+  setTimeout(function(){if(!kernel.dlgNPC)d.hidden=true},240);
 }
 
 function dialogueReward(id){
@@ -153,7 +153,7 @@ dlgChar = 0;
 dlgTimer = null;
 kernel.panelOpen = null;
 
-kernel.$("dlg").addEventListener("click",function(){kernel.advanceDialogue()});
+kernel.$("dlg").addEventListener("click",function(e){if(e.target&&e.target.id==="dlgContinue")e.target.blur();kernel.advanceDialogue()});
 
 document.querySelectorAll("[data-close]").forEach(function(b){
   b.addEventListener("click",function(){kernel.closePanels()});});

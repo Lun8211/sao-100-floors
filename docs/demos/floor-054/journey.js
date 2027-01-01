@@ -18,10 +18,11 @@ const awards = {cleared:1200, shared:850, split:850, pocket:180, sheet:160};
 const briefed = has => has('brief') || routes.some(has) || has('sample') || has('cleared');
 
 // Never replace a damaged/newer save. Practice runs have no channel, legacy mirror or persistent adapter.
-export async function journey() {
-  const options = {floor:54, handle:'Rin', mirror:false, fallback:'readonly'};
+export async function journey(trial=false) {
+  const options = {floor:54, handle:'Kirito', mirror:false, fallback:'readonly'};
   const temporary = () => openSave({...options,adapter:memoryAdapter(),channel:null,legacy:null,dev:false});
-  let practice = devFromURL() || new URLSearchParams(location.search).has('practice');
+  // The one-life trial never connects to the shared save. Same isolation as practice.
+  let practice = trial || devFromURL() || new URLSearchParams(location.search).has('practice');
   // Keep the screen's swap number across reconnects. Capture both keys in
   // the shared adapter's own transaction, without a separate preflight read.
   let screenSwap, transaction, retry, stale=false;
@@ -49,6 +50,17 @@ export async function journey() {
     slot.close(); slot = temporary(); loaded = await slot.load(); practice = true;
   }
   let doc = loaded.doc;
+  if (trial) {
+    // Straight to the muster point: briefed, paired with Rain, arch and both gates open.
+    const seeded = await slot.patch(w=>{
+      for(const key of ['brief','raid','sample'])w.setFlag(flag(key),true);
+      w.setWorld({scene:'town',checkpoint:'north',phase:'morning',raidSize:2,potions:4,
+        welcomeSeen:true,invitation:true,firstDance:'rain',lift:true,brake:true});
+      return true;
+    });
+    if(!seeded.ok)throw Error('trial: '+(seeded.reason||seeded.status));
+    doc = seeded.doc;
+  }
   // A save slot is shared, a fight belongs to this page. Only a committed
   // entry or a reload of that encounter can establish our party size.
   const initial=doc?.floor054_world;
@@ -57,7 +69,7 @@ export async function journey() {
   const cleared = data => data?.progression?.cleared_bosses?.includes(54) === true;
   const has = k => !!getFlag(doc,flag(k)) || (k==='cleared'&&cleared(doc));
   return {
-    has, practice,
+    has, practice, trial,
     get cuffs(){return doc?.inventory?.items.find(x=>x.item_id===guards&&x.category==='equipment')},
     get equipped(){return doc?.inventory?.equipped?.accessory===guards},
     get accessory(){return doc?.inventory?.equipped?.accessory??null},
@@ -69,6 +81,8 @@ export async function journey() {
     get coatComplete(){return endings.some(has)},
     close(){slot.close()},
     async record(key, changes = {}) {
+      if(trial&&(key!==null&&key!=='drink'||changes.raidSize!==undefined&&changes.raidSize!==2||
+        Object.keys(changes).some(k=>!['visit','discovered','scene','checkpoint','raidSize'].includes(k))))return false;
       if(stale)throw Error('replaced');
       let attempted;
       const entering=key===null&&changes.scene==='boss'&&changes.checkpoint==='entry';

@@ -20,6 +20,8 @@ function joint(parent, x=0, y=0, z=0) {
 const cube = new T.BoxGeometry()
 const round = new T.SphereGeometry(1,16,10)
 const peg = new T.CylinderGeometry(1,1,1,8)
+// A 64-triangle bead for studs a few centimetres wide.
+const stud = new T.SphereGeometry(1,8,5)
 const up = vec(0,1,0)
 class Part {
   positions = []
@@ -209,14 +211,19 @@ function shellFan(root){
         arm.rotation.set(high?.045:-.028,s*(high?-.14:-.19),s*(high?.48:1.24),'YXZ')
         arm.scale.set(.91*fold,1,(high?1.56:1.38)*Math.sqrt(fold))
       }else{
-        const a=i*TAU/8+PI/8,out=impact?1-impact:0
+        // Through the wind-up the eight petals gather into two wings that swing
+        // out from the back, so the opening angle reads from the front without
+        // colour. They spread back to the even ring while pressing down.
+        const ring=i*TAU/8+PI/8,out=impact?1-impact:0
+        const side=i<4?PI/2:3*PI/2,wing=PI+(side+(ring-side)*.55-PI)*bloom
+        const a=wing+(ring-wing)*(impact?1:lunge)
         const radius=.19+(impact?out*1.61:0)
         // Odd petals form a longer, lower skirt. The inner tips dip first and
         // the skirt follows, so both rings are flat on the landing tick.
         const skirt=i%2*bloom,dip=impact?lunge:T.MathUtils.smoothstep(lunge,.36*(i%2),.64+.36*(i%2))
         arm.position.set(radius*sin(a),.6+(.13*bloom-.08*skirt)*(1-dip)+.44*sin(PI*out)-.39*out,radius*cos(a)-.10)
-        arm.rotation.set((-.86+.27*bloom+.24*skirt)*(1-dip)*(1-out),a,s*(.13+out*.72),'YXZ')
-        const size=impact?impact**1.55:bloom
+        arm.rotation.set((-.2-.39*bloom+.24*skirt)*(1-dip)*(1-out),a,s*(.13+out*.72),'YXZ')
+        const size=impact?impact**1.55:Math.sqrt(bloom)
         arm.scale.set(1.13*size,size,(1.21+.16*dip+.13*skirt*(1-dip))*size)
       }
       arm.updateMatrix();petals.setMatrixAt(i,arm.matrix)
@@ -272,8 +279,8 @@ function diggingLegs(root,material){
     const hip=[s*.21,.31,.21],knee=[s*.59,.49,.55],ankle=[s*.74,.067,.86]
     pair.bar(black,...hip,...knee,.089,.067)
     pair.bar(blue,...knee,...ankle,.084,.047)
-    pair.bar(gold,s*.59,.51,.607,s*.75,.083,.894,.046,.022)
-    pair.bar(cream,...ankle,s*.62,.024,1.13,.055,.008)
+    pair.bar(gold,s*.59,.51,.607,s*.75,.083,.894,.054,.032)
+    pair.bar(cream,...ankle,s*.62,.024,1.13,.066,.022)
     const tip=[s*.84,.28,.81],rim=[s*.66,.36,.754]
     pair.panel(0x328f85,knee,tip,ankle,rim)
     pair.panel(0x328f85,rim,ankle,tip,knee)
@@ -383,10 +390,25 @@ export function createBeetle(pusher=false,charger=false) {
     const stalk=charger?new Part():shell
     if(charger){
       stalk.pose.makeTranslation(-.2*s,-.49,-.45)
-      stalk.bar(bronze,.2*s,.49,.45,.223*s,.527,.473,.036)
+      stalk.bar(bronze,.2*s,.49,.45,.223*s,.527,.473,.056)
     }
-    stalk.bar(black,.2*s,.49,.45,.42*s,.84,.67,charger?.022:.016,charger?.012:.009)
-    stalk.oval(ember,.42*s,.84,.67,...(charger?[.05,.05,.05]:[.038,.038,.038]))
+    if(charger){
+      // Each feeler is a tapering horn with a pale leading edge, so the open
+      // pair and the closed arch read at a distance. The bead keeps its centre.
+      const beam=[[.2,.49,.45],[.33,.6,.53],[.41,.73,.62],[.42,.84,.67]].map(([x,y,z])=>[x*s,y,z])
+      const tone=[black,0x1a4355,bronze],girth=[.054,.043,.033,.021]
+      for(let k=0;k<3;k++){
+        stalk.bar(tone[k],...beam[k],...beam[k+1],girth[k],girth[k+1])
+        const [a,b]=[beam[k],beam[k+1]].map(([x,y,z],j)=>[x+.01*s,y+.012,z+girth[k+j]*.82])
+        stalk.bar(cream,...a,...b,.019,.015)
+      }
+      stalk.bar(gold,...beam[1],.42*s,.6,.43,.024,.004)
+      stalk.bar(gold,.414*s,.79,.647,.419*s,.828,.665,.033)
+      stalk.add(stud,ember,.42*s,.84,.67,.06,.06,.06)
+    }else{
+      stalk.bar(black,.2*s,.49,.45,.42*s,.84,.67,.016,.009)
+      stalk.oval(ember,.42*s,.84,.67,.038,.038,.038)
+    }
     if(charger){
       const feeler=stalk.bake(joint(carapace,.2*s,.49,.45),coat,false)
       feeler.name='花庭甲 · 觸鬚'
@@ -420,7 +442,10 @@ export function createBeetle(pusher=false,charger=false) {
       const s=i===0?-group:group, z=i*.31-.05
       limbs.bar(black,.26*s,.29,z,.56*s,.38,z*1.35,.073,.049)
       limbs.bar(jade,.56*s,.38,z*1.35,.69*s,.05,z*1.6,.052,.023)
-      limbs.bar(black,.69*s,.05,z*1.6,.75*s,.022,z*1.76,.04,.012)
+      // The roller braces on pale cleats: each planted foot, and the turn of
+      // its stance behind the bundle, shows against the slope.
+      if(pusher)limbs.bar(cream,.69*s,.05,z*1.6,.79*s,.024,z*1.8,.058,.032)
+      else limbs.bar(black,.69*s,.05,z*1.6,.75*s,.022,z*1.76,.04,.012)
     }
     legs.push(limbs.bake(root,legMat))
   }

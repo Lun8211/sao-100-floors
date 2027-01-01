@@ -41,7 +41,7 @@ Address options: `?lang=en` or `zh`, `?time=morning`, `afternoon`, `sunset` or `
 
 ## Not in this version
 
-The inside of the houses and the inn, the villages, Edda and the other characters, quests, health, monsters (including the pit badger), borrowing Burr at night, getting Halden's crook, saving, and smells. Lines of Halden's and Wren's that belong to the quests are left out too.
+The inside of the houses and the inn, the villages, Edda and the other characters, quests, health, monsters (including the pit badger), borrowing Burr at night, getting Halden's crook, Wren's occasional afternoon alone under the tree, saving, and smells. Lines of Halden's and Wren's that belong to the quests are left out too.
 
 ## Files
 
@@ -83,4 +83,4 @@ Code is MIT, content is CC BY-SA 4.0, like the rest of the project.
 
 - This floor's own limits: under 120 draw calls and 1.2 million triangles in any view. The most measured in any view was 109 calls and 1.17 million triangles, over about 15,000 views from the hill, the south path and the town. With the town added, a few views next to the tree went over at first (1.24 million). Boulders more than 150 m away are now drawn more simply, and so is the Great Tree from more than 430 m away.
 - Checked in one desktop browser: walking, sitting from every open side of the trunk, a full day, the flock's whole route, 100 days of hollow places, falling in and climbing out, Halden's and Burr's whole day, meeting them from every side of the hill, what Halden says, pulling Burr from every side, walking from the town to the tree, every door and street in town, the camera around the houses, Wren's whole day and all their answers, a day in the life of the six townspeople, both languages, less flicker, messages for failed loading, sound on and off, and phone-sized windows.
-- **Not checked:** a real phone, other browsers, a real screen reader, how smoothly it runs on slower computers, and the Chinese wording by a reader of Chinese. The written floor describes wooden houses only, so the brick ones are an addition here.
+- **Not checked:** a real phone, other browsers, a real screen reader, how smoothly it runs on slower computers, and the Chinese wording by a reader of Chinese.

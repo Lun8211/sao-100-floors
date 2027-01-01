@@ -1053,6 +1053,10 @@ export function buildExpandedWorldDistricts(scene, mats, {
         if (op) op.visible = isOpen;
       });
     },
+    /** 開場遮罩還在時就把延後載入的模型全部叫齊，進場後不會再一件件冒出來、也不必反覆重建城鎮 */
+    loadAll() {
+      for (const job of deferredLoads) if (!job.started) { job.started = true; deferredRemaining--; job.fn(); }
+    },
     update(dt, elapsed, waterY, playerPos, camPos) {
       if (!root.visible) return;
       const isHighOrbit = !!camPos && camPos.y > 160;

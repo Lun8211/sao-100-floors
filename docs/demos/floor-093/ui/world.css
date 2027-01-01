@@ -74,3 +74,18 @@ body.play.xiii:not(.walk):not(.touch) #msg { top: max(15.5vh, 128px); padding: 4
 #art > img { position: absolute; left: 7vw; top: 50%; height: min(58vh, 460px); margin-top: calc(min(58vh, 460px) * -.52); opacity: 0; will-change: transform, opacity; } #art > div { position: absolute; right: 6vw; top: 30%; text-align: center; font-style: italic; color: #fff; --c: #8fb0ff; text-shadow: 0 0 14px var(--c), 0 2px 3px #000; } #art.endgame > div { --c: #b9cbe6; } #art.reverie > div { --c: #58dccb; } #art.sakura > div { --c: #ff6ba0; } #art b { display: block; min-width: 1.3em; font: italic 800 min(17vh, 118px)/.9 Georgia, "Times New Roman", serif; letter-spacing: -.04em; } #art span { font-size: 16px; letter-spacing: .12em; opacity: .9; } #art[data-how=hit] b { color: #ffb0a4; } #art[data-how=parry] b { color: #fff3cf; }
 @media (orientation: portrait) { #art > img { left: 3vw; top: 45%; height: 44vh; margin-top: -22vh; } #art > div { right: 5vw; top: 29%; } #art b { font-size: 88px; } #art span { font-size: 13px; } }
 #hud { transition: opacity .12s; } .hush #hud, .hush #art > div { opacity: 0; }
+/* 按住右鍵拖曳轉視角時 */
+body.looking, body.looking * { cursor: grabbing !important; }
+/* 隊友彈開她、換你接回來（boss/fx/relay-fx.mjs）：圈還亮著的時候，Switch 的提示與四格劍技一下一下放大。填滿顏色的那一格，是只按 Switch 會用的 */
+.relay #sw { animation: relay-sw .36s ease-in-out infinite alternate; }
+.relay #sw::after { content: var(--again); display: block; margin-top: 3px; font-size: 13px; line-height: 1.2; font-weight: 400; }
+.relay #skills div { border-color: var(--gold); color: var(--gold); animation: relay-pick .36s ease-in-out infinite alternate; } .relay #skills div.again { background: rgba(120, 92, 48, .82); }
+@keyframes relay-pick { to { transform: scale(1.07); } }
+@keyframes relay-sw { to { transform: translateX(-50%) scale(1.14); } }
+@media (prefers-reduced-motion: reduce) { .relay #sw, .relay #skills div { animation: none; } }
+/* 攻略組的名單（boss/raid-hud.mjs）：一格一個人 */
+#team .raid { display: flex; gap: 6px; align-items: center; margin-top: 5px; font-size: 11.5px; line-height: 1; color: #a9bccb; text-shadow: 0 1px 3px #000; } #team .raid[hidden], .walk #team .raid { display: none; } #team .raid b { font-weight: 500; white-space: nowrap; } #team .raid em { font-style: normal; font-variant-numeric: tabular-nums; color: #dfe9f0; }
+#team .raid span { display: flex; gap: 4px; } #team .raid u { display: flex; gap: 1px; text-decoration: none; padding-bottom: 2px; border-bottom: 1px solid transparent; } #team .raid u.front { border-color: #f0cf9a; }
+#team .raid i { width: 3px; height: 9px; background: #c4d6e2; transition: background .35s; } #team .raid i.zz { background: #ff8fb0; } #team .raid i.no { background: #57477c; }
+.touch #team .raid { font-size: 10.5px; gap: 4px; margin-top: 3px; } .touch #team .raid span { gap: 3px; } .touch #team .raid i { width: 2px; height: 7px; }
+@media (orientation: portrait) { .touch.raided:not(.walk) #anti { top: 157px; } .touch.raided:not(.walk) #cast { top: 175px; } }

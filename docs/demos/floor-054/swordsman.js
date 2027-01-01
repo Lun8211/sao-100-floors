@@ -167,6 +167,7 @@ function wardrobe({skin,mount,joints}){
     stop=end;
   });
   const lightIndex=new T.Uint16BufferAttribute(simple,1);
+  Object.defineProperty(mount.userData,'mirrorIndices',{value:[original,lightIndex]});
   const attr=skin.geometry.attributes,plain=source.body.geometry.attributes.color;
   const edge=[];
   let start=0;
@@ -202,12 +203,115 @@ function wardrobe({skin,mount,joints}){
   return {equip,dispose(){g.dispose();wreath.material.dispose()}};
 }
 
+// Use the length and bind axes of the actual V4 bones. The legacy legs are
+// longer and rotate around different axes. Solve in the pelvis' sagittal
+// plane, keeping the lateral stance and the original orientation of each boot.
+function footwork({rig,joints,skin}){
+  const pitch=new T.Quaternion(),axis=new T.Vector3(1,0,0);
+  const base=rig.position.clone(); // Root is fixed at the origin in both V4 clips.
+  const legs=['R','L'].map(side=>{
+    const thigh=joints['Thigh'+side],calf=joints['Calf'+side],foot=joints['Foot'+side];
+    const a=thigh.quaternion.clone(),b=calf.quaternion.clone(),c=foot.quaternion.clone();
+    const upper=calf.position.clone().applyQuaternion(a);
+    const lower=foot.position.clone().applyQuaternion(b).applyQuaternion(a);
+    const len=v=>Math.hypot(v.y,v.z),angle=v=>Math.atan2(v.z,-v.y);
+    const u=len(upper),v=len(lower),start=angle(upper),end=angle(lower);
+    const y0=-upper.y-lower.y,z0=upper.z+lower.z;
+    const shin=a.clone().multiply(b);
+    const target=new T.Quaternion(),undo=new T.Quaternion();
+    const front=joints['Front1'+side],back=joints['Back1'+side];
+    // Compensate in each parent's bind frame, including the ankle.
+    function flex(bone,parent,bind,offset,weight){
+      target.copy(parent).multiply(bind).premultiply(pitch.setFromAxisAngle(axis,offset));
+      bone.quaternion.slerp(target.premultiply(undo.copy(parent).invert()),weight);
+    }
+    function bend(forward,down,lift,weight,walk){
+      // Splay the rear lining slightly as the opposite calf swings back.
+      back.rotateZ((side==='R'?.024:-.024)*walk);
+      if(!weight)return;
+      const y=y0-down-lift,z=z0+forward;
+      const dist=Math.hypot(y,z),slope=Math.atan2(z,y);
+      const arc=(a,b)=>Math.acos(T.MathUtils.clamp((dist*dist+a*a-b*b)/(2*dist*a),-1,1));
+      const top=start-slope-arc(u,v),bottom=end-slope+arc(v,u);
+      thigh.quaternion.slerp(target.copy(a).premultiply(pitch.setFromAxisAngle(axis,top)),weight);
+      flex(calf,a,b,bottom-top,weight);
+      flex(foot,shin,c,-bottom,weight);
+      front.rotateX((Math.min(0,top)-.044)*weight);
+      back.rotateX(Math.max(0,bottom)*.45*weight);
+    }
+    return bend;
+  });
+
+  // Support points on the skinned boots, including the toe and cuff blends.
+  // Only evaluate their vertical coordinate in avatar space. No world matrix
+  // updates, camera dependency or interaction with the collision capsule.
+  const {position,skinIndex,skinWeight}=skin.geometry.attributes;
+  const {bones,boneInverses}=skin.skeleton;
+  const transforms=new Map(),sole=[];
+  function support(i){
+    const parts=[];
+    for(let k=0;k<4;k++){
+      const w=skinWeight.getComponent(i,k);
+      if(!w)continue;
+      const index=skinIndex.getComponent(i,k),bone=bones[index];
+      if(!transforms.has(bone))transforms.set(bone,new T.Matrix4());
+      const p=new T.Vector3().fromBufferAttribute(position,i)
+        .applyMatrix4(skin.bindMatrix).applyMatrix4(boneInverses[index]).multiplyScalar(w);
+      parts.push({p,w,e:transforms.get(bone).elements});
+    }
+    sole.push(parts);
+  }
+  let first=0;
+  for(const [label,n] of source.parts){
+    if(label==='boots')for(let i=first;i<first+n;i++)support(i);
+    first+=n;
+  }
+  function contact(flight){
+    for(const [bone,m] of transforms){
+      m.identity();
+      for(let b=bone;b!==rig.parent;b=b.parent){b.updateMatrix();m.premultiply(b.matrix)}
+    }
+    let low=Infinity;
+    for(const parts of sole){
+      let y=0;
+      for(const {p,w,e} of parts)y+=p.x*e[1]+p.y*e[5]+p.z*e[9]+w*e[13];
+      low=Math.min(low,y);
+    }
+    // A planted pose needs a support foot. Preserve the airborne part
+    // of Run in proportion to the amount of gait still being played.
+    const air=flight>0&&low>0?flight*Math.tanh(low/flight):0;
+    if(Number.isFinite(low))rig.position.y+=.0002+air-low;
+  }
+  let step=0,crouch=0,brace=0,power=false;
+  return (dt,lunge,parry,dip,heavy,walk)=>{
+    // Land by the hit frame. During a cancel, let the old stance unwind
+    // instead of snapping to the first frame of the new action.
+    const reach=T.MathUtils.smoothstep(lunge,0,.8);
+    if(reach>=step)power=heavy;
+    step=Math.max(reach,step-7*dt);
+    crouch=Math.max(dip,crouch-3.75*dt);
+    brace=T.MathUtils.clamp(parry*parry,brace-4.25*dt,brace+8*dt);
+    const roll=crouch*(1-step),guard=brace*(1-step)*(1-crouch);
+    rig.position.copy(base);
+    const strength=step+roll+guard;
+    const push=step*(power?.095:.07);
+    const drop=.057*step+.046*guard+.082*roll;
+    const lift=.042*4*step*(1-step);
+    // Shift only the skeleton, by the same blend as the supporting leg.
+    rig.position.z+=push*strength;
+    legs[0]((power?.287:.247)*step-push+.061*guard+.076*roll,drop,lift,strength,walk);
+    legs[1](-push-.061*guard-.076*roll,drop,0,strength,walk);
+    contact(.035*walk*(1-strength));
+  };
+}
+
 export function wearSwordsman(actor){
   if(!source)return null;
   const {root,body,blade,sword,head,spine,chest,limbs,eyes,wink,pupils}=actor;
   const model=instance(root),{skin,mount,joints}=model;
   root.updateMatrixWorld(true);
   const {follow,align}=bridge(root,joints),gear=wardrobe(model);
+  const stance=footwork(model);
   root.userData.swordsman='v4';
   body.visible=false;
   const sliders=skin.morphTargetInfluences;
@@ -229,12 +333,14 @@ export function wearSwordsman(actor){
   }
   // Restore the sampled transforms before the next mixer evaluation: Three
   // skips identical track values when a photo freezes the same instant.
-  const drivers=['Spine','Chest','Head','ArmL','ArmR','ForearmL','ForearmR','HandL','HandR'];
+  const drivers=['Spine','Chest','Head','ArmL','ArmR','ForearmL','ForearmR','HandL','HandR',
+    'ThighR','CalfR','FootR','ThighL','CalfL','FootL','Front1R','Front1L','Back1R','Back1L'];
   const sampled=drivers.map(n=>joints[n].quaternion.clone());
-  function update(time,dt,gait,walk,state,wave,weights){
+  function update(time,dt,gait,walk,state,wave,weights,lunge,parry,dip){
     drivers.forEach((n,i)=>joints[n].quaternion.copy(sampled[i]));
     model.sample(time,gait/(2*Math.PI),T.MathUtils.clamp(walk,0,1));
     drivers.forEach((n,i)=>sampled[i].copy(joints[n].quaternion));
+    stance(dt,lunge,parry,dip,state.heavy,walk);
     const combat=!!(state.guard||state.hit||state.dodge||state.attack);
     const motion=combat?1:wave;
     follow('Spine',spine,motion*.8);

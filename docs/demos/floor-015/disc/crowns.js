@@ -81,8 +81,8 @@ export function crownMaterial(shared, { air, light, depth = false }) {
   const m = depth ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.name = depth ? 'town-tree-depth' : 'town-tree';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared); if (!depth) { air(s, 'vP'); light(s, 3.9, 0.36); s.fragmentShader = s.fragmentShader.replace('( 0.14 + 0.62 * th * th * th )', '( 0.10 + 1.25 * th * th ) * ( vV.x < -.5 ? 0. : smoothstep( .30, .92, vV.y ) )'); s.fragmentShader = s.fragmentShader.replace('irradiance += uFolAmb *', 'irradiance += uFolAmb * (vV.x > -.5 ? vec3(5.0, 4.9, 3.2) : vec3(3.9, 3.5, 2.9)) *'); }
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aV; attribute vec4 iT; varying vec3 vP, vV; varying vec2 vU, vT; uniform float uTime, uWind;')
-      .replace('#include <begin_vertex>', 'vec3 transformed = position; { float ph = instanceMatrix[3].x * 0.21 + instanceMatrix[3].z * 0.17; transformed.x += (sin(uTime * 1.1 + ph) + 0.4 * sin(uTime * 2.7 + ph + position.y)) * aV.z * uWind * 0.045; transformed.z += sin(uTime * 1.4 + ph * 1.3 + position.x) * aV.z * uWind * 0.03; transformed.y += sin(uTime * 3.1 + position.x * 5.0 + position.z * 4.0 + ph) * aV.z * uWind * 0.012; } vU = uv; vV = aV; vT = iT.xy; vP = (instanceMatrix * vec4(transformed, 1.0)).xyz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aV; attribute vec4 iT; varying vec3 vP, vV; varying vec2 vU, vT;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = position; vU = uv; vV = aV; vT = iT.xy; vP = (instanceMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray; uniform sampler2DArray uKitA, uKitN; uniform sampler2D uTwA, uTwN; varying vec3 vP, vV; varying vec2 vU, vT; vec3 twN = vec3(0., 0., 1.); float twAo = 1.;
       vec2 twUv() { float c = floor(vV.x + .5); vec2 w = floor(vU); c = mod(c + w.x + 2. * w.y, 4.); return (vec2(mod(c, 2.), floor(c * .5)) + clamp(vU - w, .004, .996)) * .5; } // 遠景的一片含二乘二枝，葉子才不會變大
@@ -104,7 +104,7 @@ export function crownMaterial(shared, { air, light, depth = false }) {
       .replace('vec3 irradiance = ( saturate( fr', `if (vV.x > -.5 || vV.x < -1.5) { vec3 hv = normalize(directLight.direction + geometryViewDir); reflectedLight.directDiffuse += directLight.color * saturate(fr) * (.030 * pow(saturate(dot(geometryNormal, hv)), 22.) + .034 * pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 3.)) * vV.y; }
         vec3 irradiance = ( saturate( fr`);
   };
-  m.customProgramCacheKey = () => `f015-town-tree-${depth ? 1 : 0}-16`; m.visible = false; return m;
+  m.customProgramCacheKey = () => `f015-town-tree-${depth ? 1 : 0}-17`; m.visible = false; return m;
 }
 export async function loadTwigs(renderer, shared, mats) { const [a, n] = await Promise.all([tex('twigs_a', true, renderer), tex('twigs_n', false, renderer)]); shared.uTwA.value = a; shared.uTwN.value = n; for (const m of mats) m.visible = true; }
 /** 依區塊分組，畫面外的整塊略過；遠處的樹換成片數較少的版本 */

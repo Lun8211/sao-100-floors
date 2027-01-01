@@ -111,13 +111,15 @@
      每層獨立儲存（aincrad-ui.skin.v1.055）；樓層樣式在其後，s54-skin.css 最後載入做 HUD 換裝與覆寫修正 -->
 <link rel="stylesheet" href="../../shared/ui-skin/skin.css" />
 <link rel="stylesheet" href="../../shared/ui-skin/holo.css" />
+<link rel="stylesheet" href="../../shared/ui-skin/talk.css" />
 <link rel="stylesheet" href="./css/shared-hud.css" />
 <link rel="stylesheet" href="./css/shared-menu.css" />
 <link rel="stylesheet" href="./css/trade.css" />
 <link rel="stylesheet" href="./css/ext55.css" />
 <link rel="stylesheet" href="./css/nav-guide.css" />
 <link rel="stylesheet" href="./css/responsive-055.css" /><!-- fix29b 小螢幕左欄不重疊 -->
-<link rel="stylesheet" href="./css/s54-skin.css" /><!-- S54 HUD 換裝＋選單覆寫修正，最後載入 -->
+<link rel="stylesheet" href="./css/s54-skin.css" /><!-- S54 HUD 換裝＋選單覆寫修正 -->
+<link rel="stylesheet" href="./css/s54-talk.css" /><!-- S54 talk.css 對話接線，最後載入 -->
 </head>
 <body class="ui-modal modal-open"><!-- modal-open: 介紹卡開啟時隱藏周邊操作列，startGame 後移除 -->
 <canvas id="gl"></canvas>
@@ -166,7 +168,11 @@
 </div>
 <div id="joy"><div id="joyKnob"></div></div>
 
-<div id="dlg"><div class="who"><b id="dlgName"></b><span id="dlgRole"></span><span class="fac" id="dlgFac"></span></div><div id="dlgText"></div><div class="next">E / 點擊　繼續 ▾</div></div>
+<!-- S54 talk.css：NPC 對話外觀（底部橫幅），開關/按鍵仍由 dialogue.js 處理 -->
+<section id="dlg" class="us-talk us-talk-panel" aria-label="對話" hidden>
+  <p class="us-talk-line" aria-live="polite"><b><span id="dlgName"></span><small id="dlgRole"></small><small class="fac" id="dlgFac"></small></b><span id="dlgText"></span><small class="next">E / 點擊　繼續 ▾</small></p>
+  <div class="us-talk-answers" role="group"><button type="button" class="us-answer quiet" id="dlgContinue">繼續 ▸</button></div>
+</section>
 
 <div class="panel" id="panelGate">
   <header><b>轉移門</b><span>TELEPORT GATE · GRANZAM</span><button class="x" data-close aria-label="關閉">✕</button></header>

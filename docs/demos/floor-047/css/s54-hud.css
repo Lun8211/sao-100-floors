@@ -100,12 +100,7 @@ body:has(#ac-sheet[open]) :is(#hud,#labels,#fx,#ac-skills,#ac-menu-btn,#touch,.t
 .toast{background:linear-gradient(90deg,transparent,var(--us-window) 14%,var(--us-window) 86%,transparent);
   border-top-color:var(--us-accent);border-bottom-color:var(--us-accent);color:var(--us-ink);text-shadow:none}
 .toast small{color:var(--us-mark-ink)}
-#dlg{background:var(--us-window);border-color:var(--us-rule);color:var(--us-ink)}
-[data-ui-skin="holo"] #dlg{clip-path:var(--us-shape,none)}
-#dlg:before{background:linear-gradient(color-mix(in srgb,var(--us-accent) 55%,#fff),var(--us-accent))}
-#dlgname{color:var(--us-mark-ink)}
-#dlgname span{color:var(--us-ink-2)}
-#dlgnext{color:var(--us-ink-2)}
+/* 對話外觀改由共用 talk.css + css/s54-talk.css 處理 */
 #zoneflash small{color:var(--us-glint)}
 #zoneflash h2{color:var(--f47-scene)}
 #zoneflash .rule{background:linear-gradient(90deg,transparent,var(--us-accent),transparent)}

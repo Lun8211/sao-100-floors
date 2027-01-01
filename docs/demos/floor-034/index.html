@@ -195,13 +195,14 @@
         <div class="seg"><button type="button" id="menu-sfx-btn" aria-pressed="true">🔊 音效：開</button></div>
         <div class="side-label">天空（Shared Sky・JST 同步）</div>
         <div class="seg"><button type="button" id="menu-flicker-btn" aria-pressed="false">減少閃爍：自動</button></div>
-        <div class="side-label">存檔（本機 localStorage・單一槽）</div>
+        <div class="side-label">存檔（共用 aincrad-save・跨層）</div>
         <div class="save-box">
           <div id="save-status" aria-live="polite">讀取存檔狀態中…</div>
           <div class="seg save-actions">
             <button type="button" id="save-now-btn">手動存檔</button>
             <button type="button" id="save-load-btn">讀取存檔</button>
-            <button type="button" id="save-delete-btn" class="danger">刪除存檔</button>
+            <button type="button" id="save-export-btn">匯出備份</button>
+            <button type="button" id="save-delete-btn" class="danger">本層重置</button>
           </div>
           <p class="map-note">自動存檔：每 15 秒、關鍵事件（領獵照／任務抉擇／生態結算／鍛造／擊殺／傳送／設定變更）與離開頁面時。存位置／HP／武器／背包／鍛造防具／生態指數與獵壓／任務 flag／設定。</p>
         </div>

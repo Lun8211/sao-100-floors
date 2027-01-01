@@ -112,9 +112,11 @@
 <!-- S54 正式接入（PR #1130 已合併上游 main；本地 ui-skin 待同步新版）：兩款介面風格，樓層樣式在其後 -->
 <link rel="stylesheet" href="../../shared/ui-skin/skin.css" />
 <link rel="stylesheet" href="../../shared/ui-skin/holo.css" />
+<link rel="stylesheet" href="../../shared/ui-skin/talk.css" />
 <link rel="stylesheet" href="./css/shared-hud.css" />
 <link rel="stylesheet" href="./css/shared-menu.css" />
 <link rel="stylesheet" href="./css/s54-hud.css" />
+<link rel="stylesheet" href="./css/s54-talk.css" />
 </head>
 <body>
 <div id="gl"></div>
@@ -143,8 +145,12 @@
   </aside>
   <div id="zoneflash"><small id="zfsub">47TH FLOOR</small><h2 id="zfname">弗洛莉亞</h2><div class="rule"></div></div>
   <div id="prompt"><span class="key">E</span><span id="promptt">互動</span></div>
-  <div id="dlg"><div id="dlgname"></div><div id="dlgtext"></div><div id="dlgnext">▼ 繼續</div></div>
 </div>
+<!-- S54 talk.css：NPC 對話外觀（底部橫幅），開關/按鍵仍由 hud.js 處理 -->
+<section id="dlg" class="us-talk us-talk-panel" aria-label="對話" hidden>
+  <p class="us-talk-line" aria-live="polite"><b id="dlgname"></b><span id="dlgtext"></span><small id="dlgnext">▼ 繼續</small></p>
+  <div class="us-talk-answers" role="group"><button type="button" class="us-answer quiet" id="dlgContinue">繼續 ▸</button></div>
+</section>
 <aside id="lore47" class="scrollable" data-scrollable="1" aria-label="第47層考據分層" aria-hidden="true">
   <button class="close" id="loreClose" aria-label="關閉考據分層">×</button>
   <h2>繁花之城與回憶之丘</h2>

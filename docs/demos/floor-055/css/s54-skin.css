@@ -105,9 +105,9 @@ html[data-ui-skin] #ac-sheet nav::before,html[data-ui-skin] #ac-sheet nav::after
 .bubble::after{border-top-color:var(--us-sheet,rgba(240,246,249,.96))}
 
 /* ---------- 面板類（轉移門/公告/情報/對話/延伸/交易）：跟選單同款 ---------- */
-body>.panel,#dlg,#extPanel{background:var(--us-window,var(--us-sheet,#f7f9fa));color:var(--us-ink,#1e2c37)}
-body>.panel header,#dlg .who,#extPanel header{border-bottom-color:var(--us-rule,rgba(60,85,105,.25))}
-body>.panel header span,#dlg .who span,#extPanel .extMeta{color:var(--us-ink-2,#607687)}
+body>.panel,#extPanel{background:var(--us-window,var(--us-sheet,#f7f9fa));color:var(--us-ink,#1e2c37)}
+body>.panel header,#extPanel header{border-bottom-color:var(--us-rule,rgba(60,85,105,.25))}
+body>.panel header span,#extPanel .extMeta{color:var(--us-ink-2,#607687)}
 body>.panel h4,#extPanel .extCard h4{color:var(--us-mark-ink,#8a4a16)}
 body>.panel .x,#extPanel .extClose{color:var(--us-ink,#33475a);border-color:var(--us-rule,rgba(60,85,105,.45))}
 .dest,.xrow{background:var(--us-inset,rgba(255,255,255,.55));color:var(--us-ink,#1e2c37);border-color:var(--us-rule,rgba(70,95,115,.28))}
@@ -115,8 +115,6 @@ body>.panel .x,#extPanel .extClose{color:var(--us-ink,#33475a);border-color:var(
 .dest .fl{color:var(--us-accent,#41586a)}
 .dest small,.xrow small{color:var(--us-ink-2,#61778a)}
 .dest .tag,.xrow .tag{color:var(--us-mark-ink,#a85d12);border-color:var(--us-accent,#d99a4e)}
-#dlg .who .fac{border-color:var(--us-rule,rgba(60,85,105,.4))}
-#dlg .next{color:var(--us-accent,#6a8090)}
 #extPanel .extCard{background:var(--us-inset,rgba(255,255,255,.6));border-color:var(--us-rule,rgba(70,95,115,.28))}
 #extPanel .extTab{background:var(--us-inset,rgba(255,255,255,.55));color:var(--us-ink,#33475a);border-color:var(--us-rule,rgba(60,85,105,.45))}
 #extPanel .extTab.on{background:var(--us-accent,#33475a);color:var(--us-on,#eef4f8);border-color:var(--us-accent,#33475a)}

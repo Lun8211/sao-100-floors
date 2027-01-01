@@ -70,12 +70,8 @@ body.shared-hud #touch,body.shared-hud #joy,body.shared-hud #btns{display:none!i
 .wlabel .alert.hot{color:var(--us-danger,#ff5d43)}
 
 /* ── 對話/樓層誌（面板） ── */
-#dialogue,#ambientBubble{color:var(--us-ink,#e8f2f7);background:var(--us-sheet,rgba(7,17,26,.92));
+#ambientBubble{color:var(--us-ink,#e8f2f7);background:var(--us-sheet,rgba(7,17,26,.92));
  border-color:var(--us-edge,rgba(127,212,232,.58));clip-path:var(--us-shape,polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px))}
-#dialogue .who{border-bottom-color:var(--us-rule,rgba(127,212,232,.28))}
-#dialogue .who b{color:var(--us-mark-ink,#bfeaf7)}
-#dialogue .who span{color:var(--us-ink-2,#8faebc)}
-#dialogueNext{color:var(--us-mark-ink,#7fd4e8)}
 #ambientBubble b{color:var(--us-mark-ink,#9fd8e8)}
 #lore{color:var(--us-ink,#dce9f0);background:var(--us-window,rgba(6,15,23,.96));
  border-color:var(--us-edge,rgba(127,212,232,.55));clip-path:var(--us-shape,polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px))}

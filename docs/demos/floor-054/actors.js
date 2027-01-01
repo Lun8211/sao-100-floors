@@ -158,9 +158,11 @@ export function createActor(kind='hero',guest=null) {
   const shuo = kind==='shuo', hemo=kind==='hemo', porter=kind==='baicen';
   const rain=kind==='partner';
   const [cloth,dark,red,hair]=guest?.palette??colors[kind];
-  const [,,,,brass,skin,iris]=colors[kind];
+  const [,,,,brass,skin0,iris]=colors[kind];
+  // Passers-by bring their own complexion, hem and headwear so no two lanes match.
+  const skin=guest?.skin??skin0, garb=guest?.look??(porter?1:0);
   const leather='#633932', sole='#2c2330', ivory='#f4dfb3', gold='#f5bf62';
-  const lead=kind==='hero';
+  const lead=kind==='hero', oak=kind==='oak'&&!guest;
   const enamel='#20b6ba',steel='#92a9c7',lapis='#24315a', piping='#94c3dd';
   const hair2=new T.Color(hair).multiplyScalar(1.36);
   const hair3=new T.Color(hair).multiplyScalar(1.93);
@@ -179,6 +181,9 @@ export function createActor(kind='hero',guest=null) {
   const bones = [];
   const {dress,oval,ribbon,finish,vertexCount}=tailor(bones,surface);
   const rings=hero ? 20 : 12;
+  // Axis-aligned block. The four loft corners of the two middle rows move onto its edges.
+  const block=(joint,color,x,y,z,w,h,d)=>dress(joint,color,[[y-h,0,0,z,x],[y-h,1,1,z,x],[y+h,1,1,z,x],[y+h,0,0,z,x]],4,
+    (p,a,j,i)=>{if(j===1||j===2){p.x=x+(i<2?w:-w);p.z=z+(i%3?-d:d);}});
   function bone(parent,name,x,y,z) {
     const b = new T.Bone();
     b.name = name;
@@ -207,7 +212,8 @@ export function createActor(kind='hero',guest=null) {
   const tassel = bone(scarf,'Fringe',.077,-.23,-.135);
   const apron = bone(hips,'Hem',0,.15,.03);
   const sheath=bone(chest,'socket_back_sheath',0,.035,-.175);
-  const hilt=lead?bone(sheath,'SheathedGrip',-.269,.216,-.083):null;
+  // Oak's grip rests at the throat of a scabbard worn across the back of the hips.
+  const hilt=lead?bone(sheath,'SheathedGrip',-.269,.216,-.083):oak?bone(hips,'SheathedGrip',.2,.1,-.185):null;
   const shawl=(hemo||porter)&&!guest?bone(cape,'HalfShawl',0,.022,.093):null;
   const cuffs=[];
   bone(hips,'socket_hip_sheath',.18,.095,-.07);
@@ -340,13 +346,44 @@ export function createActor(kind='hero',guest=null) {
       }
     }
     const glove = hemo?'#b88960':hero?sole:skin;
-    dress(hand,glove,[[.742,0,0,.074,hx],[.744,.017,.028,.074,hx],[.757,.035,.046,.071,hx],
-      [.797,.042,.052,.067,hx],[.821,.044,.049,.057,hx],[.852,.034,.039,.041,hx],
-      [.878,.038,.041,.034,hx]],10);
-    for(let k=0;k<4;k++) {
-      oval(hand,glove,hx-s*.022,.761+k*.017,.087-k*.006,.027,.013,.03,hero?9:6,hero?5:4);
+    // Oak keeps the closed sword fist and opens the off hand.
+    if(hero&&!(oak&&s>0)){
+      dress(hand,glove,[[.742,0,0,.074,hx],[.744,.017,.028,.074,hx],[.757,.035,.046,.071,hx],
+        [.797,.042,.052,.067,hx],[.821,.044,.049,.057,hx],[.852,.034,.039,.041,hx],
+        [.878,.038,.041,.034,hx]],10);
+      for(let k=0;k<4;k++) oval(hand,glove,hx-s*.022,.761+k*.017,.087-k*.006,.027,.013,.03,9,5);
+      oval(hand,glove,hx-s*.025,.818,.091,.026,.039,.03,8,4);
+      continue;
     }
-    oval(hand,hemo && s===1 ? red : glove,hx-s*.025,.818,.091,.026,.039,.03,8,4);
+    // Residents: a lining shows below the cuff and the palm leaves it on a narrow
+    // wrist, facing the thigh. Four fingers curl towards the palm and the thumb
+    // sits across from the index pad. Shuo's left hand closes on the loan book and
+    // Baicen's right hooks the lantern ring.
+    const hold=shuo&&!guest&&s>0, hook=hold||(porter&&!guest&&s<0), at=(d,...rest)=>[hx-s*d,...rest];
+    if(!hero)dress(elbow,ivory,[[.851,.037,.042,.035,hx],[.866,.047,.052,.033,hx]],12);
+    dress(hand,glove,[[.886,.026,.03,.033,hx],[.856,.023,.029,.038,hx],[.838,.02,.036,.046,hx-s*.002],
+      [.815,.019,.043,.052,hx-s*.004],[.793,.018,.043,.054,hx-s*.005],[.782,.011,.035,.054,hx-s*.006],
+      [.779,0,0,.054,hx-s*.006]],10);
+    for(let k=0;k<4;k++){
+      const z=.0865-.0215*k, L=[.074,.082,.076,.06][k], c=[.62,.5,.55,.7][k];
+      ribbon(hand,glove,(hook?[[.004,.797,.0105],[.008,.766,.0102],[.02,.742,.0098],[.04,.737,.009],
+        [.05,.752,.0085],[.051,.768,.003]]:[[.004,.797,.0105],[.006+.004*c,.797-.4*L,.0102],
+        [.012+.02*c,.797-.72*L,.0095],[.02+.034*c,.797-.9*L+.012*c,.0085],[.024+.04*c,.797-.97*L+.03*c,.003]])
+        .map(([d,y,r])=>at(d,y,z,r)),6);
+    }
+    ribbon(hand,hemo&&s>0?red:glove,(hold?[[.006,.842,.072,.0125],[.013,.832,.098,.012],[.014,.822,.122,.0105],
+      [.015,.816,.138,.0035]]:[[.004,.842,.072,.0125],[.012,.822,.094,.012],[.024,.8,.102,.0105],
+      [.036,.782,.098,.0035]]).map(([d,...p])=>at(d,...p)),6);
+    if(hold){
+      // Boards, page block and clasp of the loan book, then the wrist pincushion.
+      for(const [d,w,tone] of [[.0255,.0012,'#774235'],[.0315,.0045,ivory],[.0375,.0012,'#774235']]){
+        block(hand,tone,hx-s*d,.7975,.085,w,tone===ivory?.0445:.0475,tone===ivory?.062:.065);
+      }
+      oval(hand,brass,hx-s*.0235,.8,.128,.003,.008,.008,6,3);
+      dress(elbow,leather,[[.874,.052,.057,.031,hx],[.894,.055,.06,.03,hx]],12);
+      oval(elbow,'#c2473a',hx+s*.054,.884,.031,.017,.021,.024,8,5);
+      for(const [y,z] of [[.892,.024],[.879,.04],[.886,.033]]) oval(elbow,gold,hx+s*.071,y,z,.0035,.0035,.0035,5,3);
+    }
   }
 
   const ample=shuo?1.14:1;
@@ -359,7 +396,7 @@ export function createActor(kind='hero',guest=null) {
   dress(neck,skin,[[1.392,.064,.06],[1.49,.049,.048],[1.537,.052,.051]],18);
 
   // The tabard narrows at the waist and flares into separate shirt tails.
-  const hemY=hero?.758:porter?.625:shuo?.286:guest?.36:.447;
+  const hemY=(hero?.758:porter?.625:shuo?.286:guest?.36:.447)+(guest&&!hero?[0,0,-.065,.08,-.06,0,0,.065][garb]??0:0);
   const hemWidth=hero?.224:porter?.24:.303;
   function hem(p,a) {
     const f=(1.028-p.y)/(1.028-hemY);
@@ -395,9 +432,16 @@ export function createActor(kind='hero',guest=null) {
   }
   if (guest) {
     // Gold chains, layered overskirt and a fluted, contrasting shoulder wrap.
-    const edge=(p,a,j)=>{p.y-=.079*Math.abs(cos(a))**4;p.z+=.009*cos(12*a);return .86+.14*cos(12*a+j*.04)};
-    dress(chest,red,[[1.27,.339,.209],[1.37,.309,.188],[1.448,.149,.135]],32,edge);
-    dress(chest,gold,[[1.274,.344,.215],[1.287,.341,.214]],32,edge);
+    // The wrap rides on the upper arms so a swinging sleeve stays under it.
+    const edge=(p,a,j)=>{
+      const side=sin(a), ride=.9*smooth(Math.abs(side),.4,.8)*smooth(1.46-p.y,0,.1);
+      if(ride)p.bind=[chest,limbs[side>0?1:0].arm,ride];
+      p.y-=.079*Math.abs(cos(a))**4;p.z+=.009*cos(12*a);return .86+.14*cos(12*a+j*.04);
+    };
+    // Lanes 2 and 6 wear the wrap as a short capelet.
+    const brief=garb===2||garb===6?.06:0;
+    dress(chest,red,[[1.27+brief,.339-.6*brief,.209-.3*brief],[1.37+.4*brief,.309-.4*brief,.188-.2*brief],[1.448,.149,.135]],32,edge);
+    dress(chest,gold,[[1.274+brief,.344-.6*brief,.215-.3*brief],[1.287+brief,.341-.6*brief,.214-.3*brief]],32,edge);
     dress(apron,dark,[[hemY+.137,hemWidth+.011,.194],[.888,.23,.163],[.989,.188,.144,0,0,hips]],40,hem);
     dress(apron,gold,[[hemY+.138,hemWidth+.015,.199],[hemY+.155,hemWidth+.012,.198]],40,hem);
     for(const s of [-1,1]){
@@ -448,6 +492,37 @@ export function createActor(kind='hero',guest=null) {
       }
     }
   }
+  if(hemo&&!guest){
+    // Osmanthus basket in the crook of the right elbow. It hangs from the upper arm and stays level.
+    const {arm}=limbs[0], bx=-.335, bz=.05;
+    dress(arm,'#b98a4e',[[.815,0,0,bz,bx],[.818,.062,.062,bz,bx],[.83,.082,.082,bz,bx],[.93,.098,.098,bz,bx],
+      [.948,.102,.102,bz,bx],[.94,.088,.088,bz,bx]],12,(p,a,j)=>.84+.16*sin(7*a+j*2.1));
+    dress(arm,leather,[[.944,.104,.104,bz,bx],[.954,.104,.104,bz,bx]],12);
+    ribbon(arm,'#b98a4e',[[bx-.095,.945,bz,.012,.006],[bx-.07,1.06,bz-.01,.013,.006],[-.25,1.128,.012,.014,.006],
+      [-.238,1.06,bz-.01,.013,.006],[bx+.095,.945,bz,.012,.006]],5);
+    oval(arm,brass,bx,.9,bz+.1,.013,.013,.006,7,4);
+    for(let j=0;j<6;j++){
+      const a=TAU*j/6;
+      oval(arm,j%3?'#f2b53a':'#f6d77a',bx+.05*sin(a),.948+.008*cos(2*a),bz+.05*cos(a),.034,.02,.034,6,3);
+    }
+    oval(arm,'#6f8f4f',bx+.01,.962,bz-.01,.03,.012,.03,6,3);
+  }
+  if(porter&&!guest){
+    // Baicen's hand lantern hangs from the right hand, the side his shoulder has settled towards.
+    const {hand}=limbs[0], lx=-.228, lz=.054, ring=[];
+    for(let j=0;j<=10;j++){
+      const a=TAU*j/10;
+      ring.push([lx,.718+.032*cos(a),lz+.032*sin(a),.004]);
+    }
+    ribbon(hand,brass,ring,5,[1,0,0]);
+    dress(hand,dark,[[.694,.008,.008,lz,lx],[.684,.03,.03,lz,lx],[.668,.05,.05,lz,lx],[.658,.053,.053,lz,lx]],8);
+    dress(hand,'#f7e9df',[[.658,.04,.04,lz,lx],[.566,.04,.04,lz,lx]],8);
+    dress(hand,dark,[[.568,.053,.053,lz,lx],[.552,.05,.05,lz,lx],[.544,.034,.034,lz,lx],[.542,0,0,lz,lx]],8);
+    for(let j=0;j<4;j++){
+      const a=TAU*(j+.5)/4;
+      ribbon(hand,brass,[[lx+.044*sin(a),.66,lz+.044*cos(a),.004],[lx+.044*sin(a),.566,lz+.044*cos(a),.004]],4);
+    }
+  }
   dress(hips,sole,[[.964,.187,.14],[1.052,.176,.136]],20,
     (p,a)=>{p.y+=.019*sin(a); p.x*=ample;});
   dress(hips,leather,[[.976,.189,.141],[1.038,.178,.136]],20,
@@ -475,11 +550,38 @@ export function createActor(kind='hero',guest=null) {
     }
   }
 
+  if(oak){
+    // Scabbard from the left hip down to the right knee, flat against the coat. Two
+    // hangers tie it to the belt. The sheathed grip folds away with its own joint.
+    const along=(t,u=0)=>[.2-.62*t+.52*u,1-.38*t-.85*u,-.185-.065*t];
+    const lay=(joint,color,rows,n=8)=>ribbon(joint,color,rows.map(([t,w,h=w,u])=>[...along(t,u),w,h]),n);
+    lay(hips,sole,[[0,.034,.02],[.1,.036,.021],[.85,.028,.017],[.97,.02,.013],[1.03,.001,.001]]);
+    lay(hips,cloth,[[.12,.031,.023],[.46,.029,.022],[.8,.024,.019]]);
+    lay(hips,brass,[[-.008,.037,.023],[.05,.038,.024]]);
+    lay(hips,steel,[[.9,.027,.02],[.98,.02,.016],[1.035,.004,.003]]);
+    for(const t of [.16,.44]){
+      lay(hips,gold,[[t,.034,.026],[t+.016,.034,.026]]);
+      const [x,y,z]=along(t+.008);
+      ribbon(hips,leather,[[x,y+.02,z+.012,.011,.005],[x*.86,(y+1.02)/2,-.168,.012,.005],[x*.78,1.018,-.143,.011,.005]],5);
+    }
+    lay(hilt,gold,[[-.004,.034,.022],[-.026,.05,.026],[-.046,.03,.02]]);
+    for(const u of [-1,1])lay(hilt,gold,[[-.026,.022,.016,u*.04],[-.03,.016,.012,u*.085],[-.04,.002,.002,u*.118]],6);
+    lay(hilt,sole,[[-.046,.02],[-.268,.018]],7);
+    for(let j=0;j<4;j++)lay(hilt,j%2?leather:brass,[[-.075-.05*j,.021],[-.087-.05*j,.021]],7);
+    lay(hilt,brass,[[-.262,.018],[-.284,.03],[-.31,.021],[-.322,.003]],7);
+    oval(hilt,enamel,...along(-.026).slice(0,2),-.214,.014,.014,.008,7,4);
+  }
   if (hero) {
     // The embroidered mantle dips to a point behind the buckle.
     const drape = (p,a,j)=>{
       const k=Math.min(1,(1.451-p.y)/.25);
       const back=Math.max(0,-cos(a)), front=Math.max(0,cos(a));
+      if(oak){
+        // Thrown back off the sword arm and long over the left elbow, which carries part of it.
+        const side=sin(a);
+        p.y+=k*(side<0?-.07*side:-.19*side*side);
+        if(side>.3&&k>.6)p.bind=[cape,limbs[1].arm,.5*smooth(side,.3,.9)];
+      }
       p.y+=k*(.116-.241*pow(back,3)-.053*front);
       p.z+=k*(.009*sin(14*a)-.015*back);
       return (.91+.09*cos(14*a+j*.025))*(1-.17*k);
@@ -492,11 +594,11 @@ export function createActor(kind='hero',guest=null) {
     }
     for (const s of [-1,1]) {
       // Paired ears of wheat on a blue ground, split by the scarf.
-      ribbon(cape,brass,[[s*.084,1.196,-.23,.002],[s*.052,1.227,-.221,.01,.003],
+      if(!oak)ribbon(cape,brass,[[s*.084,1.196,-.23,.002],[s*.052,1.227,-.221,.01,.003],
         [s*.051,1.274,-.208,.001]],7);
-      ribbon(cape,gold,[[s*.008,1.123,-.245,.004],[s*.098,1.193,-.219,.007],
+      if(!oak)ribbon(cape,gold,[[s*.008,1.123,-.245,.004],[s*.098,1.193,-.219,.007],
         [s*.162,1.287,-.193,.005],[s*.191,1.35,-.156,.002]],6);
-      for(let i=0;i<3;i++) {
+      for(let i=0;i<(oak?0:3);i++) {
         const x=s*(.082+i*.033),y=1.184+.036*i,z=-.231+i*.012;
         ribbon(cape,gold,[[x,y,z,.003],[x+s*.026,y+.005,z+.004,.012,.003],
           [x+s*.067,y+.037,z+.018,.001]],5);
@@ -519,12 +621,12 @@ export function createActor(kind='hero',guest=null) {
     // Split whale fluke over a falling star, stitched to the moving scarf.
     // Every stitch shares its support bone with the cloth underneath.
     for(const s of [-1,1]){
-      ribbon(tassel,gold,[[.274,.993,-.371,.005],[.274+s*.024,.993+s*.016,-.372,.013,.003],
+      if(!oak)ribbon(tassel,gold,[[.274,.993,-.371,.005],[.274+s*.024,.993+s*.016,-.372,.013,.003],
         [.264+s*.044,1.009+s*.027,-.371,.001]],6);
       ribbon(cape,ivory,[[s*.152,1.336,.178,.012],[s*.152,1.31,.188,.019,.005],
         [s*.152,1.277,.182,.001]],5);
     }
-    ribbon(tassel,ivory,[[.279,.977,-.371,.004],[.274,.992,-.373,.008],[.259,1.014,-.372,.001]],6);
+    if(!oak)ribbon(tassel,ivory,[[.279,.977,-.371,.004],[.274,.992,-.373,.008],[.259,1.014,-.372,.001]],6);
   }
   if(lead){
     // A broad baldric passes beneath the scabbard, then comes back over
@@ -617,7 +719,12 @@ export function createActor(kind='hero',guest=null) {
   }
   oval(chest,gold,.033,1.373,hero?.183:.156,.031,.038,.018,9,5);
   oval(chest,hero?'#2aacae':dark,.033,1.374,hero?.199:.168,.018,.023,.011,8,5);
-  if(hero){
+  if(oak){
+    // A neckerchief knotted over the right collarbone. Nothing trails behind the sword arm.
+    oval(cape,red,-.07,1.405,.185,.034,.03,.028);
+    ribbon(cape,red,[[-.07,1.4,.19,.03,.012],[-.1,1.33,.2,.034,.01],[-.125,1.26,.2,.02,.006],[-.13,1.235,.198,.002,.002]],7);
+    ribbon(cape,'#be7232',[[-.066,1.398,.192,.026,.011],[-.05,1.335,.204,.03,.009],[-.04,1.285,.206,.003,.002]],7);
+  }else if(hero){
     oval(cape,red,.047,1.422,-.15,.076,.056,.055);
     const scarfPath = [
       [.051,1.432,-.18,.036,.024,cape],[.103,1.374,-.219,.056,.027],
@@ -640,8 +747,9 @@ export function createActor(kind='hero',guest=null) {
   // Face, jaw and deliberately uneven locks. The skin shade is baked more
   // warmly into the tip of the nose, cheeks and ears.
   const flush=new T.Color(skin).lerp(new T.Color('#d84c48'),.37);
-  dress(head,skin,[[1.476,0,0,.047],[1.489,.047,.059,.05],
-    [1.516,.083,.081,.038],[1.54,.10,.096,.03],[1.555,.106,.103,.026],
+  // Oak's jaw is narrower at the chin and squarer at its angle.
+  dress(head,skin,[[1.476,0,0,.047],...(oak?[[1.489,.04,.056,.052],[1.516,.079,.08,.039],[1.54,.101,.096,.03]]:
+    [[1.489,.047,.059,.05],[1.516,.083,.081,.038],[1.54,.10,.096,.03]]),[1.555,.106,.103,.026],
     [1.57,.111,.108,.022],[1.596,.114,.112,.018],
     [1.627,.116,.117,.01],[1.684,.107,.108,.003],[1.725,.069,.08],[1.741,0,0]],hero?32:24,
     (p,a,j)=>{if(j===4&&Math.abs(sin(a))>.39&&cos(a)>.59)p.tint=flush; return .93+.07*cos(a);});
@@ -672,13 +780,18 @@ export function createActor(kind='hero',guest=null) {
     ribbon(lid,lash,[[s*.055,1.576,.132,.001],[s*.065,1.578,.126,.0015],[s*.074,1.586,.117,.0003]],5);
     ribbon(brows[(s+1)/2],hair,[[s*.018,1.623,.131,.001],[s*.042,1.63,.128,.004],
       [s*.062,1.632,.117,.004],[s*.078,1.626,.102,.001]],6);
-    if(shuo) {
-      const path=[];
-      for(let j=0;j<=16;j++) path.push([s*.049+.04*sin(TAU*j/16),1.585+.031*cos(TAU*j/16),.14,.0028]);
+    if(shuo&&!guest) {
+      // Her own round frames follow the cheek and a temple arm reaches each ear.
+      const path=[], wrap=x=>.145-3.6*x*x;
+      for(let j=0;j<=16;j++){
+        const x=s*.048+.034*sin(TAU*j/16);
+        path.push([x,1.588+.03*cos(TAU*j/16),wrap(x),.0032]);
+      }
       ribbon(head,brass,path,5);
+      ribbon(head,brass,[[s*.081,1.592,wrap(.081),.0028],[s*.104,1.594,.082,.0026],[s*.113,1.588,.02,.0024]],5);
     }
   }
-  if(shuo) ribbon(head,brass,[[-.009,1.585,.14,.0025],[.009,1.585,.14,.0025]]);
+  if(shuo&&!guest) ribbon(head,brass,[[-.015,1.59,.142,.0028],[0,1.596,.147,.0028],[.015,1.59,.142,.0028]],5);
   ribbon(mouth,'#823445',[[-.021,1.533,.126,.0008,.001,corners[0]],[-.011,1.53,.127,.002],
     [0,1.529,.128,.0027],[.011,1.53,.127,.002],[.021,1.533,.126,.0008,.001,corners[1]]],7);
   dress(head,hair,[[1.492,.089,.095,-.031],[1.574,.128,.133,-.015],
@@ -694,15 +807,19 @@ export function createActor(kind='hero',guest=null) {
       polar(a-.14,.061,1.753,.031,.017),
       polar(a,hero?.135:.119,1.685,.041,.024),
       polar(a+.09,.131,1.592,.031,.021),
-      polar(a2,.122,1.529-depth*.31,.019,.012),
-      polar(a2-.047,.142-.021*sin(i),1.54-depth,.0008,.001)
+      // Oak's crop ends at the ear instead of the jaw.
+      ...(oak?[polar(a2,.127,1.556+.02*cos(i*9.1),.0008,.001)]:[polar(a2,.122,1.529-depth*.31,.019,.012),
+        // Baicen's short locks end tucked in. The flared tip read as whiskers at this length.
+        polar(a2-.047,porter?.116:.142-.021*sin(i),(porter?1.512:1.54)-depth,.0008,.001)])
     ],hero?10:7,[sin(a),0,cos(a)]);
     if(hero && i%2) ribbon(head,hair3,[polar(a,.155,1.694,.001,.002),
       polar(a+.036,.162,1.659,.004,.003),polar(a+.06,.157,1.627,.001,.001)],5,[sin(a),0,cos(a)]);
   }
   for(let i=-3;i<=3;i++) {
     const x=i*.034;
-    const y=1.632-.089*Math.pow(Math.abs(i)/3,4) + .014*sin(i*7);
+    const y0=1.632-.089*Math.pow(Math.abs(i)/3,4) + .014*sin(i*7);
+    // Shuo's fringe stops above the frames. The two side locks fall outside them.
+    const y=shuo&&!guest&&i*i<9?Math.max(y0,1.63):y0;
     ribbon(head,i%3===0?hair2:hair,[
       [x*.45+.026,1.735,.041,.031,.019],[x*.75+.014,1.699,.1,.033,.02],
       [x,1.654,(hero?.146:.131)-4*x*x,hero?.029:.022,.015],[x-.02+i*.01,y,.15-3*x*x,.001,.002]
@@ -733,16 +850,25 @@ export function createActor(kind='hero',guest=null) {
   }
   if(guest) {
     if(porter){
-      dress(head,dark,[[1.652,.218,.216],[1.677,.222,.22],[1.701,.163,.155],[1.794,.157,.152],[1.81,0,0]],20);
-      dress(head,red,[[1.701,.17,.162],[1.739,.166,.159]],20);
-      for(const s of [-1,1]){
+      // Feathered brim, flat cap, plain brim or a bare head with a band.
+      if(garb===2){
+        dress(head,dark,[[1.655,.172,.183,.012],[1.7,.178,.189,.014],[1.75,.15,.158],[1.772,0,0]],20);
+        dress(head,red,[[1.66,.175,.186,.012],[1.677,.178,.189,.013]],20);
+      }else if(garb===7)dress(head,red,[[1.664,.151,.165],[1.691,.153,.17]],20);
+      else{
+        dress(head,dark,[[1.652,.218,.216],[1.677,.222,.22],[1.701,.163,.155],[1.794,.157,.152],[1.81,0,0]],20);
+        dress(head,red,[[1.701,.17,.162],[1.739,.166,.159]],20);
+      }
+      if(garb===1)for(const s of [-1,1]){
         ribbon(head,s>0?ivory:red,[[.138,1.691,.11,.007],[.186,1.774,.078,.037,.014],
           [.182+s*.028,1.845-.045*s,.047,.029,.012],[.14+s*.056,1.921-.045*s,.031,.002]],6);
       }
     }else{
+      // Pompom ring, kerchief, half ring or loose hair under the band.
       dress(head,cloth,[[1.664,.151,.165],[1.691,.153,.17]],20);
-      oval(head,hair,.016,1.703,-.139,.109,.106,.098,10,6);
-      for(let j=0;j<8;j++){
+      if(garb!==6)oval(head,hair,.016,1.703,-.139,.109,.106,.098,10,6);
+      if(garb===3)dress(head,red,[[1.665,.161,.173],[1.705,.165,.176],[1.765,.133,.147],[1.79,.068,.092],[1.798,0,0]],20);
+      for(let j=0;j<(garb===3||garb===6?0:garb===4?4:8);j++){
         const a=TAU*j/8;
         oval(head,j%2?ivory:red,.151*sin(a),1.679+.013*cos(a*2),.171*cos(a),.036,.037,.033,6,4);
       }
@@ -798,7 +924,8 @@ export function createActor(kind='hero',guest=null) {
         ribbon(head,i%3?hair:hair2,[
           [.125*sin(a),1.699,.125*cos(a),.031,.023],
           [.151*sin(a),1.633,.153*cos(a),.038,.021],
-          [.178*sin(a+.205),1.524+.037*sin(i*5),.187*cos(a+.205),.001,.001]
+          // Oak's sides are cropped above the ear lobe.
+          [(oak?.166:.178)*sin(a+.205),(oak?1.585:1.524)+.037*sin(i*5),(oak?.174:.187)*cos(a+.205),.001,.001]
         ],7,[sin(a),0,cos(a)]);
       }
     }
@@ -829,6 +956,15 @@ export function createActor(kind='hero',guest=null) {
           [.128+.035*sin(a),1.645+.035*cos(a),.114,.001]],6);
       }
       oval(head,rain?gold:enamel,.128,1.645,.126,.012,.012,.008);
+    }
+    if(oak){
+      // A short tail tied off-centre at the nape. It ends above the neckerchief.
+      for(let j=0;j<5;j++){
+        const a=TAU*j/5, x=-.018+.02*sin(a), z=.016*cos(a);
+        ribbon(head,j%2?hair2:hair,[[-.012,1.612,-.118,.02,.016],[x,1.582,-.16+z,.026,.018],
+          [x*1.3,1.54,-.19+z,.022,.015],[x*1.2-.01,1.5+.015*cos(a),-.215+z,.002,.002]],6,[sin(a),0,cos(a)]);
+      }
+      dress(head,red,[[1.574,.03,.028,-.157,-.016],[1.592,.031,.029,-.149,-.015]],8);
     }
   }
   const chooseCrown=lead?weave({band:bone(head,'FloralWreath',0,.147,0),
@@ -1187,7 +1323,18 @@ export function createActor(kind='hero',guest=null) {
         arm.rotation.x-=gesture*mix(porter?.56:.71,.34,draped);
         arm.rotation.z+=s*gesture*mix(porter?.46:.683,.2,draped);
         elbow.rotation.x-=gesture*(mix(1.59,2.02,draped)+.24*cos(t*6))+(1-gesture)*lift;
-        elbow.rotation.y-=s*(1-gesture)*(porter?.31:shuo?.93:.69);
+        // Shuo's right hand rests beside the loan book, not through the fingers that hold it.
+        // Swing the book away from the hip as the stride lengthens.
+        elbow.rotation.y-=s*(1-gesture)*(porter?.31:shuo?(right?.7:.81-.5*walk):.69);
+        // Work habits at rest: Hemo's patched hand sorts blossom at her apron and
+        // Baicen lifts the lantern now and then to check the flame.
+        if(hemo&&!right)elbow.rotation.y+=(1-gesture)*.13*sin(t*2.1);
+        if(porter&&!guest&&right){
+          // Keep the lantern cap off the coat and swing clear of the forward knee.
+          arm.rotation.z-=.06;
+          elbow.rotation.y-=.31*(1-gesture)*walk;
+          elbow.rotation.x-=(1-gesture)*.26*Math.max(0,sin(t*.8))**6;
+        }
         hand.rotation.z=s*gesture*.4*sin(t*8.3);
         continue;
       }
@@ -1278,7 +1425,7 @@ export function createActor(kind='hero',guest=null) {
         }
       }
     }
-    suit?.update(clock,dt,gait,walk,state,wave,faceWeights);
+    suit?.update(clock,dt,gait,walk,state,wave,faceWeights,lunge,parry,dip);
   }
   // Gear collapses at its own attachment in bind space. This does not
   // spawn another draw call or change bounds and quest state owns the flags.

@@ -11,6 +11,7 @@
  */
 
 import * as THREE from 'three';
+import { skylight } from './world-skylight.js';
 import { FILM } from './world-grade.js';
 
 export const BLOOM_LAYER = 1;
@@ -65,15 +66,17 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     if (!sun?.parent) [sun, farSun] = scene.children.filter((n) => n.isDirectionalLight && n.castShadow);
     const col = air.sunCol.value.set(0, 0, 0), a = sun?.shadow.map?.texture, b = farSun?.shadow.map?.texture;
     air.near.value = a || b || null; air.far.value = b || a || null;
+    // Depth reconstruction also drives tide occlusion and local lights without shadows.
+    air.toWorld.value.copy(camera.matrixWorld);
     uSunView.value.w = 0;
     if (!sun?.visible || !a || !sun.shadow.intensity) return;
     air.nearM.value.copy(sun.shadow.matrix); air.farM.value.copy((b ? farSun : sun).shadow.matrix);
-    air.toWorld.value.copy(camera.matrixWorld);
     air.sunDir.value.copy(sun.position).sub(aim.copy(sun.target.position)).normalize();
     aim.copy(air.sunDir.value).transformDirection(camera.matrixWorldInverse); uSunView.value.set(aim.x, aim.y, aim.z, 1);
     col.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(sun.intensity * THREE.MathUtils.smoothstep(air.sunDir.value.y, 0.0, 0.12));
   }
   const walkers = { walk: { value: null }, walkM: { value: new THREE.Matrix4() }, uWalk: { value: 0 } };
+  const uWaterline = { value: 0 };
   const uDusk = { value: 0.0 }, uExposure = { value: 1 }, uShaft = { value: 0.05 }, uBounce = { value: 0.85 }, uSunView = { value: new THREE.Vector4() };
   const uMoodTint = { value: new THREE.Vector3(1.0, 1.0, 1.0) };
   const uLamps = { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uLampAir = { value: 0 }, uNight = { value: 0 };
@@ -112,7 +115,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     /* glsl */ `
       #include <packing>
       varying vec2 coord;
-      uniform sampler2D picture, depth, near, far;
+      uniform float uEvening; uniform sampler2D picture, depth, near, far;
       uniform mat4 nearM, farM, toWorld;
       uniform vec3 sunDir, sunCol;
       uniform vec2 texel, frustum, stretch;
@@ -148,12 +151,12 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
           vec2 p = vec2(float(i - (i / 2) * 2), float(i / 2)) * 2.0 - 1.0;
           vec3 c = min(max(texture2D(picture, coord + texel * p).rgb, vec3(0.0)), vec3(12.0));
           float lum = max(max(c.r, c.g), c.b);
-          acc += c / (1.0 + c * 0.16) * smoothstep(0.62, 1.7, lum);
+          acc += c / (1.0 + c * 0.16) * smoothstep(mix(0.62,0.84,uEvening), mix(1.7,2.2,uEvening), lum);
         }
         gl_FragColor = vec4(acc * 0.25, min(sunlitAir() * 0.01, 4.0));
       }
     `,
-    { picture: { value: surface.texture }, depth: { value: surface.depthTexture }, texel, frustum, stretch, ...air }
+    { picture: { value: surface.texture }, depth: { value: surface.depthTexture }, texel, frustum, stretch, ...air, uEvening: skylight.uEvening }
   );
 
   const VIEW = /* glsl */ `
@@ -207,7 +210,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
           }
           open += 1.0 - count(hidden) / 32.0;
         }
-        float fade = smoothstep(420.0, 240.0, z);
+        float fade = 1.0 - smoothstep(240.0, 420.0, z);
         gl_FragColor = vec4(light * 0.5 * fade, mix(1.0, pow(clamp(open * 0.5 * 1.12, 0.0, 1.0), 1.35), fade));
       }
     `,
@@ -240,7 +243,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       uniform vec4 uLamps[6]; uniform float uLampAir, uNight;
       uniform float uBounce; uniform vec4 uSunView; uniform sampler2D near, walk; uniform mat4 nearM, toWorld, walkM; uniform float uWalk;
       #include <packing>
-      uniform float dusk;
+      uniform float dusk, uWaterline, uEvening;
       uniform vec3 uMoodTint, uAirLift;
       uniform float uBloomStrength, uVignette, uDangerPulse, uExposure, uShaft;
       uniform vec3 sunCol;
@@ -274,7 +277,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
 
       // Contact shadow: a short walk through the depth picture towards the sun closes the gap that the shadow map's bias
       // leaves under feet, benches, sills and doors. Only where the map says the sun arrives.
-      float touching(vec3 p, float facing) {
+      float touching(vec3 p, float facing, float fine) { // fine 0: only people and beasts, no blade against blade
         float z = -p.z; if (uSunView.w <= 0.0 || z > 60.0 || facing <= 0.0) return 1.0;
         vec3 q = (nearM * toWorld * vec4(p, 1.0)).xyz;
         float lit = 1.0; // the map's own shade already took the sun away here
@@ -284,7 +287,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         }
         if (lit <= 0.0) return 1.0;
         float len = 0.28 + z * 0.018, jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), hit = 0.0;
-        for (int i = 0; i < 12; i++) {
+        if (fine > 0.0) for (int i = 0; i < 12; i++) {
           float k = (float(i) + 0.35 + jitter * 0.65) / 12.0; vec3 s = p + uSunView.xyz * len * k; if (s.z > -0.1) break;
           vec2 uv = s.xy / (-s.z) / stretch + 0.5; if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
           float gap = -s.z - zAt(uv), least = 0.012 + z * 0.0035;
@@ -306,11 +309,12 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
             );
           }
         }
-        return 1.0 - max(hit * smoothstep(60.0, 40.0, z), body * uWalk) * lit * 0.86 * facing;
+        return 1.0 - max(hit * fine * (1.0 - smoothstep(40.0, 60.0, z)), body * uWalk) * lit * mix(0.86,0.76,uEvening) * facing;
       }
 
       void main() {
-        vec3 c = max(texture2D(picture, coord).rgb, vec3(0.0));
+        vec4 seen = texture2D(picture, coord); vec3 c = max(seen.rgb, vec3(0.0));
+        float turf = clamp(2.0 - 2.0 * seen.a, 0.0, 1.0); // grass and the ground under it (disc/blades.js)
         float d0 = texture2D(depth, centre(coord)).r;
         bool sky_ = d0 > 0.99999;
         float z0 = frustum.x * frustum.y / (frustum.y + d0 * (frustum.x - frustum.y));
@@ -335,14 +339,16 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
           vec3 rx = eye(coord + vec2(texel.x, 0.0)) - here, lx = here - eye(coord - vec2(texel.x, 0.0)), uy = eye(coord + vec2(0.0, texel.y)) - here, dy = here - eye(coord - vec2(0.0, texel.y));
           float crease = max(abs(rx.z - lx.z), abs(uy.z - dy.z)) / (0.004 * -here.z + 0.004);
           vec3 face = normalize(cross(abs(rx.z) < abs(lx.z) ? rx : lx, abs(uy.z) < abs(dy.z) ? uy : dy));
-          float touch = mix(touching(here, smoothstep(0.02, 0.22, dot(face, uSunView.xyz))), 1.0, smoothstep(1.0, 3.0, crease)); c *= mix(vec3(1.0), mix(vec3(0.80, 0.95, 1.18), vec3(1.0), 0.3) * touch, smoothstep(1.0, 0.6, touch) * 0.999 + 0.001 * step(touch, 0.999));
+          float touch = turf > 0.5 ? touching(here, 1.0, 0.0) : mix(touching(here, smoothstep(0.02, 0.22, dot(face, uSunView.xyz)), 1.0), 1.0, smoothstep(1.0, 3.0, crease)); c *= mix(vec3(1.0), mix(vec3(0.80, 0.95, 1.18), vec3(1.0), 0.3) * touch, 1.0 - smoothstep(0.6, 1.0, touch));
           vec4 near_ = around(z0, -vec2(abs(rx.z) < abs(lx.z) ? rx.z : lx.z, abs(uy.z) < abs(dy.z) ? uy.z : dy.z));
           // Occlusion belongs to the sky's light: sunlit surfaces keep most of their brightness.
-          float peak = max(c.r, max(c.g, c.b)), ao = mix(pow(near_.a, 3.2), 1.0, 0.40 * smoothstep(0.14, 0.60, peak));
+          float peak = max(c.r, max(c.g, c.b)), ao = mix(pow(clamp(near_.a, 0.0, 1.0), mix(3.2,2.8,uEvening)), 1.0, 0.40 * smoothstep(0.14, 0.60, peak));
           // Its reach grows with distance; over several metres the materials already know their own shade, so far hollows keep some light.
-          ao = mix(0.34 * smoothstep(8.0, 40.0, -here.z), 1.0, ao);
+          ao = mix(mix(0.14 * uEvening, 0.34, smoothstep(8.0, 40.0, -here.z)), 1.0, ao);
+          // Blade by blade, the half-size shade only makes black specks that jump with every step.
+          ao = mix(ao, max(ao, 0.90), turf);
           // Under water the depth picture shows the sea bed, so its shade must not be drawn on the surface.
-          float dry = smoothstep(-0.35, 0.35, (toWorld * vec4(here, 1.0)).y); ao = mix(1.0, ao, dry); near_.rgb *= dry;
+          float dry = smoothstep(-0.35, 0.35, (toWorld * vec4(here, 1.0)).y - uWaterline); ao = mix(1.0, ao, dry); near_.rgb *= dry;
           c = c * ao + near_.rgb * c / (peak + 0.10) * uBounce;
         } else {
           // The sky around the sun keeps its drawing: its brightest part is folded back before the film curve.
@@ -357,27 +363,42 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         if (uLampAir > 0.0) {
           float reach = length(here); vec3 dir = mat3(toWorld) * (here / reach); float glow = 0.0;
           for (int i = 0; i < 6; i++) { if (uLamps[i].w <= 0.0) continue; vec3 v = uLamps[i].xyz - toWorld[3].xyz; float b = dot(v, dir), side = sqrt(max(dot(v, v) - b * b, 0.03));
-            glow += uLamps[i].w * (atan((reach - b) / side) + atan(b / side)) / side * exp(-side * 0.30); }
+            glow += uLamps[i].w * (atan((reach - b) / side) + atan(b / side)) / side * exp(-side * 0.72) / (1.0 + 0.64 * max(0.0, 3.0 - b)); }
           c += vec3(1.0, 0.50, 0.17) * glow * uLampAir;
         }
         c += sunCol * vec3(1.0, 0.90, 0.74) * halo.a * uShaft;
-        c += (halo.rgb * 0.42 + wide * 0.036) * (uBloomStrength + 0.16 * dusk);
+        c += (halo.rgb * mix(0.42,0.33,uEvening) + wide * mix(0.036,0.022,uEvening)) * (uBloomStrength + mix(0.16,0.055,uEvening) * dusk);
 
         // A clear day is exposed for the sunlit walls: streets in the shade stay a good stop darker. The sky keeps its own blue.
         float day_ = (1.0 - smoothstep(0.0, 0.4, dusk)) * (1.0 - uNight);
-        float night_ = uNight, l_ = dot(c, vec3(0.3, 0.55, 0.15));
+        float night_ = uNight, l_ = dot(c, mix(vec3(0.3,0.55,0.15),vec3(0.2126,0.7152,0.0722),uEvening));
         if (sky_) { c = mix(c, mix(vec3(l_), c, 0.75) * vec3(0.36, 0.41, 0.50), night_); }
         else {
-          c *= mix(vec3(1.0), mix(vec3(0.82, 0.74, 0.65), vec3(0.76, 0.74, 0.71), smoothstep(0.05, 0.40, l_)), day_); // open shade is grey-brown, not blue
-          c = mix(c, vec3(0.44, 0.49, 0.56), day_ * 0.38 * (1.0 - exp(-max(-here.z - 35.0, 0.0) * 0.0022))); // the far end of a street lies in bright air
-          c *= mix(vec3(1.0), mix(vec3(0.30, 0.36, 0.47), vec3(0.82, 0.64, 0.47), smoothstep(0.01, 0.12, l_) * smoothstep(1.05, 1.75, c.r / max(c.b, 0.005))), night_); // after sunset only lamplight stays warm and bright
+          vec3 daylight = c * mix(vec3(1.0), mix(vec3(0.82,0.74,0.65), vec3(0.76,0.74,0.71), smoothstep(0.05,0.40,l_)), day_);
+          daylight = mix(daylight, vec3(0.44,0.49,0.56), day_ * 0.38 * (1.0 - exp(-max(-here.z - 35.0, 0.0) * 0.0022)));
+          if (uEvening > 0.0) {
+          float key = smoothstep(0.035, 0.36, l_);
+          vec3 shade = mix(vec3(0.74,0.86,0.99), vec3(0.72,0.75,0.76), key);
+          vec3 twilight = mix(vec3(0.79,0.91,1.12), vec3(0.81,0.81,0.82), key);
+          c *= mix(mix(twilight, shade, day_), vec3(1.0), night_);
+          // A cool evening horizon separates distant masonry from the lit market.
+          float distanceHaze = smoothstep(42.0, 270.0, -here.z);
+          c = mix(c, vec3(0.19, 0.22, 0.32), 0.19 * distanceHaze * dusk * (1.0 - night_));
+          float air = day_ * (1.0 - exp(-max(-here.z - 55.0, 0.0) * 0.0018));
+          c = mix(c, vec3(0.28, 0.40, 0.56), 0.33 * air);
+          float warm = smoothstep(0.012, 0.14, l_) * smoothstep(1.05, 1.75, c.r / max(c.b, 0.005));
+          c *= mix(vec3(1.0), mix(vec3(0.45,0.54,0.69), vec3(0.66,0.56,0.44), warm), night_);
+          }
+          c = mix(daylight, c, uEvening);
         }
-        c = pow(f015Film(c * uExposure), vec3(0.45455));
+        // Encode once, after the linear film curve. Keep the same sRGB toe as direct rendering.
+        vec3 film = f015Film(c * uExposure, uEvening);
+        c = mix(pow(film, vec3(0.45455)), sRGBTransferOETF(vec4(film, 1.0)).rgb, uEvening);
 
         // Cool air-blue shadow lift + mood white-balance + subtle optical lens vignette
         c += uAirLift * (1.0 - c) * (1.0 - 0.52 * dusk);
         c *= uMoodTint;
-        c = mix(c, c * c * (3.0 - 2.0 * c), 0.24 * smoothstep(0.02, 0.45, dot(c, vec3(0.3, 0.55, 0.15)))); // the deep shade keeps its drawing
+        c = mix(c, c * c * (3.0 - 2.0 * c), mix(0.24,0.17,uEvening) * smoothstep(0.02, 0.45, dot(c, vec3(0.3, 0.55, 0.15)))); // the deep shade keeps its drawing
         vec2 r = coord - 0.5;
         float r2 = dot(r, r);
         c *= (1.0 + uVignette * 0.095) - uVignette * r2;
@@ -397,7 +418,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       light: { value: light.texture },
       bounce: { value: rawBounce.texture }, halfTexel, uBounce, uSunView, near: air.near, nearM: air.nearM, toWorld: air.toWorld, ...walkers,
       frustum,
-      dusk: uDusk,
+      dusk: uDusk, uWaterline, uEvening: skylight.uEvening,
       texel,
       stretch,
       uMoodTint,
@@ -474,6 +495,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     setSamples(n) {
       if (surface.samples && surface.samples !== n) { surface.samples = n; surface.dispose(); }
     },
+    setWaterline(y) { uWaterline.value = y; },
     setDangerPulse(v = 0) {
       uDangerPulse.value = Math.max(0, Math.min(1, v));
     },
@@ -481,13 +503,13 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       uNight.value = mood === 'night' ? 1 : 0;
       if (mood === 'dusk') {
         uDusk.value = 1.0;
-        uMoodTint.value.set(1.035, 0.985, 0.945);
+        uMoodTint.value.set(1.018, 0.991, 0.985);
         uAirLift.value.set(0.010, 0.007, 0.022);
         uBloomStrength.value = 0.34;
         uVignette.value = 0.38;
       } else if (mood === 'dawn') {
         uDusk.value = 0.42;
-        uMoodTint.value.set(1.028, 0.998, 0.968);
+        uMoodTint.value.set(1.012, 1.0, 1.015);
         uAirLift.value.set(0.010, 0.009, 0.020);
         uBloomStrength.value = 0.32;
         uVignette.value = 0.26;

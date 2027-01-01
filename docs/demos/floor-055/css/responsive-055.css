@@ -35,7 +35,6 @@
   #saoAudPanel{right:8px!important;bottom:8px!important;transform:scale(.88);transform-origin:bottom right}
   #bossbar{bottom:72px}
   #toast{top:12%}
-  #dlg,#dlg.on{left:10px;right:10px;width:auto;max-width:none;transform:none}
   .panel{max-height:92dvh;overflow:auto}
   #ac-sheet .panel{max-height:calc(100dvh - 24px)}
   #intro{bottom:10px;width:min(600px,96vw)}

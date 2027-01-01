@@ -10,9 +10,9 @@ import { createSpray, DROP, EMBER, FLAME, MIST } from './spray.js';
 const { sin, cos, PI, max, min } = Math, TAU = PI * 2, rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
 /** The three acts: air, light and water. */
 const LOOKS = {
-  1: { haze: [0.016, 0.022, 0.028], thick: 0.0062, sun: [1, 0.85, 0.64], beam: 0.46, power: 17, hemi: 0.42, rim: 1.25, rimCol: 0x86b6d6, tone: [1.03, 1, 0.97], swell: 0.35, foam: 0, exposure: 1.32 },
-  2: { haze: [0.02, 0.034, 0.042], thick: 0.008, sun: [0.78, 0.88, 0.94], beam: 0.4, power: 13, hemi: 0.5, rim: 2.6, rimCol: 0x9fd4ee, tone: [0.96, 1, 1.05], swell: 1, foam: 0.35, exposure: 1.34 },
-  3: { haze: [0.012, 0.026, 0.034], thick: 0.0075, sun: [0.7, 0.88, 1], beam: 0.4, power: 14, hemi: 0.4, rim: 1.7, rimCol: 0x5fc3d8, tone: [0.93, 1.01, 1.06], swell: 1.15, foam: 0.5, exposure: 1.4 }
+  1: { haze: [0.016, 0.022, 0.028], thick: 0.0062, sun: [1, 0.85, 0.64], beam: 0.32, power: 15.5, hemi: 0.49, rim: 2.05, rimCol: 0x85c1eb, tone: [1.03, 1, 0.97], swell: 0.35, foam: 0, exposure: 1.32 },
+  2: { haze: [0.02, 0.034, 0.042], thick: 0.008, sun: [0.78, 0.88, 0.94], beam: 0.33, power: 13, hemi: 0.54, rim: 2.8, rimCol: 0x9fd4ee, tone: [0.96, 1, 1.05], swell: 1, foam: 0.35, exposure: 1.34 },
+  3: { haze: [0.012, 0.026, 0.034], thick: 0.0075, sun: [0.7, 0.88, 1], beam: 0.31, power: 14, hemi: 0.46, rim: 2.25, rimCol: 0x5fc3d8, tone: [0.93, 1.01, 1.06], swell: 1.15, foam: 0.5, exposure: 1.4 }
 };
 
 function fallCloth(uniforms) {
@@ -22,9 +22,9 @@ function fallCloth(uniforms) {
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
       void main(){ float fl = vMeta.z; if (fl <= .01) discard; float s = vMeta.x, v = q.y, w = q.x * vMeta.y, t = uTime; // strands of water, tearing apart as they fall
         float a = n2(vec2(w * 7. + s * 31., v * 3. - t * 1.7)), b = n2(vec2(w * 19. + s * 17., v * 6.5 - t * 2.6)), c = n2(vec2(w * 1.6 + s * 7., v * 1.1 - t * .7)), d = n2(vec2(w * 41., v * 16. - t * 4.4));
-        float body = a * .42 + b * .3 + c * .4 + d * .16 - .14, torn = mix(.3, .52, v), side = smoothstep(0., .3, q.x + (c - .5) * .34) * smoothstep(1., .7, q.x + (a - .5) * .34);
-        float k = smoothstep(torn - .16, torn + .24, body) * side * fl; vec3 col = mix(vec3(.05, .085, .095), vec3(.42, .5, .53), smoothstep(.42, .82, body + d * .1)) * uLight * 1.1;
-        gl_FragColor = vec4(col, k * mix(.8, .62, v) * smoothstep(1., .9, v)); }` });
+        float body = a * .42 + b * .3 + c * .4 + d * .16 - .14, torn = mix(.3, .52, v), side = smoothstep(0., .3, q.x + (c - .5) * .34) * (1. - smoothstep(.7, 1., q.x + (a - .5) * .34));
+        float k = smoothstep(torn - .16, torn + .24, body) * side * uFlow; vec3 col = mix(vec3(.05, .085, .095), vec3(.42, .5, .53), smoothstep(.42, .82, body + d * .1)) * uLight * 1.1;
+        gl_FragColor = vec4(col, k * mix(.8, .62, v) * (1. - smoothstep(.9, 1., v))); }` });
 }
 
 export function createStage({ renderer, scene, camera, mode = 'balanced', lite = false }) {

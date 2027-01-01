@@ -1,0 +1,24 @@
+import test from 'node:test'; import assert from 'node:assert';
+import { readOldKeys, initS06Save } from '../s06-save.js';
+import { openSave, memoryAdapter, resumePoint } from '../../../shared/aincrad-save/save.js';
+const store=(o)=>({getItem:k=>o[k]??null});
+test('readOldKeys parses',()=>{assert.deepEqual(readOldKeys(store({'f007_bag_v1':'["a"]'})),{bag:['a']});});
+test('migrates once via real openSave+memoryAdapter',async()=>{
+ const adapter=memoryAdapter();
+ const openSaveFn=(opts)=>openSave({...opts,adapter,legacy:null,channel:null,storage:null,indexedDB:null});
+ const storage=store({'f007_life_v1':'{"cook":3}','f007_bag_v1':'{"la_wyrm_reverse_scale":1}'});
+ const r=await initS06Save({storage,openSaveFn});
+ assert.deepEqual(r.migrated,['bag','life']);
+ let doc=(await r.save.load()).doc;
+ assert.equal(doc.floor007_world.life.cook,3);
+ assert.deepEqual(doc.floor007_world.bag_legacy,{la_wyrm_reverse_scale:1});
+ assert.ok(doc.progression.cleared_bosses.includes(7));
+ assert.deepEqual(resumePoint(doc),{floor:7,scene:'volupta',safe_point:'spawn'});
+ await r.save.close();
+ const r2=await initS06Save({storage:store({'f007_life_v1':'{"cook":99}'}),openSaveFn});
+ doc=(await r2.save.load()).doc;
+ assert.equal(doc.floor007_world.life.cook,3);
+ assert.equal(doc.progression.cleared_bosses.filter(f=>f===7).length,1);
+ assert.deepEqual(resumePoint(doc),{floor:7,scene:'volupta',safe_point:'spawn'});
+ await r2.save.close();
+});

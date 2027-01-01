@@ -1,3 +1,4 @@
+// human_reviewed: true
 // 外圈圓盤（核心峽谷 338 m 以外到半徑 4300 m）：載入、逐幀更新、行走與碰撞、地點與避潮。
 // 引擎只透過這個類別接觸外圈；載入失敗時引擎維持原本的遠景。
 // ai_assisted: true
@@ -265,7 +266,25 @@ export class DiscWorld {
   setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.20 : 0.20; b.minPx = mode === 'fast' ? 5 : 3.2; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); this.U.uRelief.value = LITE || mode !== 'cinema' ? 0 : 1; if (mode === 'cinema' && this.ready && !this._sharp && !this.sharpening) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
 
   _sync() {
-    const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos; aimShelter(nearestShelter(this._shelters(), e.camera.position)); keepRainOut(e.nearWeather?.group); const cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const sky = e.aincradSky?.lighting, dark = e.lightingMood === 'warning' ? 0 : sky?.night ?? 0, L = Math.max(e.lightingMood === 'warning' ? 1.7 : lampLevel(sky?.sunDir.y ?? 0.5, e.aincradClock?.time?.hours ?? 13), inCave ? 1.5 : 0); this._lamps(e.camera.position); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 1.3; skylight.uTownLamp.value = 10 * U.uPool.value * U.uLampPower.value * THREE.MathUtils.smoothstep(U.uLampPower.value, 0.3, 1.2); e.postPipeline?.setLamps?.(U.uLampP.value, (0.008 + 0.022 * dark) * Math.max(0, U.uLampPower.value - 0.5) / 1.5, dark);
+    const e = this.engine, U = this.U, pp = e.playerPos;
+    U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0;
+    aimShelter(nearestShelter(this._shelters(), e.camera.position));
+    keepRainOut(e.nearWeather?.group);
+    const cv = field.meta.scenes.cave;
+    const cave = (1 - THREE.MathUtils.smoothstep(Math.hypot(pp.x - cv[0], pp.z - cv[2]), 36, 56))
+      * (1 - THREE.MathUtils.smoothstep(pp.y, 60, 72));
+    const sky = e.aincradSky?.lighting, warning = e.lightingMood === 'warning';
+    const dark = warning ? 0 : sky?.night ?? 0;
+    const level = warning ? 1.7 : lampLevel(sky?.sunDir.y ?? 0.5, e.aincradClock?.time?.hours ?? 13);
+    this._lamps(e.camera.position);
+    const target = Math.max(level, 1.5 * cave);
+    const dt = this._lampTime == null ? Infinity : Math.max(0, e.elapsed - this._lampTime);
+    this._lampTime = e.elapsed;
+    U.uLampPower.value = target + (U.uLampPower.value - target) * Math.pow(0.92, 60 * dt);
+    const power = U.uLampPower.value;
+    U.uWindowGlow.value = Math.max(0, 0.25 + (power - 0.35) * 1.3);
+    skylight.uTownLamp.value = 10 * U.uPool.value * power * THREE.MathUtils.smoothstep(power, 0.3, 1.2);
+    e.postPipeline?.setLamps?.(U.uLampP.value, (0.008 + 0.014 * dark) * Math.max(0, power - 0.5) / 1.5, dark);
     airUniforms.uAirSun.value.copy(e.sun.position).sub(e.sun.target.position).normalize(); airUniforms.uCloudT.value = e.elapsed * 0.0052; airUniforms.uCloudK.value = e.lightingMood === 'afternoon' ? 1 : 0.5;
   }
 

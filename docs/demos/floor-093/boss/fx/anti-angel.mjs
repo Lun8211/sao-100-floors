@@ -1,19 +1,21 @@
 // 被動「反天使」的畫面（floors/floor-093/boss.md §4）：在她面前沒有人會死。致命傷停在 1 點血，人被樹根包住睡著，外圍亮起一根黑鋼樁，她的傷害與速度各 +3%。
-//   一直看得到的：十二根樁各有一條暗的細根線連到她，光環外圈有十二片刻痕，一片對一根樁。
-//   有人睡著時：熱從胸口化成極光流向樁，樁頂亮起，再像一條光河垂向她（aurora-river.mjs），點亮一片刻痕。救醒就散掉、熄滅；睡過頭，那根樁就一直亮著。
-//   她斬斷主根之後：十二條線一起斷掉，刻痕落地，被動失效。
+//   一直看得到的：十二根樁各有一條暗的細根線連到她。
+//   有人睡著時：熱從胸口化成極光流向樁，樁頂亮起，再像一條光河垂向她（aurora-river.mjs），點亮光環邊上的一顆光珠，背後伸出一道冕流（corona.mjs）。救醒就散掉、熄滅；睡過頭，那根樁就一直亮著。
+//   她斬斷主根之後：十二條線一起斷掉，光珠滴落，被動失效。
 // 規則在 combat.mjs（fall、wake、boost），這裡只讀。光只走在細根線裡，不是光束。她的位置要保密的招（無光之影、花影齊斬）期間，線全部隱藏。
 import * as THREE from 'three';
 import { MIST } from '../../core/aurora.mjs';
 import { CFG } from '../rules/config.mjs';
 import { sin, cos, PI, min, max, atan2, smooth, clamp, ease } from '../../core/math.mjs';
 import { createAscend } from './ascend.mjs';
+import { LIMB, ORDER } from './corona.mjs';
 import { createRiver } from './aurora-river.mjs';
+import { createSleepWings } from './sleep-wings.mjs';
 const N = CFG.arena.pillars,
   R = CFG.arena.pillarR,
   TOP = 8.9,
   SEG = 26,
-  BODY = 3,
+  BODY = 6, // 一次最多幾條由人流向樁的光
   T = { chest: 0.25, climb: 1.05, cross: 1.65 }; // 秒：胸口亮起、線爬到樁頂、線走到光環
 const PYLONS = Array.from({ length: N }, (_, i) => {
   const a = ((i + 0.5) / N) * PI * 2;
@@ -31,11 +33,14 @@ export function createAntiAngel({
   me,
   mate,
   kin = null,
+  crowd = null,
   gain = () => {},
   lose = () => {},
 }) {
   const ascend = createAscend({ root, cap, phone, flash });
   const bodyFor = who => (who === 'player' ? me : who === 'ally2' ? kin : mate);
+  // 攻略組的人（fx/raid-view.mjs）：who 是 'r' 加上第幾個。他們沒有自己的骨架，胸口在哪裡要問人群
+  const extra = who => crowd?.find(who) ?? null;
   const V = () => new THREE.Vector3(),
     slots = Array.from({ length: N }, () => null),
     S = { on: false, reveal: -1, dead: 0, wave: 9, pop: 0, shown: 0, hush: 0 },
@@ -83,22 +88,10 @@ export function createAntiAngel({
   root.add(threads);
   const river = createRiver({ root, flows: COUNT, phone });
 
-  /* ---------- 光環外圈的十二片刻痕 ---------- */
-  const kite = new THREE.Shape([
-      new THREE.Vector2(0, 0.062),
-      new THREE.Vector2(0.017, 0.008),
-      new THREE.Vector2(0, -0.034),
-      new THREE.Vector2(-0.017, 0.008),
-    ]),
-    crown = new THREE.InstancedMesh(
-      new THREE.ExtrudeGeometry(kite, {
-        depth: 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1,
-      }).translate(0, 0, -0.004),
-      new THREE.MeshBasicMaterial({ toneMapped: false }),
-      N,
-    ),
+  /* ---------- 光環邊緣的十二顆光珠：亮一根樁就亮一顆，像日蝕邊緣漏出來的光。斬斷主根時全部滴落 ---------- */
+  const crown = new THREE.InstancedMesh(new THREE.SphereGeometry(0.017, phone ? 8 : 12, phone ? 6 : 8), new THREE.MeshBasicMaterial({ toneMapped: false }), N),
     o3 = new THREE.Object3D(),
-    DARK = new THREE.Color('#1b2028'),
+    DARK = new THREE.Color('#3f6f70'),
     LIT = new THREE.Color('#c9fff4'),
     GONE = new THREE.Color('#a98cff'),
     col = new THREE.Color();
@@ -153,50 +146,9 @@ export function createAntiAngel({
     });
   };
 
-  // 睡著的那一刻：黑羽從四面聚成一雙翼，在背後張開，再往前合攏把人蓋住，散去之後就是樹根的繭
-  const NF = phone ? 84 : 150,
-    fg = new THREE.InstancedBufferGeometry(),
-    q = new THREE.PlaneGeometry(2, 1, 1, 3).translate(0, 0.5, 0);
-  fg.index = q.index;
-  fg.setAttribute('position', q.attributes.position);
-  {
-    const r = new Float32Array(NF * 4).map(() => Math.random()),
-      w = new Float32Array(NF * 3);
-    for (let i = 0; i < NF; i++) {
-      const row = i % 3,
-        n = Math.floor(i / 6),
-        of = Math.ceil(NF / 6);
-      w.set([i % 6 < 3 ? -1 : 1, (n + 0.5 + row * 0.3) / of, row], i * 3);
-    }
-    fg.setAttribute('aR', new THREE.InstancedBufferAttribute(r, 4));
-    fg.setAttribute('aW', new THREE.InstancedBufferAttribute(w, 3));
-    fg.instanceCount = NF;
-  }
-  const plumes = new THREE.Mesh(
-    fg,
-    new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uO: { value: V() }, uF: { value: 0 } },
-      vertexShader: `attribute vec4 aR; attribute vec3 aW; uniform float uT, uF; uniform vec3 uO; varying vec2 v; varying float vR, vF, vC;
-    vec3 spread(float u, float s){ return vec3(s * (.16 + 1.75 * u), 1.3 + 1.05 * sin(min(1., u * 1.15) * 2.3), -.36 - .3 * u); }
-    void main(){ float s = aW.x, u = aW.y, row = aW.z, x = position.x, y = position.y, c = smoothstep(.62, 1.12, uT - (1. - u) * .12), come = smoothstep(0., .55, uT - aR.x * .16), grow = mix(.3, 1., come), go = smoothstep(1.5, 2.3, uT - aR.y * .25);
-      // 張開：羽根沿著翼的上緣排，羽尖往下往外
-      vec3 a = spread(u, s), along = normalize(spread(min(1., u + .05), s) - spread(max(0., u - .05), s)), down = normalize(vec3(s * (.15 + .75 * u), -1., -.2)), side = normalize(along - down * dot(along, down)), face = cross(side, down); float L = mix(.5, 1.12, u) * (1. - row * .3) * grow;
-      vec3 o = a - vec3(0., row * .05, 0.) + down * y * L + side * x * (.085 - row * .012) * grow + face * (row * .025 + .05 * x * x * y);
-      // 合攏：花苞的形狀，頂端收尖、中段最寬。用角度與半徑過渡，翼是從兩側繞到前面，不會穿過身體
-      float len = 1.94 - row * .56, h = 2.04 - row * .05 - y * len, k = clamp((2.04 - h) / 1.94, 0., 1.), rad = .07 + .6 * sin(pow(k, .74) * 2.6) + row * .03 + aR.z * .012 + x * .025, th = mix(3.12, .02, u) + x * (.1 - row * .012) / max(rad, .24);
-      float A = mix(atan(max(.001, o.x * s), o.z), th, c), Q = mix(length(o.xz), rad, c) + go * .5; vec3 p = vec3(s * sin(A) * Q, mix(o.y, h, c) - go * go * .5, cos(A) * Q), nrm = normalize(mix(face * s, vec3(s * sin(A), .25, cos(A)), c));
-      vec3 off = vec3(sin(aR.y * 6.28) * (3. + aR.z * 3.), 1.2 + aR.w * 3.4, cos(aR.y * 6.28) * (3. + aR.z * 3.)); p += off * (1. - come) + vec3(sin(uT * 7. + aR.x * 20.), 0., cos(uT * 6. + aR.y * 20.)) * .4 * come * (1. - come);
-      mat2 turn = mat2(cos(uF), -sin(uF), sin(uF), cos(uF)); p.xz = turn * p.xz; nrm.xz = turn * nrm.xz; p.y = max(.02, p.y); p += uO; v = position.xy; vR = aR.w; vC = c; vF = abs(dot(nrm, normalize(cameraPosition - p))); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
-      fragmentShader: `uniform float uT; varying vec2 v; varying float vR, vF, vC;
-    float h(vec2 p){ return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
-    void main(){ float w = smoothstep(0., .16, v.y) * (1. - v.y * v.y * v.y * .92), x = abs(v.x) / max(w, .01); if (x > 1. || h(floor(v * vec2(9., 24.)) + vR) < smoothstep(1.5, 2.15, uT + v.y * .12)) discard; float shaft = smoothstep(.1, .03, abs(v.x)), barb = .5 + .5 * sin(v.y * 90. - abs(v.x) * 34.), rim = smoothstep(.72, 1., x), edge = pow(1. - vF, 2.5);
-      vec3 c = (vec3(.022, .028, .045) + vec3(.035, .05, .07) * barb * (1. - x * .5) + vec3(.1, .13, .16) * shaft) * (.55 + .75 * vF) + vec3(.16, .7, .6) * (rim * mix(.42, .22 + .3 * v.y, vC) + edge * .3) + vec3(.3, .95, .82) * smoothstep(.25, 0., abs(uT - 1.16)) * (rim + .12) * .8; gl_FragColor = vec4(c, 1.); }`,
-    }),
-  );
-  plumes.frustumCulled = false;
-  plumes.visible = false;
-  plumes.name = 'anti-plumes';
-  root.add(plumes);
+  // 睡著的那一刻：花瓣聚成一雙翼，合攏成花苞把人蓋住，散去之後就是樹根的繭
+  const cloak = createSleepWings({ phone });
+  root.add(cloak.mesh);
 
   // 挑一根畫面裡看得到、又不會被她擋住的樁
   function pick(who) {
@@ -249,13 +201,14 @@ export function createAntiAngel({
       const body = bodyFor;
       if (e.type === 'sleep') {
         const i = pick(e.who),
-          a = g[e.who];
-        slots[i] = { i, who: e.who, t: 0, cut: 0, off: false, gone: false, beat: 0 };
+          a = g[e.who],
+          some = extra(e.who);
+        // 前一批還沒走到樁上，後面的稍微晚一點，一根一根亮
+        slots[i] = { i, who: e.who, t: -(e.wait ?? 0), cut: 0, off: false, gone: false, beat: 0, some };
         S.pop = 1;
+        if (some) return sfx('shadow', { gain: 0.32, rate: 0.95 });
         body(e.who).root.updateWorldMatrix(true, true);
-        plumes.visible = true;
-        plumes.userData = { t: 0, who: e.who };
-        plumes.material.uniforms.uF.value = a.f;
+        cloak.start(e.who, a.f);
         sfx('shadow', { gain: 0.7, rate: 0.8 });
       }
       if (e.type === 'wake') {
@@ -264,7 +217,7 @@ export function createAntiAngel({
           const was = s.t > T.cross;
           s.off = true;
           s.cut = 0.001;
-          sfx('cut', { gain: 0.6, rate: 1.3 });
+          sfx('cut', { gain: s.some ? 0.3 : 0.6, rate: 1.3 });
           if (was) lose(count(), e.who);
         }
       }
@@ -297,7 +250,7 @@ export function createAntiAngel({
       slots.fill(null);
       Object.assign(S, { on: false, reveal: -1, dead: 0, wave: 9, pop: 0, hush: 0 });
       for (const m of [...flares, heart, ring]) m.visible = false;
-      plumes.visible = false;
+      cloak.clear();
       for (const f of fallen) f.y = f.v = 0;
       ascend.clear();
     },
@@ -357,18 +310,24 @@ export function createAntiAngel({
           }
           if (!s.off && s.t > T.climb && !s.beat) {
             s.beat = 1;
-            flare(flares[0], p, 4.6, 1.1);
-            sfx('glint', { gain: 0.8, rate: 0.62 });
+            flare(flares[0], p, s.some ? 3 : 4.6, 1.1);
+            sfx('glint', { gain: s.some ? 0.4 : 0.8, rate: 0.62 });
           }
           if (!s.off && s.t > T.cross && s.beat === 1) {
             s.beat = 2;
-            flare(flares[1], crownAt, 2.6, 0.8);
-            S.wave = 0;
             S.pop = 1;
-            sfx('embrace', { gain: 0.8, rate: 0.7 });
-            sfx('wing', { gain: 0.7, rate: 0.75 });
-            ascend.gain();
-            gain(count());
+            // 攻略組的人倒下比較頻繁：只亮光環，不放那一圈波、也不停下來
+            if (s.some) {
+              flare(flares[1], crownAt, 1.7, 0.6);
+              sfx('embrace', { gain: 0.35, rate: 0.8 });
+            } else {
+              flare(flares[1], crownAt, 2.6, 0.8);
+              S.wave = 0;
+              sfx('embrace', { gain: 0.8, rate: 0.7 });
+              sfx('wing', { gain: 0.7, rate: 0.75 });
+              ascend.gain();
+            }
+            gain(count(), s.who);
           }
         }
         if (S.dead) {
@@ -381,7 +340,8 @@ export function createAntiAngel({
         aS.setXYZW(i, base * show * (flash.calm ? 0.8 : 1), 0, reach, cut);
         tmp2.set(crownAt.x - sin(a) * 0.3, crownAt.y, crownAt.z - cos(a) * 0.3);
         river.set(i, p, tmp2, {
-          live: live * show * (flash.calm ? 0.7 : 1),
+          // 攻略組的人點亮的樁：淡一點，好幾根一起亮時才不會把站在底下的人洗白
+          live: live * show * (flash.calm ? 0.7 : 1) * (s?.some ? 0.3 : 1),
           reach,
           cut: s?.off ? s.cut : cut,
           violet: s?.gone ? 1 : 0,
@@ -399,20 +359,22 @@ export function createAntiAngel({
       heart.visible = false;
       for (const s of slots)
         if (s && j < BODY && (!s.gone || s.goneT < 1.2)) {
-          const f = bodyFor(s.who),
-            k = N + j++,
+          const k = N + j++,
             a = g[s.who];
-          f.bones.Chest.getWorldPosition(tmp);
-          const left = a.state === 'sleep' ? a.sleepT / CFG.sleep.time : 0,
+          if (s.some) crowd.chest(s.some, tmp);
+          else bodyFor(s.who).bones.Chest.getWorldPosition(tmp);
+          const rest = s.some ? g.raid?.men[s.some.m.i] : null,
+            left = rest ? max(0, rest.left) / CFG.sleep.time : a?.state === 'sleep' ? a.sleepT / CFG.sleep.time : 0,
             up = clamp((s.t - T.chest) / (T.climb - T.chest)),
             p = PYLONS[s.i],
             go = s.gone ? s.goneT / 1.2 : 0;
           aA.setXYZ(k, tmp.x, tmp.y, tmp.z);
           aB.setXYZ(k, p.x, p.y, p.z);
           aS.setXYZW(k, 0.08 * (1 - s.cut), 0, smooth(up), s.off ? s.cut : 0);
+          // 攻略組的人一次可能睡著好幾個：只在流過去的那一下亮，之後剩一條細線，不然整個畫面都是青的
           river.set(k, tmp, p, {
-            live: (s.gone ? 1 - go : 0.5 + 0.6 * left) * (flash.calm ? 0.7 : 1),
-            reach: smooth(up), cut: s.cut, violet: 1 - left, kind: 1,
+            live: (s.gone ? 1 - go : 0.5 + 0.6 * left) * (flash.calm ? 0.7 : 1) * (s.some ? 0.16 * max(0.2, 1 - max(0, s.t - 0.9) / 0.9) : 1),
+            reach: smooth(up), cut: s.cut, violet: 1 - left, kind: 1, thin: !!s.some,
           });
           aK.setXY(k, 1.2, 1 - left);
           if (s.t < 1.3 || s.off) {
@@ -432,14 +394,15 @@ export function createAntiAngel({
       river.flush(clock);
       for (const a of [aA, aB, aS, aK]) a.needsUpdate = true;
       threads.visible = show > 0.01 || slots.some(Boolean);
-      // 刻痕
+      // 光珠：貼在光環的內圈上。沒亮的藏起來；斬斷主根時十二顆都掉下去
       crown.visible = (cap.halo.visible && (S.on || S.reveal >= 0)) || (S.dead > 0 && S.dead < 2.2);
       crown.position.copy(cap.halo.position);
       crown.rotation.copy(cap.halo.rotation);
+      let nth = 0;
       for (let i = 0; i < N; i++) {
-        const a = (-(i + 0.5) / N) * PI * 2 + clock * 0.05,
-          s = slots[i],
+        const s = slots[i],
           on = s && !s.off && s.t > T.cross ? 1 : 0,
+          a = ((on ? ORDER[nth++] : i) / N) * PI * 2, // 和它那一道冕流同一個方位
           rv = S.reveal >= 0 ? S.reveal - i * 0.07 : -1,
           wink = rv >= 0 ? smooth((rv - 0.5) / 0.2) * (1 - smooth((rv - 1.1) / 0.8)) : 0,
           f = fallen[i];
@@ -447,13 +410,14 @@ export function createAntiAngel({
           f.v -= dt * 7;
           f.y += f.v * dt;
         }
-        const r = 0.335 + (on ? 0.02 + 0.008 * sin(clock * 5 + i) : 0) + (S.dead ? min(0.35, S.dead * 0.5) : 0);
+        const r = LIMB * cap.halo.scale.x + 0.004 + (S.dead ? min(0.3, S.dead * 0.4) : 0),
+          size = S.dead ? 0.8 * (S.dead > 1.6 ? max(0, 1 - (S.dead - 1.6) / 0.5) : 1) : max(on * (1 + 0.14 * sin(clock * 3 + i)), wink * 0.9);
         o3.position.set(sin(a) * r, max(-crownAt.y + 0.03, cos(a) * r + f.y), 0.012);
-        o3.rotation.set(S.dead * 3 * (i % 2 ? 1 : -1), S.dead * 2.3, -a);
-        o3.scale.setScalar((on ? 1.35 : 1) * (S.dead > 1.6 ? max(0, 1 - (S.dead - 1.6) / 0.5) : 1));
+        o3.rotation.set(0, 0, 0);
+        o3.scale.set(max(0.001, size), max(0.001, size) * (S.dead ? 1 + min(1, -f.v * 0.12) : 1), max(0.001, size));
         o3.updateMatrix();
         crown.setMatrixAt(i, o3.matrix);
-        col.copy(DARK).lerp(s?.gone ? GONE : LIT, max(on, wink));
+        col.copy(DARK).lerp(s?.gone ? GONE : LIT, S.dead ? 1 - smooth((S.dead - 0.8) / 1.2) : max(on, wink));
         crown.setColorAt(i, col);
       }
       crown.instanceMatrix.needsUpdate = crown.instanceColor.needsUpdate = true;
@@ -476,14 +440,7 @@ export function createAntiAngel({
         ring.material.uniforms.uP.value = 1 - (1 - S.wave) ** 2.2;
         ring.material.uniforms.uA.value = (1 - S.wave) * 0.75;
       }
-      if (plumes.visible) {
-        const w = plumes.userData,
-          f = bodyFor(w.who);
-        w.t += dt;
-        plumes.material.uniforms.uT.value = w.t;
-        plumes.material.uniforms.uO.value.set(f.root.position.x, 0, f.root.position.z);
-        plumes.visible = w.t < 2.4;
-      }
+      cloak.update(dt, who => bodyFor(who).root.position);
       // 樁越亮，她的劍與光環越盛
       const n = api.lit,
         w = cap.sword.aura?.uniforms.uA;
@@ -500,7 +457,7 @@ export function createAntiAngel({
       });
     },
     dispose() {
-      for (const m of [threads, crown, ring, heart, plumes, ...flares]) {
+      for (const m of [threads, crown, ring, heart, cloak.mesh, ...flares]) {
         m.removeFromParent();
         m.geometry.dispose();
         m.material.dispose();

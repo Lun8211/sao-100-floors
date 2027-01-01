@@ -55,6 +55,10 @@ addEventListener('DOMContentLoaded',()=>{
   const w=document.querySelector('#world');let prev=0,last='',beat='null',toast='';
   new MutationObserver(()=>{let d;try{d=JSON.parse(w.dataset.metrics)}catch{return}
     const a=d.attack||0;if(a>0&&(prev===0||a<prev))__i2.attacks++;prev=a;
+    if(__i2.pier){
+      const {frame,t,x,z,sp}=d;
+      __i2.pier.push({frame,t,x,z,sp});
+    }
   }).observe(w,{attributes:true,attributeFilter:['data-metrics']});
   new MutationObserver(()=>{
     const open=[...document.querySelectorAll('dialog[open]')].map(d=>d.id||d.className.split(' ')[0]);
@@ -686,11 +690,22 @@ def i1b(run, opt):
             run.check(phase == "cast", "釣台: 焦點落在 body 時空白鍵不能蓄力", f"Tab×{out} 後按住空白鍵，data-phase={phase}", PIER_TAB)
         run.page.keyboard.press("Escape")
         run.shut()
-        # Esc while Space is held. The rest of that key press belongs to the pier.
-        run.go(z=1.38)
-        run.go(x=8.2)
+        # With no direction key, Space dodges north. At x > 8.005 the rod
+        # rack stops the player at z = -.104, before the rail at -1.019
+        # (lakeshore.js, plus the .34 m clearance in game.js). The old
+        # 8.2 ± .4 straddled that edge. Walk BEFORE casting and keep the
+        # full tolerance inside both the pier's 2.46 m reach and a clear lane.
+        # The optional negative control stays inside the old start rectangle.
+        x, z, slack = (8.32, 1.18, .2) if opt.i1b_rod_control else (7.4, 1.38, .4)
+        run.go(x=x, z=z, slack=slack)
+        run.wait("d.zone==='lake' && d.action==='line'", 20000)
+        start = run.state()
+        run.check(abs(start["x"] - x) <= slack and abs(start["z"] - z) <= slack and abs(start["yaw"]) <= .02,
+                  "釣台: 下竿前起點或朝向不符", str((start["x"], start["z"], start["yaw"])))
         mark = run.mark()
+        run.js("()=>{__i2.pier=[]}")
         cast(run)
+        # Esc while Space is held. The rest of that key press belongs to the pier.
         run.page.keyboard.down("Space")
         run.page.wait_for_selector('#casting[data-phase="cast"]')
         run.page.keyboard.press("Escape")
@@ -706,13 +721,25 @@ def i1b(run, opt):
         run.later(.6)
         c = run.state()
         dodge = round(((c["x"] - b["x"]) ** 2 + (c["z"] - b["z"]) ** 2) ** .5, 2)
+        trace = run.js("()=>{const frames=__i2.pier; __i2.pier=null; return frames}")
+        def sample(d):
+            return {k: d[k] for k in ("frame", "t", "x", "z", "yaw", "sp")}
+
         attacks, ui = run.since(mark)
-        run.row(item=item, window="釣台·按住空白鍵時 Esc", mode=REAL, esc_focus=after, held_key_moved=drift,
-                sp_held=[round(a["sp"]), round(b["sp"])], next_space_moved=dodge, sp_next=round(c["sp"]),
-                attacks=attacks, ui_changes=len(ui))
+        row = run.row(item=item, window="釣台·按住空白鍵時 Esc", mode=REAL, esc_focus=after, held_key_moved=drift,
+                      sp_held=[round(a["sp"]), round(b["sp"])], next_space_moved=dodge, sp_next=round(c["sp"]),
+                      attacks=attacks, ui_changes=len(ui), lane="rod" if opt.i1b_rod_control else "deck",
+                      before_cast=sample(start), after_esc=sample(a), before_space=sample(b), after_space=sample(c))
+        row["trace"] = trace  # full frame series in the matrix, milestones only on stdout
+        held = [d for d in trace if d["frame"] <= b["frame"]]
+        fresh = [d for d in trace if b["frame"] < d["frame"] <= c["frame"]]
+        run.check(held and all(abs(d["x"] - start["x"]) < .01 and abs(d["z"] - start["z"]) < .01
+                               and d["sp"] >= start["sp"] - .5 for d in held), "釣台: 下竿至重新按鍵前移動或耗力")
         run.check(after == "#world", "釣台: 收竿後焦點不在 #world", after)
         run.check(drift < .1 and b["sp"] >= a["sp"] - .5, "釣台: 收竿當下的空白鍵變成了閃避", f"{drift} m")
         run.check(dodge > 1.5, "釣台: 收竿後下一次空白鍵沒有閃避", f"{dodge} m")
+        run.check(fresh and min(d["sp"] for d in fresh) < b["sp"] - .5, "釣台: 再按空白鍵未消耗閃避體力")
+        run.check(c["z"] < b["z"] and abs(c["x"] - b["x"]) < .1, "釣台: 再按空白鍵未向北閃避")
         run.check(attacks == 0, "釣台: 出劍", str(attacks))
 
 
@@ -1659,11 +1686,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, help="folder for matrix-*.json and shots/")
     parser.add_argument("--only", help="an item, i1 … i6, or one scenario such as i6b")
+    parser.add_argument("--i1b-rod-control", action="store_true",
+                        help="negative control for --only i1b, expect the original distance check to fail at the rod rack")
     parser.add_argument("--lang", choices=["zh", "en", "both"], default="both")
     parser.add_argument("--docs", type=Path, help="serve another docs folder, for example ../results/_base/docs")
     parser.add_argument("--tag", default="", help="suffix for the matrix file, for example base")
     parser.add_argument("--gpu", action="store_true", help="ANGLE D3D11 on a real graphics card instead of SwiftShader")
     opt = parser.parse_args()
+    if opt.i1b_rod_control and opt.only != "i1b":
+        parser.error("--i1b-rod-control requires --only i1b")
     if opt.gpu:
         GPU[:] = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"]
     opt.langs = ["zh", "en"] if opt.lang == "both" else [opt.lang]

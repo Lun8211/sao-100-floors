@@ -5,11 +5,16 @@ import { sin, cos, PI, max, hypot, atan2, floor, clamp, hash } from '../core/mat
 import { GL } from '../core/look.mjs';
 import { stones } from '../core/stone.mjs';
 import { quality } from '../core/env.mjs';
+import { inSteps } from '../core/steps.mjs';
 import { HALL_KEEP } from './warm-hall.mjs';
 import { CITY, STREET, LANE, SPANS } from './castle-map.mjs';
+import { nearHouses, lampsOf } from './near-houses.mjs';
+
+// 廣場往北到暖廳門口，街兩側的前排用走近看的版本（near-houses.mjs）
+const CLOSE = (x, z) => Math.abs(x) < 12.5 && z > 205 && z < 300;
 
 // rnd：全城共用的亂數；area：走得到的範圍；put：加進場景。回傳花燈的位置、房屋的平面（小地圖用）
-export function raiseHouses({ mats, env, dawn, rnd, area, put }) {
+export const raiseHouses = inSteps(function* ({ mats, env, dawn, rnd, area, put }) {
   const { std } = mats,
     rr = (a, b) => a + rnd() * (b - a);
   /* ---------- 房屋：四種黑鋼尖拱屋，實例化 ---------- */
@@ -103,6 +108,7 @@ export function raiseHouses({ mats, env, dawn, rnd, area, put }) {
       g.fillRect(x - 9, y + 80, 74, 2.8);
     }
   });
+  yield;
   // 窗光：晶石的冷光，靠窗台那一角映著花燈的粉。每一扇亮不亮由著色器決定。打贏之後整面變成火光
   const glowMap = canvas(N / 2, N / 2, g => {
     g.scale(N / 512 / 2, N / 512 / 2);
@@ -129,6 +135,7 @@ export function raiseHouses({ mats, env, dawn, rnd, area, put }) {
       g.fillRect(x + 26, y - 8, 4, 90);
     });
   });
+  yield;
   // 每一棟的石頭深淺不同、每一扇窗自己決定亮不亮：棟用位置算，窗用 UV 的整數部分認（wall 會加上去）
   const seeded = m => {
     const old = m.onBeforeCompile;
@@ -318,12 +325,14 @@ export function raiseHouses({ mats, env, dawn, rnd, area, put }) {
       cone(k.l, 1.9, 3.4, x, 9.8, 3.7);
     }
   }
+  yield;
   void arch;
   void uvBox;
   const homes = KINDS.map(() => []),
     taken = HALL_KEEP.map(k => [...k]),
     plan = [], // 每棟房子在平面上的位置，給地圖用
-    lanterns = [];
+    lanterns = [],
+    close = []; // 換成細的那一版
   let loose = false;
   const put1 = (k, x, z, ry, s = 1) => {
     const [w, d] = KINDS[k].size,
@@ -338,9 +347,19 @@ export function raiseHouses({ mats, env, dawn, rnd, area, put }) {
       if (area.inside(X, Z, -0.8)) return false;
     }
     taken.push([x, z, r]);
-    plan.push([x, z, w * s, d * s, ry]);
-    homes[k].push(at(x, 0, z, 0, ry, 0, V(s, s * rr(0.92, 1.16), s)));
-    if (hash(x, z) < 0.75)
+    const tall = s * rr(0.92, 1.16);
+    plan.push([x, z, w * s, d * s, ry, k, tall]); // 後兩個：哪一種、高的倍率（house-front.mjs 用）
+    const m = at(x, 0, z, 0, ry, 0, V(s, tall, s)),
+      lamp = hash(x, z) < 0.75;
+    if (CLOSE(x, z)) {
+      close.push({ k, m, x, z, ry, d, tall, lamp, seed: hash(z, x) });
+      if (lamp)
+        for (const [u, n] of lampsOf(k))
+          lanterns.push([x + sin(ry) * (d / 2 + n) + cos(ry) * u, 1.5, z + cos(ry) * (d / 2 + n) - sin(ry) * u, ry]);
+      return true;
+    }
+    homes[k].push(m);
+    if (lamp)
       for (const e of [-1, 1])
         lanterns.push([
           x + sin(ry) * ((d / 2) * s + 0.3) + cos(ry) * e * 2.4 * s,
@@ -384,13 +403,30 @@ export function raiseHouses({ mats, env, dawn, rnd, area, put }) {
       const a = (i / 24) * PI * 2;
       put1(floor(rnd() * 4), x + cos(a) * (r + 6.6), z + sin(a) * (r + 6.6), -a - PI / 2, 1);
     }
+  yield;
   loose = true;
   for (let i = 0; i < 6000 && taken.length < 420; i++) {
     const a = rnd() * PI * 2,
       r = Math.sqrt(rnd()) * 188;
     put1(floor(rnd() * 4), cos(a) * r, 320 + sin(a) * r, (floor(rnd() * 4) * PI) / 2, rr(1, 1.25));
   }
-  KINDS.forEach((k, i) => put(instances(merge(k.l), houseMat, homes[i], 'houses')));
+  yield;
+  for (const [i, k] of KINDS.entries()) {
+    put(instances(merge(k.l), houseMat, homes[i], 'houses'));
+    yield;
+  }
+  // 哪一側緊鄰別棟：往外兩公尺就碰到別人的牆。那一側幾乎照不到天光
+  const beside = (h, e) => {
+    const u = e * (KINDS[h.k].size[0] / 2 + 2),
+      [X, Z] = [h.x + cos(h.ry) * u, h.z - sin(h.ry) * u];
+    return plan.some(([x, z, w, d, ry]) => {
+      const [a, b] = [X - x, Z - z];
+      return Math.abs(cos(ry) * a - sin(ry) * b) < w / 2 && Math.abs(sin(ry) * a + cos(ry) * b) < d / 2;
+    });
+  };
+  for (const h of close) h.shut = +beside(h, 1) + 2 * beside(h, -1);
+  yield* nearHouses.steps({ mats, dawn, facade, glow: glowMap, list: close, put });
+  yield;
   for (const [x, z, axis, y] of SPANS) lanterns.push([x, y - 0.62, z, axis === 'x' ? 0 : PI / 2]);
   // 花燈：黑鋼彎臂下掛一朵垂櫻，五片花瓣圍著花心。沒有火，是晶石的光透過花瓣
   {
@@ -418,5 +454,5 @@ export function raiseHouses({ mats, env, dawn, rnd, area, put }) {
       ),
     );
   }
-  return { lanterns, plan, taken };
-}
+  return { lanterns, plan, taken, close };
+});

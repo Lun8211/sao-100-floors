@@ -572,67 +572,58 @@
       "note": "外圈場景：階梯鹽場，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
     },
     "models/disc/swordswoman_body_0.glb": {
-      "revision": "fcbbe2df568b02d8ddbe41c7d5b31507db43db85",
-      "bytes": 2439180,
-      "sha256": "4145475f4d0e8f131e37697b89a8eaa91779e5e6256a2a904f9ad1972f729250",
-      "blob": "c4f1c554cdda98e9d5ba4f628c5aaae67ce84cec",
+      "revision": "751fd44122c0ccdb7d3b6b01e4898e566a18861d",
+      "bytes": 1715308,
+      "sha256": "71c012e02f1f414eee1f83a127e395606bdb5c7446731a5f44d11e1e8917d88f",
+      "blob": "a714f983a0ad8448691e90c6d7140c72b0d9a1c6",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "可操控女劍士夜凜：身體、服裝、披風與劍鞘（減面版，分檔載入）。以 Claude Code 協助製作"
+      "note": "可操控女劍士夜凜：身體、黑色長大衣、劍鞘與有髮絲的長髮（程序化建模，分檔載入）。以 Claude Code 協助製作"
     },
     "models/disc/swordswoman_body_1.glb": {
-      "revision": "fcbbe2df568b02d8ddbe41c7d5b31507db43db85",
-      "bytes": 2375044,
-      "sha256": "06b05ab5e76267d1f51725387e804507081ea70b2c783d8c1b6d242539ed9b61",
-      "blob": "2a1121ee954d14603a4227a759300ebd4caaaf57",
+      "revision": "751fd44122c0ccdb7d3b6b01e4898e566a18861d",
+      "bytes": 1915936,
+      "sha256": "c883e5954a92de91e5496d6c45dae470ddeda5b20e229dbcf8b90f8684936e17",
+      "blob": "3bc59d8aa54dbd0b00258e88ea0735b99703f8cc",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "可操控女劍士夜凜：身體、服裝、披風與劍鞘（減面版，分檔載入）。以 Claude Code 協助製作"
+      "note": "可操控女劍士夜凜：身體、黑色長大衣、劍鞘與有髮絲的長髮（程序化建模，分檔載入）。以 Claude Code 協助製作"
     },
     "models/disc/swordswoman_body_2.glb": {
-      "revision": "fcbbe2df568b02d8ddbe41c7d5b31507db43db85",
-      "bytes": 1993272,
-      "sha256": "d5d6fa529a4ed8e7506054879e0b09c29d9a258c0a1971515c1992fe1469a7e3",
-      "blob": "5bd707dce31796cfc9ef3be0708adce9979fec13",
+      "revision": "751fd44122c0ccdb7d3b6b01e4898e566a18861d",
+      "bytes": 2196824,
+      "sha256": "894186123dc1a39b94a1d733e6511dbf362f41364fca45f22c0d030608ea7a03",
+      "blob": "06ca78b4ab6d16a2a5f069dff48fc4310b5855a4",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "可操控女劍士夜凜：身體、服裝、披風與劍鞘（減面版，分檔載入）。以 Claude Code 協助製作"
+      "note": "可操控女劍士夜凜：身體、黑色長大衣、劍鞘與有髮絲的長髮（程序化建模，分檔載入）。以 Claude Code 協助製作"
     },
     "models/disc/swordswoman_body_3.glb": {
-      "revision": "fcbbe2df568b02d8ddbe41c7d5b31507db43db85",
-      "bytes": 1844020,
-      "sha256": "612cb4d98d58d05594dc44c86a5a793f7364907f507b9a5df38c5f428595a9d5",
-      "blob": "7d33f044f4b61e4464f9ffd83cd3c5d12d79f60c",
+      "revision": "751fd44122c0ccdb7d3b6b01e4898e566a18861d",
+      "bytes": 2047336,
+      "sha256": "cd1fdc7b8f4682a36241dc512fd5f6fe9f0f119a09a5f9bd29885f62a7210d7d",
+      "blob": "4b8a3bf2f67358f2c2586be19c2b105d1169ec34",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "可操控女劍士夜凜：身體、服裝、披風與劍鞘（減面版，分檔載入）。以 Claude Code 協助製作"
-    },
-    "models/disc/swordswoman_body_4.glb": {
-      "revision": "fcbbe2df568b02d8ddbe41c7d5b31507db43db85",
-      "bytes": 903016,
-      "sha256": "5b0e77ebff4bae95588a9e6be95df66d94c2335ebde224505ddf2cbd389f9ca7",
-      "blob": "a7ac13f99ab7d349c5f33b8ac54fe42cbd28d430",
-      "license": "CC-BY-SA-4.0",
-      "author": "Lun8211",
-      "note": "可操控女劍士夜凜：身體、服裝、披風與劍鞘（減面版，分檔載入）。以 Claude Code 協助製作"
+      "note": "可操控女劍士夜凜：身體、黑色長大衣、劍鞘與有髮絲的長髮（程序化建模，分檔載入）。以 Claude Code 協助製作"
     },
     "models/disc/swordswoman_hair_0.glb": {
-      "revision": "fcbbe2df568b02d8ddbe41c7d5b31507db43db85",
-      "bytes": 2400496,
-      "sha256": "6fc3d30ff8351d7edd948c99e53b6073443469bff88935793a1f19eefb1a480c",
-      "blob": "dbbf16428a511a4e82b314a5151598150e4d5631",
+      "revision": "751fd44122c0ccdb7d3b6b01e4898e566a18861d",
+      "bytes": 1598336,
+      "sha256": "282cbcd55665ab5749a3972611fd04564ec0132fa2e4421063f90dfabb70650d",
+      "blob": "335f2240fbced662dbac15209711cfabc6e59364",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "可操控女劍士夜凜：長髮與瀏海（減面版，分檔載入）。以 Claude Code 協助製作"
+      "note": "可操控女劍士夜凜：身體、黑色長大衣、劍鞘與有髮絲的長髮（程序化建模，分檔載入）。以 Claude Code 協助製作"
     },
     "models/disc/swordswoman_hair_1.glb": {
-      "revision": "fcbbe2df568b02d8ddbe41c7d5b31507db43db85",
-      "bytes": 965320,
-      "sha256": "a378e5abfebcf36661e134e01f8c205fdefe6a73a3a4cdb3b88928257e085cef",
-      "blob": "7a5d17d1ea2891000cc8e730803b69a19467ebc4",
+      "revision": "751fd44122c0ccdb7d3b6b01e4898e566a18861d",
+      "bytes": 1480980,
+      "sha256": "5873468fff9b5941d18224671843e6c3cb9400dcf6fa7db520350e4a2447610f",
+      "blob": "cfceae8a2e1cd45b33be6f81852766e6fca6870d",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "可操控女劍士夜凜：長髮與瀏海（減面版，分檔載入）。以 Claude Code 協助製作"
+      "note": "可操控女劍士夜凜：身體、黑色長大衣、劍鞘與有髮絲的長髮（程序化建模，分檔載入）。以 Claude Code 協助製作"
     },
     "models/disc/swordswoman_sword.glb": {
       "revision": "4e9d34c93f3f58c79e4e5cf3d29af6b5074b85b0",

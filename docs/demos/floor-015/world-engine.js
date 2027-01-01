@@ -1,3 +1,4 @@
+// ai_assisted: true · human_reviewed: true
 /**
  * SAO 100 Floors — Floor 015 Full Playable 3D Open-World Engine
  * Combines Floor 001's PBR 3D RPG immersion + Floor 080's full-floor survival & orbit telemetry
@@ -11,6 +12,7 @@ import { surfaceAtFeet, WaterMotion } from './water-motion.js';
 import { guardEye } from './disc/scene-cliffs.js';
 import { liftFor } from './camera-lift.js';
 import { prepareWorld, trackAsset } from './arrival.js';
+import { Tread } from './disc/tread.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -20,7 +22,8 @@ import { createTownKit, createFlames } from './world-town.js';
 import { CORE_SOLIDS } from './core-solids.js';
 import { SPAWN, arrivalSpot } from './town-plan.js';
 import { createFlora } from './world-flora.js';
-import { Skylight } from './world-skylight.js';
+import { skyMoved, weatherBlend, caveWeight, eveningWeight } from './fjord-light.js';
+import { Skylight, skylight } from './world-skylight.js';
 import { WalkerShadows } from './world-walkers.js';
 import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
@@ -75,7 +78,7 @@ import { buildFloor15MapFill } from './world-fill.js';
 import { DiscWorld, WALK_R } from './disc/index.js';
 import { closeFiles, withFileUrl } from './disc/files.js';
 import { PlaceTitles, placeAt } from './place-titles.js';
-import { outside, deckAt, sealField } from './disc/field.js';
+import { outside, deckAt, sealField, field } from './disc/field.js';
 import { castCliff } from './disc/cliff.js';
 import { SoftShadows, calmCasters } from './disc/soft-shadows.js';
 import { WaterSplash } from './disc/splash.js';
@@ -343,10 +346,14 @@ export class Floor015WorldEngine {
     this.aincradClock.setHours(CLEAR_DAY_HOUR);
     this.aincradSky = null;
     this._skyFill = new THREE.Color(0x8fb6ea);
+    this._lateFill = new THREE.Color(0x95bce4);
+    this._mixedFill = new THREE.Color();
     this._overcastFill = new THREE.Color(0xa9b8c4);
     this._clear = 1; // 1 = clear sky, 0 = closed cloud; follows the weather
     this._lowSun = new THREE.Color(1, 0.56, 0.25);
     this._breakSun = new THREE.Color(0xffe9cc);
+    this._lateSun = new THREE.Color(0xffedda);
+    this._mixedSun = new THREE.Color();
     this._shadowDir = new THREE.Vector3();
     this.skySource = null;
     this.nearWeather = null;
@@ -618,6 +625,7 @@ export class Floor015WorldEngine {
   // Keep the render loop and simulation idle behind the cover. A first
   // synchronous draw must succeed before the title controls are enabled.
   startPreview() {
+    this._shown = true;
     this.clock.getDelta();
     this._animate();
   }
@@ -639,7 +647,7 @@ export class Floor015WorldEngine {
         setOuterSurface((x, z, y, w, out) => d.surface(x, z, y, w, out));
       }
       return d;
-    }, undefined, { backgroundDisc: true });
+    });
   }
 
   _ensurePostPipeline() {
@@ -762,9 +770,9 @@ export class Floor015WorldEngine {
 
   /**
    * Builds the shaders `root` (default: the whole floor) needs on one pipeline and resolves when the driver has finished.
-   * In play the work is handed over a few milliseconds per frame, objects on show first.
+   * In play the work is handed over a few milliseconds per frame, objects on show first. Behind the arrival screen the steps are longer.
    */
-  async buildShaders(cinema, root = null, { slice = this._running ? 6 : 1e9, shownOnly = false } = {}) {
+  async buildShaders(cinema, root = null, { slice = this._shown ? 6 : this._running ? 60 : 1e9, shownOnly = false } = {}) {
     const r = this.renderer, shown = [], hidden = [], nothing = () => {};
     const collect = (o, on) => {
       on = on && o.visible;
@@ -2566,26 +2574,41 @@ export class Floor015WorldEngine {
    * Light from the shared sky, graded for this floor: a stronger low sun and a greyer fill, so strata and
    * timber keep their relief. The sky module rewrites both intensities on every call.
    */
-  _applySkyLight(withEnvironment = false) {
+  _applySkyLight(withEnvironment = false, dt = 0) {
     this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, ...(withEnvironment ? { scene: this.scene } : null) });
     updateGrade(this.aincradSky.lighting.keyDir, this.waterY);
-    this._followWeather();
+    this._followWeather(dt);
+    const sky = this.aincradSky.lighting;
+    this._caveShade = caveWeight(this.playerPos, field.meta?.scenes?.cave);
+    const w = skylight.uEvening.value = eveningWeight(sky, this._caveShade, this.lightingMood);
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.9, 1.68, w);
+    this._mixedFill.copy(this._skyFill).lerp(this._lateFill, w);
+    this._mixedSun.copy(this._breakSun).lerp(this._lateSun, w);
     if (this.lightingMood === 'dusk' || this.lightingMood === 'dawn') {
       const L = this.aincradSky.lighting, up = L.isMoon ? 0 : THREE.MathUtils.smoothstep(L.keyDir.y, 0.02, 0.12) * (0.25 + 0.75 * this._clear);
       if (up > 0) { // golden hour: a low, strong sun against violet shade
-        this.sun.intensity = Math.max(this.sun.intensity, 5.6 * up);
+        this.sun.intensity = Math.max(this.sun.intensity, 4.75 * up);
         this.sun.color.lerp(this._lowSun, 0.75 * up);
-        this.hemi.intensity = Math.max(this.hemi.intensity, 0.55);
+        this.hemi.intensity = THREE.MathUtils.lerp(1.04, 0.76, up);
+        this.hemi.color.lerp(this._mixedFill, 0.72 * up);
       }
       return;
     }
-    if (this.lightingMood !== 'warning' && this.aincradSky.lighting.night > 0.5) { this.sun.intensity = Math.min(this.sun.intensity, 0.55); this.hemi.intensity = 0.30; return; } if (this.lightingMood !== 'afternoon') return;
+    if (this.lightingMood === 'warning') return;
+    const moon = THREE.MathUtils.smoothstep(sky.night, 0.25, 0.75);
+    const moonKey = Math.min(this.sun.intensity, 0.55);
+    if (this.lightingMood === 'night') {
+      this.sun.intensity = moonKey;
+      this.hemi.intensity = 0.30;
+      return;
+    }
     // Clear sky: strong warm sun, blue shade. Closed sky: the sun fades and grey light comes from everywhere.
     const k = this._clear;
-    this.sun.intensity = (1.1 + 5.5 * k) * THREE.MathUtils.smoothstep(this.aincradSky.lighting.sunDir.y, -0.04, 0.12); // the evening sun fades as it sets
-    this.sun.color.lerp(this._breakSun, 0.8);
-    this.hemi.intensity = 1.25 - 0.45 * k;
-    this.hemi.color.copy(this._overcastFill).lerp(this._skyFill, k);
+    this.sun.intensity = THREE.MathUtils.lerp(1.1 + 5.5 * k, 0.85 + 5.1 * k, w) * THREE.MathUtils.smoothstep(this.aincradSky.lighting.sunDir.y, -0.04, 0.12); // the evening sun fades as it sets
+    this.sun.intensity = THREE.MathUtils.lerp(this.sun.intensity, moonKey, moon);
+    this.sun.color.lerp(this._mixedSun, 0.8 * (1 - moon));
+    this.hemi.intensity = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.25 - 0.45 * k, 1.46 - 0.54 * k, w), 0.30, moon);
+    this.hemi.color.lerp(this._mixedFill.lerp(this._overcastFill, 1 - k), 1 - moon);
   }
 
   /** The hour nearest to `from` at which the sun still stands above the hills; sunrise and sunset move with the season. */
@@ -2599,9 +2622,9 @@ export class Floor015WorldEngine {
   }
 
   /** The clouds of the shared sky and the strength of the sun follow the weather of the floor. */
-  _followWeather() {
+  _followWeather(dt) {
     const want = SKY_CLEAR[WEATHERS[this.weatherIdx]?.id] ?? 1, was = this._clear;
-    this._clear = Math.abs(want - was) < 0.004 || !this._running ? want : was + (want - was) * 0.02;
+    this._clear = Math.abs(want - was) < 0.004 || !this._running ? want : weatherBlend(was, want, dt);
     const u = this.aincradSky.uniforms, k = this._clear;
     if (!u?.uCloudCov || this._cloudK === k) return;
     this._cloudK = k;
@@ -3118,7 +3141,7 @@ export class Floor015WorldEngine {
     }
     const near = (x, z, R) => (x - p.x) ** 2 + (z - p.z) ** 2 < R * R;
     for (const m of this.monsters) if (m.alive && m.mesh?.visible && near(m.pos.x, m.pos.z, 45)) S.add(m.pos.x, m.pos.y, m.pos.z, 0.75, 1.3, k, G);
-    for (const q of this.disc?.crowd?.active || []) if (near(q.wx ?? q.x, q.wz ?? q.z, 42)) S.add(q.wx ?? q.x, q.wy ?? q.y0, q.wz ?? q.z, 0.33, q.milk ? 0.9 : 1.65, k); for (const q of this.townCrowd?.listAll() || []) if (near(q.x, q.z, 42)) S.add(q.x, q.y, q.z, q.kid ? 0.25 : 0.33, q.kid ? 1.15 : 1.65, k);
+    for (const q of this.disc?.crowd?.active || []) if (near(q.wx ?? q.x, q.wz ?? q.z, 42)) S.add(q.wx ?? q.x, q.wy ?? q.y0, q.wz ?? q.z, 0.33, q.milk ? 0.9 : 1.65, k + 0.76 * (this._caveShade || 0)); for (const q of this.townCrowd?.listAll() || []) if (near(q.x, q.z, 42)) S.add(q.x, q.y, q.z, q.kid ? 0.25 : 0.33, q.kid ? 1.15 : 1.65, k);
     for (const q of this.disc?.herd?.live || []) if (near(q.x, q.z, 50)) S.add(q.x, q.y, q.z, q.K.r * q.s, q.K.h * q.s * 0.8, k, G);
     S.end();
   }
@@ -5947,8 +5970,8 @@ export class Floor015WorldEngine {
     const p = this.playerPos, f = this._farAt ??= { x: 1e9, z: 1e9, t: -9, sun: new THREE.Vector3() };
     const moved = Math.hypot(p.x - f.x, p.z - f.z) > FAR_SHADOW_R * 0.35;
     const built = this.disc?.placer?.batches.length ?? 0, dir = this._shadowDir;
-    if (!moved && f.built === built && dir.distanceToSquared(f.sun) < 0.0004) return;
-    if (!moved && this.elapsed - f.t < 2) return;
+    if (!moved && f.built === built && !skyMoved(dir, f.sun, this.elapsed - f.t)) return;
+    if (!moved && this.elapsed - f.t < 2 && dir.distanceToSquared(f.sun) < 0.01) return;
     Object.assign(f, { x: p.x, z: p.z, t: this.elapsed, built }); f.sun.copy(dir);
     const base = outside(p.x, p.z) ? p.y : 24;
     this.farSun.target.position.set(p.x, base, p.z);
@@ -6169,6 +6192,7 @@ export class Floor015WorldEngine {
     this.mapFill?.update?.(simDt, this.elapsed, this.waterY, this.state, this.playerPos, this.camera.position);
     this.gorgeScene.update(this.elapsed, this.waterY);
     this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
+    this._treadGrass();
     this.disc?.update();
     this.updateFootContact();
     this.expansion?.update?.(simDt, this.elapsed, this.waterY, this.playerPos, this.camera.position);
@@ -6185,8 +6209,9 @@ export class Floor015WorldEngine {
     if (this.aincradSky) {
       const tMs = this.aincradClock.tick(simDt);
       this.aincradSky.update(tMs, dt);
-      this._applySkyLight();
+      this._applySkyLight(false, dt);
     }
+    this.postPipeline?.setWaterline(this.waterY);
     this._syncNearWeather();
     this.nearWeather?.update?.(dt);
 
@@ -6202,20 +6227,23 @@ export class Floor015WorldEngine {
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
     this._updateMirrorReflection();
 
-    // Static-Cached PCFSoftShadowMap (only re-bakes when player moves >5.5m or mood/assets change -> crisp & fast!)
+    // Keep the two cached maps aligned even when the player waits for sunset.
     if (this.sun?.castShadow && this._shadowPass) {
       const moved = Math.hypot(this.playerPos.x - this._lastShadowX, this.playerPos.z - this._lastShadowZ);
-      if (this._shadowDirty || moved > 5.5) {
+      const key = this.aincradSky?.lighting.keyDir ?? this.skyUniforms.uSunDir.value;
+      const drift = skyMoved(key, this._shadowDir, this.elapsed - (this._lastShadowTime ?? -1));
+      if (this._shadowDirty || moved > 5.5 || drift) {
         const halfE = this._shadowHalfExtent || 88;
         const snap = (2 * halfE) / Math.max(512, this.sun.shadow.mapSize.x);
         // The shared sky has just aimed the light: the baked shadow has to fall the same way as the shading.
-        const sd = this.aincradSky ? this._shadowDir.copy(this.sun.position).sub(this.sun.target.position).normalize() : this.skyUniforms.uSunDir.value;
+        const sd = this._shadowDir.copy(key).normalize();
+        this._lastShadowTime = this.elapsed;
         const sx = Math.round(this.playerPos.x / snap) * snap;
         const sz = Math.round(this.playerPos.z / snap) * snap;
         const lift = outside(this.playerPos.x, this.playerPos.z) ? this.playerPos.y - 16 : 0; // follow the highlands
         this.sun.target.position.set(sx, 12 + lift, sz);
         this.sun.target.updateMatrixWorld();
-        this.sun.position.set(sx + sd.x * 210, lift + Math.max(54, sd.y * 230), sz + sd.z * 210);
+        this.sun.position.copy(this.sun.target.position).addScaledVector(sd, 210);
         this._lastShadowX = this.playerPos.x;
         this._lastShadowZ = this.playerPos.z;
         this._shadowDirty = false;
@@ -6803,6 +6831,18 @@ export class Floor015WorldEngine {
   }
 
   /** 每 0.25 秒整理主城可見行人互動點（最多 2 個；任務對象與固定設施優先，不搶 E 鍵） */
+  /** 草在主角與身旁路人的腳邊倒下，走過後彈回 */
+  _treadGrass() {
+    const p = this.playerPos, near = (this._treadNear ??= []);
+    near.length = 0;
+    for (const q of this.disc?.crowd?.active || []) {
+      const x = q.wx ?? q.x, z = q.wz ?? q.z, d = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (d < 400) near.push({ x, y: q.wy ?? q.y0, z, d });
+    }
+    near.sort((a, b) => a.d - b.d);
+    (this._tread ??= new Tread()).update(p, this.elapsed, near);
+  }
+
   _syncTownCrowdInteractables(dt) {
     this._townCrowdSyncT = (this._townCrowdSyncT || 0) - dt;
     if (this._townCrowdSyncT > 0) return;

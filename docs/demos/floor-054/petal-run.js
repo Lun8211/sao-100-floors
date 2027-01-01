@@ -74,7 +74,7 @@ export function petalRun(fx,solids=curbs){
       // release point. Crossing a lane while the beetle pushes is safe.
       const z=cap(p.z,ball.z,next.z)
       if(!m.spent&&Math.hypot(p.x-ball.x,p.z-z)<radius+.31&&clear(ball,p)){
-        m.spent=true;fx.hurt(950)
+        m.spent=true;fx.hurt(950,'roll')
       }
       ball.z=next.z
       if(ball.z>=foot){ball.z=foot;phase('return')}

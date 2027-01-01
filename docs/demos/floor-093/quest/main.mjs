@@ -7,9 +7,11 @@ export const STEPS = [
   'take-oath', 'read-petals', 'light-windows', 'bring-ore', 'hear-names', 'see-the-wall', 'hold-the-rope', 'hear-requests',
   'choose-heat', 'pass-the-gate', 'petals-fall', 'carve-the-stone',
 ];
-export const BUILT = 2; // 試玩版做到第幾步。後面的還沒有做，進度停在這裡
-export const CHAPTERS = [['take-oath', 'read-petals'], ['light-windows']]; // 地圖上的主線要列的章，一章有哪幾步
-export const WHERE = { 'take-oath': { x: 4.75, z: 129.2 }, 'read-petals': { x: 4.75, z: 129.2 } }; // 那一步要去哪裡，座標同地圖
+export const BUILT = 3; // 試玩版做到第幾步。後面的還沒有做，進度停在這裡
+export const CHAPTERS = [['take-oath', 'read-petals'], ['light-windows'], ['bring-ore']]; // 地圖上的主線要列的章，一章有哪幾步
+export const WHERE = {
+  'take-oath': { x: 4.75, z: 129.2 }, 'read-petals': { x: 4.75, z: 129.2 }, 'light-windows': { x: -4.6, z: 452 },
+}; // 那一步要去哪裡，座標同地圖
 const shared = () => import('../../../shared/quest-log/quest-log.js');
 
 // memory：檢查用的入口不寫玩家的存檔

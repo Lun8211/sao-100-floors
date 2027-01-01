@@ -56,8 +56,7 @@ function openDialogue(name,title,lines,onDone,npc,opts){
   kernel.dlgState={name,title,lines:lines.slice(),i:0,chars:0,onDone,npc,
     autoClose:(opts&&opts.autoClose)||null,openedAt:performance.now()/1000};
   kernel.$("dlgname").innerHTML=name+(title?"<span>"+title+"</span>":"");
-  kernel.$("dlg").classList.remove("fading");
-  kernel.$("dlg").classList.add("on");
+  const dlgEl=kernel.$("dlg");dlgEl.classList.remove("fading");dlgEl.hidden=false;dlgEl.classList.add("on","talking");
   syncAudioPanel();
   kernel.$("dlgtext").textContent="";
   kernel.Snd.ui();
@@ -73,7 +72,7 @@ function advanceDialogue(){
   if(kernel.dlgState.i>=kernel.dlgState.lines.length){
     const cb=kernel.dlgState.onDone;kernel.dlgState=null;
     if(kernel.AudioSys)kernel.AudioSys.stopVoice();
-    kernel.$("dlg").classList.remove("on");syncAudioPanel();
+    const dlgEl=kernel.$("dlg");dlgEl.classList.remove("on","talking");dlgEl.hidden=true;syncAudioPanel();
     if(cb)cb();
   }
 }
@@ -84,8 +83,8 @@ function cancelDialogue(fade){ /* Esc/自動關閉：不執行 onDone；fade=淡
   kernel.dlgState=null;
   if(kernel.AudioSys)kernel.AudioSys.stopVoice();
   const el=kernel.$("dlg");
-  if(fade){el.classList.add("fading");setTimeout(()=>{el.classList.remove("on","fading")},380);}
-  else el.classList.remove("on");
+  if(fade){el.classList.add("fading");setTimeout(()=>{el.classList.remove("on","talking","fading");el.hidden=true},380);}
+  else{el.classList.remove("on","talking");el.hidden=true}
   syncAudioPanel();
 }
 
@@ -169,6 +168,7 @@ kernel.dlgState = null;
   const dlgAdvance=type=>{const now=performance.now();
     if(type!==_dlgType&&now-_dlgT<500)return;_dlgT=now;_dlgType=type;kernel.advanceDialogue()};
   kernel.$("dlg").addEventListener("pointerdown",e=>{e.stopPropagation();dlgAdvance("pointer")});
+  kernel.$("dlgContinue").addEventListener("click",e=>{if(e.detail===0){e.currentTarget.blur();dlgAdvance("key")}});
   kernel.$("dlg").addEventListener("touchstart",e=>{e.preventDefault();e.stopPropagation();dlgAdvance("touch")},{passive:false});
 }
 kernel.loreOpen=false;

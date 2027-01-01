@@ -25,23 +25,25 @@ const MOODS = {
  * it after bloom. A steep toe-to-shoulder curve (after Uchimura 2017) keeps sunlit stone bright and shade deep.
  */
 export const FILM = /* glsl */ `
-vec3 f015Curve( vec3 x ) {
+vec3 f015Curve( vec3 x, float w ) {
 	vec3 w0 = 1.0 - smoothstep( 0.0, 0.22, x );
-	vec3 w2 = step( 0.52, x );
-	vec3 toe = 0.22 * pow( max( x, 0.0 ) / 0.22, vec3( 1.28 ) );
+	vec3 w2 = step( mix(0.52, 0.40, w), x );
+	vec3 toe = 0.22 * pow( max( x, 0.0 ) / 0.22, vec3( mix(1.28, 1.16, w) ) );
 	vec3 lin = 0.22 + ( x - 0.22 );
-	vec3 sho = 1.0 - 0.48 * exp( - ( x - 0.52 ) / 0.48 );
+	// A longer shoulder preserves canvas weave and white salt under direct sun.
+	vec3 high = max( x - mix(0.52, 0.40, w), 0.0 );
+	vec3 sho = mix(1.0 - 0.48 * exp(-high / 0.48), 0.40 + 0.60 * high / (high + 0.60), w);
 	return toe * w0 + lin * ( 1.0 - w0 - w2 ) + sho * w2;
 }
-vec3 f015Film( vec3 c ) {
+vec3 f015Film( vec3 c, float w ) {
 	c = max( c, vec3( 0.0 ) );
 	// Curve the brightest channel and the channels one by one, then mix: hues stay clean, lights still burn to white.
 	float peak = max( max( c.r, c.g ), max( c.b, 1e-4 ) );
-	vec3 film = mix( f015Curve( c ), c * ( f015Curve( vec3( peak ) ).r / peak ), 0.42 );
+	vec3 film = mix( f015Curve( c, w ), c * ( f015Curve( vec3( peak ), w ).r / peak ), 0.42 );
 	float l = dot( film, vec3( 0.2126, 0.7152, 0.0722 ) );
-	film = max( mix( vec3( l ), film, 1.07 ), vec3( 0.0 ) );
+	film = max( mix( vec3( l ), film, mix(1.07, 1.025, w) ), vec3( 0.0 ) );
 	// Blue air in the shade, gold in the light.
-	return clamp( film * mix( vec3( 0.94, 0.99, 1.09 ), vec3( 1.025, 1.005, 0.965 ), smoothstep( 0.06, 0.48, l ) ), 0.0, 1.0 );
+	return clamp( film * mix( mix(vec3(0.94,0.99,1.09),vec3(0.95,1.0,1.065),w), mix(vec3(1.025,1.005,0.965),vec3(1.018,1.003,0.98),w), smoothstep( 0.06, 0.48, l ) ), 0.0, 1.0 );
 }`;
 
 /**
@@ -51,14 +53,14 @@ vec3 f015Film( vec3 c ) {
 const NEAR_SHADOW = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]';
 const FAR_SHADOW = /* glsl */ `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
-	float f015FarSun() {
+	float f015FarSun(float nearLight) {
 		vec3 n = abs( vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w - 0.5 );
 		float w = smoothstep( 0.42, 0.49, max( n.x, n.y ) );
-		if ( w <= 0.0 ) return 1.0;
+		if ( w <= 0.0 ) return nearLight;
 		vec3 p = vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w;
 		vec2 e = abs( p.xy - 0.5 );
 		w *= ( 1.0 - smoothstep( 0.46, 0.5, max( e.x, e.y ) ) ) * directionalLightShadows[ 0 ].shadowIntensity;
-		if ( w <= 0.0 || p.z > 1.0 ) return 1.0;
+		if ( w <= 0.0 || p.z > 1.0 || p.z < 0.0 ) return nearLight;
 		p.z += directionalLightShadows[ 1 ].shadowBias;
 		vec2 d0 = 2.4 / directionalLightShadows[ 1 ].shadowMapSize;
 		// Most of the town is wholly lit or wholly shaded: ask 4 corners first and do rotated Vogel-disk PCF only on penumbra.
@@ -66,8 +68,8 @@ const FAR_SHADOW = /* glsl */ `
 			+ texture2DCompare( directionalShadowMap[ 1 ], p.xy - d0, p.z )
 			+ texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( d0.x, - d0.y ), p.z )
 			+ texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( - d0.x, d0.y ), p.z );
-		if ( hit < 0.25 ) return 1.0 - w;
-		if ( hit > 3.75 ) return 1.0;
+		if ( hit < 0.25 ) return nearLight * (1.0 - w);
+		if ( hit > 3.75 ) return mix(nearLight, 1.0, w);
 		// 5-tap rotated Vogel-disk PCF (9 taps total on penumbra vs 41 previously).
 		float phi = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853;
 		float s = hit;
@@ -76,7 +78,7 @@ const FAR_SHADOW = /* glsl */ `
 			float a = float( i ) * 2.3999632 + phi;
 			s += texture2DCompare( directionalShadowMap[ 1 ], p.xy + vec2( cos( a ), sin( a ) ) * r * d0, p.z );
 		}
-		return mix( 1.0, s / 9.0, w );
+		return mix( nearLight, s / 9.0, w );
 	}
 #endif`;
 
@@ -89,8 +91,17 @@ export function installFloor15Grade() {
   const near = chunk.lights_fragment_begin.indexOf(NEAR_SHADOW), shade = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
   if (near >= 0) {
     const line = chunk.lights_fragment_begin.indexOf('\n', near), at = chunk.lights_fragment_begin.indexOf(shade, line);
-    chunk.lights_fragment_begin = chunk.lights_fragment_begin.slice(0, line)
-      + '\n\t\t#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1\n\t\tif ( receiveShadow ) directLight.color *= f015FarSun();\n\t\t#endif'
+    // Blend visibility, never multiply two maps of the same occluder at the split.
+    const source = chunk.lights_fragment_begin;
+    const nearLine = source.slice(near, line);
+    const visibility = nearLine.slice(nearLine.indexOf('*=') + 2).trim();
+    chunk.lights_fragment_begin = source.slice(0, near)
+      + `#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1
+        float f015NearLight = ${visibility}
+        if ( receiveShadow ) directLight.color *= f015FarSun(f015NearLight);
+        #else
+        ${nearLine}
+        #endif`
       + chunk.lights_fragment_begin.slice(line, at)
       + `\n\t\t#if UNROLLED_LOOP_INDEX == 0 || NUM_DIR_LIGHT_SHADOWS < 2\n\t\t${shade}\n\t\t#endif`
       + chunk.lights_fragment_begin.slice(at + shade.length);
@@ -111,7 +122,7 @@ export function installFloor15Grade() {
 `;
   const pars = chunk.tonemapping_pars_fragment;
   if (pars.includes('vec3 AgXToneMapping( vec3 color )')) {
-    chunk.tonemapping_pars_fragment = pars.replace('vec3 AgXToneMapping( vec3 color )', `${FILM}\nvec3 AgXToneMapping( vec3 color ) { return f015Film( color * toneMappingExposure ); }\nvec3 agxOriginal( vec3 color )`);
+    chunk.tonemapping_pars_fragment = pars.replace('vec3 AgXToneMapping( vec3 color )', `${FILM}\nvec3 AgXToneMapping( vec3 color ) { return f015Film( color * toneMappingExposure, clamp((1.9-toneMappingExposure)/0.22,0.0,1.0) ); }\nvec3 agxOriginal( vec3 color )`);
   }
 
   chunk.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying vec3 vFogView;\n#endif';

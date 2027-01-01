@@ -1,0 +1,8 @@
+/* 第 47 層 S54 talk.css 接線：外觀由共用 talk.css 負責，這裡只放本層差異。
+   開關/按鍵/焦點仍由 js/ui/hud.js 處理。 */
+#dlg .us-talk-line{cursor:pointer}
+#dlgname span{margin-left:8px;font-size:.82em;letter-spacing:.1em;color:var(--us-ink-2)}
+#dlgnext{display:block;text-align:right;margin-top:4px;font-size:11px;letter-spacing:.24em;color:var(--us-ink-2);animation:blink 1.2s infinite}
+#dlg.fading{opacity:0;transition:opacity .38s;pointer-events:none}
+/* 對話中藏起觸控鍵/搖桿/互動提示，避免壓在橫幅與繼續鈕上（talk.css README 建議） */
+body:has(.us-talk.talking) :is(#touch,#joy,#prompt){visibility:hidden;pointer-events:none}

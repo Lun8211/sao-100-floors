@@ -495,14 +495,17 @@ function buildTrees(T, max) {
 // ---------------------------------------------------------------- 主程式
 async function main() {
   if (THREE.REVISION !== '187') throw new Error(`預期 three r187，實際解析到 r${THREE.REVISION}`);
+  const mobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  let phone = null; // 手機版介面：只有觸控裝置載入；載不到就沿用原本的版面
+  if (mobile) try { phone = (await import('./m8-phone.js')).startPhone(q); } catch (e) { console.warn('[M8] 手機版介面未載入，沿用原本版面', e); }
   await loadPlan(); await loadOut(); await loadLod(); // M22 在 M24 之後裝，碰撞才會接在新配置後面。M24：要在地表材質（洞腹遮罩範圍）與 api 建立之前決定
   const tBuild = performance.now();
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   if (!renderer.capabilities.isWebGL2) throw new Error('需要 WebGL2');
-  const mobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   const dprCap = mobile ? 1.25 : 1.55;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, dprCap));
+  const ratio = () => Math.min(devicePixelRatio, dprCap) * (phone ? phone.scale : 1); // 手機慢的時候自動降，見 m8-phone.js
+  renderer.setPixelRatio(ratio());
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -742,7 +745,7 @@ async function main() {
   const panel = $('panel');
   function setCollapsed(c) { panel.classList.toggle('collapsed', c); $('panel-toggle').setAttribute('aria-expanded', String(!c)); $('panel-toggle').textContent = c ? '展開' : '收合'; uiDirty = true; dirty = true; }
   $('panel-toggle').onclick = () => setCollapsed(!panel.classList.contains('collapsed'));
-  setCollapsed(innerWidth < 720 || QA);
+  setCollapsed(innerWidth < 720 || mobile || QA);
 
   // ---- 鏡頭：目標點 (tx, tn)、視距 dist、朝向 az（0＝朝北看，北在畫面上方）、俯角 tilt（90＝正俯視）
   const view = { tx: 0, tn: 0, dist: 12000, az: 0, tilt: 42 };
@@ -757,7 +760,7 @@ async function main() {
   };
   // 能把整個圓盤（含岩緣與山峰）收進畫面的最小視距
   // 視覺中心偏移（px，右／下為正）：桌機右移，讓圓盤落在左側面板與右側工具列之間；手機上移避開下方橫列與資料卡
-  const narrow = () => innerWidth < 720;
+  const narrow = () => innerWidth < 720 || (mobile && innerHeight > innerWidth); // 直放的平板也用窄版
   const off = [0, 0];
   const uiShift = (withCard) => (narrow() ? [0, withCard && cardH ? Math.max(-innerHeight * 0.25, (118 - cardH) / 2) : -24] : [85, 0]);
   function fitDist(az, tilt) {
@@ -1036,7 +1039,7 @@ async function main() {
     if (e.code.startsWith('Arrow')) { anim = null; e.preventDefault(); }
   });
   addEventListener('resize', () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, dprCap));
+    renderer.setPixelRatio(ratio());
     renderer.setSize(innerWidth, innerHeight, false);
     for (const m of fatMats) m.resolution.set(innerWidth, innerHeight);
     fitRef = fitDist(0, 42); maxDist = fitDist(0, 90) * 1.5;
@@ -1089,6 +1092,7 @@ async function main() {
     $('scale-text').textContent = `${len >= 1000 ? `${len / 1000} km` : `${len} m`}（畫面中心）`;
   }
   function frame(ts) {
+    if (phone) phone.frame(ts);
     if (exploring()) { explore.frame(ts); return; } // 同一個 render loop：實景時改由 m8-explore 畫這一幀
     const iv = lastTs === null ? null : ts - lastTs;
     if (anim) {
@@ -1138,7 +1142,7 @@ async function main() {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); dirty = true; });
 
   const api = {
-    THREE, W1, W2, M3, scene, world, camera, renderer, view, VIEWS, BUDGET, FITP, terrain: T, light, layers, routeLen, peak, buildMs, mobile,
+    THREE, W1, W2, M3, scene, world, camera, renderer, view, VIEWS, BUDGET, FITP, terrain: T, light, layers, routeLen, peak, buildMs, mobile, phone,
     buildStats: { ...S.stat, terrain: T.tris, terrainVerts: T.verts, trees: trees.count, grid: T.N, cell: T.cell, wideLines: !!Fat, shadowSize },
     riverPts: S.riverPts,
     setView, resetView, fitDist, focus, closeCard, setLight, preset,
@@ -1192,6 +1196,7 @@ async function main() {
   $('m8-walk').onclick = () => enterExplore('walk');
   $('m8-fly').onclick = () => enterExplore('fly');
   window.__m3 = api;
+  if (phone) phone.mount(api, () => { renderer.setPixelRatio(ratio()); dirty = true; });
   const startView = q.get('view');
   if (QA) import('./m3-qa.js').then((m) => m.runQa(api)).catch((e) => report('QA 模組失敗', e));
   else if (q.get('qa') === '8') enterExplore('walk', { quiet: true }).then((ex) => ex && import('./m8-qa.js').then((m) => m.runQa8(api, ex))).catch((e) => report('M8 QA 模組失敗', e));
