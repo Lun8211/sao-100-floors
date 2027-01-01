@@ -43,9 +43,28 @@ export function createMenu(sheet, tabs, floor='01') {
   let scrolled=false;
   body.addEventListener('scroll',()=>{scrolled=body.scrollTop!==0;},{passive:true});
   let last=0, animation;
+  let currentHeading;
   function mode(text){if(status.textContent!==text) status.textContent=text;}
+  function setLabels(labels) {
+    if (!labels || typeof labels !== 'object') return;
+    tabs = { ...tabs };
+    for (const [index, id] of ids.entries()) {
+      if (!Object.hasOwn(labels, id) || !labels[id]) continue;
+      const value = labels[id];
+      tabs[id] = [value, tabs[id][1]];
+      const button = rail.children[index];
+      const span = button?.querySelector('span');
+      if (span) span.textContent = value;
+      button?.setAttribute('aria-label', value);
+    }
+    if (currentHeading && Object.hasOwn(labels, currentHeading) && labels[currentHeading]) title.textContent = tabs[currentHeading][0];
+    if (Object.hasOwn(labels, 'nav') && labels.nav) rail.setAttribute('aria-label', labels.nav);
+    if (Object.hasOwn(labels, 'back') && labels.back) back?.setAttribute('aria-label', labels.back);
+    if (Object.hasOwn(labels, 'close') && labels.close) find('[data-action=close]')?.setAttribute('aria-label', labels.close);
+  }
   // html 限呼叫端可信任的模板，名稱及樓層資料使用純文字。
   function render({id,heading=tabs[id],html,nav=true,hasBack=false,info='',animate=true}) {
+    currentHeading = heading === tabs[id] ? id : null;
     const pos=ids.indexOf(id), showNav=nav && pos>=0;
     const opening=!sheet.open;
     if (!opening && showNav && !rail.hidden && document.activeElement!==rail.children[pos]) {
@@ -80,28 +99,31 @@ export function createMenu(sheet, tabs, floor='01') {
       {opacity:.45,transform:`translateX(${dir*9}px)`},{opacity:1,transform:'none'}
     ],{duration:155,easing:'cubic-bezier(.18,.8,.21,1)'});
   }
-  return { render,mode };
+  return { render,mode,setLabels };
 }
 
 export const quality = {auto:'自動',detail:'精細',smooth:'流暢'};
 const modes=Object.keys(quality);
-export function settingsPanel(prefs) {
-  function toggle(k,title) {
+export function settingsPanel(prefs, { localized = false } = {}) {
+  const text = (key, label) => localized ? `<span data-i18n="${key}">${label}</span>` : label;
+  const aria = (key, label) => `aria-label="${label}"${localized ? ` data-i18n-label="${key}"` : ''}`;
+  function toggle(k,title,key) {
     return `<button type="button" class="ac-line" role="switch" aria-checked="${!!prefs[k]}" data-action="toggle-${k}">
-      ${symbol(k)}${title}<i class="ac-switch" aria-hidden="true"></i></button>`;
+      ${symbol(k)}${text(key,title)}<i class="ac-switch" aria-hidden="true"></i></button>`;
   }
-  function volume(k,title) {
+  function volume(k,title,key) {
     const v=Math.max(0,Math.min(100,Number(prefs[k])||0));
-    return `<label class="ac-line">${symbol(k)}${title}<input type="range" aria-label="${title}" min="0" max="100" value="${v}" data-level="${k}" style="--fill:${v}%"><output>${v}%</output></label>`;
+    return `<label class="ac-line">${symbol(k)}${text(key,title)}<input type="range" ${aria(key,title)} min="0" max="100" value="${v}" data-level="${k}" style="--fill:${v}%"><output>${v}%</output></label>`;
   }
   const pos=Math.max(0,modes.indexOf(prefs.quality));
-  return `<section class="ac-settings" aria-label="偏好設定">
-    <div class="ac-line">${symbol('quality')}畫質<div class="ac-choice" role="group" aria-label="畫質" style="--choice:${pos}">
-      ${modes.map((k,i)=>`<button type="button" data-action="quality-${k}" aria-pressed="${pos===i}">${quality[k]}</button>`).join('')}</div></div>
-    <div class="ac-observe">${toggle('show','觀測模式')}<button type="button" data-action="tools" ${prefs.show?'':'hidden'}>觀測工具 ›</button></div>
-    ${toggle('skip','略過登入動畫')}${toggle('quiet','減少動態效果')}${toggle('radar','顯示小地圖')}
-    <div class="ac-audio">${toggle('muted','靜音')}${volume('effects','系統音效')}${volume('ambient','環境音量')}</div>
-    <div class="ac-links"><button type="button" data-action="help">${symbol('help')}操作手冊</button><button type="button" data-action="home">${symbol('home')}返回百層觀測塔</button></div>
+  const qualityKeys = { auto:'common.settings.auto', detail:'common.settings.detail', smooth:'common.settings.smooth' };
+  return `<section class="ac-settings" ${aria('common.settings.preferences','偏好設定')}>
+    <div class="ac-line">${symbol('quality')}${text('common.settings.quality','畫質')}<div class="ac-choice" role="group" ${aria('common.settings.quality','畫質')} style="--choice:${pos}">
+      ${modes.map((k,i)=>`<button type="button" data-action="quality-${k}" aria-pressed="${pos===i}">${text(qualityKeys[k],quality[k])}</button>`).join('')}</div></div>
+    <div class="ac-observe">${toggle('show','觀測模式','common.settings.observe')}<button type="button" data-action="tools" ${prefs.show?'':'hidden'}>${text('common.settings.tools','觀測工具 ›')}</button></div>
+    ${toggle('skip','略過登入動畫','common.settings.skip')}${toggle('quiet','減少動態效果','common.settings.motion')}${toggle('radar','顯示小地圖','common.settings.minimap')}
+    <div class="ac-audio">${toggle('muted','靜音','common.settings.mute')}${volume('effects','系統音效','common.settings.effects')}${volume('ambient','環境音量','common.settings.ambient')}</div>
+    <div class="ac-links"><button type="button" data-action="help">${symbol('help')}${text('common.settings.help','操作手冊')}</button><button type="button" data-action="home">${symbol('home')}${text('common.settings.home','返回百層觀測塔')}</button></div>
   </section>`;
 }
 export function syncSettings(root,prefs) {
