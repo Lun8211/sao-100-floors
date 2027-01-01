@@ -160,6 +160,7 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 手冊 §8.1 要求 UI 提供 `name_zh`、`name_en`。沿用本層 i18n 和網址／偏好優先序，靜態與動態文字、操作提示、選單、HUD、任務、錯誤及結算都要查。切換語言後重繪已開啟的 UI，驗插值、缺鍵回退、溢出、重入與進度不變。全文劇情翻譯範圍未決，列缺口。
 
 N05 共用切換器在 `docs/shared/i18n/i18n.mjs`。傳入各語言字串表，使用 `t()` 查詢、`apply()` 更新帶 `data-i18n` 的純文字、`subscribe()` 重新繪製動態介面。S40 選單與 F093 掛載示範見 [遊戲詞典與雙語接入](../dictionary/README.md)。新詞條依全塔、原著錨點、樓層來源選擇對應檔案，循現有 PR 流程審核。
+詞典來源索引也支援沒有 `map.yaml` 的樓層，並可從 `areas/*/environment.yaml` 收錄分區地名。執行 `python scripts/test_dictionary.py` 驗證。
 
 ### S08　鍵鼠、手把與觸控
 **桌面鍵鼠現行預設不變**。新建與既有 3D 入口均依[技術手冊 §9](../../TECH_STACK_AND_ENGINE_MANUAL.md) 保留 WASD 移動、左鍵斬擊／蓄力、右鍵彈反、Space 閃避、Q 換手、Tab 鎖敵、F 捏結晶。依 [#297 決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/297)，正式切換前須通過隔離實機與真人盲測（每項至少 9/10 成功、零誤觸且不低於原版），並完成至少 72 小時的 Tier 4 公開討論、取得社群共識。

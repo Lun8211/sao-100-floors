@@ -138,10 +138,12 @@ def references(keys):
 def frontmatter(path):
     with path.open(encoding="utf-8-sig", errors="replace") as stream:
         match = FRONTMATTER.match(stream.read(65536))
-    if not match:
-        return {}
+    return top_level_fields(match[1]) if match else {}
+
+
+def top_level_fields(text):
     fields = {}
-    for line in match[1].splitlines():
+    for line in text.splitlines():
         cell = KEY_LINE.match(line)
         if cell and not cell[1] and not cell[2]:
             fields[cell[3]] = scalar(cell[4])
@@ -166,7 +168,11 @@ def inventory():
         if directory.exists():
             for path in sorted(directory.rglob("*.md")):
                 yield from spec_entry(path, scope, floor=True)
-            yield from map_places(directory / "map.yaml", scope)
+            floor_map = directory / "map.yaml"
+            if floor_map.is_file():
+                yield from map_places(floor_map, scope)
+            else:
+                yield from area_places(directory, scope)
     for folder in ("items", "skills", "bosses", "characters", "guilds"):
         for path in sorted((ROOT / "systems" / folder).rglob("*.md")):
             yield from spec_entry(path, "common", floor=False)
@@ -185,6 +191,16 @@ def inventory():
                 ) if name},
                 "source": row["source"],
             }
+
+
+def area_places(directory, scope):
+    # 分區可以各自提供地名，欄位只取環境檔的最外層。
+    for path in sorted(directory.glob("areas/*/environment.yaml")):
+        fields = top_level_fields(path.read_text(encoding="utf-8-sig"))
+        key, name = fields.get("zone_id"), fields.get("zone_name")
+        if key and name:
+            yield {"id": key, "scope": scope, "kind": "place", "text": {"zh-Hant": name},
+                   "source": path.relative_to(ROOT).as_posix()}
 
 
 def map_places(path, scope):

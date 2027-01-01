@@ -53,6 +53,29 @@ class DictionaryTests(unittest.TestCase):
             self.propose(None, {**self.entry, "text": {"zh-Hant": "出口 {name}", "en": "Exit"}})
         self.assertFalse(self.path.exists())
 
+    def test_catalog_indexes_area_environment_without_a_floor_map(self):
+        directory = self.root / "floors/floor-001"
+        source = directory / "areas/w12-east-ranch/environment.yaml"
+        source.parent.mkdir(parents=True)
+        source.write_text(
+            'zone_id: "floor-001-w12-east-ranch"\nzone_name: "東牧場"\n'
+            'nested:\n  zone_id: ignored\n  zone_name: ignored\n',
+            encoding="utf-8",
+        )
+        self.assertFalse((directory / "map.yaml").exists())
+        floors = {1: {"name": "起點之鎮", "keeper": "", "canon_anchor": True}}
+        with patch.object(dictionary, "parse_index", return_value=floors), patch.object(dictionary, "enrich_from_floor_dirs"):
+            catalog = dictionary.build_catalog({})
+
+        self.assertEqual([row for row in catalog["sources"] if row["kind"] == "place"], [{
+            "id": "floor-001-w12-east-ranch",
+            "scope": "floor001",
+            "kind": "place",
+            "text": {"zh-Hant": "東牧場"},
+            "source": "floors/floor-001/areas/w12-east-ranch/environment.yaml",
+        }])
+        self.assertEqual(catalog["entries"], [])
+
     def test_canon_requires_source_and_cannot_be_deleted(self):
         entry = {**self.entry, "id": "canon.term.bridge", "kind": "term"}
         with self.assertRaisesRegex(ValueError, "來源"):
