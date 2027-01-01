@@ -48,7 +48,7 @@ map.refresh({ base: true });   // 底圖也變了
 
 ## 只用畫面範圍的計算
 
-地圖畫法不同的樓層可以只用 `view.js`，自己畫標記與面板。例如第 24 層的大小：`createFrame({ reach: 3850, inner: 0 })` 決定打開時看到哪裡、縮放與拖動，`projector` 與 `rimMark` 換算位置。
+地圖畫法不同的樓層可以只用 `view.js`，自己畫標記與面板。例如第 24 層的大小：`createFrame({ reach: 3850, inner: 0 })` 決定打開時看到哪裡、縮放與拖動，`projector` 與 `rimMark` 換算位置。手指與滑鼠的操作用 `gestures.js` 的 `mapGestures(元素, 收到操作時)`。
 
 `inner` 是畫面很矮或很窄時，看整層至少要佔畫面的幾成，預設一半；設成 0 時四邊給名字的空位一定留滿，樓層就會縮得比較小。
 
