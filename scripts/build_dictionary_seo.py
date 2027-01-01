@@ -875,12 +875,15 @@ def _category_html(kind: str, rows: list[dict], catalog: dict, valid_floors: set
         )
         propose_href = f"../../?scope={quote(scope, safe='')}&kind={quote(kind, safe='')}&q={quote(r['id'], safe='')}"
         hay = html.escape(f"{r['id']} {zh} {en} {ja} {scope_disp} {src}".lower(), quote=True)
+        zh_cell = html.escape(zh) if zh else '<span class="miss">待譯</span>'
+        en_cell = html.escape(en) if en else '<span class="miss">Missing</span>'
+        ja_cell = html.escape(ja) if ja else '<span class="miss">待譯</span>'
         tr_rows.append(
             f'<tr data-filter="{hay}">'
             f'<td><code>{html.escape(r["id"])}</code></td>'
-            f'<td lang="zh-Hant">{html.escape(zh) if zh else "<span class=\"miss\">待譯</span>"}</td>'
-            f'<td lang="en">{html.escape(en) if en else "<span class=\"miss\">Missing</span>"}</td>'
-            f'<td lang="ja">{html.escape(ja) if ja else "<span class=\"miss\">待譯</span>"}</td>'
+            f'<td lang="zh-Hant">{zh_cell}</td>'
+            f'<td lang="en">{en_cell}</td>'
+            f'<td lang="ja">{ja_cell}</td>'
             f'<td>{scope_cell}</td>'
             f'<td class="cat-src">{src_cell}</td>'
             f'<td><a class="cat-edit" href="{propose_href}">提案</a></td>'
