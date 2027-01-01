@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import { ageForeign, weatherLandmark } from './world-ground.js';
 import { perimeterGeometry } from './disc/perimeter.js';
 import { coreSwap } from './disc/core-swap.js';
+import { onWard } from './town-wards.js';
+import { SPAWN, inTown, onGateRoad, onFarm } from './town-plan.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   getFloor15Height,
@@ -477,19 +479,20 @@ export function buildExpandedWorldDistricts(scene, mats, {
   const windmillRotors = [];
   const mooredBoats = [];
   let mooredBoatsIm = null;
+  let _boatsNeedSync = false;
   const _animDummy = new THREE.Object3D();
   const floatingCrystals = [];
   let crystalIm = null;
   const questBoardAnchors = [
     { id: 'board_brinehold', x: -102.5, z: 6.5, label: '布萊恩港・公會懸賞佈告欄' },
-    { id: 'board_bazaar',    x: -186.0, z: -6.5, label: '海風市集・公會任務佈告欄' },
+    { id: 'board_bazaar',    x: -175.0, z: -7.7, label: '海風市集・公會任務佈告欄' },
     { id: 'board_saltledge', x: 62.5,   z: 7.5, label: '索爾特崖・委託佈告欄' },
     { id: 'board_anchor',    x: 51.5,   z: -117.5, label: '錨石站・攻略組前線看板' }
   ];
   const closedChests = new Map();
   const openChests = new Map();
   let _lastOpenedMap = null;
-  const SPAWN_X = -98, SPAWN_Z = 0;
+  const SPAWN_X = SPAWN.x, SPAWN_Z = SPAWN.z;
   const deferredLoads = [];
   let deferredRemaining = 0;
   const deferLoad = (cx, cz, triggerDist, idleSec, fn) => {
@@ -497,7 +500,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     deferredRemaining++;
   };
   const hareSpots = [
-    { name: 'f15_bud_hares_nw', x: -154.9, z: -116, yaw: 0.6, herd: null },
+    { name: 'f15_bud_hares_headland', x: -57.7, z: 36.3, yaw: 0, herd: null },
     { name: 'f15_bud_hares_se', x: 142, z: 118, yaw: 2.24, herd: null }
   ];
 
@@ -511,23 +514,14 @@ export function buildExpandedWorldDistricts(scene, mats, {
 
   // --- A. UNIQUE HERO SHARED LANDMARKS (1 instance each MAX, castShadow: false, tightly distance-culled!) ---
   const heroSpecs = [
-    { url: `${SHARED_LANDMARKS}landmark_teleport_gate_arch.glb`,     x: -108, z: 0,    ry: Math.PI * 0.5, th: 13.5, y: 31.72, col: null,      dist: 88, wx: 0.7 },
     { url: `${SHARED_LANDMARKS}landmark_boss_room_bronze_doors.glb`, x: 0,    z: -181, ry: 0,             th: 11.5, y: 4.1,   col: null,      dist: 95, wx: 0 },
     { url: `${SHARED_LANDMARKS}landmark_monument_of_life_chapel.glb`,x: -258, z: -36,  ry: Math.PI * 0.35,th: 14.5, y: null,    col: { r: 6.2 },dist: 105 },
     { url: `${SHARED_LANDMARKS}landmark_labyrinth_ruins_entrance.glb`,x:-115, z: -212, ry: 0.42,          th: 15.5, y: null,    col: { r: 6.5 },dist: 105 },
-    { url: `${SHARED_LANDMARKS}landmark_f050_agil_antique_shop.glb`, x: -182, z: 26,   ry: 2.95,          th: 11.2, y: null,    col: { r: 5.0 },dist: 70 },
-    { url: `${SHARED_LANDMARKS}landmark_f022_lakeside_cabin.glb`,    x: -108, z: 118,  ry: 0.4,           th: 8.2,  y: null,    col: { r: 4.0 },dist: 75 },
-    { url: `${F001_ENV}env_fountain.glb`,                            x: -198, z: 0,    ry: 0,             th: 4.4,  y: null,    col: { r: 2.6 },dist: 70 },
-    { url: `${F001_ENV}env_south_gatehouse.glb`,                     x: -144, z: 0,    ry: Math.PI * 0.5, th: 15.0, y: null,    col: null,      dist: 78 },
+    { url: `${SHARED_LANDMARKS}landmark_f022_lakeside_cabin.glb`,    x: -108, z: 174,  ry: 0.4,           th: 8.2,  y: null,    col: { r: 4.0 },dist: 75 },
     { url: `${F001_ENV}env_south_gatehouse.glb`,                     x: 122,  z: 6,    ry: Math.PI * 0.5, th: 15.0, y: null,    col: null,      dist: 78 },
     { url: `${F001_ENV}env_clocktower.glb`,                          x: -232, z: -192, ry: 0.7,           th: 24.0, y: null,    col: { r: 4.2 },dist: 115 }
   ];
-  // Solid flanking pillar colliders for Teleport Gate Arch (center archway stays open!)
-  addCircleCollider(-108, -3.55, 2.05, 31, 48);
-  addCircleCollider(-108,  3.55, 2.05, 31, 48);
-  // Solid twin-tower colliders for West & East Gatehouses (center road arch stays open!)
-  addCircleCollider(-144, -5.8, 3.45, -2, 60);
-  addCircleCollider(-144,  5.8, 3.45, -2, 60);
+  // Solid twin-tower colliders for the East Gatehouse (center road arch stays open!)
   addCircleCollider( 122,  0.2, 3.45, -2, 60);
   addCircleCollider( 122, 11.8, 3.45, -2, 60);
   heroSpecs.forEach((h, idx) => {
@@ -559,57 +553,8 @@ export function buildExpandedWorldDistricts(scene, mats, {
 
   // --- B. BATCHED MULTI-ARCHETYPE BUILDINGS (1 Draw Call per kit, diverse across every town!) ---
   // Every building comes from the town kit (world-town.js): one BatchedMesh, colliders placed with the model.
-  // 1) Longhouses
-  const longhouseSpots = [
-    { x: -198, z: -34, ry: 0.05 },   // West Bazaar North Hall
-    { x: -228, z: 16,  ry: 1.35 },   // West Bazaar West Row
-    { x: -172, z: -124, ry: 0.45 },  // NW Timber-Ridge Hamlet
-    { x: -158, z: -150, ry: -0.95 }, // NW Timber-Ridge Hamlet
-    { x: -212, z: 156, ry: 0.78 },   // SW Reef-Cove Hamlet
-    { x: 236,  z: -24, ry: -1.45 },  // Windmill Town North
-    { x: 186,  z: 36,  ry: 0.18 },   // Windmill Town South
-    { x: 158,  z: 156, ry: 0.92 },   // SE Highland Pine Village
-    { x: 184,  z: 132, ry: -0.58 },  // SE Highland Pine Village
-    { x: 188,  z: -156, ry: 2.4 }    // NE Vanguard Camp Hall
-  ];
-  longhouseSpots.forEach((s) => town.place('longhouse', { ...s, s: 1.02 }));
-
-  // 2) Stone cottages of the salt workers
-  const brineHouseSpots = [
-    { x: -168, z: 27,  ry: 2.8 },
-    { x: -216, z: -22, ry: -0.6 },
-    { x: -197, z: -150, ry: 1.7 },
-    { x: -176, z: 174, ry: -0.4 },
-    { x: 96,   z: 24,  ry: -1.6 },
-    { x: 196,  z: -32, ry: 0.25 },
-    { x: 146,  z: 132, ry: 1.1 },
-    { x: 148,  z: -136, ry: -2.1 }
-  ];
-  brineHouseSpots.forEach((s) => town.place('cottage', s));
-
-  // 3) Jettied townhouses
-  const townhouseSpots = [
-    { x: -182, z: -24,  ry: 0.1 },
-    { x: -214, z: 26,   ry: -3.0 },
-    { x: 204,  z: 40,   ry: 3.1 },
-    { x: 102,  z: -18,  ry: -1.5 },
-    { x: -206, z: 178,  ry: 0.8 },
-    { x: 172,  z: 162,  ry: -1.1 },
-    { x: 205,  z: -16,  ry: 0.25 },
-    { x: 98,   z: -28,  ry: -1.55 },
-    { x: -184, z: -142, ry: -0.5 }
-  ];
-  townhouseSpots.forEach((s) => town.place('townhouse', { ...s, s: 0.95 }));
-
-  // 4) Guild halls and taverns
-  const guildHallSpots = [
-    { x: -188, z: 172,  ry: 0.5 },   // Reef-Cove Harbor Tavern
-    { x: -222, z: -4,   ry: 1.55 },  // West Bazaar Great Tavern
-    { x: -206, z: -26,  ry: -0.35 }, // West Bazaar Guild Workshop
-    { x: 156,  z: 134,  ry: 2.2 },   // SE Highland Village Hall
-    { x: 172,  z: -134, ry: 0.35 }   // NE Vanguard Command Hall
-  ];
-  guildHallSpots.forEach((s) => town.place('hall', s));
+  // Dwellings of the old hamlets are part of the city's street fronts now (town-wards.js): every house stands on a
+  // building line, wall to wall with its neighbours.
 
   // 5) Lean Local Salt-Miner Timber Shelters (merged with bench shelters -> 1 DC!)
   const shelterSpots = [
@@ -617,12 +562,10 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: 186,  z: 158,  ry: -1.4 },
     { x: 156,  z: -162, ry: -2.1 },
     { x: -162, z: 136,  ry: -0.85 },
-    { x: -128, z: -32,  ry: 0.2 }
   ];
   const shelterBenchSpots = [
     { x: -64,  z: -16, ry: 1.55, s: 0.548 },
     { x: 59.5, z: -22.5, ry: -1.55, s: 0.548 },
-    { x: -182, z: 14,  ry: 0.0, s: 0.548 },
     { x: 202,  z: 30,  ry: 2.8, s: 0.548 }
   ];
   shelterSpots.forEach((s) => town.place('shelter', { ...s, s: 1.14 }));
@@ -675,10 +618,6 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: -86,  z: -8,   ry: 0.0 },
     { x: -72,  z: -11,  ry: -0.25 },
     // West Sea-Breeze Bazaar (grand market square!)
-    { x: -190, z: -11,  ry: 0.0 },
-    { x: -206, z: -11,  ry: 0.1 },
-    { x: -190, z: 11,   ry: Math.PI },
-    { x: -206, z: 11,   ry: Math.PI - 0.08 },
     // East Saltledge Village Market (clear of the ferry tower)
     { x: 70.3, z: -3.5, ry: 0.0 },
     { x: 80,   z: 2,    ry: -1.55 },
@@ -695,13 +634,12 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: -89.5, z: -25.2, ry: 0.2, s: 0.88, tint: 0xd8c8bc }
   ];
   const extraStallSpots = [
-    { x: -194, z: -18, ry: 0.1,  s: 0.945 }, { x: -182, z: 164, ry: -0.5, s: 0.945 }, { x: 214, z: -2,   ry: 1.4, s: 0.945 },
-    { x: -202, z: -18, ry: 0.05, s: 0.945 }, { x: 66,   z: 21.5, ry: 2.1, s: 0.945 }, { x: 168, z: 142,  ry: 0.2, s: 0.945 },
-    { x: -194, z: 18,  ry: 3.1,  s: 0.945 }, { x: -168, z: -136, ry: 2.4, s: 0.945 }, { x: 78,  z: -10,  ry: 0.9, s: 0.945 },
-    { x: -202, z: 18,  ry: 3.0,  s: 0.945 }, { x: 158,  z: -148, ry: 1.8, s: 0.945 }, { x: 43.0, z: -110.5, ry: 0.7, s: 0.945 }
+    { x: -182, z: 164, ry: -0.5, s: 0.945 }, { x: 214, z: -2,   ry: 1.4, s: 0.945 },
+    { x: 66,   z: 21.5, ry: 2.1, s: 0.945 }, { x: 168, z: 142,  ry: 0.2, s: 0.945 },
+    { x: -168, z: -136, ry: 2.4, s: 0.945 }, { x: 78,  z: -10,  ry: 0.9, s: 0.945 },
+    { x: 158,  z: -148, ry: 1.8, s: 0.945 }, { x: 43.0, z: -110.5, ry: 0.7, s: 0.945 }
   ];
   const gazeboSpots = [
-    { x: -248, z: -20, ry: 0.4,  s: 1.205 },
     { x: 174,  z: 146, ry: -0.8, s: 1.205 },
     { x: 266,  z: -24, ry: 1.2,  s: 1.205 },
     { x: -196, z: 184, ry: 2.1,  s: 1.205 }
@@ -711,7 +649,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
 
   // 2b) Local Salt Handcart Cluster (6.4k tris, 1 DC) + 1 unique Hero Blacksmith Stall at Klaus (<65m culled!)
   const cartSpots = [
-    { x: -91.5, z: 9.5, ry: 0.5 }, { x: -110, z: -15, ry: 1.2 }, { x: -178, z: 4, ry: -1.2 },
+    { x: -91.5, z: 9.5, ry: 0.5 }, 
     { x: 78.5, z: 13.0, ry: 1.8 }, { x: 206, z: 4, ry: 1.5 }, { x: 166, z: -152, ry: 0.4 }
   ];
   cartSpots.forEach((s) => addCircleCollider(s.x, s.z, 1.15, -2, 60));
@@ -770,7 +708,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   ];
   const boatBeachedSpots = [
     { x: -172, z: 144, ry: 0.85, rx: 0.08, rz: -0.12 },
-    { x: -102, z: 96,  ry: -1.1, rx: 0.06, rz: 0.15 },
+    { x: -102, z: 152,  ry: -1.1, rx: 0.06, rz: 0.15 },
     { x: 4,    z: 194, ry: 0.4,  rx: -0.05, rz: 0.10 }
   ];
   boatWaterSpots.forEach((b) => {
@@ -811,8 +749,6 @@ export function buildExpandedWorldDistricts(scene, mats, {
   // 7) Teleport/Bazaar Crystals: 1 InstancedMesh batch (replaces 95,000-tri crystal GLB -> saves 95k tris & 3 DC!)
   {
     const crystalSpecs = [
-      { x: -108, z: 0,  dy: 2.65, col: 0x38bdf8, phase: 0,   scale: 1.15 },
-      { x: -198, z: 0,  dy: 3.8,  col: 0x34e0a1, phase: 2.1, scale: 1.0  },
       { x: 216,  z: 10, dy: 3.6,  col: 0xfbbf24, phase: 4.2, scale: 1.0  }
     ];
     crystalIm = new THREE.InstancedMesh(
@@ -843,9 +779,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   const weaponRack = [
     { file: 'weapon_elucidator_obsidian_sword.glb', x: -89.8, z: -22.2, th: 1.15, ry: 0.5 },
     { file: 'weapon_lambent_light_rapier.glb',      x: -88.9, z: -22.2, th: 1.15, ry: 0.5 },
-    { file: 'weapon_agil_heavy_battleaxe.glb',      x: -90.6, z: -22.2, th: 1.25, ry: 0.5 },
-    { file: 'weapon_liberator_paladin_shield.glb',  x: -206.6, z: -18.2, th: 1.25, ry: 0.2 },
-    { file: 'weapon_klein_crimson_katana.glb',      x: -205.6, z: -18.2, th: 1.20, ry: 0.2 }
+    { file: 'weapon_agil_heavy_battleaxe.glb',      x: -90.6, z: -22.2, th: 1.25, ry: 0.5 }
   ];
   weaponRack.forEach((w, idx) => {
     deferLoad(w.x, w.z, 45, 3.2 + idx * 0.2, () => loadExternalModel(`${SHARED_WEAPONS}${w.file}`, { targetHeight: w.th, sinkY: 0, castShadow: false }).then((res) => {
@@ -902,7 +836,6 @@ export function buildExpandedWorldDistricts(scene, mats, {
   root.add(detailLayer);
 
   const benchSpots = [
-    { x: -194, z: 4, ry: 0.0 }, { x: -202, z: 4, ry: 0.0 }, { x: -198, z: -5, ry: 3.14 },
     { x: 212, z: 15, ry: 0.4 }, { x: 220, z: 5, ry: -2.4 },
     { x: 162, z: 146, ry: 1.2 }, { x: -166, z: -132, ry: -0.4 }, { x: -192, z: 168, ry: 0.9 }
   ];
@@ -910,11 +843,11 @@ export function buildExpandedWorldDistricts(scene, mats, {
 
   // Iron fire baskets on stone feet (town kit) with animated fires
   const brazierSpots = [
-    { x: -140, z: -5 }, { x: -140, z: 5 }, { x: 118, z: 1 }, { x: 118, z: 11 },
+    { x: 118, z: 1 }, { x: 118, z: 11 },
     { x: -115, z: -202 }, { x: -108, z: -214 }, { x: 160, z: -142 }, { x: 172, z: -142 },
     { x: 220, z: 208 }, { x: -278, z: 32 },
     { x: -100.5, z: -5.5 }, { x: -100.5, z: 5.5 },
-    { x: -250, z: -27 }, { x: -264, z: -27 },
+    { x: -264, z: -27 },
     { x: -10, z: -175 }, { x: 10, z: -175 }
   ];
   brazierSpots.forEach((b, i) => {
@@ -926,15 +859,13 @@ export function buildExpandedWorldDistricts(scene, mats, {
   // Snow-free harbor lantern posts along all outer roads (clear of East Windmill salt pans!)
   const lampRoadSpots = [
     // Ring road west bazaar -> brinehold
-    { x: -152, z: -6, ry: 0 }, { x: -168, z: -6, ry: 0 }, { x: -182, z: 0, ry: 0 },
-    { x: -152, z: 6, ry: 0 },  { x: -168, z: 6, ry: 0 },
     // Saltledge -> Windmill town (aligned cleanly along z=12 south of salt pans!)
     { x: 138, z: 12, ry: 0 }, { x: 162, z: 12, ry: 0 }, { x: 186, z: 12, ry: 0 }, { x: 200, z: 12, ry: 0 },
     // SE Highland pine road
     { x: 108, z: 68, ry: 0 }, { x: 136, z: 108, ry: 0 }, { x: 194, z: 178, ry: 0 },
     // NW & SW trails
-    { x: -170, z: -68, ry: 0 }, { x: -170, z: -96, ry: 0 },
-    { x: -192, z: 74, ry: 0 },  { x: -194, z: 114, ry: 0 }
+    { x: -170, z: -96, ry: 0 },
+     { x: -194, z: 114, ry: 0 }
   ];
   lampRoadSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.45, -2, 60));
   deferLoad(-152, 0, 50, 1.8, () => extractExternalInstancedModel(`${LOCAL_MODELS}harbor_lantern_post.glb`, {
@@ -945,7 +876,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   }).catch(() => {}));
 
   const signpostSpots = [
-    { x: -136, z: 5, ry: 1.55 }, { x: -184, z: 18, ry: 0.2 }, { x: 102, z: 10, ry: -1.55 },
+    { x: 102, z: 10, ry: -1.55 },
     { x: -162, z: 126, ry: -0.6 }, { x: 144, z: -130.5, ry: 2.2 }, { x: 149.6, z: 138.4, ry: 0.9 }
   ];
   signpostSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.42, -2, 60));
@@ -980,7 +911,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   }
 
   const clutterSpots = [
-    { x: -193, z: -8, ry: 0.5 }, { x: -203, z: 8, ry: 2.1 }, { x: -187, z: 162, ry: 0.2 },
+    { x: -187, z: 162, ry: 0.2 },
     { x: 210, z: 18, ry: 1.4 },  { x: 222, z: 22, ry: 2.8 }, { x: 73.5, z: 3.5, ry: -0.4 },
     { x: 164, z: 152, ry: 0.9 }, { x: -163.5, z: -138, ry: 1.7 }
   ];
@@ -992,7 +923,6 @@ export function buildExpandedWorldDistricts(scene, mats, {
   // Brand-new Blender snow-free oak barrel herb planters (replaced snowy Christmas holly barrels!)
   const planterSpots = [
     { x: -97.8, z: -9.2, ry: 0 }, { x: -97.8, z: 9.2, ry: 3.14 },
-    { x: -198, z: -18, ry: 0 }, { x: -212, z: 0, ry: 1.57 },
     { x: 216, z: 26, ry: 0 }, { x: 78.5, z: 16.5, ry: -1.57 }
   ];
   planterSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.78, -2, 60));
@@ -1006,9 +936,9 @@ export function buildExpandedWorldDistricts(scene, mats, {
   // --- D. DENSE 2ND-SPECIES WINDSWEPT PINE FOREST ACROSS ALL OUTER SECTORS (4-quadrant culled!) ---
   const rng = seededRng(150320);
   const pineKeepOut = [
-    [-108, 0, 52], [-198, 0, 44], [-258, -36, 22], [-285, 34, 18],
+    [-108, 0, 52], [-258, -36, 22], [-285, 34, 18],
     [-170, -135, 32], [-115, -212, 30], [-232, -192, 18],
-    [-195, 165, 34], [-247, 160, 40], [-137, -221, 18], [-232, 220, 18], [-96, 102, 42],
+    [-195, 165, 34], [-247, 160, 40], [-137, -221, 18], [-232, 220, 18], [-96, 158, 42],
     [68, 2, 46], [216, 10, 42], [166, -144, 34], [228, -204, 18],
     [166, 144, 34], [225, 212, 22], [266, -24, 7], [44, -124, 28], [0, -162, 36]
   ];
@@ -1029,7 +959,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     const minH = Math.min(y, h1, h2, h3, h4);
     const maxH = Math.max(y, h1, h2, h3, h4);
     if (minH < 14.0 || (maxH - minH) > 2.2) continue;
-    let blocked = false;
+    let blocked = inTown(x, z, 9) || onGateRoad(x, z) || onFarm(x, z) || onWard(x, z, 3);
     for (let k = 0; k < pineKeepOut.length; k++) {
       const [kx, kz, kr] = pineKeepOut[k];
       if (Math.hypot(x - kx, z - kz) < kr) { blocked = true; break; }
@@ -1123,7 +1053,19 @@ export function buildExpandedWorldDistricts(scene, mats, {
         if (op) op.visible = isOpen;
       });
     },
+    /** 開場遮罩還在時就把延後載入的模型全部叫齊，進場後不會再一件件冒出來、也不必反覆重建城鎮 */
+    loadAll() {
+      for (const job of deferredLoads) if (!job.started) { job.started = true; deferredRemaining--; job.fn(); }
+    },
     update(dt, elapsed, waterY, playerPos, camPos) {
+      if (!root.visible) return;
+      const isHighOrbit = !!camPos && camPos.y > 160;
+      const pFar = !playerPos || (playerPos.x * playerPos.x + playerPos.z * playerPos.z) > 520 * 520;
+      const cFar = !camPos || (camPos.x * camPos.x + camPos.z * camPos.z) > 520 * 520;
+      if (!isHighOrbit && pFar && cFar) {
+        _boatsNeedSync = true;
+        return;
+      }
       // Trigger deferred off-spawn GLBs on player/camera proximity or post-boot idle (O(1) once drained)
       if (deferredRemaining > 0) {
         for (let i = 0; i < deferredLoads.length; i++) {
@@ -1146,7 +1088,6 @@ export function buildExpandedWorldDistricts(scene, mats, {
         }
       }
       // Distance-cull heavy hero landmarks, weapon racks, quest boards, chests & bud-hares every frame!
-      const isHighOrbit = !!camPos && camPos.y > 160;
       detailLayer.visible = !isHighOrbit;
       for (let i = 0; i < detailGroups.length; i++) {
         const g = detailGroups[i];
@@ -1179,6 +1120,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
       }
       // Gently bob moored fjord boats on active tide level (1 InstancedMesh DC!)
       if (mooredBoats.length) {
+        _boatsNeedSync = false;
         for (let i = 0; i < mooredBoats.length; i++) {
           const b = mooredBoats[i];
           _animDummy.position.set(b.x, waterY - 0.14 + Math.sin(elapsed * 1.45 + b.phase) * 0.10, b.z);

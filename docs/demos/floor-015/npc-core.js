@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Core NPCs (13 NPC_DEFS + 2 Gate Guards), 4-period clock/tide schedules, auto-rig walk poses
 // (stored strictly in n.walkRig — NEVER n.rig!), and Ivo/Nerys stationary handling (N5).
 // Pure logic (zero Three.js imports, deterministic seeded PRNG); loaders & height sampler injected by engine.
@@ -336,19 +336,19 @@ export const CORE_SCHEDULES = Object.freeze({
   felix: {
     driver: 'static', speed: 0.94,
     waypoints: [
-      { x: -190.0, z: -8.0, lookAt: [-198, 0], dwell: 10, why: '在海風市集總管攤位迎客並清點當日雜貨' },
-      { x: -195.0, z: -5.2, lookAt: [-198, 0], dwell: 10, why: '走到市集廣場中央招呼往來冒險者與查看急件鹽箱' },
-      { x: -198.5, z: -11.0, lookAt: [-206, -16], dwell: 10, why: '往米娜裝備坊方向走去核對市集聯合貨單' },
-      { x: -193.0, z: -12.5, lookAt: [-190, -8], dwell: 9, why: '巡看後巷備貨箱再折回總管攤位' }
+      { x: -208.5, z: 24.5, lookAt: [-200, 14], dwell: 10, why: '在海風市集總管攤位迎客並清點當日雜貨' },
+      { x: -212.5, z: 20.5, lookAt: [-198, 6], dwell: 10, why: '走到市集廣場中央招呼往來冒險者與查看急件鹽箱' },
+      { x: -208.2, z: 3.4, lookAt: [-215.5, -20], dwell: 10, why: '往米娜裝備坊方向走去核對市集聯合貨單' },
+      { x: -201.0, z: 27.8, lookAt: [-208, 24], dwell: 9, why: '巡看市集街口備貨箱再折回總管攤位' }
     ]
   },
   mina: {
     driver: 'static', speed: 0.92,
     waypoints: [
-      { x: -206.0, z: -16.0, lookAt: [-198, -10], dwell: 10, why: '在海風市集裝備坊清點防鏽裝備與交換庫存' },
-      { x: -201.5, z: -13.0, lookAt: [-190, -8], dwell: 10, why: '走到市集街口與費利克斯交流鍛造料單' },
-      { x: -201.0, z: -18.5, lookAt: [-206, -16], dwell: 10, why: '試聽西崖與南東岬角大燈塔之間的潮鐘和聲' },
-      { x: -207.5, z: -19.0, lookAt: [-206, -16], dwell: 9, why: '檢視裝備坊側架上新打好的防鹽護具' }
+      { x: -215.5, z: -20.0, lookAt: [-203, -12], dwell: 10, why: '在海風市集裝備坊清點防鏽裝備與交換庫存' },
+      { x: -212.5, z: -9.5, lookAt: [-208, 24], dwell: 10, why: '走到市集街口與費利克斯交流鍛造料單' },
+      { x: -212.0, z: -26.5, lookAt: [-258, -36], dwell: 10, why: '試聽西崖與南東岬角大燈塔之間的潮鐘和聲' },
+      { x: -216.5, z: -15.0, lookAt: [-222, -14], dwell: 9, why: '檢視裝備坊側架上新打好的防鹽護具' }
     ]
   },
   ingrid: {
@@ -372,10 +372,10 @@ export const CORE_SCHEDULES = Object.freeze({
   otto: {
     driver: 'static', speed: 0.96,
     waypoints: [
-      { x: -102.5, z: 113.5, lookAt: [-96, 102], dwell: 10, why: '在西南海霧鹽沼邊緣觀測濃霧與礁霧蜥動向' },
-      { x: -99.2, z: 109.8, lookAt: [-96, 102], dwell: 10, why: '沿鹽沼木棧端點巡看通往礁灣碼頭的走私暗道' },
-      { x: -104.2, z: 108.5, lookAt: [-110, 115], dwell: 10, why: '偵察西側岩坡留意暗號箱相關蹤跡' },
-      { x: -106.0, z: 113.0, lookAt: [-102.5, 113.5], dwell: 9, why: '折回觀測高點警戒沼澤濕地邊界' }
+      { x: -102.5, z: 169.5, lookAt: [-96, 158], dwell: 10, why: '在西南海霧鹽沼邊緣觀測濃霧與礁霧蜥動向' },
+      { x: -99.2, z: 165.8, lookAt: [-96, 158], dwell: 10, why: '沿鹽沼木棧端點巡看通往礁灣碼頭的走私暗道' },
+      { x: -104.2, z: 164.5, lookAt: [-110, 171], dwell: 10, why: '偵察西側岩坡留意暗號箱相關蹤跡' },
+      { x: -106.0, z: 169, lookAt: [-102.5, 169.5], dwell: 9, why: '折回觀測高點警戒沼澤濕地邊界' }
     ]
   },
   ren: {
@@ -746,17 +746,23 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
         if (n.mesh?.userData?.procBody) n.mesh.userData.procBody.visible = !showWalkRig;
       }
 
-      // Update walkRig pose ONLY when visible & close enough (N7: off-screen skips animation)
+      // Update walkRig pose ONLY when visible & close enough (N7: off-screen skips animation; 30Hz throttle when idle or >7m)
       if (n.walkRig?.updatePose && n.mesh.visible && n.glbVisual?.visible) {
-        const g = gaitFor(moving ? walker.speed : 0, CORE_WALK_ROLES[e.id]?.height, _gait);
-        e.walkPhase += dt * g.rate;
-        e.stride = (e.stride || 0) + (g.blend - (e.stride || 0)) * Math.min(1, dt * 9);
-        n.walkRig.updatePose({
-          speed: e.stride,
-          walkPhase: e.walkPhase,
-          time: engine.elapsed + i * 1.7,
-          combatReady: false
-        });
+        const throttlePose = !moving || distSqP > 49;
+        e._poseDt = (e._poseDt || 0) + dt;
+        if (!throttlePose || e._poseDt >= 1 / 30) {
+          const pdt = throttlePose ? e._poseDt : dt;
+          e._poseDt = 0;
+          const g = gaitFor(moving ? walker.speed : 0, CORE_WALK_ROLES[e.id]?.height, _gait);
+          e.walkPhase += pdt * g.rate;
+          e.stride = (e.stride || 0) + (g.blend - (e.stride || 0)) * Math.min(1, pdt * 9);
+          n.walkRig.updatePose({
+            speed: e.stride,
+            walkPhase: e.walkPhase,
+            time: engine.elapsed + i * 1.7,
+            combatReady: false
+          });
+        }
       }
     }
   }

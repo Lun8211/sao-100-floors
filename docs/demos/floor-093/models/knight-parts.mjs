@@ -1128,7 +1128,7 @@ export function arms(A, { fin = 1, g = 1, dx = 0, cell = 'vine', claw = 1, sides
   }
 }
 // 鐵靴：五片往前疊的弧甲，每片前緣中央收尖，最後一片是鞋尖
-function sabaton(A, q, foot, g, toe) {
+export function sabaton(A, q, foot, g, toe) {
   const z0 = -0.066 * g,
     z1 = (0.135 + 0.085 * toe) * g,
     W = v =>

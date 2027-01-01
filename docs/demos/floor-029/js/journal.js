@@ -1,3 +1,4 @@
+import { readiness } from './temper.js';
 import { gear, legs, stamps, seams, sites } from './ledger.js';
 import { MAT, PLATES, PLATE_TX, LAMP_TX, CHESTS } from './data.js';
 
@@ -68,7 +69,7 @@ export function pages(ui,h) {
   }
   function craft(atForge=false){
     const current={wlv:'攻擊 '+Math.round(P.atk),coat:'減傷 '+P.coat*5+'%',cuff:'回復 +'+P.cuff*10+'%',sole:'負擔 −'+P.sole*8+'%'};
-    return [mast('wlv','荷妲　／　'+P.col.toLocaleString()+' 珂爾',atForge?'鍛造與縫製':'強化配方',atForge?'強化後立即穿戴，自動存檔。':btn('帶我去鍛造爐',()=>V.follow('forge'))),inv(),
+    return [mast('wlv','荷妲　／　'+P.col.toLocaleString()+' 珂爾',atForge?'鍛造與縫製':'強化配方',atForge?'強化後立即穿戴，自動存檔。':btn('帶我去鍛造爐',()=>V.follow('forge'))),text(readiness(P)),inv(),
       node('cards',gear.map(item=>{
         const lv=P[item.key],r=item.recipes[lv], lock=V.blocked(item);
         const next=V.plan(item)?.closest;

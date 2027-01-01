@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {seals,bins,wait,goal} from './ledger.js';
+import {seals,bins,nodes,jobs,stations,wait,goal} from './ledger.js';
 const places=[['懸穀城',0,124,132],['風篩場',-150,103,120],['斷橋',-205,9,142],['跨谷索道',17,-15,216],['東廢倉',132,96,112],['北崖瞭望台',-65,-21,90],['雙斗糧廊',-92,-78,106],['司秤塔',0,-171,173],['舊秤場',118,-86,114]];
 const N=960,angle=.70,cs=Math.cos(angle),sn=Math.sin(angle),limit=(n,a,b)=>Math.min(b,Math.max(a,n));
 // 獨立正交鏡頭。只在視野改變時取景，主鏡頭、場景位置和玩家狀態不變。
@@ -45,7 +45,7 @@ export function atlas(ui,h){
   focus.disabled=!field;
   const flip=btn('反向看',()=>{v.side*=-1;cache=null;draw();});
   const filters=h('div',{cls:'waybar'});
-  ['地標','拓印','料箱'].forEach((n,i)=>filters.append(btn(n,()=>{mode=i;info(null);draw();})));
+  ['地標','拓印','材料','委託'].forEach((n,i)=>filters.append(btn(n,()=>{mode=i;info(null);draw();})));
   function info(q){
     selected=q;
     const guide=field?goal(G):null;
@@ -86,14 +86,14 @@ export function atlas(ui,h){
       const [u,w]=P(a,b);if(u<0||w<0||u>N||w>N)continue;
       label(t,limit(u,100,860),limit(w-32,42,915));
     }
-    const points=mode===1?seals.filter(q=>!G.book.book.includes(q.id)):mode===2?bins:[];
+    const points=mode===1?seals.filter(q=>!G.book.book.includes(q.id)):mode===2?[...bins,...nodes]:mode===3?jobs.flatMap(j=>{const q=j.steps[G.book.step[j.id]];return q?[{...stations[q[0]],id:'job-'+j.id,job:1,name:j.name+' · '+stations[q[0]].name}]:[];}):[];
     for(const q of points){
       const [u,w]=P(q.x,q.z);
       if(u<0||w<0||u>N||w>N)continue;
       hit.push({q,u,w});
       ctx.beginPath();ctx.arc(u,w,selected===q?31:25,0,7);
       ctx.fillStyle='#152534';ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=q.mat?'#81eadb':'#ffc872';ctx.stroke();
-      label(q.mat?wait(G,q)?'待':'料':'印',u,w+11,ctx.strokeStyle);
+      label(q.job?'託':q.mat?wait(G,q)?'待':q.wild?'採':'料':'印',u,w+11,ctx.strokeStyle);
     }
     const target=field?G.target():null;
     if(target)label('◆',...P(target.x,target.z),'#ff983b');

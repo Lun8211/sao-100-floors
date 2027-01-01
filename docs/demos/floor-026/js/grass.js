@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { blow } from '../../floor-001/vegetation/wind.js';
 import { CELL, NEAR, grid, hash, groundAt } from './land.js';
+import { TOWN_MAP } from './town-plan.js';
 import { landUniforms, toneGLSL, pitGLSL, PATH_REACH } from './ground.js';
 
-const shared = { uWalker: { value: new THREE.Vector3(0, -999, 0) }, uAmbient: { value: new THREE.Color() } };
+const shared = { uWalker: { value: new THREE.Vector3(0, -999, 0) }, uLies: { value: new THREE.Vector4() }, uAmbient: { value: new THREE.Color() } };
 
 function clump(blades, fine, spread, wide, foot) {
   const position = [], normal = [], index = [];
@@ -38,8 +39,8 @@ function material(kind) {
     Object.assign(shader.uniforms, landUniforms, shared, mat.userData.own);
     shader.vertexShader = /* glsl */ `
       attribute vec4 seat;
-      uniform float uSpan; uniform vec4 uBand; uniform vec2 uGrow; uniform vec2 uMiddle; uniform vec3 uWalker;
-      uniform highp sampler2D uHeight; uniform sampler2D uMask;
+      uniform float uSpan; uniform vec4 uBand; uniform vec2 uGrow; uniform vec2 uMiddle; uniform vec3 uWalker; uniform vec4 uLies;
+      uniform highp sampler2D uHeight; uniform sampler2D uMask,uTown;
       varying vec2 vHead; varying float vBlade; varying vec3 vRoot; varying vec3 vHue; varying float vShade;
       uniform vec4 uPitNear[2],uPitNearMore[2];
       ${toneGLSL}${pitGLSL}
@@ -59,6 +60,11 @@ function material(kind) {
         float room=worn.r<.01?1.:smoothstep(.55,1.75,(1.-worn.r)*${PATH_REACH.toFixed(1)}+stray);
         room*=1.-.62*(worn.g<.01?0.:1.-smoothstep(1.,4.5,(1.-worn.g)*${PATH_REACH.toFixed(1)}));
         room*=1.-smoothstep(.45,.8,worn.b);
+        vec2 inTown=(root-vec2(${TOWN_MAP.left.toFixed(1)},${TOWN_MAP.top.toFixed(1)}))/${TOWN_MAP.size.toFixed(1)};
+        if(inTown.x>0.&&inTown.x<1.&&inTown.y>0.&&inTown.y<1.){ // none on the streets or where people tread, and short beside them
+          vec4 town=texture2D(uTown,inTown);float off=(128.-town.r*255.)/48.;
+          room*=smoothstep(.10,.55,off+stray*.35)*(1.-smoothstep(.25,.7,town.b+stray*.2))*mix(.62,1.,smoothstep(.6,2.5,off));
+        }
         for(int i=0;i<2;i++)if(uPitNear[i].w>0.){ // nothing grows on air
           float k=pitOut(root,uPitNear[i],uPitNearMore[i].x);
           vec2 d=root-uPitNear[i].xy;float turn=atan(d.y,d.x)-uPitNearMore[i].y; // and it parts along the crack
@@ -94,6 +100,10 @@ function material(kind) {
         transformed.xz+=windWay*(gustAt(root)*.42-.05)*reach+vec2(sin(windClock*3.1+seat.z*40.),cos(windClock*2.6+seat.w*40.))*.05*reach;
         vec2 aside=root-uWalker.xz;float gap=length(aside),press=(1.-smoothstep(.2,.95,gap))*step(abs(uWalker.y-y),1.5);
         transformed.xz+=aside/max(gap,.01)*press*reach*.9;transformed.y*=1.-.5*press;
+        if(uLies.w>0.){ // where the dog lies, it is pressed flat
+          vec2 d=root-uLies.xy;d=vec2(d.x*cos(uLies.z)-d.y*sin(uLies.z),d.x*sin(uLies.z)+d.y*cos(uLies.z));float flat_=(1.-smoothstep(.55,1.25,length((d-vec2(0.,.06))/vec2(.40,.66))))*uLies.w;
+          transformed.xz+=(root-uLies.xy)/max(length(root-uLies.xy),.05)*flat_*reach*.6;transformed.y*=1.-.86*flat_;
+        }
         transformed+=vec3(root.x,y,root.y);
         ${kind === 'flower' ? `if(uv.x<2.){vec3 face=normalize(objectNormal),one=normalize(cross(face,vec3(.31,0.,.95))),two=cross(face,one);
           transformed+=(one*uv.x+two*uv.y)*open*(.040+.026*seat.z)*(1.+.045*away);}` : ''}
@@ -178,8 +188,9 @@ export function createGrass(scene, quality = 1) {
   const ahead = new THREE.Vector3(), view = new THREE.Frustum(), both = new THREE.Matrix4();
   return {
     layers,
-    update(camera, player, light) {
-      shared.uWalker.value.copy(player);
+    /** dog: where Burr is; he flattens the grass when he lies down. */
+    update(camera, player, light, dog) {
+      shared.uWalker.value.copy(player); if (dog) shared.uLies.value.set(dog.x, dog.z, dog.facing, dog.lying);
       // Three gives plain leaf materials no light from the sky picture, so it is added here.
       shared.uAmbient.value.copy(light.hemiSky).multiplyScalar(light.hemiIntensity * .85);
       camera.getWorldDirection(ahead); ahead.y = 0; ahead.normalize();

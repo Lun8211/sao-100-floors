@@ -545,11 +545,12 @@ export async function initMouth(ctx) {
   let host = null, ro = null;
   const place = () => {
     if (dead || !ui.parentElement) return;
-    const q = window.innerWidth <= 1050 ? document.getElementById('m135')?.parentElement : null, p = q && q !== document.body ? q : null;
+    const phone = document.documentElement.classList.contains('m8-phone'), q = phone || window.innerWidth <= 1050 ? document.getElementById('m135')?.parentElement : null, p = q && q !== document.body ? q : null;
     if (p !== host) { ro?.disconnect(); ro = null; host = p; if (p && window.ResizeObserver) { ro = new ResizeObserver(place); ro.observe(p); } }
     if (!p) { if (ui.parentElement !== document.body) document.body.append(ui); ui.style.cssText = css0; return; }
     if (p.firstElementChild !== ui) p.prepend(ui);
     ui.style.cssText = css0 + 'position:relative;left:auto;top:auto;transform:none;z-index:auto;width:fit-content;max-width:100%;box-sizing:border-box;flex-wrap:wrap;margin:0 0 6px;';
+    if (phone) return; // 手機版的面板平常收著，不移到畫面上
     const pr = p.getBoundingClientRect(), ur = ui.getBoundingClientRect();
     if (ur.width > 0 && ur.height > 0 && ur.top >= pr.top - 1 && ur.bottom <= pr.bottom + 1 && ur.right <= pr.right + 1) return;
     document.body.append(ui); // 面板內不可見（收合／裁切）：固定在面板下方並限制在螢幕內

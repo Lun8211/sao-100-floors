@@ -1,9 +1,10 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // Shuo's workshop and the Afterglow inn. Static joinery is batched by finish;
 // the shutters, cloth rack and still-life details keep their own state.
 import * as T from 'three';
 import {changeRack} from "./pockets.js";
 import {paperStand} from './sketch.js';
+import {counterTickets} from './counter-tickets.js';
 
 const {PI,sin,cos}=Math, tau=PI*2;
 const brown=0x604030, oak=0x975633, brass=0xd5964b, gold=0xf5c35b,
@@ -104,9 +105,14 @@ function batch(group,mats){
 
 // The sheet is folded over the one section of sill which rattled. A hand-wide
 // gap behind the bowl lets the breeze catch the short, pleated inner curtain.
+const bowlZ=5.693;
+const sillTrimZ=bowlZ-.287-.015/2;
+// Let the player slide along the sill and through the middle of the doorway.
+// The common shop bounds would put the player's head inside the bowl.
+export const innBounds=Object.freeze([5.67,-5.62,sillTrimZ-.496]);
 function innWindow(wall,mats){
   const lip=new T.Group(),spoon=new T.Group(),cloth=new T.Group();
-  wall.add(lip,cloth);lip.position.set(3.29,1.426,5.693);lip.add(spoon);
+  wall.add(lip,cloth);lip.position.set(3.29,1.426,bowlZ);lip.add(spoon);
   const b=batch(lip,mats);
   b.block('wood',oak,0,-.116,.07,2.26,.127,.707);
   b.block('metal',brass,0,-.128,-.287,2.26,.02,.015);
@@ -436,7 +442,9 @@ export function createVenue(group,zone){
     for(const s of [-1,1]){
       wreath(4.91*s,3.54,-5.64,.41);
       for(let j=0;j<3;j++){
-        const z=-1.39+j*1.37,y=2.59+(j%2)*.6,x=3.9*s;
+        // Raise the outer east wreath clear of the sightline from the
+        // counter to the ticket tray when the follow camera tilts down.
+        const z=-1.39+j*1.37,y=s>0&&j===2?4.16:2.59+(j%2)*.6,x=3.9*s;
         bar('metal',brass,[x,5.2,z],[x,y,z],.014);
         wreath(x,y,z,.35+.095*j,.9);
       }
@@ -466,6 +474,7 @@ export function createVenue(group,zone){
     b.finish();group.add(returned);
     updates.push((t,world)=>{returned.visible=!!world.firstDance});
     updates.push(paperStand(group));
+    updates.push(counterTickets(group,mats,batch,{block,orb}).update);
     // Twigs, the left-ear opening, unbound flowers and the two torn ticket halves.
     wreath(-3.31,1.32,-1.25,.323,.56);
     bar('wood',brown,[-3.31,.993,-1.39],[-3.31,1.47,-1.39],.032);
@@ -640,7 +649,7 @@ export function createVenue(group,zone){
     }
   }
   finish();
-  return {colliders,bowl,update(t,dt,p,world={},has=()=>false){
+  return {colliders,bowl,bounds:inn?innBounds:undefined,update(t,dt,p,world={},has=()=>false){
     for(const fn of updates)fn(t,world,has);
   }};
 }

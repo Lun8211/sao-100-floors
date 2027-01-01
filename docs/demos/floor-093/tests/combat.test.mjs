@@ -568,7 +568,8 @@ test('花眠之擁只在第三條血出現，有人倒下時不用', () => {
 });
 test('第三條血：無光之影之後，兩人都醒著就一定出一次花眠之擁', () => {
   let n = 0;
-  for (let s = 1; s <= 18; s++) {
+  // 要打得到第三條血才算一場。2026-12-28 難度重訂之後走得到的變少（18 場裡 5 場），所以多試幾個種子，湊滿八場為止
+  for (let s = 1; s <= 60 && n < 8; s++) {
     const g = noArts(newGame(seeded(s))),
       bot = person(PEOPLE.normal, seeded(s + 7777)),
       cast = [];

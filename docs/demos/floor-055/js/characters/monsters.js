@@ -161,7 +161,9 @@ function addMonster(def){
 
 
 function animateMonster(m,t,dt){
-  var r=m.rig;m.phase+=m.speed*dt*(r.kind==="wolf"?3.4:2.4);
+  var r=m.rig;
+  if(r.kind&&r.kind.indexOf("wild-")===0&&kernel.animateWildMonster){
+    kernel.animateWildMonster(m,t,dt);return;}m.phase+=m.speed*dt*(r.kind==="wolf"?3.4:2.4);
   var ph=m.phase,walk=kernel.clamp(m.speed/3,0,1),atk=m.atkAnim||0;
   if(r.kind==="bone"){
     r.hips.position.y=1.02+Math.abs(Math.cos(ph))*0.05*walk+Math.sin(t*1.3+m.x)*0.015;

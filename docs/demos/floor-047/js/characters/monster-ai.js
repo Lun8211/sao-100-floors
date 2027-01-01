@@ -7,11 +7,13 @@
  */
 
 let kernel;
+const _mOthers=[],_mPool=[]; /* 碰撞 extra 重用，避免每怪每幀 filter/map 配置 */
 
 
 
 /* ---------- 怪物感知狀態機 ---------- */
 function updateMonsters(t,dt){
+  if(kernel.player.stealthT>0)kernel.player.stealthT=Math.max(0,kernel.player.stealthT-dt);
   for(const m of kernel.monsters){
     if(m.dead>0){
       m.dead-=dt;
@@ -27,12 +29,17 @@ function updateMonsters(t,dt){
     const toP=Math.atan2(dx,dz);
     const inTown=kernel.player.pos.z>-20&&Math.abs(kernel.player.pos.x)<40;
     // 感知：視線錐 + 聽覺（衝刺更吵）
-    const hearR=kernel.player.sprint&&kernel.player.speed>4?13:kernel.player.speed>1?7:3.6;
-    const seen=!inTown&&d<m.sight&&Math.abs(kernel.angDiff(m.yaw,toP))<1.25;
+    const stealth=(kernel.player.stealthT||0)>0?.55:1; /* 香水：感知距離縮短 45% */
+    const hearR=(kernel.player.sprint&&kernel.player.speed>4?13:kernel.player.speed>1?7:3.6)*stealth;
+    const seen=!inTown&&d<m.sight*stealth&&Math.abs(kernel.angDiff(m.yaw,toP))<1.25;
     const heard=!inTown&&d<hearR;
     m.hurtT=Math.max(0,m.hurtT-dt);
     m.timer-=dt;
     let move=0,faceTarget=null;
+    if(m.neutral){ /* 中立生物（晨露鹿）：玩家靠近就逃、不攻擊 */
+      if(d<11){faceTarget=Math.atan2(m.pos.x-kernel.player.pos.x,m.pos.z-kernel.player.pos.z);move=3.4}
+      m.state="patrol";m.alert=0;
+    }else
     if(m.state==="patrol"){
       m.alert=Math.max(0,m.alert-dt*.5);
       if(m.timer<0){m.timer=kernel.rr(2.4,5);m.scanYaw=m.yaw+kernel.rr(-1.5,1.5);
@@ -89,8 +96,10 @@ function updateMonsters(t,dt){
     if(move>0&&m.hurtT<=0){
       m.pos.x+=Math.sin(m.yaw)*move*dt;
       m.pos.z+=Math.cos(m.yaw)*move*dt;
-      kernel.resolveCollisions(m.pos,.85*m.scale,
-        kernel.monsters.filter(o=>o!==m&&o.dead<=0).map(o=>({x:o.pos.x,z:o.pos.z,r:.9})),kernel.groundH(m.pos.x,m.pos.z));
+      _mOthers.length=0;let _mi=0;
+      for(const o of kernel.monsters){if(o===m||o.dead>0)continue;
+        const e=_mPool[_mi]||(_mPool[_mi]={x:0,z:0,r:.9});_mi++;e.x=o.pos.x;e.z=o.pos.z;e.r=.9;_mOthers.push(e)}
+      kernel.resolveCollisions(m.pos,.85*m.scale,_mOthers,kernel.groundH(m.pos.x,m.pos.z));
       m.shuffle=(m.shuffle||0)+dt*move*2.6;
     }
     // 動畫

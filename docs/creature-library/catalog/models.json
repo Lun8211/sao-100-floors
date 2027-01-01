@@ -501,12 +501,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 535,
+        "line": 545,
         "anchor": "function buildGulls("
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 562,
+        "line": 572,
         "anchor": "update(t, raining)"
       }
     ],
@@ -523,12 +523,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 843,
+        "line": 856,
         "anchor": "const crab = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 920,
+        "line": 933,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -545,12 +545,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 881,
+        "line": 894,
         "anchor": "const hound = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 920,
+        "line": 933,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -589,12 +589,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3969,
+        "line": 4042,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5308,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -611,12 +611,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4021,
+        "line": 4094,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5308,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -633,12 +633,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4043,
+        "line": 4116,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5308,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -655,12 +655,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4064,
+        "line": 4137,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5308,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -677,12 +677,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3936,
+        "line": 4009,
         "anchor": "function buildMonsterRig("
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5149,
+        "line": 5308,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -699,12 +699,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 304,
+        "line": 306,
         "anchor": "function buildSeabirdGeo()"
       },
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 844,
+        "line": 851,
         "anchor": "const a = elapsed * birdSpd[i]"
       }
     ],
@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 578,
+        "line": 270,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 3054,
+        "line": 1152,
         "anchor": "_updateBoss(dt) {"
       }
     ],
@@ -902,7 +902,7 @@
       },
       {
         "path": "demos/floor-047/js/characters/monster-ai.js",
-        "line": 14,
+        "line": 15,
         "anchor": "function updateMonsters("
       }
     ],
@@ -924,7 +924,7 @@
       },
       {
         "path": "demos/floor-047/js/characters/monster-ai.js",
-        "line": 14,
+        "line": 15,
         "anchor": "function updateMonsters("
       }
     ],
@@ -946,7 +946,7 @@
       },
       {
         "path": "demos/floor-047/js/characters/monster-ai.js",
-        "line": 14,
+        "line": 15,
         "anchor": "function updateMonsters("
       }
     ],
@@ -997,6 +997,116 @@
     "license": "跨層使用待核對"
   },
   {
+    "id": "proc_054_beetle",
+    "name": "花庭甲（含捲瓣甲）",
+    "ranges": [
+      "054"
+    ],
+    "stage": "程式行為",
+    "note": "直撲型、展殼型與西坡捲瓣甲共用甲殼造型。捲瓣甲的推花、引石和反擊另見 petal-run.js",
+    "sources": [
+      {
+        "path": "demos/floor-054/mill.js",
+        "line": 363,
+        "anchor": "export function createBeetle("
+      },
+      {
+        "path": "demos/floor-054/combat.js",
+        "line": 270,
+        "anchor": "function beetleTick(m,t,dt)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_054_aster",
+    "name": "王街槍騎・阿斯特",
+    "ranges": [
+      "054"
+    ],
+    "stage": "程式行為",
+    "note": "守層 Boss，鉤槍、鎖定、突進與破甲。隊伍掩護另見 raid.js，斷柱效果見 post.js",
+    "sources": [
+      {
+        "path": "demos/floor-054/lancer.js",
+        "line": 274,
+        "anchor": "export function createLancer()"
+      },
+      {
+        "path": "demos/floor-054/combat.js",
+        "line": 199,
+        "anchor": "function bossTick(t,dt)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_054_whale",
+    "name": "星帆鯨",
+    "ranges": [
+      "054"
+    ],
+    "stage": "程式動作",
+    "note": "舞會夜空的成鯨、幼鯨與遠景鯨群共用造型，胸鰭擺動與滑翔",
+    "sources": [
+      {
+        "path": "demos/floor-054/ball-sky.js",
+        "line": 655,
+        "anchor": "function makeWhale("
+      },
+      {
+        "path": "demos/floor-054/ball-sky.js",
+        "line": 765,
+        "anchor": "function update(t, phase = 0)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_054_birds",
+    "name": "秋季鳥群",
+    "ranges": [
+      "054"
+    ],
+    "stage": "程式動作",
+    "note": "全境步行路網的群鳥繞行與振翅，秋季無雨時可見",
+    "sources": [
+      {
+        "path": "demos/floor-054/landscape.js",
+        "line": 478,
+        "anchor": "const bird=cloud(forms.rock,"
+      },
+      {
+        "path": "demos/floor-054/landscape.js",
+        "line": 501,
+        "anchor": "bird.visible=autumn&&!wet"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_054_fish",
+    "name": "夏季躍魚",
+    "ranges": [
+      "054"
+    ],
+    "stage": "程式動作",
+    "note": "全境步行路網的夏季湖面躍魚與漣漪，未指定釣魚物種",
+    "sources": [
+      {
+        "path": "demos/floor-054/landscape.js",
+        "line": 479,
+        "anchor": "const fish=cloud(forms.rock,"
+      },
+      {
+        "path": "demos/floor-054/landscape.js",
+        "line": 513,
+        "anchor": "fish.visible=rings.visible=summer"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
     "id": "proc_055_bone",
     "name": "凍骨",
     "ranges": [
@@ -1012,7 +1122,7 @@
       },
       {
         "path": "demos/floor-055/js/characters/monsters.js",
-        "line": 211,
+        "line": 213,
         "anchor": "function updateMonster("
       }
     ],
@@ -1034,7 +1144,7 @@
       },
       {
         "path": "demos/floor-055/js/characters/monsters.js",
-        "line": 211,
+        "line": 213,
         "anchor": "function updateMonster("
       }
     ],
@@ -1056,7 +1166,7 @@
       },
       {
         "path": "demos/floor-055/js/characters/monsters.js",
-        "line": 211,
+        "line": 213,
         "anchor": "function updateMonster("
       }
     ],
@@ -1078,7 +1188,7 @@
       },
       {
         "path": "demos/floor-055/js/systems/boss.js",
-        "line": 998,
+        "line": 999,
         "anchor": "function updateBossAI("
       }
     ],
@@ -1100,7 +1210,7 @@
       },
       {
         "path": "demos/floor-055/js/systems/boss.js",
-        "line": 1244,
+        "line": 1245,
         "anchor": "function updateMinions("
       }
     ],
@@ -1210,7 +1320,7 @@
       },
       {
         "path": "demos/floor-056/js/characters/geocrawler.js",
-        "line": 113,
+        "line": 122,
         "anchor": "function updateSnake("
       }
     ],
@@ -1232,7 +1342,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 929,
+        "line": 933,
         "anchor": "function updateBoss("
       }
     ],
@@ -1254,7 +1364,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 1097,
+        "line": 1101,
         "anchor": "function updateMinions("
       }
     ],
@@ -1562,7 +1672,7 @@
       },
       {
         "path": "demos/floor-047/js/systems/expansion.js",
-        "line": 697,
+        "line": 706,
         "anchor": "const np = kernel.ExpansionLogic.fishGather"
       }
     ],

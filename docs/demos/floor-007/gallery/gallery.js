@@ -108,6 +108,7 @@ async function choose(id, form = state.form) {
     ].join('　');
     msgEl.textContent = '';
     applyWireframe(state.wire);
+    renderDetail(entry);
     setAnimating(state.animating);
     render();
   } catch (err) {
@@ -122,14 +123,45 @@ async function choose(id, form = state.form) {
   if (location.hash.slice(1) !== state.id) history.replaceState(null, '', `#${state.id}`);
 }
 
+// 搜尋／地區篩選與詳情：只用 textContent 組字串，不用 innerHTML 拼資料。
+const searchEl = $('search'), regionEl = $('region'), detailEl = $('detail');
+const entryByButton = new Map();
+function applyFilter() {
+  const q = (searchEl?.value ?? '').trim().toLowerCase();
+  const region = regionEl?.value ?? '';
+  let visible = 0;
+  for (const [btn, entry] of entryByButton) {
+    const hay = [entry.slug, entry.name, entry.en, entry.region].filter(Boolean).join(' ').toLowerCase();
+    btn.hidden = !((!q || hay.includes(q)) && (!region || entry.region === region));
+    if (!btn.hidden) visible++;
+  }
+  if (msgEl) msgEl.textContent = visible ? '' : '無符合條目';
+}
+function renderDetail(entry) {
+  if (!detailEl) return;
+  const lines = [
+    `名稱：${entry.name}`, `slug：${entry.slug ?? '—'}`, `地區：${entry.region ?? '—'}`,
+    `陣營：${entry.faction ?? '—'}`, `連結：${(entry.links ?? []).join('、') || '—'}`,
+  ];
+  if (entry.poi) {
+    lines.push(`主持：${entry.poi.controller}`, `常駐：${(entry.poi.residents ?? []).join('、') || '—'}`,
+      `習慣破綻：${entry.poi.habitTell}`, `下一步線索：${entry.poi.nextMoveClue}`);
+  }
+  detailEl.replaceChildren(...lines.map((t) => { const d = document.createElement('div'); d.textContent = t; return d; }));
+}
+searchEl?.addEventListener('input', applyFilter);
+regionEl?.addEventListener('change', applyFilter);
+
 for (const entry of catalogue) {
   const btn = document.createElement('button');
   btn.textContent = entry.name;
   btn.dataset.id = entry.id;
   btn.setAttribute('aria-pressed', 'false');
   btn.addEventListener('click', () => choose(entry.id, 0));
+  entryByButton.set(btn, entry);
   listEl.append(btn);
 }
+applyFilter();
 $('form').addEventListener('click', () => choose(state.id, state.form === 0 ? 1 : 0));
 $('wire').addEventListener('click', (e) => { state.wire = !state.wire; e.currentTarget.setAttribute('aria-pressed', String(state.wire)); applyWireframe(state.wire); render(); });
 $('clip').addEventListener('click', (e) => { state.clip = !state.clip; e.currentTarget.setAttribute('aria-pressed', String(state.clip)); render(); });

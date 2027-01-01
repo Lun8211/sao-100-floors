@@ -1,8 +1,8 @@
-# 第 52 層怪物、素材與裝備表。數值取自 3D 版（docs/demos/floor-052/js/data.js、actors.js、ui.js）
+# 第 52 層怪物、素材與裝備表。數值取自 3D 版（docs/demos/floor-052/js/data.js、actors.js、ledger.js、temper.js）
 # 空間座標和 Boss 在 design-spec.yaml，這裡不重複。遊戲沒有賣素材的功能，所以不寫賣價
 floor: 52
 spec_id: "items-floor-052"
-version: "1.0"
+version: "1.1"
 ai_assisted: true
 ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
@@ -16,9 +16,12 @@ monsters:
   - {id: "f052-rust-guard", name_zh: "鏽秤衛", level: 71, hp: 23000, exp: 50000, col: 460, drops: ["mat-f052-cold-iron"], drop_qty: 1, drop_chance: 1.0}
 
 materials:
-  - {item_id: "mat-f052-iron-tooth", name_zh: "倉鼠鐵齒", category: "material", source: "鐵齒倉鼠、糧箱", used_for: "長劍強化、風鈴的銷子"}
-  - {item_id: "mat-f052-weevil-shell", name_zh: "穀象硬殼", category: "material", source: "硬殼穀象、老穀象、糧箱", used_for: "長劍強化"}
-  - {item_id: "mat-f052-cold-iron", name_zh: "鏽秤冷鐵", category: "material", source: "鏽秤衛", used_for: "長劍強化 +3"}
+  - {item_id: "mat-f052-iron-tooth", name_zh: "倉鼠鐵齒", category: "material", source: "鐵齒倉鼠、糧箱", used_for: "長劍、短靴強化、風鈴的銷子"}
+  - {item_id: "mat-f052-weevil-shell", name_zh: "穀象硬殼", category: "material", source: "硬殼穀象、老穀象、糧箱", used_for: "長劍與防具強化"}
+  - {item_id: "mat-f052-cold-iron", name_zh: "鏽秤冷鐵", category: "material", source: "鏽秤衛", used_for: "長劍與防具強化"}
+  - {item_id: "mat-f052-awn", name_zh: "麥芒麻", category: "material", source: "麥田", used_for: "護胸、短靴、腕帶強化"}
+  - {item_id: "mat-f052-gum", name_zh: "韌木樹脂", category: "material", source: "樹邊", used_for: "長劍、護胸強化"}
+  - {item_id: "mat-f052-ore", name_zh: "河床銅砂", category: "material", source: "崖邊", used_for: "長劍、短靴、腕帶強化"}
 
 equipment:
   - item_id: "eq-f052-balancer-sword"
@@ -27,7 +30,7 @@ equipment:
     required_level: 68
     attack_base: 620
     attack_formula: "620 × (1 + (等級 - 68) × 0.045) × (1 + 強化 × 0.14)"
-    enhance_max: 3
+    enhance_max: 12
     source: "開始就有"
   - item_id: "eq-f052-windproof-cloak"
     name_zh: "防風斗篷"
@@ -64,6 +67,24 @@ equipment:
     made_from: "倉鼠鐵齒 ×3"
     effect: "把野外的風鈴掛回去"
     source: "支線「風鈴的銷子」"
+  - item_id: "eq-f052-vest"
+    name_zh: "鉚釘護胸"
+    category: "vest"
+    enhance_max: 12
+    effect: "每階受擊傷害減少 5%"
+    source: "開始就有，向希格強化"
+  - item_id: "eq-f052-boots"
+    name_zh: "巡倉短靴"
+    category: "boots"
+    enhance_max: 12
+    effect: "前三階每階衝刺省力 8%，之後每階 4%"
+    source: "開始就有，向希格強化"
+  - item_id: "eq-f052-band"
+    name_zh: "搬運腕帶"
+    category: "band"
+    enhance_max: 12
+    effect: "每階耐力回復 +10%，前三階扛袋時另外多回 3 點"
+    source: "開始就有，向希格強化"
 
 forging:
   smith: "希格"
@@ -72,3 +93,58 @@ forging:
     - {to: 1, col: 800, materials: {mat-f052-iron-tooth: 2, mat-f052-weevil-shell: 1}}
     - {to: 2, col: 1500, materials: {mat-f052-iron-tooth: 3, mat-f052-weevil-shell: 3}}
     - {to: 3, col: 2400, materials: {mat-f052-weevil-shell: 3, mat-f052-cold-iron: 2}}
+    - {to: 4, col: 2700, materials: {mat-f052-cold-iron: 3, mat-f052-weevil-shell: 4, mat-f052-iron-tooth: 3}}
+    - {to: 5, col: 3600, materials: {mat-f052-cold-iron: 4, mat-f052-weevil-shell: 5, mat-f052-iron-tooth: 3}}
+    - {to: 6, col: 600, materials: {mat-f052-ore: 2, mat-f052-gum: 1}}
+    - {to: 7, col: 700, materials: {mat-f052-ore: 2, mat-f052-gum: 1}}
+    - {to: 8, col: 800, materials: {mat-f052-ore: 2, mat-f052-gum: 2}}
+    - {to: 9, col: 900, materials: {mat-f052-ore: 2, mat-f052-gum: 2}}
+    - {to: 10, col: 1000, materials: {mat-f052-ore: 2, mat-f052-gum: 2}}
+    - {to: 11, col: 1100, materials: {mat-f052-ore: 2, mat-f052-gum: 3}}
+    - {to: 12, col: 1200, materials: {mat-f052-ore: 2, mat-f052-gum: 3}}
+  refill_seconds: 90
+  gathering_nodes: 12
+  unlocks:
+    armor_3: "拓印 3 枚"
+    sword_4: "拓印 6 枚"
+    sword_5: "完成任一備料委託"
+  armor_steps:
+    eq-f052-vest:
+      - {to: 1, col: 450, materials: {mat-f052-weevil-shell: 2}}
+      - {to: 2, col: 900, materials: {mat-f052-weevil-shell: 3}}
+      - {to: 3, col: 1350, materials: {mat-f052-weevil-shell: 4, mat-f052-cold-iron: 2}}
+      - {to: 4, col: 400, materials: {mat-f052-gum: 2, mat-f052-awn: 1}}
+      - {to: 5, col: 500, materials: {mat-f052-gum: 2, mat-f052-awn: 1}}
+      - {to: 6, col: 600, materials: {mat-f052-gum: 2, mat-f052-awn: 1}}
+      - {to: 7, col: 700, materials: {mat-f052-gum: 2, mat-f052-awn: 1}}
+      - {to: 8, col: 800, materials: {mat-f052-gum: 2, mat-f052-awn: 2}}
+      - {to: 9, col: 900, materials: {mat-f052-gum: 2, mat-f052-awn: 2}}
+      - {to: 10, col: 1000, materials: {mat-f052-gum: 2, mat-f052-awn: 2}}
+      - {to: 11, col: 1100, materials: {mat-f052-gum: 2, mat-f052-awn: 3}}
+      - {to: 12, col: 1200, materials: {mat-f052-gum: 2, mat-f052-awn: 3}}
+    eq-f052-boots:
+      - {to: 1, col: 450, materials: {mat-f052-iron-tooth: 2}}
+      - {to: 2, col: 900, materials: {mat-f052-iron-tooth: 3}}
+      - {to: 3, col: 1350, materials: {mat-f052-iron-tooth: 4, mat-f052-weevil-shell: 2}}
+      - {to: 4, col: 400, materials: {mat-f052-ore: 2, mat-f052-awn: 1}}
+      - {to: 5, col: 500, materials: {mat-f052-ore: 2, mat-f052-awn: 1}}
+      - {to: 6, col: 600, materials: {mat-f052-ore: 2, mat-f052-awn: 1}}
+      - {to: 7, col: 700, materials: {mat-f052-ore: 2, mat-f052-awn: 1}}
+      - {to: 8, col: 800, materials: {mat-f052-ore: 2, mat-f052-awn: 2}}
+      - {to: 9, col: 900, materials: {mat-f052-ore: 2, mat-f052-awn: 2}}
+      - {to: 10, col: 1000, materials: {mat-f052-ore: 2, mat-f052-awn: 2}}
+      - {to: 11, col: 1100, materials: {mat-f052-ore: 2, mat-f052-awn: 3}}
+      - {to: 12, col: 1200, materials: {mat-f052-ore: 2, mat-f052-awn: 3}}
+    eq-f052-band:
+      - {to: 1, col: 450, materials: {mat-f052-cold-iron: 2}}
+      - {to: 2, col: 900, materials: {mat-f052-cold-iron: 3}}
+      - {to: 3, col: 1350, materials: {mat-f052-cold-iron: 4, mat-f052-weevil-shell: 2}}
+      - {to: 4, col: 400, materials: {mat-f052-awn: 2, mat-f052-ore: 1}}
+      - {to: 5, col: 500, materials: {mat-f052-awn: 2, mat-f052-ore: 1}}
+      - {to: 6, col: 600, materials: {mat-f052-awn: 2, mat-f052-ore: 1}}
+      - {to: 7, col: 700, materials: {mat-f052-awn: 2, mat-f052-ore: 1}}
+      - {to: 8, col: 800, materials: {mat-f052-awn: 2, mat-f052-ore: 2}}
+      - {to: 9, col: 900, materials: {mat-f052-awn: 2, mat-f052-ore: 2}}
+      - {to: 10, col: 1000, materials: {mat-f052-awn: 2, mat-f052-ore: 2}}
+      - {to: 11, col: 1100, materials: {mat-f052-awn: 2, mat-f052-ore: 3}}
+      - {to: 12, col: 1200, materials: {mat-f052-awn: 2, mat-f052-ore: 3}}

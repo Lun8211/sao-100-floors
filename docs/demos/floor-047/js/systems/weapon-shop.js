@@ -238,7 +238,7 @@ function buildVariant(w) {
   const M = mats(w, conf);
   const { grp: bladeGrp, blade } = bladeMesh(w, conf, M);
   grp.add(bladeGrp);
-  kernel.anim.blade = blade;
+  if (kernel.anim) kernel.anim.blade = blade;
 
   /* 握柄：高分段圓柱＋纏繩紋理＋螺旋繩＋上下箍環 */
   grp.add(mesh(new T.CylinderGeometry(.023, .027, .24, 24), M.grip));
@@ -346,6 +346,7 @@ function applyVisual() {
 
 /* ---------- 購買 / 裝備 ---------- */
 function grant(id, silent) {
+  if (!WEAPONS.some(w => w.id === id)) return false; /* 未知 id 不入庫（byId fallback 會誤判起始劍） */
   if (state.owned.includes(id)) return false;
   state.owned.push(id); save();
   if (!silent) kernel.toast('獲得武器「' + byId(id).name + '」', 'WEAPON GET', 3600);
@@ -370,6 +371,7 @@ function equip(id) {
   return true;
 }
 function buy(id) {
+  if (!WEAPONS.some(w => w.id === id)) return;
   const w = byId(id);
   if (bossLocked()) { kernel.toast('Boss 戰中不可購買武器', 'WEAPON LOCK', 2400); return; }
   if (state.owned.includes(id)) { equip(id); return; }
@@ -383,9 +385,202 @@ function buy(id) {
   if (kernel.saveExpansion) kernel.saveExpansion(); // 扣款同步寫回 expansion 存檔（col），重整不免費拿
   kernel.updateHUD();
   if (kernel.Snd?.coin) kernel.Snd.coin();
-  equip(id); // 購買後直接裝備，toast 顯示已裝備
-  kernel.openChoices('花冠工坊・武器櫃', shopItems());
+  equip(id); // 購買後直接裝備上身（外觀+數值），toast 顯示已裝備
+  if (weaponPanel?.classList.contains('open')) { weaponSel = id; renderWeaponPanel(); }
+  else kernel.openChoices('花冠工坊・武器櫃', shopItems());
 }
+
+/* ---------- 武器預覽面板（2026-12-31 補：原本只有文字選單、無預覽圖） ----------
+   程序化 Canvas 細緻圖示（比照防具重繪水準）：刃面漸層/血槽/護手型式/
+   纏柄/柄頭寶石/劍光弧/花瓣點綴，四把各有輪廓。 */
+const hexCss = n => '#' + n.toString(16).padStart(6, '0');
+function drawWeaponIcon(g, w, W, H) {
+  const u = Math.min(W, H) / 100, cx = W / 2, cy = H / 2;
+  const bg = g.createRadialGradient(cx, cy - 14 * u, 6 * u, cx, cy, 62 * u);
+  bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, hexCss(w.trail) + '40');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.strokeStyle = hexCss(w.trail); g.globalAlpha = .5; g.lineWidth = 5 * u; g.lineCap = 'round';
+  g.beginPath(); g.arc(cx, cy, 40 * u, -2.5, -.4); g.stroke();      // 劍光弧
+  g.globalAlpha = .22; g.lineWidth = 11 * u;
+  g.beginPath(); g.arc(cx, cy, 40 * u, -2.3, -.7); g.stroke(); g.globalAlpha = 1;
+  g.save(); g.translate(cx, cy); g.rotate(-.72);                    // 斜持構圖
+  const thin = w.id.includes('rapier') || w.id === 'flora-crown';
+  const katana = w.id === 'vine-katana';
+  const halfW = (thin ? 2.1 : katana ? 3.6 : 4.4) * u, len = 62 * u, gy = 16 * u;
+  const bladeGrad = g.createLinearGradient(-halfW, 0, halfW, 0);
+  bladeGrad.addColorStop(0, '#8fa8bc'); bladeGrad.addColorStop(.38, '#ffffff');
+  bladeGrad.addColorStop(.58, hexCss(w.blade)); bladeGrad.addColorStop(1, '#7d94a8');
+  g.beginPath();                                                    // 刃身（太刀帶弧）
+  g.moveTo(-halfW, gy);
+  if (katana) { g.quadraticCurveTo(-halfW + 7 * u, gy - len * .55, 9 * u, gy - len);
+    g.quadraticCurveTo(halfW + 4.5 * u, gy - len * .5, halfW, gy); }
+  else { g.lineTo(-halfW * .7, gy - len * .86);
+    g.quadraticCurveTo(-halfW * .6, gy - len * .97, 0, gy - len);
+    g.quadraticCurveTo(halfW * .6, gy - len * .97, halfW * .7, gy - len * .86);
+    g.lineTo(halfW, gy); }
+  g.closePath(); g.fillStyle = bladeGrad; g.fill();
+  g.strokeStyle = 'rgba(70,95,115,.85)'; g.lineWidth = 1.3 * u; g.stroke();
+  g.strokeStyle = 'rgba(90,120,150,.75)'; g.lineWidth = Math.max(1.1 * u, halfW * .34); // 血槽
+  g.beginPath(); g.moveTo(0, gy - 3 * u);
+  if (katana) g.quadraticCurveTo(4.6 * u, gy - len * .55, 8.2 * u, gy - len * .9);
+  else g.lineTo(0, gy - len * .88);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.2 * u;    // 刃口高光
+  g.beginPath(); g.moveTo(halfW * .82, gy - 2 * u);
+  if (katana) g.quadraticCurveTo(halfW + 4 * u, gy - len * .5, 8.6 * u, gy - len * .96);
+  else g.lineTo(halfW * .55, gy - len * .9);
+  g.stroke();
+  const conf = { 'dew-blade': '#c9a04d', 'pollen-rapier': '#e8a8c4',
+    'vine-katana': '#4a6a3a', 'flora-crown': '#e8c96a' }[w.id];
+  const petal2 = (x, y, r, col, rot) => { g.save(); g.translate(x, y); g.rotate(rot);
+    g.beginPath(); g.ellipse(0, -r * .55, r * .42, r * .62, 0, 0, 7);
+    g.fillStyle = col; g.fill(); g.strokeStyle = 'rgba(160,80,110,.55)';
+    g.lineWidth = .9 * u; g.stroke(); g.restore(); };
+  if (w.id === 'pollen-rapier') {                                   // 杯型護手
+    const cup = g.createLinearGradient(-13 * u, 0, 13 * u, 0);
+    cup.addColorStop(0, '#c47d9c'); cup.addColorStop(.45, '#ffd9e8'); cup.addColorStop(1, '#b86a8c');
+    g.beginPath(); g.ellipse(0, gy + 2 * u, 13 * u, 7.5 * u, 0, 0, Math.PI);
+    g.quadraticCurveTo(0, gy + 13 * u, -13 * u, gy + 2 * u); g.closePath();
+    g.fillStyle = cup; g.fill(); g.strokeStyle = '#9c5a78'; g.lineWidth = 1.3 * u; g.stroke();
+    for (let i = -2; i <= 2; i++) petal2(i * 5 * u, gy + 7 * u, 4.4 * u, i % 2 ? '#fff0f6' : '#ffa8c8', i * .4);
+    g.strokeStyle = conf; g.lineWidth = 2 * u;                     // 指環
+    g.beginPath(); g.arc(9 * u, gy + 13 * u, 8 * u, -1.4, 1.2); g.stroke();
+  } else if (katana) {                                              // 圓鐔
+    const tsuba = g.createRadialGradient(-3 * u, gy, 2 * u, 0, gy, 13 * u);
+    tsuba.addColorStop(0, '#93b874'); tsuba.addColorStop(1, '#3d5c2e');
+    g.beginPath(); g.ellipse(0, gy + 1.5 * u, 13 * u, 5.6 * u, 0, 0, 7);
+    g.fillStyle = tsuba; g.fill(); g.strokeStyle = '#2e4a22'; g.lineWidth = 1.4 * u; g.stroke();
+    g.fillStyle = '#2e4a22';
+    for (const dx of [-8, 8]) { g.beginPath(); g.ellipse(dx * u, gy + 1.5 * u, 2.2 * u, 1.4 * u, 0, 0, 7); g.fill(); }
+  } else {                                                          // 橫護手（女王冠加花瓣冠）
+    const bar = g.createLinearGradient(0, gy - 3 * u, 0, gy + 5 * u);
+    bar.addColorStop(0, '#ffe9a8'); bar.addColorStop(.5, conf); bar.addColorStop(1, '#9a742a');
+    g.beginPath(); g.roundRect(-16 * u, gy - 1 * u, 32 * u, 6 * u, 3 * u);
+    g.fillStyle = bar; g.fill(); g.strokeStyle = '#8a6420'; g.lineWidth = 1.3 * u; g.stroke();
+    for (const sgn of [-1, 1]) { g.beginPath(); g.arc(sgn * 16.5 * u, gy + 2 * u, 4 * u, 0, 7);
+      g.fillStyle = conf; g.fill(); g.stroke(); }
+    if (w.id === 'flora-crown')
+      for (let i = -3; i <= 3; i++) petal2(i * 4.6 * u, gy - 2 * u, 6.4 * u,
+        i % 2 ? '#ffe0ee' : '#ffa8c8', i * .42);
+  }
+  const gripY = gy + (w.id === 'pollen-rapier' ? 9 : 5) * u;        // 握柄纏繩
+  const gripGrad = g.createLinearGradient(-4 * u, 0, 4 * u, 0);
+  gripGrad.addColorStop(0, '#4a3626'); gripGrad.addColorStop(.45, '#9a7a5c'); gripGrad.addColorStop(1, '#3d2c1e');
+  g.fillStyle = gripGrad; g.beginPath();
+  g.roundRect(-3.6 * u, gripY, 7.2 * u, 21 * u, 3 * u); g.fill();
+  g.save(); g.beginPath(); g.roundRect(-3.6 * u, gripY, 7.2 * u, 21 * u, 3 * u); g.clip();
+  g.strokeStyle = hexCss(w.trail); g.lineWidth = 1.7 * u;
+  for (let i = -3; i < 6; i++) { g.beginPath();
+    g.moveTo(-5 * u, gripY + i * 4.4 * u); g.lineTo(5 * u, gripY + (i * 4.4 + 5) * u); g.stroke();
+    g.beginPath(); g.moveTo(5 * u, gripY + i * 4.4 * u); g.lineTo(-5 * u, gripY + (i * 4.4 + 5) * u); g.stroke(); }
+  g.restore();
+  g.strokeStyle = '#2c1e12'; g.lineWidth = 1.1 * u;
+  g.beginPath(); g.roundRect(-3.6 * u, gripY, 7.2 * u, 21 * u, 3 * u); g.stroke();
+  const pomY = gripY + 24.5 * u;                                    // 柄頭＋寶石
+  const pom = g.createRadialGradient(-2 * u, pomY - 2 * u, 1 * u, 0, pomY, 7 * u);
+  pom.addColorStop(0, '#fff3c8'); pom.addColorStop(1, conf);
+  g.beginPath(); g.arc(0, pomY, 6 * u, 0, 7); g.fillStyle = pom; g.fill();
+  g.strokeStyle = '#8a6420'; g.lineWidth = 1.2 * u; g.stroke();
+  g.save(); g.translate(0, pomY); g.rotate(Math.PI / 4);
+  g.fillStyle = hexCss(w.trail); g.fillRect(-2.8 * u, -2.8 * u, 5.6 * u, 5.6 * u);
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeRect(-2.8 * u, -2.8 * u, 5.6 * u, 5.6 * u); g.restore();
+  g.restore();
+  for (const [x, y, r, rot] of [[22, 76, 7, .6], [80, 24, 6, -.5], [84, 70, 5, .9], [16, 30, 5, -.8]])
+    petal2(cx + (x - 50) * u, cy + (y - 50) * u, r * u, '#ffc4dc', rot); // 飄花瓣
+}
+const weaponIconCache = new Map();
+function weaponIconURL(w, size = 176) {
+  const key = w.id + size;
+  if (weaponIconCache.has(key)) return weaponIconCache.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  drawWeaponIcon(c.getContext('2d'), w, size, size);
+  const url = c.toDataURL(); weaponIconCache.set(key, url); return url;
+}
+let weaponPanel = null, weaponSel = null;
+function ensureWeaponPanel() {
+  if (weaponPanel) return weaponPanel;
+  const style = document.createElement('style');
+  style.textContent = `
+#weapon47{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:61;
+ background:rgba(24,16,28,.45);backdrop-filter:blur(3px);font-family:inherit}
+#weapon47.open{display:flex}
+#weapon47 .panel{width:min(880px,94vw);max-height:92vh;display:flex;flex-direction:column;border-radius:18px;
+ background:linear-gradient(160deg,#fff8ee,#ffeef4 55%,#eef6ff);border:2px solid #d98aa8;
+ box-shadow:0 18px 50px rgba(60,20,40,.45);color:#3a2430;overflow:hidden}
+#weapon47 header{display:flex;align-items:center;gap:12px;padding:12px 16px 8px;flex-wrap:wrap}
+#weapon47 h2{margin:0;font-size:20px;letter-spacing:.06em}
+#weapon47 .keeper{font-size:13px;color:#8a5a70}
+#weapon47 .colbox{margin-left:auto;font-weight:700;background:#fff;border:1.5px solid #e8b84d;
+ border-radius:999px;padding:4px 14px}
+#weapon47 .body{display:flex;gap:14px;padding:14px 16px;overflow:auto}
+#weapon47 .list{flex:1.25;display:flex;flex-direction:column;gap:8px;min-width:0}
+#weapon47 .row{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.82);
+ border:1.5px solid #ecc4d4;border-radius:12px;padding:6px 10px;cursor:pointer;text-align:left;width:100%}
+#weapon47 .row.sel{border-color:#e86a8a;box-shadow:0 0 0 2px #ffc4dc}
+#weapon47 .row img{width:52px;height:52px;border-radius:10px;background:#fff}
+#weapon47 .iname{font-weight:700;color:#3a2430}
+#weapon47 .sub{font-size:12px;color:#8a5a70}
+#weapon47 .pr{margin-left:auto;font-weight:800;color:#b8860b;white-space:nowrap}
+#weapon47 .prev{flex:1;min-width:240px;background:rgba(255,255,255,.7);border:1.5px solid #ecc4d4;
+ border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;align-self:flex-start}
+#weapon47 .prev canvas{width:min(100%,300px);aspect-ratio:1.25;border-radius:12px;margin:0 auto;display:block}
+#weapon47 .desc{font-size:13.5px;line-height:1.55}
+#weapon47 .bar{display:flex;align-items:center;gap:8px;font-size:12.5px}
+#weapon47 .bar b{width:52px;text-align:right;color:#7a3a54}
+#weapon47 .bar .track{flex:1;height:9px;border-radius:99px;background:#f3dce6;overflow:hidden}
+#weapon47 .bar .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#ff8fb8,#e86a8a)}
+#weapon47 .bar span{width:44px;font-weight:800}
+#weapon47 .act{background:linear-gradient(180deg,#ff8fb8,#e86a8a);color:#fff;border:0;border-radius:12px;
+ padding:11px;font-weight:800;font-size:15px;cursor:pointer}
+#weapon47 .act:disabled{filter:grayscale(.7);opacity:.55;cursor:not-allowed}
+#weapon47 .close{margin-left:8px;border:0;background:#7a3a54;color:#fff;width:32px;height:32px;
+ border-radius:50%;font-weight:800;cursor:pointer}
+@media(max-width:640px){#weapon47 .body{flex-direction:column}#weapon47 .prev{order:-1}}`;
+  document.head.appendChild(style);
+  const root = document.createElement('div'); root.id = 'weapon47';
+  root.innerHTML = `<div class="panel" role="dialog" aria-label="武器櫃">
+    <header><h2>花冠工坊・武器櫃</h2><span class="keeper">琳達斯寄售・購買後自動裝備上身</span>
+    <span class="colbox"></span><button class="close" aria-label="關閉">✕</button></header>
+    <div class="body"><div class="list"></div><div class="prev"></div></div></div>`;
+  document.body.appendChild(root);
+  root.querySelector('.close').onclick = () => closeWeaponPanel();
+  root.addEventListener('pointerdown', e => { if (e.target === root) closeWeaponPanel(); });
+  addEventListener('keydown', e => { if (e.code === 'Escape' && root.classList.contains('open')) closeWeaponPanel(); });
+  weaponPanel = root; return root;
+}
+function closeWeaponPanel() { if (!weaponPanel?.classList.contains('open')) return; weaponPanel.classList.remove('open'); kernel.tradeOpen = false; }
+function renderWeaponPanel() {
+  const root = ensureWeaponPanel();
+  root.querySelector('.colbox').textContent = `Col ${kernel.player.col.toLocaleString()}`;
+  if (!WEAPONS.some(w => w.id === weaponSel)) weaponSel = state.equipped;
+  const list = root.querySelector('.list'); list.innerHTML = '';
+  for (const w of WEAPONS) {
+    const owned = state.owned.includes(w.id), eq = state.equipped === w.id;
+    const b = document.createElement('button');
+    b.className = 'row' + (w.id === weaponSel ? ' sel' : '');
+    b.innerHTML = `<img alt="" src="${weaponIconURL(w, 128)}">
+      <span><span class="iname">${w.name}</span><br><span class="sub">${w.category}・${statLine(w)}</span></span>
+      <span class="pr">${eq ? '裝備中 ✓' : owned ? '已持有' : w.price.toLocaleString() + ' Col'}</span>`;
+    b.onclick = () => { weaponSel = w.id; renderWeaponPanel(); };
+    list.appendChild(b);
+  }
+  const w = byId(weaponSel), owned = state.owned.includes(w.id), eq = state.equipped === w.id;
+  const bar = (label, v) => `<div class="bar"><b>${label}</b><div class="track">
+    <div class="fill" style="width:${Math.min(100, v / 1.6 * 100).toFixed(0)}%"></div></div>
+    <span>${Math.round(v * 100)}%</span></div>`;
+  const prev = root.querySelector('.prev');
+  prev.innerHTML = `<canvas width="440" height="352"></canvas>
+    <div style="font-weight:800;font-size:17px">${w.name}（${w.category}）</div>
+    <div class="desc">${w.desc}</div>
+    ${bar('攻速', w.speed)}${bar('單發', w.dmg)}${bar('距離', w.range)}${bar('斬擊弧', w.arc)}
+    <div class="desc">${w.smith}・${w.weight_kg}kg・耐久 ${w.durability_max}・${w.balance}</div>
+    <button class="act" ${eq || (!owned && kernel.player.col < w.price) ? 'disabled' : ''}>
+      ${eq ? '裝備中 ✓' : owned ? '裝備上身' : `購買並裝備（${w.price.toLocaleString()} Col）`}</button>`;
+  const cv = prev.querySelector('canvas');
+  drawWeaponIcon(cv.getContext('2d'), w, 440, 352);
+  prev.querySelector('.act').onclick = () => { buy(w.id); renderWeaponPanel(); };
+}
+
 const statLine = w => '攻速 ' + Math.round(w.speed * 100) + '%・單發 ' + Math.round(w.dmg * 100) +
   '%・距離 ' + Math.round(w.range * 100) + '%・' + w.weight_kg + 'kg・耐久 ' + w.durability_max;
 function shopItems() {
@@ -403,7 +598,10 @@ function shopItems() {
   return items;
 }
 function openShop() {
-  kernel.openChoices('花冠工坊・武器櫃（琳達斯寄售）', shopItems());
+  const root = ensureWeaponPanel();
+  weaponSel = state.equipped;
+  root.classList.add('open'); kernel.tradeOpen = true;
+  renderWeaponPanel();
 }
 
 /** 共用選單裝備頁用：已持有清單 HTML 按鈕（data-weapon），由 shared-menu 轉發點擊。 */
@@ -420,7 +618,7 @@ export function register(context) {
   kernel = context;
   kernel.weaponShop = { WEAPONS, current, owned: () => [...state.owned],
     equippedId: () => state.equipped, mods, bossMul, trailColors,
-    openShop, buy, equip, grant, applyVisual, menuRows, bossLocked, snapshot, restore };
+    openShop, buy, equip, grant, applyVisual, menuRows, bossLocked, snapshot, restore, weaponIconURL, drawWeaponIcon };
 }
 
 export async function init(context) {

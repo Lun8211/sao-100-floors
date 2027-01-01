@@ -6,8 +6,11 @@
   <title>第 38 層｜科里基昂試走版（開發中）</title>
   <!-- AI-assisted（Claude Code）。只做轉址：帶上目前試走版的參數進入 m3.html。未經真人審校。 -->
   <script>
-    const p = new URLSearchParams('view=walk&m13=city&count=189&art=17&mouth=1&ridge=1&land=20&road=21&q17=high&vp=w-city');
-    for (const [k, v] of new URLSearchParams(location.search)) p.set(k, v); // 網址上自帶的參數優先
+    const own = new URLSearchParams(location.search), at = (own.get('pos') || '').split(',').map(parseFloat);
+    const touch = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent); // 與 m3.js 判斷觸控裝置相同
+    const p = new URLSearchParams(`view=walk&m13=city&count=189&art=17&mouth=1&ridge=1&land=20&road=21&q17=${touch ? 'low' : 'high'}`); // 觸控裝置預設低畫質
+    if (own.get('view') !== 'fly' && !(Number.isFinite(at[0]) && Number.isFinite(at[1]))) p.set('vp', 'w-city'); // 網址沒有指定起點（pos 或飛行）才用預設視點
+    for (const [k, v] of own) p.set(k, v); // 網址上自帶的參數優先
     location.replace('m3.html?' + p);
   </script>
 </head>

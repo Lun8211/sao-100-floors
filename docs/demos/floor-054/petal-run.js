@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // 雲崖花徑西側。+Z 為下坡，花團在鬆爪後只沿坡向推進。
 import * as T from 'three'
 import {L} from './hud.js'
@@ -74,7 +74,7 @@ export function petalRun(fx,solids=curbs){
       // release point. Crossing a lane while the beetle pushes is safe.
       const z=cap(p.z,ball.z,next.z)
       if(!m.spent&&Math.hypot(p.x-ball.x,p.z-z)<radius+.31&&clear(ball,p)){
-        m.spent=true;fx.hurt(950)
+        m.spent=true;fx.hurt(950,'roll')
       }
       ball.z=next.z
       if(ball.z>=foot){ball.z=foot;phase('return')}
@@ -125,9 +125,15 @@ export function flowerSlope({face,box,drum,solid}){
 }
 
 // One set of downhill chevrons sits on the same slope as the player.
-// The gold lane ends at the stone, the red lane continues to the grass.
+// The red lane continues to the grass. An aimed lane keeps one gold chevron
+// inside an open socket whose floor is the uphill face of the stone.
 function runLine(parent){
   const points=[],g=new T.BufferGeometry()
+  const face=curbs[0].z-curbs[0].d/2-.01
+  for(const [a,b,u,v] of [[-.69,-.57,-1.02,0],[.57,.69,-1.02,0],[-.57,.57,-.12,0]]){
+    for(const [x,z] of [[a,u],[b,u],[b,v],[a,u],[b,v],[a,v]])points.push(x,petalHeight(mid,face+z)+.066,face+z)
+  }
+  const socket=points.length/3
   for(let i=0;i<9;i++){
     const z=-40.20+i*.55
     for(const side of [-1,1]){
@@ -138,13 +144,14 @@ function runLine(parent){
   }
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   const mesh=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false}))
+  mesh.name='捲瓣甲 · 引球線'
   parent.add(mesh)
   return (show,x,aimed)=>{
     mesh.visible=show
     if(!show)return
     mesh.position.x=x
     mesh.material.color.set(aimed?0xffd85a:0xff4639)
-    g.setDrawRange(0,aimed?12:points.length/3)
+    g.setDrawRange(aimed?0:socket,aimed?socket+12:points.length/3-socket)
   }
 }
 
@@ -176,9 +183,11 @@ export function createPetalRun(site,p,fx){
     // At a stone the roll lasts just over a tenth of a second. Let the
     // claws follow through during the first petals of the impact.
     const slip=m.state==='roll'||open?Math.max(0,1-m.sinceRelease/.33):0
+    // The belly lips open with the roll and take the last 1.1 s to shut.
     enemy.update(t,dt,{hit:m.hit,speed:pushing?.73:retreat?.5:0,
       push:pushing?T.MathUtils.smoothstep(m.progress,0,.6):slip*slip,
-      release:Math.sin(Math.PI*slip),tilt,stun:lean*.19})
+      release:Math.sin(Math.PI*slip),tilt,stun:lean*.19,
+      gape:open?Math.min(1,m.age*6,(exposed-m.age)/1.1):0})
     // An unbroken bundle rolls out whole. Only contact with a solid
     // scatters the petals or exposes the pale underside.
     const scatter=open?Math.min(1,m.age/.54):retreat&&m.aimed?1:0

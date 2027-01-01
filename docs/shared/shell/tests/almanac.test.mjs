@@ -1494,8 +1494,8 @@ test('劇情覆寫的 kind 仍然必填、仍然是六種之一：null 不行', 
   assert.equal(almanac.now().weather.source, 'schedule');
 });
 
-// ── 記錄目前的行為：不是承諾 ──
-test('記錄目前的行為：唯一的訂閱者在回呼裡取消又馬上重訂，新的那一筆第一次回呼裡又改天氣，改完的那一份不會再送給它', async () => {
+// ── 回呼裡取消又馬上重訂：重訂之後要求的改變也要送給它 ──
+test('唯一的訂閱者在回呼裡取消又馬上重訂，新的那一筆第一次回呼裡又改天氣，改完的那一份也會送給它', async () => {
   const w = makeWorld();
   const { almanac } = await mount(w);
   const got = [];
@@ -1513,8 +1513,74 @@ test('記錄目前的行為：唯一的訂閱者在回呼裡取消又馬上重�
   phase = 1;
   almanac.override({ kind: 'snow', intensity: 0.7 });
   await new Promise((r) => setTimeout(r, 20));
-  assert.deepEqual(got, ['old:clear', 'old:snow', 'new:snow'], '重訂的那一筆沒有收到後來的雨');
+  assert.deepEqual(got, ['old:clear', 'old:snow', 'new:snow', 'new:rain'], '重訂的那一筆也收到後來的雨');
   assert.equal(almanac.now().weather.kind, 'rain', 'now() 讀得到最新的');
   assert.equal(w.warnings.length, 0);
   off();
+});
+
+test('唯一的訂閱者在回呼裡改了天氣、再取消重訂：重訂的那一筆只收一次，不重複', async () => {
+  const w = makeWorld();
+  const { almanac } = await mount(w);
+  const got = [];
+  let off;
+  let phase = 0;
+  const renewed = (snap) => got.push(`new:${snap.weather.kind}`);
+  const first = (snap) => {
+    got.push(`old:${snap.weather.kind}`);
+    if (phase === 1) { phase = 2; almanac.override({ kind: 'rain', intensity: 0.5 }); off(); off = almanac.subscribe(renewed); }
+  };
+  off = almanac.subscribe(first);
+  phase = 1;
+  almanac.override({ kind: 'snow', intensity: 0.7 });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(got, ['old:clear', 'old:snow', 'new:rain']);
+  assert.equal(almanac.now().weather.kind, 'rain');
+  off();
+});
+
+test('唯一的訂閱者在回呼裡取消又馬上重訂、新的那一筆沒有改天氣：只收到重訂當下的那一份，之後的變化照常收到', async () => {
+  const w = makeWorld();
+  const { almanac } = await mount(w);
+  const got = [];
+  let off;
+  let phase = 0;
+  const renewed = (snap) => got.push(`new:${snap.weather.kind}`);
+  const first = (snap) => {
+    got.push(`old:${snap.weather.kind}`);
+    if (phase === 1) { phase = 2; off(); off = almanac.subscribe(renewed); }
+  };
+  off = almanac.subscribe(first);
+  phase = 1;
+  almanac.override({ kind: 'snow', intensity: 0.7 });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(got, ['old:clear', 'old:snow', 'new:snow']);
+  almanac.override({ kind: 'rain', intensity: 0.5 });
+  assert.deepEqual(got, ['old:clear', 'old:snow', 'new:snow', 'new:rain']);
+  assert.equal(w.warnings.length, 0);
+  off();
+});
+
+test('取消後重訂的回呼跨過覆寫到期，兩位訂閱者都收到晴天且計時器不重複通知', async () => {
+  const w = makeWorld();
+  const { almanac, scope } = await mount(w);
+  const b = [], c = [];
+  let off;
+  off = almanac.subscribe((snap) => {
+    if (snap.weather.kind !== 'snow') return;
+    off();
+    almanac.subscribe((next) => {
+      b.push(next.weather.kind);
+      if (b.length === 1) w.t += 1;
+    });
+    almanac.subscribe((next) => c.push(next.weather.kind));
+  });
+  almanac.override({ kind: 'snow', intensity: 0.7, untilMs: w.t + 1 });
+  assert.deepEqual(b, ['snow', 'clear']);
+  assert.deepEqual(c, ['snow', 'clear']);
+  for (let i = 0; i < 3; i++) w.run();
+  assert.deepEqual(b, ['snow', 'clear']);
+  assert.deepEqual(c, ['snow', 'clear']);
+  assert.deepEqual(w.warnings, []);
+  scope.close();
 });

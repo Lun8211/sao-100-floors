@@ -22,7 +22,7 @@ function toggleScenic(){
 
 function tryJump(){
   if(kernel.cineLock)return; /* Boss 演出中 */
-  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return; /* 面板開啟禁跳 */
+  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.tradeOpen)return; /* 面板開啟禁跳 */
   if(kernel.player.sitting){kernel.player.sitting=null;return}
   if((kernel.player.rooted||0)>0)return; /* 束縛中跳躍改掙脫（boss.js 處理） */
   if(kernel.player.grounded){kernel.player.vy=7.6;kernel.player.grounded=false;kernel.player.jumps=1;kernel.Snd.noise(.01,.14,.07,500,200,.8)}
@@ -42,7 +42,7 @@ function tryJump(){
 
 function doInteract(){
   if(kernel.cineLock)return; /* Boss演出中暫停互動：跳過鍵只跳過，不同時觸發撤退等互動 */
-  if(!kernel.started||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return;
+  if(!kernel.started||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.tradeOpen)return;
   kernel.Snd.init();
   if(kernel.dlgState){kernel.advanceDialogue();return}
   const it=kernel.nearestInteract();
@@ -53,7 +53,7 @@ function tryAttack(n){
   kernel.moveTarget=null;
   if(kernel.cineLock)return; /* Boss 演出中 */
   if((kernel.player.rooted||0)>0){if(kernel.bossSwordHit)kernel.bossSwordHit(1);return}
-  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.player.sitting||kernel.player.guarding)return;
+  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.tradeOpen||kernel.player.sitting||kernel.player.guarding)return;
   kernel.Snd.init();
   /* 技能分流 A：1/2/3 直接放對應段（揮劍中排入下一段），第3段冷卻5秒；
      一般攻擊（無編號）維持依序連段，下一段是第3段但冷卻中則回第1段不卡手 */
@@ -174,7 +174,8 @@ function swordHit(combo){
       const col=140+((Math.random()*160)|0),exp=320+m.lv*4;
       kernel.player.col+=col;kernel.updateHUD();
       kernel.toast(m.name+" 討伐　EXP +"+exp+"　Col +"+col,"RESULT");
-      if(Math.random()<.65)setTimeout(()=>kernel.toast("獲得素材「"+kernel.pick(["花粉水晶","捕蠅草蜜腺","海葵觸手","非洲菊花瓣","晨露精華"])+"」","ITEM GET"),700);
+      if(kernel.trade)kernel.trade.dropFor(m); /* 素材真入庫，可到店家賣出 */
+      else if(Math.random()<.65)setTimeout(()=>kernel.toast("獲得素材「"+kernel.pick(["花粉水晶","捕蠅草蜜腺","海葵觸手","非洲菊花瓣","晨露精華"])+"」","ITEM GET"),700);
     }
   }
   if(hitAny&&!monsterHit&&kernel.skillVfx) /* Boss本體命中：斬痕落在身前（Boss自有shake/hitstop不重複） */
@@ -249,6 +250,7 @@ addEventListener("keydown",e=>{
   if(!kernel.started){ /* 開始前任意鍵開始（修飾鍵除外）；登入遮罩期間由 shared-modules 橋接先攔 */
     if(document.querySelector(".sao-ls-overlay.active"))return; /* 橋接失效時也不在遮罩後先開始 */
     if(!/^(Shift|Control|Alt|Meta)/.test(e.code)){e.preventDefault();kernel.startGame()}return}
+  if(kernel.tradeOpen&&e.code!=="Escape")return; /* 交易/武器面板開啟時鎖遊戲鍵（晝夜/花束/狀態/攻擊），Esc 交面板自身關閉 */
   if(e.code==="KeyL"&&kernel.toggleLore){kernel.toggleLore();return}
   if(kernel.loreOpen&&e.code!=="Escape")return; /* 考據面板開啟時鎖遊戲輸入 */
   if((e.code==="Space"||e.code==="Enter")&&_t&&_t.tagName==="BUTTON"&&

@@ -54,6 +54,21 @@ test('the bar shows what it is given, writes only what changed and goes away', (
   assert.equal(doc.body.children.length,0);
 });
 
+test('notches stand where he changes, are drawn once and go when they are left out', () => {
+  const doc = page(), bar = createBossBar({document:doc}), line = bar.node.children[3], fill = line.children[0], view = {name:'x',share:.5};
+  bar.render(view);
+  assert.deepEqual(line.children,[fill],'none unless asked for');
+  assert.equal(line.swaps ?? 0,0,'and nothing is touched');
+  bar.render({...view,marks:[.6,.25]});
+  bar.render({...view,marks:[.6,.25]});
+  assert.equal(line.swaps,1);
+  assert.equal(line.children[0],fill);
+  assert.deepEqual(line.children.slice(1).map(n => [n.tagName,n.style['--at']]),[['em',.6],['em',.25]]);
+  bar.render(view);
+  assert.deepEqual(line.children,[fill]);
+  bar.dispose();
+});
+
 test('folding: every fight, only a chief, never over the shared touch HUD, and gone afterwards', () => {
   const doc = page(), root = doc.documentElement, fold = createFightFold({document:doc,fold:{field:['aside'],chief:['#map','#gone']}});
   const css = doc.head.children[0].textContent;

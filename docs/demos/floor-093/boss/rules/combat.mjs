@@ -10,10 +10,13 @@ import { stepBoss, stand } from './captain.mjs';
 import { stepRings } from './rings.mjs';
 import { stepWild } from './finale.mjs';
 import { TOOLS } from './tools.mjs';
-import { crew, stepDuel, stepGhosts, party } from './crew.mjs';
+import { crew, stepDuel, stepGhosts, party, tanker } from './crew.mjs';
 import { stepAlly } from './mates.mjs';
 import { end, fall } from './fallen.mjs';
+import { fresh, stepRelay } from './relay.mjs';
 import { stepAir, stepHero, stepSpent, stepWave } from './last-arts.mjs';
+import { muster, stepRaid } from './raid.mjs';
+import { RAID } from './harm.mjs';
 export { chainOf } from './config.mjs';
 export { nameOf, aloft, airOf } from './arts.mjs';
 export { CFG, DIRS, SAFE, SHADE, HOW, FINALE, SWORDS } from './config.mjs';
@@ -27,6 +30,8 @@ export { strength, nextBar } from './harm.mjs';
 export { ringLive } from './rings.mjs';
 export { floating } from './airborne.mjs';
 export { aheadArt, dueArt, heroes, hitsOf, lengthOf } from './last-arts.mjs';
+export { cueing } from './relay.mjs';
+export { fit, rollcall, squadOf } from './raid.mjs';
 
 const { PI, min, max } = Math;
 
@@ -38,7 +43,7 @@ export function newGame(rnd = Math.random) {
     time: 0, habit: ART.habit(), heat: CFG.boss.heat.start, keen: false, over: null, events: [], extra: [], felt: [], oath: null,
     // hero：反英雄（獨自面對她幾秒、幾層）；arts：第四階段的四招出過沒有（1 正在出、2 出完）
     hero: { t: 0, n: 0 }, arts: {}, wave: null, awayT: 0, wild: [], wildT: 9, heir: null, last: null, why: null, shielded: false,
-    input: { x: 0, y: 0, guard: false, run: false }, buf: null, switchT: 0, cooldown: 0, path: [], pathN: 0,
+    input: { x: 0, y: 0, guard: false, run: false }, buf: null, switchT: 0, cooldown: 0, relay: fresh(), path: [], pathN: 0,
     player: actor({
       who: 'player', x: 0, z: 2, f: PI, state: 'free', hp: CFG.player.hp, max: CFG.player.hp, combo: 0, comboT: 0, dodge: null,
       rest: 0, guardAt: -9, guardEnd: -9, skill: null, hitN: 0, landed: 0, fresh: false, busy: 9, aid: null, seek: null,
@@ -71,12 +76,42 @@ export function newGame(rnd = Math.random) {
       caught: { skill: 0, attack: 0, dodge: 0, guard: 0, free: 0 }, switches: 0, sleeps: 0, rescues: 0, binds: 0, unbinds: 0,
       swept: 0, lastHit: null, dealt: { player: 0, ally: 0, ally2: 0, switched: 0 },
       ghosts: { n: 0, avoid: 0, dodge: 0, guard: 0, parry: 0, hit: 0 }, used: { potion: 0, crystal: 0 },
+      // sway：變拍之後的那一劍怎麼應對；hp：血怎麼掉、怎麼回來。調難度時拿來和模擬玩家比（結果頁最後幾行）
+      sway: { n: 0, avoid: 0, dodge: 0, guard: 0, parry: 0, hit: 0, late: [] },
+      hp: { now: CFG.player.hp, low: CFG.player.hp, busy: false, lost: [], open: 0, brew: 0, rest: 0, gift: 0, heat: 0, sec: 0 },
     },
   };
+  // 另外四十五個人（眠櫻庭才打開）
+  if (CFG.raid.on) {
+    g.raid = muster();
+    g.wall = actor({
+      who: 'wall', x: 5, z: 4, f: PI, state: 'free', hp: CFG.raid.wall.hp, max: CFG.raid.wall.hp, tank: false, tankT: 0, swing: 0,
+      plan: null, side: 1, up: false,
+    });
+    g.stats.dealt.wall = 0;
+    g.boss.hp = g.boss.max = CFG.boss.hp[0] * CFG.raid.tough;
+  }
   return g;
 }
 
 /* ---------- 每一步 ---------- */
+// 玩家的血怎麼掉、怎麼回來：只記下來，不影響規則。open 是放劍技途中掉的，brew 藥水、rest 有人替他擋著的時候、gift 其他
+function tend(g, h) {
+  const p = g.player,
+    s = g.stats.hp,
+    d = p.hp - s.now;
+  if (d < -0.01) {
+    s.lost.push(-d);
+    if (s.busy) s.open -= d;
+  } else if (d > 0) s[p.brew?.left > 0 ? 'brew' : tanker(g) ? 'rest' : 'gift'] += d;
+  Object.assign(s, {
+    now: p.hp,
+    low: min(s.low, max(0, p.hp)),
+    busy: p.state === 'skill',
+    heat: s.heat + g.heat * h, sec: s.sec + h,
+  });
+}
+
 export function step(g, dt) {
   for (let left = dt; left > 1e-9 && !g.over;) {
     const h = min(left, 1 / 60);
@@ -84,6 +119,7 @@ export function step(g, dt) {
     g.time += h;
     g.switchT = max(0, g.switchT - h);
     g.cooldown = max(0, g.cooldown - h);
+    tend(g, h);
     // 立誓：她什麼時候換的對手
     if (g.boss.target !== g.boss.facing) {
       g.boss.facing = g.boss.target;
@@ -114,8 +150,14 @@ export function step(g, dt) {
       if (g.over) break;
     }
     if (g.over) break;
+    // 盾衛接手的時候，照隊友的規則走
+    if (g.wall?.tank || g.wall?.dash) stepAlly(g, h, g.wall);
+    if (g.over) break;
+    stepRelay(g, h);
     stepDuel(g, h, TOOLS);
     stepGhosts(g, h, TOOLS);
+    stepRaid(g, h, RAID);
+    if (g.over) break;
     const p = g.player;
     if (p.state === 'sleep' && (p.sleepT -= h) <= 0) {
       p.state = 'gone';
@@ -128,6 +170,7 @@ export function step(g, dt) {
       }
   }
   if (g.over) {
+    tend(g, 0);
     g.boss.t += dt;
     // 倒在半空中的人要落回地上
     g.boss.air = max(0, (g.boss.air ?? 0) - 9 * dt);
@@ -154,6 +197,7 @@ export function summary(g) {
     timing: g.stats.timing, skills: g.stats.skills, caught: g.stats.caught, combos: g.stats.combos, switches: g.stats.switches,
     sleeps: g.stats.sleeps, rescues: g.stats.rescues, binds: g.stats.binds, unbinds: g.stats.unbinds, heir: g.heir, last: g.last,
     why: g.why,
+    raid: g.raid?.stats ?? null,
     path: g.pathLeft ?? g.path.length,
     swept: g.stats.swept, moves: g.stats.moves, dealt: g.stats.dealt, bar: g.boss.bar,
   };

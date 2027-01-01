@@ -1,14 +1,65 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { build, output } from './build_acl_registry.mjs'
+import { build, movedAnchors, output } from './build_acl_registry.mjs'
 import { inventory } from '../docs/creature-library/inventory.mjs'
 
 const registry = build()
 const inventoryById = new Map(inventory().map(m => [m.id, m]))
 const assets = registry.assets
 const get = id => assets.find(a => a.catalog_id === id)
+
+test('行號漂移按資產、檔案和錨點比對，列出全部受影響樓層', () => {
+  const current = ['proc_015_hermit', 'proc_015_crassus', 'proc_054_birds'].map(k => inventoryById.get(k))
+  const saved = structuredClone(current).reverse()
+  for (const row of saved) {
+    row.sources.reverse()
+    for (const s of row.sources) s.line++
+  }
+  assert.deepEqual(movedAnchors(saved, current), current.flatMap(row =>
+    row.sources.map(s => ({ id: row.id, path: s.path, from: s.line + 1, to: s.line }))))
+  assert.deepEqual(movedAnchors(current, current), [])
+})
+
+for (const [scenario, before, after, moves] of [
+  ['行號未變', [10, 20], [10, 20], []],
+  ['只重排來源', [10, 20], [20, 10], []],
+  ['只有第二筆移動', [10, 20], [10, 23], [[20, 23]]],
+  ['重排後先遇到移動的來源', [10, 20], [23, 10], [[20, 23]]],
+  ['兩筆都移動', [10, 20], [13, 23], [[10, 13], [20, 23]]],
+  ['相同行號的兩筆各比對一次', [10, 10], [10, 13], [[10, 13]]],
+  ['增加來源', [10], [13, 10], []],
+  ['減少來源', [10, 20], [20], []],
+  ['移動後多出一筆', [10], [13, 23], [[10, 13]]],
+]) {
+  test('同一資產的重複錨點只提示行號漂移，' + scenario, () => {
+    const id = 'proc_test', path = 'demo.js', anchor = 'function update('
+    const rows = lines => [{ id, sources: lines.map(line => ({ path, anchor, line })) }]
+    assert.deepEqual(movedAnchors(rows(before), rows(after)),
+      moves.map(([from, to]) => ({ id, path, from, to })))
+  })
+}
+
+test('054 依造型合併甲蟲，鳥魚共檔仍按各自動作登記', () => {
+  const beetle = get('proc_054_beetle'), birds = get('proc_054_birds'), fish = get('proc_054_fish')
+  assert.match(beetle.name, /花庭甲.*捲瓣甲/)
+  assert.match(beetle.review.production_note, /floor-054\/README\.md/)
+  assert.equal(birds.sources[0].path, fish.sources[0].path)
+  assert.notEqual(birds.sources[0].anchor, fish.sources[0].anchor)
+  assert.notEqual(birds.sources[1].anchor, fish.sources[1].anchor)
+  for (const [key, level] of Object.entries({ beetle: 'L3', aster: 'L3', whale: 'L2', birds: 'L2', fish: 'L2' })) {
+    const row = get('proc_054_' + key)
+    assert.equal(row.origin_floor, 54)
+    assert.equal(row.level, level)
+    assert.equal(row.submission.pr, 1021)
+    assert.equal(row.author, null)
+    assert.ok(row.review.author_gap)
+    assert.equal(row.sources.length, 2)
+    assert.equal(row.capabilities.rights_verified, false)
+    assert.equal(row.capabilities.cross_floor_verified, false)
+  }
+})
 
 test('相同來源可重建，網站索引與試接包各收錄一次', () => {
   assert.deepEqual(JSON.parse(readFileSync(output)), registry)

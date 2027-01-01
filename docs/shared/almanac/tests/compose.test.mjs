@@ -993,6 +993,27 @@ test('愚人節（shuffle）：在清單裡等機率跳，每 everyS 秒一格�
   }
 });
 
+test('愚人節（shuffle）那一格的結束時間，不會越過格子中間才開始、而且會接手天氣的節日：清單和季節排程都一樣，預報和快照一致', async () => {
+  const c = await load();
+  const shuffle = hday('shuffle', 6, 15, { days: 1, afterDays: 0, shuffle: { everyS: 120, fadeS: 10 } });
+  const startsAt = J(2027, 6, 15, 0, 0, 40); // 第一格（0～120 秒）的中間
+  const hours = [(40 / 3600), 5];
+  for (const priority of [0, 5]) {
+    const later = hday('later', 6, 15, { days: 1, afterDays: 0, hours, weather: { kind: 'snow', intensity: 0.5 }, priority });
+    for (const withList of [true, false]) {
+      const cfg = { holidayTable: [shuffle, later], ...(withList ? { cycle: CYCLE_LIST } : {}) };
+      const label = `priority ${priority}，${withList ? '有清單' : '沒有清單'}`;
+      const before = c.composeSnapshot(J(2027, 6, 15, 0, 0, 10), FLOOR, cfg).weather;
+      assert.equal(before.source, 'holiday', label);
+      assert.equal(before.untilMs, startsAt, `${label}：這一格在後面那個節日開始的那一刻結束`);
+      const after = c.composeSnapshot(startsAt, FLOOR, cfg).weather;
+      assert.deepEqual({ kind: after.kind, source: after.source }, { kind: 'snow', source: 'holiday' }, label);
+      const segs = c.forecast(J(2027, 6, 15, 0, 0, 0), J(2027, 6, 15, 0, 5, 0), FLOOR, cfg);
+      assert.equal(segs.some((seg) => seg.startMs < startsAt && seg.endMs > startsAt), false, `${label}：預報沒有一段橫跨節日開始`);
+    }
+  }
+});
+
 test('愚人節在季節排程下（沒有清單）：行為完全不變', async () => {
   const c = await load();
   const tableOnly = { holidayTable: [hday('special', 6, 15, { days: 1, afterDays: 0, shuffle: { everyS: 120, fadeS: 10 } })] };

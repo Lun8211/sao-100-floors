@@ -1,32 +1,33 @@
 /* shared-menu 樓層內容樣式：照 floor-001 interface.css 的 .character/.figure/.meter/.row/.label
    （共用外框/左圓形選單由 ../../shared/aincrad-ui/menu.css 提供，不複製共用檔）。
    內容樣式各樓層自備是 floor-001 的既有分工（town-ui 內容 + interface.css）。 */
-#ac-sheet{border:0;padding:0;background:transparent;max-width:96vw;--ink:#253241;--mute:#526477;--amber:#efa633}
-#ac-sheet::backdrop{background:radial-gradient(ellipse at center,#1c334327 25%,#10203061 93%);backdrop-filter:blur(3px) saturate(.82)}
-#ac-sheet .label{margin:6px 0 12px;color:#8c5816;font-size:12px;font-weight:700;letter-spacing:.18em}
+/* S54：內容色改吃 --us-*（backdrop/面板/列底由 ui-skin 提供，勿再寫死；max-width 交給 skin 的全幅 dialog） */
+#ac-sheet{border:0;padding:0;background:transparent;--ink:var(--us-ink,#253241);--mute:var(--us-ink-2,#526477);--amber:var(--us-accent,#efa633)}
+#ac-sheet .label{margin:6px 0 12px;color:var(--us-mark-ink,#8c5816);font-size:12px;font-weight:700;letter-spacing:.18em}
 #ac-sheet #body-panel h3{font-size:16px;font-weight:600;letter-spacing:.06em;margin:4px 0}
 #ac-sheet .panel p{margin:8px 0 18px;color:var(--mute);font-size:14px;line-height:1.8}
 #ac-sheet .character{display:flex;align-items:center;justify-content:center;gap:6%;padding:5px 0 15px;font-size:13px;color:var(--mute)}
 #ac-sheet .figure-slot{width:40%;border:0;background:none;padding:0;cursor:pointer}
-#ac-sheet .figure-slot:hover .figure{color:#93641f}
-#ac-sheet .character .figure{width:100%;height:168px;stroke:none;color:#758999;transition:color .18s}
+#ac-sheet .figure-slot:hover .figure{color:var(--us-mark-ink,#93641f)}
+#ac-sheet .character .figure{width:100%;height:168px;stroke:none;color:var(--us-ink-2,#758999);transition:color .18s}
 #ac-sheet .character>div{width:50%}
 #ac-sheet .character strong{font-size:24px;font-weight:600;color:var(--ink);display:block}
 #ac-sheet .character .label,#ac-sheet .character p{margin:3px 0}
-#ac-sheet .meter{margin:8px 0 3px;height:6px;background:#d1dbe3;transform:skewX(-25deg)}
-#ac-sheet .meter b{display:block;background:#299673;height:100%}
-#ac-sheet .meter.xp b{background:#de9e34}
-#ac-sheet .row{display:flex;align-items:center;justify-content:space-between;background:#dee6ec99;min-height:56px;
- padding:10px 14px;width:100%;text-align:left;border:0;border-left:3px solid transparent;border-bottom:1px solid #bdc9d46b;
+#ac-sheet .meter{margin:8px 0 3px;height:6px;background:var(--us-inset,#d1dbe3);transform:skewX(-25deg)}
+#ac-sheet .meter b{display:block;background:var(--us-life,#299673);height:100%}
+#ac-sheet .meter.xp b{background:var(--us-accent,#de9e34)}
+#ac-sheet .row{display:flex;align-items:center;justify-content:space-between;background:var(--us-inset,#dee6ec99);min-height:56px;
+ padding:10px 14px;width:100%;text-align:left;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--us-rule,#bdc9d46b);
  margin-bottom:6px;gap:8px;font:inherit;color:inherit;cursor:pointer}
-#ac-sheet .row:hover,#ac-sheet .row:focus-visible{background-color:#ffe4b3;border-left-color:var(--amber)}
+#ac-sheet .row:hover,#ac-sheet .row:focus-visible{background-color:var(--us-mark,#ffe4b3);border-left-color:var(--amber)}
 #ac-sheet .row:active{scale:.985}
-#ac-sheet .row[aria-current]{background:#ffebc9;border-color:#df9015}
+#ac-sheet .row[aria-current]{background:var(--us-pick,#ffebc9);color:var(--us-on,inherit);border-color:var(--us-accent,#df9015)}
+#ac-sheet .row[aria-current] :is(small,svg){color:inherit} /* ID 權重會蓋 skin 的 inherit，補回對比 */
 #ac-sheet .row small{color:var(--mute);font-size:12px;font-weight:500;line-height:1.55;display:block;margin-top:2px;letter-spacing:.03em}
 #ac-sheet .row>small{display:inline;margin:0}
 #ac-sheet .row svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #ac-sheet .row .skill-name{display:flex;align-items:center;gap:10px}
-#ac-sheet .row .slash{width:34px;height:34px;stroke:none;background:radial-gradient(circle at 42% 30%,#2c3e57,#131e2e);border-radius:50%;padding:4px}
+#ac-sheet .row .slash{width:34px;height:34px;stroke:none;background:radial-gradient(circle at 42% 30%,var(--us-glass,#2c3e57),var(--us-window,#131e2e));border-radius:50%;padding:4px}
 /* 三格技能快捷欄：照參考圖（深藍圓＋斬擊弧光＋數字徽＋貼底標籤） */
 #ac-skills{position:fixed;right:22px;bottom:20px;display:flex;gap:14px;z-index:30;pointer-events:none}
 #ac-skills .sk{width:72px;text-align:center;color:#fff;pointer-events:auto;background:none;border:0;cursor:pointer;font:inherit;padding:0}

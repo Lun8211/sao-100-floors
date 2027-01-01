@@ -1,0 +1,182 @@
+/* 第 47 層 — S54 正式接入：本層 HUD 吃共用 ui-skin 的 --us-* 變數（Jimmy 2026-12-31 決定正式接入）
+ * 載入順序（index.html）：aincrad-ui/menu.css、aincrad-hud/hud.css、ui-skin/skin.css、ui-skin/holo.css、
+ *   shared-hud.css、shared-menu.css、最後本檔。本檔只換顏色/材質，不動版面位置與尺寸。
+ * 變數紀律：只用語意核心變數（--us-sheet/--us-window 配 --us-ink、--us-accent 配 --us-on、
+ *   --us-inset/--us-rule/--us-glass/--us-edge/--us-life/--us-warn/--us-danger/--us-info/--us-glint/--us-mark-ink），
+ *   不用舊 holo 專屬的 --us-pale/--us-deep/--us-corners/--us-glow——PR #1130 已合併上游 main，
+ *   新版 holo 為淺色玻璃深字，本地 ui-skin 仍是合併前版本（缺 bridge.css/check.js，待同步新 main 後複驗）。
+ * 主色暫定：white #e8930c（花琥珀）、holo #ff9ec4（花粉），由 js/ui/shared-menu.js createUiSkin 設定，
+ *   每層獨立記住（localStorage aincrad-ui.skin.v1.047）。
+ * 下方 [data-ui-skin] 預設值只在 skin.js 尚未 paint 前（或 skin.css 載入失敗）墊底；
+ *   white/holo 各自的定義（skin.css/holo.css，權重較高）與 JS 寫入的 inline --us-accent 都會蓋過它。 */
+/* 墊底值放 @layer：未分層的 skin.css/holo.css 永遠優先，不會蓋掉 holo 的 sheet/ink
+   （[data-ui-skin] 與 [data-ui-skin="holo"] 權重相同，靠載入順序會誤蓋，2026-12-31 實測修正）。 */
+@layer f47-us-defaults{
+  [data-ui-skin]{
+    --us-accent:#e8930c;--us-on-accent:#1d1503;
+    --us-sheet:rgba(248,250,251,.95);--us-sheet-off:rgba(226,231,235,.93);--us-window:#f7f9fa;
+    --us-inset:#dbe1e5;--us-ink:#30373d;--us-ink-2:#5d676f;--us-rule:#ccd3d8;
+    --us-glass:rgba(14,21,28,.5);--us-edge:rgba(255,255,255,.42);
+    --us-life:#8fd63f;--us-warn:#f4c531;--us-danger:#ee4a35;--us-info:#63cdf2;
+    --us-glint:#f0b45e;--us-mark-ink:#8c5816;--us-light:#fff;--us-light-2:rgba(255,255,255,.78);
+    --us-shade:0 1px 2px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.45);
+  }
+}
+[data-ui-skin]{
+  --f47-scene:var(--us-light,#fff);--f47-scene-2:var(--us-light-2,rgba(255,255,255,.78));
+  --f47-glass-strong:color-mix(in srgb,var(--us-glass,rgba(14,21,28,.5)) 78%,#000);
+}
+[data-ui-skin="holo"]{--f47-glass-strong:var(--us-glass)}
+
+/* ---------- 開選單隱藏 HUD（修選單標題與左上 HP/任務重疊） ----------
+ * 共用選單是 modal dialog，HUD 在它底下仍透得出來；開啟時整組淡出，關閉自動回復。
+ * #hud 本身有 opacity transition，這裡只覆寫目標值；其餘元件補 transition 讓淡出平順。 */
+#ac-skills,#ac-menu-btn,#labels,#btnExt47,#saoAudioPanel,#sao-seo-backlink{transition:opacity .22s,visibility 0s}
+body:has(#ac-sheet[open]) :is(#hud,#labels,#fx,#ac-skills,#ac-menu-btn,#touch,.th-root,#btnExt47,#saoAudioPanel,#lore47,#bossui,#sao-seo-backlink){
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+
+/* ---------- HP / 耐力 / Col / 花束 ---------- */
+#hpname{width:fit-content;padding:2px 14px 3px 10px;background:var(--us-sheet);color:var(--us-ink);
+  clip-path:polygon(7px 0,100% 0,100% 100%,0 100%,0 7px);box-shadow:0 3px 12px rgba(0,0,0,.28)}
+#hpname b{text-shadow:none}
+#hpname span{color:var(--us-mark-ink);text-shadow:none}
+#hpbar{background:var(--us-inset);border-color:color-mix(in srgb,var(--us-accent) 55%,#fff)}
+#hpfill{background:linear-gradient(180deg,color-mix(in srgb,var(--us-life) 52%,#fff),var(--us-life) 55%,color-mix(in srgb,var(--us-life) 74%,#000))}
+#hpfill.low{background:linear-gradient(180deg,color-mix(in srgb,var(--us-warn) 52%,#fff),var(--us-warn) 55%,color-mix(in srgb,var(--us-warn) 74%,#000))}
+#hpnum{right:16px;padding:0 7px;background:var(--us-sheet);color:var(--us-ink);text-shadow:none;
+  clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
+#stbar{background:var(--us-inset);border-color:var(--us-edge)}
+#stfill{background:linear-gradient(180deg,color-mix(in srgb,var(--us-info) 52%,#fff),var(--us-info) 55%,color-mix(in srgb,var(--us-info) 74%,#000))}
+#stfill.low{background:linear-gradient(180deg,color-mix(in srgb,var(--us-warn) 52%,#fff),var(--us-warn) 55%,color-mix(in srgb,var(--us-warn) 74%,#000))}
+.chip{background:var(--us-sheet);border-color:var(--us-rule);color:var(--us-ink)}
+.chip .dot{background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--us-accent) 45%,#fff),var(--us-accent) 65%,color-mix(in srgb,var(--us-accent) 68%,#000));
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--us-accent) 55%,#000)}
+.chip .fl{background:var(--us-accent)}
+#flowerput{border-color:var(--us-accent);background:var(--us-accent);color:var(--us-on)}
+#flowerput:hover{background:var(--us-pick,var(--us-accent));color:var(--us-on);filter:brightness(1.07)}
+
+/* ---------- 任務框 ---------- */
+/* white：照 us-quest 深色漸層＋白字，標籤用 glint（主色在場景上的文字色） */
+#quest{background:linear-gradient(90deg,rgba(10,16,22,.68),rgba(10,16,22,.44) 72%,transparent);
+  border-left-color:var(--us-accent);color:var(--f47-scene)}
+#quest small{color:var(--us-glint)}
+#quest div{color:var(--f47-scene)}
+#quest em{color:var(--f47-scene-2)}
+/* holo：玻璃面板＋ink 字（新版淺色玻璃深字、舊版深色玻璃淺字，sheet+ink 配對兩邊都成立） */
+[data-ui-skin="holo"] #quest{background:var(--us-sheet);border-left-color:var(--us-accent);color:var(--us-ink);
+  clip-path:var(--us-shape,none);box-shadow:0 4px 18px rgba(0,0,0,.3)}
+[data-ui-skin="holo"] #quest small{color:var(--us-mark-ink)}
+[data-ui-skin="holo"] #quest div{color:var(--us-ink);text-shadow:none}
+[data-ui-skin="holo"] #quest em{color:var(--us-ink-2)}
+
+/* ---------- 小地圖 / 區名 / 時鐘 ---------- */
+#minimap{border-color:color-mix(in srgb,var(--us-accent) 55%,#fff);
+  box-shadow:0 4px 16px rgba(0,0,0,.45),inset 0 0 0 3px var(--us-glass)}
+[data-ui-skin="holo"] #minimap{filter:saturate(.6);opacity:.94}
+#zonename{color:var(--f47-scene);text-shadow:var(--us-shade)}
+#clock{color:var(--us-glint);text-shadow:var(--us-shade)}
+
+/* ---------- 右側系統鈕（us-orb 語意） ---------- */
+.sysb{border-color:var(--us-edge);background:var(--f47-glass-strong);color:var(--us-light)}
+[data-ui-skin="holo"] .sysb{color:var(--us-ink)}
+.sysb:hover{background:var(--us-accent);color:var(--us-on);border-color:var(--us-accent)}
+
+/* ---------- 技能列 / 選單鈕（shared-menu.js 建立，樣式基底在 shared-menu.css） ---------- */
+#ac-skills .sk{color:var(--f47-scene)}
+#ac-skills .ic{background:radial-gradient(circle at 42% 28%,var(--us-glass),var(--f47-glass-strong) 78%);
+  border-color:var(--us-edge);box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--us-light) 12%,transparent),0 4px 12px rgba(0,0,0,.35)}
+#ac-skills .ic .slash{filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+#ac-skills .n{background:var(--us-accent);border-color:color-mix(in srgb,var(--us-accent) 60%,#000);color:var(--us-on)}
+#ac-skills label{background:var(--us-sheet);color:var(--us-ink);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#ac-skills .sk:hover .ic{border-color:var(--us-accent)}
+#ac-skills .sk:hover label{background:var(--us-accent);color:var(--us-on)}
+#ac-menu-btn{border-color:var(--us-edge);background:var(--us-sheet);color:var(--us-ink);
+  box-shadow:0 3px 14px rgba(0,0,0,.32),inset 0 0 0 3px color-mix(in srgb,var(--us-light) 35%,transparent)}
+#ac-menu-btn:hover{background:var(--us-accent);color:var(--us-on)}
+
+/* ---------- 提示 / 吐司 / 對話 / 區名閃現 ---------- */
+#prompt{background:var(--us-sheet);border-color:var(--us-rule);color:var(--us-ink);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#prompt .key{background:var(--us-accent);color:var(--us-on)}
+.toast{background:linear-gradient(90deg,transparent,var(--us-window) 14%,var(--us-window) 86%,transparent);
+  border-top-color:var(--us-accent);border-bottom-color:var(--us-accent);color:var(--us-ink);text-shadow:none}
+.toast small{color:var(--us-mark-ink)}
+/* 對話外觀改由共用 talk.css + css/s54-talk.css 處理 */
+#zoneflash small{color:var(--us-glint)}
+#zoneflash h2{color:var(--f47-scene)}
+#zoneflash .rule{background:linear-gradient(90deg,transparent,var(--us-accent),transparent)}
+
+/* ---------- Tab 狀態 / 考據面板 ---------- */
+#status47,#lore47{background:var(--us-window);border-color:var(--us-rule);border-left-color:var(--us-accent);color:var(--us-ink)}
+[data-ui-skin="holo"] :is(#status47,#lore47){clip-path:var(--us-shape,none)}
+#status47 h2 span{color:var(--us-mark-ink)}
+#status47 .rows div{border-bottom-color:var(--us-rule)}
+#status47 .rows span{color:var(--us-ink-2)}
+#status47 .ctl{color:var(--us-ink-2)}
+#lore47 h2{color:var(--us-ink)}
+#lore47 .sub{color:var(--us-mark-ink)}
+#lore47 h3{color:var(--us-mark-ink)}
+#lore47 p,#lore47 li{color:var(--us-ink)}
+#lore47 .note{color:var(--us-ink-2)}
+#lore47 .close{color:var(--us-ink-2)}
+#lore47 .close:hover{color:var(--us-mark-ink)}
+
+/* ---------- 名牌 / 泡泡 / 傷害數字 ---------- */
+.np .dia{background:var(--us-life);border-color:var(--us-light);box-shadow:0 0 7px color-mix(in srgb,var(--us-life) 80%,transparent)}
+.np.foe .dia{background:var(--us-danger);box-shadow:0 0 7px color-mix(in srgb,var(--us-danger) 85%,transparent)}
+.np .bar{background:var(--f47-glass-strong);border-color:var(--us-edge)}
+.np .bar i{background:linear-gradient(90deg,color-mix(in srgb,var(--us-life) 74%,#000),var(--us-life))}
+.np.foe .bar i{background:linear-gradient(90deg,color-mix(in srgb,var(--us-danger) 74%,#000),var(--us-danger))}
+.bubble{background:var(--us-window);border-color:var(--us-rule);border-left-color:var(--us-accent);color:var(--us-ink)}
+.bubble:after{background:var(--us-window);border-right-color:var(--us-rule);border-bottom-color:var(--us-rule)}
+.dmg{color:var(--us-light);text-shadow:0 0 3px var(--us-accent),0 2px 4px rgba(0,0,0,.6)}
+.dmg.crit{color:var(--us-warn)}
+.dmg.hurt{color:var(--us-danger)}
+
+/* ---------- 觸控層（原觸控鈕；共用觸控 HUD .th-root 由 skin.css/holo.css 處理） ---------- */
+#joy{border-color:var(--us-edge);background:radial-gradient(circle,color-mix(in srgb,var(--us-light) 10%,transparent),var(--us-glass))}
+#joyk{background:radial-gradient(circle at 38% 30%,var(--us-light),var(--us-inset))}
+.tbtn{border-color:var(--us-edge);background:var(--f47-glass-strong);color:var(--us-light)}
+[data-ui-skin="holo"] .tbtn{color:var(--us-ink)}
+.tbtn:active{background:var(--us-accent);color:var(--us-on)}
+#btnAtk{background:color-mix(in srgb,var(--us-danger) 52%,var(--f47-glass-strong))}
+#btnAct{border-color:var(--us-accent);color:var(--us-glint)}
+#btnRun.lock{background:var(--us-accent);color:var(--us-on)}
+
+/* ---------- Boss 血條（階段色保留，只換框與標籤） ---------- */
+#bossname span{color:var(--us-glint)}
+#bosssegs .seg{background:var(--f47-glass-strong);border-color:var(--us-edge)}
+#bossphase{color:var(--f47-scene)}
+#bosshints{color:var(--f47-scene-2)}
+
+/* ---------- 開始卡 / 載入 ---------- */
+#startcard{background:var(--us-window);border-color:var(--us-rule);border-left-color:var(--us-accent);color:var(--us-ink)}
+[data-ui-skin="holo"] #startcard{clip-path:var(--us-shape,none)}
+#startcard small{color:var(--us-mark-ink)}
+#startcard h1 span{color:var(--us-mark-ink)}
+#startcard .en{color:var(--us-ink-2)}
+#startcard p{color:var(--us-ink)}
+#startcard p b{color:var(--us-mark-ink)}
+#btnStart{background:linear-gradient(180deg,color-mix(in srgb,var(--us-accent) 76%,#fff),var(--us-accent) 60%,color-mix(in srgb,var(--us-accent) 92%,#000));
+  color:var(--us-on);box-shadow:0 8px 24px color-mix(in srgb,var(--us-accent) 38%,transparent)}
+#ctrls{color:var(--us-ink-2)}
+#ctrls b{color:var(--us-ink);background:var(--us-inset);border-color:var(--us-rule)}
+#loadbox .ring{border-color:var(--us-rule);border-top-color:var(--us-accent);border-right-color:var(--us-info)}
+#loadbox .ring:after{background:var(--us-accent)}
+#loadbox div.t{color:var(--us-glint)}
+
+/* ---------- 重疊修正（2026-12-31 截圖檢查） ----------
+ * 今日/生活鈕原本 top:118px 壓住小地圖下方的區名/時鐘，移到右側系統鈕下方；
+ * 技能列原本 bottom:20px 被右下音訊面板壓住標籤，整組上移避開；
+ * 區名/時鐘加 sheet 底牌，淺色牆面背景也讀得到。 */
+[data-ui-skin] #btnExt47{top:calc(432px + env(safe-area-inset-top,0px))}
+#ac-skills{bottom:58px}
+#ac-menu-btn{bottom:156px}
+#zonename,#clock{width:fit-content;margin-left:auto;padding:1px 9px;background:var(--us-sheet);text-shadow:none;
+  clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+#zonename{color:var(--us-ink)}
+#clock{color:var(--us-mark-ink);margin-top:3px}
+@media(max-width:700px){
+  [data-ui-skin] #btnExt47{top:calc(330px + env(safe-area-inset-top,0px))}
+  #ac-skills{bottom:96px}
+  #ac-menu-btn{bottom:182px}
+}

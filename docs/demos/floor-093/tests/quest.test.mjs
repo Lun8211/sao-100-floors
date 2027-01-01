@@ -1,4 +1,4 @@
-// 主線第 1 章：三劍的教學（quest/lesson.mjs）與任務進度（quest/main.mjs，存檔用共用的任務日誌）
+// 主線：第 1 章三劍的教學（quest/lesson.mjs）、第 2 章換花燈（quest/marks.mjs）、任務進度（quest/main.mjs，存檔用共用的任務日誌）
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { C } = await import('./finale-bots.mjs'),
@@ -145,6 +145,38 @@ test('之後再來練習：四個方向各一次，前兆短一點', () => {
   assert.ok(Math.abs(lead - LESSON.quick) < 0.05, String(lead));
 });
 
+/* ---------- 換花燈 ---------- */
+const { MARKS, BOX, HOMES, createRound, pathOf } = await import('../quest/marks.mjs');
+test('四扇窗照順序換，記號對了才裝得進去；拿錯不影響進度', () => {
+  const r = createRound();
+  for (const [i, h] of HOMES.entries()) {
+    assert.equal(r.at, i);
+    assert.equal(r.home.id, h.id);
+    const right = BOX.indexOf(h.mark);
+    for (const [k, c] of r.cells().entries()) if (c.full && k !== right) assert.equal(r.take(k), 'wrong');
+    assert.equal(r.at, i, '拿錯了還是同一扇');
+    assert.equal(r.take(right), 'right');
+    assert.equal(r.cells()[right].full, false);
+    assert.equal(r.take(right), 'empty', '空的那一格不能再拿');
+  }
+  assert.equal(r.done, true);
+  assert.equal(r.home, null);
+  assert.equal(r.cells().filter(c => c.full).length, BOX.length - HOMES.length);
+});
+test('記號都不一樣，箱子裡找得到每一扇窗的記號，而且都在框裡', () => {
+  assert.equal(new Set(BOX).size, BOX.length);
+  for (const h of HOMES) assert.equal(BOX.filter(m => m === h.mark).length, 1);
+  const seen = new Set(BOX.map(m => pathOf(m)));
+  assert.equal(seen.size, BOX.length);
+  for (const m of BOX) for (const l of MARKS[m]) assert.ok(l.every(v => v >= 0 && v <= 1), m);
+});
+test('重新整理後接著走，換好的那幾格是空的', () => {
+  const r = createRound();
+  r.skip(2);
+  assert.equal(r.home.id, 'granny');
+  assert.equal(r.cells().filter(c => !c.full).length, 2);
+});
+
 /* ---------- 進度 ---------- */
 const shelf = (seed = {}) => {
   const m = new Map(Object.entries(seed));
@@ -157,10 +189,11 @@ test('步驟照順序走，做到第幾步就停在第幾步', async () => {
   assert.equal(s.done('read-petals'), false, '不能跳步');
   assert.equal(s.done('take-oath'), true);
   assert.equal(s.done('take-oath'), false, '同一步不能做兩次');
-  assert.equal(s.done('read-petals'), true);
+  for (let i = 1; i < BUILT; i++) assert.equal(s.done(STEPS[i]), true);
   assert.equal(s.at, BUILT);
   assert.equal(s.next, null, '後面還沒有做');
-  assert.ok(s.passed('take-oath') && s.passed('read-petals') && !s.passed('light-windows'));
+  assert.equal(s.done(STEPS[BUILT]), false, '還沒有做的步驟不能完成');
+  assert.ok(STEPS.every((id, i) => s.passed(id) === i < BUILT));
 });
 test('重新打開網頁，從上次做到的地方接著做', async () => {
   const storage = shelf(),
@@ -223,4 +256,55 @@ test('檢查用的入口不寫玩家的存檔；存檔壞掉時保留原檔', as
   await new Promise(r => setTimeout(r, 20));
   assert.equal(bad.m.get('aincrad-quest-log.v1'), '{壞掉');
   assert.equal(t.next, 'read-petals');
+});
+
+// 第 2 章的位置從真正的房子裡挑。這是 2026-12-28 南街兩側與西巷北側的房子 [x, z, 寬, 深, 面向, 哪一種, 高的倍率]
+const HOUSES = [
+  [-11.8, 363.5, 13, 9, 1.571, 1, 1.074], [-11.8, 375.773, 9, 9, 1.571, 0, 1.056], [-11.8, 385.198, 9, 9, 1.571, 0, 1.03],
+  [-11.3, 395.48, 10, 8, 1.571, 3, 1.056], [-11.8, 405.795, 9, 9, 1.571, 2, 0.98], [-11.8, 417.826, 13, 9, 1.571, 1, 1.156],
+  [-11.3, 429.824, 10, 8, 1.571, 3, 0.951], [-11.8, 440.34, 9, 9, 1.571, 2, 1.031], [-11.8, 450.594, 9, 9, 1.571, 2, 1.029],
+  [-11.8, 461.916, 13, 9, 1.571, 1, 1.143], [-11.8, 474.209, 9, 9, 1.571, 0, 0.943], [-11.8, 485.872, 13, 9, 1.571, 1, 1.111],
+  [-11.8, 497.739, 9, 9, 1.571, 0, 1.062], [11.3, 362, 10, 8, -1.571, 3, 0.948], [11.8, 372.366, 9, 9, -1.571, 2, 1.072],
+  [11.8, 382.539, 9, 9, -1.571, 2, 0.98], [11.8, 392.193, 9, 9, -1.571, 2, 1.042], [11.8, 401.394, 9, 9, -1.571, 0, 0.938],
+  [11.8, 412.648, 13, 9, -1.571, 1, 0.961], [11.8, 426.196, 13, 9, -1.571, 1, 1.018], [11.8, 437.618, 9, 9, -1.571, 2, 0.987],
+  [11.3, 447.435, 10, 8, -1.571, 3, 1.035], [11.8, 457.845, 9, 9, -1.571, 2, 0.943], [11.3, 467.768, 10, 8, -1.571, 3, 1.058],
+  [11.3, 478.246, 10, 8, -1.571, 3, 1.034], [11.8, 508.939, 13, 9, -1.571, 1, 1.102], [-94.5, 309.2, 9, 9, 0, 0, 0.937],
+  [-82.72, 309.2, 13, 9, 0, 1, 0.961], [-69.039, 309.2, 13, 9, 0, 1, 0.958], [-56.358, 309.7, 10, 8, 0, 3, 1.047],
+  [-46.471, 309.2, 9, 9, 0, 0, 1.037], [-36.73, 309.2, 9, 9, 0, 0, 1.053],
+];
+const { placeStreet } = await import('../quest/street-map.mjs'),
+  { doorOf } = await import('../scene/house-front.mjs'),
+  { LAMPS, TREES } = await import('../scene/castle-map.mjs'),
+  THINGS = [...LAMPS, ...TREES];
+test('五扇窗都在自己那棟房子的牆上：不蓋到門，也不超出牆角；前面沒有街燈擋著', () => {
+  const p = placeStreet(HOUSES, THINGS),
+    all = { hut: p.HUT_WINDOW, ...p.WINDOWS },
+    used = new Set();
+  for (const [id, w] of Object.entries(all)) {
+    const h = HOUSES.find(h => Math.hypot(doorOf(h).x - w.door.x, doorOf(h).z - w.door.z) < 0.01),
+      along = Math.hypot(w.x - w.door.x, w.z - w.door.z);
+    assert.ok(h, id);
+    assert.ok(!used.has(h), id + ' 和別人同一棟');
+    used.add(h);
+    assert.ok(along - w.wide / 2 > 1.49, `${id} 蓋到門框`);
+    assert.ok(along + w.wide / 2 < h[2] / 2 - 0.2, `${id} 超出牆角`);
+    for (const [x, z] of THINGS) {
+      const out = (x - w.x) * Math.sin(w.ry) + (z - w.z) * Math.cos(w.ry),
+        off = Math.abs((x - w.x) * Math.cos(w.ry) - (z - w.z) * Math.sin(w.ry));
+      assert.ok(out < 0 || out > 3.5 || off > w.wide / 2 + 0.8, `${id} 前面有東西`);
+    }
+  }
+  assert.ok(p.WINDOWS.granny.y0 > 2 && p.WINDOWS.granny.oriel, '老婦人住二樓');
+  assert.equal(p.WINDOWS.host.y0, 0);
+});
+test('露米娜帶路是一路往北、再往西，不會走回頭路；門前的人都站在街上', () => {
+  const p = placeStreet(HOUSES, THINGS),
+    south = [p.HUT, ...p.WALK.slice(0, 3).flat()].map(v => v.z);
+  south.reduce((a, b) => (assert.ok(b < a + 0.1, `${a} → ${b}`), b));
+  const west = p.WALK[3].map(v => v.x);
+  assert.ok(west.at(-1) < -60);
+  for (const who of ['host', 'mother', 'child']) assert.ok(Math.abs(p.DOORS[who].x) > 5.5 && Math.abs(p.DOORS[who].x) < 7, who);
+});
+test('找不到放得下窗的房子就說清楚，不要默默蓋在門上', () => {
+  assert.throws(() => placeStreet(HOUSES.slice(0, 3), THINGS), /找不到放得下窗的房子/);
 });

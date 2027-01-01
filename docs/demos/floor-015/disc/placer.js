@@ -1,5 +1,6 @@
 // 把 place.json（聚落、道路、峽谷壁、野外小景）與四個主場景展開成批次繪製清單，並把碰撞與平台交給 field。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
+import { propTone } from '../impact-sounds.js';
 import { poolSampler } from '../water-motion.js';
 import { markOf, mountFor } from './standards.js';
 import { dyes } from './regional-craft.js';
@@ -33,7 +34,7 @@ const autoSolid = (n, lib) => {
 const thin = (e) => (e.length === 5 ? { k: 'cyl', c: [e[0], e[1]], r: e[2], y: [e[3], e[4]] } : { k: 'seg', a: [e[0], e[1]], b: [e[2], e[3]], t: e[4], y: [e[5], e[6]] });
 export class DiscPlacer {
   /** thin：零件庫用的材質，細物件會讓出視線。會挖洞的材質讓顯示卡少做遮擋剔除，所以主場景的建築與會動的物件用一般的 material。 */
-  constructor({ data, models, kitU, material, thin = material, breakables = null }) { this.breakables = breakables; this.fixtures = new Fixtures(kitU); this.thin = thin; this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.group.add(this.fixtures.group); this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this._sceneJsonCache = Object.create(null); this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
+  constructor({ data, models, kitU, material, thin = material, breakables = null, onCrowns = null }) { this.onCrowns = onCrowns; this.breakables = breakables; this.fixtures = new Fixtures(kitU); this.thin = thin; this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.group.add(this.fixtures.group); this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this._sceneJsonCache = Object.create(null); this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
   async _sceneJson(key) {
     if (this._sceneJsonCache[key]) return this._sceneJsonCache[key];
     const d = await json(new URL('scene_' + key + '.json', this.data));
@@ -48,6 +49,11 @@ export class DiscPlacer {
     this.marked = new Map();
     solid.at = solid.at.filter(e => !oldQuaySolid(index.scenes.market.at,e));
     // solid.json：貼著實際模型補上的障礙（props 為道具局部座標，at 為世界座標）
+    this.tones=new WeakMap();
+    for(const [name,prop] of Object.entries(props)) {
+      const tone=propTone(name);
+      if(tone) this.tones.set(prop,tone);
+    }
     for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)];
     this._solid({ c: solid.at.filter(e => !isPlazaRiser(index.scenes.plaza.at, e)).map(thin) }, IDENT);
     seatPans(place, fieldHeight);
@@ -101,20 +107,20 @@ export class DiscPlacer {
   /** 碰撞與平台（含巢狀） */
   _solid(P, m, depth = 0) {
     if (!P) return; const s = m.getMaxScaleOnAxis(), y = m.elements[13];
-    for (const c of P.c || []) { if (c.k === 'cyl') { v.set(c.c[0], 0, c.c[1]).applyMatrix4(m); addCollider({ x: v.x, z: v.z, r: c.r * s, y0: y + c.y[0] * s, y1: y + c.y[1] * s }); } else { v.set(c.a[0], 0, c.a[1]).applyMatrix4(m); const x = v.x, z = v.z; v.set(c.b[0], 0, c.b[1]).applyMatrix4(m); addCollider({ x, z, x2: v.x, z2: v.z, r: c.t * s, y0: y + c.y[0] * s, y1: y + c.y[1] * s }); } }
+    const tone=this.tones?.get(P);
+    for (const c of P.c || []) { if (c.k === 'cyl') { v.set(c.c[0], 0, c.c[1]).applyMatrix4(m); addCollider({ tone, x: v.x, z: v.z, r: c.r * s, y0: y + c.y[0] * s, y1: y + c.y[1] * s }); } else { v.set(c.a[0], 0, c.a[1]).applyMatrix4(m); const x = v.x, z = v.z; v.set(c.b[0], 0, c.b[1]).applyMatrix4(m); addCollider({ tone, x, z, x2: v.x, z2: v.z, r: c.t * s, y0: y + c.y[0] * s, y1: y + c.y[1] * s }); } }
     for (const w of P.w || []) addWalkTriangle(...w.map((p) => v.fromArray(p).applyMatrix4(m).toArray()));
     if (depth < 4) for (const [c, a] of P.i || []) this._solid(this.props[c], new THREE.Matrix4().multiplyMatrices(m, m12(a, T)), depth + 1);
   }
   _batch(lib, items, prop, name, opt = {}) {
     const by = { kit: [], pool: [], clear: [], fall: [] }; for (const i of items) by[this._fluid(i.cls, prop)].push(i); const made = [];
-    for (const k in by) if (by[k].length) { const b = new KitBatch(lib, k === 'kit' ? (prop ? this.thin : this.material) : this.mats[k], by[k], { cast: k === 'kit', name: `${name}-${k}`, ...opt }); if (k !== 'kit') b.renderOrder = 3; this.batches.push(b); this.group.add(b); made.push(b); if (prop) { this.breakables?.collect(by[k], b); this.fixtures?.collect(by[k]); } } return made;
+    for (const k in by) if (by[k].length) { const crowns = k === 'kit' && lib.crowns.size ? this.onCrowns?.(lib.crowns, by[k]) : null; const b = new KitBatch(lib, k === 'kit' ? (prop ? this.thin : this.material) : this.mats[k], by[k], { cast: k === 'kit', name: `${name}-${k}`, ...opt }); if (crowns) b.addEventListener('dispose', crowns); if (k !== 'kit') b.renderOrder = 3; this.batches.push(b); this.group.add(b); made.push(b); if (prop) { this.breakables?.collect(by[k], b); this.fixtures?.collect(by[k]); } } return made;
   }
   async loadScene(key) {
     if (this.scenes[key]) return this.scenes[key].ready; const S = this.scenes[key] = { key }; S.ready = (async () => {
       const o = this.index.scenes[key], d = await this._sceneJson(key), lib = new KitLibrary(await loadPacks(o.files.map((f) => new URL(f, this.models).href)));
       if (S.disposed || this.scenes[key] !== S) { lib.dispose(); return null; }
       S.lib = lib; const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
-      const addLights = !(this._lightsAdded ??= new Set()).has(key); if (addLights) this._lightsAdded.add(key);
       S.cliffs = sceneCliffs(lib, o.at);
       S.poolAt = poolSampler(lib,key,o.at);
       if (key==='saltworks') {
@@ -127,7 +133,7 @@ export class DiscPlacer {
       }
       this.shellVersion++;
       for (const [label, G] of lib.models) for (const cls in G) (cls.startsWith('far-') ? far : items).push({ n: label, cls, m: base.toArray(), dye: dyes[key], ao: 1, lamp: 0 });
-      for (const [n, a, ao, lp] of d.i) { T.fromArray(a); const w = new THREE.Matrix4().multiplyMatrices(base, T), G = this.lib.models.get(n); if (G) for (const cls in G) props.push({ n, cls, m: w.toArray(), dye: dyes[key], ao: ao / 255, lamp: lp / 255 }); if (addLights) for (const e of this.props[n]?.e || []) this.lights.push([...v.set(e[0], e[1], e[2]).applyMatrix4(w).toArray(), e[3]]); }
+      for (const [n, a, ao, lp] of d.i) { T.fromArray(a); const w = new THREE.Matrix4().multiplyMatrices(base, T), G = this.lib.models.get(n); if (G) for (const cls in G) props.push({ n, cls, m: w.toArray(), dye: dyes[key], ao: ao / 255, lamp: lp / 255 }); }
       let hung = 0;
       for (const [n,a] of d.i) if (n==='lamp_post' && hung++<4) {
         const mast = new THREE.Matrix4().multiplyMatrices(base,T.fromArray(a));
@@ -162,7 +168,17 @@ export class DiscPlacer {
   async registerScenes() {
     const [px, , pz, yaw] = this.index.scenes.plaza.at;
     this._solid({ c: abutments }, matOf(px, 0, pz, yaw));
-    for (const key of SCENE_KEYS) { const d = await this._sceneJson(key), [x, , z, ry] = this.index.scenes[key].at; matOf(x, 0, z, ry, 1, M); const base = M.clone(); this._solid({ c: d.c, w: d.w }, base); for (const [n, a] of d.i) this._solid(this.props[n], new THREE.Matrix4().multiplyMatrices(base, T.fromArray(a)), 4);
+    for (const key of SCENE_KEYS) { const d = await this._sceneJson(key), [x, , z, ry] = this.index.scenes[key].at; matOf(x, 0, z, ry, 1, M); const base = M.clone(); this._solid({ c: d.c, w: d.w }, base);
+      // Register permanent emitters before CoreSwap snapshots the fixed light count.
+      // Streaming a mesh in or out must neither duplicate nor erase its lamp.
+      for (const [n, a] of d.i) {
+        const world = new THREE.Matrix4().multiplyMatrices(base, T.fromArray(a));
+        const prop = this.props[n];
+        this._solid(prop, world, 4);
+        for (const [x, y, z, strength] of prop?.e || []) {
+          this.lights.push([...v.set(x, y, z).applyMatrix4(world).toArray(), strength]);
+        }
+      }
       d.s.forEach((s, i) => { v.fromArray(s.p).applyMatrix4(base); const q = { ...s, x: v.x, y: v.y, z: v.z, ry: ry + (s.ry || 0), scene: key, id: `${key}-${i}` }; if (s.kind === 'npc') this.npcs.push({ role: s.role, x: q.x, y: q.y, z: q.z, ry: q.ry, site: key, id: q.id }); else this.spots.push(q); }); }
     this.npcs.push(...southQuay.people.map((p) => ({ ...p })));
     this.npcs.push(...this.farm.folk.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })));

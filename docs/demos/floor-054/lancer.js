@@ -24,12 +24,13 @@ class Plate {
   }
   quad(c,a,b,d,e){this.tri(c,a,b,d);this.tri(c,a,d,e)}
   // Elliptic sections: y, half width, half depth, forward offset, lateral offset.
-  shell(c,rows,n=12){
+  // from/to limit the wall to an arc of the ring, counted from the front.
+  shell(c,rows,n=12,from=0,to=n){
     let prev
     for(const [y,w,d=w,z=0,x=0] of rows){
       const ring=Array.from({length:n},(_,i)=>[x+w*sin(2*PI*i/n),y,z+d*cos(2*PI*i/n)])
-      if(prev)for(let i=0;i<n;i++){
-        const j=(i+1)%n
+      if(prev)for(let k=from;k<to;k++){
+        const i=k%n,j=(k+1)%n
         this.quad(c,prev[i],prev[j],ring[j],ring[i])
       }
       prev=ring
@@ -64,6 +65,15 @@ class Plate {
   }
 }
 
+// Four finger lames closed round the shaft at the grip. They ride with the
+// weapon, so the hand holds it whichever way the forearm turns.
+function fist(p){
+  for(let i=0;i<4;i++){
+    const y=-.176+i*.09
+    p.shell(i%2?steel:ink,[[y,.1],[y+.02,.172],[y+.064,.172],[y+.084,.1]],8)
+  }
+}
+
 function createBossBody(){
   const p=new Plate()
   p.shell(ink,[[-.2,.4,.28],[0,.5,.3],[1.15,.76,.38],[1.67,.88,.41],[1.84,.31,.25]])
@@ -76,6 +86,8 @@ function createBossBody(){
   p.shell(wine,[[0,.69,.5],[.13,.69,.5]])
   p.shell(steel,[[.57,.55,.42],[1.09,.94,.59],[1.45,1,.55],[1.73,.54,.39]])
   p.shell(ink,[[1.53,.52,.45],[1.89,.66,.47],[1.9,.38,.34]])
+  // One dark collar plate covers the seam where the cuirass and gorget cross.
+  p.shell(ink,[[1.5,.97,.56],[1.6,.78,.5],[1.73,.63,.49]])
   p.shell(wine,[[1.64,.643,.417],[1.806,.661,.478]])
   p.shell(gold,[[1.8,.64,.47],[1.87,.67,.48]])
   // A gold laurel branch rises from the heart clasp on each side.
@@ -110,6 +122,12 @@ function helm(){
   p.shell(steel,[[.065,.461,.49],[.31,.424,.451],[.48,.226,.275],[.535,0,0]])
   p.shell(gold,[[.068,.466,.495],[.13,.465,.495]])
   p.shell(steel,[[-.489,.094,.16,.24],[-.32,.32,.321,.105],[-.092,.43,.48]])
+  // Cheek and nape plates close the dark band at the sides and back. The one
+  // opening left is the visor, under a peaked brow with a dark underside.
+  p.shell(steel,[[-.43,.3,.34],[-.17,.427,.462],[.067,.464,.494]],12,2,10)
+  p.shell(silver,[[-.47,.305,.345],[-.415,.312,.353]],12,2,10)
+  p.shell(steel,[[-.005,.478,.61],[.075,.466,.497]],12,10,14)
+  p.shell(black,[[-.005,.478,.61],[0,.43,.455]],12,10,14)
   for(const s of [-1,1]){
     p.gem(ember,.193*s,-.023,.425,.045,.194,.067,s*1.32)
     p.gem(gold,s*.324,.037,.319,.097,.443,.113,s*.32)
@@ -142,7 +160,10 @@ function pauldron(s){
   for(let i=0;i<3;i++){
     const y=i*.194-.466,w=.433+.067*i,x=s*i*.045
     p.shell(i===2?steel:ink,[[y,w,w,0,x],[y+.254,w*.87,w*.87,0,x],[y+.468,.14,.15,0,x],[y+.5,0,0,0,x]])
-    p.shell(i===2?gold:silver,[[y-.058,w,w,0,x],[y+.017,w+.009,w+.009,0,x]])
+    // Each lame turns out into a rolled rim over a dark underside, so the
+    // three plates read as steps instead of one dome.
+    p.shell(i===2?gold:silver,[[y-.07,w+.05,w+.05,0,x],[y-.015,w+.056,w+.056,0,x],[y+.03,w+.004,w+.004,0,x]])
+    p.shell(black,[[y-.07,w+.05,w+.05,0,x],[y-.058,w-.05,w-.05,0,x]])
   }
   for(let j=0;j<3;j++)p.gem(gold,s*(.31+j*.139),.274-.061*j,.16,.118,.34,.119,s*(.33+.26*j))
   p.gem(light,s*.079,.111,.508,.162,.245,.081)
@@ -175,6 +196,7 @@ function glaive(){
   p.shell(silver,[[3.21,0],[3.81,.345,.164],[5.28,0]],4)
   p.gem(ice,0,4.07,.082,.107,1.078,.086)
   p.gem(ruby,0,3.27,.131,.103,.269,.088)
+  fist(p)
   return p
 }
 
@@ -182,6 +204,7 @@ function handle(){
   const p=new Plate()
   p.shell(brass,[[-.56,0],[-.392,.093],[.59,.093]])
   p.gem(gold,0,.405,0,.353,.121,.148)
+  fist(p)
   return p
 }
 function sickle(){
@@ -240,6 +263,11 @@ const ease=t=>{const x=clamp(t);return x*x*(3-2*x)}
 // Reach the centre on the damage frame. The brief stop keeps the contact
 // visible even if a display samples just after 70% of the swing.
 export const hookArc=p=>.5*ease((p-.59)/.11)+.5*ease((p-.71)/.10)
+// Readable secondary motion, all pure curves of the move's own progress so
+// 30, 60 and 120 Hz draw the same pose. None of it feeds the weapon chain.
+const sweep=p=>hookArc(p)*(1-ease((p-.812)/.188))
+const gather=p=>ease((p-.07)/.45)*(1-ease((p-.6)/.1))
+const settle=(p,from)=>{const k=clamp((p-from)/(1-from));return sin(2*PI*k)*(1-k)}
 
 const align=(joint,x,y,z)=>joint.quaternion.setFromUnitVectors(up,point(x,y,z).normalize())
 
@@ -288,7 +316,17 @@ export function createLancer(){
     const wind=ease(p/.57)*(1-ease((p-.82)/.18))
     const swing=ease((p-.61)/.09)*(1-ease((p-.768)/.232))
     const load=move==='thrust'?wind:0, stab=move==='thrust'?swing:0
-    const draw=move==='hook'?wind:0, cut=move==='hook'?hookArc(p)*(1-ease((p-.812)/.188)):0
+    const draw=move==='hook'?wind:0, cut=move==='hook'?sweep(p):0
+    // Thrust: the rear shoulder climbs before the lance leaves. Hook: the
+    // near shoulder opens sideways. The cloak hem repeats both a beat later.
+    const shrug=move==='thrust'?gather(p):0, spread=move==='hook'?gather(p):0
+    const shrugHem=move==='thrust'?gather(p-.09):0
+    // A pinned hook holds its progress still, so the hem settles instead of hanging mid-swing.
+    const drag=move==='hook'?(sweep(p)-sweep(p-.09))*(1-tether):0
+    const kick=move==='thrust'?settle(p,.7):0, snap=move==='hook'?settle(p,.812):0
+    // Last stretch of the break: lance butt on the floor, shoulders climbing.
+    // Driven by the window's relative progress, so 5.6 s and 6.6 s read alike.
+    const rise=move==='stun'?ease((p-.72)/.16):0, plant=rise*(1-ease((p-.95)/.05))
     const dodge=move==='cross'?sin(p*PI):0
     const dead=move==='dead'?p:0
     const guard=move==='guard'||move==='stun'?1:0
@@ -299,7 +337,9 @@ export function createLancer(){
     velvet.emissive.copy(armor.emissive)
     trim.emissive.copy(armor.emissive)
     trim.emissive.r+=rage*.693
-    plume.scale.set(1+rage*.236,1+rage*.254,1+rage*.278)
+    // Above a crowd only the helm shows. The thrust tucks the chin and lays
+    // the crest flat; the hook cocks the head and stands the crest up.
+    plume.scale.set(1+rage*.236,(1+rage*.254)*(1-.3*load+.36*draw),(1+rage*.278)*(1+.16*load))
     plume.rotation.y=.12*sin(2.1*t)-.13*cut
     const flare=(metal,cue)=>{
       metal.emissive.copy(armor.emissive)
@@ -313,20 +353,25 @@ export function createLancer(){
     blades[1].emissive.b+=.59*glint
     // The post holds the hook while the knight strains backwards.
     const lunge=draw*sin(PI*cut)*(1-tether)
-    const torsoY=2.09+breath-kneel*.875-.21*load-.14*draw-.19*dodge-.22*lunge
-    body.position.set(.297*dodge,torsoY,.87*stab-.229*load+.232*cut+1.21*lunge)
-    body.rotation.set(.063+.43*kneel+.24*stab+.18*dodge+.337*lunge-flash*.14-.169*tether,
+    // Broken, the weight settles back over the rear knee: hips sit back,
+    // shoulders hang and the helm bows, until the lance is planted to rise.
+    const slump=kneel*(1-rise)*(1-dead)
+    const torsoY=2.09+breath-kneel*.875-.21*load-.14*draw-.19*dodge-.22*lunge+.15*rise*kneel
+    body.position.set(.297*dodge,torsoY,.87*stab-.229*load+.232*cut+1.21*lunge-.24*slump)
+    body.rotation.set(.063+(.43-.2*rise)*kneel+.24*stab+.18*dodge+.337*lunge-flash*.14-.169*tether,
       -.1-.28*load+.83*stab+.39*draw-1.17*cut,.072*dodge-.13*kneel,'YXZ')
     const passing=move==='stun'?1-ease(p/.225):guard
     const glance=Math.min(.69,Math.max(-.69,watch))
-    head.rotation.set(.078+.236*kneel-.11*stab+.123*passing,
-      -body.rotation.y*.611+glance*passing,.041*sin(t)-.083*passing)
+    head.rotation.set(.078+(.236-.26*rise)*kneel-.11*stab+.123*passing+.13*slump+.16*load,
+      -body.rotation.y*.611+glance*passing,.041*sin(t)-.083*passing+.2*draw)
     // Anchor the fold at the shoulders. The hem, further back, follows a beat later.
     for(let i=0;i<folds.length;i+=3){
       const u=folds[i],h=(1.67-folds[i+1])/3.3
       const ripple=sin((2+rage)*t-h*4+u)
-      cloth.array[i]=u+h*(.162*ripple+u*(.16*rage+.182*dodge))
-      cloth.array[i+1]=folds[i+1]+h*(.66*kneel+.17*load+.16*rage+.12*ripple)
+      // The lance-side shoulder carries its half of the cloak up; the hem trails.
+      const hang=clamp(-u/1.1)*(1-h)*(shrug+(shrugHem-shrug)*h)
+      cloth.array[i]=u+h*(.162*ripple+u*(.16*rage+.182*dodge+.13*spread)-1.5*drag*h)
+      cloth.array[i+1]=folds[i+1]+h*(.66*kneel+.17*load+.16*rage+.12*ripple)+.3*hang
       cloth.array[i+2]=folds[i+2]+h*(.224*ripple-.689*stab-.541*dodge-.083*rage)
     }
     cloth.needsUpdate=true
@@ -358,6 +403,8 @@ export function createLancer(){
       const strike=right?stab:cut+.437*lunge
       const tuck=right?0:guard
       shoulder.rotation.set(-.14-.15*raise-.97*strike+.43*tuck,0,s*(.266+(right?.254:.724)*raise+.129*dodge-.077*tuck))
+      shoulder.position.set(s*1.055,1.483,0)
+      arm.scale.y=1
       arm.position.set(0,-.739,0).applyQuaternion(shoulder.quaternion).add(shoulder.position)
       const v=point(s*(.176-.049*rage)-.86*cut*(right?0:1)-.653*tuck,
         -.31+.184*rage+.3*raise-.213*tuck-.229*kneel-.363*cut,
@@ -369,6 +416,13 @@ export function createLancer(){
         const target=point(0,1.098,8).sub(body.position).applyQuaternion(local).sub(weapon.position).normalize()
         const pose=point(-.701+.166*dodge-.21*passing,.491-.324*kneel-rage*.049-.29*passing,-.126+.847*kneel)
         const axis=pose.normalize().lerp(target,load).normalize()
+        if(plant){
+          // Stand the shaft on its butt, 1.93 m below the grip, ahead of the hand.
+          // The head leans out and back, clear of the helm.
+          const hand=weapon.position.clone().applyQuaternion(body.quaternion).add(body.position)
+          const drop=Math.min(hand.y,1.93), out=Math.sqrt(1.93*1.93-drop*drop)
+          axis.lerp(point(-.12*out,drop,-.99*out).applyQuaternion(local).normalize(),plant).normalize()
+        }
         align(weapon,axis.x,axis.y,axis.z)
       }else{
         // A lowered, backward hook frees the sword arm of the incoming partner.
@@ -381,6 +435,17 @@ export function createLancer(){
           axis.lerp(target,draw)
         }
         align(weapon,axis.x,axis.y,axis.z)
+      }
+      // The pauldron and upper arm move after the weapon is placed. The forearm
+      // re-aims at the unchanged grip, so reach and contact frames stay exact.
+      const lead=right?shrug:spread, rest=right?spread:shrug, jolt=right?kick:snap
+      const lift=point(s*(right?.04:.2)*lead-s*.05*rest,(right?.26:.07)*lead-.07*rest+.07*jolt+.11*rise*kneel-.1*slump,-.12*lead)
+      if(lift.lengthSq()){
+        shoulder.position.add(lift)
+        shoulder.rotation.z+=s*(.2*lead-.1*rest+.06*jolt)
+        const grip=weapon.position.clone().sub(arm.position.add(lift))
+        arm.scale.y=grip.length()/.927
+        align(arm,grip.x,grip.y,grip.z)
       }
     }
     const burst=ease((dead-.192)/.795)

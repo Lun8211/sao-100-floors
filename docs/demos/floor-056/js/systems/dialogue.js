@@ -22,7 +22,7 @@ function startDialogue(n){
   n.talkT=0;n.vel.set(0,0,0);
   kernel.$("dialogueName").textContent=n.name;
   kernel.$("dialogueTitle").textContent=n.title;
-  kernel.$("dialogue").style.display="block";
+  const dlgEl=kernel.$("dialogue");dlgEl.hidden=false;dlgEl.classList.add("talking");
   kernel.SFX.ui();
   if(kernel.AudioSys&&!(n===kernel.lulu&&kernel.night>.55))kernel.AudioSys.speak(kernel.dialogue.lines[0],n.name,n.title);
   if(n===kernel.lulu&&kernel.night>.55){
@@ -33,7 +33,7 @@ function startDialogue(n){
 
 function closeDialogue(){
   if(kernel.AudioSys)kernel.AudioSys.stopVoice();
-  kernel.dialogue=null;kernel.$("dialogue").style.display="none";
+  kernel.dialogue=null;const dlgEl=kernel.$("dialogue");dlgEl.classList.remove("talking");dlgEl.hidden=true;
 }
 
 function advanceDialogue(){
@@ -61,12 +61,7 @@ function updateDialogue(dt){
     kernel.$("dialogueText").textContent=line.slice(0,shown);
   }
   if(kernel.dialogue._hint!==hint){kernel.dialogue._hint=hint;kernel.$("dialogueNext").textContent=hint;}
-  const p=kernel.projectPoint(n.pos.x,n.pos.y+n.labelY+.18,n.pos.z);
-  const el=kernel.$("dialogue");
-  if(!p){el.style.display="none";return}
-  el.style.display="block";
-  const x=kernel.clamp(p.x,176,innerWidth-176),y=kernel.clamp(p.y,150,innerHeight-40);
-  el.style.transform="translate("+x+"px,"+y+"px) translate(-50%,-112%)";
+  /* S54 talk.css 底部橫幅：不再錨定 NPC 頭上泡泡，位置由 talk.css 決定 */
 }
 
 function showAmbient(actor,text,dur){
@@ -326,7 +321,7 @@ export async function init(context) {
 /* SAO-style dialogue bubble: typewriter, E / click to complete then advance */
 kernel.dialogue = null;
 
-kernel.$("dialogue").addEventListener("click",e=>{e.stopPropagation();kernel.advanceDialogue()});
+kernel.$("dialogue").addEventListener("click",e=>{e.stopPropagation();if(e.target&&e.target.id==="dialogueContinue")e.target.blur();kernel.advanceDialogue()});
 
 /* one ambient bubble at a time: greetings and NPC-to-NPC chatter */
 ambientTalk = {actor:null,t:0,cd:2};

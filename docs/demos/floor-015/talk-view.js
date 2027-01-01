@@ -42,8 +42,9 @@ export const readingTime = (text, en = false) => Math.min(8000, 1800 + String(te
  * Choices are {action, label, sub, primary, disabled}; their buttons carry data-action, like every other button of the page.
  */
 export function createTalkView({ root, labels, onEnd = () => {} }) {
-  root.innerHTML = '<p class="talk-line" aria-live="polite" hidden><b></b><span></span></p><div class="talk-side" role="group"></div>';
-  const line = root.querySelector('.talk-line'), who = line.querySelector('b'), words = line.querySelector('span'), side = root.querySelector('.talk-side');
+  root.classList.add('us-talk'); // the looks are the shared ones, docs/shared/ui-skin/talk.css
+  root.innerHTML = '<p class="us-talk-line" aria-live="polite" hidden><b></b><span></span></p><div class="us-talk-answers" role="group"></div>';
+  const line = root.querySelector('.us-talk-line'), who = line.querySelector('b'), words = line.querySelector('span'), side = root.querySelector('.us-talk-answers');
   let pages = [], at = 0, choices = [], open = false, picked = 0, shownAt = 0, barkTimer = 0, speaker = '', remarked = '';
 
   // A pressed button must not keep the focus, or the next Space (dodge) would press it again
@@ -57,7 +58,7 @@ export function createTalkView({ root, labels, onEnd = () => {} }) {
   };
   const button = ({ action, label, sub = '', primary, disabled }, cls = '') => {
     const b = document.createElement('button');
-    b.type = 'button'; b.dataset.action = action; b.className = `talk-pill ${cls}${primary ? ' primary' : ''}`; b.disabled = !!disabled;
+    b.type = 'button'; b.dataset.action = action; b.className = `us-answer ${cls}${primary ? ' primary' : ''}`; b.disabled = !!disabled;
     b.innerHTML = '<span></span>';
     b.firstChild.innerHTML = label; // labels come escaped from the page, as in its menu rows
     if (sub) { const s = document.createElement('small'); s.innerHTML = sub; b.append(s); }
@@ -75,8 +76,8 @@ export function createTalkView({ root, labels, onEnd = () => {} }) {
     write(speaker, pages[at] || '…');
     side.replaceChildren();
     const t = labels();
-    if (!atEnd()) side.append(button({ action: 'talk-next', label: t.next }, 'next'));
-    else side.append(...choices.map((c) => button(c)), button({ action: 'talk-end', label: t.leave }, 'leave'));
+    if (!atEnd()) side.append(button({ action: 'talk-next', label: t.next }, 'quiet next'));
+    else side.append(...choices.map((c) => button(c)), button({ action: 'talk-end', label: t.leave }, 'quiet leave'));
     side.classList.toggle('list', atEnd());
     shownAt = performance.now();
     const first = [...side.children].filter((b) => !b.disabled).findIndex((b) => b.classList.contains('primary'));

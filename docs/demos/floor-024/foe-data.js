@@ -12,7 +12,9 @@
 //   strike   steps in which it hits. Where its weapon is in each of them stands in foe-weapons.js, `thick` is the radius around it
 //   rush     [from, to, how far] the whole body goes. With `fit` it goes as far as the player is, from a least to a most and
 //            less a piece for its own length
-//   rise     height of the jump during the rush, when the clip does not hold it. `lift` is the height the clip does hold
+//   rise     height of the jump during the rush, when the clip does not hold it or not all of it. `lift` is the height the clip does hold
+//   over     steps of the rush in which it goes over the player's head: he does not hold it up, and it does not push him aside
+//   arms     how many weapons hit at once, when there are more than one
 //   weak     steps in which it takes `weaken` times the damage, `front` only from ahead
 //   carry    how far from its middle the player ends up when it hits or is blocked
 //   side     how far to its left the weapon comes down, for aiming
@@ -36,9 +38,9 @@ export const foes = {
     attacks:[
       // From a little way off it charges; right in front of it, it pinches. Never two pinches running.
       {id:'charge',again:true,range:[1.8,4.5],warn:120,lock:100,end:234,damage:900,heavy:true,parry:true,clips:[[0,'threat'],[120,'charge']],
-        rush:[132,162,3.5],carry:1.7,strike:[154,162],thick:.22,side:-.1,weak:[162,234],pause:[40,80],bubbles:[18,120]},
-      {id:'pinch',range:[0,1.95],warn:42,lock:34,end:96,damage:600,parry:true,clips:[[0,'pinch']],
-        strike:[44,50],carry:1.7,thick:.2,side:-.1,pause:[40,80]}
+        rush:[132,162,3.5],carry:1.7,strike:[157,162],thick:.1,arms:2,side:0,weak:[162,234],pause:[40,80],bubbles:[18,120]},
+      {id:'pinch',range:[0,1.75],warn:42,lock:34,end:96,damage:600,parry:true,clips:[[0,'pinch']],
+        strike:[47,50],carry:1.7,thick:.1,arms:2,side:0,pause:[40,80]}
     ]
   },
   // The year-end crab (winter.js). It goes for nobody until struck (its place in main.js is passive): winter-crab.js leads it until a blow wakes it,
@@ -51,9 +53,9 @@ export const foes = {
     poise:{most:1300,steps:30,calm:240},
     attacks:[
       {id:'charge',again:true,range:[1.8,4.5],warn:120,lock:100,end:234,damage:600,heavy:true,parry:true,clips:[[0,'threat'],[120,'charge']],
-        rush:[132,162,3.5],carry:1.7,strike:[154,162],thick:.22,side:-.1,weak:[162,234],pause:[60,100],bubbles:[18,120]},
-      {id:'pinch',range:[0,1.95],warn:42,lock:34,end:96,damage:450,parry:true,clips:[[0,'pinch']],
-        strike:[44,50],carry:1.7,thick:.2,side:-.1,pause:[40,80]}
+        rush:[132,162,3.5],carry:1.7,strike:[157,162],thick:.1,arms:2,side:0,weak:[162,234],pause:[60,100],bubbles:[18,120]},
+      {id:'pinch',range:[0,1.75],warn:42,lock:34,end:96,damage:450,parry:true,clips:[[0,'pinch']],
+        strike:[47,50],carry:1.7,thick:.1,arms:2,side:0,pause:[40,80]}
     ]
   },
   perch:{
@@ -65,7 +67,7 @@ export const foes = {
     poise:{most:1e9,steps:30,calm:0},
     attacks:[
       {id:'leap',again:true,range:[2.4,5.8],warn:120,lock:96,end:402,damage:1100,heavy:true,parry:true,clips:[[0,'cue'],[120,'leap'],[174,'flop'],[354,'dive']],
-        rush:[120,174,6],fit:[1.6,6,.45],rise:1.8,strike:[146,172],thick:.3,side:0,weak:[174,354],out:[120,366],wave:[0,120],splash:[120,172,211,253,295,360],pause:[150,210]}
+        rush:[120,174,6],fit:[1.6,6,.45],rise:2.4,over:[137,172],strike:[146,172],thick:.25,side:0,weak:[174,354],out:[120,366],wave:[0,120],splash:[120,172,211,253,295,360],pause:[150,210]}
     ]
   },
   wolf:{
@@ -76,8 +78,8 @@ export const foes = {
     rest:['idle'],notice:{clip:'growl',steps:60},stand:'idle',threat:'growl',hit:['hit',36],death:['death',120],
     poise:{most:620,steps:32,calm:150},
     attacks:[
-      {id:'bite',range:[1.1,1.55],warn:33,lock:24,end:78,damage:520,parry:true,clips:[[0,'bite']],
-        strike:[37,43],thick:.16,side:0,pause:[50,110]},
+      {id:'bite',range:[1.1,1.46],warn:33,lock:24,end:78,damage:520,parry:true,clips:[[0,'bite']],
+        strike:[37,43],thick:.1,side:0,pause:[50,110]},
       {id:'leap',range:[2.5,3.9],warn:40,lock:34,end:108,damage:780,heavy:true,parry:true,clips:[[0,'leap']],
         rush:[40,68,2.4],fit:[1.2,2.9,1],lift:[[40,0],[46,.3],[58,.45],[68,0]],strike:[48,70],thick:.2,side:0,weak:[70,108],pause:[70,130]}
     ]
@@ -91,7 +93,7 @@ export const foes = {
     attacks:[
       // Flat on the ground for most of a second, then up and down on the spot where the player stood.
       {id:'slam',range:[0,2.9],warn:56,lock:54,end:150,damage:850,heavy:true,parry:false,clips:[[0,'slam']],
-        rush:[56,94,2.6],fit:[0,2.7,.1],strike:[88,100],carry:1.3,thick:.72,side:0,weak:[100,140],splash:[94],pause:[50,110],lift:[[56,0],[60,.43],[66,.9],[72,1.12],[78,1.14],[84,.96],[90,.5],[94,0]]},
+        rush:[56,94,2.6],fit:[0,2.7,.1],strike:[88,100],carry:1.3,thick:.62,side:0,weak:[100,140],splash:[94],pause:[50,110],lift:[[56,0],[60,.43],[66,.9],[72,1.12],[78,1.14],[84,.96],[90,.5],[94,0]]},
       {id:'spit',range:[2.6,7],warn:46,lock:40,end:96,damage:380,clips:[[0,'spit']],shot:{kind:'drop',at:46,from:[0,.42,.66]},side:0,pause:[70,130]}
     ]
   },
@@ -133,7 +135,7 @@ export const foes = {
     attacks:[
       // It draws into the shell (from ahead it takes only the share `lets` while it does), then the whole shell rolls forward and its head comes out to breathe for three seconds.
       {id:'ram',range:[0,3.4],warn:75,lock:60,end:345,damage:900,heavy:true,parry:false,clips:[[0,'retract'],[75,'ram'],[195,'idle']],
-        shell:[20,120],lets:.3,rush:[115,155,1.3],fit:[.4,2.6,.6],strike:[117,160],thick:.5,side:0,weak:[165,345],pause:[60,120]}
+        shell:[20,120],lets:.3,rush:[115,155,1.3],fit:[.4,2.6,.6],strike:[117,160],thick:.4,side:0,weak:[165,345],pause:[60,120]}
     ]
   },
   moth:{
@@ -158,8 +160,8 @@ export const foes = {
     flee:{below:.5,clip:'flee',turn:60,far:80,most:1800,vanish:true},
     attacks:[
       {id:'leap',again:true,range:[2.4,5.8],warn:120,lock:96,end:435,damage:1100,heavy:true,parry:true,clips:[[0,'swim'],[120,'leap'],[255,'swim']],tail:true,
-        rush:[150,240,6],fit:[1.6,6,.45],lift:[[120,0],[140,0],[160,.63],[180,1.25],[200,1.15],[220,.4],[240,0]],strike:[170,230],thick:.35,side:0,weak:[255,435],out:[120,423],wave:[0,120],splash:[150,240,255],pause:[150,210]},
-      {id:'bite',range:[0,2.3],after:'leap',warn:40,lock:30,end:75,damage:700,parry:true,clips:[[0,'bite']],strike:[42,56],thick:.3,side:0,pause:[90,150]}
+        rush:[150,240,6],fit:[1.6,6,.45],rise:1,over:[171,230],lift:[[120,0],[140,0],[160,.63],[180,1.25],[200,1.15],[220,.4],[240,0]],strike:[170,230],thick:.2,side:0,weak:[255,435],out:[120,423],wave:[0,120],splash:[150,240,255],pause:[150,210]},
+      {id:'bite',range:[0,1.4],after:'leap',warn:40,lock:30,end:75,damage:700,parry:true,clips:[[0,'bite']],strike:[42,56],thick:.12,side:0,pause:[90,150]}
     ]
   },
   guard:{
@@ -171,16 +173,17 @@ export const foes = {
     attacks:[
       {id:'punch',range:[1.4,3.7],warn:60,lock:46,end:228,damage:1400,heavy:true,parry:true,clips:[[0,'punch']],
         strike:[62,70],carry:3.5,thick:.26,side:-.78,weak:[90,192],front:true,pause:[50,100]},
-      {id:'slam',range:[0,1.45],warn:57,lock:46,end:156,damage:1200,heavy:true,parry:true,clips:[[0,'slam']],
-        strike:[60,68],thick:.42,side:.7,pause:[50,100]},
+      {id:'slam',range:[0,1.3],warn:57,lock:46,end:156,damage:1200,heavy:true,parry:true,clips:[[0,'slam']],
+        strike:[60,68],thick:.25,side:.7,pause:[50,100]},
       // The gate in front of its wheel lets only a share through.
       {id:'block',range:[0,3.6],warn:0,lock:40,end:110,clips:[[0,'block']],shield:[18,96],lets:.3,side:0,pause:[0,20]}
     ]
   }
 };
 
-// Things in the air: how fast they go over the ground, how fast they fall, their radius and how long they last.
+// Things in the air: how fast they go over the ground, how far behind the player they come down, how high above his feet they
+// pass him, their radius and how long they last at most.
 export const shots = {
-  nut:{speed:9,fall:5,radius:.14,life:100},
-  drop:{speed:7,fall:4,radius:.2,life:110}
+  nut:{speed:9,past:.8,low:.6,radius:.14,life:100},
+  drop:{speed:7,past:.8,low:.6,radius:.2,life:110}
 };

@@ -24,6 +24,7 @@ export function audit({ id, author, commit, license, program, sources, credit })
   if (id === 'tidal_shore_crab_baked') review.rights_next = '回查 #301 烘焙前的網格、材質來源及逐檔授權'
   if (id === 'monster_reedshade_wolf') review.production_note = '#456 說明由 Claude Code 以 Blender 腳本製作'
   if (id === 'proc_028_pack') review.production_note = '程式標明 Claude 協作及審校者 @clktease'
+  if (id === 'proc_054_beetle') review.production_note = 'demos/floor-054/README.md 的花庭甲與捲瓣甲製作紀錄列出樓層作者、團隊與 AI 分工，單件造型署名待核對'
   if (id === 'proc_068_hound' || id === 'proc_003_spider') review.rights_basis = 'MIT · ' + credit
   if (['boss_illfang', 'minion_kobold_sentinel'].includes(id)) review.rights_basis = 'assets/models/manifest.yaml'
   if (id === '035') review.production_note = '原作 @CyberNovaPixelPulse，團隊自製模型與動作，#473 為搬遷'

@@ -15,6 +15,13 @@ world_flags_set:
   - "flag_f003_elfwar_side_forest"
   - "flag_f003_kizmel_survived"
   - "flag_f003_dark_camp_access"
+flag_rules:
+  flag_f003_elfwar_side_dark:
+    excludes_flags: ["flag_f003_elfwar_side_forest"]
+  flag_f003_kizmel_survived:
+    requires_flags: ["flag_f003_elfwar_side_dark"]
+  flag_f003_dark_camp_access:
+    requires_flags: ["flag_f003_elfwar_side_dark"]
 ai_assisted: true
 ai_workflow: "考據代理先行：以 SAO Wiki 條目核對選邊不可逆、封測與正式版結果差異、黑暗精靈營地配置；編劇代理只在原著留白處設計狀態機；NPC 壓力測試代理代入森林精靈聖騎士與基滋梅爾雙方視角；五感潤色代理聯動 environment.yaml 的 mist_system"
 human_curator: "@BearTechnician"
@@ -55,6 +62,7 @@ human_curator: "@BearTechnician"
 - **分支 B：站在森林精靈聖騎士這一邊** → 寫入 `flag_f003_elfwar_side_forest`
   - ⭐ 原著允許玩家選擇森林精靈陣營。
   - 擴寫：戰鬥照封測版的軌跡收尾。聖騎士不會感謝你，只會在收劍時說一句「人族的劍，比我想的乾淨」，然後把你帶往北端的森林精靈據點。
+  - 基滋梅爾在這場戰鬥結束時退場，之後不再登場。
   - 代價：黑暗精靈據點永遠對你關閉，霧中遇到的黑暗精靈巡邏兵一律敵對。
 
 ### 第三幕：帶路

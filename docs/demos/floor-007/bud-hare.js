@@ -2,7 +2,7 @@
 // 原設定 @CyberNovaPixelPulse，CC BY-SA 4.0；試接程式 MIT。
 // 模型來源經團隊確認，AI 協作尚待人工審閱（human_reviewed: false，見 CREDITS.md）。
 // 2 隻懶載入外圈住宅草地，eco 不載；載入失敗只記 state.error，不擋場景。
-export function buildBudHares(scene, { eco = false, heightAt = null } = {}) {
+export function buildBudHares(scene, { eco = false, heightAt = null, onModel = null } = {}) {
   const state = { loaded: false, error: null, calls: 0, tris: 0, count: 0 };
   let rabbits = null;
   if (!eco) {
@@ -16,6 +16,7 @@ export function buildBudHares(scene, { eco = false, heightAt = null } = {}) {
           clear: (x, z, radius) => Math.hypot(x - cx, z - cz) + radius < 7,
         });
         state.count = rabbits.count;
+        for (const a of rabbits.actors) onModel?.(a.group);
         for (const a of rabbits.actors) a.group.traverse((o) => {
           if (o.isMesh) { state.calls++; state.tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }
         });

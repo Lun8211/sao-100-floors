@@ -139,17 +139,19 @@ function makeGerbera(){
   return {root,base,neck,head,petals,kind:"gerbera"};
 }
 
-function addMonster(kind,x,z,lv){
+function addMonster(kind,x,z,lv,opts={}){
   const makers={flytrap:makeFlytrap,anemone:makeAnemone,gerbera:makeGerbera};
   const names={flytrap:"巨型捕蠅草",anemone:"陸地海葵",gerbera:"豔麗非洲菊"};
   const m=makers[kind]();
-  const s=kind==="flytrap"?1.25:kind==="gerbera"?1.15:1.1;
+  const s=(kind==="flytrap"?1.25:kind==="gerbera"?1.15:1.1)*(opts.scaleMul||1);
   m.root.scale.setScalar(s);
   kernel.scene.add(m.root);
-  const mon={...m,name:names[kind],lv:lv||46,pos:new kernel.V3(x,0,z),home:{x,z},yaw:kernel.rr(0,kernel.TAU),
-    hp:kind==="flytrap"?980:kind==="anemone"?760:640,state:"patrol",timer:kernel.rr(1,3),
-    alert:0,ph:kernel.rng()*9,atkT:0,hurtT:0,dead:0,scale:s,range:kind==="gerbera"?9.5:3.1,
-    sight:kind==="gerbera"?17:14, dmg:kind==="flytrap"?420:kind==="anemone"?300:240};
+  const mon={...m,name:opts.name||names[kind],lv:lv||46,pos:new kernel.V3(x,0,z),home:{x,z},yaw:kernel.rr(0,kernel.TAU),
+    hp:opts.hp||(kind==="flytrap"?980:kind==="anemone"?760:640),state:"patrol",timer:kernel.rr(1,3),
+    alert:0,ph:kernel.rng()*9,atkT:0,hurtT:0,dead:0,scale:s,
+    range:opts.range||(kind==="gerbera"?9.5:3.1), sight:opts.sight||(kind==="gerbera"?17:14),
+    dmg:opts.dmg!==undefined?opts.dmg:(kind==="flytrap"?420:kind==="anemone"?300:240),
+    dropKind:opts.dropKind||kind, neutral:!!opts.neutral};
   mon.maxhp=mon.hp;
   m.root.position.set(x,kernel.groundH(x,z),z);
   kernel.monsters.push(mon);return mon;

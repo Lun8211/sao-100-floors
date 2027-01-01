@@ -4,8 +4,11 @@
 // 可玩核心區（競技場／廣場／賭場台地）由沉積場壓平，不動玩法與碰撞假設。
 
 export const TERRAIN_SEED = 'f007-aegean01';
-import { city2RoadInfo } from './second-city.js'; // 之字路廊切山/避散佈（單向依賴，無循環）
+import { siteClear, coveInside } from './map-sites.js';
+import { eastRoadInfo } from './east-plain.js'; // 平原路／濱海路切山、避散佈（單向依賴，無循環）
 import { tribulaPathInfo } from './tribula.js';
+import { addGroundDetail } from './ground-detail.js';
+import { groundTint } from './ground-tint.js';
 import { waystationBranchInfo } from './waystation.js'; // 驛站支路切山/避散佈
 
 // P0 必填控制欄位（寫死數字）
@@ -93,29 +96,27 @@ function distToPolyline(x, z, line) {
 // blend 依高差放寬，避免切出垂直崖面。台地只改高度場，建築仍零碰撞、不可達。
 export const LANDMARK_PADS = [
   { id: 'labyrinth_tower', x: -150, z: -30, core: 20, blend: 26, y: -0.15 },
-  { id: 'lexio', x: 128, z: -118, core: 34, blend: 28, y: -0.15 },
+  { id: 'lexio', x: 255, z: -150, core: 34, blend: 28, y: -0.15 },
   { id: 'tribra_village', x: -107, z: -98, core: 17, blend: 34, y: -0.15 },
   { id: 'harin_tree_palace', x: -60, z: -150, core: 16, blend: 32, y: -0.15 },
 ];
 
 // 佈局單一真相源（建模／碰撞／layout-audit 共用，避免測試硬寫漂移）
-export const RING_STALLS = [
-  [21, -42], [30, -36], [40, -26], [-21, -42], [-30, -36], [-40, -26],
-  [47, -12], [48, 2], [47, 16], [-47, -12], [-48, 2], [-47, 16],
-  [23, 47], [34, 45], [-23, 47], [-34, 45],
-];
+// 市集只留海邊南排 4 攤（見 buildTerrain 南排）；環圈攤位全撤，水道內岸淨空。
+export const RING_STALLS = [];
 // 外圈住宅帶（分層次序：鬥技場 r<=35.6 → 內/外圈走巷 → 市集 r~40-52
 // → 房屋 r62-90 → 山體 r118+；南北入口軸線清空，賭場貼山不動）。
-// 前 14 間為既有佈局（順序不動，逐棟子種子/藤蔓/貼片序列不漂移）；
-// 後 20 間為加密雙排：內排 r62-73（東/西/東北/西北，市集外側留走巷）、
+// 前 12 間為既有佈局（原 14 間刪馬場/聖堂前庭 2 間，逐棟子種子不漂移）；
+// 後 19 間為加密雙排（原 20 間刪劇場看台上 1 間）：內排 r62-73（東/西/東北/西北，市集外側留走巷）、
 // 外排 r82-90（四象限聚落，山體之前），第三欄為尺度（高低/屋頂色由逐棟子種子）。
 export const OUTER_HOUSES = [
-  [56, -52], [72, -44], [40, -66], [-56, -52], [-72, -44], [-40, -66],
+  [56, -52], [72, -44], [-56, -52], [-72, -44], // [40,-66]/[-40,-66] 刪：馬場入口/聖堂前庭淨空
   [56, 52], [72, 44], [40, 68], [-56, 52], [-72, 44], [-40, 68],
   [82, 6], [-82, 6],
   [84, -30, 1.02], [-85, -28, .9], [88, 19, .96], [-87, 20, 1.05],
   [64, -63, .88], [-63, -64, 1.0], [64, -24, .92], [-65, -22, 1.04],
-  [66, 18, .86], [-65, 17, .98], [52, 64, .94], [-53, 63, .9],
+  [68, 22, .86], [52, 64, .94], [-53, 63, .9],
+  // [66,18] 牆角切咖啡館 footprint 故移至 [68,22]；[-65,17] 刪（壓半月劇場看台）
   [58, -34, 1.05], [-57, -35, .88], [62, 38, .97], [-61, 39, 1.03],
   [44, -44, .85], [-45, -43, .93], [70, -8, 1.0], [-71, -7, .89],
 ];
@@ -125,8 +126,7 @@ export const OUTER_HOUSES = [
 // 內圈 r36.8-44.5：看台外緣 r35.6 與石地廣場內緣 r44.5 之間整圈鋪面
 // （南排攤位 z40 立面朝此巷、村民環圈路線 r42.5 走此巷）。
 // 外圈 r53.8-59.6：市集外緣之外、房屋內面 r~59 之前，貼房屋門前。
-// 南角兩攤 [±34,45] r56.4 立面朝巷、攤身佔巷帶中段，兩側各留 ≥1.7m 通行
-// （layout-audit 驗），不搬攤免佈局漂移。
+// 環圈攤位已全撤（只留海邊 4 攤），水道內岸與環路淨空。
 // 放射連接道 6 條（角度 deg，atan2(z,x)，90=南、270=北）寬 3.2m，
 // 選位避攤位/房屋/棕櫚/噴泉（layout-audit 逐條驗淨空）；南北軸線已有
 // 迎賓大道與南棧道，不另開放射道、軸線不放物件的既有規則不變。
@@ -134,6 +134,9 @@ export const OUTER_HOUSES = [
 export const ALLEYS = {
   inner: { r0: 36.8, r1: 44.5 },
   outer: { r0: 53.8, r1: 59.6 },
+  // 水道內環（單一真相源：鋪面/水面/橋/碰撞/地圖/audit 共用）：
+  // 水面佔外圈環路內半 r53.8-57.8（寬 4m），外岸步道保留 r57.8-59.6。
+  canal: { r0: 53.8, r1: 57.8, waterY: -0.3, bedY: -0.55, bankY: 0.14, deckPeakY: 0.55, spokeBridgeHalfW: 1.6, southBridgeHalfW: 4 },
   spokeWidth: 3.2,
   spokesDeg: [355, 35, 145, 185, 205, 335],
   // 道路分級（寬度遞減、色階遞淡）：主大道 8m（北迎賓大道既有 12m 高台＋
@@ -147,12 +150,12 @@ export const ALLEYS = {
   // 起點在外圈環路、終點在步道環，兩端都接環路、無斷頭；選線避房屋/
   // 白屋/棕櫚 footprint（layout-audit 逐段驗淨空），轉角放木箱/燈籠。
   lanes: [
-    [[56, -5], [80, 0], [93, -6], [94, -7]],
-    [[46, 33], [67, 32], [76, 40], [78, 42], [78, 54]],
-    [[-46, 33], [-67, 33], [-76, 40], [-78, 42], [-78, 54]],
-    [[-56, -5], [-79, 1], [-93, -6], [-94, -7]],
-    [[-51, -24], [-86, -39]],
-    [[51, -24], [80, -38], [86, -39]],
+    [[58.7, -4.4], [80, 0], [93, -6], [94, -7]],
+    [[48.9, 32.9], [67, 32], [76, 40], [78, 42], [78, 54]],
+    [[-48.8, 33.0], [-67, 33], [-76, 40], [-78, 42], [-78, 54]],
+    [[-58.7, -4.3], [-79, 1], [-93, -6], [-94, -7]],
+    [[-53.3, -25.0], [-86, -39]],
+    [[53.3, -25.1], [80, -38], [86, -39]],
   ],
 };
 
@@ -231,7 +234,7 @@ export function createTerrainField(seed = TERRAIN_SEED) {
     // 坡面層次：中坡梯田台階（等高量化部分混合）與岩屑裙（等高帶噪聲沉積）
     const terraceBand = smoothstep(2.5, 5, h) * smoothstep(20, 13, h) * (1 - deposition)
       * smoothstep(0.25, 0.7, mask);
-    const terraceStep = Math.round(h / 2.3) * 2.3;
+    const stepN = Math.floor(h / 2.3), terraceStep = (stepN + smoothstep(.28, .72, h / 2.3 - stepN)) * 2.3; // 台階改陡坡過渡：四捨五入會讓高度瞬間跳 1m
     h = lerp(h, terraceStep, terraceBand * 0.42);
     const talusBand = Math.exp(-(((h - 4.5) / 3.2) ** 2)) * (1 - deposition) * mask;
     const talus = talusBand * (0.35 + 0.65 * fbm(x * 0.07 + 23, z * 0.07, 3));
@@ -254,12 +257,19 @@ export function createTerrainField(seed = TERRAIN_SEED) {
       deposition = Math.max(deposition, w * 0.85);
     }
 
+    // 5b) 水道內環下切：環帶 r53.8-57.8 壓到渠底之下，水面 y=-0.3 不被地形穿出；
+    // 邊緣 1m 漸變藏在渠壁之後。橋面踏面由 canal-bridge.js deckAt 提供，不讀地形。
+    { const cr = Math.hypot(x, z);
+      const cw = smoothstep(52.8, 53.8, cr) * (1 - smoothstep(57.8, 58.8, cr));
+      if (cw > 0) h = lerp(h, -0.7, cw); }
+
     // 6) 步行路廊切山：之字山路（往 Lectio）與西北山路（往 Tribula）穿過
     // 山環，路心壓到路面高、兩側漸入山體作切坡（舊版路口被 18m 山體埋住，
     // 步行通道中斷）。只切路廊，不動核心台地與景觀山體。
-    for (const info of [city2RoadInfo(x, z), tribulaPathInfo(x, z), waystationBranchInfo(x, z)]) {
-      if (info.d >= 11) continue;
-      const w = 1 - smoothstep(3.4, 11, info.d);
+    for (const info of [eastRoadInfo(x, z), tribulaPathInfo(x, z), waystationBranchInfo(x, z)]) {
+      const outer = info.blend ?? 11; // 濱海路切的是岬角，開口放寬成緩坡
+      if (info.d >= outer) continue;
+      const w = 1 - smoothstep(3.4, outer, info.d);
       h = lerp(h, info.y, w);
       deposition = Math.max(deposition, w * 0.8);
     }
@@ -281,13 +291,16 @@ export function createTerrainField(seed = TERRAIN_SEED) {
 }
 
 // ---- Three.js 建構（scatter 全 InstancedMesh）----
-export function buildTerrain(THREE, scene, { eco = false, debugField = null } = {}) {
+// surfaceAt：本面片頂點高；groundAt：散佈物落地高（皆由 world-height.js 提供，未傳則用主地形）。
+// 取樣與篩選仍讀主地形場，種子序列與散佈位置不變，只改落地高度。
+export function buildTerrain(THREE, scene, { eco = false, debugField = null, surfaceAt = null, groundAt = null, rimNormals = null } = {}) {
   const field = createTerrainField(TERRAIN_SEED);
+  const grounded = (x, z, f) => (groundAt ? { ...f, height: groundAt(x, z, f.height) } : f);
   const group = new THREE.Group();
   group.name = 'terrain-f007';
   scene.add(group);
 
-  const SIZE = 360, SEG = eco ? 96 : 128;
+  const SIZE = 360, SEG = eco ? 80 : 128;
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -297,10 +310,12 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     scrub = new THREE.Color(0x6f7f4a), rock = new THREE.Color(0x9a8f7d), pale = new THREE.Color(0xd8cdb4),
     wetSand = new THREE.Color(0x8a7350), beachC = new THREE.Color(0xe8d9b0), under = new THREE.Color(0x7d9a8e);
 
+  const COVE = { dry: new THREE.Color(0xefe7d3), wet: new THREE.Color(0xc4b391), under: new THREE.Color(0x9fc9c0) };
+  const tint = groundTint(THREE), outer = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const f = field.fieldsAt(x, z);
-    pos.setY(i, f.height);
+    pos.setY(i, surfaceAt ? surfaceAt(x, z, f.height) : f.height);
     moistureAttr[i] = f.moisture;
     if (debugField) {
       const v = clamp01(f[debugField] ?? 0);
@@ -313,6 +328,10 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       else c.copy(dry).lerp(grass, clamp01(f.moisture * 1.2)).lerp(scrub, clamp01((f.height - 6) / 16) * 0.6);
       // 濕度同源驅動：濕沙變深（roughness 在 shader 同步下降）
       c.lerp(wetSand, clamp01(f.moisture - 0.35) * 0.8 * smoothstep(3.5, 1.0, f.height));
+      if (z > 64 && z < 104 && x > -46 && x < 34) { // 南灣白沙灘：乾沙冷白、浪舔到的地方變深，水下偏青
+        const w = coveInside(x, z), k = smoothstep(-24, -15, w) * smoothstep(34, 31, Math.abs(x) > 31 ? Math.abs(x) : 0);
+        c.lerp(COVE.dry, k).lerp(COVE.wet, k * smoothstep(-2.6, -.4, w)).lerp(COVE.under, k * smoothstep(.3, 3.5, w));
+      }
       // 梯田面偏乾草色、岩屑裙偏碎石色，身份由地形場決定
       c.lerp(new THREE.Color(0xb7a86e), clamp01(f.terrace ?? 0) * 0.45);
       c.lerp(new THREE.Color(0xa2937a), clamp01(f.talus ?? 0) * 0.55);
@@ -327,11 +346,16 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       }
       if (f.deposition > 0.5) c.lerp(new THREE.Color(0xc9bda3), f.deposition * 0.85);
     }
+    if (surfaceAt && !debugField) { // 被平原接手的外圍改用平原底色：原本照主島舊高度上色，抬高後的草地會是海底色
+      const r = Math.hypot(x, z), k = r > 112 ? Math.max(smoothstep(.1, .8, pos.getY(i) - f.height), smoothstep(112, 130, x),
+        smoothstep(1.2, .3, f.height) * smoothstep(-4, -1, pos.getY(i)) * smoothstep(124, 136, r), smoothstep(128, 144, -z) * smoothstep(80, 96, x)) * smoothstep(112, 124, r) : 0;
+      if (k > 0) c.lerp(tint(outer, x, z, pos.getY(i)), k);
+    }
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('aMoisture', new THREE.BufferAttribute(moistureAttr, 1));
-  geo.computeVertexNormals();
+  geo.computeVertexNormals(); rimNormals?.(geo, 'main');
 
   const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
   terrainMat.onBeforeCompile = (shader) => {
@@ -344,6 +368,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
         '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, clamp(vMoisture - 0.2, 0.0, 0.8));');
   };
   terrainMat.customProgramCacheKey = () => 'floor007-terrain-wet-v1';
+  addGroundDetail(THREE, terrainMat); // 與平原、山城共用地表細節
   const terrainMesh = new THREE.Mesh(geo, terrainMat);
   terrainMesh.receiveShadow = true;
   terrainMesh.name = 'terrainMesh';
@@ -354,6 +379,9 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   const dummy = new THREE.Object3D();
   const scatterStats = {};
 
+  // 東部平原與海邊由 east-scenery.js 佈置；這裡只留主島範圍，也不壓到道路。
+  // 先照原序抽樣再過濾，主島上的既有物件位置不變。
+  const onMain = (p) => !groundAt || ((Math.hypot(p.x, p.z) < 118 || p.x < 84) && eastRoadInfo(p.x, p.z).d > 4.4 && siteClear(p.x, p.z));
   function sample(count, accept) {
     const pts = [];
     let guard = count * 60;
@@ -361,22 +389,22 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       const x = (rng() - 0.5) * 320, z = (rng() - 0.5) * 320 - 10;
       const f = field.fieldsAt(x, z);
       const slope = field.slopeAt(x, z);
-      if (accept(x, z, f, slope)) pts.push({ x, z, f, slope, rot: rng() * Math.PI * 2, s: 0.75 + rng() * 0.7 });
+      if (accept(x, z, f, slope)) pts.push({ x, z, f: grounded(x, z, f), slope, rot: rng() * Math.PI * 2, s: 0.75 + rng() * 0.7 });
     }
-    return pts;
+    return pts.filter(onMain);
   }
 
   // 橄欖樹：緩坡近水密、陡坡稀；核心台地外
   const treePts = sample(eco ? 80 : 150, (x, z, f, slope) =>
     f.height > 0.6 && f.height < 20 && slope < 0.5 && f.deposition < 0.25
-    && Math.hypot(x, z) > 78 && city2RoadInfo(x, z).d > 5.2 && tribulaPathInfo(x, z).d > 4.6 && waystationBranchInfo(x, z).d > 4.6
+    && Math.hypot(x, z) > 78 && eastRoadInfo(x, z).d > 5.2 && tribulaPathInfo(x, z).d > 4.6 && waystationBranchInfo(x, z).d > 4.6
     && rng() < 0.25 + f.moisture); // scatter 避步行路廊，樹不落路面
   const trunkIM = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.16, 0.3, 1.7, 6),
     new THREE.MeshStandardMaterial({ color: 0x6e5638, roughness: 1 }), treePts.length);
   const canopyIM = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(1.35, 1),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), treePts.length);
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), treePts.length);
   treePts.forEach((p, i) => {
     dummy.position.set(p.x, p.f.height + 0.8 * p.s, p.z);
     dummy.rotation.set(0, p.rot, 0.06); dummy.scale.setScalar(p.s);
@@ -394,15 +422,15 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   rng = seededRng(TERRAIN_SEED + ':scatter-rocks');
   const rockPts = sample(eco ? 110 : 200, (x, z, f, slope) =>
     f.height > -0.2 && f.deposition < 0.2 && Math.hypot(x, z) > 74
-    && city2RoadInfo(x, z).d > 4.6 && tribulaPathInfo(x, z).d > 4.2 && waystationBranchInfo(x, z).d > 4.2
+    && eastRoadInfo(x, z).d > 4.6 && tribulaPathInfo(x, z).d > 4.2 && waystationBranchInfo(x, z).d > 4.2
     && rng() < 0.15 + f.ridge * 0.7 + slope * 0.4); // 岩石避路廊，護石另在路緣
   const rockIM = new THREE.InstancedMesh(
     new THREE.DodecahedronGeometry(0.9, 0),
-    new THREE.MeshStandardMaterial({ color: 0xa79a84, roughness: 0.95, flatShading: true }), rockPts.length);
+    new THREE.MeshStandardMaterial({ color: 0xc8c2b4, roughness: 0.95, flatShading: true }), rockPts.length);
   rockPts.forEach((p, i) => {
     dummy.position.set(p.x, p.f.height + 0.25 * p.s, p.z);
     dummy.rotation.set(rng() * 3, p.rot, rng() * 3);
-    const s = p.s * (0.6 + p.slope * 1.6);
+    const s = Math.min(2.2, p.s * (0.6 + p.slope * 1.6)); // 陡崖上不放整顆大石
     dummy.scale.set(s, s * 0.75, s);
     dummy.updateMatrix(); rockIM.setMatrixAt(i, dummy.matrix);
   });
@@ -464,7 +492,8 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       const steps = Math.max(2, Math.round(Math.hypot(bx - ax, bz - az) / 3.2));
       for (let k = 0; k < steps; k++) {
         const x = ax + (bx - ax) * k / steps, z = az + (bz - az) * k / steps;
-        slabPts.push({ x, z, h: field.heightAt(x, z), rot: Math.atan2(bx - ax, bz - az) });
+        if (x < -80 && z < -93) continue; // 接合處：村口鋪面由 tribula.js 接手，這裡再鋪會浮出地面半公尺
+        slabPts.push({ x, z, h: grounded(x, z, field.fieldsAt(x, z)).height, rot: Math.atan2(bx - ax, bz - az) });
       }
     }
   }
@@ -497,19 +526,14 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   group.add(postIM, boardIM);
   scatterStats.signposts = signPts.length;
 
-  // 圈內市集：南排一列 + 東／西／四象限加攤（uyu：圈內市集多一些）。
-  // 全部在鬥技場看台 (r<=35.6) 外、石地廣場圈內；避南北入口通道、北大道 (|x|<12,z<-33)、
-  // 南棧道 (z>59)、噴泉 (16,46) 與推車／長椅。攤位朝場心，碰撞經 stallPlacements 同步 index。
+  // 市集只留 4 攤集中海邊南排：z40、x=-18/-6/6/18（步距 12m，南軸 |x|<6 淨空），
+  // eco 同 4 攤不分級；環圈攤位全撤（RING_STALLS=[]），水道內岸淨空。
+  // 攤位朝場心，碰撞經 stallPlacements 同步 index。
   const stallRng = seededRng(TERRAIN_SEED + ':stalls'); // 市集攤位獨立流，唔受 scatter 物種數量影響
   const stallPts = [];
-  for (let i = 0; i < (eco ? 6 : 12); i++) {
-    const x = -33 + i * 6 + (stallRng() - 0.5) * 1.6;
-    stallPts.push({ x, z: 40 + (stallRng() - 0.5) * 2, rot: Math.PI, jitter: (stallRng() - 0.5) * 0.12 });
+  for (let i = 0; i < 4; i++) {
+    stallPts.push({ x: -18 + i * 12, z: 40, rot: Math.PI, jitter: (stallRng() - 0.5) * 0.12 });
   }
-  RING_STALLS.forEach(([x, z], i) => {
-    if (eco && i % 2 === 1) return; // eco 減半：16->8，總數 12->20（eco 6->14）
-    stallPts.push({ x, z, rot: Math.atan2(-x, -z), jitter: (stallRng() - 0.5) * 0.12 });
-  });
   const stallIM = new THREE.InstancedMesh(
     new THREE.BoxGeometry(2.6, 1.1, 1.8),
     new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.95 }), stallPts.length);
@@ -527,7 +551,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     goodsIM.setColorAt(i, new THREE.Color().setHSL([0.08, 0.33, 0.58, 0.95][i % 4], 0.6, 0.5));
     dummy.rotation.set(0, pt.rot + pt.jitter - Math.PI / 4, 0);
     dummy.position.set(pt.x, 1.85, pt.z); dummy.updateMatrix(); canopyIM2.setMatrixAt(i, dummy.matrix);
-    canopyIM2.setColorAt(i, new THREE.Color().setHSL([0.02, 0.58, 0.13, 0.75][i % 4], 0.55, 0.55));
+    canopyIM2.setColorAt(i, new THREE.Color([0x7a1f2b, 0xece4d2, 0xc9a562, 0x34323a][i % 4]));
   });
   stallIM.castShadow = canopyIM2.castShadow = true;
   group.add(stallIM, canopyIM2, goodsIM);
@@ -555,178 +579,16 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   // 房子主要在外圈（uyu 定案）：分層由中心向外＝鬥技場 → 內/外圈走巷
   // → 市集（r~40-52）→ 房屋住宅帶（r62-90，市集外側、山體之前）→ 山體。
   // 內圈鬥技場（看台 r<=35.6＋南北通道）不可有別建築，舊貼看台雙排全撤。
-  // 外圈 34 間雙排（內排 r62-73、外排 r82-90）立面朝場心，石地廣場 y=0 落地；
+  // 外圈 31 間雙排（內排 r62-73、外排 r82-90）立面朝場心，石地廣場 y=0 落地；
   // 避南北入口軸線 |x|<24、迎賓大道/正面樓梯、賭場高台 z<-44&|x|<34、
   // 南棧道 z59-65&|x|<46、噴泉 (16,46)；與白屋/棕櫚/攤位 footprint 無重疊
   // （layout-audit 兩兩外接圓驗證）。碰撞/貼花經 densityPlacements 同步。
   OUTER_HOUSES.forEach(([x, z, s = 0.95], i) => {
-    if (eco && i % 3 === 2) return; // eco 減密：34->23（既有 14 間 eco 10 不變）
+    if (eco && i % 3 === 2) return; // eco 減密：31->21
     addBuilding(x, z, 0, 0, s, 0);
   });
 
-  const T = { body: [], tier: [], roof: [], skirt: [], door: [], window: [], awning: [] };
-  const local = (b, lx, ly, lz) => ({
-    x: b.x + lx * Math.cos(b.rot) + lz * Math.sin(b.rot),
-    y: b.y + ly,
-    z: b.z - lx * Math.sin(b.rot) + lz * Math.cos(b.rot),
-    rot: b.rot,
-  });
-  const wallDry = new THREE.Color(0xf4ecdc), wallDamp = new THREE.Color(0xcbb99e);
-  for (const b of buildings) {
-    const facadeRng = seededRng(TERRAIN_SEED + ':facade:' + b.x + ',' + b.z); // 逐棟子種子（同 density）
-    const densityRng = seededRng(TERRAIN_SEED + ':density-facade:' + b.x + ',' + b.z);
-    const wallC = wallDry.clone().lerp(wallDamp, clamp01(b.moisture) * 0.75);
-    T.body.push({ ...local(b, 0, b.h / 2 - 0.25, 0), sx: b.w, sy: b.h, sz: b.d, color: wallC });
-    T.skirt.push({
-      ...local(b, 0, 0.32, 0), sx: b.w + 0.22, sy: 0.85, sz: b.d + 0.22,
-      color: new THREE.Color(0x8a7a63).lerp(new THREE.Color(0x5f5344), clamp01(b.moisture)),
-    });
-    const tierH = b.tier ? 2.1 + densityRng() * 1.1 : 0;
-    if (b.tier) {
-      T.tier.push({ ...local(b, -b.w * 0.08, b.h + tierH / 2 - 0.25, -b.d * 0.08), sx: b.w * 0.66, sy: tierH, sz: b.d * 0.7, color: wallC });
-    }
-    T.roof.push({
-      ...local(b, b.tier ? -b.w * 0.08 : 0, b.h + tierH + 0.55, b.tier ? -b.d * 0.08 : 0),
-      rot: b.rot + Math.PI / 4, sx: (b.tier ? b.w * 0.62 : b.w * 0.78), sy: 1.5, sz: (b.tier ? b.d * 0.66 : b.d * 0.82),
-      color: new THREE.Color(b.roof),
-    });
-    T.door.push({ ...local(b, 0, 1.05, b.d / 2 + 0.07), sx: 1.15, sy: 2.1, sz: 0.14 });
-    for (const wx of [-b.w * 0.28, b.w * 0.28]) {
-      // 窗光分級由 seed 固定：0 暗窗、1 暖光、2 明亮，夜賽強弱分佈
-      const grade = () => { const r = facadeRng(); return r < 0.3 ? 0 : r < 0.78 ? 1 : 2; };
-      T.window.push({ ...local(b, wx, b.h * 0.58, b.d / 2 + 0.07), sx: 0.85, sy: 1.25, sz: 0.12, grade: grade(), bx: wx, by: b.h * 0.58 });
-      if (b.h > 6) T.window.push({ ...local(b, wx, b.h * 0.3, b.d / 2 + 0.07), sx: 0.85, sy: 1.1, sz: 0.12, grade: grade(), bx: wx, by: b.h * 0.3 });
-    }
-    if (b.awning) {
-      T.awning.push({
-        ...local(b, 0, 2.55, b.d / 2 + 0.85), rx: -0.42, sx: b.w * 0.72, sy: 0.1, sz: 1.9,
-        color: new THREE.Color().setHSL([0.02, 0.58, 0.13][Math.floor(densityRng() * 3)], 0.5, 0.52),
-      });
-    }
-  }
-
-  // ---- 立面細節層（依朝向與樓層生成，seed 固定）----
-  // 石材修邊合一批：窗框凹入框、窗台、屋簷線腳、牆面色帶、陽台板與欄杆、門廊楣。
-  // 彩繪件合一批：鈷藍百葉、抽象招牌牌、晾曬布幔，顏色走 instance color。
-  // 簷下陰影帶用深色薄板貼牆面，窗洞深度靠框體前後錯位形成。
-  const F = { stone: [], painted: [], pots: [], foliage: [], porchCols: [] };
-  const stoneC = new THREE.Color(0xe2d6ba), shadowC = new THREE.Color(0x9c8f76),
-    cobaltC = new THREE.Color(0x2e5f9e), terraC = new THREE.Color(0xb56545);
-  const facadeStats = { windowFrames: 0, shutters: 0, balconies: 0, porches: 0, cornices: 0, bands: 0, plaques: 0, pots: 0, laundry: 0 };
-  for (const b of buildings) {
-    const facadeRng = seededRng(TERRAIN_SEED + ':facade-detail:' + b.x + ',' + b.z); // 立面細節逐棟子種子（修作用域：舊版引用上一迴圈變數，ReferenceError）
-    const front = b.d / 2;
-    // 屋簷線腳＋簷下陰影帶：主體頂部整圈，陰影帶在線腳下方貼牆
-    F.stone.push({ ...local(b, 0, b.h - 0.32, 0), sx: b.w + 0.55, sy: 0.34, sz: b.d + 0.55, color: stoneC });
-    F.stone.push({ ...local(b, 0, b.h - 0.68, 0), sx: b.w + 0.14, sy: 0.4, sz: b.d + 0.14, color: shadowC });
-    facadeStats.cornices++;
-    // 牆面分段色帶：樓層交界一圈鈷藍或陶土細帶，依 seed 選色
-    if (b.h > 5.2) {
-      F.painted.push({
-        ...local(b, 0, b.h * 0.46, 0), sx: b.w + 0.12, sy: 0.3, sz: b.d + 0.12,
-        color: facadeRng() < 0.6 ? cobaltC : terraC,
-      });
-      facadeStats.bands++;
-    }
-    // 門廊：雙柱＋楣板＋門邊抽象招牌牌（圖案色塊，無文字）
-    for (const px of [-0.95, 0.95]) {
-      const p = local(b, px, 1.35, front + 0.85);
-      F.porchCols.push({ x: p.x, y: p.y, z: p.z, sx: 1, sy: 2.7, sz: 1 });
-    }
-    F.stone.push({ ...local(b, 0, 2.85, front + 0.55), sx: 2.6, sy: 0.3, sz: 1.5, color: stoneC });
-    facadeStats.porches++;
-    F.painted.push({
-      ...local(b, b.w * 0.34, 1.9, front + 0.1), sx: 0.72, sy: 0.95, sz: 0.1,
-      color: new THREE.Color().setHSL([0.02, 0.58, 0.13, 0.36][Math.floor(facadeRng() * 4)], 0.55, 0.52),
-    });
-    facadeStats.plaques++;
-    // 陶罐花箱：門兩側各一，eco 減半
-    for (const px of [-1.55, 1.55]) {
-      if (eco && facadeRng() < 0.5) continue;
-      const p = local(b, px, 0.42, front + 0.55);
-      F.pots.push({ x: p.x, y: p.y, z: p.z, sx: 1, sy: 1, sz: 1, color: terraC });
-      F.foliage.push({
-        x: p.x, y: p.y + 0.62, z: p.z, rot: facadeRng() * Math.PI,
-        sx: 0.85, sy: 0.6, sz: 0.85,
-        color: new THREE.Color().setHSL(0.26 + facadeRng() * 0.06, 0.42, 0.32 + facadeRng() * 0.1),
-      });
-      facadeStats.pots++;
-    }
-    // 陽台：二層或高樓才有，板＋前欄杆＋側欄杆，晾曬布幔掛欄杆
-    if ((b.tier || b.h > 6.4) && !(eco && facadeRng() < 0.45)) {
-      const by = Math.min(b.h * 0.52, b.h - 2.2);
-      F.stone.push({ ...local(b, 0, by, front + 0.65), sx: b.w * 0.62, sy: 0.22, sz: 1.5, color: stoneC });
-      F.stone.push({ ...local(b, 0, by + 0.85, front + 1.36), sx: b.w * 0.62, sy: 0.14, sz: 0.12, color: shadowC });
-      for (const sx of [-1, 1]) {
-        F.stone.push({ ...local(b, sx * b.w * 0.31, by + 0.85, front + 0.65), sx: 0.12, sy: 0.14, sz: 1.5, color: shadowC });
-        F.stone.push({ ...local(b, sx * b.w * 0.24, by - 0.45, front + 1.1), rx: 0.6, sx: 0.16, sy: 0.9, sz: 0.16, color: shadowC });
-      }
-      for (let k = -2; k <= 2; k++) {
-        F.stone.push({ ...local(b, k * b.w * 0.14, by + 0.45, front + 1.36), sx: 0.09, sy: 0.85, sz: 0.09, color: shadowC });
-      }
-      facadeStats.balconies++;
-      if (facadeRng() < 0.72) {
-        const lx = (facadeRng() - 0.5) * b.w * 0.4;
-        F.painted.push({
-          ...local(b, lx, by + 0.42, front + 1.48), rx: 0.08, sx: 1.15, sy: 0.95, sz: 0.06,
-          color: new THREE.Color().setHSL([0.0, 0.58, 0.13, 0.45][Math.floor(facadeRng() * 4)], 0.42, 0.72),
-        });
-        facadeStats.laundry++;
-      }
-    }
-  }
-  // 窗框與百葉：逐窗生成，框體退後形成凹入深度，窗台外挑
-  const winByBuilding = new Map();
-  for (const w of T.window) {
-    // 以窗位置反推所屬建築：取最近建築中心
-    let best = null, bd = Infinity;
-    for (const b of buildings) {
-      const d = Math.hypot(w.x - b.x, w.z - b.z);
-      if (d < bd) { bd = d; best = b; }
-    }
-    if (!winByBuilding.has(best)) winByBuilding.set(best, []);
-    winByBuilding.get(best).push(w);
-  }
-  for (const [b, wins] of winByBuilding) {
-    const facadeRng = seededRng(TERRAIN_SEED + ':facade-window:' + b.x + ',' + b.z); // 窗框百葉逐棟子種子（同作用域修）
-    const front = b.d / 2;
-    for (const w of wins) {
-      F.stone.push({ ...local(b, w.bx, w.by, front + 0.03), sx: 1.08, sy: 1.48, sz: 0.1, color: stoneC });
-      F.stone.push({ ...local(b, w.bx, w.by - 0.82, front + 0.16), sx: 1.2, sy: 0.14, sz: 0.34, color: stoneC });
-      facadeStats.windowFrames++;
-      if (eco && facadeRng() < 0.5) continue;
-      for (const sx of [-1, 1]) {
-        F.painted.push({
-          ...local(b, w.bx + sx * 0.78, w.by, front + 0.12),
-          rot: b.rot + sx * (0.12 + facadeRng() * 0.3), sx: 0.44, sy: 1.32, sz: 0.07,
-          color: facadeRng() < 0.82 ? cobaltC : terraC,
-        });
-        facadeStats.shutters++;
-      }
-      // 窗下花箱：部分窗配，陶土箱加綠植
-      if (facadeRng() < 0.4) {
-        const p = local(b, w.bx, w.by - 1.05, front + 0.3);
-        F.pots.push({ x: p.x, y: p.y, z: p.z, sx: 1.7, sy: 0.55, sz: 0.8, color: terraC });
-        F.foliage.push({
-          x: p.x, y: p.y + 0.34, z: p.z, rot: facadeRng() * Math.PI,
-          sx: 1.15, sy: 0.45, sz: 0.6,
-          color: new THREE.Color().setHSL(0.27 + facadeRng() * 0.05, 0.45, 0.34),
-        });
-        facadeStats.pots++;
-      }
-    }
-  }
-
-  // 窗光三級材質：暗窗只留玻璃色，暖光與明亮夜賽分級提高
-  const glowMats = [
-    new THREE.MeshStandardMaterial({ color: 0x3d4a55, emissive: 0x1a222a, emissiveIntensity: 0.25, roughness: 0.3 }),
-    new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb45e, emissiveIntensity: 0.35, roughness: 0.4 }),
-    new THREE.MeshStandardMaterial({ color: 0xffe9c0, emissive: 0xffc978, emissiveIntensity: 0.6, roughness: 0.4 }),
-  ];
-  glowMats[0].userData = { day: 0.25, night: 0.35 };
-  glowMats[1].userData = { day: 0.35, night: 1.7 };
-  glowMats[2].userData = { day: 0.6, night: 2.6 };
-  densityNightMats.push(...glowMats);
+  // 立面改由 volupta-palazzi.js 依同一份位置與尺寸建（大理石＋香檳金府邸）；此處只決定占地、座向與高度。
   const makeIM = (geo, mat, list, { shadow = true } = {}) => {
     const im = new THREE.InstancedMesh(geo, mat, Math.max(list.length, 1));
     list.forEach((p, i) => {
@@ -743,39 +605,15 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     return im;
   };
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
-  makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }), T.body);
-  makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }), T.tier);
-  makeIM(new THREE.ConeGeometry(1, 1, 4), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, flatShading: true }), T.roof);
-  makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68 }), T.skirt);
-  makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0x2e5f9e, roughness: 0.7 }), T.door, { shadow: false });
-  for (let g = 0; g < 3; g++) {
-    makeIM(unitBox, glowMats[g], T.window.filter((w) => w.grade === g), { shadow: false });
-  }
-  makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), T.awning);
-  // 立面細節批次：石材修邊、彩繪件、陶罐、花箱綠植、門廊柱，共 5 calls
-  makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), F.stone);
-  makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), F.painted, { shadow: false });
-  makeIM(new THREE.CylinderGeometry(0.34, 0.24, 0.85, 6),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), F.pots, { shadow: false });
-  makeIM(new THREE.IcosahedronGeometry(0.55, 0),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), F.foliage, { shadow: false });
-  makeIM(new THREE.CylinderGeometry(0.14, 0.17, 1, 8),
-    new THREE.MeshStandardMaterial({ color: 0xe6dcc4, roughness: 0.88 }), F.porchCols);
-
-  // 柱列：競技場外圈（入口留缺）加大道兩側
+  // 柱列：大道兩側
   const columnPts = [], capitalPts = [];
   const addColumn = (x, z, hgt = 4.6) => {
     const y = groundY(x, z);
     columnPts.push({ x, y: y + hgt / 2, z, sx: 1, sy: hgt, sz: 1 });
     capitalPts.push({ x, y: y + hgt + 0.22, z, rot: Math.atan2(-x, -z), sx: 1.05, sy: 0.44, sz: 1.05 });
   };
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * Math.PI * 2;
-    const nearGate = [0, Math.PI / 2, Math.PI, Math.PI * 1.5].some((g) => Math.abs(((a - g + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.17);
-    if (nearGate || (eco && i % 2)) continue;
-    addColumn(Math.cos(a) * 29.5, Math.sin(a) * 29.5);
-  }
-  for (const side of [-1, 1]) for (let z = -44; z <= -22; z += 5.5) addColumn(side * 13.5, z, 4.1);
+  // 廣場柱廊見 volupta-piazza.js；這裡只留迎賓大道兩側柱列
+  for (const side of [-1, 1]) for (let z = -52.5; z <= -36; z += 5.5) addColumn(side * 13.5, z, 4.1);
   makeIM(new THREE.CylinderGeometry(0.34, 0.42, 1, 8),
     new THREE.MeshStandardMaterial({ color: 0xe6dcc4, roughness: 0.88 }), columnPts);
   makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xd8cbae, roughness: 0.9 }), capitalPts);
@@ -788,7 +626,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     globePts.push({ x, y: y + 3.55, z, sx: 1, sy: 1, sz: 1 });
   };
   for (const side of [-1, 1]) for (let z = -44; z <= 30; z += 12.3) addLamp(side * 11, z);
-  for (const [x, z] of [[-36, 64], [-48, 69], [-60, 69], [-71, 62], [38, 62], [48, 66], [26, 40], [20, 60], [-24, 60], [-36, -44], [-58, -70]]) addLamp(x, z);
+  for (const [x, z] of [[-36, 64], [-48, 69], [-60, 69], [-71, 62], [38, 62], [48, 66], [26, 40], [20, 60], [-24, 60], [-34, -40], [-58, -70]]) addLamp(x, z);
   makeIM(new THREE.CylinderGeometry(0.07, 0.1, 1, 6),
     new THREE.MeshStandardMaterial({ color: 0x4a4238, roughness: 0.8 }), lampPts, { shadow: false });
   const lampMat = new THREE.MeshStandardMaterial({
@@ -809,7 +647,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       });
     }
   };
-  for (const z of [-36, -24, -12, 0, 12, 24]) addString(-11, z, 11, z, 4.4);
+  for (const z of [-50, -43, -36]) addString(-11, z, 11, z, 4.4); // 只掛迎賓大道，廣場中軸淨空
   for (let x = -33; x < 33; x += 11) addString(x, 40, x + 11, 40, 3.6);
   makeIM(new THREE.SphereGeometry(0.13, 8, 6), lampMat, bulbPts, { shadow: false });
 
@@ -826,12 +664,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       rot: Math.atan2(bx - ax, bz - az), sx: 0.12, sy: 0.12, sz: len,
     });
   };
-  addRailLine(-74, 54, -58, 70); addRailLine(-58, 70, -36, 70); addRailLine(34, 68, 54, 66);
-  for (let i = 0; i < 16; i++) {
-    const a0 = (i / 16) * Math.PI * 2, a1 = ((i + 1) / 16) * Math.PI * 2;
-    if (i % 4 === 3) continue; // 入口缺口
-    addRailLine(Math.cos(a0) * 32.5, Math.sin(a0) * 32.5, Math.cos(a1) * 32.5, Math.sin(a1) * 32.5);
-  }
+  addRailLine(-74, 54, -61, 67); // 港灣木欄只留西側碼頭區；臨水面改由大理石欄杆（volupta-coast.js）負責
   makeIM(new THREE.CylinderGeometry(0.06, 0.06, 1, 6),
     new THREE.MeshStandardMaterial({ color: 0x6e5a40, roughness: 0.9 }), railPostPts, { shadow: false });
   makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0x8a6f4c, roughness: 0.9 }), railBarPts, { shadow: false });
@@ -847,7 +680,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       });
     }
   };
-  addSteps(0, 56, 0, 7); addSteps(-46, 68, 0.5); addSteps(26, 34, Math.PI / 2); addSteps(-26, 34, -Math.PI / 2);
+  addSteps(0, 56, 0, 7);
   makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xd9cdb2, roughness: 0.95 }), stepPts);
 
   // 貨箱與木桶：港灣和市集邊緣，seed 固定散佈
@@ -868,8 +701,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
 
   // 招牌框：大道與港灣店面前，柱加框分批
   const signFramePts = [], signBoardPts = [];
-  for (const [x, z, rot] of [[-17, -30, Math.PI / 2], [17, -18, -Math.PI / 2], [-17, 6, Math.PI / 2],
-    [17, 18, -Math.PI / 2], [-42, 56, 0.6], [38, 52, -0.6], [-20, 44, 0], [20, 44, 0]]) {
+  for (const [x, z, rot] of [[-42, 56, 0.6], [38, 52, -0.6], [-20, 44, 0], [20, 44, 0]]) {
     const y = groundY(x, z);
     signFramePts.push({ x, y: y + 1.5, z, rot, sx: 1, sy: 3, sz: 1 });
     signBoardPts.push({
@@ -889,9 +721,6 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   scatterStats.densitySteps = stepPts.length;
   scatterStats.densityCratesBarrels = cratePts.length + barrelPts.length;
   scatterStats.densitySigns = signBoardPts.length;
-  scatterStats.facade = facadeStats;
-  scatterStats.facadeInstances = F.stone.length + F.painted.length + F.pots.length + F.foliage.length + F.porchCols.length;
-  scatterStats.windowGrades = [0, 1, 2].map((g) => T.window.filter((w) => w.grade === g).length);
   const densityPlacements = buildings.map((b) => ({ x: b.x, z: b.z, y: b.y, h: b.h, w: b.w, d: b.d, rot: b.rot }));
 
   // ---- 植被層次（喬木／灌木／草叢野花／藤蔓，依地形場分佈）----
@@ -925,13 +754,13 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       // 植被不入房屋 footprint：既有密度房屋＋白屋 (81,32)/(89,-11) 鏡像，棕櫚穿屋修。
       // 加密新屋不入排除清單：其 footprint 地形 h<0.25，植被高度門檻本來不入；
       // 排除清單不變，植被 seed 序列零漂移（加屋不令其他物種整體漂移）。
-      if (buildings.slice(0, eco ? 10 : 14).some((b) => Math.hypot(x - b.x, z - b.z) < 9)
+      if (buildings.slice(0, eco ? 8 : 12).some((b) => Math.hypot(x - b.x, z - b.z) < 9)
         || [[81, 32], [89, -11], [-81, 32], [-89, -11]].some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 10)) continue;
       const f = field.fieldsAt(x, z);
       const slope = field.slopeAt(x, z);
-      if (accept(x, z, f, slope)) pts.push({ x, z, f, slope, rot: vegRng() * Math.PI * 2, s: 0.75 + vegRng() * 0.7 });
+      if (accept(x, z, f, slope)) pts.push({ x, z, f: grounded(x, z, f), slope, rot: vegRng() * Math.PI * 2, s: 0.75 + vegRng() * 0.7 });
     }
-    return pts;
+    return pts.filter(onMain);
   };
   const vegStats = {};
 
@@ -1043,6 +872,12 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
 
   // 藤蔓爬牆：建築立面側邊與牆腳往上爬，濕度高處密，避開門窗中心
   vegRng = seededRng(TERRAIN_SEED + ':veg-vines');
+  const local = (b, lx, ly, lz) => ({
+    x: b.x + lx * Math.cos(b.rot) + lz * Math.sin(b.rot),
+    y: b.y + ly,
+    z: b.z - lx * Math.sin(b.rot) + lz * Math.cos(b.rot),
+    rot: b.rot,
+  });
   const vinePts = [];
   for (const b of buildings) {
     const n = eco ? 2 : 4;
@@ -1051,7 +886,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       const side = vegRng() < 0.5 ? -1 : 1;
       const lx = side * (b.w / 2 - 0.35 - vegRng() * 0.7);
       const ly = 0.7 + vegRng() * (b.h - 1.4);
-      const p = local(b, lx, ly, b.d / 2 + 0.1);
+      const p = local(b, lx, ly, b.d / 2 + 0.2);
       vinePts.push({
         x: p.x, y: p.y, z: p.z, rot: b.rot,
         sx: 0.85 + vegRng() * 0.8, sy: 1.1 + vegRng() * 1.5, sz: 0.16,
@@ -1078,9 +913,9 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       const x = (fillRng() - 0.5) * 330, z = (fillRng() - 0.5) * 330 - 8;
       const f = field.fieldsAt(x, z);
       const slope = field.slopeAt(x, z);
-      if (accept(x, z, f, slope)) pts.push({ x, z, f, slope, rot: fillRng() * Math.PI * 2, s: 0.7 + fillRng() * 0.9 });
+      if (accept(x, z, f, slope)) pts.push({ x, z, f: grounded(x, z, f), slope, rot: fillRng() * Math.PI * 2, s: 0.7 + fillRng() * 0.9 });
     }
-    return pts;
+    return pts.filter(onMain);
   };
   const fillScale = eco ? 0.55 : 1;
   const fillCount = (n) => Math.round(n * fillScale);
@@ -1092,13 +927,13 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   for (const b of buildings) {
     for (let k = 0; k < 3; k++) {
       const x = b.x + (fillRng() - 0.5) * 13, z = b.z + (fillRng() - 0.5) * 13;
-      patchPts.push({ x, z, f: field.fieldsAt(x, z), slope: 0, rot: fillRng() * Math.PI * 2, s: 0.8 + fillRng() });
+      patchPts.push({ x, z, f: grounded(x, z, field.fieldsAt(x, z)), slope: 0, rot: fillRng() * Math.PI * 2, s: 0.8 + fillRng() });
     }
   }
   const patchGeo = new THREE.CircleGeometry(1, 7);
   patchGeo.rotateX(-Math.PI / 2);
   makeIM(patchGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }),
-    patchPts.map((p) => ({
+    patchPts.filter((p) => eastRoadInfo(p.x, p.z).d > 6.4).map((p) => ({
       x: p.x, y: Math.max(p.f.height, -0.1) + 0.045, z: p.z, rot: p.rot,
       sx: 1.7 * p.s + 0.8, sy: 1, sz: 1.35 * p.s + 0.6,
       color: new THREE.Color().setHSL(
@@ -1113,7 +948,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     && fillRng() < 0.16 + slope * 0.75 + (f.talus ?? 0) * 0.5 + (f.height < 0.8 ? 0.35 : 0));
   makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.97, flatShading: true }),
     stonePts.map((p) => {
-      const sc = p.s * (0.32 + p.slope * 0.75 + (p.f.height < 0.4 ? 0.35 : 0));
+      const sc = Math.min(1.1, p.s * (0.32 + p.slope * 0.75 + (p.f.height < 0.4 ? 0.35 : 0))); // 陡坡碎石不放大成方塊
       return {
         x: p.x, y: p.f.height + sc * 0.22, z: p.z, rot: p.rot,
         sx: sc * 1.25, sy: sc * 0.55, sz: sc,
@@ -1134,7 +969,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
         const t = k / steps, side = fillRng() < 0.5 ? -1 : 1;
         const x = ax + (bx - ax) * t + side * (2.1 + fillRng() * 2.6);
         const z = az + (bz - az) * t + (fillRng() - 0.5) * 2.4;
-        tuftPts.push({ x, z, f: field.fieldsAt(x, z), slope: 0, rot: fillRng() * Math.PI * 2, s: 0.7 + fillRng() * 0.7 });
+        tuftPts.push({ x, z, f: grounded(x, z, field.fieldsAt(x, z)), slope: 0, rot: fillRng() * Math.PI * 2, s: 0.7 + fillRng() * 0.7 });
       }
     }
   }

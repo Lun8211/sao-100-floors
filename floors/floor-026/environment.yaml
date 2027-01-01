@@ -6,8 +6,8 @@ zone_id: "floor-026-great-tree-hills"
 zone_name: "大樹之丘與領頭羊鎮"
 human_curator: "@justatipfromthedeadsequoiatree"
 ai_assisted: true
-ai_role: "層主定下陽光下的冷空氣、微風、新鮮青草味、鳥叫與羊叫；AI 換算成參數並補上其餘數值；層主已讀完全部內容的英文版，中文稿待雙語核對"
-human_reviewed: false
+ai_role: "層主定下陽光下的冷空氣、微風、新鮮青草味、鳥叫與羊叫；AI 換算成參數並補上其餘數值；層主已讀完全部內容的英文版；中文由 @Lun8211 校對（讀完全文）"
+human_reviewed: true
 
 physics:
   gravity_m_s2: 9.81

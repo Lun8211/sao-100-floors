@@ -82,8 +82,8 @@ function resolveCollisions(p,rad,extra,refY){ /* refY: 角色腳底高度，樓�
       const dx=p.x-c.x,dz=p.z-c.z,d2=dx*dx+dz*dz,rr2=c.r+rad;
       if(d2<rr2*rr2&&d2>1e-6){const d=Math.sqrt(d2);p.x=c.x+dx/d*rr2;p.z=c.z+dz/d*rr2}}
   }
-  const rr3=Math.hypot(p.x,p.z+18);
-  if(rr3>168){p.x*=168/rr3;p.z=-18+(p.z+18)*168/rr3}
+  const rr3=Math.hypot(p.x,p.z+10), rMax=(kernel.WILD_BOUNDARY_R||190)-2; /* 與野外花牆/movement 同界，舊 168 會擋住南區採集點 */
+  if(rr3>rMax){p.x*=rMax/rr3;p.z=-10+(p.z+10)*rMax/rr3}
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */

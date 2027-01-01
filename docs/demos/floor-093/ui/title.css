@@ -27,10 +27,13 @@ html:lang(en) .tl-sub { display: none; }
 /* 載入時按鈕下面那一行：正在做什麼。不佔位置，好了之後版面才不會跳 */
 .tl-main { position: relative; } .tl-stage { position: absolute; top: 100%; left: 50%; margin: 10px 0 0; transform: translateX(-50%); white-space: nowrap; font-size: 13px; letter-spacing: .1em; color: #a9bac7; text-shadow: 0 1px 8px rgba(5, 9, 16, .95); }
 #start.ready .tl-stage, .linking .tl-stage { display: none; }
+/* 載入卡住時的出路（index.html 結尾那一小段控制它出不出現） */
+.tl-stuck { position: absolute; bottom: 100%; left: 50%; z-index: 2; margin: 0 0 4px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; letter-spacing: .06em; color: #f0d9a8; text-shadow: 0 1px 8px rgba(5, 9, 16, .95); display: flex; align-items: center; gap: 12px; } .tl-stuck[hidden] { display: none; }
+:is(.tl-stuck, #fail) button { min-height: 44px; padding: 0 18px; border: 1px solid rgba(240, 217, 168, .55); border-radius: 4px; background: rgba(9, 16, 26, .86); color: #fff3d6; font: inherit; font-size: 14px; cursor: pointer; } :is(.tl-stuck, #fail) button:is(:hover, :focus-visible) { background: rgba(52, 44, 28, .95); outline: 0; border-color: #f0d9a8; }
 /* 按下 LINK START：光從門裡漫出來，接到過場的白畫面 */
 #flare { position: fixed; left: 50%; top: 50%; width: 100vmax; height: 100vmax; margin: -50vmax 0 0 -50vmax; z-index: 3; pointer-events: none; border-radius: 50%; background: radial-gradient(circle, #f6f9fd 0, #f6f9fd 26%, rgba(196, 236, 255, .82) 38%, rgba(120, 205, 240, .34) 54%, rgba(95, 184, 220, 0) 70%); } #flare[hidden] { display: none; }
 /* 登入之前先鋪白，過場淡入時才不會先閃過標題；載入失敗的訊息要蓋在過場上面 */
-.linking body { background: #f6f9fd; } .linking :is(#start, .hud) { visibility: hidden; } #fail { z-index: 99995; }
+.linking body { background: #f6f9fd; } .linking :is(#start, .hud) { visibility: hidden; } #fail { z-index: 99995; place-content: center; gap: 14px; }
 /* 網路慢時，過場載好之前不要只有一片白 */
 .linking body::after { content: 'AINCRAD ・ FLOOR 93'; position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; font-size: 13px; letter-spacing: .4em; text-indent: .4em; color: #7f97ab; animation: tl-late .5s .7s both; }
 @keyframes tl-late { from { opacity: 0; } }

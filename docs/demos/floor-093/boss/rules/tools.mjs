@@ -1,12 +1,13 @@
 // 給劇本（finale.mjs、crew.mjs、arts.mjs、last-arts.mjs）用的一組工具：它們不直接 import 規則，由外面傳進去，才不會繞成一圈。
 import * as ART from './arts.mjs';
-import { set, turn, bounds, shove, note, toward, alone, tempo, say, boost } from './base.mjs';
+import { set, turn, bounds, shove, note, toward, alone, tempo, say, boost, greed, atMost } from './base.mjs';
 import { rest, read, opened } from './choose.mjs';
 import { end, fall } from './fallen.mjs';
 import { CFG } from './config.mjs';
 import { burden } from '../../core/oath.mjs';
+import { brunt } from './raid.mjs';
 
-const { max } = Math;
+const { max, min } = Math;
 
 // 批次 2：第四階段用的工具。answer 把玩家的應對（閃、擋、彈、中）換成血量、擊退與事件
 export const TOOLS = {
@@ -22,9 +23,11 @@ export const TOOLS = {
   read,
   say,
   opened,
+  brunt,
+  greed,
   // 直接扣血：連擊裡同一串後面的劍。回傳真的扣了多少
   hurt(g, a, dmg) {
-    const real = burden(g, dmg) * tempo(g, 'dmg') * boost(g);
+    const real = min(burden(g, dmg) * tempo(g, 'dmg') * boost(g), atMost(g, a));
     a.hp -= real;
     return real;
   },
@@ -46,7 +49,8 @@ export const TOOLS = {
       g.switchT = 0;
       return say(g, 'parry', { who: a.who, x: a.x, z: a.z, move, lone });
     }
-    const real = burden(g, dmg) * soft * (move === 'wild' ? 1 : boost(g)) * (r === 'guard' ? m.guard : 1),
+    const hard = soft * (move === 'wild' ? 1 : boost(g)) * (r === 'guard' ? m.guard : greed(a)),
+      real = min(burden(g, dmg) * hard, atMost(g, a)),
       was = a.state;
     a.hp -= real;
     if (r === 'guard') {

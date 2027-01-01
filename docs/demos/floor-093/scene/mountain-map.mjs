@@ -101,6 +101,44 @@ export function ground(x, z) {
     y = hill(x, z);
   return w >= 1 ? y : mix(outdoor.stand(x, z), y, w);
 }
+// 山路兩側的繩欄：立在走得到的邊界外 FENCE 公尺，沿著邊界一路走過去。side：1 是上山時的右手邊，-1 是左手邊
+// 回傳一串 [x, z]，相鄰兩點約 step 公尺；離西側門太近、坑口的岩壁旁邊不立
+export const FENCE = 0.28;
+export function fenceLine(side, step = 3.1) {
+  const pts = [],
+    out = (x, z) => outdoor.near(x, z).out - FENCE,
+    q = outdoor.at(9);
+  let x = q.x - q.dz * side * (q.half + FENCE),
+    z = q.z + q.dx * side * (q.half + FENCE),
+    [tx, tz] = [q.dx, q.dz];
+  for (let i = 0; i < 1600; i++) {
+    // 每步 0.5 公尺：先沿著邊界的切線走，再修回邊界上
+    const e = 0.05,
+      grad = (a, b) => {
+        const gx = out(a + e, b) - out(a - e, b),
+          gz = out(a, b + e) - out(a, b - e),
+          l = hypot(gx, gz) || 1;
+        return [gx / l, gz / l];
+      },
+      [gx, gz] = grad(x, z);
+    let [dx, dz] = [-gz, gx];
+    if (dx * tx + dz * tz < 0) [dx, dz] = [-dx, -dz];
+    x += dx * 0.5;
+    z += dz * 0.5;
+    for (let j = 0; j < 3; j++) {
+      const o = out(x, z),
+        [hx, hz] = grad(x, z);
+      x -= hx * o;
+      z -= hz * o;
+    }
+    [tx, tz] = [dx, dz];
+    const s = outdoor.near(x, z).s;
+    if (s > outdoor.length - 9) break;
+    const last = pts.at(-1);
+    if (!last || hypot(x - last[0], z - last[1]) >= step) pts.push([x, z]);
+  }
+  return pts;
+}
 // 洞頂離地多高：由可走的範圍長出來，靠岩壁處陡、中間高，所以岩壁不會切進走道。wall 是岩壁比可走範圍多退的距離
 export const wall = 0.55,
   tall = half => (half > 6 ? 5.4 + (half - 6) * 0.75 : 5.4);

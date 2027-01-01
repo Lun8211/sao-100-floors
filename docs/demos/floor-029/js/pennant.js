@@ -33,12 +33,12 @@ export function pennant(b){
         float side=sign(position.x+.000001);
         float k=smoothstep(.09*rib,.09*rib+.39,rise);
         float flame=smoothstep(.09*rib,.09*rib+.39,fire);
-        float a=(1.-k)*1.2+.1+flame*.47+.035*sin(tm*3.8-rib*.54)+lean*side;
+        float a=(1.-k)*1.2+.1-flame*.02+.035*sin(tm*3.8-rib*.54)+lean*side*(1.-flame);
         vec3 v=position;float s=sin(a),c=cos(a);
         v.xz=vec2(v.x,v.z-.18*flame*v.y);
         vec3 q=vec3(c*v.x+s*side*v.y,c*v.y-s*side*v.x,v.z);
-        q*=k*fade;
-        q+=vec3(side*(1.08+.2*sin(rib*.6)),1.16-.034*rib,1.15-rib*.59);
+        q*=k*fade*mix(1.,.62,flame);q.x*=mix(1.,.42,flame);
+        q+=vec3(side*(1.08+.2*sin(rib*.6))*mix(1.,.24,flame),1.16-.034*rib+.42*flame,1.15-rib*.59);
         float hot=smoothstep(.0,.44,fire-rib*.09);
         rgb=mix(tone,vec3(tone.b*1.3,tone.g*.28,tone.r*.09),hot);
         rgb*=.55+edge*(1.66+.72*sin(tm*5.-rib*.71))+2.5*k*(1.-k);

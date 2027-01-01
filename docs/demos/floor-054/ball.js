@@ -1,4 +1,7 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
+import {prepareSwordsman} from './swordsman.js';
+import {prepareZhou} from './zhou.js';
+import {selectRain} from './rain.js';
 import {createPortrait} from './photo.js';
 import {stageLight} from './ball-light.js';
 import {waltz} from './ball-music.js';
@@ -21,6 +24,11 @@ const initial=()=>({x:0,z:7.28,yaw:0,pitch:.028});
 const makeButton=(key,name)=>'<button id="'+key+'">'+name+'</button>';
 
 export async function start(visit=null){
+  if(!visit){
+    selectRain(params.get('rain'));
+    await Promise.all([prepareSwordsman(params.get('hero')),
+    await prepareZhou(params.get('zhou')||'knight').catch(() => console.warn('054: using fallback shield bearer'))]);
+  }
   // A second dance belongs only to an already-cleared replay. Never
   // return a first-dance choice or issue a reward from this performance.
   const encore=visit?.replay && ['raid','teach'].includes(visit.encore)?visit.encore:null;
@@ -97,6 +105,7 @@ export async function start(visit=null){
     if(mode!=='idle'||paused||photo.busy)return;
     input.reset();targets.clear();
     photo.open({x:0,z:-4,hide:[stage],title:txt('候鯨舞會','Starfin Ball'),
+      free:(x,z)=>hall.obstacles.every(d=>Math.hypot(x-d.x,z-d.z)>=d.radius+.26),
       victory:!!visit?.replay,crown:visit?.crown,cuffs:visit?.cuffs});
   }
   on($('portrait'),'click',portrait);
@@ -299,7 +308,7 @@ export async function start(visit=null){
       mode==='end'?clamp(age/3.2,0,1):Math.max(0,phase-dt*.72);
     sky.update(time,phase);hall.update(time,beats,phase);
     company.update(time,beats);
-    dance.update(time,encore??(story()?mode:'idle'),age,beats-atEntry);
+    dance.update(time,encore??(story()?mode:'idle'),age,beats-atEntry,reduced.matches);
     aim();lighting.render(camera,beats,phase,mode);redraw=false;
     if(diagnostic)canvas.dataset.metrics=JSON.stringify({time,age,mode,page,phase,player,encore,step:beats-atEntry,
       music:music.inspect(),guests:company.discs.length*2,target:targets.current?.id,dims:Object.values(props.data.assets).map(a=>a.dimensions),instances:props.boxes.size,

@@ -5,6 +5,7 @@ import {mergeGeometries} from '../floor-041/vendor/utils/BufferGeometryUtils.js'
 
 const {sin,cos,PI}=Math, TAU=2*PI, V=(...xyz)=>new T.Vector3(...xyz);
 const gold=0xd69945, gilt=0xffde85, brass=0x8c512b, jade=0x15405b, navy=0x14203e, stone=0x594665;
+const linen=0xfff1dc, leaf=0x63884b, blooms=[0xffc09f,0xff5a77,0xfaf1c7,0xeda9bd];
 function texture(size,paint) {
   const c=document.createElement('canvas');
   c.width=c.height=size;
@@ -104,6 +105,39 @@ export function createHall(scene,plan) {
     part(new T.OctahedronGeometry(.096).scale(.78,1.95,.78),gilt,x,y,z,2);
     orb(x,y+.16,z,.042,.042,.042,gold,1);
   }
+  // A laurel crown as the city wears it: a green band with eight blossoms.
+  function crown(x,y,z,tilt=0,yaw=0){
+    const lay=g=>g.rotateX(tilt).rotateY(yaw);
+    part(lay(new T.TorusGeometry(.085,.011,5,24).rotateX(PI/2)),leaf,x,y,z);
+    for(let i=0;i<8;i++){
+      const a=TAU*i/8;
+      part(lay(new T.SphereGeometry(.021,6,4).translate(.085*cos(a),.012,.085*sin(a))),blooms[i%4],x,y,z);
+    }
+  }
+  // The cloth turns over the rim and hangs longest between the gilt lozenges
+  // of the drum, shortest over each of them. A cord and drops finish the hem.
+  function drape(x,z,top,r){
+    const n=176,rows=5,positions=[],index=[],hem=[];
+    for(let i=0;i<=n;i++){
+      const a=TAU*i/n,fold=.5-.5*cos(22*a),drop=.13+.085*fold;
+      for(let j=0;j<=rows;j++){
+        const v=Math.max(0,j-1)/(rows-1);
+        const out=j?r+.006+(.012+.022*fold)*sin(PI*.9*v):r-.03;
+        positions.push(x+out*cos(a),j?top-.006-drop*v:top+.0015,z+out*sin(a));
+        if(i<n&&j<rows){
+          const k=i*(rows+1)+j;
+          index.push(k,k+1,k+rows+1,k+1,k+rows+2,k+rows+1);
+        }
+        if(j===rows)hem.push(V(x+(out+.003)*cos(a),top-.006-drop,z+(out+.003)*sin(a)));
+      }
+      if(i<n&&i%8===4)part(new T.OctahedronGeometry(.013).scale(1,1.7,1),gilt,hem[i].x,hem[i].y-.024,hem[i].z,1);
+    }
+    const skirt=new T.BufferGeometry();
+    skirt.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    skirt.setIndex(index);skirt.computeVertexNormals();
+    part(skirt,0x7c2646);
+    strand(hem,.006,gold,1,n);
+  }
   const map=mosaic(random);
   const floor=new T.Mesh(new T.PlaneGeometry(20,20).rotateX(-PI/2),
     new T.MeshPhongMaterial({map,shininess:46,specular:0x765268}));
@@ -121,11 +155,12 @@ export function createHall(scene,plan) {
       for(const [y,r,h,c] of [[.19,.58,.38,navy],[.42,.54,.085,gold],[.61,.45,.3,stone],[.8,.5,.064,gilt],
         [1,.41,.045,gold],[4.96,.4,.08,brass],[5.14,.43,.16,gold],[5.35,.58,.25,jade],[5.51,.64,.1,gilt]])
         cylinder(x,y,z,r,h,c,r,1,12);
-      for(const side of [-1,1]) candle(x+side*.39,.46,z+.34,.16);
+      for(const side of [-1,1]) candle(x+side*.36,.46,z+.31,.16);
     }
   }
   function arch(x,z,r,rot=0){
-    for(const [offset,t,c,b] of [[.34,.32,navy,0],[.07,.052,gold,1],[-.07,.018,gilt,2],[.52,.06,gold,1]]){
+    // Only the lake arch keeps a self-lit gilt line. The side arches take the room's light.
+    for(const [offset,t,c,b] of [[.34,.32,navy,0],[.07,.052,gold,1],[-.07,.018,gilt,rot?1:2],[.52,.06,gold,1]]){
       part(new T.TorusGeometry(r+offset,t,8,48,PI).rotateY(rot),c,x,5.35,z,b);
     }
     for(let i=-8;i<=8;i++){
@@ -145,7 +180,10 @@ export function createHall(scene,plan) {
       for(const h of [.64,1.25,6.8]) box(x-side*.26,h,z,.1,.045,2,gold,1);
       part(new T.OctahedronGeometry(.45).scale(.17,3.3,1),gold,x-side*.29,4,z,1);
       part(new T.OctahedronGeometry(.31).scale(.19,3.3,1),gilt,x-side*.33,4,z,2);
-      for(let i=-1;i<=1;i++) candle(x-side*.43,.68,z+i*.23,.32-.1*Math.abs(i));
+      // Sconce shelf under the candles, which used to hover clear of the ledge.
+      // Triples alternate with single tapers so the wall has thick and thin light.
+      box(x-side*.4,.67,z,.26,.02,j%2?.2:.62,brass,1);
+      for(let i=-1;i<=1;i++) if(!(j%2)||!i) candle(x-side*.43,.68,z+i*.23,.32-.1*Math.abs(i));
     }
   }
   // Pendant chains between side columns follow a catenary-like sag.
@@ -174,7 +212,14 @@ export function createHall(scene,plan) {
     const x=i*.4;
     cylinder(x,.47,-7.36,.029,.7,brass,.023,1,6);
     part(new T.OctahedronGeometry(.11).scale(.75,1.8,.75),gilt,x,.44,-7.36,1);
-    if(i%4===0) candle(x,.85,-7.36,.14);
+    // Paired and single candles, none in the middle where people lean out to watch the pod.
+    if(i&&(i%4===0||Math.abs(i)%8===5)) candle(x,.85,-7.36,.14);
+    // Crown pegs: taken off for the first whale shadow, they frame the low corners of the lake view.
+    if(Math.abs(i)===2){
+      cylinder(x,1.13,-7.36,.012,.56,brass,.012,1,6);
+      orb(x,1.41,-7.36,.07,.03,.07,0x631e3a);
+      crown(x,1.425,-7.36,.22,i*.7);
+    }
   }
   // Gathered velvet with a separate cord along the scalloped hem.
   for(const side of [-1,1]) {
@@ -219,15 +264,50 @@ export function createHall(scene,plan) {
       const a=TAU*i/22;
       part(new T.OctahedronGeometry(.067).scale(1,2,1),gold,x+r*.98*cos(a),.675,z+r*.98*sin(a),1);
     }
-    const s=Math.sign(x);
-    for(let i=-1;i<=1;i++) candle(x+s*(.42+.125*i),top,z-.18+i*.13,.34-.09*i);
+    const s=Math.sign(x),gone=s>0;
+    drape(x,z,top,r);
+    // West: a pair has just sat down. East: a pair has left to dance.
+    // Short tapers on the outer rim: from the entry their flames stay beside the
+    // near couple and below the chins of the far one, through the whole camera sway.
+    for(const [o,d,h] of [[.36,-.36,.28],[.47,-.2,.22],[.56,-.04,.16]]){
+      candle(x+s*o,top,z+d,gone?h-.11:h);
+      if(gone){
+        orb(x+s*o,top+.003,z+d,.078,.005,.07,0xffdfb5);
+        orb(x+s*(o-.03),top+.05,z+d+.022,.012,.03,.012,0xffdfb5);
+      }
+    }
+    const dish=(u,v)=>{
+      cylinder(u,top+.006,v,.07,.012,0xf4ead8,.105,0,20);
+      part(new T.TorusGeometry(.103,.004,4,20).rotateX(PI/2),gilt,u,top+.012,v,1);
+    };
+    const crumbs=(u,y,v,n)=>{
+      for(let i=0;i<n;i++)part(new T.OctahedronGeometry(.006),0xfda954,u+.05*cos(i*2.4)*(1+i%3),y+.005,v+.05*sin(i*2.4)*(1+i%2));
+    };
+    const back=[x+s*.36,z+.36],front=[x-s*.05,z+.58];
+    if(gone){
+      // A half-eaten crescent, a dropped napkin, and a crown left behind for the dance.
+      dish(...front);
+      part(new T.TorusGeometry(.047,.022,8,10,2.1).rotateZ(.7).rotateX(-PI/2),0xfda954,front[0]-.01,top+.034,front[1]);
+      crumbs(front[0]+.02,top+.012,front[1]+.01,5);
+      orb(back[0]+s*.14,top+.019,back[1]-.17,.062,.019,.045,linen);
+      orb(back[0]+s*.1,top+.026,back[1]-.2,.035,.026,.04,linen);
+      crown(back[0],top+.011,back[1]);
+    } else {
+      // Two untouched places: folded napkins still standing, name cards facing the seats.
+      for(const [u,v,turn] of [[...back,.5],[...front,-.4]]){
+        dish(u,v);
+        part(new T.CylinderGeometry(0,.05,.1,4).rotateY(turn),linen,u,top+.062,v);
+        part(new T.CylinderGeometry(.02,.02,.07,3).rotateX(-PI/2).rotateY(PI/2+turn),linen,u+s*.15,top+.01,v-.01);
+      }
+    }
     // Crescent honey cakes on a gilt platter.
     cylinder(x-.39*s,top+.013,z-.27,.16,.024,brass,.18,1,32);
-    hoop(x-.39*s,top+.035,z-.27,.165,.008,gilt);
-    for(let i=0;i<3;i++){
+    hoop(x-.39*s,top+.031,z-.27,.165,.008,gilt);
+    for(let i=0;i<(gone?1:3);i++){
       const a=i*TAU/3;
-      part(new T.TorusGeometry(.047,.022,8,16,4.31).rotateZ(a).rotateX(-PI/2),0xfda954,x-.39*s+.078*sin(a),top+.053,z-.27+.078*cos(a),0);
+      part(new T.TorusGeometry(.047,.022,8,16,4.31).rotateZ(a).rotateX(-PI/2),0xfda954,x-.39*s+.078*sin(a),top+.046,z-.27+.078*cos(a),0);
     }
+    if(gone)crumbs(x-.39*s-.03,top+.025,z-.3,6);
   }
   for(const item of plan.instances) {
     const [x,y,z]=item.position, h=plan.assets[item.asset].dimensions[1];
@@ -276,13 +356,14 @@ export function createHall(scene,plan) {
   const sun=new T.DirectionalLight(0xffce95,2.23);sun.position.set(4.8,13,-16);
   root.add(sun,new T.HemisphereLight(0xffe3c2,0xabb6ff,1.23));
   for(const {x,z} of plan.supports){
-    const flame=new T.PointLight(0xffb779,1.57,3.9); flame.position.set(x+.38*Math.sign(x),1.47,z-.18);root.add(flame);
+    const flame=new T.PointLight(0xffb779,1.57,3.9); flame.position.set(x+.46*Math.sign(x),1.36,z-.2);root.add(flame);
   }
   const fill=new T.PointLight(0xffe7ce,14,9);fill.position.set(-1.7,3.9,1.8);root.add(fill);
-  return {root,obstacles,floor,sun,update(t,beat,phase){
+  const still=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  return {root,obstacles,floor,sun,tables:plan.supports,update(t,beat,phase){
     wind(t,beat,phase);
     fireflies.position.y=.2*sin(t*.49);fireflies.rotation.y=.017*t;
-    halos.material.opacity=.79+.056*sin(13*t)+.05*cos(21*t);
+    halos.material.opacity=still?.matches?.79:.79+.056*sin(13*t)+.05*cos(21*t);
   },dispose(){
     root.removeFromParent(); root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()});map.dispose();glow.dispose();
   }};

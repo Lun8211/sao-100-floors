@@ -1,0 +1,50 @@
+/* ai_assisted: true · human_reviewed: false
+ * Floor 015, what both pages share under the shared interface skins (S54): the edges, the page itself, the mouse mark. */
+:root {
+  --ui: var(--us-font); --font-ui: var(--us-font); --font-serif: var(--us-serif); --font-mono: var(--us-font); /* names the shared modules read */
+  --l: max(26px, env(safe-area-inset-left));
+  --r: max(26px, env(safe-area-inset-right));
+  --t: max(22px, env(safe-area-inset-top));
+  --b: max(24px, env(safe-area-inset-bottom));
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d141b; color: var(--us-light); }
+body { font: 500 15px/1.5 var(--us-font); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+button, a { font: inherit; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button { margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+button:disabled { cursor: default; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--us-accent); outline-offset: 3px; }
+
+kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; font: 700 12px/1 var(--us-font); color: var(--us-ink); background: var(--us-window); border-radius: 2px; text-shadow: none; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+body.has-touch kbd { display: none; }
+#damage-layer { position: fixed; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; }
+
+/* ---------------------------------------------------------------- small diamond that follows the mouse (sao-vfx.js) */
+#sao-vfx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 95; pointer-events: none; }
+.sao-cursor { position: fixed; top: 0; left: 0; width: 14px; height: 14px; margin: 13px 0 0 13px; z-index: 96; pointer-events: none; opacity: 0; will-change: transform, opacity; transition: opacity .22s; }
+.sao-cursor.visible { opacity: .9; }
+.sao-cursor-outer, .sao-cursor-inner { position: absolute; transform: rotate(45deg); transition: transform .24s, background-color .2s, border-color .2s; }
+.sao-cursor-outer { inset: 0; border: 1.5px solid var(--us-life); }
+.sao-cursor-inner { inset: 4px; background: var(--us-life); }
+.sao-cursor.hovering .sao-cursor-outer { border-color: var(--us-accent); transform: rotate(135deg) scale(1.25); }
+.sao-cursor.hovering .sao-cursor-inner { background: var(--us-accent); }
+.sao-sys-toast { display: none; }
+@media (pointer: coarse), (max-width: 900px) { .sao-cursor { display: none; } }
+
+/* ---------------------------------------------------------------- when the shared touch HUD shows, and which of its parts this floor draws itself */
+body .th-root { z-index: 8; display: none; }
+.th-root .th-btn small { font-size: 11px; letter-spacing: 0; opacity: 1; }
+.th-root :is(.th-hp, .th-stats, .th-menu) { display: none !important; }
+.th-root .th-stick { opacity: .9 !important; }
+body:has(#hud-layer.visible).has-touch .th-root { display: block; }
+@media (pointer: coarse), (hover: none) { body:has(#hud-layer.visible) .th-root { display: block; } }
+body:has(:is(.sao-ls-overlay, #link-start-overlay)) .th-root:not(.th-editing) { display: none !important; }
+body .th-root.th-editing { display: block !important; z-index: 60 !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }
+}
+.still *, .still *::before, .still *::after, .still ::backdrop { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }

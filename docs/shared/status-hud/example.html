@@ -10,7 +10,7 @@
 <body>
 <dialog id="menu"></dialog>
 <script type="module">
-// ?hud=shared：觸控改由 aincrad-hud 負責。?bare=1：只用狀態顯示，不要外框。沒有參數：外框自己的觸控鍵。
+// ?hud=shared：觸控改由 aincrad-hud 負責。?bare=1：只用狀態顯示，不要外框。沒有參數：外框自己的觸控鍵。?skin=white 或 holo：套上介面風格（S54）。
 import { createStatusHud } from './status-hud.js';
 import { createHudFrame } from './frame.js';
 import { createMenuFrame } from './menu-frame.js';
@@ -53,7 +53,8 @@ if (!query.has('bare')) frame = createHudFrame({
   ]
 });
 const hud = createStatusHud({name:'示範',send,nodes:frame?.nodes.status});
-window.example = {hud,frame,touch,win,sent};   // 供瀏覽器測試使用
+const skin = query.has('skin') ? (await import('../ui-skin/skin.js')).createUiSkin({storage:null}) : null;
+window.example = {hud,frame,touch,win,sent,skin};   // 供瀏覽器測試使用
 
 let t = 0, hp = 60;
 const step = now => {
