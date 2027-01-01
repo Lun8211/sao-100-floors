@@ -154,6 +154,7 @@ export class Floor27Content {
   operateValve(i) { return this.boss.operateValve(i); }
 
   startBossFight(opts = {}) {
+    if (this.boss.state === "done") return false;
     const branch = opts.branch || this.quests.quests.main.branch || null;
     return this.boss.start(Object.assign({}, opts, { branch }));
   }
@@ -221,6 +222,26 @@ export class Floor27Content {
     if (data.quests) this.quests.restore(data.quests);
     if (data.lang) setLang(data.lang);
     if (typeof data.breathTime === "number") this.breath.time = data.breathTime;
+    const q = this.quests;
+    if (q.flags.flag_f027_vigil_handover || q.quests.main.status === "complete") {
+      const main = q.quests.main;
+      // Older saves can record the boss clear without any quest reward data.
+      // Restore completion without granting a reward that was not recorded.
+      if (main.status !== "complete") {
+        main.status = "complete";
+        main.step = "S4_handover";
+      }
+      q.flags.flag_f027_vigil_handover = true;
+      this.breath.setFlag("flag_f027_vigil_handover", true);
+      q.sceneState.bossGateOpen = true;
+      q.sceneState.upperStairsVisible = true;
+      q.sceneState.ronbaruRole ??= "frontline_supply_and_vigil";
+      this.boss.state = "done";
+      this.boss.active = false;
+      this.boss.hp = 0;
+      if (this.boss.boss) this.boss.boss.visible = false;
+      q._applySceneVisuals();
+    }
   }
 
   dispose() {

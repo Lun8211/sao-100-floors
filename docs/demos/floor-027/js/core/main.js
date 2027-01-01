@@ -334,8 +334,31 @@ function simplifyTemplateForPhone(root, targetTris) {
   }
 
   // ---------- save ----------
+  let activeContent = null;
+  let questSaveTimer = null;
+  function recordAutoSave(promise) {
+    promise.then(res => {
+      if (res?.ok === false) console.error('[floor027] autosave failed', res?.status, res?.reason);
+    }, error => console.error('[floor027] autosave failed', error));
+  }
+  function scheduleQuestSave() {
+    if (!activeContent || questSaveTimer !== null) return;
+    questSaveTimer = setTimeout(() => {
+      questSaveTimer = null;
+      recordAutoSave(persist('auto'));
+    }, 0);
+  }
   async function persist(reason = 'manual') {
+    if (questSaveTimer !== null) {
+      clearTimeout(questSaveTimer);
+      questSaveTimer = null;
+    }
     const res = await store.write(n => {
+      // Before content is restored, or when it is absent, keep the saved content.
+      if (activeContent && typeof activeContent.save === 'function') {
+        const data = activeContent.save();
+        if (data && typeof data === 'object' && !Array.isArray(data)) n.content = data;
+      }
       n.position = [player.pos.x, player.pos.y, player.pos.z];
       n.yaw = player.yaw;
       n.breathTime = state.breathTime;
@@ -346,7 +369,7 @@ function simplifyTemplateForPhone(root, targetTris) {
       n.branch = state.branch;
       n.corridorStep = state.corridorStep;
       n.bossHp = state.bossHp;
-      n.ended = state.ended;
+      n.ended = state.ended || !!n.ended;
       n.snow = state.snow;
     });
     const ok = res?.ok !== false;
@@ -959,7 +982,10 @@ function simplifyTemplateForPhone(root, targetTris) {
     loadModel: loadContentModel,
     useSharedNpcModels: true,
     isMobile,
-    savedContent: store.world.content ?? null,
+    savedContent: store.savedContent,
+    onEvent: type => {
+      if (String(type).startsWith('quest:')) scheduleQuestSave();
+    },
     applyAtmosphere: false,
     events: {
       on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); return () => listeners.get(name).delete(fn); },
@@ -970,6 +996,11 @@ function simplifyTemplateForPhone(root, targetTris) {
   setLoad('載入內容模組…');
   content = await loadContent(ctx);
   const contentCtl = content.kind === 'floor27' ? content.controller : null;
+  activeContent = contentCtl;
+  if (store.needsBossSync) {
+    // Reconcile older saves that recorded a defeated boss but no shared progression.
+    recordAutoSave(store.write());
+  }
   if (contentCtl) {
     // Content owns NPCs, quest objects, monsters and the boss logic.
     boss.group.visible = false;
@@ -1589,7 +1620,12 @@ function simplifyTemplateForPhone(root, targetTris) {
   }
   requestAnimationFrame(frame);
 
-  addEventListener('pagehide', () => { if (ready.controls) persist('auto'); });
+  addEventListener('pagehide', () => { if (ready.controls || questSaveTimer !== null) persist('auto'); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && activeContent && (ready.controls || questSaveTimer !== null)) {
+      recordAutoSave(persist('auto'));
+    }
+  });
 }
 
 boot().catch(err => {

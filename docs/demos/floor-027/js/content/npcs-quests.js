@@ -1405,8 +1405,16 @@ export class NpcQuestSystem {
   }
 
   restore(data) {
-    if (!data) return;
-    if (data.quests) for (const k of Object.keys(this.quests)) if (data.quests[k]) this.quests[k] = Object.assign(this.quests[k], data.quests[k]);
+    if (!data || typeof data !== "object") return;
+    const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+    if (isObj(data.quests)) for (const k of Object.keys(this.quests)) {
+      const saved = data.quests[k];
+      if (!isObj(saved)) continue;
+      const current = this.quests[k];
+      const merged = Object.assign({}, current, JSON.parse(JSON.stringify(saved)));
+      merged.data = Object.assign({}, current.data, isObj(saved.data) ? JSON.parse(JSON.stringify(saved.data)) : {});
+      this.quests[k] = merged;
+    }
     Object.assign(this.flags, data.flags || {});
     for (const f of Object.keys(this.flags)) this.breath.setFlag(f, this.flags[f]);
     Object.assign(this.sceneState, data.sceneState || {});
@@ -1414,6 +1422,7 @@ export class NpcQuestSystem {
     Object.assign(this.wallet, data.wallet || {});
     if (Array.isArray(data.npcPos)) for (const p of data.npcPos) { const n = this.npc(p.id); if (n && p.pos) n.pos = Object.assign({}, p.pos); }
     if (this.flags.flag_f027_hot_creek_exposed || this.flags.flag_f027_hot_creek_settled) this.breath.anomaly = 0;
+    if (Number.isFinite(this.sceneState.disturbanceRate)) this.breath.disturbanceRate = this.sceneState.disturbanceRate;
     const mb = this.quests.main.branch;
     if (mb) this.breath.setBranch(mb);
     this._applySceneVisuals();
