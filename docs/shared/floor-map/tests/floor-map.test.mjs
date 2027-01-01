@@ -26,6 +26,10 @@ test('hero and goal share the picture when near, else the hero alone', () => {
 test('the whole floor fits with room at the sides', () => {
   for (const s of sizes) { const v = F.whole(disc, s); for (const p of disc) { const [x, y] = projector(v, s)(p); assert.ok(x > 40 && y > 40 && x < s.width - 40 && y < s.height - 40); } }
 });
+test('on a very low screen the floor keeps its share of the picture, or the sides stay whole when a floor asks for it', () => {
+  const s = { width: 371, height: 206 }, tall = (F) => { const v = F.whole(disc, s), at = projector(v, s); return at({ x: 0, y: -200 })[1] - at({ x: 0, y: 1600 })[1]; };
+  close(tall(F), s.height / 2); close(tall(createFrame({ inner: 0 })), s.height - 128);
+});
 test('zoom keeps the point under the finger, and stops at both ends', () => {
   for (const s of sizes) {
     const wide = F.whole(disc, s).span, v = F.near({ x: 50, y: 800 }, s);
