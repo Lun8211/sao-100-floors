@@ -8,6 +8,30 @@ import { createLocalBag } from './bag.js';
 import { expToNext } from './growth-data.js';
 import { connectFieldLoot } from './field-loot.js';
 
+test('the floor saves and reopens localStorage records when IndexedDB is blocked', async () => {
+  const records = new Map();
+  const storage = {
+    getItem: key => records.get(key) ?? null,
+    setItem: (key, value) => records.set(key, String(value)),
+  };
+  const indexedDB = { open() { throw new DOMException('IndexedDB is blocked', 'SecurityError'); } };
+  const shared = opts => openSave({ ...opts, indexedDB });
+  const open = () => openFloorStore({ on: true, shared, storage });
+
+  const store = await open();
+  try {
+    assert.equal(store.info().backend, 'local');
+    store.setItem(keys.hero, 'asuna');
+    assert.equal(JSON.parse(records.get('floor-024:save')).data[keys.hero], 'asuna');
+  } finally { store.close(); }
+
+  const reopened = await open();
+  try {
+    assert.equal(reopened.info().backend, 'local');
+    assert.equal(reopened.getItem(keys.hero), 'asuna');
+  } finally { reopened.close(); }
+});
+
 test('the floor carries an old growth save forward and restores pending pickups, with only one successful collection', async () => {
   const adapter = { ...memoryAdapter(), durable: true };
   const shared = opts => openSave({ ...opts, adapter });

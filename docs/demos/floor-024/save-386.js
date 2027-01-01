@@ -79,6 +79,10 @@ export async function openSave({floor = 24, storage, now = () => new Date(), sha
     session = open({floor:24, adapter, legacy, channel:null, storage:null, dev:false, onReplaced: () => { replaced = true; }});
     loaded = await session.load();
   } catch (e) { return fallback('共用存檔無法開啟：'+(e?.message || e)); }
+  if (loaded.status === 'memory' ||
+      (loaded.status === 'unavailable' && loaded.backend === 'memory' && loaded.reason === 'storage')) {
+    return fallback('IndexedDB 無法使用');
+  }
   if (loaded.status === 'unusable') return fallback('共用存檔毀損');
 
   let doc = loaded.doc, data = kvOf(doc), savedAt = doc?.saved_at_iso ?? null, error = '', moved = 0;
