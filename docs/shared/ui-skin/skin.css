@@ -278,8 +278,19 @@ button.us-prompt { padding: 7px 24px 7px 12px; color: var(--us-ink); background:
 [data-ui-skin] .sh-hints { border: 0; background: none; text-shadow: var(--us-shade); }
 [data-ui-skin] .sh-quick :is(b, button) { border-radius: 0; } [data-ui-skin] .sh-skill { font-family: var(--us-font); font-style: italic; letter-spacing: .02em; }
 [data-ui-skin] .sh-boss { border: 0; background: none; text-shadow: var(--us-shade); } [data-ui-skin] .sh-boss-line { height: 15px; padding: 3px; background: linear-gradient(rgba(24, 31, 38, .88), rgba(24, 31, 38, .88)) content-box, rgba(232, 238, 242, .72); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 10px 100%); }
+/* light shafts and effects pass behind the words of a boss, so each has a dark ground; it grows by a shadow and moves nothing */
+[data-ui-skin] .sh-boss :is(.sh-boss-name, .sh-boss-count, .sh-boss-note):not(:empty) { background: rgba(8, 16, 22, .72); box-shadow: 0 0 0 3px rgba(8, 16, 22, .72); text-shadow: none; }
+[data-ui-skin] .sh-boss-note { justify-self: center; } [data-ui-skin] .sh-boss-parts span { background: rgba(8, 16, 22, .92); text-shadow: none; }
+
+/* ---------------------------------------------------------------- what the life-skill games (S24) and the group photo (S37) build themselves */
+[data-ui-skin] .mg-panel { --mg-bg: var(--us-window); --mg-fg: var(--us-ink); --mg-accent: var(--us-accent); border-radius: 0; font-family: var(--us-font); } [data-ui-skin] .mg-panel :is(canvas, button) { border-radius: 0; }
+[data-ui-skin] .gp-button { color: #fff; background: rgba(14, 21, 28, .64); border-color: rgba(255, 255, 255, .72); }
+[data-ui-skin] .gp-preview { font-family: var(--us-font); } [data-ui-skin] :is(.gp-row button, .gp-close) { color: var(--us-ink); background: var(--us-window); border-color: transparent; }
+[data-ui-skin] .gp-row button { border-radius: 0; font-weight: 600; } [data-ui-skin] .gp-row button.gp-main { color: var(--us-on); background: var(--us-pick); border-color: transparent; }
 
 /* ================================================================ SMALLER WINDOWS */
+/* as tall as without a skin: floors lay out what is under the bar by its height, and a fight camera may measure it. The 2px of padding stand for the border the bar has lost */
+@media (pointer: coarse), (max-width: 640px) { [data-ui-skin] .sh-boss-line { box-sizing: content-box; height: 8px; padding: 1px; } }
 @media (max-width: 1080px) { [data-ui-skin] .ac-menu .panel, [data-ui-skin] .ac-menu.solo .panel { flex: 1; width: auto; max-width: 860px; margin-left: 0; } [data-ui-skin] dialog.ac-menu { background: rgba(var(--us-scrim), .8); } }
 @media (max-height: 760px) { [data-ui-skin] .ac-menu nav { --step: 76px; } [data-ui-skin] .ac-menu nav svg { width: 46px; height: 46px; padding: 12px; } }
 @media (max-height: 600px) { [data-ui-skin] .ac-menu nav { --step: min(54px, 15dvh); width: 46px; } [data-ui-skin] .ac-menu nav button { width: 46px; font-size: 0; } [data-ui-skin] .ac-menu nav svg { width: min(44px, 14dvh); height: min(44px, 14dvh); margin: 0; } }

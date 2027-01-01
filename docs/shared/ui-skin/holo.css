@@ -111,6 +111,7 @@
 [data-ui-skin="holo"] .sh-quick b { color: var(--us-ink); text-shadow: none; }
 [data-ui-skin="holo"] :is(.sh-objective, .sh-message) { border: 0; color: var(--us-ink); background: var(--us-corners), var(--us-sheet); clip-path: var(--us-shape); }
 [data-ui-skin="holo"] .sh-skill { font-style: normal; background: linear-gradient(90deg, color-mix(in srgb, var(--us-deep) 74%, transparent), transparent); }
+[data-ui-skin="holo"] .gp-button { color: var(--us-ink); background: var(--us-sheet); border-color: var(--us-pale); } [data-ui-skin="holo"] .gp-row button:not(.gp-main) { border-color: var(--us-line); }
 [data-ui-skin="holo"] .th-root { --th-gold: var(--us-pale); --th-edge: var(--us-edge); --th-ink: var(--us-ink); }
 [data-ui-skin="holo"] .th-root .th-attack .th-face { border-color: var(--us-pale); background: var(--us-window); box-shadow: 0 0 22px var(--us-glow); }
 [data-ui-skin="holo"] .th-root :is(.th-interact button, .th-wheel button, .th-pm .th-face) { background: var(--us-sheet); }
