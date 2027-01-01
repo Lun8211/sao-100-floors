@@ -253,6 +253,20 @@
   #f007Menu .back{font-size:13px;margin:12px 0 0}
   #f007Menu a{color:#146c7e;font-weight:700}
   #f007Menu button:focus-visible,#f007Menu a:focus-visible{outline:3px solid #d9a441;outline-offset:2px}
+  /* S54 介面風格橋接：共用 ui-skin 生效時，主選單改用 --us-* 變數跟著兩款外觀換色 */
+  html[data-ui-skin] #f007Menu{color:var(--us-ink)}
+  html[data-ui-skin] #f007Menu .box{background:var(--us-sheet);border-color:var(--us-rule)}
+  html[data-ui-skin] #f007Menu .eyebrow,html[data-ui-skin] #f007Menu .other>h2,html[data-ui-skin] #f007Menu .notes time,html[data-ui-skin] #f007Menu a{color:var(--us-mark-ink)}
+  html[data-ui-skin] #f007Menu details{background:var(--us-window);border-color:var(--us-rule)}
+  html[data-ui-skin] #f007Menu .lang-row button[aria-pressed="true"]{background:var(--us-hot);color:var(--us-on);border-color:var(--us-hot)}
+  #f007SkinLine{margin:0 0 10px;text-align:left}
+  /* control() 樣式在 skin.css 只作用於 .ac-menu 內，本層主選單鏡射同一組規則 */
+  #f007SkinLine .us-skin-line{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 4px;border-bottom:1px solid var(--us-rule,#ccd3d8);font-size:15px;font-weight:600;color:var(--us-ink,#30373d)}
+  #f007SkinLine .us-skin-line>svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:var(--us-ink-2,#566068)}
+  #f007SkinLine .us-choice{position:relative;isolation:isolate;display:flex;width:min(220px,58%);margin-left:auto;background:var(--us-inset,#dbe1e5)}
+  #f007SkinLine .us-choice::before{content:"";position:absolute;z-index:-1;inset:0 auto 0 0;width:50%;background:var(--us-accent,#d9a441);transform:translateX(calc(var(--choice,0) * 100%));transition:transform .3s}
+  #f007SkinLine .us-choice button{flex:1;min-height:42px;margin:0;padding:0;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--us-ink-2,#566068);cursor:pointer}
+  #f007SkinLine .us-choice button[aria-pressed="true"]{color:var(--us-on,#1d1503)}
   /* 效能檢查面板（學 TST HUD 的 FPS＋三角面計數）：按 P 或點膠囊「效能」開關，?perf=1 預設開。
      預設隱藏不佔畫面；開啟時每 0.5 秒更新一次，量測本身不逐幀碰 DOM。 */
   #perfHud{display:none;position:fixed;left:16px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:13;color:#eafff2;background:rgba(11,41,71,.82);border:1px solid rgba(155,225,93,.65);border-radius:10px;padding:9px 12px;font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;pointer-events:none;white-space:pre}
@@ -424,6 +438,7 @@
         hint: '場景會在背景載入；選好語言，按開始才進入 LINK START 登入。', back: '← 回到樓層',
         other: '其他', notesTitle: '最近更新',
         notes: [
+          ['S54', '🎨 介面風格接入：主選單「其他」可切換白色浮列／全息投影兩款外觀，選擇只記在本層。'],
           ['S11', '⚔️ 戰鬥接入：HP／經驗曲線、血條門檻、熟練度對齊核心規格，格擋／Switch／Boss 判定接線，為戰鬥大改版打底。'],
           ['S06', '💾 共用存檔接入：舊進度（背包／生活／發現／探索／賭場）一次遷移進共用存檔，舊鍵保留。'],
           ['#1182', '🌊 中央廣場水道內環與跨渠橋；賭場門口改白大理石＋金飾高架橋連中央廣場，圓頂同步白金化；市集只留海邊 4 攤；劇場／聖堂／馬場穿模淨空；地圖可玩區 1:1 公尺、遠景地標標示意。'],
@@ -438,6 +453,7 @@
         hint: 'The scene loads in the background. Pick a language, then press start to enter LINK START login.', back: '← Back to floors',
         other: 'Other', notesTitle: 'Recent updates',
         notes: [
+          ['S54', '🎨 Interface style: switch between White bars and Hologram under Other on the main menu; the pick is remembered for this floor only.'],
           ['S11', '⚔️ Combat wiring: HP/EXP curves, HP-bar thresholds and proficiency aligned to the core spec; parry/Switch/Boss rules wired for the combat overhaul.'],
           ['S06', '💾 Shared save: legacy progress (bag/life/discovery/explore/casino) migrated once into the shared save; old keys kept.'],
           ['#1182', '🌊 Canal ring around the central plaza with crossing bridges; casino entrance rebuilt as a white-marble, gold-trim viaduct to the plaza, domes now white-and-gold; market reduced to 4 seaside stalls; theatre/chapel/riding-ring clipping cleared; map is 1:1 metres in the playable area, distant landmarks marked schematic.'],
@@ -482,6 +498,7 @@
       setText('f007MenuLangLabel', t.langLabel); setText('f007MenuStart', t.start);
       setText('f007MenuHint', t.hint); setText('f007MenuBack', t.back);
       setText('f007MenuOtherTitle', t.other); setText('f007MenuNotesTitle', t.notesTitle);
+      window.__F007_S54__?.setLang(lang);
       const notesEl = document.getElementById('f007MenuNotes');
       if (notesEl) notesEl.innerHTML = t.notes.map(([date, text]) => `<li><time>${date}</time>${text}</li>`).join('');
       const ml = document.getElementById('f007MenuLoading');
@@ -541,6 +558,7 @@
     else { const first = menu.querySelector(`[data-lang="${lang}"]`); if (first) first.focus(); }
   })();
 </script>
+<script type="module">import('./s54-ui-skin.js').then(m=>m.initS54UiSkin()).catch(e=>console.warn('S54 ui-skin',e));</script>
 <div id="app" aria-label="第 7 層沃爾普塔怪物鬥技場 3D 場景"></div>
 <div id="cinema-top" class="cinema-bar" aria-hidden="true"></div>
 <div id="cinema-bot" class="cinema-bar" aria-hidden="true"></div>
