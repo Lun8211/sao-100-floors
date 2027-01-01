@@ -41,7 +41,7 @@ Address options: `?lang=en` or `zh`, `?time=morning`, `afternoon`, `sunset` or `
 
 ## Not in this version
 
-The inside of the houses and the inn, the villages, Edda and the other characters, quests, health, monsters (including the pit badger), borrowing Burr at night, getting Halden's crook, saving, and smells. Lines of Halden's and Wren's that belong to the quests are left out too.
+The inside of the houses and the inn, the villages, Edda and the other characters, quests, health, monsters (including the pit badger), borrowing Burr at night, getting Halden's crook, Wren's occasional afternoon alone under the tree, saving, and smells. Lines of Halden's and Wren's that belong to the quests are left out too.
 
 ## Files
 
