@@ -1813,8 +1813,9 @@ function updateHazards(t, dt) {
         h.tick += dt; p.slowT = Math.max(p.slowT || 0, .3);
         if (h.tick >= .5) {
           h.tick = 0;
-          kernel.spawnDmg(p.pos.x, p.y + 2.2, p.pos.z, "毒 -" + kernel.BOSS.dmg.poisonTick, "hurt");
-          applyPlayerDamage(kernel.BOSS.dmg.poisonTick, null, {});
+          const mit = kernel.trade?.mitigation ? kernel.trade.mitigation() : 0;
+          const tick = Math.round(kernel.BOSS.dmg.poisonTick * (1 - mit)); /* 毒霧經防具減傷 */
+          if (tick > 0) applyPlayerDamage(tick, null, {});
           hintOnce("poisonTick", "站在毒霧裡會持續掉血——離開綠圈或開花泉！");
         }
       }

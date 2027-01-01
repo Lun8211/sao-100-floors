@@ -91,16 +91,17 @@ This project is a **Data-Driven Game Architecture**: floor files (`environment.y
 
 ---
 
-## 🎬 10-Second Boss Battle Teaser (Floor 1 → 74 → 75 → 100)
+## 🎬 36-Second Official 3D Showcase Trailer (F026 → 041 → 043 → 061 → 015 → 090)
 
 <p align="center">
   <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4">
-    <img src="./.github/sao-100-floors-trailer.webp" alt="SAO 100 Floors 10s Boss Battle Trailer" width="100%" />
+    <img src="./.github/sao-100-floors-trailer.webp" alt="SAO 100 Floors 36s Official 3D Showcase Trailer" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  ▶️ <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4"><b>Watch / Download 720p HD 10s MP4 with Audio (sao-100-floors-trailer.mp4)</b></a>
+  ▶️ <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4"><b>Watch / Download 720p HD 36s MP4 with Audio (sao-100-floors-trailer.mp4)</b><br/>
+  <sub>Music: "Strength of the Titans" — Kevin MacLeod (<a href="https://incompetech.com/">incompetech.com</a>) · CC BY 4.0</sub></a>
 </p>
 
 ---

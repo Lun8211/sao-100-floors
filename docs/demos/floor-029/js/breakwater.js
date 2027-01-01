@@ -124,6 +124,7 @@ export class Breakwater{
     setDawn(b.H,b.U.uHot.value,pulse);
     b.U.uRim.value.setHex(hot?0xffae50:0x83ddff);
     b.U.uRk.value=.54+pulse*3+(phase-1)*.39;
+    b.U.uForm.value=phase===3?(shift?smooth(.85,2.15,t):1):0;
     b.U.uVein.value=(phase-1)*.34+pulse*1.7;
     const crest=this.crown,sz=(phase===1?0:shift&&phase===2?smooth(.6,1.55,t):1)*(st==='dead'?1-smooth(1.72,1.91,t):1);
     crest.visible=sz>0;
@@ -153,6 +154,11 @@ export class Breakwater{
     this.fleet.step(b);
     this.wheels.update(this.breaks,pulse);
     b.H.spill.step(this,dt,pulse);
+    b.H.grand.step(dt,b,G.mode==='play');b.H.vessel.step(b,dt);b.H.surf.step(b,dt);b.H.shaft.step(dt,b.H.echoShake=(b.H.echoShake||0)*Math.exp(-.9*dt));
+    if(st==='shift'&&t>2.2&&b.hit('rock')){b.H.rubble.fire(phase===3?1:.45);b.H.echoShake=1;}
+    if(st==='stun'&&t<.2&&b.hit('rock')){b.H.rubble.fire(.55);b.H.echoShake=.7;}
+    if(st==='dead'&&t>2.1&&b.hit('rock')){b.H.rubble.fire(1);b.H.echoShake=1;}
+    b.H.rubble.step(dt);b.H.ruin.step(b,dt);
     b.H.windows.step(this.breaks,st==='dead'?t-2.1:-1);
     b.H.echo.step(dt,b.H.spill.u.spark29.value,b.H.spill.u.tint29.value,b.H.spill.a,b.H.windows.ages,b.U.uHot.value);
     m.visible=u<1.55;
@@ -170,6 +176,7 @@ export class Breakwater{
     flush(m);
   }
   dispose(){
+    this.b.H.vessel.hide();this.b.H.surf.hide();this.b.H.rubble.hide();this.b.H.ruin.reset();this.b.H.grand.fall(0);
     setDawn(this.b.H,0,0);this.b.H.squall.u.impact.value.set(0,0,4,0);this.b.H.squall.u.gust.value=0;
     this.b.H.windows.reset();this.b.H.echo.reset();this.b.H.spill.reset();this.fleet.dispose();this.wheels.dispose();this.group.removeFromParent();
     this.b.H.warm.forEach((l,i)=>l.intensity=this.light[i]);

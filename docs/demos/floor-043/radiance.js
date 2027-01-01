@@ -237,11 +237,12 @@ export function probes(scene, footY = () => 0) {
   const regionKey = (id) => id + '-' + lampTime() + scene.userData.lightRegion + (moonlit.value ? '-night' : '');
   // 取出局部體素和光源。之後的追蹤不再讀取場景，可以交給背景執行緒。
   // 走到沒有專屬範圍的地方時，以鏡頭為中心取樣。站得越高，範圍越大。
-  function around(camera) {
+  function around(camera, tile) {
     const high = Math.min(3.2, 1 + Math.max(0, camera.position.y - footY(camera.position) - 4) / 26),
       span = [66 * high, 33 * high, 66 * high],
       way = camera.getWorldDirection(new T.Vector3()).setY(0).multiplyScalar(span[0] * 0.14),
       hub = camera.position.clone().add(way);
+    if (tile) hub.set(tile.x, camera.position.y, tile.z);
     hub.y = Math.max(footY(hub) - 1.5, camera.position.y - span[1] * 0.75) + span[1] / 2;
     const unit = new T.Matrix4()
       .makeScale(1 / span[0], 1 / span[1], 1 / span[2])
@@ -329,21 +330,63 @@ export function probes(scene, footY = () => 0) {
     job = 0,
     since = 0;
   const parted = (field, p) => Math.hypot(p.x - field.hub.x, p.z - field.hub.z) > field.span[0] * 0.27 || Math.abs(p.y - field.hub.y) > field.span[1] * 0.62;
-  function stream(camera, mood) {
-    const p = camera.position,
-      latest = coming ?? active;
-    if (latest?.hub && latest.mood === mood && !parted(latest, p)) return;
-    if (streaming && streaming.mood === mood && !parted(streaming, p)) return;
-    const area = Object.assign(around(camera), { mood }),
-      mine = ++job;
+  // 固定街廓的探針在世界座標烘焙，動物和玩家不寫入體素。每頁沿用原本的密度及反射次數。
+  // 頁距 16 米，體積寬 66 米，兩頁重疊 50 米。折返時可直接取回同一份資料。
+  const pages = new Map();
+  function blendTo(field) {
+    if (field === coming) return;
+    const now = performance.now();
+    if (field === active) {
+      if (coming) {
+        // 邊界折返時反向淡入，保留此刻兩份光照的權重。
+        [active, coming] = [coming, active];
+        since = now - Math.max(0, 900 - (now - since));
+      }
+      return;
+    }
+    drop(coming);
+    coming = field;
+    since = now;
+  }
+  function keepPage(field) {
+    pages.set(field.key, field);
+    if (pages.size <= 8) return;
+    for (const [key, page] of pages) {
+      if (page === active || page === coming) continue;
+      pages.delete(key);
+      for (const tex of Object.values(page.tex)) tex.dispose();
+      break;
+    }
+  }
+  function stream(camera, mood, city) {
+    const p = camera.position, latest = coming ?? active;
+    const tile = city && p.y - footY(p) <= 4 ? { x: Math.round(p.x/16)*16, z: Math.round(p.z/16)*16 } : null;
+    if (tile) mood += '/' + scene.userData.townLight;
+    const key = tile && [mood, tile.x, tile.z].join('/');
+    const covered = latest?.hub && latest.mood === mood && !parted(latest, p);
+    if (covered && (!tile || latest.key === key)) return;
+    // 跨過半頁先計算，走出目前覆蓋區後才切換。反向走時不套用先前的預取結果。
+    if (key && pages.has(key)) {
+      if (covered) return;
+      const page = pages.get(key);
+      pages.delete(key);
+      pages.set(key, page);
+      job++;
+      streaming = null;
+      blendTo(page);
+      return;
+    }
+    if (streaming && streaming.mood === mood && (key ? key === streaming.key : !parted(streaming, p))) return;
+    const area = Object.assign(around(camera, tile), { mood, key }), mine = ++job;
     streaming = area;
     (async () => {
       const tex = await sample(cellsOf(area.unit), { ...lighting(area.local), span: area.span }, () => mine === job);
-      if (!tex || mine !== job) return;
+      if (mine !== job) return;
       streaming = null;
-      drop(coming);
-      coming = { tex: volumes(tex), ...area, gain: 1, own: true };
-      since = performance.now();
+      if (!tex) return;
+      const field = { tex: volumes(tex), ...area, gain: 1, own: !key };
+      if (key) keepPage(field);
+      else blendTo(field);
       wake();
     })().catch((e) => {
       console.error('[floor-043] radiance', e);
@@ -443,22 +486,30 @@ export function probes(scene, footY = () => 0) {
               wake();
             }),
         );
-      const own = roamed || bare(id) ? null : cache.get(key);
+      // 廣場日間、黃昏已有高密度烘焙資料。只有在內圈且光源相符時才直接採用。
+      const p = camera.position, city = id === 'C01' && roamed;
+      const baked = city && scene.userData.townBaked && Math.abs(p.x) <= 16 &&
+        p.z >= -35 && p.z <= 5 && p.y >= 0 && p.y < 7 && ready.has(onShelf(camera, id));
+      if (baked && !cache.has(key)) adopt(key, camera, id);
+      const own = (roamed && !baked) || bare(id) ? null : cache.get(key);
       let next = null;
       if (own) own.seat ??= camera.position.clone();
       if (own && (inBox(own, camera.position) || own.seat.distanceTo(camera.position) < 12)) {
         // 進場的地方有現成的一份，優先採用。
         next = own.field ??= { tex: own.tex, unit: own.unit, span: own.span };
         own.field.gain = moonlit.value && shelf(id, true) ? 0.3 : 1;
-      } else if (!bare(id) && (roamed || own || failed.has(key)) && camera.position.y - footY(camera.position) < 90) stream(camera, lampTime() + '-' + moonlit.value + '-' + aspect());
-      if (next && next !== active && next !== coming) {
-        // 剛進場直接換上，途中走回來才漸變。
-        if (!active || !roaming) [active, coming] = [next, null];
-        else {
-          drop(coming);
-          coming = next;
-          since = performance.now();
+      } else if (!bare(id) && (roamed || own || failed.has(key)) && camera.position.y - footY(camera.position) < 90) stream(camera, lampTime() + '-' + moonlit.value + '-' + aspect(), city);
+      if (next) {
+        if (streaming && !streaming.key) {
+          job++;
+          streaming = null;
         }
+        // 剛進場直接換上，途中走回來才漸變。
+        if (!active || !roaming) {
+          if (next !== coming) drop(coming);
+          if (next !== active) drop(active);
+          [active, coming] = [next, null];
+        } else blendTo(next);
       }
       roaming = roamed || !next;
       const mix = coming ? Math.min(1, (performance.now() - since) / 900) : 0;
@@ -483,6 +534,8 @@ export function probes(scene, footY = () => 0) {
       drop(active);
       active = coming = null;
       roaming = false;
+      for (const page of pages.values()) for (const tex of Object.values(page.tex)) tex.dispose();
+      pages.clear();
     },
   };
 }
@@ -491,9 +544,8 @@ uniform highp sampler3D radianceVolume,directionVolume,skyVolume,radianceNext,di
 uniform vec3 probeSize,probeSizeNext;
 uniform float probeGain,probeGainNext,probeMix,gloom;
 uniform mat4 probeTransform,probeTransformNext,worldInverse;
-vec3 diffuseField(vec3 color,vec2 uv){
- vec4 seat=worldInverse*vec4(uv*2.-1.,texture2D(surface,uv).r*2.-1.,1.);
- vec3 world=seat.xyz/seat.w,wx=dFdx(world),wy=dFdy(world);
+vec3 diffuseField(vec3 color,vec3 world){
+ vec3 wx=dFdx(world),wy=dFdy(world);
  // 兩份之間按雜點比例交替，前後幾幀疊起來就是平順的漸變。
  bool other=probeMix>fract(52.9829189*fract(dot(gl_FragCoord.xy+floor(probeMix*61.)*5.588,vec2(.06711056,.00583715))));
  mat4 unit=other?probeTransformNext:probeTransform;

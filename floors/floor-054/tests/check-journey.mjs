@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Node 22.7+ · node --test floors/floor-054/tests/check-journey.mjs
 // 直接呼叫遊戲的任務事件。模擬瀏覽器儲存，未測實機 IndexedDB、對話操作或戰鬥平衡。
 import assert from 'node:assert/strict';
@@ -658,4 +658,199 @@ test('沒有首舞紀錄的通關舊檔不補寫雙月或捏造舞伴',async t=>
   assert.equal(old.complete,true);
   for(const k of ['sketch','glint','moons'])await assert.rejects(old.record(k),/Missing first dance/);
   assert.equal(db.raw,before);assert.equal(old.world.firstDance,undefined);
+});
+
+// #1097 · 兩個分頁共用同一個欄位，各自的實戰隊伍卻可能不同。
+const enterBoss = (j, raidSize) => j.record(null, {scene:'boss', checkpoint:'entry', visit:'boss', raidSize});
+function victory(size) {
+  const aiDamage = size === 2 ? 0 : 2100;
+  return {scene:'boss', checkpoint:'clear', phase:'evening',
+    result:{size, playerLast:true, playerDamage:25200 - aiDamage, aiDamage}};
+}
+async function checkWinner(t, db, size) {
+  const fresh = await start(t);
+  const {player, inventory, progression} = db.read();
+  assert.equal(fresh.complete, true);
+  assert.equal(fresh.world.raidSize, size);
+  assert.equal(fresh.world.checkpoint, 'clear');
+  assert.deepEqual(progression.resume, {floor:54, scene:'boss', safe_point:'clear'});
+  assert.deepEqual(progression.cleared_bosses, [54]);
+  assert.deepEqual(progression.unlocked_floors, [1, 55]);
+  assert.equal(player.col, 1200);
+  assert.equal(player.exp, size === 2 ? 2300 : 2108);
+  assert.deepEqual(fresh.world.result, {...victory(size).result, exp:player.exp});
+  assert.deepEqual(progression.last_attack_bonuses, [guards]);
+  assert.deepEqual(inventory.items.map(i => [i.item_id, i.qty]), [[guards, 1]]);
+}
+
+for (const retry of [false, true]) {
+  test('#1097 · 六人已通關，舊頁雙人' + (retry ? '重試入場' : '入場') + '只同步，不降級斷點', async t => {
+    const db = storage(t), a = await start(t);
+    await advance(a, ...toMill);
+    const b = await start(t);
+    if (retry) {
+      const before = db.raw;
+      db.failCommit = true;
+      await assert.rejects(enterBoss(a, 2));
+      db.failCommit = false;
+      assert.equal(db.raw, before);
+    }
+    assert.equal(await enterBoss(b, 6), true);
+    assert.equal(await b.record('cleared', victory(6)), true);
+    assert.equal(await enterBoss(a, 2), false);
+    assert.equal(a.complete, true);
+    assert.equal(a.world.raidSize, 6);
+    await checkWinner(t, db, 6);
+  });
+}
+
+for (const size of [2, 6, 36]) for (const other of [2, 6, 36]) {
+  if (size === other) continue;
+  test(`#1097 · ${size} 人入場，另一頁選 ${other} 人，核對本場戰果並只發一次獎`, async t => {
+    const db = storage(t), a = await start(t);
+    await advance(a, ...toMill);
+    const b = await start(t);
+    assert.equal(await enterBoss(b, size), true);
+    const resumed = await start(t);
+    assert.equal(await enterBoss(a, other), true);
+    // 喝藥會讀到另一頁最新存檔，不能因此把這場的人數改掉。
+    assert.equal(await b.record('drink'), true);
+    const before = db.raw;
+    for (const j of [b, resumed]) {
+      await assert.rejects(j.record('cleared', victory(other)), /Invalid contribution/);
+      assert.equal(db.raw, before);
+    }
+    const winner = size < other ? resumed : b;
+    db.failCommit = true;
+    await assert.rejects(winner.record('cleared', victory(size)), /storage/);
+    db.failCommit = false;
+    assert.equal(db.raw, before);
+    assert.equal(await winner.record('cleared', victory(size)), true);
+    assert.equal(await a.record('cleared', victory(other)), false);
+    assert.equal(await winner.record('cleared', victory(size)), false);
+    assert.equal(db.read().floor054_world.potions, 3);
+    await checkWinner(t, db, size);
+  });
+}
+
+test('#1097 · 六人與雙人同時結算，只保留先完成交易的場次與一份獎勵', async t => {
+  const db = storage(t), a = await start(t);
+  await advance(a, ...toMill);
+  const b = await start(t);
+  assert.equal(await enterBoss(a, 6), true);
+  assert.equal(await enterBoss(b, 2), true);
+  const [six, two] = await Promise.all([
+    a.record('cleared', victory(6)), b.record('cleared', victory(2))
+  ]);
+  assert.deepEqual([six, two].sort(), [false, true]);
+  await checkWinner(t, db, six ? 6 : 2);
+});
+
+test('#1097 · 退回塔內、重選後採最新成功入場，不採失敗的入場寫入', async t => {
+  const db = storage(t), j = await start(t);
+  await advance(j, ...toMill);
+  assert.equal(await enterBoss(j, 6), true);
+  assert.equal(await j.record(null, {scene:'tower', checkpoint:'door'}), true);
+  assert.equal(await enterBoss(j, 36), true);
+  db.failCommit = true;
+  await assert.rejects(enterBoss(j, 2));
+  db.failCommit = false;
+  for (const wrong of [2, 6]) await assert.rejects(j.record('cleared', victory(wrong)), /Invalid contribution/);
+  assert.equal(await j.record('cleared', victory(36)), true);
+  await checkWinner(t, db, 36);
+});
+
+for(const retry of [false,true])test('#1097 · 舊頁在南門撤退'+(retry?'失敗後重試':'')+'不降級另一頁的勝利',async t=>{
+  const db=storage(t),a=await start(t);
+  await advance(a,...toMill);
+  const b=await start(t),stale=await start(t);
+  const retreat={scene:'tower',visit:'tower',checkpoint:'door'};
+  await enterBoss(a,2);
+  if(retry){
+    db.failCommit=true;
+    await assert.rejects(a.record(null,retreat),/storage/);
+    db.failCommit=false;
+  }
+  await enterBoss(b,6);
+  assert.equal(await b.record('cleared',victory(6)),true);
+  assert.equal(await a.record(null,retreat),false);
+  assert.equal(a.complete,true);
+  assert.equal(await stale.record(null,{scene:'tower',checkpoint:'entry'}),false);
+  await checkWinner(t,db,6);
+  assert.equal(await b.record(null,{visit:'town',scene:'town',checkpoint:'home'}),true);
+  assert.equal(await a.record(null,retreat),false);
+  assert.equal(db.read().progression.resume.safe_point,'home');
+});
+
+test('#1097 · 勝利後舊戰鬥的喝藥只同步，不扣藥、不重開王房',async t=>{
+  const db=storage(t),a=await start(t);
+  await advance(a,...toMill);
+  await enterBoss(a,2);
+  const b=await start(t);
+  await enterBoss(b,6);
+  assert.equal(await b.record('cleared',victory(6)),true);
+  assert.equal(await a.record('drink'),false);
+  assert.equal(a.complete,true);
+  assert.equal(a.world.potions,undefined);
+  await checkWinner(t,db,6);
+});
+
+// Reconnect after both the original commit and the built-in retry failed.
+// No BroadcastChannel in this fixture. The transaction itself must guard the save.
+async function refuseCommit(db,attempt){
+  const before=db.raw;
+  db.failCommit=true;
+  try { await assert.rejects(attempt(),/storage/); }
+  finally { db.failCommit=false; }
+  assert.equal(db.raw,before);
+}
+
+for(const action of ['restart','identical','award','parade','victory']){
+  test('儲存失敗後換檔，重試和背景寫入都不進新檔 · '+action,async t=>{
+    t.mock.timers.enable({apis:['Date'],now:Date.UTC(2026,0,1)});
+    const db=storage(t),a=await start(t);
+    await advance(a,...(action==='victory'?toMill:fittings));
+    if(action==='victory')await enterBoss(a,6);
+    const attempt=()=>action==='parade'?a.record(null,{welcomeSeen:true}):
+      action==='victory'?a.record('cleared',victory(6)):a.record('shared');
+    await refuseCommit(db,attempt);
+    const b=openSave({floor:54,mirror:false,fallback:'readonly'});
+    t.after(()=>b.close());
+    const old=db.raw, backup=db.read();
+    if(action!=='identical')backup.player.col=4321;
+    assert.equal((await b.replace(action==='restart'?null:JSON.stringify(backup),{confirmed:true})).ok,true);
+    if(action==='restart')await advance(await start(t),...fittings);
+    if(action==='identical')assert.equal(db.raw,old,'匯回同內容時只剩換檔序號能區分');
+    const before=db.raw;
+    await assert.rejects(attempt(),/replaced/);
+    await assert.rejects(a.record(null,{welcomeSeen:true}),/replaced/);
+    assert.equal(db.raw,before);
+    const fresh=await start(t);
+    assert.equal(await fresh.record(null,{welcomeSeen:true}),true);
+    assert.equal(db.read().floor054_world.welcomeSeen,true);
+  });
+}
+
+test('沒換檔，連續儲存錯誤可以重試且只領一次',async t=>{
+  const db=storage(t),a=await start(t);
+  await advance(a,...fittings);
+  for(let i=0;i<2;i++)await refuseCommit(db,()=>a.record('shared'));
+  assert.equal(await a.record('shared'),true);
+  assert.equal(await a.record('shared'),false);
+  assert.equal(db.read().player.col,850);
+});
+
+test('進塔儲存失敗後另一頁已入王房，重試不覆寫斷點',async t=>{
+  const db=storage(t),a=await start(t);
+  await advance(a,...toMill);
+  const b=await start(t);
+  const tower={visit:'tower',scene:'tower',checkpoint:'entry'};
+  await refuseCommit(db,()=>a.record(null,tower));
+  await b.record(null,tower);
+  await b.record(null,{lift:true,brake:true});
+  await enterBoss(b,6);
+  const before=db.raw;
+  await assert.rejects(a.record(null,tower),/replaced/);
+  assert.equal(db.raw,before);
+  assert.equal(db.read().progression.resume.scene,'boss');
 });

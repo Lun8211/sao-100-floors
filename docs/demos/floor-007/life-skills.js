@@ -43,6 +43,7 @@ fishCost = 10, // provisional 每竿魚餌成本 VC，規格未定
 now = () => Date.now(),
 storage = safeStorage(),
 random = Math.random,
+onBrokerComplete = () => {},
 } = {}) {
 const state = loadState(storage);
 const save = () => {
@@ -173,10 +174,10 @@ onStatus(`🕵️ 灰帽：「${INTEL_PRICE} VC 都拿不出來？先去賺籌�
 return false;
 }
 if (option === 'intel') {
-onChips(-INTEL_PRICE);
-onStatus(`🕵️ 灰帽收 ${INTEL_PRICE} VC（provisional）：「冷門注碼在最後一分鐘暴增，別追。」可信度 70%`);
+onChips(-INTEL_PRICE); onBrokerComplete('intel');
+onStatus(`🕵️ 灰帽收 ${INTEL_PRICE} VC（provisional）：「冷門聲浪在最後一分鐘暴增，別追。」可信度 70%`);
 } else if (option === 'caravan') {
-onChips(-INTEL_PRICE);
+onChips(-INTEL_PRICE); onBrokerComplete('caravan');
 onStatus(`🕵️ 灰帽收 ${INTEL_PRICE} VC（provisional）：「香料商隊走順風之路，斷供時耐熱料理漲價。」可信度 60%`);
 } else if (option === 'free') {
 // 灰帽規格：免費索取拒絕，給一條去問老麥的線索（npc-informant 壓力測試）。

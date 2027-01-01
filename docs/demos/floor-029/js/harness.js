@@ -1,26 +1,28 @@
 import {pennant} from './pennant.js';
+import {regalia} from './regalia.js';
+import {chased} from './chased.js';
 import {figurehead,pilotLight} from './figurehead.js';
 // 船首護面與兩側壓艙甲。局部座標固定在頭骨和胸骨，角刃尾跡取樣世界矩陣。
 import * as T from 'three';
 import {smooth} from './util.js';
 const brass=0xbd8b48,rim=0xe1bd80,enamel=0x395979,dark=0x213445;
-function smith(parent){
-  const xyz=[],rgb=[],c=new T.Color();
-  function tri(a,b,d,col){xyz.push(...a,...b,...d);c.setHex(col);for(let i=0;i<3;i++)rgb.push(c.r,c.g,c.b);}
+function smith(parent,u){
+  const xyz=[],rgb=[],bar=[],c=new T.Color();
+  function tri(a,b,d,col){xyz.push(...a,...b,...d);c.setHex(col);for(let i=0;i<3;i++){rgb.push(c.r,c.g,c.b);bar.push(+(i===0),+(i===1),+(i===2));}}
   function gem(p,q,col){
     for(let i=0;i<p.length;i++)tri(p[i],p[(i+1)%p.length],q,i%2?col:col===brass?rim:dark);
   }
   function mesh(){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
-    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals();
-    const m=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,metalness:.46,roughness:.31,side:T.DoubleSide}));
+    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setAttribute('bar',new T.Float32BufferAttribute(bar,3));geo.computeVertexNormals();
+    const m=new T.Mesh(geo,chased(new T.MeshStandardMaterial({vertexColors:true,metalness:.46,roughness:.31,side:T.DoubleSide}),u));
     parent.add(m);return m;
   }
   return {gem,mesh,tri};
 }
-function guard(b){
-  const k=smith(b.b.Head);figurehead(k);
+function guard(b,u){
+  const k=smith(b.b.Head,u);figurehead(k);
   for(const s of [-1,1]){
     k.gem([[0,.65,.65],[s*.6,.47,.62],[s*.69,.15,.94],[s*.32,.05,1.32],[0,-.14,1.52]],[s*.27,.28,1.29],brass);
     k.gem([[0,.61,.72],[s*.52,.44,.78],[s*.62,.17,1.01],[s*.31,.1,1.35],[0,-.08,1.55]],[s*.29,.34,1.33],enamel);
@@ -61,8 +63,8 @@ function guard(b){
   }
   return k.mesh();
 }
-function mantle(b){
-  const k=smith(b.b.Chest);
+function mantle(b,u){
+  const k=smith(b.b.Chest,u);
   for(const s of [-1,1])for(let j=0;j<5;j++){
     const z=1.35-j*.54,y=1.02-.072*j,x=1.53+.36*Math.sin(j*.81);
     for(const inset of [0,.066]){
@@ -103,12 +105,12 @@ function ribbons(parent){
   return {m,pos,hue};
 }
 export function harness(b){
-  const sails=pennant(b),face=guard(b),lamp=pilotLight(b),shell=mantle(b),{m,pos,hue}=ribbons(b.H.g);
+  const sails=pennant(b),suit=regalia(b),face=guard(b,suit.u),lamp=pilotLight(b),shell=mantle(b,suit.u),{m,pos,hue}=ribbons(b.H.g);
   m.visible=false;let prev='',elapsed=0,breath=0;
   b.reflectionSkip.push(m);
   return {
     update(dt){
-      sails.update(dt);const {st,t,phase}=b;
+      sails.update(dt);suit.update(dt);const {st,t,phase}=b;
       const loss=st==='dead'?1-smooth(1.7,2.2,t):1;
       face.visible=loss>0;face.scale.setScalar(loss);
       lamp.visible=face.visible;lamp.scale.copy(face.scale);
@@ -166,6 +168,6 @@ export function harness(b){
       prev=st;pos.needsUpdate=true;
     },
     detach(){m.removeFromParent();},
-    dispose(){sails.dispose();for(const o of [face,lamp,shell,m]){o.removeFromParent();o.geometry.dispose();o.material.dispose();}}
+    dispose(){sails.dispose();suit.dispose();for(const o of [face,lamp,shell,m]){o.removeFromParent();o.geometry.dispose();o.material.dispose();}}
   };
 }

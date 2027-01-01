@@ -42,10 +42,16 @@ function moveInput(){
     wish.addScaledVector(fwd,iz).addScaledVector(right,ix).normalize();
   }else if(kernel.clickMove&&kernel.P.started&&!kernel.dialogue){
     const cm=kernel.clickMove;
-    const dx=cm.x-kernel.P.pos.x,dz=cm.z-kernel.P.pos.z;
+    /* 導航改道（nav-guide）：先走向繞行 waypoint，到點後續往最終目標 */
+    if(cm.wp&&Math.hypot(cm.wp.x-kernel.P.pos.x,cm.wp.z-kernel.P.pos.z)<.85)cm.wp=null;
+    const dest=cm.wp||cm;
+    const dx=dest.x-kernel.P.pos.x,dz=dest.z-kernel.P.pos.z;
     const d=Math.hypot(dx,dz);
-    if(d<.55||performance.now()-cm.t>25000)kernel.clickMove=null;
-    else{wish.set(dx/d,0,dz/d);mag=kernel.clamp(d/1.4,.4,1);}
+    const dFinal=Math.hypot(cm.x-kernel.P.pos.x,cm.z-kernel.P.pos.z);
+    if((!cm.wp&&d<.55)||dFinal<.55)kernel.clickMove=null;
+    else if(performance.now()-cm.t>25000){kernel.clickMove=null;
+      if(kernel.toast)kernel.toast("點擊移動逾時 · 已停止（可重新點選目標）",2.2);}
+    else{wish.set(dx/d,0,dz/d);mag=kernel.clamp((cm.wp?d:dFinal)/1.4,.4,1);}
   }
   return {ix:ix,iz:iz,mag:mag,wish:wish};
 }
@@ -93,7 +99,7 @@ function updateStamina(dt){
   if(kernel.P.stamDelay>0)kernel.P.stamDelay-=dt;
   else if(kernel.P.stamina<kernel.P.maxStamina)
     kernel.P.stamina=Math.min(kernel.P.maxStamina,
-      kernel.P.stamina+dt*(kernel.P.grounded?kernel.STAM_REGEN_GROUND:kernel.STAM_REGEN_AIR));
+      kernel.P.stamina+dt*(kernel.P.grounded?kernel.STAM_REGEN_GROUND:kernel.STAM_REGEN_AIR)*(kernel.armorStats?kernel.armorStats().stamRegenMul:1)); /* 防具重量拖慢回復 */
   stamFillEl.style.transform="scaleX("+kernel.clamp(kernel.P.stamina/kernel.P.maxStamina,0,1)+")";
   const rounded=Math.round(kernel.P.stamina);
   if(rounded!==stamAria){stamAria=rounded;stamEl.setAttribute("aria-valuenow",rounded)}
@@ -158,7 +164,7 @@ function applyHit(){
     const hitP=victim.pos.clone();hitP.y+=victim.sp.height*.62*victim.scale;
     const back=(ws.backMul>1&&typeof victim.yaw==="number"&&
       Math.abs(kernel.angleDiff(victim.yaw,Math.atan2(kernel.P.pos.x-victim.pos.x,kernel.P.pos.z-victim.pos.z)))>2.2)?ws.backMul:1;
-    kernel.damageCreature(victim,(heavy?36:21)*ws.dmgMul*back*kernel.rr(.88,1.14),heavy,hitP);
+    kernel.damageCreature(victim,(heavy?36:21)*ws.dmgMul*back*(kernel.atkBuffMul?kernel.atkBuffMul():1)*kernel.rr(.88,1.14),heavy,hitP);
     return;
   }
   // training dummy
@@ -171,7 +177,7 @@ function applyHit(){
     if(!(kernel.skillVfx&&kernel.skillVfx.hit(reach.x,reach.y,reach.z,kernel.P.yaw,seg,{heavy})))
       {kernel.hitstop=heavy?.09:.055;kernel.P.shake=Math.max(kernel.P.shake,heavy?.35:.18)}
     kernel.damageNum(new kernel.V3(kernel.DUMMY.x,kernel.groundH(kernel.DUMMY.x,kernel.DUMMY.z)+2.2,kernel.DUMMY.z),
-      String(Math.round(kernel.rr(820,1150)*(heavy?1.8:1)*ws.dmgMul)),heavy);
+      String(Math.round(kernel.rr(820,1150)*(heavy?1.8:1)*ws.dmgMul*(kernel.atkBuffMul?kernel.atkBuffMul():1))),heavy);
     return;
   }
   // Geocrawler: head, weak point, or any armoured segment in reach
@@ -190,7 +196,7 @@ function applyHit(){
     }
     if(hitP){
       const crit=weak;
-      const dmg=(heavy?7.5:3.6)*ws.dmgMul*(crit?3.4:1)*kernel.rr(.88,1.14);
+      const dmg=(heavy?7.5:3.6)*ws.dmgMul*(kernel.atkBuffMul?kernel.atkBuffMul():1)*(crit?3.4:1)*kernel.rr(.88,1.14);
       kernel.snake.hp=Math.max(0,kernel.snake.hp-dmg);kernel.snake.hitT=1;kernel.snake.alert=1;kernel.snake.seenT=0;
       kernel.burst(hitP,crit?90:52,{cols:crit?[0x7df2ff,0xffffff,0xffd75e]:[segCol,0xff8a34,0xfff3d8,0x9fb4c4],
         s0:3,s1:crit?13:9.5,g:8,life:.9});
@@ -257,7 +263,10 @@ function doInteract(){
 function updatePrompts(){
   /* 面板狀態看門狗：uiPanelOpen 殘留但實際無面板開啟 → 自動解除鎖移動 */
   if(kernel.uiPanelOpen&&!kernel.sharedMenuOpen&&
-     !(kernel.expUI&&kernel.expUI.panelOpen&&kernel.expUI.panelOpen()))
+     !(kernel.expUI&&kernel.expUI.panelOpen&&kernel.expUI.panelOpen())&&
+     !(kernel.tradeUI&&((kernel.tradeUI.panelOpen&&kernel.tradeUI.panelOpen())||
+       (kernel.tradeUI.choiceOpen&&kernel.tradeUI.choiceOpen())))&&
+     !(kernel.extUI&&kernel.extUI.panelOpen&&kernel.extUI.panelOpen()))
     kernel.uiPanelOpen=false;
   const dist=(x,z)=>Math.hypot(kernel.P.pos.x-x,kernel.P.pos.z-z);
   // 互動高度門檻與 expansionPrompt 一致 |Δy|<1.8（閣樓/井底不觸發地面點）

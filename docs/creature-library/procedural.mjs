@@ -83,6 +83,21 @@ export function procedural() {
   group('047', 'js/characters/boss-flora.js', 'js/systems/boss.js', 'function updateBoss(', [
     ['flora', '繁花女王・維奧拉', 'function buildBossFlora(', 'Demo 原創 Boss，花瓣裙與藤蔓臂'],
   ])
+  group('054', 'mill.js', 'combat.js', 'function beetleTick(m,t,dt)', [
+    ['beetle', '花庭甲（含捲瓣甲）', 'export function createBeetle(', '直撲型、展殼型與西坡捲瓣甲共用甲殼造型。捲瓣甲的推花、引石和反擊另見 petal-run.js'],
+  ])
+  group('054', 'lancer.js', 'combat.js', 'function bossTick(t,dt)', [
+    ['aster', '王街槍騎・阿斯特', 'export function createLancer()', '守層 Boss，鉤槍、鎖定、突進與破甲。隊伍掩護另見 raid.js，斷柱效果見 post.js'],
+  ])
+  group('054', 'ball-sky.js', null, 'function update(t, phase = 0)', [
+    ['whale', '星帆鯨', 'function makeWhale(', '舞會夜空的成鯨、幼鯨與遠景鯨群共用造型，胸鰭擺動與滑翔', '程式動作'],
+  ])
+  group('054', 'landscape.js', null, 'bird.visible=autumn&&!wet', [
+    ['birds', '秋季鳥群', 'const bird=cloud(forms.rock,', '全境步行路網的群鳥繞行與振翅，秋季無雨時可見', '程式動作'],
+  ])
+  group('054', 'landscape.js', null, 'fish.visible=rings.visible=summer', [
+    ['fish', '夏季躍魚', 'const fish=cloud(forms.rock,', '全境步行路網的夏季湖面躍魚與漣漪，未指定釣魚物種', '程式動作'],
+  ])
   group('055', 'js/characters/monsters.js', null, 'function updateMonster(', [
     ['bone', '凍骨', 'function makeFrozenBone(', '含凍骨衛士、峽谷遺骸變體'],
     ['wolf', '雪原白狼', 'function makeWolf(', '含雪原狼王變體，群體行動'],

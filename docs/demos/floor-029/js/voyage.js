@@ -1,9 +1,18 @@
+import { cap } from './temper.js';
 import { sites, legs, stamps, seams, gear } from './ledger.js';
 import { MAT, UP, QUEST } from './data.js';
 
 const count = (n, max) => Number.isInteger(n) ? Math.min(Math.max(n, 0), max) : 0;
 const lootText = o => Object.entries(o).map(([k,v])=> (MAT[k] || (k==='pot'?'回復藥水':'珂爾'))+' ×'+v).join('　');
-gear[0].recipes = UP;
+gear[0].recipes = UP.slice();
+// 保留舊配方，後續精鍊只消耗可再採集的材料。
+for (const [i,item] of gear.entries()) {
+  const pair=[['wire','resin'],['resin','salt'],['wire','salt'],['salt','wire']][i];
+  while(item.recipes.length<cap) {
+    const rank=item.recipes.length+1;
+    item.recipes.push({col:100*rank,need:{[pair[0]]:2,[pair[1]]:rank>10?3:rank>7?2:1}});
+  }
+}
 export class Voyage {
   constructor(G) { this.g = G; this.restore(); }
   restore(v = {}) {

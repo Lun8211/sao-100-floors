@@ -49,6 +49,16 @@
   </div>
   <div class="minimap-legend"><span class="lg-board">◆</span> 告示板　<span class="lg-gate">●</span> 轉移門　<span class="lg-npc">●</span> NPC</div>
 </div>
+<div class="hud" id="boss-hud" hidden role="progressbar" aria-label="Boss 血條">
+  <div id="boss-name">獸道之王・裂蹄加爾姆</div>
+  <div class="boss-bars">
+    <div class="boss-seg"><i></i></div><div class="boss-seg"><i></i></div>
+    <div class="boss-seg"><i></i></div><div class="boss-seg"><i></i></div>
+    <div class="boss-seg"><i></i></div>
+  </div>
+  <div id="boss-sub"></div>
+</div>
+<div id="hpbar-layer" aria-hidden="true"></div>
 <div id="zone-banner" aria-live="polite"><div id="zb-title"></div><div id="zb-sub"></div></div>
 <div class="hud" id="objective" hidden><div class="obj-label">QUEST</div><b>主線《獵權與獸道》第一幕</b><span id="objective-text">前往獵場告示板，找哈洛・芬恩領取獵照與驅獸哨。</span></div>
 <div class="hud" id="toolbar" hidden>
@@ -73,6 +83,7 @@
 <button id="attack-btn" type="button" hidden>攻擊</button>
 <button id="weapon-btn" type="button" hidden>武器</button>
 <button id="jump-btn" type="button" hidden>跳躍</button>
+<button id="whistle-btn" type="button" hidden>驅獸哨</button>
 <div id="teleport-flash" aria-hidden="true"></div>
 
 <div id="panel-scrim" hidden aria-hidden="true"></div>
@@ -184,13 +195,14 @@
         <div class="seg"><button type="button" id="menu-sfx-btn" aria-pressed="true">🔊 音效：開</button></div>
         <div class="side-label">天空（Shared Sky・JST 同步）</div>
         <div class="seg"><button type="button" id="menu-flicker-btn" aria-pressed="false">減少閃爍：自動</button></div>
-        <div class="side-label">存檔（本機 localStorage・單一槽）</div>
+        <div class="side-label">存檔（共用 aincrad-save・跨層）</div>
         <div class="save-box">
           <div id="save-status" aria-live="polite">讀取存檔狀態中…</div>
           <div class="seg save-actions">
             <button type="button" id="save-now-btn">手動存檔</button>
             <button type="button" id="save-load-btn">讀取存檔</button>
-            <button type="button" id="save-delete-btn" class="danger">刪除存檔</button>
+            <button type="button" id="save-export-btn">匯出備份</button>
+            <button type="button" id="save-delete-btn" class="danger">本層重置</button>
           </div>
           <p class="map-note">自動存檔：每 15 秒、關鍵事件（領獵照／任務抉擇／生態結算／鍛造／擊殺／傳送／設定變更）與離開頁面時。存位置／HP／武器／背包／鍛造防具／生態指數與獵壓／任務 flag／設定。</p>
         </div>
@@ -201,6 +213,7 @@
           <tr><th>疾跑</th><td>Shift</td></tr>
           <tr><th>互動</th><td>E／靠近 NPC 或告示板點右下「對話」按鈕；轉移門旁開傳送選單</td></tr>
           <tr><th>攻擊</th><td>滑鼠左鍵點擊／F／J／右下「攻擊」按鈕；武器非使用時斜背後背，攻擊自動拔到右手，約 3 秒無攻擊收回；Q 或「武器」按鈕切換武器（切換後先背後）</td></tr>
+          <tr><th>獸王巢穴</th><td>E 區南緣岩門（轉移門「獸王巢穴前」直達，需獵照）進岩窟戰裂蹄加爾姆；Q／右下「驅獸哨」打斷咆哮（冷卻 60s、休獵路線 30s、第 3 次失效），踏震跳躍/岩台躲，衝鋒撞牆打後腿 ×2，階段轉換喘息窗緩回</td></tr>
           <tr><th>獵區</th><td>出三城門或轉移門傳送進 A–E 五獵區；魔物依族群指數增減，擊殺累積獵壓並掉落素材，E 區禁獵</td></tr>
           <tr><th>跳躍</th><td>空白鍵／右下「跳躍」按鈕（空中可移動與攻擊）</td></tr>
           <tr><th>地圖</th><td>M／工具列「地圖」／點小地圖</td></tr>

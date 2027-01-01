@@ -1,4 +1,7 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
+import {prepareSwordsman} from './swordsman.js';
+import {prepareZhou} from './zhou.js';
+import {selectRain} from './rain.js';
 import {starlight} from './starlight.js';
 import {streetLightStudy} from './light-study.js';
 import {firstStep} from './tribute.js';
@@ -13,8 +16,10 @@ import {windowLift,atPier,toWindow} from './moonlight.js';
 import {fishingPier} from './pier.js';
 import {forecast} from './weather.js';
 import {streetCamera,streetPivot} from './street-camera.js';
+import {southView} from './south-camera.js';
+import {createBossCue} from './boss-cue.js';
 import {wayfinder} from './signpost.js';
-// ai_assisted: true · human_reviewed: false · vertical slice, F054
+// Vertical slice, F054
 import * as T from 'three';
 import {createSeeThrough} from '../../shared/camera/see-through.js';
 import {createFollowCamera} from '../../shared/camera/follow-camera.js';
@@ -37,14 +42,25 @@ import {machineRoom} from './machinery.js';
 import {createBattle} from './combat.js';
 import {journey} from './journey.js';
 import {story} from './story.js';
+import {createArchReview} from './arch-review.js';
 import {soundtrack} from './sound.js';
 import {controls} from './controls.js';
 import {createHud,$,L} from './hud.js';
+import {oneLife} from './one-life.js';
 
 async function start(){
   const params=new URLSearchParams(location.search);
-  const [journal,audio,rules]=await Promise.all([journey(),soundtrack(),
-    fetch('../../shared/stats/stats-rules.json').then(r=>r.json())]);
+  // Experiment, only ?onelife=1. The gate resolves after the player confirms,
+  // before any save connection. From here on the shared save is never opened.
+  const trial=params.get('onelife')==='1'?await oneLife():null;
+  selectRain(params.get('rain'));
+  await Promise.all([prepareSwordsman(params.get('hero')),
+    prepareZhou(params.get('zhou')||'knight').catch(() => console.warn('054: using fallback shield bearer'))]);
+  const [journal,audio,rules]=await Promise.all([journey(!!trial),soundtrack(),
+    fetch('../../shared/stats/stats-rules.json').then(r=>{
+      if(!r.ok)throw new Error('stats-rules.json HTTP '+r.status);
+      return r.json();
+    })]);
   const canvas=$('#world'),scene=new T.Scene();
   const renderer=new T.WebGLRenderer({canvas,antialias:params.get('quality')!=='low',powerPreference:'high-performance'});
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
@@ -101,7 +117,7 @@ async function start(){
       sun.position.set(outside?dir[0]*25:10,outside?Math.max(16,dir[1]*32):19,outside?dir[2]*20:8);
       if(g.zone==='lake')g.site.site.illuminate(c,sun,hemi,scene.fog);
       else if(look!=='A')study.light();
-      glow.light(g,c,sun,hemi,scene.fog,study.state);
+      glow.light(g,c,sun,hemi,scene.fog,study.state,!!pipeline&&!dusk);
       warm.forEach(l=>l.visible=g.zone==='boss');
       pipeline?.setMood(dusk?'dusk':'afternoon');renderer.shadowMap.needsUpdate=true;
     }
@@ -134,7 +150,7 @@ async function start(){
   const glow=starlight(sites);
   const study=streetLightStudy({renderer,scene,camera,canvas,group:sites.outside.group,sun,hemi,params});
   const tribute=firstStep(sites.boss.group);
-  const promenade=createPromenade(sites.outside.group,sight);
+  const promenade=createPromenade(sites.outside.group,sight,journal.has);
   const hero=createActor('hero'),npcs={};
   scene.add(hero.root);
   for(const [name,x,z] of [['shuo',florist.x,florist.z],['hemo',3,-5],['baicen',-3,-15],['partner',2,-18],['zhou',3.45,-16.8]]){
@@ -145,7 +161,7 @@ async function start(){
   let streetTime=journal.world.welcomeSeen||journal.briefed?18:0;
   const stats=deriveStats({level:73},rules),p=hero.root.position;
   const g={hero,p,npcs,stats,raidSize:journal.world.raidSize??2,explored:new Set(),energy:{sp:stats.sp_max,delay:0,exhausted:false,exhausted_t:0},
-    yaw:0,pitch:.155,hp:stats.hp_max,hit:0,cool:0};
+    yaw:0,pitch:.155,hp:stats.hp_max,hit:0,cool:0,trial,stance:trial&&{shaky:false,blocks:0,timed:0,broke:0}};
   const trail=createSwordTrail({THREE:T,scene,camera});
   const feel=createFeel({reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches});
   let pan=0, greeting=0, speechOffset=0;
@@ -164,7 +180,10 @@ async function start(){
     greeting=2.25;
   }
   let visiting=false,disposed=false,busy=false,input,t=0,lock=false,attack=0,heavy=false,dodge=0,guard=false,step=0,direction=0,speed=0;
-  const ui=createHud(journal,audio,()=>input?.reset());
+  const ui=createHud(journal,audio,()=>input?.reset(),()=>{
+    // A dialog opened by the next key can pause the frame before it repaints the HUD.
+    if(!visiting&&!disposed&&g.site)refreshHud(0);
+  });
   const album=createAlbum(journal.practice);
   function meters(data){
     if(params.has('diagnostics'))canvas.dataset.photo=JSON.stringify({...data,error:renderer.getContext().getError()});
@@ -193,11 +212,12 @@ async function start(){
     fish(()=>{g.fishing=false;input.reset();arm.reset();canvas.focus()});
   };
   // Foreground writes pause the world. A key release must still reach the bridge.
-  const blocked=kind=>photo.busy||album.busy||life.busy||g.fishing||visiting||(busy&&kind!=='direction')||ui.open||document.hidden||input?.inactive;
+  const blocked=kind=>trial?.sealed||photo.busy||album.busy||life.busy||g.fishing||visiting||(busy&&kind!=='direction')||ui.open||document.hidden||input?.inactive;
   const pick=createInteractTargets({blocked,margin:.22});
   const south=createSouthReply(audio,L,sites.inn.site.bowl);
   g.south=south.start;
   const main=story(g,journal,ui,audio,save,visit,attend);
+  g.archReview=createArchReview(params,ui,canvas,blocked);   // experiment, only ?archreview=1
   async function attend(onReturn,replay=false,encore=null){
     if(visiting||busy||!safe()||disposed)return;
     visiting=true;
@@ -227,6 +247,7 @@ async function start(){
     wipe(){
       if(ui.open||g.hp===0)return;
       g.hp=0;
+      if(trial)return trial.propose('defeat',{move:'wipe'});
       ui.say(L('隊形潰散','Party down'),L('接手者已撤退。回到入口重整隊伍。','No relief available. Regroup at the entrance.'),
         [[L('重新出擊','Regroup'),()=>arrive('boss','entry')]],'RETRY',true);
     },number:ui.number,
@@ -259,7 +280,7 @@ async function start(){
     return 'guide';
   }
   function openActivity(place=nearby()){
-    if(blocked()||!safe()||reunion.active||g.vista)return;
+    if(trial||blocked()||!safe()||reunion.active||g.vista)return;
     if(place==='guide'){
       ui.say(L('沿花香散步','A walk in bloom'),L(
         '靠近以下地點按 B，或點右上角花朵。\n\n花冠鋪前的花車、湖邊花圃　／　採花\n花冠鋪內　／　編花冠、試戴\n主街東側桂花攤　／　買鮮魚、換花票\n餘溫旅店內　／　熬花羹、煮魚湯\n\n站定按 G 向附近的人揮手。花籃和魚簍存於此瀏覽器。',
@@ -274,7 +295,7 @@ async function start(){
   // The camera cuts to a level patch in the current scene. Never
   // teleport the actual party or freeze a battle outside a safe zone.
   function canPose(){
-    return !g.vista&&!g.fishing&&!reunion.active&&(g.zone==='lake'||g.zone==='inn'||
+    return !trial&&!g.vista&&!g.fishing&&!reunion.active&&(g.zone==='lake'||g.zone==='inn'||
       (g.zone==='outside'&&(safe()||onBluff(p))));
   }
   function openAlbum(){
@@ -292,7 +313,12 @@ async function start(){
       cliff?{x:BLUFF.x,y:.032,z:BLUFF.z,heading:-Math.PI/2,title:L('白尾崖','Whitetail Bluff')}:
       {x:0,z:9.8,title:L('月桂城','Laurel City')};
     if(cliff)g.site.site.overlook(camera,t,3.5,journal.world.firstDance);
-    photo.open({...at,crown:life.crown,cuffs:journal.equipped,victory:journal.complete,
+    // On the street's portrait apron respect the player's chosen spot.
+    // The pier and overlook keep their fixed scenic marks.
+    if(!shore&&!cliff&&Math.abs(p.x)<=3.4&&Math.abs(p.z-at.z)<1.25)at.x=p.x;
+    photo.open({...at,venue:shore?'lake':cliff?'bluff':'street',
+      free:(x,z)=>clearOf(g.site.solids,x,z),
+      crown:life.crown,cuffs:journal.equipped,victory:journal.complete,
       hide:[...Object.values(npcs).map(n=>n.root),reunion.recruit.root,sites.outside.group.getObjectByName('f054-coat-17')]});
   }
   cameraButton.onclick=()=>{canvas.focus();portrait()};
@@ -328,7 +354,11 @@ async function start(){
   function rememberParade(){
     if(welcomeWrite||journal.world.welcomeSeen)return;
     welcomeWrite=journal.record(null,{welcomeSeen:true,discovered:[...g.explored]})
-      .catch(()=>{
+      .catch(e=>{
+        if(e.message==='replaced'){
+          if(!disposed)ui.note(L('存檔已變更，請重讀最新進度。','The save has changed. Reload the latest progress.'));
+          return;
+        }
         retryWelcome=true;
         if(!disposed)ui.note(L('迎鯨紀錄待下次存檔時重試。','The procession will be saved at your next checkpoint.'));
       })
@@ -336,6 +366,7 @@ async function start(){
   }
   async function save(key,changes,done){
     if(busy)return;
+    const fighting=g.zone==='boss'&&!journal.complete;
     busy=true;pick.clear();
     let first;
     try{
@@ -347,6 +378,10 @@ async function start(){
     }
     catch(e){
       busy=false;
+      if(e.message==='replaced'){
+        ui.say(L('存檔已變更','Save changed'),L('這個分頁的進度已過期。請重讀最新存檔，再繼續遊戲。','Progress on this tab is out of date. Reload the latest save to continue.'),
+          [[L('重讀上次存檔','Reload last save'),()=>location.reload()]],'SAVE',true);return;
+      }
       ui.say(L('進度尚未寫入','Progress not saved'),L('保留現場，請重試。','Your action is pending. Retry to save.')+'\n'+e.message,
         [[L('重試','Retry'),()=>save(key,changes,done)],[L('重讀上次存檔','Reload last save'),()=>location.reload()]],'SAVE',true);return;
     }
@@ -355,6 +390,13 @@ async function start(){
     if(key==='pocket'){if(first)audio.play('change')}
     else if(key&&key!=='sheet'&&key!=='glint'&&key!=='drink'&&key!=='rest')audio.play('quest');
     if(!first){
+      if(journal.complete&&((key===null&&changes.scene)||(fighting&&key!=='cleared'))){
+        // Another page won during this visit. Sync the view without
+        // overwriting the completed checkpoint on entry or retreat.
+        g.raidSize=journal.world.raidSize??2;
+        if(journal.world.scene==='boss')arrive('boss','clear');
+        else arrive('outside','home');
+      }
       if(key==='dance'&&!journal.has('raid')&&!journal.has('teach')&&!journal.complete){done?.();return}
       if(key==='brief'||key==='raid'||key==='teach')arrive('outside',journal.has('cleared')?'home':'entry');
       if(key==='cleared'||key==='shared'||key==='split')arrive('outside','home');
@@ -375,6 +417,8 @@ async function start(){
     });
   }
   function win(result){
+    // A trial win is a ledger entry only. No flag, Col, EXP, unlock or cuffs.
+    if(trial)return trial.propose('clear');
     save('cleared',{result,scene:'boss',checkpoint:'clear',phase:'evening'},()=>{
       audio.play('win');
       ui.say(L('王街槍騎・阿斯特　討伐完成','Aster defeated'),
@@ -423,30 +467,51 @@ async function start(){
   function menu(){
     const qp=[L('省電','Low'),L('標準','Standard'),L('電影','Cinema')];
     ui.say(L('第 054 層　月桂城','Floor 054 · Laurel City'),
+      (trial?L('WASD 移動，拖曳轉向，R 朝北，Tab 或 C 鎖定，Shift 跑步。F 或 E 互動。\nJ 輕斬，L 重斬，K 格擋，空白鍵閃避，Q 換手或誘鉤，H 喝藥。觸控用左搖桿，長按劍鍵重斬。\n北門內或王房門前可安全撤退。進王房後只能戰到底或放棄。\n',
+        'WASD Move · Drag to look · R North · Tab / C Lock on · Shift Run · F / E Interact\nJ Slash · L Heavy · K Guard · Space Dodge · Q Switch or lure · H Potion. On touch, use the stick and hold the sword for a heavy strike.\nRetreat at the north gate or the boss doors. Once inside, fight to the end or abandon the run.\n')+
+        (trial.rules.call?L('生命偏低時，先退出紅區再按 Q 求援。換手和誘鉤優先。\n','At low health, leave the red zone and press Q for help. Switching and luring take priority.\n'):''):
       L('WASD 移動，拖曳轉視角，R 朝北，Tab 或 C 鎖定。\nV 合照或翻旅店相簿，B 生活，G 揮手，F 或 E 互動，方向鍵選答，Enter 確認。\n點左鍵輕斬、按住半秒蓄力、J 連斬、L 重斬、K 格擋、空白鍵閃避，長按 Shift 跑步。Q 叫同伴換手，H 喝藥。\n觸控用左搖桿移動，右側按住劍鍵可重斬。\n',
-        'WASD Move · Drag to look · R North · Tab / C Lock on\nV Photo / inn album · B Activities · G Wave · F or E Interact · Arrows select · Enter confirm\nClick / hold to charge · J Slash · L Heavy · K Guard · Space Dodge · Hold Shift to run · Q Switch · H Potion\nTouch: move with the stick, hold the sword to strike hard.\n')+
-      (journal.practice?L('練習模式，關閉後進度不保留','Practice · Progress is temporary'):L('共用存檔 · 自動記錄任務與入口','Shared save · Quest and zone checkpoints'))+'    '+journal.col+' Col',
+        'WASD Move · Drag to look · R North · Tab / C Lock on\nV Photo / inn album · B Activities · G Wave · F or E Interact · Arrows select · Enter confirm\nClick / hold to charge · J Slash · L Heavy · K Guard · Space Dodge · Hold Shift to run · Q Switch · H Potion\nTouch: move with the stick, hold the sword to strike hard.\n'))+
+      (trial?L('一命挑戰 · 不讀寫正式存檔','One-life trial · Your normal save is untouched'):(journal.practice?L('練習模式，關閉後進度不保留','Practice · Progress is temporary'):L('共用存檔 · 自動記錄任務與入口','Shared save · Quest and zone checkpoints'))+'    '+journal.col+' Col'),
       [[L('繼續','Resume')],[L('畫質 · ','Quality · ')+qp[quality],()=>{quality=(quality+1)%3;resize();mood='';menu()}],
        ...gearButton(),
-       [L('行跡與委託　M','Map & errands  M'),showMap],
+       trial?[L('主動放棄這一趟（不帶回）','Abandon this run (keep nothing)'),trial.abandon]:[L('行跡與委託　M','Map & errands  M'),showMap],
        [shakeOn?L('鏡頭震動 · 開','Shake · On'):L('鏡頭震動 · 關','Shake · Off'),()=>{
          shakeOn=!shakeOn;feel.setReducedMotion(!shakeOn);feel.clear();menu();
        }],
-       [journal.practice?L('回到存檔','Resume save'):L('另開練習','Practice'),()=>{
+       ...(trial?[]:[[journal.practice?L('回到存檔','Resume save'):L('另開練習','Practice'),()=>{
          const url=new URL(location.href);url.searchParams.delete('dev');
          if(journal.practice)url.searchParams.delete('practice');else url.searchParams.set('practice','1');
          location.href=url.href;
-       }]],'MENU   /   '+(journal.practice?'PRACTICE':'LOCAL'));
+       }]])],'MENU   /   '+(trial?'ONE LIFE':journal.practice?'PRACTICE':'LOCAL'));
   }
   function pay(kind,data={}){
     const r=spend(g.energy,kind,stats,rules,data);g.energy=r.state;return r.ok;
   }
-  function hurt(damage){
+  function hurt(damage,move){
     if(dodge>0||safe()||g.hp<=0)return false;
-    const defended=guard&&pay('guard',{raw_damage:damage});
-    if(defended){audio.play('parry');feel.emit('guard');ui.number(p,L('格擋','Guard'),'#91eafa');return true}
+    // combat.js names no move: the boss reports its own, the field beetles bloom.
+    move||=battle.stage||'bloom';
+    if(move==='charge')g.struck=true;
+    const s=g.stance,timely=guard&&raised<=.3;
+    // Trial rule A: a guard raised within .3 s of the impact steadies the stance.
+    // A held guard takes one hook and wavers. Held again while wavering, it breaks.
+    let broke=false;
+    if(s&&guard&&trial.rules.timed){
+      if(timely)s.shaky=false;
+      else if(move==='hook'){broke=s.shaky;s.shaky=!s.shaky}
+    }
+    const defended=guard&&!broke&&pay('guard',{raw_damage:damage});
+    if(defended){
+      if(s){s.blocks++;s.timed+=timely}
+      audio.play('parry');feel.emit('guard');
+      ui.number(p,s?.shaky?L('架勢不穩','Unsteady'):L('格擋','Guard'),s?.shaky?'#ffce79':'#91eafa');return true;
+    }
+    if(broke){s.broke++;ui.note(L('破防　先放開格擋，等落點前一瞬再舉盾','Guard broken. Release it, then raise it just before impact'),2.2)}
     g.hp=Math.max(0,g.hp-damage);g.hit=1;audio.play('hurt');feel.emit('hurt');ui.number(p,'−'+damage,'#ff9686');
-    if(g.hp===0)ui.say(L('倒下了','Defeated'),L('保留任務進度。喝過的藥水不會補回。','Your quest progress stays. Used potions stay spent.'),
+    // One life: no retry dialog. The frame finishes, then the run is settled once.
+    if(g.hp===0&&trial)trial.propose('defeat',{move,damage});
+    else if(g.hp===0)ui.say(L('倒下了','Defeated'),L('保留任務進度。喝過的藥水不會補回。','Your quest progress stays. Used potions stay spent.'),
       [[L('從入口再戰','Retry from entrance'),()=>arrive(g.zone,journal.world.checkpoint)]],'RETRY',true);
     return false;
   }
@@ -454,8 +519,10 @@ async function start(){
     const at=new T.Vector3(point.x,1.05,point.z);
     trail.mark(at,[1,.6,.15],strong,'blue',[0,1,0]);audio.play('hit');feel.landed({heavy:strong,last});
   }
-  let charged=false;
+  let charged=false,raised=9,pressed=false;
   function suspendCombat(){
+    // A background tab can stop rendering before the next frame observes blur.
+    bossCue?.(0,camera,null);
     // The stamina cost stays spent. Never queue a strike across a tab switch.
     guard=false;
     if(attack>0&&attack<.42){
@@ -480,6 +547,7 @@ async function start(){
       return;
     }
     if(g.zone==='boss'&&!journal.has('cleared')&&!battle.alive())return;
+    if(trial&&['portrait','pastime','map'].includes(id))return ui.note(L('一命挑戰中不開放合照、生活與地圖。','Photos, activities and the map are closed during the trial.'));
     if(id!=='portrait')g.vista=0;
     if(id==='photo'){$('#hud').hidden=!$('#hud').hidden;return}
     if(id!=='look')$('#hud').hidden=false;
@@ -500,7 +568,7 @@ async function start(){
       case 'menu':menu();break;
       case 'map':showMap();break;
       case 'use':hudAction();break;
-      case 'switch':battle.swap();break;
+      case 'switch':battle.swap(trial?.rules.call===true);break;
       case 'dodge':
         if(!dodge&&!g.heavyDelay&&pay('dodge')){dodge=.001;attack=0;guard=false;direction=vector()??g.yaw+Math.PI;audio.play('dodge')}
         break;
@@ -512,12 +580,13 @@ async function start(){
         save('drink',{},()=>{const n=Math.min(stats.hp_max-g.hp,5700);g.hp+=n;ui.number(p,'+'+n,'#a5ffc3');audio.play('gain')});break;
     }
   }
+  function clearOf(blocks,x,z){
+    return !blocks.some(b=>Math.abs(x-b.x)<b.w*.5+.34&&Math.abs(z-b.z)<b.d*.5+.34);
+  }
   function translate(dx,dz,blocks){
-    const [w,min,max]=g.site.site.bounds??(g.site.host?[5.67,-5.62,5.7]:g.zone==='outside'?[11.7,-62.9,14]:g.zone==='tower'?[6.7,-34.1,11.7]:[18.5,-17.9,18]);
+    const [w,min,max]=g.site.site.bounds??(g.site.host?[5.67,-5.62,5.7]:g.zone==='outside'?[11.7,-62.9,trial?-12:14]:g.zone==='tower'?[6.7,-34.1,11.7]:[18.5,-17.9,18]);
     function free(x,z){
-      for(const b of blocks){
-        if(Math.abs(x-b.x)<b.w*.5+.34&&Math.abs(z-b.z)<b.d*.5+.34)return false;
-      }
+      if(!clearOf(blocks,x,z))return false;
       if(battle.alive()){
         const k=battle.closest();
         if(Math.hypot(x-k.x,z-k.z)<2.62&&Math.hypot(x-k.x,z-k.z)<Math.hypot(p.x-k.x,p.z-k.z))return false;
@@ -542,7 +611,7 @@ async function start(){
       }
     }
     main.update(dt);
-    const blocks=g.site.machines.update(dt,p,[]).concat(g.site.solids);
+    const blocks=g.site.machines.update(dt,p,main.gateOccupants).concat(g.site.solids);
     if(g.zone==='boss'&&journal.complete)blocks.push(tribute.block);
     if(g.site.host)blocks.push({...g.site.host.root.position,w:.5,d:.5});
     if(g.zone==='outside'&&reunion.recruit.root.visible)blocks.push({...reunion.recruit.root.position,w:.42,d:.42});
@@ -550,6 +619,8 @@ async function start(){
     const dir=vector();
     if(dir!==null||look||input.has('turnL')||input.has('turnR'))g.vista=0;
     guard=input.has('guard')&&!dodge&&!attack&&!g.energy.exhausted;
+    // Only a fresh press counts as raising the guard. controls.js already drops key auto-repeat.
+    if(trial){const k=input.has('guard');raised=k&&!pressed?0:raised+dt;pressed=k}
     g.energy=staminaTick(g.energy,dt,{sprinting:!attack&&!guard&&dir!==null&&(input.has('sprint')||input.has('run')),guarding:guard,in_combat:!!look},stats,rules);
     const run=moveSpeed(g.energy.sprinting?'sprint':'run',stats,rules);
     if(input.has('attack')||input.has('heavy'))slash(input.has('heavy')||input.has('touchHeavy'));
@@ -569,10 +640,12 @@ async function start(){
       if(attack>=1)attack=0;
     }
     if(dodge&&(dodge+=dt/.38)>=1)dodge=0;
-    if(charged&&!g.heavyDelay&&attack>=.68)battle.recover?.();
+    if(charged&&!g.heavyDelay&&attack>=.68&&!trial?.rules.call)battle.recover?.();
     g.heavyDelay=heavy&&attack>=.68;
     battle.update(t,dt);
+    if(trial&&g.zone==='outside')trackCharge();
   }
+  const bossCue=createBossCue($('#hud'),params);   // experiment, only ?bosscue=1
   input=controls(canvas,audio,action,blocked,suspendCombat);
   const loaded=journal.world;
   const zone=loaded.scene==='lake'||sites[loaded.scene]?.host?loaded.scene:journal.has('sample')&&['tower','boss'].includes(loaded.scene)?loaded.scene:'outside';
@@ -591,6 +664,52 @@ async function start(){
     if(study.framing)study.preview(hero.root,renderView);
     else renderView();
     redraw=false;
+  }
+  // One-life finds, watched from outside combat.js. Nothing is owned until the run is settled.
+  let rush='',read=false,moonAlive=false;
+  const glint=trial&&new T.Mesh(new T.TorusGeometry(.2,.045,6,16,4.2),new T.MeshBasicMaterial({color:0xa9ecff}));
+  if(glint){glint.rotation.z=2.6;glint.visible=false;scene.add(glint)}
+  const found=(kind,zh,en)=>{if(trial.note(kind))ui.note(L(zh,en),3.2)};
+  // At 30 Hz the charge can finish and the beetle die before the next HUD
+  // refresh. Observe every simulation step, including the instant it ends.
+  function trackCharge(){
+    const now=battle.garden;
+    if(now!==rush){
+      if(now==='wind')g.struck=false;
+      // A charge that ran out, or hit the fallen column, without touching the player was read.
+      else if(rush==='dash'&&now!=='down'&&!g.struck)read=true;
+      if(now==='down'&&read)found('beetle','花庭甲的殼間夾著一朵桂花　帶回才算數','An osmanthus bloom was caught in the beetle’s shell. It only counts if you bring it back');
+      rush=now;
+    }
+  }
+  function scout(points){
+    // The east bloom beetle is the marked elite. It leaves the list only when defeated.
+    const moon=g.zone==='outside'&&points.find(q=>q.id==='bug1');
+    if(moon){moonAlive=true;moon.tag='☾ '+L('月痕甲','Moon-scaled')+'　'+moon.tag.replace(L('花庭甲','Garden beetle')+'　','');glint.position.set(moon.x,2.45,moon.z)}
+    else if(g.zone==='outside'&&moonAlive){moonAlive=false;found('elite','撿到一片月痕鱗　帶回才算數','You picked up a moon scale. It only counts if you bring it back')}
+    glint.visible=!!moon;
+    if(battle.hud?.caught)found('hook','槍尖在柱角崩下一片　擊倒阿斯特才帶得走','A chip broke off the spear at the post. Defeat Aster to carry it out');
+  }
+  function refreshHud(dt){
+    const points=main.points().concat(battle.points()),q=main.objective();
+    if(trial)scout(points);
+    const current=blocked()?null:pick.update(points);
+    const info=battle.hud;
+    ui.update(g,camera,dt,points,q,current,info,main.area());
+    cameraButton.hidden=!canPose();
+    const label=g.zone==='inn'?L('旅店相簿','Inn album'):L('紀念合照','Group photo');
+    if(cameraButton.title!==label+'  V'){
+      cameraButton.title=label+'  V';cameraButton.setAttribute('aria-label',label);
+    }
+    pastime.hidden=!!trial||!safe()||!!g.vista||!!g.fishing||reunion.active;
+    if(!pastime.hidden){
+      const title=L(...activities[nearby()]);
+      if(activityName.textContent!==title){
+        activityName.textContent=title;
+        pastime.title=title+'  B';pastime.setAttribute('aria-label',title);
+      }
+    }
+    return {q,current,info};
   }
   function frame(now){
     if(visiting||disposed)return;
@@ -612,6 +731,7 @@ async function start(){
     input.tick();
     if(visiting)return;
     for(let d=dt;d>.000001&&!blocked();d-=1/60)simulate(Math.min(1/60,d));
+    trial?.settle();
     if(inspect&&!ui.open){inspect=false;hero.equip({cuffs:journal.equipped})}
     const host=g.site.host;
     const conversation=ui.open&&document.hasFocus()&&safe();
@@ -675,7 +795,7 @@ async function start(){
       if(meeting&&(n===npcs.partner||n===npcs.zhou)){
         const look=T.MathUtils.smoothstep(meetingClock,.04,.74),zhou=n===npcs.zhou;
         n.root.rotation.y=zhou?-.54+.24*look:.09+.65*look;
-        n.update(localTime,talkStep,{guard:zhou&&meetingClock<.58,
+        n.update(localTime,talkStep,{meeting:true,guard:zhou&&meetingClock<.58,
           talk:zhou?meetingClock>.48&&meetingClock<2.5:meetingClock>2.35&&meetingClock<5.6,sheathed:true});
         continue;
       }
@@ -694,6 +814,11 @@ async function start(){
     if(g.zone==='outside'&&['draw','dash','cut'].includes(main.rehearsal)){
       arm.setOptions({distance:7.7,height:2.36});arm.update(pivot,g.yaw,Math.max(pitch,.36),dt);
     }else arm.update(pivot,g.yaw,pitch,dt);arm.apply(camera,hero.root);
+    const gateView=g.zone==='boss'&&southView(camera.position,arm.state.lookAt);
+    if(gateView){
+      camera.position.set(gateView.x,gateView.y,gateView.z);
+      camera.lookAt(gateView.aimX,gateView.aimY,gateView.aimZ);
+    }
     // Lead the eye towards the knight. Keep the arm, controls and
     // compass aligned to the player's heading, even during a side change.
     let lead=0;
@@ -776,36 +901,25 @@ async function start(){
       f.lift.visible=!between&&!above;
     }
     trail.update(dt);lights();glow.update(g,t,document.body.classList.contains('still'));
-    const points=main.points().concat(battle.points()),q=main.objective();
-    const current=blocked()?null:pick.update(points);
-    const info=battle.hud;
-    ui.update(g,camera,dt,points,q,current,info,main.area());
-    cameraButton.hidden=!canPose();
-    const label=g.zone==='inn'?L('旅店相簿','Inn album'):L('紀念合照','Group photo');
-    if(cameraButton.title!==label+'  V'){
-      cameraButton.title=label+'  V';cameraButton.setAttribute('aria-label',label);
-    }
-    pastime.hidden=!safe()||!!g.vista||!!g.fishing||reunion.active;
-    if(!pastime.hidden){
-      const title=L(...activities[nearby()]);
-      if(activityName.textContent!==title){
-        activityName.textContent=title;
-        pastime.title=title+'  B';pastime.setAttribute('aria-label',title);
-      }
-    }
+    // The matrices above are final. Dialogs, pauses and lost focus clear the cue at once.
+    bossCue?.(dt,camera,blocked()?null:boss);
+    const {q,current,info}=refreshHud(dt);
     const track=safe()?'town':field()?'field':battle.alive()?'boss':'tower';
     audio.update(track,dt);
     drawScene();
     if(params.has('diagnostics')){
       const data={lake:g.site.site.lake,light:study.state,vista:g.vista,reunion:reunion.active,festival:g.festival,climate:g.climate,error:renderer.getContext().getError(),muted:audio.muted,practice:journal.practice,rehearsal:main.rehearsal,stopped:main.stopped,meeting,greeting,crown:life.crown,lock,attack,frame:++frames,t,x:p.x,y:p.y,z:p.z,shakeOn,zone:g.zone,goal:q.id,side:q.side?.id,clear:journal.complete,coat:journal.coatComplete,brief:journal.briefed,action:current?.id,hp:g.hp,sp:g.energy.sp,
-        bugs:battle.garden,boss:info,rescue:battle.stage,route:journal.has('raid')?'raid':journal.has('teach')?'teach':'',track:audio.playing,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+        bugs:battle.garden,boss:info,stance:g.stance||undefined,rules:trial?.rules,finds:trial?.finds,rescue:battle.stage,route:journal.has('raid')?'raid':journal.has('teach')?'teach':'',track:audio.playing,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
         music:track,equipped:journal.equipped,save:journal.world,col:journal.col,yaw:g.yaw};
+      if(g.zone==='boss')data.eye=camera.position.toArray();
       canvas.dataset.metrics=JSON.stringify(data);
     }
     if(!visiting&&!disposed)raf=requestAnimationFrame(frame);
   }
   canvas.focus();frame(last);$('#loading').hidden=true;
-  if(journal.practice)ui.note(L('練習模式 · 進度僅保留到關閉頁面','Practice · Progress is temporary'),5);
+  trial?.attach({ui,reset:()=>{input.reset();pick.clear()},calm:()=>!battle.closest()&&(g.zone==='tower'||g.zone==='outside'&&safe())});
+  if(trial)ui.note(L('一命挑戰 · 倒下就結束這一趟。北門內可安全撤退。','One life · Defeat ends the run. Retreat safely inside the north gate.'),6);
+  else if(journal.practice)ui.note(L('練習模式 · 進度僅保留到關閉頁面','Practice · Progress is temporary'),5);
   window.addEventListener('pagehide',e=>{
     if(e.persisted)return;
     disposed=true;cancelAnimationFrame(raf);removeEventListener('resize',resize);input.dispose();
@@ -823,7 +937,5 @@ async function start(){
     if(params.has('diagnostics'))console.info('F054 disposed',JSON.stringify(renderer.info.memory));
   });
 }
-start().catch(e=>{
-  console.error(e);$('#loading').hidden=false;
-  $('#loading').textContent=L('無法啟動，請確認 WebGL 2 和本機伺服器。','Check WebGL 2 and the local HTTP server. ')+e.message;
-});
+// Let the same entry point handle module fetch and initialization failures.
+await start();

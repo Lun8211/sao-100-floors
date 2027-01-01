@@ -28,7 +28,7 @@
 | **🏰 第 1 層《起點之鎮與翡翠草原》3D 世界＋Boss 戰** | 旗艦實機展示：黑鐵宮彩繪玫瑰窗、翻新石造街區與季節聖誕市集、東牧場（4 居民、3 任務）、13 座 PBR 建築與 NPC、4× MSAA Contact AO＋HDRI、8 萬株翡翠草海、城鎮手機雙手操作與防穿牆鏡頭、跨層角色動作庫 v2.0.0（71 動作）與 `Switch!` 對戰伊爾方 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [Boss 戰](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html) · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
 | **🌲 第 3 層《迷霧森林與巨樹之城》3D 漫遊原型** | 社群樓主 `@BearTechnician` 打造：霧會記仇機制、銅鈴與消音鈴互動、南緣霧瀑探索 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
 | **🍄 第 5 層《卡爾路因無菌圈與菌毯外環》3D 原型＋迷宮（v0.6／v0.7）** | 社群樓主 `@Dawnowo1101` 打造：467 m 擴展大世界、白石無菌圈、北熏蒸門動態噴霧與三帶螢光菌毯，並新增獨立 `labyrinth.html`（7×16 孢子霧迷宮與菌母・米塞莉亞 Boss 房） | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/)** · [迷宮／Boss 房](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/labyrinth.html) · [`docs/demos/floor-005/`](./docs/demos/floor-005/) |
-| **🏟️ 第 7 層《常夏賭場與怪物鬥技場》3D 世界＋Boss 戰** | 社群樓主 `@kttcat` 打造：聖托里尼地形高差、賭場大廳（21 點／骰子）、圖鑑 Gallery、友好動物、升降鐵盤鬥技場、三機位 `draw_calls` 預算與 HUD 髒門控優化及亞格耶爾 Boss 戰 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/)** · [圖鑑](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/gallery/) · [`docs/demos/floor-007/`](./docs/demos/floor-007/) |
+| **🏟️ 第 7 層《常夏鬥技場與探索委託》3D 世界＋Boss 戰** | 社群樓主 `@kttcat` 打造：聖托里尼地形高差、探索委託、圖鑑 Gallery、友好動物、升降鐵盤鬥技場、三機位 `draw_calls` 預算與 HUD 髒門控優化及亞格耶爾 Boss 戰（遊戲幣僅供遊戲內使用，不可兌換現金或實體獎品） | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/)** · [圖鑑](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/gallery/) · [`docs/demos/floor-007/`](./docs/demos/floor-007/) |
 | **🌬️ 第 8 層《風車高台／雲海崖》3D 實機世界（v0.3）** | 社群樓主 `@tsengpo` 打造：嵐台鎮、千帆風車塔群、雲海崖與風台管制員席薇亞，風向、陣風與背風區決定探索路線 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-008/)** · [`docs/demos/floor-008/`](./docs/demos/floor-008/) |
 | **🎋 第 10 層《和風竹林與武士之城》3D／2D 主線 Demo** | 社群樓主 `@james941022` 打造：《靜與鋒》劇情分支演出、和風竹林小徑、武士城探索、鎖敵彈反、小地圖、存檔續玩、SoundForge 音效包、新桐人實載與 3D／2D 切換 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-010/)** · [`docs/demos/floor-010/`](./docs/demos/floor-010/) |
 | **🌊 第 15 層《潮汐鹽峽與懸索渡口》3D 完整世界＋Boss 戰** | 社群樓主 `@Lun8211` 打造：圓盤擴建鹽峽探索、農莊牲畜／麥田與可進入礦口／古塚丘、重做瀑布與岩壁鏡頭、原生清晰度與室內避雨、46 骨桐人與 SAO 劍技、5/5 互動 NPC、克萊斯 Boss 戰、跨分頁存檔保護、手機觸控與中英雙語 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/)** · [Boss 戰](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html) · [`docs/demos/floor-015/`](./docs/demos/floor-015/) |
@@ -95,16 +95,17 @@
 
 ---
 
-## 🎬 10 秒 Boss 戰概念預告（Floor 1 → 74 → 75 → 100）
+## 🎬 36 秒實機綜合預告（F026 → 041 → 043 → 061 → 015 → 090）
 
 <p align="center">
   <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4">
-    <img src="./.github/sao-100-floors-trailer.webp" alt="SAO 100 Floors 10s Boss Battle Trailer" width="100%" />
+    <img src="./.github/sao-100-floors-trailer.webp" alt="SAO 100 Floors 36s Official 3D Showcase Trailer" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  ▶️ <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4"><b>觀看／下載 720p 有聲完整版 10 秒 MP4（sao-100-floors-trailer.mp4）</b></a>
+  ▶️ <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4"><b>觀看／下載 720p 有聲完整版 36 秒 MP4（sao-100-floors-trailer.mp4）</b></a><br/>
+  <sub>Music: "Strength of the Titans" — Kevin MacLeod (<a href="https://incompetech.com/">incompetech.com</a>) · CC BY 4.0</sub>
 </p>
 
 ---

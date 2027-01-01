@@ -66,7 +66,9 @@ function refreshTracker(){
   const quest = st.questText || "自由探索帕尼村（M 開地圖）";
   trackerEl.innerHTML = "";
   trackerEl.appendChild(el("div", "expCoins", "珂爾 "+c.coins));
-  trackerEl.appendChild(el("div", "expQuest", quest));
+  const questEl = el("div", "expQuest", quest);
+  questEl.appendChild(el("span", "expQuestHint", "（點我引導）"));
+  trackerEl.appendChild(questEl);
   trackerEl.appendChild(el("div", "expCollect",
     "寶箱 "+c.chests+"/"+c.chestsTotal+" · 石碑 "+c.stelae+"/"+c.stelaeTotal+" · 觀景 "+c.views+"/"+c.viewsTotal));
   trackerEl.style.opacity = kernel.P && kernel.P.started ? "1" : "0";
@@ -104,13 +106,13 @@ function mapLabelLayout(items, W, H){
 }
 function drawMap(canvas, hover){
   const g = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
-  const X = x => (x+95)/215*W, Z = z => (z+118)/172*H;
+  const X = x => (x+150)/300*W, Z = z => (z+140)/330*H; /* 2026-12-30 野外擴充地圖範圍 */
   g.fillStyle = "#0d1a24"; g.fillRect(0,0,W,H);
   g.strokeStyle = "rgba(127,212,232,.16)";
   for(let i=0;i<9;i++){ g.beginPath(); g.moveTo(W*i/8,0); g.lineTo(W*i/8,H); g.stroke();
     g.beginPath(); g.moveTo(0,H*i/8); g.lineTo(W,H*i/8); g.stroke(); }
   g.strokeStyle = "rgba(216,164,92,.75)"; g.lineWidth = 2.4;
-  g.beginPath(); g.arc(X(0), Z(0), 36/215*W, 0, Math.PI*2); g.stroke();
+  g.beginPath(); g.arc(X(0), Z(0), 36/300*W, 0, Math.PI*2); g.stroke();
   g.strokeStyle = "rgba(216,201,164,.4)"; g.lineWidth = 3;
   g.beginPath(); g.moveTo(X(-95),Z(4)); g.lineTo(X(105),Z(-12)); g.stroke();
   g.beginPath(); g.moveTo(X(-10),Z(0)); g.lineTo(X(-28),Z(-118)); g.stroke();
@@ -123,6 +125,8 @@ function drawMap(canvas, hover){
   dot(kernel.WELL.x,kernel.WELL.z,"#7fd4e8",5,"夜井");
   dot(-36,0,"#f2e7d5",5,"西門"); dot(-24,-80,"#8fce7a",6,"巨樹");
   dot(100,-16,"#9fb4d8",6,"聖龍要塞"); dot(-30,-130,"#c8b8d8",5,"迷宮塔");
+  dot(30,104,"#7fd4a8",6,"水車溪谷"); dot(96,-84,"#b8d8e8",5,"東北瞭望台");
+  dot(104,86,"#d8c9a4",5,"東南遺跡"); dot(-96,84,"#e8a88a",5,"西南獸穴");
   const ex = kernel.explore;
   if(ex){
     ex.chests.forEach(c=>dot(c.x,c.z,c.opened?"#5d7a52":"#ffd75e",c.opened?3:4.6,c.opened?"":"？"));
@@ -216,6 +220,11 @@ function showCodex(){
   });
 }
 function showShop(){
+  /* 2026-12-30 交易擴充：舊商店入口改開領隊交易面板（預覽/防具/賣出閉環） */
+  if(kernel.bossInArena || kernel.bossCombat){
+    kernel.toast("Boss 戰中不可交易", 2.4); return;
+  }
+  if(kernel.openTradeByName && kernel.openTradeByName("雲帆商隊領隊")) return;
   panelEl.dataset.kind = "shop";
   openPanel("雲帆商隊 · 買賣", body=>{
     const st = kernel.expState;

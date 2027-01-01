@@ -49,9 +49,9 @@ function findInteract(){
   });
   consider(34.8,12.4,3.6,"領取軍需結晶",function(){
     if(kernel.quest.supplyTaken){kernel.toast("軍需倉庫","今天的份額領過了。奧黛特的帳本記得清清楚楚。",2.6);return}
-    kernel.quest.supplyTaken=true;kernel.quest.supply=true;kernel.player.heal+=2;kernel.refreshHUD();kernel.sfx("heal");
+    kernel.quest.supplyTaken=true;kernel.quest.supply=true;kernel.addBoundPremium?.(2);kernel.refreshHUD();kernel.sfx("heal");
     kernel.burst(34.8,1.2,12.4,18,0x9fe8b0,2.4,2);
-    kernel.toast("軍需領取","回復結晶 ×2　·　已登記",2.6);kernel.checkQuestReady();
+    kernel.toast("軍需領取","特級回復結晶（綁定）×2　·　已登記（不可賣/不可帶出）",2.6);kernel.checkQuestReady();
   });
   consider(0,-18.6,3.6,"血盟騎士團總部",function(){
     kernel.toast("血盟騎士團總部","大門開著——接待大廳、迴廊與兩翼會議廳/騎士宿舍都可進去參觀。",4);
@@ -66,6 +66,14 @@ function findInteract(){
       consider(it.x,it.z,it.r,it.label,it.fn,it.y,it.door);
     });
   } }catch(err){ console.warn("[interact] expansion source",err); }
+  try{ if(kernel.wildInteractables){
+    kernel.wildInteractables().forEach(function(it){
+      consider(it.x,it.z,it.r,it.label,it.fn,it.y);});
+  } }catch(err){ console.warn("[interact] wild source",err); }
+  try{ if(kernel.extInteractables){ /* 延伸互動點（特價牌/商隊車/篝火烹飪/使魔） */
+    kernel.extInteractables().forEach(function(it){
+      consider(it.x,it.z,it.r,it.label,it.fn,it.y);});
+  } }catch(err){ console.warn("[interact] ext source",err); }
   try{ if(kernel.furnitureInteractables){ /* 室內家具：床/椅/櫃/物品（最近者優先） */
     kernel.furnitureInteractables().forEach(function(it){
       consider(it.x,it.z,it.r,it.label,it.fn,it.y);});

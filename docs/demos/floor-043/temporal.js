@@ -22,6 +22,13 @@ const MARK = 0.25;
 const TIGHT = { type: 'UNSIGNED_INT_2_10_10_10_REV', internalFormat: 'RGB10_A2' };
 export const swift = { value: 1 };
 
+// 沒有逐骨動態向量的實例，標出已換姿勢的像素。上一幀留下的輪廓也要排除。
+export function markMoving(shader) {
+  shader.uniforms.swift = swift;
+  shader.fragmentShader = 'uniform float swift;\n' +
+    shader.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a=swift;');
+}
+
 export function temporal(renderer) {
   const make = () =>
     new T.WebGLRenderTarget(1, 1, { ...TIGHT, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
@@ -35,6 +42,9 @@ export function temporal(renderer) {
       grain: { value: new T.Vector2() },
       cell: { value: new T.Vector2() },
       taps: { value: 9 },
+      nativeGrid: { value: false },
+      filterX: { value: new T.Vector3() },
+      filterY: { value: new T.Vector3() },
       nudge: { value: new T.Vector2() },
       rewind: { value: new T.Matrix4() },
       still: { value: 0 },
@@ -78,31 +88,44 @@ export function temporal(renderer) {
      +vec4(texture2D(history,on).rgb,1.)*w.x*w.y+vec4(texture2D(history,vec2(hi.x,on.y)).rgb,1.)*d.x*w.y+vec4(texture2D(history,vec2(on.x,hi.y)).rgb,1.)*w.x*d.y;
    return max(s.rgb/s.a,vec3(0.));
  }
+ vec3 sum=vec3(0.),m1=vec3(0.),m2=vec3(0.);
+ float total=0.,near=1.,peak=0.,mass=0.,hot=0.;
+ ivec2 front,home,far;
+ uniform bool nativeGrid;
+ uniform vec3 filterX,filterY;
+ vec3 wx,wy,vx,vy;
+ void tap(int x,int y){
+   ivec2 q=clamp(home+ivec2(x-1,y-1),ivec2(0),far);
+   vec4 raw=texelFetch(fresh,q,0);vec3 c=toY(raw.rgb);
+   float w=wx[x]*wy[y];
+   sum+=c*w;total+=w;peak=max(peak,w);hot+=w*(1.-smoothstep(.01,.04,abs(raw.a-${MARK.toFixed(2)})));
+   // 低解析度時按距離加權，避免同一格內的裁色範圍完全相同。
+   float v=vx[x]*vy[y];
+   m1+=c*v;m2+=c*c*v;mass+=v;
+   // 輪廓跟著最靠前的表面移動，邊緣才不會拖尾。
+   float z=texelFetch(surface,q,0).r;
+   if(z<near){near=z;front=q;}
+ }
  void main(){
-   vec2 at=p/grain+nudge,base=floor(at);
-   ivec2 far=textureSize(fresh,0)-1,home=ivec2(base);
-   vec3 sum=vec3(0.),m1=vec3(0.),m2=vec3(0.);float total=0.,near=1.,peak=0.,mass=0.,hot=0.;ivec2 front=home;bool coarse=grain.x>cell.x*1.02;
-   // 高斯權重可拆成兩軸，九格共用六個指數值。原生解析度不需計算第二組。
-   vec2 delta=vec2(home)+.5-at;
-   vec3 dx=delta.x+vec3(-1.,0.,1.),dy=delta.y+vec3(-1.,0.,1.);
-   vec3 wx=exp(-2.3*dx*dx),wy=exp(-2.3*dy*dy);
-   vec3 vx=vec3(1.),vy=vec3(1.);
-   if(coarse){vx=exp(-.9*dx*dx);vy=exp(-.9*dy*dy);}
-   // 先中間和上下左右，再四角。走動時只取前五格，較省也較利落。
-   for(int k=0;k<9;k++){
-     if(k>=taps)break;
-     int i=k==0?4:k<5?k*2-1:k<7?(k-5)*2:(k-4)*2;
-     ivec2 o=ivec2(i%3-1,i/3-1),q=clamp(home+o,ivec2(0),far);
-     vec4 raw=texelFetch(fresh,q,0);vec3 c=toY(raw.rgb);
-     float w=wx[i%3]*wy[i/3];
-     sum+=c*w;total+=w;peak=max(peak,w);hot+=w*(1.-smoothstep(.01,.04,abs(raw.a-${MARK.toFixed(2)})));
-     // 低解析度時按距離加權，否則同一格裡裁色的範圍都一樣，邊緣會變成一塊一塊。
-     float v=vx[i%3]*vy[i/3];
-     m1+=c*v;m2+=c*c*v;mass+=v;
-     // 輪廓跟著最靠前的表面移動，邊緣才不會拖尾。
-     float z=texelFetch(surface,q,0).r;
-     if(z<near){near=z;front=q;}
+   far=textureSize(fresh,0)-1;
+   vx=vec3(1.);vy=vec3(1.);
+   if(nativeGrid){
+     home=ivec2(gl_FragCoord.xy);
+     wx=filterX;wy=filterY;
+   }else{
+     vec2 at=p/grain+nudge;
+     home=ivec2(floor(at));
+     bool coarse=grain.x>cell.x*1.02;
+     vec2 delta=vec2(home)+.5-at;
+     vec3 dx=delta.x+vec3(-1.,0.,1.),dy=delta.y+vec3(-1.,0.,1.);
+     float sharp=coarse?3.6:mix(2.8,2.3,still);
+     wx=exp(-sharp*dx*dx);wy=exp(-sharp*dy*dy);
+     if(coarse){vx=exp(-.9*dx*dx);vy=exp(-.9*dy*dy);}
    }
+   front=home;
+   // 展開固定的十字取樣，避免逐個像素動態查索引。原生解析度再補四角。
+   tap(1,1);tap(1,0);tap(0,1);tap(2,1);tap(1,2);
+   if(taps>5){tap(0,0);tap(2,0);tap(0,2);tap(2,2);}
    vec3 now=sum/total;
    hot=smoothstep(.02,.4,hot/total);
    if(blank>.5){gl_FragColor=vec4(toRGB(now),hot);return;}
@@ -129,6 +152,9 @@ export function temporal(renderer) {
    vec3 unit=abs(off/spread);float over=max(unit.x,max(unit.y,unit.z));
    if(over>1.)old=m1+off/over;
    float rate=mix(.1,.065,calm)*clamp(peak*1.15,.25,1.);
+   // 快速轉向時減少沿用舊顏色，靜止時維持原有的累積精度。
+   vec2 travel=shift/cell;
+   rate=max(rate,.22*(1.-calm)*smoothstep(1.,36.,dot(travel,travel)));
    rate=mix(rate,.24,smoothstep(1.2,4.,over)*(1.-calm*.7));
    // 手腳的擺動沒有逐點追蹤，人身上多用一點新的畫面。
    rate=max(rate,max(.42*live,mix(.12,.32,brisk)*own));
@@ -228,6 +254,15 @@ export function temporal(renderer) {
       steady.copy(now);
       // 花海一直在動，每幀都會重新起算，第一幀還不能當作靜止。
       uniforms.still.value = calm > 1 ? 1 : 0;
+      // 原生像素格的九點濾核只取決於這一幀的偏移，整幅畫面共用。
+      uniforms.nativeGrid.value = w === W && h === H;
+      if (uniforms.nativeGrid.value) {
+        const sharp = calm > 1 ? 2.3 : 2.8;
+        for (let i = 0; i < 3; i++) {
+          uniforms.filterX.value.setComponent(i, Math.exp(-sharp * (i-1-shift[0]) ** 2));
+          uniforms.filterY.value.setComponent(i, Math.exp(-sharp * (i-1-shift[1]) ** 2));
+        }
+      }
       uniforms.blank.value = known ? 0 : 1;
       uniforms.fresh.value = picture;
       uniforms.surface.value = depth;

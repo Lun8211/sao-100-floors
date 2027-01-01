@@ -116,6 +116,8 @@ function scatterNature(){
     if(Math.hypot(x-kernel.TREE.x,z-kernel.TREE.z)<17||Math.hypot(x-kernel.FORT.x,z-kernel.FORT.z)<26)continue;
     if(roadDist(x,z)<5.2||Math.hypot(x-47,z-10)<13||Math.hypot(x+30,z+132)<23)continue;
     if(x>-58&&x<-28&&Math.abs(z)<8.5)continue; // 村口通道淨空（修復第 4 項）
+    if(z>30&&Math.abs(x-(30+6*Math.sin(z*.03)))<20)continue; // 2026-12-30 南溪谷溪流/梯田淨空
+    if(Math.hypot(x-96,z+84)<23||Math.hypot(x-104,z-86)<23||Math.hypot(x+96,z-84)<23)continue; // 對角區平台淨空
     if(grassExcluded(x,z,4.5))continue; // 擴大後建築 footprint 不長樹（樹冠半徑大，邊距加大）
     if(kernel.fbm(x*.02+30,z*.02)<.42)continue;
     const s=kernel.rr(.75,1.7);

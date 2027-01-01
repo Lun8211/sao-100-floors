@@ -104,10 +104,10 @@ export function initCity(api, ex, host) {
     row('視點', ...[...(ART ? VPS_ART : []), ...VPS17, ...VPS].filter(([id]) => M8.viewOf(id)).map(([id, name]) => btn(name, `跳到視點 ${id}`, () => go(id))), btn('工坊街', '到工坊街街口', () => C.home()), ...(host.goPlaza ? [btn('小廣場', '到工坊街小廣場入口', host.goPlaza)] : []), btn('重置', '回到目前的起點（R）', () => ex.reset())),
     row('導覽', sel, bTour),
     row('操作', btn('飛行⇄步行', '切換開發飛行／步行（F）；切回步行會落回最後安全路面', () => ex.toggleMode()), btn('返回地形圖', '回全層地形圖（Esc）；再進實景可回到原位', () => api.exitExplore())),
-    el('div', { className: 'h', textContent: `${api.mobile ? '搖桿' : 'WASD'} 行走・拖曳轉頭・Shift 跑步・R 重置・建物不可進入` }),
+    el('div', { className: 'h', textContent: api.phone ? '左下搖桿行走・拖曳畫面轉頭・右下「跑步」切換・建物不可進入' : `${api.mobile ? '搖桿' : 'WASD'} 行走・拖曳轉頭・Shift 跑步・R 重置・建物不可進入` }),
     advBox);
   P.append(el('div', { className: 't' }, el('div', { className: 'n' }, el('b', { textContent: '科里基昂全城' }), el('span', { textContent: `住宅 ${nRes}＋門面 ${nFac} 試作${ART ? `＋M${ART} 美術` : ''}` })), bStop, bFull, bFold), sLine, box);
-  setFold(api.mobile || host.bench || q.has('bench')); // 手機與效能測試預設收起，不擋結果面板
+  setFold((api.mobile && !api.phone) || host.bench || q.has('bench')); // 手機與效能測試預設收起，不擋結果面板；手機版整塊已收在 ☰ 裡，打開就是展開的
   function refresh(o = {}) { // 載入／失敗／警告狀態（由 m13-walk 的 setStatus 呼叫）；失敗與警告在收起時仍顯示
     if (o.err) { state = 'fail'; why = o.err; } else if (o.loaded && H) state = 'ok';
     if (o.warn) warn = o.warn;

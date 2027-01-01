@@ -107,6 +107,7 @@ export const LIGHTING_EN = {
   afternoon: 'Nordic Daylight',
   dawn: 'Dawn Mist',
   dusk: 'Amber Dusk',
+  night: 'Lantern Night',
   warning: 'Crimson Alert'
 };
 
@@ -130,7 +131,7 @@ export const LANDMARK_EN = {
   cliffline: { name: 'East Cliffline Walk & Suspension Bridges', note: 'High-tide bypass north · fierce crosswinds and Cable-Ospreys.' },
   anchorpost: { name: 'Anchorpost Vanguard Outpost', note: '+22m staging camp (4m above high tide) · DKB/ALS joint raid base.' },
   labyrinth: { name: 'Sunken Sluice Labyrinth (Entrance)', note: 'Floods 9m15s earlier than town charts · 3 bronze winches guard Crassus.' },
-  west_bazaar: { name: 'Sea-Breeze Bazaar (West Trade Square)', note: 'Bustling western outer market · Felix’s goods, Mina’s forge & chapel.' },
+  west_bazaar: { name: 'Sea-Breeze Bazaar (South Gate Market Street)', note: 'Brinehold’s market street to the south gate · stalls and shops on both sides.' },
   nw_ruins: { name: 'NW Old Sluice Ruins & Pine Hamlet', note: 'Old pressure-sluice ruins · guarded by heavy sentinels and a lamp-array lock.' },
   reef_cove: { name: 'Reef-Cove Fishing Wharf (SW Bay)', note: 'Smoked fish stalls, moored fjord boats, and a smuggler’s cipher chest.' },
   windmill_town: { name: 'East Terrace Windmill Saltworks', note: 'Four brine-pumping windmills feeding terraced salt pans · Ingrid’s post.' },
@@ -167,6 +168,7 @@ export const CORE_FAR_EN = {
 };
 
 export const GORGE_LABEL_EN = {
+  '北崖上城': 'North Cliff Ward', '東岸街區': 'East Bank Ward', '潮燈騎士團': 'Order of the Tidelamp',
   '布萊恩港': 'Brinehold',
   '鍛造街': 'Smithy Row',
   '潮鐘樓': 'Bell Tower',
@@ -267,6 +269,11 @@ export const CRAFT_JOB_EN = {
 export const FROZEN_EN = {
   // Zone names from world-gorge.js / world-engine.js / disc/index.js
   '主城：索橋鎮・布萊恩港（+32m 安全圈）': 'Main Town: Brinehold (+32m Safe Zone)',
+  '布萊恩港・西岸街區（安全圈）': 'Brinehold: West Bank (Safe Zone)',
+  '潮燈騎士團據點（安全圈）': 'Order of the Tidelamp Headquarters (Safe Zone)', '潮燈騎士團據點': 'Order of the Tidelamp Headquarters', '據點石砌台基': 'Headquarters stone terrace',
+  '布萊恩港・東岸街區（安全圈）': 'Brinehold: East Bank (Safe Zone)',
+  '玄武岩石板街': 'Basalt-paved street',
+  '街區草地': 'Town green',
   '東岸採鹽村・索爾特崖（+28m 安全圈）': 'East Salt Village: Saltledge (+28m Safe Zone)',
   '北岬避潮前哨・錨石站（+22m 安全圈）': 'North Outpost: Anchorpost (+22m Safe Zone)',
   '白殼鹽灘（0m 底谷）': 'White Crustflat (0m Valley Floor)',
@@ -276,7 +283,7 @@ export const FROZEN_EN = {
   '東岸斷崖棧道（+25m）': 'East Cliffline Walk (+25m)',
   '沉潮海閘塔（迷宮入口）': 'Sunken Sluice Labyrinth',
   '海門要塞・城牆步道（+22m）': 'Seagate Fortress · Rampart Walk (+22m)',
-  '海風市集・西崖貿易廣場（+32m 安全圈）': 'Sea-Breeze Bazaar (+32m Safe Zone)',
+  '海風市集・南門市集街（+32m 安全圈）': 'Sea-Breeze Bazaar (+32m Safe Zone)',
   '北西古閘遺跡群（+19m）': 'NW Old Sluice Ruins (+19m)',
   '礁灣漁村碼頭（+18m 安全圈）': 'Reef-Cove Wharf (+18m Safe Zone)',
   '東台風車鹽田鎮（+30m 安全圈）': 'Windmill Saltworks (+30m Safe Zone)',
@@ -413,14 +420,14 @@ export const FROZEN_EN = {
   '距西岸布萊恩港約 70m、距北端沉潮海閘塔約 84m。注意腳下濕鹽苔石道極滑，急漲前請向東西避潮石龕靠攏。': 'About 70m from Brinehold and 84m from Sunken Sluice. Watch your footing on the slick moss causeway, and move toward the cliff niches before the surge.',
   '由此向北可遠眺錨石站營火、海門要塞與後方的沉潮海閘塔。木橋跨過海蝕凹洞，受強側風影響，下方灘地只在低潮時露出通行窗。': 'Anchorpost’s campfires, Seagate Fortress, and Sunken Sluice lie ahead. Expect strong crosswinds across the timber bridge; the flats below open only at low tide.',
   '腳下就是海門拱道，低潮時堤道從這裡穿過去。往北看得到沉潮海閘塔，往南是整條鹽峽、兩岸棧道與懸索吊籠。東端直通錨石站，西端的岩中石階通往西崖牧道。': 'Seagate Arch runs directly below—the low-tide causeway cuts right through it. Sunken Sluice stands to the north; the whole fjord and cableway stretch south. East leads to Anchorpost, west steps climb to the pasture.',
-  '【戰前情報】守層 Boss「斷潮重螯・克萊斯」有三段水位變化（0.2m→0.9m→4.2m）。滿潮時務必退上四座 +5.5m 鹽柱懸台，等牠右爪卡柱 3.2s 再全力反擊！': '[Raid Brief] Crassus the Tide-Breaker shifts water across three stages (0.2m → 0.9m → 4.2m). At high tide, climb the +5.5m suspended platforms and wait for its 3.2s Pillar-Smash stuck claw!',
+  '【戰前情報】守層 Boss「斷潮重螯・克萊斯」會把整座石閘廳打垮。引牠撞上完好的石柱，牠會跌倒露出破綻；海閘決堤後躲在石柱背面避浪；地板塌進潮井後牠會蛻殼，動作更快，但也更怕痛！': '[Raid Brief] Crassus the Tide-Breaker will bring the whole sluice hall down. Lure it into a standing column and it falls open; once the sea gate bursts, shelter from the waves behind the stone; when the floor drops into the tidal well it sheds its shell, faster but softer!',
 
   '路標：往西為懸索渡口（跨度 116m）｜往北為高架木橋 38m｜往東為採鹽曬場': 'Sign: West to Cableway (116m span) | North 38m to Timber Bridge | East to Salt Pans',
   '方向牌：↖ 高架木橋 22m → 北岬錨石站 102m ｜ ↓ 索爾特崖採鹽村 24m': 'Sign: ↖ Timber Bridge 22m → Anchorpost 102m | ↓ Saltledge 24m',
   '方向牌：↑ 高架木橋往錨石站 88m / 海閘塔 130m ｜ ↓ 索爾特崖 36m（橋上注意強側風）': 'Sign: ↑ Timber Bridge to Anchorpost 88m / Sluice 130m | ↓ Saltledge 36m (mind crosswinds)',
   '方向牌：↑ 錨石站 11m ｜ ← 海門城牆步道（穿過兩座城樓往西崖牧道；塔內旋梯可下到低潮堤道）': 'Sign: ↑ Anchorpost 11m | ← Seagate Rampart (to West Cliff Pasture; spiral stairs down to Causeway)',
   '里程碑：白殼鹽灘中段｜↑ 沉潮海閘塔 120m ｜ ↓ 鋼柱潮穴 118m': 'Milestone: Mid Crustflat | ↑ Sunken Sluice 120m | ↓ Rivet-Pillar Hollow 118m',
-  '方向牌：↓ 俯瞰海霧鹽沼（由東北方斷崖階梯經白殼鹽灘可抵達鹽沼藥草區）': 'Sign: ↓ Overlooking Brine-Mist Fen (take NE cliff stairs across Crustflat to reach the fen)',
+  '方向牌：↓ 城南農莊與鹽沼觀景臺（由東北方斷崖階梯經白殼鹽灘可抵達鹽沼藥草區）': 'Sign: ↓ South farms and the fen lookout (to reach the fen, take NE cliff stairs across Crustflat to reach the fen)',
   '方向牌：↑ 穿過海門拱道往沉潮海閘塔前庭（Boss 巢穴警告：斷潮重螯・克萊斯）': 'Sign: ↑ Through Seagate Arch to Sunken Sluice Forecourt (Boss Warning: Crassus the Tide-Breaker)',
 
   '[E] 閱讀方向牌': '[E] Read Signpost',
@@ -521,7 +528,7 @@ export const CORE_RUMORS_EN = {
     title: 'Rumor III: Wasn’t There a Fifth Salt Pillar in the Boss Room?',
     source: 'Former Beta Raiders',
     body: '“In the beta, a fifth, thicker salt pillar stood dead center in the Sunken Sluice Boss chamber. You could wedge Crassus behind it and circle safely all day. Come launch, it was gone—nothing left but shattered salt rubble and broken bronze chains on the north wall. Nobody brags about beta strats anymore.”',
-    hint: 'Combat Note: At high tide (Phase 3, 4.2m), Crassus deliberately smashes intact pillars with Pillar-Smash—trapping its crusher claw for a 3.2s ×1.95 Break window!'
+    hint: 'Combat Note: Crassus charges in a straight line. Put a standing column behind you, step aside, and the crash leaves it open to a ×1.95 Break window!'
   }
 };
 

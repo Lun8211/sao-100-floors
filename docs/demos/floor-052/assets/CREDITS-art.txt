@@ -1,4 +1,5 @@
 第 52 層「懸穀城與逆秤糧廊」美術與程式出處
+大秤房《第九砝碼》ninth-weight.mp3 為本層使用 OpenAI Sound 生成的原創器樂，非官方原聲帶。
 
 1. 人形角色與鏽秤衛的底模：SAO 100 Floors 共用模型（CC BY-SA 4.0），已減面並重新綁骨架，懸穀城的居民改了顏色；臉部由第 29 層的做法重雕
 2. 主角：SAO 100 Floors 共用模型 hero_kirito（CC BY-SA 4.0），原檔沒有改動，載入後換成本層的動作骨架；跟第 29 層同一個主角
@@ -19,6 +20,10 @@
 17. 幀率顯示、手機轉向與縮放修正：SAO 100 Floors 共用模組 fps-meter、phone（MIT），原檔沒有改動
 18. 動作系統與戰鬥手感沿用同一位樓主準備中的第 29 層
 19. 字型：Noto Serif TC、Barlow Condensed（SIL OFL）
+20. 王戰招式特效：vendor/vfx/burst.js 取自 00GameDevs VFX Library（MIT，Copyright (c) 2026 00GameDevs @00vchannel）
+    https://github.com/00vchannel/00GameDevs-VFX-Library，commit 43f679ec2d98a37c4ede64426d8ac6e55c3757fb。
+    使用 Shattering Frostburst、Dust-Raising Shockwave、Weapon Smear。Changes: 刪除用不到的分支；顏色、大小與時機由 js/strike.js 決定。授權全文在該檔開頭。
+21. 日麥大輪、糧倉井、千糧成衡、全身護甲、場地破壞與觀賞分鏡：本作原創，彩窗圖案由程式畫出；場景做法沿用同一位樓主的第 29 層
 
 CC BY-SA 4.0：https://creativecommons.org/licenses/by-sa/4.0/
 動作捕捉的出處在 CREDITS-motion.txt。

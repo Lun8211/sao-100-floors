@@ -3,14 +3,17 @@
 const FILES = {
     wall: 'city/wall', street: 'city/street', roof: 'city/roof', glass: 'city/glass', frost: 'land/frost', plate: 'land/plate',
     rock: 'land/rock', bark: 'land/bark', blossom: 'land/blossom', petals: 'land/petals', rime: 'land/rime', slab: 'land/slab',
-    cloud: 'land/cloud',
+    cloud: 'land/cloud', light: 'city/light', lamplit: 'city/light-street', dawnlit: 'city/light-dawn',
   },
   // 每張地圖用到哪幾張。只等這張地圖要的：網路慢的時候，標題才不會被還用不到的圖擋住。
   // 其他地圖的，標題出來之後在背後抓（zones/index.mjs 的 warmUp）。少列一張，那張地圖就會用素色，瀏覽器檢查 draw 會抓到
   NEED = {
-    castle: ['wall', 'street', 'roof', 'glass', 'frost', 'plate', 'bark', 'blossom', 'rime', 'cloud'],
+    castle: [
+      'wall', 'street', 'roof', 'glass', 'frost', 'plate', 'bark', 'blossom', 'rime', 'cloud', 'light', 'lamplit', 'dawnlit',
+    ],
     avenue: ['street', 'frost', 'plate', 'rock', 'bark', 'blossom', 'petals', 'rime'],
-    mountain: ['cloud', 'frost', 'rock', 'bark', 'blossom', 'rime'], court: ['frost', 'plate', 'bark', 'blossom', 'slab', 'cloud'],
+    mountain: ['cloud', 'frost', 'rock', 'bark', 'blossom', 'rime'],
+    court: ['frost', 'plate', 'bark', 'blossom', 'slab', 'cloud'],
   },
   got = {},
   asked = {};

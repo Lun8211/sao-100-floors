@@ -1,14 +1,25 @@
 // 倒下之後：花眠、被細根纏住、醒來，以及分出勝負。第四階段倒下就是死。
 import { CFG } from './config.mjs';
 import { note, say } from './base.mjs';
-import { tanker, party, endDuel, awake, cover } from './crew.mjs';
+import { tanker, party, endDuel, awake, cover, wallUp } from './crew.mjs';
 import { say2 } from './finale.mjs';
 import { closeArt } from './last-arts.mjs';
+import { breakRelay } from './relay.mjs';
+import { wallDown } from './raid.mjs';
 
 export function fall(g, a, taken = false) {
   // taken：單挑開始時被她收走，不是被打倒的
   const b = g.boss,
     me = a.who === 'player';
+  breakRelay(g, a);
+  if (a === g.wall) {
+    // 頂不住了：兩個盾衛睡著，剩下的退下去換一組
+    const held = b.target === 'wall';
+    wallDown(g);
+    if (held) b.target = 'player';
+    if (held && !awake(g.player) && !cover(g)) end(g, 'lose');
+    return;
+  }
   if (b.bar === 3) {
     // 批次 2：第四階段會死
     a.hp = 0;
@@ -46,7 +57,7 @@ export function fall(g, a, taken = false) {
   b.queue = [];
   b.chain = 0;
   note(g, 'sleep', { who: a.who, taken });
-  if (!party(g).some(awake)) return end(g, 'lose');
+  if (!party(g).some(awake) && !wallUp(g)) return end(g, 'lose');
   if (me || (b.target === a.who && !awake(g.player))) cover(g);
   else if (b.target === a.who) b.target = 'player';
 }
@@ -56,6 +67,7 @@ export function bind(g, a) {
   Object.assign(a, {
     state: 'bound', t: 0, knock: null, bindT: CFG.bind.time, rootHp: CFG.bind.rootHp, rootMax: CFG.bind.rootHp, lunge: false,
   });
+  breakRelay(g, a);
   g.boss.queue = [];
   g.boss.chain = 0;
   g.stats.binds++;

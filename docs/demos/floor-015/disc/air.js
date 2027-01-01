@@ -1,7 +1,7 @@
 // 遠景空氣透視：外圈材質共用。核心場景的 FogExp2 會在 400 m 內全白，外圈改用自己的濃度；顏色、日暈與貼水霧沿用 world-grade.js 的共用參數，兩側畫面一致。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
-export const airUniforms = { uAir: { value: 1 / 4300 }, uAirMist: { value: 0.5 }, uAirSun: { value: new THREE.Vector3(0.4, 0.5, 0.3).normalize() }, uAirGlow: { value: new THREE.Color(1.0, 0.92, 0.8) }, uAirGlowK: { value: 0.25 }, uCloudT: { value: 0 }, uCloudK: { value: 1 }, uCloudS: { value: [new THREE.Vector2(1e6, 0), new THREE.Vector2(1e6, 0), new THREE.Vector2(1e6, 0), new THREE.Vector2(1e6, 0)] } };
+export const airUniforms = { uAir: { value: 1 / 3300 }, uAirMist: { value: 0.5 }, uAirSun: { value: new THREE.Vector3(0.4, 0.5, 0.3).normalize() }, uAirGlow: { value: new THREE.Color(1.0, 0.92, 0.8) }, uAirGlowK: { value: 0.25 }, uCloudT: { value: 0 }, uCloudK: { value: 1 }, uCloudS: { value: [new THREE.Vector2(1e6, 0), new THREE.Vector2(1e6, 0), new THREE.Vector2(1e6, 0), new THREE.Vector2(1e6, 0)] } };
 const pars = (graded) => /* glsl */`uniform float uAir, uAirGlowK, uAirMist; uniform vec3 uAirSun, uAirGlow; uniform float uCloudT, uCloudK; uniform vec2 uCloudS[4];
 float cH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float cN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cH(i), cH(i + vec2(1, 0)), f.x), mix(cH(i + vec2(0, 1)), cH(i + vec2(1, 1)), f.x), f.y); }
@@ -23,16 +23,16 @@ vec3 discAir(vec3 c, vec3 wp, vec3 fogC) {
   // A cooler veil below the ridgeline, with warm forward scatter. Keep
   // close geometry clear even when facing the low afternoon sun.
   float horizon = 1.-abs(r.y);
-  float haze = smoothstep(15.,165.,d) * low * (.22+.18*horizon*horizon);
+  float haze = smoothstep(40.,420.,d) * low * (.05+.15*horizon*horizon);
   f += (1.0 - f) * haze;
   #ifdef FOG_EXP2
   float lk = max(0.0, fogDensity - 0.0016) * d; f = 1.0 - (1.0 - f) * exp(-lk * lk); // 鹽沼濃霧：核心區加濃時外圈一起淹沒
   #endif
   ${graded ? `if (fogMist.x > 0.0) { float k = abs(v.y) / (fogMist.z * 1.6), run = k > 0.001 ? (1.0 - exp(-k)) / k : 1.0; float a = fogMist.x * uAirMist * min(d, 1400.0) * exp(-max(min(wp.y,cameraPosition.y) - fogMist.y, 0.0) / (fogMist.z * 1.6)) * run; f = 1.0 - (1.0 - f) * exp(-min(a, 1.35)); }
   float s = max(dot(r, fogSunDir), 0.0);
-  vec3 daylight = fogC * mix(vec3(.78,.92,1.07),vec3(1.),s*s);
+  vec3 daylight = fogC * mix(vec3(.80,.94,1.06),vec3(1.),s*s);
   float lobe = s*s*s;
-  vec3 sunlight = fogSunCol*lobe*(.75 + 1.35*lobe*lobe);
+  vec3 sunlight = fogSunCol*lobe*(.42 + 1.1*lobe*lobe);
   return mix(c, daylight + sunlight, clamp(f, 0.0, 0.97)); }` : `float s = pow(max(dot(r, uAirSun), 0.0), 6.0) * uAirGlowK; return mix(c, mix(fogC, uAirGlow, s), clamp(f, 0.0, 0.96)); }`}
 `;
 /** 把 three 的霧換成空氣透視；wp 為世界座標變數名稱 */

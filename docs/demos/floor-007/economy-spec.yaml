@@ -1,26 +1,36 @@
-# 第七層經濟規格（economy-spec，2026-12-19；與 design-spec.yaml economy 段同步）
-# 不改賠率數值與價格；數值單一來源 casino.js 常數。
+# 第七層經濟規格（與 casino.js 常數同步）
+# 機制：預測三籤只登記判讀，不下注、不扣資源、不派彩；前搖提示不改勝率。
 floor: 7
-currency: "VC（籌碼）"
+currency: "VC（遊戲幣，僅供遊戲內使用，不可兌換現金或實體獎品）"
 starting_chips: 500
 deterministic:
-  reachable: 1000       # tutorial 100 + chamber 300 + life 300 + explore 300（驛站探索 6/6；getState().reachableDeterministic 計算，不寫死）
-  total: 1700           # 其餘 arena_quest 400 / broker 300 未解鎖誠實 locked
+  total: 1900
+  entries:
+    tutorial: 100
+    chamber: 300
+    arena_quest: {amount: 400, trigger: "預測三籤首次完成；每日登記不另發獎勵"}
+    explore: {amount: 300, trigger: "驛站探索 6/6"}
+    life: 300
+    broker: {amount: 300, trigger: "灰帽付費情報互動完成一次"}
+    tribula: {amount: 200, trigger: "五處傳聞各記錄 40，集滿解鎖，只領一次"}
+  reachable_when_all_triggers_complete: 1900
 labour:
-  daily_amount: 300     # 非下注勞務小遊戲：主城南岸港口搬貨，完成即付
-  cap: "每日一次，localStorage 記日期（casino save labourDate），已領提示明日再來"
+  daily_amount: 300
+  cap: "每日一次，localStorage 記日期（casino save labourDate）"
 gear:
   cloak: {id: cloak, price: 800}
   cloak_tribra: {id: cloak_tribra, price: 0, hidden: true, note: "hidden 商品 buyGear 擋下不販售"}
   sword: {id: sword, price: 1500}
   crystal: {id: crystal, price: 300}
   fire_set_total: 2300
-honest_gap: "起始 500 + 確定收入 1000 = 1500；抗火裝 2300 差額 800，可由勞務 300/日補（約 3 日）"
-gambling:
-  tide_lots: [{id: ping, p: 0.65, odds: 1.4}, {id: zhang, p: 0.50, odds: 1.9}, {id: an, p: 0.30, odds: 3.2}]
-  tide_bet_cap: 100     # 單注上限（經濟審查修復）
-  daily_wager_cap: 2000
-  dice: {gold: [0.48, 0.52], gold_odds: 1.7, near: [0.42, 0.58], near_odds: 1.05, jitter: 0.10}
-  blackjack_payout_odds: 1.9
-info: {cost: 10, bonus: 0.10, daily_cap: 10, note: "情報揭露 +10% 籤，改選才有正期望"}
+coverage: "起始 500 + 確定收入 1900 = 2400；抗火套裝 2300 已覆蓋，餘 100"
+prediction_lots:
+  lots: [{id: ping, rating: 65}, {id: zhang, rating: 45}, {id: an, rating: 25}]
+  stake: 0
+  payout: 0
+  daily_reward: 0
+tell_hint: {cost: 10, daily_cap: 10, win_rate_bonus: 0, note: "只揭露對手前搖觀察線索"}
+removed: ["21 點", "骰子節奏", "潮汐下注", "購籌", "抽成", "勝方陣營金庫"]
+legacy_blackjack_refund: "restore() 清除舊進行中牌局時退還已扣注金一次"
+faction_ruling_flag: {state: "保留舊狀態", replacement_trigger: null, status: "待定"}
 wild_level: {recommended: 15, range: "15-18", note: "與樓層資料 recommended_level 同步，demo 不改 Boss 數值"}

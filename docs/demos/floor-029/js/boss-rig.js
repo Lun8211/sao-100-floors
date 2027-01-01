@@ -70,8 +70,15 @@ export class BeastRig {
   }
 }
 // 皮、毛、角、眼：毛束在著色器裡切成一根根的毛絲
+// 蛻變的發光：毛染在毛尖，其他部位只走金色裂紋
+const form=kind=>kind==='eye'||kind==='rope'?'':`if(uForm>0.){float rg=clamp((vB.z+4.6)/9.6,0.,1.),pass_=uForm*1.2-(1.-rg);
+              float on=smoothstep(0.,.12,pass_),lead=exp(-pow(pass_*11.,2.))*smoothstep(0.,.06,uForm)*(1.-smoothstep(.94,1.,uForm));
+              vec3 hueA=mix(vec3(.10,.14,.80),vec3(.78,.045,.13),smoothstep(0.,.50,rg)),hue=mix(hueA,vec3(1.,.50,.10),smoothstep(.42,.92,rg));
+              float net=abs(texture2D(uN,vB.zy*vec2(.17,.21)+vB.x*.09).a-.5),kin=1.-smoothstep(.006,.034,net);
+              float beat=.78+.22*sin(uT*2.6-rg*6.);
+  totalEmissiveRadiance+=hue*on*beat*${kind==='fur'?'(.03+.50*pow(clamp(tip,0.,1.),2.6))':'.05'}+vec3(1.5,.86,.30)*kin*on*beat*${kind==='fur'?'.55':'.9'}+vec3(2.2,1.7,1.)*lead;}`;
 export function beastSkin(model, tex, noise, low=false) {
-  const U = { uVein:{value:0}, uN: { value: noise }, uSw: { value: V() }, uT: { value: 0 }, uFl: { value: 0 }, uHot: { value: 0 }, uDis: { value: 0 }, uRim: { value: new THREE.Color('#9cc8ff') }, uRk: { value: .5 } }; const wood = pbr(tex.wood_d, tex.wood_n, { mean: [.116, .025, .010], sat: .12, k: 1.6, side: THREE.DoubleSide, color: new THREE.Color(.92, .94, .98) }), iron = pbr(tex.iron_d, tex.iron_n, { mean: [.050, .034, .013], sat: .3, metalness: .7, color: new THREE.Color(1.2, 1.15, 1.1), side: THREE.DoubleSide });
+  const U = { uForm:{value:0}, uVein:{value:0}, uN: { value: noise }, uSw: { value: V() }, uT: { value: 0 }, uFl: { value: 0 }, uHot: { value: 0 }, uDis: { value: 0 }, uRim: { value: new THREE.Color('#9cc8ff') }, uRk: { value: .5 } }; const wood = pbr(tex.wood_d, tex.wood_n, { mean: [.116, .025, .010], sat: .12, k: 1.6, side: THREE.DoubleSide, color: new THREE.Color(.92, .94, .98) }), iron = pbr(tex.iron_d, tex.iron_n, { mean: [.050, .034, .013], sat: .3, metalness: .7, color: new THREE.Color(1.2, 1.15, 1.1), side: THREE.DoubleSide });
   const near = '{ float nd=smoothstep(1.4,3.6,length(vViewPosition)); if(nd<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>nd) discard; }\n'; const dis = near + `{ float dn=texture2D(uN,vB.xz*.16+vB.y*.11).a*.55+texture2D(uN,vB.xy*.5).r*.25+clamp(vB.y/5.5,0.,1.)*.35; float dk=uDis*1.35-.08; if(dn<dk) discard; totalEmissiveRadiance+=vec3(.35,.85,1.6)*4.*(1.-smoothstep(0.,.09,dn-dk))*step(.001,uDis); }`;
   for (const m of [wood, iron]) { const f = m.onBeforeCompile, k = m.customProgramCacheKey(); m.customProgramCacheKey = () => k + 'near'; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + near); }; }
   model.traverse(o => {
@@ -85,7 +92,7 @@ export function beastSkin(model, tex, noise, low=false) {
       vec3 comb=vec3(.09*ripple,.035*sin(wave+.6),-.17+.068*cos(wave*.78));
       vec3 drag=uSw*(.52+.15*sin(vB.z*1.43+vB.y));
       transformed+=(drag+comb*(.52+lift)+vec3(0.,-.12,0.))*vv*iq;` : ''}`);
-      const head = `varying vec3 vB,vBn; uniform sampler2D uN; uniform float uT,uFl,uHot,uDis,uRk,uVein; uniform vec3 uRim; float hs(float n){ return fract(sin(n*91.17)*4375.85); } float pelt(vec3 p){ vec3 w=abs(normalize(vBn)); w/=w.x+w.y+w.z; return texture2D(uN,vec2(p.z*1.35,p.y*.20)).a*w.x+texture2D(uN,vec2(p.x*1.35,p.z*.20)).a*w.y+texture2D(uN,vec2(p.x*1.35,p.y*.20)).a*w.z; }\n`;
+      const head = `varying vec3 vB,vBn; uniform sampler2D uN; uniform float uT,uFl,uHot,uDis,uRk,uVein,uForm; uniform vec3 uRim; float hs(float n){ return fract(sin(n*91.17)*4375.85); } float pelt(vec3 p){ vec3 w=abs(normalize(vBn)); w/=w.x+w.y+w.z; return texture2D(uN,vec2(p.z*1.35,p.y*.20)).a*w.x+texture2D(uN,vec2(p.x*1.35,p.z*.20)).a*w.y+texture2D(uN,vec2(p.x*1.35,p.y*.20)).a*w.z; }\n`;
       const col = { hide: 'diffuseColor.rgb*=vColor.rgb; float pe=pelt(vB); float face=smoothstep(4.25,4.7,vB.z); float wr=texture2D(uN,vB.xy*.55+vB.z*.3).a; diffuseColor.rgb*=mix(.45+1.15*pe,.95+.75*wr,face);',
         fur: `// 分離底絨與細毛，遠處依像素寬度合併細絲，避免鏡頭移動時明暗跳動。
           float tip=vUv.y, root=vColor.a;
@@ -134,6 +141,14 @@ export function beastSkin(model, tex, noise, low=false) {
               float seam=abs(fract(vB.y*1.5+vB.z*.46+texture2D(uN,vB.xy*.36).a*2.)-.5);
               totalEmissiveRadiance+=uRim*uVein*(1.-smoothstep(.004,.04,seam))*under;
             }
+            if(uForm>0.){ // 蛻變：由頭往尾，毛尖染上彩玻璃的顏色，底下透出金色裂紋
+              float rg=clamp((vB.z+4.6)/9.6,0.,1.),pass_=uForm*1.2-(1.-rg);
+              float on=smoothstep(0.,.12,pass_),lead=exp(-pow(pass_*11.,2.))*smoothstep(0.,.06,uForm)*(1.-smoothstep(.94,1.,uForm));
+              vec3 hueA=mix(vec3(.10,.14,.80),vec3(.78,.045,.13),smoothstep(0.,.50,rg)),hue=mix(hueA,vec3(1.,.50,.10),smoothstep(.42,.92,rg));
+              float net=abs(texture2D(uN,vB.zy*vec2(.17,.21)+vB.x*.09).a-.5),kin=1.-smoothstep(.006,.034,net);
+              float beat=.78+.22*sin(uT*2.6-rg*6.);
+              totalEmissiveRadiance+=hue*on*beat*(.03+.50*pow(clamp(tip,0.,1.),2.6))+vec3(1.5,.86,.30)*kin*on*beat*.55+vec3(2.2,1.7,1.)*lead;
+            }
             ${dis}
             gl_FragColor=vec4(base+totalEmissiveRadiance,1.);
             #include <tonemapping_fragment>
@@ -141,7 +156,7 @@ export function beastSkin(model, tex, noise, low=false) {
           }`;
         return;
       }
-      s.fragmentShader = head + s.fragmentShader.replace('#include <color_fragment>', col).replace('#include <normal_fragment_maps>', nrm).replace('#include <emissivemap_fragment>', `${kind === 'eye' ? 'totalEmissiveRadiance=mix(vec3(.26,3.2,5.5),vec3(5.,1.2,.12),uHot)*(1.+uVein);' : 'float band=abs(fract(vB.y*1.7+vB.z*.42+texture2D(uN,vB.xy*.36).a*2.)-.5); totalEmissiveRadiance+=uRim*uVein*(1.-smoothstep(.006,.042,band))*smoothstep(1.6,3.5,vB.y);float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); totalEmissiveRadiance+=uRim*fr*uRk*diffuseColor.rgb*clamp(.35+vBn.y*.8+.3,0.,1.); totalEmissiveRadiance+=vec3(1.,.42,.26)*(uFl*.22+uHot*(.012+.012*sin(uT*5.)));'}\n${dis}`);
+      s.fragmentShader = head + s.fragmentShader.replace('#include <color_fragment>', col).replace('#include <normal_fragment_maps>', nrm).replace('#include <emissivemap_fragment>', `${kind === 'eye' ? 'totalEmissiveRadiance=mix(vec3(.26,3.2,5.5),vec3(5.,1.2,.12),uHot)*(1.+uVein);' : 'float band=abs(fract(vB.y*1.7+vB.z*.42+texture2D(uN,vB.xy*.36).a*2.)-.5); totalEmissiveRadiance+=uRim*uVein*(1.-smoothstep(.006,.042,band))*smoothstep(1.6,3.5,vB.y);float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); totalEmissiveRadiance+=uRim*fr*uRk*diffuseColor.rgb*clamp(.35+vBn.y*.8+.3,0.,1.); totalEmissiveRadiance+=vec3(1.,.42,.26)*(uFl*.22+uHot*(.012+.012*sin(uT*5.)));'}\n${form(kind)}\n${dis}`);
       s.fragmentShader = s.fragmentShader.replace(/#include <emissivemap_fragment>/g, '');
     }; o.material = m;
   }); wood.userData.keep = 1; return U;

@@ -1,0 +1,92 @@
+/* ai_assisted: true · human_reviewed: true
+ * Floor 015 boss page: fight HUD, preparation and result screens. Loaded after the shared skins (S54) and ui-base.css. */
+main, #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#game-canvas { touch-action: none; }
+.cinema-scrim, #vignette-danger { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+.cinema-scrim { background: linear-gradient(rgba(6, 11, 16, .5), transparent 20%, transparent 80%, rgba(6, 11, 16, .42)); }
+#vignette-danger { opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(196, 26, 14, .5)); transition: opacity .3s; }
+#vignette-danger.active { opacity: 1; animation: pulse .9s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: .55; } }
+
+/* the page's own bar of tools */
+.util-bar { position: fixed; z-index: 31; pointer-events: none; right: var(--r); top: var(--t); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 10px; }
+.util-row { display: flex; gap: 8px; pointer-events: auto; }
+.timer-readout { font: 600 26px/1 var(--us-font); font-variant-numeric: tabular-nums; text-shadow: var(--us-shade); }
+.fps-badge { font-size: 12px; color: var(--us-light-2); text-shadow: var(--us-shade); font-variant-numeric: tabular-nums; }
+
+/* HUD */
+#hud-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .6s, visibility .6s; }
+#hud-layer.visible { opacity: 1; visibility: visible; }
+.player-hud { position: absolute; left: var(--l); top: var(--t); width: clamp(300px, 24vw, 430px); }
+
+.belt { position: absolute; left: var(--l); bottom: var(--b); display: flex; align-items: center; gap: 22px; }
+.crystal-group { display: flex; align-items: center; gap: 5px; }
+.crystal-gem { width: 25px; height: 32px; color: #46dba2; filter: drop-shadow(0 0 7px rgba(70, 219, 162, .7)); transition: opacity .3s; } .crystal-gem.off { color: #fff; opacity: .28; filter: none; }
+#hud-crystals { display: none; }
+.crystal-group kbd { margin-right: 6px; }
+.switch-meter { position: relative; width: 156px; padding-bottom: 9px; font-size: 14px; font-weight: 600; text-shadow: var(--us-shade); }
+.switch-label { font-variant-numeric: tabular-nums; } .switch-label.cd { color: var(--us-light-2); }
+.switch-track { position: absolute; inset: auto 0 0; height: 4px; background: rgba(12, 18, 24, .6); } .switch-fill { height: 100%; background: #fff; } .switch-label.ready + .switch-track .switch-fill { background: var(--us-info); }
+.lock-pill { font-size: 14px; font-weight: 600; text-shadow: var(--us-shade); }
+
+/* the floor boss: name, the bar being worn down, and one tooth for each bar left */
+.us-boss { position: absolute; left: 50%; top: var(--t); width: min(720px, 44vw); transform: translateX(-50%); }
+.boss-name-en, .boss-bars-count, .rail-diamond { display: none; }
+.tide-telemetry { display: flex; justify-content: center; gap: 22px; margin-top: 8px; font-size: 14px; color: var(--us-light-2); text-shadow: var(--us-shade); }
+.tele-pill strong { font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; } .tele-pill.warn strong { color: #ff9a86; } .tele-pill.broken strong { color: #ffd257; }
+#hud-layer:not([data-phase="3"]) .late { display: none; }
+
+#lock-reticle { position: fixed; left: 0; top: 0; z-index: 8; width: 48px; height: 48px; margin: -24px 0 0 -24px; pointer-events: none; opacity: 0; transition: opacity .2s; } #lock-reticle.visible { opacity: 1; }
+#lock-reticle svg { width: 100%; height: 100%; animation: turn 9s linear infinite; } #lock-reticle.stagger svg { animation-duration: 1.2s; } #lock-reticle.stagger polygon { stroke: var(--us-accent); }
+@keyframes turn { to { transform: rotate(360deg); } }
+.us-dmg { position: absolute; transform: translate(-50%, -50%); color: #fff; animation: dmg .86s var(--us-out) forwards; }
+.us-dmg.armor { color: #cfe3ee; font-size: 21px; } .us-dmg.skill { color: #ffd257; font-size: 34px; } .us-dmg.break { color: #ffb02e; font-size: 40px; } .us-dmg.ally { color: #ffb3c7; font-size: 21px; } .us-dmg.hurt { color: #ff6a55; font-size: 30px; }
+@keyframes dmg { 0% { opacity: 0; transform: translate(-50%, -10%) scale(.7); } 14% { opacity: 1; transform: translate(-50%, -70%) scale(1.18); } 100% { opacity: 0; transform: translate(-50%, -210%) scale(.95); } }
+
+#cinematic-banner { position: absolute; left: 50%; top: 27vh; width: min(900px, 92vw); text-align: center; text-shadow: var(--us-shade); opacity: 0; transform: translate(-50%, 12px); transition: opacity .4s, transform .7s var(--us-out); } #cinematic-banner.show { opacity: 1; transform: translate(-50%, 0); }
+#banner-title { font: 600 clamp(28px, 3.3vw, 54px)/1.25 var(--us-serif); } #banner-sub { margin-top: 4px; font-size: 16px; color: rgba(255, 255, 255, .9); }
+#climb-alert { position: absolute; left: 50%; top: 168px; width: max-content; max-width: 88vw; padding: 9px 26px; font-size: 16px; font-weight: 600; color: #fff; background: rgba(190, 38, 26, .92); opacity: 0; transform: translateX(-50%); transition: opacity .2s; } #climb-alert.show { opacity: 1; }
+#callout-toast { position: absolute; left: 50%; bottom: 19vh; padding: 5px 60px; font: 700 italic 22px/1.4 var(--us-font); white-space: nowrap; text-shadow: 0 1px 4px #000; background: linear-gradient(90deg, transparent, rgba(var(--us-scrim), .72) 22% 78%, transparent); opacity: 0; transform: translateX(-50%) scaleX(1.2); transition: opacity .15s, transform .3s var(--us-out); } #callout-toast.show { opacity: 1; transform: translateX(-50%); }
+.us-hints { position: absolute; right: var(--r); bottom: var(--b); justify-content: flex-end; gap: 7px 15px; max-width: min(640px, 46vw); }
+body.has-touch .us-hints { display: none; }
+
+/* preparation and result: white bars on the left, the hall in view */
+.modal-backdrop { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; padding: 0 clamp(20px, 6vw, 120px); overflow: auto; background: linear-gradient(90deg, rgba(var(--us-scrim), .88), rgba(var(--us-scrim), .72) 52%, rgba(var(--us-scrim), .12) 84%, transparent); transition: opacity .3s, visibility .3s; }
+.modal-backdrop.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+body:has(.modal-backdrop:not(.hidden)) #hud-layer { opacity: 0; }
+body:has(.modal-backdrop:not(.hidden)) .th-root:not(.th-editing) { display: none !important; }
+.modal-card { width: min(820px, 100%); margin: auto 0; padding: 28px 0; }
+.eyebrow { display: none; }
+.modal-title { font: 600 clamp(34px, 4vw, 62px)/1.2 var(--us-serif); text-shadow: var(--us-shade); }
+.modal-desc { max-width: 44em; margin: 10px 0 8px; font-size: 16px; line-height: 1.8; color: rgba(255, 255, 255, .9); } #progress-note { display: block; font-weight: 600; }
+.sec-head { margin: 20px 0 8px; font-size: 16px; font-weight: 600; }
+.weapon-grid, .mode-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; } .mode-row { grid-template-columns: 1fr 1fr; }
+.weapon-btn, .mode-btn { position: relative; padding: 14px 18px; text-align: left; font-size: 14px; line-height: 1.55; color: var(--us-ink-2); background: var(--us-sheet); transition: background-color .14s, color .14s; }
+.weapon-btn .ic { float: right; width: 38px; height: 38px; margin: 0 0 4px 8px; color: var(--us-ink); } .weapon-name, .mode-btn strong { display: block; font-size: 18px; font-weight: 600; color: var(--us-ink); } .weapon-en { display: none; } .mode-btn span { display: block; }
+:is(.weapon-btn, .mode-btn).selected, :is(.weapon-btn, .mode-btn).selected :is(strong, .weapon-name, .ic) { color: var(--us-on); } :is(.weapon-btn, .mode-btn):hover { background: var(--us-mark); } :is(.weapon-btn, .mode-btn).selected { background: var(--us-pick); }
+.modal-footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+.reward-strip { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 20px 0 5px; padding: 18px 24px; color: var(--us-ink); background: var(--us-sheet); } .reward-strip strong { display: block; font-size: 19px; font-weight: 600; } .reward-strip span { font-size: 15px; color: var(--us-ink-2); } .rank-letter { font: 700 italic 68px/1 var(--us-font); color: var(--us-mark-ink); }
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; } .stat-box { padding: 14px 18px; color: var(--us-ink); background: var(--us-sheet); } .stat-box dt { font-size: 14px; color: var(--us-ink-2); } .stat-box dd { font-size: 25px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#defeat-overlay { background: radial-gradient(circle at 32% 50%, rgba(80, 8, 4, .72), rgba(10, 6, 8, .92)); } .defeat-title { color: #ff7a66; font-family: var(--us-font); font-weight: 700; }
+.card-notice { margin-bottom: 14px; padding: 12px 16px; font-size: 15px; background: rgba(168, 34, 28, .88); }
+
+@media (max-width: 1180px) { .us-hints { display: none; } .us-boss { top: calc(var(--t) + 84px); width: min(620px, 80vw); } #climb-alert { top: 252px; } }
+@media (max-width: 760px), (max-height: 520px) {
+  :root { --l: max(14px, env(safe-area-inset-left)); --r: max(14px, env(safe-area-inset-right)); --t: max(12px, env(safe-area-inset-top)); --b: max(14px, env(safe-area-inset-bottom)); }
+  .fps-badge { display: none; } .timer-readout { font-size: 18px; } .util-row a:not(#link-world-top) { display: none; }
+  .tide-telemetry { gap: 12px; font-size: 12px; }
+  .belt { bottom: auto; top: calc(var(--t) + 52px); gap: 14px; } .crystal-gem { width: 16px; height: 21px; } .switch-meter { width: auto; min-width: 104px; font-size: 12px; white-space: nowrap; } .lock-pill { display: none; }
+  #callout-toast { font-size: 17px; padding: 4px 34px; bottom: 34vh; } .modal-card { padding: 18px 0; margin: 0; } .modal-desc { font-size: 14.5px; line-height: 1.65; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .player-hud { width: calc(100vw - 28px); } .util-bar { top: calc(var(--t) + 44px); gap: 10px; } .belt { top: calc(var(--t) + 90px); } .us-boss { top: calc(var(--t) + 126px); width: calc(100vw - 28px); } #climb-alert { top: 256px; font-size: 14px; } /* buttons, then crystals and clock, then the boss: one row each */
+  .modal-backdrop { background: rgba(var(--us-scrim), .82); padding: 0 14px; align-items: flex-start; } .weapon-grid, .mode-row { grid-template-columns: 1fr; } .stats-grid { grid-template-columns: 1fr 1fr; } .modal-footer { flex-direction: column-reverse; } .weapon-meta br { display: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) { .player-hud { width: 28vw; } .us-boss { top: var(--t); left: calc(var(--l) + 28vw + 14px); right: calc(var(--r) + 236px); width: auto; transform: none; } /* between the life bar and the five buttons */ .util-row { flex-direction: row; } #climb-alert { top: 104px; font-size: 14px; } .modal-backdrop { align-items: flex-start; } }
+@media (max-height: 520px) and (max-width: 760px) and (orientation: landscape) { .us-boss { white-space: nowrap; } .us-boss-name { font-size: 14px; } .us-boss-phase { font-size: 11px; } .us-boss-foot { font-size: 12px; } .us-tooth { width: 18px; } }
+/* small screens: the buttons get a strip of their own above the start and end screens, and what scrolls passes under it */
+@media (max-width: 760px), (max-height: 520px) {
+  .modal-backdrop { padding-top: calc(max(10px, env(safe-area-inset-top)) + 56px); }
+  body:has(.modal-backdrop:not(.hidden)) .util-bar { left: 0; right: 0; top: 0; padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px; background: rgb(var(--us-scrim)); }
+  body:has(.modal-backdrop:not(.hidden)) .util-bar :is(.fps-badge, .timer-readout) { display: none; }
+}

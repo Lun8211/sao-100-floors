@@ -4,8 +4,10 @@
 //   血打到 due 寫的比例時一定出一次，出完之前她的血不會再往下掉。哪一條血出哪一招寫在 CFG.due；斷想與終局之後也會當成一般招式出。
 // 狀態叫 art，走到第幾秒記在 b.art.t（反英雄會讓它走得比較快），所以畫面一律讀 b.art，不讀 b.t。
 import { CFG } from './config.mjs';
+import { floating } from './airborne.mjs';
 import { awake, crew, tanker } from './crew.mjs';
 import { say2 } from './finale.mjs';
+import { onward, swayArt, tally, until } from './sway.mjs';
 const { sin, cos, atan2, hypot, abs, min, max, floor, PI } = Math,
   rad = d => (d * PI) / 180,
   wrap = a => atan2(sin(a), cos(a)),
@@ -61,12 +63,14 @@ export const hitsOf = k =>
 const TAIL = 0.24, // 最後一劍之後，還算在出劍的時間
   DAZE = 0.18;
 export const lengthOf = k => hitsOf(k).at(-1).t + TAIL;
-// 接下來幾個亮圈各還有幾秒（和 finale.mjs 的 ahead 同一種格式）
+// 櫻滅：已經被打到空中的話，最後一刀彈不開，只能擋（層主 2026-12-29）。落回地面就彈得開
+const aloft = (k, p) => !!CFG.moves[k].lift && floating(p);
+// 接下來幾個亮圈各還有幾秒（和 finale.mjs 的 ahead 同一種格式）。shut：這一圈彈不開
 export function aheadArt(b, most = 3) {
   const q = b.art;
   if (b.state !== 'art' || !q) return [];
   return hitsOf(q.k)
-    .map((h, n) => ({ n, left: (h.t - q.t) / q.rate, lead: h.lead, last: h.last }))
+    .map((h, n) => ({ n, left: until(q, h.t), lead: h.lead, last: h.last, shut: h.last && !!q.shut }))
     .filter(h => h.lead && h.n >= q.n)
     .slice(0, most);
 }
@@ -104,15 +108,17 @@ export function startArt(g, k, A) {
   b.teleAt = g.time;
   b.teleId++;
   // slow：主根還拖著她，慢一點、輕一點
-  const slow = b.bar < 3 ? CFG.bound[k] : null;
+  const slow = b.bar < 3 ? CFG.bound[k] : null,
+    sway = swayArt(g, k);
   b.art = {
     k,
     t: 0, n: 0,
     rate: heroRate(g) * (slow?.rate ?? 1),
     dmg: slow?.dmg ?? 1,
+    sway,
     flow: false, mark: null, from: { x: b.x, z: b.z }, id: b.teleId,
   };
-  A.set(b, 'art', lengthOf(k) / b.art.rate);
+  A.set(b, 'art', until(b.art, lengthOf(k)));
   say2(g, 'art', { k });
 }
 
@@ -156,6 +162,12 @@ function sweep(g, A, h, L, q) {
   }
 }
 
+// 被哪一招、在做什麼的時候打倒的：結果頁的那一句要用
+const downed = (g, open, move, dmg) => {
+  const { x, z } = g.player;
+  g.stats.lastHit = { was: open ? 'skill' : 'free', lead: null, at: g.time, who: 'player', x, z, move, dmg, dir: null };
+};
+
 // 一劍落下
 function blow(g, A, h) {
   const b = g.boss,
@@ -167,7 +179,8 @@ function blow(g, A, h) {
     s = g.stats.moves[q.k],
     d = q.mark ? dist(p, q.mark) : dist(p, b),
     off = q.mark ? 0 : abs(wrap(toward(b, p) - b.f)),
-    in_ = d <= L.reach && off <= rad(L.half);
+    in_ = d <= L.reach && off <= rad(L.half),
+    shut = h.last && aloft(q.k, p);
   if (h.lead) {
     q.flow = false;
     // 每一串算一次「出劍」：手機的手勢用它分辨是不是同一下
@@ -180,11 +193,19 @@ function blow(g, A, h) {
       : q.flow
         ? 'parry'
         : p.state === 'guard'
-          ? h.lead && p.fresh && g.time - p.guardAt <= (m.parry ?? CFG.guard.parry)
+          ? h.lead && !shut && p.fresh && g.time - p.guardAt <= (m.parry ?? CFG.guard.parry)
             ? 'parry'
             : 'guard'
           : 'hit';
   if (h.lead && r === 'parry') q.flow = true;
+  if (h.lead) {
+    // 和上一圈隔幾秒。接得很密時，不必先放下劍，再按一次就能彈下一串
+    if (q.sway.length && h.string && !shut) tally(g, r, q.k, g.time - q.rang);
+    q.rang = g.time;
+    const more = hitsOf(q.k).find(o => o.lead && o.t > h.t),
+      wait = more ? until(q, more.t) : 9;
+    if (wait < CFG.sway.quick) p.flow = g.time + wait + 0.05;
+  }
   b.met = r === 'parry' || r === 'guard';
   say2(g, 'cut4', { k: q.k, n: q.n, r, last: h.last, lead: h.lead, x: b.x, z: b.z, f: b.f, tx: p.x, tz: p.z, air: p.air ?? 0 });
   // 越打越高（櫻滅）
@@ -200,21 +221,24 @@ function blow(g, A, h) {
     // 彈開的那一串：一劍一劍把人往後推。不送 parry 事件，那會放慢半秒，把後面幾劍整個蓋過去
     if (r === 'parry') A.shove(g, p, 0.1);
     if (r === 'hit' || r === 'guard') {
-      const real = A.hurt(g, p, dmg * (r === 'guard' ? L.guard : 1));
+      const open = r === 'hit' && p.state === 'skill',
+        real = A.hurt(g, p, dmg * (r === 'guard' ? L.guard : A.greed(p)));
       if (r === 'hit') {
         g.stats.caught[p.state] = (g.stats.caught[p.state] || 0) + 1;
         // 一串打完只再硬直 DAZE 秒：下一串來之前還舉得起劍，不會一劍沒擋到就整套吃滿
         Object.assign(p, { state: 'stun', t: max(0, CFG.player.stun - DAZE) });
       }
       A.shove(g, p, L.knock * (r === 'guard' ? 1 : 0.6));
-      say2(g, 'scratch', { r, x: p.x, z: p.z, dmg: real });
+      say2(g, 'scratch', { r, x: p.x, z: p.z, dmg: real, open });
       if (p.hp <= 0) {
-        g.stats.lastHit = { was: 'free', lead: null, at: g.time, who: 'player', x: p.x, z: p.z, move: q.k, dmg: real, dir: null };
+        downed(g, open, q.k, real);
         A.fall(g, p);
       }
     }
   }
   if (!m.solo || h.last) sweep(g, A, h, L, q);
+  // 一串算一次：沒有人接住，身後的人就要挨這一串
+  if (h.end) A.brunt(g, q.k, r);
   // 終末：落地之後，震波從圈的邊緣往外滾
   if (h.last && m.shock) g.wave = { ...q.mark, k: q.k, r: 0.6, from: L.reach, done: in_ ? ['player'] : [] };
   if (h.last) {
@@ -245,10 +269,14 @@ export function stepWave(g, dt, A) {
     if (r === 'dodge') continue;
     A.push(a, w, r === 'hit' ? 2.6 : 1.1);
     if (r !== 'hit') continue;
-    const real = A.hurt(g, a, shock.dmg * CFG.boss.power[g.boss.bar]);
+    const open = me && a.state === 'skill',
+      real = A.hurt(g, a, shock.dmg * CFG.boss.power[g.boss.bar] * A.greed(a));
     Object.assign(a, { state: 'stun', t: 0 });
-    say2(g, 'scratch', { r, x: a.x, z: a.z, dmg: real });
-    if (a.hp <= 0) A.fall(g, a);
+    say2(g, 'scratch', { r, x: a.x, z: a.z, dmg: real, open });
+    if (a.hp <= 0) {
+      downed(g, open, w.k, real);
+      A.fall(g, a);
+    }
   }
   if (w.r >= shock.r) g.wave = null;
 }
@@ -266,7 +294,8 @@ export function stepArt(g, dt, A) {
     b.cut = b.teleId;
     return finish(g, A, false);
   }
-  q.t += dt * q.rate;
+  q.t = onward(q, dt);
+  q.shut = aloft(q.k, p);
   const t = q.t,
     next = H[q.n],
     // 最後一擊前的劇本：櫻滅收劍入鞘、踏地、追上空中的人；終末飛上天再墜落

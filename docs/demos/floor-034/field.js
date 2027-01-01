@@ -13,12 +13,13 @@
 import { ZONE_DEFS, bandOf } from "./ecology.js";
 import { groundHeightAt, enhanceGroundMaterial, STREAM_PTS } from "./ground.js";
 import { makePineGeo, makeBroadleafGeo, treeMaterial } from "./trees.js";
+import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const norm = (x, z) => { const l = Math.hypot(x, z); return [x / l, z / l]; };
 export const FIELD_ZONES = {};
 for (const [id, dx, dz, species, base, tint] of [
   ["A", -0.72, -0.69, ["wolf", "boar", "flytrap"], 6, 0x46684a],
-  ["B", 0, -1, ["boar", "wolf", "boar"], 8, 0x7a9450],
+  ["B", 0, -1, ["boar", "reedwolf", "boar"], 8, 0x7a9450],
   ["C", 0.72, -0.69, ["flytrap", "boar", "wolf"], 7, 0x4a7a72],
   ["D", -0.72, 0.72, ["wolf", "boar"], 6, 0x8a6a52],
   ["E", 0.28, 0.96, ["flytrap", "wolf"], 5, 0x2e5a3e]
@@ -38,7 +39,12 @@ export const SPECIES = {
   wolf: { name: "荒原巨狼", file: "monsters/monster_wasteland_dire_wolf.glb", height: 1.45,
     hp: 3400, dmg: 340, speed: 3.0, chase: 5.8, aggro: 18, range: 2.5, weight: 5, scale: 1 },
   flytrap: { name: "食人捕蠅花", file: "monsters/monster_maneater_flytrap.glb", height: 2.4,
-    hp: 4200, dmg: 430, speed: 0, chase: 0, aggro: 10, range: 3.4, weight: 4, scale: 1 }
+    hp: 4200, dmg: 430, speed: 0, chase: 0, aggro: 10, range: 3.4, weight: 4, scale: 1 },
+  // 蘆影狼（共用 GLB 有骨骼 8 clips，B 獸道草原）：ACL registry L2 未正式核定
+  // （floor/cross-floor/rights 三驗證皆 false、作者未明示），標註見 CREDITS.md。
+  // 20,327 tris/隻遠低於荒原巨狼 159k，均衡預算可常駐；程序 fallback 共用狼身。
+  reedwolf: { name: "蘆影狼", file: "monsters/monster_reedshade_wolf.glb", height: 1.4,
+    hp: 3200, dmg: 320, speed: 1.7, chase: 4.6, aggro: 18, range: 2.5, weight: 5, scale: 1, animated: true }
 };
 // C 區溪流折線（r 226–340，東北溪谷內；定義於 ground.js 供高度函式避水面）
 export { STREAM_PTS };
@@ -215,7 +221,8 @@ export function buildField(THREE, scene, opts) {
     const pineIm = instanced(makePineGeo(THREE), treeMat, pineList);
     pineIm.castShadow = true;
     densityMeshes.push({ im: pineIm, full: pineList.length });
-    const broads = scatter(["B", "C", "E", "C"], 96, 196, 336, 0.43);
+    const broads = scatter(["B", "C", "E", "C"], 96, 196, 336, 0.43)
+      .filter(p => Math.hypot(p.x - 75, p.z - 332) > 14); // 獸王巢穴岩門前淨空（第三期）
     const broadList = broads.map(p => {
       const s = rr(0.95, 1.7);
       addCollider(p.x, p.z, 0.6 * s);
@@ -226,10 +233,12 @@ export function buildField(THREE, scene, opts) {
     const broadIm = instanced(makeBroadleafGeo(THREE), treeMat, broadList);
     broadIm.castShadow = true;
     densityMeshes.push({ im: broadIm, full: broadList.length });
-    const logs = scatter(["A", "E"], 42, 200, 330, 0.42).map(p => ({
+    const logs = scatter(["A", "E"], 42, 200, 330, 0.42)
+      .filter(p => Math.hypot(p.x - 75, p.z - 332) > 12).map(p => ({
       p: [p.x, 0.34, p.z], r: [0, rnd() * 6.28, Math.PI / 2], s: [1, rr(3.4, 6.4), 1] }));
     instanced(new THREE.CylinderGeometry(0.34, 0.4, 1, 8), mat(0x6b5138, 1), logs);
-    const giants = scatter(["E"], 36, 205, 336, 0.4);
+    const giants = scatter(["E"], 36, 205, 336, 0.4)
+      .filter(p => Math.hypot(p.x - 75, p.z - 332) > 15); // 岩門前不擋巨木
     const gTrunks = [], gCrowns = [], moss = [], amber = [];
     for (const p of giants) {
       const s = rr(0.85, 1.5);
@@ -1193,7 +1202,7 @@ export function buildField(THREE, scene, opts) {
       legF = legPair(dark, 0.72, 0.11, 0.3); legF.position.set(0, 0.72, 0.52);
       legB = legPair(dark, 0.72, 0.12, 0.32); legB.position.set(0, 0.72, -0.62);
       parts.push(body);
-    } else if (kind === "wolf") {
+    } else if (kind === "wolf" || kind === "reedwolf") {
       const fur = 0x5a6068, dark = 0x34383e, pale = 0xa9a39b;
       const body = new THREE.Mesh(mergeGeo([
         { geo: new THREE.SphereGeometry(0.6, 15, 12), p: [0, 1.02, -0.12], s: [0.68, 0.74, 1.5], c: fur },
@@ -1317,11 +1326,29 @@ export function buildField(THREE, scene, opts) {
     monsters.push(m);
     return m;
   }
+  const glbClips = {}; // kind -> AnimationClip[]（有骨骼物種）
   function attachGlb(m) {
-    const clone = glbTemplates[m.kind].clone(true);
+    const tpl = glbTemplates[m.kind];
+    const clone = glbClips[m.kind]?.length ? skeletonClone(tpl) : tpl.clone(true);
     clone.visible = false;
     m.mesh.group.add(clone);
     m.glb = clone;
+    if (glbClips[m.kind]?.length) {
+      m.mixer = new THREE.AnimationMixer(clone);
+      m.actions = {};
+      for (const clip of glbClips[m.kind]) m.actions[clip.name] = m.mixer.clipAction(clip);
+      m.curAction = null;
+    }
+  }
+  function playAction(m, name, { once = false, timeScale = 1 } = {}) {
+    const a = m.actions?.[name]; if (!a) return;
+    if (m.curAction === name && a.isRunning()) { a.timeScale = timeScale; return; }
+    const prev = m.curAction ? m.actions[m.curAction] : null;
+    a.reset(); a.timeScale = timeScale;
+    a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+    a.clampWhenFinished = once; a.fadeIn(0.18); a.play();
+    if (prev && prev !== a) prev.fadeOut(0.18);
+    m.curAction = name;
   }
   for (const zn of Object.values(FIELD_ZONES)) {
     const n = targetCount(zn.id);
@@ -1560,12 +1587,14 @@ export function buildField(THREE, scene, opts) {
         const loaded = await opts.loadSharedModel(spec.file, spec.height, false);
         glbTemplates[kind] = loaded.group;
         glbTris[kind] = loaded.tris || 0;
+        if (loaded.animations?.length) glbClips[kind] = loaded.animations;
         monsterModelStatus[kind] = `ok ${spec.file}（${spec.name}，${loaded.tris} tris）`;
         for (const m of monsters) if (m.kind === kind && !m.glb) attachGlb(m);
       } catch (e) {
         monsterModelStatus[kind] = "失敗（保留程序版魔物）：" + e.message;
       }
     }
+    await loadBudHares();
     glbLoadState = "done";
     const ok = Object.values(monsterModelStatus).filter(s => s.startsWith("ok")).length;
     opts.notice(`魔物共用模型載入 ${ok}/${Object.keys(SPECIES).length} 種` +
@@ -1573,6 +1602,21 @@ export function buildField(THREE, scene, opts) {
     return monsterModelStatus;
   }
 
+  /* 芽角兔（creature-library kit 試接包，ACL L3 未正式核定，標註見 CREDITS.md）：
+     C 溪谷非敵對環境獸，不進戰鬥表/無掉落；相對路徑 import 不複製 GLB。
+     41,735 tris/隻 ×2，獨立於魔物 LOD 預算、玩家 80m 外不更新。 */
+  let budHares = null, budHareStatus = "pending";
+  async function loadBudHares() {
+    try {
+      const kit = await import("../../creature-library/kit/install.mjs");
+      budHares = await kit.attach({ scene, x: 208, z: -168, yaw: 2.4, count: 2, respawn: 12,
+        ground: (x, z) => groundHeightAt(x, z),
+        clear: (x, z) => Math.hypot(x - CUB_POS.x, z - CUB_POS.z) > 6 });
+      budHareStatus = "ok kit attach x2 @C溪谷";
+    } catch (e) { budHareStatus = "失敗（略過芽角兔）：" + e.message; }
+    monsterModelStatus.budhare = budHareStatus;
+    return budHareStatus;
+  }
   /* ---------- 戰鬥 ---------- */
   function nearestMonster(x, z, reach, fx, fz) {
     let best = null, bestD = reach;
@@ -1596,7 +1640,7 @@ export function buildField(THREE, scene, opts) {
       const dx = m.pos.x - fromX, dz = m.pos.z - fromZ, d = Math.max(0.4, Math.hypot(dx, dz));
       m.pos.x += dx / d * 0.55; m.pos.z += dz / d * 0.55;
     }
-    drawHp(m); m.hpBar.visible = true;
+    drawHp(m); m.hpBar.visible = false; // 血條改 DOM 跟隨（main）
     if (m.hp <= 0) {
       m.state = "dying"; m.dyingT = 0.62; m.aggro = false;
       burstShards(m.pos.x, 1.1, m.pos.z, 44);
@@ -1657,6 +1701,7 @@ export function buildField(THREE, scene, opts) {
       return;
     }
     if (m.state === "dying") {
+      if (m.mixer && m.glbVisible && m.actions.death) { playAction(m, "death", { once: true }); m.mixer.update(dt); }
       m.dyingT -= dt;
       const k = Math.max(0.01, m.dyingT / 0.62);
       m.mesh.group.scale.setScalar(k);
@@ -1683,7 +1728,7 @@ export function buildField(THREE, scene, opts) {
     m.lungeT = Math.max(0, m.lungeT - dt);
     const rooted = m.kind === "flytrap";
     if (m.aggro) {
-      m.hpBar.visible = true;
+      m.hpBar.visible = false;
       const yawP = Math.atan2(player.pos.x - m.pos.x, player.pos.z - m.pos.z);
       if (rooted) {
         m.yaw = yawP; m.speedNow = 0;
@@ -1699,7 +1744,7 @@ export function buildField(THREE, scene, opts) {
         opts.onPlayerHit(dmg, m);
       }
     } else {
-      m.hpBar.visible = m.hp < m.maxHp && distP < 30;
+      m.hpBar.visible = false;
       if (rooted) { m.speedNow = 0; }
       else if (m.pauseT > 0) { m.pauseT -= dt; m.speedNow = 0; }
       else {
@@ -1733,6 +1778,15 @@ export function buildField(THREE, scene, opts) {
       m.mesh.head.position.y = m.mesh.headBaseY + (m.speedNow > 0.1 ? Math.abs(Math.sin(m.phase)) * 0.05 : 0);
       m.mesh.head.position.z = (m.kind === "boar" ? 0.88 : 0.95) + lunge * 0.42;
     }
+    if (m.mixer && m.glbVisible) { // 有骨骼 GLB：依狀態切 clip，速度對齊不打滑基準
+      if (m.flashT > 0.14 && m.actions.hit) playAction(m, "hit", { once: true });
+      else if (m.lungeT > 0 && m.actions.bite) playAction(m, "bite", { once: true });
+      else if (m.speedNow > 2.6) playAction(m, "run", { timeScale: m.speedNow / 4.018 });
+      else if (m.speedNow > 0.15) playAction(m, "walk", { timeScale: Math.max(0.6, m.speedNow / 0.864) });
+      else if (m.aggro && m.actions.growl && m.pauseT <= 0) playAction(m, "idle");
+      else playAction(m, "idle");
+      m.mixer.update(dt);
+    }
     m.pos.y = groundHeightAt(m.pos.x, m.pos.z); // 腳步貼合微地形（與玩家共用）
     m.mesh.group.rotation.y = m.yaw;
     m.mesh.group.rotation.z = m.flashT > 0 ? Math.sin(now / 24) * 0.06 : 0;
@@ -1744,6 +1798,8 @@ export function buildField(THREE, scene, opts) {
     group.visible = playerR > 145; // 廣場視角不付獵區 draw call；近城牆/野外才顯示
     if (waterTex) waterTex.offset.y -= dt * 0.55;
     for (const m of monsters) updateMonster(m, dt, now);
+    if (budHares && Math.hypot(player.pos.x - 208, player.pos.z + 168) < 80)
+      budHares.update(dt, player.pos);
     // 魔物間簡單分離（避免重疊成一團）
     for (let i = 0; i < monsters.length; i++) {
       const a = monsters[i];
@@ -2048,7 +2104,7 @@ export function buildField(THREE, scene, opts) {
   }
   syncEcology();
   return {
-    group, monsters, cub, deer, monsterModelStatus, groundStats, groundHeightAt,
+    group, monsters, cub, deer, monsterModelStatus, get budHareStatus() { return budHareStatus; }, groundStats, groundHeightAt,
     get glbLoadState() { return glbLoadState; },
     get assaultActive() { return !!assault; },
     get assaultZone() { return assault ? assault.zone : null; },

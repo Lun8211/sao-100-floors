@@ -1,8 +1,9 @@
 import {reelCue} from './score.js';
 // 以王戰本身的狀態機演出。觀賞時不更新角色、傷害、任務、獎勵或遊戲時數。
 import {smooth} from './util.js';
+import {Stage} from './stage.js';
 const score=[[.65,'intro'],[5.65,'chn'],[9,'swp'],[11.65,2],[15.35,'stm'],[18.25,'hop'],[19.65,3],[22.82,'chg'],[29.5,'dead']];
-// 每個鏡位用一條軌道，同時插值角度、距離、機位、視線高度及前移量。
+// 實戰進場的過場用這組鏡位（觀賞用 stage.js）。每個鏡位用一條軌道，同時插值角度、距離、機位、視線高度及前移量。
 const shots=[
  [0,'滿閘廳',[-.85,21,10,3,1],[-.42,10,2,2.9,3]],
  [2.62,'負舟霜犎・洛德倫',[1.03,15,5.5,5.4,1],[.33,14,2.3,3.3,2]],
@@ -36,37 +37,40 @@ export function camera(g,t){
   const reach=Math.hypot(c.position.x-x,c.position.z-z);
   const lens=Math.max(.395,.315/Math.max(.38,c.aspect));
   const fov=Math.min(82,Math.atan(lens*Math.max(1,d/Math.max(1,reach)))*360/Math.PI);if(c.fov!==fov){c.fov=fov;c.updateProjectionMatrix();}c.lookAt(x,h,z);
-  const v=g.reel;
-  if(!v)return;
-  if(v.name!==name){v.name=name;v.label.textContent=name;}
-  v.label.style.opacity=Math.max(0,Math.min(1,(t-start)*4,(Math.min(start+2.4,end)-t)*3));
+}
+const latin={'滿閘廳':'THE FULL LOCK','負舟霜犎・洛德倫':'LODRUN, THE HULLBEARER','沉錨迴旋':'ANCHOR GYRE','橫角掃':'REAVING HORNS','船殼剝落':'HULL SUNDERED','裂冰重踏':'ICEBREAKER','最後一艘船':'THE LAST VESSEL','斷纜奔襲':'SEVERED HAWSER','繫索斷裂':'MOORINGS BREAK','最後一渡':'THE LAST CROSSING','歸航':'HOMEBOUND'};
+function show(g,t){
+  const v=g.reel,{name,start,end}=v.stage.frame(t);
+  if(name&&v.name!==name){v.name=name;v.named=start;v.label.textContent=name;v.latin.textContent=latin[name]||'';}
+  v.label.style.opacity=Math.max(0,Math.min(1,(t-v.named)*4,(v.named+2.4-t)*3));
+  v.latin.style.opacity=v.label.style.opacity;v.latin.style.transform='scaleX('+(.86+.14*Math.min(1,(t-v.named)*1.6))+')';
   v.line.style.transform='scaleX('+t/35+')';
 }
 export function watch(g){
   if(g.mode!=='title'||g.reel)return;
   const screen=document.querySelector('.ss'),el=document.createElement('div');
   screen.hidden=true;el.className='lodrun';
-  el.innerHTML='<div><small>FLOOR 029　 /　 THIN ICE LAKE</small><strong></strong></div><nav><button>暫停</button><button>重播</button><button>返回</button><button title="點畫面恢復介面">淨畫面</button></nav><i></i>';
+  el.innerHTML='<div><small>FLOOR 029　 /　 THIN ICE LAKE</small><strong></strong><em></em></div><nav><button>暫停</button><button>重播</button><button>返回</button><button title="點畫面恢復介面">淨畫面</button></nav><i></i>';
   document.body.append(el);
   const [pause,replay,exit,clean]=el.querySelectorAll('button');
   clean.onclick=()=>{el.classList.add('clean');el.focus();};
   el.tabIndex=-1;
   el.onclick=e=>{if(e.target===el&&el.classList.contains('clean'))el.classList.remove('clean');};
-  const v=g.reel={t:0,i:0,label:el.querySelector('strong'),line:el.querySelector('i'),paused:false};
-  const visible=g.p.h.root.visible,old=g.lockh.warm.map(l=>l.intensity);
+  const v=g.reel={t:0,i:0,label:el.querySelector('strong'),latin:el.querySelector('em'),line:el.querySelector('i'),paused:false};
+  const visible=g.p.h.root.visible;
   const begin=()=>{
     g.snd.score?.stop(.045);g.startBoss(true);g.cut=null;g.mode='reel';g.ui.hud(false);g.ui.boss(null);
+    v.stage?.done();v.stage=new Stage(g);v.named=0;
     g.boss.set('sleep');g.p.h.root.visible=false;
     el.querySelector('.log29')?.remove();v.measure=null;
     v.t=v.i=0;v.paused=false;v.name=null;pause.textContent='暫停';pause.disabled=false;
-    g.hs=0;camera(g,0);
+    g.hs=0;show(g,0);
   };
   pause.onclick=()=>{v.paused=!v.paused;if(v.paused)g.snd.score?.stop(.045);pause.textContent=v.paused?'繼續':'暫停';};
   replay.onclick=begin;
   exit.onclick=()=>{
     window.removeEventListener('keydown',key,true);
-    g.snd.score?.stop();g.mode='title';g.leave();g.p.h.root.visible=visible;g.reel=null;
-    g.lockh.warm.forEach((l,i)=>l.intensity=old[i]);
+    v.stage.done();g.snd.score?.stop();g.mode='title';g.leave();g.p.h.root.visible=visible;g.reel=null;
     g.hs=0;g.p.v.set(0,0,0);g.I.clear();g.titleCam(0);
     el.remove();screen.hidden=false;document.querySelector('.ss-go').focus();
   };
@@ -95,10 +99,10 @@ export function watch(g){
     }
     g.time+=dt;b.update(dt);g.fx.update(dt);b.H.ice.update(dt,.034);
     const u=b.H.iceMat.userData.t;if(u)u.value+=dt;
-    camera(g,t);
+    show(g,t);
     g.W.update(dt,g.camera,b.p,true);
     g.snd.ear={x:b.p.x,z:b.p.z,yaw:b.yaw};
     g.snd.update(dt,reelCue(t)[0],.15,t);
-    if(t>=34.999){g.snd.score?.stop(.48);el.classList.remove('clean');v.paused=true;pause.disabled=true;pause.textContent='完';v.label.textContent='二十九盞燈，全部歸航';v.label.style.opacity=1;}
+    if(t>=34.999){g.snd.score?.stop(.48);el.classList.remove('clean');v.paused=true;pause.disabled=true;pause.textContent='完';v.label.textContent='二十九盞燈，全部歸航';v.latin.textContent='ALL TWENTY-NINE LAMPS, HOME';v.latin.style.opacity=1;v.latin.style.transform='none';v.label.style.opacity=1;}
   };
 }

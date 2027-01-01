@@ -38,22 +38,23 @@ function tex(c, srgb = false) {
 }
 export function paint(type, scale, rough = 0.78, metalness = 0.02, options = {}) {
   const { nx = 1, ny = 1, draw, motif, stagger = true } = options;
-  const layers = [sheet(N), sheet(N), sheet(N)],
-    [c, relief, r] = layers;
+  const layers = [sheet(N), sheet(N)],
+    [c, relief] = layers;
   const input = { type, nx, ny, stagger, motif, noise, seed: rng.seed() },
     [cells, specks] = draws(input);
   rng.skip(cells);
   input.grit = rng.seed();
   rng.skip(specks);
   const fill = (out) =>
-    [out.alb, out.bump, out.rough].forEach((data, i) => layers[i].putImageData(new ImageData(data, N, N), 0, 0));
+    [out.alb, out.bump].forEach((data, i) => layers[i].putImageData(new ImageData(data, N, N), 0, 0));
   // 自帶圖案的無法交給背景。
   if (open) open.push((draw ? Promise.resolve().then(() => slab(input, draw)) : ask('sheet', input)).then(fill));
   else fill(slab(input, draw));
+  const detail = tex(relief);
   const mat = new T.MeshStandardMaterial({
     map: tex(c, true),
-    bumpMap: tex(relief),
-    roughnessMap: tex(r),
+    bumpMap: detail,
+    roughnessMap: detail,
     metalness,
     roughness: rough,
     bumpScale: options.depth ?? 0.058,
@@ -69,6 +70,15 @@ export function paint(type, scale, rough = 0.78, metalness = 0.02, options = {})
     mat.onBeforeCompile = (s) => {
       s.uniforms.tileSpan = { value: scale };
       s.uniforms.courses = { value: new T.Vector2(nx || 1, ny || 1) };
+      // 高度與粗糙度的中心點相同，沿用剛取過的紅色通道。大街鋪石另有轉向座標。
+      if (type !== 'paving') {
+        const { bumpmap_pars_fragment, normal_fragment_maps } = T.ShaderChunk;
+        s.fragmentShader = s.fragmentShader
+          .replace('#include <bumpmap_pars_fragment>', bumpmap_pars_fragment
+            .replace('dHdxy_fwd()', 'dHdxy_fwd(float centerHeight)')
+            .replace('texture2D( bumpMap, vBumpMapUv ).x', 'centerHeight'))
+          .replace('#include <normal_fragment_maps>', normal_fragment_maps.replace('dHdxy_fwd()', 'dHdxy_fwd(texelRoughness.r)'));
+      }
       s.vertexShader = 'uniform float tileSpan;attribute vec4 frame;\n' + s.vertexShader.replace(
         '#include <uv_vertex>',
         `
@@ -196,6 +206,8 @@ export const bronze = paint('bronze', 6.8, 0.48, 0.82, { depth: 0.047 });
 export const azur = paint('verdigris', 3.5, 0.53, 0.62, { depth: 0.044 });
 export const quay = paint('quay', 19, 0.45, 0.13, { nx: 8, ny: 12, depth: 0.25 });
 export const disk = new T.CylinderGeometry(1, 1, 1, 128);
+// 圓台層層相疊，頂面先寫深度，下面的銅板和地磚就不用反覆著色。
+disk.userData.wide = true;
 export const sphere = new T.SphereGeometry(1, 16, 10);
 export const hoop = new T.TorusGeometry(1, 0.025, 8, 64);
 export const brass = 0xecaf62,

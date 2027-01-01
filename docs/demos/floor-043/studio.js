@@ -1,3 +1,4 @@
+import { cityPasses } from './city-passes.js';
 import { probes, probeShader } from './radiance.js';
 import { optics, glaze } from './optics.js';
 import { T } from './kit.js';
@@ -36,10 +37,14 @@ const reading = `
    }
    return c;
  }
- float depth(vec2 uv){
+ float surfaceZ(vec2 uv){
    float z=texture2D(surface,uv).r;
    if(!(z>=0. && z<=1.))z=texture2D(surface,uv+vec2(0.,pixel.y*2.)).r;
-   return clip.x/(1.-z*(1.-clip.x/clip.y));
+   return z;
+ }
+ float eyeDepth(float z){return clip.x/(1.-z*(1.-clip.x/clip.y));}
+ float depth(vec2 uv){
+   return eyeDepth(surfaceZ(uv));
  }`;
 const full = `varying vec2 p;
  void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}`;
@@ -104,9 +109,10 @@ function afterglow(renderer, shared) {
     },
   };
 }
-export function studio(renderer, world, footY) {
+export function studio(renderer, world, footY, crowd) {
+  const { project } = crowd, passes = cityPasses(renderer, world, crowd, LAYER);
   const gi = probes(world, footY);
-  const mirror = optics(renderer, world);
+  const mirror = optics(renderer, world, project, passes.draw);
   let target;
   const blendIn = temporal(renderer);
   // 螢幕的像素數，以及主畫面實際繪製的像素數。
@@ -169,23 +175,38 @@ export function studio(renderer, world, footY) {
    drift/=total;
    return sum/total;
  }
+ // 六點銳化只在地平線附近或讀到異常值時才走逐點修補。其餘位置一起取樣，避免串行等待。
+ vec3 surround(vec2 uv){
+   if(streetPass<.5 || abs(uv.y-horizonY)>9.*pixel.y){
+     vec2 x=vec2(1.22*pixel.x,0.);
+     vec2 a=vec2(x.x*.5,1.056551*pixel.y),b=vec2(-a.x,a.y);
+     vec3 c0=texture2D(beauty,uv+x).rgb,c1=texture2D(beauty,uv+a).rgb,c2=texture2D(beauty,uv+b).rgb;
+     vec3 c3=texture2D(beauty,uv-x).rgb,c4=texture2D(beauty,uv-a).rgb,c5=texture2D(beauty,uv-b).rgb;
+     vec3 lo=min(min(min(c0,c1),min(c2,c3)),min(c4,c5)),hi=max(max(max(c0,c1),max(c2,c3)),max(c4,c5));
+     vec3 sum=c0+c1+c2+c3+c4+c5;
+     if(all(greaterThanEqual(lo,vec3(-.1)))&&all(lessThanEqual(hi,vec3(48.)))&&!any(isnan(sum)))return sum/6.;
+   }
+   vec3 sum=vec3(0.);
+   for(int i=0;i<6;i++){
+     float angle=float(i)*1.0472;
+     sum+=radiance(uv+vec2(cos(angle),sin(angle))*pixel*1.22)/6.;
+   }
+   return sum;
+ }
  void main(){
-  float d=depth(p);
+  float z=surfaceZ(p),d=eyeDepth(z);
+  vec4 seat=worldInverse*vec4(p*2.-1.,z*2.-1.,1.);
+  vec3 world=seat.xyz/seat.w;
   vec3 col=radiance(p);
   float jitter=fract(sin(dot(floor(p/pixel),vec2(17.31,1.733)))*153.127);
   vec4 drift,around=gathered(p,d,drift);
   float ao=around.a;
   // 沒入霧裡的表面只剩霧色，遮蔽和回光照同一條霧曲線淡出。
   float clear=exp(-haze*haze*d*d);
-  col=mix(col,diffuseField(col,p),clear);
-  col=reflectFloor(col,p,texture2D(surface,p).r);
+  col=mix(col,diffuseField(col,world),clear);
+  col=reflectFloor(col,p,world);
   if(fine>.5){
-    vec3 localMean=vec3(0.);
-    for(int i=0;i<6;i++){
-      float angle=float(i)*1.0472;
-      vec2 u=vec2(cos(angle),sin(angle))*pixel;
-      localMean+=radiance(p+u*1.22)/6.;
-    }
+    vec3 localMean=surround(p);
     col+=clamp((col-localMean)*.241,vec3(-.047),vec3(.13));
   }
   vec3 bounce=.36*clear*around.rgb;
@@ -232,23 +253,17 @@ export function studio(renderer, world, footY) {
   // 遮蔽與近處回光變化平緩，用四分之一的像素計算，省下的時間留給輝光。
   const ambient = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }),
     ambientScreen = new T.Scene();
-  const half = new T.ShaderMaterial({
-    name: 'ambient',
-    uniforms,
-    depthTest: false,
-    depthWrite: false,
-    vertexShader: full,
-    fragmentShader: `uniform sampler2D beauty,surface;uniform float streetPass,horizonY,skyline;uniform vec2 pixel,clip,viewSlope;
- varying vec2 p;
- ${reading}
+  // 乾地單獨計算，濕地與光束共用深度、眼空間位置和表面法線。
+  const indirectShader = `
  // 用相鄰可見表面估計一次漫反射回光。離屏區域由環境貼圖補光。
  vec3 eyePoint(vec2 uv,float dist){
     return vec3((uv*2.-1.)*viewSlope,-1.)*dist;
  }
- vec3 indirect(float d,float jitter){
-    vec3 center=eyePoint(p,d);
-    vec3 n=cross(dFdx(center),dFdy(center));
-    n*=inversesqrt(max(dot(n,n),1.e-16));
+ vec3 surfaceNormal(vec3 at){
+    vec3 n=cross(dFdx(at),dFdy(at));
+    return n*inversesqrt(max(dot(n,n),1.e-16));
+ }
+ vec3 indirect(float d,float jitter,vec3 center,vec3 n){
     if(d>230.)return vec3(0.);
     vec3 sum=vec3(0.);
     for(int i=0;i<8;i++){
@@ -265,13 +280,12 @@ export function studio(renderer, world, footY) {
     return sum*.14;
  }
 
- void main(){
-  float d=depth(p);
+ vec4 indirectLight(float d,vec3 center,vec3 n){
   ivec2 spot=ivec2(gl_FragCoord.xy)&1;
   float jitter=.25*float(spot.x+2*spot.y)+.125;
   // 遠方天空的兩項權重均為零，略過 18 次深度讀取。導數仍在分支外計算。
-  vec3 bounceLight=indirect(d,jitter);
-  if(skyline==1. && d>=460.){gl_FragColor=vec4(0.);return;}
+  vec3 bounceLight=indirect(d,jitter,center,n);
+  if(skyline==1. && d>=460.)return vec4(0.);
   float ao=0.;
   // 近處把取樣放寬到約半公尺，家具、花台與地面的接觸更扎實。
   float reach=clamp(.2/(d*viewSlope.y*pixel.y),13.97,30.);
@@ -287,20 +301,38 @@ export function studio(renderer, world, footY) {
   }
   // 天際線不算遮蔽，否則遠山和高塔會多出一圈黑邊。頭上有鋼樑天頂的機位例外，樑間要靠它分出深淺。
   ao*=1.16*(1.-skyline*smoothstep(150.,460.,d));
-  gl_FragColor=vec4(bounceLight,ao);
+  return vec4(bounceLight,ao);
+ }`;
+  const half = new T.ShaderMaterial({
+    name: 'ambient',
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: full,
+    fragmentShader: `uniform sampler2D beauty,surface;uniform float streetPass,horizonY,skyline;uniform vec2 pixel,clip,viewSlope;
+ varying vec2 p;
+ ${reading}
+ ${indirectShader}
+ void main(){
+   float d=depth(p);
+   vec3 at=eyePoint(p,d);
+   gl_FragColor=indirectLight(d,at,surfaceNormal(at));
  }`,
   });
   ambientScreen.add(new T.Mesh(new T.PlaneGeometry(2, 2), half));
   const halo = afterglow(renderer, uniforms);
-  const drift = aerial(renderer, world, uniforms, full, reading);
+  const drift = aerial(renderer, world, uniforms, full, reading, indirectShader);
   let vantage = null;
   const gather = () => {
-    renderer.setRenderTarget(ambient);
-    renderer.render(ambientScreen, ortho);
-    if (!vantage) return;
-    const [camera, id] = vantage;
-    uniforms.air.value = drift.draw(camera, id, ambient.width, ambient.height);
-    if (!uniforms.air.value) return;
+    const [camera, id] = vantage ?? [];
+    uniforms.air.value = camera ? drift.draw(camera, id, ambient.width, ambient.height) : 0;
+    if (!uniforms.air.value) {
+      renderer.setRenderTarget(ambient);
+      renderer.render(ambientScreen, ortho);
+      uniforms.ambient.value = ambient.texture;
+      return;
+    }
+    uniforms.ambient.value = drift.indirect;
     uniforms.aether.value = drift.texture;
     uniforms.sunward.value.copy(drift.sun).transformDirection(camera.matrixWorldInverse);
     uniforms.sunTint.value.copy(drift.tint).multiplyScalar(moonlit.value ? 0.16 : 1);
@@ -344,7 +376,8 @@ export function studio(renderer, world, footY) {
     // 間接光先取樣再送編譯，取樣時處理器還沒被編譯佔滿。
     const probes = options.root ? null : light(camera, active, id);
     const jobs = [warmup(scene, camera, post, { mirrorY, ...options }), probes];
-    if (post) jobs.push(...finishing((s, c) => renderer.compileAsync(s, c), id));
+    // 分批加入的擺設只帶來自己的材質，後製已在進場時準備過。
+    if (post && !options.root) jobs.push(...finishing((s, c) => renderer.compileAsync(s, c), id));
     // 預先編譯只為避免停頓。失敗時照常進入，由渲染器在繪製時補編。
     try {
       return (await Promise.all(jobs))[0];
@@ -408,7 +441,9 @@ export function studio(renderer, world, footY) {
     uniforms.halo.value = halo.texture;
   };
   const draw = (scene, camera, active, id, waterOnly = false, keepCalm = false) => {
+    passes.begin();
     fresh = false;
+    tiles.length = 0;
     scene.userData.mainStats = null;
     if (!composed(active)) {
       if (target) {
@@ -416,7 +451,8 @@ export function studio(renderer, world, footY) {
         target = null;
       }
       blendIn.forget();
-      renderer.render(scene, camera);
+      project(camera);
+      passes.draw(camera);
       veil?.(null);
       return;
     }
@@ -427,8 +463,9 @@ export function studio(renderer, world, footY) {
     blendIn.aim(camera, size.x, size.y);
     try {
       measure(scene, camera, id, target);
+      project(camera);
       renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
+      passes.draw(camera);
       const { calls, triangles } = renderer.info.render;
       scene.userData.mainStats = { calls, triangles };
       restless = gi.prepare(camera, id, !!scene.userData.roamed);
@@ -481,7 +518,25 @@ export function studio(renderer, world, footY) {
  gl_FragColor=vec4(a,smoothstep(.006,.03,max(b.r,max(b.g,b.b))));}`,
     });
   patch.add(new T.Mesh(flat, differ));
+  // 重疊區只合成一次，半透明邊緣不會因兩隻動物靠近而忽明忽暗。
+  const tiles = [];
+  function includeTile([x, y, w, h]) {
+    if (w <= 0 || h <= 0) return;
+    let right = x + w, top = y + h;
+    for (let i = tiles.length - 1; i >= 0; i--) {
+      const [a, b, c, d] = tiles[i];
+      if (a >= right || b >= top || a + c <= x || b + d <= y) continue;
+      x = Math.min(a, x);
+      y = Math.min(b, y);
+      right = Math.max(a + c, right);
+      top = Math.max(b + d, top);
+      tiles.splice(i, 1);
+      i = tiles.length;
+    }
+    tiles.push([x, y, right - x, top - y]);
+  }
   const stir = (scene, camera, active, id, patches) => {
+    passes.begin();
     share = 1;
     if (!composed(active) || !target) return draw(scene, camera, active, id, true);
     const mask = camera.layers.mask,
@@ -490,6 +545,8 @@ export function studio(renderer, world, footY) {
           y = Math.max(0, Math.floor(b * size.y) - rim);
         return [x, y, Math.min(size.x, Math.ceil(c * size.x) + rim) - x, Math.min(size.y, Math.ceil(d * size.y) + rim) - y];
       };
+    tiles.length = 0;
+    for (const p of patches) includeTile(box(p, 26));
     try {
       if (!fresh) {
         still ??= new T.WebGLRenderTarget(size.x, size.y, {
@@ -500,10 +557,13 @@ export function studio(renderer, world, footY) {
         });
         still.setSize(size.x, size.y);
         target.setSize(size.x, size.y);
+        // 從移動切入分層繪製時，前一幀還含有動物。用未偏移的乾淨底圖初始化歷史。
+        blendIn.forget();
+        blendIn.aim(camera, size.x, size.y, false);
         camera.layers.disable(LAYER);
         measure(scene, camera, id, target);
         renderer.setRenderTarget(target);
-        renderer.render(scene, camera);
+        passes.draw(camera);
         store.uniforms.beauty.value = target.texture;
         store.uniforms.surface.value = target.depthTexture;
         renderer.setRenderTarget(still);
@@ -513,21 +573,22 @@ export function studio(renderer, world, footY) {
         restless = gi.prepare(camera, id, !!scene.userData.roamed);
         vantage = [camera, id];
         gather();
+        halo.draw(target.texture, size);
         renderer.setRenderTarget(finished);
         renderer.render(screen, ortho);
+        blendIn.blend(camera, finished.texture, target.depthTexture, size.x, size.y, frameSize.x, frameSize.y);
         recall.uniforms.beauty.value = still.texture;
         recall.uniforms.surface.value = still.depthTexture;
         differ.uniforms.base.value = finished.texture;
         fresh = true;
         before = null;
-      }
-      if (!blendIn.rested) {
+      } else if (!blendIn.rested) {
         camera.layers.disable(LAYER);
         blendIn.aim(camera, size.x, size.y);
         try {
           measure(scene, camera, id, target);
           renderer.setRenderTarget(target);
-          renderer.render(scene, camera);
+          passes.draw(camera);
           restless = gi.prepare(camera, id, !!scene.userData.roamed);
           gather();
           halo.draw(target.texture, size);
@@ -556,7 +617,7 @@ export function studio(renderer, world, footY) {
         renderer.render(lay, ortho);
         renderer.autoClear = false;
         camera.layers.set(LAYER);
-        renderer.render(scene, camera);
+        passes.draw(camera);
         renderer.autoClear = true;
         camera.layers.mask = mask;
         measure(scene, camera, id, model);
@@ -569,9 +630,7 @@ export function studio(renderer, world, footY) {
         const sheet = plate(size.x, size.y);
         renderer.autoClear = false;
         sheet.scissorTest = true;
-        for (const p of patches) {
-          const [a, b, c, d] = box(p, 26);
-          if (c <= 0 || d <= 0) continue;
+        for (const [a, b, c, d] of tiles) {
           sheet.scissor.set(a, b, c, d);
           renderer.setRenderTarget(sheet);
           renderer.render(screen, ortho);
@@ -585,16 +644,17 @@ export function studio(renderer, world, footY) {
       renderer.autoClear = true;
       renderer.setRenderTarget(null);
     }
+    presentLayers();
+  };
+  const presentLayers = () => {
     blendIn.present();
-    if (!patches.length) return veil?.(target.depthTexture);
+    if (!tiles.length) return veil?.(target.depthTexture);
     differ.uniforms.now.value = picture.texture;
     const ratio = renderer.getPixelRatio();
     renderer.autoClear = false;
     renderer.setScissorTest(true);
     try {
-      for (const p of patches) {
-        const [a, b, c, d] = box(p, 26);
-        if (c <= 0 || d <= 0) continue;
+      for (const [a, b, c, d] of tiles) {
         renderer.setScissor(a / ratio, b / ratio, c / ratio, d / ratio);
         renderer.render(patch, ortho);
       }
@@ -607,8 +667,7 @@ export function studio(renderer, world, footY) {
   // 景物沒有動，只有雨在下：把疊好的畫面再送一次，換上新的雨絲，不重畫場景。
   const replay = () => {
     if (!target || !veil) return false;
-    blendIn.present();
-    veil(target.depthTexture);
+    presentLayers();
     return true;
   };
   const baked = (active, id) => (composed(active) ? gi.baked(id) : Promise.resolve(false));

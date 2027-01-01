@@ -3,6 +3,7 @@ import * as T from 'three';
 import { createTownCrowd, routeFrom } from '../../shared/town-life/index.js';
 import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
 import { createDoorways } from './doorways.js';
+import { markMoving } from './temporal.js';
 import { createMurmurs, crowd as size, routes, share } from './passers-plan.js';
 
 const wardrobe = new URL('../floor-024/', import.meta.url);
@@ -29,6 +30,7 @@ export function createPassers({ scene, camera, height, small, view, english }) {
       phone: [body('crowd_f1'), body('crowd_m1')],
     },
     load: (url) => getSmartGltfLoader().loadAsync(url),
+    shader: markMoving,
     ground: (x, z) => height({ x, z }),
     quality: () => (small ? 'phone' : 'laptop'),
     caps: size.caps, reach: size.reach, pool: size.pool,
@@ -39,6 +41,15 @@ export function createPassers({ scene, camera, height, small, view, english }) {
     shown: () => out,
     onError: (e) => console.warn('[floor-043] passers', e),
   });
+  // 廣場滿員時，失敗的安置也要掃過全城的路點。分幀輪流重試，照常更新每個人的步態和讓路。
+  const recycle = town.crowd.recycle;
+  let attempts = 0, retry = 0, lastTried = -1;
+  town.crowd.recycle = (member, ...args) => {
+    if (member.leader || member.index < retry || attempts >= 2) return false;
+    attempts++;
+    lastTried = member.index;
+    return recycle(member, ...args);
+  };
   // 每個人腳下一塊淡影。
   const shades = new T.InstancedMesh(
     new T.CircleGeometry(0.4, 14).rotateX(-Math.PI / 2),
@@ -74,7 +85,9 @@ export function createPassers({ scene, camera, height, small, view, english }) {
       out = true;
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      attempts = 0;
       town.update(me, noon ? 3 : hour, Math.min(dt, 0.1), undefined, others);
+      retry = attempts === 2 ? (lastTried + 1) % town.crowd.members.length : 0;
       doorways.update(Math.min(dt, 0.1), town.crowd.members, hour, me);
       let n = 0;
       for (const mesh of town.meshes.values())

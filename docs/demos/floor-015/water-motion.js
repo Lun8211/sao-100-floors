@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { detail } from './interaction-sounds.js';
 
 // Tidal sea level alone misses elevated salt pans. Copy only the pool faces
@@ -47,12 +47,12 @@ export function poolSampler(lib,key,[x,,z,yaw]) {
   };
 }
 
-export function surfaceAtFeet(e) {
+export function surfaceAtFeet(e,p=e.playerPos) {
   let y=e.waterY;
   const scenes=e.disc?.placer?.scenes;
   for(const k in scenes) {
     const sample=scenes[k].poolAt;
-    if(sample) y=sample(e.playerPos,y);
+    if(sample) y=sample(p,y);
   }
   return y;
 }
@@ -78,8 +78,14 @@ export class WaterMotion {
       }
     } else if(this.wet && d<.012 && y>=this.y) {
       this.wet=false;
-      if(speed>.55 && vy<1 && this.quiet<.1) detail(audio,'ashore');
+      if(speed>.55 && vy<1 && this.quiet<.1) {
+        detail(audio,'ashore');
+        if(this.soaked) detail(audio,'drain');
+      }
+      this.soaked=false;
     }
+    if(warp) this.soaked=false;
+    if(d>.45) this.soaked=true;
     this.x=p.x; this.z=p.z; this.y=y; this.depth=d;
   }
   stroke(audio,depth,speed) {

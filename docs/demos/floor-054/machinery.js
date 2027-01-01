@@ -22,8 +22,8 @@ const bloom=primrose();
 const pose=new T.Object3D();
 export function batch(parent,fn){
   const parts=new Map();
-  function add(color,x,y,z,w,h,d,rz=0,rx=0,geometry=cube){
-    pose.position.set(x,y,z);pose.rotation.set(rx,0,rz);pose.scale.set(w,h,d);pose.updateMatrix();
+  function add(color,x,y,z,w,h,d,rz=0,rx=0,geometry=cube,ry=0){
+    pose.position.set(x,y,z);pose.rotation.set(rx,ry,rz,'YXZ');pose.scale.set(w,h,d);pose.updateMatrix();
     if(!parts.has(geometry))parts.set(geometry,[]);
     parts.get(geometry).push([pose.matrix.clone(),new T.Color(color)]);
   }
@@ -101,6 +101,44 @@ function arch(b,w,flowers=false){
   crest(b,0,height+r*.55,0,.83);
 }
 
+// Tower lintels only. Each mark hangs under the keystone on both faces, clear
+// of the leaf that slides up behind it and low enough for the follow camera.
+// The wheel end is half a crown wheel with one tooth missing. The gate it
+// drives carries two leaves rising from one stem.
+function lintel(b,w,linked,drop=linked?.7:0){
+  const top=4.9+(w/2+.13)*.55-drop;
+  for(const face of [-.39,.39]){
+    if(linked){
+      b(azure,0,top-1.36,face,1.25,1.25,.1,Math.PI/4);
+      b(gold,0,top-.6+drop/2,face,.1,.5+drop,.12);
+      for(const s of [-1,1]){
+        b(ivory,s*.42,top-1.26,face*1.2,.46,1.3,.24,-s*.4,0,gem);
+        b(gold,s*.42,top-1.26,face*1.2,.08,.9,.26,-s*.4);
+      }
+      b(gold,0,top-1.02,face*1.2,.26,.6,.24,0,0,gem);
+    }else for(let j=-3;j<=3;j++){
+      const a=j*.42,at=(color,r,w,h,d)=>b(color,r*Math.sin(a),top-.85-r*Math.cos(a),face*(1+d),w,h,.1+d,a);
+      at(gold,.5,.27,.12,.1);
+      // The dark plate keeps the teeth legible in front of the lattice.
+      if(j!==1){at(azure,.76,.44,.56,0);at(ivory,.8,.26,.44,.12)}
+    }
+  }
+}
+
+// From the narrow connecting aisle both keystones are overhead. Repeat
+// their south reliefs on the two east-facing jambs, below the drive shaft.
+function jambMark(b,x,z,w,linked){
+  const top=4.9+(w/2+.13)*.55,scale=.47;
+  b(azure,x+.285,2.02,z,.08,1.19,.95);
+  for(const y of [1.46,2.58])b(gold,x+.34,y,z,.06,.055,.99);
+  lintel((color,u,v,face,a,h,d,r,tilt,shape)=>{
+    if(face<0)return;
+    const tint=color===azure?color:new T.Color(color).multiplyScalar(3);
+    b(tint,x+.19+face*scale,2.02+(v-top+1.25)*scale,z-u*scale,
+      a*scale,h*scale,d*scale,r,tilt,shape,Math.PI/2);
+  },w,linked,0);
+}
+
 // An open lattice keeps the next stretch of road visible.
 function leaf(parent,w){
   batch(parent,b=>{
@@ -156,15 +194,21 @@ function flowerbed(b,x,z,w,moving){
   }
 }
 
+// Half of a stepped floor crest at x=3.2, split along a seam of the sinking bed.
+function half(b,side,inner=1){
+  const seam=-14+side*1.184;
+  [1.02,.68,.34].forEach((w,i)=>b(i===1?ivory:gold,3.2,.03,seam+side*inner*(.115+i*.13),w,.03,.11));
+}
+
 export function machineRoom(parent,which){
   const frames=[],walls=[];
-  let bypass=null,mechanism=null;
+  let bypass=null,mechanism=null,escort=false;
   function group(x,y,z){
     const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;
   }
-  function frame(x,z,w,wet){
+  function frame(x,z,w,wet,sign){
     const lift=group(x,0,z);
-    batch(group(x,0,z),b=>arch(b,w,which==='outside'));
+    batch(group(x,0,z),b=>{arch(b,w,which==='outside');sign?.(b,w)});
     leaf(lift,w);
     for(const s of [-1,1])walls.push({x:x+s*(w/2+.13),z,w:.51,d:.68,h:5});
     const f={x,z,w,lift,wet,amount:+wet,waiting:false,busy:false,
@@ -215,9 +259,9 @@ export function machineRoom(parent,which){
     mechanism=()=>tongues.forEach((l,i)=>l.rotation.z=(i?1:-1)*T.MathUtils.smoothstep(1-archGate.amount,0,.08)*1.45);
   }else if(which==='tower'){
     frame(0,1,13.4,true);
-    const trial=frame(-3.8,-21,5,false);
+    const trial=frame(-3.8,-21,5,false,lintel);
     trial.north=group(2.75,0,-24);
-    batch(group(2.75,0,-24),b=>arch(b,8.5));
+    batch(group(2.75,0,-24),b=>{arch(b,8.5);lintel(b,8.5,true)});
     walls.push({x:-1.63,z:-24,w:.51,d:.68,h:5});
     leaf(trial.north,8.5);
     // The left ratchet winds the same chain that lifts the right leaf.
@@ -239,11 +283,41 @@ export function machineRoom(parent,which){
       for(let n=-7;n<=7;n++)b(n%2?gold:ivory,n*.29,0,0,.11,.28,.29,0,n*.34);
     });
     batch(parent,b=>{
+      jambMark(b,-1.17,-21,5,false);
+      jambMark(b,-1.63,-24,8.5,true);
       b(azure,-1.51,4.19,-21.85,.23,.23,3.38);
       for(let n=0;n<10;n++)b(gold,-1.51,4.19,-20.33-n*.34,.29,.29,.125);
       for(let n=0;n<18;n++)b(n%2?gold:ivory,-1.51,3.3+n*.05,-23.41,.09,.12,.17,n*.25);
       for(const x of [-5.72,-1.51])crest(b,x,4.2,-20.36,.325);
+      // Fixed scale at both ends of the drum: the left end reads the left
+      // leaf, the right end the leaf it lifts. Long ticks are the two stops.
+      for(const s of [-1,1]){
+        b(azure,-3.61+s*1.36,4.19,-20.2,.07,1.3,.3);
+        for(const k of [-1,0,1])b(k?ivory:gold,-3.61+s*1.27,4.19+k*.46,-20.07,k?.34:.2,.07,.07);
+      }
+      // Sleeve of the wooden stay on the south face of the right jamb.
+      b(azure,-1.17,2.25,-20.55,.62,.2,.14);
+      for(const s of [-1,1])b(gold,-1.17+s*.25,2.25,-20.585,.07,.25,.22);
     });
+    // The beam copies both leaves: its left tip sinks as the left leaf falls.
+    const needle=group(-3.61,4.19,-20);
+    needle.name='王冠迴廊・捲軸指針';
+    batch(needle,b=>{
+      b(0xff7840,0,0,0,2.3,.1,.05);
+      b(gold,0,0,-.12,.13,.13,.3,Math.PI/4);
+      b(gold,0,0,.01,.23,.23,.07,Math.PI/4);
+      for(const s of [-1,1])b(ivory,s*1.13,0,.01,.21,.21,.07,Math.PI/4);
+    });
+    // It slides out below a leaf that is held up by someone on the threshold.
+    const stay=group(-.87,2.25,-20.55);
+    stay.name='王冠迴廊・木擋桿';
+    batch(stay,b=>{
+      b(0x945526,0,0,0,1.7,.16,.12);
+      b(0xde9c58,0,.03,0,1.7,.045,.14);
+      for(const x of [-.61,.82])b(gold,x,0,0,.08,.19,.16);
+      b(ivory,-.82,0,0,.1,.38,.18);
+    });
+    let reach=0;
     const chain=group(-5.69,1.77,-20.83);
     batch(chain,b=>{
       for(let k=0;k<16;k++)b(k%2?gold:azure,0,k*.18,0,.12,.26,.13,k%2?.46:-.46);
@@ -253,41 +327,56 @@ export function machineRoom(parent,which){
       wheel.rotation.z=trial.amount*4.71;
       ratchet.rotation.z=-trial.amount*5.43;
       chain.position.y=1.77+.36*(trial.amount*8%1);
+      needle.rotation.z=(2*trial.amount-1)*.42;
     };
     const guides=group(0,0,0);
+    guides.name='王冠迴廊・地面足印';
     batch(guides,b=>{
       // Paired turquoise treads run east-west. The longer brass inlay
       // continues round the first bed all the way to the hand crank.
-      for(let i=0;i<14;i++){
-        const x=3.45-i*.54;
-        for(const s of [-1,1])b(i%3?0x68eee0:0xffffff,x,.052,-10+s*.139,.14,.035,.282,0,0,gem);
+      // The partner's lane is always a pair of short treads, the way to
+      // the hand wheel one long strip that turns left beyond the lane.
+      [4.2,3.35,1.75,.95,.05,-.8,-1.65,-2.5,-3.35].forEach((x,i)=>{
+        for(const s of [-1,1])b(i%2?0x67e6d5:0xc9fff6,x,.05,-10+s*.21,.36,.03,.11);
+      });
+      for(const [x,z,w,d] of [[2.57,-8.715,.13,1.13],[2.57,-11.2875,.13,1.135],[-.5825,-11.92,6.435,.13]]){
+        b(gold,x,.043,z,w,.03,d);
+        b(ivory,x,.05,z,Math.max(.04,w-.09),.03,Math.max(.04,d-.09));
       }
       for(let i=0;i<19;i++){
         const a=i<8?2.57:-4.1, z=i<8?-1-i*.948:-10-(i-8)*.9;
         for(const s of [-1,1])b(i%2?0xfbc473:0xffebaa,a+.155*s,.043,z,.129,.052,.341,0,0,gem);
       }
       for(let k=0;k<30;k++){
+        if(k===4||k===11)continue;
         const a=k*Math.PI/15;
         b(0x35d6c8,1.75+1.12*Math.sin(a),.048,-10+1.12*Math.cos(a),.164,.054,.14,0,0,gem);
-      }
-      // Worn tread pairs continue round the end of the bed. Keep the
-      // camera free of floating geometry when approaching the second gate.
-      for(let i=0;i<8;i++)for(const side of [-1,1]){
-        b(0x67e6d5,4.2-i*.98,.063,-10+side*.275,.38,.034,.109,0,0,gem);
-        b(i%2?gold:ivory,1.4-i*.74,.055,-11.92+side*.18,.325,.032,.105);
       }
       for(const s of [-1,1]){
         b(azure,1.75+s*1.24,.072,-10,.24,.08,.43);
         b(0x97ffed,1.75+s*1.24,.13,-10,.16,.083,.26,0,0,gem);
       }
     });
-    for(const m of guides.children)m.material.emissive.setHex(0x73512a);
+    // The piece of the long strip that lies in the lane lifts out for the run.
+    const bridge=group(0,0,0);
+    bridge.name='王冠迴廊・手輪踏片過道';
+    batch(bridge,b=>{
+      b(gold,2.57,.043,-10,.13,.03,1.44);
+      b(ivory,2.57,.05,-10,.04,.03,1.35);
+    });
+    for(const m of [...guides.children,...bridge.children])m.material.emissive.setHex(0x73512a);
+    bridge.children[0].castShadow=false;
     const light=new T.PointLight(0x70fff3,17,5.4);
     light.position.set(1.75,1.75,-10);parent.add(light);
     const lantern=new T.PointLight(0xffb457,22,5.3);
     lantern.position.set(-5.1,2.38,-19.18);parent.add(lantern);
     const animate=mechanism;
-    mechanism=()=>{animate();light.intensity=trial.wet?0:17;guides.visible=!trial.wet};
+    mechanism=dt=>{
+      animate();light.intensity=trial.wet?0:17;guides.visible=!trial.wet;
+      bridge.visible=guides.visible&&!escort;
+      reach=T.MathUtils.clamp(reach+(trial.waiting?1:-1)*Math.max(0,dt||0)/.22,0,1);
+      stay.position.x=-.87-1.3*reach*reach*(3-2*reach);
+    };
     // Two static flowerbeds share an instance batch. The middle bed and all its trim
     // descend below the paving together when the partner releases the latch.
     batch(parent,b=>{
@@ -298,18 +387,32 @@ export function machineRoom(parent,which){
       for(const side of [-1,1]){
         b(azure,3,.012,-14+side*1.184,9,.027,.09);
         b(gold,3,.031,-14+side*1.184,9,.012,.027);
+        // The outer half of each crest stays on the paving beside the seam.
+        half(b,side);
+        b(gold,-1.545,.03,-14+side*1.184,.2,.2,.03,Math.PI/4,Math.PI/2);
       }
+      b(azure,-1.545,.012,-14,.09,.027,2.28);
+      b(gold,-1.545,.031,-14,.027,.012,2.28);
     });
     const deck=group(0,0,0);
     deck.name='王冠迴廊・連動花壇';
     batch(deck,b=>flowerbed(b,3,-14,9,true));
-    bypass={deck,barrier:{x:3,z:-14,w:9,d:2.4,h:1.8},target:0,depth:0};
+    // The inner halves and the treads between them lie where the bed stood.
+    const seal=group(0,0,0);
+    seal.name='王冠迴廊・近路路標';seal.visible=false;
+    batch(seal,b=>{
+      for(const side of [-1,1])half(b,side,-1);
+      for(const z of [-13.65,-14.1,-14.55])for(const s of [-1,1])b(z===-14.1?ivory:gold,3.2+s*.17,.03,z+.17,.56,.12,.03,s*Math.PI/4,Math.PI/2);
+    });
+    seal.children[0].material.emissive.setHex(0x73512a);seal.children[0].castShadow=false;
+    bypass={deck,seal,barrier:{x:3,z:-14,w:9,d:2.4,h:1.8},target:0,depth:0};
   }
 
   function paintBypass(){
-    const {deck,depth}=bypass;
+    const {deck,seal,depth}=bypass;
     deck.position.y=-2.69*depth*depth*(3-2*depth);
     deck.visible=depth<1;
+    seal.visible=depth===1;
   }
   function openBypass(open,instant=false){
     if(!bypass)return;
@@ -332,6 +435,8 @@ export function machineRoom(parent,which){
     if(bypass.depth<1)boxes.push(barrier);
   }
   return {frames,walls,openBypass,
+    // The relay reports when its lane is drawn on the floor.
+    escort(on){escort=!!on},
     get bypassOpen(){return bypass?.depth===1},
     update(dt,p,others=[]){
       const boxes=walls.slice();
@@ -342,7 +447,7 @@ export function machineRoom(parent,which){
         // An occupant may leave a waiting gate, newcomers may not enter it.
         if(f.blocked&&!f.waiting||f.waiting&&!f.contains(p))boxes.push(f.barrier);
       }
-      mechanism?.();
+      mechanism?.(dt);
       return boxes;
     }
   };

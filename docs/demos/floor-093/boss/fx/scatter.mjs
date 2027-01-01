@@ -1,5 +1,6 @@
 // 飛散的花瓣：她的雙翼散落（夜色變回淡粉）、最後化為光片。登場（opening.mjs）也用同一個 burst。
 import * as THREE from 'three';
+import { PETAL_EDGE } from '../../core/petal-shape.mjs';
 
 export function createScatter({ add, phone }) {
   // n 片花瓣，frag 決定顏色，spread 決定每一片在第 t 秒飛到哪裡（c 是相對於 uO 的位置）
@@ -23,7 +24,8 @@ export function createScatter({ add, phone }) {
       float w = aR.w * 40. + t * (2.5 + aR.y * 4.), k = w * .7; vec3 p = position * (.7 + .7 * aR.y) * smoothstep(.7, 1.8, distance(uO + c, cameraPosition));
       p = vec3(p.x * cos(w) - p.y * sin(w), p.x * sin(w) + p.y * cos(w), 0.); p = vec3(p.x, p.y * cos(k), p.y * sin(k)); gl_Position = projectionMatrix * viewMatrix * vec4(uO + c + p, 1.); }`,
           fragmentShader:
-            'varying vec2 vU; varying float vK, vR; void main(){ vec2 p = vU * 2. - 1.; if (length(vec2(p.x * (1.2 - p.y * .35), p.y)) > 1.) discard; ' +
+            PETAL_EDGE +
+            'varying vec2 vU; varying float vK, vR; void main(){ float e = petalEdge(vec2(vU.x * .88 - .44, vU.y * 1.02)); if (e > 0.) discard; ' +
             frag +
             ' }',
         }),
@@ -35,7 +37,8 @@ export function createScatter({ add, phone }) {
 
   const wings = burst(
     phone ? 130 : 300,
-    'float k = smoothstep(.5, 2.2, vK + vR * .6); vec3 c = mix(vec3(.05, .05, .085), vec3(.98, .74, .82), k); c += vec3(.1, .75, .6) * smoothstep(.35, .0, abs(k - .3)) * .5; gl_FragColor = vec4(c * (.75 + .25 * vU.y), smoothstep(5.2, 3.8, vK));',
+    // 剛離開翼面時和翼瓣一樣：根部是夜色、邊緣灰粉，飛一陣子才整片褪成淡粉
+    'float k = smoothstep(.5, 2.2, vK + vR * .6), pale = smoothstep(-.6, 0., e) * .6 + smoothstep(.1, 1., vU.y) * .4; vec3 c = mix(mix(vec3(.13, .08, .16), vec3(.62, .37, .48), pale), mix(vec3(.86, .52, .63), vec3(1., .83, .88), pale), k); c += vec3(.1, .75, .6) * smoothstep(.35, .0, abs(k - .3)) * .5; gl_FragColor = vec4(c * (.75 + .25 * vU.y), smoothstep(5.2, 3.8, vK));',
     `float f = uF + 3.1416, r = .25 + aR.y * 1.35; vec3 c = vec3(cos(f) * s * r, .95 + aR.w * 1.1 + r * .25, -sin(f) * s * r) + vec3(sin(f), 0., cos(f)) * .25; c += vec3(cos(f) * s, .6, -sin(f) * s) * (1. - exp(-t * 2.4)) * (.4 + aR.x) + vec3(sin(t * 1.4 + aR.w * 30.) * .3, 0., cos(t * 1.1 + aR.x * 30.) * .3) * min(1., t); c.y = max(.03 - uO.y, c.y - .22 * t * t * (.5 + aR.y * .5));`,
   );
   const shards = burst(

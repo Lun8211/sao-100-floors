@@ -1,6 +1,7 @@
 import { Front } from './front.js';
 import { T, thrift, box } from './kit.js';
-import { MOST, shadowOf, extent, hidden, sift, heap } from './screen.js';
+import { MOST, shadowOf, extent, heap } from './screen.js';
+import { select, veiled } from './district-view.js';
 import { sparse, ladder, laddered } from './sparse.js';
 import { proxies } from './proxy.js';
 
@@ -22,12 +23,6 @@ const TURN = Math.cos((6 * Math.PI) / 180),
 // detail 只代表腳邊街區換了遠近版本，陰影可以分幾幀補畫。busy 表示還有擺設等著搭建。
 // frame 每畫一次加一，同一幀裡的主畫面和陰影共用一份清點結果。
 export const scenery = { revision: 0, detail: 0, frame: 0, busy: false, veil: null };
-const veiled = (c, { a, side }, veil) => {
-  if (!veil || veil.a !== a || (veil.side && veil.side !== side)) return false;
-  const d = c.x * Math.sin(a) - c.z * Math.cos(a),
-    house = 150 + 22.3 * Math.round((d - 150) / 22.3);
-  return Math.abs(house - veil.r) <= 50;
-};
 const IDENTITY = new T.Matrix4();
 // 建築群只有平移和繞豎軸的轉動時，記下位置與轉角，磚縫木紋仍按原來的方向排。
 // 沒帶這項資料的網格，著色器讀到的預設值是 (0,0,0,1)，正好代表原地不轉。
@@ -37,14 +32,16 @@ function frameOf(matrix) {
   if (!upright || Math.abs(Math.hypot(e[0], e[2]) - 1) > 1e-5 || e[0] * e[10] - e[8] * e[2] < 0) return null;
   return [e[12], e[13], e[14], 1 + Math.atan2(e[8], e[0])];
 }
-export function instanceCulling(scene) {
+export function instanceCulling(scene, precise = false) {
   const books = new WeakMap(),
     pools = new Map(),
     shadePools = new Map(),
     shells = new Map(),
     root = new T.Group();
   root.name = 'floor43_pools';
-  root.matrixWorldAutoUpdate = false;
+  // 池內矩陣由 write 和 poolFor 直接設定，不用每幀遍歷數千個靜態節點。
+  root.matrixAutoUpdate = root.matrixWorldAutoUpdate = false;
+  root.updateMatrixWorld = () => {};
   scene.add(root);
   const eye = new T.PerspectiveCamera(),
     view = new T.Frustum(),
@@ -55,7 +52,6 @@ export function instanceCulling(scene) {
     way = new T.Vector3(),
     apex = new T.Vector3(),
     axis = new T.Vector3(),
-    ray = new T.Vector3(),
     look = new T.Vector3();
   let lens = '',
     revision = '',
@@ -64,9 +60,7 @@ export function instanceCulling(scene) {
     STEP = STRIDE,
     serial = 0,
     round = 0;
-  const sides = new Float64Array(24),
-    whole = [],
-    partly = [];
+  const sides = new Float64Array(24);
 
   // 每一堆的外框和其中最大的半徑。
   function heapsOf(s, hull, big) {
@@ -128,7 +122,7 @@ export function instanceCulling(scene) {
           z = b.spheres[k + 2],
           worth = extent(list[n + 1], x, y, z, from);
         if (worth < 0.02 || (best.length === MOST && worth <= best[MOST - 1][0])) continue;
-        if (absent?.[i] || !within(x, y, z, b.spheres[k + 3]) || (facade && veiled(ball.center.set(x, y, z), facade, scenery.veil))) continue;
+        if (absent?.[i] || !within(x, y, z, b.spheres[k + 3]) || (facade && veiled(x, z, facade, scenery.veil))) continue;
         const off = Math.sqrt((x - at.x) ** 2 + (y - at.y) ** 2 + (z - at.z) ** 2);
         if (span && (off + STEP > (span.near ?? Infinity) || off - STEP <= (span.far ?? 0))) continue;
         best.push([worth, b.world.subarray(i * 16, i * 16 + 16)]);
@@ -158,16 +152,24 @@ export function instanceCulling(scene) {
       // 每個實例第二長的半邊，也就是截面有多粗。
       girth = new Float32Array(total);
     if (!geo.boundingBox) geo.computeBoundingBox();
-    const half = geo.boundingBox.getSize(new T.Vector3()).toArray();
+    const half = geo.boundingBox.getSize(new T.Vector3()).toArray(),
+      centered = geo.boundingBox.getCenter(new T.Vector3()).equals(geo.boundingSphere.center);
     for (let i = 0; i < total; i++) {
       m.fromArray(matrix, i * 16).premultiply(mesh.matrixWorld).toArray(world, i * 16);
       ball.copy(geo.boundingSphere).applyMatrix4(m);
       spheres[i * 4] = ball.center.x;
       spheres[i * 4 + 1] = ball.center.y;
       spheres[i * 4 + 2] = ball.center.z;
-      spheres[i * 4 + 3] = ball.radius;
       const e = m.elements,
         [u, v, w] = [0, 4, 8].map((k, n) => (half[n] / 2) * Math.hypot(e[k], e[k + 1], e[k + 2]));
+      // 長柱、屋簷按最長軸放大球體會罩住整條街。用變換後的盒角距離收緊，保留剪切項。
+      let radius = ball.radius;
+      if (centered) {
+        const cross = (i, j) => Math.abs(e[i]*e[j] + e[i+1]*e[j+1] + e[i+2]*e[j+2]);
+        const skew = half[0]*half[1]*cross(0,4) + half[0]*half[2]*cross(0,8) + half[1]*half[2]*cross(4,8);
+        radius = Math.min(radius, Math.sqrt(u*u + v*v + w*w + 0.5*skew));
+      }
+      spheres[i * 4 + 3] = radius;
       girth[i] = u + v + w - Math.max(u, v, w) - Math.min(u, v, w);
     }
     const frame = frameOf(mesh.matrixWorld),
@@ -231,7 +233,7 @@ export function instanceCulling(scene) {
     for (const { geo: far, px, thin = false } of leafy.length ? leafy : [...proxies(geo), ...(plain ? [plain] : wait ? [] : ladder(geo))]) {
       const pool = poolFor(shapeOf(far) + '/' + b.key, far, mesh, true, tinted);
       pool.room += b.total;
-      b.levels.push({ pool, px, thin });
+      b.levels.push({ pool, geo: far, px, thin });
       pool.owners.add(b.pool);
     }
     // 由細到粗排好，數量太少的一級併回較細的一級。
@@ -266,7 +268,7 @@ export function instanceCulling(scene) {
     // 間接光只認原件。
     mesh.userData.live = mesh.userData.lively = true;
     mesh.layers.mask = 0;
-    const wide = merge && source.material.userData.wide && !source.material.transparent;
+    const wide = merge && (source.material.userData.wide || source.geometry.userData.wide) && !source.material.transparent && !source.material.alphaTest;
     if (wide || source.children[0] instanceof Front) {
       const depth = new Front(mesh, wide);
       depth.matrixAutoUpdate = depth.matrixWorldAutoUpdate = false;
@@ -274,14 +276,15 @@ export function instanceCulling(scene) {
       mesh.add(depth);
     }
     root.add(mesh);
-    const pool = { key, mesh, merge, tinted, framed: merge && !!source.material.userData.framed, room: 0, size: 0, shown: new Int32Array(0), have: 0, list: new Int32Array(64), n: 0, weight: weigh(geo), owners: new Set(), kin: null, order: [], used: 0, echo: false };
+    const pool = { key, mesh, merge, tinted, framed: merge && !!source.material.userData.framed, room: 0, size: 0, shown: new Int32Array(0), have: 0, list: new Int32Array(64), n: 0, weight: weigh(geo), owners: new Set(), kin: null, order: [], used: 0 };
     pools.set(key, pool);
     return pool;
   }
   // 影子只看外形。不鏤空的東西共用一種材質，同形狀的全部併成一次繪製。
-  function castFor(b, mesh) {
-    if (b.cast) return b.cast;
-    const { material, geometry: geo } = mesh,
+  function castFor(b, mesh, level = b) {
+    if (level.cast && !level.cast.gone) return level.cast;
+    const { material } = mesh,
+      geo = level.geo ?? mesh.geometry,
       cut = material.alphaTest > 0,
       side = material.shadowSide ?? material.side,
       key = shapeOf(geo) + '/' + (mesh.customDepthMaterial?.uuid ?? (cut ? material.uuid : 'side' + side));
@@ -301,13 +304,14 @@ export function instanceCulling(scene) {
       root.add(body);
       shadePools.set(key, { key, mesh: body, merge: true, tinted: false, framed: false, room: 0, size: 0, shown: new Int32Array(0), have: 0, list: new Int32Array(64), n: 0, weight: weigh(geo), owners: new Set(), kin: null, order: [], used: 0 });
     }
-    b.cast = shadePools.get(key);
-    b.cast.room += b.total;
-    return b.cast;
+    level.cast = shadePools.get(key);
+    level.cast.room += b.total;
+    return level.cast;
   }
-  function grow(pool) {
+  function grow(pool, required) {
+    // 下一輪清點尚未完成時 pool.n 可能為零。容量必須以本次提交量為準。
     const { mesh } = pool,
-      n = Math.max(pool.n, Math.min(pool.room, Math.ceil(pool.n * 1.6) + 8)),
+      n = Math.max(required, Math.min(pool.room, Math.ceil(required * 1.6) + 8)),
       fresh = (size) => new T.InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(T.DynamicDrawUsage);
     mesh.dispose();
     mesh.instanceMatrix = fresh(16);
@@ -316,8 +320,9 @@ export function instanceCulling(scene) {
     if (pool.framed) mesh.geometry.setAttribute('frame', fresh(4));
     pool.size = n;
   }
-  function write(pool) {
-    const { mesh, list, shown, n, have } = pool;
+  function write(pool, request = pool) {
+    const { mesh, shown, have } = pool;
+    const { list, n, order } = request;
     mesh.layers.mask = n ? pool.mask ?? 1 : 0;
     mesh.count = n;
     // 前面沒變的不重寫，只補後半段。
@@ -326,12 +331,12 @@ export function instanceCulling(scene) {
     while (first < same && list[first] === shown[first]) first++;
     if (n) pool.used = round;
     // 兩張名單輪流用，這一張下次拿來比對。
-    pool.list = shown;
+    request.list = shown;
     pool.shown = list;
     pool.have = n;
     if (first === n) return;
     if (n > pool.size) {
-      grow(pool);
+      grow(pool, n);
       first = 0;
     }
     const to = mesh.instanceMatrix.array,
@@ -343,7 +348,7 @@ export function instanceCulling(scene) {
     let b = null;
     for (let i = first, slot = 0; i < end; i++) {
       // 名單按批次排列，換批時才查一次。
-      while (!b || list[i] < b.id || list[i] >= b.id + b.total) b = pool.order[slot++];
+      while (!b || list[i] < b.id || list[i] >= b.id + b.total) b = order[slot++];
       const from = b.local && !pool.merge ? b.local : b.world,
         j = (list[i] - b.id) * 16;
       for (let k = 0; k < 16; k++) to[i * 16 + k] = from[j + k];
@@ -357,6 +362,87 @@ export function instanceCulling(scene) {
       attr.clearUpdateRanges();
       attr.addUpdateRange(begin, stop * attr.itemSize - begin);
       attr.needsUpdate = true;
+    }
+  }
+  // 第一階段跨幀找出附近街區，第二階段只提交這次投影真正涵蓋的實例。
+  // 工作名單與已發布名單分開，下一輪清點做到一半也不會拆掉上一幀的擺設。
+  const directBatches = [], reflectedBatches = [];
+  const lensVolume = new T.Frustum(), clipMatrix = new T.Matrix4(), planes = new Float64Array(40);
+  const passes = [false, true].map((mirror) => ({
+    origin: new T.Vector3(), planes: new Float64Array(40), valid: false, count: 0, draws: [],
+    shift: mirror ? 0.2 : 0.64, turn: mirror ? 0.008 : 0.018,
+  }));
+  function publish(pool) {
+    const packet = pool.packet ??= {
+      ids: new Int32Array(0), books: [], total: 0, list: new Int32Array(0), order: [], n: 0,
+    };
+    [packet.ids, pool.list] = [pool.list, packet.ids];
+    [packet.books, pool.order] = [pool.order, packet.books];
+    packet.total = pool.n;
+    packet.fixed = pool.fixed ?? 0;
+    packet.edge = pool.edge ?? 0;
+    if (pool.n) {
+      pool.used = round;
+      (pool.mask === 4 ? reflectedBatches : directBatches).push(pool);
+    } else {
+      pool.mesh.layers.mask = 0;
+      pool.mesh.count = 0;
+    }
+  }
+  function project(camera, reflected = false, portal = null) {
+    const batches = reflected ? reflectedBatches : directBatches;
+    const pass = passes[+reflected], { origin, shift, turn } = pass;
+    if (!batches.length) {
+      pass.draws.length = 0;
+      return;
+    }
+    lensVolume.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    // 在上次鏡頭原點量平面位移，法線差乘距離是其餘位置的最大偏差。
+    // 六個面都在餘量內才沿用名單，裁切後的倒影相機與轉身、縮放一樣處理。
+    const count = 6 + (portal?.length ?? 0);
+    let reuse = pass.valid && count === pass.count;
+    for (let i = 0; i < count; i++) {
+      const plane = i < 6 ? lensVolume.planes[i] : portal[i-6];
+      plane.normal.toArray(planes, i * 4);
+      planes[i * 4 + 3] = plane.constant;
+      if (reuse) {
+        const j = i * 4, prev = pass.planes;
+        const dx = planes[j] - prev[j], dy = planes[j+1] - prev[j+1], dz = planes[j+2] - prev[j+2];
+        reuse = dx*dx + dy*dy + dz*dz <= turn*turn &&
+          Math.abs(dx*origin.x + dy*origin.y + dz*origin.z + plane.constant - prev[j+3]) <= shift;
+      }
+    }
+    if (reuse) return;
+    pass.count = count;
+    pass.draws.length = 0;
+    pass.valid = true;
+    pass.planes.set(planes);
+    origin.setFromMatrixPosition(camera.matrixWorld);
+    for (const pool of batches) {
+      const p = pool.packet, { order, fixed, edge, ids, books, total } = p;
+      if (p.list.length < p.total) p.list = new Int32Array(p.total + 32);
+      order.length = 0;
+      // 背景已把常駐物件排在最前，轉頭時只重查邊界物件，沿用前段 GPU 資料。
+      let slot = Math.max(0, edge-1), b = books[slot], n = fixed;
+      if (fixed) {
+        p.list.set(ids.subarray(0, fixed));
+        for (let j = 0; j < edge; j++) order.push(books[j]);
+      }
+      item: for (let i = fixed; i < total; i++) {
+        const id = ids[i];
+        while (id < b.id || id >= b.id + b.total) b = books[++slot];
+        const k = (id - b.id) * 4, s = b.spheres;
+        const x = s[k], y = s[k+1], z = s[k+2];
+        const distance = Math.sqrt((x-origin.x)**2 + (y-origin.y)**2 + (z-origin.z)**2);
+        const radius = s[k+3] + 0.05 + shift + turn*distance;
+        for (let j = 0; j < count*4; j += 4)
+          if (planes[j]*x + planes[j+1]*y + planes[j+2]*z + planes[j+3] < -radius) continue item;
+        if (order[order.length - 1] !== b) order.push(b);
+        p.list[n++] = id;
+      }
+      p.n = n;
+      write(pool, p);
+      if (n) pass.draws.push(pool.mesh);
     }
   }
   // 同一組裡同色的管線併成一個網格。原件留著供間接光取樣。
@@ -436,9 +522,8 @@ export function instanceCulling(scene) {
   };
   const open = (set) => {
     for (const pool of set.values()) {
-      pool.n = 0;
+      pool.n = pool.fixed = pool.edge = 0;
       pool.order.length = 0;
-      pool.echo = false;
     }
   };
   // 久未使用的池子收掉。街坊重建後，換下來的形狀和材質不再佔記憶體。
@@ -467,6 +552,13 @@ export function instanceCulling(scene) {
     }
     pool.list[pool.n++] = id;
   };
+  // 主畫面、倒影和陰影共用相同的輪廓誤差，差別在每個像素涵蓋的世界距離。
+  function levelFor(b, i, radius, pixelSize) {
+    for (const level of b.levels) {
+      if ((level.thin ? b.girth[i] : radius) < pixelSize * level.px) return level;
+    }
+    return b;
+  }
   // 分了級以後，有些級只剩幾件。多畫幾千個面比多一次繪製便宜，就併過去。
   function gather(kin) {
     for (let i = kin.length - 1; i > 0; i--) {
@@ -484,44 +576,136 @@ export function instanceCulling(scene) {
       to.list.set(from.list.subarray(0, from.n), to.n);
       to.n = size;
       to.order.push(...from.order);
-      to.echo ||= from.echo;
       from.n = 0;
       from.order.length = 0;
-      from.echo = false;
     }
   }
   // 街上看得見的擺設有好幾萬件，一口氣清點要十幾毫秒，轉頭時會頓一下。
   // 清點的範圍本來就比畫面寬一圈，所以走到或轉到六成就先開始，每幀做一點，全部數完才一起換上。
   // 轉得太快、來不及分攤，或場景有變動時，仍然當場做完。
+  // 靜態幾何只在街區版本改變時重建索引。背景執行緒不持有場景物件。
+  let district, worker, ticket = 0, pending = 0, answer, buffer, sent;
+  let resident = new Set();
+  // 不重傳相鄰街區共用的靜態陣列。缺件遮罩、遠近界線和精細等級隨版本更新。
+  function changes(index) {
+    if (sent === index) return null;
+    const next = new Set();
+    const patch = index.map((row) => {
+      const { id, absent, facade, near, far, levels } = row;
+      next.add(id);
+      return resident.has(id) ? { id, absent, facade, near, far, levels } : row;
+    });
+    resident = next;
+    return patch;
+  }
+  const WAIT = Symbol('wait');
+  function disableWorker() {
+    worker?.terminate();
+    worker = false;
+    pending = 0;
+    sent = answer = buffer = null;
+  }
+  function request(index, job) {
+    if (worker === false || pending || typeof Worker === 'undefined') return 0;
+    try {
+      if (!worker) {
+        worker = new Worker(new URL('./district-worker.js', import.meta.url), { type: 'module' });
+        worker.onerror = worker.onmessageerror = disableWorker;
+        worker.onmessage = ({ data }) => {
+          if (data.ticket !== pending) return;
+          answer = data;
+          buffer = data.out;
+          pending = 0;
+        };
+      }
+      answer = null;
+      pending = ++ticket;
+      worker.postMessage({ ticket, index: changes(index), job, buffer }, buffer ? [buffer.buffer] : []);
+      buffer = null;
+      sent = index;
+      return pending;
+    } catch {
+      disableWorker();
+      return 0;
+    }
+  }
+  function compileDistrict(stamp, optic) {
+    const rows = [], sources = [];
+    for (const mesh of roster()) {
+      if ((mesh.userData.lively === true && !mesh.userData.span) || mesh.material.visible === false) continue;
+      let b = book(mesh);
+      if (!b) continue;
+      if (b.pool.gone || b.levels.some((l) => l.pool.gone)) {
+        books.delete(mesh);
+        mesh.layers.mask = b.mask;
+        b = book(mesh);
+      }
+      b.pool.mask = b.mask & ~4;
+      for (const { pool } of b.levels) pool.mask = b.pool.mask;
+      const { spheres, hull, order, girth, cells } = b;
+      const { span, absent, facade } = mesh.userData;
+      rows.push({
+        id: b.id, fixed: b.pool.merge, spheres, hull, order, girth, cells, absent, mirror: !!(b.mask & 4),
+        near: span?.near ?? Infinity, far: span?.far ?? 0,
+        facade: facade && { a: facade.a, side: facade.side },
+        levels: b.levels.map(({ px, thin }) => ({ px, thin })),
+      });
+      sources.push({ mesh, b, levels: b.levels });
+    }
+    return { stamp, optic, rows, sources };
+  }
+  function submit(t, i, lod) {
+    const { mesh, b, levels } = district.sources[t];
+    const index = lod < 0 ? ~lod : lod;
+    const shape = index === 0 ? b.pool : levels[index-1].pool;
+    if (lod >= 0) return enter(shape, b, b.id+i);
+    if (!shape.reflection || shape.reflection.gone) {
+      const echo = poolFor('mirror/' + shape.key, shape.mesh.geometry, mesh, shape.merge, shape.tinted);
+      echo.mask = 4;
+      echo.room = shape.room;
+      shape.reflection = echo;
+    }
+    enter(shape.reflection, b, b.id+i);
+  }
   let run = null,
-    spare = 0;
+    spare = 0,
+    turnSpare = 0;
   const finish = (until) => {
-    while (!run.next(until).done) if (performance.now() > until) return;
+    for (;;) {
+      const part = run.next(until);
+      if (part.done) break;
+      if (part.value === WAIT || performance.now() > until) return;
+    }
     run = null;
   };
   // mirrorY 為反射面高度，沒有倒影時傳 null。
   // above 是俯瞰。鏡頭每次移動很遠，容許的誤差隨高度放大。
-  function update(camera, height, mirrorY, above = false) {
+  function update(camera, height, mirrorY, above = false, region = '') {
     camera.getWorldDirection(look);
     const optic = [camera.fov, camera.aspect, camera.zoom, camera.far, height, mirrorY, above].join();
     calls++;
-    const stamp = scenery.revision + '/' + scenery.detail;
+    const stamp = scenery.revision + '/' + scenery.detail + '/' + region;
     const same = lens === optic && revision === stamp,
       // 離上次清點的位置和方向有多遠。一是清點結果還能用的極限。
       drift = Math.max(at.distanceTo(camera.position) / STEP, Math.acos(Math.min(1, way.dot(look))) / Math.acos(TURN));
+    // 新視野已超出正在計算的範圍，直接丟棄中間結果，避免一幀清點兩次。
+    if (run && (!same || drift >= 1)) run = null;
     if (run) {
       // 還在用上一份名單，只能再走 spare 這麼遠。
-      const calm = same && drift < spare;
+      const calm = at.distanceTo(camera.position) < spare && way.dot(look) > turnSpare;
       finish(calm ? performance.now() + SLICE : Infinity);
-      if (calm) return;
+      // 舊名單已失效時先完成手上的清點。新名單仍涵蓋目前視野就不必馬上再做一輪。
+      if (calm || (same && drift < EARLY)) return;
     } else if (same && drift < EARLY) return;
     const calm = same && drift < 1;
-    spare = Math.min(1, STEP / STRIDE) * (1 - drift);
-    run = count(camera, height, mirrorY, above, optic, stamp);
+    spare = STEP * (1 - drift);
+    turnSpare = Math.cos(Math.acos(TURN) * (1 - drift));
+    run = count(camera, height, mirrorY, above, optic, stamp, calm);
     finish(calm ? performance.now() + SLICE : Infinity);
   }
-  function* count(camera, height, mirrorY, above, optic, stamp) {
+  function* count(camera, height, mirrorY, above, optic, stamp, calm) {
     round++;
+    if (!lens) district = null;
     lens = optic;
     if (revision !== stamp) weld();
     revision = stamp;
@@ -547,95 +731,63 @@ export function instanceCulling(scene) {
     axis.set(0, mirrorY ?? 0, 0).sub(apex);
     const reach = axis.length(),
       wide = reach > 4.6 + STEP ? Math.asin((4.6 + STEP) / reach) + 0.06 : Math.PI;
+    const reflect = mirrorY !== null && reach <= 42 + STEP && within(0, mirrorY, 0, 4.7 + STEP);
     axis.normalize();
     const pixel = Math.tan(half) / (height / 2),
+      // 水紋已經把倒影散開，依倒影的取樣間距挑選網格。
+      reflectedPixel = Math.max(pixel * 2, Math.tan(half) / 90),
       smallest = PIXELS * pixel;
 
     // 俯瞰時牆擋不住什麼，不必多算。
     const walls = above ? [] : pickWalls(),
       from = [at.x, at.y, at.z];
-    // 附近沒有大牆時，不能沿用上一個地方剩下的名單。
-    whole.length = 0;
+    // 舊視野仍有效時在背景篩選。越界、轉身及換區直接走相同的同步路徑，不等待舊任務。
+    const inner = precise && calm && mirrorY !== null && !above ? new Float64Array(24) : null;
+    if (inner) {
+      lensVolume.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      lensVolume.planes.forEach(({ normal: n, constant }, i) => inner.set([n.x, n.y, n.z, constant], i*4));
+    }
+    const job = { inner, sides, from, walls, veil: scenery.veil, step: STEP, mirrorY, reflect, pixel,
+      reflectedPixel, smallest, wide, axis: axis.toArray() };
+    if (!precise || mirrorY === null || district?.stamp !== stamp || district.optic !== optic) district = compileDistrict(stamp, optic);
+    const task = calm && precise && mirrorY !== null && !above && request(district.rows, job);
     open(pools);
-    let pause = 0;
-    for (const mesh of roster()) {
-      if (++pause % 24 === 0) yield;
-      // 白天不亮的燈光不清點。
-      if (mesh.userData.lively === true && !mesh.userData.span || mesh.material.visible === false) continue;
-      let b = book(mesh);
-      if (!b) continue;
-      if (b.pool.gone || b.levels.some((l) => l.pool.gone)) {
-        books.delete(mesh);
-        mesh.layers.mask = b.mask;
-        b = book(mesh);
+    if (task) {
+      while (pending === task) {
+        if ((yield WAIT) === Infinity) break;
       }
-      const s = b.spheres,
-        { pool, levels } = b,
-        absent = mesh.userData.absent,
-        mirrored = mirrorY !== null && (b.mask & 4) > 0,
-        { near = Infinity, far = 0 } = mesh.userData.span ?? {};
-      pool.mask = pool.mask & 4 ? pool.mask : b.mask & ~4;
-      for (const { pool: far } of levels) far.mask = far.mask & 4 ? far.mask : b.mask & ~4;
-      if (!mirrored && (!touches(b.hull, STEP) || b.big < (b.hull.distanceToPoint(at) - STEP) * smallest)) continue;
-      if (!mirrored && walls.length && sift(walls, b.hull, from, whole)) continue;
-      const facade = mesh.userData.facade,
-        single = b.cells.length < 2,
-        every = !mirrored && contains(view, b.hull);
-      for (const cell of b.cells) {
-        if (!mirrored && !single) {
-          if ((!every && !touches(cell.box, STEP)) || cell.big < (cell.box.distanceToPoint(at) - STEP) * smallest) continue;
-          if (whole.length && sift(whole, cell.box, from, partly)) continue;
-        }
-        const screens = mirrored || !walls.length ? [] : single ? whole : whole.length ? partly : whole,
-          all = every || (!mirrored && !single && contains(view, cell.box));
-        for (let j = cell.from; j < cell.to; j++) {
-          const i = b.order[j],
-            k = i * 4;
-          if (absent?.[i]) continue;
-          const x = s[k],
-            y = s[k + 1],
-            z = s[k + 2],
-            r = s[k + 3],
-            off = Math.sqrt((x - at.x) ** 2 + (y - at.y) ** 2 + (z - at.z) ** 2),
-            d = off - r - STEP;
-          // 遠近各畫一份，不重複也不遺漏。
-          if (off > near || off <= far || r < d * smallest) continue;
-          let seen = false;
-          if (mirrored) {
-            ray.set(x, y, z).sub(apex);
-            const gap = ray.length();
-            seen = gap <= r + STEP || Math.acos(ray.dot(axis) / gap) < wide + Math.asin((r + STEP) / gap);
-          }
-          if (!all && !within(x, y, z, r + STEP)) {
-            if (!seen || !within(x, 2 * mirrorY - y, z, r + STEP)) continue;
-          }
-          if (facade && veiled(ball.center.set(x, y, z), facade, scenery.veil)) continue;
-          if (screens.length && hidden(screens, x, y, z, r, off)) continue;
-          let to = pool;
-          for (const level of levels)
-            if ((level.thin ? b.girth[i] : r) < d * pixel * level.px) {
-              to = level.pool;
-              break;
-            }
-          to.echo ||= seen;
-          enter(to, b, b.id + i);
-        }
+    }
+    if (task && answer?.ticket === task) {
+      const { out, n } = answer;
+      const { split } = answer;
+      for (let j = 0; j < split; j += 3) submit(out[j], out[j+1], out[j+2]);
+      for (const pool of pools.values()) {
+        pool.fixed = pool.n;
+        pool.edge = pool.order.length;
       }
+      for (let j = split; j < n; j += 3) submit(out[j], out[j+1], out[j+2]);
+      answer = null;
+    } else {
+      job.inner = null;
+      yield* select(district.rows, job, submit);
     }
     yield;
     for (const { kin } of pools.values()) if (kin) gather(kin);
+    directBatches.length = reflectedBatches.length = 0;
+    passes[0].valid = passes[1].valid = false;
     for (const pool of pools.values()) {
-      pool.mask = pool.echo ? pool.mask | 4 : (pool.mask ?? 1) & ~4;
-      write(pool);
-      pool.mask &= ~4;
+      if (precise && (pool.n || pool.packet)) publish(pool);
+      else write(pool);
     }
     if (round % 120 === 0) {
+      district = null;
+      sent = null;
       sweep(pools);
       sweep(shadePools);
     }
   }
   // 換上這一圈陰影照得到的名單。least 是一格陰影的大小，更小的東西投不出影子。
-  // 近處兩圈用原件，遠處兩圈用輕量網格。
+  // 按陰影圖的一格選擇外形。鏤空和自訂深度材質沿用原件，保留剪影與動畫。
   function shade(frustum, ring, least) {
     const coarse = ring > 1;
     open(shadePools);
@@ -645,11 +797,10 @@ export function instanceCulling(scene) {
       if (!(span?.casts ?? mesh.castShadow) || mesh.userData.live) continue;
       let b = book(mesh);
       if (!b || (span && !!span.far !== coarse) || b.big < least || !frustum.intersectsBox(b.hull)) continue;
-      if (b.cast?.gone) b.cast = null;
       const s = b.spheres,
         absent = mesh.userData.absent,
         facade = mesh.userData.facade,
-        pool = castFor(b, mesh),
+        simplify = b.levels.length && !mesh.customDepthMaterial && !mesh.material.alphaTest,
         all = contains(frustum, b.hull);
       for (const cell of b.cells) {
         if (cell.big < least || (!all && b.cells.length > 1 && !frustum.intersectsBox(cell.box))) continue;
@@ -658,9 +809,11 @@ export function instanceCulling(scene) {
             r = s[i * 4 + 3];
           if (r < least || absent?.[i]) continue;
           ball.center.set(s[i * 4], s[i * 4 + 1], s[i * 4 + 2]);
-          if (facade && veiled(ball.center, facade, scenery.veil)) continue;
+          if (facade && veiled(ball.center.x, ball.center.z, facade, scenery.veil)) continue;
           ball.radius = r;
-          if (all || frustum.intersectsSphere(ball)) enter(pool, b, b.id + i);
+          if (!all && !frustum.intersectsSphere(ball)) continue;
+          const level = simplify ? levelFor(b, i, r, least) : b;
+          enter(castFor(b, mesh, level), b, b.id + i);
         }
       }
     }
@@ -683,5 +836,6 @@ export function instanceCulling(scene) {
       since = performance.now();
     }
   }
-  return { update, shade, lit, ahead, refine, pools, shadePools };
+  return { update, project, shade, lit, ahead, refine, pools, shadePools, root,
+    active: (reflected) => passes[+reflected].draws };
 }

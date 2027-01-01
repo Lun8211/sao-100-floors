@@ -58,7 +58,10 @@ float umbraVeil(vec3 q){
   return smoothstep(-.8,.8,d+2.6*(mix(h.x,h.y,smoothstep(.36,.64,f))-.5));
 }
 int umbraRing(vec3 q0,float spare,out vec3 q){
-  for(int k=0;k<4;k++){
+  // 第一圈已是輸入座標，免去單位矩陣相乘。
+  q=q0;
+  if(umbraTrait[0].z>.5&&max(abs(q.x-.5),abs(q.y-.5))<.5-spare&&q.z<1.)return 0;
+  for(int k=1;k<4;k++){
     q=(umbra[k]*vec4(q0,1.)).xyz;
     if(umbraTrait[k].z>.5&&max(abs(q.x-.5),abs(q.y-.5))<.5-spare&&q.z<1.)return k;
   }
@@ -73,51 +76,68 @@ float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity,
   // 兩圈相接處用雜點交錯，看不出一條界線。
   float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),lit=1.-umbraVeil(q0);
   if(lit<.004)return 1.-shadowIntensity;
-  int k=umbraRing(q0,.006+.05*grain,q);
+  // 預留兩格覆蓋最外側取樣，整個濾核都落在同一圈，免逐點裁切。
+  int k=umbraRing(q0,max(2./umbraGrid.x,.006+.05*grain),q);
   if(k<0)return mix(1.,lit,shadowIntensity);
-  gx=mat3(umbra[k])*gx;gy=mat3(umbra[k])*gy;
+  if(k>0){gx=mat3(umbra[k])*gx;gy=mat3(umbra[k])*gy;}
   // 順著受光面的斜率修正取樣深度，斜照的地面和牆不會出現條紋。
   float det=gx.x*gy.y-gx.y*gy.x;
   vec2 tilt=abs(det)>1.e-14?vec2(gy.y*gx.z-gx.y*gy.z,gx.x*gy.z-gy.x*gx.z)/det:vec2(0.);
   float cell=umbraTrait[k].y,n=umbraGrid.x;
   tilt=clamp(tilt/n,vec2(-3.*cell),vec2(3.*cell));
   vec2 at=q.xy*n-.5,f=fract(at);
-  ivec2 base=ivec2(floor(at)),corner=umbraCorner(k),top=ivec2(int(n)-1);
-  float ref=q.z-umbraTrait[k].x,sum=0.;
-  // 枝葉層層相疊，同一個像素要算好幾遍，而且本來就細碎，取四格內插便足夠。
+  ivec2 base=ivec2(floor(at))+umbraCorner(k);
+  float ref=q.z-umbraTrait[k].x;
+  // 按行讀取，四個深度比較共用橫向斜率和權重。保留每一格的斜率修正。
   #ifdef USE_ALPHATEST
-  #define UMBRA_FROM 0
-  #define UMBRA_TO 2
+  vec4 texels=vec4(readUmbra(texelFetch(shadowMap,base,0)),
+                   readUmbra(texelFetch(shadowMap,base+ivec2(1,0),0)),
+                   readUmbra(texelFetch(shadowMap,base+ivec2(0,1),0)),
+                   readUmbra(texelFetch(shadowMap,base+ivec2(1,1),0)));
+  vec4 adjust=tilt.x*(vec4(0.,1.,0.,1.)-f.x)+tilt.y*(vec4(0.,0.,1.,1.)-f.y);
+  vec4 test=step(ref+min(vec4(0.),adjust),texels);
+  float shade=mix(mix(test.x,test.y,f.x),mix(test.z,test.w,f.x),f.y);
   #else
-  #define UMBRA_FROM -1
-  #define UMBRA_TO 3
-  #endif
-  for(int j=UMBRA_FROM;j<UMBRA_TO;j++)for(int i=UMBRA_FROM;i<UMBRA_TO;i++){
-    #ifdef USE_ALPHATEST
-    vec2 w=vec2(i<1?1.-f.x:f.x,j<1?1.-f.y:f.y)*9.;
-    #else
-    vec2 w=vec2(i<0?1.-f.x:i>1?f.x:1.,j<0?1.-f.y:j>1?f.y:1.);
-    #endif
-    ivec2 s=clamp(base+ivec2(i,j),ivec2(0),top);
-    float z=ref+min(0.,dot(tilt,vec2(i,j)-f));
-    sum+=w.x*w.y*step(z,unpackRGBAToDepth(texelFetch(shadowMap,corner+s,0)));
+  vec4 offsets=vec4(-1.,0.,1.,2.);
+  vec4 dx=tilt.x*(offsets-f.x),dy=tilt.y*(offsets-f.y);
+  vec4 weights=vec4(1.-f.x,1.,1.,f.x),rows;
+  for(int j=0;j<4;j++){
+    ivec2 s=base+ivec2(0,j-1);
+    vec4 texels=vec4(readUmbra(texelFetch(shadowMap,s-ivec2(1,0),0)),
+                     readUmbra(texelFetch(shadowMap,s,0)),
+                     readUmbra(texelFetch(shadowMap,s+ivec2(1,0),0)),
+                     readUmbra(texelFetch(shadowMap,s+ivec2(2,0),0)));
+    rows[j]=dot(weights,step(ref+min(vec4(0.),dx+dy[j]),texels));
   }
-  #ifdef USE_ALPHATEST
-  sum/=9.;
+  float shade=dot(rows,vec4(1.-f.y,1.,1.,f.y))/9.;
   #endif
-  float shade=sum/9.;
   // 最外圈的邊緣漸漸淡出。
   if(k==3){vec2 e=abs(q.xy-.5);shade=mix(shade,1.,smoothstep(.40,.45,max(e.x,e.y)));}
   return mix(1.,shade*lit,shadowIntensity);
 }
 `;
-{
+// 陰影附件可直接存 32 位元浮點深度時，不必在每個像素為每個取樣點拆解四個色頻。
+// 同一套讀法也給光束使用，未支援浮點附件的裝置保留原編碼。
+const depthSource = T.ShaderLib.depth.fragmentShader,
+  shadowSource = T.ShaderChunk.shadowmap_pars_fragment;
+export let readUmbra = '#define readUmbra(v) unpackRGBAToDepth(v)\n';
+function configureAtlas(renderer, shadow, size) {
   const { ShaderChunk: chunk, ShaderLib: lib } = T,
-    pars = chunk.shadowmap_pars_fragment,
+    pars = shadowSource,
     from = pars.indexOf('float getShadow('),
     next = pars.indexOf('vec2 cubeToUV', from);
+  const packed = 'packDepthToRGBA( fragCoordZ )';
+  const direct = renderer.extensions?.has('EXT_color_buffer_float') && depthSource.includes(packed);
+  if (direct) {
+    shadow.map = new T.WebGLRenderTarget(size * 2, size * 2, {
+      type: T.FloatType, format: T.RedFormat, internalFormat: 'R32F',
+      minFilter: T.NearestFilter, magFilter: T.NearestFilter,
+    });
+  }
+  lib.depth.fragmentShader = direct ? depthSource.replace(packed, 'vec4(fragCoordZ,0.,0.,1.)') : depthSource;
+  readUmbra = direct ? '#define readUmbra(v) (v).r\n' : '#define readUmbra(v) unpackRGBAToDepth(v)\n';
   // getShadow 整段換掉，點光源那一段照舊。
-  chunk.shadowmap_pars_fragment = pars.slice(0, from) + receive + '\n' + pars.slice(next);
+  chunk.shadowmap_pars_fragment = pars.slice(0, from) + '\n' + readUmbra + receive + '\n' + pars.slice(next);
   for (const name of ['physical', 'standard', 'lambert', 'phong', 'shadow', 'toon']) if (lib[name]) Object.assign(lib[name].uniforms, umbraUniforms);
 }
 
@@ -126,6 +146,7 @@ export function umbra(renderer, world, light, casters) {
     size = Math.min(renderer.capabilities.maxTextureSize, 4096) / 2;
   shadow.mapSize.set(size, size);
   shadow._frameExtents.set(2, 2);
+  configureAtlas(renderer, shadow, size);
   shadow.normalBias = 0.02;
   shadow.autoUpdate = false;
   grid[0] = size;
@@ -205,7 +226,7 @@ export function umbra(renderer, world, light, casters) {
     behind = false,
     speed = 0,
     then = 0;
-  const was = new T.Vector3();
+  const was = new T.Vector3(), travel = new T.Vector3();
   return {
     rings,
     // 還有幾圈等著補畫。
@@ -214,7 +235,7 @@ export function umbra(renderer, world, light, casters) {
     },
     // key 改變代表街景或光線換過，四圈都要重畫。pulse 改變時只重畫最近一圈，用在隨風擺動的花影。
     // 回傳這次畫了幾圈。
-    refresh(camera, key, pulse = 0, detail = 0, calm = false) {
+    refresh(camera, key, pulse = 0, detail = 0, calm = false, revision = 0) {
       if (!renderer.shadowMap.enabled) return 0;
       sun.copy(light.position).sub(light.target.position).normalize();
       center.copy(camera.position);
@@ -225,13 +246,20 @@ export function umbra(renderer, world, light, casters) {
         gap = (now - then) / 1000;
       speed = gap > 0 && gap < 0.6 ? speed * 0.8 + (0.2 * was.distanceTo(center)) / gap : 0;
       then = now;
+      travel.subVectors(center, was);
+      if (gap <= 0 || gap > 0.3 || travel.lengthSq() > 4) travel.set(0, 0, 0);
+      else travel.y = 0;
       was.copy(center);
       const ease = 1 + Math.min(1.6, speed / 10);
+      // 同一區的路人、攤位會接連載入。近圈立即跟上，遠圈合併這段期間的更新。
+      const changed = (r) => r.revision !== revision;
       const due = rings.filter(
         (r) =>
-          !r.age || r.key !== key || (r.k < 3 && speed < 1 && r.detail !== detail) || r.sun.dot(sun) < 0.99999 || r.at.distanceTo(center) > r.slack * ease || (!r.k && r.pulse !== pulse),
+          !r.age || r.key !== key || (changed(r) && now - r.painted >= 65 * r.k * r.k) ||
+          (r.k < 3 && speed < 1 && r.detail !== detail) || r.sun.dot(sun) < 0.99999 ||
+          r.at.distanceTo(center) > r.slack * ease || (!r.k && r.pulse !== pulse),
       );
-      const stale = () => rings.some((r) => r.k < 3 && r.detail !== detail);
+      const stale = () => rings.some((r) => changed(r) || (r.k < 3 && r.detail !== detail));
       behind = stale();
       if (!due.length) return 0;
       // 換了場景一次畫齊。走動途中每幀最多一圈，近的優先。
@@ -253,9 +281,16 @@ export function umbra(renderer, world, light, casters) {
       try {
         for (const ring of list) {
           ring.key = key;
+          ring.painted = now;
+          ring.revision = revision;
           ring.detail = detail;
           ring.pulse = pulse;
           ring.sun.copy(sun);
+          // 連續走動時把近圈中心稍微移向前方。距離仍按實際陰影中心檢查，回頭也不會超出原來的容差。
+          center.copy(was);
+          if (calm && ring.k < 2 && speed > 1 && travel.lengthSq() > 0.0001) {
+            center.addScaledVector(travel, (ring.slack * 0.65) / travel.length());
+          }
           ring.at.copy(center);
           aim(ring);
           paint(ring);

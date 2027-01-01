@@ -4,8 +4,9 @@ import { leadOf } from '../ui/lead.mjs';
 import { CFG, SAFE, SWORDS, chainOf } from './rules/config.mjs';
 import { rootAt } from './rules/base.mjs';
 import { nameOf } from './rules/arts.mjs';
-import { hitsOf } from './rules/last-arts.mjs';
+import { aheadArt, hitsOf } from './rules/last-arts.mjs';
 import { createRescue, rootLeft } from './rescue.mjs';
+import { createRaidHud } from './raid-hud.mjs';
 const ART_ROWS = [
     ['triple', ''],
     ['spin', ''],
@@ -117,7 +118,8 @@ export function createHud(o) {
     'beforeend',
     '<div id="items" class="hud"><span><kbd>E</kbd><b data-i18n="item.potion"></b> <i></i></span><span><kbd>F</kbd><b data-i18n="item.crystal"></b> <i></i></span></div><div id="duel" class="hud" hidden><b></b><span></span></div>',
   );
-  const pFill = $('#pBar i'),
+  const roster = createRaidHud(o),
+    pFill = $('#pBar i'),
     pSay = oneVoice($('#pState')),
     aFill = $('#aBar i'),
     aSay = oneVoice($('#aState')),
@@ -203,6 +205,7 @@ export function createHud(o) {
       }
     }
     rescue.update(g, on);
+    roster.update(g, on);
     if (!mark.hidden && !['root', 'crack'].includes(g.boss.state)) mark.hidden = true; // 原本那一塊只留給她的主根與裂口
   }
   const lead = leadOf({ t, camera });
@@ -269,10 +272,15 @@ export function createHud(o) {
     ).join('');
   }
   // 連擊：名字、一排劍數（每一串的第一劍與最後一擊比較大），前兩次附一句提示
-  function barrage(q) {
-    const key = 'art' + q.id + ':' + q.n + t('move.' + q.k);
+  function barrage(b) {
+    const q = b.art,
+      [ring] = aheadArt(b, 1);
+    // 櫻滅打到空中，而且輪到最後一刀了，提示才換成「彈不開」：第二串還彈得開
+    const shut = ring ? ring.shut : C.shut,
+      key = 'art' + q.id + ':' + q.n + shut + t('move.' + q.k);
     if (key === C.key) return;
     C.key = key;
+    C.shut = shut;
     if (C.id !== q.id) {
       C.id = q.id;
       seen[q.k] = (seen[q.k] || 0) + 1;
@@ -281,7 +289,7 @@ export function createHud(o) {
     cast.classList.add('on');
     cast.classList.toggle('heavy', q.n === list.length - 1);
     set(cast.firstChild, t('move.' + q.k));
-    set(cast.lastChild, seen[q.k] <= 2 ? t('tip.' + q.k) : '');
+    set(cast.lastChild, shut ? t('tip.shut') : seen[q.k] <= 2 ? t('tip.' + q.k) : '');
     cast.children[1].innerHTML = list
       .map((h, i) => `<i class="${(i < q.n ? 'done' : i === q.n ? 'now' : '') + (h.last || h.lead ? ' big' : '')}"></i>`)
       .join('');
@@ -295,7 +303,7 @@ export function createHud(o) {
     if (xiii) return thirteen(g);
     const b = g.boss,
       k = b.move;
-    if (on && !g.over && b.art) return barrage(b.art);
+    if (on && !g.over && b.art) return barrage(b);
     const busy = on && !g.over && ['tele', 'strike'].includes(b.state) && !!CFG.moves[k]?.name,
       name = busy ? nameOf(k) : '',
       key = busy ? k + b.teleId + t('move.' + name) : '';

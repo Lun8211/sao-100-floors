@@ -2,7 +2,7 @@
 // 美術：程序化 Canvas 紋理（大理石棋盤/木紋/紅毯/菱格壁紙/絨布桌布/輪盤數字格/公告板/招牌）、
 // 雙層水晶吊燈（instanced 垂墜）、拱窗+窗簾、凹槽列柱、前景拱門框景+金字招牌、精細籌碼/牌/骰子。
 // 依賴：THREE 注入、config、characters/casino-npcs。匯出：createCasinoHall(THREE, opts)
-// opts: { casino:{openPanel,buyInfo}, onStatus(msg), RoundedBoxGeometry?, eco? }
+// opts: { casino:{openPanel,buyTellHint}, onStatus(msg), RoundedBoxGeometry?, eco? }
 // eco 降級：關閉大廳 castShadow、3 盞吊燈點光源只留 1 盞、隱藏火焰/燭杯/蠟燭/水晶 instanced 裝飾；互動/NPC/碰撞不變。
 // 回傳 { group, colliders:[{min,max}], interactables:[{id,label,pos,action}], update(t), nearestInteract(pos) }
 // 注意：Lathe/Tube/Instanced/Sprite 等幾何做 feature-detect，精簡 mock THREE 下自動退化為基本幾何。
@@ -187,6 +187,24 @@ function drawWindow(x, w, h) { // 拱窗：夕陽玻璃＋窗櫺（透明底）
   x.restore(); arch(); x.strokeStyle = '#8a6d1f'; x.lineWidth = 13; x.stroke();
   arch(); x.strokeStyle = 'rgba(255,240,190,.8)'; x.lineWidth = 3; x.stroke();
 }
+function drawCofferDark(x, w, h) { // 黑漆藻井：硃砂底格、描金框、中央八瓣花（鍍金版）
+  x.fillStyle = '#12070b'; x.fillRect(0, 0, w, h);
+  for (const [inset, col, lw] of [[10, '#c9a227', 9], [30, '#6e4a18', 3], [66, '#b88a44', 5]]) { x.strokeStyle = col; x.lineWidth = lw; x.strokeRect(inset, inset, w - inset * 2, h - inset * 2); }
+  const g = x.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * .4); g.addColorStop(0, '#8f1d18'); g.addColorStop(1, '#2e0710'); x.fillStyle = g; x.fillRect(80, 80, w - 160, h - 160);
+  for (let p = 0; p < 16; p++) { const a = p / 16 * Math.PI * 2, L = p % 2 ? 74 : 104; x.save(); x.translate(w / 2, h / 2); x.rotate(a); x.beginPath(); x.moveTo(26, 0); x.quadraticCurveTo(L * .6, -20, L, 0); x.quadraticCurveTo(L * .6, 20, 26, 0); x.fillStyle = p % 2 ? '#8a6420' : '#d9ae4c'; x.fill(); x.restore(); }
+  x.beginPath(); x.arc(w / 2, h / 2, 24, 0, 7); x.fillStyle = '#f0d79a'; x.fill();
+  for (const [cx, cy] of [[48, 48], [w - 48, 48], [48, h - 48], [w - 48, h - 48]]) { x.beginPath(); x.arc(cx, cy, 11, 0, 7); x.fillStyle = '#d4af37'; x.fill(); }
+}
+function drawStained(x, w, h) { // 彩繪玻璃壁龕：大廳在地下，沒有夕陽；玻璃背後是燈室（鍍金版）
+  x.clearRect(0, 0, w, h);
+  const arch = () => { x.beginPath(); x.moveTo(10, h - 6); x.lineTo(10, w / 2); x.arc(w / 2, w / 2, w / 2 - 10, Math.PI, 0); x.lineTo(w - 10, h - 6); x.closePath(); };
+  arch(); x.save(); x.clip(); x.fillStyle = '#2e0710'; x.fillRect(0, 0, w, h);
+  const cols = ['#a3241c', '#7a1226', '#c98a2e', '#5a0f20', '#b8452a', '#1f4a42'], cx = w / 2, cy = h * .4;
+  for (let r = 5; r > 0; r--) for (let p = 0; p < 12; p++) { const a = p / 12 * Math.PI * 2 + (r % 2) * .26, R = r * 62; x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, R, a, a + Math.PI / 6); x.closePath(); x.fillStyle = cols[(p * 5 + r * 3) % cols.length]; x.fill(); x.strokeStyle = '#120608'; x.lineWidth = 5; x.stroke(); }
+  const g = x.createRadialGradient(cx, cy, 8, cx, cy, h * .55); g.addColorStop(0, 'rgba(255,226,160,.85)'); g.addColorStop(.35, 'rgba(255,170,80,.28)'); g.addColorStop(1, 'rgba(10,2,4,.62)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.beginPath(); x.arc(cx, cy, 30, 0, 7); x.fillStyle = '#ffe2a8'; x.fill(); x.lineWidth = 5; x.strokeStyle = '#120608'; x.stroke(); x.restore();
+  arch(); x.strokeStyle = '#b88a44'; x.lineWidth = 13; x.stroke(); arch(); x.strokeStyle = 'rgba(255,226,160,.8)'; x.lineWidth = 3; x.stroke();
+}
 function drawFlute(x, w, h) { // 列柱凹槽陰影
   for (let px = 0; px < w; px++) {
     const s = .5 + .5 * Math.cos(px / w * Math.PI * 2);
@@ -208,27 +226,18 @@ function drawFelt(kind, base, light) {
       x.beginPath(); x.arc(cx, cy, r - 12, 0, 7); x.lineWidth = 1.6; x.stroke();
       goldText(x, label, cx, cy, `700 ${r * .52}px ${SERIF}`);
     };
-    if (kind === 'tide') {
-      goldText(x, '潮 汐 三 籤', w / 2, 96, `700 62px ${SERIF}`);
-      x.beginPath(); x.arc(w / 2, h + 160, 430, Math.PI * 1.18, Math.PI * 1.82); x.strokeStyle = 'rgba(255,240,190,.8)'; x.lineWidth = 4; x.stroke();
-      betCircle(w * .24, h * .58, 92, '漲潮'); betCircle(w * .5, h * .58, 92, '平潮'); betCircle(w * .76, h * .58, 92, '退潮');
-      goldText(x, '機率公開・僅遊戲內籌碼', w / 2, h - 78, `600 30px ${SERIF}`);
-    } else if (kind === 'dice') {
-      goldText(x, '骰 子 節 奏', w / 2, 96, `700 62px ${SERIF}`);
-      const labels = ['大', '豹 子', '小'];
-      labels.forEach((lb, i) => {
-        const bx = w * (.2 + i * .3) - 118, by = h * .34;
-        x.strokeStyle = 'rgba(255,240,190,.92)'; x.lineWidth = 4; x.strokeRect(bx, by, 236, 190);
-        x.lineWidth = 1.6; x.strokeRect(bx + 12, by + 12, 212, 166);
-        goldText(x, lb, bx + 118, by + 95, `700 64px ${SERIF}`);
-      });
-      goldText(x, '機率公開・僅遊戲內籌碼', w / 2, h - 78, `600 30px ${SERIF}`);
+    if (kind === 'prediction') {
+      goldText(x, '預 測 三 籤', w / 2, 96, `700 62px ${SERIF}`);
+      betCircle(w * .24, h * .58, 92, '平潮'); betCircle(w * .5, h * .58, 92, '漲潮'); betCircle(w * .76, h * .58, 92, '暗潮');
+      goldText(x, '只登記判讀・不下注不派彩', w / 2, h - 78, `600 30px ${SERIF}`);
+    } else if (kind === 'tell') {
+      goldText(x, '前 搖 提 示', w / 2, 96, `700 62px ${SERIF}`);
+      goldText(x, '觀察對手・不改勝率', w / 2, h * .5, `600 40px ${SERIF}`);
+      goldText(x, '遊戲幣僅供遊戲內使用', w / 2, h - 78, `600 30px ${SERIF}`);
     } else {
-      goldText(x, '21 點', w / 2, 92, `700 68px ${SERIF}`);
-      goldText(x, 'BLACKJACK PAYS 3 TO 2', w / 2, 152, `600 30px ${SERIF}`);
-      x.beginPath(); x.arc(w / 2, -120, 470, Math.PI * .22, Math.PI * .78); x.strokeStyle = 'rgba(255,240,190,.85)'; x.lineWidth = 4; x.stroke();
-      goldText(x, '保 險', w / 2, 268, `700 34px ${SERIF}`);
-      betCircle(w * .26, h * .68, 74, '♠'); betCircle(w * .5, h * .72, 74, '♥'); betCircle(w * .74, h * .68, 74, '♦');
+      goldText(x, '委 託 領 取', w / 2, 96, `700 62px ${SERIF}`);
+      goldText(x, '確定收入・完成委託後領取', w / 2, h * .5, `600 40px ${SERIF}`);
+      goldText(x, '不可兌換現金或實體獎品', w / 2, h - 78, `600 30px ${SERIF}`);
     }
   };
 }
@@ -240,7 +249,7 @@ function drawBoard(x, w, h) { // 確定收入公告板（項目/金額來自 cas
   goldText(x, '確 定 收 入 公 告', w / 2, 70, `700 68px ${SERIF}`);
   x.fillStyle = '#e8d9ae'; x.font = `600 30px ${SERIF}`; x.textAlign = 'center'; x.textBaseline = 'middle';
   const boardTotal = DETERMINISTIC.reduce((a, it) => a + it.amount, 0);
-  x.fillText(`確定收入・六項共 ${boardTotal.toLocaleString('en-US')} VC，目前可達 700，其餘未解鎖（原創擴充）`, w / 2, 128);
+  x.fillText(`確定收入・七項共 ${boardTotal.toLocaleString('en-US')} VC，完成對應委託後解鎖（原創擴充）`, w / 2, 128);
   x.strokeStyle = 'rgba(201,162,39,.7)'; x.lineWidth = 2;
   x.beginPath(); x.moveTo(90, 162); x.lineTo(w - 90, 162); x.stroke();
   DETERMINISTIC.forEach(({ name, amount }, i) => { // 列 y 228/316/404，頁腳 468，互不重疊
@@ -254,7 +263,7 @@ function drawBoard(x, w, h) { // 確定收入公告板（項目/金額來自 cas
     goldText(x, `${amount} VC`, bx + 560, by + 2, `700 42px ${SERIF}`, 'right');
   });
   x.fillStyle = 'rgba(232,217,174,.85)'; x.font = `600 27px ${SERIF}`; x.textAlign = 'center';
-  x.fillText('機率公開・僅遊戲內籌碼・完成對應委託後解鎖領取', w / 2, h - 44);
+  x.fillText('遊戲幣僅供遊戲內使用・完成對應委託後解鎖領取', w / 2, h - 44);
 }
 function drawSign(main, sub) {
   return (x, w, h) => {
@@ -393,6 +402,8 @@ function drawGlow(x, w, h) {
   x.fillStyle = g; x.fillRect(0, 0, w, h);
 }
 
+/** 大廳西牆的鬥技場樓梯口：本地 z，與回來時的落腳點。 */
+export const ARENA_STAIR = { z: -2.6, landing: [-10.7, -2.6] };
 export function createCasinoHall(THREE, opts = {}) {
   const { casino, onStatus = () => {} } = opts;
   const RB = opts.RoundedBoxGeometry;
@@ -465,23 +476,26 @@ export function createCasinoHall(THREE, opts = {}) {
     colliders.push({ min: [x - hw, y0, z - hd], max: [x + hw, y1, z + hd] });
 
   // ---------- 紋理與材質 ----------
+  const G0 = Boolean(opts.gilded);
   const marbleTex = canvasTex(THREE, drawMarble, 1024, 1024, { repeat: [W / 8, D / 8] });
   const woodTex = canvasTex(THREE, drawWood, 512, 512);
   const wallTex = canvasTex(THREE, drawWallpaper, 512, 512);
   const wainscotTex = canvasTex(THREE, drawWainscot, 512, 256);
-  const ceilTex = canvasTex(THREE, drawCeiling, 512, 512, { repeat: [6.5, 5] });
+  const ceilTex = canvasTex(THREE, G0 ? drawCofferDark : drawCeiling, 512, 512, { repeat: [6.5, 5] });
   const carpetTex = canvasTex(THREE, drawCarpet, 512, 1024, { clamp: true });
   const curtainTex = canvasTex(THREE, drawCurtain, 256, 512, { repeat: [2, 1] });
-  const windowTex = canvasTex(THREE, drawWindow, 256, 512, { clamp: true });
+  const windowTex = canvasTex(THREE, G0 ? drawStained : drawWindow, 256, 512, { clamp: true });
   const fluteTex = canvasTex(THREE, drawFlute, 256, 256, { repeat: [10, 1] });
   const glowTex = canvasTex(THREE, drawGlow, 128, 128, { clamp: true });
-  const gold = M(0xd4af37, .27, .95), goldBright = M(0xf0c75e, .2, 1, { emissive: 0x664d00, emissiveIntensity: .3 });
-  const brass = M(0xb08d3e, .36, .9), bronze = M(0x6e5426, .45, .85);
-  const cream = M(0xf1e6c8, .58), ivory = M(0xfdf6e3, .35), marbleDark = M(0x2a1c20, .28, .12);
-  const woodDark = MT(woodTex, 0x5b3a1e, .48), woodMid = MT(woodTex, 0x7a5230, .52, 0, { color: woodTex ? 0xd8b490 : 0x7a5230 });
-  const leather = M(0x6e1423, .5), velvet = M(0x7a1220, .92);
-  const curtainMat = MT(curtainTex, 0x7a1220, .92, 0, { side: THREE.DoubleSide ?? 2 });
-  const fluteMat = MT(fluteTex, 0xe8ddc2, .5, 0, fluteTex ? { bumpMap: fluteTex, bumpScale: .6 } : {});
+  // opts.gilded：與地下鬥技場共用的黑漆描金材質組（gilded-materials.js）；沒給就用本檔原本的配色（測試與獨立預覽）
+  const G = opts.gilded ?? null, tiled = (geo, u, v) => { const a = geo.attributes?.uv; if (G && a) for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, a.getY(i) * v); return geo; };
+  const gold = G?.gold ?? M(0xd4af37, .27, .95), goldBright = G?.gold ?? M(0xf0c75e, .2, 1, { emissive: 0x664d00, emissiveIntensity: .3 });
+  const brass = G?.goldSoft ?? M(0xb08d3e, .36, .9), bronze = G?.goldSoft ?? M(0x6e5426, .45, .85);
+  const cream = G?.goldSoft ?? M(0xf1e6c8, .58), ivory = M(0xfdf6e3, .35), marbleDark = G?.ink ?? M(0x2a1c20, .28, .12);
+  const woodDark = G?.lacquer ?? MT(woodTex, 0x5b3a1e, .48), woodMid = G?.cinnabar ?? MT(woodTex, 0x7a5230, .52, 0, { color: woodTex ? 0xd8b490 : 0x7a5230 });
+  const leather = G?.wine ?? M(0x6e1423, .5), velvet = G?.wine ?? M(0x7a1220, .92);
+  const curtainMat = G?.velvet ?? MT(curtainTex, 0x7a1220, .92, 0, { side: THREE.DoubleSide ?? 2 });
+  const fluteMat = G?.lacquer ?? MT(fluteTex, 0xe8ddc2, .5, 0, fluteTex ? { bumpMap: fluteTex, bumpScale: .6 } : {});
   const glassMat = M(0xcfe8ff, .06, .1, { transparent: true, opacity: .18, depthWrite: false });
   const flameMat = M(0xffd98a, .3, 0, { emissive: 0xffa63d, emissiveIntensity: 2.6, transparent: true, opacity: .96 });
   const crystalMat = M(0xfff2d8, .08, .15, { emissive: 0xffdf9e, emissiveIntensity: .45, transparent: true, opacity: .82 });
@@ -508,7 +522,7 @@ export function createCasinoHall(THREE, opts = {}) {
   };
 
   // ---------- 地面：大理石棋盤＋紅毯＋光池 ----------
-  const floor = add(new THREE.PlaneGeometry(W, D), MT(marbleTex, 0xe9e2d0, .16, .08, { envMapIntensity: .9, side: THREE.DoubleSide ?? 2 }), 0, 0, 0);
+  const floor = add(tiled(new THREE.PlaneGeometry(W, D), W / 9, D / 9), G?.obsidian ?? MT(marbleTex, 0xe9e2d0, .16, .08, { envMapIntensity: .9, side: THREE.DoubleSide ?? 2 }), 0, 0, 0);
   floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
   const carpet = add(new THREE.PlaneGeometry(4.4, D - 2), MT(carpetTex, 0x8b1e2d, .94), 0, .02, 0);
   carpet.rotation.x = -Math.PI / 2; carpet.castShadow = false; carpet.receiveShadow = true;
@@ -521,18 +535,18 @@ export function createCasinoHall(THREE, opts = {}) {
   const wallPlane = (len, x, z, ry) => {
     const tex = wallTex ? wallTex.clone() : null;
     if (tex) { tex.repeat.set(len / 4, H / 4); tex.needsUpdate = true; }
-    const m = add(new THREE.PlaneGeometry(len, H), MT(tex, 0x0f5132, .82, 0, { side: THREE.DoubleSide ?? 2 }), x, H / 2, z);
+    const m = add(tiled(new THREE.PlaneGeometry(len, H), len / 3.2, H / 3.2), G?.cinnabar ?? MT(tex, 0x0f5132, .82, 0, { side: THREE.DoubleSide ?? 2 }), x, H / 2, z);
     m.rotation.y = ry; m.castShadow = false; return m;
   };
   wallPlane(W, 0, -D / 2, 0); wallPlane(W, 0, D / 2, Math.PI);
   wallPlane(D, W / 2, 0, -Math.PI / 2); wallPlane(D, -W / 2, 0, Math.PI / 2);
-  const ceil = add(new THREE.PlaneGeometry(W, D), MT(ceilTex, 0xf1e5c9, .85, 0, { side: THREE.DoubleSide ?? 2 }), 0, H, 0);
+  const ceil = add(new THREE.PlaneGeometry(W, D), MT(ceilTex, 0xf1e5c9, G0 ? .4 : .85, 0, { side: THREE.DoubleSide ?? 2 }), 0, H, 0);
   ceil.rotation.x = Math.PI / 2; ceil.castShadow = false;
   const wallTrim = (len, x, z, ry) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; group.add(g);
     const wTex = wainscotTex ? wainscotTex.clone() : null;
     if (wTex) { wTex.repeat.set(len / 2.6, 1); wTex.needsUpdate = true; }
-    add(box(len, 1.1, .09), MT(wTex, 0x5b3a1e, .5), 0, .55, .05, g).castShadow = false; // 護牆板
+    add(tiled(box(len, 1.1, .09), len / 1.1, 1), G?.nacre ?? MT(wTex, 0x5b3a1e, .5), 0, .55, .05, g).castShadow = false; // 護牆板
     add(box(len, .1, .16), gold, 0, 1.15, .07, g); // 金腰線（椅牆線）
     add(box(len, .24, .13), marbleDark, 0, .12, .06, g); // 踢腳板
     add(box(len, .07, .07), gold, 0, 2.6, .04, g); // 畫框金線
@@ -558,7 +572,7 @@ export function createCasinoHall(THREE, opts = {}) {
     return geo;
   };
   const windowMat = MT(windowTex, 0xffe9b0, .4, 0, windowTex
-    ? { transparent: true, alphaTest: .35, emissive: 0xffdf9e, emissiveMap: windowTex, emissiveIntensity: .95 } : { emissive: 0xffc46b, emissiveIntensity: .55 });
+    ? { transparent: true, alphaTest: .35, emissive: 0xffdf9e, emissiveMap: windowTex, emissiveIntensity: G0 ? .5 : .95 } : { emissive: 0xffc46b, emissiveIntensity: .55 });
   const makeWindow = (x, z, ry) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; group.add(g);
     const glass = add(new THREE.PlaneGeometry(2.2, 3.6), windowMat, 0, 4.6, .04, g);
@@ -584,6 +598,16 @@ export function createCasinoHall(THREE, opts = {}) {
   };
   for (const wx of [-9.2, -4.6, 4.6, 9.2]) { makeWindow(wx, -D / 2 + .02, 0); makeWindow(wx, D / 2 - .02, Math.PI); }
   for (const wz of [-4.5, 4.5]) { makeWindow(W / 2 - .02, wz, -Math.PI / 2); makeWindow(-W / 2 + .02, wz, Math.PI / 2); }
+
+  // ---------- 往地下鬥技場的樓梯口（西牆，兩根列柱之間） ----------
+  { const g = new THREE.Group(); g.position.set(-W / 2 + .06, 0, ARENA_STAIR.z); g.rotation.y = Math.PI / 2; group.add(g);
+    add(box(2.1, 2.9, .06), M(0x050203, .9), 0, 1.45, .03, g).castShadow = false; // 門洞暗部
+    for (let i = 0; i < 5; i++) add(box(1.96 - i * .13, .07, .05), i % 2 ? gold : brass, 0, .1 + i * .19, .08, g).castShadow = false; // 往下的階緣，越遠越窄
+    for (const s of [-1, 1]) { add(box(.42, .3, .5), marbleDark, s * 1.32, .15, .26, g); latheAdd([[.19, 0], [.19, .08], [.14, .16], [.13, 2.3], [.19, 2.42], [.21, 2.55]], fluteMat, s * 1.32, .3, .26, g, 16); add(box(.46, .16, .46), gold, s * 1.32, 2.93, .26, g);
+      const d = add(new THREE.PlaneGeometry(.62, 2.7), curtainMat, s * .84, 1.6, .14, g); d.rotation.z = -s * .1; d.castShadow = false; add(sph(.12, 12), flameMat, s * 1.32, 3.18, .26, g).castShadow = false; glowSprite(-W / 2 + .4, 3.2, ARENA_STAIR.z - s * 1.32, 1.3, .3); }
+    add(tor(1.02, .12, Math.PI), gold, 0, 2.62, .14, g); add(box(3.2, .2, .6), marbleDark, 0, 3.1, .28, g); add(box(3.3, .07, .66), gold, 0, 3.23, .28, g);
+    const st = add(new THREE.PlaneGeometry(1.9, .42), MT(canvasTex(THREE, drawSign('地下鬥技場', 'THE UNDERCROFT ARENA'), 768, 176, { clamp: true }), 0x5f1220, .5), 0, 3.5, .2, g); st.castShadow = false; add(box(2.02, .52, .08), gold, 0, 3.5, .14, g);
+    interactables.push({ id: 'arena-down', label: 'E 下樓到地下鬥技場', pos: [-W / 2 + 1.7, 1, ARENA_STAIR.z], action: () => onStatus('go-arena') }); }
 
   // ---------- 列柱：凹槽柱身＋柱礎＋柱頭 ----------
   for (const sx of [-9, 9]) for (const sz of [-6, 0, 6]) {
@@ -636,7 +660,7 @@ export function createCasinoHall(THREE, opts = {}) {
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; crystalXforms.push({ p: [lx + Math.cos(a) * .27, 5.98, lz + Math.sin(a) * .27], s: [1, 1.3, 1] }); }
     crystalXforms.push({ p: [lx, 5.78, lz], s: [1.9, 3.1, 1.9] }); // 中央大墜
     glowSprite(lx, 6.55, lz, 5.2, .3);
-    const pl = new THREE.PointLight(0xffc98a, 20, 17, 1.8); pl.position.set(lx, 6.15, lz); group.add(pl);
+    const pl = new THREE.PointLight(G0 ? 0xffb666 : 0xffc98a, G0 ? 62 : 20, G0 ? 19 : 17, 1.8); pl.position.set(lx, 6.15, lz); group.add(pl);
     flickers.push({ light: pl, base: 20, phase });
   };
   makeChandelier(-6, -2, 0); makeChandelier(0, -2, 2.1); makeChandelier(6, -2, 4.2);
@@ -647,9 +671,9 @@ export function createCasinoHall(THREE, opts = {}) {
   const cardBackMat = MT(canvasTex(THREE, drawCardBack, 256, 360, { clamp: true }), 0x7a1f2b, .65);
   const diceMats = [1, 6, 3, 4, 2, 5].map(n => MT(canvasTex(THREE, drawDiceFace(n), 128, 128, { clamp: true }), 0xfdf6e3, .4));
   const tables = [
-    { id: 'tide', label: '潮汐三籤桌', x: -7, z: -1.6, felt: drawFelt('tide', '#0d3d24', '#1a6b40'), fallback: 0x14532d },
-    { id: 'dice', label: '骰子節奏桌', x: 0, z: -4.2, felt: drawFelt('dice', '#57101c', '#8b2436'), fallback: 0x7a1f2b },
-    { id: 'blackjack', label: '21 點桌', x: 7, z: -1.6, felt: drawFelt('blackjack', '#16294d', '#27508c'), fallback: 0x1f3a5f },
+    { id: 'prediction', label: '預測三籤桌', x: -7, z: -1.6, felt: drawFelt('prediction', '#0d3d24', '#1a6b40'), fallback: 0x14532d },
+    { id: 'tell', label: '前搖提示桌', x: 0, z: -4.2, felt: drawFelt('tell', '#57101c', '#8b2436'), fallback: 0x7a1f2b },
+    { id: 'commission', label: '委託領取桌', x: 7, z: -1.6, felt: drawFelt('commission', '#16294d', '#27508c'), fallback: 0x1f3a5f },
   ];
   for (const t of tables) {
     const g = new THREE.Group(); g.position.set(t.x, 0, t.z); group.add(g);
@@ -684,7 +708,7 @@ export function createCasinoHall(THREE, opts = {}) {
       const card = add(box(.3, .012, .44), i === 4 ? cardBackMat : cardFaces[i], -.55 + i * .3, 1.092 + i * .002, .18 - (i % 2) * .3, g);
       card.rotation.y = rr(-.4, .4); card.castShadow = false;
     }
-    if (t.id === 'dice') { // 骰子＋骰盅
+    if (t.id === 'tell') { // 前搖提示牌＋銅鈴
       for (let i = 0; i < 3; i++) {
         const die = add(box(.17, .17, .17), diceMats, .55 + i * .3, 1.17, -.18 + (i % 2) * .22, g);
         die.rotation.y = rr(0, 3); die.rotation.x = (i % 2) * Math.PI / 2;
@@ -695,14 +719,14 @@ export function createCasinoHall(THREE, opts = {}) {
       const shoe = add(box(.34, .3, .62), marbleDark, 1.38, 1.23, -.5, g); shoe.rotation.x = -.22;
       add(box(.28, .05, .5), ivory, 1.38, 1.36, -.52, g).rotation.x = -.22;
       add(box(.36, .05, .64), gold, 1.38, 1.09, -.5, g);
-    } else { // 潮汐籤筒＋銅鈴
+    } else { // 預測籤筒＋銅鈴
       latheAdd([[.14, 0], [.16, .05], [.13, .3], [.15, .36]], brass, 1.35, 1.082, -.55, g, 20);
       for (let i = 0; i < 5; i++) { const stick = add(cyl(.012, .012, .5, 6), ivory, 1.35 + rr(-.06, .06), 1.55, -.55 + rr(-.06, .06), g); stick.rotation.z = rr(-.16, .16); stick.castShadow = false; }
       latheAdd([[.02, .16], [.09, .12], [.13, .02], [.14, 0]], goldBright, -1.42, 1.082, -.5, g, 20);
     }
     collide(t.x, t.z, 1.85, 1.1, 0, 1.2);
-    interactables.push({ id: t.id, label: `E ${t.label}・開啟賭場`, pos: [t.x, 1, t.z + 1.6],
-      action: () => { casino?.openPanel?.(); onStatus(`${t.label}：機率公開、僅遊戲內籌碼（原創擴充玩法）`); } });
+    interactables.push({ id: t.id, label: `E ${t.label}・開啟委託面板`, pos: [t.x, 1, t.z + 1.6],
+      action: () => { casino?.openPanel?.(); onStatus(`${t.label}：不下注、不派彩；遊戲幣僅供遊戲內使用`); } });
   }
 
   // ---------- 輪盤：數字格盤面＋中心錐＋十字把手＋球軌 ----------
@@ -731,7 +755,7 @@ export function createCasinoHall(THREE, opts = {}) {
   const roulette = { spinUntil: -1, result: null };
   interactables.push({ id: 'roulette', label: 'E 輪盤・轉動（展示，不下注）', pos: [0, 1, 5.6],
     action: () => { roulette.spinUntil = lastT + 3.2; roulette.result = Math.floor(rnd() * 37);
-      onStatus('輪盤轉動中…（展示桌不扣籌碼；正式玩法請開賭場 panel）'); } });
+      onStatus('輪盤轉動中…（展示桌不扣籌碼；委託請開面板）'); } });
 
   // ---------- 兌換櫃台＋玻璃展示櫃 ----------
   const eg = new THREE.Group(); eg.position.set(-11.6, 0, 4); eg.rotation.y = Math.PI / 2; group.add(eg);
@@ -788,8 +812,8 @@ export function createCasinoHall(THREE, opts = {}) {
   add(cyl(.09, .11, .12, 14), marbleDark, .85, 1.31, .32, ig); // 墨水瓶
   coneAdd(.05, .55, ivory, .92, 1.55, .32, ig).rotation.z = -.5; // 羽毛筆
   collide(11.6, 5, .7, 1.9, 0, 1.3);
-  interactables.push({ id: 'info', label: 'E 情報販子・買情報', pos: [10.2, 1, 5],
-    action: () => { const r = casino?.buyInfo?.(); onStatus(r?.msg ?? '情報販子：鬥技場弊端線索（原創擴充）'); } });
+  interactables.push({ id: 'info', label: 'E 情報販子・買前搖提示', pos: [10.2, 1, 5],
+    action: () => { const r = casino?.buyTellHint?.(); onStatus(r?.msg ?? '情報販子：鬥技場弊端線索（原創擴充）'); } });
 
   // ---------- 確定收入公告板（Canvas 有字） ----------
   const bg = new THREE.Group(); bg.position.set(0, 0, -D / 2 + .28); group.add(bg);
@@ -806,7 +830,7 @@ export function createCasinoHall(THREE, opts = {}) {
     glowSprite(s * 2.1, 4.48, -D / 2 + .82, 1.6, .26);
   }
   interactables.push({ id: 'board', label: 'E 確定收入公告板', pos: [0, 1, -D / 2 + 1.8],
-    action: () => onStatus(`確定收入六項共 ${DETERMINISTIC.reduce((a, it) => a + it.amount, 0)} VC，目前可達 700，其餘未解鎖（原創擴充標明）`) });
+    action: () => onStatus(`確定收入七項共 ${DETERMINISTIC.reduce((a, it) => a + it.amount, 0)} VC，完成對應委託後解鎖（原創擴充標明）`) });
 
   // ---------- 老虎機列（北牆兩側，純裝飾） ----------
   const slotTex = canvasTex(THREE, drawSlotScreen, 384, 320, { clamp: true });

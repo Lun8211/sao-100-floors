@@ -1352,10 +1352,10 @@ test('樓層拿到的 services 只有這幾個：input、frame、ui、save、set
 
 // 記下 forMount 收到什麼的假服務
 function fakeAlmanac({ checkConfig } = {}) {
-  const calls = { forMount: [], checkConfig: [] };
+  const calls = { forMount: [], checkConfig: [], checkFloors: [] };
   return {
     calls,
-    checkConfig: (config) => { calls.checkConfig.push(config); return checkConfig ? checkConfig(config) : config; },
+    checkConfig: (config, floor) => { calls.checkConfig.push(config); calls.checkFloors.push(floor); return checkConfig ? checkConfig(config) : config; },
     forMount(args) { calls.forMount.push(args); return { enabled: args.config !== false, tag: `almanac-${args.floor}` }; },
   };
 }
@@ -1451,6 +1451,37 @@ test('services.almanac：checkConfig 丟錯時不擋下這一層，記警告，�
   assert.deepEqual(almanac.calls.forMount[0].config, {});
   assert.equal(probe.services.almanac.tag, 'almanac-80');
   assert.equal(warnings.some((m) => m.includes('climate 格式不對')), true);
+});
+
+test('services.almanac：檢查描述檔的曆書設定時，把樓層一起交給 checkConfig', OPTS, async () => {
+  const almanac = fakeAlmanac();
+  const w = makeWorld({ almanac });
+  w.FLOORS[80].almanac = { holidays: false };
+  addServicesProbe(w);
+  await w.controller.travel(80, 'probe');
+  assert.deepEqual(almanac.calls.checkFloors, [80]);
+});
+
+test("services.almanac：用真的服務，描述檔寫 mode: 'cycle' 而這一層沒有清單，換層時就被檢查擋下：記警告、當成沒有設定、場景照常進", OPTS, async () => {
+  const { createAlmanacService } = await import('../services/almanac.js');
+  const composed = [];
+  const compose = (ms, floor, options) => {
+    composed.push(options.config);
+    return { v: 1, ms, floor, weather: { kind: 'clear', shown: null, intensity: 0, fadeS: 60, visibilityM: null, source: 'schedule', untilMs: null }, season: 'winter', holidays: [] };
+  };
+  const warnings = [];
+  const log = { warn: (...args) => warnings.push(args.join(' ')) };
+  const almanac = createAlmanacService({ compose, forecast: () => [], checkConfig: (c) => c, floorWeather: {}, clock: () => 1_800_000_000_000, log });
+  const w = makeWorld({ almanac });
+  w.log.warn = log.warn;
+  w.FLOORS[80].almanac = { mode: 'cycle', season: true };
+  const probe = addServicesProbe(w);
+  assert.equal(await w.controller.travel(80, 'probe'), true);
+  assert.equal(w.where(), '80/probe');
+  probe.services.almanac.now();
+  assert.deepEqual(composed.at(-1), {}, '當成沒有設定');
+  assert.equal(warnings.length, 1, warnings.join('\n'));
+  assert.match(warnings[0], /80F 曆書設定有問題，當成沒有設定/, '是換層時的檢查擋下的，不是服務事後才發現');
 });
 
 test('services.almanac：描述檔沒寫或寫 true，設定是空物件', OPTS, async () => {

@@ -6,9 +6,8 @@ const { CFG, press, release, step, newGame, dist, canSwitch } = C,
   wrap = a => Math.atan2(Math.sin(a), Math.cos(a)),
   ang = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 // 已知的漏洞（2026-12-25 查到）：遮成醒著的話，模擬玩家會對睡著的隊友喊 Switch，她就去打睡著的人，真人做不到，所以勝率偏高。
-// STRICT=1 照真人的限制量：新手 4%、一般 23%、熟練 71%（各 432 場）；照舊是 21／59／81%。
-// 難度的門檻（balance.test.mjs）是用舊的量法定的，要不要重訂等層主決定，在那之前測試照舊
-const HIDE = process.env.STRICT ? 'gone' : 'free';
+// 所以遮成「不在」，和真人一樣喊不到。2026-12-28 層主重訂難度（25／40／60%），之後一律照這個量法；LOOSE=1 是舊的
+const HIDE = process.env.LOOSE ? 'free' : 'gone';
 // 三人小隊：會喝藥、會擋殘影；單挑時知道樹根砍不斷，不去白砍
 function crewed(o, rnd, base) {
   let id = -1,

@@ -1,7 +1,7 @@
 // 花眠之擁：插在地上的根紋，一圈一圈收網。第一圈由 strikes.mjs 收，這裡管後面幾圈。
 import { awake, crew, party } from './crew.mjs';
 import { CFG } from './config.mjs';
-import { boost, dist, say, target } from './base.mjs';
+import { boost, dist, greed, say, target } from './base.mjs';
 import { burden } from '../../core/oath.mjs';
 import { bind, fall } from './fallen.mjs';
 
@@ -64,7 +64,7 @@ export function stepRings(g, dt) {
     }
     s.hit++;
     const was = p.state,
-      dmg = burden(g, m.dmg * CFG.boss.power[b.bar] * boost(g));
+      dmg = burden(g, m.dmg * CFG.boss.power[b.bar] * boost(g)) * greed(p);
     g.stats.caught[was] = (g.stats.caught[was] || 0) + 1;
     p.hp -= dmg;
     p.state = 'stun';

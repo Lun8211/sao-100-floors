@@ -10,7 +10,7 @@ let kernel;
 
 
 function nearestInteract(){
-  if(kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return null;
+  if(kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.tradeOpen)return null; /* 交易/武器面板開啟時不顯示/觸發場景互動，防疊面板 */
   const p=kernel.player.pos;let best=null;
   // cand 第 6 參數 y＝互動點高度（室內/樓層點必傳）；未傳以該點地面高度計。
   // 垂直容差 |Δy|<1.8：旅館 2F 不再觸發 1F 門/櫃檯等跨樓層互動。
@@ -46,6 +46,8 @@ function nearestInteract(){
     ]);
   });
   if(kernel.expansionInteract)kernel.expansionInteract(cand); /* 世界擴充：門/特色玩法/探索 */
+  if(kernel.tradeInteract)kernel.tradeInteract(cand); /* 交易：攤位/倉庫場景點 */
+  if(kernel.wildInteract)kernel.wildInteract(cand); /* 野外採集點 */
   return best;
 }
 
@@ -139,14 +141,19 @@ function giftFlowerTo(n){
 
 function talkTo(n){
   const p=kernel.player;
-  if(p.hasFlower&&kernel.openChoices){
-    kernel.openChoices("與 "+n.name+" 交談",[
-      ["交談","TALK",()=>talkToInner(n)],
-      ["把「"+p.hasFlower+"」送給"+n.name,"GIVE FLOWER",()=>giftFlowerTo(n)],
-      [p.flowerHeld?"先收起花束":"拿出花束","FLOWER",()=>setFlowerHeld(!p.flowerHeld,true)],
-    ]);
+  const shop=kernel.trade?kernel.trade.shopForNpc(n.id):null;
+  if(kernel.openChoices&&(p.hasFlower||shop)){
+    const opts=[["閒聊","TALK",()=>{kernel.trade?.onChat(n);talkToInner(n)}]];
+    if(shop)opts.push(["看看商品・"+shop.name,"TRADE",()=>kernel.trade.openShop(shop,n)]);
+    if(p.hasFlower){
+      opts.push(["把「"+p.hasFlower+"」送給"+n.name,"GIVE FLOWER",
+        ()=>{kernel.trade?.onGift(n);giftFlowerTo(n)}]);
+      opts.push([p.flowerHeld?"先收起花束":"拿出花束","FLOWER",()=>setFlowerHeld(!p.flowerHeld,true)]);
+    }
+    kernel.openChoices("與 "+n.name+" 交談",opts);
     return;
   }
+  kernel.trade?.onChat(n);
   talkToInner(n);
 }
 function talkToInner(n){
@@ -249,6 +256,7 @@ function pneumaInteract(){
 }
 
 function startBloomEvent(){
+  if(kernel.bloomEvent||kernel.quest.stage>=3)return; /* 防重複觸發重置時間軸/任務倒退 */
   kernel.quest.stage=2;
   kernel.setQuest("靈魂之花","見證綻放");
   kernel.bloomEvent={t:0,phase:0};

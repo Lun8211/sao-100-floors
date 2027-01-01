@@ -3,10 +3,10 @@
 # human_reviewed: false（未經真人確認前不改）
 floor: 7
 spec_id: "design-spec-floor-007"
-version: "0.2"
+version: "0.3"
 human_reviewed: false
 source_tiers:
-  canon_anchor: "常夏、Lectio 萊克西奧（原作主城，東北海岸山城）、沃爾普塔、沃爾普塔賭場（原作錨點，見 CASINO-HALL-README）"
+  canon_anchor: "常夏、Lectio 萊克西奧（原作主城；依 f007_map_v6_3 為東部平原的圓形都城）、沃爾普塔、沃爾普塔賭場（原作錨點，見 CASINO-HALL-README）"
   original: "鬥技場市集、Elias Vane（伊萊亞斯・韋恩）·落潮先生、賠率即情報（原創擴充，維護者拍板開放）"
 map_space:
   coordinate_system: {origin: "鬥技場中心", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
@@ -19,31 +19,58 @@ map_space:
     - {id: spawn-boardwalk, name_zh: "出生點（南側木棧道）", pos: [0, 2.1, 58], zone_tag: safe_zone, spawn: true}
     - {id: teleport-gate, name_zh: "傳送門（主城出生點）", pos: [6.5, 0, 58], zone_tag: safe_zone, note: "出生點東側，不擋出生朝向"}
     - {id: main-port, name_zh: "南岸港口", pos: [-16, 0, 74], zone_tag: harbour}
-    - {id: lectio-port, name_zh: "Lectio 港口", pos: [308, 2, -150], zone_tag: harbour}
-    - {id: lectio, name_zh: "Lectio 萊克西奧（原作主城・東北海岸山城）", pos: [255, 36, -205], zone_tag: town, note: "嵌坡台地 40 棟完整可走；核心功能：傳送門廣場、旅店、市集、港口勞務"}
-    - {id: lectio-portal-plaza, name_zh: "Lectio 傳送門廣場", pos: [262, 14, -148], zone_tag: town}
+    - {id: plain-bridge, name_zh: "平原路石橋", pos: [180, 7, -95], zone_tag: road}
+    - {id: lectio, name_zh: "萊克西奧（圓形都城）", pos: [255, 9, -150], zone_tag: town, radius_m: 48, note: "平原台地；三圈街屋、四門、東北鐘塔；資料在 lectio-plain.js"}
+    - {id: lectio-portal, name_zh: "萊克西奧轉移門", pos: [255, 9, -150], zone_tag: safe_zone, note: "圓形主街區圓心"}
+    - {id: harbour-hill, name_zh: "港區山城", pos: [300, 36, 60], zone_tag: town, note: "東南岬角嵌坡台地 40 棟；入城廣場、旅店、市集、港口勞務"}
+    - {id: harbour-hill-port, name_zh: "山城港", pos: [353, 3.5, 115], zone_tag: harbour}
+    # 規劃圖地標：座標、容許偏差與偏差原因在 map-sites.js，tests/map-position.test.mjs 逐項核對
+    - {id: caravan-pavilion, name_zh: "走廊驛站涼亭", pos: [131, 4.6, -20], zone_tag: road}
+    - {id: fish-market, name_zh: "港區魚市", pos: [111, 1.75, 92], zone_tag: harbour}
+    - {id: salt-pans, name_zh: "港灣鹽田", pos: [-60, 0.4, 104], zone_tag: harbour}
+    - {id: windmill-terrace, name_zh: "風車台", pos: [165, 7, -150], zone_tag: road, note: "城西河岸三座磨坊"}
+    - {id: saddle-pass, name_zh: "鞍部山口", pos: [-126, 3, -70], zone_tag: hostile}
+    - {id: skeleton-prairie, name_zh: "骸骨草原", pos: [-119, 0.7, -24], zone_tag: hostile, note: "逆風路穿過肋骨，頭骨在兩路交會點"}
+    - {id: shaking-rocks, name_zh: "搖晃巨岩之森", pos: [-86, 3, -132], zone_tag: hostile}
+    - {id: boundary-spring, name_zh: "邊界泉源", pos: [212, 12, -350], zone_tag: landmark, note: "平原河源頭；岩壁不可攀"}
   edges:
     - {from: spawn-boardwalk, to: arena, mode: walk}
     - {from: arena, to: volputa-casino, mode: walk, note: "南北通道，入口淨空"}
-    - {from: arena, to: lectio, mode: walk, note: "東北盤山之字路（外環 NE 出口 80,-80 起）"}
-    - {from: teleport-gate, to: lectio-portal-plaza, mode: teleport}
-    - {from: main-port, to: lectio-port, mode: ferry}
-lectio:
-  status: "原作主城正式開放（維護者拍板擴可走世界）：完整可走全區，盤山路＋傳送門＋渡船三路連通"
-  core_functions: ["傳送門廣場（262,14,-148）", "旅店（藍圓頂，休息互動）", "市集（第一住宅台面 8 攤）", "港口勞務（搬貨 +300/日，與南岸共用每日上限）"]
+    - {from: arena, to: plain-bridge, mode: walk, note: "平原路，主城東北口 74,-54 起"}
+    - {from: plain-bridge, to: lectio, mode: walk, note: "進西門"}
+    - {from: lectio, to: harbour-hill, mode: walk, note: "縱貫路，出南門"}
+    - {from: arena, to: harbour-hill, mode: walk, note: "濱海路，主城東南口 77,55 起，過河口橋"}
+    - {from: arena, to: caravan-pavilion, mode: walk, note: "商隊大道，主城東口 92,-7 起，過河接縱貫路"}
+    - {from: arena, to: skeleton-prairie, mode: walk, note: "順風之路西段，沿西岸低地"}
+    - {from: caravan-pavilion, to: skeleton-prairie, mode: walk, note: "逆風之路，由山路驛站翻北側山脊（最高約 20m）經特里布拉、鞍部"}
+    - {from: teleport-gate, to: lectio-portal, mode: teleport}
+    - {from: main-port, to: harbour-hill-port, mode: ferry}
+east_plain: # 地理與水文（east-plain.js 為單一真相；尺寸為本層自訂，非原作資料）
+  sea_level_m: -0.38
+  slope: "山前沖積平原向南緩降約 3%，近岸 15m 為沙灘"
+  river: "北方山口南流入海；水位沿程只降不升，河面半寬 5.2m，河心深約 1m，可涉水但變慢"
+  roads: [{id: lectio, name_zh: 平原路}, {id: south, name_zh: 縱貫路}, {id: coast, name_zh: 濱海路}, {id: caravan, name_zh: 商隊大道}, {id: north, name_zh: 北路}, {id: headwind, name_zh: 逆風之路}, {id: saddle, name_zh: 逆風之路南段}, {id: fairwest, name_zh: 順風之路西段}, {id: boulder, name_zh: 巨岩小徑}]
+  brook: "西溪：特里布拉南側泉眼 → 骸骨草原東側 → 西南海，水面只降不升；順風路以石涵洞跨過"
+  floor_rim: "圓心 (8,-167)、半徑 490m；海止於白石堤與鋼鐵護欄，外側為雲海"
+  materials: "岩石一律乾白石灰岩；城牆、擋土牆、橋用白灰石，不用沙色石牆"
+  walk_rules: {step_up_m: 0.42, max_grade: 1.2, fall_when_drop_over_m: 0.38, wade_limit_m: 1.15}
+harbour_hill:
+  status: "港區山城（原置於東北、暫名 Lectio；依 f007_map_v6_3 移到東南岬角）：全區可走，濱海路＋縱貫路＋渡船三路連通"
+  local_to_world_offset: [45, 0, 265] # 本段以下座標為區域座標，加上此值才是世界座標
+  core_functions: ["入城廣場水盤（262,14,-148）", "旅店（藍圓頂，休息互動）", "市集（第一住宅台面 8 攤）", "港口勞務（搬貨 +300/日，與南岸共用每日上限）"]
   center: [255, 0, -205]
   # 高度分層（梯田台地實作值，second-city.js）
   height_tiers:
     - {id: harbour-low, name_zh: "碼頭低層", y_m: [2, 14], note: "港口 y2、港區建築 y3.5、傳送門高台 y14、市集街 y11.5；高頻設施壓港區→市集主軸"}
     - {id: residential-slope-mid, name_zh: "嵌坡住宅中層", y_m: [11.5, 19.5, 27.5, 35.5, 43.5, 51.5], note: "六階切台每階 8m 嵌進海岸山坡，台面外山脊/沖溝起伏、北側背山、海岸灣岬海崖；盤山之字路 y0→54 串連，總高差 48m"}
     - {id: lookout-tower-high, name_zh: "尖塔/燈塔地標上層", y_m: 55, note: "瞭望塔基座 y55、塔頂約 y72 全城最高，俯瞰海灣與主城方向；山城高差截圖可讀"}
-  layout_data: "只借資料先行機制：CITY2_SEED f007-city2-20261219，layout 資料（road/buildings/stairs/stalls）與 Three 解耦，地圖/blockout/3D 共用同種子同資料源（city2LayoutData）；不複製任何 layout 座標/名稱/常數，Lectio 座標 255,-205 為自有，原作道路為貼地色帶、階梯建模為自加不宣稱借用"
+  layout_data: "只借資料先行機制：CITY2_SEED f007-city2-20261219，layout 資料（road/buildings/stairs/stalls）與 Three 解耦，地圖/blockout/3D 共用同種子同資料源（city2LayoutData）；不複製任何 layout 座標/名稱/常數，山城座標為自有，原作道路為貼地色帶、階梯建模為自加不宣稱借用"
   stairs:
     - {id: sky-stair, name_zh: "天階", from: [254, -154, 11.5], to: [254, -212, 35.5], width_m: 3.2, step_h_m: 0.2, note: "InstancedMesh 一條天階 1 call（含等高線巷/門口台階同批）"}
     - {id: contour-lanes, name_zh: "等高線小台階巷", note: "z=-178/-196/-214 三條，y 9/14/18"}
     - {id: door-steps, name_zh: "門口石台階", note: "40 棟南向兩級，同 instanced 批"}
     - {height_rule: "碰撞/可走高度按階梯高度函式 city2StairInfo，heightAt 對齊台階面"}
-  acceptance: "規劃圖 SVG 中英版標 Lectio 主城＋高度標籤＋港口 POI；layout-audit 驗建築避路/入口淨空/BFS 連通/傳送門與港口落點"
+  acceptance: "規劃圖 SVG 中英版標萊克西奧、港區山城＋高度標籤＋港口 POI；layout-audit 驗建築避路/入口淨空/BFS 連通/傳送門與港口落點"
 lighting_zones:
   # 燈光分區驗收段：夜間三區各有刻意亮度，不以全場均亮為準
   - id: town-warm-windows
@@ -88,8 +115,8 @@ npcs:
 tech:
   renderer: "Three.js r170（floor-041 共用檔）+ importmap；不跟進 WebGPU/TSL（手機相容優先）"
   tone_mapping: "ACES（現行 renderer 設定）"
-  light_presets: "正午/夜晚雙光預設沿用 applySkyTime 單一合成點（S04），Lectio 不另設光源系統"
-  lectio_calls: "InstancedMesh 控 calls：Lectio 新增 mesh 約 33（40 棟/攤位/路燈/樹/階梯全 instanced）"
+  light_presets: "正午/夜晚雙光預設沿用 applySkyTime 單一合成點（S04），萊克西奧與山城不另設光源系統"
+  lectio_calls: "InstancedMesh 控 calls：山城 mesh 約 33（40 棟/攤位/路燈/樹/階梯全 instanced）"
   step_rise_max_m: 0.2
   stairs_calls_budget: 1
   budgets:

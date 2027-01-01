@@ -6,7 +6,7 @@ const { sin, cos, atan2, hypot, exp, min, max } = Math;
 export const turnTo = a => atan2(sin(a), cos(a));
 const ROOM = .42; // metres kept clear around each one
 
-/** solid: round things nobody can walk through, { x, z, r }. */
+/** solid: round things nobody can walk through, { x, z, r }. `own`: the one it doesn't stop. */
 export function createLife({ beasts, solid }) {
   let count = 0; const chance = () => hash(++count, 2611), between = (a, b) => a + (b - a) * chance();
   const still = solid.filter(s => !s.kind);
@@ -14,7 +14,7 @@ export function createLife({ beasts, solid }) {
   const open = (x, z, gap = ROOM + .1) => !still.some(s => hypot(s.x - x, s.z - z) < s.r + gap);
   const near = (b, dt) => { // things close enough to bump into; looked up again now and then
     if ((b.looks = (b.looks ?? 0) - dt) > 0) return b.around; b.looks = .5 + .2 * chance();
-    return b.around = still.filter(s => hypot(s.x - b.x, s.z - b.z) < s.r + 5 && !(s.bough && b.climbs !== undefined)).concat(beasts.filter(o => o !== b && hypot(o.x - b.x, o.z - b.z) < 5));
+    return b.around = still.filter(s => hypot(s.x - b.x, s.z - b.z) < s.r + 5 && !(s.bough && b.climbs !== undefined) && s.own !== b).concat(beasts.filter(o => o !== b && hypot(o.x - b.x, o.z - b.z) < 5));
   };
   /** Turn and walk toward a goal { x, z, speed }, or come to a stop. Returns metres left. */
   function stir(b, dt, goal) {

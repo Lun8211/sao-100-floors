@@ -1,4 +1,4 @@
-// 殘影：反天使亮著樁時，她每一劍後面跟著一道黑羽聚成的影子，慢半拍從原地撲過來再揮一次。
+// 殘影：反天使亮著樁時，她每一劍後面跟著一道夜色花瓣聚成的影子，慢半拍從原地撲過來再揮一次。
 // 規則在 crew.mjs（g.ghosts），這裡只讀。影子用共用的替身（double.mjs 的 shadow），擺同一招的姿勢。
 import * as THREE from 'three';
 import { CFG } from '../rules/config.mjs';
@@ -85,7 +85,7 @@ export function createGhostFx({ root, double, strikes, flash, sfx, camera }) {
       inner: 0.3, color: VIOLET, ink: 0.95, power: 0.9 * calm,
     });
     if (c.lance) strikes.lance({ ...at, y: 1.15, reach: q.reach + 0.6, width: 0.6, color: VIOLET, ink: 0.95, power: calm });
-    strikes.chips({ ...at, y: 0.55, kind: 'feather', size: q.reach * 0.95, spread: half, up: 0.9, color: VIOLET });
+    strikes.chips({ ...at, y: 0.55, kind: 'dusk', size: q.reach * 0.95, spread: half, up: 0.9, color: VIOLET });
     sfx('strike', { gain: 0.55, rate: 1.35 });
     sfx('gust', { gain: 0.3, rate: 1.5 });
   };
@@ -108,7 +108,7 @@ export function createGhostFx({ root, double, strikes, flash, sfx, camera }) {
         now.cut = true;
         cut(q);
       }
-      // 影子在她身側聚起來、舉劍（左右輪流，才不會被玩家擋住），再往中間撲一步揮下，之後散成羽毛
+      // 影子在她身側聚起來、舉劍（左右輪流，才不會被玩家擋住），再往中間撲一步揮下，之後散成花瓣
       const pose = t < 0 ? { state: 'tele', dur: now.tele, t: max(0, now.tele + t) } : { state: 'strike', dur: 0.3, t },
         step = 0.35 * smooth(q.t / delay) + (t > 0 ? 0.75 * smooth(t / 0.1) : 0),
         aside = (q.id % 2 ? 1 : -1) * 1.25 * (1 - 0.75 * smooth(t / 0.12));

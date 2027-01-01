@@ -152,6 +152,38 @@ test('櫻滅：越打越高，浮在半空時不能走也不能閃，只能舉�
   });
   assert.equal(low, 0);
 });
+// 層主 2026-12-29（第 24 場）：前七劍全中、被打上天，最後一刀卻還彈得開，等於前面白挨也沒關係
+test('櫻滅：已經被打到空中，最後一刀按得再準也只算格擋；沒有離地、或彈開第二串落回地面，照樣彈得開', () => {
+  const end = only => {
+      const marks = [];
+      let hurt = 0;
+      const g = use('sakura', g => {
+          // 上一步扣了多少，只看最後一刀
+          if (g.boss.art.n >= hitsOf('sakura').length) hurt = Math.max(hurt, 100 - g.player.hp);
+          g.player.hp = 100;
+          const [h] = aheadArt(g.boss, 1);
+          if (h?.last && h.left < 0.9) marks.push(h.shut);
+          parry(g, only);
+        }),
+        L = cuts(g);
+      return { r: L.at(-1).r, air: L.at(-1).air, state: g.boss.state, marks, hurt };
+    },
+    up = end(h => h.last),
+    back = end(h => h.n > 0),
+    clean = end(() => true);
+  assert.ok(up.air > 1.2, `只有 ${up.air.toFixed(2)} 公尺高`);
+  assert.equal(up.r, 'guard');
+  assert.notEqual(up.state, 'stagger', '沒彈開，她卻露出破綻');
+  assert.ok(up.hurt > 5, '擋住也要扣血');
+  for (const o of [back, clean]) {
+    assert.equal(o.r, 'parry');
+    assert.equal(o.state, 'stagger');
+    assert.ok(o.air < 0.18);
+  }
+  // 亮圈說的要和規則一樣：還看得到圈的這段時間，從頭到尾都標著彈不開（或從頭到尾都沒標）
+  assert.ok(up.marks.length > 20 && up.marks.every(Boolean), '在空中，亮圈卻沒有標成彈不開');
+  assert.ok(back.marks.length > 20 && !back.marks.some(Boolean) && !clean.marks.some(Boolean), '彈得開，亮圈卻標成彈不開');
+});
 test('櫻滅：最後一劍她真的衝到空中的人面前，之後落回地面', () => {
   let air = 0,
     near = 9;

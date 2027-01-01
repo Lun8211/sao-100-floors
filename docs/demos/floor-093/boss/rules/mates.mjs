@@ -7,6 +7,7 @@ import { ringLive } from './rings.mjs';
 import { say2 } from './finale.mjs';
 import { swing } from './harm.mjs';
 import { TOOLS } from './tools.mjs';
+import { stepDash } from './relay.mjs';
 
 const { max, min, abs, sin, cos, hypot, atan2 } = Math;
 
@@ -50,6 +51,7 @@ export function stepAlly(g, dt, a) {
     return;
   }
   if (a.state === 'bound') return;
+  if (a.dash) return stepDash(g, dt, a, swing); // Switch 換手的那一段
   // 最後一擊：退到她面前的左右兩側看著，不擋在玩家、裂口與主根之間
   if (b.state === 'pull' || b.state === 'crack') {
     const q = watchFrom(g, a),
@@ -90,10 +92,16 @@ export function stepAlly(g, dt, a) {
     opening = (b.state === 'dim' || b.state === 'stagger') && !(keeps(g, 'crowd') && b.target === 'player'); // 立誓：不以眾凌寡，她面對你時隊友不動手
   if (threat && a.planFor !== b.teleId) {
     // 前兆一開始就決定怎麼應對
-    const w = C.plan[b.move] || {};
+    const w = C.plan[b.move] || C.plan.any || {};
     let r = g.rnd();
     a.planFor = b.teleId;
     a.plan = 'hit';
+    // 剛接手的第一劍一定彈得開，玩家才有機會接回來（relay.mjs）
+    if (a.tank && a.keen && CFG.moves[b.move].parried) {
+      a.keen = false;
+      a.plan = 'parry';
+      r = 9;
+    }
     for (const k in w) {
       if (r < w[k]) {
         a.plan = k;

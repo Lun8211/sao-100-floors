@@ -102,6 +102,9 @@ export function heaven(renderer, scene, camera) {
   loadSkyData();
   const eco = new URLSearchParams(location.search).get('quality') === 'eco';
   const sky = new AincradSky({ renderer, scene, camera, preset: clear, quality: eco && innerWidth >= 790 ? 'low' : 'auto', nightVision: false });
+  // 天幕位於遠裁面、只讀深度。實景先寫入深度，屋頂與地面後方就不必重算兩層天空。
+  sky.skyMesh.renderOrder = 100;
+  sky.skyProjMesh.renderOrder = 101;
   // 水面倒影只看這一層。
   sky.group.traverse((o) => o !== sky.skyEnvMesh && o.layers.enable(2));
   // 給反光用的那一份本層沒有用到，不必編譯。

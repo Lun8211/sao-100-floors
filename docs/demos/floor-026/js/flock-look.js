@@ -46,9 +46,19 @@ export function animalMaterial(herd) {
         return normalize(abs(det)*n-sign(det)*(dFdx(h)*r1+dFdy(h)*r2));}
       float herdHigh,herdFine;\n` + shader.fragmentShader
       .replace('#include <color_fragment>', `
-        bool hair=vStuff<.5,wool=!hair&&vStuff<1.5,horn=vStuff>1.5&&vStuff<2.5,eyes=vStuff>2.5&&vStuff<3.5,brass=vStuff>3.5&&vStuff<4.5;
+        bool dog=vStuff>5.5,hair=vStuff<.5,wool=!hair&&vStuff<1.5,horn=vStuff>1.5&&vStuff<2.5,eyes=vStuff>2.5&&vStuff<3.5,brass=vStuff>3.5&&vStuff<4.5;
         float size=length(fwidth(vRest));herdFine=1.-smoothstep(.004,.014,size);herdHigh=0.;
-        if(hair||wool){
+        if(dog){ // the sheepdog: long hair, black or white, with a ragged line where the two meet
+          float face=smoothstep(.385,.43,vRest.z)*smoothstep(.60,.64,vRest.y),meet=vColor.g+(herdNoise(vRest*31.)-.5)*.22+(herdNoise(vRest*120.)-.5)*.16*herdFine,w=max(fwidth(meet),.03),white=smoothstep(.5-w,.5+w,meet);
+          vec3 lie=vec3(vRest.x*230.,vRest.y*200.+vRest.z*60.,vRest.z*60.-vRest.y*40.);float strand=herdNoise(lie)*.6+herdNoise(lie*2.3+4.)*.4,tone=mix(.5,strand,herdFine);
+          vec3 black=mix(vCoat.rgb*(.45+1.15*tone),vec3(.060,.036,.022),smoothstep(.56,.80,herdNoise(vRest*7.+3.))*.45); // rusty where the sun has been at it
+          black=mix(black,vec3(.20,.195,.19),smoothstep(.50,.85,herdNoise(vRest*vec3(700.,700.,420.)))*face*.16*herdFine); // a seven-year-old's face, going grey
+          vec3 snow=vPoints.rgb*(.86+.24*tone);snow=mix(snow,snow*vec3(.70,.60,.46),clamp(smoothstep(.17,.02,vRest.y)*.75+smoothstep(.60,.80,herdNoise(vRest*9.))*.22,0.,1.));
+          vec3 coat=mix(black,snow,white)*vColor.r;coat=mix(coat,vPale.rgb*(.55+.45*tone),clamp(vColor.b,0.,1.)*.80);
+          float lip=(1.-smoothstep(.0008,.0030,abs(vRest.y-mix(.6530,.6435,(vRest.z-.405)/.09))))*smoothstep(.400,.418,vRest.z)*step(vRest.z,.512)*step(.50,vRest.y);coat*=1.-.85*lip;
+          float cleft=(1.-smoothstep(.0004,.0017,abs(vRest.x)))*smoothstep(.485,.492,vRest.z)*step(.644,vRest.y)*step(vRest.y,.664);coat*=1.-.75*cleft;
+          diffuseColor.rgb=coat;herdHigh=strand*mix(.0011,.0004,face)*herdFine;
+        }else if(hair||wool){
           vec3 seed=vec3(vCoat.w*37.,vCoat.w*11.,0.);
           float second=smoothstep(.05,.60,vColor.g),patchy=smoothstep(.50,.56,herdNoise(vRest*vec3(4.2,4.6,3.4)+seed)*.8+herdNoise(vRest*13.+seed)*.2)*vPoints.w;
           vec3 coat=mix(vCoat.rgb,vPoints.rgb,wool?0.:second);
@@ -75,14 +85,15 @@ export function animalMaterial(herd) {
           }
           diffuseColor.rgb=coat;
         }else diffuseColor.rgb=vColor.rgb;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=horn?.48:eyes?.06:brass?.34:hair?.82:.97;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=dog?.62:horn?.48:eyes?.06:brass?.34:hair?.82:.97;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=brass?.92:0.;')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif(wool)reflectedLight.indirectDiffuse*=vec3(1.38,1.29,1.16);else if(hair)reflectedLight.indirectDiffuse*=vec3(1.26,1.20,1.12);') // light that gets in among the hairs and comes back out
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif(wool)reflectedLight.indirectDiffuse*=vec3(1.38,1.29,1.16);else if(hair||dog)reflectedLight.indirectDiffuse*=vec3(1.26,1.20,1.12);') // light that gets in among the hairs and comes back out
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);') // both sides of a lock of hair are lit alike
       .replace('#include <normal_fragment_maps>', `
-        if(herdFine>0.&&(hair||wool))normal=raised(-vViewPosition,normal,herdHigh,1.);
+        if(herdFine>0.&&(hair||wool||dog))normal=raised(-vViewPosition,normal,herdHigh,1.);
         if(hair||wool){ // light catches in the loose ends round the edge
-          float edge=1.-saturate(dot(normalize(vNormal),normalize(vViewPosition)));diffuseColor.rgb*=1.+(wool?.42:.22)*edge*edge*edge;}`);
+          float edge=1.-saturate(dot(normalize(vNormal),normalize(vViewPosition)));diffuseColor.rgb*=1.+(wool?.42:.22)*edge*edge*edge;}
+        if(dog){float edge=1.-saturate(dot(normalize(vNormal),normalize(vViewPosition)));diffuseColor.rgb+=vec3(.030,.034,.042)*edge*edge;} // a black coat shines a little at its edge`);
   };
   const shadow = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   shadow.customProgramCacheKey = () => 'f026-flock-shadow';

@@ -18,9 +18,9 @@ enhance_slots: 6 # [暫定]
 base_price_col: 18000 # [暫定]
 key_item: false
 ai_assisted: true
-ai_role: "層主選定以公羊為 Boss；造型、特性與數值由 AI 提案，層主已讀完英文版，中文稿待雙語核對"
+ai_role: "層主選定以公羊為 Boss；造型、特性與數值由 AI 提案，層主已讀完英文版；中文由 @Lun8211 校對（讀完全文）"
 human_curator: "@justatipfromthedeadsequoiatree"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 🔨 道具／裝備規格：羊首戰錘（Ramhead Hammer）

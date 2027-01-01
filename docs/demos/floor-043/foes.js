@@ -103,13 +103,14 @@ export function createShards(scene, count = 420) {
   mesh.count = 0;
   mesh.setColorAt(0, hue.set(0xffffff));
   scene.add(mesh);
-  let next = 0;
+  let next = 0, active = false;
   const lit = [
     [0.75, 1.9, 2.6],
     [1.5, 2.3, 2.7],
     [0.35, 1.15, 2.4],
   ];
   function put(at, away, push, tints = lit, size = 1) {
+    active = true;
     const b = bits[next],
       k = next;
     next = (next + 1) % count;
@@ -143,6 +144,7 @@ export function createShards(scene, count = 420) {
       for (let i = 0; i < many; i++) put(at, way.clone().add({ x: random() - 0.5, y: random() * 0.6, z: random() - 0.5 }).normalize(), push, tints, 0.55);
     },
     update(dt) {
+      if (!active) return false;
       let n = 0;
       for (let k = 0; k < count; k++) {
         const b = bits[k],
@@ -163,7 +165,8 @@ export function createShards(scene, count = 420) {
       }
       mesh.count = n;
       mesh.instanceMatrix.needsUpdate = true;
-      return n > 0;
+      active = n > 0;
+      return active;
     },
     clear() {
       for (const b of bits) b.age = 9;

@@ -95,6 +95,16 @@ test('materials with different hooks keep different programs under three.js\'s d
   assert.notEqual(a.customProgramCacheKey(), b.customProgramCacheKey());
 });
 
+test("geometry marked 'step': only what rises over his feet goes, a marked rail beside it goes whole", () => {
+  const at = y => ({ x: 0, y, z: -3 }), feet = hero.y - DEFAULTS.heroLift;
+  assert.equal(keptAt(cam, hero, at(feet + .3), DEFAULTS, 1, true), 1);
+  assert.equal(keptAt(cam, hero, at(feet + 1), DEFAULTS, 1, true), 0);
+  assert.equal(keptAt(cam, hero, at(feet + .5), DEFAULTS, 1, false), 0);
+  class A { constructor(array) { this.array = array; } }
+  const mark = value => { const g = { attributes: { position: { count: 2 } }, setAttribute(name, a) { this[name] = a; } }; markThin(g, value, A); return [...g.thin.array]; };
+  assert.deepEqual([mark('step'), mark(true), mark(false)], [[2, 2], [1, 1], [0, 0]]);
+});
+
 test('a second target adds its own way through, and only when asked for', () => {
   const build = (o) => { const st = createSeeThrough(o), m = { onBeforeCompile: null }; st.patch(m); const s = { uniforms: {}, vertexShader: '#include <fog_vertex>', fragmentShader: '#include <clipping_planes_fragment>' }; m.onBeforeCompile(s); return { st, s, key: m.customProgramCacheKey() }; };
   const one = build(), two = build({ second: true });

@@ -159,6 +159,7 @@ export function alias(geo) {
   own.groups = geo.groups;
   own.boundingBox = geo.boundingBox;
   own.boundingSphere = geo.boundingSphere;
+  if (geo.userData.wide) own.userData.wide = true;
   return own;
 }
 dummy.rotation.order = 'YXZ';

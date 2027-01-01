@@ -52,6 +52,7 @@ export function createOpening({ env, root, cap, camera, hud, sfx, sound, flash, 
       b.dur = min(b.dur, b.t + 0.7);
       frost.visible = wings.visible = false;
       wings.userData.t = 9;
+      cap.wings.grow?.(1); // 中途略過也要開滿
       sound?.intensity(1, 900);
       document.body.classList.remove('film');
       fade(0, 1);
@@ -72,6 +73,7 @@ export function createOpening({ env, root, cap, camera, hud, sfx, sound, flash, 
           b.tend = false;
           frost.visible = wings.visible = false;
           wings.userData.t = 9;
+          cap.wings.grow?.(1);
           sound?.intensity(1, 1400);
           document.body.classList.remove('film');
         }
@@ -87,6 +89,7 @@ export function createOpening({ env, root, cap, camera, hud, sfx, sound, flash, 
       r.updateMatrixWorld(true);
       cap.update(0, { phase: 1, lit: flash.calm ? min(lit, 1) : lit });
       cap.wings.feathers.visible = cap.wings.twigs.visible = k > AT.tend + 0.55;
+      cap.wings.grow?.(smooth((k - AT.tend - 0.55) / 1.1));
       cap.S.px = b.x;
       cap.S.pz = b.z; // 規則裡她沒有移動，速度要歸零，不然腳會走路
       const n = Math.floor((k - AT.tree) / 0.95);
