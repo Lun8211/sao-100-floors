@@ -6,6 +6,7 @@
 - 可以沒有的檔案：遊戲照常開始，在背景每 30 秒試一次。
 - 停住的下載 20 秒後放棄，和失敗走同一條路。收到錯誤網頁也算失敗。
 - 進度只說真的收到的大小，不倒退。
+- 大檔放在外部資產倉的樓層（見 `docs/shared/assets/README.md`）給 `listed`；被限流時用同一個面板說還要幾分鐘，不另開視窗。
 
 不依賴 three.js，不碰畫面，也不讀寫存檔。下載由 `docs/shared/assets/assets.js` 負責。
 
@@ -14,10 +15,12 @@ import { WORDS, createDownloads, createRetry } from '../../shared/steady-load/st
 
 const retry = createRetry();
 const files = createDownloads({ root: new URL('../../', import.meta.url).href,      // 所有檔案共同的上層資料夾
-  onState: ({ got, quiet }) => 顯示([WORDS.got(got), quiet && WORDS.slow]) });
+  listed: { folder: new URL('./', import.meta.url).href, list: () => 讀好的_asset_manifest_json },   // 沒有資產清單就省略
+  maxWaitMs: 330000,                                                                 // 被限流時最多等多久；可以沒有的檔案給 0
+  onState: ({ got, quiet, wait }) => 顯示([WORDS.got(got), wait ? WORDS.queue(wait) : quiet && WORDS.slow]) });
 const model = async url => loader.parseAsync(await files.bytes(url), '');           // loader 是樓層自己的 GLTFLoader
 
-retry.onStuck = n => n ? 顯示面板(WORDS.stuck(n), WORDS.again, () => retry.retry()) : 關閉面板();
+retry.onStuck = n => n ? 顯示面板(files.state.wait ? WORDS.full(files.state.wait) : WORDS.stuck(n), WORDS.again, () => retry.retry()) : 關閉面板();
 const town = await retry.need('./town.glb', model);        // 一定會等到，不會丟出錯誤
 retry.patient('./birds.glb', model).then(加進場景);          // 不要 await
 const boss = await retry.twice('./boss.glb', model);       // 遊戲開始之後用：兩次都不行就丟出錯誤
