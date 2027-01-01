@@ -107,7 +107,9 @@ export async function createShepherd({ scene, camera, flock, herd, solid, stone,
   }
 
   // ---- The first time ----
-  let known = met, greeting = -1, stands = 0, by = 0, spoke = false; const wait = { x: 0, z: 0 }; // by: seconds you have been close to him
+  let known = met, greeting = -1, stands = 0, by = 0, gap = Infinity, spoke = false; const wait = { x: 0, z: 0 }; // by: seconds you have been close to him; gap: metres between you a moment ago
+  /** Running up to him, or already going past: he can't wait until you stop. */
+  const inHurry = close => (you.speed > 3.2 && close < 12) || (you.speed > .6 && close < 9 && close > gap + .01);
   function whereYouClimb() { // just ahead of you, on the slope you have chosen, and beside the path rather than on it
     const a = atan2(you.x, you.z), r = clamp(hypot(you.x, you.z), BRANCHES + 6, MEETS), far = min(r, reach(a, MEETS)); let b = a + 1.9 / far; for (let k = 0; k < 12 && !life.open(far * sin(b), far * cos(b), .8); k++) b += (k % 2 ? -1 : 1) * (k + 1) * 1.1 / far; wait.x = far * sin(b); wait.z = far * cos(b); return wait;
   }
@@ -159,7 +161,7 @@ export async function createShepherd({ scene, camera, flock, herd, solid, stone,
       const minute = day.minute, jumped = last === null || abs(minute - last - (minute < last - 60 ? -120 : 0)) > .6; last = minute; Object.assign(you, { x: player.at.x, y: player.at.y, z: player.at.z, speed: player.speed });
       const P = plan.at(minute); if (jumped) { greeting = -1; H.home = false; if (!known) { const to = whereYouClimb(); put({ ...to, facing: atan2(to.x, to.z) }); stands = 1; } else if (P.how === 'home') H.home = true; else put(P); }
       const met = known || greeting >= 0, how = greeting >= 0 ? (greet(dt), 'meet') : met ? keepToDay(dt, P) : beforeMeeting(dt); this.how = how;
-      const close = near(H, you.x, you.z); by = close < 5.6 ? by + dt : 0; if (!known && greeting < 0 && (close < 3.5 || by > 1.6) && H.sits <= 0 && !rest.seconds) { greeting = 0; way = null; stands = 1; }
+      const close = near(H, you.x, you.z); by = close < 5.6 ? by + dt : 0; if (!known && greeting < 0 && (close < 3.5 || by > 1.6 || inHurry(close)) && H.sits <= 0 && !rest.seconds) { greeting = 0; way = null; stands = 1; } gap = close;
       const home = !!H.home; if (home) { H.x = B.x = HOUSE.x; H.z = B.z = HOUSE.z; B.y = undefined; stubborn.reset(); }
       const away = hypot(H.x - camera.position.x, H.z - camera.position.z); H.mesh.visible = !home && away < 420; flock.appear(B, !home); // farther off he is only a speck
       if (home) return; company(dt, how === 'meet' ? 'wait' : how); if (greeting >= 0) act = 'sit', actFor = 8; if (talk) talking(dt); else if (greeting < 0) notice(dt); if (H.mesh.visible) H.update(dt); else { H.sits = clamp(H.sits + (H.wantsSeat ? dt / 2.3 : -dt / 1.9)); H.staff.at = null; }
