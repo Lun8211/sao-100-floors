@@ -17,7 +17,7 @@ const within = (t, span) => Boolean(span) && t >= span[0] && t < span[1];
 // In the open a place also has `stroll`, how many metres its monster wanders, and hunts(x, z, y), where it still goes for the player.
 // refuge(x, z, y) is ground where nothing touches the player. emit(name, foe, x, y, z) starts an effect.
 // down(foe) is called once when a foe is killed; the player always struck last.
-export function createFoes(places, {stand, random = Math.random, emit = () => {}, again = revival, refuge = () => false, down = () => {}}) {
+export function createFoes(places, {stand, random = Math.random, emit = () => {}, again = revival, refuge = () => false, down = () => {}, life}) {
   const player = {x:0,y:0,z:0,radius:.3,down:false,safe:false}, crowd = [];
   const steps = createSteps({crowd,player}), shots = createShots(stand);
   const between = ([least,most]) => Math.round(least+(most-least)*random());
@@ -365,7 +365,13 @@ export function createFoes(places, {stand, random = Math.random, emit = () => {}
         foe.time += 1/60;
         foe.rise = Math.max(0,foe.rise-.05);
         if (foe.t === spec.death[1]+15) { foe.gone = true; emit('burst',foe,foe.x,foe.ground,foe.z); }
-        if (foe.t > again.after && foe.gone && !spec.once && Math.hypot(player.x-at[0],player.z-at[1]) > again.away) foe.reset();
+        if (foe.gone && !spec.once && !foe.rewardPending && (foe.rewardLife || foe.t > again.after)
+          && Math.hypot(player.x-at[0],player.z-at[1]) > again.away) {
+          const next = life?.(kind, at);
+          if (next?.wait) return;
+          foe.rewardLife = next;
+          foe.reset();
+        }
       }
     };
     // Where it was one step ago, for the picture and the way of its weapon.
@@ -395,8 +401,13 @@ export function createFoes(places, {stand, random = Math.random, emit = () => {}
     return foe;
   }
 
+  function resetLife(foe, i) {
+    foe.reset();
+    foe.rewardLife = life?.(foe.kind, places[i].at);
+    if (foe.rewardPending || foe.rewardLife?.wait) Object.assign(foe, { state: 'dead', t: again.after + 1, health: 0, gone: true });
+  }
   places.slice(0,limits.alive).forEach(createFoe);
-  for (const foe of crowd) foe.reset();
+  crowd.forEach(resetLife);
   return {
     all:crowd, shots:shots.all, player,
     // Any of them after the player, and no more than 20 m away.
@@ -423,6 +434,6 @@ export function createFoes(places, {stand, random = Math.random, emit = () => {}
       }
       return false;
     },
-    reset() { for (const foe of crowd) foe.reset(); shots.clear(); }
+    reset() { crowd.forEach(resetLife); shots.clear(); }
   };
 }

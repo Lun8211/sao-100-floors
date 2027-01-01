@@ -9,8 +9,8 @@ import { chiefs } from './entrance.js';
 const barsWithin = 30;
 
 // For places, again and refuge see foes.js, for sparing foe-view.js.
-export async function createGroup({scene, places, ground, again, refuge, sparing, down}) {
-  const fx = createFoeFx(scene), foes = createFoes(places,{stand:footing(ground),emit:fx.emit,again,refuge,down});
+export async function createGroup({scene, places, ground, again, refuge, sparing, down, life}) {
+  const fx = createFoeFx(scene), foes = createFoes(places,{stand:footing(ground),emit:fx.emit,again,refuge,down,life});
   const view = await createFoeView(scene,foes.all,{sparing}).catch(error => { fx.dispose(); throw error; });
   const point = new T.Vector3(), targets = [], strikers = [...foes.all,...foes.shots];
   const sort = () => {

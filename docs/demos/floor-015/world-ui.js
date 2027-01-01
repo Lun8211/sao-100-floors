@@ -17,6 +17,7 @@ import { phoneReady } from './phone-ready.js';
 import { HEROES } from './hero-cast.js';
 import { glyph, paintGlyphs } from '../../shared/ui-skin/glyphs.js';
 import { floorSkin } from './floor-skin.js';
+import { fieldRewardText, mountFieldXp } from '../../shared/status-hud/field-xp.js';
 import { createCraftDialog, enhanceLevel, enhanceMult, yieldOf, HAND_BONUS, MAX_ENHANCE } from './world-crafts.js';
 import { report, openWhenReady, showFailure } from './arrival-screen.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
@@ -472,8 +473,8 @@ function drawRadar(data, force = false) {
  * INSTANTIATE 3D ENGINE
  * ============================================================================ */
 const wepButtons = Array.from(document.querySelectorAll('.us-slot[data-wep]'));
+const fieldXp = mountFieldXp($('field-xp'));
 const HUD = {
-  lv: $('hud-lv'),
   hpTrack: $('hud-hp-track'),
   hpTrail: $('hud-hp-trail'),
   hpFill: $('hud-hp-fill'),
@@ -649,6 +650,10 @@ try {
     callbacks: {
     onToast: addToast,
     onArrival: report,
+    onFieldReward(receipt) {
+      const message = fieldRewardText(receipt, lang === 'en');
+      if (message) addToast(message, receipt.ok ? 'good' : 'warn');
+    },
     onDiscProgress: (v) => { if (v === 1) setTimeout(() => { if (sheet.open && page === 'map') show('map', true); }); },
     onFloatingDamage(x, y, text, color) {
       const el = dmgPoolNodes[dmgPoolCursor];
@@ -765,7 +770,7 @@ try {
     onHudUpdate(d) {
       latestHud = d;
       const st = d.state;
-      _setHudText('lv', HUD.lv, `LV ${st.lv}`);
+      fieldXp({ level: st.lv, exp: st.exp, need: st.lv < 150 ? st.expNext : 0 });
       // Pure GPU-composited scaleX() dual-buffer skewed HP bar (0ms Layout reflow, crisp edge at 5% HP!)
       const ratio = Math.max(0, Math.min(1, st.hp / Math.max(1, st.hpMax)));
       if (Math.abs(ratio - _lastHpRatio) > 0.0004) {

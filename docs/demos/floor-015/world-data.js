@@ -6,7 +6,9 @@
  */
 
 import { isRewardClaimed } from '../../shared/aincrad-save/save.js';
-import { FLOOR, START_CLAIM, readProgress, patchLatest, unpaid } from './progress.js';
+import { FLOOR, START_CLAIM, readProgress, patchLatest, patchProgress, unpaid } from './progress.js';
+import { createFieldRewards } from '../../shared/field-rewards/rewards.mjs';
+import { materialId as materialItemId, fieldTable } from './field-loot.js';
 import { heroId } from './hero-cast.js';
 import { SPAWN } from './town-plan.js';
 import { adopt, mergeLevel, mergeWorld, SHOWN } from './save-merge.js';
@@ -959,8 +961,22 @@ function isFloor015GearId(gearId) {
   );
 }
 
-/** Shared-inventory id of a floor material. */
-const materialItemId = (key) => `${F015_MANAGED_ITEM_PREFIX}${key.replaceAll('_', '-')}`;
+const xpSteps = [600];
+for (let level = 28; level <= 150; level++) {
+  xpSteps.push(Math.min(Number.MAX_SAFE_INTEGER, Math.round(xpSteps.at(-1) * 1.28)));
+}
+export const worldExpNeed = level => xpSteps[Math.max(0, Math.min(level, 150) - 27)];
+export const fieldRewards = createFieldRewards({
+  floor: FLOOR, tables: fieldTable(MONSTER_DEFS, MATERIALS), patch: patchProgress, read: readProgress, need: worldExpNeed,
+  growHp(w, player, growth) {
+    const hp = player.hp_max + (growth.level - player.level) * 45;
+    w.setPlayer({ hp, hp_max: hp });
+  },
+  project(w, receipt) {
+    const own = GEAR.filter(g => !g.key && receipt.items.some(item => item.itemId === g.id));
+    if (own.length) w.setWorld({ ...w.world(), ...Object.fromEntries(own.map(g => [g.owned, true])) });
+  },
+});
 /** What this floor counts in the shared inventory: consumables and materials. Gear is owned or not, see GEAR. */
 const BAG = [
   ...Object.values(ITEMS).filter((it) => it.category === 'consumable')
@@ -1095,6 +1111,7 @@ export function loadPersistedState() {
       st.hp = Math.max(0, Math.min(st.hpMax, Math.round(st.hp)));
     }
   } catch {}
+  st.expNext = worldExpNeed(st.lv);
   base = remember(st, readProgress());
   return st;
 }
@@ -1197,7 +1214,13 @@ function snapshot(st) {
 }
 
 /** Saves the world state. Returns a promise, but callers need not wait: writes queue up in order. */
+let fieldPending = null;
 export function persistState(st) {
+  if (fieldPending) return fieldPending.then(() => persistState(st));
+  return persistSnapshot(st);
+}
+
+function persistSnapshot(st) {
   const now = tally(st), snap = snapshot(st);
   const claims = [...unsettled.values()]; // kept by reference: an earlier write may settle them while this one waits
   return patchLatest((w) => writeWorld(w, snap, now, base, claims), ({ value }) => {
@@ -1212,6 +1235,39 @@ export function persistState(st) {
       if (gave.state === 'repeat') { takeBack(st, gave); onRepeat?.(gave.id); }
     }
   });
+}
+
+export function settleWorldField(st, ticket) {
+  const previous = fieldPending ?? Promise.resolve();
+  const job = previous.then(async () => {
+    const saved = await persistSnapshot(st);
+    if (!saved.ok) return saved;
+    const receipt = await fieldRewards.settle(ticket);
+    if (!receipt.ok || receipt.status !== 'paid') return receipt;
+    const { growth, col, items } = receipt;
+    st.col += col;
+    st.exp = Math.max(0, growth.exp + st.exp - base.exp);
+    st.lv = Math.max(st.lv, growth.level);
+    st.expNext = worldExpNeed(st.lv);
+    if (growth.level > growth.fromLevel) {
+      st.hpMax = Math.max(st.hpMax, receipt.doc.player.hp_max);
+      st.hp = st.hpMax;
+    }
+    base = { ...base, col: base.col + col, exp: growth.exp, lv: growth.level, expNext: worldExpNeed(growth.level),
+      bag: { ...base.bag } };
+    for (const item of items) {
+      const gear = GEAR.find(entry => entry.id === item.itemId && !entry.key);
+      if (gear) st[gear.owned] = true;
+      const local = BAG.find(entry => entry.id === item.itemId);
+      if (!local) continue;
+      st[local.from][local.key] = (st[local.from][local.key] ?? 0) + item.qty;
+      base.bag[item.itemId] = (base.bag[item.itemId] ?? 0) + item.qty;
+    }
+    return receipt;
+  }).catch(error => ({ ok: false, status: 'rejected', reason: String(error) }));
+  fieldPending = job;
+  job.then(() => { if (fieldPending === job) fieldPending = null; });
+  return job;
 }
 
 /**

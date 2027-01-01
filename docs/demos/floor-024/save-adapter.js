@@ -1,4 +1,4 @@
-// 本層存檔的單一入口：一個開關在「本層存檔（save.js）」與「#386 共用存檔（aincrad-save）」之間切換。暫定，尚未接入遊戲。
+// 本層存檔的單一入口：一個開關在「本層存檔（save.js）」與「#386 共用存檔（aincrad-save）」之間切換。
 // 介面同 save.js（saveKey / format / version / problem / openSave），另加 close()。
 //
 // 開關：SHARED。false（預設）一律走 save.js。true 時載入共用模組 sharedPath 的 openSave，經 save-386.js 轉接；
@@ -15,7 +15,7 @@ import * as local from './save.js';
 import * as bridge from './save-386.js';
 
 export const SHARED = false; // ← 一鍵切換
-export const sharedPath = '../../shared/aincrad-save/index.js';
+export const sharedPath = '../../shared/aincrad-save/save.js';
 export const { saveKey, format, version, problem } = local;
 
 // 測試或除錯時可以直接給 shared（共用模組的 openSave）與 on（覆寫 SHARED）。
