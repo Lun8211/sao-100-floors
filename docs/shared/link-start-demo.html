@@ -62,12 +62,13 @@
     <div class="eyebrow">SAO 100 FLOORS // SHARED LOGIN MODULE (MIT)</div>
     <h1>全服共用「LINK START」帳號登入過場</h1>
     <p>
-      零外部依賴、不佔 WebGL 上下文，任何樓層 Demo（第 2～100 層）只需 3 行程式碼即可直接沿用與第 1 層一致的
-      「NerveGear 帳號登入玻璃窗 ＋ 五感校準 ＋ 彩虹光環潛行 ＋ 樓層名稱揭示」。
+      零外部依賴、按需建立並立即釋放 WebGL 躍遷 Shader 上下文（不支援時自動降級 2D Canvas），任何樓層 Demo（第 2～100 層）只需 3 行程式碼即可直接沿用 9 幕開場動畫：
+      「NerveGear 護目鏡與 Link Start ＋ 七彩光柱隧道 ＋ 五感校準環 ＋ 語言選擇 ＋ 帳號登入 ＋ 角色登錄 ＋ Welcome 樓層揭示 ＋ 光速躍遷 ＋ 白光睜眼」。
     </p>
     <div class="btns">
-      <button type="button" class="primary" id="btn-auto">▶ 試看：自動登入過場（4.5 秒）</button>
+      <button type="button" class="primary" id="btn-auto">▶ 試看：自動潛行開場（21.8 秒）</button>
       <button type="button" class="secondary" id="btn-interactive">⌨️ 試看：玩家自訂帳號登入模式</button>
+      <button type="button" class="secondary" id="btn-sound" aria-pressed="false">音效：關</button>
     </div>
     <pre>import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 
@@ -84,12 +85,21 @@ launchLinkStartLogin({
   <script type="module">
     import { launchLinkStartLogin } from './link-start-login.js';
     const logEl = document.getElementById('log');
+    const soundBtn = document.getElementById('btn-sound');
+    let soundOn = false;
+
+    soundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? '音效：開' : '音效：關';
+      soundBtn.setAttribute('aria-pressed', String(soundOn));
+    });
 
     document.getElementById('btn-auto').addEventListener('click', async () => {
       const res = await launchLinkStartLogin({
         floorNumber: 1,
         floorTitle: '起點之鎮與翡翠草原',
-        floorSubtitle: 'FLOOR 001 // TOWN OF BEGINNINGS'
+        floorSubtitle: 'FLOOR 001 // TOWN OF BEGINNINGS',
+        muted: !soundOn
       });
       logEl.textContent = `✓ 自動潛行完成！玩家 ID：${res.playerId}（skipped=${res.skipped}）`;
     });
@@ -99,7 +109,8 @@ launchLinkStartLogin({
         floorNumber: 41,
         floorTitle: '永夏海岸與白貓小鎮',
         floorSubtitle: 'FLOOR 041 // EVERSUMMER COAST',
-        allowCustomId: true
+        allowCustomId: true,
+        muted: !soundOn
       });
       logEl.textContent = `✓ 自訂帳號潛行完成！歡迎 ${res.playerId} 降臨第 041 層！`;
     });

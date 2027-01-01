@@ -117,7 +117,7 @@ status: integration_guide
 **寫入順序（建議）**　本次要接入或修改共用系統時，先定位 boot、場景建立、輸入、更新、渲染、存檔與 dispose 的所有者。沿用入口已註冊的實例，只在缺接點時增加最小轉接。先確認相關的 S06／S08 保護，再依任務接入選定的項目。支援的輸入與遊戲狀態由場景決定。每次改動先驗正常、拒絕、退出再進入，再進下一項。不要為了通過檢查修改測例期待值或別層資料。
 
 ### S01　登入與進場
-可用 `shared/link-start-login.js`。舊 prototypes/link-start 引擎範例已被 Seed SDK 取代，與此登入不同。遮罩可能晚於 Promise 完成才移除，焦點恢復須核對 DOM。在啟用玩家控制前等待 `launchLinkStartLogin({floorNumber:Number(n),floorTitle,allowCustomId:true,muted:true})`，結果為 `{playerId,skipped}`。使用 Promise 或 `onComplete` 單一完成路徑。`sao_player_id` 是本機顯示名稱，不是授權依據。驗首次、自訂、略過、重入與卸載後不重複控制。G05 要求共用 LINK START。原型無登入只豁免本項，繼續查 S06、S08。
+可用 `shared/link-start-login.js`（9 幕 21.8 秒開場：護目鏡／Link Start、七彩光柱隧道、五感校準環、語言選擇、帳號登入、角色登錄、Welcome 樓層揭示、按需建立並即時釋放的 WebGL 光速躍遷 Shader 含 2D 降級、白光睜眼；選填 `characterLabel`、`showFloorReveal`）。舊 prototypes/link-start 引擎範例已被 Seed SDK 取代，與此登入不同。遮罩可能晚於 Promise 完成才移除，焦點恢復須核對 DOM。在啟用玩家控制前等待 `launchLinkStartLogin({floorNumber:Number(n),floorTitle,allowCustomId:true,muted:true})`，結果為 `{playerId,skipped}`。使用 Promise 或 `onComplete` 單一完成路徑。`sao_player_id` 是本機顯示名稱，不是授權依據。驗首次、自訂、略過、重入與卸載後不重複控制。G05 要求共用 LINK START。原型無登入只豁免本項，繼續查 S06、S08。
 
 ### S02　系統選單、HUD、偏好
 可用 `shared/aincrad-ui/{README.md,menu.css,menu.js}`。樓層樣式後引入 CSS。每頁一個原生 dialog，`createMenu(dialog,tabs,floor)` → `menu.render({id,html,info})` → `dialog.showModal()`。例如 tabs 為 `{settings:["設定","SYSTEM"]}`，id 為 settings。只傳可信 HTML，外來文字用 textContent。由樓層處理 data-action、返回、關閉與恢復焦點。`settingsPanel`、`syncSettings`、`paintVolume` 只管畫面。syncSettings 需要完整設定 DOM，局部介面自行同步。同步改引擎與偏好，音量 0–100 轉 0–1。驗重整、換頁和返回後的顯示值、實際增益與畫質。按 systems/cardinal/README.md §3 對照裝備狀態、物品結晶、技能、組隊公會、地圖任務及訊息好友。只顯示實際支援的操作，不得捏造連線狀態。G05 光學 HUD 另驗。觸控 HUD 與系統選單分工，勿把預覽頁當遊戲實作。
