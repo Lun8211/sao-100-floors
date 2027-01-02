@@ -42,7 +42,7 @@
 <div class="hud" id="hud-topright" hidden>
   <div class="chip" id="clock">08:00</div>
   <div id="route" class="drive">獸王路線：驅趕（drive）</div>
-  <div class="chip town" id="zone-state">安全區・圈內</div>
+  <div class="chip town" id="zone-state">安全圈・圈內</div>
   <div class="minimap-wrap" role="button" tabindex="0" aria-label="開啟哨站鎮地圖" aria-haspopup="dialog">
     <span class="minimap-n" aria-hidden="true">N</span>
     <canvas id="minimap" width="264" height="264"></canvas>
@@ -139,7 +139,7 @@
 <!-- 全螢幕地圖：Canvas 程序繪製（鎮平面圖／安全區／五區指數／NPC 即時位置） -->
 <section class="overlay-panel" id="map-panel" role="dialog" aria-modal="false" aria-label="哨站鎮地圖">
   <div class="map-head">
-    <div><h2>哨站鎮地圖</h2><div class="role">FLOOR 034 MAP・安全區與五獵區</div></div>
+    <div><h2>哨站鎮地圖</h2><div class="role">FLOOR 034 MAP・安全圈與五獵區</div></div>
     <button class="close-x" data-close="map-panel" type="button" aria-label="關閉地圖">✕</button>
   </div>
   <div class="map-body">
@@ -154,7 +154,7 @@
         <li><span class="lg-gate">●</span> 轉移門</li>
         <li><span class="lg-board">◆</span> 生態告示板</li>
         <li><span class="lg-exit">◎</span> 獸道出口</li>
-        <li><span class="lg-safe">○</span> 安全區範圍（護欄環）</li>
+        <li><span class="lg-safe">○</span> 安全圈範圍（護欄環）</li>
       </ul>
       <p class="map-note">五區色帶依族群 band 著色；指數 &lt;20 為崩落，獸王將轉強攻路線。E 區為禁獵緩衝帶。</p>
       <p class="map-note">關閉：Esc・✕・再按 M</p>

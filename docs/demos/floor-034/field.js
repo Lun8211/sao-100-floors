@@ -1469,7 +1469,7 @@ export function buildField(THREE, scene, opts) {
     dustPts.geometry.attributes.color.needsUpdate = true;
   }
 
-  /* ---------- 崩落獸群衝牆（沿獸道衝城門外、撞牆外圍碎裂消散，不進安全區） ---------- */
+  /* ---------- 崩落獸群衝牆（沿獸道衝城門外、撞牆外圍碎裂消散，不進安全圈） ---------- */
   const herd = [];
   {
     const beastGeo = mergeGeo([
@@ -1515,7 +1515,7 @@ export function buildField(THREE, scene, opts) {
       h.mesh.scale.setScalar(rr(0.9, 1.22));
     });
     opts.toast(`⚠ ${zoneId} 區崩落——獸群沿獸道衝向城牆外圍！`, 5600);
-    opts.notice(`崩落獸群衝擊：${zn.def.name} → 城牆外圍（不進安全區）`, true);
+    opts.notice(`崩落獸群衝擊：${zn.def.name} → 城牆外圍（不進安全圈）`, true);
     return true;
   }
   function onSettle(result) {
@@ -2054,7 +2054,7 @@ export function buildField(THREE, scene, opts) {
             h.active = false; h.mesh.visible = false;
             assault.impacted++;
             if (assault.impacted === 1)
-              opts.toast("獸群撞上城牆外圍，碎裂消散——安全區未被突破", 4800);
+              opts.toast("獸群撞上城牆外圍，碎裂消散——安全圈未被突破", 4800);
             continue;
           }
         }
