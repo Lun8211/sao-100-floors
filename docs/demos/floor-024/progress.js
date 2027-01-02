@@ -3,10 +3,11 @@ import { roll, rollBoss, items, bossFirst } from './drops-data.js';
 import { bossExp, repeatRate } from './growth-data.js';
 import { slotCount } from './skill-slots.js';
 import { keys } from './store.js';
+import { fieldRewardText } from '../../shared/status-hud/field-xp.js';
 
 const showFor = 5, lines = 3; // seconds a line stays, lines shown at once
 
-export function createProgress({growth, vitals, bag, loot, sfx, wallet, cheer = () => {}, random = Math.random}) {
+export function createProgress({growth, vitals, bag, loot, sfx, wallet, field, cheer = () => {}, random = Math.random}) {
   let feed = [];
   const say = text => { feed.push({text,left:showFor}); feed = feed.slice(-lines); };
   // Experience in: the line, the sound, and what a new level brings (health, and a skill slot at the levels of skills-design.md).
@@ -26,6 +27,25 @@ export function createProgress({growth, vitals, bag, loot, sfx, wallet, cheer = 
   return {
     // `foe` has kind, level, x, y, z. The player always struck last.
     killed(foe) {
+      if (field && foe.rewardLife) {
+        if (foe.rewardPending) return;
+        foe.rewardPending = true;
+        field.settle(foe.rewardLife, [foe.x, foe.y, foe.z]).then(receipt => {
+          foe.rewardPending = false;
+          const line = fieldRewardText(receipt);
+          if (line) say(line);
+          if (receipt.status !== 'paid') return;
+          loot.restore(receipt.ground);
+          if (receipt.growth.level > receipt.growth.fromLevel) {
+            if (slotCount(receipt.growth.level) > slotCount(receipt.growth.fromLevel))
+              say('技能欄增加：現有 '+slotCount(receipt.growth.level)+' 欄，新增的放備選招式');
+            sfx.play('level-up');
+            cheer();
+          } else if (receipt.growth.earned) sfx.play('xp-gain');
+          if (receipt.ground.length) sfx.play('drop');
+        });
+        return;
+      }
       const {gained,levels} = gain(growth.worth(foe,true));
       const drops = roll(foe.kind,true,random);
       if (drops.length) {
@@ -64,6 +84,15 @@ export function createProgress({growth, vitals, bag, loot, sfx, wallet, cheer = 
     take(player) {
       const got = loot.take(player);
       if (!got) return false;
+      if (typeof got.then === 'function') {
+        got.then(({ receipt, name, rare }) => {
+          if (receipt.status === 'full') { say('背包已滿，無法拾取 '+name); sfx.play('inventory-full'); return; }
+          const line = fieldRewardText(receipt);
+          if (line) say(line);
+          if (receipt.status === 'collected') sfx.play(rare ? 'pickup-rare' : 'pickup-common');
+        });
+        return true;
+      }
       if (!got.ok) { say('背包已滿，無法拾取 '+got.name); sfx.play('inventory-full'); return false; }
       say('取得 '+got.name);
       sfx.play(got.rare ? 'pickup-rare' : 'pickup-common');

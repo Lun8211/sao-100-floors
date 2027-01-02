@@ -39,6 +39,7 @@ export function createLocalBag({store} = {}) {
     get warning() { return warning; },
     items:section => list.filter(i => !section || i.section === section).map(label),
     count:id => list.find(i => i.id === id)?.count ?? 0,
+    adopt(items) { list = items.map(item => ({ ...item })); listeners.forEach(run => run()); },
     // The shared form is add({item_id, qty}); add(id, count) works too.
     add(id, count = 1) {
       if (id && typeof id === 'object') ({item_id:id,qty:count = 1} = id);

@@ -14,6 +14,13 @@ export function createGrowth(store) {
       exp = Math.min(exp,expToNext(level)-1);
     }
   } catch { warning = '成長紀錄無法讀取，從 Lv.'+start+' 重新開始'; }
+  function adopt(next) {
+    if (next.level < level || (next.level === level && next.exp < exp)) return;
+    str += (next.level - level) * perLevel.str;
+    agi += (next.level - level) * perLevel.agi;
+    level = next.level;
+    exp = next.exp;
+  }
   const text = now => JSON.stringify({version:1,level:now.level,exp:now.exp,str:now.str,agi:now.agi});
   // What `amount` makes of the present state, and the levels passed on the way.
   function grown(amount) {
@@ -42,6 +49,7 @@ export function createGrowth(store) {
     get agi() { return agi; },
     get hp() { return hpMax(level); },
     get warning() { return warning; },
+    adopt,
     // The experience a kill would give now.
     worth:(foe, last = true) => killExp(level,foe,last),
     // Adds experience. Returns {gained, levels:[new levels], hp:[old max, new max]}; the surplus carries over into the next level.
