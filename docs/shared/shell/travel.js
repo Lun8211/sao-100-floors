@@ -979,7 +979,7 @@ export function createTravelController(deps) {
         let config = {};
         if (def.almanac === false) config = false;
         else if (def.almanac !== undefined && def.almanac !== true) {
-          try { config = deps.almanac.checkConfig(def.almanac); } catch (err) { log.warn(`[shell] ${dest.floor}F 曆書設定有問題，當成沒有設定：${errorText(err)}`); }
+          try { config = deps.almanac.checkConfig(def.almanac, dest.floor); } catch (err) { log.warn(`[shell] ${dest.floor}F 曆書設定有問題，當成沒有設定：${errorText(err)}`); }
         }
         // 交給曆書的還是這一次掛載的 scope，只是登記清理（defer）多經過 own()，它的清理也進「直接收回」的清單
         // （只做一次，之後 scope 再叫沒有作用）。用繼承的寫法：closed、label、errors、close() 都是原本那一個，listen() 裡呼叫的 this.defer 也經過清單。

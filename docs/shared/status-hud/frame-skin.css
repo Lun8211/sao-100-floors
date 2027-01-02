@@ -1,0 +1,93 @@
+/* ai_assisted: true · human_reviewed: false
+ * The shared frame (S36 frame.js, menu-frame.js) in the colours of the interface skins (S54). frame.css brings this sheet along.
+ * Nothing here acts until docs/shared/ui-skin/skin.js puts data-ui-skin on <html>; a page without it looks as before, and the
+ * frame never asks for S54. Looks only: places, sizes, touch areas and keys stay those of frame.css.
+ * On a bar or pane the text is --us-ink; on a picked thing --us-on over --us-hot; right on the scene --us-light with --us-shade.
+ * A floor with a frame of its own (floor 24) can link this file alone, if its header, nav, aside and output have the class hf. */
+
+/* config.colors stands on <html> as inline --hf-*; the skin goes before it, and the floor's colours are back when the skin goes. */
+:root[data-ui-skin] {
+  --hf-box: var(--us-sheet) !important; --hf-panel: var(--us-sheet) !important; --hf-line: transparent !important;
+  --hf-text: var(--us-ink) !important; --hf-bright: var(--us-light) !important; --hf-title: var(--us-light) !important;
+  --hf-accent: var(--us-hot) !important; --hf-ink: var(--us-on) !important; --hf-hero: var(--us-hot) !important;
+  --hf-hp: var(--us-life) !important; --hf-hp-low: var(--us-danger) !important; --hf-exp: var(--us-accent) !important;
+  --hf-foe: var(--us-danger) !important; --hf-foe-weak: var(--us-warn) !important;
+  --hf-key: rgba(14, 21, 28, .64) !important; --hf-off: #ffc4b3 !important; /* words stand on a key, so it is darker than --us-glass */
+  --hf-key-ink: var(--us-light); --hf-key-line: rgba(255, 255, 255, .72); --hf-key-shade: 0 1px 2px rgba(0, 0, 0, .85);
+  --hf-groove: rgba(24, 31, 38, .86); --hf-sign: rgba(14, 21, 28, .94);
+}
+:root[data-ui-skin="holo"] {
+  --hf-line: var(--us-line) !important; --hf-hp: #2cc797 !important; --hf-hp-low: #f0604f !important;
+  --hf-key: var(--us-sheet) !important; --hf-off: #7a1a10 !important;
+  --hf-key-ink: var(--us-ink); --hf-key-line: var(--us-pale); --hf-key-shade: none;
+  --hf-groove: color-mix(in srgb, var(--us-deep) 88%, transparent);
+}
+[data-ui-skin] .hf, [data-ui-skin] :is(#hero, #hp, #lv, #fx span, #quick, #foes div, #hits span, #skillName) { font-family: var(--us-font); }
+
+/* top left: the name on a bar, the place on the scene, level and life on bars with a dark groove */
+[data-ui-skin] #hero { color: var(--us-ink); background: var(--us-sheet); }
+[data-ui-skin] header.hf h1 { color: var(--us-light); background: none; border-color: transparent; text-shadow: var(--us-shade); }
+[data-ui-skin] :is(#hp, #lv) { color: var(--us-ink); background: var(--us-sheet); }
+[data-ui-skin] #lv small { opacity: 1; color: var(--us-ink-2); }
+[data-ui-skin] :is(#hp, #lv, #foes) i { background: var(--hf-groove); }
+[data-ui-skin="holo"] #hp i { mask: repeating-linear-gradient(105deg, #000 0 9px, transparent 9px 12px); -webkit-mask: repeating-linear-gradient(105deg, #000 0 9px, transparent 9px 12px); }
+[data-ui-skin] #fx span { background: var(--hf-sign); border-color: var(--hf-key-line); } /* the signs keep the light colours of the effects */
+[data-ui-skin] #fx span:not([class]) { color: #fff; }
+
+/* top right: round buttons and the rim of the map */
+[data-ui-skin] .round { color: var(--hf-key-ink); background: var(--hf-key); border-color: var(--hf-key-line); }
+[data-ui-skin] .round:has([aria-pressed="false"]) { color: var(--hf-off); }
+[data-ui-skin="holo"] nav.hf .round[aria-pressed="false"] { color: var(--us-ink); }
+[data-ui-skin] .round[aria-pressed="true"] { color: var(--us-on); background: var(--us-hot); }
+[data-ui-skin] #minimap { box-shadow: 0 0 0 2px var(--hf-key-line), 0 3px 14px rgba(0, 0, 0, .35); }
+[data-ui-skin="holo"] #minimap { box-shadow: 0 0 0 2px var(--us-pale), 0 0 18px var(--us-glow); }
+
+/* the task box with its messages, the key help, the quick bar, the prompt */
+[data-ui-skin] aside.hf { color: var(--us-ink); background: var(--us-sheet); border-left-color: var(--us-hot); }
+[data-ui-skin] aside.hf > strong { color: var(--us-mark-ink); }
+[data-ui-skin] #summary { color: var(--us-ink); font-weight: 600; }
+[data-ui-skin] aside.hf #heroMessage { color: var(--us-ink-2); }
+[data-ui-skin] output.hf { color: var(--us-ink); background: var(--us-sheet); border-color: transparent; }
+[data-ui-skin] #quick :is(b, button) { color: var(--us-ink); background: var(--us-sheet); border-radius: 0; text-shadow: none; }
+[data-ui-skin] #inspect { color: var(--us-ink); background: var(--us-sheet); border-radius: 0; box-shadow: inset 4px 0 var(--us-hot), 0 4px 16px rgba(0, 0, 0, .25); }
+
+/* the stick and the round keys */
+[data-ui-skin] #stick { background: color-mix(in srgb, var(--hf-key) 50%, transparent); border-color: var(--hf-key-line); }
+[data-ui-skin] #stick i { background: color-mix(in srgb, #fff 82%, var(--us-accent)); }
+[data-ui-skin="holo"] #stick i { background: var(--us-pale); }
+[data-ui-skin] #combat button { color: var(--hf-key-ink); background: var(--hf-key); border-color: var(--hf-key-line); text-shadow: var(--hf-key-shade); }
+[data-ui-skin] #combat [data-act="attack"] { color: var(--us-ink); background: var(--us-sheet); border-color: var(--us-light); text-shadow: none; }
+[data-ui-skin="holo"] #combat [data-act="attack"] { background: var(--us-window); border-color: var(--us-pale); box-shadow: 0 0 22px var(--us-glow); }
+[data-ui-skin] #combat .ready { color: var(--us-on); background: var(--us-hot); border-color: var(--us-light); box-shadow: 0 0 14px var(--us-accent); text-shadow: none; }
+[data-ui-skin] #combat button:active { color: var(--us-on); background: var(--us-hot); text-shadow: none; }
+[data-ui-skin] #combat kbd { width: fit-content; min-width: 1em; margin: 0 auto; padding: 0 4px; box-sizing: border-box; font-family: var(--us-font); text-align: center; color: var(--us-ink); background: #fff; border-radius: 2px; text-shadow: none; }
+[data-ui-skin="holo"] #combat kbd { color: #eafaff; background: var(--us-deep); }
+[data-ui-skin] #combat b { color: #fff; text-shadow: var(--us-shade); }
+[data-ui-skin="holo"] #combat button:has(b:not(:empty)) { color: var(--us-light); background: var(--hf-sign); } /* counting or charging: a dark key under the white figure */
+
+/* the fight, right on the scene */
+[data-ui-skin] #foes div { text-shadow: var(--us-shade); }
+[data-ui-skin] #hits .heavy { color: var(--us-glint); }
+[data-ui-skin] #combo { font-family: var(--us-font); text-shadow: var(--us-shade); }
+[data-ui-skin] #skillName { border-left-color: var(--us-accent); text-shadow: var(--us-shade); background: linear-gradient(90deg, rgba(10, 16, 22, .8), rgba(10, 16, 22, 0)); }
+
+/* holo: corner marks, and the box of the task cut like its panes */
+[data-ui-skin="holo"] :is(aside.hf, #inspect) { background: var(--us-corners), var(--us-sheet); }
+[data-ui-skin="holo"] aside.hf { border-color: transparent; clip-path: var(--us-shape); }
+[data-ui-skin="holo"] #inspect { box-shadow: inset 0 0 0 1px var(--us-line); }
+
+/* the menu window: menu-frame.js gives the page and the heading names of its own, which the skin's rules do not know */
+[data-ui-skin] .ac-menu :is(header, footer) { position: relative; inset: auto; } /* as in menu.css, which is off now: a floor may have placed its bare header */
+[data-ui-skin] .ac-menu .panel h2#menuTitle { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; margin: 0; letter-spacing: 0; font: 600 clamp(27px, 2.3vw, 38px)/1.25 var(--us-font); color: var(--us-light); text-shadow: var(--us-shade); }
+[data-ui-skin] .ac-menu #menuBody { flex: 0 1 auto; min-height: min(448px, 58dvh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+[data-ui-skin][data-ui-panel="open"] .ac-menu #menuBody { flex: 1; padding: 2px 14px 30px 0; scrollbar-color: rgba(255, 255, 255, .55) transparent; }
+[data-ui-skin][data-ui-panel="sheet"] .ac-menu #menuBody { padding: 20px 24px; color: var(--us-ink); background: var(--us-sheet); clip-path: var(--us-shape); scrollbar-color: var(--us-ink-2) transparent; }
+[data-ui-skin="holo"][data-ui-panel="sheet"] .ac-menu #menuBody { background: var(--us-corners), var(--us-window); box-shadow: inset 0 0 0 1.5px var(--us-line); }
+@media (max-width: 760px), (max-height: 520px) {
+  [data-ui-skin] .ac-menu .panel h2#menuTitle { font-size: 24px; }
+  [data-ui-skin][data-ui-panel="sheet"] .ac-menu #menuBody { padding: 14px; }
+}
+
+/* less motion: a new level is a still colour. Without a skin frame.css is as it was. */
+@media (prefers-reduced-motion: reduce) { [data-ui-skin] #lv[data-up] { animation: none; color: var(--us-on); background: var(--us-hot); } }
+[data-ui-skin] body.still #lv[data-up] { animation: none; color: var(--us-on); background: var(--us-hot); }

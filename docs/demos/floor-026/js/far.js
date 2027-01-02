@@ -1,9 +1,10 @@
-// What you see from the hill: Bellwether, three villages, the Hollow Tower, copses, and the
+// What you see from the hill: three villages, the Hollow Tower, copses, and the
 // white cloud where the floor ends. Shapes to look at from far away, not places to enter yet.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './build.js';
 import { PLACES, GRANDPARENTS_FIELD, FLOOR_RADIUS } from './map.js';
+import { HOUSES, INN, chimneyTop, treeSpot } from './town-plan.js';
 import { shape, randomFrom, roll, southPath, curve, distanceTo, mix, smooth } from './land.js';
 import { ROADS } from './map.js';
 
@@ -52,13 +53,9 @@ const arc = (x, z, r, from, to, step = 5, wobble = 0) => {
 
 function landmarks(houses) {
   const b = new Builder(), ground = (x, z, turn = 0) => b.at(x, shape(x, z), z, turn), random = randomFrom(9);
-  // Bellwether: the paved square, the Teleport Gate facing the tree, and low walls between houses.
-  ground(0, 1000).prism(0, -.6, 0, 26, 26, .75, 36, 0x9b968c, 0xb0aa9e).prism(0, .1, 0, 7, 6.6, .7, 24, 0xa8a297, 0xc3bdb0);
-  for (const s of [-1, 1]) b.box(s * 3.4, .7, 0, 1.3, 6.2, 1.5, 0xbab3a5).box(s * 3.4, 6.9, 0, 1.7, .5, 1.9, 0xcac4b6);
-  b.box(0, 7.4, 0, 8.6, 1, 1.5, 0xbab3a5).box(0, 8.4, 0, 5.4, .7, 1.3, 0xcac4b6);
-  b.at(0, 0, 0);
-  for (const h of houses) if (random() < .55) stoneWall(b, arc(h.x, h.z, 8.5 + 3 * random(), h.turn + 1.2 + random(), h.turn + 3.4 + 1.3 * random(), 3));
-  for (const [from, to] of [[.12, 1.42], [1.72, 3.0], [3.3, 4.55], [4.86, 6.14]]) stoneWall(b, arc(0, 1000, 134, from, to, 6, 7));
+  // Low walls between the houses of the villages. Bellwether has its own (town.js); it still takes its turn
+  // here, so that everything after it stays where it was.
+  for (const h of houses) if (random() < .55) { const line = arc(h.x, h.z, 8.5 + 3 * random(), h.turn + 1.2 + random(), h.turn + 3.4 + 1.3 * random(), 3); if (h.name !== 'bellwether') stoneWall(b, line); }
   // Longfold: the round sheepfold and the long lambing shed.
   stoneWall(b, arc(-1960, 360, 21, .4, 6.4, 4), 1.4);
   ground(-1968, 318, .3).box(0, -1, 0, 24, 3.4, 8, WOOD[1]).gable(24, 2.4, 3.6, 8, .8, ROOF[1], WOOD[1]);
@@ -139,19 +136,21 @@ export function createFar(scene) {
   const random = randomFrom(260), houses = [];
   settle('bellwether', 58, 13.5, random, houses);
   settle('longfold', 15, 18, random, houses); settle('eastfallow', 16, 18, random, houses); settle('beamwright', 14, 17, random, houses);
+  HOUSES.forEach((h, i) => Object.assign(houses[i], h)); // Bellwether's real plan. It was laid out here too, so that the villages and woods stay where they were
   const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide }), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), t = new THREE.Vector3();
   for (let form = 0; form < 3; form++) {
     const mine = houses.filter(h => h.form === form), mesh = new THREE.InstancedMesh(cottage(form), solid, mine.length);
-    mine.forEach((h, i) => {
-      mesh.setMatrixAt(i, m.compose(t.set(h.x, shape(h.x, h.z), h.z), q.setFromAxisAngle(up, h.turn), s.setScalar(h.size)));
-      mesh.setColorAt(i, new THREE.Color().setScalar(.82 + .3 * random()));
-    });
-    mesh.name = 'Cottages ' + form; mesh.computeBoundingSphere(); scene.add(mesh);
+    let n = 0; for (const h of mine) {
+      const tone = .82 + .3 * random(); if (h.name === 'bellwether') continue;
+      mesh.setMatrixAt(n, m.compose(t.set(h.x, shape(h.x, h.z), h.z), q.setFromAxisAngle(up, h.turn), s.setScalar(h.size)));
+      mesh.setColorAt(n++, new THREE.Color().setScalar(tone));
+    }
+    mesh.count = n; mesh.name = 'Cottages ' + form; mesh.computeBoundingSphere(); scene.add(mesh);
   }
   for (const [name, geometry] of [['Landmarks', landmarks(houses)], ['Hollow Tower', hollowTower()]]) { const mesh = new THREE.Mesh(geometry, solid); mesh.name = name; scene.add(mesh); }
 
   // Copses in the folds. None on the great hill: its tree stands alone.
-  const trees = [], lone = [], flats = Object.values(PLACES);
+  const trees = [], lone = [], garden = [], flats = Object.values(PLACES);
   const open = (x, z) => {
     const r = Math.hypot(x, z);
     return r > 720 && r < 3620 && z > -3050 && Math.hypot(x - 1640, z - 480) > 430
@@ -167,7 +166,7 @@ export function createFar(scene) {
     }
   }
   for (let i = 0; i < 170; i++) { const a = random() * 6.283, r = 780 + 2700 * Math.sqrt(random()), x = r * Math.sin(a), z = r * Math.cos(a); if (open(x, z)) lone.push([x, z, 4 + 2.6 * random()]); }
-  for (const h of houses) if (random() < .3) { const a = h.turn + 2 + 2 * random(); lone.push([h.x + 11 * Math.sin(a), h.z + 11 * Math.cos(a), 2.4 + 1.3 * random()]); }
+  for (const h of houses) if (random() < .3) { const a = h.turn + 2 + 2 * random(), [x, z] = h.name === 'bellwether' ? treeSpot(h, a) ?? [h.x, h.z] : [h.x + 11 * Math.sin(a), h.z + 11 * Math.cos(a)], tree = [x, z, 2.4 + 1.3 * random()]; lone.push(tree); if (h.name === 'bellwether') garden.push(tree); }
   const leaves = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), tint = new THREE.Color();
   const plant = (name, list, lobes) => {
     if (!list.length) return;
@@ -176,26 +175,29 @@ export function createFar(scene) {
       wood.setMatrixAt(i, m.compose(t.set(x, shape(x, z), z), q.setFromAxisAngle(up, i * 2.4), s.set(size * (.85 + .3 * random()), size * (.85 + .3 * random()), size)));
       wood.setColorAt(i, tint.setRGB(.085 + .055 * random(), .140 + .055 * random(), .036));
     });
-    wood.name = name; wood.computeBoundingSphere(); scene.add(wood);
+    wood.name = name; wood.computeBoundingSphere(); scene.add(wood); return wood;
   };
   // Woods are grouped by direction, so the ones behind you cost nothing.
   for (let k = 0; k < 8; k++) plant('Woods ' + k, trees.filter(([x, z]) => Math.floor((Math.atan2(x, z) / Math.PI + 1) * 4) % 8 === k), [[0, 1.45, 0, 1]]);
-  plant('Lone trees', lone, [[.05, 1.62, 0, .82], [-.55, 1.22, .22, .62], [.52, 1.12, -.25, .60]]);
+  const loneTrees = plant('Lone trees', lone, [[.05, 1.62, 0, .82], [-.55, 1.22, .22, .62], [.52, 1.12, -.25, .60]]);
 
-  // Threads of smoke. Each puff rises, leans with the wind and thins out.
-  const chimneys = houses.filter((h, i) => h.name === 'bellwether' ? i % 6 === 0 : i % 5 === 0), puffs = 24, seats = [];
-  for (const h of chimneys) for (let k = 0; k < puffs; k++) seats.push(h.x, shape(h.x, h.z) + 7.4 * h.size, h.z, k / puffs + random() * .02);
+  // Smoke from the chimneys. Each puff leaves the chimney narrow, rises, leans with the wind and thins out. From
+  // far off a few threads show over each place; in the town more chimneys smoke, seen only from close by.
+  const puffs = 24, seats = [], ways = [], smokes = ([x, y, z], more) => { for (let k = 0; k < puffs; k++) { seats.push(x, y, z, k / puffs + random() * .02); ways.push(more); } };
+  houses.forEach((h, i) => { if (h.name === 'bellwether') { if (i % 6 && i % 2) return; const [x, up, z] = chimneyTop(h); smokes([x, shape(h.x, h.z) + up, z], i % 6 ? 1 : 0); } else if (i % 5 === 0) smokes([h.x, shape(h.x, h.z) + 7.4 * h.size, h.z], 0); });
+  { const [x, up, z] = chimneyTop(INN); smokes([x, shape(INN.x, INN.z) + up, z], 0); }
   const smoke = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
-  smoke.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array(seats), 4)); smoke.instanceCount = seats.length / 4;
+  smoke.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array(seats), 4)); smoke.setAttribute('more', new THREE.InstancedBufferAttribute(new Float32Array(ways), 1)); smoke.instanceCount = seats.length / 4;
   const haze = { uTime: { value: 0 }, uLight: { value: new THREE.Color(1, 1, 1) }, uFog: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() }, uDensity: { value: .0002 } };
   const smokeMesh = new THREE.Mesh(smoke, new THREE.ShaderMaterial({ uniforms: haze, transparent: true, depthWrite: false, vertexShader: `
-    attribute vec4 seat;uniform float uTime;varying vec2 vUv;varying float vAge;varying float vSeed;varying float vFar;
+    attribute vec4 seat;attribute float more;uniform float uTime;varying vec2 vUv;varying float vAge;varying float vSeed;varying float vFar;varying float vThere;
     void main(){vUv=uv-.5;float age=fract(seat.w+uTime*.017);vAge=age;vSeed=seat.x+seat.w*30.;
-      vec3 c=seat.xyz+vec3(age*age*30.+sin(age*7.+seat.x)*1.3,age*46.,age*age*17.);
-      vec4 v=viewMatrix*vec4(c,1.);v.xy+=position.xy*(2.3+age*11.);vFar=-v.z;gl_Position=projectionMatrix*v;}`, fragmentShader: `
-    varying vec2 vUv;varying float vAge;varying float vSeed;varying float vFar;uniform vec3 uLight,uFog;uniform float uDensity;${cloudGLSL}
+      vThere=mix(1.,.8*(1.-smoothstep(90.,170.,distance(seat.xyz,cameraPosition))),more);
+      vec3 c=seat.xyz+vec3(age*age*30.+sin(age*7.+seat.x)*1.3*min(1.,age*6.),52.*pow(age,1.65),age*age*17.); // slow at first, so the puffs overlap
+      vec4 v=viewMatrix*vec4(c,1.);v.xy+=position.xy*(.75+age*12.5);vFar=-v.z;gl_Position=vThere<.01?vec4(2.,2.,2.,1.):projectionMatrix*v;}`, fragmentShader: `
+    varying vec2 vUv;varying float vAge;varying float vSeed;varying float vFar;varying float vThere;uniform vec3 uLight,uFog;uniform float uDensity;${cloudGLSL}
     void main(){float r=length(vUv)*2.,a=(1.-smoothstep(.1,1.,r))*(.45+.9*puff(vUv*3.+vSeed));
-      a*=.22*smoothstep(0.,.06,vAge)*(1.-smoothstep(.35,1.,vAge));gl_FragColor=vec4(mix(uFog,uLight*.8,exp(-pow(vFar*uDensity,2.))),a);}` }));
+      a*=vThere*.22*smoothstep(0.,.02,vAge)*(1.-smoothstep(.35,1.,vAge));gl_FragColor=vec4(mix(uFog,uLight*.8,exp(-pow(vFar*uDensity,2.))),a);}` }));
   smokeMesh.name = 'Smoke'; smokeMesh.frustumCulled = false; smokeMesh.renderOrder = 3; scene.add(smokeMesh);
 
   // Where the floor ends there is only white cloud. It also covers the low strip of sky that
@@ -229,7 +231,7 @@ export function createFar(scene) {
       gl_FragColor=vec4(cloud,cover);}` }));
   bank.name = 'Cloud at the rim'; bank.frustumCulled = false; bank.renderOrder = 1; scene.add(bank);
   return {
-    houses, trees,
+    houses: [...houses, INN], trees, garden, lumps: { mesh: loneTrees, first: garden.map(t => lone.indexOf(t)), matrices: garden.map(t => { const m4 = new THREE.Matrix4(); loneTrees.getMatrixAt(lone.indexOf(t), m4); return m4; }) }, // the trees by the houses (garden.js)
     update(time, light, fog) {
       haze.uTime.value = time; haze.uFog.value.copy(fog.color); haze.uDensity.value = fog.density;
       haze.uSun.value.copy(light.sunDir); haze.uSunColor.value.copy(light.keyColor).multiplyScalar(light.isMoon ? 0 : light.keyIntensity);

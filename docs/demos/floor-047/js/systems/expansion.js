@@ -191,6 +191,7 @@ const inn = kernel.buildings.find(b => b.id === 'inn');
 const out = inn? kernel.doorWorld(inn).out: { x: kernel.player.pos.x, z: kernel.player.pos.z};
 state.innSave = { x: out.x, z: out.z, yaw: kernel.player.yaw, hp: kernel.player.maxhp,
 col: kernel.player.col, weapons: kernel.weaponShop?.snapshot?.() || null,
+trade: kernel.trade?.snapshot?.() || null, /* 交易狀態與 Col 一起存，讀檔不白拿防具/道具 */
 stage: kernel.quest.stage,
 at: new Date().toLocaleString('zh-TW')};
 saveExpansion(); kernel.updateHUD(); kernel.Snd.ui();
@@ -208,16 +209,17 @@ const s = state.innSave;
 kernel.player.pos.set(s.x, 0, s.z);
 kernel.player.y = kernel.groundH(s.x, s.z);
 kernel.player.hp = Math.max(1, s.hp || kernel.player.maxhp);
-// col 與武器必須一起還原，否則存檔後買武器再讀檔可白拿；舊存檔無武器快照時不還原 col
-if (s.weapons && kernel.weaponShop?.restore?.(s.weapons)) kernel.player.col = s.col;
+// col 與武器/交易必須一起還原，否則存檔後買裝備再讀檔可白拿；舊存檔缺任一快照時不還原 col
+if (s.weapons && s.trade && kernel.weaponShop?.restore?.(s.weapons) && kernel.trade?.restore?.(s.trade)) kernel.player.col = s.col;
 saveExpansion(); kernel.updateHUD(); kernel.Snd.warp();
 kernel.toast('已讀取存檔（' + (s.at || '') + '）', 'LOAD');
 }]);
 kernel.openChoices('庭園旅館櫃檯', items);
 }
 function chapelWish() {
+if (kernel.wishCd > 0) { kernel.toast('願望已經收下了，明天再來吧', 'CHAPEL WISH'); return;} /* 與噴泉/許願池共用冷卻，防無冷卻刷回復 */
 if (kernel.player.col < 10) { kernel.toast('Col 不足（許願 10 Col）', 'CHAPEL'); return;}
-kernel.player.col -= 10; state.wishes++;
+kernel.player.col -= 10; kernel.wishCd = 45; state.wishes++;
 kernel.player.hp = Math.min(kernel.player.maxhp, kernel.player.hp + 1200);
 kernel.player.buff = Math.max(kernel.player.buff, 90);
 saveExpansion(); kernel.updateHUD(); kernel.Snd.coin();

@@ -8,7 +8,7 @@
 <title>第 93 層：未曉櫻庭與守誓騎士城</title>
 <!-- 第 93 層：守誓騎士城、櫻並木道、櫻花山、眠櫻庭。程式怎麼分工見同資料夾的 README.md -->
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
 </script>
 <!-- 要先抓的檔：由 tests/tools/preload.mjs 產生，不要手改 -->
 <link rel="modulepreload" href="./ui/phone.mjs">
@@ -19,7 +19,6 @@
 <link rel="modulepreload" href="./ui/settings.mjs">
 <link rel="modulepreload" href="./audio/context.mjs">
 <link rel="modulepreload" href="./boss/rules/last-arts.mjs">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js">
 <link rel="modulepreload" href="../../shared/sky/sky-core.js">
 <link rel="modulepreload" href="../../shared/dynres/dynres.js">
 <link rel="modulepreload" href="../../shared/sky/sky-render.js">
@@ -74,8 +73,6 @@
 <link rel="modulepreload" href="./models/arms.mjs">
 <link rel="modulepreload" href="./models/corin.mjs">
 <link rel="modulepreload" href="./core/retire.mjs">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/SkeletonUtils.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js">
 <link rel="modulepreload" href="./models/fighter.mjs">
 <link rel="modulepreload" href="./core/motion.mjs">
 <link rel="modulepreload" href="./models/captain-armour.mjs">
@@ -106,8 +103,6 @@
 <link rel="modulepreload" href="./models/captain-paint.mjs">
 <link rel="modulepreload" href="./models/art-atlas.mjs">
 <link rel="modulepreload" href="./models/captain-locks.mjs">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
 <link rel="preload" as="fetch" crossorigin href="./sky/floor-093.json">
 <link rel="modulepreload" href="./zones/castle.mjs">
 <link rel="preload" as="fetch" crossorigin href="../../shared/sky/data/bsc5.bin">
@@ -173,8 +168,40 @@
 <link rel="modulepreload" href="./core/petal-slit.mjs">
 <link rel="modulepreload" href="./models/squire.mjs">
 <link rel="modulepreload" href="../../shared/quest-log/quest-log.js">
-<script type="application/json" id="ahead">["./zones/avenue.mjs","./road/shade-view.mjs","./road/avenue.mjs","./road/armour-strike.mjs","./road/armour.mjs","./models/knights.mjs","./road/armour-look.mjs","./scene/court-gate.mjs","./models/knights/cherry.mjs","./models/knights/petal.mjs","./models/knights/crown.mjs","./models/knights/heron.mjs","./models/knights/wing.mjs","./models/knights/moon.mjs","./boss/court.mjs","./boss/wrap.mjs","./boss/cues.mjs","./boss/poses/court-poses.mjs","./zones/court.mjs","./boss/feel.mjs","./boss/events.mjs","./boss/lens.mjs","./boss/lunge.mjs","./boss/ward.mjs","./boss/frame.mjs","./boss/fx/nest.mjs","./boss/marks.mjs","./boss/rig.mjs","./boss/blade.mjs","./boss/cut-root.mjs","./boss/opening.mjs","./boss/declutter.mjs","./boss/last-act.mjs","./boss/arts-shot.mjs","./ui/arts-title.mjs","./boss/fx/anti-angel.mjs","./boss/fx/double.mjs","./boss/fx/duel-fx.mjs","./boss/fx/even-petals.mjs","./boss/fx/gust.mjs","./boss/fx/ghost-fx.mjs","./boss/fx/arts-fx.mjs","./boss/fx/reform.mjs","./boss/fx/scatter.mjs","./boss/fx/item-fx.mjs","./boss/fx/trio.mjs","./boss/fx/slit.mjs","./boss/fx/bloom.mjs","./boss/fx/thirteen-fx.mjs","./boss/fx/weight.mjs","./boss/fx/blade-aura.mjs","./boss/stow.mjs","./boss/fx/shockwave.mjs","./boss/fx/last-arts-fx.mjs","./boss/poses/poses.mjs","./boss/poses/float-pose.mjs","./boss/court-scene.mjs","./boss/wall.mjs","./models/sleeper.mjs","./boss/poses/last-arts-pose.mjs","./boss/fx/pane.mjs","./boss/last-props.mjs","./boss/fx/ascend.mjs","./boss/fx/aurora-river.mjs","./boss/fx/flower-fall.mjs","./boss/fx/last-drop.mjs","./boss/fx/sword-marks.mjs","./boss/fx/blows.mjs","./boss/fx/scars.mjs","./boss/fx/crack-map.mjs","./boss/poses/thirteen.mjs","./boss/poses/release.mjs","./boss/poses/states.mjs","./boss/poses/arts-pose.mjs","./boss/court-dress.mjs","./scene/court-scene.mjs","./boss/poses/cuts.mjs","./ui/glass-lines.mjs","./textures/arts/shards.json","./textures/captain/cloth.webp","./textures/captain/face-open.webp","./textures/captain/ornament.webp","./textures/captain/face-low.webp","./textures/captain/steel.webp","./textures/arts/slash.webp","./textures/arts/title-reverie.webp","./textures/arts/title-endgame.webp","./textures/arts/title-sakura.webp","./textures/arts/title-demise.webp","./zones/mountain.mjs","./field/wild.mjs","./scene/mountain-scene.mjs","./field/golem.mjs","./core/shatter.mjs","./models/golem.mjs","./models/beasts.mjs","./core/kick.mjs","./models/crawlers.mjs","./models/wolf.mjs","./models/beast-steps.mjs","./core/clear-view.mjs","./boss/fx/vignette.mjs","./boss/court-paving.mjs","./scene/far-city.mjs"]</script>
-<script type="application/json" id="heavy">[["../../shared/models/players/hero_kirito_low.glb",280],["./textures/land/frost.webp",225],["./textures/land/bark.webp",209],["https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js",206],["./textures/city/glass.webp",187],["./textures/land/blossom.webp",184],["./textures/city/wall.webp",137],["./textures/land/rime.webp",106],["./textures/city/roof.webp",102],["https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",101],["../../shared/sky/data/bsc5.bin",89],["./textures/land/plate.webp",85],["./textures/city/street.webp",83],["../../shared/sky/sky-render.js",54],["./textures/land/cloud.webp",44],["../../shared/sky/sky-core.js",37],["../../shared/models/weapons/arms.glb",32],["./models/captain.mjs",24],["./ui/text.mjs",22],["https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js",21]]</script>
+<link rel="modulepreload" href="./vendor/three/three.module.min.js">
+<link rel="modulepreload" href="./core/steps.mjs">
+<link rel="modulepreload" href="./ui/mouse-look.mjs">
+<link rel="modulepreload" href="./ui/box.mjs">
+<link rel="modulepreload" href="./boss/rules/sway.mjs">
+<link rel="modulepreload" href="./boss/raid-hud.mjs">
+<link rel="modulepreload" href="./boss/rules/relay.mjs">
+<link rel="modulepreload" href="./boss/rules/raid.mjs">
+<link rel="modulepreload" href="./models/captain-wings.mjs">
+<link rel="modulepreload" href="./vendor/three/addons/utils/SkeletonUtils.js">
+<link rel="modulepreload" href="./vendor/three/addons/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="./vendor/three/three.core.min.js">
+<link rel="modulepreload" href="./quest/marks.mjs">
+<link rel="modulepreload" href="./core/petal-shape.mjs">
+<link rel="modulepreload" href="./vendor/three/addons/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="./quest/stage.mjs">
+<link rel="modulepreload" href="./quest/street.mjs">
+<link rel="modulepreload" href="./quest/cast.mjs">
+<link rel="modulepreload" href="./quest/street-map.mjs">
+<link rel="modulepreload" href="./quest/windows.mjs">
+<link rel="modulepreload" href="./models/gatekeeper.mjs">
+<link rel="modulepreload" href="./models/lamp-bearer.mjs">
+<link rel="modulepreload" href="./models/townsfolk.mjs">
+<link rel="modulepreload" href="./scene/street-light.mjs">
+<link rel="modulepreload" href="./scene/near-houses.mjs">
+<link rel="modulepreload" href="./scene/south-terrace.mjs">
+<link rel="modulepreload" href="./scene/street-props.mjs">
+<link rel="modulepreload" href="./core/orbit.mjs">
+<link rel="modulepreload" href="./quest/carry.mjs">
+<link rel="modulepreload" href="./scene/house-front.mjs">
+<link rel="modulepreload" href="./models/flower-lamp.mjs">
+<link rel="modulepreload" href="./models/person-kit.mjs">
+<script type="application/json" id="ahead">["./zones/avenue.mjs","./road/shade-view.mjs","./road/avenue.mjs","./road/armour-strike.mjs","./road/armour.mjs","./models/knights.mjs","./road/armour-look.mjs","./scene/court-gate.mjs","./models/knights/cherry.mjs","./models/knights/petal.mjs","./models/knights/crown.mjs","./models/knights/heron.mjs","./models/knights/wing.mjs","./models/knights/moon.mjs","./boss/court.mjs","./boss/wrap.mjs","./boss/cues.mjs","./boss/poses/court-poses.mjs","./zones/court.mjs","./boss/feel.mjs","./boss/events.mjs","./boss/lens.mjs","./boss/lunge.mjs","./boss/ward.mjs","./boss/frame.mjs","./boss/fx/nest.mjs","./boss/marks.mjs","./boss/rig.mjs","./boss/blade.mjs","./boss/cut-root.mjs","./boss/opening.mjs","./boss/declutter.mjs","./boss/last-act.mjs","./boss/arts-shot.mjs","./ui/arts-title.mjs","./boss/fx/anti-angel.mjs","./boss/fx/double.mjs","./boss/fx/duel-fx.mjs","./boss/fx/even-petals.mjs","./boss/fx/gust.mjs","./boss/fx/ghost-fx.mjs","./boss/fx/arts-fx.mjs","./boss/fx/reform.mjs","./boss/fx/scatter.mjs","./boss/fx/item-fx.mjs","./boss/fx/trio.mjs","./boss/fx/slit.mjs","./boss/fx/bloom.mjs","./boss/fx/thirteen-fx.mjs","./boss/fx/weight.mjs","./boss/fx/blade-aura.mjs","./boss/stow.mjs","./boss/fx/shockwave.mjs","./boss/fx/last-arts-fx.mjs","./boss/poses/poses.mjs","./boss/poses/float-pose.mjs","./boss/court-scene.mjs","./boss/wall.mjs","./models/sleeper.mjs","./boss/poses/last-arts-pose.mjs","./boss/fx/pane.mjs","./boss/last-props.mjs","./boss/fx/ascend.mjs","./boss/fx/aurora-river.mjs","./boss/fx/flower-fall.mjs","./boss/fx/last-drop.mjs","./boss/fx/sword-marks.mjs","./boss/fx/blows.mjs","./boss/fx/scars.mjs","./boss/fx/crack-map.mjs","./boss/poses/thirteen.mjs","./boss/poses/release.mjs","./boss/poses/states.mjs","./boss/poses/arts-pose.mjs","./boss/court-dress.mjs","./scene/court-scene.mjs","./boss/poses/cuts.mjs","./ui/glass-lines.mjs","./textures/arts/shards.json","./textures/captain/cloth.webp","./textures/captain/face-open.webp","./textures/captain/ornament.webp","./textures/captain/face-low.webp","./textures/captain/steel.webp","./textures/arts/slash.webp","./textures/arts/title-reverie.webp","./textures/arts/title-endgame.webp","./textures/arts/title-sakura.webp","./textures/arts/title-demise.webp","./zones/mountain.mjs","./field/wild.mjs","./scene/mountain-scene.mjs","./field/golem.mjs","./core/shatter.mjs","./models/golem.mjs","./models/beasts.mjs","./core/kick.mjs","./models/crawlers.mjs","./models/wolf.mjs","./models/beast-steps.mjs","./core/clear-view.mjs","./boss/fx/vignette.mjs","./boss/court-paving.mjs","./scene/far-city.mjs","./boss/fx/raid-view.mjs","./boss/fx/relay-fx.mjs","./boss/fx/crowd.mjs","./boss/fx/raid-beds.mjs","./models/raiders.mjs","./models/raid-moves.mjs","./boss/fx/raid-sparks.mjs","./boss/fx/corona.mjs","./boss/fx/sleep-wings.mjs","./scene/rope-fence.mjs"]</script>
+<script type="application/json" id="heavy">[["../../shared/models/players/hero_kirito_low.glb",280],["./textures/city/light.webp",266],["./textures/land/frost.webp",225],["./textures/land/bark.webp",209],["./textures/city/glass.webp",187],["./textures/land/blossom.webp",184],["./textures/city/wall.webp",137],["./textures/land/rime.webp",106],["./vendor/three/three.core.min.js",104],["./textures/city/roof.webp",102],["../../shared/sky/data/bsc5.bin",89],["./vendor/three/three.module.min.js",88],["./textures/land/plate.webp",85],["./textures/city/street.webp",83],["./textures/city/light-street.webp",78],["./textures/city/light-dawn.webp",66],["../../shared/sky/sky-render.js",55],["./textures/land/cloud.webp",44],["../../shared/sky/sky-core.js",37],["../../shared/models/weapons/arms.glb",32],["./vendor/three/addons/loaders/GLTFLoader.js",26],["./ui/text.mjs",25],["./models/captain.mjs",24]]</script>
 <!-- 要先抓的檔到這裡 -->
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
 <link rel="stylesheet" href="./ui/hud.css">
@@ -225,6 +252,7 @@
     <p class="tl-vow" data-i18n="title.vow"></p>
     <button id="go" class="tl-go" disabled data-i18n="title.loading">載入中…</button>
     <p id="stage" class="tl-stage"></p>
+    <p id="stuck" class="tl-stuck" hidden><span data-i18n="title.stuck">有檔案一直沒有抓到。</span><button type="button" data-i18n="title.reload">重新載入</button></p>
     <p class="tl-key" data-i18n="title.key"></p>
   </div>
   <!-- 站台發布時，沒有回首頁連結的頁面會被加上一顆固定在底部中央的按鈕（scripts/enrich_demos_seo.py），會蓋住手機的劍技鍵 -->
@@ -269,7 +297,23 @@
 <dialog id="oath" class="sheet" aria-labelledby="oathTitle"></dialog>
 <dialog id="atlas" class="sheet" aria-labelledby="atlasTitle"></dialog>
 <dialog id="settings"></dialog>
-<div id="fail" hidden><p></p></div>
+<div id="fail" hidden><p></p><button type="button" data-i18n="title.reload">重新載入</button></div>
+<script>
+// 有一個檔的連線卡住時，整頁會一直等，玩家只看得到「載入中」。25 秒沒有抓到任何新的檔、又還不能開始，就給一顆「重新載入」。
+// 寫在這裡、不放進模組：卡住的可能正是模組
+{
+  const go = document.getElementById('go'), stuck = document.getElementById('stuck');
+  let last = performance.now();
+  const got = () => { last = performance.now(); stuck.hidden = true; }, eye = window.PerformanceObserver && new PerformanceObserver(got);
+  try { eye?.observe({ type: 'resource' }); } catch { /* 舊瀏覽器：照樣計時 */ }
+  for (const b of document.querySelectorAll('#stuck button, #fail button')) b.onclick = () => location.reload();
+  document.addEventListener('visibilitychange', got); // 切出去再回來，重新算
+  const id = setInterval(() => {
+    if (!go.disabled) { clearInterval(id); eye?.disconnect(); stuck.hidden = true; }
+    else if (performance.now() - last > 25000) stuck.hidden = false;
+  }, 1000);
+}
+</script>
 <script type="module">
 const fail = m => { document.documentElement.classList.remove('linking'); const f = document.getElementById('fail'); f.querySelector('p').textContent = m; f.hidden = false; };
 try {

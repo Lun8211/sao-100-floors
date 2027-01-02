@@ -251,6 +251,9 @@ body:has(.lodrun) .fps-meter{display:none!important}
 .lodrun small{display:flex;align-items:center;gap:10px}
 .lodrun small:before{content:'';width:34px;height:1px;background:#d2a968}
 .lodrun strong{filter:drop-shadow(0 2px 8px #001628)}
+/* 招名：中文在上，金線與英文小字在下 */
+.lodrun em{font:600 clamp(9px,1.05vw,14px) 'Cormorant Garamond','Times New Roman',serif;font-style:normal;letter-spacing:.30em;color:#f0c987;border-top:1px solid #d2a96888;padding-top:7px;justify-self:start;transform-origin:left;min-height:1.2em}
+.lodrun em:empty{border-color:transparent}
 @media(max-width:380px){.lodrun button{padding:0 7px;min-width:50px}}
 .lodrun .log29{pointer-events:auto;position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:min(94vw,440px);max-height:70dvh;overflow:auto;padding:14px;box-sizing:border-box;background:#061526f5;border:1px solid #ab9267;border-radius:6px;font:13px/1.6 system-ui;font-variant-numeric:tabular-nums}
 .log29 table{width:100%;text-align:right;margin:8px 0;border-collapse:collapse}

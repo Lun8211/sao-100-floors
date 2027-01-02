@@ -11,8 +11,22 @@ import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { getFloor15ModelLoader, BLOOM_LAYER, makeFloatingLabel, extractFloor15InstancedModel } from './world-assets.js';
 import { loadNpcModel } from './npc-loader.js';
-import { npcUrl } from './phone-lite.js';
+import { LITE, npcUrl } from './phone-lite.js';
+
+function isOuterDiscEnabled() {
+  try {
+    if (new URLSearchParams(globalThis.location?.search ?? '').get('disc') === 'off') return false;
+  } catch {}
+  if (LITE) {
+    try {
+      const flag = globalThis.sessionStorage?.getItem('f015-outer-loading');
+      if (flag === '1' || flag === 'skip') return false;
+    } catch {}
+  }
+  return true;
+}
 import { decimateHeavyRig } from './npc-core.js';
+import { wardStreets } from './town-wards.js';
 import { NICHES, DECKS, CAUSEWAY, CART_TRACKS, TOWN_ROADS, SALT_PILLARS } from './world-gorge.js';
 import { dressAsGorgeRock } from './world-scene.js';
 import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
@@ -313,6 +327,8 @@ export const MAP_ROADS = [
   // Loess cart tracks on the cliff tops
   ...CART_TRACKS.map(([ax, az, bx, bz]) => ({ kind: 'track', pts: [[ax, az], [bx, bz]] })),
   ...TOWN_ROADS.map((pts) => ({ kind: 'track', pts })),
+  // The wards that fill the inner circle on both banks
+  ...wardStreets.map(([, ...p]) => ({ kind: 'street', pts: Array.from({ length: p.length / 2 }, (_, k) => [p[k * 2], p[k * 2 + 1]]) })),
   // Stone stairs
   { kind: 'stairs', pts: [[-66, -34], [-32, -24]] },
   { kind: 'stairs', pts: [[58, 32], [32, 42]] },
@@ -330,7 +346,7 @@ export const MAP_ROADS = [
   // Ferry
   { kind: 'cable', pts: [[-58, 0], [58, 0]] },
   // Fen spur boardwalk
-  { kind: 'deck', pts: [[-84, 82], [-96, 102]] }
+  { kind: 'deck', pts: [[-84, 138], [-96, 158]] }
 ];
 
 export const MAP_POIS = {
@@ -339,7 +355,7 @@ export const MAP_POIS = {
     { id: 'chest_village', x: 76, z: -18, name: '鹽市後巷補給箱', col: 320, mat: 'salt_shell_shard', matQty: 2, item: 'item-f015-smoked-fjord-fillet', itemQty: 2 },
     { id: 'chest_boardwalk', x: 61, z: -40.5, name: '棧橋頭轉角鐵箱', col: 420, mat: 'osprey_tendon', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 1 },
     { id: 'chest_east_north', x: 92, z: -84, name: '斷崖北端鹽蝕寶箱', col: 500, mat: 'weathered_steel_ore', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 1 },
-    { id: 'chest_south_niche', x: -62, z: 86, name: '鹽沼岸邊遺箱', col: 360, mat: 'fen_leather', matQty: 2, item: 'item-f015-smoked-fjord-fillet', itemQty: 2 },
+    { id: 'chest_south_niche', x: -62, z: 142, name: '鹽沼岸邊遺箱', col: 360, mat: 'fen_leather', matQty: 2, item: 'item-f015-smoked-fjord-fillet', itemQty: 2 },
     { id: 'chest_north_ruin', x: -68, z: -86, name: '舊潮閘殘跡暗箱', col: 540, mat: 'weathered_steel_ore', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 2 },
     { id: 'chest_boss_front', x: 17, z: -159.5, name: '海閘前哨補給箱', col: 460, mat: 'sluice_gear_core', matQty: 1, item: 'item-f015-smoked-fjord-fillet', itemQty: 3 }
   ],
@@ -357,8 +373,8 @@ export const MAP_POIS = {
     { id: 'node_bw_4', x: 89, z: -88, kind: 'salt', label: '霜白鹽晶簇' },
     { id: 'node_niche_n', x: -34, z: -124, kind: 'iron_ore', label: '石龕旁鐵鹽礦' },
     { id: 'node_niche_s', x: -35, z: 92, kind: 'shell', label: '南龕潮間貝群' },
-    { id: 'node_fen_herb', x: -88, z: 88, kind: 'herb', label: '鹹霧驅寒藥草' },
-    { id: 'node_fen_herb2', x: -102, z: 98, kind: 'herb', label: '海沼苦鹽草' }
+    { id: 'node_fen_herb', x: -88, z: 144, kind: 'herb', label: '鹹霧驅寒藥草' },
+    { id: 'node_fen_herb2', x: -102, z: 154, kind: 'herb', label: '海沼苦鹽草' }
   ],
   stories: [
     { id: 'story_n_sluice', x: -74, z: -78, kind: 'old_sluice_gate', title: '荒廢舊潮閘', text: '生鏽的青銅閘門卡在岩縫中，上面刻著舊時代的水位警線——這裡比現在的峽灣高出足足三公尺。' },
@@ -528,16 +544,23 @@ export function buildFloor15MapFill(scene, mats, {
   bakeFillItems(new THREE.ConeGeometry(0.32, 0.92, 4), flagClothItems.map((f) => ({ ...f, rz: -Math.PI / 2, sz: 0.05 })), 0x4e211c);
 
   // Upgrade prop clusters with salt_handcart_cluster.glb (1 draw call!)
-  extractPropInstanced('salt_handcart_cluster.glb', { targetMaxHoriz: 2.6, sinkY: 0.02, roughnessMin: 0.72 }).then((asset) => {
-    if (!asset) return;
-    const im = makeInst(asset.geometry, asset.material, clusterTransforms, false, true);
-    if (im) {
-      fillRoot.add(im);
-      coreSwapInstances(im, (i, s) => ({ n: 'cargo_cart', s: 0.86 * s }));
-      procClusterGroup.visible = false;
-      onAsyncUpdate?.();
-    }
-  }).catch(() => {});
+  if (isOuterDiscEnabled()) {
+    coreSwap({
+      items: clusterTransforms.map((c) => ({ n: 'cargo_cart', x: c.x, y: c.y, z: c.z, ry: c.ry, s: 0.86 * (c.s ?? 1) })),
+      old: [procClusterGroup]
+    });
+  } else {
+    extractPropInstanced('salt_handcart_cluster.glb', { targetMaxHoriz: 2.6, sinkY: 0.02, roughnessMin: 0.72 }).then((asset) => {
+      if (!asset) return;
+      const im = makeInst(asset.geometry, asset.material, clusterTransforms, false, true);
+      if (im) {
+        fillRoot.add(im);
+        coreSwapInstances(im, (i, s) => ({ n: 'cargo_cart', s: 0.86 * s }));
+        procClusterGroup.visible = false;
+        onAsyncUpdate?.();
+      }
+    }).catch(() => {});
+  }
 
   // ============================================================================
   // 2. ROAD VISUALIZATION (Curb Edgings, Milestones, Signposts, Tidal Gauge Pillars)
@@ -550,16 +573,16 @@ export function buildFloor15MapFill(scene, mats, {
   }
   // Fen marsh boardwalk (flat across Brine-Mist Fen y≈4m — zero cliff overhang!)
   const fenBridgeItems = [];
-  const fenYaw = Math.atan2(-98 - (-84), 112 - 82);
+  const fenYaw = Math.atan2(-98 - (-84), 168 - 138);
   // Split logs laid across two bearers: every plank a little off, so the track reads as hand-laid
   const fenRun = Math.hypot(14, 30), fenPlanks = Math.floor(fenRun / 0.46);
   for (let k = 0; k <= fenPlanks; k++) {
-    const t = k / fenPlanks, bx = -84 - t * 14, bz = 82 + t * 30, r1 = Math.sin(k * 12.9) * 43758.5, j = r1 - Math.floor(r1), r2 = j * 97.3, j2 = r2 - Math.floor(r2);
+    const t = k / fenPlanks, bx = -84 - t * 14, bz = 138 + t * 30, r1 = Math.sin(k * 12.9) * 43758.5, j = r1 - Math.floor(r1), r2 = j * 97.3, j2 = r2 - Math.floor(r2);
     fenBridgeItems.push({ x: bx + (j - 0.5) * 0.16, y: yOf(bx, bz) + 0.15 + j2 * 0.03, z: bz, ry: fenYaw + (j2 - 0.5) * 0.07, sx: 2.35 + j * 0.5, sy: 0.09, sz: 0.40 });
   }
   const fenBearers = [];
   for (let k = 0; k < 11; k++) {
-    const t = (k + 0.5) / 11, bx = -84 - t * 14, bz = 82 + t * 30;
+    const t = (k + 0.5) / 11, bx = -84 - t * 14, bz = 138 + t * 30;
     for (const side of [-0.85, 0.85]) fenBearers.push({ x: bx + Math.cos(fenYaw) * side, y: yOf(bx, bz) + 0.02, z: bz - Math.sin(fenYaw) * side, ry: fenYaw, sx: 0.2, sy: 0.2, sz: fenRun / 11 + 0.1 });
   }
   for (const c of curbItems) {
@@ -567,7 +590,7 @@ export function buildFloor15MapFill(scene, mats, {
     fillItems.push({ n: 'kerb', x: c.x, y: c.y - 0.06, z: c.z, ry: along ? Math.PI / 2 : 0, s: [Math.max(c.sx, c.sz) / 3.2, 1, 0.85] });
   }
   for (let k = 0; k < 17; k++) {
-    const p = (t) => { const x = -84 - t * 14, z = 82 + t * 30; return [x, yOf(x, z) + 0.17, z]; };
+    const p = (t) => { const x = -84 - t * 14, z = 138 + t * 30; return [x, yOf(x, z) + 0.17, z]; };
     const a = p(k / 17), b = p((k + 1) / 17), run = Math.hypot(b[0] - a[0], b[2] - a[2]);
     for (let i = 0; i < 2; i++) fillItems.push({ n: 'plank_ramp', x: a[0] + (b[0] - a[0]) * i / 2, y: a[1] + (b[1] - a[1]) * i / 2, z: a[2] + (b[2] - a[2]) * i / 2, ry: fenYaw + Math.sin(k * 5 + i) * 0.03, rx: -Math.atan2(b[1] - a[1], run), s: [1.2 + 0.08 * Math.sin(k * 3 + i * 2), 1, run / 2] });
   }
@@ -582,7 +605,7 @@ export function buildFloor15MapFill(scene, mats, {
     { x: 59.8, z: -34.2, msg: '方向牌：↑ 高架木橋往錨石站 88m / 海閘塔 130m ｜ ↓ 索爾特崖 36m（橋上注意強側風）' },
     { x: 49.5, z: -109.5, msg: '方向牌：↑ 錨石站 11m ｜ ← 海門城牆步道（穿過兩座城樓往西崖牧道；塔內旋梯可下到低潮堤道）' },
     { x: -12, z: -30, msg: '里程碑：白殼鹽灘中段｜↑ 沉潮海閘塔 120m ｜ ↓ 鋼柱潮穴 118m' },
-    { x: -78, z: 43.0, msg: '方向牌：↓ 俯瞰海霧鹽沼（由東北方斷崖階梯經白殼鹽灘可抵達鹽沼藥草區）' },
+    { x: -78, z: 43.0, msg: '方向牌：↓ 城南農莊與鹽沼觀景臺（由東北方斷崖階梯經白殼鹽灘可抵達鹽沼藥草區）' },
     { x: -8, z: -109, msg: '方向牌：↑ 穿過海門拱道往沉潮海閘塔前庭（Boss 巢穴警告：斷潮重螯・克萊斯）' }
   ];
   const msPostItems = milestoneSpecs.map((s) => ({ x: s.x, y: yOf(s.x, s.z) + 0.65, z: s.z }));
@@ -618,16 +641,23 @@ export function buildFloor15MapFill(scene, mats, {
       label: '[E] 檢視潮位刻度柱／校準潮鐘'
     });
   });
-  extractPropInstanced('tidal_gauge_pillar.glb', { targetHeight: 4.2, sinkY: 0.03, roughnessMin: 0.68 }).then((asset) => {
-    if (!asset) return;
-    const im = makeInst(asset.geometry, asset.material, gaugeCoords, false, true);
-    if (im) {
-      fillRoot.add(im);
-      coreSwapInstances(im, () => ({ n: 'tide_post' }));
-      procGaugeGroup.visible = false;
-      onAsyncUpdate?.();
-    }
-  }).catch(() => {});
+  if (isOuterDiscEnabled()) {
+    coreSwap({
+      items: gaugeCoords.map((p) => ({ n: 'tide_post', x: p.x, y: p.y, z: p.z, ry: 0 })),
+      old: [procGaugeGroup]
+    });
+  } else {
+    extractPropInstanced('tidal_gauge_pillar.glb', { targetHeight: 4.2, sinkY: 0.03, roughnessMin: 0.68 }).then((asset) => {
+      if (!asset) return;
+      const im = makeInst(asset.geometry, asset.material, gaugeCoords, false, true);
+      if (im) {
+        fillRoot.add(im);
+        coreSwapInstances(im, () => ({ n: 'tide_post' }));
+        procGaugeGroup.visible = false;
+        onAsyncUpdate?.();
+      }
+    }).catch(() => {});
+  }
 
   // ============================================================================
   // 3. GATHERING NODES (batched InstancedMesh + 1-DC Glow Halo Ring Batch!) & LOOT CHESTS
@@ -689,23 +719,25 @@ export function buildFloor15MapFill(scene, mats, {
     });
   });
 
-  extractPropInstanced('salt_iron_node.glb', { targetMaxHoriz: 1.8, sinkY: 0.02, roughnessMin: 0.45 }).then((asset) => {
-    if (!asset || !ironNodeCoords.length || nodesReplaced) return;
-    ironNodeIm = new THREE.InstancedMesh(asset.geometry, asset.material, ironNodeCoords.length);
-    ironNodeIm.castShadow = false;
-    ironNodeIm.receiveShadow = true;
-    ironNodeCoords.forEach((it, idx) => {
-      _nodeDummy.position.set(it.x, it.y, it.z);
-      _nodeDummy.rotation.set(0, idx * 0.9, 0);
-      _nodeDummy.scale.setScalar(1.0);
-      _nodeDummy.updateMatrix();
-      ironNodeIm.setMatrixAt(idx, _nodeDummy.matrix);
-      it.procNode.visible = false;
-    });
-    ironNodeIm.instanceMatrix.needsUpdate = true;
-    fillRoot.add(ironNodeIm);
-    onAsyncUpdate?.();
-  }).catch(() => {});
+  if (!isOuterDiscEnabled()) {
+    extractPropInstanced('salt_iron_node.glb', { targetMaxHoriz: 1.8, sinkY: 0.02, roughnessMin: 0.45 }).then((asset) => {
+      if (!asset || !ironNodeCoords.length || nodesReplaced) return;
+      ironNodeIm = new THREE.InstancedMesh(asset.geometry, asset.material, ironNodeCoords.length);
+      ironNodeIm.castShadow = false;
+      ironNodeIm.receiveShadow = true;
+      ironNodeCoords.forEach((it, idx) => {
+        _nodeDummy.position.set(it.x, it.y, it.z);
+        _nodeDummy.rotation.set(0, idx * 0.9, 0);
+        _nodeDummy.scale.setScalar(1.0);
+        _nodeDummy.updateMatrix();
+        ironNodeIm.setMatrixAt(idx, _nodeDummy.matrix);
+        it.procNode.visible = false;
+      });
+      ironNodeIm.instanceMatrix.needsUpdate = true;
+      fillRoot.add(ironNodeIm);
+      onAsyncUpdate?.();
+    }).catch(() => {});
+  }
 
   // The ore and herb of the parts library; hidden while the tide covers a node.
   const NODE_KIT = { salt: 'ore_salt', shell: 'ore_shell', herb: 'herb_node' };
@@ -754,16 +786,23 @@ export function buildFloor15MapFill(scene, mats, {
   });
   if (haloIm.instanceColor) haloIm.instanceColor.needsUpdate = true;
 
-  extractPropInstanced('salt_loot_chest.glb', { targetMaxHoriz: 1.05, sinkY: 0.01, roughnessMin: 0.66 }).then((asset) => {
-    if (!asset) return;
-    const im = makeInst(asset.geometry, asset.material, chestHolders, false, true);
-    if (im) {
-      fillRoot.add(im);
-      chestHolders.forEach((it) => { it.procChest.visible = false; });
-      coreSwapInstances(im, () => ({ n: 'chest_shut' }));
-      onAsyncUpdate?.();
-    }
-  }).catch(() => {});
+  if (isOuterDiscEnabled()) {
+    coreSwap({
+      items: chestHolders.map((it) => ({ n: 'chest_shut', x: it.x, y: it.y, z: it.z, ry: it.ry })),
+      old: chestHolders.map((it) => it.procChest)
+    });
+  } else {
+    extractPropInstanced('salt_loot_chest.glb', { targetMaxHoriz: 1.05, sinkY: 0.01, roughnessMin: 0.66 }).then((asset) => {
+      if (!asset) return;
+      const im = makeInst(asset.geometry, asset.material, chestHolders, false, true);
+      if (im) {
+        fillRoot.add(im);
+        chestHolders.forEach((it) => { it.procChest.visible = false; });
+        coreSwapInstances(im, () => ({ n: 'chest_shut' }));
+        onAsyncUpdate?.();
+      }
+    }).catch(() => {});
+  }
 
   // ============================================================================
   // 4. STORY VIGNETTES (N/S Blank Lands) & SHELTER TIDE SHRINES (tide_shrine.glb)
@@ -800,22 +839,29 @@ export function buildFloor15MapFill(scene, mats, {
     shrineWickIm.layers.enable(BLOOM_LAYER);
     fillRoot.add(shrineWickIm);
   }
-  extractPropInstanced('tide_shrine.glb', { targetHeight: 3.1, sinkY: 0.04, roughnessMin: 0.74 }).then((asset) => {
-    if (!asset) return;
-    const im = makeInst(
-      asset.geometry,
-      asset.material,
-      shrineTargets.map((sh) => ({ x: sh.px, y: sh.py, z: sh.pz, ry: sh.ry })),
-      false,
-      true
-    );
-    if (im) {
-      fillRoot.add(im);
-      shrineTargets.forEach((sh) => { sh.proc.visible = false; });
-      coreSwap({ items: shrineTargets.map((sh) => ({ n: 'shrine', x: sh.px, y: sh.py, z: sh.pz, ry: sh.ry, s: 1.35 })), old: [im, shrineWickIm].filter(Boolean) });
-      onAsyncUpdate?.();
-    }
-  }).catch(() => {});
+  if (isOuterDiscEnabled()) {
+    coreSwap({
+      items: shrineTargets.map((sh) => ({ n: 'shrine', x: sh.px, y: sh.py, z: sh.pz, ry: sh.ry, s: 1.35 })),
+      old: [...shrineTargets.map((sh) => sh.proc), shrineWickIm].filter(Boolean)
+    });
+  } else {
+    extractPropInstanced('tide_shrine.glb', { targetHeight: 3.1, sinkY: 0.04, roughnessMin: 0.74 }).then((asset) => {
+      if (!asset) return;
+      const im = makeInst(
+        asset.geometry,
+        asset.material,
+        shrineTargets.map((sh) => ({ x: sh.px, y: sh.py, z: sh.pz, ry: sh.ry })),
+        false,
+        true
+      );
+      if (im) {
+        fillRoot.add(im);
+        shrineTargets.forEach((sh) => { sh.proc.visible = false; });
+        coreSwap({ items: shrineTargets.map((sh) => ({ n: 'shrine', x: sh.px, y: sh.py, z: sh.pz, ry: sh.ry, s: 1.35 })), old: [im, shrineWickIm].filter(Boolean) });
+        onAsyncUpdate?.();
+      }
+    }).catch(() => {});
+  }
 
   // 6 Ruin / Story Vignettes (helper to merge same-material sub-geometries into 1 draw call)
   const mergeParts = (parts) => {
@@ -904,35 +950,52 @@ export function buildFloor15MapFill(scene, mats, {
     });
   });
 
-  extractPropInstanced('old_sluice_gate.glb', { targetHeight: 6.5, sinkY: 0.08, roughnessMin: 0.68 }).then((asset) => {
-    if (!asset) return;
-    const im = makeInst(asset.geometry, asset.material, oldSluiceHolders.map((it) => ({ x: it.x, y: it.y, z: it.z, ry: it.ry })), false, true);
-    if (im) {
-      oldSluiceIm = im;
-      coreSwap({ items: oldSluiceHolders.flatMap((it, k) => [
-          { n: 's_sluicegate', x: it.x, y: it.y - 0.1, z: it.z, s: 0.46 },
-          // The gate is wedged in a cleft: rock rises on both sides of the piers.
-          ...[[-5.0, 0.3, 2.9, 'boulder_dark'], [5.1, -0.3, 3.2, 'boulder_dark'], [-7.8, -1.6, 0.95, 'basalt_a'], [7.9, 1.2, 0.9, 'basalt_b'], [-5.4, 3.2, 1.6, 'boulder_dark'], [4.2, 3.2, 1.6, 'rocks_small']]
-            .map(([dx, dz, s, n], i) => ({ n, x: it.x + dx, y: yOf(it.x + dx, it.z + dz) - 0.15, z: it.z + dz, ry: i * 1.7 + k, s }))
-        ]), old: [im], done: () => { oldSluiceIm = null; } });
-      fillRoot.add(im);
-      oldSluiceHolders.forEach((it) => { it.proc.visible = false; });
-      onAsyncUpdate?.();
-    }
-  }).catch(() => {});
-  loadPropGlb('cable_cage_old.glb', { targetHeight: 3.2, sinkY: 0.05, roughnessMin: 0.66 }).then((res) => {
-    if (!res) return;
-    oldCageHolders.forEach((it, idx) => {
-      const m = idx === 0 ? res.group : res.group.clone(true);
-      m.position.y = 0.88; // firmly seated on sloped hillside with zero grounding violation
-      m.rotation.set(0.10, 0.5, 0.16); // tilted snapped ruin!
-      it.holder.add(m);
-      it.holder.remove(it.proc);
-      if (idx === 0) oldCageRef = it.holder;
-      coreSwap({ items: [{ n: 'gondola', x: it.holder.position.x, y: it.holder.position.y + 3.55, z: it.holder.position.z, ry: 0.5, rx: 0.16, rz: 0.24, s: 1.05 }], old: [it.holder], done: () => { oldCageRef = null; } });
+  if (isOuterDiscEnabled()) {
+    coreSwap({
+      items: oldSluiceHolders.flatMap((it, k) => [
+        { n: 's_sluicegate', x: it.x, y: it.y - 0.1, z: it.z, s: 0.46 },
+        ...[[-5.0, 0.3, 2.9, 'boulder_dark'], [5.1, -0.3, 3.2, 'boulder_dark'], [-7.8, -1.6, 0.95, 'basalt_a'], [7.9, 1.2, 0.9, 'basalt_b'], [-5.4, 3.2, 1.6, 'boulder_dark'], [4.2, 3.2, 1.6, 'rocks_small']]
+          .map(([dx, dz, s, n], i) => ({ n, x: it.x + dx, y: yOf(it.x + dx, it.z + dz) - 0.15, z: it.z + dz, ry: i * 1.7 + k, s }))
+      ]),
+      old: oldSluiceHolders.map((it) => it.proc)
     });
-    onAsyncUpdate?.();
-  }).catch(() => {});
+    oldCageHolders.forEach((it) => {
+      coreSwap({
+        items: [{ n: 'gondola', x: it.holder.position.x, y: it.holder.position.y + 3.55, z: it.holder.position.z, ry: 0.5, rx: 0.16, rz: 0.24, s: 1.05 }],
+        old: [it.holder]
+      });
+    });
+  } else {
+    extractPropInstanced('old_sluice_gate.glb', { targetHeight: 6.5, sinkY: 0.08, roughnessMin: 0.68 }).then((asset) => {
+      if (!asset) return;
+      const im = makeInst(asset.geometry, asset.material, oldSluiceHolders.map((it) => ({ x: it.x, y: it.y, z: it.z, ry: it.ry })), false, true);
+      if (im) {
+        oldSluiceIm = im;
+        coreSwap({ items: oldSluiceHolders.flatMap((it, k) => [
+            { n: 's_sluicegate', x: it.x, y: it.y - 0.1, z: it.z, s: 0.46 },
+            // The gate is wedged in a cleft: rock rises on both sides of the piers.
+            ...[[-5.0, 0.3, 2.9, 'boulder_dark'], [5.1, -0.3, 3.2, 'boulder_dark'], [-7.8, -1.6, 0.95, 'basalt_a'], [7.9, 1.2, 0.9, 'basalt_b'], [-5.4, 3.2, 1.6, 'boulder_dark'], [4.2, 3.2, 1.6, 'rocks_small']]
+              .map(([dx, dz, s, n], i) => ({ n, x: it.x + dx, y: yOf(it.x + dx, it.z + dz) - 0.15, z: it.z + dz, ry: i * 1.7 + k, s }))
+          ]), old: [im], done: () => { oldSluiceIm = null; } });
+        fillRoot.add(im);
+        oldSluiceHolders.forEach((it) => { it.proc.visible = false; });
+        onAsyncUpdate?.();
+      }
+    }).catch(() => {});
+    loadPropGlb('cable_cage_old.glb', { targetHeight: 3.2, sinkY: 0.05, roughnessMin: 0.66 }).then((res) => {
+      if (!res) return;
+      oldCageHolders.forEach((it, idx) => {
+        const m = idx === 0 ? res.group : res.group.clone(true);
+        m.position.y = 0.88; // firmly seated on sloped hillside with zero grounding violation
+        m.rotation.set(0.10, 0.5, 0.16); // tilted snapped ruin!
+        it.holder.add(m);
+        it.holder.remove(it.proc);
+        if (idx === 0) oldCageRef = it.holder;
+        coreSwap({ items: [{ n: 'gondola', x: it.holder.position.x, y: it.holder.position.y + 3.55, z: it.holder.position.z, ry: 0.5, rx: 0.16, rz: 0.24, s: 1.05 }], old: [it.holder], done: () => { oldCageRef = null; } });
+      });
+      onAsyncUpdate?.();
+    }).catch(() => {});
+  }
 
   // ============================================================================
   // 5. EAST SALTLEDGE VILLAGE FACILITIES (Market, Rest Shelter, Repair Bench, Ferry Shed)
@@ -955,7 +1018,7 @@ export function buildFloor15MapFill(scene, mats, {
     { id: 'lookout_mid', type: 'story', title: '峽谷中段觀測樁', text: '距西岸布萊恩港約 70m、距北端沉潮海閘塔約 84m。注意腳下濕鹽苔石道極滑，急漲前請向東西避潮石龕靠攏。', x: -18, y: yOf(-18, -68), z: -68, radius: 4.2, label: '[E] 觀測峽谷中段潮線指引' },
     { id: 'lookout_bw', type: 'story', title: '高架木橋頭觀景台', text: '由此向北可遠眺錨石站營火、海門要塞與後方的沉潮海閘塔。木橋跨過海蝕凹洞，受強側風影響，下方灘地只在低潮時露出通行窗。', x: 57.6, y: yOf(57.6, -40.6), z: -40.6, radius: 4.2, label: '[E] 眺望鹽峽全景與指引' },
     { id: 'lookout_gate', type: 'story', title: '海門要塞・城牆步道', text: '腳下就是海門拱道，低潮時堤道從這裡穿過去。往北看得到沉潮海閘塔，往南是整條鹽峽、兩岸棧道與懸索吊籠。東端直通錨石站，西端的岩中石階通往西崖牧道。', x: 1.5, y: 22.0, z: -116.6, radius: 2.6, label: '[E] 從城牆上眺望鹽峽' },
-    { id: 'boss_brief', type: 'story', title: '克萊斯戰前觀測點', text: '【戰前情報】守層 Boss「斷潮重螯・克萊斯」有三段水位變化（0.2m→0.9m→4.2m）。滿潮時務必退上四座 +5.5m 鹽柱懸台，等牠右爪卡柱 3.2s 再全力反擊！', x: 4.5, y: yOf(4.5, -146), z: -146, radius: 4.6, label: '[E] 檢視克萊斯戰前情報' }
+    { id: 'boss_brief', type: 'story', title: '克萊斯戰前觀測點', text: '【戰前情報】守層 Boss「斷潮重螯・克萊斯」會把整座石閘廳打垮。引牠撞上完好的石柱，牠會跌倒露出破綻；海閘決堤後躲在石柱背面避浪；地板塌進潮井後牠會蛻殼，動作更快，但也更怕痛！', x: 4.5, y: yOf(4.5, -146), z: -146, radius: 4.6, label: '[E] 檢視克萊斯戰前情報' }
   );
 
   // ============================================================================
@@ -1066,21 +1129,27 @@ export function buildFloor15MapFill(scene, mats, {
     addCircleCollider(x, z, 1.45 * s, gy - 1, gy + 4.5);
     return { x, y: gy - 0.18, z, sx: s * 1.35, sy: s * 1.35, sz: s * 1.35, ry: i * 0.9 };
   });
-  extractFloor15InstancedModel('basalt_reef_cluster.glb', {
-    targetHeight: 2.2,
-    sinkY: 0.14,
-    envMapIntensity: 0.90,
-    roughnessScale: 1.05
-  }).then((asset) => {
-    if (!asset) return;
-    dressAsGorgeRock(asset.material);
-    const outcropIm = makeInst(asset.geometry, asset.material, outcropSpecs, false, true);
-    if (outcropIm) {
-      fillRoot.add(outcropIm);
-      coreSwapInstances(outcropIm, (i, s) => ({ n: i % 2 ? 'basalt_b' : 'basalt_a', s: s * 0.72, dy: 0.1 }));
-      onAsyncUpdate?.();
-    }
-  }).catch(() => {});
+  if (isOuterDiscEnabled()) {
+    coreSwap({
+      items: outcropSpecs.map((o, i) => ({ n: i % 2 ? 'basalt_b' : 'basalt_a', x: o.x, y: o.y + 0.1, z: o.z, ry: o.ry, s: o.sx * 0.72 }))
+    });
+  } else {
+    extractFloor15InstancedModel('basalt_reef_cluster.glb', {
+      targetHeight: 2.2,
+      sinkY: 0.14,
+      envMapIntensity: 0.90,
+      roughnessScale: 1.05
+    }).then((asset) => {
+      if (!asset) return;
+      dressAsGorgeRock(asset.material);
+      const outcropIm = makeInst(asset.geometry, asset.material, outcropSpecs, false, true);
+      if (outcropIm) {
+        fillRoot.add(outcropIm);
+        coreSwapInstances(outcropIm, (i, s) => ({ n: i % 2 ? 'basalt_b' : 'basalt_a', s: s * 0.72, dy: 0.1 }));
+        onAsyncUpdate?.();
+      }
+    }).catch(() => {});
+  }
 
   // Boss Approach Narrative: Giant Claw Marks (1 InstancedMesh) + Salt Pillar Arena Boundary (Z-135..-172)
   const clawTex = makeClawMarkTexture();
@@ -1111,7 +1180,67 @@ export function buildFloor15MapFill(scene, mats, {
 
   // (Removed obsolete pre-expansion untextured placeholder silhouette towers at ±160m; real outer districts & lighthouses now occupy R=140..320m!)
 
+  const _fillGait = {};
+  const _walkersBuf = [];
+  const isFillWalkable = (x, y, z, r = 0.35) => {
+    const h = yOf(x, z);
+    if (!Number.isFinite(h) || Math.abs(h - y) > 0.65 || h < (engine?.waterY ?? 0.2) + 0.25) return null;
+    if (engine?._resolveHorizontalColliders) {
+      const res = engine._resolveHorizontalColliders(x, z, h, Math.max(0.32, r), false);
+      if (Math.hypot(res.x - x, res.z - z) > 0.08) return null;
+    }
+    return h;
+  };
+  const buildValidatedLoop = (id, rawPts, homeX, homeY, homeZ, speed, maxDist = 28) => {
+    const snapped = [];
+    for (let i = 0; i < rawPts.length; i++) {
+      const wp = rawPts[i];
+      const wx = Array.isArray(wp) ? wp[0] : wp.x;
+      const wz = Array.isArray(wp) ? wp[1] : wp.z;
+      const h = isFillWalkable(wx, homeY, wz, 0.35);
+      const spot = (h !== null && Math.abs(h - homeY) < 1.8)
+        ? { x: wx, y: h, z: wz }
+        : findStandingSpotNear(wx, wz, homeX, homeY, homeZ, 0.85, maxDist, 0.35, isFillWalkable);
+      if (spot) {
+        snapped.push({
+          x: spot.x, y: spot.y, z: spot.z,
+          dwell: Array.isArray(wp) ? 2.5 : (wp.dwell ?? 8),
+          dwellMax: Array.isArray(wp) ? 5.0 : ((wp.dwell ?? 8) + 4),
+          lookAt: Array.isArray(wp) ? null : (wp.lookAt || null),
+          clip: 'Idle'
+        });
+      }
+    }
+    if (snapped.length < 2) return null;
+    const verified = [snapped[0]];
+    for (let i = 1; i < snapped.length; i++) {
+      const prev = verified[verified.length - 1], cur = snapped[i];
+      const leg = findLocalPath(prev.x, prev.y, prev.z, cur.x, cur.z, homeX, prev.y, homeZ, maxDist, 0.35, isFillWalkable);
+      if (!leg || !leg.length) continue;
+      for (let k = 0; k < leg.length - 1; k++) verified.push({ x: leg[k].x, y: leg[k].y, z: leg[k].z, dwell: 0, dwellMax: 0, clip: 'Walk' });
+      const lp = leg[leg.length - 1];
+      verified.push({ ...cur, x: lp.x, y: lp.y, z: lp.z });
+    }
+    let canLoop = verified.length >= 3;
+    if (canLoop) {
+      const last = verified[verified.length - 1], first = verified[0];
+      const close = findLocalPath(last.x, last.y, last.z, first.x, first.z, homeX, last.y, homeZ, maxDist, 0.35, isFillWalkable);
+      if (close && close.length > 0) {
+        for (let k = 0; k < close.length - 1; k++) verified.push({ x: close[k].x, y: close[k].y, z: close[k].z, dwell: 0, dwellMax: 0, clip: 'Walk' });
+      } else canLoop = false;
+    }
+    return buildRoute({ id, waypoints: verified, loop: canLoop, speed, cornerRadius: 1.1 });
+  };
+  const FILL_OUTER_SKIP_SQ = 520 * 520;
+
   const update = (dt, elapsed, waterY, state, playerPos = null, camPos = null) => {
+    if (fillRoot.userData._walkersInit) {
+      if (!fillRoot.visible) return;
+      if (playerPos && (playerPos.x * playerPos.x + playerPos.z * playerPos.z) > FILL_OUTER_SKIP_SQ &&
+          (!camPos || (camPos.x * camPos.x + camPos.z * camPos.z) > FILL_OUTER_SKIP_SQ)) {
+        return;
+      }
+    }
     // Pulse batched glowing halo ring material (1 uniform write!)
     haloBatchMat.opacity = 0.38 + 0.28 * Math.sin(elapsed * 3.4);
     // Sync opened chests & low-tide sunken iron visibility cleanly via instanced scale
@@ -1159,56 +1288,6 @@ export function buildFloor15MapFill(scene, mats, {
     if (clawIm) clawIm.visible = nearCam(0, -148);
     if (oldSluiceIm) oldSluiceIm.visible = nearCam(0, 0);
     if (oldCageRef) oldCageRef.visible = nearCam(-64, -96);
-    // Lazy-init unified npc-walk.js routes for East villagers (Marin, Torren) & 2 patrols once all colliders exist
-    const isFillWalkable = (x, y, z, r = 0.35) => {
-      const h = yOf(x, z);
-      if (!Number.isFinite(h) || Math.abs(h - y) > 0.65 || h < (engine?.waterY ?? 0.2) + 0.25) return null;
-      if (engine?._resolveHorizontalColliders) {
-        const res = engine._resolveHorizontalColliders(x, z, h, Math.max(0.32, r), false);
-        if (Math.hypot(res.x - x, res.z - z) > 0.08) return null;
-      }
-      return h;
-    };
-    const buildValidatedLoop = (id, rawPts, homeX, homeY, homeZ, speed, maxDist = 28) => {
-      const snapped = [];
-      for (let i = 0; i < rawPts.length; i++) {
-        const wp = rawPts[i];
-        const wx = Array.isArray(wp) ? wp[0] : wp.x;
-        const wz = Array.isArray(wp) ? wp[1] : wp.z;
-        const h = isFillWalkable(wx, homeY, wz, 0.35);
-        const spot = (h !== null && Math.abs(h - homeY) < 1.8)
-          ? { x: wx, y: h, z: wz }
-          : findStandingSpotNear(wx, wz, homeX, homeY, homeZ, 0.85, maxDist, 0.35, isFillWalkable);
-        if (spot) {
-          snapped.push({
-            x: spot.x, y: spot.y, z: spot.z,
-            dwell: Array.isArray(wp) ? 2.5 : (wp.dwell ?? 8),
-            dwellMax: Array.isArray(wp) ? 5.0 : ((wp.dwell ?? 8) + 4),
-            lookAt: Array.isArray(wp) ? null : (wp.lookAt || null),
-            clip: 'Idle'
-          });
-        }
-      }
-      if (snapped.length < 2) return null;
-      const verified = [snapped[0]];
-      for (let i = 1; i < snapped.length; i++) {
-        const prev = verified[verified.length - 1], cur = snapped[i];
-        const leg = findLocalPath(prev.x, prev.y, prev.z, cur.x, cur.z, homeX, prev.y, homeZ, maxDist, 0.35, isFillWalkable);
-        if (!leg || !leg.length) continue;
-        for (let k = 0; k < leg.length - 1; k++) verified.push({ x: leg[k].x, y: leg[k].y, z: leg[k].z, dwell: 0, dwellMax: 0, clip: 'Walk' });
-        const lp = leg[leg.length - 1];
-        verified.push({ ...cur, x: lp.x, y: lp.y, z: lp.z });
-      }
-      let canLoop = verified.length >= 3;
-      if (canLoop) {
-        const last = verified[verified.length - 1], first = verified[0];
-        const close = findLocalPath(last.x, last.y, last.z, first.x, first.z, homeX, last.y, homeZ, maxDist, 0.35, isFillWalkable);
-        if (close && close.length > 0) {
-          for (let k = 0; k < close.length - 1; k++) verified.push({ x: close[k].x, y: close[k].y, z: close[k].z, dwell: 0, dwellMax: 0, clip: 'Walk' });
-        } else canLoop = false;
-      }
-      return buildRoute({ id, waypoints: verified, loop: canLoop, speed, cornerRadius: 1.1 });
-    };
     if (!fillRoot.userData._walkersInit) {
       fillRoot.userData._walkersInit = true;
       const villagerRoutes = {
@@ -1337,7 +1416,7 @@ export function buildFloor15MapFill(scene, mats, {
       if (vis) {
         const moving = Boolean(n._walkMoving);
         if (showRig && n.rig?.updatePose) {
-          const g = gaitFor(moving ? ws.speed : 0, 1.67);
+          const g = gaitFor(moving ? ws.speed : 0, 1.67, _fillGait);
           n._walkPhase = (n._walkPhase || 0) + dt * g.rate;
           n._stride = (n._stride || 0) + (g.blend - (n._stride || 0)) * Math.min(1, dt * 9);
           n.rig.updatePose({ speed: n._stride, walkPhase: n._walkPhase || 0, time: elapsed + i * 1.3, combatReady: false });
@@ -1401,7 +1480,7 @@ export function buildFloor15MapFill(scene, mats, {
       if (vis) {
         const moving = Boolean(p._walkMoving);
         if (showRig && p.rig?.updatePose) {
-          const g = gaitFor(moving ? ws.speed : 0, 1.75);
+          const g = gaitFor(moving ? ws.speed : 0, 1.75, _fillGait);
           p.walkPhase = (p.walkPhase || 0) + dt * g.rate;
           p._stride = (p._stride || 0) + (g.blend - (p._stride || 0)) * Math.min(1, dt * 9);
           p.rig.updatePose({ speed: p._stride, walkPhase: p.walkPhase || 0, time: elapsed + i * 2.1, combatReady: false });
@@ -1421,10 +1500,10 @@ export function buildFloor15MapFill(scene, mats, {
     extraNpcs,
     patrols,
     getWalkers() {
-      const out = [];
-      for (let i = 0; i < extraNpcs.length; i++) if (extraNpcs[i]._walkState) out.push(extraNpcs[i]._walkState);
-      for (let i = 0; i < patrols.length; i++) if (patrols[i]._walkState) out.push(patrols[i]._walkState);
-      return out;
+      _walkersBuf.length = 0;
+      for (let i = 0; i < extraNpcs.length; i++) if (extraNpcs[i]._walkState) _walkersBuf.push(extraNpcs[i]._walkState);
+      for (let i = 0; i < patrols.length; i++) if (patrols[i]._walkState) _walkersBuf.push(patrols[i]._walkState);
+      return _walkersBuf;
     },
     qaRoots,
     nodeVisuals,

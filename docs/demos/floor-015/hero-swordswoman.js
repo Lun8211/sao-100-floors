@@ -1,14 +1,14 @@
 // ai_assisted: true · human_reviewed: false
-// The second playable hero: a swordswoman with long black hair, half cape and a longsword. Original design by the floor owner.
+// The second playable hero: a swordswoman with long black hair, a long black coat and a longsword. Original design by the floor owner.
 // She stands on the same bone names and rest pose as the first hero, so the shared clip library drives her as it is.
 // Colour, roughness, metal and occlusion are kept per vertex; one image carries the face and the woven patterns.
 import * as THREE from 'three';
-import { tailor, fastenCape } from './yorin-cut.js';
 import { finish } from './surface-finish.js';
 import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
 import { withFileUrl } from './disc/files.js';
 import { createSurfaceQueue } from './yorin-parts.js';
 import { createYorinMotion } from './yorin-motion.js';
+import { withYorinClips } from './yorin-clips.js';
 import { createStrands } from './hero-strands.js';
 
 const DIR = new URL('./models/disc/', import.meta.url), RIG = new URL('./hero-swordswoman.json', import.meta.url), SKIN = new URL('./textures/disc/swordswoman.webp', import.meta.url);
@@ -21,13 +21,14 @@ const SOLIDS = [
   ['ArmL', 'ForearmL', 0.062], ['ArmR', 'ForearmR', 0.062], ['ForearmL', 'HandL', 0.05], ['ForearmR', 'HandR', 0.05], ['ThighL', 'CalfL', 0.09], ['ThighR', 'CalfR', 0.09]
 ];
 
-// Strands thinner than a pixel would only flicker, so with distance they melt into one tone
+// Every strand is modelled. Close by each one keeps its own tone; with distance single strands
+// thinner than a pixel would flicker, so they melt into the tone of their lock, never of the whole head.
 const FAR = /* glsl */ `
-  float far = smoothstep(.0012, .0042, min(length(dFdx(vViewPosition)), length(dFdy(vViewPosition))));
+  float far = smoothstep(.0012, .0040, min(length(dFdx(vViewPosition)), length(dFdy(vViewPosition))));
+  float dim = smoothstep(.0035, .0100, min(length(dFdx(vViewPosition)), length(dFdy(vViewPosition)))); // across a street even a lock is only a pixel or two
   float pin = smoothstep(.18,.38,vMatter.y);
-  vec3 strand = diffuseColor.rgb;
-  strand *= .71 + .29*(1. - smoothstep(.02,.18,strand.r));
-  strand = mix(strand, vec3(.010,.011,.014) + .36*strand, far);
+  vec3 strand = diffuseColor.rgb * (1. + (vMatter.z - .5) * 1.1 * (1. - .85*far)) * mix(mix(.34, .62, far), 1., smoothstep(.15,.95,vMatter.w));
+  strand = mix(strand, vec3(.011,.012,.015) + .25*strand, dim);
   diffuseColor.rgb = mix(strand, diffuseColor.rgb, pin);
 `;
 
@@ -65,14 +66,12 @@ const PAINT = /* glsl */ `
 // How freely each loose thing may swing; by chain name without its number or side
 const LOOSE = {
   Fall: { drag: 1.8, rest: .55, stiff: .076, carry: .87, swing: [.46, .34, .36, .38, .4] }, Front: { carry: 0.86, swing: [0.45, 0.35, 0.35] }, Lock: { carry: 0.9, swing: [0.3, 0.3] }, Bang: { carry: 0.95, swing: [0.2] },
-  Cape: { drag: 2, carry: 0.86, swing: [0.6, 0.45] }, Tail: { drag: 1.6, carry: 0.82, swing: [0.9, 0.55, 0.5] }
+  Wisp: { drag: 2.2, rest: .6, stiff: .09, carry: .93, swing: [.30, .24, .24, .26] }
 };
 
-// The scabbard hangs outside the coat, and the hair outside the cape
+// The scabbard hangs outside the coat
 const O = [0, 0, 0], PANELS = [
-  ...['Side', 'Back'].flatMap((k) => [[`${k}1L`, `${k}2L`, 0.035, O, O, 'Scab'], [`${k}2L`, `${k}3L`, 0.035, O, O, 'Scab'], [`${k}3L`, null, 0.035, O, [0, 0.16, 0], 'Scab']]),
-  ...[0, 1, 2, 3].flatMap((k) => [[`Cape${k}1`, `Cape${k}2`, 0.05, O, O, 'Fall'], [`Cape${k}2`, null, 0.05, O, [0, 0.1, 0], 'Fall']]),
-  ...[0, 1, 2].flatMap((k) => [[`Cape${k}2`, `Cape${k + 1}2`, 0.045, O, O, 'Fall'], [`Cape${k}2`, `Cape${k + 1}2`, 0.045, [0, 0.09, 0], [0, 0.09, 0], 'Fall']])
+  ...['Side', 'Back'].flatMap((k) => [[`${k}1L`, `${k}2L`, 0.035, O, O, 'Scab'], [`${k}2L`, `${k}3L`, 0.035, O, O, 'Scab'], [`${k}3L`, null, 0.035, O, [0, 0.16, 0], 'Scab']])
 ];
 
 /** Everything painted per vertex, plus a hair highlight that travels with the eye. */
@@ -105,17 +104,18 @@ function material(kind, skin, limbs) {
   #if NUM_DIR_LIGHTS > 0
     vec3 H = normalize(directionalLights[0].direction + E); vec3 T1 = normalize(T + N * (.10 + grain * .30)), T2 = normalize(T + N * (-.16 + grain * .42));
     float a = dot(T1, H), b = dot(T2, H);
-    sum += lit * (pow(max(0., 1. - a * a), 90.) * .020 * vec3(1., .97, .95) + pow(max(0., 1. - b * b), 22.) * .012 * vec3(1., .78, .74));
+    sum += lit * (pow(max(0., 1. - a * a), 70.) * .036 * vec3(.95, .97, 1.) + pow(max(0., 1. - b * b), 18.) * .011 * vec3(.86, .92, 1.));
   #endif
   vec3 S = normalize(vec3(.0, .82, .25) + E); float c = dot(normalize(T + N * (.02 + grain * .26)), S); // the sky, always a little above the eye
-  sum += reflectedLight.indirectDiffuse * PI / max(diffuseColor.rgb, vec3(.004)) * pow(max(0., 1. - c * c), 46.) * .005;
-  vec3 sheen = reflectedLight.directSpecular * .07 * (1. - far) + sum * vMatter.w * (.46 - .34 * far);
+  sum += reflectedLight.indirectDiffuse * PI / max(diffuseColor.rgb, vec3(.004)) * pow(max(0., 1. - c * c), 30.) * .009 * vec3(.9, .95, 1.);
+  vec3 sheen = reflectedLight.directSpecular * .10 * (1. - far) + sum * vMatter.w * (1. - .62 * far) * (.55 + .9 * mix(vMatter.z, .5, far));
+  sheen *= 1. - .72 * dim; reflectedLight.directDiffuse *= 1. - .5 * dim * (1. - pin);
   reflectedLight.directSpecular = mix(sheen,reflectedLight.directSpecular,pin);
   reflectedLight.indirectSpecular *= mix(.24 * (1. - .6 * far),1.,pin);
 }` : ` // skin lets some light through: warmer in the shade, never grey
 float flesh = vMatter.z * (1. - .85 * painted); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.14, 1.02, .98), flesh); reflectedLight.directDiffuse *= mix(vec3(1.), vec3(1.10, 1.02, .96), flesh); reflectedLight.indirectSpecular *= mix(.5, 1., vMatter.y) * (1. - .7 * flesh); reflectedLight.directSpecular *= 1. - .6 * flesh;`));
   };
-  m.customProgramCacheKey = () => `f015-swordswoman-2-${kind}`;
+  m.customProgramCacheKey = () => `f015-swordswoman-4-${kind}`;
   finish(m, kind);
   return m;
 }
@@ -159,7 +159,7 @@ export async function loadSwordswoman(clips) {
   const model = new THREE.Group(); model.name = 'swordswoman';
   rig.bones.forEach((b, i) => (b.parent ? byName.get(b.parent.replace(/\./g, '')) : model).add(nodes[i]));
   const limbs = { eyes: {value:new THREE.Vector2()}, a: LIMBS.map((l) => new THREE.Vector4(0, 0, 0, l[2])), b: LIMBS.map(() => new THREE.Vector4()) };
-  const inverse = rig.bones.map((b) => new THREE.Matrix4().fromArray(b.ibm)), skeleton = new THREE.Skeleton(nodes, inverse), pieces = { hair: [], body: [] }, frame = new THREE.Matrix4();
+  const inverse = rig.bones.map((b) => new THREE.Matrix4().fromArray(b.ibm)), skeleton = new THREE.Skeleton(nodes, inverse), pieces = { hair: [], body: [] }, frames = { hair: new THREE.Matrix4(), body: new THREE.Matrix4() };
   const queue = createSurfaceQueue();
   const loadPart = async file => {
     const f = await read(file), jobs = [];
@@ -167,9 +167,7 @@ export async function loadSwordswoman(clips) {
       if (!n.isMesh) return;
       n.updateWorldMatrix(true,false);
       const hair = /hair/.test(n.name);
-      tailor(n.geometry,n.matrixWorld,hair);
-      if (!hair) fastenCape(n.geometry,n.matrixWorld,nodes);
-      jobs.push(queue.add(n.geometry,n.matrixWorld,hair));
+      if (!hair) jobs.push(queue.add(n.geometry,n.matrixWorld,hair)); // the strands are modelled at their final count
       n.material.dispose();
     });
     await Promise.all(jobs);
@@ -182,16 +180,16 @@ export async function loadSwordswoman(clips) {
   skin.colorSpace = THREE.SRGBColorSpace; skin.flipY = false; skin.anisotropy = 8; skin.needsUpdate = true;
   for (const f of files) f.scene.traverse(n => {
     if (!n.isMesh) return;
-    frame.copy(n.matrixWorld);
-    pieces[/hair/.test(n.name) ? 'hair' : 'body'].push(n.geometry);
+    const kind = /hair/.test(n.name) ? 'hair' : 'body';
+    frames[kind].copy(n.matrixWorld); // all pieces of one kind are packed into the same box
+    pieces[kind].push(n.geometry);
   });
   const meshes = Object.entries(pieces).filter(([, l]) => l.length).map(([kind, list]) => {
     const mesh = new THREE.SkinnedMesh(join(list, kind), material(kind, skin, limbs)); mesh.name = kind; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
-    mesh.bind(skeleton, frame); model.add(mesh); return mesh; // the bind matrix also undoes the 16-bit packing
+    mesh.bind(skeleton, frames[kind]); model.add(mesh); return mesh; // the bind matrix also undoes the 16-bit packing
   });
   const weapon = new THREE.Group(); weapon.name = 'swordswoman_sword';
   sword.scene.updateMatrixWorld(true); sword.scene.traverse((n) => { if (n.isMesh) { const g = join([n.geometry], 'sword'), m = new THREE.Mesh(g, material('steel', skin, limbs)); m.applyMatrix4(n.matrixWorld); m.castShadow = m.receiveShadow = true; weapon.add(m); } });
-  const arm = byName.get('ArmL'), cape = byName.get('CapeRoot'), armRest = arm.quaternion.clone().invert(), capeRest = cape.quaternion.clone(), turn = new THREE.Quaternion(), none = new THREE.Quaternion();
   const bone = (n) => byName.get(n);
   // every finger has its own three joints: the clips only know one bone for all four, so its bend is shared out
   const fists = ['L', 'R'].map((side) => ({ hand: bone('Hand' + side), all: bone('Fingers' + side), full: side === 'R', now: 0,
@@ -222,10 +220,8 @@ export async function loadSwordswoman(clips) {
   return {
     model, meshes, weapon, grip: rig.grip, length: rig.length, height: rig.height, bone, triangles: [...meshes,...weapon.children].reduce((n,m) => n+m.geometry.index.count/3,0),
     controls: (still) => createYorinMotion(bone, still),
-    animations: fitClips(clips, rig.legs),
-    strands: (still) => createStrands({ model, bone, chains: Object.fromEntries(Object.entries(rig.chains).map(([n, c]) => [n, { ...c, ...LOOSE[n.replace(/[\dLR]+$/, '')] }])), still, solids: [...SOLIDS, ...PANELS], sheets: [['Fall0', 'Fall1', 'Fall2', 'Fall3', 'Fall4'], ['Cape0', 'Cape1', 'Cape2', 'Cape3']] }),
-    /** The half cape is lifted by the arm under it. */
-    dress() { turn.copy(arm.parent.quaternion).multiply(arm.quaternion).multiply(armRest); const a = 2 * Math.acos(Math.min(1, Math.abs(turn.w))); cape.quaternion.copy(none).slerp(turn, a > 0 ? Math.min(0.8, 1.2 / a) : 0).multiply(capeRest); }, // an arm held overhead slips out from under it
+    animations: withYorinClips(fitClips(clips, rig.legs), rig),
+    strands: (still) => createStrands({ model, bone, chains: Object.fromEntries(Object.entries(rig.chains).map(([n, c]) => [n, { ...c, ...LOOSE[n.replace(/[\dLR]+$/, '')] }])), still, solids: [...SOLIDS, ...PANELS], sheets: [['Fall0', 'Fall1', 'Fall2', 'Fall3', 'Fall4']] }),
     /** Tells the cloth where arms and legs are; last, when every bone is in place. */
     feel() {
       clearSeam();

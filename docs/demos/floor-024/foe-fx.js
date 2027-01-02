@@ -41,14 +41,14 @@ export function createFoeFx(scene, random = Math.random) {
         Object.assign(b,{age:0,life:life*(.6+random()*.4),size:size*(.5+random()),fall,flat,spin:random()*6,color:look.color});
       }
     },
-    // share 0 to 1 of the warning, or null.
-    wake(foe, share) {
+    // share 0 to 1 of the warning, or null. In the end it reaches `far` metres ahead.
+    wake(foe, share, far = 4.1) {
       wake.visible = share !== null;
       if (share === null) return;
       wake.position.set(foe.x,foe.ground+.035,foe.z);
       wake.rotation.y = foe.yaw;
       const open = T.MathUtils.lerp(.75,.1,share);
-      for (const m of arms) { m.rotation.y = m.userData.side*open; m.scale.set(.09+.05*share,1,1.1+3*share); }
+      for (const m of arms) { m.rotation.y = m.userData.side*open; m.scale.set(.09+.05*share,1,1.1+(far-1.1)*share); }
       foam.opacity = .35+.5*share;
     },
     update(dt, shots, rest) {

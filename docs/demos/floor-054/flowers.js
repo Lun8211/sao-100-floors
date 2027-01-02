@@ -2,7 +2,14 @@
 // One mesh. Roots stay planted. The flowerheads react to a travelling gust
 // and to the poised shell, independently from the combat telegraph.
 import * as T from 'three';
+import {vergeRoot} from './cliff-signs.js';
 export const windAt=(t,x,z)=>Math.sin(t*2.6+x*.68+z*.6)*(.58+.21*Math.sin(t*.9)+.11*Math.cos(t*2.1));
+// Seen from the path, the beds just north of these two garden beetles sit
+// behind their shells. Colour only: the clumps there stay put but fade toward
+// the stem green, so the shell and its tell are not lost among pale blooms.
+const calm=[[-.9,-30],[2.6,-39]],hush=new T.Color(0x2f6449);
+const step=(v,a,b)=>T.MathUtils.smoothstep(v,a,b);
+const quiet=(x,z)=>Math.max(...calm.map(([cx,cz])=>step(cz-z,-.3,.5)*(1-step(cz-z,2.8,4))*(1-step(Math.abs(x-cx),1.5,2.5))));
 export function meadow(group){
   const pos=[],rgb=[],bends=[];
   let seed=48;
@@ -12,12 +19,13 @@ export function meadow(group){
     // Sparse low stems continue along the verge. The line ends at the
     // pillar, even when the creature picked a diagonal through the beds.
     const verge=i>=840;
-    const x=verge?-.9+side*(.39+rand()*.85):front?-.9+side*(.58+rand()*.9):side*(1.7+rand()*2.48);
-    const z=verge?-29+rand()*5.25:front?-30+(rand()-.45)*2.5:-23-rand()*24;
+    const [x,z]=vergeRoot(
+      verge?-.9+side*(.39+rand()*.85):front?-.9+side*(.58+rand()*.9):side*(1.7+rand()*2.48),
+      verge?-29+rand()*5.25:front?-30+(rand()-.45)*2.5:-23-rand()*24);
     const y=.042,h=verge?.14+rand()*.19:.26+rand()*.38,d=.07+rand()*.07;
-    const a=rand()*6.28;
+    const a=rand()*6.28,still=.72*quiet(x,z);
     const add=(u,v,w,c)=>{
-      const color=new T.Color(c);
+      const color=new T.Color(c).lerp(hush,still);
       if(v>0)bends.push([pos.length,x+u,z+w,v/h,x,z]);
       rgb.push(color.r,color.g,color.b);pos.push(x+u,y+v,z+w);
     };

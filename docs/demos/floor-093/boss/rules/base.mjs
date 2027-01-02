@@ -33,10 +33,16 @@ export const PILLARS = Array.from({ length: CFG.arena.pillars }, (_, i) => {
   const a = ((i + 0.5) / CFG.arena.pillars) * PI * 2;
   return { x: sin(a) * CFG.arena.pillarR, z: cos(a) * CFG.arena.pillarR };
 });
-export const asleep = g => party(g).filter(a => a.state === 'sleep' || a.state === 'gone').length;
+// 亮著幾根樁：玩家這一隊加上攻略組其他人（raid.mjs）
+export const asleep = g => party(g).filter(a => a.state === 'sleep' || a.state === 'gone').length + (g.raid?.lit ?? 0);
 // 反天使在第四階段失效，換成反英雄（last-arts.mjs）
 export const boost = g => (g.boss.bar === 3 ? 1 + CFG.hero.dmg * (g.hero?.n ?? 0) : 1 + CFG.sleep.power * asleep(g));
 export const target = g => g[g.boss.target];
+// 劍技還沒收完就挨打，那一下更痛（CFG.player.greed）。閃避、走動、硬直時照原本的；殘影本來就輕，不算
+const exposed = a => a.who === 'player' && a.state === 'skill';
+export const greed = a => (exposed(a) ? CFG.player.greed : 1);
+// 一劍最多扣多少血。平常留兩成，滿血不會被一劍打光；她認真起來之後，放劍技的途中被打中就不留
+export const atMost = (g, a) => a.max * (g.keen && exposed(a) ? CFG.player.bare : CFG.player.most);
 export const pivot = b => (b.state === 'crack' ? rootAt(b) : b.veil || b); // 玩家繞著誰移動、鏡頭看著誰。光熄滅時停在她原本的位置，才不會洩漏她去了哪裡
 export const alone = g => !partner(g) && !g.duel; // 單挑時不算落單：格擋不會被推得更遠
 export const rootAt = b => ({ x: b.x - sin(b.f) * CFG.root.back, z: b.z - cos(b.f) * CFG.root.back });
@@ -93,10 +99,11 @@ export function set(b, state, dur) {
   b.dur = dur;
 }
 
-// 她的步調：看玩家接得好不好。tempo 給出某一項的倍率，heat 在起始值時是 1
+// 她的步調：看玩家接得好不好。tempo 給出某一項的倍率，heat 在起始值時是 1。
+// 第三個數是彎多少：1 是一路等比例，越大就是接得普通時幾乎不變、接得非常好才急著加上去
 export const tempo = (g, k) => {
   const H = CFG.boss.heat,
-    [lo, hi] = H[k],
+    [lo, hi, bend = 1] = H[k],
     h = g.heat;
-  return h < H.start ? lo + ((1 - lo) * h) / H.start : 1 + ((hi - 1) * (h - H.start)) / (1 - H.start);
+  return h < H.start ? lo + ((1 - lo) * h) / H.start : 1 + (hi - 1) * ((h - H.start) / (1 - H.start)) ** bend;
 };

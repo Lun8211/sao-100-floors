@@ -29,7 +29,7 @@
   #pull.on { display:block; } #pull-text { font:600 13px/1.5 "Noto Serif TC","Songti TC",Georgia,serif; min-height:20px; } #pull-count { font-size:11px; letter-spacing:.14em; opacity:.7; }
   #pull-bar { position:relative; height:16px; margin:9px 0 7px; background:#dfe5ec; border:1px solid #b7c2cf; overflow:hidden; } #pull-zone { position:absolute; top:0; bottom:0; background:linear-gradient(90deg,rgba(245,166,35,.25),#f5a623 50%,rgba(245,166,35,.25)); } #pull-ptr { position:absolute; top:-1px; bottom:-1px; width:3px; margin-left:-1px; background:#253241; }
   /* 對話 */
-  #window .say { margin:7px 0; line-height:1.8; } #window .say.act { opacity:.72; font-size:.94em; } #window .namebox input { width:100%; box-sizing:border-box; margin:8px 0; padding:10px 12px; font:inherit; font-size:16px; color:#253241; background:#fff; border:1px solid #c6cfd9; border-left:3px solid #f5a623; border-radius:0; } #window button.row:disabled { opacity:.45; }
+  #window .say { margin:7px 0; line-height:1.8; } #window .say.act { opacity:.72; font-size:.94em; } #window .namebox input { width:100%; box-sizing:border-box; margin:8px 0; padding:10px 12px; font:inherit; font-size:16px; color:#253241; background:#fff; border:1px solid #c6cfd9; border-left:3px solid #f5a623; border-radius:0; } .ac-menu button.row:disabled { opacity:.45; }
   #mini { position:fixed; right:max(12px,env(safe-area-inset-right)); top:calc(max(12px,env(safe-area-inset-top)) + var(--objh,88px) + 8px); width:132px; height:132px; border-radius:50%; pointer-events:none; z-index:5; }
   #btarget { font-size:11px; color:#f2b3a8; margin-top:3px; text-shadow:0 1px 4px #000; }
   #prompt { left:50%; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 160px); transform:translateX(-50%); padding:7px 14px; font-size:14px; opacity:0; transition:opacity .25s; max-width:92vw; text-align:center; z-index:6; }
@@ -644,9 +644,9 @@
   dialog.ac-menu .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; }
   dialog.ac-menu #slot-editor { display:flex; gap:6px; margin:8px 0 }
   dialog.ac-menu #slot-editor > div { display:flex; flex:1 }
-  dialog.ac-menu #slot-editor button { flex:1; min-height:40px; border:none; background:#dee6ec; font:inherit; color:var(--ink); cursor:pointer }
-  dialog.ac-menu #slot-editor [aria-pressed=true] { background:#295772; color:white }
-  dialog.ac-menu #slot-editor select { width:40px; padding-left:4px; background:#ffedcb; border:none; cursor:pointer; color:#784b10 }
+  dialog.ac-menu #slot-editor button { flex:1; min-height:40px; border:none; background:var(--us-inset,#dee6ec); font:inherit; color:var(--ink); cursor:pointer }
+  dialog.ac-menu #slot-editor [aria-pressed=true] { background:var(--us-hot,#295772); color:var(--us-on,white) }
+  dialog.ac-menu #slot-editor select { width:40px; padding-left:4px; background:var(--us-mark,#ffedcb); border:none; cursor:pointer; color:var(--us-mark-ink,#784b10) }
   dialog.ac-menu #assignment, dialog.ac-menu #binding { font-size:12px; color:var(--mute); margin:4px 0 }
 
   /* ===== 第一層守層戰卡片（boss.html 的 modal-card／weapon-grid／mode-row／結算卡） ===== */
@@ -904,7 +904,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1">
-<style>dialog.ac-menu .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; padding:0 12px; } dialog.ac-menu .keys b { color:#765119; } body.still #grain { display:none; }</style>
+<style>dialog.ac-menu .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; padding:0 12px; } dialog.ac-menu .keys b { color:var(--us-mark-ink,#765119); } body.still #grain { display:none; }
+  /* 選單鋪滿畫面（S54）：打開時藏起畫面上的血條、目標、小地圖與按鈕，文字才不會疊在一起 */
+  body:has(#window[open]) :is(#hud-layer,#obj,#mini,#prompt,#interact-prompt,#topbtns,#stick,.touch-actions,#skill-bar,#arrowWrap,#lock,#aggro,#pull,#credit,#sao-seo-backlink,.fps-meter) { visibility:hidden; }
+  dialog.ac-menu a.row { text-decoration:none; }
+  /* 不能買的商品：品名變淡，原因（Col 不夠、帶不下了）維持看得清楚 */
+  [data-ui-skin] .ac-menu button.row:disabled { opacity:1; color:color-mix(in srgb,var(--us-ink-2) 80%,transparent); } [data-ui-skin] .ac-menu button.row:disabled small { color:var(--us-ink-2); } [data-ui-skin] .ac-menu button.row:disabled svg { opacity:.35; }</style>
+<link rel="stylesheet" href="../../shared/ui-skin/bridge.css?v=1">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -1104,7 +1110,7 @@
 </div></div>
 
 <script type="module">
-  import { startGame } from './game.js?v=11';
+  import { startGame } from './game.js?v=12';
   { // film-grain tile (2% 35mm grain overlay, Ultra/High only)
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
     for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }

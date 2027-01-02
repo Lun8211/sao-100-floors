@@ -98,7 +98,7 @@ export function createAlmanacService({
     let timer = null;
     let ticking = false;     // 一輪重算和通知正在進行
     let again = false;       // 通知進行中，又有人要求重算
-    let againSilent = false;
+    let againLoud = false;   // 其中有沒有「要通知」的要求（只有靜默的要求才不通知）
     let last = null; // 上一次算出來的快照
     let lastHourStart = null;
     // 同一掛載中只記真正預告過的閃光。時鐘可能往回撥，較早的候選未必送過。
@@ -196,7 +196,7 @@ export function createAlmanacService({
     // 所以每個人收到的順序一樣，最後一份一定是最新的。連續要求超過上限就停下來，免得兩邊互相改個沒完
     function tick(silent = false) {
       if (dead || !running) return;
-      if (ticking) { again = true; againSilent = againSilent || silent; return; }
+      if (ticking) { again = true; againLoud = againLoud || !silent; return; }
       ticking = true;
       let result = null;
       try {
@@ -204,7 +204,7 @@ export function createAlmanacService({
         let quiet = silent;
         for (;;) {
           again = false;
-          againSilent = false;
+          againLoud = false;
           result = runRound(quiet);
           rounds += 1;
           if (!again || dead || !running) break;
@@ -213,7 +213,7 @@ export function createAlmanacService({
             warnOnce('reentry', `[shell] 曆書的訂閱者連續 ${MAX_ROUNDS} 輪在回呼裡要求重算，已停下來（可能是兩邊互相改天氣）`);
             break;
           }
-          quiet = againSilent;
+          quiet = !againLoud;
         }
       } finally {
         ticking = false;
@@ -298,12 +298,18 @@ export function createAlmanacService({
     // 在別人的回呼裡訂閱的，當下收一次目前的快照，這一輪不重複收，也不多算一輪
     function firstNotice(fn) {
       const snap = last ?? snapshotNow();
+      if (last === null) {
+        // 最後一人取消後又有人重訂，同一輪的訂閱者共用這份快照。
+        last = snap;
+        // 若回呼期間換了天氣，讓已排定的重算比對快照並通知訂閱者。
+        if (ticking && again) againLoud = true;
+      }
       if (ticking) { call(fn, snap); return; }
       ticking = true;
       again = false;
-      againSilent = false;
+      againLoud = false;
       try { call(fn, snap); } finally { ticking = false; }
-      if (again && !dead && running) tick(againSilent);
+      if (again && !dead && running) tick(!againLoud);
     }
 
     function schedule(snap, nowMs, nextFlash) {

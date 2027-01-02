@@ -12,12 +12,20 @@ export const party = g => [g.player, g.ally, g.ally2],
   crew = g => [g.ally, g.ally2];
 export const held = a => a.state === 'sleep' || a.state === 'bound',
   awake = a => !held(a) && a.state !== 'gone'; // held：要靠隊友斬斷樹根
-export const statsOf = a => (a.who === 'ally2' ? CFG.mate : CFG.ally);
-export const tanker = g => crew(g).find(a => a.tank && awake(a)) || null; // 正替玩家擋著的人
-export const partner = g => crew(g).find(a => awake(a) && dist(g.player, a) <= CFG.switch.range) || null; // 現在喊 Switch 會是誰接手
+export const statsOf = a => (a.who === 'ally2' ? CFG.mate : a.who === 'wall' ? CFG.raid.wall : CFG.ally);
+// 攻略組前排的盾衛，當成第三個搭檔（raid.mjs）：站穩了、不是單挑，就接得了手
+export const wallUp = g => !!g.wall?.up && !g.duel;
+export const tanker = g => crew(g).find(a => a.tank && awake(a)) || (g.wall?.tank ? g.wall : null); // 正替玩家擋著的人
+// 現在喊 Switch 會是誰接手。亞絲娜、Corin、盾衛輪流，剛下來的那一位先喘口氣
+export const partner = g => {
+  const list = [g.ally, g.ally2, g.wall],
+    from = list.findIndex(a => a?.who === g.relay?.last),
+    ok = a => a && (a === g.wall ? wallUp(g) : awake(a)) && dist(g.player, a) <= CFG.switch.range;
+  return [1, 2, 3].map(k => list[(from + k) % 3]).find(ok) ?? null;
+};
 // 玩家倒下或被纏住：由醒著的隊友頂上。已經有人在擋就由他繼續，不會兩個人同時擋著
 export function cover(g) {
-  const a = tanker(g) || crew(g).find(awake);
+  const a = tanker(g) || crew(g).find(awake) || (wallUp(g) ? g.wall : null);
   if (a) {
     a.tank = true;
     a.tankT = 99;
@@ -129,7 +137,7 @@ export function endDuel(g, how) {
   say2(g, 'duelEnd', { how });
 }
 
-/* ---------- 殘影：反天使亮著時，她每一劍後面跟一道黑羽的影子，慢半拍落在同一個地方 ---------- */
+/* ---------- 殘影：反天使亮著時，她每一劍後面跟一道夜色花瓣的影子，慢半拍落在同一個地方 ---------- */
 export const haunted = (g, k) => {
   const b = g.boss,
     m = CFG.moves[k];
@@ -139,7 +147,7 @@ export const haunted = (g, k) => {
     b.target === 'player' &&
     !m.then &&
     CFG.ghost.by.includes(k) &&
-    party(g).some(a => a.state === 'sleep' || (a.state === 'gone' && !a.dead))
+    (g.raid?.lit > 0 || party(g).some(a => a.state === 'sleep' || (a.state === 'gone' && !a.dead)))
   );
 };
 export function haunt(g, k) {

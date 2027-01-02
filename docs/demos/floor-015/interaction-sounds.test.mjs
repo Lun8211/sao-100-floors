@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DISC_QUESTS } from './disc/story.js';
@@ -31,10 +31,10 @@ test('one nearby wooden impact and distinct spatial spills per swing',()=>{
   const item=(n,x)=>({n,x,z:0,h:.85});
   breakSound(engine,[item('barrel_water',2),item('crate',-.4),item('barrel_water',1),
     item('barrel_salt',-1),item('box_apple',.8)],{x:0,z:0});
-  assert.deepEqual(audio.keys(),['crate','spill','scatter','tumble']);
-  assert.ok(audio.log[0].pan<0 && audio.log[1].pan>0);
+  assert.deepEqual(audio.keys(),['crate','hoop','spill','scatter','tumble']);
+  assert.ok(audio.log[0].pan<0 && audio.log[2].pan>0);
   breakSound(engine,[],{x:0,z:0});
-  assert.equal(audio.log.length,4);
+  assert.equal(audio.log.length,5);
 });
 
 test('a deep entry sounds once at the crossing, not again at the bed',()=>{
@@ -46,7 +46,7 @@ test('a deep entry sounds once at the crossing, not again at the bed',()=>{
   move(-.1,0,.4);w.step(a,5);
   move(.7,0,.5);w.step(a,5);
   move(1.1,0,.32);
-  assert.deepEqual(a.keys(),['plunge','swim','wade','ashore']);
+  assert.deepEqual(a.keys(),['plunge','swim','wade','ashore','drain']);
   assert.ok(a.log[1].pan*a.log[2].pan<0);
 });
 

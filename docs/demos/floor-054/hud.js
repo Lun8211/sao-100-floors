@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 import * as T from 'three';
 export const $=s=>document.querySelector(s);
 let english=new URLSearchParams(location.search).get('lang')==='en';
@@ -19,8 +19,9 @@ const paths={
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
 const label=(el,name)=>{el.title=name;el.setAttribute('aria-label',name)};
 const write=(s,t)=>{const el=$(s);if(el.textContent!==t)el.textContent=t};
-export function createHud(journal,audio,reset){
-  const team=document.createElement('div');
+export function createHud(journal,audio,reset,onLanguageChange=()=>{}){
+  const team=document.createElement('div'),party=document.createElement('span'),focus=document.createElement('span');
+  team.append(party,' ',focus);
   team.id='formation';team.hidden=true;$('#hud').append(team);
   const dialog=$('#dialog'),world=$('#world'),answers=$('#answers'),toast=$('#toast');
   let locked=false,msgTime=0,muted=false;
@@ -36,11 +37,11 @@ export function createHud(journal,audio,reset){
     document.querySelectorAll('[data-act]').forEach((b,i)=>label(b,names[i]));
 
     write('#handle',journal.name); write('#level','Lv. 73');
-    write('#floor','FLOOR   054'+(journal.practice?L('  練習','  PRACTICE'):''));
+    write('#floor','FLOOR   054'+(journal.trial?L('  一命挑戰','  ONE LIFE'):journal.practice?L('  練習','  PRACTICE'):''));
   }
   languages();
   $('#sound').onclick=()=>{muted=!audio.toggle();$('#sound').innerHTML=icon(muted?'mute':'sound');languages();world.focus()};
-  $('#lang').onclick=()=>{english=!english;languages();world.focus()};
+  $('#lang').onclick=()=>{english=!english;languages();world.focus();onLanguageChange()};
   const marks=Array.from({length:48},(_,i)=>{
     const el=document.createElement('span');
     el.textContent=i%6?'':['N','NE','E','SE','S','SW','W','NW'][i/6];
@@ -77,18 +78,47 @@ export function createHud(journal,audio,reset){
     el.style.transform='translate('+px+'px,'+py+'px) translate(-50%,-100%)';
     if(clip)return {x:px,y:py};
   }
-  function close(){if(dialog.open)dialog.close();locked=false;world.focus({preventScroll:true})}
-  function say(title,text,choices=[],kicker='054   /   '+L('交談','DIALOGUE'),must=false){
+  // A permanent choice gets a fresh, non-actionable focus target. Reserve the
+  // previous row (including wrapped buttons) so a second tap lands on a note.
+  const decision=document.createElement('small');
+  decision.tabIndex=-1;decision.autofocus=true;
+  decision.setAttribute('aria-describedby','text');
+  function clearDecision(){
+    if(!decision.isConnected)return;
+    decision.remove();dialog.style.minWidth='';$('#eyebrow').style.paddingInlineEnd='';
+  }
+  function close(){
+    if(dialog.open)dialog.close();
+    clearDecision();locked=false;world.focus({preventScroll:true});
+  }
+  function say(title,text,choices=[],kicker='054   /   '+L('交談','DIALOGUE'),must=false,{propose=false,confirm=null}={}){
+    clearDecision();
     $('#atlas')?.remove();
     reset();locked=must;$('#plan').hidden=true;dialog.scrollTop=0;
     write('#speaker',title);write('#text',text);write('#eyebrow',kicker);$('#close').hidden=must;
     answers.replaceChildren();
     for(const [key,fn] of choices.length?choices:[[L('繼續','Continue')]]){
       const el=document.createElement('button');el.textContent=key;
-      el.onclick=()=>{audio.play('ui');close();fn?.()};answers.append(el);
+      el.onclick=e=>{
+        if((propose||confirm)&&(!dialog.open||!el.isConnected))return;
+        // Native keyboard activation (Enter/Space) may use a different key, F,
+        // for the next step. F/E below call .click(), so cannot arm themselves.
+        const input=propose&&{height:answers.getBoundingClientRect().height,shortcut:e.isTrusted&&e.detail===0};
+        audio.play('ui');close();
+        if(propose)fn(input);else fn?.();
+      };
+      answers.append(el);
+    }
+    if(confirm){
+      dialog.style.minWidth='min(320px,92vw)';$('#eyebrow').style.paddingInlineEnd='32px';
+      decision.style.cssText='display:grid;place-items:center;text-align:center;padding-top:8px;color:#ffebbf;min-height:'+(confirm.height+12)+'px';
+      decision.textContent=confirm.shortcut?L('F 確定交票　·　Esc 取消','F to confirm · Esc to cancel'):
+        L('點選上方按鈕，或用方向鍵選擇後按 Enter。','Tap a button above, or use the arrow keys and Enter.');
+      if(confirm.shortcut)answers.firstChild.setAttribute('aria-keyshortcuts','F');
+      answers.after(decision);
     }
     if(!dialog.open)dialog.showModal();
-    answers.firstChild.focus({preventScroll:true});
+    (confirm?decision:answers.firstChild).focus({preventScroll:true});
   }
   // Keep the diagram inside the normal focus-trapped, keyboard and touch dialog.
   function plan(state,title,text,choices){
@@ -109,6 +139,16 @@ export function createHud(journal,audio,reset){
     if(e.repeat&&e.key==='Enter'){e.preventDefault();return}
     if(e.code==='KeyM'&&$('#atlas')){e.preventDefault();if(!e.repeat)close();return}
     const buttons=[...answers.children],i=buttons.indexOf(document.activeElement);
+    if(decision.isConnected&&i<0&&document.activeElement!==$('#close')){
+      if(['KeyF','KeyE','Space','Enter','NumpadEnter'].includes(e.code)){
+        e.preventDefault();
+        if(e.code==='KeyF'&&!e.repeat&&document.activeElement===decision&&buttons[0].getAttribute('aria-keyshortcuts')==='F')buttons[0].click();
+        return;
+      }
+      if(['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].includes(e.code)){
+        e.preventDefault();buttons[/Up|Left/.test(e.code)?0:1].focus();return;
+      }
+    }
     if(e.code==='Tab'){
       const tabStops=[...dialog.querySelectorAll('button:not(:disabled):not([hidden])')];
       const j=tabStops.indexOf(document.activeElement);
@@ -136,17 +176,19 @@ export function createHud(journal,audio,reset){
     const r=enemy?.raid;
     team.hidden=!r;
     if(r){
-      team.textContent=L('在場 ','Party ')+r.alive+' / '+r.size+'　'+L('搭檔 ','Ally ')+r.partnerHp+'%\n'+
-        (r.rescue?L('接應中','Cover'):r.locked?L('已鎖定','Locked'):L('注視','Focus'))+'　'+r.target;
+      const counts=L('在場 ','Party ')+r.alive+' / '+r.size+'　'+L('搭檔 ','Ally ')+r.partnerHp+'%';
+      const target=(r.rescue?L('接應中','Cover'):r.locked?L('已鎖定','Locked'):L('注視','Focus'))+'　'+r.target;
+      if(party.textContent!==counts)party.textContent=counts;
+      if(focus.textContent!==target)focus.textContent=target;
     }
     $('#boss').hidden=!combat;$('#quest').hidden=combat;
-    $('#place').hidden=combat&&innerWidth<610;
+    $('#place').hidden=combat&&innerWidth<=610;
     if(combat){
       const state=enemy.armored?'armored':enemy.move==='stun'?'stun':'open';
       if($('#boss').dataset.state!==state)$('#boss').dataset.state=state;
       write('#boss em',enemy.armored?L('護甲','ARMOR'):enemy.move==='stun'?L('破甲 ×2','BREAK ×2'):L('露隙','OPEN'));
       write('#boss strong',L('王街槍騎・阿斯特','Aster, Laurel Knight')+'　'+['Ⅰ','Ⅱ','Ⅲ'][enemy.phase-1]);
-      $('#boss i').style.transform='scaleX('+enemy.ratio+')';write('#boss span',enemy.cue);
+      $('#boss i').style.transform='scaleX('+enemy.ratio+')';write('#boss span',enemy.cue+(g.stance?.shaky?L('　│　架勢不穩：先放開格擋，落點前再舉','   |   Unsteady: release guard, raise it just before impact'):''));
     }
     $('.hp').dataset.band=hp<stats.hp_max*.2?'red':hp<stats.hp_max*.5?'amber':'green';
     $('.hp i').style.transform='scaleX('+hp/stats.hp_max+')';$('.sp i').style.transform='scaleX('+energy.sp/stats.sp_max+')';
@@ -158,6 +200,7 @@ export function createHud(journal,audio,reset){
     $('#sideGoal').hidden=!quest.side;
     if(quest.side)write('#sideGoal',L('支線 · ','Side · ')+quest.side.text);
     $('#use').hidden=!current;
+    $('#use').classList.toggle('hemo',current?.id==='hemo');
     // At the junction the arch is outside a north-facing camera. Use the
     // existing hints strip, never draw a second label across a passing face.
     const stairs=points.find(pt=>pt.id==='shore');

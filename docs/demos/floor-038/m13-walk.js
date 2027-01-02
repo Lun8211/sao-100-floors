@@ -47,10 +47,10 @@ body:not(.m13-min) #m13 { left: auto; right: 10px; top: 50%; transform: translat
     el('div', { className: 't' }, el('b', { textContent: '工坊街' }), bToggle),
     sLine,
     el('div', { className: 'r' }, btn('回街口', '回到街口起點（R）', () => ex.m13.home()), btn('小廣場', '跳到小廣場入口', goPlaza), bGuide, btn('返回地形圖', '回全層地形圖（Esc）；再按「步行探索」可回到原位', () => api.exitExplore())),
-    el('div', { className: 'h', textContent: `${api.mobile ? '搖桿' : 'WASD'} 行走・拖曳轉頭・Shift 跑步・R 回街口・建物不可進入` }),
+    el('div', { className: 'h', textContent: api.phone ? '左下搖桿行走・拖曳畫面轉頭・右下「跑步」切換・建物不可進入' : `${api.mobile ? '搖桿' : 'WASD'} 行走・拖曳轉頭・Shift 跑步・R 回街口・建物不可進入` }),
     el('div', { className: 'r' }, el('span', { className: 'h', textContent: '效能比較' }), link('含美術', '1'), link('白盒基準', 'base')));
   panel.setAttribute('aria-label', city ? '科里基昂全城試作操作列' : '工坊街試走');
-  $('m8-hud').append(panel);
+  if (api.phone) api.phone.sheet.prepend(panel); else $('m8-hud').append(panel); // 手機：放進左上 ☰ 的面板
   document.body.classList.add('m13-min');
 
   // ---------------------------------------------------------------- 街景美術：載入、驗介面、替換白盒、追加碰撞；任何失敗都退回白盒

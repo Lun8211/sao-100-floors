@@ -12,7 +12,7 @@ What counts as a definition / reference:
   - Markdown under systems/items/ or floors/*/items/ with frontmatter item_id
     -> definition.
   - YAML / JSON under floors/ or systems/items/: a mapping with item_id plus a
-    name field (name_zh, name_en, name) -> definition; item_id alone -> reference.
+    name field (name_zh, name_en, name_ja, name) -> definition; item_id alone -> reference.
     An inline `la_item: {id: x, name_zh: y}` is read the same way.
     An item in the top-level items list of an items/items.yaml legacy catalog
     may use id, type, and code_id for item_id, category, and game_id.

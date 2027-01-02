@@ -1,0 +1,134 @@
+/* ai_assisted: true · human_reviewed: false
+ * Interface skins (S54), the "holo" look, loaded after skin.css: panes of clear pale glass, thin edges, bars cut in cells.
+ * On a pane the text is dark; a picked thing is deep with white text; text right on the scene is white with a dark rim.
+ * All three read on a white scene and on a black one. Every tint comes from --us-accent; green to red stays life. */
+[data-ui-skin="holo"] {
+  --us-pane: color-mix(in srgb, var(--us-accent) 24%, #fff);    /* the glass */
+  --us-pale: color-mix(in srgb, var(--us-accent) 38%, #06283a); /* edges, picked things */
+  --us-deep: color-mix(in srgb, var(--us-accent) 19%, #030d16); /* what stays dark: keys, bands behind white text */
+  --us-dusk: color-mix(in srgb, var(--us-accent) 5%, #02070c);  /* behind an open menu */
+  --us-on: #fff; --us-hot: var(--us-pale);
+  --us-line: color-mix(in srgb, var(--us-pale) 48%, transparent);
+  --us-glow: color-mix(in srgb, var(--us-accent) 55%, transparent);
+  --us-sheet: color-mix(in srgb, var(--us-pane) 74%, transparent);
+  --us-sheet-off: color-mix(in srgb, var(--us-pane) 56%, transparent);
+  --us-window: color-mix(in srgb, var(--us-pane) 88%, transparent);
+  --us-inset: color-mix(in srgb, var(--us-pale) 16%, transparent);
+  --us-ink: #071620; --us-ink-2: color-mix(in srgb, var(--us-accent) 8%, #14293a); --us-rule: var(--us-line);
+  --us-glass: color-mix(in srgb, var(--us-pane) 64%, transparent); --us-edge: var(--us-pale);
+  --us-pick: linear-gradient(90deg, var(--us-pale), color-mix(in srgb, var(--us-pale) 92%, var(--us-accent)));
+  --us-mark: color-mix(in srgb, var(--us-accent) 36%, #fff);
+  --us-mark-ink: color-mix(in srgb, var(--us-accent) 16%, #04202f); --us-dot: var(--us-pale);
+  --us-glint: color-mix(in srgb, var(--us-accent) 34%, #fff); --us-light-2: #fff;
+  --us-life: #7dffc8; --us-warn: #ffd06a; --us-danger: #ff6f63; --us-info: var(--us-accent); --us-ring: var(--us-accent);
+  --us-groove: rgba(5, 22, 33, .62); /* the empty part of a bar */
+  --us-ok-fill: linear-gradient(90deg, #0c9a73, #2cc797); --us-warn-fill: linear-gradient(90deg, #d07a08, #f2ab2e); --us-danger-fill: linear-gradient(90deg, #c92a1e, #f0604f);
+  --us-shape: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  --us-corners: linear-gradient(var(--us-pale), var(--us-pale)) 0 0 / 28px 2px no-repeat, linear-gradient(var(--us-pale), var(--us-pale)) 100% 100% / 28px 2px no-repeat;
+  --us-rim: rgba(2, 10, 16, .8);
+  --us-shade: 1px 0 var(--us-rim), -1px 0 var(--us-rim), 0 1px var(--us-rim), 0 -1px var(--us-rim), 0 0 3px var(--us-rim), 0 0 6px rgba(2, 10, 16, .6);
+}
+/* text and pictures that lie on a pane, where the base sheet has them white */
+[data-ui-skin="holo"] :is(button.us-quest, button.us-quest b, .us-orb:not(.main, .active, [aria-pressed="true"]), button.us-slot:not(.active), button.us-skill:not(.held, .burst.ready), .us-slot:not(.active) .n, .us-tag:not(.on)) { color: var(--us-ink); text-shadow: none; }
+[data-ui-skin="holo"] .us-slot.active .n { text-shadow: none; }
+[data-ui-skin="holo"] :is(button.us-quest, button.us-prompt, .us-toast, .us-btn:not(.main)), [data-ui-skin="holo"][data-ui-panel="sheet"] .ac-menu #body-panel { box-shadow: inset 0 0 0 1.5px var(--us-line); }
+[data-ui-skin="holo"] :is(.us-key, .us-slot kbd, .us-skill kbd, .us-hints kbd) { color: #eafaff; background: var(--us-deep); box-shadow: inset 0 0 0 1px var(--us-pale); }
+
+/* cut corners would cut off a focus ring outside the shape: it goes inside, in the colour of the text there */
+[data-ui-skin="holo"] :is(button.us-quest, .us-btn, button.us-slot, button.us-prompt):focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+
+/* life */
+[data-ui-skin="holo"] .us-plate { display: block; filter: drop-shadow(0 0 9px var(--us-glow)); }
+[data-ui-skin="holo"] .us-name { display: inline-flex; height: 28px; max-width: none; padding: 0 0 4px; font-size: 22px; letter-spacing: .04em; background: none; box-shadow: none; clip-path: none; text-shadow: var(--us-shade); }
+[data-ui-skin="holo"] .us-hp { height: 24px; padding: 4px 16px 4px 5px; clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%); background: linear-gradient(var(--us-pale), var(--us-pale)) 0 0 / 100% 1.5px no-repeat, linear-gradient(var(--us-pale), var(--us-pale)) 0 100% / 100% 1.5px no-repeat, var(--us-glass); }
+[data-ui-skin="holo"] .us-hp-track { clip-path: none; background: var(--us-groove); mask: repeating-linear-gradient(105deg, #000 0 9px, transparent 9px 12px); -webkit-mask: repeating-linear-gradient(105deg, #000 0 9px, transparent 9px 12px); }
+[data-ui-skin="holo"] .us-hp-trail { opacity: .45; } [data-ui-skin="holo"] .us-hp-fill { background: var(--us-ok-fill); }
+[data-ui-skin="holo"] .us-hp-track[data-zone="warn"] .us-hp-fill { background: var(--us-warn-fill); } [data-ui-skin="holo"] .us-hp-track[data-zone="danger"] .us-hp-fill { background: var(--us-danger-fill); }
+[data-ui-skin="holo"] .us-plate-under { align-items: center; margin-top: 5px; } [data-ui-skin="holo"] .us-plate-tag { order: -1; margin: 0; padding: 0; font-size: 15px; background: none; clip-path: none; text-shadow: var(--us-shade); }
+[data-ui-skin="holo"] .us-sp { width: 42%; margin: 0 14px 0 0; } [data-ui-skin="holo"] .us-sp-fill:not(.exhausted) { background: #fff; }
+[data-ui-skin="holo"] .us-state { margin-left: 0; }
+[data-ui-skin="holo"] button.us-quest { padding: 10px 20px 12px 38px; background: var(--us-corners), var(--us-sheet); clip-path: var(--us-shape); } [data-ui-skin="holo"] button.us-quest::before { left: 16px; top: 17px; background: var(--us-pale); box-shadow: none; }
+
+/* map, buttons */
+[data-ui-skin="holo"] .us-map-canvas { opacity: .9; filter: saturate(.35); box-shadow: 0 0 28px var(--us-glow); } [data-ui-skin="holo"] .us-map-ring circle:not(.left) { stroke-dasharray: 2 3; } [data-ui-skin="holo"] .us-map-ring .left { stroke-width: 4; }
+[data-ui-skin="holo"] .us-orb { background: var(--us-glass); }
+[data-ui-skin="holo"] .us-orb:is(.main, .active, [aria-pressed="true"]) { color: var(--us-on); background: var(--us-pale); } [data-ui-skin="holo"] .us-orb.main { box-shadow: 0 0 0 3px var(--us-line), 0 0 24px var(--us-glow); }
+[data-ui-skin="holo"] .us-btn:not(.main) { background: var(--us-corners), var(--us-sheet); clip-path: var(--us-shape); }
+[data-ui-skin="holo"] .us-btn.main { background: var(--us-pick); box-shadow: none; clip-path: var(--us-shape); }
+
+/* slots in a comb, skills in rings of light */
+[data-ui-skin="holo"] .us-slots { gap: 0; padding-top: 30px; filter: drop-shadow(0 0 .6px var(--us-pale)) drop-shadow(0 0 .6px var(--us-pale)); } [data-ui-skin="holo"] .us-slots i { width: 0; margin: 0 4px; }
+[data-ui-skin="holo"] button.us-slot { width: 66px; height: 58px; padding: 14px 18px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: var(--us-sheet); box-shadow: none; }
+[data-ui-skin="holo"] .us-slot + .us-slot { margin-left: -12px; } [data-ui-skin="holo"] .us-slot:nth-of-type(even) { translate: 0 -30px; }
+[data-ui-skin="holo"] .us-slot kbd { left: 23px; top: 0; transform: scale(.72); } [data-ui-skin="holo"] .us-slot .n { right: 20px; bottom: 2px; font-size: 13px; } [data-ui-skin="holo"] .us-slot .nm { display: none; }
+[data-ui-skin="holo"] button.us-slot.active { color: var(--us-on); background: var(--us-pale); }
+[data-ui-skin="holo"] button.us-skill { background: radial-gradient(circle, var(--us-sheet) 45%, color-mix(in srgb, var(--us-accent) 50%, transparent)); box-shadow: 0 0 0 1.5px var(--us-pale), 0 0 0 6px color-mix(in srgb, var(--us-accent) 16%, transparent), 0 0 24px var(--us-glow); }
+[data-ui-skin="holo"] :is(.us-skill-cd, .us-skill-pct) { color: #fff; text-shadow: var(--us-shade); }
+[data-ui-skin="holo"] button.us-skill:is(.held, .burst.ready) { color: var(--us-on); background: var(--us-pale); }
+
+/* what the system says */
+[data-ui-skin="holo"] button.us-prompt { background: var(--us-corners), var(--us-sheet); clip-path: var(--us-shape); } [data-ui-skin="holo"] .us-prompt kbd { background: var(--us-pale); }
+[data-ui-skin="holo"] .us-toast { background: var(--us-corners), var(--us-window); clip-path: var(--us-shape); } [data-ui-skin="holo"] .us-toast.skill::before { background: var(--us-pale); }
+[data-ui-skin="holo"] .us-callout { font-style: normal; font-weight: 600; letter-spacing: .12em; transform: translate(-50%, 0) scaleX(1.2); text-shadow: var(--us-shade), 0 0 26px var(--sk-col, var(--us-accent)); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--us-deep) 60%, transparent) 26% 74%, transparent); } [data-ui-skin="holo"] .us-callout.show { transform: translate(-50%, 0); }
+[data-ui-skin="holo"] .us-combo { font-style: normal; text-shadow: var(--us-shade), 0 0 22px var(--us-accent); } [data-ui-skin="holo"] .us-combo strong { font-weight: 500; } [data-ui-skin="holo"] .us-dmg { font-style: normal; }
+
+/* the floor boss */
+[data-ui-skin="holo"] .us-boss { filter: drop-shadow(0 0 9px var(--us-glow)); } [data-ui-skin="holo"] .us-boss-phase:not(.p2, .p3) { color: var(--us-glint); }
+[data-ui-skin="holo"] .us-boss-frame { padding: 5px 3%; clip-path: polygon(0 0, 100% 0, 96% 100%, 4% 100%); background: linear-gradient(var(--us-pale), var(--us-pale)) 0 0 / 100% 1.5px no-repeat, var(--us-sheet); }
+[data-ui-skin="holo"] .us-boss-rail { clip-path: none; background: var(--us-groove); mask: repeating-linear-gradient(105deg, #000 0 12px, transparent 12px 15px); -webkit-mask: repeating-linear-gradient(105deg, #000 0 12px, transparent 12px 15px); }
+[data-ui-skin="holo"] .us-boss-fill { background: var(--us-ok-fill); } [data-ui-skin="holo"] .us-boss-fill.p2 { background: var(--us-warn-fill); } [data-ui-skin="holo"] .us-boss-fill.p3 { background: var(--us-danger-fill); }
+[data-ui-skin="holo"] .us-boss-foot { padding: 0 5%; }
+
+/* menu */
+/* as in skin.css: clear on the right where the page shows, one even ground where the panel takes the whole width */
+[data-ui-skin="holo"] dialog.ac-menu { background: color-mix(in srgb, var(--us-dusk) 80%, transparent); }
+@media (min-width: 1081px) { [data-ui-skin="holo"] dialog.ac-menu { background: linear-gradient(90deg, color-mix(in srgb, var(--us-dusk) 74%, transparent), color-mix(in srgb, var(--us-dusk) 58%, transparent) 46%, transparent 76%); } }
+[data-ui-skin="holo"][data-ui-panel="sheet"] dialog.ac-menu::backdrop { background: none; }
+[data-ui-skin="holo"] .ac-menu nav svg { color: var(--us-ink); box-shadow: 0 0 0 1.5px var(--us-pale), 0 0 20px color-mix(in srgb, var(--us-accent) 40%, transparent); }
+[data-ui-skin="holo"] .ac-menu nav button[aria-pressed="true"] svg { color: var(--us-on); background: var(--us-pale); box-shadow: 0 0 0 5px color-mix(in srgb, var(--us-accent) 32%, transparent), 0 0 34px var(--us-accent); }
+[data-ui-skin="holo"] .ac-menu header button { box-shadow: 0 0 0 1.5px var(--us-pale); }
+[data-ui-skin="holo"] :is(.us-card, .us-status, .ac-menu .row:not([aria-current]), .ac-menu .ac-line, .ac-menu .us-skin-line, .ac-menu .ac-links button, .us-facts > div, .us-picks button:not([aria-pressed="true"])) { box-shadow: inset 0 0 0 1px var(--us-line); }
+[data-ui-skin="holo"] :is(.us-card, .us-status) { background: var(--us-corners), linear-gradient(115deg, color-mix(in srgb, var(--us-accent) 20%, transparent), transparent 55%), var(--us-sheet); }
+[data-ui-skin="holo"][data-ui-panel="sheet"] .ac-menu #body-panel { background: var(--us-corners), var(--us-window); } [data-ui-skin="holo"][data-ui-panel="sheet"] .ac-menu :is(.ac-line, .us-skin-line) { box-shadow: none; }
+[data-ui-skin="holo"] .us-status-lv { font-weight: 500; }
+[data-ui-skin="holo"] .us-meter { height: 10px; mask: repeating-linear-gradient(105deg, #000 0 6px, transparent 6px 8px); -webkit-mask: repeating-linear-gradient(105deg, #000 0 6px, transparent 6px 8px); } [data-ui-skin="holo"] .us-meter b { background: #0f8f63; } [data-ui-skin="holo"] .us-meter:is(.sp, .dur) b { background: var(--us-pale); } [data-ui-skin="holo"] .us-meter.xp b { background: #b06a00; }
+[data-ui-skin="holo"] .ac-switch { background: #6d808c; } [data-ui-skin="holo"] [aria-checked="true"] .ac-switch { background: var(--us-pale); } [data-ui-skin="holo"] [aria-checked="true"] .ac-switch::before { background: var(--us-on); }
+[data-ui-skin="holo"] .ac-menu :is(.ac-choice, .us-choice)::before { background: var(--us-pale); }
+[data-ui-skin="holo"] :is(.us-badge.active, .us-picks button[aria-pressed="true"]) { background: var(--us-pale); }
+[data-ui-skin="holo"] .us-tag:not(.on) { background: var(--us-sheet-off); } [data-ui-skin="holo"] .us-tag.on { color: var(--us-on); background: var(--us-pale); }
+
+/* a small window */
+[data-ui-skin="holo"] .us-confirm { box-shadow: 0 0 60px var(--us-glow); } [data-ui-skin="holo"] .us-confirm :is(h2, p), [data-ui-skin="holo"] .us-confirm-choice { background: var(--us-window); } [data-ui-skin="holo"] .us-confirm p { box-shadow: inset 0 1px var(--us-line), inset 0 -1px var(--us-line); }
+[data-ui-skin="holo"] .us-confirm-choice svg { background: color-mix(in srgb, var(--us-yes) 55%, var(--us-deep)); box-shadow: 0 0 0 1.5px var(--us-pale), 0 0 22px var(--us-glow); } [data-ui-skin="holo"] .us-confirm-choice [data-action="no"] svg { background: color-mix(in srgb, var(--us-no) 60%, var(--us-deep)); box-shadow: 0 0 0 1.5px #ffb1aa; }
+
+/* status layer (S36) and touch HUD (S08) */
+[data-ui-skin="holo"] .sh-hp { color: var(--us-ink); background: linear-gradient(var(--us-pale), var(--us-pale)) 0 0 / 100% 1.5px no-repeat, linear-gradient(var(--us-pale), var(--us-pale)) 0 100% / 100% 1.5px no-repeat, var(--us-glass); }
+[data-ui-skin="holo"] :is(.sh-hp i, .sh-boss-line) { background: var(--us-groove); mask: repeating-linear-gradient(105deg, #000 0 9px, transparent 9px 12px); -webkit-mask: repeating-linear-gradient(105deg, #000 0 9px, transparent 9px 12px); }
+[data-ui-skin="holo"] :is(.sh-root, .sh-boss) { --sh-text: var(--us-ink) !important; --sh-ink: var(--us-ink) !important; --sh-hp: #14a87f !important; --sh-hp-low: #d8402f !important; }
+[data-ui-skin="holo"] :is(.sh-place, .sh-hints, .sh-boss) { color: #fff; }
+[data-ui-skin="holo"] :is(.sh-foes div, .sh-hits span, .sh-combo) { text-shadow: var(--us-shade); }
+[data-ui-skin="holo"] .sh-fx { --sh-panel: color-mix(in srgb, var(--us-deep) 82%, transparent); } /* its signs bring their own light colours */
+[data-ui-skin="holo"] .sh-quick b { color: var(--us-ink); text-shadow: none; }
+[data-ui-skin="holo"] :is(.sh-objective, .sh-message) { border: 0; color: var(--us-ink); background: var(--us-corners), var(--us-sheet); clip-path: var(--us-shape); }
+[data-ui-skin="holo"] .sh-skill { font-style: normal; background: linear-gradient(90deg, color-mix(in srgb, var(--us-deep) 74%, transparent), transparent); }
+[data-ui-skin="holo"] .th-root { --th-gold: var(--us-pale); --th-edge: var(--us-edge); --th-ink: var(--us-ink); }
+[data-ui-skin="holo"] .th-root .th-attack .th-face { border-color: var(--us-pale); background: var(--us-window); box-shadow: 0 0 22px var(--us-glow); }
+[data-ui-skin="holo"] .th-root :is(.th-interact button, .th-wheel button, .th-pm .th-face) { background: var(--us-sheet); }
+[data-ui-skin="holo"] .th-root :is(.th-btn:is(.down, .held) .th-face, .th-interact button.down, .th-wheel button.sel) { color: var(--us-on); background: var(--us-pale); }
+[data-ui-skin="holo"] .th-root .th-btn > small { color: #fff; text-shadow: var(--us-shade); opacity: 1; }
+[data-ui-skin="holo"] .th-root :is(.th-hp, .th-edit-panel, .th-pm i) { color: #eef4fb; } /* on the scene or on their own dark ground */
+
+@media (hover: hover) {
+  [data-ui-skin="holo"] :is(.us-orb, .us-btn, .us-slot:not(:disabled), .us-skill:not(.burst), .us-picks button, .ac-menu header button:not([data-action="close"])):hover { color: var(--us-on); background: var(--us-pale); }
+  [data-ui-skin="holo"] .ac-menu .row:not(:disabled):hover { background: var(--us-pale) !important; }
+}
+/* on a wide window the panes lean in a little, as if they stood round the player; .us-lean-l / -r name the sides; lean: false keeps them straight */
+@media (min-width: 1081px) and (min-height: 600px) {
+  [data-ui-skin="holo"]:where(:not([data-ui-lean="off"])) .us-lean-l { transform: perspective(1100px) rotateY(13deg); transform-origin: 0 50%; }
+  [data-ui-skin="holo"]:where(:not([data-ui-lean="off"])) .us-lean-r { transform: perspective(1100px) rotateY(-13deg); transform-origin: 100% 50%; }
+  [data-ui-skin="holo"]:where(:not([data-ui-lean="off"])) .ac-menu .panel { transform: perspective(1500px) rotateY(6deg); transform-origin: 0 50%; }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  [data-ui-skin="holo"] .us-name { height: 22px; font-size: 16px; } [data-ui-skin="holo"] .us-hp { height: 18px; padding: 3px 12px 3px 4px; } [data-ui-skin="holo"] .us-plate-under { margin-top: 3px; } [data-ui-skin="holo"] .us-plate-tag { font-size: 12px; }
+  [data-ui-skin="holo"] button.us-quest { padding: 6px 14px 7px 30px; } [data-ui-skin="holo"] button.us-quest::before { left: 13px; top: 12px; }
+}

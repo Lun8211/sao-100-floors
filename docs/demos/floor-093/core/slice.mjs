@@ -9,6 +9,7 @@
 import { Frustum, Matrix4, Mesh } from 'three';
 import { coarse } from './coarse.mjs';
 import { floor, max, min, hypot } from './math.mjs';
+import { inSteps } from './steps.mjs';
 
 const LEAST = 1500, // 面數比這個少的不值得切
   CELL = 26, // 一格幾公尺。庭院小，另外指定小一點的
@@ -112,9 +113,10 @@ export function join(cells, seen, runs, gap = GAP * 3) {
   return n;
 }
 
-export function createSlices(root, cell = CELL) {
+export const createSlices = inSteps(function* (root, cell = CELL) {
   const sets = [],
-    twins = [];
+    twins = [],
+    all = [];
   root.updateMatrixWorld(true);
   root.traverse(o => o.isMesh && o.userData.far?.length === 2 && twins.push({ o }));
   for (const t of twins) {
@@ -127,11 +129,13 @@ export function createSlices(root, cell = CELL) {
     t.far.name = o.name + '.far';
     t.far.visible = false;
     o.add(t.far);
+    yield;
   }
-  root.traverse(o => {
+  root.traverse(o => o.isMesh && all.push(o));
+  for (const o of all) {
     const g = o.geometry,
       m = o.material;
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !g?.attributes.position || g.isInstancedBufferGeometry) return;
+    if (o.isInstancedMesh || o.isSkinnedMesh || !g?.attributes.position || g.isInstancedBufferGeometry) continue;
     if (
       Array.isArray(m) ||
       (m.transparent && !o.userData.flat) ||
@@ -139,12 +143,13 @@ export function createSlices(root, cell = CELL) {
       g.drawRange.count !== Infinity ||
       g.userData.shared
     )
-      return;
+      continue;
     const pos = g.attributes.position;
-    if (pos.isInterleavedBufferAttribute || (g.index ? g.index.count : pos.count) / 3 < LEAST) return;
+    if (pos.isInterleavedBufferAttribute || (g.index ? g.index.count : pos.count) / 3 < LEAST) continue;
     if (!g.index) g.setIndex(Array.from({ length: pos.count }, (_, i) => i));
     const { sorted, cells, span } = sortFaces(pos.array, g.index.array, cell);
-    if (cells.length < 2) return;
+    yield;
+    if (cells.length < 2) continue;
     g.index.array.set(sorted);
     g.index.needsUpdate = true;
     o.material = [m];
@@ -166,7 +171,7 @@ export function createSlices(root, cell = CELL) {
       at: o.matrixWorld.clone(),
     });
     g.groups = sets.at(-1).all;
-  });
+  }
   const lens = new Matrix4(),
     last = new Matrix4(),
     view = new Frustum(),
@@ -221,4 +226,4 @@ export function createSlices(root, cell = CELL) {
   step.whole = step.near = false;
   step.sets = sets;
   return step;
-}
+});

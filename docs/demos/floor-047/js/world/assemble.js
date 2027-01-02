@@ -36,7 +36,7 @@ kernel._mark("preinit");
     for(let i=0;i<4;i++){const L=new kernel.THREE.PointLight(0xffc06a,0,17,1.9);kernel.scene.add(L);kernel.nightLights.push(L)}
   });
   await step("正在放蝴蝶與花瓣…",kernel.makeParticles);
-  await step("居民們出門了…",()=>{kernel.buildNPCs();kernel.buildMonsters();kernel.buildPlayer();kernel.weaponShop?.applyVisual();kernel.buildFX();kernel.buildMarker();kernel.drawMapBase()});
+  await step("居民們出門了…",()=>{kernel.buildNPCs();kernel.buildMonsters();kernel.buildPlayer();kernel.weaponShop?.applyVisual();kernel.trade?.applyArmorVisual?.();kernel.buildFX();kernel.buildMarker();kernel.drawMapBase()});
   kernel.player.y=kernel.groundH(kernel.player.pos.x,kernel.player.pos.z);
   kernel.camera.position.set(6,4.5,40);
   kernel.updateHUD();kernel.applyDayNight();

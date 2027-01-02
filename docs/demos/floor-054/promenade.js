@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 import * as T from 'three';
 import {routeFrom,createWalker,sampleInto} from '../../shared/town-life/walk.js';
 import {createActor} from './actors.js';
@@ -20,7 +20,9 @@ const lanes=[
 ];
 function person(i){
   const [x,z,u,v,height,palette]=lanes[i];
-  const actor=createActor([0,3,4,6].includes(i)?'hemo':'baicen',{palette,phase:i*2.38,height});
+  // Each lane has its own headwear, hem and complexion (see `look` in actors.js).
+  const skin=['#f9d1ad','#e2b08c','#cc8865','#c98f6b','#f3c9a4','#efc4a0','#b8795a','#d9a27c'][i];
+  const actor=createActor([0,3,4,6].includes(i)?'hemo':'baicen',{palette,phase:i*2.38,height,look:i,skin});
   const march=routeFrom([],{id:'lake-'+i,round:1.1,
     points:[[x,-z],[x,-.54*z-.46*v],[u,-v]]});
   const road=routeFrom([],{id:'stall-'+i,points:[[x,-z],[x,-z+(z<-7?-1:1)*1.7]]});
@@ -46,8 +48,8 @@ function progress(u){
 }
 function angle(a,b,t){return a+t*Math.atan2(sin(b-a),cos(b-a))}
 
-export function createPromenade(group,sight){
-  const street=welcomeStreet(group,sight);
+export function createPromenade(group,sight,has){
+  const street=welcomeStreet(group,sight,has);
   const people=lanes.map((_,i)=>person(i));
   for(const {actor} of people){
     group.add(actor.root);

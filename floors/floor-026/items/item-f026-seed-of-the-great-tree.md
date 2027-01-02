@@ -14,9 +14,9 @@ enhance_slots: 0
 base_price_col: 0
 key_item: true
 ai_assisted: true
-ai_role: "層主提出大樹、特殊道具與可以種到別層的種子；外形與規則由 AI 提案，層主已讀完英文版，中文稿待雙語核對"
+ai_role: "層主提出大樹、特殊道具與可以種到別層的種子；外形與規則由 AI 提案，層主已讀完英文版；中文由 @Lun8211 校對（讀完全文）"
 human_curator: "@justatipfromthedeadsequoiatree"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 🌱 道具／裝備規格：大樹的種子（Seed of the Great Tree）

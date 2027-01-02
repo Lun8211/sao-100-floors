@@ -1,0 +1,324 @@
+[
+  {
+    "id": "canon.term.aincrad",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "艾恩葛朗特",
+      "en": "Aincrad",
+      "ja": "アインクラッド"
+    },
+    "description": {
+      "zh-Hant": "SAO 的主要舞台，共有 100 層的巨大圓錐體浮游鋼鐵城堡。",
+      "en": "The 100-floor floating steel castle that serves as the main stage of SAO.",
+      "ja": "全100層で構成される巨大な浮遊城。SAO本編の主な舞台。"
+    },
+    "source": "lore/world-charter.md#L7",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.anti-crystal-zone",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "結晶無效化空間",
+      "en": "Anti-Crystal Zone",
+      "ja": "結晶無効化空間"
+    },
+    "description": {
+      "zh-Hant": "禁用所有結晶道具（包含回復、解毒與轉移結晶）的特殊區域。",
+      "en": "A restricted zone where all crystal items are disabled.",
+      "ja": "回復・解毒・転移を含むあらゆる結晶アイテムが使用できない空間。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L88",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.anti-teleport-zone",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "反轉移領域",
+      "en": "Anti-Teleport Zone",
+      "ja": "転移阻害エリア"
+    },
+    "description": {
+      "zh-Hant": "僅禁用轉移結晶與撤退傳送的區域，其他結晶仍可使用。",
+      "en": "A zone that blocks teleport crystals while leaving other crystals usable.",
+      "ja": "転移結晶による離脱のみが制限されるエリア。他の結晶は使用できる。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L89",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.black-iron-palace",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "黑鐵宮",
+      "en": "Black Iron Palace",
+      "ja": "黒鉄宮"
+    },
+    "description": {
+      "zh-Hant": "位於第 1 層起點之鎮的黑色宮殿，內部設有記錄玩家生死的生命之碑。",
+      "en": "The black palace in the Town of Beginnings housing the Monument of Life.",
+      "ja": "第1層はじまりの街にある黒い宮殿。命の碑が安置されている。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L113",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.cardinal",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "卡迪納爾",
+      "en": "Cardinal",
+      "ja": "カーディナル"
+    },
+    "description": {
+      "zh-Hant": "自動維持艾恩葛朗特運作、生態平衡、任務與環境模擬的底層管理系統。",
+      "en": "The autonomous management system regulating Aincrad's world, ecology, and quests.",
+      "ja": "アインクラッドの生態均衡やクエスト生成、環境を自動維持する管理システム。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L108",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.clearers",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "攻略組",
+      "en": "Clearers",
+      "ja": "攻略組"
+    },
+    "description": {
+      "zh-Hant": "站在最前線推進迷宮並挑戰守層 Boss 的菁英玩家群體。",
+      "en": "Frontline players dedicated to clearing labyrinths and defeating floor bosses.",
+      "ja": "最前線で迷宮攻略とフロアボス討伐に挑み続けるプレイヤーたち。"
+    },
+    "source": "lore/world-charter.md#L25",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.col",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "珂爾",
+      "en": "Col",
+      "ja": "コル"
+    },
+    "description": {
+      "zh-Hant": "艾恩葛朗特通用的遊戲貨幣單位。",
+      "en": "The standard in-game currency used across Aincrad.",
+      "ja": "アインクラッド全層で使われている共通通貨単位。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L83",
+    "note": "台灣角川官方貨幣譯名為「珂爾」；貴族姓氏「柯爾羅伊家」等專有名詞不屬此條。",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.floor-boss",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "守層 Boss",
+      "en": "Floor Boss",
+      "ja": "フロアボス"
+    },
+    "description": {
+      "zh-Hant": "鎮守每層迷宮塔頂端 Boss 房、擊破後解鎖下一層轉移門的首領。",
+      "en": "The guardian boss atop each floor's labyrinth that unlocks the next floor when defeated.",
+      "ja": "各層の迷宮最深部に座し、撃破すると次の層の転移門が解放されるボス。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L88",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.info-broker",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "情報商",
+      "en": "Info Broker",
+      "ja": "情報屋"
+    },
+    "description": {
+      "zh-Hant": "蒐集並販售區域測繪地圖、Boss 弱點與任務情報的玩家（如阿爾戈系角色）。",
+      "en": "A player who trades mapped zones, boss intel, and hidden quest leads for Col.",
+      "ja": "地図やボス弱点、クエストなどの情報を集めてコルで売買するプレイヤー。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L71",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.last-attack",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "最終攻擊獎勵",
+      "en": "Last Attack Bonus",
+      "ja": "ラストアタックボーナス"
+    },
+    "description": {
+      "zh-Hant": "對守層 Boss 造成最後一擊的玩家可獲得的額外獎勵（簡稱 LA）。",
+      "en": "The bonus drop awarded to the player who lands the finishing blow on a floor boss (LA).",
+      "ja": "フロアボスに最後の一撃を与えたプレイヤーに贈られる特別報酬（略称LA）。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L14",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.monument-of-life",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "生命之碑",
+      "en": "Monument of Life",
+      "ja": "命の碑"
+    },
+    "description": {
+      "zh-Hant": "黑鐵宮內記錄全體玩家生死狀態與陣亡紀錄的巨大石碑。",
+      "en": "The monument inside the Black Iron Palace that records every player's survival status.",
+      "ja": "黒鉄宮にあり、全プレイヤーの生存・死亡状態を刻む巨大な石碑。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L113",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.orange-player",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "橘名玩家",
+      "en": "Orange Player",
+      "ja": "オレンジプレイヤー"
+    },
+    "description": {
+      "zh-Hant": "因輕微犯罪或違法攻擊行為導致游標轉為橘色的玩家，會遭城鎮衛兵追捕。",
+      "en": "A player whose cursor turns orange due to criminal acts, triggering town guard pursuit.",
+      "ja": "犯罪行為によりカーソルがオレンジ色になったプレイヤー。街の衛兵に追われる。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L73",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.outside-system-skill",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "系統外技能",
+      "en": "Outside System Skill",
+      "ja": "システム外スキル"
+    },
+    "description": {
+      "zh-Hant": "未登記於系統技能列表、純靠玩家操作與反應達到的高階技巧（簡稱 OSS）。",
+      "en": "Advanced techniques achieved purely through player timing and physics outside system skills (OSS).",
+      "ja": "システム上のスキル一覧に存在せず、プレイヤーの技量と物理挙動だけで放つ技術（略称OSS）。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L105",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.red-player",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "紅名玩家",
+      "en": "Red Player",
+      "ja": "レッドプレイヤー"
+    },
+    "description": {
+      "zh-Hant": "涉及惡意殺人（PK）導致游標轉為紅色的重罪玩家。",
+      "en": "A player whose cursor turns red after committing player killing (PK).",
+      "ja": "プレイヤー殺人（PK）によりカーソルが赤くなった重罪プレイヤー。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L73",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.ruby-palace",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "紅玉宮",
+      "en": "Ruby Palace",
+      "ja": "紅玉宮"
+    },
+    "description": {
+      "zh-Hant": "位於艾恩葛朗特第 100 層頂端的最終決戰宮殿。",
+      "en": "The palace crowning the 100th floor of Aincrad.",
+      "ja": "アインクラッド最上層（第100層）にそびえる宮殿。"
+    },
+    "source": "lore/world-charter.md#L12",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.safe-zone",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "安全圈",
+      "en": "Safe Zone",
+      "ja": "圏内"
+    },
+    "description": {
+      "zh-Hant": "城鎮內的保護區。",
+      "en": "A protected area inside a settlement.",
+      "ja": "街などに設けられた保護区域。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L85",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.starting-town",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "起點之鎮",
+      "en": "Town of Beginnings",
+      "ja": "はじまりの街"
+    },
+    "description": {
+      "zh-Hant": "第 1 層的中央主城與所有玩家最初降生的城鎮，黑鐵宮所在地。",
+      "en": "The central town on Floor 1 where all players begin, home to the Black Iron Palace.",
+      "ja": "第1層の中央都市であり、全プレイヤーが最初に訪れる街。黒鉄宮の所在地。"
+    },
+    "source": "floors/INDEX.md#L3",
+    "note": "本專案索引統一採用「起點之鎮」；台灣角川譯本亦使用「起始之鎮」，故暫不對「起始之鎮」發出警告。",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.switch",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "切換（Switch）",
+      "en": "Switch",
+      "ja": "スイッチ"
+    },
+    "description": {
+      "zh-Hant": "組隊戰鬥時在劍技硬直或危急瞬間與隊友輪替承接仇恨的戰術指令。",
+      "en": "The party combat callout for swapping aggro and positions during recovery frames.",
+      "ja": "硬直や危機の際に仲間と立ち位置・ヘイトを交代する連携合図。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L28",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.sword-skill",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "劍技",
+      "en": "Sword Skill",
+      "ja": "ソードスキル"
+    },
+    "description": {
+      "zh-Hant": "由系統輔助加速與軌道補正的武器特殊招式，具備預備動作與收招硬直。",
+      "en": "System-assisted weapon techniques with charge, active combo, and post-motion delay.",
+      "ja": "システムの軌道補正と加速で繰り出す武器技。発動前動作と硬直を伴う。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L18",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.teleport-gate",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "轉移門",
+      "en": "Teleport Gate",
+      "ja": "転移門"
+    },
+    "description": {
+      "zh-Hant": "供玩家往返已解鎖樓層的設施。",
+      "en": "A facility for travel between unlocked floors.",
+      "ja": "解放済みの層を行き来するための施設。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L92",
+    "status": "active"
+  }
+]

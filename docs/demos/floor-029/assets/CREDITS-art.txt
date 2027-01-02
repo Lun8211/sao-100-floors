@@ -31,6 +31,9 @@
     js/batch.js 照 docs/guides/web3d-optimization-guide.md 寫。js/avatar.js、js/face.js、js/folk.js、js/hero.js 以 MIT 釋出。
 14. rowan、beran、hedda、tavi 的底模依序是 npc_town_gate_guard、npc_potion_crystal_merchant、npc_female_blacksmith_classic、npc_intel_ranger（CC BY-SA 4.0，SAO 100 Floors Contributors）。
     Changes: 減面、貼圖銳化、頭髮改成程式產生的立體髮束。同樣以 CC BY-SA 4.0 釋出。
+15. 王戰招式特效：vendor/vfx/burst.js 取自 00GameDevs VFX Library（MIT，Copyright (c) 2026 00GameDevs @00vchannel）
+    https://github.com/00vchannel/00GameDevs-VFX-Library，commit 43f679ec2d98a37c4ede64426d8ac6e55c3757fb。
+    使用 Shattering Frostburst、Dust-Raising Shockwave、Weapon Smear。Changes: 刪除用不到的分支；顏色、大小與時機由 js/strike.js 決定。授權全文在該檔開頭。
 動作捕捉的出處在 CREDITS-motion.txt。
 
 王戰原創管弦配樂《最後一渡》（Last Crossing），108 秒。使用 OpenAI Sound 生成，120 BPM，D 小調，法國號、弦樂、定音鼓與鋼片琴。由程式依階段重組與混音。

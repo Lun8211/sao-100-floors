@@ -19,7 +19,7 @@ function updatePlayer(t,dt){
   if(p.grounded&&p.stamina<100){p.stamina=Math.min(100,p.stamina+38*dt);
     if((t*8|0)!==((t-dt)*8|0))kernel.updateHUD()}
   let ix=0,iz=0;
-  if(kernel.started&&!kernel.cineLock&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!kernel.sharedMenuOpen&&!kernel.uiPanelOpen&&!p.sitting&&!p.lying){ /* cineLock：Boss 演出中凍結移動輸入；面板開啟凍結 */
+  if(kernel.started&&!kernel.cineLock&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!kernel.sharedMenuOpen&&!kernel.uiPanelOpen&&!kernel.tradeOpen&&!p.sitting&&!p.lying){ /* cineLock：Boss 演出中凍結移動輸入；面板開啟凍結 */
     if(kernel.keys.KeyW||kernel.keys.ArrowUp)iz+=1;
     if(kernel.keys.KeyS||kernel.keys.ArrowDown)iz-=1;
     if(kernel.keys.KeyA||kernel.keys.ArrowLeft)ix-=1;
@@ -32,7 +32,7 @@ function updatePlayer(t,dt){
   // 點擊移動（修復 15）：左鍵短按設定 moveTarget；鍵盤/搖桿輸入立即取消
   const mt=kernel.moveTarget;
   if(mt){
-    if(ix||iz||p.atk||p.sitting||p.lying||kernel.dlgState||kernel.choiceEl)kernel.moveTarget=null;
+    if(ix||iz||p.atk||p.sitting||p.lying||kernel.dlgState||kernel.choiceEl||kernel.tradeOpen)kernel.moveTarget=null;
     else{
       mt.t-=dt;
       const dx=mt.x-p.pos.x,dz=mt.z-p.pos.z,md=Math.hypot(dx,dz);
@@ -90,6 +90,12 @@ function updatePlayer(t,dt){
       p._stuckT=0;p._stuckPos=[p.pos.x,p.pos.z];
     }
   }else{p._stuckT=0;p._stuckPos=[p.pos.x,p.pos.z]}
+  { /* 野外硬邊界：花牆環半徑內（wild-expansion WILD_BOUNDARY_R=190，留 2m 緩衝） */
+    const br=(kernel.WILD_BOUNDARY_R||190)-2, bd=Math.hypot(p.pos.x,p.pos.z+10);
+    if(bd>br){p.pos.x*=(br/bd);p.pos.z=-10+(p.pos.z+10)*(br/bd);
+      if(!p._boundToast||performance.now()-p._boundToast>6000){p._boundToast=performance.now();
+        kernel.toast("花牆擋住了去路——這是繁花之城的邊界","BOUNDARY",2200)}}
+  }
   const gy=kernel.floorSupport?kernel.floorSupport(p.pos.x,p.pos.z,p.y):kernel.groundH(p.pos.x,p.pos.z); /* 樓梯/樓板/平台支撐 */
   if(p.lying){p.y=p.lying.topY;p.vy=0;p.grounded=true;p.vel.x=p.vel.z=0} /* 躺床：固定床面高度 */
   else if(p.sitting&&p.sitting.y!==undefined){p.y=p.sitting.y+(p.sitting.yOff||0);p.vy=0;p.grounded=true} /* 坐椅/坐墊高度 */

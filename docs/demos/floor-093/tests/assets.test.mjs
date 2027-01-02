@@ -45,10 +45,11 @@ test('音效：通過校驗，原創，id 與檔名一致', () => {
   }
 });
 // 2026-12-25 多了四張地圖共用的 land/，以及四招連擊的 arts/（六張原圖，地裂描成多邊形存在 shards.json，不出圖），署名的張數跟著改；格式與大小的標準不變
-test('貼圖：團長五張、城裡四張、四張地圖共用八張、雲海一張、四招連擊五張，都是 WebP、每張不超過 500 KB，署名寫在遊戲裡', () => {
+// 2026-12-31 城裡多了三張光圖（light 開頭），是用 Blender 從自己的房子算出來的，不是 AI 畫的，所以署名的張數不變；格式與大小的標準不變
+test('貼圖：團長五張、城裡四張加三張光圖、四張地圖共用八張、雲海一張、四招連擊五張，都是 WebP、每張不超過 500 KB，署名寫在遊戲裡', () => {
   for (const [where, want] of [
     ['captain', ['cloth.webp', 'face-low.webp', 'face-open.webp', 'ornament.webp', 'steel.webp']],
-    ['city', ['glass.webp', 'roof.webp', 'street.webp', 'wall.webp']],
+    ['city', ['glass.webp', 'light-dawn.webp', 'light-street.webp', 'light.webp', 'roof.webp', 'street.webp', 'wall.webp']],
     [
       'land',
       [
@@ -122,4 +123,13 @@ test('不直接改顯示卡的設定，一律透過 three.js 的 renderer.state'
     all.filter(f => raw.test(readFileSync(f, 'utf8'))).map(f => f.href.slice(root.href.length)),
     [],
   );
+});
+// 2026-12-28 查到「一直停在載入中」的原因：three.js 原本從 cdn.jsdelivr.net 抓，那裡有一個檔沒回來，整頁就一直等。改放在 vendor/three/
+test('開起來要用的程式都在自己的資料夾，不靠外部網站', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'),
+    map = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1]).imports;
+  for (const [name, url] of Object.entries(map)) assert.match(url, /^\.\.?\//, `${name} 從外部抓：${url}`);
+  for (const [, url] of html.matchAll(/<(?:script|link|img)[^>]*\s(?:src|href)="(https?:[^"]+)"/g)) assert.fail('外部檔：' + url);
+  const core = readFileSync(new URL('../vendor/three/three.core.min.js', import.meta.url), 'utf8');
+  assert.match(core.slice(0, 200), /r187，MIT 授權/);
 });

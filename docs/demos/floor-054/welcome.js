@@ -1,9 +1,10 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // The clocks in the town journal drive the street, never the other way around.
 // Three draws for the entire route: moving garlands, shop lights, and raised silk.
 import * as T from 'three';
 import {flowerSign} from './flower-cart.js';
 import {floristWindows} from './florist-house.js';
+import {innGlass,southSash} from './inn-house.js';
 import {innSign} from './inn-front.js';
 import {LAKE_TURN} from './lake-landmarks.js';
 const {PI,sin,cos}=Math, {lerp,smoothstep}=T.MathUtils;
@@ -62,7 +63,7 @@ function silk(group,masts){
   return {cloth,unfurl};
 }
 
-export function welcomeStreet(group,sight){
+export function welcomeStreet(group,sight,has=()=>false){
   const masts=[];
   for(const side of [-1,1]){
     const sign=side<0?flowerSign:innSign;
@@ -172,16 +173,14 @@ export function welcomeStreet(group,sight){
       for(let i=0;i<rows.length;i++)
         add(panes,on?[0xe05f26,amber,ivory][i]:0x222b49,...rows[i].light,0,0,on?1.54:.84+.065*(i-1));
     }
-    // 旅店保留原本的九格窗。
-    for(const upper of [false,true]){
-      for(const u of upper?[-1,0,1]:[-1,1]){
-        const on=welcome?elapsed>1.1+u*.22+.37:home?upper&&u===0:u===1&&elapsed>3.2;
-        for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)
-          add(panes,on?[0xe05f26,amber,ivory][b+1]:home?0x222b49:0x566072,
-            9.1-(upper?.66:.41),(upper?4.7:1.47)+b*.5,7+2.22*u+a*.408,
-            .009,.445,.362,0,0,on?1.54:.84+.065*b);
-      }
+    // The first guest has already lit one of the downstairs windows.
+    for(const {pos:[x,y,z],w,h,upper,bay,b} of innGlass){
+      const on=welcome?elapsed>1.47+bay*.22:home?upper&&bay===0:
+        !upper&&bay===1||upper&&bay===0&&elapsed>3.2;
+      const c=on?[0xffb359,0xffca79,0xffdc90][b+1]:home?0x222b49:upper?0x816050:0x8e5741;
+      add(panes,c,x-.016,y,z,.008,h+.002,w+.002,0,0,on?1.184:.79+.16*b);
     }
+    southSash((...args)=>add(panes,...args),has('folded'),has('sheet'),!home);
     for(const [x,y,z] of [[3.8,2.72,-.64],[-3.83,2.73,-12.27],[3.66,2.94,-15.47]]){
       lamp(x,y,z,.204,welcome||home,blossom);
       if(welcome)crown(x,y-.21,z,.28,.32,blossom);

@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-ui-skin="white" data-ui-panel="open">
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors</title>
-  <meta name="description" content="SAO 100 Floors 第 15 層瀏覽器 Three.js PBR 3D 守層 Boss 戰：在直徑 64 公尺的沉潮海蝕石閘廳迎戰「斷潮重螯・克萊斯」，親歷 0.2m → 0.9m → 4.2m 三段水位劇變、結晶鹽甲破甲、+5.5m 鐵索懸台決戰與《斷柱撞擊》3.2 秒卡柱破防。" />
+  <meta name="description" content="SAO 100 Floors 第 15 層瀏覽器 Three.js PBR 3D 守層 Boss 戰：在直徑 88 公尺、會被打垮的沉潮海蝕石閘廳迎戰「斷潮重螯・克萊斯」：石板翻起、石柱倒塌、海閘決堤，最後整片地板塌進十五公尺深的潮井。" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Floor 015 3D 實機試玩 — 斷潮重螯・克萊斯 | SAO 100 Floors" />
-  <meta property="og:description" content="推開沉潮海閘門：體驗三段物理潮位劇變、結晶鹽柱破防、AI 隊友 Switch! 與 Last Attack Bonus《碎潮曲刃》。" />
+  <meta property="og:description" content="推開沉潮海閘門：體驗會被打垮的 Boss 廳、引牠撞柱破防、AI 隊友 Switch! 與 Last Attack Bonus《碎潮曲刃》。" />
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600&family=Saira:ital,wght@0,400;0,500;0,600;0,700;1,600;1,700&display=swap" rel="stylesheet" />
 
   <script type="importmap">
   {
@@ -25,978 +25,18 @@
   </script>
   <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css?v=1" />
 
-  <style>
-    :root {
-      --bg: #070d14;
-      --ivory: #f3efe6;
-      --ivory-soft: rgba(243, 239, 230, 0.78);
-      --muted: #9aa7b4;
-      --brass: #d4b47c;
-      --brass-dim: rgba(212, 180, 124, 0.36);
-      --brass-line: rgba(212, 180, 124, 0.18);
-      --ruby: #c92a42;
-      --ruby-glow: rgba(201, 42, 66, 0.65);
-      --cyan: #7de8ff;
-      --fjord: #2298c4;
-      --emerald: #34e0a1;
-      --amber: #f5ab35;
-      --salt: #e8e4da;
-      --font-display: 'Cormorant Garamond', 'Noto Serif TC', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', Georgia, serif;
-      --font-serif: 'Noto Serif TC', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', Georgia, serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%; height: 100%;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--ivory);
-      font-family: var(--font-serif);
-      user-select: none;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    :focus-visible {
-      outline: 2px solid var(--cyan);
-      outline-offset: 2px;
-    }
-
-    #game-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      cursor: crosshair;
-    }
-
-    .cinema-scrim {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 4;
-      background:
-        linear-gradient(180deg, rgba(5, 11, 18, 0.58) 0%, rgba(5, 11, 18, 0) 21%, rgba(5, 11, 18, 0) 83%, rgba(5, 11, 18, 0.58) 100%),
-        radial-gradient(ellipse at center, transparent 58%, rgba(4, 9, 15, 0.52) 100%);
-    }
-
-    #vignette-danger {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      opacity: 0;
-      z-index: 5;
-      background: radial-gradient(ellipse at center, transparent 44%, rgba(190, 28, 48, 0.52) 100%);
-      transition: opacity 0.28s ease;
-    }
-    #vignette-danger.active {
-      opacity: 1;
-      animation: pulseDanger 1.15s ease-in-out infinite;
-    }
-    @keyframes pulseDanger {
-      0%, 100% { opacity: 0.4; }
-      50% { opacity: 0.88; }
-    }
-
-    /* 3D Projected Lock-On Diamond Reticle */
-    #lock-reticle {
-      position: fixed;
-      left: 0; top: 0;
-      width: 36px; height: 36px;
-      margin-left: -18px; margin-top: -18px;
-      pointer-events: none;
-      z-index: 8;
-      opacity: 0;
-      transition: opacity 0.16s ease;
-      will-change: transform;
-    }
-    #lock-reticle.visible { opacity: 0.94; }
-    #lock-reticle svg {
-      width: 100%; height: 100%;
-      filter: drop-shadow(0 0 6px rgba(125, 232, 255, 0.72));
-      animation: reticleSpin 9s linear infinite;
-    }
-    #lock-reticle.stagger svg {
-      filter: drop-shadow(0 0 12px rgba(253, 230, 138, 0.98));
-      animation: reticleSpin 2.2s linear infinite;
-    }
-    @keyframes reticleSpin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    /* Floating 3D-Projected Damage Popups */
-    #damage-layer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 9;
-      overflow: hidden;
-    }
-    .dmg-pop {
-      position: absolute;
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 26px;
-      letter-spacing: 0.04em;
-      color: var(--ivory);
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 12px rgba(243, 239, 230, 0.35);
-      transform: translate(-50%, -50%);
-      animation: dmgRise 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      white-space: nowrap;
-    }
-    .dmg-pop.armor {
-      font-size: 21px;
-      color: #cbd5e1;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
-    }
-    .dmg-pop.skill {
-      font-size: 32px;
-      color: #a8f2ff;
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9), 0 0 18px rgba(125, 232, 255, 0.78);
-    }
-    .dmg-pop.break {
-      font-size: 37px;
-      color: #fde68a;
-      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95), 0 0 22px rgba(245, 171, 53, 0.88);
-    }
-    .dmg-pop.ally {
-      font-size: 20px;
-      color: #ffd0de;
-      opacity: 0.9;
-    }
-    .dmg-pop.hurt {
-      font-size: 28px;
-      color: #fb7185;
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 0 16px rgba(201, 42, 66, 0.85);
-    }
-    @keyframes dmgRise {
-      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.8); }
-      18% { opacity: 1; transform: translate(-50%, -55%) scale(1.06); }
-      100% { opacity: 0; transform: translate(-50%, -135%) scale(0.96); }
-    }
-
-    /* ============================================================
-     * REFINED SAO PROGRESSIVE NERVEGEAR HUD
-     * ============================================================ */
-    #hud-layer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 12;
-      opacity: 0;
-      transition: opacity 0.45s ease;
-    }
-    #hud-layer.visible { opacity: 1; }
-
-    /* Top-Left ICONIC SAO TAPERED-STEP PLAYER HP BAR */
-    .player-hud {
-      position: absolute;
-      top: 20px;
-      left: 22px;
-      width: clamp(248px, 23.5vw, 326px);
-      filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.52));
-    }
-    .sao-hp-shell {
-      display: flex;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-    .sao-hp-nameplate {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      height: 36px;
-      padding: 0 14px 0 10px;
-      background: linear-gradient(135deg, rgba(248, 250, 254, 0.24), rgba(148, 163, 184, 0.18));
-      border: 1.5px solid rgba(255, 255, 255, 0.62);
-      border-right: none;
-      clip-path: polygon(10px 0, 100% 0, calc(100% - 8px) 100%, 0 100%, 0 10px);
-      backdrop-filter: blur(12px);
-    }
-    .sao-hp-crest {
-      width: 20px; height: 20px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255, 255, 255, 0.85);
-      background: rgba(52, 224, 161, 0.24);
-      display: grid;
-      place-items: center;
-      color: #fff;
-      font-size: 10px;
-    }
-    .sao-hp-name {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: #ffffff;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-    }
-    .sao-hp-gauge-col { flex: 1; margin-left: -6px; }
-    .sao-bar-shell {
-      position: relative;
-      height: 20px;
-      padding: 3px 4px 3px 6px;
-      background: rgba(10, 18, 28, 0.76);
-      border-top: 1.5px solid rgba(255, 255, 255, 0.68);
-      border-bottom: 1.5px solid rgba(255, 255, 255, 0.42);
-      border-right: 1.5px solid rgba(255, 255, 255, 0.55);
-      clip-path: polygon(6px 0, 100% 0, calc(100% - 14px) 100%, 58% 100%, 52% 72%, 0 72%);
-      backdrop-filter: blur(10px);
-    }
-    .sao-bar-inner {
-      position: relative;
-      width: 100%; height: 100%;
-      background: rgba(255, 255, 255, 0.08);
-      clip-path: polygon(4px 0, 100% 0, calc(100% - 12px) 100%, 58% 100%, 52% 68%, 0 68%);
-      overflow: hidden;
-    }
-    .sao-bar-inner::before,
-    .sao-bar-inner::after {
-      content: "";
-      position: absolute;
-      top: 0; bottom: 0;
-      width: 1px;
-      background: rgba(8, 10, 15, 0.55);
-      z-index: 4;
-    }
-    .sao-bar-inner::before { left: 20%; }
-    .sao-bar-inner::after { left: 50%; }
-
-    .sao-hp-subrow {
-      display: flex;
-      justify-content: flex-end;
-      align-items: baseline;
-      gap: 10px;
-      padding-right: 12px;
-      margin-top: -3px;
-      white-space: nowrap;
-      font-family: var(--font-mono);
-      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
-    }
-    .player-hp-readout {
-      font-size: 11px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: #f8fafc;
-      letter-spacing: 0.04em;
-    }
-    .lv-tag {
-      font-size: 10.5px;
-      font-weight: 700;
-      color: #fde68a;
-      letter-spacing: 0.08em;
-    }
-
-    .hp-ghost {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      background: linear-gradient(90deg, rgba(243, 239, 230, 0.55), rgba(255, 250, 235, 0.92));
-      transition: width 0.62s cubic-bezier(0.22, 1, 0.36, 1);
-      z-index: 1;
-    }
-    .hp-live {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      background: linear-gradient(180deg, #74f5c7 0%, #24c98f 48%, #159469 100%);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
-      transition: width 0.11s ease-out, background 0.25s ease;
-      z-index: 2;
-    }
-    .hp-live.amber { background: linear-gradient(180deg, #fde08d 0%, #f59e0b 52%, #b45309 100%); }
-    .hp-live.red { background: linear-gradient(180deg, #fda4af 0%, #e11d48 48%, #881337 100%); }
-
-    .ail-row { display: flex; gap: 6px; min-height: 22px; }
-    .ail-row:empty { display: none; }
-    .ail-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 4px; font-size: 12px; color: #ffe4e6; background: rgba(90,12,28,0.78); border: 1px solid rgba(251,113,133,0.6); }
-    .ail-chip b { font-size: 11px; padding: 1px 4px; background: #e11d48; color: #fff; }
-    .player-subrow {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: nowrap;
-      white-space: nowrap;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.08em;
-      color: var(--ivory-soft);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-    }
-    .crystal-group { display: inline-flex; align-items: center; gap: 5px; }
-    .crystal-gem { width: 11px; height: 15px; transition: opacity 0.25s, transform 0.25s, filter 0.25s; }
-    .crystal-gem.on { opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 224, 161, 0.7)); }
-    .crystal-gem.off { opacity: 0.22; transform: scale(0.85); filter: none; }
-
-    .switch-meter { display: inline-flex; align-items: center; gap: 6px; }
-    .switch-track { width: 44px; height: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; flex: 0 0 auto; }
-    .switch-fill {
-      height: 100%; width: 100%;
-      background: linear-gradient(90deg, #38bdf8, var(--cyan));
-      box-shadow: 0 0 8px rgba(125, 232, 255, 0.7);
-      transition: width 0.1s linear;
-    }
-    .switch-label.ready { color: var(--cyan); white-space: nowrap; }
-    .switch-label.cd { color: var(--muted); white-space: nowrap; }
-    .lock-pill { display: inline-flex; align-items: center; gap: 4px; color: var(--brass); opacity: 0.9; white-space: nowrap; }
-
-    /* Top-Center Floating 5-Bar Floor 015 Boss Gauge + Live Tidal Telemetry */
-    .boss-hud {
-      position: absolute;
-      top: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(510px, calc(100vw - 690px));
-      min-width: 340px;
-    }
-    .boss-title-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 7px;
-      padding: 0 6px;
-    }
-    .boss-name-wrap { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-    .boss-name-zh {
-      font-family: var(--font-serif);
-      font-size: 16.5px;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      color: var(--ivory);
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
-    }
-    .boss-name-en {
-      font-family: var(--font-display);
-      font-size: 11.5px;
-      font-weight: 600;
-      letter-spacing: 0.17em;
-      color: var(--cyan);
-      text-transform: uppercase;
-      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
-    }
-    .boss-phase-label {
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      letter-spacing: 0.12em;
-      color: var(--brass);
-      white-space: nowrap;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
-    }
-    .boss-phase-label.p2 { color: var(--cyan); text-shadow: 0 0 12px rgba(125, 232, 255, 0.65); }
-    .boss-phase-label.p3 { color: #fda4af; text-shadow: 0 0 12px var(--ruby-glow); }
-
-    .boss-rail-wrap { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
-    .rail-diamond {
-      width: 7px; height: 7px;
-      transform: rotate(45deg);
-      border: 1px solid var(--brass);
-      background: rgba(212, 180, 124, 0.25);
-      flex: 0 0 auto;
-      box-shadow: 0 0 8px rgba(212, 180, 124, 0.45);
-    }
-    .boss-rail {
-      position: relative;
-      flex: 1;
-      height: 8.5px;
-      background: rgba(8, 13, 20, 0.82);
-      border-top: 1px solid rgba(243, 239, 230, 0.28);
-      border-bottom: 1px solid rgba(212, 180, 124, 0.24);
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
-      overflow: hidden;
-    }
-    .boss-hp-ghost {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      background: linear-gradient(90deg, rgba(243, 239, 230, 0.5), rgba(255, 245, 220, 0.95));
-      transition: width 0.68s cubic-bezier(0.22, 1, 0.36, 1);
-      z-index: 1;
-    }
-    .boss-hp-live {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      background: linear-gradient(90deg, #1b6588 0%, #3ba8d8 52%, #d4b47c 100%);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
-      transition: width 0.12s ease-out;
-      z-index: 2;
-    }
-    .boss-hp-live.p2 {
-      background: linear-gradient(90deg, #0c4a6e 0%, #0ea5e9 58%, #7de8ff 100%);
-    }
-    .boss-hp-live.p3 {
-      background: linear-gradient(90deg, #640c1a 0%, #dc2644 65%, #ff6b81 100%);
-      box-shadow: inset 0 1px 0 rgba(255, 210, 220, 0.5), 0 0 14px rgba(220, 38, 68, 0.65);
-    }
-
-    .boss-foot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 14px;
-      margin-bottom: 6px;
-    }
-    .bar-crystals { display: flex; align-items: center; gap: 6px; }
-    .bar-seg {
-      width: 22px; height: 3.5px;
-      background: rgba(243, 239, 230, 0.12);
-      transform: skewX(-28deg);
-      transition: background 0.3s ease, box-shadow 0.3s ease;
-    }
-    .bar-seg.lit { background: linear-gradient(90deg, var(--brass), #f3dfc0); box-shadow: 0 0 8px rgba(212, 180, 124, 0.55); }
-    .bar-seg.tide { background: linear-gradient(90deg, #0ea5e9, var(--cyan)); box-shadow: 0 0 8px rgba(125, 232, 255, 0.7); }
-    .bar-seg.ruby { background: linear-gradient(90deg, #e11d48, #fda4af); box-shadow: 0 0 10px rgba(225, 29, 72, 0.85); }
-
-    .boss-bars-count {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.12em;
-      color: var(--brass);
-      margin-left: 5px;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-    }
-    .boss-hp-num {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      font-variant-numeric: tabular-nums;
-      color: var(--ivory-soft);
-      letter-spacing: 0.06em;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-    }
-
-    /* Hairline Floor 015 Tidal Telemetry Row */
-    .tide-telemetry {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      flex-wrap: nowrap;
-      padding: 3px 12px;
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      letter-spacing: 0.08em;
-      background: linear-gradient(90deg, transparent, rgba(7, 15, 24, 0.72) 14%, rgba(7, 15, 24, 0.72) 86%, transparent);
-      border-top: 1px solid rgba(125, 232, 255, 0.16);
-      text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95);
-    }
-    .tele-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      color: var(--ivory-soft);
-      white-space: nowrap;
-    }
-    .tele-pill strong { font-weight: 600; color: var(--cyan); }
-    .tele-pill.warn strong { color: #fda4af; }
-    .tele-pill.salt strong { color: var(--salt); }
-    .tele-pill.broken strong { color: #fde68a; }
-
-    /* Top-Right SAO Orbs */
-    .util-bar {
-      position: fixed;
-      top: 22px;
-      right: 26px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      z-index: 30;
-    }
-    .timer-readout {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.12em;
-      color: var(--brass);
-      padding: 6px 10px;
-      border-bottom: 1px solid var(--brass-line);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-    }
-    .sao-orb {
-      width: 38px; height: 38px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      background: rgba(244, 248, 254, 0.14);
-      border: 1.5px solid rgba(255, 255, 255, 0.42);
-      color: #f8fafc;
-      cursor: pointer;
-      text-decoration: none;
-      backdrop-filter: blur(12px);
-      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .sao-orb:hover {
-      background: linear-gradient(135deg, #ffd87d, #f5a623);
-      border-color: #fff2cc;
-      color: #0b0e14;
-      transform: scale(1.08);
-      box-shadow: 0 0 18px rgba(245, 166, 35, 0.55);
-    }
-
-    /* Cinematic Encounter Banner */
-    #cinematic-banner {
-      position: absolute;
-      top: 136px;
-      left: 50%;
-      transform: translate(-50%, -8px);
-      text-align: center;
-      padding: 14px 44px;
-      background: linear-gradient(90deg, transparent, rgba(7, 13, 22, 0.82) 20%, rgba(7, 13, 22, 0.82) 80%, transparent);
-      border-top: 1px solid rgba(125, 232, 255, 0.42);
-      border-bottom: 1px solid rgba(212, 180, 124, 0.42);
-      opacity: 0;
-      transition: opacity 0.4s ease, transform 0.4s ease;
-      pointer-events: none;
-      min-width: 440px;
-      max-width: calc(100vw - 32px);
-    }
-    #cinematic-banner.show { opacity: 1; transform: translate(-50%, 0); }
-    #banner-title {
-      font-family: var(--font-display);
-      font-size: clamp(15px, 2.6vw, 24px);
-      font-weight: 600;
-      letter-spacing: 0.16em;
-      color: var(--cyan);
-      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9);
-      white-space: nowrap;
-    }
-    #banner-sub {
-      font-size: 13px;
-      color: var(--ivory);
-      margin-top: 4px;
-      letter-spacing: 0.12em;
-    }
-
-    /* Phase 3 Climb Prompt Badge */
-    #climb-alert {
-      position: absolute;
-      top: 224px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 7px 24px;
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-      letter-spacing: 0.14em;
-      color: #fef3c7;
-      background: rgba(153, 27, 45, 0.84);
-      border: 1px solid #fda4af;
-      opacity: 0;
-      transition: opacity 0.25s ease;
-      pointer-events: none;
-      white-space: nowrap;
-    }
-    #climb-alert.show { opacity: 1; }
-
-    /* Action Callout Ribbon */
-    #callout-toast {
-      position: absolute;
-      bottom: 74px;
-      left: 50%;
-      transform: translateX(-50%) translateY(6px);
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-      font-weight: 500;
-      letter-spacing: 0.14em;
-      padding: 6px 24px;
-      background: linear-gradient(90deg, transparent, rgba(7, 13, 22, 0.85) 16%, rgba(7, 13, 22, 0.85) 84%, transparent);
-      border-top: 1px solid currentColor;
-      border-bottom: 1px solid currentColor;
-      opacity: 0;
-      transition: opacity 0.22s ease, transform 0.22s ease;
-      pointer-events: none;
-      white-space: nowrap;
-      text-shadow: 0 0 12px currentColor;
-    }
-    #callout-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-    /* Whisper-Thin Bottom Keybind Strip */
-    .controls-strip {
-      position: absolute;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      gap: 15px;
-      flex-wrap: wrap;
-      justify-content: center;
-      padding: 7px 20px;
-      background: linear-gradient(90deg, transparent, rgba(7, 13, 22, 0.72) 12%, rgba(7, 13, 22, 0.72) 88%, transparent);
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      letter-spacing: 0.06em;
-      color: var(--ivory-soft);
-      max-width: calc(100vw - 32px);
-    }
-    .key-pair { display: inline-flex; align-items: center; gap: 5px; }
-    .cap {
-      padding: 1px 6px;
-      border: 1px solid rgba(125, 232, 255, 0.38);
-      color: var(--cyan);
-      background: rgba(125, 232, 255, 0.08);
-      font-size: 9.5px;
-      letter-spacing: 0.08em;
-    }
-
-    /* ============================================================
-     * EDITORIAL GLASS OVERLAYS (LOADOUT / VICTORY / DEFEAT)
-     * ============================================================ */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 25;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at center, rgba(7, 15, 24, 0.42), rgba(4, 9, 15, 0.84));
-      backdrop-filter: blur(5px);
-      padding: 20px;
-      transition: opacity 0.38s ease;
-    }
-    .modal-backdrop.hidden { opacity: 0; pointer-events: none; visibility: hidden; }
-    .modal-card {
-      width: min(740px, 100%);
-      max-height: calc(100vh - 36px);
-      overflow-y: auto;
-      background: linear-gradient(165deg, rgba(12, 21, 32, 0.94), rgba(7, 13, 20, 0.96));
-      border: 1px solid rgba(125, 232, 255, 0.34);
-      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.80);
-      padding: 32px 36px 28px;
-      position: relative;
-      backdrop-filter: blur(14px);
-    }
-    .modal-card::before {
-      content: "";
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, var(--cyan), var(--brass), transparent);
-    }
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      letter-spacing: 0.22em;
-      color: var(--cyan);
-      margin-bottom: 8px;
-    }
-    .modal-title {
-      font-family: var(--font-display);
-      font-size: clamp(25px, 3.8vw, 36px);
-      font-weight: 600;
-      line-height: 1.18;
-      color: var(--ivory);
-      margin-bottom: 10px;
-      letter-spacing: 0.04em;
-    }
-    .modal-desc {
-      font-size: 13px;
-      line-height: 1.75;
-      color: var(--muted);
-      margin-bottom: 20px;
-    }
-    .sec-head {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.16em;
-      color: var(--brass);
-      margin-bottom: 10px;
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      border-bottom: 1px solid var(--brass-line);
-      padding-bottom: 5px;
-    }
-
-    .weapon-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 11px;
-      margin-bottom: 18px;
-    }
-    .weapon-btn {
-      text-align: left;
-      padding: 13px 14px;
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid rgba(243, 239, 230, 0.12);
-      color: var(--ivory);
-      cursor: pointer;
-      transition: border-color 0.2s, background 0.2s, transform 0.2s;
-      font-family: var(--font-serif);
-    }
-    .weapon-btn:hover { border-color: rgba(125, 232, 255, 0.56); transform: translateY(-1px); }
-    .weapon-btn.selected {
-      border-color: var(--cyan);
-      background: linear-gradient(180deg, rgba(125, 232, 255, 0.14), rgba(125, 232, 255, 0.04));
-    }
-    .w-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
-    .weapon-name { font-size: 14.5px; font-weight: 600; }
-    .weapon-en { font-family: var(--font-mono); font-size: 9px; color: var(--cyan); letter-spacing: 0.09em; margin-bottom: 7px; }
-    .weapon-meta { font-size: 11px; color: var(--muted); line-height: 1.55; }
-
-    .mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 16px; }
-    .mode-btn {
-      padding: 10px 13px;
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid rgba(243, 239, 230, 0.12);
-      color: var(--muted);
-      cursor: pointer;
-      text-align: left;
-      font-family: var(--font-serif);
-      transition: border-color 0.2s, background 0.2s;
-    }
-    .mode-btn.selected {
-      border-color: var(--brass);
-      background: rgba(212, 180, 124, 0.11);
-      color: var(--ivory-soft);
-    }
-    .mode-btn.iron.selected { border-color: var(--ruby); background: rgba(201, 42, 66, 0.16); }
-    .mode-btn strong { display: block; font-size: 12.5px; color: var(--ivory); margin-bottom: 2px; letter-spacing: 0.04em; }
-    .mode-btn span { font-size: 11px; line-height: 1.45; display: block; }
-
-    .modal-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-      padding-top: 16px;
-      border-top: 1px solid rgba(243, 239, 230, 0.09);
-      position: sticky;
-      bottom: 0;
-      background: linear-gradient(180deg, rgba(9, 16, 26, 0.90), rgba(7, 13, 20, 0.98));
-      padding-bottom: 14px;
-      margin-top: 10px;
-      z-index: 3;
-    }
-    .glb-note { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
-    .glb-note code { color: var(--cyan); }
-
-    .btn-ivory {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 9px;
-      padding: 12px 26px;
-      background: linear-gradient(135deg, rgba(250, 252, 255, 0.96), rgba(214, 238, 248, 0.92));
-      color: #070d14;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
-      font-family: var(--font-serif);
-      font-size: 13.5px;
-      font-weight: 700;
-      letter-spacing: 0.11em;
-      cursor: pointer;
-      text-decoration: none;
-      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .btn-ivory:hover { background: linear-gradient(135deg, #ffd87d, #f5a623); border-color: #ffe4a3; transform: translateY(-2px); }
-
-    .btn-brass {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 11px 20px;
-      background: rgba(12, 22, 34, 0.72);
-      color: var(--ivory);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-      font-family: var(--font-serif);
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      cursor: pointer;
-      text-decoration: none;
-      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .btn-brass:hover { border-color: #f5a623; background: rgba(245, 166, 35, 0.22); }
-
-    #sao-vfx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 95; pointer-events: none; }
-    .sao-cursor, .sao-sys-toast { display: none; }
-
-    .reward-strip {
-      padding: 15px 18px;
-      background: linear-gradient(135deg, rgba(125, 232, 255, 0.12), rgba(14, 22, 34, 0.78));
-      border: 1px solid rgba(125, 232, 255, 0.38);
-      border-left: 2px solid var(--cyan);
-      margin-bottom: 18px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-    .reward-strip strong { color: var(--cyan); font-size: 14.5px; letter-spacing: 0.06em; display: block; margin-bottom: 3px; }
-    .reward-strip span { font-size: 12px; color: var(--muted); }
-    .rank-letter {
-      font-family: var(--font-display);
-      font-size: 46px;
-      font-weight: 700;
-      color: var(--brass);
-      line-height: 1;
-      padding: 0 10px;
-    }
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-bottom: 20px;
-    }
-    .stat-box {
-      padding: 10px 10px;
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid rgba(243, 239, 230, 0.09);
-      text-align: center;
-    }
-    .stat-box dt { font-family: var(--font-mono); font-size: 9px; color: var(--muted); letter-spacing: 0.14em; margin-bottom: 4px; }
-    .stat-box dd { font-family: var(--font-mono); font-size: 17px; color: var(--ivory); }
-
-    .defeat-card::before { background: linear-gradient(90deg, transparent, var(--ruby), transparent); }
-    .defeat-title { color: #f43f5e; letter-spacing: 0.2em; }
-
-    @media (max-width: 1240px) {
-      .boss-hud { top: 90px; width: min(560px, calc(100vw - 44px)); }
-      #cinematic-banner { top: 204px; }
-      #climb-alert { top: 286px; }
-    }
-
-    @media (max-width: 960px) {
-      .weapon-grid, .mode-row { grid-template-columns: 1fr; }
-      .stats-grid { grid-template-columns: repeat(2, 1fr); }
-      .boss-hud { top: 92px; width: calc(100vw - 32px); min-width: 0; }
-      .player-hud { width: 224px; top: 14px; left: 14px; }
-      .util-bar { top: 14px; right: 14px; }
-    }
-    @media (max-height: 560px) {
-      .modal-backdrop { padding: 8px; }
-      .modal-card {
-        max-height: calc(100dvh - 16px);
-        padding: 14px 18px 0;
-      }
-      .eyebrow { margin-bottom: 3px; font-size: 9.5px; }
-      .modal-title { font-size: 22px; margin-bottom: 4px; }
-      .modal-desc { font-size: 11.5px; line-height: 1.45; margin-bottom: 10px; }
-      .sec-head { margin-bottom: 6px; padding-bottom: 3px; font-size: 9px; }
-      .weapon-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
-      .weapon-btn { padding: 8px 10px; }
-      .weapon-name { font-size: 13px; }
-      .weapon-meta { font-size: 10px; line-height: 1.35; }
-      .mode-row { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-      .mode-btn { padding: 7px 10px; }
-      .mode-btn strong { font-size: 11.5px; }
-      .mode-btn span { font-size: 10px; line-height: 1.3; }
-      .modal-footer { padding: 9px 0 11px; margin-top: 6px; }
-      .btn-ivory, .btn-brass { padding: 8px 16px; font-size: 12px; }
-    }
-
-    /* Mobile / Touch Controls (auto-shown only on coarse-pointer touch screens!) */
-    #touch-controls {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 16;
-      pointer-events: none;
-      touch-action: none;
-    }
-    @media (pointer: coarse) {
-      #hud-layer.visible ~ #touch-controls { display: block; }
-      .controls-strip { display: none; }
-    }
-    .joy-zone {
-      position: absolute;
-      left: 22px;
-      bottom: 24px;
-      width: 122px;
-      height: 122px;
-      border-radius: 50%;
-      background: rgba(10, 18, 28, 0.46);
-      border: 1.5px solid rgba(212, 180, 124, 0.48);
-      backdrop-filter: blur(6px);
-      pointer-events: auto;
-      touch-action: none;
-    }
-    .joy-knob {
-      position: absolute;
-      left: 50%; top: 50%;
-      width: 48px; height: 48px;
-      margin: -24px 0 0 -24px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, rgba(243, 239, 230, 0.85), rgba(212, 180, 124, 0.55));
-      border: 1.5px solid #fff;
-      pointer-events: none;
-      will-change: transform;
-    }
-    .touch-pad {
-      position: absolute;
-      right: 18px;
-      bottom: 22px;
-      display: grid;
-      grid-template-columns: repeat(3, 56px);
-      gap: 9px;
-      pointer-events: auto;
-      touch-action: none;
-    }
-    .t-btn {
-      width: 56px;
-      height: 56px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255, 255, 255, 0.42);
-      background: rgba(10, 18, 28, 0.68);
-      color: var(--ivory);
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 700;
-      display: grid;
-      place-items: center;
-      text-align: center;
-      line-height: 1.15;
-      backdrop-filter: blur(8px);
-      touch-action: manipulation;
-    }
-    .t-btn:active { transform: scale(0.92); background: rgba(212, 180, 124, 0.36); border-color: var(--brass); }
-    .t-btn.atk { border-color: var(--cyan); background: rgba(20, 82, 114, 0.72); }
-    .t-btn.skill { border-color: var(--amber); background: rgba(140, 78, 12, 0.72); }
-    .t-btn.heal { border-color: var(--emerald); }
-    .fps-badge {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--emerald);
-      background: rgba(10, 18, 28, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      padding: 4px 8px;
-      border-radius: 999px;
-      letter-spacing: 0.04em;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        transition-duration: 0.01ms !important;
-      }
-    }
-
-    /* Shared aincrad-hud compatibility scoping for Boss Arena */
-    .th-root { z-index: 22; display: none; }
-    .th-root.th-editing { display: block !important; z-index: 60 !important; }
-    body:has(.modal-backdrop:not(.hidden)) .th-root:not(.th-editing),
-    body:has(.sao-ls-overlay) .th-root:not(.th-editing),
-    body:has(#link-start-overlay) .th-root:not(.th-editing) { display: none !important; }
-    .th-root .th-hp, .th-root .th-stats, .th-root .th-menu { display: none !important; }
-    .th-root .th-stick { opacity: 0.9 !important; }
-    @media (pointer: coarse), (hover: none) {
-      body:has(#hud-layer.visible) .th-root { display: block; }
-      body:has(#hud-layer.visible) .controls-strip { display: none; }
-    }
-    body.has-touch:has(#hud-layer.visible) .th-root { display: block; }
-    body.has-touch:has(#hud-layer.visible) .controls-strip { display: none; }
-    .card-notice { margin-bottom: 12px; padding: 10px 12px; border: 1px solid #fb7185; background: rgba(153, 27, 45, .28); color: #fecdd3; font-size: 12px; line-height: 1.5; }
-  </style>
+  <link rel="stylesheet" href="../../shared/ui-skin/skin.css?v=3" />
+  <link rel="stylesheet" href="../../shared/ui-skin/holo.css?v=3" />
+  <link rel="stylesheet" href="./ui-base.css?v=1" />
+  <link rel="stylesheet" href="./boss-ui.css?v=2" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors" />
   <meta name="twitter:description" content="SAO 100 Floors 第 15 層「潮汐鹽峽與懸索渡口（Brinehold）」守層 Boss 3D 實機決戰廳（層主：@Lun8211）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html","description":"SAO 100 Floors 第 15 層「潮汐鹽峽與懸索渡口（Brinehold）」守層 Boss 3D 實機決戰廳（層主：@Lun8211）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+  <link rel="stylesheet" href="./arrival.css">
+  <script type="module" src="./arrival-screen.js"></script>
 </head>
 <body>
   <main>
@@ -1016,114 +56,68 @@
     <!-- 3D Projected Damage Numbers Layer -->
     <div id="damage-layer" aria-hidden="true"></div>
 
-    <!-- Top-Right Canon SAO Circular Medallion Orbs -->
-    <header class="util-bar" aria-label="系統快捷列">
-      <span class="fps-badge" id="hud-fps" title="即時幀率">60 FPS</span>
-      <span class="timer-readout" id="hud-timer" hidden>00:00</span>
-      <button type="button" class="sao-orb" id="btn-quality" aria-label="切換畫質與流暢模式" title="畫質模式：電影 / 平衡 / 極速" style="font-size:13px;">🎬</button>
-      <button type="button" class="sao-orb" id="btn-lang" aria-label="Switch Language / 切換語言" title="中文 / English" style="font-family:var(--font-mono);font-size:10.5px;font-weight:700;">EN</button>
-      <button type="button" class="sao-orb" id="btn-mute" aria-label="切換音效" aria-pressed="false" title="切換音效">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-          <path id="audio-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9.5 9.5 0 0 1 0 13"></path>
-        </svg>
-        <span id="mute-label" hidden>AUDIO ON</span>
-      </button>
-      <a class="sao-orb" id="link-world-top" href="./index.html" aria-label="返回布萊恩港完整 3D 地圖" title="返回第 15 層完整 3D 世界">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>
-        </svg>
-      </a>
-      <a class="sao-orb" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-015" target="_blank" rel="noopener" aria-label="檢視第 15 層規格檔案" title="第 15 層規格檔">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-        </svg>
-      </a>
-      <a class="sao-orb" id="link-home-top" href="../../" aria-label="返回 100 層觀測塔" title="返回 100 層觀測塔">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M12 3l8 6v12H4V9l8-6z"/><path d="M9 21v-6h6v6"/>
-        </svg>
-      </a>
-    </header>
 
     <!-- Live SAO Progressive NerveGear HUD -->
     <div id="hud-layer">
-      <!-- Top-Left SAO Tapered-Step Player HP Bar -->
-      <div class="player-hud">
-        <div class="sao-hp-shell">
-          <div class="sao-hp-nameplate">
-            <span class="sao-hp-crest" aria-hidden="true">⚔</span>
-            <span class="sao-hp-name">Kirito</span>
-          </div>
-          <div class="sao-hp-gauge-col">
-            <div class="sao-bar-shell">
-              <div class="sao-bar-inner">
-                <div class="hp-ghost" id="player-hp-ghost"></div>
-                <div class="hp-live" id="player-hp-fill"></div>
-              </div>
-            </div>
-            <div class="sao-hp-subrow">
-              <span class="player-hp-readout" id="player-hp-text">1,200 / 1,200</span>
-              <span class="lv-tag">LV: 28</span>
-            </div>
-          </div>
+      <!-- Top left: life, and what is wrong -->
+      <div class="player-hud us-lean-l">
+        <div class="us-plate">
+          <span class="us-name sao-hp-name">Kirito</span>
+          <div class="us-hp"><div class="us-hp-track" id="player-hp-track" data-zone="ok">
+            <div class="us-hp-trail" id="player-hp-ghost"></div>
+            <div class="us-hp-fill" id="player-hp-fill"></div>
+          </div></div>
+          <div class="us-plate-under"><div class="us-plate-tag"><span id="player-hp-text">1,200 / 1,200</span><span>LV 28</span></div></div>
         </div>
+        <div class="us-state" id="ail-row" role="status"></div>
+      </div>
 
-        <div class="ail-row" id="ail-row" role="status"></div>
-        <div class="player-subrow">
-          <div class="crystal-group" title="Healing Crystals (F)">
-            <svg class="crystal-gem on" id="gem-0" viewBox="0 0 14 20" fill="none" aria-hidden="true"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
-            <svg class="crystal-gem on" id="gem-1" viewBox="0 0 14 20" fill="none" aria-hidden="true"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
-            <svg class="crystal-gem on" id="gem-2" viewBox="0 0 14 20" fill="none" aria-hidden="true"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
-            <span id="hud-crystals" style="margin-left:2px;">×3</span>
-          </div>
-
-          <div class="switch-meter">
-            <span class="switch-label ready" id="hud-switch">Q SWITCH</span>
-            <div class="switch-track"><div class="switch-fill" id="switch-fill"></div></div>
-          </div>
-
-          <span class="lock-pill" id="hud-lock">LOCK ON</span>
+      <!-- Bottom left: healing crystals, the partner's switch, the lock -->
+      <div class="belt us-lean-l">
+        <div class="crystal-group"><kbd class="us-key">F</kbd>
+          <span class="crystal-gem on" id="gem-0" data-glyph="crystal"></span><span class="crystal-gem on" id="gem-1" data-glyph="crystal"></span><span class="crystal-gem on" id="gem-2" data-glyph="crystal"></span>
+          <span id="hud-crystals">×3</span>
         </div>
+        <div class="switch-meter"><span class="switch-label ready" id="hud-switch">Switch</span><div class="switch-track"><div class="switch-fill" id="switch-fill"></div></div></div>
+        <span class="lock-pill" id="hud-lock"></span>
       </div>
 
       <!-- Top-Center 5-Bar Floor 015 Boss Gauge + Live Tide Telemetry -->
-      <div class="boss-hud">
-        <div class="boss-title-row">
+      <div class="us-boss">
+        <div class="us-boss-title">
           <div class="boss-name-wrap">
-            <span class="boss-name-zh">斷潮重螯・克萊斯</span>
+            <span class="us-boss-name">斷潮重螯・克萊斯</span>
             <span class="boss-name-en">Crassus the Tide-Breaker</span>
           </div>
-          <span class="boss-phase-label" id="boss-phase-tag">PHASE I · 低潮鹽灘</span>
+          <span class="us-boss-phase" id="boss-phase-tag">第一階段　沉睡鹽岩</span>
         </div>
 
-        <div class="boss-rail-wrap">
+        <div class="us-boss-frame">
           <span class="rail-diamond" aria-hidden="true"></span>
-          <div class="boss-rail">
-            <div class="boss-hp-ghost" id="boss-hp-ghost"></div>
-            <div class="boss-hp-live" id="boss-hp-fill"></div>
+          <div class="us-boss-rail">
+            <div class="us-boss-trail" id="boss-hp-ghost"></div>
+            <div class="us-boss-fill" id="boss-hp-fill"></div>
           </div>
           <span class="rail-diamond" aria-hidden="true"></span>
         </div>
 
-        <div class="boss-foot">
-          <div class="bar-crystals" id="boss-pips">
-            <span class="bar-seg lit"></span>
-            <span class="bar-seg lit"></span>
-            <span class="bar-seg lit"></span>
-            <span class="bar-seg lit"></span>
-            <span class="bar-seg lit"></span>
+        <div class="us-boss-foot">
+          <div class="us-boss-teeth" id="boss-pips">
+            <span class="us-tooth lit"></span>
+            <span class="us-tooth lit"></span>
+            <span class="us-tooth lit"></span>
+            <span class="us-tooth lit"></span>
+            <span class="us-tooth lit"></span>
             <span class="boss-bars-count" id="boss-bars-label">BARS ×5</span>
           </div>
           <span class="boss-hp-num" id="boss-hp-text">5,000 / 5,000</span>
         </div>
 
         <div class="tide-telemetry" aria-label="沉潮海閘即時物理水文與破甲狀態">
-          <span class="tele-pill" id="tele-water-wrap">WATER <strong id="tele-water">0.2m</strong></span>
-          <span class="tele-pill salt" id="tele-armor-wrap">SALT ARMOR <strong id="tele-armor">100%</strong></span>
-          <span class="tele-pill">PILLARS <strong id="tele-pillars">4/4</strong></span>
-          <span class="tele-pill">ELEV <strong id="tele-elev">+0.0m</strong></span>
+          <span class="tele-pill" id="tele-water-wrap"><span data-tele="water">水位</span> <strong id="tele-water">0.2m</strong></span>
+          <span class="tele-pill salt" id="tele-armor-wrap"><span data-tele="armor">鹽甲</span> <strong id="tele-armor">100%</strong></span>
+          <span class="tele-pill late"><span data-tele="pillars">石柱</span> <strong id="tele-pillars">4/4</strong></span>
+          <span class="tele-pill late"><span data-tele="elev">高度</span> <strong id="tele-elev">+0.0m</strong></span>
         </div>
       </div>
 
@@ -1140,15 +134,15 @@
       <div id="callout-toast" role="status" aria-live="polite"></div>
 
       <!-- Whisper-Thin Keybind Strip -->
-      <div class="controls-strip" id="controls-strip" aria-label="戰鬥操作提示">
-        <span class="key-pair"><span class="cap">WASD</span>移動</span>
-        <span class="key-pair"><span class="cap">LMB</span>連擊・按住蓄力</span>
-        <span class="key-pair"><span class="cap">E</span>劍技</span><span class="key-pair"><span class="cap">R</span>第二劍技</span>
-        <span class="key-pair"><span class="cap">RMB</span>彈反</span>
-        <span class="key-pair"><span class="cap">SHIFT</span>閃避</span><span class="key-pair"><span class="cap">SPACE</span>跳躍／攀梯</span>
-        <span class="key-pair"><span class="cap">Q</span>SWITCH</span>
-        <span class="key-pair"><span class="cap">F</span>回復結晶</span>
-        <span class="key-pair"><span class="cap">TAB</span>鎖敵</span>
+      <div class="us-hints" id="controls-strip" aria-label="戰鬥操作提示">
+        <span class="key-pair"><span class="us-key">WASD</span>移動</span>
+        <span class="key-pair"><span class="us-key">LMB</span>連擊・按住蓄力</span>
+        <span class="key-pair"><span class="us-key">E</span>劍技</span><span class="key-pair"><span class="us-key">R</span>第二劍技</span>
+        <span class="key-pair"><span class="us-key">RMB</span>彈反</span>
+        <span class="key-pair"><span class="us-key">SHIFT</span>閃避</span><span class="key-pair"><span class="us-key">SPACE</span>跳躍</span>
+        <span class="key-pair"><span class="us-key">Q</span>SWITCH</span>
+        <span class="key-pair"><span class="us-key">F</span>回復結晶</span>
+        <span class="key-pair"><span class="us-key">TAB</span>鎖敵</span>
       </div>
     </div>
 
@@ -1157,10 +151,10 @@
     <!-- Pre-Battle Loadout Dialog -->
     <div class="modal-backdrop" id="menu-overlay" role="dialog" aria-modal="true" aria-labelledby="loadout-title">
       <div class="modal-card">
-        <div class="eyebrow">FLOOR 015 // SUNKEN SLUICE CHAMBER · Ø 64M 3D BOSS DEMO</div>
+        <div class="eyebrow">FLOOR 015 // SUNKEN SLUICE CHAMBER · Ø 88M 3D BOSS DEMO</div>
         <h1 class="modal-title" id="loadout-title">斷潮重螯・克萊斯</h1>
         <p class="modal-desc">
-          推開沉潮海閘塔頂層的青銅巨門，步入直徑 64 公尺的海蝕石閘廳。嚴守無魔法純物理法則——面對 5 條血條與三段海閘水位劇變（0.2m → 0.9m → 4.2m）：Phase 1 擊碎結晶鹽甲；Phase 2 應對湧潮齊膝與拍水浪牆；Phase 3 撤上 +5.5m 鐵索懸台，誘使克萊斯撞塌鹽柱卡住右螯（3.2 秒破防窗口）！
+          推開沉潮海閘塔頂層的青銅巨門，步入直徑 88 公尺的海蝕石閘廳。嚴守無魔法純物理法則，而這座廳撐不過這場戰鬥——Phase 1 擊碎結晶鹽甲，引他撞上石柱；Phase 2 海閘決堤，躲在石柱後避開大浪；Phase 3 地板塌進潮井，克萊斯蛻去舊殼，動作更快，也更怕痛！
         </p>
 
         <div class="sec-head">
@@ -1169,26 +163,20 @@
         </div>
         <div class="weapon-grid" id="weapon-grid">
           <button type="button" class="weapon-btn selected" data-weapon="hammer" aria-pressed="true">
-            <div class="w-top">
+            <span class="ic" data-glyph="hammer"></span>
               <span class="weapon-name">風蝕精鋼戰錘</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7de8ff" stroke-width="1.6" aria-hidden="true"><path d="M14 4l6 6-4 4-6-6 4-4zM11 13l-7 7"/></svg>
-            </div>
             <div class="weapon-en">STEEL WARHAMMER · 推薦破鹽甲</div>
             <div class="weapon-meta">劍技：隕石碎殼擊<br/>打擊 1.45× 速破胸前結晶鹽層</div>
           </button>
           <button type="button" class="weapon-btn" data-weapon="sword" aria-pressed="false">
-            <div class="w-top">
+            <span class="ic" data-glyph="sword"></span>
               <span class="weapon-name">防鏽單手直劍</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d4b47c" stroke-width="1.6" aria-hidden="true"><path d="M18 4L6 16M15 4h3v3M4 14l6 6"/></svg>
-            </div>
             <div class="weapon-en">STRAIGHT SWORD</div>
             <div class="weapon-meta">劍技：垂直四方斬<br/>蒼藍光軌 · 均衡彈反與收招</div>
           </button>
           <button type="button" class="weapon-btn" data-weapon="rapier" aria-pressed="false">
-            <div class="w-top">
+            <span class="ic" data-glyph="rapier"></span>
               <span class="weapon-name">潮霧細劍</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d4b47c" stroke-width="1.6" aria-hidden="true"><path d="M20 4L5 19M8 14c1.5 1.5 2 3.5.5 5"/></svg>
-            </div>
             <div class="weapon-en">TIDE-MIST RAPIER</div>
             <div class="weapon-meta">劍技：線性連刺<br/>破甲後突刺腹縫 1.38× 暴擊</div>
           </button>
@@ -1219,8 +207,8 @@
         </div>
 
         <div class="modal-footer">
-          <a class="btn-brass" id="link-world-menu" href="./index.html">← 返回第 15 層完整 3D 世界</a>
-          <button type="button" class="btn-ivory" id="btn-start">LINK START · 推開沉潮海閘門</button>
+          <a class="us-btn" id="link-world-menu" href="./index.html">← 返回第 15 層完整 3D 世界</a>
+          <button type="button" class="us-btn main" id="btn-start">LINK START · 推開沉潮海閘門</button>
         </div>
       </div>
     </div>
@@ -1231,7 +219,7 @@
         <div class="eyebrow">FLOOR 015 CLEARED // CONGRATULATIONS</div>
         <h2 class="modal-title" id="victory-title">斷潮重螯・克萊斯已化為多邊形消散</h2>
         <p class="modal-desc">
-          北壁半崩的海閘奇蹟般止住湧潮，4.2 公尺深水順著底閥迅速排退，乾燥的灰石螺旋階梯與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。<span id="progress-note">進度已寫入艾恩葛朗特共用存檔。</span>
+          北壁半崩的海閘奇蹟般止住湧潮，潮井裡的海水順著底閥排退，井底升起石階與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。<span id="progress-note">進度已寫入艾恩葛朗特共用存檔。</span>
         </p>
 
         <div class="reward-strip">
@@ -1250,9 +238,9 @@
         </dl>
 
         <div class="modal-footer">
-          <a class="btn-brass" data-world-return href="./index.html">🌊 帶著《碎潮曲刃》返回布萊恩港找克勞斯</a>
-          <button type="button" class="btn-brass" id="btn-replay-win">↺ 再戰克萊斯</button>
-          <a class="btn-ivory" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-016" target="_blank" rel="noopener">踏入第 16 層轉移門 ↗</a>
+          <a class="us-btn" data-world-return href="./index.html">🌊 帶著《碎潮曲刃》返回布萊恩港找克勞斯</a>
+          <button type="button" class="us-btn" id="btn-replay-win">↺ 再戰克萊斯</button>
+          <a class="us-btn main" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-016" target="_blank" rel="noopener">踏入第 16 層轉移門 ↗</a>
         </div>
       </div>
     </div>
@@ -1263,22 +251,54 @@
         <div class="eyebrow" style="color: #fb7185;">SYSTEM ALERT // HP DEPLETED</div>
         <h2 class="modal-title defeat-title" id="defeat-title">YOU ARE DEAD</h2>
         <p class="modal-desc" id="defeat-desc">
-          虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 45° 橫切閃避拍水浪牆，並在 Phase 3 善用繩梯（SPACE）登上 +5.5m 懸台誘使克萊斯撞柱卡螯。
+          虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 躲到石柱後或翻滾穿過大浪，Phase 3 看準螯落下的瞬間翻滾，等他收招再還手。
         </p>
         <div class="modal-footer">
-          <a class="btn-brass" data-world-return href="./index.html">← 返回布萊恩港整補裝備</a>
-          <button type="button" class="btn-ivory" id="btn-replay-lose">重新推開沉潮海閘門</button>
+          <a class="us-btn" data-world-return href="./index.html">← 返回布萊恩港整補裝備</a>
+          <button type="button" class="us-btn main" id="btn-replay-lose">重新推開沉潮海閘門</button>
         </div>
       </div>
     </div>
   </main>
+    <!-- Top right: round buttons. Outside <main>, whose layer lies under the touch controls -->
+    <header class="util-bar" aria-label="系統快捷列">
+      <span class="fps-badge" id="hud-fps" title="即時幀率">60 FPS</span>
+      <span class="timer-readout" id="hud-timer" hidden>00:00</span>
+      <div class="util-row">
+      <button type="button" class="us-orb" id="btn-quality" aria-label="切換畫質與流暢模式" title="畫質模式：電影 / 平衡 / 極速">🎬</button>
+      <button type="button" class="us-orb" id="btn-skin" data-ui-skin-next aria-label="切換介面風格">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8 12 13 3 8ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
+      </button>
+      <button type="button" class="us-orb" id="btn-lang" aria-label="Switch Language / 切換語言" title="中文 / English">EN</button>
+      <button type="button" class="us-orb" id="btn-mute" aria-label="切換音效" aria-pressed="false" title="切換音效">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path id="audio-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9.5 9.5 0 0 1 0 13"></path>
+        </svg>
+        <span id="mute-label" hidden>AUDIO ON</span>
+      </button>
+      <a class="us-orb" id="link-world-top" href="./index.html" aria-label="返回布萊恩港完整 3D 地圖" title="返回第 15 層完整 3D 世界">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>
+        </svg>
+      </a>
+      <a class="us-orb" id="link-home-top" href="../../" aria-label="返回 100 層觀測塔" title="返回 100 層觀測塔">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M12 3l8 6v12H4V9l8-6z"/><path d="M9 21v-6h6v6"/>
+        </svg>
+      </a>
+      </div>
+    </header>
 
   <script type="module">
     import { devMode, floorQuery, openProgress, progressSettled, readProgress } from './progress.js';
     import { enhanceLevel } from './world-crafts.js';
     import { HEROES, savedHero } from './hero-cast.js';
+    import { paintGlyphs } from '../../shared/ui-skin/glyphs.js';
+    import { floorSkin } from './floor-skin.js';
     import { phoneReady } from './phone-ready.js';
-    import { Floor015BossGame } from './game.js?v=8';
+    import { report, openWhenReady, showFailure } from './arrival-screen.js';
+    import { Floor015BossGame } from './game.js?v=9';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
     import { createTouchHud } from '../../shared/aincrad-hud/hud.js?v=1';
     import { createActionBridge, bindKeyboard } from '../../shared/aincrad-hud/action-bridge.js?v=1';
@@ -1293,6 +313,7 @@
     } catch {}
 
     try { initSaoVfx(); } catch {}
+    paintGlyphs();
     phoneReady(() => game?.audio);
     let savedId = null;
     let saveNotice = null;
@@ -1348,6 +369,7 @@
 
     // Cached HUD DOM nodes + dirty-check cache (eliminates 60fps DOM thrashing!)
     const DOM = {
+      pTrack: $('player-hp-track'),
       pFill: $('player-hp-fill'),
       pGhost: $('player-hp-ghost'),
       pText: $('player-hp-text'),
@@ -1358,7 +380,7 @@
       bFill: $('boss-hp-fill'),
       bGhost: $('boss-hp-ghost'),
       pTag: $('boss-phase-tag'),
-      segs: Array.from($('boss-pips').querySelectorAll('.bar-seg')),
+      segs: Array.from($('boss-pips').querySelectorAll('.us-tooth')),
       bBars: $('boss-bars-label'),
       bText: $('boss-hp-text'),
       tWater: $('tele-water'),
@@ -1375,23 +397,25 @@
     // Bilingual ZH / EN Support (?lang=en or toggle orb)
     const urlLang = new URLSearchParams(location.search).get('lang');
     let lang = urlLang === 'en' ? 'en' : (urlLang === 'zh' ? 'zh' : (localStorage.getItem('sao_f015_lang') === 'en' ? 'en' : 'zh'));
+    const skin = floorSkin({ lang });
     const BOSS_I18N = {
       zh: {
         title: 'Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors',
         loadoutTitle: '斷潮重螯・克萊斯',
-        loadoutDesc: '推開沉潮海閘塔頂層的青銅巨門，步入直徑 64 公尺的海蝕石閘廳。嚴守無魔法純物理法則——面對 5 條血條與三段海閘水位劇變（0.2m → 0.9m → 4.2m）：Phase 1 擊碎結晶鹽甲；Phase 2 應對湧潮齊膝與拍水浪牆；Phase 3 撤上 +5.5m 鐵索懸台，誘使克萊斯撞塌鹽柱卡住右螯（3.2 秒破防窗口）！',
+        loadoutDesc: '推開沉潮海閘塔頂層的青銅巨門，步入直徑 88 公尺的海蝕石閘廳。嚴守無魔法純物理法則，而這座廳撐不過這場戰鬥——Phase 1 擊碎結晶鹽甲，引他撞上石柱；Phase 2 海閘決堤，躲在石柱後避開大浪；Phase 3 地板塌進潮井，克萊斯蛻去舊殼，動作更快，也更怕痛！',
         backWorld: '← 返回第 15 層完整 3D 世界',
-        startBtn: 'LINK START · 推開沉潮海閘門',
+        startBtn: '推開海閘門',
         victoryTitle: '斷潮重螯・克萊斯已化為多邊形消散',
-        p1: 'PHASE I · 低潮鹽灘', p2: 'PHASE II · 湧潮齊膝', p3: 'PHASE III · 滿潮孤柱',
+        p1: '第一階段　沉睡鹽岩', p2: '第二階段　湧潮齊膝', p3: '第三階段　潮井蛻殼',
+        tele: { water: '水位', armor: '鹽甲', pillars: '石柱', elev: '高度' },
         climbWarn: (cd) => `⚠ 滿潮 4.2m${cd} — 按 C 鍵抓繩梯急攀（或走南側石階／按 SPACE）登上 +5.5m 懸台！`,
-        controls: '<span class="key-pair"><span class="cap">WASD</span>移動</span><span class="key-pair"><span class="cap">LMB</span>連擊・按住蓄力</span><span class="key-pair"><span class="cap">E</span>劍技</span><span class="key-pair"><span class="cap">R</span>第二劍技</span><span class="key-pair"><span class="cap">RMB</span>彈反</span><span class="key-pair"><span class="cap">SHIFT</span>閃避</span><span class="key-pair"><span class="cap">SPACE</span>跳躍／攀梯</span><span class="key-pair"><span class="cap">Q</span>SWITCH</span><span class="key-pair"><span class="cap">F</span>回復結晶</span><span class="key-pair"><span class="cap">TAB</span>鎖敵</span>',
+        controls: '<span class="key-pair"><span class="us-key">WASD</span>移動</span><span class="key-pair"><span class="us-key">LMB</span>連擊・按住蓄力</span><span class="key-pair"><span class="us-key">E</span>劍技</span><span class="key-pair"><span class="us-key">R</span>第二劍技</span><span class="key-pair"><span class="us-key">RMB</span>彈反</span><span class="key-pair"><span class="us-key">SHIFT</span>閃避</span><span class="key-pair"><span class="us-key">SPACE</span>跳躍</span><span class="key-pair"><span class="us-key">Q</span>SWITCH</span><span class="key-pair"><span class="us-key">F</span>回復結晶</span><span class="key-pair"><span class="us-key">TAB</span>鎖敵</span>',
         langBtn: 'EN',
         bossNameBar: '斷潮重螯・克萊斯',
-        sec01L: '01 / 選擇 Act II 純冷兵器（無弓無魔法）',
-        sec01R: '層主 @Lun8211 · AI 細劍隊友待命',
-        sec02: '02 / 選擇防潮護具（影響 Phase 2 齊膝水阻）',
-        sec03: '03 / 攻略規則',
+        sec01L: '武器',
+        sec01R: '',
+        sec02: '護具',
+        sec03: '規則',
         weapons: {
           hammer: ['風蝕精鋼戰錘', 'STEEL WARHAMMER · 推薦破鹽甲', '劍技：隕石碎殼擊<br/>打擊 1.45× 速破胸前結晶鹽層'],
           sword: ['防鏽單手直劍', 'STRAIGHT SWORD', '劍技：垂直四方斬<br/>蒼藍光軌 · 均衡彈反與收招'],
@@ -1405,7 +429,7 @@
           false: ['探索模式 · Explorer', '標準攻略練習，陣亡後可立即於海閘門前重戰。'],
           true: ['鐵人一命模式 · Ironman', '原著死亡遊戲儀式：HP 歸零時觸發多邊形碎裂與黑鐵宮劃線。']
         },
-        victoryDesc: '北壁半崩的海閘奇蹟般止住湧潮，4.2 公尺深水順著底閥迅速排退，乾燥的灰石螺旋階梯與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。',
+        victoryDesc: '北壁半崩的海閘奇蹟般止住湧潮，潮井裡的海水順著底閥排退，井底升起石階與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。',
         progressNote: '進度已寫入艾恩葛朗特共用存檔。',
         rewardTitle: 'LAST ATTACK BONUS · 碎潮曲刃（Tide-Cleaver Falchion）',
         rewardSub: '單手曲刀 · 抗鹽氧化膜免疫腐蝕 · 對甲殼／岩裝 +10% 物理破甲',
@@ -1415,7 +439,7 @@
         loseBack: '← 返回布萊恩港整補裝備',
         replayLose: '重新推開沉潮海閘門',
         defeatIron: '【鐵人一命模式】你的名字已在黑鐵宮生命之碑劃上橫線，角色碎裂為多邊形消散。是否開啟新輪迴再次挑戰第 15 層守層 Boss？',
-        defeatNorm: '虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 45° 橫切閃避拍水浪牆，並在 Phase 3 沿石階或按 SPACE 爬繩梯登上 +5.5m 懸台誘使克萊斯撞柱卡螯。',
+        defeatNorm: '虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 躲到石柱後或翻滾穿過大浪，Phase 3 看準螯落下的瞬間翻滾，等他收招再還手。',
         qualNames: { cinema: '電影 4×AO', balanced: '平衡 60fps', fast: '極速省電' },
         qualTitle: (n) => `畫質模式：${n}（點擊切換）`,
         webglErr: '⚠ 3D WebGL 畫面初始化失敗，可能是裝置 GPU 資源暫時滿載。請點擊「重新載入」或返回第 15 層主世界。',
@@ -1424,19 +448,20 @@
       en: {
         title: 'Floor 015 3D Boss Demo: Crassus the Tide-Breaker | SAO 100 Floors',
         loadoutTitle: 'Crassus the Tide-Breaker',
-        loadoutDesc: 'Push open the bronze sluice doors into the 64m Sunken Sluice Chamber. Strictly magic-free physics — 5 HP bars across 3 flooding water levels (0.2m → 0.9m → 4.2m): Phase 1 shatters crystal salt chest armor; Phase 2 battles knee-deep water drag & wave walls; Phase 3 climbs to +5.5m suspended cable platforms to trap Crassus’s claw in shattered pillars (3.2s Break window)!',
+        loadoutDesc: 'Push open the bronze sluice doors into the 88m Sunken Sluice Chamber. Strictly magic-free physics, and the hall will not survive the fight: Phase 1, shatter the salt armor and lure him into the columns; Phase 2, the sea gate bursts, so shelter from the waves behind the stone; Phase 3, the floor falls into the tidal well and Crassus sheds his old shell, faster and softer!',
         backWorld: '← Return to Floor 015 Full 3D World',
-        startBtn: 'LINK START · Open Sluice Gate',
+        startBtn: 'Open the sluice gate',
         victoryTitle: 'Crassus the Tide-Breaker Shattered!',
-        p1: 'PHASE I · LOW TIDE CRUST', p2: 'PHASE II · KNEE-DEEP SURGE', p3: 'PHASE III · HIGH TIDE PILLARS',
+        p1: 'Phase 1, sleeping salt', p2: 'Phase 2, knee-deep surge', p3: 'Phase 3, tidal well moult',
+        tele: { water: 'Water', armor: 'Salt armour', pillars: 'Pillars', elev: 'Height' },
         climbWarn: (cd) => `⚠ HIGH TIDE 4.2m${cd} — Press C / SPACE or take South Ramp to climb +5.5m Platforms!`,
-        controls: '<span class="key-pair"><span class="cap">WASD</span>Move</span><span class="key-pair"><span class="cap">LMB</span>Combo · hold to charge</span><span class="key-pair"><span class="cap">E</span>Skill</span><span class="key-pair"><span class="cap">R</span>Skill 2</span><span class="key-pair"><span class="cap">RMB</span>Parry</span><span class="key-pair"><span class="cap">SHIFT</span>Dodge</span><span class="key-pair"><span class="cap">SPACE</span>Jump/Climb</span><span class="key-pair"><span class="cap">Q</span>Switch</span><span class="key-pair"><span class="cap">F</span>Crystal</span><span class="key-pair"><span class="cap">TAB</span>Lock</span>',
+        controls: '<span class="key-pair"><span class="us-key">WASD</span>Move</span><span class="key-pair"><span class="us-key">LMB</span>Combo · hold to charge</span><span class="key-pair"><span class="us-key">E</span>Skill</span><span class="key-pair"><span class="us-key">R</span>Skill 2</span><span class="key-pair"><span class="us-key">RMB</span>Parry</span><span class="key-pair"><span class="us-key">SHIFT</span>Dodge</span><span class="key-pair"><span class="us-key">SPACE</span>Jump/Climb</span><span class="key-pair"><span class="us-key">Q</span>Switch</span><span class="key-pair"><span class="us-key">F</span>Crystal</span><span class="key-pair"><span class="us-key">TAB</span>Lock</span>',
         langBtn: '繁中',
         bossNameBar: 'Crassus the Tide-Breaker',
-        sec01L: '01 / Choose Act II Weapon (Magic-Free · No Bows)',
-        sec01R: 'Keeper @Lun8211 · AI Rapier Ally Ready',
-        sec02: '02 / Choose Brine Armor (Affects Phase 2 Water Drag)',
-        sec03: '03 / Raid Rules',
+        sec01L: 'Weapon',
+        sec01R: '',
+        sec02: 'Armour',
+        sec03: 'Rules',
         weapons: {
           hammer: ['Weathered Steel Warhammer', 'STEEL WARHAMMER · Best vs. Salt Armor', 'Skill: Meteor Break<br/>Blunt 1.45× shatters chest salt armor fast'],
           sword: ['Brine-Tempered Straight Sword', 'STRAIGHT SWORD', 'Skill: Vertical Square<br/>Balanced parry timing and recovery'],
@@ -1450,7 +475,7 @@
           false: ['Explorer Mode', 'Standard raid practice; retry right at the sluice doors on defeat.'],
           true: ['Ironman Mode', 'Classic death-game rules: zero HP shatters your avatar into polygons.']
         },
-        victoryDesc: 'The cracked north sluice miraculously halts the surge. Four meters of brine drain through the floor valves, revealing dry spiral stairs and the cobalt Teleport Gate to Floor 16: Salt Veins, Wetwood, and The Strike Hermit. ',
+        victoryDesc: 'The cracked north sluice miraculously halts the surge. The well drains through its floor valves, and stone steps rise with the cobalt Teleport Gate to Floor 16: Salt Veins, Wetwood, and The Strike Hermit. ',
         progressNote: 'Progress saved to the shared Aincrad save.',
         rewardTitle: 'LAST ATTACK BONUS · Tide-Cleaver Falchion',
         rewardSub: 'One-Handed Falchion · Rust-Proof Oxide Coating · +10% Physical Shell Break',
@@ -1460,7 +485,7 @@
         loseBack: '← Return to Brinehold to Regroup',
         replayLose: 'Push Open the Sluice Gate Again',
         defeatIron: '[IRONMAN] Your name has been struck through on the Monument of Life as your avatar shatters into polygons. Begin a new run against the Floor 15 Boss?',
-        defeatNorm: 'Your avatar shattered inside the Sunken Sluice Chamber. Break the crystal salt armor with the warhammer, cut 45° sideways past Phase 2 wave walls, and climb to the +5.5m platforms in Phase 3 to trap Crassus’s claw in a pillar.',
+        defeatNorm: 'Your avatar shattered inside the Sunken Sluice Chamber. Break the crystal salt armor with the warhammer, shelter behind a column or roll through the Phase 2 waves, and in Phase 3 roll as the claw falls, then answer while he recovers.',
         qualNames: { cinema: 'Cinema 4×AO', balanced: 'Balanced 60fps', fast: 'Fast / Battery' },
         qualTitle: (n) => `Quality: ${n} (click to switch)`,
         webglErr: '⚠ Failed to initialize 3D WebGL (GPU memory may be busy). Click Reload or return to the Floor 15 world.',
@@ -1471,13 +496,15 @@
       lang = l === 'en' ? 'en' : 'zh';
       try { localStorage.setItem('sao_f015_lang', lang); } catch {}
       document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
+      skin.setLang(lang);
       const T = BOSS_I18N[lang];
       document.title = T.title;
       $('loadout-title').textContent = T.loadoutTitle;
       const desc = menuOverlay.querySelector('.modal-desc');
       if (desc) desc.textContent = T.loadoutDesc;
-      const bossBar = document.querySelector('.boss-name-zh');
+      const bossBar = document.querySelector('.us-boss-name');
       if (bossBar) bossBar.textContent = T.bossNameBar;
+      for (const el of document.querySelectorAll('[data-tele]')) el.textContent = T.tele[el.dataset.tele];
       const secHeads = menuOverlay.querySelectorAll('.sec-head');
       if (secHeads[0]) {
         const sp = secHeads[0].querySelectorAll('span');
@@ -1523,7 +550,7 @@
       const winBack = victoryOverlay.querySelector('[data-world-return]');
       if (winBack) winBack.textContent = T.winBack;
       $('btn-replay-win').textContent = T.replayWin;
-      const nextFloor = victoryOverlay.querySelector('a.btn-ivory');
+      const nextFloor = victoryOverlay.querySelector('a.us-btn.main');
       if (nextFloor) nextFloor.textContent = T.nextFloor;
       const loseBack = defeatOverlay.querySelector('[data-world-return]');
       if (loseBack) loseBack.textContent = T.loseBack;
@@ -1563,8 +590,9 @@
     }
 
     const hud = {
+      onArrival: report,
       onQualityChange(mode) {
-        const icons = { cinema: '🎬', balanced: '⚡', fast: '🪶' };
+        const icons = { cinema: '🎬', balanced: '⚡\uFE0E', fast: '🪶' };
         const T = BOSS_I18N[lang];
         $('btn-quality').textContent = icons[mode] || '🎬';
         $('btn-quality').title = T.qualTitle(T.qualNames[mode] || mode);
@@ -1594,7 +622,7 @@
         calloutTimer = setTimeout(() => calloutEl.classList.remove('show'), 1850);
       },
       setLockOn(on) {
-        $('hud-lock').textContent = on ? 'LOCK ON' : 'LOCK OFF';
+        $('hud-lock').textContent = on ? (lang === 'en' ? 'Locked on' : '鎖定中') : (lang === 'en' ? 'No lock' : '未鎖定');
         $('hud-lock').style.opacity = on ? '0.92' : '0.38';
       },
       updateReticle(x, y, visible, stagger) {
@@ -1606,7 +634,7 @@
       },
       spawnDamage(x, y, dmg, style = 'normal') {
         const el = document.createElement('div');
-        el.className = `dmg-pop ${style}`;
+        el.className = `us-dmg ${style}`;
         el.textContent = style === 'break'
           ? `${dmg} BREAK!`
           : (style === 'armor' ? `${dmg} ARMOR` : (style === 'hurt' ? `-${dmg}` : `${dmg}`));
@@ -1626,8 +654,7 @@
           _prev.pWidth = pWidth;
           DOM.pFill.style.width = pWidth;
           DOM.pGhost.style.width = pWidth;
-          DOM.pFill.classList.toggle('amber', pPct < 50 && pPct >= 20);
-          DOM.pFill.classList.toggle('red', pPct < 20);
+          DOM.pTrack.dataset.zone = pPct < 20 ? 'danger' : (pPct < 50 ? 'warn' : 'ok');
           dangerVig.classList.toggle('active', player.hp > 0 && pPct < 20);
         }
         setText('pText', DOM.pText, `${fmtNum(player.hp)} / ${fmtNum(player.hpMax)}`);
@@ -1646,12 +673,12 @@
           _prev.swCd = swCd;
           if (swCd) {
             const pct = Math.max(0, Math.min(100, (1 - player.switchCooldown / 10.0) * 100));
-            DOM.swLabel.textContent = `SWITCH ${swCd}s`;
+            DOM.swLabel.textContent = `Switch ${swCd}`;
             DOM.swLabel.classList.remove('ready');
             DOM.swLabel.classList.add('cd');
             DOM.swFill.style.width = `${pct.toFixed(1)}%`;
           } else {
-            DOM.swLabel.textContent = 'Q SWITCH';
+            DOM.swLabel.textContent = 'Switch　Q';
             DOM.swLabel.classList.add('ready');
             DOM.swLabel.classList.remove('cd');
             DOM.swFill.style.width = '100%';
@@ -1665,7 +692,7 @@
           _prev.ailTxt = ailTxt;
           $('ail-row').replaceChildren(...chips.map((c) => {
             const el = document.createElement('span'), g = document.createElement('b');
-            el.className = 'ail-chip';
+            el.className = 'us-chip danger';
             g.textContent = c.glyph;
             el.append(g, `${c.name} ${Math.ceil(c.left)}s`);
             el.title = c.text || '';
@@ -1700,14 +727,15 @@
         if (_prev.pTag !== phaseTxt || _prev.bPhase !== boss.phase || _prev.barsLeft !== barsLeft) {
           _prev.pTag = phaseTxt;
           _prev.bPhase = boss.phase;
+          hudLayer.dataset.phase = boss.phase;
           _prev.barsLeft = barsLeft;
           DOM.pTag.classList.toggle('p2', boss.phase === 2);
           DOM.pTag.classList.toggle('p3', boss.phase === 3);
           DOM.pTag.textContent = phaseTxt;
           DOM.segs.forEach((seg, idx) => {
             seg.classList.toggle('lit', idx < barsLeft && boss.phase === 1);
-            seg.classList.toggle('tide', idx < barsLeft && boss.phase === 2);
-            seg.classList.toggle('ruby', idx < barsLeft && boss.phase === 3);
+            seg.classList.toggle('p2', idx < barsLeft && boss.phase === 2);
+            seg.classList.toggle('p3', idx < barsLeft && boss.phase === 3);
           });
         }
         setText('bBars', DOM.bBars, `BARS ×${barsLeft}`);
@@ -1719,7 +747,7 @@
         const wWarn = wl >= 2.2;
         if (_prev.wWarn !== wWarn) { _prev.wWarn = wWarn; DOM.tWaterWrap.classList.toggle('warn', wWarn); }
 
-        const armorTxt = boss.saltBroken ? 'BROKEN ×1.35' : `${Math.round((boss.saltArmor / boss.saltArmorMax) * 100)}%`;
+        const armorTxt = boss.saltBroken ? (lang === 'en' ? 'broken ×1.35' : '已碎 ×1.35') : `${Math.round((boss.saltArmor / boss.saltArmorMax) * 100)}%`;
         if (_prev.armorTxt !== armorTxt) {
           _prev.armorTxt = armorTxt;
           DOM.tArmor.textContent = armorTxt;
@@ -1727,11 +755,11 @@
           DOM.tArmorWrap.classList.toggle('broken', !!boss.saltBroken);
         }
 
-        setText('tPillars', DOM.tPillars, `${env.intactPillars ?? 4}/4`);
-        setText('tElev', DOM.tElev, `+${player.y.toFixed(1)}m`);
+        setText('tPillars', DOM.tPillars, `${env.intactPillars ?? 12}/12`);
+        setText('tElev', DOM.tElev, `${player.y < 0 ? '' : '+'}${player.y.toFixed(1)}m`);
 
         // Phase 3 Climb Warning Badge
-        const showClimb = boss.phase === 3 && boss.state !== 'dead' && player.y < 4.5;
+        const showClimb = env.climbCountdown > 0;
         if (showClimb) {
           const cd = env.climbCountdown > 0.1 ? ` (${env.climbCountdown.toFixed(1)}s)` : '';
           setText('climbTxt', climbAlertEl, T.climbWarn(cd));
@@ -1785,8 +813,10 @@
         canvas: $('game-canvas'),
         hud
       });
+      openWhenReady(game);
     } catch (err) {
       initError = err;
+      showFailure(err);
       console.error('[Floor015Boss] Init failed:', err);
       const T = BOSS_I18N[lang];
       cardNotice(T.webglErr);

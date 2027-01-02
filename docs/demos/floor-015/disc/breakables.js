@@ -1,5 +1,6 @@
 // 小木桶與小木箱可以打壞：命中時收起模型與碰撞、噴出木片，離開後過一陣子復原。
 // ai_assisted: true · human_reviewed: true
+import { debris } from '../impact-sounds.js';
 import { breakSound } from '../interaction-sounds.js';
 import * as THREE from 'three';
 import { field } from './field.js';
@@ -40,6 +41,7 @@ export class Breakables {
   update(dt, now, p) {
     for (let i = this.down.length - 1; i >= 0; i--) { const o = this.down[i], d = Math.hypot(o.x - p.x, o.z - p.z); if ((now - o.t > BACK && d > 14) || d > 260 || now < o.t) { this.restore(o); this.down.splice(i, 1); } }
     const C = this.chips; if (!C.length) { this.mesh.count = 0; return; } let n = 0;
+    debris(this.engine,C,dt);
     for (let i = 0; i < C.length; i++) { const c = C[i]; c.t += dt; if (c.t > c.life) continue; c.vy -= 9.8 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.y < c.g + 0.02) { c.y = c.g + 0.02; if (c.vy < -1) c.vy *= -0.28; else c.vy = 0; const f = Math.exp(-7 * dt); c.vx *= f; c.vz *= f; c.wx *= f; c.wy *= f; if (Math.abs(c.wx) < 1) c.rx = Math.round(c.rx / Math.PI) * Math.PI; } c.rx += c.wx * dt; c.ry += c.wy * dt; const k = Math.min(1, (c.life - c.t) * 2.5); C[n++] = c; this.mesh.setMatrixAt(n - 1, _m.compose(_p.set(c.x, c.y, c.z), _q.setFromEuler(_e.set(c.rx, c.ry, 0)), _s.set(c.s[0] * k, c.s[1] * k, c.s[2] * k))); }
     C.length = n; this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true;
   }

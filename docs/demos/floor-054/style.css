@@ -1,4 +1,4 @@
-/* MIT · ai_assisted: true · human_reviewed: false */
+/* MIT · ai_assisted: true · human_reviewed: true */
 *{box-sizing:border-box}
 :root{--gold:#ffdb85;--ice:#9cf3ff;--blue:#102735;--edge:clamp(18px,2.8vw,54px);--sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:white;font-family:var(--sans);font-size:16px}
 body{background:#18384a;margin:0;user-select:none;touch-action:none;overflow:hidden}
@@ -6,6 +6,29 @@ body{background:#18384a;margin:0;user-select:none;touch-action:none;overflow:hid
 #world{outline:none;cursor:grab}#world:active{cursor:grabbing}
 #hud{pointer-events:none;text-shadow:0 1px 3px #07121f,0 1px 9px #081b27bb}
 #hud>*{position:absolute}
+/* Experiment ?bosscue=1. Remove together with boss-cue.js. Left and right hug the frame edge, outside the
+   lane the world tags clamp to; up sits beside the boss plate and down by the F prompt, as their children. */
+#bossCue{--s:clamp(34px,2.6vw,50px);position:absolute;width:var(--s);height:var(--s);padding:5px;border-radius:50%;background:#102332d9;color:#ffe2a0}
+#bossCue svg{display:block;width:100%;height:100%;fill:currentColor;stroke:#3a2a12;stroke-width:.8}
+#bossCue[data-side=left]{left:4px;top:calc(50% - var(--s)/2);transform:rotate(-90deg)}
+#bossCue[data-side=right]{right:4px;top:calc(50% - var(--s)/2);transform:rotate(90deg)}
+#bossCue[data-side=up]{left:calc(100% + 6px);top:0}
+#bossCue[data-side=down]{left:calc(50% - var(--s)/2);bottom:calc(100% + 6px);transform:rotate(180deg)}
+@media(max-width:610px){
+#bossCue[data-side=up]{left:calc(50% - var(--s)/2);top:calc(100% + 18px)}
+}
+/* Stay between the prompt and action row only where controls have space below.
+   In short landscapes the prompt is at the bottom. Keep the down cue above it. */
+@media(max-width:610px) and (min-height:561px){
+#bossCue[data-side=down]{bottom:auto;top:calc(100% + 6px)}
+}
+@media(max-width:610px) and (min-height:680px){
+#bossCue[data-side=left],#bossCue[data-side=right]{top:27%}
+}
+@media(max-width:610px) and (max-height:420px){
+#bossCue[data-side=right]{top:60px}
+#bossCue[data-side=left]{top:calc(50% - 20px)}
+}
 #vignette{background:radial-gradient(ellipse at 50% 46%,transparent 52%,#03152329 86%,#01162480),linear-gradient(#041e3145,transparent 22%,transparent 76%,#07192845)}
 #red{box-shadow:inset 0 0 16vh #ff3213;opacity:0}
 [hidden]{display:none!important}
@@ -132,7 +155,7 @@ dialog h1{margin:5px 0 10px;font:600 24px/1.35 Georgia,"Noto Serif TC",serif;let
 #boss em{font:600 .74em var(--sans);letter-spacing:.05em;border:1px solid currentColor;padding:1px 5px;margin-left:8px;color:var(--metal);white-space:nowrap}
 #boss .bar{position:relative;overflow:hidden;border-color:var(--metal);box-shadow:0 0 0 2px #172336a8}
 #boss .bar:before{content:'';position:absolute;top:0;bottom:0;left:33.333%;width:33.333%;border-inline:solid 2px var(--metal);z-index:1;box-sizing:border-box}
-#boss span{display:inline-block;line-height:1.5;background:#081829dc;color:#fff4d6}
+#boss span{display:inline-block;line-height:1.5;background:#081829dc;color:#fff4d6;text-wrap:balance}
 @media(max-width:790px) and (orientation:landscape){#boss em{font-size:10px;padding:1px 3px;margin-left:4px}}
 @media(max-width:610px) and (orientation:landscape){#boss{top:61px;width:61vw}}
 
@@ -176,8 +199,57 @@ dialog h1{margin:5px 0 10px;font:600 24px/1.35 Georgia,"Noto Serif TC",serif;let
 #casting section div{background:#ffffff25;height:4px;margin:7px}
 #casting i{display:block;height:100%}
 #casting button{margin:6px 6px 0;padding:4px 14px;background:#214059;color:#fff;border:1px solid #98b4bd;font-size:14px;cursor:pointer}
-#formation{position:absolute;top:clamp(80px,16vh,125px);left:2.5%;padding:5px 12px;border-left:2px solid #eebd75;background:linear-gradient(90deg,#081d2feb 55%,transparent);white-space:pre-line;font-size:13px;line-height:1.65;color:#f9e0aa;pointer-events:none}
+#formation{position:absolute;top:max(calc(var(--edge) + 80px),min(16vh,125px));left:2.5%;padding:5px 12px;border-left:2px solid #eebd75;background:linear-gradient(90deg,#081d2feb 55%,transparent);font-size:13px;line-height:1.65;color:#f9e0aa;pointer-events:none}
+#formation>span{display:block}
+/* In a raid only these two plates participate in flow. Keep the party line
+   beneath the player's crest and let the boss follow even if names wrap. */
+@media(max-width:610px) and (min-height:481px),(max-width:479px){
+  #hud:has(> #formation:not([hidden])){display:flex;flex-direction:column;align-items:center}
+  #hud>#formation{position:static;order:-1;flex:none;margin:68px 0 4px;max-width:94%;
+    display:flex;flex-wrap:wrap;justify-content:center;column-gap:14px;padding:3px 10px;line-height:1.45;font-size:13px;
+    border-inline:2px solid #eebd75;background:#081d2fd9}
+  #hud:has(> #formation:not([hidden]))>#boss{position:relative;inset:auto;transform:none;flex:none}
+}
+/* Between the two corner panels leave a lane for the boss and its cue. */
+@media(min-width:480px) and (max-width:610px) and (max-height:480px){
+  #boss{top:6px;left:calc(50% + 30px);width:calc(100% - 340px)}
+  #formation{top:74px;max-width:174px;padding:3px 7px;line-height:1.45}
+  #boss strong{font-size:13px;letter-spacing:0}
+  #boss span{padding-inline:6px}
+}
+@media(min-width:611px) and (max-width:740px){
+  #boss{left:calc(50% + 26px);width:min(36vw,100vw - 408px)}
+}
+@media(min-width:921px) and (max-width:1024px) and (min-height:561px){
+  #boss{width:min(41vw,100vw - 600px)}
+}
+/* Keep the knight's visor visible at the default boss-room entrance.
+   Compact the compass and the boss stack together, leaving the field HUD intact. */
+@media(min-width:921px) and (min-height:561px) and (orientation:landscape){
+  #hud:has(> #boss:not([hidden])) #compass{top:1px;height:28px}
+  #hud:has(> #boss:not([hidden])) #scale{top:17px}
+  #hud:has(> #boss:not([hidden])) #scale span{top:-17px;font-size:12px}
+  #hud:has(> #boss:not([hidden])) #scale span:after{top:14px;height:3px}
+  #hud:has(> #boss:not([hidden])) #pin{top:12px}
+  #hud:has(> #boss:not([hidden])) #compass:after{top:17px;border-width:4px}
+  #boss{top:30px;line-height:1.2}
+  #boss:before{top:-3px}
+  #boss strong{font-size:clamp(15px,2.5vh,19px)}
+  #boss .bar{height:clamp(8px,1.4vh,12px);margin:3px 0 4px}
+  #boss span{line-height:1.3;font-size:clamp(13px,2.08vh,16px)}
+}
 #hud:has(#boss:not([hidden])) #toast{top:auto;bottom:24%;font-size:14px}
+/* The bottom cue and retreat button have priority over transient messages.
+   Mirror the control breakpoints, leaving the original HUD intact when off. */
+@media(max-height:480px){
+ #hud:has(#bossCue[data-side=down]:not([hidden])) #toast{bottom:max(24%,126px)}
+}
+@media(max-width:740px) and (min-height:481px),(pointer:coarse) and (min-height:561px){
+ #hud:has(#bossCue[data-side=down]:not([hidden])) #toast{bottom:max(24%,200px)}
+}
+@media(max-width:610px) and (min-height:481px){
+ #hud:has(#bossCue[data-side=down]:not([hidden])) #toast{bottom:max(24%,272px)}
+}
 body.sixth #hud{visibility:hidden}
 #sixth{position:absolute;inset:auto 0 0;padding:28px 0 17px;background:linear-gradient(transparent,#091626cc);color:#ffe4af;font:600 14px system-ui;letter-spacing:.14em;text-align:center;pointer-events:none}
 
@@ -192,6 +264,29 @@ body.sixth #hud{visibility:hidden}
 #walkSign{position:absolute;transform:translate(-50%,-100%);padding:4px 14px;background:#0c203cee;border-block:1px solid #f6cb7b;color:#ffe19d;white-space:nowrap}
 #walkSign::after{content:"";position:absolute;bottom:-16px;left:calc(50% - 7px);border-top:11px solid #ffe684;border-inline:7px solid transparent;filter:drop-shadow(0 1px 2px #482418)}
 #walkPanel button:focus::before{content:"◆ ";color:#825108}
+/* Reserve a separate line for the preview and its arrow on compact screens.
+   The camera faces the highlighted road, so its sign stays centred above it. */
+@media (max-width:940px),(max-height:680px){
+ #range054.walkGuide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 54px minmax(0,1fr);gap:0 12px;padding:2.5vh 3.5vw}
+ .walkGuide .walkPlace,.walkGuide .walkStats{position:static!important;letter-spacing:normal;overflow-wrap:anywhere}
+ .walkGuide .walkStats>div:nth-child(2){margin-left:auto!important}
+ .walkGuide #walkSign{grid-area:2/1/3/3;align-self:start;justify-self:center;position:relative;inset:auto!important;transform:none;margin-top:4px;letter-spacing:normal}
+ .walkGuide #walkPanel{grid-area:3/1/4/3;position:static;align-self:start;transform:none;max-height:100%;min-height:0;width:min(302px,40vw);padding:9px;letter-spacing:normal;overscroll-behavior:contain}
+ .walkGuide #walkPanel :is(button,small),.walkGuide #walkHome,.walkGuide #walkWeather{text-wrap:balance}
+ .walkGuide #walkPanel button{padding:6px}
+ .walkGuide #walkPanel small{margin-top:7px}
+}
+@media (max-width:559px) and (orientation:portrait){
+ .walkGuide #walkPanel{width:max(148px,36vw)}
+}
+@media (max-height:540px){
+ .walkGuide .walkPlace small,.walkGuide #walkPanel strong{display:none}
+ .walkGuide #walkPanel{padding:6px 9px;line-height:1.25}
+ .walkGuide #walkPanel button{margin-top:3px;padding:3px 7px}
+}
+@media (min-width:560px) and (max-height:540px){
+ .walkGuide #walkHome{position:fixed;bottom:2.5vh;right:3.5vw;width:min(40vw,300px);background:#0a1a2ff5}
+}
 dialog.meeting{width:46vw;margin:0;left:auto;right:3%;bottom:9%;padding:20px 24px;background:linear-gradient(110deg,#10263bf7,#152635eb);border-left:3px solid #ffcd73}
 dialog.meeting::backdrop{background:linear-gradient(90deg,transparent 35%,#08162a44 55%,#06152999)}
 dialog.meeting #answers{margin-top:12px}
@@ -222,6 +317,21 @@ body:has(#dialog.meeting[open]) #hud{visibility:hidden}
   #hud nav{gap:4px}
   #hud nav button{width:30px;height:30px;padding:5px}
 }
+/* Five 30px tools take 166px. Under 376px the plaque cannot sit beside them
+   with both 16px edges and a 6px gap, so where the flower or camera is offered
+   it takes the width that is left. Field and boss room keep the full bars. */
+@media(max-width:380px){
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #player{width:min(260px,calc((100vw - 204px)/.66))}
+  /* Keep the level intact and let the name take the remaining space. */
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #handle{max-width:none;min-width:0}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #level{flex:none;white-space:nowrap}
+}
+/* Narrower still, the numbers need the room the slanted end was using. */
+@media(max-width:340px){
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #plaque{padding-right:6px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #plaque>div:first-child{gap:8px}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #vitals{margin-right:8px;letter-spacing:.2px}
+}
 
 /* South window. One mark lights up for each tap, even with audio muted. */
 #south-reply{display:flex;align-items:center;gap:10px;color:#ffe2a2;font:600 16px/1.6 Georgia,"Noto Serif TC",serif}
@@ -229,8 +339,49 @@ body:has(#dialog.meeting[open]) #hud{visibility:hidden}
 #south-reply i{width:9px;height:9px;flex:none;transform:rotate(45deg);border:1px solid #c39e64}
 #south-reply[data-beat="1"] i:first-child,#south-reply[data-beat="2"] i{background:#ffe6ac;box-shadow:0 0 10px #ffb23e}
 #dialog #south-reply{margin:12px 0;padding:10px 4px;border-block:1px solid #dfa44855}
-#hud #south-reply{left:50%;bottom:26%;transform:translateX(-50%);max-width:84%;padding:10px 26px;
+/* The outdoor reply travels with the prompt. Its height grows upward and
+   cannot shift the F button or cover its touch area. */
+#controls>#south-reply{width:max-content;max-width:84vw;margin:0 auto 12px;white-space:normal;text-align:left;padding:10px 18px;
   background:linear-gradient(106deg,#172739fa,#2d2537ee);border-block:1px solid #dbb677;border-radius:2px;box-shadow:0 4px 22px #10192355}
+/* Leave the potion count and switch button clear before, during and after
+   the response, even when the short landscape controls sit at the bottom. */
+@media(max-height:560px) and (max-width:740px),(max-height:560px) and (pointer:coarse){
+  #controls:has(> #use.hemo){bottom:110px}
+}
+@media(max-width:610px) and (min-height:481px){
+  #controls:has(> #use.hemo){bottom:166px}
+}
+@media(max-width:610px) and (max-height:480px){
+  #controls:has(> #use.hemo){bottom:96px}
+  #controls>#south-reply{margin-bottom:8px;padding:6px 12px;font-size:14px;line-height:1.4}
+  #hud:has(#use.hemo) #quest{top:56px}
+}
+@media(min-width:568px) and (max-height:480px){
+  #hud:has(#south-reply) #toast{top:14px;padding-inline:16px}
+}
+/* The two short landscape layouts have different controls at 610px.
+   Keep the quest above the camera and the reply below the quest. */
+@media(min-width:491px) and (max-width:610px) and (max-height:340px){
+  #quest.street{top:60px}
+}
+@media(min-width:611px) and (max-width:740px) and (max-height:359px){
+  #controls>#south-reply{margin-bottom:5px;padding-block:3px;line-height:1.4}
+}
+/* From 601px the flower button shows its name and reaches the centred reward. */
+@media(min-width:601px) and (max-width:630px) and (max-height:480px){
+  #hud:has(#south-reply) #toast{left:calc(50% - 22px)}
+}
+/* At the steps Hemo and the lake guide coexist. Keep the guide below the
+   button so it cannot push the subtitle back over the quest or beacon. */
+@media(max-width:740px),(max-height:560px){
+  #controls:has(> #use.hemo) #hint.lake-turn:not([hidden]){
+    position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);
+    padding:4px;font-size:12px;line-height:16px;letter-spacing:.02em}
+  #controls #hint.lake-turn:not([hidden])+#use.hemo{margin-top:0}
+}
+@media(max-width:610px) and (min-height:481px){
+  #controls:has(> #hint.lake-turn:not([hidden]) + #use.hemo){bottom:174px}
+}
 
 /* Local lighting study. Mounted only for a requested comparison. */
 #study{display:flex;left:50%;transform:translateX(-50%);top:calc(var(--edge) + 48px);background:#0d2435de;border:1px solid #d6e4e4a0;border-radius:24px;padding:3px;gap:2px;box-shadow:0 2px 10px #07112138;white-space:nowrap;pointer-events:auto}
@@ -256,3 +407,25 @@ body:has(#dialog.meeting[open]) #hud{visibility:hidden}
 }
 
 body:has(#dialog.linen[open]) #hud{visibility:hidden}
+/* 一命挑戰（試驗）的收藏箱。只出現在挑戰入口的對話框。 */
+dialog.trial-gate[open]{display:flex;flex-direction:column;inset:0;margin:auto;width:min(760px,94vw);max-height:92dvh;padding:clamp(12px,2vh,24px) clamp(14px,4vw,30px)}
+.trial-gate #eyebrow,.trial-gate h1,.trial-gate #answers{flex:none}
+#trial-body{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#9ac2cf #122634;scrollbar-width:thin}
+#trial-body:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* Keep the cue in the dialog gutter. It never overlays text or catches a tap. */
+.trial-gate:has(#trial-body[data-more="yes"])::after{content:"";position:absolute;right:clamp(4px,1.4vw,12px);top:50%;width:7px;height:7px;border:solid var(--gold);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.trial-gate #text{line-height:1.5}
+.trial-gate #answers{margin-top:14px;gap:8px}
+.trial-gate #answers button{min-height:42px}
+@media(max-height:480px){
+  .trial-gate #eyebrow{display:none}
+  .trial-gate h1{margin-top:0;font-size:18px}
+  .trial-gate #answers{margin-top:7px}
+}
+#trophies{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+#trophies figure{margin:0;padding:9px 8px;border:1px solid #8bafbd66;background:#101f29;text-align:center}
+#trophies svg{width:58px;height:58px}
+#trophies b{display:block;font-weight:500;letter-spacing:1px;margin-block:3px}
+#trophies small{display:block;color:#cfe3ea;line-height:1.5;text-align:left}
+#trophies .locked svg{filter:grayscale(1);opacity:.42}
+@media(max-width:560px){#trophies{grid-template-columns:1fr;gap:6px}#trophies figure{display:grid;grid-template-columns:50px 1fr;gap:9px;align-items:center;text-align:left;padding:6px 8px}#trophies svg{width:50px;height:50px}}

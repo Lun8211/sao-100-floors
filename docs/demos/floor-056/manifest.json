@@ -156,7 +156,7 @@
       "file": "js/world/story-places.js",
       "title": "劇情地點",
       "desc": "會議桌、公告欄、商隊驛站、迷宮塔封印門等",
-      "lines": 479,
+      "lines": 478,
       "from": 2199,
       "to": 2561
     },
@@ -397,6 +397,54 @@
       "title": "技能共用攻擊特效",
       "desc": "1/2/3分流第3段冷卻5秒；動態import shared/sword-trail+feel，失敗降級自製劍光/震屏；手機phone模式",
       "lines": 137
+    },
+    {
+      "file": "js/systems/trade-data.js",
+      "title": "交易價格表與目錄",
+      "desc": "PRICE_TABLE_56（Act VI 旅館帶為錨、待 Cardinal 定案）、雜貨/防具/素材收購/商人目錄、純函數計價",
+      "lines": 195
+    },
+    {
+      "file": "js/systems/trade.js",
+      "title": "交易系統",
+      "desc": "商人買賣/賣回、閒聊親密度與殺價、雜貨 Buff、防具減傷彙總、素材庫存、要塞巡邏微調",
+      "lines": 384
+    },
+    {
+      "file": "js/ui/trade-ui.js",
+      "title": "交易介面",
+      "desc": "閒聊/交易選擇、買賣面板、程序化圖示商品預覽、數量與成交動畫",
+      "lines": 576
+    },
+    {
+      "file": "js/world/wild-expansion.js",
+      "title": "野外擴充",
+      "desc": "南水車溪谷（溪流/梯田/大水車/採集）＋東北瞭望/東南遺跡/西南獸穴、距離剔除",
+      "lines": 486
+    },
+    {
+      "file": "js/systems/ext-data.js",
+      "title": "延伸資料表",
+      "desc": "S07雙語UI/物品名、每日事件/特價牌、生活技能食譜魚表、親密度支線、NPC日程板（純函數）",
+      "lines": 306
+    },
+    {
+      "file": "js/systems/ext-life.js",
+      "title": "延伸玩法邏輯",
+      "desc": "每日事件領獎(收入上限)/巡邏商隊/特價牌3D木牌、採集經驗/釣魚/烹飪/使魔霧霧跟隨餵食、支線交付、語言狀態",
+      "lines": 647
+    },
+    {
+      "file": "js/ui/ext-ui.js",
+      "title": "延伸面板",
+      "desc": "今日/生活技能/親密度支線/NPC日程四分頁、S07語言切換鈕與HUD雙語",
+      "lines": 293
+    },
+    {
+      "file": "js/systems/nav-guide.js",
+      "title": "導航引導",
+      "desc": "createNavGuide({THREE,scene})可抽共用視覺核心：淡色地面虛線+流動箭頭+目標標記+方向距離（x.x m/xx cm、邊緣箭頭）；點擊移動引導、受阻自動改道 waypoint（最多6次）、點擊任務追蹤金色引導、無座標提示",
+      "lines": 478
     }
   ],
   "css": [
@@ -419,6 +467,16 @@
       "file": "css/touch.css",
       "desc": "手機觸控：搖桿與按鈕",
       "lines": 31
+    },
+    {
+      "file": "css/trade.css",
+      "desc": "交易面板/選擇彈窗/商品預覽",
+      "lines": 81
+    },
+    {
+      "file": "css/ext.css",
+      "desc": "延伸面板（今日/生活/支線/日程）",
+      "lines": 43
     }
   ]
 }

@@ -11,7 +11,7 @@ biome: "雲海山脊、琥珀拱窗王城、宮苑湖谷與高地花徑"
 ai_assisted: true
 ai_role: "Codex 協作原創地景、邀舞分支、換手戰鬥、3D 試玩與測試"
 human_curator: "@jerry860416-del"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 054 層 · 月桂城的候鯨夜
@@ -67,7 +67,7 @@ human_reviewed: false
 
 [兩人的完整經過與分支](./quests/quest-one-step-back.md) · [守層者 王街槍騎・阿斯特](./boss.md) · [尾刀獎勵 月桂護腕](./items/hem-guards.md)
 
-## 城裡的三件小事
+## 城裡的四件小事
 
 [朔姨](./npcs/shuo.md)在花冠鋪裡保管著兩張半票。[禾沫](./npcs/hemo.md)喜歡登上掛燈亭頂喝湯，說這樣湯裡就多了一朵雲。[柏岑](./npcs/baicen.md)點燈以前，總要先摸一下長衣的左邊口袋。
 
@@ -76,13 +76,13 @@ human_reviewed: false
 - [先收床單](./quests/quest-last-sheet.md)　去北門外收起第十九張床單。旅店明明只有十八張床。
 - [哪一輪會碎？](./quests/quest-two-moons.md)　首舞後翻看編花檯上孩子的畫，再從釣台找那一雙朝向自己的鞋尖。
 
-三件都可以等回城再做。站在同一個人面前，能選擇先交哪一件。
+四件都可以等回城再做。站在同一個人面前，能選擇先交哪一件。
 
 [地圖、機關與戰鬥資料](./map.yaml) · [五感與天氣](./environment.yaml) · [四首區域音樂、舞會插曲與聲景](./audio.md)
 
 ## 本機試玩與檢查
 
-從倉庫根目錄執行 `python -m http.server 7540 --bind 127.0.0.1`，開啟[月桂城](http://127.0.0.1:7540/docs/demos/floor-054/)。跟隨金色驚嘆號到北門，靠近小雨按 F。藍色問號是支線。[試玩說明與操作](../../docs/demos/floor-054/README.md)
+從倉庫根目錄執行 `python -m http.server 7540 --bind 127.0.0.1`，開啟[月桂城](http://127.0.0.1:7540/docs/demos/floor-054/)。跟隨金色驚嘆號到北門，靠近小雨按 F。藍色問號是支線。[試玩說明與操作](../../docs/demos/floor-054/README.md) · [更新日誌](../../docs/demos/floor-054/README.md#更新日誌) · [已知問題](../../docs/demos/floor-054/README.md#已知問題)
 
 主線近景縮短了街道、野外和登塔距離。月桂雙扇門前可選雙人、六人或 36 人，隊友在本機模擬。宮苑下的湖面可從城外和舞會眺望。釣台可提線觀鯨或下竿釣魚。花徑東側的白尾崖另有一座木台，花庭甲不會追上來。按 M 選步行全境，沿九段路探訪八個地標。四季依塔鐘變化，劇情中都會遇到白尾幼鯨。花冠門與王房共用讓位規則，斜退後等到同伴出劍才能回身。遊戲保留舊存檔識別碼，已通關的玩家可另開練習。樓層認領與製作計畫見 [#982](https://github.com/waterdolphinkiller/sao-100-floors/issues/982)。
 

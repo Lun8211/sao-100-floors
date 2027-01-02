@@ -41,6 +41,7 @@ import * as m26 from './ui/hud.js';
 import * as m27 from './systems/dialogue.js';
 import * as m28 from './systems/interaction.js';
 import * as m29 from './systems/input.js';
+import * as mNavGuide from './systems/nav-guide.js'; /* 導航引導：點擊移動引導線/繞行/任務引導 */
 import * as m30 from './systems/daynight.js';
 import * as mSky from './systems/sky-system.js';
 import * as mSkyBridge from './systems/sky-bridge.js';
@@ -57,13 +58,20 @@ import * as mPolish from './systems/boss-polish.js';
 import * as m33 from './systems/boss.js';
 import * as mWeapon from './systems/weapon-shop.js';
 import * as mSkillVfx from './systems/skill-vfx.js'; /* 技能1/2/3共用劍光/feel橋接 */
+import * as mArmor from './systems/armor.js'; /* 防具彙總/減傷（2026-12-31） */
+import * as mTrade from './systems/trade.js'; /* Cardinal 定價/交易/每日上限 */
+import * as mTradeUi from './ui/trade-ui.js';
+import * as mWildMonsters from './characters/wild-monsters.js';
+import * as mWild from './world/wild-expansion.js'; /* 南松林/北無名村 */
+import * as mExt55 from './systems/ext55.js'; /* 延伸：每日/生活/支線（2026-12-31） */
+import * as mExt55Ui from './ui/ext55-ui.js'; /* 延伸面板＋S07雙語 */
 
 import * as mSharedMenu from './ui/shared-menu.js';
 import * as mSharedHud from './ui/shared-hud.js';
 import * as mSharedModels from './world/shared-models.js';
 import * as mBeautify from './world/beautify-055.js';
 
-const modules = [mSharedMenu, m0, m1, m2, m3, m4, mFlame, m5, m6, m7, m8, m9, m10, m11, m12, m13, mArt, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, mSky, mSkyBridge, x1, x2, x3, x4, x5, mFurniture, mInteriors, m32, m33, mWeapon, mSkillVfx, m31, mSharedHud, mSharedModels, mBeautify];
+const modules = [mSharedMenu, m0, m1, m2, m3, m4, mFlame, m5, m6, m7, m8, m9, m10, m11, m12, m13, mArt, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, mNavGuide, m30, mSky, mSkyBridge, x1, x2, x3, x4, x5, mFurniture, mInteriors, m32, m33, mWeapon, mArmor, mTrade, mTradeUi, mWildMonsters, mWild, mExt55, mExt55Ui, mSkillVfx, m31, mSharedHud, mSharedModels, mBeautify];
 
 // 原單檔把 Three.js 與 addons 打包成全域 THREE；模組版用 importmap 載入，
 // 再組回同形狀的物件，場景程式碼一行不用改。

@@ -1,14 +1,14 @@
 /**
  * 第 56 層 帕尼村 — 武器選擇＋購買（2026-12-23 Jimmy 定案）
- * 職責：四把武器目錄（守望直劍起始／獵人匕首・夜井 260／門閂長槍・巡邏 520／
- *       門閂大劍・守望者 880 且保留 Boss 掉落）、雲帆櫃台購買、選單切換、
+ * 職責：四把武器目錄（守望直劍起始／獵人匕首・夜井 780／門閂長槍・巡邏 1560／
+ *       門閂大劍・守望者 2640（2026-12-30 由 260–880 上修，價格表驅動待 Cardinal 定案） 且保留 Boss 掉落）、雲帆櫃台購買、選單切換、
  *       程序化武器模型、劍光顏色、攻速/距離/單發倍率供戰鬥讀取。
  * 存檔：ownedWeapons[]／equippedWeapon 存在 expState，隨 minigames 存檔
  *       （sao56-expansion-v1）一起寫入；舊存檔無此欄位時自動補起始武器。
  * 依賴（kernel 共享）：THREE, rig, expState, expUI, saveExpansion, toast, SFX,
  *   RB, CYL, CONE, SPH, TOR, cseg, K, BRASS, CRIMSON, bossInArena, bossCombat
  * 匯出（kernel 共享）：WEAPONS56, weaponCatalog, currentWeapon, weaponStats,
- *   buyWeapon, equipWeapon, grantWeapon, weaponOwned
+ *   buyWeapon, equipWeapon, unequipWeapon, grantWeapon, weaponOwned
  */
 
 let kernel;
@@ -21,19 +21,19 @@ const WEAPONS56 = [
     enhance_level:0, trail:0x53d8ec, trailCss:"#53d8ec",
     speedMul:1, rangeMul:1, dmgMul:1, tipY:1.14,
     desc:"村莊守望的制式直劍，攻守均衡。", feel:"攻速 基準 · 距離 基準 · 單發 基準" },
-  { id:"nightwell-dagger", name:"獵人匕首・夜井", category:"匕首", price:260,
+  { id:"nightwell-dagger", name:"獵人匕首・夜井", category:"匕首", price:780,
     weight_kg:0.42, durability_max:260, balance:"後重靈活", smith:"年輕獵人手工",
     enhance_level:0, trail:0x7df2c8, trailCss:"#7df2c8",
     speedMul:1.35, rangeMul:0.75, dmgMul:0.82, tipY:0.58, backMul:1.15,
     desc:"夜井邊磨出的短刃，貼身快斬，背後攻擊更狠。",
     feel:"攻速 +35% · 距離 -25% · 單發 -18% · 背後 +15%" },
-  { id:"patrol-spear", name:"門閂長槍・巡邏", category:"雙手長槍", price:520,
+  { id:"patrol-spear", name:"門閂長槍・巡邏", category:"雙手長槍", price:1560,
     weight_kg:2.35, durability_max:520, balance:"前重突刺", smith:"雲帆商隊寄售",
     enhance_level:0, trail:0xffd75e, trailCss:"#ffd75e",
     speedMul:0.85, rangeMul:1.45, dmgMul:1.08, tipY:1.72,
     desc:"門閂木芯配鋼槍尖，巡邏隊的長距突刺。",
     feel:"攻速 -15% · 距離 +45% · 單發 +8%" },
-  { id:"gatekeeper-greatsword", name:"門閂大劍・守望者", category:"雙手巨劍", price:880,
+  { id:"gatekeeper-greatsword", name:"門閂大劍・守望者", category:"雙手巨劍", price:2640,
     weight_kg:3.9, durability_max:760, balance:"前重劈砍", smith:"守門巨像 LA／雲帆寄售",
     enhance_level:0, trail:0xffa63e, trailCss:"#ffa63e",
     speedMul:0.78, rangeMul:1.18, dmgMul:1.35, tipY:1.34, colossusMul:1.12,
@@ -325,21 +325,26 @@ function applyModel(){
 }
 
 /* ── 購買／切換／掉落 ── */
-function buyWeapon(id){
+function buyWeapon(id, priceOverride){
   if(kernel.bossInArena || kernel.bossCombat){
     kernel.toast("Boss 戰中不可購買武器",2.4); return false;
   }
+  if(!WEAPONS56.some(x => x.id === id)) return false;
   const w = byId(id), st = state();
   if(weaponOwned(id)){ kernel.toast("已持有「"+w.name+"」，到選單裝備頁切換",2.6); return false; }
-  if((st.coins||0) < w.price){ kernel.toast("珂爾不夠（"+w.name+" "+w.price+" 珂爾）",2.4); return false; }
-  st.coins -= w.price;
+  /* 交易面板親密度/殺價折扣價由此扣款（不可先以原價檢查、再退差額） */
+  const price = Number.isFinite(priceOverride)
+    ? Math.max(0, Math.min(w.price, Math.round(priceOverride))) : w.price;
+  if((st.coins||0) < price){ kernel.toast("珂爾不夠（"+w.name+" "+price+" 珂爾）",2.4); return false; }
+  st.coins -= price;
   st.ownedWeapons.push(id);
   if(kernel.SFX) kernel.SFX.coin();
-  kernel.toast("買入「"+w.name+"」· 到選單裝備頁切換",3.2);
+  kernel.toast("買入「"+w.name+"」· 點「裝備」立刻換上（數值與外觀同步）",3.2);
   persist();
   return true;
 }
 function equipWeapon(id){
+  if(!WEAPONS56.some(x => x.id === id)) return false;
   const w = byId(id), st = state();
   if(kernel.bossInArena || kernel.bossCombat){
     kernel.toast("Boss 戰中不可切換武器",2.4); return false;
@@ -352,7 +357,24 @@ function equipWeapon(id){
   persist();
   return true;
 }
+/* 卸下武器 = 換回起始守望直劍（不做空手狀態，揮劍模型/判定恆有一把）；
+   數值立刻回到基準，卸下的武器才可賣回。Boss 戰中不可更換。 */
+function unequipWeapon(){
+  const st = state();
+  if(st.equippedWeapon === "watch-sword") return false;
+  if(kernel.bossInArena || kernel.bossCombat){
+    kernel.toast("Boss 戰中不可切換武器",2.4); return false;
+  }
+  const prev = byId(st.equippedWeapon);
+  st.equippedWeapon = "watch-sword";
+  applyModel();
+  if(kernel.SFX) kernel.SFX.ui();
+  kernel.toast("已卸下「"+prev.name+"」，換回守望直劍",2.6);
+  persist();
+  return true;
+}
 function grantWeapon(id){           // Boss 掉落：已持有不重複、不自動切換
+  if(!WEAPONS56.some(x => x.id === id)) return false;
   const st = state();
   if(!st.ownedWeapons.includes(id)){ st.ownedWeapons.push(id); persist(); return true; }
   return false;
@@ -367,6 +389,7 @@ export function register(context){
   kernel.weaponOwned = weaponOwned;
   kernel.buyWeapon = buyWeapon;
   kernel.equipWeapon = equipWeapon;
+  kernel.unequipWeapon = unequipWeapon;
   kernel.grantWeapon = grantWeapon;
 }
 export async function init(context){

@@ -24,7 +24,7 @@ export function createDay({ sky, clock, start, length = LENGTH }) {
   const rise = crossing(2, 12), set = crossing(12, 22);
   const hourAt = climb([[0, rise - .45], [9, rise + .55], [25, mix(rise, 12, .88)], [75, set - 1.35], [89, set + .02], [95, set + .72], [120, rise - .45 + 24]]);
   const named = Object.fromEntries(PHASES.map(([id, from, to]) => [id, from + (to - from) * (id === 'morning' ? .38 : id === 'sunset' ? .45 : .5)]));
-  let minute = named[start] ?? VISIT_STARTS, days = 0;
+  let minute = named[start] ?? (start && Number.isFinite(+start) ? ((+start % LENGTH) + LENGTH) % LENGTH : VISIT_STARTS), days = 0;
   const lit = {}, curve = (v, points) => { for (let i = 1; i < points.length; i++) if (v >= points[i][0]) return mix(points[i][1], points[i - 1][1], clamp((v - points[i][0]) / (points[i - 1][0] - points[i][0]))); return points.at(-1)[1]; };
   const day = {
     rise, set, hourAt,

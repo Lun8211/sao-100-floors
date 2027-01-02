@@ -155,7 +155,7 @@ export function nextBar(g) {
   b.locked = false;
   b.rootHp = b.rootT = 0;
   b.bar++;
-  b.hp = b.max = CFG.boss.hp[b.bar];
+  b.hp = b.max = CFG.boss.hp[b.bar] * (g.raid ? CFG.raid.tough : 1);
   b.dark = 0;
   b.veil = b.echo = null;
   b.next = b.bar === 1 ? 'petal' : 'shadow';
@@ -169,7 +169,24 @@ export function nextBar(g) {
 export function expose(g) {
   const b = g.boss;
   b.dark = 0;
-  if (b.rootHp <= 0) b.rootHp = b.rootMax = CFG.root.hp[b.bar];
+  if (b.rootHp <= 0) b.rootHp = b.rootMax = CFG.root.hp[b.bar] * (g.raid ? CFG.raid.root.tough : 1);
   set(b, 'root', CFG.root.time);
   say(g, 'root');
 }
+
+// 給攻略組用的（raid.mjs）：他們的劍不會打空她的血條，也不會砍斷主根，那一下留給玩家這一隊
+export const RAID = {
+  wake,
+  end,
+  chip(g, dmg) {
+    const b = g.boss,
+      least = max(1, b.max * holdAt(g)),
+      d = max(0, min(dmg, b.hp - least));
+    b.hp -= d;
+    return d;
+  },
+  gash(g, dmg) {
+    const b = g.boss;
+    b.rootHp = max(min(b.rootHp, 1), b.rootHp - dmg);
+  },
+};

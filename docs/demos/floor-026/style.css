@@ -29,28 +29,65 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #stick { position: fixed; left: -58px; top: -58px; width: 116px; height: 116px; border: 2px solid var(--line); border-radius: 50%; background: rgba(22, 30, 20, .28); pointer-events: none; }
 #stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: rgba(240, 213, 140, .62); }
 #stick.run { border-color: var(--gold); }
+/* iPhones zoom in on any text box with letters under 16px, and the page would then stay zoomed (the start screen's name box). */
+.touch .sao-ls-login-input { font-size: 16px; min-width: 0; }
 .fingers, .touch .keys { display: none; }
 .touch .fingers { display: block; }
 .touch .act kbd { display: none; }
-#note, #building { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 40px); text-align: center; }
-#note { bottom: calc(var(--foot) + 104px); padding: 9px 18px; background: var(--plate); border-radius: 6px; font-size: 17px; }
+#words, #building { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 40px); text-align: center; }
+/* Notices and speech share one place above the buttons, one over the other, so neither covers the other. */
+#words { bottom: calc(var(--foot) + 104px); display: grid; justify-items: center; gap: 8px; }
+#note { padding: 9px 18px; background: var(--plate); border-radius: 6px; font-size: 17px; }
+/* Speech is darker than the other plates: it has to be read quickly, over snow-white cloud or pink blossom. */
+#speech { max-width: 34em; padding: 9px 22px 12px; background: rgba(17, 23, 15, .88); border-radius: 6px; font-size: 21px; line-height: 1.4; opacity: 0; transition: opacity .35s ease; }
+#speech.on { opacity: 1; }
+#speech b { display: block; font-size: 15px; font-weight: 600; color: var(--gold); }
+#speech .heard { position: absolute; clip-path: inset(50%); }
+#speech q { quotes: "“" "”"; }
+#speech q:lang(zh-Hant) { quotes: "「" "」"; }
 /* The website puts its own small link along the bottom edge, so everything here stays above --foot. */
 #building { bottom: max(var(--foot), env(safe-area-inset-bottom)); font-size: 14px; padding: 4px 12px; background: var(--plate); border-radius: 4px; color: var(--soft); }
 .act { position: fixed; left: 50%; bottom: calc(max(var(--foot), env(safe-area-inset-bottom)) + 48px); transform: translateX(-50%); min-height: 44px; padding: 8px 18px; font-size: 17px; visibility: hidden; }
 .playing .act { visibility: visible; }
 .act kbd { font: inherit; font-size: 14px; margin-left: 6px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 4px; color: var(--gold); }
+/* What you can ask Wren: a short list where the button was. */
+#questions { position: fixed; left: 50%; bottom: calc(max(var(--foot), env(safe-area-inset-bottom)) + 48px); transform: translateX(-50%); display: grid; gap: 6px; width: max-content; max-width: calc(100vw - 40px); }
+#questions button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 18px 7px 9px; font-size: 17px; text-align: left; background: rgba(17, 23, 15, .88); }
+#questions button:hover { background: rgba(44, 58, 38, .95); }
+#questions kbd { font: inherit; font-size: 14px; min-width: 26px; text-align: center; padding: 1px 0; border: 1px solid var(--line); border-radius: 4px; color: var(--gold); }
+.touch #questions kbd { display: none; }
+.touch #questions button { padding-left: 18px; }
 /* Sitting under the tree: everything fades. Tabbing to the button, or a tap on the view, brings it back alone. */
 #hud, #rest { transition: opacity 1.6s ease; }
 .resting #hud { opacity: 0; }
 #rest.faded { opacity: 0; pointer-events: none; }
 #rest.faded:focus-visible { opacity: 1; pointer-events: auto; transition-duration: .15s; }
-.still #hud, .still #rest { transition-duration: .01s; }
+/* The website's own link fades too. Its look is set inside the link itself, so this needs !important. Reaching it with the keyboard shows it again. */
+#sao-seo-backlink { transition: opacity 1.6s ease; }
+.resting #sao-seo-backlink:not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
+#sao-seo-backlink:focus-visible { transition-duration: .15s; }
+.still #hud, .still #rest, .still #speech, .still #sao-seo-backlink { transition-duration: .01s; }
+/* On a small screen, while someone speaks, their words take the bottom line, clear of the controls list. */
+@media (max-width: 640px), (max-height: 520px) {
+  .talking #building { visibility: hidden; }
+  .talking #words { bottom: max(var(--foot), env(safe-area-inset-bottom)); }
+}
+/* A phone held sideways is too low for everything at once: the controls list goes before the line at the bottom,
+   and whatever you are saying or hearing goes before the list. The questions stand two by two, below the title. */
+@media (max-height: 520px) {
+  #controls:not([hidden]) ~ #building, .talking #controls { visibility: hidden; }
+  body:has(#questions:not([hidden])) #controls { visibility: hidden; }
+  body:has(#controls:not([hidden])) .act { left: 38%; } /* clear of the list */
+  #questions { grid-template-columns: auto auto; }
+  #speech { font-size: 18px; padding: 5px 18px 8px; }
+}
 @media (max-width: 640px) {
   .sign { max-width: 100%; }
   .sign h1 { font-size: 18px; }
   .buttons, #controls { position: static; margin-top: 8px; }
   #controls { width: max-content; max-width: 100%; }
   #building { width: calc(100vw - 40px); }
-  .act { bottom: calc(max(var(--foot), env(safe-area-inset-bottom)) + 58px); }
-  #note { bottom: calc(var(--foot) + 112px); }
+  .act, #questions { bottom: calc(max(var(--foot), env(safe-area-inset-bottom)) + 58px); }
+  body:not(.talking) #words { bottom: calc(var(--foot) + 112px); }
+  #speech { font-size: 19px; padding: 8px 16px 10px; }
 }

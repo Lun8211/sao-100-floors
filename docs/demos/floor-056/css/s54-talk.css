@@ -1,0 +1,10 @@
+/* 第 56 層 S54 talk.css 接線：外觀由共用 talk.css 負責，這裡只放本層差異。
+   對話由原 NPC 頭上泡泡改為底部橫幅；開關/按鍵/焦點仍由 js/systems/dialogue.js 處理。
+   環境閒聊泡泡 #ambientBubble 不變。 */
+#dialogue .us-talk-line{cursor:pointer}
+#dialogueTitle{margin-left:8px;font-size:.78em;letter-spacing:.14em;color:var(--us-ink-2)}
+#dialogueNext{display:block;text-align:right;margin-top:4px;font-size:11px;letter-spacing:.16em;color:var(--us-mark-ink);animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.35}}
+/* 對話中藏起觸控鍵/搖桿/互動提示，避免壓在橫幅與繼續鈕上（talk.css README 建議） */
+body:has(.us-talk.talking) :is(#touch,#joy,#prompt){visibility:hidden;pointer-events:none}
+body:has(.us-talk.talking) #ac-skills{visibility:hidden;pointer-events:none}

@@ -57,7 +57,7 @@ export async function init(context) {
 kernel.player = {
   pos:new kernel.V3(6.5,0,19.5),vel:new kernel.V3(),yaw:Math.PI+0.32,hp:14200,maxHp:14200,
   speedNow:0,sprinting:false,grounded:true,atkT:0,atkDur:0.42,combo:0,comboWin:0,
-  hitDone:false,hurtCd:0,stamina:100,heal:3,ingot:0,col:128400,repK:0,repD:0,deadT:0,stepAcc:0
+  hitDone:false,hurtCd:0,stamina:100,heal:3,ingot:0,col:0 /* Cardinal 定價：起始 0（遷移見 trade.js） */,repK:0,repD:0,deadT:0,stepAcc:0
 };
 
 kernel.pc = kernel.makeCharacter({coat:0x2e3d4e,trim:0xc8a04e,armor:0xa8b8c6,hair:0x232833,skin:kernel.SKIN[3],

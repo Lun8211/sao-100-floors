@@ -10,6 +10,8 @@ import { createFrameService } from './services/frame.js';
 import { createSettings } from './services/settings.js';
 import { createSaveService } from './services/save.js';
 import { createShellUi } from './ui.js';
+import { createI18n } from '../i18n/i18n.mjs';
+import { COMMON_BUNDLES } from '../i18n/common.mjs';
 import { MENU_TO_SETTING, VOLATILE_NOTE, exportMessage, watchSaveStorage, guardedSave } from './menu.js';
 import { createSessionStore } from './services/session.js';
 import { createTravelController, createShellEntries, destinationUrl, reloadPlan } from './travel.js';
@@ -32,8 +34,16 @@ const log = {
 
 const qs = new URLSearchParams(location.search);
 const host = document.getElementById('scene-host');
+const locale = createI18n({ bundles: COMMON_BUNDLES });
+document.documentElement.lang = locale.locale;
+locale.subscribe(language => {
+  document.documentElement.lang = language;
+  const url = new URL(location.href);
+  url.searchParams.set('lang', language);
+  history.replaceState(history.state, '', url);
+});
 // 錯誤畫面蓋著時，場景的容器和觸控介面不能操作也不能取得焦點
-const ui = createShellUi({ root: document.getElementById('shell-ui'), inertTargets: () => [host, ...document.querySelectorAll('.th-root')] });
+const ui = createShellUi({ root: document.getElementById('shell-ui'), locale, inertTargets: () => [host, ...document.querySelectorAll('.th-root')] });
 const settings = createSettings();
 if (qs.get('esc') === 'menu-once' || qs.get('esc') === 'rfc0004') settings.set('escMode', qs.get('esc'));
 const frame = createFrameService({ log });

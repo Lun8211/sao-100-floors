@@ -4,17 +4,18 @@ import { farGround } from './range.js';
 import * as THREE from 'three';
 import { detail } from './build.js';
 import { clamp, lerp, smooth, noise, fbm, rng, TAU, hash2, makeNoiseTex, Colliders } from './util.js';
-import { IceField, iceMaterial } from './ice.js';
+import { IceField, iceMaterial, glacier } from './ice.js';
 import { snowcap, pbr } from './fabric.js';
 import { buildMountains } from './mount.js';
 import { Forest } from './flora.js';
 import { Props } from './props.js';
+import { firmament } from './firmament.js';
 import { AincradSky, loadSkyData } from '../../../shared/sky/sky-render.js';
 export { loadSkyData };
 export const TOWER = { x: 0, z: -150, r: 34 }, TOWN = { x: 0, z: 138 }, CAMP = { x: -262, z: -40 }, BAY = { x: 205, z: -30 }, COLUMN = { x: 70, z: -372 };
 export const STAKES = [[16, 40], [46, 4], [16, -34], [-24, -64], [-6, -98]];
-const LC = { x: 0, z: -110 };
-const lakeR = a => { const c = Math.cos(a) / 215, s = Math.sin(a) / 198; return 1 / Math.hypot(c, s) * (1 + .07 * Math.sin(a * 3 + .6) + .045 * Math.sin(a * 5 + 2.1)); };
+export const LC = { x: 0, z: -110 };
+export const lakeR = a => { const c = Math.cos(a) / 215, s = Math.sin(a) / 198; return 1 / Math.hypot(c, s) * (1 + .07 * Math.sin(a * 3 + .6) + .045 * Math.sin(a * 5 + 2.1)); };
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 export const lakeSD = (x, z) => { const dx = x - LC.x, dz = z - LC.z, r = Math.hypot(dx, dz), R = lakeR(Math.atan2(dz, dx)); return smin((r - R) * .93, Math.hypot(x - BAY.x, z - BAY.z) - 62, 30); };
 export const PATHS = [[[0, 138], [-46, 142], [-120, 122], [-196, 66], [-246, 8], [-262, -40]], [[0, 138], [52, 142], [130, 108], [196, 58], [222, 36]], [[0, 168], [0, 138], [0, 98], [0, 88]]];
@@ -40,7 +41,7 @@ const DAY0 = Date.parse('2026-12-24T00:00:00+09:00'); // 接近滿月，夜裡�
 // 光影參數：改自第 1 層 town-light.js 的四種時段，雪地自己會反光，所以曝光壓低
 const MOOD = {
   day: { key: 1.85, fill: .95, env: .60, exposure: .97, haze: .00150, air: [.36, .50, .70], glow: [1.30, 1.02, .70], clouds: .38, shafts: .28, lampLevel: .20, split: 1, bloom: .07 },
-  low: { key: 2.7, fill: 1.9, env: .85, exposure: 1.12, haze: .00150, air: [.22, .22, .40], glow: [.95, .44, .20], clouds: .12, shafts: .42, lampLevel: .75, split: .5, bloom: .13 },
+  low: { key: 2.95, fill: 2.6, env: .85, exposure: 1.12, haze: .0019, air: [.36, .27, .33], glow: [1.75, .80, .34], clouds: .12, shafts: .46, lampLevel: .75, split: .5, bloom: .20 },
   night: { key: 3.2, fill: 1.7, env: .55, exposure: 1.75, haze: .0021, air: [.022, .038, .080], glow: [.05, .08, .15], clouds: 0, shafts: 0, lampLevel: 1.15, split: 0, bloom: .16 } };
 export const PRESET = { id: 'floor-029', floor: 29, name: { zh: '第 29 層・薄冰湖', en: 'Floor 29 · Thin Ice Lake' }, dome: { heightM: 380, seams: .16 }, atmosphere: { turbidity: 1.5, rayleigh: 1.05, exposure: 1.0 }, fog: { color: null, density: .0016, horizonHaze: .55 }, clouds: { coverage: .46, density: .95, speed: 1.2, altitudeM: 1300, windDeg: 290 }, stars: { brightness: 1.5, milkyWay: 1.4 }, specials: { aurora: { intensity: .85, colorA: '#3dffb0', colorB: '#5a7dff', speed: .8, nightOnly: true } } };
 // 天氣輪流的順序，比例照 environment.yaml 的 weather_cycle
@@ -70,7 +71,7 @@ export class World {
         float drift(vec2 w){ return texture2D(uN,w*vec2(.021,.034)).r*2.1+texture2D(uN,w*vec2(.085,.16)+.2).a*.42${lo ? '' : '+texture2D(uN,w*vec2(.41,.63)+.6).a*.075'}; }`)
         .replace('#include <map_fragment>', `vec2 w=vW.xz; vec4 n1=texture2D(uN,w*.017),n2=texture2D(uN,w*.13),n3=texture2D(uN,w*.9); vec3 N=normalize(vWn); float cd=distance(cameraPosition,vW);
         float h0=drift(w),e=.22; vec2 dg=vec2(h0-drift(w+vec2(e,0.)),h0-drift(w+vec2(0.,e)))/e*(1.-smoothstep(60.,170.,cd)*.7);
-        vec3 snow=mix(vec3(.60,.70,.83),vec3(.83,.88,.94),smoothstep(.75,1.75,h0)); snow*=.95+.08*n2.r;
+        vec3 snow=mix(vec3(.60,.70,.83),vec3(.83,.88,.94),smoothstep(.75,1.75,h0)); snow*=.95+.08*n2.r; { vec2 gq=w*31.; vec2 gi_=floor(gq); float gh=fract(sin(dot(gi_,vec2(41.3,289.1)))*43758.5),ga=fract(gh*57.3)*6.283; vec3 gn=normalize(vec3(cos(ga)*.55,1.,sin(ga)*.55)); float gs=pow(max(0.,dot(normalize(cameraPosition-vW+vec3(0.,.001,0.)),reflect(-normalize(vec3(.4,.6,.5)),gn))),60.); snow*=1.+9.*gs*step(.72,gh)*smoothstep(.45,.15,length(fract(gq)-.5))*(1.-smoothstep(8.,26.,cd)); }
         float st=1.-N.y; vec3 hw=texture2D(uHw,vec2(w.x+w.y,vW.y*1.15)*.11).rgb/vec3(.63,.58,.52); vec3 rock=mix(vec3(.050,.056,.072),vec3(.22,.23,.26),n2.r*.45+n1.a*.55)*pow(hw.g,1.3);
         float kr=smoothstep(.16,.42,st+(n2.a-.5)*.22+(n1.r-.5)*.22); kr=max(kr,vS.g*smoothstep(.40,.56,n2.r*.5+n1.a*.5+vS.g*.12));
         // 踩實的路：腳印與雪橇轍
@@ -104,7 +105,7 @@ export class World {
   // 天空：全塔共用天空（MIT）。時刻由遊戲內的一天換算成塔鐘
   sky() {
     this.su = { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uMelt: { value: 0 }, uSunC: { value: new THREE.Color() } }; const q = this.q.sky || (this.q.low ? 'mobile' : 'medium');
-    this.skyO = new AincradSky({ renderer: this.r, scene: this.scene, camera: this.cam, preset: PRESET, quality: q, progressive: !this.q.sync, sleigh: false, fireworks: false, planets: !this.q.low }); this.skyT = -1; this.ceiling(); this.veilUp();
+    this.skyO = new AincradSky({ renderer: this.r, scene: this.scene, camera: this.cam, preset: PRESET, quality: q, progressive: !this.q.sync, sleigh: false, fireworks: false, planets: !this.q.low }); this.skyT = -1; this.firm = firmament(this.g, { low: this.q.low, seed: 29, radius: 860 }); this.ceiling(); this.veilUp();
   }
   // 霧和暴風雪時蓋住天空的一層，顏色跟遠景的霧一樣，山和高塔才不會變成剪影
   veilUp() { this.veil = { uC: { value: new THREE.Color() }, uN: { value: this.noise }, uT: this.su.uT, uW: { value: 0 } }; const m = this.veilM = new THREE.Mesh(new THREE.SphereGeometry(900, 40, 18, 0, TAU, 0, Math.PI * .62), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: this.veil, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 p; uniform vec3 uC; uniform sampler2D uN; uniform float uT,uW; void main(){ float a=atan(p.z,p.x),n=texture2D(uN,vec2(a*1.6+uT*.002,p.y*.002)).r; gl_FragColor=vec4(uC*(.96+.10*n),uW);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); m.renderOrder = -5; m.frustumCulled = false; m.visible = false; this.g.add(m); }
@@ -145,28 +146,29 @@ export class World {
   setTime(dt = 0) {
     const S = this.skyO, ms = DAY0 + this.hour() * 36e5; S.update(ms, dt); if (this.skyT < 0 || Math.abs(ms - this.skyT) > 24e4) { S.refreshLighting(); this.skyT = ms; }
     S.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog, scene: this.q.low ? undefined : this.scene, distance: 130 }); const L = S.lighting, el = S.state?.lit?.sun?.el ?? 30; this.night = L.night; const dn = this.night, low = (1 - smooth(9, 21, el)) * (1 - dn), D = MOOD.day, W_ = MOOD.low, N = MOOD.night, mx = k => lerp(lerp(D[k], W_[k], low), N[k], dn), C = k => this._c.fromArray([0, 1, 2].map(i => lerp(lerp(D[k][i], W_[k][i], low), N[k][i], dn))).clone();
-    const wm = this.wx.mist, ws = this.wx.storm, thick = Math.max(wm, ws); if (S.uniforms?.uCloudCov) S.uniforms.uCloudCov.value = PRESET.clouds.coverage - .30 * this.wx.clear + .30 * thick;
+    const wm = this.wx.mist, ws = this.wx.storm, thick = Math.max(wm, ws); if (S.uniforms?.uCloudCov) S.uniforms.uCloudCov.value = PRESET.clouds.coverage * .62 - .30 * this.wx.clear + .30 * thick;
     const u = this.su; u.uSun.value.copy(L.keyDir); u.uSunC.value.copy(this.sun.color); this.sun.intensity = Math.min(2.65, this.sun.intensity) * mx('key') * (1 - .55 * wm) * (1 - .68 * ws); this.hemi.intensity *= mx('fill') * (1 + .12 * thick); this.scene.environmentIntensity = this.q.low ? mx('env') * .66 * (1 - .75 * dn) : mx('env'); if (dn > .05) { const h = this.hemi.color, g = this.hemi.groundColor; h.r = Math.max(h.r, .10 * dn); h.g = Math.max(h.g, .14 * dn); h.b = Math.max(h.b, .25 * dn); g.r = Math.max(g.r, .05 * dn); g.g = Math.max(g.g, .07 * dn); g.b = Math.max(g.b, .12 * dn); }
     this.gi?.set({ sun: this.sun, day: (1 - low) * (1 - dn) + .45 * dn, low: low * (1 - dn), ground: lerp(lerp(.62, .36, low), .24, dn), bounce: lerp(lerp(3.6, 3.4, low), .9, dn), lamp: lerp(lerp(.16, 1.0, low), 1.0, dn) });
     this.gi?.form({ dir: L.keyDir, low, night: dn }); this.airO?.set({ sun: this.sun, amb: this.hemi.color, day: (1 - low) * (1 - dn), low: low * (1 - dn), night: dn }); this.airO?.sky(this.wx, dt);
-    const air = C('air').lerp(this.scene.fog.color, .30 + .30 * Math.max(low, dn)); this.el = el; const tw = 1 - .74 * (1 - smooth(-3, 7, el)) * (1 - smooth(.6, 1, dn)); air.multiplyScalar(tw); if (thick > 0) air.lerp(this._c.setRGB(.46 - .20 * ws, .53 - .22 * ws, .62 - .24 * ws).multiplyScalar(lerp(lerp(1, .55, low), .07, dn)), .85 * thick); this.fogC = this.scene.fog.color.clone(); if (this.cine) { this.scene.fog.density = 0; this.cine.set({ exposure: mx('exposure'), haze: mx('haze') * (1 - .35 * this.wx.clear + 9 * wm + 6.5 * ws), hazeH: 95 - 45 * wm + 60 * ws, clouds: mx('clouds'), shafts: L.isMoon ? 0 : mx('shafts') * (1 - .8 * thick), lampLevel: mx('lampLevel'), vol: this.gi ? .014 * low + .0105 * dn : 0, split: mx('split'), bloom: mx('bloom'), night: dn, danger: 0, indoor: 0, wet: 1, air, glow: C('glow').multiplyScalar(tw * tw), sun: L.keyDir }); } else this.scene.fog.density = .0016 * (1 + 8 * wm + 6 * ws); this.veil.uC.value.copy(air); this.veil.uW.value = .98 * thick; this.veilM.visible = thick > .01; if (this.veilM.visible) this.veilM.position.copy(this.cam.position); this.expo = lerp(.92, 1.15, dn); this.ceilL.value.copy(air).multiplyScalar(1.1); this.glow.value = lerp(.35, 2.6, Math.max(dn, low * .7));
+    const air = C('air').lerp(this.scene.fog.color, .30 + .30 * Math.max(low, dn)); this.el = el; const tw = 1 - .74 * (1 - smooth(-3, 7, el)) * (1 - smooth(.6, 1, dn)); air.multiplyScalar(tw); if (thick > 0) air.lerp(this._c.setRGB(.46 - .20 * ws, .53 - .22 * ws, .62 - .24 * ws).multiplyScalar(lerp(lerp(1, .55, low), .07, dn)), .85 * thick); this.fogC = this.scene.fog.color.clone(); if (this.cine) { this.scene.fog.density = 0; this.cine.set({ exposure: mx('exposure'), haze: mx('haze') * (1 - .35 * this.wx.clear + 9 * wm + 6.5 * ws), hazeH: 95 - 45 * wm + 60 * ws, clouds: mx('clouds'), shafts: L.isMoon ? 0 : mx('shafts') * (1 - .8 * thick), lampLevel: mx('lampLevel'), vol: this.gi ? .014 * low + .0105 * dn : 0, split: mx('split'), bloom: mx('bloom'), lens: lerp(lerp(.34,.85,low),.70,dn), night: dn, danger: 0, indoor: 0, wet: 1, air, glow: C('glow').multiplyScalar(tw * tw), sun: L.keyDir }); } else this.scene.fog.density = .0016 * (1 + 8 * wm + 6 * ws); this.veil.uC.value.copy(air); this.veil.uW.value = .98 * thick; this.veilM.visible = thick > .01; if (this.veilM.visible) this.veilM.position.copy(this.cam.position); this.expo = lerp(.92, 1.15, dn); this.ceilL.value.copy(air).multiplyScalar(1.1); this.glow.value = lerp(.35, 2.6, Math.max(dn, low * .7));
+    { const kc=(this._kc??=new THREE.Color()).copy(this.sun.color).multiplyScalar(lerp(lerp(1.05,1.25,low),.16,dn)),ac=(this._ac??=new THREE.Color()).copy(this.hemi.color).multiplyScalar(lerp(lerp(.62,.50,low),.16,dn)); this.firm.set({ cam: this.cam, sun: L.keyDir, key: kc, amb: ac, air, low, night: dn, veil: .95 * thick, moon: L.isMoon, dt }); if (L.isMoon) { glacier.uGlintD.value.copy(this.firm.u.luna.value); glacier.uGlintC.value.set(.50, .66, .98).multiplyScalar(dn * .85); } else { glacier.uGlintD.value.copy(L.keyDir).normalize(); glacier.uGlintC.value.set(kc.r, kc.g * lerp(1, .62, low), kc.b * lerp(1, .32, low)).multiplyScalar(lerp(.10, .55, low) * (1 - dn)); } }
   }
   // 一段 210 秒，前 20 秒慢慢換。網址加 ?weather=snow、clear、mist 或 storm 可以固定
   wxAt(i) { return WX[((i % WX.length) + WX.length) % WX.length]; }
   wxName() { return this.wxF || this.wxAt(Math.floor(this.wxT / 210)); }
   weather(dt) { this.wxT += dt; const i = Math.floor(this.wxT / 210), a = this.wxF || this.wxAt(i - (i ? 1 : 0)), b = this.wxF || this.wxAt(i), k = smooth(0, 20, this.wxT - i * 210); for (const n of WXK) this.wx[n] = lerp(+(a === n), +(b === n), k); }
   update(dt, cam, focus, inside) {
-    this.su.uT.value += dt; this.tracks?.update(); this.su.uC.value.copy(cam.position); if (inside) return; this.updateRange?.(cam.position);
+    this.su.uT.value += dt; this.tracks?.update(); this.su.uC.value.copy(cam.position); if (inside) { this.scenery?.(this.su.uT.value); return; } this.updateRange?.(cam.position);
     for(const rotor of this.rotors||[]){
       rotor.rotation.z-=dt*(.24+.065*Math.sin(this.su.uT.value*.43+rotor.parent.position.x));
     }
-    this.weather(dt); this.tod = (this.tod + dt / this.dayLen) % 1; this.windClock?.(); this.setTime(dt); if (this.iceMat.userData.t) this.iceMat.userData.t.value += dt;
+    this.boatStep?.(dt, focus); this.weather(dt); this.tod = (this.tod + dt / this.dayLen) % 1; this.windClock?.(); this.setTime(dt); if (this.iceMat.userData.t) this.iceMat.userData.t.value += dt;
     // 融刻：每 210 秒，天穹鋼縫透下熱光 45 秒，灰冰變寬
     this.meltT = (this.meltT + dt) % 210; const mt = this.meltT; this.ice.melt = smooth(160, 172, mt) * (1 - smooth(200, 210, mt)) * (this.meltK ?? 1); this.su.uMelt.value = this.ice.melt; this.ice.update(dt);
     const s = this.sun, d = this.su.uSun.value, tx = this.shR * 2 / s.shadow.mapSize.x; const f = (this._snap ||= new THREE.Vector3()).set(Math.round(focus.x / tx) * tx, focus.y, Math.round(focus.z / tx) * tx); s.target.position.copy(f); const k = Math.max(d.y, lerp(.10, .34, smooth(.10, .30, d.y))); s.position.copy(f).add(this._v.set(d.x, k, d.z).normalize().multiplyScalar(150)); this.woods.update(cam.position, false, cam, this.shR + 28);
     this.lampPool(focus);
   }
-  indoor(S, snow = false) { const c = new THREE.Color(S.fog); this.showSky(false); this.scene.background = c.clone().multiplyScalar(.6); this.scene.fog.color.copy(c); this.scene.fog.density = this.cine ? 0 : S.fd; this.scene.environmentIntensity = .32; this.cine?.set({ exposure: S.expo * .98, haze: S.fd * .55, hazeH: 200, clouds: 0, shafts: 0, lampLevel: S.lamp ?? .8, vol: .006, split: .6, bloom: .16, night: 0, danger: 0, indoor: 1, wet: 1, air: c.clone().multiplyScalar(2.2), glow: c.clone().multiplyScalar(2.2), sun: this._v.set(.1, 1, .1).normalize() }); this.gi?.form({ dir: this._v, hall: true }); this.airO?.indoor(true, snow); if (this.cine) this.cine.lamps.forEach((v, i) => { const l = (S.pools || [])[i]; l ? v.set(l[0], l[1], l[2], l[3] ?? 1) : v.set(0, -999, 0, 0); }); }
+  indoor(S, snow = false) { const c = new THREE.Color(S.fog); this.showSky(false); this.scene.background = c.clone().multiplyScalar(.6); this.scene.fog.color.copy(c); this.scene.fog.density = this.cine ? 0 : S.fd; this.scene.environmentIntensity = .32; this.cine?.set({ exposure: S.expo * .98, haze: S.fd * .55, hazeH: 200, clouds: 0, shafts: 0, lampLevel: S.lamp ?? .8, vol: .006, split: .6, bloom: .16, night: 0, danger: 0, indoor: 1, lens: .55, wet: 1, air: c.clone().multiplyScalar(2.2), glow: c.clone().multiplyScalar(2.2), sun: this._v.set(.1, 1, .1).normalize() }); this.gi?.form({ dir: this._v, hall: true }); this.airO?.indoor(true, snow); if (this.cine) this.cine.lamps.forEach((v, i) => { const l = (S.pools || [])[i]; l ? v.set(l[0], l[1], l[2], l[3] ?? 1) : v.set(0, -999, 0, 0); }); }
   outdoor() { this.scene.background = null; this.showSky(true); this.airO?.indoor(false); }
   showSky(on) { this.skyO.group.visible = on; }
   lampPool(focus) { const L = this.lamps; if (!L.length) return; if (!this.nearest || this.nearest.length !== L.length || (focus.x-this.lampX)**2+(focus.z-this.lampZ)**2>.36) {

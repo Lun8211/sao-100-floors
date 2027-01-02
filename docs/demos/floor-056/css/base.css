@@ -24,17 +24,11 @@
   .wlabel .alert{height:24px;font:900 24px/24px "Noto Serif TC",serif;color:#ffd75e;
     text-shadow:0 0 10px rgba(255,170,40,.75),0 1px 4px #000}
   .wlabel .alert.hot{color:#ff5d43;text-shadow:0 0 12px rgba(255,70,40,.9),0 1px 4px #000}
-  #dialogue,#ambientBubble{position:fixed;left:0;top:0;z-index:14;display:none;color:#e8f2f7;
+  #ambientBubble{position:fixed;left:0;top:0;z-index:14;display:none;color:#e8f2f7;
     background:linear-gradient(145deg,rgba(7,17,26,.92),rgba(10,25,36,.84));
     border:1px solid rgba(127,212,232,.58);box-shadow:0 8px 28px rgba(0,0,0,.42),inset 0 0 0 1px rgba(255,255,255,.035);
     clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
     backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);will-change:transform}
-  #dialogue{width:min(330px,84vw);padding:12px 15px 11px;cursor:pointer}
-  #dialogue .who{display:flex;align-items:baseline;gap:8px;border-bottom:1px solid rgba(127,212,232,.28);padding-bottom:6px}
-  #dialogue .who b{font-size:14px;letter-spacing:.16em;color:#bfeaf7}
-  #dialogue .who span{font-size:10px;letter-spacing:.14em;color:#8faebc}
-  #dialogueText{min-height:48px;padding:9px 1px 4px;font-size:14px;line-height:1.75;letter-spacing:.045em}
-  #dialogueNext{text-align:right;font-size:10px;letter-spacing:.16em;color:#7fd4e8}
   #ambientBubble{z-index:9;max-width:230px;padding:7px 10px;font-size:11.5px;line-height:1.55;pointer-events:none}
   #ambientBubble b{color:#9fd8e8;letter-spacing:.1em;margin-right:5px}
   #loot{margin-top:4px;font-size:10px;letter-spacing:.1em;color:#c8d9e2;text-shadow:0 1px 4px #000;min-height:14px}

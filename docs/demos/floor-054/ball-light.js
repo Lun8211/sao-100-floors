@@ -1,10 +1,10 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // Mirror only the lit stage and the moving silhouettes. The lower-resolution
 // reflection is softened again by the grain of the stone. No second sky pass.
 import * as T from 'three';
 
 export function stageLight(renderer,scene,hall,actors,low) {
-  const {floor,sun,root}=hall;
+  const {floor,sun,root,tables}=hall;
   renderer.info.autoReset=false;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.autoUpdate=false;
@@ -22,7 +22,8 @@ export function stageLight(renderer,scene,hall,actors,low) {
   const target=new T.WebGLRenderTarget(256,144,{generateMipmaps:false,depthBuffer:true});
   const uniforms={
     uMirror:{value:target.texture},uScreen:{value:new T.Vector2()},
-    uReflection:{value:0},uBeat:{value:0},uGold:{value:0}
+    uReflection:{value:0},uBeat:{value:0},uGold:{value:0},
+    uTables:{value:tables.map(t=>new T.Vector3(t.x,t.z,t.radius))}
   };
   const savedClear=new T.Color();
   floor.receiveShadow=true;
@@ -32,6 +33,7 @@ export function stageLight(renderer,scene,hall,actors,low) {
       uniform sampler2D uMirror;
       uniform vec2 uScreen;
       uniform float uBeat, uGold, uReflection;
+      uniform vec3 uTables[${tables.length}];
       float tileNoise(vec2 p){
         vec3 v=fract(p.xyx*vec3(.103,.113,.137));
         v+=dot(v,v.yzx+19.19);
@@ -81,6 +83,20 @@ export function stageLight(renderer,scene,hall,actors,low) {
       float rays=.5+.5*fan;
       float pool=pow(rays,2.)*scallop+.34*exp(-.56*radius*radius);
       outgoingLight+=vec3(.96,.51,.126)*pool*(.21+.34*uGold+.084*uBeat)*illuminated;
+      // Zoning in hall coordinates only, so nothing here follows the camera.
+      // A lit aisle runs from the entry to the invitation floor; the wings fall back.
+      float aisle=(1.-smoothstep(.7,2.4,abs(stone.x)))*smoothstep(-2.5,.5,stone.y);
+      float wings=smoothstep(3.2,6.2,abs(stone.x))*smoothstep(-3.,2.,stone.y);
+      outgoingLight*=1.+.14*aisle-.45*wings;
+      // Dusk off the lake cools the stone along the sill, most of all beside the sunlit opening.
+      float dusk=(1.-smoothstep(-7.3,-4.4,stone.y))*(1.-.45*opening);
+      outgoingLight=mix(outgoingLight,outgoingLight*vec3(.66,.84,1.3)+vec3(.008,.016,.045),.85*dusk);
+      // Candle spill around each banquet table, and the drum's own shade at its foot.
+      for(int i=0;i<${tables.length};i++){
+        float d=length(stone-uTables[i].xy)-uTables[i].z;
+        outgoingLight*=mix(.42,1.,smoothstep(-.05,.5,d));
+        outgoingLight+=vec3(1.,.5,.17)*.11*exp(-4.5*(d-.7)*(d-.7))*step(0.,d);
+      }
       outgoingLight*=mix(.72,1.,bevel);
       #include <opaque_fragment>
     `);
@@ -161,21 +177,32 @@ export function floatingLight(root,random){
     color:0xffeed0,specular:0xffecab,emissive:0x381a08,side:T.DoubleSide,shininess:48}),count);
   petals.frustumCulled=false;
   const m=new T.Object3D(),seeds=[];
+  const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const ramp=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
   for(let i=0;i<count;i++){
-    seeds.push([random()*6.28,random()*6.28,random()*5.4+1.3,.022+random()*.038,random()*7.2]);
+    // Seven gusts with a few strays. A gust shares one orbit speed and stays together,
+    // so the air is thick in places and thin in others.
+    const gust=i%7;
+    seeds.push([gust*.898+(random()-.5)*(i%5?.7:2.4),random()*6.28,random()*5.4+1.3,.022+random()*.038,random()*7.2,.105+.006*gust]);
     petals.setColorAt(i,new T.Color([0xffaa86,0xffdc83,0xff7395,0xfff7c6][i%4]));
   }
   root.add(petals);
   return (time,beat,phase)=>{
     const wave=Math.sin(phase*Math.PI);
+    if(calm?.matches)time*=.3;
     for(let i=0;i<count;i++){
-      const [a,b,r,s,y]=seeds[i],speed=.085+s*1.1;
+      const [a,b,r,s,y,speed]=seeds[i];
       const alt=7.2-((time*(.205+s*2.1)+y)%7.2);
       const angle=a+time*speed+Math.cos(time*.65+b)*.15+.32*phase;
       const rad=r+.29*Math.cos(b+time*1.24);
-      m.position.set(rad*Math.cos(angle),alt+wave*.47,rad*Math.sin(angle)-.85);
+      const px=rad*Math.cos(angle),pz=rad*Math.sin(angle)-.85;
+      // Still air at fixed places in the hall, not around the camera: the rail where
+      // the pod is watched, and the entry side where the invitation and banquet views stand.
+      const rail=ramp(.8,1.25,Math.hypot(px/2.4,(pz+6.6)/1.9));
+      const entry=Math.max(1-ramp(2.2,3,Math.hypot(px,pz)),ramp(.7,1,Math.abs(Math.atan2(px,pz))));
+      m.position.set(px,alt+wave*.47,pz);
       m.rotation.set(1.9*time+a,2*angle+.83*time,b+Math.sin(a+time*1.35));
-      m.scale.setScalar(s*Math.min(1,alt*2,(7.2-alt)*2)*(1+wave*.4));
+      m.scale.setScalar(s*Math.min(1,alt*2,(7.2-alt)*2)*(1+wave*.4)*rail*entry);
       m.updateMatrix();petals.setMatrixAt(i,m.matrix);
     }
     petals.instanceMatrix.needsUpdate=true;

@@ -158,7 +158,7 @@ export function vault(H,k){
         k.add('iron',new T.TorusGeometry(.37,.11,5,14),mat4(0,11.24,-.96),trim);
         k.box('iron',4.38,.23,.34,mat4(0,16.45,-.94),trim);
       }
-      if(i%5===0){
+      if(i%5===0&&i!==10){ // 第 10 格是大潮舵的位置
         // 高處待吊的殘舟
         k.add('wood',hullGeo(10,1.8,1.55,16,7,.13,i),mat4(0,17,-6,.21,1.57,.34),'#644534');
         for(const s of [-1,1]){

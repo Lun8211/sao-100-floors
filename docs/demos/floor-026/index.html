@@ -25,7 +25,7 @@
   <header class="sign">
     <p data-say="floor">Floor 26</p>
     <h1 data-say="name">The Great Tree and Bellwether</h1>
-    <p class="where" id="place" data-say="south" aria-live="polite">South path</p>
+    <p class="where" id="place" data-say="town" aria-live="polite">Bellwether</p>
   </header>
   <div class="buttons">
     <button type="button" id="help" aria-controls="controls" aria-expanded="true" data-say="help">Controls</button>
@@ -41,11 +41,15 @@
     <dt class="keys" data-say="mute">Sound on or off</dt><dd class="keys" data-say="muteKeys">M</dd>
     <dt id="calmName" data-say="calm">Less flicker</dt><dd><button type="button" id="calm" role="switch" aria-checked="false" aria-labelledby="calmName" data-say="off">Off</button></dd>
   </dl>
-  <p id="note" role="status" hidden></p>
-  <p id="building" data-say="building">Early build: the hill, the Great Tree, the flock and the hollow ground so far.</p>
+  <div id="words"><p id="note" role="status" hidden></p><div id="speech" role="status"></div></div>
+  <p id="building" data-say="building">Early build: the hill, the tree, the flock, and the town of Bellwether with a few of its people.</p>
 </div>
 <button type="button" id="rest" class="act" aria-keyshortcuts="E" hidden><span data-say="sit">Sit down</span> <kbd aria-hidden="true">E</kbd></button>
 <button type="button" id="climb" class="act" aria-keyshortcuts="E" hidden><span data-say="climb">Climb out</span> <kbd aria-hidden="true">E</kbd></button>
+<button type="button" id="pull" class="act" aria-keyshortcuts="E" hidden><span data-say="pull">Pull Burr</span> <kbd aria-hidden="true">E</kbd></button>
+<button type="button" id="ask" class="act" aria-keyshortcuts="E" hidden><span data-say="ask">Ask about the tree</span> <kbd aria-hidden="true">E</kbd></button>
+<button type="button" id="talk" class="act" aria-keyshortcuts="E" hidden><span data-say="talkWren">Talk to Wren</span> <kbd aria-hidden="true">E</kbd></button>
+<div id="questions" role="group" data-label="askWren" aria-label="What to say to Wren" hidden></div>
 <script type="module" src="./js/boot.js"></script>
 </body>
 </html>

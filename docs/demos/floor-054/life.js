@@ -1,7 +1,9 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 import {creel} from './angling.js';
 import {openBasket,simmer} from './life-core.js';
+import {stoveControls} from './stove-input.js';
 import {plate} from './life-art.js';
+import {innMenu,pickCatch,pot,missing} from './inn-menu.js';
 import {L} from './hud.js';
 
 const names={
@@ -28,7 +30,7 @@ const caption=mode=>({
 })[mode];
 const button=(job,text,disabled=false,cls='')=>`<button type="button" class="${cls}" data-job="${job}" ${disabled?'disabled':''}>${text}</button>`;
 
-function choices(mode,b,id){
+function choices(mode,b,id,inn){
   const n=b.count(id);
   if(mode==='garden'){
     return `<p>${L('花籃','Basket')} × ${n}</p>${button('pick:'+id,L('採下兩枝','Pick two'))}`;
@@ -44,17 +46,52 @@ function choices(mode,b,id){
     return `<p>${L('持有','Owned')} × ${n}</p>`+button('buy:'+id,L('買入','Buy')+'　−'+q.buy,q.buy>b.tickets)+
       (id==='fish'?'':button('sell:'+id,L('賣出','Sell')+'　+'+q.sell,!n,'quiet'));
   }
-  const soup=id==='soup',ready=soup?b.count('dawn'):b.fish.length;
-  const ingredient=soup?name('dawn')+'　'+ready+' / 1':ready?
-    `<select aria-label="${L('選擇魚獲，消耗一尾','Choose one fish')}">${b.fish.map(f=>`<option value="${f}">${catchName(f)} × ${b.count(f)}</option>`).join('')}</select>`:
+  const soup=id==='soup',{menu,chosen}=inn,use=pot(menu,id,chosen);
+  const ingredient=soup?name('dawn')+'　'+menu.dawn+' / 1':menu.usable.length?
+    `<select aria-label="${L('選擇魚獲，消耗一尾','Choose one fish')}">${menu.usable.map(f=>`<option value="${f}"${f===chosen?' selected':''}>${catchName(f)} × ${b.count(f)}</option>`).join('')}</select>`+
+    // Only a catch can be set aside. Stall fish is bought to be cooked.
+    button('hold',L('先留著','Keep'),chosen==='fish','quiet'):
     L('鮮魚或湖魚　0 / 1','Fish　0 / 1');
-  return `<p>${ingredient}</p>`+button('cook:'+id,L('下廚','Cook'),!ready)+
+  const line=use?potLine(use)+'　'+L('煮後剩 ','leaves ')+use.left:{
+    flower:L('到花冠鋪前的花車採，或到桂花攤買。','Pick at the florist’s cart, or buy at the stall.'),
+    fish:L('到桂花攤買鮮魚，或到星降湖釣台下竿。','Buy fish at the stall, or cast at the lake pier.'),
+    held:L('湖魚都先留著了，取消保留才能下鍋。','Every catch is kept. Release one to cook.')
+  }[missing(menu,id,chosen)];
+  return `<p>${ingredient}</p><p class="inn-pot" data-pot="${id}">${line}</p>`+button('cook:'+id,L('下廚','Cook'),!use)+
     button('eat:'+id,L('享用','Eat')+' × '+n,!n,'quiet');
 }
+const potLine=use=>L('這一鍋用 ','Uses ')+(use.id==='dawn'?name('dawn'):catchName(use.id))+' × '+use.use;
+function pantry(menu){
+  const stack=f=>catchName(f.id)+' × '+f.count,row=(head,body)=>`<div><b>${head}</b>${body}</div>`;
+  const lake=menu.fish.filter(f=>!f.bought),bought=menu.fish.find(f=>f.bought)?.count||0;
+  return `<section class="inn-pantry" tabindex="-1" aria-label="${L('食材與成品','Pantry and dishes')}">`+
+    row(L('食材','Pantry'),`<span>${name('dawn')} × ${menu.dawn}</span><span>${L('桂花攤鮮魚','Stall fish')} × ${bought}</span>`)+
+    row(L('湖魚','Catch'),lake.map(f=>f.held?button('free:'+f.id,stack(f)+'　'+L('先留著 · 取消','kept · release'),false,'quiet'):
+      `<span>${stack(f)}</span>`).join('')||L('魚簍裡還沒有釣獲','No catch in the creel yet'))+
+    row(L('成品','Dishes'),`<span>${name('soup')} × ${menu.bowls.soup}</span><span>${name('stew')} × ${menu.bowls.stew}</span>${L('享用後才回復','Restores when eaten')}`)+
+    '</section>';
+}
+// life.css is outside this work card. These few rules ride with the dialog.
+const innStyle=`<style>
+#laurel-life[data-place=inn] svg.life-plate{height:clamp(72px,12vh,128px)}
+#laurel-life .inn-pot{margin:-10px 0 8px;line-height:20px;min-height:20px;font-size:13px;color:#ffdc95}
+#laurel-life .life-plate+.inn-pot{margin:4px 0 0;font-size:15px}
+#laurel-life .inn-pantry{margin-top:10px;padding:6px 12px;text-align:left;font-size:14px;line-height:25px;color:#c9edf0;border:1px solid #afd3d044}
+#laurel-life .inn-pantry b{display:inline-block;min-width:4.2em;color:#ffdc95}
+#laurel-life .inn-pantry span{display:inline-block;margin-right:16px}
+#laurel-life .inn-pantry button,#laurel-life button[data-job=hold]{padding:2px 10px;min-width:0;margin:0 12px 0 0;font-size:13px}
+#laurel-life button[data-job=hold]{margin:0 0 0 8px}
+#laurel-life[data-place=inn] select{max-width:calc(100% - 84px)}
+</style>`;
 
 export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
   const bag=creel(practice);
-  let box,b,mode,close,raf,work,busy=false,writing=false,wear='',version=0;
+  let box,b,mode,close,raf,work,back,busy=false,writing=false,wear='',version=0;
+  // Kitchen choices live for one visit only. Nothing here is saved.
+  let chosen='';const held=new Set();
+  // Experiment, only ?onepress=1. The chosen mode lasts for one visit, like the kept fish.
+  const onePress=new URLSearchParams(globalThis.location?.search).get('onepress')==='1';
+  let tap=false,stove=null;
   const q=s=>box.querySelector(s);
   function update(data){
     b=data;wear=b.worn;onCrown(wear);
@@ -62,36 +99,40 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
   openBasket(bag).then(data=>{if(!version)update(data)}).catch(()=>{ /* Report unavailable storage on interaction. */ });
   function cancel(){
     cancelAnimationFrame(raf);
-    b?.gather.cancel();work?.abort();work=null;
+    b?.gather.cancel();work?.abort();work=null;back=null;stove=null;
   }
   function leave(force=false){
     if(!box||writing&&!force)return;
     version++;cancel();
     window.removeEventListener('blur',pause);
     document.removeEventListener('visibilitychange',pause);
-    box.close();box.remove();box=null;busy=false;
+    box.close();box.remove();box=null;busy=false;held.clear();tap=false;
     const done=close;close=null;done?.();
   }
   function pause(){
     // A focus loss must not leave a held burner on, or harvest by waiting in the background.
     if(writing)return;
-    work?.release();
+    work?.release();stove?.cancel();
     if(b?.gather.active)draw(L('採集已中斷，花還留在枝頭。','Interrupted. The flowers are still here.'));
   }
   function note(s){q('output').textContent=s}
   function draw(message='',focus=''){
     cancel();
     const items=mode==='inn'?['soup','stew']:mode==='market'?['dawn','dusk','fish']:['dawn','dusk'];
+    const inn=mode==='inn'&&{menu:innMenu(b,held)};
+    if(inn)chosen=inn.chosen=pickCatch(inn.menu,chosen);
     const count=mode==='market'?L('花票','Tickets')+' × '+b.tickets:
       L('採集','Gather')+' '+b.xp('gather')+'　'+L('編花','Weave')+' '+b.xp('weave')+'　'+L('料理','Cook')+' '+b.xp('cook');
     q('main').innerHTML=`<div class="life-row">${items.map(id=>{
       const label=mode==='shop'?L(id==='dawn'?'朝霞花冠':'暮星花冠',id==='dawn'?'Dawn crown':'Dusk crown'):name(id);
-      return `<article>${plate(id,mode)}<h3>${label}</h3>${choices(mode,b,id)}</article>`;
-    }).join('')}</div>
+      return `<article>${plate(id,mode)}<h3>${label}</h3>${choices(mode,b,id,inn)}</article>`;
+    }).join('')}</div>${inn?pantry(inn.menu):''}
     <div class="life-count">${count}</div>`;
     note(message||caption(mode));
     if(mode==='garden')cool();
-    const target=focus&&q('[data-job="'+focus+'"]:enabled');
+    // focus may list fallbacks. 'pantry' is a neutral stop that activates nothing.
+    const find=f=>f==='select'?q('select'):f==='pantry'?q('.inn-pantry'):f&&q('[data-job="'+f+'"]:enabled');
+    const target=[].concat(focus).map(find).find(Boolean);
     (target||q('main button:enabled')||q('[data-job="exit"]')).focus({preventScroll:true});
   }
   function cool(){
@@ -112,7 +153,7 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
     q('[data-job="exit"]').focus();
   }
   async function settle(job,options={}){
-    cancelAnimationFrame(raf);work=null;writing=true;
+    cancelAnimationFrame(raf);work=null;stove=null;writing=true;
     const stamp=version,[action,id]=job.split(':');
     try{
       const result=await b.apply(job,options);
@@ -121,16 +162,29 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
       const data=await openBasket(bag);
       if(stamp!==version)return;
       update(data);
-      const text={
+      const {catchId,meal}=options,cooking=action==='cook';
+      // Made and eaten are two different lines. Only a committed result may say either.
+      const text=result&&{
         pick:name(id)+' × 2　'+L('已放進花籃','added to basket'),
-        eat:L('窗外一聲鯨鳴，碗裡剩下最後一點湯。HP 與體力已回滿。','A whale calls as you finish the last spoonful. HP and stamina restored.'),
-        cook:name(id)+'　'+(result?.quality?name(result.quality):''),
+        eat:L('窗外一聲鯨鳴。吃掉一碗','A whale calls. You finish a bowl of ')+name(id)+L('，還剩 ',', ')+b.count(id)+
+          L(' 碗。HP 與體力已回滿。',' left. HP and stamina restored.'),
+        cook:cooking&&(meal.status==='skipped'?L('店家代煮好了：','The cook made '):L('做好了：','You made '))+
+          name(id)+' · '+name(result.quality)+' × '+result.amount+L(' 碗。',' bowl. ')+
+          L('用掉 ','Used ')+(id==='soup'?name('dawn'):catchName(catchId))+L(' × 1。',' × 1.')+
+          L('現有 ',' You hold ')+b.count(id)+L(' 碗，還沒吃。',', not eaten yet.'),
         weave:L('花冠戴好了，去湖邊拍張照吧。','Crown on. How about a lakeside portrait?'),
         wear:wear?L('已戴上花冠','Crown equipped'):L('已收好花冠','Crown stored'),
         buy:name(id)+' +1',sell:name(id)+' −1'
       }[action];
-      draw(result?text:L('花籃有變動，已重新查看。請再試一次。','Basket changed. Please try again.'),
-        action==='weave'?'wear:'+id:action==='cook'?'eat:'+id:job);
+      const gone=cooking&&id==='stew'&&!data.fish.includes(catchId);
+      const stale=L('花籃有變動。','Basket changed. ')+(action==='eat'?L('沒有吃到，HP 與體力沒有變。','Nothing was eaten. HP and stamina are unchanged.'):
+        !cooking?L('已重新查看，請再試一次。','Please try again.'):
+        gone?catchName(catchId)+L(' 已不在，這一鍋沒做，也沒換別尾。請重新選料。',' is gone. Nothing was cooked or swapped in. Choose again.'):
+        L('這一鍋沒做，食材沒扣。請再試一次。','Nothing was cooked or used. Please try again.'));
+      // After a pot the focus returns to the ingredient choice, never to Eat: a second
+      // Enter must not finish the bowl just made, or start a pot with another fish.
+      draw(result?text:stale,action==='weave'?'wear:'+id:
+        cooking&&(result||gone)?[id==='stew'?'select':'cook:'+id,'pantry']:job);
     }catch{if(stamp===version)error()}
     finally{if(stamp===version)writing=false}
   }
@@ -148,9 +202,13 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
     grow();
   }
   function cook(id){
-    const catchId=q('select')?.value;
+    // The pot keeps the exact stack chosen on the menu until it is served or dropped.
+    const catchId=id==='stew'?chosen:undefined,use=pot(innMenu(b,held),id,catchId);
+    if(!use)return draw();
+    const using=(id==='stew'?catchName(catchId):name('dawn'))+' × '+use.use;
     work=simmer(id);
-    q('main').innerHTML=`${plate(id,mode)}
+    back=()=>draw(L('已取消。','Cancelled. ')+using+L('　沒有下鍋，食材還在。',' did not go in. Nothing was used.'),'cook:'+id);
+    q('main').innerHTML=`${plate(id,mode)}<p class="inn-pot">${potLine(use)}　·　${L('起鍋成功才扣料，煮後剩 ','Used only when served, leaving ')+use.left}</p>
       <div class="life-meter"><i></i><b></b></div>
       <div class="life-stove">${button('fire','')}${button('assist',L('請店家代煮','Ask the cook'),false,'quiet')}${button('back',L('取消','Cancel'),false,'quiet')}</div>`;
     const fire=q('[data-job="fire"]');
@@ -160,18 +218,19 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
       const now=performance.now(),s=work.step(Math.min(.3,(now-last)/1000));last=now;
       if(work.done){
         const meal=work.result();
-        if(meal.status==='fail')draw(L('火候過頭，食材已退回。','Overcooked. Ingredients returned.'));
+        if(meal.status==='fail')draw(L('火候過頭，這一鍋沒有做成。','Overcooked. No dish was made. ')+using+L('　沒有扣，還在。',' was not used.'),'cook:'+id);
         else settle('cook:'+id,{catchId,meal});
         return;
       }
-      const chop=s.phase==='chop',heat=s.phase==='heat';
-      if(phase!==s.phase){
-        note(chop?(id==='stew'?catchName(catchId):name('dawn'))+' × 1　·　'+L('均勻切三刀。','Make three even cuts.'):heat?
+      stove?.sync();
+      const chop=s.phase==='chop',heat=s.phase==='heat',key=s.phase+(stove?.key||'');
+      if(phase!==key){
+        note(chop?L('均勻切三刀。','Make three even cuts.'):heat?stove?.note()||
           L('按住加火，放開降溫。指針留在青色區內 0.8 秒。','Hold to heat, release to cool. Stay in the mint zone for 0.8 s.'):
           L('趁熱盛起，指針越靠近青色區中央越好。','Serve hot. Aim for the middle of the mint zone.'));
-        phase=s.phase;
+        phase=key;
       }
-      const txt=chop?L('切料','Chop')+'　'+s.chops+'/3':heat?L('按住加火','Hold to heat'):L('起鍋','Serve');
+      const txt=chop?L('切料','Chop')+'　'+s.chops+'/3':heat?stove?.text()||L('按住加火','Hold to heat'):L('起鍋','Serve');
       if(fire.textContent!==txt)fire.textContent=txt;
       q('.life-meter i').hidden=chop;
       q('.life-meter b').style.left=(chop?s.chops/3:heat?s.heat:Math.min(1,s.doneness/.28))*100+'%';
@@ -194,6 +253,8 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
       if(work?.phase==='chop'){work.press();work.release()}
       else if(work?.phase==='serve')work.choose({serve:true});
     };
+    // Replaces the handlers above for both modes, so hold and one-press clean up alike.
+    if(onePress)stove=stoveControls({work,fire,tap,L,remember:on=>{tap=on}});
     fire.focus();drawHeat();
   }
   function click(e){
@@ -201,7 +262,16 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
     if(!job||writing||e.detail>1)return;
     const [action,id]=job.split(':');
     if(action==='exit')leave();
-    else if(action==='back')draw();
+    else if(action==='back')(back||draw)();
+    else if(action==='hold'){
+      const kept=chosen;
+      if(!kept||kept==='fish')return;
+      held.add(kept);
+      draw(catchName(kept)+L('　先留著，這次不會下鍋。離開廚房後恢復。',' is kept out of the pot for this visit.'),'free:'+kept);
+    }else if(action==='free'){
+      held.delete(id);
+      draw(catchName(id)+L('　放回選料清單。',' is back on the list.'),'select');
+    }
     else if(action==='assist')work?.autoComplete();
     else if(action==='cook')cook(id);
     else if(action==='pick')pick(id);
@@ -216,7 +286,7 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
     box.innerHTML=`<header><small>FLOOR 054　 /　 LAUREL CITY</small>
       <h2 id="life-name">${L(...titles[mode])}</h2>
       ${button('exit',L('離開　Esc','Leave　Esc'),'','quiet')}</header>
-      <output aria-live="polite">…</output><main></main>
+      <output aria-live="polite">…</output><main></main>${mode==='inn'?innStyle:''}
       <footer>${L('花車與星降湖採花　·　花冠鋪編花　·　桂花攤買賣　·　旅店料理','Pick at the cart or lake　·　Weave at the florist　·　Trade at the stall　·　Cook at the inn')}</footer>`;
     document.body.append(box);
     box.oncancel=e=>{e.preventDefault();leave()};
@@ -225,10 +295,16 @@ export function createLife({practice,onCrown=()=>{},onMeal=()=>{}}){
       if(e.key!=='Tab')return;
       const nodes=[...box.querySelectorAll('button:enabled,select')];
       const first=nodes[0],last=nodes.at(-1);
+      if(!nodes.includes(e.target)){e.preventDefault();(e.shiftKey?last:first).focus();return}
       if(e.shiftKey&&e.target===first){e.preventDefault();last.focus()}
       else if(!e.shiftKey&&e.target===last){e.preventDefault();first.focus()}
     };
-    box.onclick=click;box.showModal();
+    box.onclick=click;
+    box.onchange=e=>{
+      if(writing||mode!=='inn'||!e.target.matches('select'))return;
+      chosen=e.target.value;draw('','select');
+    };
+    box.showModal();
     window.addEventListener('blur',pause);
     document.addEventListener('visibilitychange',pause);
     try{

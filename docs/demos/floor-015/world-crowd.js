@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // S28 town-life: passers-by in the streets of Brinehold. (The outer ring has residents of its own, see disc/crowd.js.)
 // Bodies are floor 24's townspeople, loaded from there and never copied.
 import * as THREE from 'three';
@@ -6,18 +6,25 @@ import { routeFrom, fit, createTownCrowd } from '../../shared/town-life/index.js
 import { getFloor15WalkableHeight, getFloor15ModelLoader } from './world-assets.js';
 import { PRIO, NERYS_RADIUS, FLOOR_SEP_Y, createSeededRng } from './npc-walk.js';
 import { followStep } from './crowd-follow.js';
+import { dressCrowd, castWalk } from './crowd-cloth.js';
+import { townWalks } from './town-plan.js';
+import { wardWalks } from './town-wards.js';
 
 const BODY = new URL('../floor-024/', import.meta.url);
 const body = (name, more) => ({ name, url: new URL(`${name}.glb`, BODY).href, ...more });
-const TOWN = { x: -82, z: 0, r: 78, y: 26 };
+const TOWN = { x: 0, z: 0, r: 328, y: 17 };
 // Scene [x, z] along wide open streets clear of stalls, houses, lanterns, and standing core NPCs (including Nerys at -86.5, 19.5)
 const STREETS = [
   { id: 'gate-loop', points: [[-92, -13.5], [-76, -13.5], [-76, 8.2], [-92, 8.2]], loop: true, weight: 50, dense: true },
   { id: 'south-loop', points: [[-82.0, 12.5], [-71.0, 12.5], [-71.0, 29.0], [-65.5, 29.0], [-65.5, 11.5], [-76.0, 11.5]], loop: true, weight: 40 },
-  { id: 'north-lane', points: [[-75.5, -15.0], [-69.0, -16.5], [-69.0, -32.0], [-104.0, -32.0]], weight: 35 }
+  { id: 'north-lane', points: [[-75.5, -15.0], [-69.0, -16.5], [-69.0, -32.0], [-104.0, -32.0]], weight: 35 },
+  ...townWalks, ...wardWalks
 ];
-// [light cloth, dark cloth]: salt-washed linen, oilskin and wool
-const OUTFITS = [['D9D0BC', '3C4A58'], ['C9B28F', '4A3B2E'], ['B9C4C6', '2F3D46'], ['D8C6A8', '5A4632'], ['A9B5A0', '37433A'], ['CDB9A6', '6A3E36'], ['BFC7D0', '3A3F55']];
+// Women and men take turns, so the two bodies of the phone fit the same places in the list.
+const BODIES = [body('folk_matron', { female: true }), body('folk_porter'), body('folk_flower', { female: true }), body('folk_merchant'), body('folk_kid_girl_low', { neck: 0.78, kid: true, female: true }), body('folk_elder_man_low', { elder: true }), body('folk_herbalist', { female: true }), body('folk_fisher')];
+const PHONE = [body('crowd_f1', { female: true }), body('crowd_m1')], FRAMES = 12;
+// [linen, dyed cloth]: salt-washed linen; woad, madder, weld, moss, plum, russet and sea green
+const OUTFITS = [['D9D0BC', '3E5A78'], ['C9B28F', '8A4238'], ['B9C4C6', '7C6A38'], ['D8C6A8', '56683E'], ['A9B5A0', '5E4662'], ['CDB9A6', '86583A'], ['BFC7D0', '33625E']];
 
 export function createBrineholdCrowd(engine) {
   const standingCoreClear = (x, z, rad = 0.50) => {
@@ -59,15 +66,13 @@ export function createBrineholdCrowd(engine) {
   let here = false;
   const town = createTownCrowd({
     scene: engine.scene, routes,
-    models: {
-      laptop: [body('crowd_f1'), body('crowd_m1'), body('crowd_f2'), body('crowd_m2'), body('folk_kid_girl_low', { neck: 0.78, kid: true }), body('folk_elder_man_low')],
-      phone: [body('crowd_f1'), body('crowd_m1')]
-    },
+    models: { laptop: BODIES, phone: PHONE },
+    frames: FRAMES, shader: dressCrowd,
     load: (url) => getFloor15ModelLoader().loadAsync(url),
     ground: (x, z, last) => getFloor15WalkableHeight(x, z, (last || 32) + 0.6),
     quality: () => (small || engine.qualityMode === 'fast' ? 'phone' : 'laptop'),
     caps: { laptop: 16, phone: 7 }, pool: 16,
-    outfits: OUTFITS,
+    outfits: OUTFITS, hair: ['1E1814', '3B2A1E', '6A3F22', '8C4A2A', '8A6A42'],
     rng,
     walk: { pairs: 0, room: 1.9, meander: 0.25 },
     shown: () => here,
@@ -107,19 +112,43 @@ export function createBrineholdCrowd(engine) {
   const _others = [];
   const _drawnMembers = [];
   const _listAll = [];
+  const _crowdNeighbors = [];
+  const _castersBuf = [];
   const _prevActiveIds = new Set();
   const _curActiveIds = new Set();
   const _spot = new THREE.Object3D();
-  const _binCounts = new Int32Array(6);
+  const _binCounts = new Int32Array(BODIES.length);
+
+  // Hoisted zero-closure clearance predicate for followStep
+  let _clrIdx = -1, _clrRad = 0.35, _clrWy0 = 32;
+  function _isClear(cx, cz, fromX, fromZ) {
+    for (let j = 0; j < _drawnMembers.length; j++) {
+      if (j === _clrIdx) continue;
+      const o = _drawnMembers[j];
+      const ox = o._wx, oz = o._wz;
+      const minD = _clrRad + (o.kid ? 0.25 : 0.35) + 0.05;
+      const d2 = (cx - ox) * (cx - ox) + (cz - oz) * (cz - oz);
+      if (d2 < minD * minD && !(d2 > (fromX - ox) * (fromX - ox) + (fromZ - oz) * (fromZ - oz) + 1e-9)) return false;
+    }
+    for (let j = 0; j < _crowdNeighbors.length; j++) {
+      const o = _crowdNeighbors[j];
+      if (o.group === 'town') continue;
+      const ox = o.x, oz = o.z;
+      const minD = _clrRad + o.r + 0.05;
+      const d2 = (cx - ox) * (cx - ox) + (cz - oz) * (cz - oz);
+      if (d2 < minD * minD && !(d2 > (fromX - ox) * (fromX - ox) + (fromZ - oz) * (fromZ - oz) + 1e-9)) return false;
+    }
+    return staticFree(cx, cz);
+  }
 
   const describe = (m) => {
-    const k = m.kind % (small ? 2 : 6);
+    const list = small ? PHONE : BODIES, b = list[m.kind % list.length];
     return {
       index: m.index,
       kind: m.kind,
       kid: !!m.kid,
-      elder: !small && k === 5,
-      female: k === 0 || k === 2 || !!m.kid,
+      elder: !!b.elder,
+      female: !!b.female || !!m.kid,
       x: m._wx ?? m.x,
       y: m.h ?? 32,
       z: m._wz ?? -m.y
@@ -139,9 +168,7 @@ export function createBrineholdCrowd(engine) {
     const phone = small || engine.qualityMode === 'fast';
     const far = phone ? 32 : 50;
     const cap = phone ? 7 : 16;
-    const modelNames = phone
-      ? ['crowd_f1', 'crowd_m1']
-      : ['crowd_f1', 'crowd_m1', 'crowd_f2', 'crowd_m2', 'folk_kid_girl_low', 'folk_elder_man_low'];
+    const bodies = phone ? PHONE : BODIES;
 
     // Match the exact `cap` nearest drawn members selected by createTownCrowd
     _drawnMembers.length = 0;
@@ -180,48 +207,33 @@ export function createBrineholdCrowd(engine) {
 
     for (let i = 0; i < _drawnMembers.length; i++) {
       const m = _drawnMembers[i];
-      const bin = m.kind % modelNames.length;
+      const bin = m.kind % bodies.length;
       const instIdx = _binCounts[bin]++;
       const rad = m.kid ? 0.25 : 0.35;
       const wy0 = m.h ?? 32;
 
-      // A spot is taken if a wall is there, or if it brings him closer to somebody he already touches
-      const clear = (cx, cz, fromX, fromZ) => {
-        if (!staticFree(cx, cz)) return false;
-        const hit = (ox, oz, minD) => {
-          const d2 = (cx - ox) ** 2 + (cz - oz) ** 2;
-          return d2 < minD * minD && !(d2 > (fromX - ox) ** 2 + (fromZ - oz) ** 2 + 1e-9);
-        };
-        for (let j = 0; j < _drawnMembers.length; j++) {
-          const o = _drawnMembers[j];
-          if (j !== i && hit(o._wx, o._wz, rad + (o.kid ? 0.25 : 0.35) + 0.05)) return false;
-        }
-        if (reg) {
-          for (let j = 0; j < reg.list.length; j++) {
-            const o = reg.list[j];
-            if (!o.active || o.group === 'town' || Math.abs(o.y - wy0) > FLOOR_SEP_Y) continue;
-            if (hit(o.x, o.z, rad + o.r + 0.05)) return false;
-          }
-        }
-        return true;
-      };
+      _clrIdx = i;
+      _clrRad = rad;
+      _clrWy0 = wy0;
+      if (reg) reg.queryNeighbors(m._wx, wy0, m._wz, 3.0, null, _crowdNeighbors);
+      else _crowdNeighbors.length = 0;
 
       const rawX = m.x, rawZ = -m.y;
-      if (m._fresh && !clear(rawX, rawZ, NaN, NaN)) {
+      if (m._fresh && !_isClear(rawX, rawZ, NaN, NaN)) {
         // First visible frame on a crowded spot: take the nearest clear one
         search: for (let r = 0.35; r <= 1.8; r += 0.35) {
           for (let k = 0; k < 8; k++) {
             const a = m.yaw + (k * Math.PI) / 4, cx = rawX + Math.sin(a) * r, cz = rawZ + Math.cos(a) * r;
-            if (clear(cx, cz, NaN, NaN)) { m._wx = cx; m._wz = cz; break search; }
+            if (_isClear(cx, cz, NaN, NaN)) { m._wx = cx; m._wz = cz; break search; }
           }
         }
       }
       const held = (m._holdT || 0) > 0;
       if (held) m._holdT -= dt;
       const prevX = m._wx, prevZ = m._wz;
-      followStep(m, held ? prevX : rawX, held ? prevZ : rawZ, dt, clear);
+      followStep(m, held ? prevX : rawX, held ? prevZ : rawZ, dt, _isClear);
       let wx = m._wx, wz = m._wz;
-      if (!staticFree(wx, wz)) {
+      if (wx === prevX && wz === prevZ && !staticFree(wx, wz)) {
         // Something pushed into him (or he appeared inside it): slide out at walking speed
         const out = engine._resolveHorizontalColliders(wx, wz, wy0, 0.34, false);
         const ox = out.x - wx, oz = out.z - wz, ol = Math.hypot(ox, oz);
@@ -250,7 +262,7 @@ export function createBrineholdCrowd(engine) {
       m._step += (dt * speed) / 1.2; // legs follow the ground he really covers
       m._grow = Math.min(1, m._grow + dt * 2.5);
 
-      const mesh = town.meshes.get(modelNames[bin]);
+      const mesh = town.meshes.get(bodies[bin].name);
       if (mesh && instIdx < mesh.count) {
         const edge = Math.min(1, (far - m._dPlayer) / 6);
         _spot.position.set(wx, wy, wz);
@@ -297,7 +309,10 @@ export function createBrineholdCrowd(engine) {
   }
 
   return {
-    routes,
+    routes, meshes: town.meshes,
+    // S28 builds the current quality's bodies on the first update. Keep
+    // walkers hidden and advance neither the town clock nor their routes.
+    preload() { town.update(engine.playerPos, engine.aincradClock.time.hours, 0); },
     get around() { return here ? town.around() : 0; },
     /** Zero-GC read-only snapshot of currently active drawn Brinehold passers-by (for multi-group avoidance). */
     listAll() {
@@ -344,10 +359,18 @@ export function createBrineholdCrowd(engine) {
           : null;
         town.update(p, engine.aincradClock.time.hours, dt, undefined, others);
         syncAndDeconflict(p, dt);
+        for (const mesh of town.meshes.values()) if (!mesh.customDepthMaterial) castWalk(mesh, FRAMES);
       }
+    },
+    /** The drawn bodies, for the live shadows of everyone who moves (zero-GC reused array). */
+    get casters() {
+      _castersBuf.length = 0;
+      if (here) for (const m of town.meshes.values()) _castersBuf.push(m);
+      return _castersBuf;
     },
     dispose() {
       deactivateAllRegistry();
+      for (const mesh of town.meshes.values()) mesh.customDepthMaterial?.dispose();
       town.dispose();
     }
   };

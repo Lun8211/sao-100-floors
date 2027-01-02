@@ -1,52 +1,55 @@
 /* shared-menu 樓層內容樣式：照 floor-001 interface.css 的 .character/.figure/.meter/.row/.label
    （共用外框/左圓形選單由 ../../shared/aincrad-ui/menu.css 提供，不複製共用檔）。
    內容樣式各樓層自備是 floor-001 的既有分工（town-ui 內容 + interface.css）。 */
-#ac-sheet{border:0;padding:0;background:transparent;max-width:96vw;--ink:#253241;--mute:#526477;--amber:#efa633}
-#ac-sheet::backdrop{background:radial-gradient(ellipse at center,#1c334327 25%,#10203061 93%);backdrop-filter:blur(3px) saturate(.82)}
-#ac-sheet .label{margin:6px 0 12px;color:#8c5816;font-size:12px;font-weight:700;letter-spacing:.18em}
+/* S54：顏色全吃 --us-*（white/holo 兩款自動換裝），backdrop 交給 skin；無 skin 時 fallback 原色 */
+#ac-sheet{border:0;background:transparent;--ink:var(--us-ink,#253241);--mute:var(--us-ink-2,#526477);--amber:var(--us-accent,#efa633)}
+#ac-sheet .label{margin:6px 0 12px;color:var(--us-mark-ink,#8c5816);font-size:12px;font-weight:700;letter-spacing:.18em}
 #ac-sheet #body-panel h3{font-size:16px;font-weight:600;letter-spacing:.06em;margin:4px 0}
 #ac-sheet .panel p{margin:8px 0 18px;color:var(--mute);font-size:14px;line-height:1.8}
 #ac-sheet .character{display:flex;align-items:center;justify-content:center;gap:6%;padding:5px 0 15px;font-size:13px;color:var(--mute)}
 #ac-sheet .figure-slot{width:40%;border:0;background:none;padding:0;cursor:pointer}
-#ac-sheet .figure-slot:hover .figure{color:#93641f}
-#ac-sheet .character .figure{width:100%;height:168px;stroke:none;color:#758999;transition:color .18s}
+#ac-sheet .figure-slot:hover .figure{color:var(--us-accent,#93641f)}
+#ac-sheet .character .figure{width:100%;height:168px;stroke:none;color:var(--us-ink-2,#758999);transition:color .18s}
 #ac-sheet .character>div{width:50%}
 #ac-sheet .character strong{font-size:24px;font-weight:600;color:var(--ink);display:block}
 #ac-sheet .character .label,#ac-sheet .character p{margin:3px 0}
-#ac-sheet .meter{margin:8px 0 3px;height:6px;background:#d1dbe3;transform:skewX(-25deg)}
-#ac-sheet .meter b{display:block;background:#299673;height:100%}
-#ac-sheet .meter.xp b{background:#de9e34}
-#ac-sheet .row{display:flex;align-items:center;justify-content:space-between;background:#dee6ec99;min-height:56px;
- padding:10px 14px;width:100%;text-align:left;border:0;border-left:3px solid transparent;border-bottom:1px solid #bdc9d46b;
+#ac-sheet .meter{margin:8px 0 3px;height:6px;background:var(--us-inset,#d1dbe3);transform:skewX(-25deg)}
+#ac-sheet .meter b{display:block;background:var(--us-life,#299673);height:100%}
+#ac-sheet .meter.xp b{background:var(--us-accent,#de9e34)}
+#ac-sheet .row{display:flex;align-items:center;justify-content:space-between;background:var(--us-inset,#dee6ec99);min-height:56px;
+ padding:10px 14px;width:100%;text-align:left;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--us-rule,#bdc9d46b);
  margin-bottom:6px;gap:8px;font:inherit;color:inherit;cursor:pointer}
-#ac-sheet .row:hover,#ac-sheet .row:focus-visible{background-color:#ffe4b3;border-left-color:var(--amber)}
+#ac-sheet .row:hover,#ac-sheet .row:focus-visible{background-color:var(--us-mark,#ffe4b3);color:var(--us-mark-ink,inherit);border-left-color:var(--amber)}
+#ac-sheet .row:hover small,#ac-sheet .row:focus-visible small{color:inherit}
 #ac-sheet .row:active{scale:.985}
-#ac-sheet .row[aria-current]{background:#ffebc9;border-color:#df9015}
+#ac-sheet .row[aria-current]{background:var(--us-pick,#ffebc9);color:var(--us-on,inherit);border-color:var(--us-accent,#df9015)}
+/* S54 對比修復：aria-current 列的 small/svg 必須跟列同色（ID 權重曾蓋過 skin 的 inherit，holo 淺字壓 pale 底看不見） */
+#ac-sheet .row[aria-current] small,#ac-sheet .row[aria-current] svg{color:inherit}
 #ac-sheet .row small{color:var(--mute);font-size:12px;font-weight:500;line-height:1.55;display:block;margin-top:2px;letter-spacing:.03em}
 #ac-sheet .row>small{display:inline;margin:0}
 #ac-sheet .row svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #ac-sheet .row .skill-name{display:flex;align-items:center;gap:10px}
-#ac-sheet .row .slash{width:34px;height:34px;stroke:none;background:radial-gradient(circle at 42% 30%,#2c3e57,#131e2e);border-radius:50%;padding:4px}
+#ac-sheet .row .slash{width:34px;height:34px;stroke:none;background:radial-gradient(circle at 42% 30%,var(--us-glass,#2c3e57),var(--us-sheet-off,#131e2e));border-radius:50%;padding:4px}
 /* 三格技能快捷欄：照參考圖（深藍圓＋斬擊弧光＋數字徽＋貼底標籤） */
 #ac-skills{position:fixed;right:16px;bottom:calc(62px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:flex;gap:14px;z-index:30;pointer-events:none}
-#ac-skills .sk{width:72px;text-align:center;color:#fff;pointer-events:auto;background:none;border:0;cursor:pointer;font:inherit;padding:0}
+#ac-skills .sk{width:72px;text-align:center;color:var(--us-ink,#fff);pointer-events:auto;background:none;border:0;cursor:pointer;font:inherit;padding:0}
 #ac-skills .ic{width:62px;height:62px;margin:auto;border-radius:50%;position:relative;display:grid;place-items:center;
- background:radial-gradient(circle at 42% 28%,#33465f,#141f30 78%);border:2px solid #93a7ba;
+ background:var(--us-sheet,radial-gradient(circle at 42% 28%,#33465f,#141f30 78%));border:2px solid var(--us-edge,#93a7ba);
  box-shadow:inset 0 0 0 3px #ffffff14,0 4px 12px #0e26384d}
 #ac-skills .ic .slash{width:44px;height:44px}
-#ac-skills .n{position:absolute;top:-7px;left:-7px;background:#1a2739;border:1px solid #43536a;border-radius:7px;
+#ac-skills .n{position:absolute;top:-7px;left:-7px;background:var(--us-accent,#1a2739);color:var(--us-on,#fff);border:1px solid var(--us-edge,#43536a);border-radius:7px;
  padding:1px 8px;font-size:14px;font-weight:700;line-height:1.35;z-index:1}
-#ac-skills label{display:block;position:relative;margin:-11px auto 0;width:64px;background:#1a2739;border-radius:6px;
+#ac-skills label{display:block;position:relative;margin:-11px auto 0;width:64px;background:var(--us-sheet,#1a2739);color:var(--us-ink,#fff);border:1px solid var(--us-edge,transparent);border-radius:6px;
  padding:3px 0;font-size:14px;font-weight:600;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 6px #0e26384d}
-#ac-skills .sk:hover .ic{border-color:#ffc255}
+#ac-skills .sk:hover .ic{border-color:var(--us-accent,#ffc255)}
 #ac-skills .sk:active{scale:.96}
 #ac-menu-btn{position:fixed;right:20px;bottom:calc(158px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:31;width:54px;height:54px;border-radius:50%;
- border:1px solid #ffffffbe;background:#15253d91;backdrop-filter:blur(3px);color:#fff;cursor:pointer;
+ border:1px solid var(--us-edge,#ffffffbe);background:var(--us-sheet,#15253d91);backdrop-filter:blur(3px);color:var(--us-ink,#fff);cursor:pointer;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font:inherit;
  box-shadow:0 3px 14px #14223140,inset 0 0 0 3px #ffffff1c}
 #ac-menu-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 #ac-menu-btn span{font-size:10px;font-weight:600;letter-spacing:.14em}
-#ac-menu-btn:hover{color:#253241;background:#ffbf57}
+#ac-menu-btn:hover{color:var(--us-on,#253241);background:var(--us-accent,#ffbf57)}
 /* 2026-12-27 右下介面重排：由下而上 音訊面板(14) → 技能鈕(62) → 選單鈕(158) → 回復結晶欄(222)，
    每層間距 >=8px 不重疊；modal 開啟時整組隱藏（同 touch.css 互斥規則）。 */
 #inv{right:16px;bottom:calc(222px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -59,10 +62,11 @@ body.ui-modal #ac-skills,body.ui-modal #ac-menu-btn,body.ui-modal #saoAudPanel{
    會套到共用選單主面板，把它從 dialog flex 抽離、與左側選項欄錯位且上緣裁切。
    覆寫回 flex 內定位：面板與選項欄同框、dialog 整體垂直置中（margin:auto）。
    舊 padding-left:64px 預留欄寬也會拉開間距，一併移除。 */
-#ac-sheet{overflow:visible!important;width:min(640px,96vw);max-width:96vw;padding:0}
-#ac-sheet[open]{align-items:center;gap:20px}
-#ac-sheet .panel{position:relative!important;left:auto!important;top:auto!important;
-  transform:none;width:auto;max-height:min(556px,92dvh);overflow:hidden;z-index:1}
+/* S54 修復（2026-12-31）：舊覆寫的 width:min(640px)/padding:0/gap:20px/panel width:auto+
+   max-height 以 ID 權重蓋過 skin 的全幅 dialog 與 panel 寬 clamp(500px,45vw,860px)，
+   造成 panel 隨內容縮放、nav 貼邊切邊、標題列過小。只保留 position 修復，
+   尺寸/間距全交給 skin（無 skin 時 aincrad menu.css 的 dialog/panel 尺寸接手）。 */
+#ac-sheet .panel{position:relative!important;left:auto!important;top:auto!important;z-index:1}
 #ac-sheet #body-panel{overflow:auto}
 #ac-sheet .ac-rail{position:relative;z-index:20;overflow:visible}
 #ac-sheet .ac-rail-btn{position:relative;z-index:21;pointer-events:auto}

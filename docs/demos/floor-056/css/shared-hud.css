@@ -1,2 +1,192 @@
 /* shared-hud 啟用時隱藏本層原觸控層，避免雙搖桿/雙按鈕；共用 HUD 外框由 ../../shared/aincrad-hud/hud.css 提供，不複製。 */
 body.shared-hud #touch,body.shared-hud #joy,body.shared-hud #btns{display:none!important}
+
+/* S54 HUD 換裝（PR #1130，Jimmy 2026-12-31 定正式接入）：本層 HUD/面板顏色全吃
+   ui-skin 的 --us-* 變數，white/holo 兩款自動換裝，版面位置不動。
+   配對原則（對比）：可讀/可按的條與面板 = --us-sheet 底 + --us-ink 字；
+   已選/主按鈕 = --us-pick 底 + --us-on 字；標籤字 = --us-mark-ink；
+   浮在場景上的字 = --us-light + --us-shade 影。語意色（血/魔/耐力/Boss 階段）
+   用 --us-life/--us-info/--us-warn/--us-danger，兩款各自調過。
+   注意：本地 ui-skin 仍是舊 PR head 試接版；上游 main 合併版（holo 淺色玻璃
+   深字、bridge.css/check.js）待同步後須再驗一次，見回報。 */
+
+/* ── 玩家牌（浮字＋血條） ── */
+#crest polygon{fill:var(--us-glass,rgba(8,20,30,.8));stroke:var(--us-accent,#7fd4e8)}
+#crest path{fill:var(--us-light,#cfe9f2)}
+#crest rect{fill:var(--us-accent,#d8a45c)}
+#crest circle{fill:var(--us-glint,#37d6c8)}
+#pname{color:var(--us-light,#e8eef4);text-shadow:var(--us-shade,0 1px 4px #000)}
+#pname span{color:var(--us-glint,#9fd8e8)}
+.bar{background:var(--us-glass,rgba(6,12,18,.72))}
+#hp i{background:linear-gradient(180deg,var(--us-glint,#b8f7c9),var(--us-life,#37d67a) 55%,var(--us-life,#14a558))}
+#mp i{background:linear-gradient(180deg,var(--us-glint,#bfe9ff),var(--us-info,#3fa8d8) 55%,var(--us-info,#1c6ea8))}
+#stamRow span{color:var(--us-warn,#eccf92);text-shadow:var(--us-shade,0 1px 3px #000)}
+#stam i{background:linear-gradient(180deg,var(--us-glint,#ffedb5),var(--us-warn,#e8b23c) 55%,var(--us-accent,#a86e14))}
+#stam.low i{background:linear-gradient(180deg,var(--us-glint,#ffc2a8),var(--us-danger,#e86a38) 55%,var(--us-danger,#9e3a16))}
+#loot{color:var(--us-light-2,#c8d9e2);text-shadow:var(--us-shade,0 1px 4px #000)}
+
+/* ── 樓層標題（浮字） ── */
+#ftitle{color:var(--us-light,#e8eef4);text-shadow:var(--us-shade,0 1px 6px rgba(0,0,0,.8))}
+#ftitle .f1{color:var(--us-light-2,#a9c6d4)}
+#ftitle .rule{background:linear-gradient(90deg,transparent,var(--us-accent,#7fd4e8),transparent)}
+
+/* ── 右上工具鈕＋延伸/語言鈕（可按條） ── */
+.tbtn{border-color:var(--us-edge,rgba(150,200,220,.35));background:var(--us-sheet,rgba(8,16,24,.66));color:var(--us-ink,#d7e6ee)}
+.tbtn:hover{background:var(--us-mark,rgba(38,80,102,.8));color:var(--us-mark-ink,#fff)}
+.tbtn:active{background:var(--us-pick,rgba(38,80,102,.8));color:var(--us-on,#fff)}
+.tbtn svg{stroke:var(--us-mark-ink,#9fd8e8)}
+.tbtn:hover svg,.tbtn:active svg{stroke:currentColor}
+
+/* ── 任務追蹤條（可讀條） ── */
+#expTracker{background:var(--us-sheet,rgba(7,14,21,.72));border-left-color:var(--us-accent,rgba(216,164,92,.8));color:var(--us-ink,#d7e6ee)}
+#expTracker .expCoins{color:var(--us-mark-ink,#ffd75e)}
+#expTracker .expQuest{color:var(--us-ink,#f2e7d5)}
+#expTracker .expQuest:hover{color:var(--us-mark-ink,#ffe9c8)}
+#expTracker .expQuestHint{color:var(--us-mark-ink,#ffd75e)}
+#expTracker .expCollect{color:var(--us-ink-2,#9fc3d2)}
+
+/* ── 操作說明（可讀條） ── */
+#help{background:var(--us-sheet,rgba(7,14,21,.68));border-left-color:var(--us-accent,rgba(127,212,232,.65));color:var(--us-ink-2,#b9ccd8)}
+#help b{color:var(--us-ink,#e6f2f8)}
+#help .k{border-color:var(--us-rule,rgba(160,205,225,.45));color:var(--us-ink,#d9ecf4);background:var(--us-inset,rgba(24,48,64,.55))}
+#credit{color:var(--us-light-2,rgba(190,210,225,.55));text-shadow:var(--us-shade,0 1px 3px #000)}
+
+/* ── 互動提示/字幕/吐司 ── */
+#prompt{background:var(--us-sheet,rgba(7,14,21,.78));border-color:var(--us-edge,rgba(140,200,222,.4));color:var(--us-ink,#e8eef4)}
+#prompt .key{border-color:var(--us-accent,#7fd4e8);color:var(--us-mark-ink,#aee6f5);background:var(--us-mark,rgba(30,80,100,.5))}
+#sub{color:var(--us-light,#f2e7d5);text-shadow:var(--us-shade,0 1px 8px #000)}
+#sub small{color:var(--us-light-2,#9fc3d2)}
+#toast{background:var(--us-sheet,rgba(7,14,21,.82));border-top-color:var(--us-accent,#7fd4e8);
+ border-bottom-color:var(--us-rule,rgba(127,212,232,.35));color:var(--us-ink,#e8eef4)}
+
+/* ── 名牌標籤 ── */
+.wlabel .nm{color:var(--us-light,#edf7fb);text-shadow:var(--us-shade,0 1px 4px #000)}
+.wlabel .nm::before{color:var(--us-accent,#7fd4e8)}
+.wlabel.hostile .nm::before{color:var(--us-danger,#ff9a4a)}
+.wlabel .tt{color:var(--us-light-2,#a9c6d4)}
+.wlabel .hpbar{background:var(--us-glass,rgba(5,10,15,.82));border-color:var(--us-edge,rgba(190,220,235,.42))}
+.wlabel .hpbar i{background:linear-gradient(180deg,var(--us-glint,#ffd9a8),var(--us-warn,#e8823c) 55%,var(--us-danger,#a83d12))}
+.wlabel .alert{color:var(--us-warn,#ffd75e)}
+.wlabel .alert.hot{color:var(--us-danger,#ff5d43)}
+
+/* ── 對話/樓層誌（面板） ── */
+#ambientBubble{color:var(--us-ink,#e8f2f7);background:var(--us-sheet,rgba(7,17,26,.92));
+ border-color:var(--us-edge,rgba(127,212,232,.58));clip-path:var(--us-shape,polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px))}
+#ambientBubble b{color:var(--us-mark-ink,#9fd8e8)}
+#lore{color:var(--us-ink,#dce9f0);background:var(--us-window,rgba(6,15,23,.96));
+ border-color:var(--us-edge,rgba(127,212,232,.55));clip-path:var(--us-shape,polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px))}
+#lore h2{color:var(--us-ink,#f0e4cf)}
+#lore .sub{color:var(--us-mark-ink,#7fd4e8)}
+#lore h3{color:var(--us-mark-ink,#9fd8e8)}
+#lore p,#lore li{color:var(--us-ink-2,#c3d3dd)}
+#lore .close{color:var(--us-ink-2,#9fd8e8)}
+
+/* ── Boss 血條/名牌/結算 ── */
+#boss .bn{color:var(--us-light,#f3e3d3);text-shadow:var(--us-shade,0 1px 6px #000)}
+#boss .bs{color:var(--us-light-2,#c8a37e)}
+#bosshp{background:var(--us-glass,rgba(8,6,6,.78))}
+#bosshp i{background:linear-gradient(180deg,var(--us-glint,#ffd9a8),var(--us-warn,#e8823c) 55%,var(--us-danger,#b34a16))}
+#bossBar .bname{color:var(--us-light,#ffe9c4);text-shadow:var(--us-shade,0 2px 10px rgba(0,0,0,.85))}
+#bossBar .bsub{color:var(--us-light-2,#9fd4e8)}
+#bossSegs i{background:var(--us-glass,rgba(8,16,24,.72));border-color:var(--us-edge,rgba(255,214,150,.55))}
+#bossSegs i b{background:linear-gradient(180deg,var(--us-glint,#ffd98a),var(--us-warn,#e8862e) 55%,var(--us-danger,#9e4a12))}
+#bossBar.phase2 #bossSegs i b{background:linear-gradient(180deg,var(--us-glint,#ffb08a),var(--us-danger,#e85a2e) 55%,var(--us-danger,#9e2412))}
+#bossBar.phase3 #bossSegs i b{background:linear-gradient(180deg,var(--us-glint,#ff9a9a),var(--us-danger,#e82e3c) 55%,var(--us-danger,#8e0f1e))}
+#bossBar .bphase{color:var(--us-warn,#ffd98a);text-shadow:var(--us-shade,0 1px 6px rgba(0,0,0,.9))}
+#bossTitle .t1{color:var(--us-light-2,#9fd4e8)}
+#bossTitle .t2{color:var(--us-light,#ffe9c4)}
+#bossTitle .t3{color:var(--us-light-2,#d8c9a8)}
+#bossTitle .rule{background:linear-gradient(90deg,transparent,var(--us-accent,#d8a45c),var(--us-glint,#ffe9c4),var(--us-accent,#d8a45c),transparent)}
+#bossResult,#bossIntroCard{color:var(--us-ink,#eaf2f8);background:var(--us-window,rgba(10,20,32,.94));
+ border-color:var(--us-edge,rgba(216,164,92,.65))}
+#bossResult h2,#bossIntroCard .ic-name{color:var(--us-ink,#ffe9c4)}
+#bossResult .rsub,#bossIntroCard .ic-kicker{color:var(--us-mark-ink,#9fd4e8)}
+#bossResult .la{border-color:var(--us-rule,rgba(127,212,232,.5));background:var(--us-inset,rgba(20,50,70,.45))}
+#bossResult .la small{color:var(--us-mark-ink,#9fd4e8)}
+#bossResult .la b{color:var(--us-ink,#fff3d8)}
+#bossResult .la span{color:var(--us-ink-2,#c8d8e4)}
+#bossResult .stats{color:var(--us-ink-2,#aebfd0)}
+#bossResult .stats b{color:var(--us-ink,#eaf2f8)}
+#bossResult .note{color:var(--us-ink-2,#8fa4b8)}
+#bossResult button{border-color:var(--us-accent,rgba(216,164,92,.8));background:var(--us-pick,rgba(60,40,14,.65));color:var(--us-on,#ffe9c4)}
+#bossResult button:hover{background:var(--us-accent,rgba(120,78,24,.8))}
+#bossResult button.ghost{background:var(--us-inset,rgba(16,32,48,.7));border-color:var(--us-edge,rgba(127,212,232,.55));color:var(--us-ink,#cfe9f2)}
+#bossIntroCard .ic-title{color:var(--us-mark-ink,#d8c9a8)}
+#bossIntroCard .ic-threat{color:var(--us-ink-2,#f0e2c8)}
+#bossIntroCard .ic-segs i{background:var(--us-inset,rgba(8,16,24,.72));border-color:var(--us-edge,rgba(255,214,150,.55))}
+#bossIntroCard .ic-segs i b{background:linear-gradient(180deg,var(--us-glint,#ffd98a),var(--us-warn,#e8862e) 55%,var(--us-danger,#9e4a12))}
+#bossIntroCard .ic-hp{color:var(--us-mark-ink,#ffd98a)}
+#bossHint{color:var(--us-ink,#ffe9c4);background:var(--us-sheet,rgba(40,22,6,.66));border-color:var(--us-accent,rgba(255,190,100,.65))}
+#bossHint.switch{color:var(--us-ink,#bdf0fa);border-color:var(--us-edge,rgba(127,212,232,.75));background:var(--us-sheet,rgba(8,36,52,.7))}
+#bossCineSkip{border-color:var(--us-accent,rgba(216,164,92,.8));background:var(--us-sheet,rgba(20,14,6,.72));color:var(--us-ink,#ffe9c4)}
+#bossCineSkip:hover{background:var(--us-pick,rgba(120,78,24,.85));color:var(--us-on,#fff)}
+
+/* ── 擴充/延伸/交易面板（同配對原則） ── */
+#expPanel,#exPanel,#trPanel,#trChoice{color:var(--us-ink,#dce9f0);background:var(--us-window,rgba(6,15,23,.97));
+ border-color:var(--us-edge,rgba(127,212,232,.55));clip-path:var(--us-shape,polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px))}
+.expHead,.exHead,.trHead{border-bottom-color:var(--us-rule,rgba(127,212,232,.3))}
+.expHead h2,.exHead h2,.trHead h2,.trChoiceName{color:var(--us-ink,#f0e4cf)}
+.expSub2,.trSub,.trChoiceSub{color:var(--us-mark-ink,#9fd8e8)}
+.expHint,.exP,.trPrevDesc{color:var(--us-ink-2,#c3d3dd)}
+.expCoins2,.exCoins,.trCoins,.trPrice,.trQtyVal,.exSkillLv{color:var(--us-mark-ink,#ffd75e)}
+.expBtn,.exBtn,.trBtn{border-color:var(--us-edge,rgba(150,200,220,.45));background:var(--us-inset,rgba(24,48,64,.72));color:var(--us-ink,#e6f2f8)}
+.expBtn:hover,.exBtn:hover,.trBtn:hover{background:var(--us-mark,rgba(44,84,108,.85));color:var(--us-mark-ink,#fff)}
+.expBtn.expWarn{border-color:var(--us-danger,rgba(255,150,110,.65));background:var(--us-inset,rgba(80,36,24,.78))}
+.expBtn.expHit,.exBtn.exTab.on,.exBtn.exMain,.trBtn.trTab.on,.trBtn.trBuy{
+ border-color:var(--us-accent,rgba(255,215,94,.85));background:var(--us-pick,rgba(122,84,28,.92));color:var(--us-on,#fff3d8)}
+.expProgLab,.expShopInfo span,.exRowInfo span,.exSkillXp,.trCardInfo span,.trPrevCat,.trStatLab,.trFoot{color:var(--us-ink-2,#9fc3d2)}
+.expBar,.exBar,.trStatBar{background:var(--us-inset,rgba(6,12,18,.85))}
+.expBar i{background:linear-gradient(180deg,var(--us-glint,#ffe9a8),var(--us-accent,#d8a45c))}
+.exBar i,.trStatBar i{background:linear-gradient(90deg,var(--us-info,#7fd4e8),var(--us-accent,#ffd75e))}
+.expItem,.exRow,.trCard{border-color:var(--us-rule,rgba(127,212,232,.22));background:var(--us-inset,rgba(16,32,44,.55));color:var(--us-ink,#dce9f0)}
+.expItem.done{border-left-color:var(--us-accent,#d8a45c)}
+.expItem b,.expShopInfo b,.exRowInfo b,.exSkillName,.trCardInfo b,.trPrevName,.trStatVal{color:var(--us-ink,#f2e7d5)}
+.expItem span{color:var(--us-ink-2,#b9ccd8)}
+.exH{color:var(--us-mark-ink,#ffe9a8)}
+.exFoot{color:var(--us-ink-2,#8aa4b2)}
+.trGreet{color:var(--us-ink-2,#e8dcc2)}
+.trCard:hover{border-color:var(--us-accent,rgba(216,201,164,.6))}
+.trCard.on{border-color:var(--us-accent,#ffd75e);background:var(--us-mark,rgba(66,50,20,.55));box-shadow:0 0 0 1px var(--us-accent,rgba(255,215,94,.5)) inset}
+.trPreview{border-color:var(--us-rule,rgba(216,201,164,.35));background:var(--us-inset,rgba(10,24,34,.72))}
+.trPrevEffect{color:var(--us-mark-ink,#ffe9a8);background:var(--us-mark,rgba(66,50,20,.45));border-left-color:var(--us-accent,#ffd75e)}
+.trPrice s{color:var(--us-ink-2,#8aa4b2)}
+.trArmorSum{color:var(--us-life,#8fce7a)}
+.trHint{color:var(--us-ink-2,#c3d3dd)}
+.trFoot{border-top-color:var(--us-rule,rgba(127,212,232,.16))}
+.trCoinFly{color:var(--us-warn,#ffd75e)}
+
+/* ── 節奏小遊戲 ── */
+#expRhythm{color:var(--us-ink,#dce9f0);background:var(--us-window,rgba(6,15,23,.94));
+ border-color:var(--us-accent,rgba(216,164,92,.6));clip-path:var(--us-shape,polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px))}
+.expRhythmTitle{color:var(--us-ink,#f0e4cf)}
+.expRhythmSub{color:var(--us-ink-2,#9fc3d2)}
+.expTrack{background:var(--us-inset,rgba(6,12,18,.85));border-color:var(--us-edge,rgba(150,200,220,.35))}
+.expZoneGood{background:var(--us-mark,rgba(127,212,232,.28))}
+.expZonePerfect{background:var(--us-accent,rgba(255,215,94,.75))}
+.expMarker{background:var(--us-ink,#fff)}
+.expJudge{color:var(--us-ink,#d7e6ee)}
+.expJudge.perfect{color:var(--us-mark-ink,#ffd75e)}
+.expJudge.good{color:var(--us-info,#9fe4f4)}
+.expJudge.miss{color:var(--us-danger,#ff9a7a)}
+
+/* ── 觸控（原觸控層；共用 aincrad-hud 由 skin 自行換裝） ── */
+#joy{border-color:var(--us-edge,rgba(150,205,228,.4));background:var(--us-glass,rgba(8,18,28,.4))}
+#joy i{background:radial-gradient(circle at 38% 32%,var(--us-sheet,rgba(190,230,245,.85)),var(--us-inset,rgba(60,120,150,.75)))}
+.ab{border-color:var(--us-edge,rgba(150,205,228,.5));background:var(--us-sheet,rgba(8,18,28,.55));color:var(--us-ink,#dcecf4)}
+.ab:active,.ab.on{background:var(--us-pick,rgba(42,110,140,.75));color:var(--us-on,#fff)}
+#bAtk{border-color:var(--us-accent,rgba(255,196,130,.65))}
+#bGuard{border-color:var(--us-edge,rgba(127,212,232,.7));color:var(--us-ink,#bdf0fa)}
+#bDodge{border-color:var(--us-accent,rgba(255,214,150,.7));color:var(--us-ink,#ffe2c2)}
+
+/* ── 進場畫面 ── */
+#intro .i1{color:var(--us-light-2,#a9c6d4)}
+#intro h1{color:var(--us-light,#f4ecdd)}
+#intro .i2{color:var(--us-light-2,#c3d4df)}
+#intro .rule{background:linear-gradient(90deg,transparent,var(--us-accent,#7fd4e8) 30%,var(--us-accent,#7fd4e8) 70%,transparent)}
+#enter{border-color:var(--us-accent,rgba(150,215,235,.75));color:var(--us-on,#eaf7fc);
+ background:var(--us-pick,linear-gradient(180deg,rgba(26,72,94,.85),rgba(10,32,46,.9)))}
+#intro .i3{color:var(--us-light-2,rgba(185,205,220,.8))}
+
+/* BGM 音訊面板（audio.js 動態建立、inline style 無 id，用子元素定位） */
+div:has(>#saoAudStatus){background:var(--us-sheet,rgba(10,16,28,.72))!important;color:var(--us-ink,#e8f2ff)!important}
+#saoAudVoice{border-color:var(--us-edge,#5b7aa6)!important;color:var(--us-ink,#e8f2ff)!important}

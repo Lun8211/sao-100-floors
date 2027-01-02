@@ -1,22 +1,24 @@
 // 守誓騎士城：安全區。走路、鏡頭、按鍵與其他地圖相同；可以揮劍，但沒有東西會受傷。
+import { createStage } from '../quest/stage.mjs';
 import { createGate } from '../quest/gate.mjs';
+import { createStreet } from '../quest/street.mjs';
 import { createWalkZone } from '../core/walk-zone.mjs';
 import { buildCastle } from '../scene/castle-scene.mjs';
-import { PLACES, SHAPES, PORTAL, TOMBS, VOWS, GUARDS, ANVIL, SMITH } from '../scene/castle-map.mjs';
+import { PLACES, SHAPES, PORTAL, TOMBS, VOWS, GUARDS, ANVIL, SMITH, LAMPS, TREES, within } from '../scene/castle-map.mjs';
 import { landings } from '../scene/floor-plan.mjs';
 import { withStones } from '../scene/waystone.mjs';
 import { setHouses } from '../ui/atlas-draw.mjs';
 import { pose } from '../core/env.mjs';
 import { OATHS, swear } from '../core/oath.mjs';
 import { quality } from '../core/env.mjs';
+import { inSteps } from '../core/steps.mjs';
 import { createGuards } from '../models/guards.mjs';
 import { createSmith } from '../models/smith.mjs';
 import { near as within2 } from '../audio/stage-music.mjs';
 import { xmasOn } from '../season/day.mjs';
 import { PI, hypot, round, min, smooth } from '../core/math.mjs';
-const byId = Object.fromEntries(SHAPES.map(s => [s.id, s])),
-  within = (s, p) => (s.r ? hypot(p.x - s.x, p.z - s.z) <= s.r : p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1);
-const placeOf = p => PLACES.find(([id]) => within(byId[id], p))?.[1] ?? 'w.city';
+const byId = Object.fromEntries(SHAPES.map(s => [s.id, s]));
+const placeOf = p => PLACES.find(([id]) => within(byId[id], p.x, p.z))?.[1] ?? 'w.city';
 const VIEWS = {
   overview: [
     [0, 46, 470],
@@ -77,13 +79,17 @@ const song = (p, w) => {
   zoneSong = forge ? 'forge' : grave ? 'grave' : 'city';
   return zoneSong;
 };
-export const createZone = ctx =>
-  createWalkZone(ctx, {
+export const createZone = inSteps(function* (ctx) {
+  return yield* createWalkZone.steps(ctx, {
     id: 'castle', kind: 'safe', fight: false,
     music: (p, g, zone) =>
       zone.xmas?.song ? { id: 'carol', fade: 1 } : { id: song(p, ctx.world), mix: { answer: ctx.world.cleared ? 1 : 0 } },
     views: VIEWS,
-    build: ({ env, ctx }) => withStones(buildCastle({ env, dawn: ctx.world.cleared }), 'castle', ctx.world.lit),
+    build: inSteps(function* ({ env, ctx }) {
+      const city = yield* buildCastle.steps({ env, dawn: ctx.world.cleared });
+      yield;
+      return withStones(city, 'castle', ctx.world.lit);
+    }),
     spawns: {
       gate: { x: 0, z: 311.8, yaw: 0 }, south: { x: 0, z: 534, yaw: 0 }, north: { x: 0, z: 128, yaw: PI },
       plaza: { x: 0, z: 334, yaw: 0 }, west: { x: -196, z: 320, yaw: -PI / 2 },
@@ -95,16 +101,29 @@ export const createZone = ctx =>
     ],
     place: (p, t) => t(placeOf(p)),
     goal: p => (p.z < 505 && Math.abs(p.x) < 31 ? ['w.northGate', p.z - 120] : null),
-    actors({ zone, env, scene, stage }) {
-      const guards = createGuards({ env, scene, spots: GUARDS, stand: stage.stand, low: quality.low }),
-        smith = createSmith({ env, scene, ...SMITH, low: quality.low }),
+    actors: inSteps(function* ({ zone, env, scene, stage }) {
+      const guards = yield* createGuards.steps({ env, scene, spots: GUARDS, stand: stage.stand, low: quality.low }),
+        smith = yield* createSmith.steps({ env, scene, ...SMITH, low: quality.low }),
         { say, sfx } = zone,
         w = ctx.world,
-        // 主線第 1 章：艾芮站在北城門（quest/gate.mjs）
-        gate = (zone.folk = createGate({ zone, env, scene, stage, ctx, low: quality.low }));
+        // 主線：對話怎麼進行在 quest/stage.mjs。第 1 章，艾芮站在北城門（quest/gate.mjs）
+        folks = (zone.folk = createStage({ zone, ctx })),
+        gate = yield* createGate.steps({ zone, env, scene, stand: stage.stand, ctx, low: quality.low, stage: folks }),
+        // 第 2 章：露米娜、四扇窗、傍晚回城的席格（quest/street.mjs）
+        street = yield* createStreet.steps({
+          zone, env, scene, stand: stage.stand, ctx, low: quality.low, stage: folks, gate, plan: stage.plan,
+          things: [...LAMPS, ...TREES], prune: stage.prune,
+        });
+      Object.assign(folks, { gate, street }); // 檢查用
       const walls = stage.limit;
+      // 不會從人身上穿過去
       stage.limit = p => {
-        gate.push(p);
+        for (const [o, r] of [...gate.solid, ...street.solid]) {
+          const d = hypot(p.x - o.x, p.z - o.z);
+          if (d >= r || d < 1e-4) continue;
+          p.x = o.x + ((p.x - o.x) * r) / d;
+          p.z = o.z + ((p.z - o.z) * r) / d;
+        }
         return walls(p); // 聖誕點燈會接著用回傳的位置（season/xmas.mjs）
       };
       let near = -1,
@@ -146,14 +165,19 @@ export const createZone = ctx =>
           return spot ? hypot(p.x - spot.x, p.z - spot.z) : Infinity;
         },
         get near() {
-          return zone.S.on && !zone.S.act && zone.game.player.state === 'free' && !gate.near && !gate.lesson.on ? spot : null;
+          return zone.S.on && !zone.S.act && zone.game.player.state === 'free' && !folks.near && !folks.busy && !gate.lesson.on
+            ? spot
+            : null;
         },
         // at：在哪一塊誓詞板前；end：手放下來之後接著做什麼（給了就不把操作還給玩家，由它接手）
         swear(id, done, { at: v = spot, end } = {}) {
           if (!v) return false;
           const late = end ? 0.55 : 0; // 從艾芮身邊走過去，路遠一點
           zone.perform({
-            to: { ...v, f: PI }, walk: end ? 1.1 : 0.55, dur: end ? Infinity : 3.9, cut: !!end,
+            to: { ...v, f: PI },
+            walk: end ? 1.1 : 0.55,
+            dur: end ? Infinity : 3.9,
+            cut: !!end,
             pose: t => (t > late + 0.75 && t < late + 3.3 ? [touch, 7] : [stand, 6]),
             view: [
               // 東側的門塔旁邊靠著門閂，鏡頭站過去一點
@@ -181,16 +205,21 @@ export const createZone = ctx =>
       return {
         guards,
         label: () => null,
-        marks: () => [...folk, gate.marks],
-        begin: () => gate.reset(),
+        marks: () => [...folk, gate.marks, ...street.marks],
+        begin: () => {
+          folks.reset();
+          gate.reset();
+          street.reset();
+        },
         event: e => gate.event(e),
-        petals: (dt, n) => gate.petals(dt, n),
-        quest: () => gate.goal(),
+        petals: (dt, n) => (street.indoors ? 0 : gate.petals(dt, n)),
+        quest: () => gate.goal() ?? street.goal(),
         update(dt, g, clock) {
           const p = g.player;
           xmas?.update(dt, p, clock);
           guards.update(dt, clock, p, w.cleared);
           gate.update(dt, clock, p);
+          street.update(dt, clock, p);
           if (smith.update(dt, p, ctx.music?.beat ?? (clock * 76) / 60, w.cleared) && hypot(p.x - ANVIL.x, p.z - ANVIL.z) < 30)
             zone.fx.spark(ANVIL.x, 0.95, ANVIL.z, '#ffb56a', 0.5);
           if (!w.gate && zone.S.on && hypot(p.x - PORTAL.x, p.z - PORTAL.z) < 9) {
@@ -236,10 +265,13 @@ export const createZone = ctx =>
         dispose: () => {
           zone.dead = true;
           xmas?.dispose();
+          folks.reset();
+          street.dispose();
           gate.dispose();
           guards.dispose();
           smith.dispose();
         },
       };
-    },
+    }),
   });
+});

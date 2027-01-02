@@ -223,7 +223,7 @@ function makeYoungSnake(){
 
 function addCreature(type,x,z,o){
   o=o||{};const sp=SPECIES[type];
-  const rig=type==="youngsnake"?makeYoungSnake():makeQuadruped(type,o.seed||kernel.creatures.length+3);
+  const rig=(type==="youngsnake"||type==="snakemother")?makeYoungSnake():makeQuadruped(type==="riverbeast"||type==="bat"?"dog":type==="clifflizard"?"lizard":type,o.seed||kernel.creatures.length+3);
   rig.root.position.set(x,kernel.groundH(x,z),z);
   rig.root.rotation.y=o.yaw||kernel.rr(0,kernel.TAU);
   if(o.scale)rig.root.scale.setScalar(o.scale);
@@ -254,6 +254,24 @@ function buildCreatures(){
     addCreature("dog",p[0],p[1],{seed:50+i,group:"dogs",scale:kernel.rr(.94,1.1),levelOff:i%3-1}));
   [[-23,10.3],[-19.3,13.8],[-17.2,11.2]].forEach((p,i)=>
     addCreature("goat",p[0],p[1],{seed:70+i,group:"pen",tame:true,name:"帕尼山羊",scale:.92+i*.06}));
+  /* 2026-12-30 野外擴充怪群：南溪谷/對角三區/要塞巡邏野獸（沿用 rig 換皮） */
+  [[16,62],[44,78],[18,108],[46,132]].forEach((p,i)=>
+    addCreature("riverbeast",p[0],p[1],{seed:210+i,group:"valley",scale:kernel.rr(.95,1.12),levelOff:i%2}));
+  [[38,96],[24,146]].forEach((p,i)=>
+    addCreature("dog",p[0],p[1],{seed:220+i,group:"valley-dogs",levelOff:i}));
+  addCreature("snakemother",22,160,{seed:230,scale:1.55,yaw:2.6});
+  [[88,-72],[106,-94]].forEach((p,i)=>
+    addCreature("clifflizard",p[0],p[1],{seed:240+i,group:"ne",levelOff:i}));
+  addCreature("dog",84,-64,{seed:242,group:"ne"});
+  [[96,74],[114,96]].forEach((p,i)=>
+    addCreature("clifflizard",p[0],p[1],{seed:250+i,group:"se",levelOff:i}));
+  addCreature("youngsnake",112,72,{seed:252,scale:.9,yaw:-.5});
+  [[-88,96],[-106,74],[-92,70]].forEach((p,i)=>
+    addCreature("bat",p[0],p[1],{seed:260+i,group:"sw-bats",scale:.62,levelOff:i%2}));
+  addCreature("dog",-84,92,{seed:263,group:"sw"});
+  /* 要塞周邊巡邏野獸（敵對化微調：哨兵警告/推離見 trade.js，野獸負責實戰壓力） */
+  [[66,-26],[78,4]].forEach((p,i)=>
+    addCreature("dog",p[0],p[1],{seed:270+i,group:"fort-patrol",levelOff:1+i}));
 }
 
 function buildDummy(){
@@ -296,6 +314,15 @@ SPECIES = {
     sight:30,hear:21,damage:6,range:1.95,loot:"野犬獠牙",labelY:1.75},
   youngsnake:{name:"鐵甲幼蛇",level:77,hp:128,speed:1.35,chase:5.8,radius:.82,height:1.35,
     sight:27,hear:19,damage:11,range:2.55,loot:"鐵甲碎片",labelY:2.05,elite:true},
+  /* 2026-12-30 野外擴充新種（沿用 rig，行為參數區分） */
+  riverbeast:{name:"溪谷苔背獸",level:76,hp:88,speed:1.6,chase:6.4,radius:.58,height:1.2,
+    sight:26,hear:20,damage:8,range:2.05,loot:"溪谷苔晶",labelY:1.8},
+  clifflizard:{name:"岩壁攀爬蜥",level:77,hp:96,speed:1.7,chase:6.0,radius:.78,height:1.1,
+    sight:28,hear:15,damage:9,range:2.3,loot:"岩蜥鱗片",labelY:1.65},
+  bat:{name:"夜行蝙蝠",level:75,hp:42,speed:2.3,chase:8.2,radius:.4,height:.8,
+    sight:32,hear:24,damage:5,range:1.7,loot:"夜行蝠翼",labelY:1.45},
+  snakemother:{name:"鐵甲蛇母",level:79,hp:340,speed:1.25,chase:5.4,radius:1.15,height:1.9,
+    sight:29,hear:20,damage:15,range:3.1,loot:"鐵甲蛇母鱗",labelY:2.7,elite:true},
 };
 
 kernel.creatures = [];

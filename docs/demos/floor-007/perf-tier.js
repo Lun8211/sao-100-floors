@@ -13,7 +13,8 @@ export function detectPerfTier({
   coarsePointer = false,
   hardwareConcurrency = 8,
 } = {}) {
-  const ecoParam = new URLSearchParams(search).get('eco');
+  const params = new URLSearchParams(search), ecoParam = params.get('eco'), geo = params.get('geo');
+  const cinema = params.get('cinema') === '1'; // 手機也開 4x MSAA 與 14 點接觸陰影，供實機比較
   const shortSide = Math.min(width, height);
   const lowEnd = shortSide < 480 && (hardwareConcurrency || 8) <= 4;
   let tier = 'desktop';
@@ -23,14 +24,16 @@ export function detectPerfTier({
     tier,
     eco: tier === 'eco',
     mobile: tier === 'mobile',
+    // 幾何檔與畫質檔分開：手機與省電檔都用 lite（低面數戶外），桌機 full；?geo=full|lite 明示覆寫。
+    geometry: geo === 'full' || geo === 'lite' ? geo : tier === 'desktop' ? 'full' : 'lite',
     // provisional：mobile 1.25、eco 沿用既有 1.25、desktop 沿用既有 1.55。
     pixelCap: tier === 'desktop' ? 1.55 : 1.25,
     // provisional：mobile 陰影 1024，其餘沿用既有 2048。
     shadowSize: tier === 'mobile' ? 1024 : 2048,
     // provisional：mobile 後處理 RT 不開 MSAA（samples 0），AO 8 點；
     // desktop 沿用既有 samples 4、AO 14 點（窄觸控視窗的既有降級在 lighting.js 保留）。
-    coastSamples: tier === 'mobile' ? 0 : 4,
-    aoTaps: tier === 'mobile' ? 8 : 14,
+    coastSamples: tier === 'mobile' && !cinema ? 0 : 4,
+    aoTaps: tier === 'mobile' && !cinema ? 8 : 14,
     provisional: true,
   };
 }

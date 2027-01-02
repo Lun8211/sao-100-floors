@@ -177,6 +177,7 @@ jobs:
           fi
           python scripts/build_site_data.py
           python scripts/build_item_catalog.py --build
+          python scripts/dictionary.py --build
           python scripts/build_sky_dome_heights.py
           python scripts/sync_builders.py --ledger ledger-report/summary.json --emit-upgrades /tmp/tier-upgrades.json
           python scripts/generate_player_cards.py

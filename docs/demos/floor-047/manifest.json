@@ -182,7 +182,7 @@
       "file": "js/characters/monsters.js",
       "title": "植物系怪物",
       "desc": "捕蠅草、海葵、非洲菊等怪物建模",
-      "lines": 185,
+      "lines": 187,
       "from": 3996,
       "to": 4139
     },
@@ -230,7 +230,7 @@
       "file": "js/systems/interaction.js",
       "title": "互動系統",
       "desc": "互動點、護送任務、靈魂之花事件",
-      "lines": 291,
+      "lines": 298,
       "from": 4514,
       "to": 4643
     },
@@ -246,7 +246,7 @@
       "file": "js/characters/monster-ai.js",
       "title": "怪物智能",
       "desc": "植物怪物感知狀態機",
-      "lines": 162,
+      "lines": 166,
       "from": 4836,
       "to": 4836
     },
@@ -254,7 +254,7 @@
       "file": "js/systems/input.js",
       "title": "輸入與相機",
       "desc": "鍵盤、滑鼠、手機搖桿（修復版）與相機",
-      "lines": 397,
+      "lines": 398,
       "from": 4970,
       "to": 5148
     },
@@ -270,7 +270,7 @@
       "file": "js/systems/movement.js",
       "title": "玩家更新",
       "desc": "移動、跳躍、空中衝刺、戰鬥",
-      "lines": 235,
+      "lines": 241,
       "from": 5231,
       "to": 5232
     },
@@ -294,7 +294,7 @@
       "file": "js/systems/loop.js",
       "title": "主迴圈",
       "desc": "每幀更新與驗收掛鉤 window.__state 等",
-      "lines": 196,
+      "lines": 197,
       "from": 5645,
       "to": 5752
     },
@@ -334,7 +334,7 @@
       "file": "js/world/interiors.js",
       "title": "建築室內",
       "desc": "家具分區佈置、室內判定、特色互動點",
-      "lines": 579
+      "lines": 580
     },
     {
       "file": "js/systems/expansion.js",
@@ -347,6 +347,60 @@
       "title": "擴充純邏輯",
       "desc": "插花評分、作息、樓梯/樓層支撐、建築淨空",
       "lines": 348
+    },
+    {
+      "file": "js/config/trade-config.js",
+      "title": "交易價格表",
+      "desc": "晚單位集中定價（待 Cardinal 定案）、店家/商品/素材/防具表",
+      "lines": 145
+    },
+    {
+      "file": "js/ui/trade-ui.js",
+      "title": "交易介面",
+      "desc": "買/賣/背包防具三頁籤＋程序化商品預覽",
+      "lines": 287
+    },
+    {
+      "file": "js/systems/trade.js",
+      "title": "交易系統",
+      "desc": "NPC 本人交易、親密度殺價、素材庫存、防具減傷",
+      "lines": 169
+    },
+    {
+      "file": "js/world/wild-expansion.js",
+      "title": "野外擴充",
+      "desc": "190m 花牆邊界、南/東西花田新區、採集點（合批）",
+      "lines": 157
+    },
+    {
+      "file": "js/characters/wild-monsters.js",
+      "title": "野外新怪",
+      "desc": "蜂群/藤蔓潛伏者/晨露鹿/捕蠅草王（既有 rig 換皮）",
+      "lines": 38
+    },
+    {
+      "file": "js/systems/ext-data.js",
+      "title": "延伸資料表",
+      "desc": "S07雙語/每日事件/食譜/親密度支線/日程（純資料）",
+      "lines": 144
+    },
+    {
+      "file": "js/systems/ext-life.js",
+      "title": "延伸生活系統",
+      "desc": "每日/特價/商隊/釣魚烹飪/使魔/支線交付/親密度每日上限",
+      "lines": 355
+    },
+    {
+      "file": "js/ui/ext-ui.js",
+      "title": "延伸面板",
+      "desc": "今日/生活/支線/日程四頁籤＋EN切換",
+      "lines": 177
+    },
+    {
+      "file": "js/systems/nav-guide.js",
+      "title": "導航引導",
+      "desc": "createNavGuide({THREE,scene})可抽共用工廠：點擊移動淡引導線/被擋自動繞行或停止提示/點任務光柱+方向距離尺標(m/cm)+邊緣指示",
+      "lines": 583
     }
   ],
   "css": [

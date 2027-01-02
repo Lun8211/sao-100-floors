@@ -7,7 +7,8 @@
 // 主存檔不自動刪除；超過 30 天僅由選單提示久未遊玩。壞檔/版本不符不崩潰、
 // 不自動覆寫，由選單設定頁提示玩家刪除重置或手動覆寫。
 export const SAVE_PREFIX = "sao-floor034-";
-export const SAVE_KEY = SAVE_PREFIX + "save";
+export const SAVE_KEY = SAVE_PREFIX + "save"; // 舊本地存檔：遷移後保留備份，不再寫入
+export const LOCAL_KEY = SAVE_PREFIX + "local"; // 位置/畫質/音效等本地偏好（不進共用存檔）
 export const SAVE_VERSION = 1;
 export const SAVE_MAX_BYTES = 64 * 1024; // 本層 localStorage key 總量上限（含 key 名，UTF-8 bytes）
 export const SAVE_STALE_MS = 30 * 24 * 60 * 60 * 1000; // 超過 30 天提示久未遊玩（不刪檔）
@@ -86,7 +87,7 @@ export function cleanupLegacyKeys(storage) {
   let freedBytes = 0;
   if (!storage) return { removed, removedCount: 0, freedBytes };
   for (const key of listFloorKeys(storage)) {
-    if (key === SAVE_KEY) continue; // 主存檔永遠保留
+    if (key === SAVE_KEY || key === LOCAL_KEY) continue; // 舊存檔備份與本地偏好永遠保留
     const bytes = utf8Bytes(key) + utf8Bytes(readRaw(storage, key));
     try { removeRaw(storage, key); removed.push(key); freedBytes += bytes; }
     catch (_) { /* 單一 key 刪不掉不崩潰，其餘照清 */ }
@@ -373,4 +374,14 @@ export function formatSaveTime(ts) {
   const pad = n => String(n).padStart(2, "0");
   return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ` +
     `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+/* 本地偏好鍵：位置/鏡頭/設定/playerId。與共用存檔分開，壞掉回 null 不崩潰。 */
+export function readLocalPrefs(storage) {
+  try { const t = storage?.getItem(LOCAL_KEY); const v = t ? JSON.parse(t) : null;
+    return isObj(v) ? v : null; } catch (_) { return null; }
+}
+export function writeLocalPrefs(storage, prefs) {
+  try { storage?.setItem(LOCAL_KEY, JSON.stringify(prefs).slice(0, 8192)); return true; }
+  catch (_) { return false; }
 }

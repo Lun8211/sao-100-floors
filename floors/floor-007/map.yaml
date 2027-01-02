@@ -14,7 +14,7 @@ coordinate_system:
   y_axis: "north"
   z_axis: "up"
   unit: "m"
-  demo_scale: "1:1 可玩區；遠景地標壓縮，provisional"
+  demo_scale: "1:1 可玩區（3D 場景公尺為唯一真相源）；遠景地標淡化示意，只指方向不標公尺；商隊大道 1:1"
 
 landmarks:
   - id: "volupta_arena"
@@ -46,12 +46,11 @@ landmarks:
   - id: "lexio"
     name_zh: "萊克西奧圓形主街區"
     kind: "main_street"
-    x: 128
-    y: 118
+    x: 255
+    y: 150
     floor_z: 0
     top_z: 16
-    provisional: true
-    note: "樓層東偏北邊緣（東北東緣）遠景，環狀白屋加中央藍圓頂；轉移門廣場在圓心，生活圈 NPC 所在，座標 provisional"
+    note: "座標登記 3D 場景值（Three (255,-150)，east-plain LECTIO_CORE），來源統一為場景公尺；舊規劃圖 provisional (128,118) 已廢。環狀白屋加中央圓頂；轉移門廣場在圓心"
   - id: "labyrinth_tower"
     name_zh: "迷宮塔"
     kind: "labyrinth_tower"
@@ -100,12 +99,11 @@ landmarks:
   - id: "teleport_gate"
     name_zh: "萊克西奧轉移門廣場"
     kind: "teleport_gate"
-    x: 128
-    y: 118
+    x: 255
+    y: 150
     floor_z: 0
     top_z: 14
-    provisional: true
-    note: "唯一轉移門，位於萊克西奧圓形主街區圓心、樓層東偏北邊緣；新到玩家第一安全區，座標與 lexio 地標同點 provisional；items.yaml quest_sealed_ledger deliver_to「轉移門」即指此點，護送至此完成交接（flag_f007_ledger_delivered_up）"
+    note: "唯一轉移門，位於萊克西奧圓形主街區圓心；座標登記 3D 場景值，與 lexio 地標同點；items.yaml quest_sealed_ledger deliver_to「轉移門」即指此點，護送至此完成交接（flag_f007_ledger_delivered_up）"
   - id: "ledger_handover"
     name_zh: "賭場北側商隊集結廣場"
     kind: "handover_point"
@@ -124,13 +122,13 @@ routes:
     name_zh: "順風之路"
     from: "lexio"
     to: "labyrinth_tower"
-    waypoints: [[110, 100], [40, 34], [0, 0], [-36, -62], [-78, -44], [-104, -6], [-118, 18], [-136, 29]]
+    waypoints: [[255, 150], [209, -1], [177, 4], [146, 7], [118, 11], [92, 7], [0, 0], [-36, -62], [-78, -44], [-104, -6], [-118, 18], [-136, 29]] # 東段登記 3D 商隊大道控制點（map-sites SITE_ROADS caravan，1:1）
     width_m: 7
     provisional: true
     segments:
       - from: "lexio"
         to: "volupta_arena"
-        note: "起點 lexio 圓心即 teleport_gate（128, 118，唯一轉移門）；萊克西奧南行進沃爾普塔，商隊與觀光客主線，下層商隊耐熱香料經此運入，封蠟帳本亦護送至此轉移門交付"
+        note: "起點 lexio 圓心即 teleport_gate（255, 150，唯一轉移門）；經商隊大道（1:1 場景公尺）西行進沃爾普塔，商隊與觀光客主線，下層商隊耐熱香料經此運入，封蠟帳本亦護送至此轉移門交付"
       - from: "volupta_arena"
         to: "volupta_harbor"
         note: "穿城往西南海濱平坦帶，地形平坦、怪物稀少"

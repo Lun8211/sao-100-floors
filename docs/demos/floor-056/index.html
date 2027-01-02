@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-ui-skin="white" data-ui-panel="sheet" style="--us-accent:#c07a2c;--us-on-accent:#ffffff">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="./css/intro.css" />
 <link rel="stylesheet" href="./css/touch.css" />
 <link rel="stylesheet" href="./css/expansion.css" />
+<link rel="stylesheet" href="./css/trade.css" />
+<link rel="stylesheet" href="./css/ext.css" />
 <link rel="stylesheet" href="./css/boss.css" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <!-- 載入最佳化：60+ ES module 原本由 main.js 逐層發現、逐檔請求（githack 等
@@ -57,6 +59,9 @@
 <link rel="modulepreload" href="./js/systems/village-life.js" />
 <link rel="modulepreload" href="./js/systems/weapon-shop.js" />
 <link rel="modulepreload" href="./js/ui/expansion-ui.js" />
+<link rel="modulepreload" href="./js/systems/ext-data.js" />
+<link rel="modulepreload" href="./js/systems/ext-life.js" />
+<link rel="modulepreload" href="./js/ui/ext-ui.js" />
 <link rel="modulepreload" href="./js/ui/hud.js" />
 <link rel="modulepreload" href="./js/ui/shared-hud.js" />
 <link rel="modulepreload" href="./js/ui/shared-menu.js" />
@@ -110,8 +115,16 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"SAO 第56層帕尼村 3D 原型","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-056/","description":"SAO 100 Floors 第 56 層「帕尼村與巨樹古道（Pani）」瀏覽器實機世界（層主：@jimmy77733）：高山岩鑿村落 / 木樁圍牆 / 峽谷巢穴 / 巨樹棧道。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css" />
 <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css" />
+<!-- S54 正式接入（PR #1130，Jimmy 2026-12-31 定）：兩款介面風格 white/holo，
+     本層主色暫定白款木門暖棕 #c07a2c、全息款紋章青綠 #37d6c8；樓層樣式在其後吃 --us-*。
+     S54 已合併上游 main，正式以新 main 的 ui-skin 為準；本地尚無新 main，
+     同步後須確認 bridge.css 是否需另加 link、並跑 check.js 再驗（2026-12-31 註） -->
+<link rel="stylesheet" href="../../shared/ui-skin/skin.css" />
+<link rel="stylesheet" href="../../shared/ui-skin/holo.css" />
+<link rel="stylesheet" href="../../shared/ui-skin/talk.css" />
 <link rel="stylesheet" href="./css/shared-hud.css" />
 <link rel="stylesheet" href="./css/shared-menu.css" />
+<link rel="stylesheet" href="./css/s54-talk.css" />
 <style>
 /* 2026-12-29b 小螢幕響應式（Jimmy 回報左側選單重疊）：
    ≤900px 寬或 ≤560px 高時，左上玩家牌縮小、樓層標題下移第二列、
@@ -161,11 +174,11 @@
 <div id="hurt"></div>
 <div id="labels"></div>
 <div id="ambientBubble"></div>
-<div id="dialogue" role="dialog" aria-label="對話">
-  <div class="who"><b id="dialogueName"></b><span id="dialogueTitle"></span></div>
-  <div id="dialogueText"></div>
-  <div id="dialogueNext">E ▸</div>
-</div>
+<!-- S54 talk.css：NPC 對話外觀（底部橫幅，取代原 NPC 頭上泡泡），開關/按鍵仍由 dialogue.js 處理 -->
+<section id="dialogue" class="us-talk us-talk-panel" role="dialog" aria-label="對話" hidden>
+  <p class="us-talk-line" aria-live="polite"><b><span id="dialogueName"></span><small id="dialogueTitle"></small></b><span id="dialogueText"></span><small id="dialogueNext">E ▸</small></p>
+  <div class="us-talk-answers" role="group"><button type="button" class="us-answer quiet" id="dialogueContinue">繼續 ▸</button></div>
+</section>
 <div id="err"></div>
 
 <div class="hud" id="plate">

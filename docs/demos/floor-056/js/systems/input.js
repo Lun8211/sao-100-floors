@@ -51,7 +51,7 @@ addEventListener("keydown",e=>{
     /* Esc 萬用脫困：起身/離開望遠鏡/取消點擊移動/關狀態面板 */
     if(kernel.endFurniturePose)kernel.endFurniturePose();
     if(kernel.stopTelescope)kernel.stopTelescope();
-    kernel.clickMove=null;hideStatus();}
+    kernel.clickMove=null;if(kernel.navGuide)kernel.navGuide.clearQuest();hideStatus();}
 });
 
 addEventListener("keyup",e=>{kernel.keys[e.code]=false;
@@ -116,6 +116,7 @@ function setClickMove(clientX,clientY){
   const target=clickGroundTarget(clientX,clientY);
   if(!target)return;
   kernel.clickMove=target;
+  if(kernel.navGuide)kernel.navGuide.planForClickMove(target); /* 直線受阻先規劃繞行 */
   if(kernel.clickMarker){
     kernel.clickMarker.position.set(target.x,
       kernel.groundH(target.x,target.z)+.07,target.z);

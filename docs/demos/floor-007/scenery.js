@@ -2,14 +2,15 @@
 // 效能密度包：批次化 InstancedMesh、世界空間風化 shader、生活痕跡、GPU 海面、觀眾降頻。
 // 風化＋接地（B 包）：onBeforeCompile 注入世界座標噪聲（鹽蝕／污漬／鏽痕）、牆腳接地壓暗與微顆粒，
 // 不加貼圖檔、去塑膠感與飄浮感。materials 每項 [材質, 強度, 色調, 接地高度 groundY=0]。
+import { FLOOR_RIM } from './map-sites.js';
 import { buildCrystalRing, buildCrystalRingLegacy, parseCoreFlags } from './emissive-core.js';
 
-export function applyWeathering(materials) {
+export function applyWeathering(materials, noise) {
   for (const [material, strength, tint, groundY = 0] of materials) {
     if (!material || material.userData.weathered) continue;
     material.userData.weathered = true;
     material.onBeforeCompile = (shader) => {
-      shader.uniforms.uWeather = { value: strength };
+      shader.uniforms.uWeather = { value: strength }; shader.uniforms.uWeatherNoise = { value: noise };
       shader.uniforms.uWeatherTint = { value: tint };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWeatherWorld;')
@@ -22,10 +23,7 @@ export function applyWeathering(materials) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
           varying vec3 vWeatherWorld; uniform float uWeather; uniform vec3 uWeatherTint;
-          float wHash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
-          float wNoise(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-            return mix(mix(mix(wHash(i),wHash(i+vec3(1,0,0)),f.x),mix(wHash(i+vec3(0,1,0)),wHash(i+vec3(1,1,0)),f.x),f.y),
-                       mix(mix(wHash(i+vec3(0,0,1)),wHash(i+vec3(1,0,1)),f.x),mix(wHash(i+vec3(0,1,1)),wHash(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+          uniform sampler2D uWeatherNoise; float wNoise(vec3 p){ return texture2D(uWeatherNoise, vec2(p.x + .47 * p.z, p.y + .37 * p.z) / 64.0).r; } // 查共用雜訊圖，取代逐像素算 32 次雜湊`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           float salt = wNoise(vWeatherWorld * 1.7) * .55 + wNoise(vWeatherWorld * 6.5) * .45;
           float streak = smoothstep(.72, .96, wNoise(vec3(vWeatherWorld.x * 2.4, vWeatherWorld.y * .18, vWeatherWorld.z * 2.4)));
@@ -37,7 +35,7 @@ export function applyWeathering(materials) {
           float grain = fract(sin(dot(floor(vWeatherWorld.xz * 28.0 + vWeatherWorld.y * 19.0), vec2(12.9898, 78.233))) * 43758.5453);
           diffuseColor.rgb *= groundAO * (0.95 + 0.08 * grain);`);
     };
-    material.customProgramCacheKey = () => 'floor007-weathering-ground-v3-' + groundY.toFixed(2); // groundY 烘入 shader 字串，鍵必須含之，否則不同接地高度共用錯 program
+    material.customProgramCacheKey = () => 'floor007-weathering-ground-v4-' + groundY.toFixed(2); // groundY 烘入 shader 字串，鍵必須含之，否則不同接地高度共用錯 program
     material.needsUpdate = true;
   }
 }
@@ -78,63 +76,78 @@ export function buildLifeTraces(THREE, mat, tex, mesh, scene) {
 // 場景精細化：大賭場改造、聖托里尼階梯白屋、彎曲棕櫚、波光海面。
 // 全部程序化幾何＋Canvas 貼圖，無新增模型／圖片檔。
 
-// 大賭場（北側地標）：八角主體、拱形列柱、發光彩窗、階梯入口、鈷藍圓頂＋金色頂尖、雙尖塔。
-// 賭場正面樓梯參數（單一真相源：scenery 建模／index 地面高度＋碰撞共用）
-// 正面直樓梯做回來：大道北端 (z-54.6, y.55) 直上高台南面 (z-64, y4)，寬 9m、18 級，
-// 取代螺旋梯繞行；賭場中心 -78 貼山、與鬥技場拉開不變。
-export const FRONT_STAIR = { halfW: 4.5, zBottom: -54.6, zTop: -64, baseY: .55, topY: 4, steps: 18 };
+// 大賭場（北側地標）：八角主體、拱形列柱、發光彩窗、高架橋入口、白大理石圓頂＋金色頂尖、雙尖塔。
+// 賭場高架橋參數（單一真相源：scenery 建模／index 地面高度＋碰撞共用；名稱沿用 FRONT_STAIR）。
+// 寬 7m 白大理石橋：高台南緣 (z-64, y4) 平直向南至 z-44，再寬階緩降至中央廣場大道
+// (z-36, y.55)；平段橋下淨高 ≥3.2m 市集人流可穿，跨越水道內環 (r53.8-57.8)。
+export const FRONT_STAIR = { halfW: 3.5, zBottom: -36, zFlat: -44, zTop: -64, baseY: .55, topY: 4, steps: 10 };
+/** 橋面踏面高（平段 y4、坡段線性）；橋外回 null。建模/地面/碰撞共用。 */
+export function frontBridgeDeckY(x, z) {
+  const F = FRONT_STAIR;
+  if (Math.abs(x) > F.halfW || z > F.zBottom || z < F.zTop) return null;
+  if (z <= F.zFlat) return F.topY;
+  return F.baseY + (F.zBottom - z) / (F.zBottom - F.zFlat) * (F.topY - F.baseY);
+}
 
 export function buildCasino(THREE, mat, mesh) {
   const casino = new THREE.Group();
   casino.position.set(0, 4, -78); // 北移貼山體：與鬥技場中心距 58->78m，高台南面 z=-64、北面 -92 入山腳；南低北高：賭場抬高 4m 成天際線主角，下方高台＋大石階銜接大道（非懸空）
 
-  mesh(new THREE.BoxGeometry(30, 4, 28), mat.stone, 0, -2, 0, casino); // 摩納哥式高台：頂面 y=4，南面 z=-64
+  mesh(new THREE.BoxGeometry(30, 4, 28), mat.white, 0, -2, 0, casino); // 白大理石高台：頂面 y=4，南面 z=-64
   mesh(new THREE.BoxGeometry(31, .5, 29), mat.white, 0, -.23, 0, casino); // 高台簷口（頂面高出高台 .02，免共面閃爍破圖）
-  // 賭場正面樓梯：大道 (南, y.55) 直上高台 (北, y4)，實心石階唔懸空、唔擋路。
-  // 幾何參數單一真相源 FRONT_STAIR（index 地面高度／碰撞共用，唔漂移）。
+  // 賭場高架橋：平段橋面（z-64..-44, y4）＋寬階緩降（z-44..-36, y4->.55）。
+  // 白大理石橋面/側梁/欄杆＋金飾邊與金扶手；中央大理石嵌金邊中線（去鈷藍毯）。
+  // 幾何參數單一真相源 FRONT_STAIR＋frontBridgeDeckY（index 地面高度／碰撞共用）。
   // local z = world z + 78、local y = world y - 4。
-  const FS = FRONT_STAIR, run = FS.zBottom - FS.zTop, tread = run / FS.steps;
-  for (let i = 0; i < FS.steps; i++) {
-    const topY = FS.baseY + (i + 1) / FS.steps * (FS.topY - FS.baseY);
-    const wz = FS.zBottom - (i + .5) * tread;
-    mesh(new THREE.BoxGeometry(FS.halfW * 2, topY, tread + .04), i % 6 === 5 ? mat.white : mat.stone,
-      0, topY / 2 - 4, wz + 78, casino); // 實心到地面，側面成階梯剖面
+  const FS = FRONT_STAIR;
+  { // 平段橋面與側梁
+    mesh(new THREE.BoxGeometry(FS.halfW * 2, .45, FS.zFlat - FS.zTop), mat.white, 0, -.225, (FS.zTop + FS.zFlat) / 2 + 78, casino);
+    for (const sx of [-FS.halfW + .18, FS.halfW - .18])
+      mesh(new THREE.BoxGeometry(.36, .8, FS.zFlat - FS.zTop), mat.white, sx, -.62, (FS.zTop + FS.zFlat) / 2 + 78, casino);
+    mesh(new THREE.BoxGeometry(1.6, .05, FS.zFlat - FS.zTop), mat.stone, 0, .025, (FS.zTop + FS.zFlat) / 2 + 78, casino); // 大理石中線
+    for (const sx of [-.88, .88])
+      mesh(new THREE.BoxGeometry(.14, .06, FS.zFlat - FS.zTop), mat.gold, sx, .03, (FS.zTop + FS.zFlat) / 2 + 78, casino);
   }
-  // 中央藍毯＋金邊：逐級貼踏面（舊斜面毯被每級梯鼻埋住 .19m，只剩條紋露面）。
-  // InstancedMesh 2 calls：毯面 18 段＋金邊 36 段，頂面高出踏面 .02 不共面閃爍。
-  const slope = Math.atan2(FS.topY - FS.baseY, run), slopeLen = Math.hypot(run, FS.topY - FS.baseY);
-  {
-    const dummy = new THREE.Object3D();
-    const carpetIM = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, .04, tread + .02), mat.cobalt, FS.steps);
-    const trimIM = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, .05, tread + .02), mat.gold, FS.steps * 2);
+  { // 緩降寬階：實心階體到地面（坡段下不留低矮空洞），踏面貼 frontBridgeDeckY
+    const run = FS.zBottom - FS.zFlat, tread = run / FS.steps;
     for (let i = 0; i < FS.steps; i++) {
-      const topY = FS.baseY + (i + 1) / FS.steps * (FS.topY - FS.baseY);
-      const wz = FS.zBottom - (i + .5) * tread;
-      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
-      dummy.position.set(0, topY - 4 + .02, wz + 78); dummy.updateMatrix();
-      carpetIM.setMatrixAt(i, dummy.matrix);
-      [-1.68, 1.68].forEach((sx, k) => {
-        dummy.position.set(sx, topY - 4 + .025, wz + 78); dummy.updateMatrix();
-        trimIM.setMatrixAt(i * 2 + k, dummy.matrix);
-      });
+      const wz = FS.zFlat + (i + .5) * tread;
+      const topY = frontBridgeDeckY(0, FS.zFlat + i * tread);
+      mesh(new THREE.BoxGeometry(FS.halfW * 2, topY, tread + .04), i % 3 === 2 ? mat.stone : mat.white,
+        0, topY / 2 - 4, wz + 78, casino);
+      mesh(new THREE.BoxGeometry(1.6, .05, tread + .02), mat.stone, 0, topY - 4 + .025, wz + 78, casino);
+      for (const sx of [-.88, .88])
+        mesh(new THREE.BoxGeometry(.14, .06, tread + .02), mat.gold, sx, topY - 4 + .03, wz + 78, casino);
     }
-    carpetIM.receiveShadow = trimIM.receiveShadow = true;
-    casino.add(carpetIM, trimIM);
   }
-  // 兩側欄牆＋斜扶手＋柱頭金球：側面入唔到樓梯中段，入口只在南端全寬。
-  for (const sx of [-FS.halfW - .28, FS.halfW + .28]) {
-    const rail = mesh(new THREE.BoxGeometry(.32, .22, slopeLen), mat.white, sx, (FS.baseY + FS.topY) / 2 - 4 + .95, (FS.zBottom + FS.zTop) / 2 + 78, casino);
-    rail.rotation.x = slope;
-    for (let i = 0; i <= 6; i++) {
-      const t = i / 6, wz = FS.zBottom - t * run, wy = FS.baseY + t * (FS.topY - FS.baseY);
-      mesh(new THREE.CylinderGeometry(.11, .14, .95, 8), mat.white, sx, wy - 4 + .45, wz + 78, casino);
+  { // 橋墩 2 對（x=+-5.5 大道兩側，不擋中央軸線、不落水道）＋橫梁＋金環
+    for (const wz of [-60, -50]) {
+      mesh(new THREE.BoxGeometry(12.2, .55, 1.1), mat.white, 0, -1.05, wz + 78, casino);
+      for (const sx of [-5.5, 5.5]) {
+        mesh(new THREE.CylinderGeometry(.55, .68, 3.3, 10), mat.white, sx, -2.35, wz + 78, casino);
+        mesh(new THREE.CylinderGeometry(.72, .72, .28, 10), mat.gold, sx, -1.35, wz + 78, casino);
+        mesh(new THREE.BoxGeometry(1.5, .4, 1.5), mat.stone, sx, -3.85, wz + 78, casino);
+      }
     }
-    mesh(new THREE.SphereGeometry(.34, 12, 10), mat.gold, sx, FS.baseY - 4 + 1.15, FS.zBottom + 78, casino);
-    mesh(new THREE.SphereGeometry(.34, 12, 10), mat.gold, sx, FS.topY - 4 + 1.15, FS.zTop + 78, casino);
   }
-  mesh(new THREE.CylinderGeometry(12.5, 13.5, 1.5, 8), mat.stone, 0, .45, 0, casino); // 基座（下沉咬入高台，底面不共面）
+  { // 欄杆：大理石柱＋金扶手，平段與坡段連續；橋頭石甕金球收頭
+    for (const sx of [-FS.halfW + .16, FS.halfW - .16]) {
+      for (let wz = FS.zTop + .6; wz <= FS.zBottom - .4; wz += 2) {
+        const dy = frontBridgeDeckY(0, wz);
+        mesh(new THREE.CylinderGeometry(.09, .12, .92, 8), mat.white, sx, dy - 4 + .46, wz + 78, casino);
+      }
+      const flatRail = mesh(new THREE.CylinderGeometry(.07, .07, FS.zFlat - FS.zTop, 8), mat.gold, sx, .98, (FS.zTop + FS.zFlat) / 2 + 78, casino);
+      flatRail.rotation.x = Math.PI / 2;
+      const slopeLen = Math.hypot(FS.zBottom - FS.zFlat, FS.topY - FS.baseY);
+      const slopeRail = mesh(new THREE.CylinderGeometry(.07, .07, slopeLen, 8), mat.gold, sx, (FS.baseY + FS.topY) / 2 - 4 + .98, (FS.zBottom + FS.zFlat) / 2 + 78, casino);
+      slopeRail.rotation.x = Math.PI / 2 + Math.atan2(FS.topY - FS.baseY, FS.zBottom - FS.zFlat);
+      mesh(new THREE.SphereGeometry(.34, 12, 10), mat.gold, sx, FS.baseY - 4 + 1.18, FS.zBottom + 78, casino);
+      mesh(new THREE.SphereGeometry(.34, 12, 10), mat.gold, sx, 1.18, FS.zTop + 78, casino);
+    }
+  }
+  mesh(new THREE.CylinderGeometry(12.5, 13.5, 1.5, 8), mat.white, 0, .45, 0, casino); // 白大理石基座（下沉咬入高台，底面不共面）
   mesh(new THREE.CylinderGeometry(11, 12, 10, 8), mat.white, 0, 6.2, 0, casino);    // 八角主體
-  mesh(new THREE.CylinderGeometry(11.6, 11.6, .8, 8), mat.stone, 0, 11.5, 0, casino); // 簷口
+  mesh(new THREE.CylinderGeometry(11.6, 11.6, .8, 8), mat.white, 0, 11.5, 0, casino); // 白大理石簷口
 
   // 拱形列柱：南面（朝鬥技場）一排柱＋半圓拱，入口在中央。
   for (let i = -3; i <= 3; i++) {
@@ -147,14 +160,14 @@ export function buildCasino(THREE, mat, mesh) {
     arch.rotation.z = 0;
   }
   // 中央拱門＋發光彩窗（夜賽亮起，配合 Bloom）。
-  const doorArch = mesh(new THREE.TorusGeometry(1.9, .42, 8, 20, Math.PI), mat.cobalt, 0, 6.4, 11.5, casino);
+  const doorArch = mesh(new THREE.TorusGeometry(1.9, .42, 8, 20, Math.PI), mat.gold, 0, 6.4, 11.5, casino);
   doorArch.rotation.z = 0;
   mesh(new THREE.BoxGeometry(3.4, 5.6, .3), mat.windowGlow, 0, 3.6, 11.35, casino);
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2 + Math.PI / 8;
     const win = mesh(new THREE.PlaneGeometry(1.7, 3.4), mat.windowGlow, Math.cos(a) * 11.35, 7.4, Math.sin(a) * 11.35, casino);
     win.rotation.y = -a + Math.PI / 2;
-    const frame = mesh(new THREE.TorusGeometry(.95, .14, 6, 14, Math.PI), mat.cobalt, Math.cos(a) * 11.4, 9.1, Math.sin(a) * 11.4, casino);
+    const frame = mesh(new THREE.TorusGeometry(.95, .14, 6, 14, Math.PI), mat.gold, Math.cos(a) * 11.4, 9.1, Math.sin(a) * 11.4, casino);
     frame.rotation.y = -a + Math.PI / 2;
   }
   // 門口裙座：實心石台封住門檻階與八角基座相交處，唔露空心破圖
@@ -166,13 +179,13 @@ export function buildCasino(THREE, mat, mesh) {
     const top = .27 * (s + 1);
     mesh(new THREE.BoxGeometry(4.6, top, .9), mat.stone, 0, top / 2, 13.55 - s * .85, casino);
   }
-  // 鈷藍圓頂＋金色頂尖、雙尖塔。
-  mesh(new THREE.SphereGeometry(8.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat.cobalt, 0, 11.9, 0, casino);
+  // 白大理石圓頂＋金肋（dressCasino）＋金色頂尖、雙尖塔白金錐頂。
+  mesh(new THREE.SphereGeometry(8.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat.white, 0, 11.9, 0, casino);
   mesh(new THREE.CylinderGeometry(.16, .3, 2.6, 8), mat.gold, 0, 21.2, 0, casino);
   mesh(new THREE.SphereGeometry(.62, 14, 10), mat.gold, 0, 22.7, 0, casino);
   for (const sx of [-10.5, 10.5]) {
     mesh(new THREE.CylinderGeometry(1.7, 2, 9, 8), mat.white, sx, 5.7, 0, casino);
-    mesh(new THREE.ConeGeometry(2.3, 5, 8), mat.cobalt, sx, 12.7, 0, casino);
+    mesh(new THREE.ConeGeometry(2.3, 5, 8), mat.white, sx, 12.7, 0, casino);
     mesh(new THREE.SphereGeometry(.4, 10, 8), mat.gold, sx, 15.5, 0, casino);
   }
   // 發光水晶燈串（取代霓虹）：body/core/frame 三層分離（emissive-core.js），
@@ -210,13 +223,13 @@ export function buildHouses(THREE, mat, mesh, scene) {
     mesh(new THREE.BoxGeometry(w, .5, .28), mat.white, 0, h1 + .25, d / 2 - .14, g);
     mesh(new THREE.BoxGeometry(w * .9, .35, d * .9), mat.stone, 0, h1 + .05, 0, g);
     if (i % 3 === 0) {
-      mesh(new THREE.SphereGeometry(w2 * .42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat.cobalt, -w * .1, h1 + h2, -.4, g);
+      mesh(new THREE.SphereGeometry(w2 * .42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat.white, -w * .1, h1 + h2, -.4, g);
     } else {
       mesh(new THREE.BoxGeometry(w2 + .6, .4, d * .72 + .6), mat.roof, -w * .1, h1 + h2 + .2, -.4, g);
     }
     // 屋簷線腳＋藍窗框：局部座標貼合立面（+z 面），跟著 g 旋轉，零浮空錯位。
     mesh(new THREE.BoxGeometry(w + .5, .26, d + .5), mat.white, 0, h1 + .12, 0, g);
-    mesh(new THREE.BoxGeometry(w2 + .45, .22, d * .72 + .45), mat.cobalt, -w * .1, h1 + h2 + .1, -.4, g);
+    mesh(new THREE.BoxGeometry(w2 + .45, .22, d * .72 + .45), mat.gold, -w * .1, h1 + h2 + .1, -.4, g);
     for (const wx of [-w * .28, w * .28]) {
       mesh(new THREE.BoxGeometry(1.05, 1.45, .10), mat.cobalt, wx, h1 * .55, d / 2 + .06, g); // 窗框正面+.11
       mesh(new THREE.BoxGeometry(.80, 1.20, .06), mat.windowGlow, wx, h1 * .55, d / 2 + .12, g); // 發光窗正面+.15，與窗框拉開.02→.04消除閃爍
@@ -307,61 +320,58 @@ export function buildPalms(THREE, mat, mesh, scene) {
 }
 
 // 海面：分段波浪頂點＋波光貼圖捲動＋岸邊白浪＋閃光點。
-export function buildSea(THREE, mat, mesh, scene) {
-  const geo = new THREE.PlaneGeometry(440, 190, 72, 28);
+// 海面範圍（世界座標）：南岸、河口、山城岬角與東港灣同一片海
+export const SEA_RECT = { x0: -480, z0: 60, w: 960, d: 420 };
+export function buildSea(THREE, mat, mesh, scene, { depthMap, eco = false }) {
+  const R = SEA_RECT, cz = R.z0 + R.d / 2;
+  const geo = new THREE.PlaneGeometry(R.w, R.d, eco ? 80 : 150, eco ? 36 : 66);
   geo.rotateX(-Math.PI / 2);
+  { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * R.w / 440, uv.getY(i) * R.d / 190); } // 貼圖密度維持原尺度
   // GPU 海面：vertex shader 位移＋解析法線，CPU 不再逐幀改 2,117 頂點與 computeVertexNormals。
-  const seaUniforms = { uSeaTime: { value: 0 } };
+  const seaUniforms = { uSeaTime: { value: 0 }, uSeaDepth: { value: depthMap } };
+  // 水深取自地形高度烘出的貼圖：離岸多遠、水有多深、浪在哪裡破，都由海底地形決定
+  const DEPTH_FN = `uniform sampler2D uSeaDepth;\nfloat seaDepth(vec2 p) { float v = texture2D(uSeaDepth, vec2((p.x - (${R.x0.toFixed(1)})) / ${R.w.toFixed(1)}, (p.y - ${R.z0.toFixed(1)}) / ${R.d.toFixed(1)})).r * 2.00787 - 1.00787; return sign(v) * v * v * 9.0; }`;
   const prevSeaCompile = mat.sea.onBeforeCompile;
   mat.sea.onBeforeCompile = (shader) => {
     if (prevSeaCompile) prevSeaCompile(shader); // 保留風化 shader，不覆蓋
-    shader.uniforms.uSeaTime = seaUniforms.uSeaTime;
+    shader.uniforms.uSeaTime = seaUniforms.uSeaTime; shader.uniforms.uSeaDepth = seaUniforms.uSeaDepth;
     shader.vertexShader = shader.vertexShader.replace('#include <common>',
       '#include <common>\nvarying vec3 vSeaWorld;')
       .replace('#include <worldpos_vertex>',
       '#include <worldpos_vertex>\nvSeaWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uSeaTime;\nvarying vec3 vSeaWorld;')
+      .replace('#include <common>', `#include <common>\nuniform float uSeaTime;\nvarying vec3 vSeaWorld;\n${DEPTH_FN}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float shoreD = vSeaWorld.z - 72.0;
-        // 水深色階：離岸距離換算緩坡水深，Beer-Lambert 吸收
-        // exp(-k·d) 把淺灘綠松石漸層到深海鈷藍，不用硬色帶。
-        float depthM = max(shoreD, 0.0) * 0.14;
-        float absorb = 1.0 - exp(-depthM * 0.55);
+        if (distance(vSeaWorld.xz, vec2(${FLOOR_RIM.x.toFixed(1)}, ${FLOOR_RIM.z.toFixed(1)})) > ${FLOOR_RIM.r.toFixed(1)}) discard; // 海止於樓層邊緣
+        float depthM = max(seaDepth(vSeaWorld.xz), 0.0);
+        float shoreD = depthM / 0.085;                 // 換回離岸距離（海床平均坡 8.5%）
+        // Beer-Lambert 吸收：exp(-k·d)，淺灘透沙、綠松石漸深到鈷藍，不用硬色帶
+        float absorb = 1.0 - exp(-depthM * 0.62);
         float seaLum = dot(diffuseColor.rgb, vec3(0.333));
-        vec3 shallowCol = vec3(0.16, 0.62, 0.60);
+        vec3 shallowCol = mix(vec3(0.60, 0.72, 0.58), vec3(0.14, 0.58, 0.58), smoothstep(0.05, 0.9, depthM));
         vec3 deepCol = vec3(0.01, 0.16, 0.34);
         diffuseColor.rgb = mix(shallowCol, deepCol, absorb) * (0.55 + 0.9 * seaLum);
-        // 淺灘焦散：三道正弦干涉，吸收越強（越深）越淡，
-        // 只在近岸透光帶出現，不另加幾何與段數。
-        float caustic = sin(vSeaWorld.x * 1.4 + uSeaTime * 1.3)
-          * sin(vSeaWorld.z * 1.7 - uSeaTime * 1.1)
-          + sin((vSeaWorld.x + vSeaWorld.z) * 0.9 - uSeaTime * 0.7);
-        caustic = pow(max(caustic / 3.0, 0.0), 3.0);
-        diffuseColor.rgb += caustic * (1.0 - absorb) * vec3(0.35, 0.42, 0.40);
         // 動態泡沫：依海岸距離 shore 產生波紋帶，取代長方形白浪條。
-        float foamBand = smoothstep(26.0, 2.0, shoreD) * smoothstep(-4.0, 3.0, shoreD);
-        float foamWave = .5 + .5 * sin(shoreD * 1.35 - uSeaTime * 1.7 + sin(vSeaWorld.x * .23) * 2.2);
-        float foam = foamBand * smoothstep(.62, .95, foamWave);
+        float foamBand = smoothstep(17.0, 2.0, shoreD) * 0.6;
+        float foamWave = .5 + .5 * sin(shoreD * 0.95 + uSeaTime * 1.15 + sin(vSeaWorld.x * .11 + vSeaWorld.z * .07) * 2.4);
+        float foam = foamBand * smoothstep(.72, .98, foamWave) * (.35 + .65 * smoothstep(-.2, .7, sin(vSeaWorld.x * .23 + uSeaTime * .2) + sin(vSeaWorld.z * .31 - vSeaWorld.x * .12))); // 浪花斷續成段，不連成等高線條紋
         // 岸緣蕾絲泡沫：貼著護岸石階（shoreD≈0）的呼吸白邊＋第二道碎浪，隨時間漲退淡出。
-        float lace = smoothstep(3.2, .4, abs(shoreD - 1.1 - sin(uSeaTime * .9 + vSeaWorld.x * .05) * .8));
+        float lace = smoothstep(3.2, .4, abs(shoreD - 1.1 - sin(uSeaTime * .9 + (vSeaWorld.x + vSeaWorld.z) * .05) * .8));
         float laceBreak = .55 + .45 * sin(vSeaWorld.x * .9 + sin(vSeaWorld.x * .21) * 3.0 - uSeaTime * 1.3);
         foam = max(foam, lace * laceBreak * .8);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.98, 1.0, 1.0), foam * .75);`);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uSeaTime;')
+      .replace('#include <common>', `#include <common>\nuniform float uSeaTime;\n${DEPTH_FN}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-        float shoreN = clamp((165.0 + position.z - 78.0) / 27.0, 0.0, 1.0);
-        float fadeN = shoreN * shoreN * (3.0 - 2.0 * shoreN);
+        float fadeN = smoothstep(0.4, 3.2, seaDepth(vec2(position.x, position.z + ${cz.toFixed(1)})));
         float dhx = cos(position.x * .11 + uSeaTime * 1.15) * .0176 * fadeN;
         float dhz = -sin(position.z * .17 + uSeaTime * .8) * .0221 * fadeN;
         objectNormal = normalize(vec3(-dhx, 1.0, -dhz));`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float shore = clamp((165.0 + position.z - 78.0) / 27.0, 0.0, 1.0);
-        float fade = shore * shore * (3.0 - 2.0 * shore);
+        float fade = smoothstep(0.4, 3.2, seaDepth(vec2(position.x, position.z + ${cz.toFixed(1)}))); // 近岸浪高隨水深收小
         transformed.y += (sin(position.x * .11 + uSeaTime * 1.15) * .16 + cos(position.z * .17 + uSeaTime * .8) * .13) * fade;`);
   };
-  mat.sea.customProgramCacheKey = () => 'floor007-sea-gpu-v2-depth-caustics';
+  mat.sea.customProgramCacheKey = () => 'floor007-sea-gpu-v4-baked-depth';
   // 岸邊濕沙帶：地面圓盤南向岸緣（r 84→96）壓暗並降低粗糙度，
   // 與海面泡沫線同一岸線敘事；同一 wet 係數同時驅動顏色與反射。
   if (mat.beach) {
@@ -387,7 +397,7 @@ export function buildSea(THREE, mat, mesh, scene) {
     mat.beach.customProgramCacheKey = () => 'floor007-beach-wetsand-v1';
     mat.beach.needsUpdate = true;
   }
-  const sea = mesh(geo, mat.sea, 0, -0.38, 165); // 北緣z=70對齊護岸/泡沫shore=72不南移（南移171會留3m缺口）；降至-0.38，浪峰約-0.09不穿沙面-0.08
+  const sea = mesh(geo, mat.sea, R.x0 + R.w / 2, -0.38, cz); // 全層同一海面 -0.38；浪峰約 -0.09，不穿沙面 -0.08
   sea.castShadow = false;
   const foam = []; // 白浪改走海面 shader 動態泡沫，不再用長方形 Plane 條。
   const sparkleGeo = new THREE.BufferGeometry();
@@ -416,12 +426,12 @@ export function buildHarbourBoats(THREE, mesh, scene, { eco = false } = {}) {
   const sailMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85, side: THREE.DoubleSide });
   const wakeMat = new THREE.MeshBasicMaterial({ color: 0xeafcff, transparent: true, opacity: .28, depthWrite: false });
   const specs = [
-    { x: -72, z: 112, scale: 1.0, speed: 1.15, dir: 1, yacht: false },
-    { x: -28, z: 132, scale: 1.25, speed: .85, dir: -1, yacht: true },
-    { x: 18, z: 108, scale: .85, speed: 1.35, dir: 1, yacht: false },
-    { x: 58, z: 142, scale: 1.45, speed: .7, dir: -1, yacht: true },
-    { x: 92, z: 118, scale: .95, speed: 1.05, dir: 1, yacht: false },
-    { x: -105, z: 150, scale: 1.15, speed: .75, dir: 1, yacht: false },
+    { x: -72, z: 138, scale: 1.0, speed: 1.15, dir: 1, yacht: false },
+    { x: -28, z: 150, scale: 1.25, speed: .85, dir: -1, yacht: true },
+    { x: 18, z: 143, scale: .85, speed: 1.35, dir: 1, yacht: false },
+    { x: 58, z: 158, scale: 1.45, speed: .7, dir: -1, yacht: true },
+    { x: 92, z: 134, scale: .95, speed: 1.05, dir: 1, yacht: false },
+    { x: -105, z: 166, scale: 1.15, speed: .75, dir: 1, yacht: false },
   ].slice(0, eco ? 3 : 6);
   const boats = specs.map((spec, i) => {
     const g = new THREE.Group();
@@ -757,25 +767,28 @@ export function buildSky(THREE, scene) {
   };
 }
 
-// 高台大道：鬥技場北出口到大賭場階梯的抬高迎賓大道，石欄＋水晶燈柱＋藍色中軸。
+// 高架橋落地台：橋坡南端接中央廣場，白大理石＋金邊。
 export function buildTerraceAvenue(THREE, mat, mesh, scene) {
   const g = new THREE.Group(); scene.add(g);
-  mesh(new THREE.BoxGeometry(12, .55, 22), mat.stone, 0, .28, -44, g);            // 高台台面（延長銜接賭場正面樓梯南端 -54.6）
-  mesh(new THREE.BoxGeometry(3.2, .08, 21.6), mat.cobalt, 0, .6, -44, g);        // 藍色中軸地毯
-  for (const sx of [-6.05, 6.05]) mesh(new THREE.BoxGeometry(.18, .62, 22), mat.gold, sx, .3, -44, g);
+  // 高架橋南端落地台（z-38..-33）：橋坡 z-36 落 y.55 接此台，再三階下廣場；
+  // 橋下平段（z-64..-44）地面淨空，市集人流穿橋底。白大理石＋金邊，去鈷藍中軸。
+  mesh(new THREE.BoxGeometry(12, .55, 5.4), mat.white, 0, .28, -35.6, g);
+  mesh(new THREE.BoxGeometry(1.6, .08, 5.2), mat.stone, 0, .58, -35.6, g);
+  for (const sx of [-.88, .88]) mesh(new THREE.BoxGeometry(.14, .09, 5.2), mat.gold, sx, .58, -35.6, g);
+  for (const sx of [-6.05, 6.05]) mesh(new THREE.BoxGeometry(.18, .62, 5.4), mat.gold, sx, .3, -35.6, g);
   for (let s = 0; s < 3; s++)                                                      // 南端三階梯
-    mesh(new THREE.BoxGeometry(8 - s * .8, .18, .9), mat.stone, 0, .46 - s * .18, -33.1 + s * .85, g);
-  for (const sx of [-5.7, 5.7]) {                                                  // 兩側石欄
-    for (let i = 0; i <= 11; i++)
-      mesh(new THREE.CylinderGeometry(.11, .14, .95, 8), mat.white, sx, 1.02, -54 + i * 1.8, g);
-    const rail = mesh(new THREE.CylinderGeometry(.07, .07, 20.4, 8), mat.white, sx, 1.52, -44, g);
+    mesh(new THREE.BoxGeometry(8 - s * .8, .18, .9), mat.white, 0, .46 - s * .18, -33.1 + s * .85, g);
+  for (const sx of [-5.7, 5.7]) {                                                  // 落地台兩側石欄
+    for (let i = 0; i <= 3; i++)
+      mesh(new THREE.CylinderGeometry(.11, .14, .95, 8), mat.white, sx, 1.02, -37.8 + i * 1.5, g);
+    const rail = mesh(new THREE.CylinderGeometry(.07, .07, 4.8, 8), mat.gold, sx, 1.52, -35.6, g);
     rail.rotation.x = Math.PI / 2;
   }
   for (const sx of [-5.2, 5.2]) for (const sz of [-52.6, -34.6]) {                 // 四角水晶燈柱（夜賽隨 mat.crystal 亮起）
     mesh(new THREE.CylinderGeometry(.09, .12, 2.2, 8), mat.iron, sx, 1.65, sz, g);
     mesh(new THREE.OctahedronGeometry(.34), mat.crystal, sx, 2.95, sz, g);
   }
-  for (const sx of [-4.9, 4.9]) {                                                  // 花槽綠球（南端，避正面樓梯）
+  for (const sx of [-4.9, 4.9]) {                                                  // 花槽綠球（落地台兩側，避橋坡寬 7m）
     mesh(new THREE.BoxGeometry(1.6, .55, 1.6), mat.white, sx, .83, -34.9, g);
     mesh(new THREE.SphereGeometry(.72, 14, 10), mat.palm, sx, 1.45, -34.9, g);
   }
@@ -786,7 +799,7 @@ export function buildTerraceAvenue(THREE, mat, mesh, scene) {
 export function buildBoardwalk(THREE, mat, mesh, scene) {
   const g = new THREE.Group(); scene.add(g);
   const dummy = new THREE.Object3D();
-  const planks = new THREE.InstancedMesh(new THREE.BoxGeometry(1.86, .14, 4.8), mat.trunk, 64);
+  const planks = new THREE.InstancedMesh(new THREE.BoxGeometry(1.86, .14, 4.8), mat.white, 64);
   let n = 0;
   for (let x = -42; x <= 42 && n < 43; x += 2) {                                   // 東西向主棧道 z=62
     dummy.position.set(x, .34, 62); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
@@ -812,9 +825,9 @@ export function buildBoardwalk(THREE, mat, mesh, scene) {
   }
   steps.count = sn; steps.receiveShadow = true; g.add(steps);
   for (const sz of [59.9, 64.1]) {                                                 // 棧道邊樑
-    mesh(new THREE.BoxGeometry(86, .3, .35), mat.trunk, 0, .18, sz, g);
+    mesh(new THREE.BoxGeometry(86, .3, .35), mat.white, 0, .18, sz, g);
   }
-  const canopyMats = [mat.cobalt, mat.white, mat.banner];
+  const canopyMats = [0x7a2434, 0xf4efe2, 0xd9c08f].map((color) => new THREE.MeshStandardMaterial({ color, roughness: .85, side: THREE.DoubleSide })); // 酒紅、象牙、香檳：與廣場同色系
   [-35, -21, -7, 7, 21, 35].forEach((x, i) => {                                    // 陽傘＋躺椅
     const z = 67.5;
     mesh(new THREE.CylinderGeometry(.06, .06, 2.9, 8), mat.white, x, 1.45, z, g);
@@ -939,9 +952,7 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
   const g = new THREE.Group(); scene.add(g);
   // ---- 懸鏈線彩旗 ----
   const spans = [
-    [[-6, 4.6, -54], [6, 4.6, -54]], [[-6, 4.6, -34], [6, 4.6, -34]],       // 高台大道兩道
-    [[-9, 13.5, -50], [-20, 7.2, -30]], [[9, 13.5, -50], [20, 7.2, -30]],       // 賭場→鬥技場北出口
-    [[-25, 6.8, -25], [25, 6.8, -25]],                                        // 鬥技場北側橫跨
+    [[-3.9, 5.7, -62], [-3.9, 5.7, -46]], [[3.9, 5.7, -62], [3.9, 5.7, -46]], // 沿高架橋欄外側，不橫跨橋面
     [[-35, 4.2, 58], [-7, 4.2, 58]], [[7, 4.2, 58], [35, 4.2, 58]]           // 海濱棧道
   ];
   const ropeMat = new THREE.MeshStandardMaterial({ color: 0x6b543a, roughness: 1 });
@@ -975,7 +986,7 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
     const capGeo = new THREE.SphereGeometry(.21, 10, 8);
     const put = (x, z, color) => {
       ropeBaker.add(bollardGeo, { matrix: new THREE.Matrix4().makeTranslation(x, .46, z), color });
-      ropeBaker.add(capGeo, { matrix: new THREE.Matrix4().makeTranslation(x, .98, z), color: 0x2456a6, aoStrength: .2 });
+      ropeBaker.add(capGeo, { matrix: new THREE.Matrix4().makeTranslation(x, .98, z), color: 0x24232a, aoStrength: .2 });
     };
     for (const sx of [-6.9, 6.9]) for (let z = -44; z <= -33; z += 2.75) put(sx, z, 0xf2ead6);
     for (let x = -40; x <= 40; x += 8) put(x, 57.6, 0xe8dcc2);
@@ -987,7 +998,7 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
   flagGeo.translate(0, -.55, 0); // 頂邊掛繩，向下垂
   const flagMat = new THREE.MeshStandardMaterial({ roughness: .85, side: THREE.DoubleSide });
   const flags = new THREE.InstancedMesh(flagGeo, flagMat, flagSpots.length);
-  const flagPalette = [0x2456a6, 0xf4f3d6, 0xa63d40, 0xd9a441, 0x2d8a6e].map(c => new THREE.Color(c));
+  const flagPalette = [0xf4efe2, 0xd9c08f, 0x7a2434, 0xf4efe2, 0xc9a86a].map(c => new THREE.Color(c));
   flagSpots.forEach((s, i) => flags.setColorAt(i, flagPalette[i % flagPalette.length]));
   flags.instanceColor.needsUpdate = true;
   flags.castShadow = false; flags.receiveShadow = false;
@@ -1011,7 +1022,6 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
   const decalSpots = [
     // [x, z, 半徑x, 半徑z]；棕櫚讀 PALM_LAYOUT、花槽對齊大道實物 (±4.9,-34.9)，搬家自動跟
     ...PALM_LAYOUT.map(([x, z, s]) => [x, z, 3.4 * s, 2.6 * s]),
-    [-8.5, 0, 4.6, 3.8], [8.5, 0, 4.2, 2.6],                                       // 巨蟹／鬣犬
     [0, -78, 15.5, 15.5], [-10.5, -78, 3.2, 3.2], [10.5, -78, 3.2, 3.2],           // 大賭場＋雙塔
     [-35, 67.5, 3, 3], [-21, 67.5, 3, 3], [-7, 67.5, 3, 3], [7, 67.5, 3, 3], [21, 67.5, 3, 3], [35, 67.5, 3, 3], // 陽傘
     [-4.9, -34.9, 1.6, 1.6], [4.9, -34.9, 1.6, 1.6],                               // 大道花槽
@@ -1043,32 +1053,11 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
   };
 }
 
-// baker 手刻焦點建築：凹凸石塊牆（鬥技場外圈＋大道基座）、8 座拱門拱肋＋金邊、
-// 賭場條紋垂墜帆布棚、白屋屋簷線腳——全部烘焙頂點色 AO 合併成單一 Mesh。
+// baker 手刻焦點建築（舊鬥技場外牆與拱門已隨場地移入地下）：賭場條紋垂墜帆布棚、白屋屋簷線腳——全部烘焙頂點色 AO 合併成單一 Mesh。
 export function buildBakedArchitecture(THREE, scene, createGeometryBaker) {
-  const baker = createGeometryBaker(THREE);
   const M = (x,y,z,ry=0,rx=0,rz=0)=>new THREE.Matrix4().compose(
     new THREE.Vector3(x,y,z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)), new THREE.Vector3(1,1,1));
-  const stones=[0xe9cba0,0xf2d6aa,0xe6c19c,0xcfaf94,0xf6e4c7,0xffffff];
-  // 鬥技場外圈三層凹凸石塊（逐層壓暗靠 baker AO＋色階）
-  for(let row=0;row<3;row++) for(let i=0;i<72;i++){
-    const a=i/72*Math.PI*2 + (row%2)*.044, r=35.6+((i*7+row*3)%3)*.14;
-    baker.add(new THREE.BoxGeometry(2.9,.62,.55),
-      {matrix:M(Math.cos(a)*r,.35+row*.64,Math.sin(a)*r,-a+Math.PI/2),color:stones[(i+row*2)%stones.length]});
-  }
-  // 8 座拱門：分段拱肋（strip 等效）＋金色鑲邊＋柱身石塊
-  for(let gI=0;gI<8;gI++){ const a=gI/8*Math.PI*2, cx=Math.cos(a)*36, cz=Math.sin(a)*36, ry=-a+Math.PI/2;
-    const local=(lx,ly,lz)=>[cx+lx*Math.cos(ry)+lz*Math.sin(ry),ly,cz-lx*Math.sin(ry)+lz*Math.cos(ry)];
-    for(const sx of [-2.1,2.1]) for(let row=0;row<6;row++){ const [x,y,z]=local(sx,.55+row*1.02,0);
-      baker.add(new THREE.BoxGeometry(1.05,.96,1.25),{matrix:M(x,y,z,ry),color:stones[(row+gI)%stones.length]}); }
-    for(let s=0;s<12;s++){ const t=s/11*Math.PI, lx=Math.cos(t)*2.1, ly=6.2+Math.sin(t)*2.1;
-      const [x,y,z]=local(lx,ly,0);
-      baker.add(new THREE.BoxGeometry(.78,.62,1.3),{matrix:M(x,y,z,ry,0,t+Math.PI/2),color:0xffffff});
-      const [gx,gy,gz]=local(Math.cos(t)*2.62,6.2+Math.sin(t)*2.62,.68);
-      baker.add(new THREE.BoxGeometry(.5,.3,.18),{matrix:M(gx,gy,gz,ry,0,t+Math.PI/2),color:0xd9a441}); }
-  }
-  const mesh=baker.build({roughness:.88}); mesh.name='bakedArchitecture'; scene.add(mesh);
-  // 賭場迎賓藍白條紋垂墜帆布棚：連續曲面 panel 網格（共用取樣函式，零方塊拼湊、零懸空）。
+  // 賭場迎賓酒紅米白條紋垂墜帆布棚：連續曲面 panel 網格（共用取樣函式，零方塊拼湊、零懸空）。
   const awningBaker = createGeometryBaker(THREE);
   const V = THREE.Vector3;
   for (const side of [-1, 1]) {
@@ -1096,7 +1085,7 @@ export function buildBakedArchitecture(THREE, scene, createGeometryBaker) {
     const idx = (i, j) => j * (NU + 1) + i;
     for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
       const stripe = Math.floor(i / 4), k = i % 4;
-      const opts = { color: stripe % 2 ? 0xfff4d8 : 0x2456a6,
+      const opts = { color: stripe % 2 ? 0xf2e6cc : 0x7a1f2b,
         shade: j < 6 ? .95 + .05 * Math.sin(k) : .9 };
       awningBaker.addPanel(top[idx(i, j)], top[idx(i + 1, j)], top[idx(i + 1, j + 1)], top[idx(i, j + 1)], opts);
       awningBaker.addPanel(bot[idx(i, j)], bot[idx(i, j + 1)], bot[idx(i + 1, j + 1)], bot[idx(i + 1, j)],
@@ -1113,7 +1102,7 @@ export function buildBakedArchitecture(THREE, scene, createGeometryBaker) {
   const awning = awningBaker.build({ roughness: .85, side: THREE.DoubleSide });
   awning.name = 'awningPanels'; scene.add(awning);
   // 白屋線腳／窗框已移入 buildHouses 局部群組貼合牆面，此處不再放世界座標浮空件。
-  return mesh;
+  return awning;
 }
 // 生活小物密度：窗框／花盆紅花／門階／曬衣繩彩衣／牆腳污漬貼片，烘焙合併零新增 draw call 負擔。
 export function buildLifeProps(THREE, scene, createGeometryBaker) {
@@ -1121,56 +1110,14 @@ export function buildLifeProps(THREE, scene, createGeometryBaker) {
   const M=(x,y,z,ry=0,rx=0,rz=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)),new THREE.Vector3(1,1,1));
   const cols=[0xa63d40,0x2456a6,0xffd166,0x4d8b57,0xfff4d8,0xd96c47];
-  for(let i=0;i<28;i++){ const side=i%2?1:-1, x=side*(7.4+(i%3)*1.1), z=-45+i*1.55;
-    baker.add(new THREE.CylinderGeometry(.3,.22,.55,9),{matrix:M(x,.28,z),color:0xb75d43}); // 花盆
+  for(let i=0;i<8;i++){ const side=i%2?1:-1, x=side*(7.4+(i%3)*1.1), z=-45+i*1.2; // 只留迎賓大道兩側，廣場內改由大理石花槽負責
+    baker.add(new THREE.CylinderGeometry(.3,.22,.55,9),{matrix:M(x,.28,z),color:0xe9e3d6}); // 大理石花盆
     baker.add(new THREE.SphereGeometry(.34,8,6),{matrix:M(x,.72,z),color:cols[i%cols.length]}); // 紅花團
-    baker.add(new THREE.BoxGeometry(1.5,.18,.8),{matrix:M(side*6.6,.09,z+.6),color:0xe6c19c}); // 門階
+    baker.add(new THREE.BoxGeometry(1.5,.18,.8),{matrix:M(side*6.6,.09,z+.6),color:0xe9e3d6}); // 門階
   }
-  // 曬衣繩：移出迎賓大道正中央，改掛大道兩側巷弄（x=±10.5，沿 z 向），不擋賭場視線。
-  // 繩段沿 z 懸鏈下垂，彩衣薄片轉 90° 面向大道；支柱落地，避免懸空感。
-  for(const side of [-1,1]) for(let line=0;line<3;line++){
-    const x=side*10.5, z0=-44+line*4.2;
-    for(const pz of [z0,z0+3.6])
-      baker.add(new THREE.CylinderGeometry(.06,.08,3.9,7),{matrix:M(x,1.95,pz),color:0x8a6847});
-    for(let s=0;s<7;s++){ const t=s/6, z=z0+t*3.6, y=3.85-Math.sin(t*Math.PI)*.45;
-      baker.add(new THREE.BoxGeometry(.05,.05,.62),{matrix:M(x,y,z,0,Math.cos(t*Math.PI)*.14,0),color:0x8a6847});
-      if(s%2===1) baker.add(new THREE.BoxGeometry(.05,.95,.8),{matrix:M(x,y-.5,z),color:cols[(line+s+(side>0?3:0))%cols.length]});
-    } }
-  // 牆腳污漬貼片（鬥技場外圈＋賭場基座）
-  for(let i=0;i<40;i++){ const a=i/40*Math.PI*2;
-    baker.add(new THREE.BoxGeometry(2.4,.7,.06),{matrix:M(Math.cos(a)*35.25,.36,Math.sin(a)*35.25,-a+Math.PI/2),color:0x9b8a72}); }
+  // 牆腳污漬貼片（賭場基座）
   for(let i=0;i<12;i++) baker.add(new THREE.BoxGeometry(2.2,.8,.06),{matrix:M(-12+i*2.2,.4,-63.92),color:0x9b8a72}); // 高台南面 z=-64 外貼
   const mesh=baker.build({roughness:.95}); mesh.name='lifeProps'; scene.add(mesh);
   return mesh;
 }
 
-// 地形三層高差：南側石階護岸（廣場→沙灘→海）＋鬥技場外圈階梯台地＋賭場南側台階，
-// 消除圓餅平地感；全部程序化幾何，不抬升既有玩法座標。
-export function buildTerrainTerraces(THREE, mat, mesh, scene, createGeometryBaker) {
-  const g = new THREE.Group(); scene.add(g);
-  // 南側護岸三階：z 68→80 逐階下降，石塊色階靠材質風化＋接地 AO。
-  // 護岸石階：逐塊凹凸石塊烘焙合併（upgraded 版工法），逐層壓暗消除圓餅平貼感。
-  if (createGeometryBaker) {
-    const baker = createGeometryBaker(THREE);
-    const M = (x, y, z) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z),
-      new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
-    const stones = [0xe6ddca, 0xf0e8d8, 0xe2d6c2, 0xcfc4ae, 0xf6f0e2]; // 護岸石冷白化
-    for (let row = 0; row < 3; row++) {
-      const shade = [.64, .82, 1][row], y = -.12 + row * .32, z = 71.2 - row * 1.15;
-      for (let x = -46; x <= 46; x += 1.85) {
-        const c = new THREE.Color(stones[(Math.abs(Math.floor(x)) + row) % stones.length]).multiplyScalar(shade);
-        baker.add(new THREE.BoxGeometry(1.82, .34, 1.22), { matrix: M(x, y, z), color: c.getHex() });
-      }
-    }
-    const seawall = baker.build({ roughness: .92 }); seawall.name = 'seawallSteps'; g.add(seawall);
-  }
-  // 鬥技場外圈兩層台地環（r 40.5 / 44），南北大道缺口留通路感靠低高度不擋探索。
-  for (const [r, h] of [[40.5, .5], [44.5, .28]]) {
-    const ring = mesh(new THREE.CylinderGeometry(r, r + .6, h, 72, 1, true), mat.stone, 0, h / 2 - .04, 0, g);
-    ring.castShadow = false;
-    const tread = mesh(new THREE.RingGeometry(r - 3.6, r, 72), mat.stone, 0, h - .03, 0, g);
-    tread.rotation.x = -Math.PI / 2; tread.castShadow = false;
-  }
-  // 賭場正面樓梯本身實心落地，唔需支撐墩；高台南面唔再加擋路寬台階。
-  return g;
-}

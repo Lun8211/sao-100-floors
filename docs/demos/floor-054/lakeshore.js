@@ -1,8 +1,8 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // 星降湖・觀潮廊。岸邊、廊橋和倒影與街上共用材質，時段由玩家存檔決定。
 import * as T from 'three';
 import {moonlight,lakeLight} from './moonlight.js';
-import {lakeNight,lakeMirror,moonUniforms} from './lake-night.js';
+import {lakeNight,lakeMirror,lakePane,moonUniforms} from './lake-night.js';
 import {skim,CAST} from './skim.js';
 import {lanternPavilion} from './lake-landmarks.js';
 import {bake,atmosphere} from './outside.js';
@@ -499,6 +499,9 @@ function reflection(group,sun,passTime,uniforms){
   const surface=new T.Mesh(lake,water.material);
   surface.position.set(54,shore,0);surface.name='星降湖・鯨影';group.add(surface);
   const reflected=new T.PerspectiveCamera(),target=new T.WebGLRenderTarget(768,432);
+  // The low setting keeps the one mirror at the same share of its smaller
+  // frame, and samples a single octave of chop.
+  const coarse={value:0};
   const vp=new T.Matrix4(),dir=new T.Vector3(),focal=new T.Vector3();
   const plane=new T.Plane(),up=new T.Vector3(0,1,0),clip=new T.Vector4(),q=new T.Vector4();
   water.material.customProgramCacheKey=()=>'054-water-mirror';
@@ -507,7 +510,8 @@ function reflection(group,sun,passTime,uniforms){
     shader.uniforms.uPass=passTime;
     shader.uniforms.reflectedView={value:vp};
     shader.uniforms.lagoon={value:target.texture};
-    shader.fragmentShader=moonUniforms+'uniform sampler2D uRosette; uniform float uTrail; uniform float uAge; uniform vec4 uTouch; uniform float uPass; uniform sampler2D lagoon; uniform mat4 reflectedView;\n'+shader.fragmentShader
+    shader.uniforms.uCoarse=coarse;
+    shader.fragmentShader=moonUniforms+'uniform sampler2D uRosette; uniform float uTrail; uniform float uAge; uniform vec4 uTouch; uniform float uPass; uniform float uCoarse; uniform sampler2D lagoon; uniform mat4 reflectedView;\n'+shader.fragmentShader
       .replace('float t = uTime;',`
         p += vec2(noiseW(p*.24+uTime*.47),noiseW(p.yx*.21-uTime*.26))*4.2;
         float t = uTime;
@@ -516,6 +520,7 @@ function reflection(group,sun,passTime,uniforms){
         ${lakeMirror}
         vec3 natural=c;
         ${lakeLight}
+        ${lakePane}
         // Let the tail stay white as the gold disc breaks into pieces.
         c=mix(natural,c,1.-.57*smoothstep(1.46,1.82,uPass));
         float scum =`);
@@ -534,6 +539,11 @@ function reflection(group,sun,passTime,uniforms){
       }
       for(const node of scene.children)if(node.isLight)node.layers.enable(channel);
       ready=true;
+    }
+    const low=renderer.getPixelRatio()<.9?1:0;
+    if(low!==coarse.value){
+      coarse.value=low;
+      target.setSize(low?576:768,low?324:432);
     }
     reflected.position.copy(camera.position);
     reflected.position.y=2*shore-camera.position.y;
@@ -587,10 +597,20 @@ function shadows(group,night){
   group.getObjectByName('054-outside-street').geometry.addEventListener('dispose',()=>tex.dispose());
   const marks=['領航成鯨','白尾幼鯨'].map(name=>group.getObjectByName(name));
   const data=[new T.Vector4(),new T.Vector4()];
+  // Tide mark. Masonry and piles stay soaked where they stand in the lake.
+  // The band belongs to the stone, not the water: dark to above the highest
+  // swell (.047 m over the still surface) and gone below the pier's lowest
+  // dry timber (.225 m). Only faces east of the quay or beyond the two
+  // landings have water at their foot.
+  const tide=/* glsl */`
+        float soak=1.-smoothstep(${(shore+.08).toFixed(3)},${(shore+.2).toFixed(3)},
+          localPoint.y+.02*sin(localPoint.x*9.+localPoint.z*7.));
+        if(localPoint.x>3.6||localPoint.x>0.&&abs(localPoint.z+1.5)>29.)outgoingLight*=mix(vec3(1.),vec3(.3,.38,.4),soak);`;
   for(const name of ['street','stone','wood','paint']){
     const material=group.getObjectByName('054-outside-'+name).material;
     const old=material.onBeforeCompile,key=material.customProgramCacheKey();
-    material.customProgramCacheKey=()=>key+'-054-shadow';
+    const wet=name==='stone'||name==='wood';
+    material.customProgramCacheKey=()=>key+'-054-shadow'+(wet?'-tide':'');
     material.onBeforeCompile=(shader,renderer)=>{
       old.call(material,shader,renderer);
       shader.uniforms.towerNight=night;
@@ -617,7 +637,7 @@ function shadows(group,night){
           vec2 tower=vec2(length(localPoint-vec3(32.,5.05,-12.)),length(localPoint-vec3(37.,2.83,15.)));
           warm+=dot(exp(-tower*vec2(.68,.84)),vec2(2.1,1.34));
           outgoingLight+=diffuseColor.rgb*vec3(1.85,.79,.31)*warm*towerNight;
-        }
+        }${wet?tide:''}
         outgoingLight*=1.-.47*max(swimShadow(flock[0]),swimShadow(flock[1]));
         #include <opaque_fragment>
       `);

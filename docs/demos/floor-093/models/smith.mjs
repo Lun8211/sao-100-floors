@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { pose } from './captain.mjs';
 import { buildFolk } from './folk.mjs';
 import { smooth, hypot, clamp, wrap, atan2, ease } from '../core/math.mjs';
+import { inSteps } from '../core/steps.mjs';
 const BASE = {
   hy: -0.07, lean: 0.2, nod: 0.34, lx: 0.2, ly: 0.98, lz: 0.42, le: 0.2, lfx: 0.17, lfz: 0.16, rfx: -0.17, rfz: -0.14, rfa: -0.35,
 };
@@ -13,8 +14,8 @@ const REST = {
   hy: -0.02, lean: 0.02, nod: -0.06, rx: -0.28, ry: 0.84, rz: 0.12, dx: -0.05, dy: -1, dz: 0.1, lx: 0.26, ly: 0.82, lz: 0.06,
   lfx: 0.14, lfz: 0.04, rfx: -0.14, rfz: -0.03,
 };
-export function createSmith({ env, scene, x, z, face, y = 0, low = false }) {
-  const f = buildFolk({ env, kind: 'smith', low }),
+export const createSmith = inSteps(function* ({ env, scene, x, z, face, y = 0, low = false }) {
+  const f = yield* buildFolk.steps({ env, kind: 'smith', low }),
     g = f.sword.group;
   g.clear();
   const wood = new THREE.MeshStandardMaterial({ color: '#5b4433', roughness: 0.9 }),
@@ -59,4 +60,4 @@ export function createSmith({ env, scene, x, z, face, y = 0, low = false }) {
       f.dispose();
     },
   };
-}
+});

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // One clock for caption, porcelain and light. Frame time is already capped by
 // the game, so the two taps remain separate even on a slow renderer.
 export function bowlResponse({play,stop,caption,motion}){
@@ -38,7 +38,7 @@ export function createSouthReply(audio,L,motion){
     if(!where){strip.remove();return}
     if(!beat){
       if(where==='inn')document.getElementById('answers').before(strip);
-      else document.getElementById('hud').append(strip);
+      else document.getElementById('controls').prepend(strip);
     }
     strip.dataset.beat=beat;
     words.textContent=beat===0?(where==='inn'?L('一陣風掀起窗簾。','The curtain stirs.'):L('禾沫仰頭喊「娘，收工了！」','Hemo calls up, “Mother, I’m off work!”')):

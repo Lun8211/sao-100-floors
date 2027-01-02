@@ -1,50 +1,69 @@
 /* shared-menu 樓層內容樣式：照 floor-001 interface.css 的 .character/.figure/.meter/.row/.label
    （共用外框/左圓形選單由 ../../shared/aincrad-ui/menu.css 提供，不複製共用檔）。
-   內容樣式各樓層自備是 floor-001 的既有分工（town-ui 內容 + interface.css）。 */
-#ac-sheet{border:0;padding:0;background:transparent;max-width:96vw;--ink:#253241;--mute:#526477;--amber:#efa633}
-#ac-sheet::backdrop{background:radial-gradient(ellipse at center,#1c334327 25%,#10203061 93%);backdrop-filter:blur(3px) saturate(.82)}
-#ac-sheet .label{margin:6px 0 12px;color:#8c5816;font-size:12px;font-weight:700;letter-spacing:.18em}
-#ac-sheet #body-panel h3{font-size:16px;font-weight:600;letter-spacing:.06em;margin:4px 0}
+   內容樣式各樓層自備是 floor-001 的既有分工（town-ui 內容 + interface.css）。
+   S54 正式接入（PR #1130，Jimmy 2026-12-31 定）：顏色全吃 ui-skin 的 --us-* 變數，
+   white/holo 兩款自動換裝；外框寬度/backdrop 交給 skin.css，不再用 ID 權重蓋它
+   （舊 #ac-sheet{max-width:96vw} 與 ::backdrop 會擋 skin 的全幅版面與 scrim）。 */
+#ac-sheet{--ink:var(--us-ink,#253241);--mute:var(--us-ink-2,#526477);--amber:var(--us-accent,#c07a2c)}
+#ac-sheet .label{margin:6px 0 12px;color:var(--us-mark-ink,#8c5816);font-size:12px;font-weight:700;letter-spacing:.18em}
+#ac-sheet #body-panel h3{font-size:16px;font-weight:600;letter-spacing:.06em;margin:4px 0;color:var(--ink)}
 #ac-sheet .panel p{margin:8px 0 18px;color:var(--mute);font-size:14px;line-height:1.8}
 #ac-sheet .character{display:flex;align-items:center;justify-content:center;gap:6%;padding:5px 0 15px;font-size:13px;color:var(--mute)}
 #ac-sheet .figure-slot{width:40%;border:0;background:none;padding:0;cursor:pointer}
-#ac-sheet .figure-slot:hover .figure{color:#93641f}
-#ac-sheet .character .figure{width:100%;height:168px;stroke:none;color:#758999;transition:color .18s}
+#ac-sheet .figure-slot:hover .figure{color:var(--amber)}
+#ac-sheet .character .figure{width:100%;height:168px;stroke:none;color:var(--us-ink-2,#758999);transition:color .18s}
+/* 人形剪影的標註線/圓點跟主色走，不再寫死 #ca8721/白 */
+#ac-sheet .figure g:last-child{stroke:var(--amber)}
+#ac-sheet .figure g:last-child circle{fill:var(--us-sheet,#fff)}
 #ac-sheet .character>div{width:50%}
 #ac-sheet .character strong{font-size:24px;font-weight:600;color:var(--ink);display:block}
 #ac-sheet .character .label,#ac-sheet .character p{margin:3px 0}
-#ac-sheet .meter{margin:8px 0 3px;height:6px;background:#d1dbe3;transform:skewX(-25deg)}
-#ac-sheet .meter b{display:block;background:#299673;height:100%}
-#ac-sheet .meter.xp b{background:#de9e34}
-#ac-sheet .row{display:flex;align-items:center;justify-content:space-between;background:#dee6ec99;min-height:56px;
- padding:10px 14px;width:100%;text-align:left;border:0;border-left:3px solid transparent;border-bottom:1px solid #bdc9d46b;
+#ac-sheet .meter{margin:8px 0 3px;height:6px;background:var(--us-inset,#d1dbe3);transform:skewX(-25deg)}
+#ac-sheet .meter b{display:block;background:var(--us-life,#299673);height:100%}
+#ac-sheet .meter.xp b{background:var(--amber)}
+#ac-sheet .row{display:flex;align-items:center;justify-content:space-between;background:var(--us-inset,#dee6ec99);min-height:56px;
+ padding:10px 14px;width:100%;text-align:left;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--us-rule,#bdc9d46b);
  margin-bottom:6px;gap:8px;font:inherit;color:inherit;cursor:pointer}
-#ac-sheet .row:hover,#ac-sheet .row:focus-visible{background-color:#ffe4b3;border-left-color:var(--amber)}
+#ac-sheet .row:hover,#ac-sheet .row:focus-visible{background-color:var(--amber);color:var(--us-on,#fff);border-left-color:var(--amber)}
+#ac-sheet .row:hover small,#ac-sheet .row:focus-visible small{color:inherit}
 #ac-sheet .row:active{scale:.985}
-#ac-sheet .row[aria-current]{background:#ffebc9;border-color:#df9015}
+#ac-sheet .row[aria-current]{background:var(--us-pick,#ffebc9);color:var(--us-on,inherit);border-color:var(--amber)}
 #ac-sheet .row small{color:var(--mute);font-size:12px;font-weight:500;line-height:1.55;display:block;margin-top:2px;letter-spacing:.03em}
+/* 已選列的 small/svg 跟著列的文字色，holo 下不再淺字壓淺底（ID 權重蓋 skin 的 inherit） */
+#ac-sheet .row[aria-current] small,#ac-sheet .row[aria-current] svg{color:inherit}
 #ac-sheet .row>small{display:inline;margin:0}
 #ac-sheet .row svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #ac-sheet .row .skill-name{display:flex;align-items:center;gap:10px}
-#ac-sheet .row .slash{width:34px;height:34px;stroke:none;background:radial-gradient(circle at 42% 30%,#2c3e57,#131e2e);border-radius:50%;padding:4px}
-/* 三格技能快捷欄：照參考圖（深藍圓＋斬擊弧光＋數字徽＋貼底標籤） */
-#ac-skills{position:fixed;right:22px;bottom:20px;display:flex;gap:14px;z-index:30;pointer-events:none}
-#ac-skills .sk{width:72px;text-align:center;color:#fff;pointer-events:auto;background:none;border:0;cursor:pointer;font:inherit;padding:0}
+#ac-sheet .row .slash{width:34px;height:34px;stroke:none;background:radial-gradient(circle at 42% 30%,var(--us-glass,#2c3e57),var(--us-glass,#131e2e));border-radius:50%;padding:4px}
+/* 三格技能快捷欄：照參考圖（圓＋斬擊弧光＋數字徽＋貼底標籤），底色吃 --us-* 兩款換裝 */
+#ac-skills{position:fixed;right:22px;bottom:56px;/* 避開右下 BGM 音訊面板 */display:flex;gap:14px;z-index:30;pointer-events:none}
+#ac-skills .sk{width:72px;text-align:center;color:var(--us-ink,#fff);pointer-events:auto;background:none;border:0;cursor:pointer;font:inherit;padding:0}
 #ac-skills .ic{width:62px;height:62px;margin:auto;border-radius:50%;position:relative;display:grid;place-items:center;
- background:radial-gradient(circle at 42% 28%,#33465f,#141f30 78%);border:2px solid #93a7ba;
- box-shadow:inset 0 0 0 3px #ffffff14,0 4px 12px #0e26384d}
+ background:var(--us-sheet,#141f30);border:2px solid var(--us-edge,#93a7ba);
+ box-shadow:inset 0 0 0 3px var(--us-inset,#ffffff14),0 4px 12px rgba(0,0,0,.28)}
 #ac-skills .ic .slash{width:44px;height:44px}
-#ac-skills .n{position:absolute;top:-7px;left:-7px;background:#1a2739;border:1px solid #43536a;border-radius:7px;
+#ac-skills .n{position:absolute;top:-7px;left:-7px;background:var(--us-pick,#1a2739);color:var(--us-on,#fff);border:1px solid var(--us-edge,#43536a);border-radius:7px;
  padding:1px 8px;font-size:14px;font-weight:700;line-height:1.35;z-index:1}
-#ac-skills label{display:block;position:relative;margin:-11px auto 0;width:64px;background:#1a2739;border-radius:6px;
- padding:3px 0;font-size:14px;font-weight:600;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 6px #0e26384d}
-#ac-skills .sk:hover .ic{border-color:#ffc255}
+#ac-skills label{display:block;position:relative;margin:-11px auto 0;width:64px;background:var(--us-sheet,#1a2739);color:var(--us-ink,#fff);border-radius:6px;
+ padding:3px 0;font-size:14px;font-weight:600;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.28)}
+#ac-skills .sk:hover .ic{border-color:var(--amber,#ffc255)}
 #ac-skills .sk:active{scale:.96}
-#ac-menu-btn{position:fixed;right:26px;bottom:118px;z-index:31;width:54px;height:54px;border-radius:50%;
- border:1px solid #ffffffbe;background:#15253d91;backdrop-filter:blur(3px);color:#fff;cursor:pointer;
+#ac-menu-btn{position:fixed;right:26px;bottom:154px;z-index:31;width:54px;height:54px;border-radius:50%;
+ border:1px solid var(--us-edge,#ffffffbe);background:var(--us-sheet,#15253d91);backdrop-filter:blur(3px);color:var(--us-ink,#fff);cursor:pointer;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font:inherit;
- box-shadow:0 3px 14px #14223140,inset 0 0 0 3px #ffffff1c}
+ box-shadow:0 3px 14px rgba(0,0,0,.28),inset 0 0 0 3px var(--us-inset,#ffffff1c)}
 #ac-menu-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 #ac-menu-btn span{font-size:10px;font-weight:600;letter-spacing:.14em}
-#ac-menu-btn:hover{color:#253241;background:#ffbf57}
-@media(max-width:700px){#ac-sheet .character .figure{height:130px}#ac-skills{right:10px;bottom:96px;transform:scale(.82);transform-origin:bottom right}#ac-menu-btn{right:14px;bottom:182px}}
+#ac-menu-btn:hover{color:var(--us-on,#253241);background:var(--us-accent,#ffbf57)}
+@media(max-width:700px){#ac-sheet .character .figure{height:130px}body #ac-skills{right:10px;bottom:132px;transform:scale(.82);transform-origin:bottom right}body #ac-menu-btn{right:14px;bottom:218px}}
+
+/* 開選單時隱藏 HUD（2026-12-31 正式接入）：選單標題與左上 plate 重疊、expTracker
+   右半被面板遮、seo backlink 穿過 scrim 都由此解；關閉選單自動恢復（:has 即時）。
+   清單涵蓋本層全部 HUD/面板/標籤層，dialog 本體不在清單內。 */
+body:has(#ac-sheet[open]) :is(#plate,#ftitle,#tools,#expTracker,#help,#credit,#boss,#bossBar,
+ #prompt,#sub,#toast,#labels,#dialogue,#ambientBubble,#lore,#touch,#ac-skills,#ac-menu-btn,
+ #expPanel,#expRhythm,#exPanel,#trPanel,#trChoice,#sao-seo-backlink,#navGuideLabel,div:has(>#saoAudStatus)){
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+/* seo backlink 跟著換裝（原 inline style 寫死深底金字，須 !important 蓋） */
+#sao-seo-backlink{background:var(--us-sheet,rgba(8,10,14,.72))!important;
+ border-color:var(--us-edge,rgba(201,169,110,.38))!important;color:var(--us-ink,#e6ce9e)!important}

@@ -45,7 +45,7 @@ body:has(dialog[open]) #place-title, body.talking #place-title { opacity: 0; }
 
 /* A phone held upright: below the status and the map */
 @media (max-width: 600px) and (orientation: portrait) {
-  #place-title { top: calc(max(10px, env(safe-area-inset-top)) + 236px); width: 100vw; max-width: none; padding: 22px 18px 26px; }
+  #place-title { top: calc(max(10px, env(safe-area-inset-top)) + 276px); width: 100vw; max-width: none; padding: 22px 18px 26px; }
   #pt-name { padding-inline: 14px; letter-spacing: 0.18em; text-indent: 0.18em; }
   #pt-line { letter-spacing: 0.08em; text-indent: 0.08em; }
 }
