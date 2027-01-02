@@ -35,8 +35,8 @@ export function titlePlace(title) {
     opacity:String(Math.min(1,8*title.age,4*(1-title.age)))};
 }
 export const floatOpacity = age => String(Math.min(1,3*(1-age)));
-export function shouldFold({ready,status,chosen,fighting,fought,after}) {
-  return Boolean(ready && !status && (chosen ?? (fighting && fought >= after)));
+export function shouldFold({ready,status,chosen,fighting,fought,after,read = false}) {
+  return Boolean(ready && !status && (chosen ?? (read || (fighting && fought >= after))));
 }
 
 // Builds the part a floor did not hand over. The inner shape matches what render expects.
@@ -67,6 +67,7 @@ function build(part, doc, labels) {
  * @param {(event:object)=>void} [config.send]   receives {id:'item.use',item}
  * @param {string} [config.foldKey]     key code that folds the hints (default KeyH, '' for none)
  * @param {number} [config.foldAfter]   seconds of fighting before the hints fold (default 10)
+ * @param {number} [config.foldRead]    seconds on screen after which the hints stay folded, in a fight or not (default: never)
  */
 export function createStatusHud(config = {}) {
   const doc = config.document ?? globalThis.document;
@@ -190,13 +191,13 @@ export function createStatusHud(config = {}) {
     }
   }
   // The key hints fold once the hero has fought for a while; the fold key opens or folds them until the fight changes.
-  const after = config.foldAfter ?? 10, foldKey = config.foldKey ?? 'KeyH';
-  let fought = 0, fighting = false, chosen = null, state = {};
-  const fold = () => nodes.hints.classList.toggle('folded',shouldFold({ready:state.ready,status:state.status,chosen,fighting,fought,after}));
+  const after = config.foldAfter ?? 10, enough = config.foldRead ?? Infinity, foldKey = config.foldKey ?? 'KeyH';
+  let fought = 0, seen = 0, fighting = false, chosen = null, state = {};
+  const fold = () => nodes.hints.classList.toggle('folded',shouldFold({ready:state.ready,status:state.status,chosen,fighting,fought,after,read:seen >= enough}));
   const view = doc.defaultView ?? globalThis;
   const onKey = e => {
     if (e.code !== foldKey || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    chosen = !(chosen ?? (fighting && fought >= after));
+    chosen = !(chosen ?? (seen >= enough || (fighting && fought >= after)));
     fold();
   };
   if (foldKey) view.addEventListener?.('keydown',onKey);
@@ -208,7 +209,9 @@ export function createStatusHud(config = {}) {
       if (disposed) return;
       const now = Boolean(state.combat?.foes?.length);
       if (now) fought += dt;
-      if (now !== fighting) [fighting,chosen] = [now,null];
+      if (state.ready && !state.status && !nodes.hints.classList.contains('folded')) seen += dt;
+      // Once the hints have been read for long enough, what the player chose with the fold key stays.
+      if (now !== fighting) [fighting,chosen] = [now,seen >= enough ? chosen : null];
       fold();
     },
     // state: {place, objective, warning, message, hints:[...], ready, status, hp, growth, effects, quick, wallet, combat}

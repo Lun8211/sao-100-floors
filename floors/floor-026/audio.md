@@ -4,14 +4,14 @@ audio_pack_id: "audio-floor-026"
 composer_or_curator: "@justatipfromthedeadsequoiatree"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
-ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首配樂與全部音效後認可；規格、作曲、音效與製作程式由 AI 完成；層主已讀完全部內容的英文版；中文由 @Lun8211 校對（讀完全文）"
+ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首配樂與全部音效後認可；規格、作曲、音效與製作程式由 AI 完成；層主已讀完全部內容的英文版；中文由 @Lun8211 校對（讀完全文）；2027-01-02 補上的小羊與羊媽媽音效說明，中文待真人核對"
 human_curator: "@justatipfromthedeadsequoiatree"
 human_reviewed: true
 ---
 
 # 🎵 第 26 層音樂與聲景規格（Audio & Music Spec）
 
-> 現況：七首原創配樂見第 5 節，64 個音效見第 6 節，還缺的聲音列在第 8 節。只用原創或 CC0 音源，不用官方原聲帶。
+> 現況：七首原創配樂見第 5 節，71 個音效見第 6 節，還缺的聲音列在第 8 節。只用原創或 CC0 音源，不用官方原聲帶。
 
 **原則**：這一層最好聽的就是環境聲，音樂要讓路。聲音停下來，多半是有事要發生。例外有三個：隼飛過的時候，鳥也會安靜下來；夜裡羊和鳥都睡了；空響塔的靜層本來就沒有風。
 
@@ -110,6 +110,8 @@ human_reviewed: true
 | 葉聲 | `tree-leaves` | 循環 64 秒，立體聲。只在樹冠底下放。整棵樹的葉子一起動，再一起靜下來 |
 | 鳥 | `birds` | 循環 64 秒。羊群旁邊的小鳥、樹上的鳥，還有高處的一隻雲雀 |
 | 羊 | `sheep` | 循環 64 秒。坡下的羊你一聲我一聲地應著 |
+| 小羊 | `lamb-bleat-1` 到 `lamb-bleat-3`、`lamb-lost-1`、`lamb-lost-2` | 前三個是平常的叫聲。後兩個是走丟時的叫聲，隔著大半座山丘都聽得見，到了樹冠底下就聽不到 |
+| 羊媽媽 | `ewe-call-1`、`ewe-call-2` | 聽見小羊叫，就回一聲。小羊還沒回到身邊，隔一會兒會再叫 |
 | 羊鈴 | `goat-bells-grazing`、`goat-bells-walking`、`goat-bells-few` | 循環 64、32、64 秒。依序是吃草、清晨出門與日落回村，以及三座村各讓一步以後，稀稀落落的幾聲 |
 | 劈柴 | `wood-chopping` | 循環 48 秒。從 1 公里外的鎮上傳來 |
 | 關窗 | `shutter-1`、`shutter-2` | 領頭羊鎮的木窗板關起來，再扣上窗栓 |
@@ -134,7 +136,7 @@ human_reviewed: true
 ## 7. 製作方式與接入
 
 - **製作**：配樂是用 [`audio/compose_floor026.py`](./audio/compose_floor026.py) 算出來的，音效是用 [`audio/sounds_floor026.py`](./audio/sounds_floor026.py) 算出來的，沒有取樣，也沒有現成素材。執行這兩支程式，就能重做全部 MIDI 與 WAV（需要 numpy）。音樂與音效採 CC BY-SA 4.0，程式採 MIT。
-- **格式**：Ogg Opus，48 kHz。七首配樂共 4.4 MB，64 個音效共 4.5 MB。
+- **格式**：Ogg Opus，48 kHz。七首配樂共 4.4 MB，71 個音效共 4.6 MB。
 - **循環**：整個檔案就是一圈，從頭播到尾，再接回開頭。尾音已經疊回開頭，接點是連續的。
 - **接上共用播放器**：共用的 [`BgmCrossfader`](../../docs/shared/audio/README.md) 在 Chromium 裡能載入全部七個檔案。實測 `<audio>` 每循環一次會停大約 0.04 秒，如果 Boss 的拍子不能斷，就改用 `AudioBufferSourceNode`，把 `loop` 設成 `true`。
 

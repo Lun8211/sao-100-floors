@@ -15,12 +15,21 @@ const WORDS = {
   noSound: ['Some sounds couldn’t be loaded, so it may be quiet here.', '有些聲音載入失敗，這裡可能會很安靜。'],
   calm: ['Less flicker', '減少閃爍'], on: ['On', '開'], off: ['Off', '關'], calmed: ['Stars and lamps hold steady, the wind is gentler, and the picture won’t shake.', '星光和燈火不再閃爍，風會小一些，畫面也不會搖晃。'],
   pull: ['Pull Burr', '拉刺果'], burrStays: ['Burr won’t go any farther.', '刺果不肯再往前走。'],
-  climb: ['Climb out', '爬出去'], fell: ['The ground gave way. Look for a dead root to climb.', '腳下的地塌了。找找看有沒有枯根可以爬。'],
+  climb: ['Climb out', '爬出去'], climbDown: ['Climb down', '爬下去'], lift: ['Pick up the lamb', '抱起小羊'], give: ['Put the lamb down', '放下小羊'], fell: ['The ground gave way. Look for a dead root to climb.', '腳下的地塌了。找找看有沒有枯根可以爬。'],
   sit: ['Sit down', '坐下'], stand: ['Stand up', '站起來'],
   // What Halden says: floors/floor-026/npcs/npc-halden.md, section 6. The first is to you, the others are to his dog.
   halden: ['Halden', '霍登'], ask: ['Ask about the tree', '問大樹的事'],
   walkWhere: ['Walk where they walk.', '走牠們走的地方。'],
   bootsWet: ['Burr, tell them their boots are wet.', '刺果，跟人家說一聲，靴子都濕了。'],
+  oneMissing: ['Burr, one’s missing.', '刺果，少了一隻。'],
+  // The lost lamb's calls, for anyone who can't hear them.
+  lambFarAhead: ['A lamb is calling, far off ahead of you.', '前方遠處有小羊在叫。'], lambFarLeft: ['A lamb is calling, far off to your left.', '左邊遠處有小羊在叫。'], lambFarRight: ['A lamb is calling, far off to your right.', '右邊遠處有小羊在叫。'], lambFarBehind: ['A lamb is calling, far off behind you.', '身後遠處有小羊在叫。'],
+  lambNearAhead: ['A lamb is calling, not far ahead of you.', '前面不遠處有小羊在叫。'], lambNearLeft: ['A lamb is calling, close by on your left.', '左邊不遠處有小羊在叫。'], lambNearRight: ['A lamb is calling, close by on your right.', '右邊不遠處有小羊在叫。'], lambNearBehind: ['A lamb is calling, close behind you.', '身後不遠處有小羊在叫。'],
+  lambHere: ['The lamb is calling for its mother.', '小羊在叫媽媽。'], lambBelow: ['The lamb is calling from the bottom of the hole.', '小羊在坑底叫。'],
+  motherHears: ['Its mother has heard it.', '羊媽媽聽見了。'],
+  littleBack: ['Burr, the little one’s back. I thought it was gone for good.', '刺果，小的回來了。我還以為找不回來了。'], whoFinds: ['Whoever finds it, names it.', '誰找回來的，誰取名。'],
+  // Naming it.
+  nameLamb: ['Name the lamb', '幫小羊取名'], nameIt: ['What will you call it?', '要叫牠什麼？'], nameDone: ['That’s its name', '就叫這個'], unnamed: ['Leave it unnamed', '不取名'], littleOne: ['The little one', '小的'], notKept: ['This browser can’t remember the lamb after you leave.', '這個瀏覽器記不住這隻小羊，離開後就會忘記。'],
   askingTree: ['Burr, they’re asking about the tree.', '刺果，有人問起那棵樹了。'],
   // What Wren says: floors/floor-026/npcs/npc-wren.md, section 5.
   wren: ['Wren', '芮恩'], talkWren: ['Talk to Wren', '跟芮恩說話'], askWren: ['What to say to Wren', '要跟芮恩說什麼'],

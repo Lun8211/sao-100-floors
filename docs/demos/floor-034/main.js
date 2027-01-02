@@ -640,6 +640,14 @@ let saveInfo = { state: SAVE_DISABLED ? "disabled" : "loading",
   reason: SAVE_DISABLED ? "存檔已停用（?save=off）" : "共用存檔載入中…" };
 let pendingForgeData = null;
 let sharedSave = null, sharedBaseline = null, sharedReplaced = false, sharedReady = null;
+// 存檔操作佇列：基準（sharedBaseline）讀取→patch→更新必須序列化，否則手動與
+// 自動存檔重疊時兩次拿到同一基準、差額各算一次（Cardinal-git 於 #1191 指出）。
+let saveQueue = Promise.resolve();
+function enqueueSaveOp(fn) {
+  const run = saveQueue.then(fn, fn);
+  saveQueue = run.then(() => {}, () => {});
+  return run;
+}
 let emptyForgeData = null;
 let saveLoadedAtBoot = false;
 let autosaveTimer = 0;
@@ -1079,11 +1087,11 @@ function showZoneBanner(title, sub) {
 }
 function updateZoneState(zone, announce) {
   const el = $("zone-state");
-  el.textContent = zone === "field" ? "野外・圈外" : "安全區・圈內";
+  el.textContent = zone === "field" ? "野外・圈外" : "安全圈・圈內";
   el.className = "chip " + zone;
   if (!announce) return;
-  if (zone === "field") showZoneBanner("獸道野外", "OUTER AREA ／ 已離開安全區");
-  else showZoneBanner("哨站鎮・安全區", "INNER AREA ／ 圈內");
+  if (zone === "field") showZoneBanner("獸道野外", "OUTER AREA ／ 已離開安全圈");
+  else showZoneBanner("哨站鎮・安全圈", "INNER AREA ／ 圈內");
 }
 
 /* ---------- 小地圖（雷達：深底圓盤／安全圈／五區色帶／地標光點） ---------- */
@@ -1712,7 +1720,7 @@ function renderMenu() {
     `<div class="kv"><b>等級</b><span class="val">Lv.48</span></div>` +
     `<div class="kv"><b>HP</b><span class="val">${Math.ceil(playerHp)} / ${PLAYER_MAX_HP}</span></div>` +
     `<div class="menu-hp"><i style="width:${playerHp / PLAYER_MAX_HP * 100}%"></i></div>` +
-    `<div class="kv"><b>所在區域</b><span class="val">${zoneState === "field" ? "獸道野外・圈外" : "哨站鎮安全區・圈內"}</span></div>` +
+    `<div class="kv"><b>所在區域</b><span class="val">${zoneState === "field" ? "獸道野外・圈外" : "哨站鎮安全圈・圈內"}</span></div>` +
     `<div class="kv"><b>獵照</b>${hasLicense ? '<span class="pill on">已核發</span>' : '<span class="pill off">未領取</span>'}</div>` +
     `<div class="kv"><b>驅獸哨</b>${hasLicense ? '<span class="pill on">持有</span>' : '<span class="pill off">未持有</span>'}</div>` +
     (hasLicense ? "" : `<p class="map-note">找獵場監哈洛・芬恩（告示板附近）領取第一張獵照與驅獸哨。</p>`);
@@ -2088,7 +2096,7 @@ for (const [id, fn, fb] of [["attack-btn", () => attack(), "攻擊"],
 /* 傳送系統：落點表（第一層 teleportTo 做法）；第二期獵區落點移入各區場景內，
    獸王巢穴保留第三期標示 */
 const TELEPORT_SPOTS = [
-  { id: "plaza", name: "哨站鎮・轉移門廣場", sub: "安全區中心", x: 0, z: 14, yaw: Math.PI },
+  { id: "plaza", name: "哨站鎮・轉移門廣場", sub: "安全圈中心", x: 0, z: 14, yaw: Math.PI },
   { id: "gateN", name: "北門（B 區・獸道草原）", sub: "城牆內側", x: 0, z: -160, yaw: Math.PI },
   { id: "gateNW", name: "西北門（A 區・疏林）", sub: "城牆內側", x: -113, z: -113, yaw: Math.PI * 0.75 },
   { id: "gateSW", name: "西南門（D 區・岩脊）", sub: "城牆內側", x: -113, z: 113, yaw: Math.PI * 0.25 },
@@ -2527,7 +2535,7 @@ function onPlayerHit(dmg, m) {
     if (inCave) exitLair("death");
     else {
       player.pos.set(0, 0, 14); player.vy = 0; player.grounded = true;
-      showZoneBanner("哨站鎮・安全區", "INNER AREA ／ 緊急回收");
+      showZoneBanner("哨站鎮・安全圈", "INNER AREA ／ 緊急回收");
     }
   }
 }
@@ -2723,7 +2731,7 @@ function exitLair(kind) {
   const wb = $("whistle-btn"); if (wb) wb.hidden = true;
   if (kind === "death") {
     player.pos.set(0, 0, 14); player.yaw = Math.PI; camYaw = 0;
-    showZoneBanner("哨站鎮・安全區", "INNER AREA ／ 緊急回收");
+    showZoneBanner("哨站鎮・安全圈", "INNER AREA ／ 緊急回收");
   } else {
     player.pos.set(LAIR_GATE.x, groundHeightAt(LAIR_GATE.x, LAIR_GATE.z - 9), LAIR_GATE.z - 9);
     player.yaw = Math.PI; camYaw = 0;
@@ -2858,7 +2866,10 @@ function serializeSave() {
       sfxMuted: sfxBank.muted, reduceFlicker }
   };
 }
-async function saveNow(reason = "手動", { force = false } = {}) {
+function saveNow(reason = "手動", opts = {}) {
+  return enqueueSaveOp(() => saveNowInner(reason, opts));
+}
+async function saveNowInner(reason = "手動", { force = false } = {}) {
   if (inCave && boss && boss.fight && !force)
     return { ok: false, reason: "Boss 戰中不存檔", silent: true };
   if (SAVE_DISABLED) return { ok: false, reason: "存檔已停用" };
@@ -2953,7 +2964,8 @@ function applySaveData(data) {
   if ($("menu-panel").classList.contains("open")) renderMenu();
   renderSavePanel();
 }
-async function loadSaveManual() {
+function loadSaveManual() { return enqueueSaveOp(loadSaveManualInner); }
+async function loadSaveManualInner() {
   if (SAVE_DISABLED) { toast("存檔已停用"); return saveInfo; }
   await sharedReady;
   if (!sharedSave) { toast("共用存檔不可用：" + (saveInfo.reason || ""), 6000); return saveInfo; }
@@ -3060,15 +3072,28 @@ $("save-delete-btn").onclick = async () => {
     if (!r.ok) { toast("重新開始失敗：" + (r.reason || r.status)); return; }
     location.reload(); return;
   }
-  if (!confirm("本層重置：生態/任務/旗標/鍛造回初始。共用 Col、物品、Boss 通關與其他樓層進度保留。確定？")) return;
-  const r = await sharedSave.resetFloor();
+  if (!confirm("本層重置：生態/任務/旗標/鍛造回初始。共用 Col、物品、待拾清單、Boss 通關與其他樓層進度保留。確定？")) return;
+  const r = await enqueueSaveOp(async () => {
+    // 重置前先在同一佇列強制存一次：剛領完待拾/賺到 Col 還沒自動存檔
+    // （800ms debounce，Boss 戰中更拉長到整場）就重置，重置後基準會把
+    // 畫面數字當已存、差額永遠不寫回，重讀即掉物/掉 Col
+    // （Cardinal-git 於 #1210 指出）。存檔失敗就不重置。
+    const saved = await saveNowInner("本層重置前", { force: true });
+    if (!saved.ok) return { ...saved,
+      reason: "重置前存檔失敗，已取消重置：" + (saved.reason || saved.status) };
+    // 待拾清單同一次寫入保留（容量回 20），與畫面狀態一致、重讀不遺失
+    const rr = await sharedSave.resetFloor(
+      { capacity: 20, pending: bag.pending.map(p => ({ ...p })) });
+    if (!rr.ok) return rr;
+    autosavePausedAfterDelete = true;
+    resetGameToDefaults();
+    sharedBaseline = snapshotLocal(serializeSave());
+    saveInfo = { state: "ok", data: serializeSave(), persistent: rr.persistent };
+    return rr;
+  });
   if (!r.ok) { toast("重置失敗：" + (r.reason || r.status)); return; }
-  autosavePausedAfterDelete = true;
-  resetGameToDefaults();
-  sharedBaseline = snapshotLocal(serializeSave());
-  saveInfo = { state: "ok", data: serializeSave(), persistent: r.persistent };
   renderSavePanel();
-  toast("本層已重置（共用 Col/物品保留）");
+  toast("本層已重置（共用 Col/物品/待拾保留）");
   if (!sfxBank.play("cancel", { gain: 0.5 })) sfx(520, 260, 0.16, 0.04);
 };
 // 自動存：間隔 15 秒＋離開頁面/切背景

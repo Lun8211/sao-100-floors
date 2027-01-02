@@ -124,6 +124,20 @@ function actors({ zone, env, scene, ctx, stage }) {
     ...ORE,
     r: 1.5, kind: 'steel',
     hit() {
+      // 主線第 3 章：替布蘭特採一簍，敲三下（quest/forge.mjs）
+      const q = ctx.world.ch3;
+      if (q?.asked && q.ore < 3 && ctx.story.next === 'bring-ore') {
+        q.ore++;
+        m.ore = true;
+        zone.carry.ore(q.ore);
+        sfx('burst', { gain: 0.35, rate: 1.5 });
+        sfx('link', { gain: 0.35, rate: 0.8 + q.ore * 0.12 });
+        S.shake = max(S.shake, 0.12);
+        arc.shower(ORE.x, 48.5, ORE.z, 12);
+        if (q.ore < 3) return num(q.ore + '／3', ORE.x, 48.7, ORE.z, '#bfeef2', true);
+        sfx('win', { gain: 0.6 });
+        return say(t('q.oreFull'), t('q.oreFullSub'), 5);
+      }
       if (m.ore) return;
       m.ore = true;
       sfx('win', { gain: 0.6 });
@@ -310,13 +324,22 @@ function actors({ zone, env, scene, ctx, stage }) {
       S.shake = 0.4;
       fx.spark(e.x, H(e.x, e.z) + 2, e.z, '#9fdcf0', 4);
       say(t('w.golemDown'), t('w.golemDownSub'), 5);
+      // 打破它才拿得到古代黑鋼片；讓它讓路的，由布蘭特補一份（quest/forge.mjs）
+      plate = 5.4;
     },
   };
-  let seen = new Set();
+  let seen = new Set(),
+    plate = 0; // 再幾秒說拿到黑鋼片（等上一句說完）。離開這張地圖就不說了
   const dist = (a, b) => hypot(a.x - b.x, a.z - b.z);
   const old = stage.update;
   stage.update = o => old({ ...o, golem: G?.wild?.extra });
   return {
+    // 主線第 3 章：採了幾塊、採滿了就回去
+    quest() {
+      const q = ctx.world.ch3;
+      if (!q?.asked || ctx.story?.next !== 'bring-ore' || ctx.world.cleared) return null;
+      return q.ore < 3 ? t('q.goal.ore', { n: q.ore }) : t('q.goal.back');
+    },
     get beasts() {
       return views;
     },
@@ -359,6 +382,7 @@ function actors({ zone, env, scene, ctx, stage }) {
       const p = g.player;
       views.update(dt, clock, p);
       shatter.update(dt, flash.calm);
+      if (plate > 0 && (plate -= dt) <= 0) say(t('q.gotPlate'), t('q.gotPlateDrop'), 4.5);
       const X = g.wild.extra,
         e = X.foe,
         on = hypot(p.x - e.x, p.z - e.z) < 95;

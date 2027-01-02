@@ -1,4 +1,4 @@
-// 守誓騎士城：安全區。走路、鏡頭、按鍵與其他地圖相同；可以揮劍，但沒有東西會受傷。
+// 守誓騎士城：安全圈。走路、鏡頭、按鍵與其他地圖相同；可以揮劍，但沒有東西會受傷。
 import { createStage } from '../quest/stage.mjs';
 import { createGate } from '../quest/gate.mjs';
 import { createStreet } from '../quest/street.mjs';
@@ -14,6 +14,7 @@ import { quality } from '../core/env.mjs';
 import { inSteps } from '../core/steps.mjs';
 import { createGuards } from '../models/guards.mjs';
 import { createSmith } from '../models/smith.mjs';
+import { createForge } from '../quest/forge.mjs';
 import { near as within2 } from '../audio/stage-music.mjs';
 import { xmasOn } from '../season/day.mjs';
 import { PI, hypot, round, min, smooth } from '../core/math.mjs';
@@ -114,11 +115,15 @@ export const createZone = inSteps(function* (ctx) {
           zone, env, scene, stand: stage.stand, ctx, low: quality.low, stage: folks, gate, plan: stage.plan,
           things: [...LAMPS, ...TREES], prune: stage.prune,
         });
-      Object.assign(folks, { gate, street }); // 檢查用
+      // 第 3 章：布蘭特、薇絲娜（quest/forge.mjs）。布蘭特在的時候，鎚聲由他的手決定
+      const forge = yield* createForge.steps({
+        zone, env, scene, stand: stage.stand, ctx, low: quality.low, stage: folks, smith,
+      });
+      Object.assign(folks, { gate, street, forge }); // 檢查用
       const walls = stage.limit;
       // 不會從人身上穿過去
       stage.limit = p => {
-        for (const [o, r] of [...gate.solid, ...street.solid]) {
+        for (const [o, r] of [...gate.solid, ...street.solid, ...forge.solid]) {
           const d = hypot(p.x - o.x, p.z - o.z);
           if (d >= r || d < 1e-4) continue;
           p.x = o.x + ((p.x - o.x) * r) / d;
@@ -205,21 +210,23 @@ export const createZone = inSteps(function* (ctx) {
       return {
         guards,
         label: () => null,
-        marks: () => [...folk, gate.marks, ...street.marks],
+        marks: () => [...folk, gate.marks, ...street.marks, ...forge.marks],
         begin: () => {
           folks.reset();
           gate.reset();
           street.reset();
+          forge.reset();
         },
         event: e => gate.event(e),
         petals: (dt, n) => (street.indoors ? 0 : gate.petals(dt, n)),
-        quest: () => gate.goal() ?? street.goal(),
+        quest: () => gate.goal() ?? street.goal() ?? forge.goal(),
         update(dt, g, clock) {
           const p = g.player;
           xmas?.update(dt, p, clock);
           guards.update(dt, clock, p, w.cleared);
           gate.update(dt, clock, p);
           street.update(dt, clock, p);
+          forge.update(dt, clock, p);
           if (smith.update(dt, p, ctx.music?.beat ?? (clock * 76) / 60, w.cleared) && hypot(p.x - ANVIL.x, p.z - ANVIL.z) < 30)
             zone.fx.spark(ANVIL.x, 0.95, ANVIL.z, '#ffb56a', 0.5);
           if (!w.gate && zone.S.on && hypot(p.x - PORTAL.x, p.z - PORTAL.z) < 9) {
@@ -267,6 +274,7 @@ export const createZone = inSteps(function* (ctx) {
           xmas?.dispose();
           folks.reset();
           street.dispose();
+          forge.dispose();
           gate.dispose();
           guards.dispose();
           smith.dispose();

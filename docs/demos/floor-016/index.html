@@ -17,24 +17,27 @@
 </head>
 <body>
 <canvas id="scene" tabindex="0" aria-label="第 16 層 3D 場景"></canvas>
-<div id="loading"><h1>濕木雨林與鱷魚王</h1><p id="load-text">載入中</p></div>
+<div id="loading"><h1>濕木雨林與鱷魚王</h1><p id="load-text">載入中</p><div id="load-bar" role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><i></i></div><small id="load-pct"></small></div>
 
 <div id="hud" hidden>
   <section id="plate"><b id="pid">PLAYER</b><span id="plv">Lv.32</span>
     <div class="bar"><i id="hp"></i></div><small id="hpn"></small><span id="poison" hidden></span></section>
   <section id="top"><canvas id="map" width="220" height="220"></canvas><button id="menu-btn" type="button"></button></section>
-  <section id="quest"><b id="q-title"></b><p id="q-text"></p></section>
+  <section id="quest"><b id="q-title"></b><p id="q-text"></p><p id="save-note" role="status" hidden></p></section>
   <section id="boss" hidden><b id="boss-name"></b><div id="boss-bars"></div><small id="boss-phase"></small></section>
   <section id="items"><span id="i-crystal"></span><span id="i-antidote"></span></section>
+  <section id="helm" hidden><span>獨木舟</span><div class="bar"><i></i></div><b></b></section>
   <div id="prompt" hidden></div>
 </div>
 <div id="labels" aria-hidden="true"></div>
 <div id="zone" aria-live="polite"><b></b><span></span></div>
 <div id="toast" role="status"></div>
-<section id="talk" hidden><b id="talk-name"></b><p id="talk-line"></p><button id="talk-ok" type="button"></button></section>
+<section id="talk" hidden><b id="talk-name"></b><p id="talk-line"></p><div id="talk-row"><button id="talk-ok" type="button"></button></div></section>
 <div id="hurt"></div>
 <section id="over" hidden><h2 id="over-title"></h2><p id="over-text"></p><button id="over-ok" type="button"></button></section>
 <dialog id="menu" aria-label="選單"></dialog>
-<script type="module" src="./main.js"></script>
+<dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title"></h2><p id="ask-text"></p><div id="ask-row" class="row"></div></dialog>
+<dialog id="log" aria-label="魚譜"></dialog>
+<script type="module" src="./main.js" onerror="document.getElementById('load-text').textContent='程式沒有載入成功，請檢查網路後重新整理。 Could not load. Please check your connection and reload.'"></script>
 </body>
 </html>

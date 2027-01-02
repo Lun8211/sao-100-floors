@@ -46,9 +46,18 @@
 </div>
 <button type="button" id="rest" class="act" aria-keyshortcuts="E" hidden><span data-say="sit">Sit down</span> <kbd aria-hidden="true">E</kbd></button>
 <button type="button" id="climb" class="act" aria-keyshortcuts="E" hidden><span data-say="climb">Climb out</span> <kbd aria-hidden="true">E</kbd></button>
+<button type="button" id="lift" class="act" aria-keyshortcuts="E" hidden><span data-say="lift">Pick up the lamb</span> <kbd aria-hidden="true">E</kbd></button>
+<button type="button" id="give" class="act" aria-keyshortcuts="E" hidden><span data-say="give">Put the lamb down</span> <kbd aria-hidden="true">E</kbd></button>
+<button type="button" id="nameLamb" class="act" aria-keyshortcuts="E" hidden><span data-say="nameLamb">Name the lamb</span> <kbd aria-hidden="true">E</kbd></button>
 <button type="button" id="pull" class="act" aria-keyshortcuts="E" hidden><span data-say="pull">Pull Burr</span> <kbd aria-hidden="true">E</kbd></button>
 <button type="button" id="ask" class="act" aria-keyshortcuts="E" hidden><span data-say="ask">Ask about the tree</span> <kbd aria-hidden="true">E</kbd></button>
 <button type="button" id="talk" class="act" aria-keyshortcuts="E" hidden><span data-say="talkWren">Talk to Wren</span> <kbd aria-hidden="true">E</kbd></button>
+<form id="naming" autocomplete="off" hidden>
+  <label for="lambName" data-say="nameIt">What will you call it?</label>
+  <input id="lambName" type="text" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+  <div><button type="submit" data-say="nameDone">That’s its name</button> <button type="button" data-say="unnamed">Leave it unnamed</button></div>
+</form>
+<p id="tag" role="status"></p>
 <div id="questions" role="group" data-label="askWren" aria-label="What to say to Wren" hidden></div>
 <script type="module" src="./js/boot.js"></script>
 </body>

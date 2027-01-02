@@ -25,7 +25,7 @@ level_table:
 - {level: 32, hp_max: 5662, exp_to_next: 73065}
 economy: {base_col_per_mob: 50, inn_night_col: [280, 340], price_basis: "repo progression-curve", faucet_sink_ratio: [1.05, 1.15]}
 map:
-coordinate_system: {origin: "汲脈鎮配水廣場", x: "東正", z: "南正", scale: "1 unit = 1 m"}
+coordinate_system: {origin: "汲脈鎮配水廣場", x: "東正", z: "南正", scale: "1 unit = 1 m", floor_center: [0, 0, -1200]} # floor_center 為 AI 擬定，待層主審閱
 nodes:
 - {id: teleport_gate, name_zh: "轉移門", pos: [0, 0, 0], zone_tag: safe_zone, spawn: true, radius_m: 20}
 - {id: veinwell_town, name_zh: "汲脈鎮", pos: [0, 0, 120], zone_tag: safe_zone, spawn: true, radius_m: 260}
@@ -34,8 +34,11 @@ nodes:
 - {id: venasaxum_water_vein, name_zh: "維納薩克薩姆水脈", pos: [-2400, 0, 600], zone_tag: field, radius_m: 900}
 - {id: venasaltus_wetwood, name_zh: "維納薩爾圖斯濕木林", pos: [2200, 0, 2200], zone_tag: field, radius_m: 1000}
 - {id: wetwood_rainforest, name_zh: "濕木雨林", pos: [0, -2, -2000], zone_tag: field, radius_m: 3600, keeper: "@isc777 #112"}
+# 迷根林為 AI 新增，待層主審閱；規則見 rootmaze.md
+- {id: rootmaze, name_zh: "迷根林", pos: [0, -1, -4900], zone_tag: labyrinth, size_m: [196, 196]}
 - {id: drowned_throne, name_zh: "沉木王沼", pos: [0, -1, -5200], zone_tag: boss_arena, radius_m: 34}
 - {id: salt_mirror_heatplain, name_zh: "鹽鏡熱原", pos: [-1800, 6, -1800], zone_tag: field, radius_m: 1100}
+- {id: stair_exit_from_f015, name_zh: "第 15 層樓梯出口", pos: [200, 0, -4400], zone_tag: field, radius_m: 12} # AI 擬定，待層主審閱；樓層座標 (0.2, 3.2)，對齊第 15 層迷宮塔 (0, 3.4) 半徑 0.36 km
 - {id: saltgate_labyrinth, name_zh: "鹽閘迷宮塔", pos: [3200, 0, 0], zone_tag: labyrinth, radius_m: 420}
 - {id: hermit_arena, name_zh: "蓄水廳", pos: [3200, 60, 0], zone_tag: field, size_m: [52, 36], ceiling_m: 22}
 boss:

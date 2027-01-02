@@ -62,7 +62,7 @@ export function animalMaterial(herd) {
           vec3 seed=vec3(vCoat.w*37.,vCoat.w*11.,0.);
           float second=smoothstep(.05,.60,vColor.g),patchy=smoothstep(.50,.56,herdNoise(vRest*vec3(4.2,4.6,3.4)+seed)*.8+herdNoise(vRest*13.+seed)*.2)*vPoints.w;
           vec3 coat=mix(vCoat.rgb,vPoints.rgb,wool?0.:second);
-          if(hair)coat=mix(coat,vPale.rgb,max(patchy,smoothstep(.1,.7,vColor.b)*.8));
+          if(hair)coat=mix(coat,vPale.rgb,max(patchy,smoothstep(.1,.7,vColor.b)*(vPale.w>.5?.8:1.))); // a goat's pale belly is soft; the lamb's brown is brown
           if(vColor.b>1.2)coat=mix(coat,vec3(.68,.40,.33),.72);
           coat*=vColor.r;
           if(wool){

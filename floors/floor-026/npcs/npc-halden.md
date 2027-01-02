@@ -7,7 +7,7 @@ home_floor: 26
 faction_or_guild: "牧鈴村"
 is_ai_npc: true
 ai_assisted: true
-ai_role: "層主定下人物基調（話少的老牧羊人，話都說給狗聽，讓旁邊的人聽見）；細節、台詞與人格卡由 AI 補寫，層主已讀完英文版；中文由 @HentaiP 校對（用 AI 順過，並讀完全文）"
+ai_role: "層主定下人物基調（話少的老牧羊人，話都說給狗聽，讓旁邊的人聽見）；細節、台詞與人格卡由 AI 補寫，層主已讀完英文版；中文由 @HentaiP 校對（用 AI 順過，並讀完全文）；2027-01-02 補上的走丟小羊細節，中文待真人核對"
 human_curator: "@justatipfromthedeadsequoiatree"
 human_reviewed: true
 ---
@@ -84,7 +84,7 @@ persona:
   daily_routine:
     morning: "清晨趕著自家那群羊出牧鈴村，沿北坡上山，一路跟刺果說話"
     afternoon: "午後在山丘四周放羊。羊大多愛往東坡跑，霍登就坐在樹冠外頭看著"
-    evening: "日落時走南坡下山，繞過領頭羊鎮外的石牆，再往西回牧鈴村"
+    evening: "日落時走南坡下山，繞過領頭羊鎮外的石牆，再往西回牧鈴村。走丟的小羊掉進坑裡，還沒帶回來的話，就留在石頭旁等，天黑了也不走"
     night: "晚上回到牧鈴村的家，吃過飯，在門邊坐一會兒，跟刺果說幾句話就睡了。等霍登睡著，刺果就能跟玩家出門"
   world_flag_reactions:
     flag_f026_lamb_returned:

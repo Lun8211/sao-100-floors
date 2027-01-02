@@ -1,0 +1,207 @@
+[
+  {
+    "id": "floor034.place.contested-hunting-forest",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "競獵之森",
+      "en": "Contested Hunting Forest",
+      "ja": "競猟の森"
+    },
+    "description": {
+      "zh-Hant": "第 34 層主題地名，五個獵區以生態指數與每週獵權競標管理。",
+      "en": "The Floor 34 theme area, where five hunting zones are managed by ecology indices and weekly hunting-rights bidding.",
+      "ja": "第34層の主題地名。五つの猟区を生態指数と毎週の猟権競売で管理する。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.place.beast-road-waystation",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "獸道哨站",
+      "en": "Beast Road Waystation",
+      "ja": "獣道哨所"
+    },
+    "description": {
+      "zh-Hant": "第 34 層主城哨站鎮，位於獸道交會處的安全圈內。",
+      "en": "The Floor 34 main town inside the safe zone where the beast roads meet.",
+      "ja": "獣道が交わる安全圏内にある第34層の主城・哨站鎮。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.term.hunting-license",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "獵照",
+      "en": "Hunting License",
+      "ja": "猟照"
+    },
+    "description": {
+      "zh-Hant": "合法狩獵憑證，擊殺當下由系統寫入獵區與獵權類別。",
+      "en": "A permit for lawful hunting; the system stamps the zone and hunting-rights class at the moment of a kill.",
+      "ja": "合法な狩猟の許可証。撃殺の瞬間に猟区と猟権の区分がシステムに記録される。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.item.beast-whistle",
+    "kind": "item",
+    "text": {
+      "zh-Hant": "驅獸哨",
+      "en": "Beast-Repelling Whistle",
+      "ja": "駆獣哨"
+    },
+    "description": {
+      "zh-Hant": "吹哨可驚退獸群並打斷守層 Boss 蓄力，獸群會逐漸適應哨音。",
+      "en": "A whistle that startles beasts and interrupts the floor boss's charge; beasts gradually adapt to its sound.",
+      "ja": "獣群を驚かせ、守層ボスの溜めを中断できる笛。獣群は次第に笛の音に適応する。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.item.cracked-hoof-throwers",
+    "kind": "item",
+    "text": {
+      "zh-Hant": "裂蹄投擲刃組",
+      "en": "Cracked-Hoof Throwing Blades",
+      "ja": "裂蹄投擲刃セット"
+    },
+    "description": {
+      "zh-Hant": "獸道之王・裂蹄加爾姆的最終攻擊獎勵，只發放一次。",
+      "en": "The Last Attack bonus from Garm, the Cracked-Hoof King of the Beast Road; awarded only once.",
+      "ja": "獣道の王・裂蹄ガルムのラストアタックボーナス。一度だけ授与される。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.place.zone-a-sparse-woods",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "A 區・疏林",
+      "en": "Zone A: Sparse Woods",
+      "ja": "A区・疎林"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.place.zone-b-beast-road-grassland",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "B 區・獸道草原",
+      "en": "Zone B: Beast Road Grassland",
+      "ja": "B区・獣道草原"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.place.zone-c-creek-valley",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "C 區・溪谷",
+      "en": "Zone C: Creek Valley",
+      "ja": "C区・渓谷"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.place.zone-d-rocky-ridge",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "D 區・岩脊",
+      "en": "Zone D: Rocky Ridge",
+      "ja": "D区・岩稜"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.place.zone-e-ancient-forest-edge",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "E 區・古森邊緣",
+      "en": "Zone E: Ancient Forest Edge",
+      "ja": "E区・古森の縁"
+    },
+    "description": {
+      "zh-Hant": "禁獵緩衝帶，狩獵壓力鎖定為零。",
+      "en": "A no-hunting buffer zone where hunting pressure is locked at zero.",
+      "ja": "禁猟の緩衝地帯。狩猟圧力はゼロに固定される。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.npc.harrow-finn",
+    "kind": "npc",
+    "text": {
+      "zh-Hant": "哈洛・芬恩",
+      "en": "Harrow Finn",
+      "ja": "ハロウ・フィン"
+    },
+    "description": {
+      "zh-Hant": "獵場監，負責核發獵照與驅獸哨。",
+      "en": "The hunting-ground warden who issues hunting licenses and beast whistles.",
+      "ja": "猟照と駆獣哨を発行する猟場監。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.npc.mira",
+    "kind": "npc",
+    "text": {
+      "zh-Hant": "米拉・哨",
+      "en": "Mira the Watcher",
+      "ja": "ミラ・哨"
+    },
+    "description": {
+      "zh-Hant": "哨站長，監看獸群動向。",
+      "en": "The waystation chief who watches beast movements.",
+      "ja": "獣群の動向を見守る哨所長。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.npc.ceci",
+    "kind": "npc",
+    "text": {
+      "zh-Hant": "塞西・帳",
+      "en": "Ceci the Ledger-Keeper",
+      "ja": "セシ・帳"
+    },
+    "description": {
+      "zh-Hant": "競標師，主持每週獵權競標。",
+      "en": "The auctioneer who runs the weekly hunting-rights bidding.",
+      "ja": "毎週の猟権競売を取り仕切る競売師。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.npc.tuck",
+    "kind": "npc",
+    "text": {
+      "zh-Hant": "圖克・皮",
+      "en": "Tuck the Leatherworker",
+      "ja": "タック・皮"
+    },
+    "description": {
+      "zh-Hant": "皮革工匠，經營圖克工坊訂製防具。",
+      "en": "The leather craftsman who runs Tuck's workshop for custom armor.",
+      "ja": "タック工房で防具を注文製作する皮革工匠。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "floor034.npc.rin",
+    "kind": "npc",
+    "text": {
+      "zh-Hant": "凜・錄",
+      "en": "Rin the Recorder",
+      "ja": "リン・録"
+    },
+    "description": {
+      "zh-Hant": "生態紀錄員兼獸醫，收容幼獸。",
+      "en": "The ecology recorder and veterinarian who shelters cubs.",
+      "ja": "幼獣を保護する生態記録員兼獣医。"
+    },
+    "status": "active"
+  }
+]

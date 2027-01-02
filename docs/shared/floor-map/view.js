@@ -9,6 +9,7 @@ export const RULES = {
   least: 0.9,             // 一公尺至少幾個 CSS 像素才認得出房子；目標太遠時就不硬塞進同一個畫面
   room: 150,              // 主角四周留的公尺數，目標四周留一半
   sides: { x: 56, y: 64 },// 看整層時四邊留給名字與比例尺的 CSS 像素
+  inner: 0.5,             // 畫面很矮或很窄時，整層至少佔畫面的幾成；0 表示四邊一定留滿
 };
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
@@ -41,7 +42,7 @@ export function createFrame(rules = {}) {
   function whole(points, size) {
     const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const inner = (side, edge) => Math.max(side - 2 * edge, side / 2);
+    const inner = (side, edge) => Math.max(side - 2 * edge, side * R.inner);
     const metre = Math.max((x1 - x0) / inner(size.width, R.sides.x), (y1 - y0) / inner(size.height, R.sides.y));
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, span: metre * size.width };
   }

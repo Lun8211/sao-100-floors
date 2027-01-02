@@ -46,14 +46,10 @@ map.refresh({ base: true });   // 底圖也變了
 
 `view.js`、`labels.js` 是純計算，可單獨使用。`parts` 交出各元素供樓層加 id，`labels`、`marks`、`view` 是目前畫出的內容，供測試使用。
 
-## 第 24 層改用時要做的事
+## 只用畫面範圍的計算
 
-第 24 層的 `map-frame.js`、`map-view.js`、`hud.js` 是這個模組的來源，目前仍用自己的版本。要改用時：
+地圖畫法不同的樓層可以只用 `view.js`，自己畫標記與面板。例如第 24 層的大小：`createFrame({ reach: 3850, inner: 0 })` 決定打開時看到哪裡、縮放與拖動，`projector` 與 `rimMark` 換算位置。手指與滑鼠的操作用 `gestures.js` 的 `mapGestures(元素, 收到操作時)`。
 
-1. `map-frame.js` 換成 `createFrame({ centre: { x: 0, y: 0 }, reach: 3850 })`。該層的點是 `[x, y]`，改成 `{ x, y }`；`nearView`、`openingView`、`wholeView` 對應 `near`、`opening`、`whole`，`whole` 收的是點，不是有 `center` 的地方；`rimMark` 回傳像素，不再是 0 到 1。
-2. `map-view.js` 留下畫地形、水道、房屋的部分當 `base`；箭頭、目標、地名與比例尺交給 `marks`。該層的石碑、商店與人物對應 `places` 與 `points`。
-3. `hud.js` 的 `mapGestures`、縮放按鈕與地圖對話框換成 `createFloorMap`，`map.pan`、`map.zoom`、`map.pick` 三種事件不再需要。
-4. 該層打開時讓主角與目標一起入鏡：`open()` 之後可用 `createFrame().opening()` 的規則，或先維持以主角為中心。
-5. 測試改讀 `canvas.dataset.view`，格式同為「x y span」。
+`inner` 是畫面很矮或很窄時，看整層至少要佔畫面的幾成，預設一半；設成 0 時四邊給名字的空位一定留滿，樓層就會縮得比較小。
 
 測試：`node --test "docs/shared/floor-map/tests/*.test.mjs"`

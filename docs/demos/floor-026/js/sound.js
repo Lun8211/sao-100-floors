@@ -62,9 +62,9 @@ export function createSound({ onChange, onFail }) {
       },
     };
   }
-  async function once(name, level, at = null) {
+  async function once(name, level, at = null, dull = 0) { // dull: where its treble starts to go, in hertz, for one that is far away
     const buffer = await file('sounds/' + name); if (!buffer || !ctx) return null;
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; g.gain.value = level; s.connect(g);
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; g.gain.value = level; if (dull) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = dull; f.Q.value = .4; s.connect(f); f.connect(g); } else s.connect(g);
     if (at) { const p = place(); p.set(...at, true); g.connect(p.node); s.onended = () => p.node.disconnect(); } else g.connect(out);
     s.start(); return { stop(seconds = .6) { g.gain.setTargetAtTime(0, ctx.currentTime, seconds / 3); s.stop(ctx.currentTime + seconds * 2); } };
   }
@@ -90,7 +90,7 @@ export function createSound({ onChange, onFail }) {
     });
     steps = createSharedSfx({ map: { grass: [1, 2, 3].map(n => `footstep-grass-0${n}.ogg`), path: { files: [1, 2, 3].map(n => `footstep-mud-leaf-0${n}.ogg`), pitch: 1.06 }, stone: [1, 2, 3].map(n => `footstep-stone-0${n}.ogg`), wood: [1, 2, 3].map(n => `footstep-wood-0${n}.ogg`) }, getContext: () => ctx, getDestination: () => out, isEnabled: () => on });
     steps.preload();
-    for (const name of ['birds-fly-up', 'flock-running', 'roots-tearing', 'ground-falls', 'burr-whine-1', 'burr-whine-2', 'burr-whine-3']) file('sounds/' + name); // a warning can't wait for a download
+    for (const name of ['birds-fly-up', 'flock-running', 'roots-tearing', 'ground-falls', 'burr-whine-1', 'burr-whine-2', 'burr-whine-3', 'lamb-lost-1', 'lamb-lost-2', 'ewe-call-1', 'ewe-call-2']) file('sounds/' + name); // a warning can't wait for a download
     file('sounds/hill-wind').then(() => { // by now it is clear where the files are
       bgm = new BgmCrossfader({ tracks: Object.fromEntries(Object.entries(TUNES).map(([k, v]) => [k, base + v + '.ogg'])), defaultVolume: MUSIC, onFallback: () => {} }); bgm.setMuted(!on, 0);
     });
@@ -102,8 +102,8 @@ export function createSound({ onChange, onFail }) {
   function step(surface, running) { if (ctx?.state === 'running') steps?.play(surface, { gain: (running ? .30 : .17) * ({ path: 1.25, stone: .95, wood: .9 }[surface] ?? 1), pitch: .94 + .12 * Math.random() }); }
 
   const faces = { a: null };
-  function update(dt, { camera, player, day, rest, lights, herd, hollows, shepherd }) {
-    const heard = hollows.heard.splice(0), cries = shepherd ? shepherd.stubborn.heard.splice(0) : [];
+  function update(dt, { camera, player, day, rest, lights, herd, hollows, shepherd, lamb }) {
+    const heard = hollows.heard.splice(0), bleats = lamb.heard.splice(0), cries = shepherd ? shepherd.stubborn.heard.splice(0) : [];
     if (!ctx || ctx.state !== 'running') return;
     const eye = camera.position, L = ctx.listener, f = camera.getWorldDirection(faces.a ??= camera.position.clone()), t = ctx.currentTime;
     if (L.positionX) { L.positionX.value = eye.x; L.positionY.value = eye.y; L.positionZ.value = eye.z; L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; } else { L.setPosition(eye.x, eye.y, eye.z); L.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
@@ -120,6 +120,8 @@ export function createSound({ onChange, onFail }) {
       const dx = at.x - eye.x, dy = (at.y ?? eye.y) + .3 - eye.y, dz = at.z - eye.z, d = Math.hypot(dx, dy, dz) || 1, near = Math.min(1, (5 / d) ** .75) * (1 - smooth(d, 42, 75)); if (!near) continue;
       if (name === 'scuffle') steps?.play('grass', { gain: .26 * near, pitch: .74 + .08 * Math.random() }); else once(name, db(-9) * near, [eye.x + dx / d * Math.min(6, d), eye.y + dy / d * Math.min(6, d), eye.z + dz / d * Math.min(6, d)]);
     }
+    // The lamb calls to its mother, and she to it. When it is lost, you can hear it right across the hill, but not under the tree.
+    for (const { name, at, loud, lost, far } of bleats) { if (!name) continue; const dx = at.x - eye.x, dy = (at.y ?? eye.y) + .4 - eye.y, dz = at.z - eye.z, d = Math.hypot(dx, dy, dz) || 1, near = lost ? Math.min(1, (30 / d) ** .38) * (1 - smooth(d, 400, 500)) * smooth(Math.hypot(player.at.x, player.at.z), 56, 72) : far ? Math.min(1, (14 / d) ** .5) * (1 - smooth(d, 210, 300)) : Math.min(1, (5 / d) ** .7) * (1 - smooth(d, 70, 130)); if (near) once(name, db(lost ? -1 : far ? -6 : -10) * loud * near, [eye.x + dx / d * Math.min(6, d), eye.y + dy / d * Math.min(6, d), eye.z + dz / d * Math.min(6, d)], lost || far ? mix(9000, 2800, smooth(d, 20, 300)) : 0); }
     // A bell close by rings when that goat moves its neck, not before and not after.
     for (let i = 0; i < 6; i++) {
       const b = herd.beasts[i]; if (!b.rang) continue; const loud = b.rang, d = Math.hypot(b.x - eye.x, b.z - eye.z, (b.y ?? eye.y) - eye.y); b.rang = 0;

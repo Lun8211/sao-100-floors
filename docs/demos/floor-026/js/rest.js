@@ -31,7 +31,7 @@ export function createRest({ player, tree, canvas, hud, button }) {
     },
     update(dt) {
       if (!sitting()) {
-        const near = tree.seatNear(player.at.x, player.at.z);
+        const near = player.lifting ? null : tree.seatNear(player.at.x, player.at.z);
         spot = near && Math.hypot(near.x - player.at.x, near.z - player.at.z) < REACH ? near : null;
       }
       hush(player.resting > FADES_AFTER);

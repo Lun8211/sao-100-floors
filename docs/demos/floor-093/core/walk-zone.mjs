@@ -228,6 +228,12 @@ export const createWalkZone = inSteps(function* (ctx, def) {
     const s = spawnAt(ctx.spawn);
     Object.assign(G.player, { x: s.x, z: s.z, f: PI + s.yaw });
     carry.lamp(!!ctx.story?.passed('light-windows'));
+    // 第 3 章：替布蘭特上山的路上揹著簍子
+    {
+      const q = ctx.world.ch3;
+      carry.basket(!!q?.asked && ctx.story?.next === 'bring-ore' && !ctx.world.cleared);
+      carry.ore(q?.ore ?? 0);
+    }
     actors?.begin?.(G);
     Object.assign(S, {
       on: true, paused: false, tx: 0, slowT: 0, freeze: 0, shake: 0, zoom: 0, t: 0, dist: 0, glint: '', sec: [], gone: false,
