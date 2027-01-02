@@ -10,7 +10,7 @@ export const STR55 = {
     extBtn: "日常 · 生活", langBtn: "EN", night: "夜幕降臨", dawn: "迎接黎明",
     info: "樓層情報", soundOn: "聲音：開", soundOff: "聲音：關",
     quest: "委託", interact: "互動", locName: "格朗札姆", locSub: "鋼鐵之城 · 轉移門廣場",
-    healCrystal: "回復結晶", ingot: "水晶錠", col: "柯爾", useQ: "Q 使用",
+    healCrystal: "回復結晶", ingot: "水晶錠", col: "珂爾", useQ: "Q 使用",
     traveler: "旅人", oneHand: "單手劍", kob: "血盟騎士團", dda: "神聖龍聯合",
     jump: "跳躍", skill: "劍技", sprint: "衝刺", dodge: "閃避", block: "格擋",
     gate: "轉移門", board: "廣場公告欄", floorInfo: "第 55 層情報",
@@ -25,7 +25,7 @@ export const STR55 = {
     scheduleNow: "目前位置", affinity: "親密度", gift: "送藥草 +1 親密度",
     questDone: "支線完成", questLocked: "親密度不足", questGive: "交付完成支線",
     off20: "8 折", saleNote: "向該商人買該商品，成交後退回 2 成（折扣非收入，不計每日上限）",
-    capNote: "獎勵柯爾計入每日上限 8,800（Cardinal 定價），滿額只給素材/不給柯爾",
+    capNote: "獎勵珂爾計入每日上限 8,800（Cardinal 定價），滿額只給素材/不給珂爾",
     caravanPatrol: "巡邏中（大道）", caravanParked: "停靠商隊驛站", caravanRest: "夜裡休整（不可交易）",
     close: "關閉", level: "Lv.", regen: "持續回復",
   },
@@ -83,7 +83,7 @@ export const ITEM_EN55 = {
   "雪原鱒鹽烤": "Salt-Grilled Snow Trout", "鋼鱗鯉味噌湯": "Steel Carp Miso Soup",
   "藥草燉乾糧": "Herb Ration Stew", "水晶錦鯉刺身": "Crystal Koi Sashimi",
   "月光鰻丼": "Moonlight Eel Bowl", "松脂暖茶": "Pine Resin Tea",
-  "水晶錠": "Crystal Ingot", "回復結晶": "Healing Crystal", "柯爾": "Col",
+  "水晶錠": "Crystal Ingot", "回復結晶": "Healing Crystal", "珂爾": "Col",
 };
 export const itemName55 = (name, lang) =>
   lang === "en" ? (ITEM_EN55[name] || name) : name;

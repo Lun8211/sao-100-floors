@@ -45,13 +45,13 @@ function loadState() {
       const p = JSON.parse(raw);
       def.collected = { ...def.collected, ...(p.collected || {}) };
       def.fish = p.fish || {}; def.supplyDay = p.supplyDay || null; def.revealed = !!p.revealed;
-      if (Number.isFinite(p.col)) def.col = p.col; // 柯爾持久化（舊存檔無此欄＝用預設值）
+      if (Number.isFinite(p.col)) def.col = p.col; // 珂爾持久化（舊存檔無此欄＝用預設值）
     }
   } catch (e) { /* 存檔損壞就用預設，不擋遊戲 */ }
   return def;
 }
 function save() {
-  if (S && kernel?.player && Number.isFinite(kernel.player.col)) S.col = kernel.player.col; // 每次存檔同步柯爾，買武器扣款不因重整回復
+  if (S && kernel?.player && Number.isFinite(kernel.player.col)) S.col = kernel.player.col; // 每次存檔同步珂爾，買武器扣款不因重整回復
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 儲存空間不足/隱私模式：略過，不擋遊戲 */ }
 }
 
@@ -96,7 +96,7 @@ function openSupply() {
       const rationCol = kernel.addCol ? kernel.addCol(EXP_CFG.supply.rationCol, { repeat: true }) : EXP_CFG.supply.rationCol;
       save();
       kernel.sfx("heal"); kernel.refreshHUD(); kernel.checkQuestReady();
-      kernel.toast("軍需領取", `特級回復結晶（綁定）×${EXP_CFG.supply.heal} ＋ 乾糧折現 ${rationCol.toLocaleString("en-US")} 柯爾 · 已登記（綁定結晶不可賣/不可帶出）`, 3.4);
+      kernel.toast("軍需領取", `特級回復結晶（綁定）×${EXP_CFG.supply.heal} ＋ 乾糧折現 ${rationCol.toLocaleString("en-US")} 珂爾 · 已登記（綁定結晶不可賣/不可帶出）`, 3.4);
       openSupply();
     },
     gear() {
@@ -282,7 +282,7 @@ function openChest(c) {
   kernel.sfx("chime");
   kernel.burst(c.x, c.y + 1.2, c.z, 42, 0xffd98a, 3.4, 3);
   kernel.toast(`開啟${c.name}`,
-    first ? `${c.col.toLocaleString("en-US")} 柯爾${c.heal ? ` · 特級回復結晶（綁定）×${c.heal}` : ""}${c.ingot ? ` · 水晶錠 ×${c.ingot}` : ""}`
+    first ? `${c.col.toLocaleString("en-US")} 珂爾${c.heal ? ` · 特級回復結晶（綁定）×${c.heal}` : ""}${c.ingot ? ` · 水晶錠 ×${c.ingot}` : ""}`
       : "空的——寶物已經拿過了。", 4);
 }
 
@@ -350,7 +350,7 @@ function updateCollectibles(t, dt) {
             const firstAll = collectOnce(S.collected, "ice", it.id);
             if (S.collected.ice.length >= 10 && firstAll) {
               const iceAllCol = kernel.addCol ? kernel.addCol(2200) : 2200;
-              kernel.toast("冰晶全收集！", `凍結之湖的冰晶集齊了，獎勵 ${iceAllCol.toLocaleString("en-US")} 柯爾。冰晶會慢慢重新凝結。`, 4);
+              kernel.toast("冰晶全收集！", `凍結之湖的冰晶集齊了，獎勵 ${iceAllCol.toLocaleString("en-US")} 珂爾。冰晶會慢慢重新凝結。`, 4);
               kernel.refreshHUD();
             } else kernel.toast("冰晶", `滑行收集 ${iceSession.size} / 10`, 1.8);
             if (iceSession.size >= 10 && mg.type() === "ice") mg.finishIce(false);
@@ -582,7 +582,7 @@ export function register(context) {
 export async function init(context) {
   kernel = context;
   S = loadState();
-  if (Number.isFinite(S.col)) kernel.player.col = S.col; // 還原持久化柯爾
+  if (Number.isFinite(S.col)) kernel.player.col = S.col; // 還原持久化珂爾
   S.buffs = {};
   tmpM = _m4(); tmpQ = new kernel.THREE.Quaternion();
   tmpE = new kernel.THREE.Euler(); tmpV = new kernel.V3(); tmpS = new kernel.V3(1, 1, 1);

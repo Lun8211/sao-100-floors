@@ -73,7 +73,7 @@ function pages(id){
      `<button type="button" class="row" data-action="weapon:${w.id}"${w.equipped?' aria-current="true"':''}><span>${esc(w.name)}<small>${esc(w.category)} · ${esc(w.desc)}${kernel.weaponShop.bossLocked()?' · Boss 戰中不可切換':''}</small></span>${icon(w.equipped?'check':'next')}</button>`).join('')
      :row('storage',esc(CFG.weapon),'已裝備','check',true))
    +row('skills','回復結晶','快捷鍵依本層既有設定')
-   +row('journal','柯爾',txt('colnum')||txt('invCol')||'—')
+   +row('journal','珂爾',txt('colnum')||txt('invCol')||'—')
    +'<p>武器在鍛造鋪武器架購買；已持有武器點選即可切換，Boss 戰中鎖定。</p>';
  if(id==='skills')return caption('技能快捷欄　/　1 · 2 · 3')
    +SKILLS.map(([n,l,k,c])=>`<button type="button" class="row" data-action="skill-${n}"><span class="skill-name">${slash(k,c)}${n}　${l}</span><small>三段劍技第${'一二三'[n-1]}段</small></button>`).join('')

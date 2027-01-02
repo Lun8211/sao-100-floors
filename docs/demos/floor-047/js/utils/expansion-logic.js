@@ -146,7 +146,7 @@ export function defaultSave() {
     wishes: 0, bouquetBest: 0, greenhouseBlooms: 0, rareFlowers: 0,
     milestones: [], petalTrail: false, flowerCrown: false, lampOn: true,
     windmillOn: true, waterwheelOn: true, campfireLit: false,
-    innSave: null, col: null }; // col: 柯爾持久化（null=未存，用起始值）
+    innSave: null, col: null }; // col: 珂爾持久化（null=未存，用起始值）
 }
 export function mergeSave(raw) {
   const base = defaultSave();

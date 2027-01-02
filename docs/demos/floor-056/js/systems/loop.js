@@ -29,7 +29,7 @@ function loop(){
       lookTarget=kernel.updatePrompts();
       const dSnake=kernel.P.pos.distanceTo(kernel.snake.headPos);
       if(!lookTarget&&dSnake<44&&kernel.snake.dead===0)lookTarget=kernel.snake.headPos;
-      /* Gemini：村內安全區隱藏 Geocrawler 血條 HUD；近距離（<30m）/仇恨/戰鬥才顯示，
+      /* Gemini：村內安全圈隱藏 Geocrawler 血條 HUD；近距離（<30m）/仇恨/戰鬥才顯示，
          離開 40m 且無仇恨才收起（遲滯避免閃爍）。combat 受擊時直接加 on，條件與此一致 */
       const inVillage=Math.hypot(kernel.P.pos.x,kernel.P.pos.z)<(kernel.WALL_R||36);
       const snakeEngaged=kernel.snake.alert>=1||!!kernel.snake.attack||kernel.snake.hitT>0;

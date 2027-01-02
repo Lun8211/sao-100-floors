@@ -103,7 +103,7 @@ function translateTradePanel() {
     "持有": "Owned", "裝備中": "Equipped", "賣回價": "Sell-back",
     "目前防具總減傷": "Armor reduction", "固定": "flat", "重量": "weight",
     "減傷上限": "cap", "今日可重複收入": "Repeatable income today",
-    "柯爾": "Col", "使用": "Use", "已持有": "Owned", "柯爾不夠": "Not enough Col",
+    "珂爾": "Col", "使用": "Use", "已持有": "Owned", "珂爾不夠": "Not enough Col",
     "裝備": "Equip", "賣回": "Sell back", "賣出": "Sell", "全部": "All" };
   for (const n of nodes) {
     let s = n.textContent;

@@ -1,5 +1,5 @@
 /**
- * 第 55 層 鋼鐵要塞格朗札姆 — 傳送門
+ * 第 55 層 鋼鐵要塞格朗札姆 — 轉移門
  * 職責：傳送廣場與跨層傳送演出
  * 來源：原單檔 index.html 第 1138–1140 行（逐字保留，只改模組邊界）
  * 依賴（kernel 共享）：box, lathe, mergeStatic, prismGeo, put, scene, solid, sph, std, torus

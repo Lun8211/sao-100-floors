@@ -80,7 +80,7 @@ function pages(id){
    return caption('武器（已持有 '+weapons.length+' 把'+((kernel.bossInArena||kernel.bossCombat)?' · Boss 戰中不可切換':'')+'）')
    +wrows
    +row('skills','回復結晶','快捷鍵依本層既有設定')
-   +row('journal','柯爾',txt('colnum')||txt('invCol')||'—')
+   +row('journal','珂爾',txt('colnum')||txt('invCol')||'—')
    +'<p>武器在雲帆櫃台購買；Boss 戰中不可切換。耐久第一期只顯示不損壞。</p>';}
  if(id==='skills')return caption('技能快捷欄　/　1 · 2 · 3')
    +SKILLS.map(([n,l,k,c])=>`<button type="button" class="row" data-action="skill-${n}"><span class="skill-name">${slash(k,c)}${n}　${l}</span><small>三段劍技第${'一二三'[n-1]}段</small></button>`).join('')

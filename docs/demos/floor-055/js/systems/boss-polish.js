@@ -421,7 +421,7 @@ function updateAudience(t, dt) {
 }
 function buildArenaProps(group) {
   const T = kernel.THREE, MAT = kernel.MAT;
-  /* 可破壞熔渣柱 ×4：擊碎降熱量+柯爾（判定在 boss.js） */
+  /* 可破壞熔渣柱 ×4：擊碎降熱量+珂爾（判定在 boss.js） */
   S.slag = [];
   for (let i = 0; i < 4; i++) {
     const a = i / 4 * Math.PI * 2 + Math.PI / 4 + 0.98;
