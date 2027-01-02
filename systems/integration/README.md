@@ -71,6 +71,7 @@ status: integration_guide
 |S50|全層地圖：縮放、拖動、雙指，主角方向、目標距離、不重疊的地名、傳送清單，直式與橫式版面|可用|docs/shared/floor-map/README.md docs/shared/floor-map/panel.js#createFloorMap docs/shared/floor-map/view.js#RULES,createFrame,pointAt,projector,rimMark,metres,scaleBar docs/shared/floor-map/labels.js#createFitter,overlap docs/shared/floor-map/marks.js#paintMarks,arrow,text,INK,FONT docs/shared/floor-map/gestures.js#mapGestures,TAP docs/shared/floor-map/floor-map.css|
 |S51|下載失敗、停住或很慢時的處理：必要的檔案再試一次後問玩家，可以沒有的檔案不擋遊戲|可用|docs/shared/steady-load/README.md docs/shared/steady-load/steady-load.js#createRetry,createDownloads,WORDS,AGAIN|
 |S52|顯示卡的貼圖記憶體：看不到的地方放掉貼圖、走近之前放回，陰影貼圖只留一份深度|可用|docs/shared/texture-rest/README.md docs/shared/texture-rest/texture-rest.js#createPlaceRest,createRest,onlyOf docs/shared/texture-rest/lean-shadow.js#leanShadow|
+|S53|大場景首幀慢、切區時著色器與貼圖第一次上傳卡頓，要背景預熱並顯示進度|可用|docs/shared/preheat/README.md docs/shared/preheat/preheat.js#createPreheat,PREHEAT_DEFAULTS|
 |S54|介面風格：共用選單、狀態層與觸控鍵的兩款外觀（白色浮列、全息投影）與切換開關，另附 HUD、選單頁與 NPC 對話的外觀元件|可用|docs/shared/ui-skin/README.md docs/shared/ui-skin/skin.js#createUiSkin,SKINS,KEY,skinKey,DEFAULT_ACCENT,isSkin,inkOn,firstSkin docs/shared/ui-skin/glyphs.js#glyph,glyphNames,paintGlyphs docs/shared/ui-skin/skin.css docs/shared/ui-skin/holo.css docs/shared/ui-skin/talk.css docs/shared/ui-skin/bridge.css docs/shared/ui-skin/check.js#checkPage,tryPage,shows,worstContrast,parseColour,filled docs/shared/ui-skin/example.html|
 |S57|野外擊殺獎勵：經驗、Col、材料與裝備，同次重送防重、重生可重領|可用|docs/shared/field-rewards/README.md docs/shared/field-rewards/rewards.mjs#createFieldRewards,advanceFieldGrowth|
 
@@ -394,6 +395,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S52　顯示卡的貼圖記憶體
 
 適用：整層的貼圖同時留在顯示卡，手機或筆電的記憶體過高。先讀 `docs/shared/texture-rest/README.md`。`createPlaceRest({scene,places,up})` 依「哪些東西在哪裡才看得到」放掉與放回貼圖；只有裡外兩種狀態時用 `createRest` 與 `onlyOf`（來源：第 24 層的 `outside-rest.js`）。`leanShadow(T,renderer,light)` 讓陰影貼圖只留一份深度，要在第一個畫面之前叫。第 85 層先採用。和 S03 的 `texture-budget.js` 是不同的事：那邊在載入時縮圖或合併相同的圖。驗走一整趟的最高用量與最久一幀、傳送、換主角、畫面前後相同，執行 `node --test "docs/shared/texture-rest/tests/*.test.mjs"`。編號可能依其他進行中的共用項目調整。
+
+### S53　預熱面板與暖機佇列
+
+適用：大場景首幀慢，或切區時著色器編譯、貼圖上傳、分區建置第一次執行會卡頓。先讀 `docs/shared/preheat/README.md`。`createPreheat({zones,onError})` 建立，`start()` 顯示面板，`setWant(ids)` 指定玩家附近的區（進度分母跟隨），`enqueue(id,run,priority)` 排入樓層供應的暖機任務，`markReady(id)` 標記已暖好並移除佇列中同 id 任務，離場 `destroy()` 取消重試計時器。面板不擋操作、可跳過，第一批完成後淡出不再出現；佇列並發有上限、失敗退避重試且不擋已就緒的低優先任務，用完次數計入失敗並回報 `onError`。不下載檔案（下載是 S51），不讀寫存檔，不依賴 three.js。目前尚無樓層接入，首個接入者先以旗標試行並實機量首幀。驗任務完成後格子亮起、站著不動進度不誤判卡住、失敗不卡面板、跳過後不再出現，執行 `node --test docs/shared/preheat/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S54　介面風格
 

@@ -1,0 +1,1 @@
+{"description":"Preheat panel and warmup queue: zone cells light up as shader/texture/zone warmups finish, progress follows the current want set. Tests (from the repository root): node --test \"docs/shared/preheat/tests/*.test.mjs\"","private":true,"type":"module"}
