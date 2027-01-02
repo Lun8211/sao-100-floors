@@ -4,6 +4,7 @@ floor: 15
 strata_act: 2
 title_zh: "崖緣的鈴聲"
 title_en: "Three Bells Missing on the Rim"
+title_ja: "崖縁の鈴の音"
 quest_type: "尋物支線"
 demo_quest_key: "disc_lost_bells"
 prerequisites: []
@@ -11,7 +12,7 @@ world_flags_set:
   - "flag_f015_lamb_home"
   - "flag_f015_lamb_mountain"
 ai_assisted: true
-human_reviewed: true
+human_reviewed: false
 ai_workflow: "依本層潮汐、鐘聲與聚落設定由 AI 起草，已在 3D Demo 實作並自動跑完；經層主逐字審校"
 ---
 

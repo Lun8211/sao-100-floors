@@ -2,6 +2,7 @@
 item_id: "item-f015-tide-gauge-dial"
 name_zh: "校準懷錶型潮汐刻度尺"
 name_en: "Calibrated Tide-Gauge Pocket Dial"
+name_ja: "校正済み懐中潮汐計"
 category: "consumable"
 sub_category: "測繪精密工具"
 strata_act: 2

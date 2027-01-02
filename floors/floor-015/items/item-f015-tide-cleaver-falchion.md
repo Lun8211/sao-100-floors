@@ -2,6 +2,7 @@
 item_id: "item-f015-tide-cleaver-falchion"
 name_zh: "碎潮曲刃"
 name_en: "Tide-Cleaver Falchion"
+name_ja: "砕潮のファルシオン"
 category: "weapon"
 sub_category: "單手曲刀"
 strata_act: 2

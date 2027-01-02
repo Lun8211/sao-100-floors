@@ -2,12 +2,13 @@
 character_id: "char-f015-nerys"
 name_zh: "潮鐘守・妮莉絲"
 name_en: "Nerys Bellwyn the Bell-Keeper"
+name_ja: "潮鐘守ネリス"
 role: "布萊恩港值夜守鐘人"
 home_floor: 15
 faction_or_guild: "布萊恩港鐘樓（系統原住民）"
 is_ai_npc: true
 ai_assisted: true
-human_reviewed: true
+human_reviewed: false
 human_curator: "@Lun8211"
 ---
 
@@ -52,7 +53,7 @@ persona:
     - "寧可早敲，不可補敲。"
   knowledge_scope:
     knows:
-      - "即時水位、下一次鐘聲與最近的安全區"
+      - "即時水位、下一次鐘聲與最近的安全地點"
       - "鋼柱平安時約 68 Hz，急漲前音高會上升"
     does_not_know:
       - "不知道現實世界、NerveGear 或『玩家／遊戲』機制概念"
@@ -89,7 +90,7 @@ daily_routine_engine:
     - { id: fallback, priority: 0, activity: listen_beside_belltower }
 knowledge_boundary:
   knows_well:
-    - "潮位、45／20／5 分鐘三次鐘聲與安全區方向"
+    - "潮位、45／20／5 分鐘三次鐘聲與安全地點方向"
   heard_of:
     - { scope: canyon_floor, topics: ["鋼柱 60 秒低震的酒館傳聞"], confidence_cap: 0.5 }
   unaware: [real_world, game_mechanics, labyrinth_interior_puzzles, boss_mechanics, future_events]

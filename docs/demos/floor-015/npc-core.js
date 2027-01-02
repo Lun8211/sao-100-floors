@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Core NPCs (13 NPC_DEFS + 2 Gate Guards), 4-period clock/tide schedules, auto-rig walk poses
 // (stored strictly in n.walkRig — NEVER n.rig!), and Ivo/Nerys stationary handling (N5).
 // Pure logic (zero Three.js imports, deterministic seeded PRNG); loaders & height sampler injected by engine.
@@ -382,7 +382,7 @@ export const CORE_SCHEDULES = Object.freeze({
     driver: 'static', speed: 0.95,
     waypoints: [
       { x: 166.0, z: -140.0, lookAt: [160, -145], dwell: 10, why: '在北東 ALS 前進營點檢總攻集結物資' },
-      { x: 170.5, z: -137.5, lookAt: [166, -140], dwell: 10, why: '巡視東側補給帳篷與攻略隊員編組' },
+      { x: 170.5, z: -137.5, lookAt: [166, -140], dwell: 10, why: '巡視東側補給帳篷與攻略組成員編組' },
       { x: 168.5, z: -144.0, lookAt: [0, -152], dwell: 11, why: '站在北坡眺望沉潮海閘塔方向盤算支援時機' },
       { x: 162.8, z: -142.0, lookAt: [166, -140], dwell: 9, why: '巡查營地西側警戒線後返回指揮帳' }
     ]

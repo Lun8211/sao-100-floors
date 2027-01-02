@@ -950,7 +950,7 @@ function renderProfile() {
         ${bar('dur', en ? 'Weapon' : '耐久', durPct, `${Math.round(st.durability)}%`)}
       </dl>
       <dl class="us-status-facts">
-        <div><dt>${en ? 'Money' : '持有柯爾'}</dt><dd>${st.col.toLocaleString()} Col</dd></div>
+        <div><dt>${en ? 'Money' : '持有珂爾'}</dt><dd>${st.col.toLocaleString()} Col</dd></div>
         <div><dt>${en ? 'Blade' : '武器保養'}</dt><dd>${oilText}</dd></div>
         ${load ? `<div><dt>${en ? 'Load' : '負重'}</dt><dd>${load}</dd></div>` : ''}
       </dl>
@@ -1471,7 +1471,7 @@ const SHOP_ITEM_LABELS = {
   fjord_fish: '峽灣鮮魚'
 };
 const SHOP_FAIL = {
-  not_enough_col: ['柯爾不夠', 'not enough Col'],
+  not_enough_col: ['珂爾不夠', 'not enough Col'],
   out_of_stock: ['今天賣完了', 'sold out today'],
   not_enough_items: ['身上沒有這件貨', 'you carry none'],
   budget_exhausted: ['攤商今天的收購金用完了', 'the vendor is out of coin today'],
@@ -1544,7 +1544,7 @@ function addEnhanceActs(addAct) {
     : [...Object.entries(next.inputs).map(([k, n]) => `${MATERIALS[k].name}×${n}（持有 ${st.materials[k] || 0}）`), `${next.fee} Col`].join('、');
   const strike = (quality) => {
     const res = engine.smithy.enhance(wep.id, { quality, opId: _newTxId() });
-    if (!res.ok) return addToast(say('材料或柯爾不足，克勞斯把武器還給了你。', 'Not enough materials or Col—Klaus hands your weapon back.'), 'warn');
+    if (!res.ok) return addToast(say('材料或珂爾不足，克勞斯把武器還給了你。', 'Not enough materials or Col—Klaus hands your weapon back.'), 'warn');
     detail(engine.audio,res.success?'forge':'fracture');
     if (res.success) {
       engine.celebrate();
@@ -1559,7 +1559,7 @@ function addEnhanceActs(addAct) {
       ), 'warn');
     }
   };
-  const short = () => addToast(say('材料或柯爾不足！', 'Not enough materials or Col!'), 'warn');
+  const short = () => addToast(say('材料或珂爾不足！', 'Not enough materials or Col!'), 'warn');
   addAct(
     en ? `Enhance ${wName} +${level} → +${next.to} (${pct(next.rate)} chance)` : `強化《${wep.name}》+${level} → +${next.to}（成功率 ${pct(next.rate)}）`,
     en ? `Let Klaus forge · ${cost} · no downgrade on fail` : `交給克勞斯 · ${cost} · 失敗不降級`,
@@ -1845,7 +1845,7 @@ function renderNpc() {
     const langCode = en ? 'en' : 'zh';
     if (roleKey === 'guard') {
       addAct(
-        en ? 'Ask about tide, bells & nearest safe ground' : '問目前潮位、下一次鐘聲與安全區',
+        en ? 'Ask about tide, bells & nearest safe ground' : '問目前潮位、下一次鐘聲與安全地點',
         en ? 'Live water level, 45/20/5m bell & refuge bearing' : '查詢即時水位、潮鐘倒數與高處石龕方向',
         () => {
           npcQuoteOverride = tideReport();
@@ -2123,7 +2123,7 @@ function renderNpc() {
         if (st.col < price) {
           npcQuoteOverride = en
             ? `“Short on Col—${nameEn} is ${price} Col. Even the broth costs firewood.”`
-            : `「柯爾不夠喔，${nameZh}一碗 ${price} Col，連柴火錢都不夠補呢。」`;
+            : `「珂爾不夠喔，${nameZh}一碗 ${price} Col，連柴火錢都不夠補呢。」`;
           return;
         }
         st.col -= price;
@@ -2246,7 +2246,7 @@ function renderNpc() {
       en ? `Buy Fjord Survey Chart (${chartMapPrice} Col)` : `購買峽灣探勘海圖（${chartMapPrice} Col）`,
       en ? 'S13: Reveals Crustflat / Cliffline / Fen map info (visit on foot to unlock warp)' : 'S13 解鎖鹽灘／斷崖／鹽沼地圖資訊（未到訪前不可傳送）',
       () => {
-        if (st.col < chartMapPrice) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        if (st.col < chartMapPrice) return addToast(say('珂爾不足！', 'Not enough Col!'), 'warn');
         if (engine.exploration?.chartFjord?.()) {
           st.col -= chartMapPrice;
           addToast(say(
@@ -2263,7 +2263,7 @@ function renderNpc() {
       en ? `Buy Daily Hand-Copied Tide Chart (${chartPrice} Col)` : `購買當日手抄潮汐表（${chartPrice} Col）`,
       en ? 'Read live water level, pillar pitch & Quench-Vault window' : '即時讀取水位、鋼柱頻率與淬火室露口條件',
       () => {
-        if (st.col < chartPrice) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        if (st.col < chartPrice) return addToast(say('珂爾不足！', 'Not enough Col!'), 'warn');
         st.col -= chartPrice;
         engine.audio.playTuningFork(68, true);
         addToast(say(
@@ -2347,7 +2347,7 @@ function renderNpc() {
       } else if (q.choice === 'A' && (q.canyonKills || 0) >= 3) {
         addAct(
           en ? 'Complete Canyon Convoy Delivery' : '完成底谷搶運交貨',
-          en ? 'Permanent -15% on oil & food + Col, Fillets ×4, Anti-Rust Oil ×3' : '防鏽油／料理永久 85 折 ＋ 柯爾、魚排×4、防鏽油×3',
+          en ? 'Permanent -15% on oil & food + Col, Fillets ×4, Anti-Rust Oil ×3' : '防鏽油／料理永久 85 折 ＋ 珂爾、魚排×4、防鏽油×3',
           () => {
             q.status = 'completed';
             f.flag_f015_salt_convoy_canyon_route = true;
@@ -2371,7 +2371,7 @@ function renderNpc() {
       en ? `Buy Smoked Fjord-Salt Fillet (${filletP} Col)` : `購買《煙燻峽鹽魚排》（${filletP} Col）`,
       en ? 'Restores 380 HP and grants Warmth' : '回復 380 HP 並附加驅寒穩息',
       () => {
-        if (st.col < filletP) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        if (st.col < filletP) return addToast(say('珂爾不足！', 'Not enough Col!'), 'warn');
         st.col -= filletP;
         st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 1;
         addToast(say('🍖 已購入《索爾特崖煙燻峽鹽厚切魚排 ×1》！', '🍖 Bought Smoked Fjord-Salt Fillet ×1!'), 'good');
@@ -2381,7 +2381,7 @@ function renderNpc() {
       en ? `Buy Salt-Bath Anti-Rust Oil (${oilP} Col)` : `購買《鹽浴回火防鏽油》（${oilP} Col）`,
       en ? 'Negates Floor 15 salt-spray weapon corrosion' : '抵消第 15 層鹽霧武器腐蝕',
       () => {
-        if (st.col < oilP) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        if (st.col < oilP) return addToast(say('珂爾不足！', 'Not enough Col!'), 'warn');
         st.col -= oilP;
         st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
         addToast(say('🧪 已購入《鹽浴回火防鏽油 ×1》！', '🧪 Bought Salt-Bath Anti-Rust Oil ×1!'), 'good');
@@ -2392,7 +2392,7 @@ function renderNpc() {
         en ? 'Buy Hemp-Cleat Salt Boots (1,450 Col)' : '購買《粗麻防滑縛鞋》（1,450 Col）',
         en ? 'Locks minimum wet traction at μ ≥ 0.56' : '鹽泥與濕鹽苔石道防滑強制 ≥ 0.56',
         () => {
-          if (st.col < 1450) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+          if (st.col < 1450) return addToast(say('珂爾不足！', 'Not enough Col!'), 'warn');
           st.col -= 1450;
           st.hasBoots = true;
           addToast(say('🥾 已裝備《粗麻防滑縛鞋》！白殼鹽灘與濕鹽苔古石道不再打滑！', '🥾 Equipped Hemp-Cleat Salt Boots! No more slipping on mud or moss stone!'), 'good');
@@ -2408,7 +2408,7 @@ function renderNpc() {
           : (en ? 'Buy Brine-Mist Slicker Coat (4,800 Col)' : '購買《礁霧韌革防潮大衣》（4,800 Col）'),
         en ? 'Max HP +60 · Cuts knee-deep water drag to -6%' : 'HP 上限 +60 · 水中移速懲罰降為 -6%',
         () => {
-          if (st.col < cost) return addToast(say(`柯爾不足（需 ${cost} Col）！`, `Not enough Col (need ${cost} Col)!`), 'warn');
+          if (st.col < cost) return addToast(say(`珂爾不足（需 ${cost} Col）！`, `Not enough Col (need ${cost} Col)!`), 'warn');
           st.col -= cost;
           if (fl >= 3) st.materials.fen_leather -= 3;
           st.hasCoat = true;
@@ -2440,7 +2440,7 @@ function renderNpc() {
         en ? 'Buy Salted Crab Bait (300 Col)' : '購買《鹽漬魚餌筐》（300 Col）',
         en ? 'Peacefully relocate the Central Niche hermit crabs (Lotti’s quest)' : '供洛緹支線和平誘遷中央避潮石龕蟹窩',
         () => {
-          if (st.col < 300) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+          if (st.col < 300) return addToast(say('珂爾不足！', 'Not enough Col!'), 'warn');
           st.col -= 300;
           st.materials.salted_crab_bait = 1;
           addToast(say(
@@ -2492,7 +2492,7 @@ function renderNpc() {
       en ? `Repair & Sharpen Weapon (${repCost === 0 ? 'Free with LA' : `${repCost} Col`})` : `武器修繕磨刃（${repCost === 0 ? 'LA 免費' : `${repCost} Col`}）`,
       en ? 'Restores weapon durability to 100% immediately' : '立刻將武器耐久度恢復至 100%',
       () => {
-        if (st.col < repCost) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        if (st.col < repCost) return addToast(say('珂爾不足！', 'Not enough Col!'), 'warn');
         st.col -= repCost;
         st.durability = 100;
         detail(engine.audio,'repair');
@@ -2505,7 +2505,7 @@ function renderNpc() {
         en ? '24h Salt-Bath Anti-Rust Tempering (150 Col)' : '進行 24 小時「鹽浴回火防鏽加工」（150 Col）',
         en ? 'Full durability + 24h immunity to brine corrosion' : '耐久回滿且 24 小時免疫鹽霧腐蝕',
         () => {
-          if (st.col < 150) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+          if (st.col < 150) return addToast(say('珂爾不足！', 'Not enough Col!'), 'warn');
           st.col -= 150;
           st.oilTimerMin = 24 * 60;
           st.durability = 100;
@@ -2520,7 +2520,7 @@ function renderNpc() {
       en ? `Buy Salt-Bath Anti-Rust Oil (${oilP} Col)` : `購買《鹽浴回火防鏽油》（${oilP} Col）`,
       en ? 'Portable anti-rust coating' : '隨身備用防鏽塗層',
       () => {
-        if (st.col < oilP) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        if (st.col < oilP) return addToast(say('珂爾不足！', 'Not enough Col!'), 'warn');
         st.col -= oilP;
         st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
         addToast(say('🧪 已購入《鹽浴回火防鏽油 ×1》！', '🧪 Bought Salt-Bath Anti-Rust Oil ×1!'), 'good');

@@ -142,6 +142,8 @@ boss:
   last_attack_bonus:
     item_id: "item-f015-tide-cleaver-falchion"
     name_zh: "碎潮曲刃"
+    name_en: "Tide-Cleaver Falchion"
+    name_ja: "砕潮のファルシオン"
     skill_id: "skill-f015-tide-cleaver"
 
 skills:

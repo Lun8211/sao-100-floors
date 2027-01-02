@@ -1,4 +1,4 @@
-<!-- ai_assisted: true · human_reviewed: true -->
+<!-- ai_assisted: true · human_reviewed: false -->
 
 # 第 15 層實機聲音
 
@@ -6,7 +6,7 @@
 
 | 遊戲時機 | 檔案 | 聲音與接法 |
 | --- | --- | --- |
-| 港城與安全區 | floor-015-harbor.mp3 | 低音哨笛、豎琴及弦樂，港鐘敲擊時短暫降低配樂 |
+| 港城與安全圈 | floor-015-harbor.mp3 | 低音哨笛、豎琴及弦樂，港鐘敲擊時短暫降低配樂 |
 | 低潮鹽灘與外圈 | floor-015-march.mp3 | 框鼓與撥弦，逐步加入弓弦及木管 |
 | 急漲或圈外戰鬥 | floor-015-duel.mp3 | 加快弦樂及銅管節奏，最後一次追擊後保留五秒戰鬥狀態 |
 | 迷宮、錨石窟市與淬火庫 | floor-015-vault.mp3 | 低音長音與高處回聲，留空間給水滴 |

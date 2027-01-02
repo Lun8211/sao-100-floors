@@ -2,6 +2,7 @@
 character_id: "char-f015-marta"
 name_zh: "渡口鐵索匠・瑪爾塔"
 name_en: "Marta the Cable-Master"
+name_ja: "鋼索師マルタ"
 role: "主懸索渡口總管與絞盤技師"
 home_floor: 15
 faction_or_guild: "布萊恩港渡口工會（系統原住民）"
@@ -51,7 +52,7 @@ persona:
   character_id: "char-f015-marta"
   speech_style: "爽朗粗獷、嗓門洪亮、直來直往；句尾常帶機械與承重術語，對不守安全規矩的人毫不客氣"
   catchphrases:
-    - "紅旗掛上去就是 14 公尺側風，你拿一百萬柯爾來我也不鬆煞車閘！"
+    - "紅旗掛上去就是 14 公尺側風，你拿一百萬珂爾來我也不鬆煞車閘！"
     - "鐵索跟劍刃一樣，平常不肯花時間上油檢修，斷的時候不會給你第二次機會。"
   knowledge_scope:
     knows:

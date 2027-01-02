@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Hand-crafted story-authentic routes for all 53 named outer-disc residents (disc/story.js FOLK).
 // Every stop references real place.json / scene_*.json objects and includes a story `why`.
 // Pure logic (zero Three.js, deterministic seeded PRNG); resolves against walkHeight/pushOut/treeBlocks.
@@ -31,7 +31,7 @@ export const NAMED_ROUTES = Object.freeze({
     name: '小皮普', role: '噴泉邊的孩子', look: 'child', speed: 1.32, loop: true,
     stops: [
       { special: 'ring', center: [-400, -705], radius: 5.8, angle: 0.75, dwell: [4, 7], clip: 'Idle', why: '繞著噴泉圓環快步小跑，聽水聲從四條路傳回來' },
-      { special: 'ring', center: [-400, -705], radius: 5.6, angle: 1.85, dwell: [8, 12], clip: 'Idle', why: '伏在噴泉池沿往水底張望，尋找那枚被咬過的一柯爾硬幣' },
+      { special: 'ring', center: [-400, -705], radius: 5.6, angle: 1.85, dwell: [8, 12], clip: 'Idle', why: '伏在噴泉池沿往水底張望，尋找那枚被咬過的一珂爾硬幣' },
       { props: ['notice_board', 'lamp_post'], pick: 0, standOff: 1.5, dwell: [5, 8], clip: 'Idle', why: '跑到圓環告示處瞄一眼懸索站是不是又掛了紅旗' },
       { props: ['cart_sacks', 'barrel', 'rail'], pick: 0, standOff: 1.3, dwell: [4, 6], clip: 'Wave', why: '聽見大人走近就溜到麻袋貨車旁繞開幾步再探頭' },
       { special: 'home', dwell: [5, 8], clip: 'Idle', why: '折回噴泉南側準備再繞一圈' }
@@ -63,7 +63,7 @@ export const NAMED_ROUTES = Object.freeze({
     lookTargets: [
       { props: ['brazier'], pick: 0, dwell: 7, why: '留意每四小時添炭的北隘烽火盆火勢' },
       { props: ['s_northpass', 'banner_red'], pick: 0, dwell: 8, why: '仰望北隘瞭望塔與遠方迷宮塔頂烽火方向' },
-      { props: ['crate', 'crate_stack'], pick: 0, dwell: 6, why: '清點北上攻略隊伍停靠報數的補給木箱' },
+      { props: ['crate', 'crate_stack'], pick: 0, dwell: 6, why: '清點北上攻略組停靠報數的補給木箱' },
       { props: ['bench', 'barrel_water'], pick: 0, dwell: 6, why: '巡視隘口報到處確認出發人數' }
     ]
   },

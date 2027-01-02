@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 /**
  * SAO 100 Floors — Floor 015 Full Playable 3D Open-World Engine
  * Combines Floor 001's PBR 3D RPG immersion + Floor 080's full-floor survival & orbit telemetry
@@ -3868,7 +3868,7 @@ export class Floor015WorldEngine {
     const fare = this.state.freeCablePass ? 0 : 15;
     if (this.state.col < fare) {
       this.waitingForCage = null;
-      this.cb.onToast?.(say('柯爾不足（單程票價 15 Col）！', 'Not enough Col (15 Col one-way fare)!'), 'warn');
+      this.cb.onToast?.(say('珂爾不足（單程票價 15 Col）！', 'Not enough Col (15 Col one-way fare)!'), 'warn');
       return false;
     }
     this.state.col -= fare;
@@ -4074,7 +4074,7 @@ export class Floor015WorldEngine {
       if (this.state.col < fare) {
         this.waitingForCage = null;
         detail(this.audio,'denied');
-        this.cb.onToast?.(say('柯爾不足（單程票價 15 Col）！', 'Not enough Col (15 Col one-way fare)!'), 'warn');
+        this.cb.onToast?.(say('珂爾不足（單程票價 15 Col）！', 'Not enough Col (15 Col one-way fare)!'), 'warn');
         return;
       }
       const docked = this._findDockedCage(it.side);

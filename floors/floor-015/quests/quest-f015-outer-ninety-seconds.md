@@ -4,13 +4,14 @@ floor: 15
 strata_act: 2
 title_zh: "鐵閘落下之前"
 title_en: "Ninety Seconds Before the Gate"
+title_ja: "鉄の門が落ちる前に"
 quest_type: "機關支線"
 demo_quest_key: "disc_ninety_seconds"
 prerequisites: []
 world_flags_set:
   - "flag_f015_outer_ninety_seconds_done"
 ai_assisted: true
-human_reviewed: true
+human_reviewed: false
 ai_workflow: "依本層潮汐、鐘聲與聚落設定由 AI 起草，已在 3D Demo 實作並自動跑完；經層主逐字審校"
 ---
 

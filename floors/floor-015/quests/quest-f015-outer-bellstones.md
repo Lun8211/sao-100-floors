@@ -4,13 +4,14 @@ floor: 15
 strata_act: 2
 title_zh: "石頭先知道"
 title_en: "The Stones Know First"
+title_ja: "石は先に知っている"
 quest_type: "機關支線"
 demo_quest_key: "disc_bellstones"
 prerequisites: []
 world_flags_set:
   - "flag_f015_outer_bellstones_done"
 ai_assisted: true
-human_reviewed: true
+human_reviewed: false
 ai_workflow: "依本層潮汐、鐘聲與聚落設定由 AI 起草，已在 3D Demo 實作並自動跑完；經層主逐字審校"
 ---
 

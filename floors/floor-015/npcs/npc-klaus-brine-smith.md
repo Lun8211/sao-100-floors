@@ -2,6 +2,7 @@
 character_id: "char-f015-klaus"
 name_zh: "防鏽鐵匠・克勞斯"
 name_en: "Klaus the Brine-Smith"
+name_ja: "防錆鍛冶師クラウス"
 role: "布萊恩港鍛造街首席鐵匠與鹽浴回火職人"
 home_floor: 15
 faction_or_guild: "布萊恩港鹽崖鍛造街（系統原住民）"

@@ -4,6 +4,7 @@ floor: 15
 strata_act: 2
 title_zh: "搶在鐘響之前"
 title_en: "Before the Bronze Bell Tolls"
+title_ja: "鐘が鳴る前に"
 quest_type: "主線戰役"
 estimated_duration_min: 75
 cross_floor_thread: "2023 年春下中層開荒期（DKB 與 ALS 聯合攻略線）"
