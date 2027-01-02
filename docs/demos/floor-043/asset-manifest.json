@@ -146,6 +146,33 @@
       "author": "waterdolphinkiller",
       "note": "第 43 層淺白色花海精英大野怪：蝕星重甲鹿神（Eclipse Armoured Stag）3D 模型"
     },
+    "models/npc-alden-wheelwright.glb": {
+      "revision": "26a350ca685424d138c965d1b98354ac98fa87fe",
+      "bytes": 1110104,
+      "sha256": "be182fb41a95d88562531dbb9404c243a49ba5de5451e7fcdba27170eff99091",
+      "blob": "1cd12fbcbe759ccbb30bb06eb4f137c338173300",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層老工匠長・阿爾登（Alden）3D 模型，含待機、說話與習慣動作"
+    },
+    "models/npc-hazel-honeycake.glb": {
+      "revision": "26a350ca685424d138c965d1b98354ac98fa87fe",
+      "bytes": 876676,
+      "sha256": "a49d484580d6a7ba96048da8ef8a8c4688f1bc020c10f32dc2530564542d92bb",
+      "blob": "ed5a30988d0b435858b3f3aca5c94b9708fb1932",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層蜜餅攤主・榛婆（Granny Hazel）3D 模型，含待機、說話與習慣動作"
+    },
+    "models/npc-rowan-carter.glb": {
+      "revision": "26a350ca685424d138c965d1b98354ac98fa87fe",
+      "bytes": 1234968,
+      "sha256": "dcb251e393d456a67f0fc9a6964165f773c2afac161ae55dfb24dcedd8aa31d2",
+      "blob": "4f2f9cd37af82b9891b2c919198466cac4c88274",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層五路送貨人・洛安（Rowan）3D 模型，含待機、說話、走路、坐礦車與習慣動作"
+    },
     "ui/boss/realm-earth-targon.webp": {
       "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
       "bytes": 118198,

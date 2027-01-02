@@ -1,3 +1,5 @@
+import { playWhenSilent, pauseInBackground } from '../../shared/phone/sound.js';
+
 // Original two-note harbor call. The third beat resolves on the second clue.
 export function harborSound(player) {
   let on = true;
@@ -54,13 +56,9 @@ export function harborSound(player) {
     if (on) enable();
     else context?.suspend();
   }
-  // 'playback' keeps the sound on when an iPhone's ringer switch is silent. The touchend unlock is in hud.js.
-  if (globalThis.navigator?.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) context?.suspend();
-    else if (context) enable();
-  });
-  addEventListener('pagehide', e => { if (!e.persisted) context?.close(); });
+  // The unlock on a tap is in hud.js.
+  playWhenSilent();
+  pauseInBackground({pause:() => context?.suspend(),resume:() => { if (context) enable(); },close:() => context?.close()});
   let next = 0;
   function ambience(wind) {
     if (!context || !on || context.currentTime < next) return;

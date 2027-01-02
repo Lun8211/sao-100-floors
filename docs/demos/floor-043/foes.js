@@ -1,6 +1,7 @@
 // 花海的怪物：載入模型、擺姿勢、頭頂的光標，還有倒下時碎成的多邊形。規則在 duel.js，這裡只負責畫面。
 import { createAssets } from '../../shared/assets/assets.js';
 import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
+import { drape } from './drape.js';
 import { createGroundWarn } from '../../shared/ground-warn/ground-warn.js';
 import { T } from './kit.js';
 import { LAYER } from './critters.js';
@@ -33,12 +34,16 @@ import { createQuarryScene } from './quarry-scene.js';
 import { createSpireScene } from './spire-scene.js';
 import { bindBonesword, bindBulwark, bindGargoyle, poseBonesword, poseBulwark, poseGargoyle } from './keep-rig.js';
 import { bindAzrael, bindGorgon, bindSeraphina, poseAzrael, poseGorgon, poseSeraphina } from './crown-rig.js';
-import { indoors, state as tower } from './spire-plan.js';
+import { inHall, indoors, state as tower } from './spire-plan.js';
 import { center } from './layout.js';
+import { bindWren, poseWren } from './band-rig.js';
 import { createTremor, lofty } from './tremor.js';
 import { aloft, createRaidScene, veiled } from './raid-scene.js';
-import { moonlit } from './sky.js';
+import { moonlit, pitDay } from './sky.js';
+import { outline, wink } from './crater-rock.js';
+import { ward } from './dust.js';
 import { createStrikes } from './strikes.js';
+import { grown } from './strikes-plan.js';
 
 const { sin, cos, min, max, random, hypot, PI } = Math;
 // 晃動、碎片這些東西放在走動的圖層，不寫入靜態的陰影和間接光。
@@ -55,6 +60,8 @@ export function onStage(o) {
 // 每種身體怎麼綁、怎麼擺。chest 是砍得到的地方離軀幹骨多高，stride 是走一公尺腳步動多少，wide 是身體多寬。
 // 兵器型的照招式名稱擺姿勢，其餘照動作名稱和起手的長短。
 const doll = { bind: (o, kind) => bind(kind, o), pose, chest: 0.13, stride: (v, kind) => (kind === 'puppet' ? 3.1 : 1.9), wide: 0.62 };
+// 每一步都踩得地面一震的首領。
+const heavies = new Set(['canggu', 'targon', 'gengjun', 'gorgon']);
 const armed = (bind, pose, stride, more) => ({ bind, pose, chest: -0.02, stride: () => stride, wide: 0.62, armed: true, ...more });
 const rigs = {
   canggu: armed(bindCanggu, poseCanggu, 1.25),
@@ -73,6 +80,7 @@ const rigs = {
   bulwark: armed(bindBulwark, poseBulwark, 1.7, { wide: 0.8, chest: 0.14 }),
   bonesword: armed(bindBonesword, poseBonesword, 2, { chest: 0.14 }),
   gargoyle: armed(bindGargoyle, poseGargoyle, 1.8, { wide: 1.1, chest: 0.16, sheen: 0.6 }),
+  cutter: armed(bindWren, poseWren, 2.2, { wide: 0.7, chest: 0.12 }),
   gorgon: armed(bindGorgon, poseGorgon, 1.05, { wide: 1.2, chest: 0.14 }),
   seraphina: armed(bindSeraphina, poseSeraphina, 1.3, { wide: 1, chest: 0.1, sheen: 0.4 }),
   azrael: armed(bindAzrael, poseAzrael, 1.2, { wide: 1.2, chest: 0.1, sheen: 0.6 }),
@@ -82,7 +90,7 @@ const rigOf = (plan) => rigs[plan.rig ?? (plan.boss ? 'canggu' : '')] ?? doll;
 export function createShards(scene, count = 420) {
   const tri = new T.BufferGeometry();
   tri.setAttribute('position', new T.Float32BufferAttribute([-0.5, -0.32, 0, 0.55, -0.24, 0, 0.02, 0.6, 0], 3));
-  const film = new T.MeshBasicMaterial({ transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false, toneMapped: false });
+  const film = new T.MeshBasicMaterial({ transparent: true, opacity: 0.9, side: T.DoubleSide, forceSinglePass: true, depthWrite: false, toneMapped: false });
   // 礦車衝過自己濺起的火星時，貼到鏡頭前的碎片要縮掉，不然會遮住半個畫面。
   film.onBeforeCompile = (s) => (s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed*=smoothstep(.8,3.2,-(modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z);'));
   const mesh = onStage(new T.InstancedMesh(tri, film, count)),
@@ -95,13 +103,14 @@ export function createShards(scene, count = 420) {
   mesh.count = 0;
   mesh.setColorAt(0, hue.set(0xffffff));
   scene.add(mesh);
-  let next = 0;
+  let next = 0, active = false;
   const lit = [
     [0.75, 1.9, 2.6],
     [1.5, 2.3, 2.7],
     [0.35, 1.15, 2.4],
   ];
   function put(at, away, push, tints = lit, size = 1) {
+    active = true;
     const b = bits[next],
       k = next;
     next = (next + 1) % count;
@@ -135,6 +144,7 @@ export function createShards(scene, count = 420) {
       for (let i = 0; i < many; i++) put(at, way.clone().add({ x: random() - 0.5, y: random() * 0.6, z: random() - 0.5 }).normalize(), push, tints, 0.55);
     },
     update(dt) {
+      if (!active) return false;
       let n = 0;
       for (let k = 0; k < count; k++) {
         const b = bits[k],
@@ -155,7 +165,8 @@ export function createShards(scene, count = 420) {
       }
       mesh.count = n;
       mesh.instanceMatrix.needsUpdate = true;
-      return n > 0;
+      active = n > 0;
+      return active;
     },
     clear() {
       for (const b of bits) b.age = 9;
@@ -230,7 +241,7 @@ const LIFT = 0.24,
 // 塔裡的怪物隔著樓層。不在同一層附近就不載入也不顯示。
 const level43 = (q, eye) => !q.deck || (indoors(eye) && Math.abs((q.y ?? 0) - eye.y) < (q.deck === 'hall' ? 40 : 75));
 // noise 是主角在水裡弄出來的聲響。
-export function createFoes({ scene, sun, ground, admit, calm = false, noise = () => {} }) {
+export function createFoes({ scene, sun, ground, admit, calm = false, noise = () => {}, tread = () => {} }) {
   const root = new T.Group();
   root.name = 'floor43_foes';
   scene.add(root);
@@ -241,7 +252,8 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
     warns = [],
     // 花海和軸木林各自走近才下載。
     camps = new Map();
-  const heightAt = (p) => ground.heightAt(p) ?? 0;
+  // 招式的範圍沒帶高度時 y 是 0。在塔裡照著查會落到一樓，要照主角站的那一層算。
+  const heightAt = (p) => ground.heightAt(p.y ? p : { x: p.x, z: p.z }) ?? 0;
   const grove = createGrove({ scene, ground, admit, shards }),
     embers = createEmbers({ scene, admit, heightAt }),
     kiln = createKiln({ scene, ground, admit, shards, embers }),
@@ -276,7 +288,7 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
       for (const q of camp) {
         if (bodies.has(q.id)) continue;
         const mould = await moulds[q.kind],
-          rig = mould.raise(q.plan.tall, paint),
+          rig = mould.raise(q.plan.tall, q.plan.crowned ? (m) => outline(paint(m)) : paint),
           group = new T.Group(),
           mark = cursor('#ff3a3f');
         group.name = 'floor43_' + q.id;
@@ -304,11 +316,13 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
       tent.state = 'missing';
     }
   }
+  // 場地自己的預警，各自倒數。
+  let wards = [];
   // 同時最多幾個預警。
   function warner() {
     let w = warns.find((v) => !v.mesh.visible);
     if (!w) {
-      w = createGroundWarn({ THREE: T, scene: root, lift: LIFT, calm });
+      w = drape(createGroundWarn({ THREE: T, scene: root, lift: LIFT, calm }));
       onStage(w.mesh);
       warns.push(w);
     }
@@ -393,6 +407,12 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
       b.warn = warner();
       b.warn.show({ ...area, y: heightAt(area), color: tints(q.kind)[+!!crush] });
       b.time = time;
+    },
+    // 不屬於任何一隻的預警，例如金脈引雷。
+    ward(area, time) {
+      const w = warner();
+      w.show({ ...area, y: heightAt(area), color: '#ffcf5a' });
+      wards.push({ w, time, t: 0 });
     },
     drop(id) {
       const b = bodies.get(id);
@@ -484,6 +504,16 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
       cinders.feed(traps.filter((t) => !swells.takes(t) && !arena.takes(t)));
       swells.feed(traps.filter((t) => !arena.takes(t)));
       air.setRGB(1, 1, 1).lerp(spare.setRGB(0.3, 0.36, 0.5), moonlit.value);
+      // 天坑裡只有風暴眼漏下來的光，揚起來的塵也暗。
+      ward.sun.value.copy(sun.position).sub(sun.target.position).normalize();
+      const pit = inHall(eye);
+      if (pit) air.multiply(pitDay.dust);
+      // 岩縫的光從底下把煙映紅。
+      if (pit) ward.belly.value.copy(pitDay.belly);
+      else ward.belly.value.setRGB(0, 0, 0);
+      const lord = pit && list.find((q) => q.plan.crowned && bodies.get(q.id)?.shown && !['dead', 'bound'].includes(q.state));
+      if (lord) (ward.foot.value.set(lord.x, heightAt(lord), lord.z, lord.plan.tall * 1.02), (ward.wide.value = lord.plan.tall * 0.42));
+      else ward.foot.value.w = 0;
       astir = embers.update(dt, air, clear ? 0.42 : 1) || astir;
       if (water && dt) wake(dt, water);
       astir = mirror.update(dt, eye, tide.floes, moonlit.value) || astir;
@@ -494,7 +524,7 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
       // 塔門開了，走近海灣就先把塔裡備妥。
       const inland = hypot(eye.x - center[0], eye.z - center[2]);
       if (tower.open && inland < 420) keep.summon();
-      keep.visible(tower.open && inland < 230);
+      keep.visible(tower.open && inland < 230, eye);
       astir = keep.update(dt, eye) || astir;
       // 半路上就先把營地和圓廳的人請來。
       if (tower.open && indoors(eye) && eye.y > 110) arena.summon();
@@ -534,7 +564,20 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
         if (!b.group.visible) continue;
         astir = true;
         b.at.copy(spot);
-        b.phase += q.gait * dt * b.how.stride(q.gait || 1, q.kind);
+        // 長得越高，一步跨得越遠。
+        const sole = Math.floor(b.phase / PI + 0.5);
+        b.phase += (q.gait * dt * b.how.stride(q.gait || 1, q.kind)) / grown(q.kind);
+        // 沉重的首領每一步落地，地面都震一下。
+        if (heavies.has(q.kind) && q.gait > 0.6 && !lift && !b.gone && !q.move && Math.floor(b.phase / PI + 0.5) !== sole) {
+          const s = sole % 2 ? 1 : -1,
+            w = 0.13 * b.rig.tall,
+            p = { x: spot.x + cos(q.facing) * s * w + sin(q.facing) * w, z: spot.z - sin(q.facing) * s * w + cos(q.facing) * w };
+          for (let k = 0; k < (calm ? 2 : 5); k++) {
+            const a = random() * 2 * PI;
+            embers.puff(p.x + sin(a) * 0.4, spot.y + 0.15, p.z + cos(a) * 0.4, 0.5 + 0.12 * b.rig.tall * random(), 0.7, { vx: sin(a) * 1.8, vz: cos(a) * 1.8, vy: 0.35, grow: 1.5, tone: -1 });
+          }
+          tread(q, away);
+        }
         if (!b.gone) {
           const m = q.move;
           // 卡住齒盾以後坐在原地，到這一場結束。
@@ -563,16 +606,19 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
         // 刀光一閃：再十格就要落下來。
         b.glint = max(0, (b.glint ?? 0) - dt * 5);
         // 一身白瓷的身體本來就亮，閃光要收一些。
-        const g = b.glint * (b.how.sheen ?? 1),
+        const g = b.glint * (b.how.sheen ?? 1) * (q.plan.crowned ? 0.04 : 1),
+          // 天坑裡曝光高、首領一身黑甲，受擊的閃光照原樣會把牠漂成石膏。
+          struck = b.flash * (q.plan.crowned ? 0.15 : 1),
           // 判罪鴉羽的爐子過載時一身暗紅，被澆熄以後罩一層霜。
           oven = q.kind === 'gallows' && q.fury > 0 ? 0.16 + 0.05 * sin(b.age * 9) : 0,
           rime = q.numb > 0 ? 0.16 * min(1, q.numb) : 0;
-        for (const s of b.rig.skins) s.material.emissive.setRGB(1.1 * white + 0.3 * b.flash + hot + 0.3 * g + oven, 1.9 * white + 0.12 * b.flash + 0.33 * g + rime * 0.8, 2.4 * white + 0.12 * b.flash + 0.36 * g + rime);
+        if (q.plan.crowned) wink.value = b.glint;
+        for (const s of b.rig.skins) s.material.emissive.setRGB(1.1 * white + 0.3 * struck + hot + 0.3 * g + oven, 1.9 * white + 0.12 * struck + 0.33 * g + rime * 0.8, 2.4 * white + 0.12 * struck + 0.36 * g + rime);
         b.mark.visible = !b.gone && !((q.plan.wakes || q.plan.crowned) && ['bound', 'rise'].includes(q.state));
         b.mark.position.y = crown(b.rig) + 0.34 + 0.03 * sin(b.age * 2.1);
         b.mark.rotation.y = b.age * 1.5 - b.yaw;
         // 修好的木傀和城裡的人一樣是綠色光標。
-        b.mark.material.color.set(q.mended ? '#4fdc78' : threat(q.level, level));
+        b.mark.material.color.set(q.mended ? '#4fdc78' : q.plan.hunted ? '#ff9a2e' : threat(q.level, level));
         b.mark.material.emissive.copy(b.mark.material.color);
         for (const c of b.cuts)
           if (c.visible) {
@@ -581,6 +627,8 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
             c.visible = c.userData.age < 3;
           }
       }
+      for (const o of wards) (o.w.progress(min(1, (o.t += dt) / o.time)), o.t >= o.time && o.w.land());
+      if (wards.length) wards = wards.filter((o) => o.t < o.time);
       for (const { t, m, warn } of props.values()) {
         astir = true;
         if (warn) {

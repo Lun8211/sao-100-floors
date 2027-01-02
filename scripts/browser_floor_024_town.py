@@ -4,7 +4,9 @@ SHOWN = "() => test24.townLife.people.filter(p => p.model?.visible).length"
 # Everyone picked to show round the player. Who stands outside the picture is not sent to the graphics card (DRAWN).
 CROWD = "() => test24.townLife.around()"
 DRAWN = "() => [...test24.townLife.meshes.values()].reduce((n, m) => n + (m.visible ? m.count : 0), 0)"
-KITS = "() => [...test24.townLife.meshes.values()].filter(m => m.visible).length"
+# The kinds of body on show, a kind and its far version (`~low`) counted once, and the triangles of the heaviest of them.
+KITS = """() => { const on = [...test24.townLife.meshes].filter(([, m]) => m.visible);
+  return [new Set(on.map(([k]) => k.split('~')[0])).size, Math.max(0, ...on.map(([, m]) => m.geometry.index.count/3))]; }"""
 
 
 def run(session):
@@ -37,8 +39,12 @@ def run(session):
         draws = page.evaluate("test24.read().draws")
         assert draws < 135, draws
         # 3:00 at night: the full models are gone, only a few passers-by remain, and the guard still stands.
-        page.evaluate("test24.player.set(0,.8,10)")
+        # Nobody vanishes within 25 m of the player, so the player leaves for the west gate and comes back.
         page.evaluate("window.slot=36")
+        page.evaluate("test24.player.set(-125.6,.8,-3.9)")
+        page.wait_for_function("test24.townLife.people.every(p => !p.here)", timeout=60000)
+        page.evaluate("test24.player.set(0,.8,10)")
+        page.wait_for_timeout(3000)
         page.wait_for_function(f"({SHOWN})() === 0", timeout=60000)
         page.wait_for_function(f"({CROWD})() <= 12", timeout=60000)
         page.evaluate("test24.player.set(-125.6,.8,-3.9)")
@@ -54,6 +60,7 @@ def run(session):
         assert 8 <= page.evaluate(f"({CROWD})()") <= 10
         assert page.evaluate(f"({DRAWN})() <= ({CROWD})()")
         page.wait_for_function(f"({DRAWN})() >= 1", timeout=60000)
-        assert page.evaluate(f"({KITS})()") <= 4  # four light kits only (stand-ins and _low bodies), never a walker's heavy body
+        kinds, heaviest = page.evaluate(f"({KITS})()")
+        assert kinds <= 4 and heaviest <= 3000, (kinds, heaviest)  # four light kits only (stand-ins and _low bodies), never a walker's heavy body
         assert page.evaluate("test24.townLife.looks()") >= 8  # every one drawn wears a look of his own
         assert page.evaluate(f"({SHOWN})()") <= 1

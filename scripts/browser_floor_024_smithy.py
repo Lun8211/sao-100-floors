@@ -51,6 +51,7 @@ def run(opened):
         # The models and their keepers: near and far twins, one visible at a time, the keeper at the counter.
         for name, (x, y, _) in SPOTS.items():
             page.evaluate(f"test24.player.set({x},.8,{-y+6})")
+            page.evaluate("test24.face(-Math.PI/2)")  # towards the shop: a keeper outside the picture is not drawn
             page.wait_for_function(f"test24.gearHouses.placed.find(s => s.id === '{name}').keeper?.model.visible && test24.gearHouses.placed.find(s => s.id === '{name}').near.visible", timeout=8000)
             info = page.evaluate(f"(()=>{{const s=test24.gearHouses.placed.find(s=>s.id==='{name}');return {{near:s.near.visible,far:s.far.visible,keeper:Boolean(s.keeper?.model.visible),kz:s.keeper.model.position.z,kx:s.keeper.model.position.x,tris:0}}}})()")
             assert info["near"] and not info["far"] and info["keeper"], info

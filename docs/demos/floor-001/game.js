@@ -1,7 +1,7 @@
 import { createBudget } from './frame-budget.js?v=1';
 import { mountBar, lessons, readSlot } from './palette.js?v=2';
 import { skillLight } from './skill-light.js?v=2';
-import { chime } from './controls.js?v=3';
+import { chime } from './controls.js?v=4';
 import {
   AIM_LOCK, BODY, BREATHER, DAIS, HIT_AT, MINIONS, PARRY_TIME, PARRY_WINDOW, POSES, STRIKE,
   attackShape, chargeTouches, createDuelCamera, inShape, parryOpen, phaseData, pushOut, waveHits

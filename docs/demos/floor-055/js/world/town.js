@@ -54,28 +54,30 @@ function furnish(opt,L,w,d,h,ry,dx){
   if(type==="diner"){
     counter(w*0.14,back,w*0.62);
     B("darkSteel",-w/2+1.15,1.0,back-0.1,1.7,2.0,1.1);           /* stove */
-    B("lampGlow",-w/2+1.15,0.75,back+0.48,0.95,0.8,0.08,{nouv:1});
+    B("black",-w/2+1.15,0.75,back+0.48,0.95,0.8,0.08,{nouv:1});
+    if(kernel.registerFlame){var fp=L(-w/2+1.15,back+0.62);kernel.registerFlame(fp[0],0.42,fp[1],0.55);} /* fix29 爐火火焰 */
     CY("darkSteel",-w/2+1.15,3.4,back-0.25,0.24,0.3,3.2,10);S(-w/2+1.15,back,1.8,1.2,2.1);
-    [[-w*0.3,0.4],[w*0.02,1.15],[w*0.34,0.2]].forEach(function(t){
-      table(t[0],t[1],0.78);stool(t[0]-1.05,t[1]);stool(t[0]+1.05,t[1]);stool(t[0],t[1]+1.05);
+    [[-w*0.3,0.9],[w*0.02,1.7],[w*0.27,0.35]].forEach(function(t,i){
+      table(t[0],t[1],0.78);stool(t[0]-1.1,t[1]);stool(t[0],t[1]+1.1);
+      if(i<2)stool(t[0]+1.1,t[1]); /* 右桌椅子避開樓梯 */
       CY("cream",t[0]-0.3,1.0,t[1]+0.15,0.17,0.13,0.05,12);
       CY("brass",t[0]+0.35,1.04,t[1]-0.2,0.07,0.06,0.13,8);});
-    shelf(-w/2+0.75,-0.6,3.4,false);   /* 右牆讓給上閣樓樓梯 */
+    shelf(-w/2+0.75,-0.2,3.8,false);   /* 右牆讓給上閣樓樓梯 */
   }else if(type==="inn"){
     counter(-w*0.22,back,w*0.5);
     var fx=-w/2+0.85;                   /* 壁爐移左牆前段，右牆讓給樓梯 */
     B("stoneTile",fx,1.25,2.3,1.1,2.5,2.6);                /* fireplace 石磚 */
     B("black",fx+0.57,0.72,2.3,0.1,1.15,1.5,{nouv:1});
-    B("lampGlow",fx+0.61,0.55,2.3,0.08,0.7,1.05,{nouv:1});
+    if(kernel.registerFlame){var fp2=L(fx+0.72,2.3);kernel.registerFlame(fp2[0],0.28,fp2[1],0.72);} /* fix29 壁爐火焰 */
     B("darkWood",fx,2.62,2.3,1.3,0.16,2.9);S(fx,2.3,1.2,2.7,2.6);
     table(-w*0.24,0.9,0.85);stool(-w*0.24-1.1,0.9);stool(-w*0.24+1.1,0.9);
     table(w*0.08,1.3,0.78);stool(w*0.08,2.35);stool(w*0.08-1.05,1.3);
-    bed(w*0.3,back+0.35,true,"red");bed(-w/2+1.0,-0.9,false,"canvas");
+    bed(w*0.22,back+0.35,true,"red");bed(-w/2+1.0,-0.9,false,"canvas"); /* 右床避樓梯 */
   }else if(type==="bath"){
-    B("stoneTile",0,0.55,-0.5,w*0.66,1.1,d*0.52);                 /* big tub 石磚 */
-    B("crystal",0,1.08,-0.5,w*0.58,0.1,d*0.44,{nouv:1});
-    B("darkWood",0,1.16,-0.5+d*0.26,w*0.7,0.12,0.3);
-    S(0,-0.5,w*0.68,d*0.54,1.25);
+    B("stoneTile",0,0.55,-0.2,w*0.66,1.1,d*0.5);                 /* big tub 石磚（fix29b 東移，更衣區加寬） */
+    B("crystal",0,1.08,-0.2,w*0.58,0.1,d*0.42,{nouv:1});
+    B("darkWood",0,1.16,-0.2+d*0.25,w*0.7,0.12,0.3);
+    S(0,-0.2,w*0.68,d*0.52,1.25);
     [[-0.5,d/2-0.8],[1.9,d/2-0.8]].forEach(function(t){   /* 右前角讓給樓梯口 */
       B("wood",t[0],0.45,t[1],2.2,0.14,0.55);
       [-0.9,0.9].forEach(function(o){B("darkWood",t[0]+o,0.2,t[1],0.14,0.4,0.5);});
@@ -106,18 +108,25 @@ function furnish(opt,L,w,d,h,ry,dx){
     S(-w/2+0.7,2.6,0.7,2.3,2.4);
     [[-2.2,2.2],[2.2,2.2]].forEach(function(t){B("darkSteel",t[0],0.42,t[1],1.5,0.84,0.8);S(t[0],t[1],1.6,0.9,0.95);});
   }else if(type==="apartment"){
-    bed(-w*0.3,back+0.4,true,"canvas");bed(w*0.3,back+0.4,true,"red");
+    bed(-w*0.3,back+0.4,true,"canvas");bed(w*0.2,back+0.4,true,"red"); /* 右床避樓梯 */
     shelf(-w/2+0.75,0.2,3.8,false);
-    B("wood",w*0.16,0.78,0.9,2.2,0.12,1.0);                       /* desk（避開右牆樓梯） */
-    [-0.95,0.95].forEach(function(o){B("darkWood",w*0.16+o,0.38,0.9,0.14,0.76,0.9);});
-    B("cream",w*0.16-0.4,0.88,0.9,0.7,0.05,0.5,{nouv:1});S(w*0.16,0.9,2.3,1.1,0.9);
+    B("wood",w*0.08,0.78,0.9,2.2,0.12,1.0);                       /* desk（避開右牆樓梯） */
+    [-0.95,0.95].forEach(function(o){B("darkWood",w*0.08+o,0.38,0.9,0.14,0.76,0.9);});
+    B("cream",w*0.08-0.4,0.88,0.9,0.7,0.05,0.5,{nouv:1});S(w*0.08,0.9,2.3,1.1,0.9);
     table(-w*0.18,1.2,0.72);stool(-w*0.18-1.0,1.2);stool(-w*0.18+1.0,1.2);
   }else{ /* shop / generic */
     counter(w*0.08,back,w*0.58);
     shelf(-w/2+0.75,-0.3,3.6,false);   /* 右牆讓給上閣樓樓梯 */
     table(-w*0.05,1.0,0.7);stool(-w*0.05-0.95,1.0);
-    [[-w*0.34,1.9],[-w*0.34,0.65]].forEach(function(t){
+    [[-w*0.38,1.9],[-w*0.38,0.65]].forEach(function(t){
       var p=L(t[0],t[1]);kernel.crate(p[0],p[1],0.95,ry+0.15);});
+    /* 展示台兩座（間距拉開、避門口動線與樓梯） */
+    [[w*0.26,0.7],[w*0.02,2.3]].forEach(function(t){
+      B("darkWood",t[0],0.5,t[1],1.7,1.0,0.85);B("cream",t[0],1.04,t[1],1.55,0.08,0.72,{nouv:1});
+      B("steel",t[0]-0.4,1.22,t[1],0.5,0.28,0.4);B("crystal",t[0]+0.42,1.24,t[1],0.34,0.32,0.34,{nouv:1});
+      S(t[0],t[1],1.8,0.95,1.1);
+      var p2=L(t[0],t[1]);if(kernel.addFurniture)kernel.addFurniture("item",p2[0],0,p2[1],ry,"展示台商品",
+        {desc:"展示台上是當季裝備，標價牌寫得清清楚楚。"});});
     var bp=L(w*0.3,back+1.7);kernel.barrel(bp[0],bp[1]);
   }
 }
@@ -139,9 +148,10 @@ function house(x,z,w,d,h,ry,opt){
     p=L(lx,lz);kernel.solid(p[0],p[1],alongX?len:0.5,alongX?0.5:len,y0||0,y1||(h+0.4),ry);
   }
   var fz=d/2-0.18,bz=-d/2+0.18,sx=w/2-0.18;
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix(opt.name||"建築"); /* fix29 外殼分桶透視 */
   var segs=[
-    [(-w/2+dx-0.78)/2,fz,(dx-0.78)-(-w/2),true],
-    [(dx+0.78+w/2)/2,fz,w/2-(dx+0.78),true],
+    [(-w/2+dx-0.95)/2,fz,(dx-0.95)-(-w/2),true],
+    [(dx+0.95+w/2)/2,fz,w/2-(dx+0.95),true],
     [0,bz,w,true],[sx,0,d-0.36,false]];
   if(opt.secretAt!==undefined){ /* 機關門：左牆留洞，面板由擴充系統滑動 */
     var sa=opt.secretAt,half=(d-0.36)/2;
@@ -154,8 +164,8 @@ function house(x,z,w,d,h,ry,opt){
     wallSeg(sg[0],sg[1],sg[2],sg[3],h*0.44,h,wallMat);
     wallCol(sg[0],sg[1],sg[2],sg[3]);
   });
-  wallSeg(dx,fz,1.56,true,3.05,h,wallMat);                        /* lintel over door */
-  wallCol(dx,fz,1.56,true,3.05,h+0.4);
+  wallSeg(dx,fz,1.9,true,3.05,h,wallMat);                        /* lintel over door */
+  wallCol(dx,fz,1.9,true,3.05,h+0.4);
   /* perimeter skirt + trim bands (split at door) */
   [[0,bz-0.12,w+0.3,true],[-sx-0.12,0,d+0.3,false],[sx+0.12,0,d+0.3,false]].forEach(function(sg){
     p=L(sg[0],sg[1]);kernel.box("darkSteel",p[0],0.4,p[1],sg[3]?sg[2]:0.34,0.8,sg[3]?0.34:sg[2],{ry:ry});});
@@ -166,6 +176,7 @@ function house(x,z,w,d,h,ry,opt){
   [-sx-0.05,sx+0.05].forEach(function(lx){
     p=L(lx,0);kernel.box("darkWood",p[0],h*0.45,p[1],0.46,0.24,d,{ry:ry});});
   kernel.box("darkWood",x,h+0.02,z,w+0.2,0.26,d+0.2,{ry:ry});     /* ceiling slab */
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
   /* interior floor / rug / beams / hanging lamps / back-wall banner */
   p=L(0,0);kernel.box("wood",p[0],0.07,p[1],w-0.5,0.14,d-0.5,{ry:ry});
   var deckW=Math.abs(s)>0.7?d-0.5:w-0.5,deckD=Math.abs(s)>0.7?w-0.5:d-0.5;
@@ -187,7 +198,7 @@ function house(x,z,w,d,h,ry,opt){
      surfaces 為世界軸對齊矩形：依 ry 把本地 ramp 轉成世界 axis/h0/h1。 */
   (function(){
     var LY=3.56;                                   /* 閣樓地板面高 */
-    var sx=w/2-0.98,sw=1.16;                       /* 樓梯中心/寬（本地 lx） */
+    var sx=w/2-1.05,sw=1.35;                       /* 樓梯中心/寬（本地 lx） */
     var lzB=d/2-1.55,lzT=-d/2+1.55;                /* 梯底/梯頂本地 lz */
     function LB(mat,lx,y,lz,bw,bh,bd){var q=L(lx,lz);kernel.box(mat,q[0],y,q[1],bw,bh,bd,{ry:ry});}
     function LS(lx,lz,bw,bd,y0,y1){var q=L(lx,lz);
@@ -197,7 +208,8 @@ function house(x,z,w,d,h,ry,opt){
       if(Math.abs(s)>0.7){var t=bw;bw=bd;bd=t;}
       kernel.deck(q[0],q[1],bw,bd,hh);}
     /* 閣樓地板：主區（左+中）+ 梯側平台（後段），梯井上方留空 */
-    var loftFront=0.25,loftBack=-d/2+0.25; /* 閣樓擴大（2026-12-27） */
+    var loftFront=d/2-2.3,loftBack=-d/2+0.25; /* fix29 二樓擴大：近完整樓面（前留挑空看門廳） */
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix(opt.name||"建築"); /* 樓板/欄杆透視 */
     var mainCx=(-w/2+0.25+(w/2-1.5))/2,mainW=(w/2-1.5)-(-w/2+0.25);
     LB("wood",mainCx,LY-0.09,(loftFront+loftBack)/2,mainW,0.18,loftFront-loftBack);
     LD(mainCx,(loftFront+loftBack)/2,mainW,loftFront-loftBack,LY);
@@ -239,6 +251,28 @@ function house(x,z,w,d,h,ry,opt){
       LB("darkWood",w/2-1.58,hMid+0.88,(lz0+lz1)/2,0.08,0.08,Math.abs(lz1-lz0)+0.06);
       LB("darkWood",w/2-1.58,hMid+0.44,lz0,0.07,0.9,0.07);
       LS(w/2-1.58,(lz0+lz1)/2,0.12,Math.abs(lz1-lz0),hMid-0.15,hMid+0.95);}
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
+    /* fix29 二樓隔間：左臥室 / 右書房，隔牆留後段門洞（樓梯上來先進書房） */
+    (function(){
+      var px2=0.2,gapZ=loftBack+1.55;
+      [[(loftBack+gapZ-0.55)/2,(gapZ-0.55)-loftBack],[(gapZ+0.55+loftFront)/2,loftFront-(gapZ+0.55)]].forEach(function(sg){
+        if(sg[1]<=0.1)return;
+        LB("plaster",px2,LY+1.3,sg[0],0.16,2.6,sg[1]);
+        LB("darkWood",px2,LY+2.68,sg[0],0.22,0.16,sg[1]);
+        LS(px2,sg[0],0.24,sg[1],LY,LY+2.6);});
+      LB("darkWood",px2,LY+2.68,gapZ,0.22,0.16,1.3); /* 門洞楣 */
+      /* 臥室衣櫃（左牆）+ 書房書架（隔牆右側，避開門洞） */
+      LB("cabinetWood",-w/2+0.62,LY+1.05,loftFront-1.1,0.55,2.1,1.9);
+      LS(-w/2+0.62,loftFront-1.1,0.65,2.0,LY,LY+2.15);
+      var wp=L(-w/2+0.62,loftFront-1.1);
+      if(kernel.addFurniture)kernel.addFurniture("cabinet",wp[0],LY,wp[1],ry,"二樓衣櫃",
+        {desc:"衣櫃裡掛著換洗衣物與一件備用斗篷。"});
+      LB("cabinetWood",px2+0.42,LY+1.0,loftFront-1.15,0.5,2.0,2.0);
+      LS(px2+0.42,loftFront-1.15,0.6,2.1,LY,LY+2.05);
+      var sp2=L(px2+0.42,loftFront-1.15);
+      if(kernel.addFurniture)kernel.addFurniture("cabinet",sp2[0],LY,sp2[1],ry,"二樓書架",
+        {desc:"書架上是樓層攻略筆記與舊地圖，邊角都翻捲了。"});
+    })();
     /* 閣樓佈置：床、書桌、書架、地毯、吊燈（碰撞只在閣樓高度） */
     var bedX=-w/2+1.55;
     LB("darkWood",bedX,LY+0.22,loftBack+0.85,2.3,0.44,1.15);
@@ -248,17 +282,17 @@ function house(x,z,w,d,h,ry,opt){
     LS(bedX,loftBack+0.85,2.3,1.15,LY,LY+0.85);
     if(kernel.addFurniture){var bp=L(bedX,loftBack+0.85);
       kernel.addFurniture("bed",bp[0],LY,bp[1],ry+Math.PI/2,"閣樓床",{topY:LY+0.72});
-      var dp=L(-0.4,loftBack+0.75);
+      var dp=L(1.9,loftBack+0.75);
       kernel.addFurniture("item",dp[0],LY,dp[1],ry,"書桌物品",
         {desc:"桌上有寫到一半的信與地圖草稿，墨跡還沒乾。"});
-      var sp=L(-0.4,-0.9);
+      var sp=L(1.9,loftBack+1.95);
       kernel.addFurniture("chair",sp[0],LY,sp[1],ry,"閣樓椅子",{seatY:0.5});}
-    LB("wood",-0.4,LY+0.46,-0.9,0.52,0.09,0.52); /* 閣樓椅（擴大後新增） */
-    LB("darkWood",-0.4,LY+0.22,-0.9,0.12,0.44,0.12);
-    LB("wood",-0.4,LY+0.74,loftBack+0.75,2.0,0.12,0.95);
-    [-1.25,0.45].forEach(function(lx){LB("darkWood",lx,LY+0.37,loftBack+0.75,0.14,0.74,0.85);});
-    LB("cream",-0.7,LY+0.84,loftBack+0.75,0.7,0.05,0.5);
-    LS(-0.4,loftBack+0.75,2.1,1.05,LY,LY+0.9);
+    LB("wood",1.9,LY+0.46,loftBack+1.95,0.52,0.09,0.52); /* 書房椅 */
+    LB("darkWood",1.9,LY+0.22,loftBack+1.95,0.12,0.44,0.12);
+    LB("wood",1.9,LY+0.74,loftBack+0.75,2.0,0.12,0.95);
+    [1.05,2.75].forEach(function(lx){LB("darkWood",lx,LY+0.37,loftBack+0.75,0.14,0.74,0.85);});
+    LB("cream",1.6,LY+0.84,loftBack+0.75,0.7,0.05,0.5);
+    LS(1.9,loftBack+0.75,2.1,1.05,LY,LY+0.9);
     LB("red",mainCx,LY+0.03,(loftFront+loftBack)/2+0.3,mainW*0.55,0.045,1.7);
     var q3=L(mainCx,(loftFront+loftBack)/2);
     kernel.sph("lampGlow",q3[0],LY+2.15,q3[1],0.19,{sy:1.25});
@@ -267,6 +301,7 @@ function house(x,z,w,d,h,ry,opt){
     if(opt.interior==="diner")LB("darkSteel",-w/2+1.15,LY+0.02,back0(d),0.72,0.22,0.72);
     function back0(dd){return -dd/2+0.7;}
   })();
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix(opt.name||"建築");
   /* timber frame on the front (skip door opening) */
   var tfz=d/2+0.02;
   for(var i=0;i<=4;i++){var lx=-w/2+0.3+i*(w-0.6)/4;
@@ -296,26 +331,26 @@ function house(x,z,w,d,h,ry,opt){
     var ip=L(lx2,d/2+0.55),ih=0.45+(ii*37%3)*0.15;                      /* 確定性長度 */
     kernel.cone("ice",ip[0],h+0.14-ih/2,ip[1],0.07,ih,6,{rx:Math.PI});}
   /* door jambs + swinging door (registered for expansion door system) */
-  [-0.86,0.86].forEach(function(o){p=L(dx+o,d/2+0.05);
+  [-1.03,1.03].forEach(function(o){p=L(dx+o,d/2+0.05);
     kernel.box("stone",p[0],1.6,p[1],0.34,3.2,0.42,{ry:ry});});
-  p=L(dx,d/2+0.05);kernel.box("stone",p[0],3.28,p[1],2.06,0.42,0.42,{ry:ry});
-  var hinge=L(dx-0.72,d/2-0.05);
+  p=L(dx,d/2+0.05);kernel.box("stone",p[0],3.28,p[1],2.4,0.42,0.42,{ry:ry});
+  var hinge=L(dx-0.88,d/2-0.05);
   var pivot=new kernel.THREE.Group();pivot.position.set(hinge[0],0,hinge[1]);pivot.rotation.y=ry;
-  var dm=new kernel.THREE.Mesh(new kernel.THREE.BoxGeometry(1.44,2.98,0.13),
+  var dm=new kernel.THREE.Mesh(new kernel.THREE.BoxGeometry(1.76,2.98,0.13),
     kernel.std({map:kernel.texDoor,roughness:.7}));
-  dm.position.set(0.72,1.56,0);dm.castShadow=true;dm.receiveShadow=true;pivot.add(dm);
+  dm.position.set(0.88,1.56,0);dm.castShadow=true;dm.receiveShadow=true;pivot.add(dm);
   var knob=new kernel.THREE.Mesh(new kernel.THREE.SphereGeometry(0.075,10,8),kernel.MAT.brass);
-  knob.position.set(1.28,1.5,0.13);pivot.add(knob);
-  var band=new kernel.THREE.Mesh(new kernel.THREE.BoxGeometry(1.44,0.16,0.17),kernel.MAT.darkSteel);
-  band.position.set(0.72,2.55,0);pivot.add(band);
-  var band2=band.clone();band2.position.y=0.6;pivot.add(band2);
+  knob.position.set(1.58,1.5,0.13);pivot.add(knob);
+  var band=new kernel.THREE.Mesh(new kernel.THREE.BoxGeometry(1.76,0.16,0.17),kernel.MAT.darkSteel);
+  band.position.set(0.88,2.55,0);pivot.add(band);
+  var band2=band.clone();band2.position.y=0.6;band2.position.x=0.88;pivot.add(band2);
   kernel.scene.add(pivot);
   kernel.put("darkSteel",kernel.prismGeo(2.1,0.65,0.85),L(dx,d/2+0.2)[0],3.55,L(dx,d/2+0.2)[1],{ry:ry});
   var lp=L(dx+1.25,d/2+0.45);
-  kernel.box("lampGlow",lp[0],2.9,lp[1],0.26,0.4,0.26,{nouv:1});
+  kernel.sph("lampGlow",lp[0],2.9,lp[1],0.17,{sy:1.35,seg:10}); /* 統一球形燈罩 */
   kernel.cone("darkSteel",lp[0],3.28,lp[1],0.32,0.3,4,{ry:Math.PI/4});
   var doorC=L(dx,d/2-0.05);
-  var doorCol=kernel.solid(doorC[0],doorC[1],1.56,0.44,0,3.05,ry);
+  var doorCol=kernel.solid(doorC[0],doorC[1],1.9,0.44,0,3.05,ry);
   kernel.xDoors=kernel.xDoors||[];
   kernel.xDoors.push({kind:"swing",pivot:pivot,baseRy:ry,x:doorC[0],z:doorC[1],y:0,
     open:0,target:0,col:doorCol,name:opt.name||"建築",swing:2.75});
@@ -339,7 +374,7 @@ function house(x,z,w,d,h,ry,opt){
   for(var k=0;k<n;k++){var wx=-w/2+(k+0.5)*w/n;
     var wp=L(wx,d/2+0.06);
     kernel.windowUnit(wp[0],h*0.74,wp[1],ry,0.92,1.45,(k+(opt.lit||0))%2===0);
-    if(Math.abs(wx-dx)>1.6){var wp2=L(wx,d/2+0.08);
+    if(Math.abs(wx-dx)>1.9){var wp2=L(wx,d/2+0.08);
       kernel.windowUnit(wp2[0],1.9,wp2[1],ry,opt.shop?1.5:0.9,opt.shop?1.5:1.3,k%2===1);}}
   if(opt.shop){ /* striped awning + counter */
     var ap=L(w*0.16,d/2+1.0);
@@ -351,6 +386,7 @@ function house(x,z,w,d,h,ry,opt){
     var awn=new kernel.THREE.Mesh(new kernel.THREE.BoxGeometry(w*0.58,0.09,2.2),kernel.std({map:awnTex,roughness:.92}));
     awn.position.set(ap[0],3.35,ap[1]);awn.rotation.y=ry;awn.rotateX(0.38);
     awn.castShadow=true;kernel.scene.add(awn);
+    awn.userData.fadeShell=opt.name||"建築";(kernel.fadeShellMeshes=kernel.fadeShellMeshes||[]).push(awn);
     [-1,1].forEach(function(q){var pp=L(w*0.16+q*w*0.27,d/2+1.95);
       kernel.cyl("darkWood",pp[0],1.45,pp[1],0.06,0.06,2.9,8);kernel.solid(pp[0],pp[1],0.3,0.3,0,3);});
     var cp=L(w*0.16,d/2+1.15);
@@ -363,10 +399,13 @@ function house(x,z,w,d,h,ry,opt){
     var sm=new kernel.THREE.Mesh(new kernel.THREE.PlaneGeometry(opt.signW||4.6,(opt.signW||4.6)*0.31),
       kernel.std({map:kernel.signTex(opt.sign,opt.sub),roughness:.55,metalness:.2}));
     sm.position.set(sp[0],opt.signY||(h*0.45+0.75),sp[1]);sm.rotation.y=ry;kernel.scene.add(sm);
+    sm.userData.fadeShell=opt.name||"建築"; /* fix29 招牌跟著外殼淡出，不擋室內視野 */
+    (kernel.fadeShellMeshes=kernel.fadeShellMeshes||[]).push(sm);
     var sb=L(opt.signX||0,d/2+0.24);
     kernel.box("darkSteel",sb[0],(opt.signY||(h*0.45+0.75)),sb[1],(opt.signW||4.6)+0.2,(opt.signW||4.6)*0.31+0.2,0.08,{ry:ry});
   }
   if(opt.banner){var bp=L(w/2-0.9,d/2+0.5);kernel.bannerPole(bp[0],h-0.3,bp[1],ry,opt.banner,0.85);}
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
   return L;
 }
 
@@ -420,22 +459,25 @@ export async function init(context) {
    2026-12-27 室內擴大：南街五棟 w+1~1.2/d+1/h+0.6（巷寬仍 >=1m、後牆距城牆 >=1.1m，
    門位/NPC 路徑/食堂互動點仍在門寬與室內範圍內）；西北公寓/浴場 w+1/d+1；
    兵營只加深 d+1（w 受北牆密室限制不加）；閣樓前緣由 -0.55 擴至 0.25。 */
-house(-34,28.5,13.2,9.5,8.2,Math.PI,{name:"雪原裝備店",interior:"shop",shop:true,sign:"雪原裝備",sub:"西山 · 防寒 · 水晶",awn:"#2c4a6a",banner:kernel.texBannerKoB});
+house(-34,28.5,13.2,11.5,9.0,Math.PI,{name:"雪原裝備店",interior:"shop",shop:true,sign:"雪原裝備",sub:"西山 · 防寒 · 水晶",awn:"#2c4a6a",banner:kernel.texBannerKoB});
 
-house(-19.5,29,12,9,9.2,Math.PI,{name:"結晶與藥水店",interior:"shop",shop:true,sign:"結晶與藥水",sub:"回復 · 解毒 · 轉移",awn:"#2e5a44"});
+house(-19.5,29,12,11,10.0,Math.PI,{name:"結晶與藥水店",interior:"shop",shop:true,sign:"結晶與藥水",sub:"回復 · 解毒 · 轉移",awn:"#2e5a44"});
 
-house(-6,28.5,13,9.5,7.8,Math.PI,{name:"鐵砧食堂",interior:"diner",shop:true,sign:"鐵砧食堂",sub:"攻略組的早餐",awn:"#b8252a",lit:1});
+house(-6,28.5,13,11.5,8.6,Math.PI,{name:"鐵砧食堂",interior:"diner",shop:true,sign:"鐵砧食堂",sub:"攻略組的早餐",awn:"#b8252a",lit:1});
 
-house(8,29,12,9,9.8,Math.PI,{name:"鋼鐵旅店",interior:"inn",sign:"鋼鐵旅店",sub:"長租 · 浴場 · 情報",banner:kernel.texBannerRed});
+house(8,29,12,11,10.6,Math.PI,{name:"鋼鐵旅店",interior:"inn",sign:"鋼鐵旅店",sub:"長租 · 浴場 · 情報",banner:kernel.texBannerRed});
 
-house(20.5,28.5,11,9.5,8.4,Math.PI,{name:"峽谷補給店",interior:"shop",shop:true,sign:"峽谷補給",sub:"水袋 · 乾糧 · 繩索",awn:"#8a6a2e"});
+house(20.5,28.5,11,11.5,9.2,Math.PI,{name:"峽谷補給店",interior:"shop",shop:true,sign:"峽谷補給",sub:"水袋 · 乾糧 · 繩索",awn:"#8a6a2e"});
 
 /* north-west life quarter + forge lane */
-house(-36,-24,12,9,9.0,Math.PI/2,{name:"圈內公寓",interior:"apartment",sign:"圈內公寓",sub:"生活玩家長租"});
+/* fix29b 大幅擴建：公寓 11x12.5→14x15（+53%）、浴場 10.5x11.5→13.5x14（+57%）、
+   兵營 10.4x12.5→13.9x13 東擴（北牆密室/南訓練場限制，+39% 地面+閣樓多區）；
+   doorX 釘住門位，NPC 進門路徑不破壞。 */
+house(-37,-24.5,15,14,10.4,Math.PI/2,{name:"圈內公寓",interior:"apartment",doorX:-3.25,sign:"圈內公寓",sub:"生活玩家長租"});
 
-house(-36,-10,11,8.5,8.0,Math.PI/2,{name:"浴場",interior:"bath",shop:true,sign:"浴場",sub:"雪原回來先泡湯",awn:"#3a5a6e"});
+house(-37,-9.5,14,13.5,9.4,Math.PI/2,{name:"浴場",interior:"bath",shop:true,doorX:-3.0,sign:"浴場",sub:"雪原回來先泡湯",awn:"#3a5a6e"});
 
-house(37,-27,12,9,9.4,-Math.PI/2,{name:"兵營",interior:"barracks",secretAt:1,sign:"兵營",sub:"血盟騎士團 · 前鋒隊",steel:true,banner:kernel.texBannerKoB});
+house(39.45,-26.75,13,13.9,10.8,-Math.PI/2,{name:"兵營",interior:"barracks",secretAt:1,doorX:-3.35,sign:"兵營",sub:"血盟騎士團 · 前鋒隊",steel:true,banner:kernel.texBannerKoB});
 
 
 /* forge: open smithy with furnace */
@@ -443,25 +485,31 @@ house(37,-27,12,9,9.4,-Math.PI/2,{name:"兵營",interior:"barracks",secretAt:1,s
 
 (function(){
   var x=-31,z=17;
-  /* 2026-12-27 擴大：後牆/側牆外推（13x8 → 約14.2x9），正門/鐵砧/武器架座標不動 */
-  kernel.box("stone",x,2.4,z+4.3,14.2,4.8,1.2);
-  kernel.box("stone",x-7.1,2.4,z+0.4,1.2,4.8,8.8);
-  kernel.box("stone",x+7.1,2.4,z+1.9,1.2,4.8,6.4);
-  kernel.box("wood",x,0.07,z+0.4,13.8,0.14,7.8);
-  kernel.deck(x,z+0.4,13.8,7.8,0.14);
-  [-7.1,-2.2,2.2,7.1].forEach(function(o){
-    kernel.cyl("darkWood",x+o,2.6,z-3.6,0.17,0.2,5.2,10);kernel.solid(x+o,z-3.6,0.5,0.5,0,5);});
-  kernel.put("roof",kernel.prismGeo(16.4,3.4,11.0),x,5.3,z+0.4,{});
-  kernel.box("darkWood",x,5.15,z-3.6,13.4,0.3,0.3);
+  /* fix29b 再擴建：15.6x9.6→19.0x12.2（+55%，前牆北移至 z=10.6、側牆外推至 ±9.6），
+     鐵砧/武器架/任務座標不動；正門北移，NPC 路徑同步（npc-schedule）。 */
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix("鍛造鋪");
+  kernel.box("stone",x,2.6,z+5.8,19.6,5.2,1.2);
+  kernel.box("stone",x-9.6,2.6,z-0.1,1.2,5.2,12.6);
+  kernel.box("stone",x+9.6,2.6,z-0.1,1.2,5.2,12.6);
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
+  kernel.box("wood",x,0.07,z-0.3,19.0,0.14,12.2);
+  kernel.deck(x,z-0.3,19.0,12.2,0.14);
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix("鍛造鋪");
+  [-9.6,-2.2,2.2,9.6].forEach(function(o){
+    kernel.cyl("darkWood",x+o,2.6,z-6.4,0.17,0.2,5.2,10);kernel.solid(x+o,z-6.4,0.5,0.5,0,5);});
+  kernel.put("roof",kernel.prismGeo(21.2,3.8,15.0),x,5.5,z-0.1,{});
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
+  kernel.box("darkWood",x,5.15,z-6.4,19.4,0.3,0.3);
   var sm=new kernel.THREE.Mesh(new kernel.THREE.PlaneGeometry(5.6,1.75),
     kernel.std({map:kernel.signTex("鍛爐巷 · 重鍛鋼工坊","格朗札姆重鍛鋼 / 暗銀合金"),roughness:.55}));
-  sm.position.set(x,6.1,z-4.35);sm.rotation.y=Math.PI;kernel.scene.add(sm);
+  sm.position.set(x,6.3,z-7.15);sm.rotation.y=Math.PI;kernel.scene.add(sm);
   /* furnace */
   kernel.lathe("stoneTile",x-3.6,0,z+1.6,[[1.7,0],[1.55,0.5],[1.25,1.8],[0.95,3.0],[0.55,4.4],[0.62,5.6],[0.5,5.9]],16);
   kernel.box("black",x-3.6,1.05,z+0.35,1.35,1.5,0.7,{nouv:1});
-  kernel.forgeFire=new kernel.THREE.Mesh(new kernel.THREE.SphereGeometry(0.58,14,10),
-    kernel.std({color:0xffc46a,emissive:0xff7a29,emissiveIntensity:2.4,roughness:.6})); /* 熔爐 #FF7A29 強度2.4 */
-  kernel.forgeFire.position.set(x-3.6,0.95,z+0.25);kernel.forgeFire.scale.set(1,0.78,0.6);kernel.scene.add(kernel.forgeFire);
+  /* fix29 爐火改 shader 火焰+餘燼（原黃球）；forgeFire 保留為燈光錨點相容 loop */
+  kernel.forgeFire=new kernel.THREE.Object3D();
+  kernel.forgeFire.position.set(x-3.6,0.95,z+0.25);kernel.scene.add(kernel.forgeFire);
+  if(kernel.registerFlame)kernel.registerFlame(x-3.6,0.42,z+0.12,1.2);
   var fl=new kernel.THREE.PointLight(0xff7a29,42,19,1.9); /* 2.4×17.5 本層尺度，呼吸±12% 在 loop */fl.position.set(x-3.6,1.6,z-0.6);kernel.scene.add(fl);
   kernel.forgeFire.userData.light=fl;
   kernel.solid(x-3.6,z+1.6,3.2,3.2,0,6);
@@ -485,14 +533,14 @@ house(37,-27,12,9,9.4,-Math.PI/2,{name:"兵營",interior:"barracks",secretAt:1,s
     kernel.solid(rx,rz,2.7,0.8,0,2.4);
   });
   for(var i=0;i<9;i++)kernel.rbox("steel",x-6.6+ (i%3)*0.62,0.18+Math.floor(i/3)*0.3,z-1.6,0.56,0.26,0.3,{ry:kernel.rr(-.1,.1)});
-  kernel.barrel(x+6.8,z-2.4);kernel.barrel(x+7.6,z-1.5);kernel.crate(x-7.6,z-2.8,1.1,0.3);
-  kernel.solid(x,z+4.3,14.4,1.4,0,5);kernel.solid(x-7.1,z+0.4,1.4,9.0,0,5);kernel.solid(x+7.1,z+1.9,1.4,6.6,0,5);
+  kernel.barrel(x+8.7,z-2.6);kernel.barrel(x+7.8,z-2.9);kernel.crate(x-8.9,z-2.8,1.1,0.3);
+  kernel.solid(x,z+5.8,19.8,1.4,0,5.4);kernel.solid(x-9.6,z-0.1,1.4,12.8,0,5.4);kernel.solid(x+9.6,z-0.1,1.4,12.8,0,5.4);
   kernel.lampPts.push(new kernel.V3(x-3.6,2,z-1));
   /* 鍛造鋪正門雙扇門（擴充）：中央開間，靠近自動開 */
   kernel.xDoors=kernel.xDoors||[];
   [-2.2,2.2].forEach(function(o){
     var hingeX=x+o+(o<0?0:0), pivot=new kernel.THREE.Group();
-    pivot.position.set(hingeX,0,z-3.6);pivot.rotation.y=Math.PI;
+    pivot.position.set(hingeX,0,z-6.4);pivot.rotation.y=Math.PI;
     var leaf=new kernel.THREE.Mesh(new kernel.THREE.BoxGeometry(2.05,2.7,0.13),
       kernel.std({map:kernel.texDoor,roughness:.65,metalness:.25}));
     leaf.position.set(o<0?-1.05:1.05,1.42,0);leaf.castShadow=true;pivot.add(leaf);
@@ -500,36 +548,40 @@ house(37,-27,12,9,9.4,-Math.PI/2,{name:"兵營",interior:"barracks",secretAt:1,s
     band.position.set(o<0?-1.05:1.05,2.35,0);pivot.add(band);
     kernel.scene.add(pivot);
     var dcx=x+(o<0?-1.15:1.15); /* 門扇中心世界座標 */
-    var dcol=kernel.solid(dcx,z-3.6,2.15,0.44,0,2.8);
-    kernel.xDoors.push({kind:"swing",pivot:pivot,baseRy:Math.PI,x:dcx,z:z-3.6,y:0,
+    var dcol=kernel.solid(dcx,z-6.4,2.15,0.44,0,2.8);
+    kernel.xDoors.push({kind:"swing",pivot:pivot,baseRy:Math.PI,x:dcx,z:z-6.4,y:0,
       open:0,target:0,col:dcol,name:"鍛造鋪",swing:(o<0?-2.75:2.75)});
   });
   kernel.xInteriors=kernel.xInteriors||[];
   /* 東側儲藏閣樓（擴大後新增二樓）：武器架上方夾層＋實體樓梯，家具可互動 */
   (function(){
     var LY=3.3;
-    kernel.box("wood",x+5.3,LY-0.09,z+2.1,2.7,0.18,3.2);
-    kernel.deck(x+5.3,z+2.1,2.7,3.2,LY);
-    kernel.box("darkWood",x+4.0,LY+0.92,z+2.1,0.09,0.09,3.0);
-    kernel.solid(x+4.0,z+2.1,0.2,3.0,LY,LY+0.98);
-    var steps=11,zB=z-3.0,zT=z+0.6;
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix("鍛造鋪");
+    kernel.box("wood",x+6.9,LY-0.09,z+3.4,4.6,0.18,4.8);
+    kernel.deck(x+6.9,z+3.4,4.6,4.8,LY);
+    kernel.box("darkWood",x+4.65,LY+0.92,z+3.4,0.09,0.09,4.6);
+    kernel.solid(x+4.65,z+3.4,0.2,4.6,LY,LY+0.98);
+    kernel.box("darkWood",x+6.9,LY+0.92,z+1.05,4.5,0.09,0.09);
+    kernel.solid(x+5.9,z+1.05,2.5,0.2,LY,LY+0.98); /* 前緣欄杆，樓梯口留缺口 */
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
+    var steps=12,zB=z-3.8,zT=z+1.6;
     for(var i=0;i<steps;i++){var t=i/(steps-1);
-      kernel.box(i%2?"darkWood":"wood",x+5.6,0.14+(LY-0.14)*t-0.08,zB+(zT-zB)*t,1.15,0.16,(zT-zB)/steps+0.1);}
-    kernel.surfaces.push({x1:x+5.0,x2:x+6.2,z1:zB-0.3,z2:zT+0.3,axis:"z",h0:0.14,h1:LY});
-    kernel.crate(x+5.9,z+3.2,0.9,0.15,LY);kernel.barrel(x+4.7,z+3.3);
-    kernel.solid(x+5.3,z+3.25,2.2,1.0,LY,LY+1.1);
-    kernel.box("darkWood",x+5.3,LY+0.55,z+0.9,1.8,1.1,0.5); /* 閣樓工具櫃 */
-    kernel.solid(x+5.3,z+0.9,1.9,0.6,LY,LY+1.2);
+      kernel.box(i%2?"darkWood":"wood",x+7.9,0.14+(LY-0.14)*t-0.08,zB+(zT-zB)*t,1.3,0.16,(zT-zB)/steps+0.1);}
+    kernel.surfaces.push({x1:x+7.25,x2:x+8.55,z1:zB-0.3,z2:zT+0.3,axis:"z",h0:0.14,h1:LY});
+    kernel.crate(x+8.2,z+4.9,0.9,0.15,LY);kernel.crate(x+7.0,z+5.0,0.8,-0.1,LY);
+    kernel.solid(x+7.6,z+4.95,2.2,1.0,LY,LY+1.1);
+    kernel.box("darkWood",x+5.5,LY+0.55,z+4.9,1.9,1.1,0.5); /* 閣樓工具櫃 */
+    kernel.solid(x+5.5,z+4.9,2.0,0.6,LY,LY+1.2);
     if(kernel.addFurniture){
-      kernel.addFurniture("cabinet",x+5.3,LY,z+0.9,Math.PI,"閣樓工具櫃",
+      kernel.addFurniture("cabinet",x+5.5,LY,z+4.9,Math.PI,"閣樓工具櫃",
         {desc:"櫃裡是備用錘頭、皮圍裙與一包鉚釘。"});
-      kernel.addFurniture("item",x+5.3,LY,z+3.25,0,"閣樓儲藏箱",
+      kernel.addFurniture("item",x+7.6,LY,z+4.95,0,"閣樓儲藏箱",
         {desc:"箱裡是待鍛的鋼錠與油布，沉甸甸的。"});
-      kernel.addFurniture("chair",x+4.6,LY,z+1.9,Math.PI,"閣樓凳子",{seatY:0.5});}
-    kernel.box("wood",x+4.6,LY+0.46,z+1.9,0.52,0.09,0.52);
-    kernel.box("darkWood",x+4.6,LY+0.22,z+1.9,0.12,0.44,0.12);
+      kernel.addFurniture("chair",x+5.6,LY,z+2.4,Math.PI,"閣樓凳子",{seatY:0.5});}
+    kernel.box("wood",x+5.6,LY+0.46,z+2.4,0.52,0.09,0.52);
+    kernel.box("darkWood",x+5.6,LY+0.22,z+2.4,0.12,0.44,0.12);
   })();
-  kernel.xInteriors.push({name:"鍛造鋪",x:x,z:z+0.4,w:13.8,d:7.8,h:5.3,doorX:x,doorZ:z-3.6,floors:2,loftY:3.3});
+  kernel.xInteriors.push({name:"鍛造鋪",x:x,z:z-0.3,w:19.0,d:12.2,h:5.5,doorX:x,doorZ:z-6.4,floors:2,loftY:3.3});
 })();
 
 
@@ -546,7 +598,7 @@ kernel.dummies = [];
   ring2.rotation.x=-Math.PI/2;ring2.position.set(x-2,0.06,z);kernel.scene.add(ring2);
   /* fence with two openings */
   function fence(x1,z1,x2,z2){
-    var len=Math.hypot(x2-x1,z2-z1),n=Math.floor(len/1.9),ry=Math.atan2(x2-x1,z2-z1)+Math.PI/2;
+    var len=Math.hypot(x2-x1,z2-z1),n=Math.max(1,Math.floor(len/1.9)), /* fix29 短段 n=0 會 NaN */ry=Math.atan2(x2-x1,z2-z1)+Math.PI/2;
     for(var i=0;i<=n;i++){var t=i/n,px=kernel.lerp(x1,x2,t),pz=kernel.lerp(z1,z2,t);
       kernel.box("darkWood",px,0.72,pz,0.16,1.45,0.16,{ry:ry});
       kernel.cone("darkWood",px,1.58,pz,0.15,0.3,4,{ry:Math.PI/4});}
@@ -555,8 +607,8 @@ kernel.dummies = [];
     kernel.solid((x1+x2)/2,(z1+z2)/2,Math.abs(x2-x1)>Math.abs(z2-z1)?len:0.4,
       Math.abs(x2-x1)>Math.abs(z2-z1)?0.4:len,0,1.5);
   }
-  fence(x-12,z-8.5,x-3,z-8.5);fence(x+1,z-8.5,x+12,z-8.5); /* 北牆開口通兵營走廊（擴充） */
-  fence(x+12,z-8.5,x+12,z+8.5);
+  fence(x-12,z-8.5,x-3,z-8.5); /* fix29 北牆東段原穿兵營南牆，移除（東側開口） */
+  fence(x+12,z-6.8,x+12,z+8.5); /* fix29b 兵營南擴，圍欄北端退至 z=-19.8 */
   fence(x-12,z+8.5,x-3,z+8.5);fence(x+2.5,z+8.5,x+12,z+8.5);
   fence(x-12,z-8.5,x-12,z-2.5);fence(x-12,z+2.5,x-12,z+8.5);
   /* training dummies: straw torso, steel helm, target rings */
@@ -614,45 +666,49 @@ kernel.dummies = [];
 
 /* quartermaster warehouse (SE) — 可進入軍需庫（擴充）：空心牆、滑動大門、貨架室內 */
 (function(){
-  var x=35,z=22,W=18,D=11.6,H=6.4; /* 2026-12-27 擴大：W+1/D+0.6，門/櫃台/樓梯座標仍在室內 */
+  var x=35.5,z=22,W=21.5,D=18.2,H=6.8; /* fix29b 再擴建：室內 19.4x12.6→21.0x17.6（+51%，前牆北移至10.6、東牆至47），櫃台/樓梯座標不動 */
   /* walls: front (z-5.5) with 3.2m door gap at x 31.9..35.1 */
   function seg(cx,cz,len,alongX,y0,y1,mat){
     kernel.box(mat,cx,(y0+y1)/2,cz,alongX?len:0.4,y1-y0,alongX?0.4:len);}
   function col(cx,cz,len,alongX,y0,y1){
     kernel.solid(cx,cz,alongX?len:0.55,alongX?0.55:len,y0||0,y1||8.6);}
-  var fz=z-D/2+0.2,bz=z+D/2-0.2,lx=x-W/2+0.2,rx=x+W/2-0.2;
+  var fz=z-11.4,bz=z+6.6,lx=x-10.0,rx=x+11.5,cxw=(lx+rx)/2,czw=(fz+bz)/2;
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix("軍需倉庫");
   [[(lx+31.9)/2,fz,31.9-lx,true],[(35.1+rx)/2,fz,rx-35.1,true],
-   [x,bz,W,true],[lx,z,D-0.4,false],[rx,z,D-0.4,false]].forEach(function(sg){
+   [cxw,bz,W,true],[lx,czw,D-0.4,false],[rx,czw,D-0.4,false]].forEach(function(sg){
     seg(sg[0],sg[1],sg[2],sg[3],0,H,"stone");
     seg(sg[0],sg[1],sg[2],sg[3],H,8.5,"steel");
     col(sg[0],sg[1],sg[2],sg[3]);});
   seg(33.5,fz,3.2,true,5.0,8.5,"steel");col(33.5,fz,3.2,true,5.0,8.6); /* lintel */
-  kernel.box("darkSteel",x,8.55,z,W-0.2,0.3,D-0.2);              /* ceiling */
-  kernel.box("wood",x,0.07,z,W-0.6,0.14,D-0.6);
-  kernel.deck(x,z,W-0.6,D-0.6,0.14);
-  kernel.put("roof",kernel.prismGeo(18.2,4.2,12.4),x,8.5,z,{});
-  kernel.cyl("darkSteel",x,12.85,z,0.15,0.15,18.2,8,{rz:Math.PI/2});
-  [-7.4,-5.6,5.6,7.4].forEach(function(o){   /* 扶壁避開滑門開啟行程（原 ±3.5 會被門扇穿模） */
-    kernel.box("stone",x+o,3.4,z-5.7,0.9,6.8,0.7);});
+  kernel.box("darkSteel",cxw,8.55,czw,W-0.2,0.3,D-0.4);              /* ceiling */
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
+  kernel.box("wood",cxw,0.07,czw,W-0.5,0.14,D-0.6);
+  kernel.deck(cxw,czw,W-0.5,D-0.6,0.14);
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix("軍需倉庫");
+  kernel.put("roof",kernel.prismGeo(23.0,4.4,19.6),cxw,8.5,czw,{});
+  kernel.cyl("darkSteel",cxw,13.05,czw,0.15,0.15,23.0,8,{rz:Math.PI/2});
+  [-8.6,-6.2,6.2,8.6].forEach(function(o){   /* 扶壁避開滑門開啟行程（原 ±3.5 會被門扇穿模） */
+    kernel.box("stone",cxw+o,3.4,fz-0.35,0.9,6.8,0.7);});
   [-7,-3.5,3.5,7].forEach(function(o){
-    kernel.windowUnit(x+o*0.72,7.4,z-5.25,Math.PI,0.85,1.3,false);});
+    kernel.windowUnit(cxw+o*0.85,7.4,fz-0.25,Math.PI,0.85,1.3,false);});
+  if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
   /* sliding great doors (registered, expansion animates) */
-  kernel.box("darkSteel",33.5,5.35,z-5.8,10.5,0.32,0.34);
+  kernel.box("darkSteel",33.5,5.35,fz-0.35,10.5,0.32,0.34);
   var leaves=[];
   [32.68,34.32].forEach(function(cx){
     var leaf=new kernel.THREE.Mesh(new kernel.THREE.BoxGeometry(1.68,4.95,0.2),
       kernel.std({map:kernel.texDoor,roughness:.6,metalness:.3}));
-    leaf.position.set(cx,2.55,z-5.72);leaf.castShadow=true;leaf.receiveShadow=true;
+    leaf.position.set(cx,2.55,fz-0.28);leaf.castShadow=true;leaf.receiveShadow=true;
     kernel.scene.add(leaf);
     var band=new kernel.THREE.Mesh(new kernel.THREE.BoxGeometry(1.68,0.24,0.26),kernel.MAT.darkSteel);
-    band.position.set(cx,4.4,z-5.72);kernel.scene.add(band);
+    band.position.set(cx,4.4,fz-0.28);kernel.scene.add(band);
     leaves.push({mesh:leaf,band:band,closedX:cx,dir:cx<33.5?-1:1});});
   var doorCol=kernel.solid(33.5,fz,3.3,0.55,0,5.0);
   kernel.xDoors=kernel.xDoors||[];
   kernel.xDoors.push({kind:"slide",leaves:leaves,slide:1.85,x:33.5,z:fz,y:0,
     open:0,target:0,col:doorCol,name:"軍需倉庫"});
   kernel.xInteriors=kernel.xInteriors||[];
-  kernel.xInteriors.push({name:"軍需倉庫",x:x,z:z,w:W-0.6,d:D-0.6,h:8.5,doorX:33.5,doorZ:fz,floors:2,loftY:4.16});
+  kernel.xInteriors.push({name:"軍需倉庫",x:cxw,z:czw,w:W-0.5,d:D-0.6,h:8.5,doorX:33.5,doorZ:fz,floors:2,loftY:4.16});
   /* interior: shelving rows with stores, counter, crystal cases, lamps, banner */
   function shelfRow(cx,cz,len){
     [-len/2,len/2].forEach(function(o){kernel.box("darkWood",cx+o,1.7,cz,0.16,3.4,1.0);});
@@ -664,9 +720,9 @@ kernel.dummies = [];
     kernel.solid(cx,cz,len,1.2,0,3.6);
     if(kernel.addFurniture)kernel.addFurniture("cabinet",cx,0,cz,0,"軍需貨架",
       {desc:"貨架上是結晶、乾糧與修理素材，奧黛特的帳本記得清清楚楚。"});}
-  shelfRow(x-3.4,z+3.6,9.5);
-  shelfRow(x+3.6,z+0.4,5.2);   /* 東牆讓給上夾層樓梯 */
-  shelfRow(x-4.8,z-0.6,5.6);
+  shelfRow(x-2.5,z+4.6,13.0);   /* fix29b 貨架排拉開：排距 ≥2.1m 動線 */
+  shelfRow(x+3.3,z+1.4,7.0);    /* 東牆讓給上夾層樓梯 */
+  shelfRow(x-4.7,z+1.4,5.6);
   kernel.box("cabinetWood",30.2,0.55,19.6,3.6,1.1,1.0);           /* issue counter 木櫃 */
   kernel.box("darkWood",30.2,1.16,19.6,3.8,0.12,1.14);
   kernel.box("red",30.2,0.62,19.06,2.4,0.5,0.05,{nouv:1});
@@ -678,31 +734,33 @@ kernel.dummies = [];
     kernel.rbox("darkSteel",37.6+k*1.15,0.32,18.6,0.95,0.64,0.7,{ry:kernel.rr(-.06,.06)});
     kernel.sph("crystal",37.6+k*1.15,0.8,18.6,0.17,{sy:1.5});}
   kernel.solid(39.3,18.6,4.8,1.0,0,1.0);
-  [[29,25.8],[41.5,25.8],[41.5,19]].forEach(function(t){kernel.barrel(t[0],t[1]);});
-  [-5,0,5].forEach(function(o){
-    kernel.cyl("darkSteel",x+o,7.6,z,0.03,0.03,1.8,6);
-    kernel.sph("lampGlow",x+o,6.55,z,0.26,{sy:1.25});});
+  [[27.5,27.3],[44.8,27.3],[44.8,15.5]].forEach(function(t){kernel.barrel(t[0],t[1]);});
+  [-6,0,6].forEach(function(o){
+    kernel.cyl("darkSteel",cxw+o,7.6,czw,0.03,0.03,1.8,6);
+    kernel.sph("lampGlow",cxw+o,6.55,czw,0.26,{sy:1.25});});
   kernel.box("red",x,6.3,bz-0.28,3.2,3.4,0.08,{nouv:1});   /* 旗幟在夾層上方，不穿地板 */
   kernel.box("cream",x,6.45,bz-0.34,0.62,2.3,0.05,{nouv:1});
   kernel.box("cream",x,6.9,bz-0.34,1.9,0.62,0.05,{nouv:1});
   /* ===== 夾層 + 東牆實體樓梯（可上樓）===== */
   (function(){
     var LY=4.16,sx2=x+7.35;                 /* 樓梯中心 x=42.35 */
-    kernel.box("wood",x,LY-0.09,z+3.55,W-0.7,0.18,3.3);          /* 夾層地板 z 23.9..27.2 */
-    kernel.deck(x,z+3.55,W-0.7,3.3,LY);
-    kernel.box("darkWood",x,LY-0.26,z+1.95,W-0.7,0.34,0.2);      /* 前緣樑 */
-    [x-7,x-1,x+5].forEach(function(px){                          /* 支撐柱（避開貨架排） */
-      kernel.cyl("darkWood",px,LY/2,z+2.1,0.13,0.16,LY,10);
-      kernel.solid(px,z+2.1,0.4,0.4,0,LY);});
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix("軍需倉庫");
+    kernel.box("wood",cxw,LY-0.09,z+3.3,W-0.7,0.18,6.4);          /* fix29b 夾層擴大 z 22.1..28.5 */
+    kernel.deck(cxw,z+3.3,W-0.7,6.4,LY);
+    kernel.box("darkWood",cxw,LY-0.26,z+0.15,W-0.7,0.34,0.2);      /* 前緣樑 */
+    [x-7,x-1.5,x+4].forEach(function(px){                          /* 支撐柱（避開貨架排） */
+      kernel.cyl("darkWood",px,LY/2,z+0.4,0.13,0.16,LY,10);
+      kernel.solid(px,z+0.4,0.4,0.4,0,LY);});
     var steps=14,zB=z-2.8,zT=z+2.2;                              /* 梯底 z19.2 → 梯頂 z24.2 */
     for(var i=0;i<steps;i++){var t=i/(steps-1);
       var zz=zB+(zT-zB)*t,hh=0.14+(LY-0.14)*t;
       kernel.box(i%2?"darkWood":"wood",sx2,hh-0.08,zz,1.15,0.16,(zT-zB)/steps+0.1);}
     kernel.surfaces.push({x1:sx2-0.58,x2:sx2+0.58,z1:zB-0.3,z2:zT+0.3,axis:"z",h0:0.14,h1:LY});
     /* 欄杆：夾層前緣（樓梯入口留缺口）+ 樓梯開放側分段 */
-    kernel.box("darkWood",(x-8.15+sx2-0.65)/2,LY+0.92,z+1.98,(sx2-0.65)-(x-8.15),0.09,0.09);
-    for(var j=0;j<=16;j++)kernel.box("darkWood",x-8.0+j*0.92,LY+0.46,z+1.98,0.07,0.92,0.07);
-    kernel.solid((x-8.15+sx2-0.65)/2,z+1.98,(sx2-0.65)-(x-8.15),0.2,LY,LY+0.98);
+    kernel.box("darkWood",(lx+0.4+sx2-0.65)/2,LY+0.92,z+0.18,(sx2-0.65)-(lx+0.4),0.09,0.09);
+    for(var j=0;j<=18;j++)kernel.box("darkWood",lx+0.6+j*0.92,LY+0.46,z+0.18,0.07,0.92,0.07);
+    kernel.solid((lx+0.4+sx2-0.65)/2,z+0.18,(sx2-0.65)-(lx+0.4),0.2,LY,LY+0.98);
+    if(kernel.setBucketSuffix)kernel.setBucketSuffix(null);
     for(var k=1;k<5;k++){var t0=k/5,t1=(k+1)/5;   /* 梯底留入口缺口 */
       var zz0=zB+(zT-zB)*t0,zz1=zB+(zT-zB)*t1;
       if(zz1>z+1.4)continue;
@@ -711,30 +769,30 @@ kernel.dummies = [];
       kernel.box("darkWood",sx2-0.62,hMid+0.44,zz0,0.07,0.9,0.07);
       kernel.solid(sx2-0.62,(zz0+zz1)/2,0.2,Math.abs(zz1-zz0),hMid-0.15,hMid+0.95);}
     /* 夾層儲藏：箱桶、書桌、吊燈 */
-    kernel.crate(x-6,z+4.2,0.95,0.15,LY);kernel.crate(x-4.8,z+4.3,0.85,-0.1,LY);
-    kernel.solid(x-5.4,z+4.25,2.1,1.05,LY,LY+1.1);
-    [x+3.2,x+4.4].forEach(function(bx){
-      kernel.cyl("wood",bx,LY+0.5,z+4.35,0.36,0.4,1.0,14);
-      kernel.torus("darkSteel",bx,LY+0.5,z+4.35,0.42,0.03,{rx:Math.PI/2});});
-    kernel.solid(x+3.8,z+4.35,2.0,0.9,LY,LY+1.1);
-    kernel.box("wood",x-0.5,LY+0.74,z+4.5,2.2,0.12,1.0);
-    kernel.box("cream",x-0.8,LY+0.84,z+4.5,0.8,0.05,0.55,{nouv:1});
-    kernel.solid(x-0.5,z+4.5,2.3,1.1,LY,LY+0.9);
+    kernel.crate(x-6.5,z+4.8,0.95,0.15,LY);kernel.crate(x-5.2,z+4.9,0.85,-0.1,LY);
+    kernel.solid(x-5.85,z+4.85,2.1,1.05,LY,LY+1.1);
+    [x+4.2,x+5.5].forEach(function(bx){
+      kernel.cyl("wood",bx,LY+0.5,z+4.9,0.36,0.4,1.0,14);
+      kernel.torus("darkSteel",bx,LY+0.5,z+4.9,0.42,0.03,{rx:Math.PI/2});});
+    kernel.solid(x+4.85,z+4.9,2.0,0.9,LY,LY+1.1);
+    kernel.box("wood",x-0.5,LY+0.74,z+5.0,2.4,0.12,1.1);
+    kernel.box("cream",x-0.8,LY+0.84,z+5.0,0.8,0.05,0.55,{nouv:1});
+    kernel.solid(x-0.5,z+5.0,2.5,1.2,LY,LY+0.9);
     kernel.sph("lampGlow",x-2,LY+2.3,z+3.6,0.22,{sy:1.25});
   })();
   var sm=new kernel.THREE.Mesh(new kernel.THREE.PlaneGeometry(6.8,2.1),
     kernel.std({map:kernel.signTex("軍需倉庫","結晶 · 乾糧 · 修理素材"),roughness:.55}));
-  sm.position.set(x,9.6,z-6.35);sm.rotation.y=Math.PI;kernel.scene.add(sm);
-  kernel.bannerPole(x-8.8,8.2,z-5.6,Math.PI,kernel.texBannerKoB,1.15);
-  kernel.bannerPole(x+8.8,8.2,z-5.6,Math.PI,kernel.texBannerKoB,1.15);
-  /* yard: crates, barrels, crystal cases */
-  kernel.crate(x-9.5,z-8.6,1.2,0.15);kernel.crate(x-8.1,z-8.9,1.05,-0.1);kernel.crate(x-8.8,z-8.7,0.95,0.4,1.18);
-  kernel.crate(x+7.5,z-8.8,1.15,0.05);kernel.crate(x+8.9,z-8.4,1.0,0.5);
-  kernel.barrel(x-11,z-7.6);kernel.barrel(x-10.2,z-6.8);kernel.barrel(x+9.2,z-11.8);kernel.barrel(x+7.8,z-11.4);   /* 避開東牆樓梯口 */
+  sm.position.set(cxw,9.6,fz-1.25);sm.rotation.y=Math.PI;kernel.scene.add(sm);
+  kernel.bannerPole(lx+1.8,8.2,fz-1.05,Math.PI,kernel.texBannerKoB,1.15); /* fix29 旗離牆0.55防穿牆 */
+  kernel.bannerPole(rx-1.8,8.2,fz-1.05,Math.PI,kernel.texBannerKoB,1.15);
+  /* yard: crates, barrels, crystal cases（fix29b 隨前牆北移，門口淨空） */
+  kernel.crate(lx+0.5,fz-2.4,1.2,0.15);kernel.crate(lx+1.9,fz-2.7,1.05,-0.1);kernel.crate(lx+1.2,fz-2.5,0.95,0.4,1.18);
+  kernel.crate(rx-2.0,fz-2.6,1.15,0.05);kernel.crate(rx-0.6,fz-2.2,1.0,0.5);
+  kernel.barrel(lx-1.0,fz-1.4);kernel.barrel(lx-0.2,fz-0.6);kernel.barrel(rx-0.3,fz-5.6);kernel.barrel(rx-1.7,fz-5.2);
   for(var k2=0;k2<5;k2++){
-    kernel.rbox("darkSteel",x-2.5+k2*1.15,0.32,z-9.6,0.95,0.64,0.7,{ry:kernel.rr(-.06,.06)});
-    kernel.sph("crystal",x-2.5+k2*1.15,0.78,z-9.6,0.17,{sy:1.5});}
-  kernel.solid(x-0.2,z-9.6,6.2,1.0,0,1.0);
+    kernel.rbox("darkSteel",lx+2.2+k2*1.15,0.32,fz-2.3,0.95,0.64,0.7,{ry:kernel.rr(-.06,.06)});
+    kernel.sph("crystal",lx+2.2+k2*1.15,0.78,fz-2.3,0.17,{sy:1.5});}
+  kernel.solid(lx+4.5,fz-2.3,6.2,1.0,0,1.0);
 })();
 
 /* caravan staging by the plaza + route board + checkpoint */
@@ -742,7 +800,7 @@ cart(-13.5,13.5,0.35,true);
 
 cart(-18.5,17.5,0.5,true);
 
-cart(26,12.5,-1.2,false);
+cart(23.2,9.8,-1.2,false); /* fix29b 倉庫前牆北移，推車西移出建築 */
 
 kernel.flag(-15.2,4.15,12.6,0.4,kernel.texBannerDDA,0.85,1.3,2.2);
 
@@ -787,7 +845,7 @@ kernel.flag(-15.2,4.15,12.6,0.4,kernel.texBannerDDA,0.85,1.3,2.2);
   sm.position.set(cx,3.35,cz2+2.15);kernel.scene.add(sm);
   kernel.crate(cx+3.6,cz2+1.6,1.0,0.2);kernel.barrel(cx-3.7,cz2+1.4);
   /* plaza dressing */
-  [[-11,-4],[11,-4],[-11,15],[13,16],[0,-11],[-20,4],[20,4],[-30,-2],[30,-1],[0,19],[-16,20],[16,20]].forEach(function(p){
+  [[-11,-4],[11,-4],[-11,15],[13,16],[-30,-2],[30,-1],[0,19]].forEach(function(p){ /* fix29 去除與噴泉/可控路燈重疊的燈 */
     kernel.lampPts.push(kernel.lampPost(p[0],p[1]));});
   [[-8.5,-8.5],[8.5,-8.5],[-17,9.5],[17,9.5]].forEach(function(p,i){
     kernel.cyl("stone",p[0],0.42,p[1],1.25,1.45,0.84,16);

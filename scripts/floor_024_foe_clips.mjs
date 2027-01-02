@@ -28,7 +28,10 @@ export function readClips(name) {
   const {joints} = info.skins[0], bind = values(info.skins[0].inverseBindMatrices);
   const skins = nodes.filter(o => o.mesh !== undefined && o.skin !== undefined).flatMap(o => info.meshes[o.mesh].primitives).map(p => {
     const [points, who, how] = ['POSITION','JOINTS_0','WEIGHTS_0'].map(k => values(p.attributes[k]));
-    return points.map((point, i) => ({point, use:who[i].map((j, k) => [j, how[i][k]]).filter(u => u[1] > 0)}));
+    return points.map((point, i) => {
+      const use = who[i].map((j, k) => [j, how[i][k]]).filter(u => u[1] > 0);
+      return {point, use, most:nodes[joints[use.reduce((a, b) => b[1] > a[1] ? b : a)[0]]].name};
+    });
   }).flat();
   const clips = Object.fromEntries((info.animations ?? []).map(a => [a.name, a.channels.map(c => ({...c.target, time:values(a.samplers[c.sampler].input).flat(), v:values(a.samplers[c.sampler].output)}))]));
   // Matrices of all nodes of a clip at t seconds.
@@ -44,43 +47,61 @@ export function readClips(name) {
     const whole = i => done[i] ??= parent[i] < 0 ? compose(...Object.values(own[i])) : times(whole(parent[i]), compose(...Object.values(own[i])));
     return nodes.map((_, i) => whole(i));
   }
-  const index = name => nodes.findIndex(o => o.name === name);
+  const names = joints.map(j => nodes[j].name), place = new Map(nodes.map((o, i) => [o.name, i]).reverse()), index = name => place.get(name) ?? -1;
   return {
-    clips:Object.keys(clips), names:joints.map(j => nodes[j].name), facts:nodes.find(o => o.extras)?.extras, pose,
+    clips:Object.keys(clips), names, facts:nodes.find(o => o.extras)?.extras, pose,
     length:clip => Math.max(...clips[clip].map(c => c.time.at(-1))),
     joint:(world, name) => at(world[index(name)], [0, 0, 0]),
     matrix:(world, name) => world[index(name)],
     // The skin in this pose, or only what hangs mostly on the joints that `by` accepts.
     skin(world, by = () => true) {
       const full = joints.map((j, i) => times(world[j], bind[i]));
-      return skins.filter(s => by(nodes[joints[s.use.reduce((a, b) => b[1] > a[1] ? b : a)[0]]].name)).map(({point, use}) =>
-        use.reduce((sum, [j, w]) => at(full[j], point).map((v, i) => sum[i] + v * w), [0, 0, 0]));
+      const wanted = new Map(names.map(n => [n, by(n)])), out = [];
+      for (const {point, use, most} of skins) {
+        if (!wanted.get(most)) continue;
+        let x = 0, y = 0, z = 0;
+        for (const [j, w] of use) {
+          const m = full[j], [a, b, c] = point;
+          x += (m[0] * a + m[4] * b + m[8] * c + m[12]) * w;
+          y += (m[1] * a + m[5] * b + m[9] * c + m[13]) * w;
+          z += (m[2] * a + m[6] * b + m[10] * c + m[14]) * w;
+        }
+        out.push([x, y, z]);
+      }
+      return out;
     }
   };
 }
 
 // What each monster hits with: the joint it starts from, and its far end as a joint with a place on it or the point of the
-// skin of some joints that is farthest from the start while the clip stands at `t` seconds.
+// skin of some joints that is farthest from the start while the clip stands at `t` seconds. A list has one for each of its arms.
+const claws = ['R','L'].map(side => ({from:'hand'+side,skin:new RegExp(`^(hand|finger)${side}$`),clip:'pinch',t:.8}));
 const weapons = {
-  crab:{from:'handR',skin:/^(hand|finger)R$/,clip:'pinch',t:.8},
-  frostcrab:{from:'handR',skin:/^(hand|finger)R$/,clip:'pinch',t:.8},
+  crab:claws,
+  frostcrab:claws,
   wolf:{from:'head',skin:/^(head|jaw)$/,clip:'bite',t:.667},
   slime:null,
   goblin:{from:'handR',to:'weapon',on:[.5,-.15,.17]},
   guard:{from:'pistonA',skin:/^hammer$/,clip:'punch',t:1.15},
-  perch:{from:'spine3',skin:/^(head|jaw)$/,clip:'leap',t:.8},
+  // Of a leaping fish the whole length, from the tail on.
+  perch:{from:'spine6',skin:/^(head|jaw)$/,clip:'leap',t:.8},
   heron:{from:'head',skin:/^head$/,clip:'dive',t:1.3},
-  snail:{from:'body',skin:/^(body|shell)$/,clip:'ram',t:1.33},
+  // `middle`: the farthest point lies to one side, but the shell is as wide on the other.
+  snail:{from:'body',skin:/^(body|shell)$/,clip:'ram',t:1.33,middle:true},
   moth:null,
-  goldperch:{from:'body',skin:/^(head|jaw)$/,clip:'leap',t:1.4}
+  goldperch:{from:'tail',skin:/^(head|jaw)$/,clip:'leap',t:1.4}
 };
-const others = {slam:{from:'shield',skin:/^shield$/,clip:'slam',t:1.1}};
+const others = {'guard slam':{from:'shield',skin:/^shield$/,clip:'slam',t:1.1},'goldperch bite':{from:'body',skin:/^(head|jaw)$/,clip:'leap',t:1.4}};
 const read = {};
 // The weapon of an attack in every step from the one before it can hit, as [x, y, z] of both ends. The way the whole
 // creature goes is left out, because the rules move it.
 export function weaponPath(kind, file, attack) {
-  const weapon = others[kind === 'guard' && attack.id] ?? weapons[kind];
+  const weapon = others[kind+' '+attack.id] ?? weapons[kind];
   if (!weapon || !attack.strike) return null;
+  const ways = [weapon].flat().map(one => onePath(one, file, attack));
+  return ways[0].map((_, n) => ways.flatMap(rows => rows[n]));
+}
+function onePath(weapon, file, attack) {
   const foe = read[file] ??= readClips(file), span = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
   let nth = -1;
   if (weapon.skin) {
@@ -91,6 +112,7 @@ export function weaponPath(kind, file, attack) {
   for (let step = attack.strike[0] - 1; step <= attack.strike[1]; step++) {
     const [begun, clip] = attack.clips.findLast(([at]) => at <= step), world = foe.pose(clip, (step - begun) / 60);
     const [x, , z] = foe.joint(world, 'root'), end = nth < 0 ? at(foe.matrix(world, weapon.to), weapon.on) : foe.skin(world, n => weapon.skin.test(n))[nth];
+    if (weapon.middle) end[0] = x;
     rows.push([foe.joint(world, weapon.from), end].flatMap(p => [p[0] - x, p[1], p[2] - z]).map(v => Number(v.toFixed(2)) + 0));
   }
   return rows;
@@ -98,13 +120,16 @@ export function weaponPath(kind, file, attack) {
 
 export async function weaponFile() {
   const {foes} = await import('../docs/demos/floor-024/foe-data.js');
+  const made = new Map(), same = [];
   const kinds = Object.entries(foes).map(([kind, spec]) => {
-    const ways = spec.attacks.map(attack => [attack.id, weaponPath(kind, spec.file, attack)]).filter(way => way[1]);
+    const ways = spec.attacks.map(attack => [attack.id, weaponPath(kind, spec.file, attack)]).filter(way => way[1]), text = JSON.stringify(ways);
+    if (ways.length && made.has(text)) { same.push(`// The same body, so the same ways.\nweapons.${kind} = weapons.${made.get(text)};\n`); return ''; }
+    made.set(text, kind);
     return ways.length ? `  ${kind}:{\n${ways.map(([id, rows]) => `    ${id}:[\n${rows.map(r => '      ' + r.join(',')).join(',\n')}\n    ]`).join(',\n')}\n  }` : '';
   }).filter(Boolean);
   return `// Made by scripts/floor_024_foe_clips.mjs from the clips. One row a step, from the step before the weapon can hit: its near end
-// and its far end as x, y, z from the spot the monster stands on.
-export const weapons = {\n${kinds.join(',\n')}\n};\n`;
+// and its far end as x, y, z from the spot the monster stands on. With two arms those of the second follow in the same row.
+export const weapons = {\n${kinds.join(',\n')}\n};\n${same.join('')}`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

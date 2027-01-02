@@ -176,11 +176,12 @@ def main():
         shots.mkdir(parents=True, exist_ok=True)
     srv = Server(("127.0.0.1", 0), partial(Handler, directory=str(DOCS)))
     Thread(target=srv.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{srv.server_port}/demos/floor-085/index.html?nologin&all=1"
+    url = f"http://127.0.0.1:{srv.server_port}/demos/floor-085/index.html?nologin&all=1&quality=phone&dynres=0"
     with sync_playwright() as p:
         b = p.webkit.launch() if args.browser == "webkit" else p.chromium.launch(channel="msedge", args=["--use-angle=d3d11", "--enable-gpu"])
         globals()[args.part](b, url, shots)
         b.close()
+    srv.shutdown()
     print(f"browser_floor_085_phone {args.part} {args.browser}: OK")
 
 

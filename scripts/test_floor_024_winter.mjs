@@ -145,3 +145,10 @@ test('the fir and the city decorations keep to the caps, the triangle quotas and
   assert.ok(plans.laptop.ribbon.every(e => e.bridge), 'ribbons hang on bridges');
   assert.ok(plans.laptop.ribbon.every(e => Number.isFinite(e.yaw) && e.y > 1), 'ribbon heights');
 });
+
+test('nothing red and huge stands in the picture: the festival pieces dissolve before the hero, the far columns are pale under a low sun', () => {
+  const read = name => readFileSync(new URL('../docs/demos/floor-024/'+name,import.meta.url),'utf8');
+  for (const file of ['winter-scene.js','xmas.js']) assert.match(read(file),/seeThroughAll\(body\);/,file);
+  const [r,g,b] = read('ceiling.js').match(/dusk = new T\.Color\(([^)]*)\)/)[1].split(',').map(Number);
+  assert.ok(r > b && r < 1.7*g,'dusk stays warm without turning red');
+});

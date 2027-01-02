@@ -22,6 +22,12 @@
 
 - 異常與增益狀態：`status.js` 只留本層的狀態表（中毒、出血、緩速、暈眩、麻痺，藥水增益與怪物觸發機率），計時與觸發交給 `docs/shared/status`（S26）。玩家看到的行為不變；狀態本來就不存檔，舊存檔不受影響。
 - 租攤寄售：`stall-desk.js` 接 `docs/shared/stall`（S31），由繫舟雜貨店的店員代管，在雜貨店選單選「寄售攤位」。租一次 3 小時遊玩時間、150 Col，最多擺 4 種素材，店員每 10 分鐘有 25% 機會以基準價賣出一件（商店收購只給一半，但當場付清，而且每店每天 600 Col 上限不變）。只算遊玩時間，關掉遊戲不會賣；到期沒賣完的放進櫃台保管箱。紀錄存在 `floor-024:stall`。數值是暫定，由層主決定。
+- 下載：`files.js` 接 `docs/shared/steady-load`（S51），所有 glb 都從這裡下載。
+  - `must`：遊戲不能沒有的檔案（主城、漁港、道具、主角、武器、店面、兩位主線人物、轉移門、地圖資料）。自動再試一次，還是不行就用 `load-panel.js` 的面板問玩家，只重抓失敗的。
+  - `spare`：裝飾與替身（冬夜、聖誕、廣場衛兵、任務板、小道具、星圖、音效）。只試一次，8 秒沒有資料就放棄，遊戲照常開始。
+  - 其他檔案在走近時才下載。失敗後用 `later` 隔 30 秒再試，不會每幀重抓。
+  - 沉沒舊城、蘆葦淺灘、霧隱群島與閘室的地面在自己的檔案裡。玩家走進去而檔案不在時，`place-guard.js` 暫停遊戲，說明情況，可以「再試一次」或「回到帕納雷澤」。
+  - 新增會在開場等待的檔案時，用 `must` 或 `spare`，不要直接用 `loadAsync`。
 
 ## 約定
 
@@ -41,7 +47,7 @@
 
 介面送出的事件是 `{id, phase}`，代號用 RFC-0004，`phase` 不寫就是 `fire`。回答是 `accepted`、`rejected` 或 `unsupported`。面板打開、視窗失焦時要放開所有按住的輸入。
 
-`render` 的狀態：`party`、`place`、`board`、`crossing`、`objective`、`warning`、`message`、`status`、`ready`、`prompt {target, label}`、`dialog`、`canReset`、`sound`、`combat`（技能、連擊、數字、招式名）、`book`、`mapOpen`、`mapNote`、`travel`、`minimap`，以及預留的 `hp {now, max}`。本層還沒有生命值，所以 `hp` 目前不會出現，共用版的血條也就不顯示。
+`render` 的狀態：`party`、`place`、`board`、`crossing`、`objective`、`warning`、`message`、`status`、`ready`、`prompt {target, label}`、`fold`（戰鬥中是 `field` 或 `chief`，平常 null）、`boardShort`（手機用的短天氣）、`dialog`、`canReset`、`sound`、`combat`（技能、連擊、數字、招式名）、`book`、`mapOpen`、`mapNote`、`travel`、`minimap`，以及預留的 `hp {now, max}`。本層還沒有生命值，所以 `hp` 目前不會出現，共用版的血條也就不顯示。
 
 三個提供者：
 

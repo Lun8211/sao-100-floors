@@ -1,7 +1,8 @@
 // 塔頂圓廳的守層戰：三個形態、兩次蛋殼、五條嵌銅線和攻略組。時間照 boss.md 的逐幀表。
 // 不碰畫面，Node 可以直接測。
 import { step } from './layout.js';
-import { HALL, TOP, inward, spireAt } from './spire-plan.js';
+import { heightAt } from './crater-plan.js';
+import { HALL, TOP, spireAt } from './spire-plan.js';
 
 const { sin, cos, PI } = Math;
 const f = (n) => n / 60,
@@ -13,9 +14,10 @@ const f = (n) => n / 60,
 // 五條嵌銅線由廳心往外，次序和五座城門相同：金、水、木、火、土。畫面上是 (sin a, −cos a)。
 export const order = ['metal', 'water', 'wood', 'fire', 'earth'];
 export const names = { metal: ['金線', 'Metal line'], water: ['水線', 'Water line'], wood: ['木線', 'Wood line'], fire: ['火線', 'Fire line'], earth: ['土線', 'Earth line'] };
-export const lineAt = (i, r) => spireAt(sin(i * step) * r, -cos(i * step) * r, TOP);
+const rest = (u, v) => spireAt(u, v, TOP + heightAt(u, v));
+export const lineAt = (i, r) => rest(sin(i * step) * r, -cos(i * step) * r);
 export const slots = order.map((id, i) => ({ id, i, ...lineAt(i, 14) }));
-export const heart = spireAt(0, 0, TOP);
+export const heart = rest(0, 0);
 // 插白瓷翼片的三道地裂，和碎渣堆。
 export const mounts = [0.5, 1.9, 3.5].map((k, i) => ({ id: 'mount' + (i + 1), ...lineAt(k, 9.6) }));
 export const heaps = [2.5, 4.4, 0.9].map((k, i) => ({ id: 'heap' + (i + 1), ...lineAt(k, 10.6) }));
@@ -44,15 +46,15 @@ export const after = { flute: [0.9, 1.9, 3.1], hush: 7, door: 2.4 };
 // ---- 攻略組 ----
 // 玩家以外的三個人是實體，其餘三十二人守在外圈。血量是比例，挨打只算自己的帳。
 export const party = [
-  { id: 'corin', role: 'duelist', name: ['柯林', 'Corin'], post: [4.6, 16.4], reach: 2.4, pace: 5.2, every: 2.1, power: 0.85, tough: 1.1 },
-  { id: 'barton', role: 'tank', name: ['巴頓', 'Barton'], post: [-3.4, 15.2], reach: 2.2, pace: 4.2, every: 2.8, power: 0.6, tough: 2 },
-  { id: 'wren', role: 'archer', name: ['灰雀', 'Wren'], post: [1, 19.4], reach: 13, pace: 4.8, every: 2.6, power: 0.6, tough: 0.8 },
-].map((o) => ({ ...o, home: spireAt(...o.post, TOP) }));
-// 外圈的站位。讓開正中的大門和背後的出口。
+  { id: 'corin', role: 'duelist', name: ['柯林', 'Corin'], post: [4.6, 27.4], reach: 2.4, pace: 5.2, every: 2.1, power: 0.85, tough: 1.1 },
+  { id: 'barton', role: 'tank', name: ['巴頓', 'Barton'], post: [-3.4, 26.2], reach: 2.2, pace: 4.2, every: 2.8, power: 0.6, tough: 2 },
+  { id: 'wren', role: 'archer', name: ['灰雀', 'Wren'], post: [1, 30.6], reach: 13, pace: 4.8, every: 2.6, power: 0.6, tough: 0.8 },
+].map((o) => ({ ...o, home: rest(...o.post) }));
+// 外圈的站位，貼著坑沿。讓開南面的大門、東南的金脈和北面的冰崖。
 export const cordon = Array.from({ length: 32 }, (_, k) => {
-  const side = k < 16 ? 1 : -1,
-    a = side * (0.42 + ((k % 16) * (PI - 0.92)) / 15);
-  return { ...spireAt(sin(a) * 21.7, cos(a) * 21.7, TOP), turn: a + PI, rank: k };
+  const a = k < 13 ? 1.34 + (k * 0.92) / 12 : -(0.26 + ((k - 13) * 2) / 18),
+    r = 44.2 + 0.5 * (k % 2);
+  return { ...rest(sin(a) * r, cos(a) * r), turn: a + PI, rank: k };
 });
 export const orders = {
   // 主坦頂住正面幾秒，換過以後要歇一下。
@@ -75,8 +77,8 @@ export const crowns = {
     title: ['五行墮神・第一形態', 'The First Form'],
     model: 'models/boss/tower-phase1-gorgon.glb',
     rig: 'gorgon',
-    tall: 4.6,
-    body: 1.25,
+    tall: 5.8,
+    body: 1.55,
     bars: 2,
     under: 4,
     entry: 4.4,
@@ -86,7 +88,7 @@ export const crowns = {
     iron: true,
     pace: 1.7,
     swing: 2,
-    near: 3.9,
+    near: 4.2,
     exp: 6,
     col: [0, 0],
     drops: [],
@@ -94,40 +96,40 @@ export const crowns = {
     pause: 0.3,
     moves: [
       {
-        id: 'guillotine', name: ['斷頭台裂地斬', 'Guillotine Cleave'], turn: f(100), total: f(204), open: [f(116), f(192)], solid: [0, f(204)], from: 0, to: 9, odds: 6,
+        id: 'guillotine', name: ['斷頭台裂地斬', 'Guillotine Cleave'], turn: f(100), total: f(204), open: [f(116), f(192)], solid: [0, f(204)], from: 0, to: 10, odds: 6,
         lunge: { from: f(85), to: f(108), far: 1.7 },
         beats: [
-          { at: 0, do: 'warn', key: 'blade', area: strip(5.4, 2.4), time: f(109), crush: true },
+          { at: 0, do: 'warn', key: 'blade', area: strip(6.7, 2.8), time: f(109), crush: true },
           { at: f(6), do: 'strain', time: f(84) },
           { at: f(96), do: 'tremble' },
           { at: f(100), do: 'glint' },
           { at: f(109), do: 'blow', key: 'blade', dmg: 0.3, crush: true, big: true, fling: true, just: f(7), stamp: true, keep: true, slag: true },
-          { at: f(110), do: 'warn', key: 'crack', area: strip(12, 2.6), time: f(34), crush: true },
+          { at: f(110), do: 'warn', key: 'crack', area: strip(12, 2.8), time: f(34), crush: true },
           { at: f(144), do: 'blow', key: 'crack', dmg: 0.17, crush: true, just: -1, fling: true, flame: true, gives: 'scorched', pyre: true },
         ],
       },
       {
         // 拖著劍轉完一整圈。刮過的地方燒四秒，穿斗篷只剩兩成。
-        id: 'fetter', name: ['枷鎖拖劍回旋', 'Fettered Drag-Sweep'], turn: f(60), total: f(192), open: [f(122), f(190)], solid: [0, f(192)], from: 0, to: 6, odds: 5, behind: 3,
+        id: 'fetter', name: ['枷鎖拖劍回旋', 'Fettered Drag-Sweep'], turn: f(60), total: f(192), open: [f(122), f(190)], solid: [0, f(192)], from: 0, to: 7, odds: 5, behind: 3,
         beats: [
-          { at: 0, do: 'warn', key: 'sweep', area: round(5.6), time: f(80), crush: true },
+          { at: 0, do: 'warn', key: 'sweep', area: round(6.6), time: f(80), crush: true },
           { at: f(2), do: 'scrape', time: f(78) },
           { at: f(66), do: 'glint' },
           { at: f(80), do: 'blow', key: 'sweep', dmg: 0.21, crush: true, big: true, fling: true, just: f(7), slag: true },
-          { at: f(82), do: 'scorch', ring: [3.4, 5.6], life: 4, every: 0.5, dmg: 0.013 },
+          { at: f(82), do: 'scorch', ring: [4.2, 6.6], life: 4, every: 0.5, dmg: 0.013 },
         ],
       },
       {
-        id: 'plunge', name: ['煉獄墜劍轟擊', 'Infernal Plunge'], turn: f(78), total: f(258), open: [f(140), f(256)], solid: [0, f(258)], aloft: [f(40), f(119)], from: 5, to: 60, odds: 7, crush: true,
+        id: 'plunge', name: ['煉獄墜劍轟擊', 'Infernal Plunge'], turn: f(78), total: f(258), open: [f(140), f(256)], solid: [0, f(258)], aloft: [f(40), f(119)], from: 6, to: 60, odds: 7, crush: true,
         beats: [
           { at: 0, do: 'charge' },
           { at: f(36), do: 'soar' },
-          { at: f(40), do: 'warn', key: 'pit', prey: true, area: round(3.6), time: f(81), crush: true },
+          { at: f(40), do: 'warn', key: 'pit', prey: true, area: round(4.2), time: f(81), crush: true },
           { at: f(78), do: 'hush' },
           { at: f(106), do: 'glint' },
           { at: f(112), do: 'dive', key: 'pit', over: f(9) },
           { at: f(121), do: 'blow', key: 'pit', dmg: 0.42, crush: true, just: -1, final: true, big: true, fling: true, stamp: true, slag: true },
-          { at: f(125), do: 'wave', from: 3.6, to: 13, time: f(16), dmg: 0.08, own: true, look: 'ember', quake: 1.5 },
+          { at: f(125), do: 'wave', from: 4.2, to: 20, time: f(26), dmg: 0.08, own: true, look: 'ember', quake: 1.5 },
           { at: f(142), do: 'steam', time: 1.6 },
         ],
       },
@@ -137,11 +139,11 @@ export const crowns = {
         beats: [
           { at: 0, do: 'cry' },
           { at: f(4), do: 'strain', time: f(130) },
-          { at: f(31), do: 'warn', key: 'rise', area: fan(5, 0.8), time: f(120), crush: true },
+          { at: f(31), do: 'warn', key: 'rise', area: fan(6, 0.8), time: f(120), crush: true },
           { at: f(120), do: 'hush' },
           { at: f(140), do: 'glint' },
           { at: f(151), do: 'blow', key: 'rise', dmg: 0.34, crush: true, just: -1, final: true, big: true, fling: true },
-          { at: f(158), do: 'crest', turns: [-0.42, 0, 0.42], over: 2, near: 2, far: 24, wide: 1.5, dmg: 0.17, tone: 1, tall: true, look: 'abyss' },
+          { at: f(158), do: 'crest', turns: [-0.42, 0, 0.42], over: 2.6, near: 2, far: 32, wide: 1.5, dmg: 0.17, tone: 1, tall: true, look: 'abyss' },
           { at: f(170), do: 'steam', time: 2 },
         ],
       },
@@ -153,8 +155,8 @@ export const crowns = {
     title: ['五行墮神・第二形態', 'The Second Form'],
     model: 'models/boss/tower-phase2-seraphina.glb',
     rig: 'seraphina',
-    tall: 2.75,
-    body: 0.6,
+    tall: 3.3,
+    body: 0.7,
     bars: 1,
     under: 3,
     entry: 2.6,
@@ -163,7 +165,7 @@ export const crowns = {
     soft: 1.6,
     pace: 5.4,
     swing: 9,
-    near: 3.6,
+    near: 3.7,
     exp: 6,
     col: [0, 0],
     drops: [],
@@ -176,7 +178,7 @@ export const crowns = {
         lunge: { from: f(5), to: f(10), far: 9 },
         beats: [
           { at: 0, do: 'glint' },
-          { at: 0, do: 'warn', key: 'lane', area: strip(3.2, 1.3), time: f(11) },
+          { at: 0, do: 'warn', key: 'lane', area: strip(3.7, 1.4), time: f(11) },
           ...[11, 16, 21, 26, 31, 36].map((n, k) => ({ at: f(n), do: 'blow', key: 'lane', dmg: 0.034, blade: true, big: false, graze: k < 5, keep: k < 5, firm: true, tone: k, quick: true })),
           { at: f(38), do: 'leap', far: 5.4, over: f(11) },
         ],
@@ -188,13 +190,13 @@ export const crowns = {
           { at: 0, do: 'charge' },
           { at: 0, do: 'warn', key: 'leg0', area: strip(9, 3), time: f(17) },
           { at: f(17), do: 'glide', key: 'leg0', far: 8, over: f(21) },
-          ...[18, 22, 26, 30, 34].map((n, k) => ({ at: f(n), do: 'cut', area: round(1.7), dmg: 0.021, tone: k })),
+          ...[18, 22, 26, 30, 34].map((n, k) => ({ at: f(n), do: 'cut', area: round(1.95), dmg: 0.021, tone: k })),
           { at: f(39), do: 'pivot', next: 'leg1', side: 1, time: f(5), grit: true },
           { at: f(44), do: 'glide', key: 'leg1', far: 8, over: f(21) },
-          ...[45, 49, 53, 57, 61].map((n, k) => ({ at: f(n), do: 'cut', area: round(1.7), dmg: 0.021, tone: k })),
+          ...[45, 49, 53, 57, 61].map((n, k) => ({ at: f(n), do: 'cut', area: round(1.95), dmg: 0.021, tone: k })),
           { at: f(66), do: 'pivot', next: 'leg2', side: -1, time: f(5), grit: true },
           { at: f(71), do: 'glide', key: 'leg2', far: 8, over: f(21) },
-          ...[72, 76, 80, 84, 88].map((n, k) => ({ at: f(n), do: 'cut', area: round(1.7), dmg: 0.021, tone: k })),
+          ...[72, 76, 80, 84, 88].map((n, k) => ({ at: f(n), do: 'cut', area: round(1.95), dmg: 0.021, tone: k })),
         ],
       },
       {
@@ -202,7 +204,7 @@ export const crowns = {
         id: 'cage', name: ['盲目審判・十字劍牢', 'Blind Judgment: Crossed-Blade Cage'], turn: f(18), total: f(104), open: [f(73), f(104)], solid: [0, f(72)], aloft: [f(5), f(20)], from: 0, to: 9, odds: 5, cool: 7,
         beats: [
           { at: 0, do: 'soar' },
-          { at: 0, do: 'warn', key: 'cross', prey: true, area: round(2.2), time: f(21) },
+          { at: 0, do: 'warn', key: 'cross', prey: true, area: round(2.4), time: f(21) },
           { at: f(14), do: 'dive', key: 'cross', over: f(7) },
           { at: f(21), do: 'blow', key: 'cross', dmg: 0.065, blade: true, firm: true },
           { at: f(25), do: 'wave', from: 1.4, to: 5.5, time: f(8), dmg: 0.04, own: true, look: 'silver' },
@@ -235,8 +237,8 @@ export const crowns = {
     title: ['五行墮神・最終形態', 'The Final Form'],
     model: 'models/boss/tower-phase3-azrael.glb',
     rig: 'azrael',
-    tall: 3.7,
-    body: 0.95,
+    tall: 4.8,
+    body: 1.2,
     bars: 3,
     under: 0,
     entry: 4.6,
@@ -245,7 +247,7 @@ export const crowns = {
     soft: 1.6,
     pace: 3.6,
     swing: 4.4,
-    near: 3.4,
+    near: 3.7,
     exp: 1.6,
     col: [10000, 10000],
     drops: [{ id: 'mat_f043_damascus_ingot', odds: 1, qty: 3 }, { id: 'mat_f043_crystal_core', odds: 1, qty: 2 }],
@@ -259,10 +261,10 @@ export const crowns = {
         lunge: { from: f(8), to: f(12), far: 11 },
         beats: [
           { at: 0, do: 'glint' },
-          { at: 0, do: 'warn', key: 'four', area: fan(4, 1), time: f(13) },
+          { at: 0, do: 'warn', key: 'four', area: fan(4.9, 1), time: f(13) },
           ...[13, 21, 29, 37].map((n, k) => ({ at: f(n), do: 'blow', key: 'four', dmg: 0.045, blade: true, big: false, keep: k < 3, firm: true, tone: k, quick: true, just: f(6) })),
           { at: f(40), do: 'hush' },
-          { at: f(41), do: 'warn', key: 'cross', area: fan(4.6, 0.95), time: f(17), crush: true },
+          { at: f(41), do: 'warn', key: 'cross', area: fan(5.5, 0.95), time: f(17), crush: true },
           { at: f(52), do: 'glint' },
           { at: f(58), do: 'blow', key: 'cross', dmg: 0.23, crush: true, big: true, fling: true, just: f(7), stamp: true },
         ],
@@ -292,7 +294,7 @@ export const crowns = {
           { at: f(41), do: 'dive', key: 'core', over: f(8) },
           { at: f(49), do: 'blow', key: 'core', dmg: 0.4, crush: true, just: -1, final: true, big: true, fling: true, stamp: true },
           { at: f(53), do: 'blow', key: 'melt', near: 2.5, dmg: 0.15, just: -1, flame: true, gives: 'scorched' },
-          { at: f(54), do: 'warn', key: 'spines', area: round(15), time: f(10) },
+          { at: f(54), do: 'warn', key: 'spines', area: round(18), time: f(10) },
           { at: f(64), do: 'blow', key: 'spines', near: 7, dmg: 0.14, just: -1, fling: true, spines: true },
           { at: f(74), do: 'steam', time: 1 },
         ],
@@ -307,7 +309,7 @@ export const crowns = {
           ...reversal.notes.map(([, hz], n) => ({ at: 0.08 + 0.16 * n, do: 'toll', hz, n })),
           ...Array.from({ length: 20 }, (_, k) => ({ at: f(55 + 5 * k), do: 'bolts', n: k, dmg: 0.011 })),
           { at: f(155), do: 'soar' },
-          { at: f(156), do: 'warn', key: 'cleave', prey: true, hold: f(172), area: round(4.2), time: f(26), crush: true },
+          { at: f(156), do: 'warn', key: 'cleave', prey: true, hold: f(172), area: round(4.7), time: f(26), crush: true },
           { at: f(172), do: 'hush' },
           { at: f(173), do: 'dive', key: 'cleave', over: f(7) },
           { at: f(182), do: 'blow', key: 'cleave', dmg: 0.2, crush: true, just: -1, final: true, big: true, fling: true, stamp: true, marks: true },
@@ -317,20 +319,13 @@ export const crowns = {
       {
         // 五成五以下只放一次。四聲鐘敲完，空著一拍。
         id: 'reversal', name: ['五行逆亂', 'Fivefold Reversal'], fifth: reversal.notes.at(-1)[0] + fork.gap, turn: f(150), total: f(150), solid: [0, f(150)], shroud: { from: 0, to: f(150), share: 0.2 }, from: 0, to: 60, odds: 0,
-        beats: [{ at: 0, do: 'cry' }, ...reversal.notes.map(([at, hz], n) => ({ at, do: 'toll', hz, n })), { at: f(120), do: 'wave', from: 1.5, to: 21, time: 0.9, dmg: 0.08, look: 'five' }],
+        beats: [{ at: 0, do: 'cry' }, ...reversal.notes.map(([at, hz], n) => ({ at, do: 'toll', hz, n })), { at: f(120), do: 'wave', from: 1.5, to: 40, time: 1.6, dmg: 0.08, look: 'five' }],
       },
     ],
   },
 };
-const boss = (kind, level) => ({ id: kind, kind, level, ...spireAt(0, -3, TOP), look: Math.atan2(sin(-step), cos(-step)), deck: 'hall', zone: 'crown' });
+const boss = (kind, level) => ({ id: kind, kind, level, ...rest(0, 6.4), look: Math.atan2(sin(-step), cos(-step)), deck: 'hall', zone: 'crown' });
 export const throne = [boss('gorgon', 66), boss('seraphina', 66), boss('azrael', 67)];
 export const forms = throne.map((q) => q.id);
-// 走不出圓廳。
-export function keepIn(q, pad = 0) {
-  const [u, v] = inward(q),
-    d = Math.hypot(u, v),
-    far = HALL.radius - q.plan.body - pad;
-  if (d > far) Object.assign(q, spireAt((u / d) * far, (v / d) * far, TOP));
-}
 // 打完以後給的東西。
 export const spoils = { id: 'acc_f043_fifth_note_clasp', name_zh: '第五聲・護手扣', name_en: 'Fifth-Note Clasp' };

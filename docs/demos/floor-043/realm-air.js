@@ -4,12 +4,14 @@ import { apart } from './apart.js';
 import { beacon } from './beacon.js';
 import { T, group, Batch, random, leaf, ball, matte, sin, cos } from './kit.js';
 import { clock, showers } from './field-events.js';
-import { profiles, planting, stand } from './realm-plan.js';
+import { profiles, planting } from './realm-plan.js';
+import { fork, occupy } from './footprint.js';
 import { realmFloor } from './wild.js';
 import { basins } from './relief.js';
 import { tower } from './layout.js';
 import { noise } from './sky.js';
 import { limb, fern } from './understory.js';
+import { alongGrain } from './bark.js';
 import { strata } from './frontier.js';
 
 // 每個世界只啟用一種微粒軌跡。攻擊另用定長循環佇列。
@@ -166,8 +168,8 @@ function veil(parent, i, rng) {
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
-    vertexShader: `varying vec2 v;varying float big;void main(){v=uv;big=step(12.,length(instanceMatrix[1].xyz));gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 v; varying float big; uniform float t,strength;
+    vertexShader: `varying vec2 v,lay;varying float big;void main(){v=uv;big=step(12.,length(instanceMatrix[1].xyz));vec4 at=modelMatrix*instanceMatrix*vec4(position,1.);vec4 eye=viewMatrix*at;lay=vec2(at.y,-eye.z);gl_Position=projectionMatrix*eye;}`,
+    fragmentShader: `varying vec2 v,lay; varying float big; uniform float t,strength;
  ${noise}
  // 光束與沙幕本來就柔和，三層噪聲已足夠。
  float soft(vec2 q){return .54*noise(q)+.27*noise(q*2.09+3.1)+.16*noise(q*4.31+7.7);}
@@ -181,7 +183,8 @@ function veil(parent, i, rng) {
      'vec4 haze=vec4(1.6,1.16,.55,(.08+.26*n)*pow(max(.0,sin(3.14159*v.x)),1.6));',
      'vec4 haze=vec4(.58,.92,1.,n*.24);',
      'vec4 haze=vec4(1.75,1.62,.86,(.2+.5*n)*pow(max(.0,sin(3.14159*v.x)),1.7));',
-     'vec4 haze=vec4(mix(vec3(1.3,.23,.016),vec3(.117,.053,.041),smoothstep(.01,.57,v.y)),.73*smoothstep(.14,.73,n));',
+     // 地熱的煙。碰到地面和走到跟前時先淡掉，才不會切出一條直邊。
+     `vec4 haze=vec4(mix(vec3(.62,.13,.02),vec3(.117,.053,.041),smoothstep(.05,.5,v.y)),.62*smoothstep(.2,.8,n)*smoothstep(${(basins[3] + 1).toFixed(1)},${(basins[3] + 10).toFixed(1)},lay.x)*smoothstep(7.,34.,lay.y));`,
      'vec4 haze=vec4(mix(vec3(.34,.134,.042),vec3(1.,.55,.22),n),smoothstep(.13,.65,n)*mix(.2,.89,big));',
    ][i]
  }
@@ -267,9 +270,8 @@ function scenery(root, i) {
       pos.setXYZ(j, p.x, p.y, p.z);
     }
     arch.computeVertexNormals();
-    stand(i, -6.4, tower - 0.2, 2, 16);
-    stand(i, 6.2, tower + 4.1, 2, 16);
-    b.add(arch, wood, 0x714b2b, 0, 0, 0, 1, 1, 1);
+    for (const s of [-1, 1]) fork(i, arch, realmFloor(i, s * 6.3, tower + 2), (x) => (x < 0 ? -1 : 1) === s, false, 0, 0, 0, 1, 1, 1);
+    b.add(alongGrain(arch, 2, 0.35), wood, 0x714b2b, 0, 0, 0, 1, 1, 1);
     for (const side of [-1, 1]) {
       for (let j = 0; j <= 12; j++) {
         const f = j / 12,
@@ -317,12 +319,8 @@ function scenery(root, i) {
         r = tower + 34 + rng() * 19;
       if (Math.abs(x) < 8) continue;
       const height = 3 + 6 * rng();
-      stand(i, x + 0.4, r, 4, realmFloor(i, x, r) + height * 0.8);
-      for (let k = 0; k < 5; k++)
-        b.add(
-          ball,
-          clay,
-          k % 2 ? 0xae6939 : 0x885236,
+      for (let k = 0; k < 5; k++) {
+        const at = [
           x + 0.23 * k,
           realmFloor(i, x, r) + height * (k * 0.17) - 0.49,
           -r,
@@ -330,7 +328,10 @@ function scenery(root, i) {
           height * 0.17,
           3.1 - 0.18 * k,
           0.12 * k,
-        );
+        ];
+        b.add(ball, clay, k % 2 ? 0xae6939 : 0x885236, ...at);
+        if (k < 3) occupy(i, ball, (u, v) => realmFloor(i, u, v), ...at);
+      }
     }
   } else if (i === 0) {
     const ore = strata(0, true);

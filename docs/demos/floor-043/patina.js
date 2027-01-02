@@ -71,13 +71,10 @@ const clothMat = new T.MeshStandardMaterial({
   emissiveMap: cloth,
   emissive: 0x664321,
 });
-// 棚布以連續曲面生成下垂與捲邊。
-export function valance(parent, b, s, z) {
-  const surface = new T.PlaneGeometry(1, 1, 96, 40),
-    p = surface.attributes.position,
-    uv = surface.attributes.uv;
+// 棚布的曲面。u 沿寬度，v 從牆邊到捲邊。
+export function drape(s, z) {
   const top = s < 0 ? 3.14 : 3.02;
-  function shape(u, v) {
+  return (u, v) => {
     const t = Math.min(1, v / 0.81),
       a = Math.max(0, (v - 0.81) / 0.19) * pi * 1.58;
     const folds = 0.023 * cos(tau * 8 * u) + 0.007 * cos(49 * pi * u + 0.67 * sin(t * 9));
@@ -94,7 +91,14 @@ export function valance(parent, b, s, z) {
       y,
       z - 1.47 + 1.89 * t + 0.134 * sin(a) + 0.14 * u + 0.021 * cos(8 * u),
     ];
-  }
+  };
+}
+// 棚布以連續曲面生成下垂與捲邊。
+export function valance(parent, b, s, z) {
+  const surface = new T.PlaneGeometry(1, 1, 96, 40),
+    p = surface.attributes.position,
+    uv = surface.attributes.uv,
+    shape = drape(s, z);
   for (let k = 0; k < p.count; k++) p.setXYZ(k, ...shape(uv.getX(k), 1 - uv.getY(k)));
   // 開放的布邊加一道有厚度的滾邊。
   for (const u of [0, 1])

@@ -190,7 +190,7 @@ export function makeGround(T,scene,land) {
     mesh.position.set(x,y,z);
     mesh.receiveShadow = true;
     scene.add(mesh);
-    return mesh.material;
+    return mesh;
   }
   add(new T.BoxGeometry(14,1,14),'quay',-430,.3);
   // Roads overlap the quays they start from and platforms overlap their road, so draw each over the last.
@@ -198,11 +198,11 @@ export function makeGround(T,scene,land) {
     for (const [surface,kind,depth] of [['stone','road',1],['boards','bridge',.28],['grass','grass',1.4]]) {
       const some = decks.filter(d => d.surface === surface);
       if (!some.length) continue;
-      const material = add(deckGeometry(T,some.flatMap(topsOf),land.sides.filter(s => some.includes(s.deck)),depth),kind);
+      const material = add(deckGeometry(T,some.flatMap(topsOf),land.sides.filter(s => some.includes(s.deck)),depth),kind).material;
       material.polygonOffset = true;
       material.polygonOffsetFactor = material.polygonOffsetUnits = -1-i;
     }
   });
-  add(islandGeometry(T),'isle',isle.center[0],0,-isle.center[1]);
+  add(islandGeometry(T),'isle',isle.center[0],0,-isle.center[1]).name = 'Isle ground';
   return wetness => { rain.value = Math.max(0,Math.min(1,wetness)); };
 }

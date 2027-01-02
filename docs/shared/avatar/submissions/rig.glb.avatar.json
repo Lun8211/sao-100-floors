@@ -1,0 +1,9 @@
+{
+  "id": "standard_sample_a",
+  "profile": "standard-65-rc1",
+  "sha256": "54bbd8c7eada412065fd7bf11afa8045a59956e5e163425cf7c6bf4f8724cd48",
+  "owner": "YiShan8787",
+  "source": "65 joints: standard.json of standard-65-rc1. Test skin: Base_Male.vrm, exported by VRoidStudio-0.14.0, SHA-256 ab9af434a229283c192546486f9e6eb9cd855bf7d8d45b5037ac211938cb903c. Steps: docs/shared/avatar/submissions/README.md",
+  "credit": "Rig sample: YiShan8787 with AI help. Base body: VRoid Project",
+  "license": "CC0-1.0"
+}

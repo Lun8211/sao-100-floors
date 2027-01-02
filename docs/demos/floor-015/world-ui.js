@@ -15,10 +15,14 @@ import {
 } from './progress.js';
 import { phoneReady } from './phone-ready.js';
 import { HEROES } from './hero-cast.js';
+import { glyph, paintGlyphs } from '../../shared/ui-skin/glyphs.js';
+import { floorSkin } from './floor-skin.js';
 import { createCraftDialog, enhanceLevel, enhanceMult, yieldOf, HAND_BONUS, MAX_ENHANCE } from './world-crafts.js';
+import { report, openWhenReady, showFailure } from './arrival-screen.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { initSaoVfx } from '../../sao-vfx.js';
 import { Floor015WorldEngine } from './world-engine.js';
+import { detail } from './interaction-sounds.js';
 import { createFloor15Puzzle, stallForNpc } from './floor-systems.js';
 import { mountPuzzlePanel } from '../../shared/puzzles/puzzle-panel.js';
 import { discMapHtml, bindMap, loadPlaceNames, discGroups, drawDiscRadar, drawDiscOverview } from './disc/map.js';
@@ -64,7 +68,7 @@ const esc = (s) => String(s)
 
 // Floor 015 UI icon paths (matching aincrad-ui 24x24, stroke-width 1.65 aesthetic)
 const EXTRA_ICONS = {
-  menu: 'M4 5h16M6 11h12M9 17l3 3 3-3',
+  menu: 'M4 6h16M4 12h16M4 18h16',
   tower: 'M3 20h18M5 16h14L16 6H8zM12 2v4M4 11h16M9 20v-4m6 4v-4',
   check: 'M4 12l5 5L20 6',
   next: 'm9 5 7 7-7 7',
@@ -82,6 +86,7 @@ function icon(key) {
   }
   return symbol(key);
 }
+paintGlyphs();
 document.querySelectorAll('[data-icon]').forEach((el) => {
   el.innerHTML = icon(el.dataset.icon);
 });
@@ -91,11 +96,12 @@ const ask = $('confirm');
 const titleOverlay = $('title-overlay');
 const hudLayer = $('hud-layer');
 const interactBtn = $('interact-prompt');
-const radarWrap = document.querySelector('.radar-wrap');
+const radarWrap = document.querySelector('.us-map');
 const radarCtx = $('radar-canvas').getContext('2d');
 const damageLayer = $('damage-layer');
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const roomBeside = matchMedia('(min-width: 1081px)'); // an open menu leaves part of the scene free
 const PREFS_KEY = 'f015.ui.prefs.v1';
 let savedPrefs = {};
 try { savedPrefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch {}
@@ -125,6 +131,7 @@ if ($('hud-player-name')) $('hud-player-name').textContent = playerName;
 
 const urlLang = new URLSearchParams(location.search).get('lang');
 let lang = urlLang === 'en' ? 'en' : (urlLang === 'zh' ? 'zh' : (localStorage.getItem('sao_f015_lang') === 'en' ? 'en' : 'zh'));
+const skin = floorSkin({ lang });
 
 const tabs = {
   profile: ['角色', 'STATUS'],
@@ -152,6 +159,7 @@ let npcHandlers = [];
 let afterYes = null;
 let lastFocus = null;
 let bannerTimer = null;
+let placeTimer = null;
 let latestHud = null;
 const stack = [];
 
@@ -164,48 +172,36 @@ const exploring = () => !!engine?.started;
 const UI_COPY = {
   zh: {
     docTitle: '第 15 層：潮汐鹽峽與懸索渡口（直徑 8.6 公里 3D 世界）| SAO 100 Floors',
-    heroTitle: '第 15 層：潮汐鹽峽與懸索渡口',
-    heroDesc: '整座直徑 8.6 公里的圓盤都走得到：白殼鹽灘峽谷切開東西兩岸，沿途是布萊恩港、索爾特崖、白殼階梯鹽場與錨石站鹽晶窟市，高地上散布牧場、風車坡、礦坑、墓園、要塞、燈塔與攻略組前進營，共 53 個外圈地點。<br>64 位有名字的居民、27 條任務劇本（含 <code>@bruceko</code> 洛緹支線與 4 座共用解謎機關）、4 間共用買賣商店與 18 公尺動態潮汐，直通守層 Boss「斷潮重螯・克萊斯」！',
-    enterWorld: 'LINK START · 進入第 15 層圓盤世界',
-    enterOrbit: '全層圓盤俯瞰視角（Ø8.6 km）',
-    enterBoss: '直赴克萊斯 Boss 決戰廳',
-    heroSettings: '體驗設定',
-    heroHome: '觀測塔',
-    langPill: 'EN',
-    controlsHtml: '<kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>閃避・跑 <kbd>SPACE</kbd>跳躍 <kbd>J</kbd>普攻 <kbd>Z</kbd>突進 <kbd>R</kbd>主力 <kbd>X</kbd>格擋 <kbd>T</kbd>爆氣 <kbd>Q</kbd>Switch <kbd>E</kbd>互動 <kbd>K</kbd>技能',
-    hotbar: {
-      hammer: ['[1] 打擊', '精鋼戰錘'],
-      sword: ['[2] 斬擊', '防鏽直劍'],
-      rapier: ['[3] 突刺', '潮霧細劍'],
-      falchion: ['[4] LA', '碎潮曲刃'],
-      skill: ['[R] 劍技', '強擊破甲'],
-      filletKey: '[F] 魚排',
-      oilKey: '[G] 防鏽油'
-    },
-    touch: { interact: 'E 互動', jump: '跳 / 閃', skill: '劍技', atk: '⚔ 揮劍' },
-    phases: null
+    heroTag: '艾恩葛朗特　第 15 層',
+    heroTitle: '潮汐鹽峽與懸索渡口',
+    heroDesc: '潮水每天兩次漲高十八公尺，淹沒整座峽谷。趁低潮穿過鹽灘，找出通往沉潮海閘塔的路，守層者就在塔頂等著。',
+    enterWorld: 'LINK START',
+    enterOrbit: '俯瞰全層',
+    enterBoss: '直接挑戰守層 Boss',
+    heroSettings: '設定',
+    heroHome: '返回觀測塔',
+    langPill: 'English',
+    tide: { water: '水位', surge: '漲潮', lab: '海閘' },
+    controls: [['WASD', '移動'], ['左鍵', '攻擊'], ['⇧', '閃避・奔跑'], ['空白', '跳躍'], ['E', '互動'], ['M', '選單']],
+    guard: '格擋',
+    hotbar: { hammer: '精鋼戰錘', sword: '防鏽直劍', rapier: '潮霧細劍', falchion: '碎潮曲刃', fillet: '煙燻魚排', oil: '防鏽油' },
+    phases: { low_tide: '低潮', rising_surge: '湧潮', high_tide: '滿潮', ebbing_drain: '退潮' }
   },
   en: {
     docTitle: 'Floor 015: Tidal Salt-Fjord & Cable Crossings (8.6 km Walkable Disc) | SAO 100 Floors',
-    heroTitle: 'Floor 015: Tidal Salt-Fjord & Cable Crossings',
-    heroDesc: 'The whole 8.6 km disc is walkable. The Crustflat gorge splits two shores between Brinehold, Saltledge, the terraced saltworks and the amber salt cavern market, while farms, windmills, mines, graveyards, forts, lighthouses and the raid camp cover the highlands: 53 outer places in all.<br>64 named residents, 27 quests (incl. <code>@bruceko</code>’s Lotti and 4 shared puzzles), 4 buy/sell shops, 18 m living tides, and the floor boss <strong>Crassus the Tide-Breaker</strong>!',
-    enterWorld: 'LINK START · Enter Floor 015 Disc World',
-    enterOrbit: 'Full Circular Disc Orbit (Ø8.6 km)',
-    enterBoss: 'Jump to Crassus Boss Chamber',
+    heroTag: 'Aincrad, Floor 15',
+    heroTitle: 'Tidal Salt-Fjord & Cable Crossings',
+    heroDesc: 'Twice a day the tide climbs eighteen metres and drowns the gorge. Cross the salt flats while the water is low and find the way to the Sunken Sluice, where the floor boss waits at the top.',
+    enterWorld: 'LINK START',
+    enterOrbit: 'Survey the floor',
+    enterBoss: 'Fight the floor boss',
     heroSettings: 'Settings',
-    heroHome: 'Tower',
-    langPill: '繁中',
-    controlsHtml: '<kbd>WASD</kbd>Move <kbd>SHIFT</kbd>Dodge/Run <kbd>SPACE</kbd>Jump <kbd>J</kbd>Atk <kbd>Z</kbd>Dash <kbd>R</kbd>Skill <kbd>X</kbd>Guard <kbd>T</kbd>Burst <kbd>Q</kbd>Switch <kbd>E</kbd>Act <kbd>K</kbd>Skills',
-    hotbar: {
-      hammer: ['[1] Blunt', 'Warhammer'],
-      sword: ['[2] Slash', 'Straight Sword'],
-      rapier: ['[3] Pierce', 'Tide Rapier'],
-      falchion: ['[4] LA', 'Falchion'],
-      skill: ['[R] Skill', 'Armor Break'],
-      filletKey: '[F] Fillet',
-      oilKey: '[G] Anti-Rust'
-    },
-    touch: { interact: 'E ACT', jump: 'JUMP', skill: 'SKILL', atk: '⚔ ATK' },
+    heroHome: 'Back to the tower',
+    langPill: '繁體中文',
+    tide: { water: 'Water', surge: 'Surge', lab: 'Sluice' },
+    controls: [['WASD', 'Move'], ['LMB', 'Attack'], ['⇧', 'Dodge, run'], ['Space', 'Jump'], ['E', 'Interact'], ['M', 'Menu']],
+    guard: 'Guard',
+    hotbar: { hammer: 'Warhammer', sword: 'Straight Sword', rapier: 'Tide Rapier', falchion: 'Falchion', fillet: 'Smoked Fillet', oil: 'Anti-Rust Oil' },
     phases: { low_tide: 'Low Tide', rising_surge: 'Rising Surge', high_tide: 'High Tide', ebbing_drain: 'Ebbing Tide' }
   }
 };
@@ -214,55 +210,37 @@ function applyWorldLang(l) {
   lang = l === 'en' ? 'en' : 'zh';
   try { localStorage.setItem('sao_f015_lang', lang); } catch {}
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
+  skin.setLang(lang);
   const C = UI_COPY[lang];
   document.title = C.docTitle;
   const ht = titleOverlay?.querySelector?.('.hero-title');
   const hd = titleOverlay?.querySelector?.('.hero-desc');
   const htag = titleOverlay?.querySelector?.('.hero-tag');
   if (ht) ht.textContent = C.heroTitle;
-  if (hd) hd.innerHTML = C.heroDesc;
-  if (htag) htag.textContent = lang === 'en' ? 'AINCRAD ACT II · FLOOR 15 · 8.6 KM WALKABLE DISC' : 'AINCRAD ACT II · FLOOR 15 · 直徑 8.6 公里全域可走';
+  if (hd) hd.textContent = C.heroDesc;
+  if (htag) htag.textContent = C.heroTag;
   const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
   setText('enter-world-label', C.enterWorld);
   setText('enter-orbit-label', C.enterOrbit);
   setText('hero-boss-label', C.enterBoss);
   setText('hero-settings-label', C.heroSettings);
   setText('hero-home-label', C.heroHome);
-  setText('btn-lang-top', C.langPill);
   setText('btn-hero-lang', C.langPill);
-  if ($('controls-hint')) $('controls-hint').innerHTML = C.controlsHtml;
-  const tideMetrics = document.querySelectorAll('.tide-bar .tide-metric');
-  const tidePrefixes = lang === 'en' ? ['Tide ', 'Pillar ', 'Surge ', 'Sluice '] : ['水位 ', '鋼柱共鳴 ', '距急漲 ', '海閘提前 '];
-  tideMetrics.forEach((m, i) => { if (m.firstChild?.nodeType === 3 && tidePrefixes[i]) m.firstChild.nodeValue = tidePrefixes[i]; });
-  const skGuardNm = document.querySelector('#sk-guard .sk-name');
-  const skDodgeNm = document.querySelector('#sk-dodge .sk-name');
-  const skAtkNm = document.querySelector('#sk-atk .sk-name');
-  if (skGuardNm) skGuardNm.textContent = lang === 'en' ? 'Guard' : '格擋';
-  if (skDodgeNm) skDodgeNm.textContent = lang === 'en' ? 'Dodge' : '閃避';
-  if (skAtkNm) skAtkNm.textContent = lang === 'en' ? 'Attack' : '攻擊';
-  const hbSet = (id, pair) => {
-    const el = $(id);
-    if (el && el.children.length >= 2) {
-      el.children[0].textContent = pair[0];
-      el.children[1].textContent = pair[1];
-    }
-  };
-  hbSet('hb-hammer', C.hotbar.hammer);
-  hbSet('hb-sword', C.hotbar.sword);
-  hbSet('hb-rapier', C.hotbar.rapier);
-  hbSet('hb-falchion', C.hotbar.falchion);
-  hbSet('hb-skill', C.hotbar.skill);
-  if ($('hb-fillet')?.children[0]) $('hb-fillet').children[0].textContent = C.hotbar.filletKey;
-  if ($('hb-oil')?.children[0]) $('hb-oil').children[0].textContent = C.hotbar.oilKey;
-  if ($('hb-switch')?.children[0]) $('hb-switch').children[0].textContent = lang === 'en' ? '[Q] Chain' : '[Q] 連攜';
-  if ($('t-interact')) $('t-interact').textContent = C.touch.interact;
-  if ($('t-jump')) $('t-jump').textContent = C.touch.jump;
-  if ($('t-skill')) $('t-skill').textContent = C.touch.skill;
-  if ($('t-atk')) $('t-atk').textContent = C.touch.atk;
+  $('controls-hint').replaceChildren(...C.controls.map(([key, what]) => {
+    const pair = document.createElement('span'), cap = document.createElement('kbd');
+    cap.textContent = key;
+    pair.append(cap, what);
+    return pair;
+  }));
+  for (const el of document.querySelectorAll('[data-tide]')) el.textContent = C.tide[el.dataset.tide];
+  setText('sk-guard-lbl', C.guard);
+  for (const [id, name] of Object.entries(C.hotbar)) $(`hb-${id}`).querySelector('.nm').textContent = name;
+  document.querySelector('.tide-bar').setAttribute('aria-label', say('潮汐狀態，開啟觀測工具', 'Tide state, open the observatory'));
   const suffix = floorQuery(lang);
   if ($('link-hero-boss')) $('link-hero-boss').href = `./boss.html${suffix}`;
   if ($('link-hero-home')) $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
   syncRadarMode?.();
+  if (typeof _resetHudCache === 'function') _resetHudCache();
   if (engine) {
     engine.cb.onCameraMode?.(engine.camMode);
     engine._lastPromptLabel = '';
@@ -276,8 +254,8 @@ function applyWorldLang(l) {
 function addToast(msg, kind = 'info') {
   const feed = $('toast-feed');
   const el = document.createElement('div');
-  el.className = `toast-item ${kind}`;
-  el.textContent = msg;
+  el.className = `us-toast ${kind}`;
+  el.textContent = String(msg).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, ''); // the coloured diamond stands for the emoji
   feed.appendChild(el);
   while (feed.children.length > 4) feed.firstChild.remove();
   setTimeout(() => { el.remove(); }, 6200);
@@ -331,14 +309,14 @@ function makeRadarBase(flooded) {
   // Outer circular district soft pads
   ctx.fillStyle = 'rgba(214, 168, 90, 0.22)';
   [
-    [-198, 0, 32], [-115, -212, 26], [-195, 165, 28],
+    [-208, 0, 88], [-115, -212, 26], [-195, 165, 28],
     [216, 10, 34], [225, 212, 24], [166, -140, 22], [0, 212, 22]
   ].forEach(([dx, dz, dr]) => {
     ctx.beginPath(); ctx.arc(rx(dx), ry(dz), dr * scale, 0, Math.PI * 2); ctx.fill();
   });
   // Brine-Mist Fen
   ctx.fillStyle = 'rgba(38, 118, 102, 0.56)';
-  ctx.beginPath(); ctx.arc(rx(-96), ry(102), 14, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(rx(-96), ry(158), 14, 0, Math.PI * 2); ctx.fill();
   // Subtle inner concentric ring (r=160m)
   ctx.strokeStyle = 'rgba(226, 200, 148, 0.16)';
   ctx.lineWidth = 0.8;
@@ -410,17 +388,52 @@ function makeRadarBase(flooded) {
 radarCtx.canvas.width = radarCtx.canvas.height = 304; // drawn in 152 units, twice as sharp
 radarCtx.scale(2, 2);
 loadPlaceNames();
-const radarBaseLow = makeRadarBase(false);
-const radarBaseHigh = makeRadarBase(true);
+let radarBaseLow = null;
+let radarBaseHigh = null;
+function getRadarBase(flooded) {
+  if (flooded) return radarBaseHigh || (radarBaseHigh = makeRadarBase(true));
+  return radarBaseLow || (radarBaseLow = makeRadarBase(false));
+}
 
-function drawRadar(data) {
+const _radarState = {
+  x: 1e9, z: 1e9, yaw: 1e9, flooded: null, near: null, isOut: null, discReady: null, at: -1e9, dirty: true
+};
+
+function drawRadar(data, force = false) {
   if (!prefs.radar) return;
+  const now = performance.now();
+  const flooded = data.waterY > 2.2;
+  const isOut = outside(data.pos.x, data.pos.z);
+  const discReady = !!engine.disc?.ready;
+  if (!force && !_radarState.dirty) {
+    const dx = data.pos.x - _radarState.x;
+    const dz = data.pos.z - _radarState.z;
+    const dyaw = Math.abs(data.yaw - _radarState.yaw);
+    if ((dx * dx + dz * dz) <= 0.25 && dyaw <= 0.03
+      && flooded === _radarState.flooded
+      && prefs.radarNear === _radarState.near
+      && isOut === _radarState.isOut
+      && discReady === _radarState.discReady
+      && (now - _radarState.at) < 2000) {
+      return;
+    }
+  }
+  _radarState.x = data.pos.x;
+  _radarState.z = data.pos.z;
+  _radarState.yaw = data.yaw;
+  _radarState.flooded = flooded;
+  _radarState.near = prefs.radarNear;
+  _radarState.isOut = isOut;
+  _radarState.discReady = discReady;
+  _radarState.at = now;
+  _radarState.dirty = false;
+
   const ctx = radarCtx;
   if (!prefs.radarNear) { drawDiscOverview(ctx, data, engine.disc); return; }
-  if (outside(data.pos.x, data.pos.z)) { drawDiscRadar(ctx, data, engine.disc); return; }
+  if (isOut) { drawDiscRadar(ctx, data, engine.disc); return; }
   const w = 152, h = 152, cx = 76, cy = 76, scale = RADAR_SCALE;
   ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(data.waterY > 2.2 ? radarBaseHigh : radarBaseLow, 0, 0);
+  ctx.drawImage(getRadarBase(flooded), 0, 0);
 
   data.npcs.forEach((n) => {
     const nx = cx + n.def.x * scale;
@@ -458,30 +471,32 @@ function drawRadar(data) {
 /* ============================================================================
  * INSTANTIATE 3D ENGINE
  * ============================================================================ */
-const wepButtons = Array.from(document.querySelectorAll('.hb-slot[data-wep]'));
+const wepButtons = Array.from(document.querySelectorAll('.us-slot[data-wep]'));
 const HUD = {
-  title: $('hud-title'),
-  lvCol: $('hud-lv-col'),
+  lv: $('hud-lv'),
   hpTrack: $('hud-hp-track'),
   hpTrail: $('hud-hp-trail'),
   hpFill: $('hud-hp-fill'),
   hpText: $('hud-hp-text'),
-  durText: $('hud-dur-text'),
+  dur: $('hud-dur'),
+  slip: $('hud-slip'),
+  sp: $('hud-sp'),
   spFill: $('hud-sp-fill'),
-  spText: $('hud-sp-text'),
   zDot: $('hud-zone-dot'),
   zText: $('hud-zone-text'),
-  surfText: $('hud-surface-text'),
   quest: $('hud-quest'),
+  radar: document.querySelector('.us-map'),
+  tideRing: $('hud-tide-ring'),
   tideBadge: $('hud-tide-phase'),
   waterY: $('hud-water-y'),
-  hz: $('hud-hz'),
   surgeMin: $('hud-surge-min'),
   labWrap: $('hud-lab-wrap'),
   labMin: $('hud-lab-min'),
   coords: $('hud-coords'),
   filletCnt: $('hb-fillet-cnt'),
   oilCnt: $('hb-oil-cnt'),
+  fillet: $('hb-fillet'),
+  oil: $('hb-oil'),
   falchion: $('hb-falchion')
 };
 
@@ -491,7 +506,7 @@ const dmgPoolNodes = [];
 let dmgPoolCursor = 0;
 for (let i = 0; i < DMG_POOL_SIZE; i++) {
   const span = document.createElement('span');
-  span.className = 'dmg-pop';
+  span.className = 'us-dmg';
   span.style.cssText = 'position:fixed;left:0;top:0;opacity:0;animation:none;pointer-events:none;will-change:transform,opacity;';
   damageLayer.appendChild(span);
   dmgPoolNodes.push(span);
@@ -502,6 +517,14 @@ let touchHud = null;
 let unbindKeyboard = null;
 let bridge = null;
 
+/** “主城：索橋鎮・布萊恩港（+32m 安全圈）” is a line of a table; beside the map only the name is wanted. */
+const zoneShort = (s) => s.replace(/\s*[（(][^（()）]*[)）]\s*$/, '').replace(/^[^：:]{1,14}[：:]\s*/, '');
+/** The key stands in its own round cap, not in brackets inside the sentence. */
+function setPrompt(text) {
+  const cap = document.createElement('kbd');
+  cap.textContent = 'E';
+  interactBtn.replaceChildren(cap, text.replace(/^\[E\]\s*/, ''));
+}
 let skillCalloutTimer = null;
 const SKILL_BURST_CIRC = 175.93;
 const SLOT_META = {
@@ -521,46 +544,96 @@ function showSkillCallout(name, color = '#5ab8ff') {
   clearTimeout(skillCalloutTimer);
   skillCalloutTimer = setTimeout(() => el.classList.remove('show'), 1750);
 }
+const SKILL_HUD = {
+  dashLbl: $('sk-dash-lbl'),
+  dashCd: $('sk-dash-cd'),
+  dashBtn: $('sk-dash'),
+  mainLbl: $('sk-main-lbl'),
+  mainCd: $('sk-main-cd'),
+  mainBtn: $('sk-main'),
+  guardCd: $('sk-guard-cd'),
+  guardBtn: $('sk-guard'),
+  burstLbl: $('sk-burst-lbl'),
+  burstBtn: $('sk-burst'),
+  burstPct: $('sk-burst-pct'),
+  burstRing: $('sk-burst-ring'),
+  comboHud: $('combo-hud'),
+  comboHits: $('combo-hits'),
+  comboDmg: $('combo-dmg')
+};
+const _hudCache = Object.create(null);
+function _resetHudCache() {
+  for (const k in _hudCache) delete _hudCache[k];
+  _radarState.dirty = true;
+}
+function _setHudText(key, el, val) {
+  if (el && _hudCache[key] !== val) {
+    _hudCache[key] = val;
+    el.textContent = val;
+  }
+}
+
+function _hudHide(key, el, off) {
+  if (el && _hudCache[key] !== off) el.hidden = _hudCache[key] = off;
+}
+
 function updateSkillClusterHud(sk) {
   if (!sk) return;
   const eq = sk.equipped || DEFAULT_EQUIPPED_SKILLS;
   const cds = sk.cooldowns || {};
-  const setSlot = (slot, lblId, cdId, btnId) => {
+  const setSlot = (slot, lbl, cdEl, btn) => {
     const def = SWORD_SKILL_MAP[eq[slot]];
-    const lbl = $(lblId);
-    if (lbl && def) lbl.textContent = slot === 'burst'
-      ? `[T] ${(lang === 'en' ? BURST_SHORT_LABELS_EN[def.id] : BURST_SHORT_LABELS[def.id]) || (lang === 'en' ? def.en : def.name.slice(-3))}`
-      : (lang === 'en' ? def.en : def.name);
+    if (lbl && def) _setHudText(`sk_lbl_${slot}`, lbl, slot === 'burst'
+      ? ((lang === 'en' ? BURST_SHORT_LABELS_EN[def.id] : BURST_SHORT_LABELS[def.id]) || (lang === 'en' ? def.en : def.name.slice(-3)))
+      : (lang === 'en' ? def.en : def.name));
     const cdVal = cds[slot] || 0;
-    const cdEl = $(cdId);
-    const btn = $(btnId);
+    const cooling = cdVal > 0.05;
+    const cdInt = cooling ? Math.ceil(cdVal) : 0;
     if (cdEl) {
-      if (cdVal > 0.05) { cdEl.hidden = false; cdEl.textContent = Math.ceil(cdVal); btn?.classList.add('cooling'); }
-      else { cdEl.hidden = true; btn?.classList.remove('cooling'); }
+      const kHid = `sk_hid_${slot}`;
+      if (_hudCache[kHid] !== !cooling) {
+        _hudCache[kHid] = !cooling;
+        cdEl.hidden = !cooling;
+        btn?.classList.toggle('cooling', cooling);
+      }
+      const share = Math.min(1, cdVal / (def?.cd || 1)).toFixed(2);
+      if (_hudCache[`sk_share_${slot}`] !== share) btn?.style.setProperty('--cd', _hudCache[`sk_share_${slot}`] = share);
+      if (cooling) _setHudText(`sk_cd_${slot}`, cdEl, String(cdInt));
     }
   };
-  setSlot('dash', 'sk-dash-lbl', 'sk-dash-cd', 'sk-dash');
-  setSlot('main', 'sk-main-lbl', 'sk-main-cd', 'sk-main');
-  setSlot('guard', null, 'sk-guard-cd', 'sk-guard');
-  setSlot('burst', 'sk-burst-lbl', null, 'sk-burst');
-  $('sk-guard')?.classList.toggle('active-guard', !!sk.guardActive);
+  setSlot('dash', SKILL_HUD.dashLbl, SKILL_HUD.dashCd, SKILL_HUD.dashBtn);
+  setSlot('main', SKILL_HUD.mainLbl, SKILL_HUD.mainCd, SKILL_HUD.mainBtn);
+  setSlot('guard', null, SKILL_HUD.guardCd, SKILL_HUD.guardBtn);
+  setSlot('burst', SKILL_HUD.burstLbl, null, SKILL_HUD.burstBtn);
+  const guardOn = !!sk.guardActive;
+  if (_hudCache.skGuard !== guardOn) {
+    _hudCache.skGuard = guardOn;
+    SKILL_HUD.guardBtn?.classList.toggle('held', guardOn);
+  }
 
   const pct = Math.max(0, Math.min(100, sk.burstPct || 0));
-  const pctEl = $('sk-burst-pct');
-  const ring = $('sk-burst-ring');
-  const bBtn = $('sk-burst');
-  if (pctEl) pctEl.textContent = `${pct}%`;
-  if (ring) ring.style.strokeDashoffset = (SKILL_BURST_CIRC * (1 - pct / 100)).toFixed(2);
-  if (bBtn) bBtn.classList.toggle('ready', pct >= 100 && (cds.burst || 0) <= 0.05);
+  if (_hudCache.burstPct !== pct) {
+    _hudCache.burstPct = pct;
+    if (SKILL_HUD.burstPct) SKILL_HUD.burstPct.textContent = `${pct}%`;
+    if (SKILL_HUD.burstRing) SKILL_HUD.burstRing.style.strokeDashoffset = (SKILL_BURST_CIRC * (1 - pct / 100)).toFixed(2);
+  }
+  const burstReady = pct >= 100 && (cds.burst || 0) <= 0.05;
+  if (_hudCache.burstReady !== burstReady) {
+    _hudCache.burstReady = burstReady;
+    SKILL_HUD.burstBtn?.classList.toggle('ready', burstReady);
+  }
 
-  const cHud = $('combo-hud');
+  const cHud = SKILL_HUD.comboHud;
   if (cHud) {
-    if ((sk.comboHits || 0) > 0) {
-      cHud.hidden = false;
-      $('combo-hits').textContent = String(sk.comboHits);
-      $('combo-dmg').textContent = `${(sk.comboTotalDmg || 0).toLocaleString()} DMG`;
-    } else {
-      cHud.hidden = true;
+    const hits = sk.comboHits || 0;
+    const showCombo = hits > 0;
+    if (_hudCache.comboShow !== showCombo) {
+      _hudCache.comboShow = showCombo;
+      cHud.hidden = !showCombo;
+    }
+    if (showCombo) {
+      _setHudText('comboHits', SKILL_HUD.comboHits, String(hits));
+      _setHudText('comboDmg', SKILL_HUD.comboDmg, `${(sk.comboTotalDmg || 0).toLocaleString()} ${say('傷害', 'damage')}`);
     }
   }
 }
@@ -575,6 +648,7 @@ try {
     canvas: $('world-canvas'),
     callbacks: {
     onToast: addToast,
+    onArrival: report,
     onDiscProgress: (v) => { if (v === 1) setTimeout(() => { if (sheet.open && page === 'map') show('map', true); }); },
     onFloatingDamage(x, y, text, color) {
       const el = dmgPoolNodes[dmgPoolCursor];
@@ -601,12 +675,28 @@ try {
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $('zone-banner').classList.remove('show'), 3200);
     },
+    /** Arriving somewhere: the name rises over the view. Held back while a panel covers it. */
+    onPlaceTitle(title, line) {
+      const box = $('place-title');
+      let waits = 0;
+      const rise = () => {
+        if (document.querySelector('dialog[open]') && waits++ < 60) { placeTimer = setTimeout(rise, 250); return; }
+        $('pt-name').textContent = title;
+        $('pt-line').textContent = line || '';
+        box.classList.add('show');
+        placeTimer = setTimeout(() => box.classList.remove('show'), 4200);
+      };
+      clearTimeout(placeTimer);
+      if (!box.classList.contains('show')) { rise(); return; }
+      box.classList.remove('show'); // let the last name go before the next one comes
+      placeTimer = setTimeout(rise, 700);
+    },
     onInteractPrompt(txt, picked) {
       const near = txt ? talkTarget() : null;
       interactBtn.classList.toggle('talk', !!near);
       talk.hushBark(); // whoever was near before
       if (near) {
-        interactBtn.textContent = say(`跟${near.name}說話`, `Talk to ${near.name}`);
+        setPrompt(say(`跟${near.name}說話`, `Talk to ${near.name}`));
         interactBtn.disabled = talk.open;
         interactBtn.classList.add('show');
         touchHud?.clearInteract();
@@ -614,7 +704,7 @@ try {
         return;
       }
       if (txt) {
-        interactBtn.textContent = txt;
+        setPrompt(txt);
         interactBtn.disabled = false;
         interactBtn.classList.add('show');
         if (touchHud && picked) {
@@ -662,7 +752,7 @@ try {
       const povBtn = $('btn-pov-mode');
       if (povBtn) {
         const isFirst = mode === 'first' || (mode === 'orbit' && engine?.playCamMode === 'first');
-        povBtn.textContent = lang === 'en' ? (isFirst ? '→3P' : '→1P') : (isFirst ? '切3P' : '切1P');
+        povBtn.textContent = isFirst ? '1P' : '3P';
         povBtn.title = lang === 'en'
           ? (isFirst ? 'In 1P — click for Third-Person (C)' : 'In 3P — click for First-Person (C)')
           : (isFirst ? '目前 1P，點擊切換第三人稱 (C)' : '目前 3P，點擊切換第一人稱 (C)');
@@ -675,8 +765,7 @@ try {
     onHudUpdate(d) {
       latestHud = d;
       const st = d.state;
-      HUD.title.textContent = trTitle(st.title);
-      HUD.lvCol.textContent = `LV ${st.lv} · ${st.col.toLocaleString()} Col`;
+      _setHudText('lv', HUD.lv, `LV ${st.lv}`);
       // Pure GPU-composited scaleX() dual-buffer skewed HP bar (0ms Layout reflow, crisp edge at 5% HP!)
       const ratio = Math.max(0, Math.min(1, st.hp / Math.max(1, st.hpMax)));
       if (Math.abs(ratio - _lastHpRatio) > 0.0004) {
@@ -688,32 +777,36 @@ try {
         if (HUD.hpTrack && HUD.hpTrack.dataset.zone !== zone) HUD.hpTrack.dataset.zone = zone;
       }
       const hpInt = Math.round(st.hp);
-      if (hpInt !== _lastHpInt) {
+      if (hpInt !== _lastHpInt || _hudCache.hpMax !== st.hpMax) {
         _lastHpInt = hpInt;
-        HUD.hpText.textContent = `HP ${hpInt} / ${st.hpMax}`;
+        _hudCache.hpMax = st.hpMax;
+        HUD.hpText.textContent = `${hpInt} / ${st.hpMax}`;
       }
 
-      const oilTag = st.oilTimerMin > 0
-        ? say(` · 防鏽 ${Math.ceil(st.oilTimerMin / 60)}h`, ` · Oiled ${Math.ceil(st.oilTimerMin / 60)}h`)
-        : (WEAPONS[st.weaponId]?.antiRust ? say(' · 抗鹽氧化膜', ' · Rust-Proof') : say(' · 易鏽', ' · Uncoated'));
-      HUD.durText.textContent = say(`耐久 ${Math.round(st.durability)}%${oilTag}`, `DUR ${Math.round(st.durability)}%${oilTag}`);
-      if (d.stamina && HUD.spFill && HUD.spText) {
-        const spRatio = Math.max(0, Math.min(1, d.stamina.sp / Math.max(1, d.stamina.max)));
-        HUD.spFill.style.transform = `scaleX(${spRatio.toFixed(3)})`;
-        HUD.spFill.classList.toggle('exhausted', !!d.stamina.exhausted);
-        const loadStr = d.loadTier ? ` · ${d.loadTier.toUpperCase()}` : '';
-        HUD.spText.textContent = `SP ${d.stamina.sp}/${d.stamina.max}${loadStr}`;
+      // Only what needs doing something about: a weapon wearing out, ground that slides. The rest is in the menu
+      const dur = Math.round(st.durability);
+      _hudHide('durHide', HUD.dur, dur > 40);
+      if (dur <= 40) {
+        HUD.dur.classList.toggle('danger', dur <= 15);
+        _setHudText('dur', HUD.dur, say(`武器耐久 ${dur}%`, `Weapon ${dur}%`));
+      }
+      const slips = (d.surface.effFriction || d.surface.friction) < 0.45;
+      _hudHide('slipHide', HUD.slip, !slips);
+      if (slips) _setHudText('slip', HUD.slip, say('地面濕滑', 'Slippery ground'));
+      if (d.stamina) {
+        const spRatioStr = `scaleX(${Math.max(0, Math.min(1, d.stamina.sp / Math.max(1, d.stamina.max))).toFixed(3)})`;
+        if (_hudCache.spScale !== spRatioStr) HUD.spFill.style.transform = _hudCache.spScale = spRatioStr;
+        const spEx = !!d.stamina.exhausted;
+        if (_hudCache.spEx !== spEx) HUD.spFill.classList.toggle('exhausted', _hudCache.spEx = spEx);
+        const spLabel = say(`體力 ${d.stamina.sp} / ${d.stamina.max}`, `Stamina ${d.stamina.sp} / ${d.stamina.max}`);
+        if (_hudCache.spLabel !== spLabel) HUD.sp.setAttribute('aria-label', _hudCache.spLabel = spLabel);
       }
 
-      HUD.zDot.className = `zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
-      HUD.zText.textContent = trFrozen(d.surface.zoneZh);
-      const wName = isEn() ? (WEATHER_EN[d.weather.id]?.name || d.weather.zh) : d.weather.zh;
-      HUD.surfText.textContent = say(
-        `地表：${d.surface.surfaceZh} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${d.weather.zh}`,
-        `Surface: ${trFrozen(d.surface.surfaceZh)} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${wName}`
-      );
+      const zDotCls = `us-zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
+      if (_hudCache.zDot !== zDotCls) HUD.zDot.className = _hudCache.zDot = zDotCls;
+      _setHudText('zText', HUD.zText, zoneShort(trFrozen(d.surface.zoneZh)));
       const q = engine.disc?.story?.tracked();
-      const qTxt = q ? `${q.title}${q.more ? say(`（另有 ${q.more} 項）`, ` (+${q.more} more)`) : ''}|${q.text} · ${q.where}` : '';
+      const qTxt = q ? `${q.title}${q.more ? say(`（另有 ${q.more} 項）`, ` (+${q.more} more)`) : ''}|${q.text}` : '';
       if (HUD.quest.dataset.txt !== qTxt) {
         HUD.quest.dataset.txt = qTxt;
         HUD.quest.hidden = !q;
@@ -723,35 +816,48 @@ try {
         HUD.quest.replaceChildren(strong, body);
       }
 
-      HUD.tideBadge.textContent = (UI_COPY[lang].phases && UI_COPY[lang].phases[d.tidePhase.id]) || d.tidePhase.zh;
-      HUD.tideBadge.style.color = d.tidePhase.color;
-      HUD.tideBadge.style.borderColor = d.tidePhase.color;
-      HUD.waterY.textContent = `${d.waterY.toFixed(1)} m`;
-      HUD.hz.textContent = `${Math.round(d.pillarHz)} Hz`;
-      HUD.surgeMin.textContent = d.tidePhase.id === 'low_tide'
-        ? say(`${d.minToSurge} 分`, `${d.minToSurge}m`)
-        : (d.tidePhase.id === 'rising_surge' ? say('湧潮中!', 'SURGE!') : say('高潮期', 'High Tide'));
+      const low = d.tidePhase.id === 'low_tide';
+      _setHudText('tideBadge', HUD.tideBadge, (UI_COPY[lang].phases && UI_COPY[lang].phases[d.tidePhase.id]) || d.tidePhase.zh);
+      if (_hudCache.tideCol !== d.tidePhase.color) HUD.radar.style.setProperty('--us-ring', _hudCache.tideCol = d.tidePhase.color);
+      const ring = low ? (100 - Math.min(100, d.minToSurge / 2.4)).toFixed(1) : '0'; // the ebb lasts 240 min
+      if (_hudCache.ring !== ring) HUD.tideRing.style.strokeDashoffset = _hudCache.ring = ring;
+      _setHudText('waterY', HUD.waterY, `${d.waterY.toFixed(1)} m`);
+      _hudHide('surgeHide', HUD.surgeMin.parentElement, !low);
+      _setHudText('surgeMin', HUD.surgeMin, say(`${d.minToSurge} 分`, `${d.minToSurge} min`));
       const showDial = st.hasDial || st.world_flags.flag_f015_resonance_pipes_calibrated;
-      HUD.labWrap.hidden = !showDial || d.tidePhase.id !== 'low_tide';
-      if (showDial) HUD.labMin.textContent = say(`${d.labMinToSurge} 分`, `${d.labMinToSurge}m`);
+      _hudHide('labHide', HUD.labWrap, !showDial || !low);
+      if (showDial) _setHudText('labMin', HUD.labMin, say(`${d.labMinToSurge} 分`, `${d.labMinToSurge} min`));
 
-      HUD.coords.textContent = `X ${Math.round(d.pos.x)} · Y ${d.pos.y.toFixed(1)}m · Z ${Math.round(d.pos.z)} · ${d.fps || 60} FPS`;
-      HUD.filletCnt.textContent = `×${st.items['item-f015-smoked-fjord-fillet'] || 0}`;
-      HUD.oilCnt.textContent = `×${st.items['item-f015-salt-bath-oil'] || 0}`;
-      HUD.falchion.disabled = !st.hasFalchion;
-      wepButtons.forEach((b) => b.classList.toggle('active', b.dataset.wep === st.weaponId));
+      _hudHide('coordsHide', HUD.coords, !prefs.show);
+      if (prefs.show) _setHudText('coords', HUD.coords, `X ${Math.round(d.pos.x)}  Y ${d.pos.y.toFixed(1)}  Z ${Math.round(d.pos.z)}  ${d.fps || 60} FPS`);
+      const fillets = st.items['item-f015-smoked-fjord-fillet'] || 0, oils = st.items['item-f015-salt-bath-oil'] || 0;
+      _setHudText('fillet', HUD.filletCnt, String(fillets));
+      _setHudText('oil', HUD.oilCnt, String(oils));
+      if (_hudCache.outs !== `${!fillets}${!oils}`) {
+        _hudCache.outs = `${!fillets}${!oils}`;
+        HUD.fillet.classList.toggle('out', !fillets);
+        HUD.oil.classList.toggle('out', !oils);
+      }
+      const falDis = !st.hasFalchion;
+      if (_hudCache.falDis !== falDis) HUD.falchion.disabled = _hudCache.falDis = falDis;
+      if (_hudCache.wepId !== st.weaponId) {
+        _hudCache.wepId = st.weaponId;
+        wepButtons.forEach((b) => b.classList.toggle('active', b.dataset.wep === st.weaponId));
+      }
       updateSkillClusterHud(d.skills);
       drawRadar(d);
     }
   }
   });
+  openWhenReady(engine);
 } catch (err) {
   engineInitError = err;
+  showFailure(err);
   console.error('[Floor015World] Engine init failed:', err);
   const heroBox = titleOverlay?.querySelector('.hero-box');
   if (heroBox) {
     const warn = document.createElement('div');
-    warn.style.cssText = 'margin:0 auto 14px;max-width:640px;padding:10px 14px;border:1px solid #fb7185;background:rgba(153,27,45,0.42);color:#ffe4e6;font-size:12.5px;line-height:1.55;';
+    warn.className = 'hero-warn';
     warn.innerHTML = lang === 'en'
       ? '⚠ Failed to create 3D WebGL context (GPU memory may still be clearing after returning from the Boss chamber). Click <strong>Reload</strong> below to restore the 3D world.'
       : '⚠ 3D WebGL 畫面暫時無法建立（常見於剛從 Boss 廳返回時 GPU 資源尚未釋放）。請點擊下方 <strong>重新載入</strong> 恢復完整 3D 世界。';
@@ -785,7 +891,7 @@ function syncPrefs({ applyQuality = true } = {}) {
   engine._syncNearWeather?.();
   engine.setStill?.(still);
   if (radarWrap) radarWrap.hidden = !prefs.radar;
-  if (prefs.radar && latestHud) drawRadar(latestHud);
+  if (prefs.radar && latestHud) drawRadar(latestHud, true);
   engine.audio.setMuted(prefs.muted);
   engine.audio.setLevels(prefs.effects / 100, prefs.ambient / 100);
   if (applyQuality) engine.setQualityPreference(prefs.quality, true);
@@ -795,7 +901,7 @@ function syncPrefs({ applyQuality = true } = {}) {
  * AINCRAD-UI MENU PANEL BUILDERS (6 MAIN TABS + SUBPAGES)
  * ============================================================================ */
 function caption(title) {
-  return `<div class="f15-label">${title}</div>`;
+  return `<div class="us-label">${title}</div>`;
 }
 const menuRow = row;
 function row(action, name, sub = '', mark = 'next', selected = false, disabled = false) {
@@ -803,25 +909,8 @@ function row(action, name, sub = '', mark = 'next', selected = false, disabled =
     <span>${name}${sub ? `<small>${sub}</small>` : ''}</span>${icon(mark)}</button>`;
 }
 
-function silhouette() {
-  return `<svg class="figure" viewBox="0 0 160 214" aria-hidden="true">
-    <g fill="none" stroke="currentColor" opacity=".28">
-      <circle cx="80" cy="106" r="70"/><circle cx="80" cy="106" r="61" stroke-dasharray="2 5"/>
-      <path d="M0 106h160M80 0v214M17 25l126 162M17 187 143 25"/></g>
-    <g fill="currentColor">
-      <path d="M68 23l4-9 9-3 10 6 1 10-4 12-8 4-9-6Z"/>
-      <path d="M68 42l12 6 12-6 12 9-9 31-3 13H68l-3-13-9-31Z"/>
-      <path d="M53 53l9 22-13 26-7 26-8 2-1-10 9-30ZM107 53l-9 22 13 26 7 26 8 2 1-10-9-30Z"/>
-      <path d="M68 99h24l7 35 3 56 7 11H91l-11-78-11 78H51l7-11 3-56Z"/>
-    </g>
-    <g stroke="#ca8721" stroke-width="1.5" fill="white"><path d="M28 124h-14V98M96 64h42V46" fill="none"/>
-    <circle cx="34" cy="124" r="5"/><circle cx="94" cy="64" r="5"/></g>
-  </svg>`;
-}
-
 function renderProfile() {
   const st = engine.state;
-  const surf = engine.currentSurface;
   const wep = WEAPONS[st.weaponId] || WEAPONS.hammer;
   const hpPct = Math.max(0, Math.min(100, (st.hp / st.hpMax) * 100));
   const expPct = Math.max(0, Math.min(100, (st.exp / st.expNext) * 100));
@@ -839,20 +928,23 @@ function renderProfile() {
   const phaseName = en ? (PHASE_EN[engine.tidePhase.id] || engine.tidePhase.zh) : engine.tidePhase.zh;
   const weatherName = en ? (WEATHER_EN[WEATHERS[engine.weatherIdx].id]?.name || WEATHERS[engine.weatherIdx].zh) : WEATHERS[engine.weatherIdx].zh;
 
-  return `<div class="character">
-      <button type="button" data-action="storage" aria-label="${en ? 'Inspect equipment' : '檢視隨身裝備'}" class="figure-slot">${silhouette()}</button>
-      <div class="char-stats">
-        ${caption(`LV. ${st.lv}　·　${st.col.toLocaleString()} Col`)}
-        <strong id="f15-player-name"></strong>
-        <div class="char-title">${esc(trTitle(st.title))}</div>
-        <div class="meter"><b style="width:${hpPct.toFixed(1)}%"></b></div>
-        <div class="meter-cap">HP　${Math.round(st.hp)} / ${st.hpMax}</div>
-        <div class="meter xp"><b style="width:${expPct.toFixed(1)}%"></b></div>
-        <div class="meter-cap">EXP　${Math.round(st.exp)} / ${st.expNext}</div>
-        <div class="meter dur"><b style="width:${durPct.toFixed(1)}%"></b></div>
-        <div class="meter-cap">${en ? 'DUR' : '耐久'}　${Math.round(st.durability)}%　·　${oilText}</div>
-        <p class="char-zone">${surf.safe ? (en ? 'Safe Zone' : '圈內安全區') : (en ? 'Field / Danger Zone' : '圈外危險區')}　·　${esc(trFrozen(surf.zoneZh))}（μ=${(surf.effFriction || surf.friction).toFixed(2)}）</p>
-      </div>
+  const sp = engine.staminaState?.sp ?? 0, spMax = engine.derivedStats?.sp_max || 100;
+  const load = { light: ['輕裝', 'Light'], normal: ['一般', 'Normal'], medium: ['一般', 'Medium'], heavy: ['偏重', 'Heavy'], over: ['超重', 'Overloaded'], overloaded: ['超重', 'Overloaded'] }[engine.derivedStats?.load_tier]?.[en ? 1 : 0];
+  const bar = (cls, name, pct, value) => `<div><dt>${name}</dt><dd class="us-meter ${cls}"><b style="width:${pct.toFixed(1)}%"></b></dd><dd>${value}</dd></div>`;
+  return `<div class="us-status">
+      <div class="us-status-id"><div><strong id="f15-player-name"></strong><span class="us-status-title">${esc(trTitle(st.title))}</span></div>
+        <div class="us-status-lv"><small>LV</small>${st.lv}</div></div>
+      <dl class="us-status-bars">
+        ${bar('', 'HP', hpPct, `${Math.round(st.hp)} / ${st.hpMax}`)}
+        ${bar('sp', en ? 'Stamina' : '體力', Math.min(100, sp / spMax * 100), `${Math.round(sp)} / ${Math.round(spMax)}`)}
+        ${bar('xp', en ? 'EXP' : '經驗', expPct, `${Math.round(st.exp)} / ${st.expNext}`)}
+        ${bar('dur', en ? 'Weapon' : '耐久', durPct, `${Math.round(st.durability)}%`)}
+      </dl>
+      <dl class="us-status-facts">
+        <div><dt>${en ? 'Money' : '持有柯爾'}</dt><dd>${st.col.toLocaleString()} Col</dd></div>
+        <div><dt>${en ? 'Blade' : '武器保養'}</dt><dd>${oilText}</dd></div>
+        ${load ? `<div><dt>${en ? 'Load' : '負重'}</dt><dd>${load}</dd></div>` : ''}
+      </dl>
     </div>
     ${row('storage', esc((en ? HEROES[st.character]?.en : HEROES[st.character]?.name) || ''), en ? 'Playable hero · change in Equipment' : '目前角色 · 到「裝備」更換', 'storage')}
     ${row('storage', esc(wepName), en ? `Equipped Weapon · ${wepDmgLbl}` : `目前武器 · ${wep.dmgLabel}`, 'storage')}
@@ -869,7 +961,7 @@ function renderHeroes() {
       : `${current ? (en ? 'Playing · ' : '使用中　') : ''}${en ? h.descEn : h.desc}`;
     return row(`hero-${h.id}`, esc(en ? h.en : h.name), esc(sub), current ? 'check' : 'next', current, !!engine.heroLoading);
   }).join('');
-  return caption(en ? 'PLAYABLE HERO' : '選擇角色　/　PLAYABLE HERO') + rows;
+  return caption(en ? 'Hero' : '角色') + rows;
 }
 
 function renderStorage() {
@@ -925,16 +1017,16 @@ function renderStorage() {
     const qty = st.materials[k] || 0;
     const mName = en ? (MATERIAL_EN[k]?.name || m.name) : m.name;
     const mDesc = en ? (MATERIAL_EN[k]?.desc || m.desc) : m.desc;
-    return `<span class="f15-chip${qty > 0 ? ' on' : ''}" title="${esc(mDesc)}">${esc(mName)} ×${qty}</span>`;
+    return `<span class="us-tag${qty > 0 ? ' on' : ''}" title="${esc(mDesc)}">${esc(mName)} ×${qty}</span>`;
   }).join('');
 
   return `${renderHeroes()}
-    ${caption(en ? 'WEAPONS / PURE PHYSICAL' : '武器切換　/　PURE PHYSICAL')}
+    ${caption(en ? 'Weapons' : '武器')}
     ${wepRows}
-    ${caption(en ? 'FLOOR 15 SIGNATURE ITEMS (6)' : '第 15 層 6 件專屬原創物產')}
+    ${caption(en ? 'Belongings' : '隨身物品')}
     ${itemRows}
-    ${caption(en ? 'GATHERED & MONSTER MATERIALS' : '野外採集與怪物掉落素材')}
-    <div class="f15-chip-grid">${matsHtml}</div>`;
+    ${caption(en ? 'Materials' : '素材')}
+    <div class="us-tags">${matsHtml}</div>`;
 }
 
 function renderItemDetail() {
@@ -949,15 +1041,15 @@ function renderItemDetail() {
   else if (it.id === 'item-f015-tide-cleaver-falchion') owned = st.hasFalchion ? (en ? 'Owned (Rust-proof · equip in Weapons)' : '已持有（免疫鹽蝕 · 可於武器欄切換）') : (en ? 'Not owned (Crassus Last Attack Bonus)' : '未持有（於 Boss 戰擊破斷潮重螯・克萊斯獲得 LA 獎勵）');
   else owned = en ? `Owned: ×${st.items[it.id] || 0}` : `持有數量：×${st.items[it.id] || 0}`;
 
-  return `<div class="f15-card">
-      <div class="f15-card-head"><strong>${esc(en ? it.en : it.name)}</strong><span class="f15-tag">${esc(it.rarity)}</span></div>
+  return `<div class="us-card">
+      <div class="us-card-head"><strong>${esc(en ? it.en : it.name)}</strong><span class="f15-tag">${esc(it.rarity)}</span></div>
       <div class="f15-en">${esc(en ? it.name : it.en)}</div>
       <p>${esc(en ? (CORE_ITEM_DESC_EN[it.id] || it.desc) : it.desc)}</p>
       <div class="f15-meta-line">${en ? `Base Price: ${it.basePrice.toLocaleString()} Col · Status: ${owned}` : `基準價：${it.basePrice.toLocaleString()} Col　·　狀態：${owned}`}</div>
     </div>
     ${it.id === 'item-f015-smoked-fjord-fillet' && (st.items[it.id] || 0) > 0 ? row('use-fillet', en ? 'Eat Smoked Fjord-Salt Fillet Now' : '立刻食用煙燻峽鹽魚排', en ? 'Restores 380 HP and grants Warmth' : '回復 380 HP 並附加驅寒穩息', 'check') : ''}
     ${it.id === 'item-f015-salt-bath-oil' && (st.items[it.id] || 0) > 0 ? row('use-oil', en ? 'Apply Salt-Bath Anti-Rust Oil Now' : '立刻塗抹鹽浴回火防鏽油', en ? 'Negates Floor 15 1.20× salt-spray corrosion' : '抵消第 15 層 1.20× 鹽霧腐蝕', 'check') : ''}
-    ${row('warp-saltledge', en ? 'Warp to Saltledge (Tobias’s Caravan)' : '傳送至東岸索爾特崖（托比亞斯商隊）', canWarpToLandmark('saltledge') ? (en ? 'Restock supplies, tailor coat & buy cleat boots' : '補給物產、訂製防潮大衣與防滑縛鞋') : (en ? '🔒 Visit on foot once to unlock fast travel (S13)' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）'), canWarpToLandmark('saltledge') ? 'map' : 'seal', false, !canWarpToLandmark('saltledge'))}
+    ${row('warp-saltledge', en ? 'Warp to Saltledge (Tobias’s Caravan)' : '傳送至東岸索爾特崖（托比亞斯商隊）', canWarpToLandmark('saltledge') ? (en ? 'Restock supplies, tailor coat & buy cleat boots' : '補給物產、訂製防潮大衣與防滑縛鞋') : (en ? 'Visit it once on foot to unlock fast travel' : '親自走到一次後開放傳送'), canWarpToLandmark('saltledge') ? 'map' : 'seal', false, !canWarpToLandmark('saltledge'))}
     ${row('warp-smithy', en ? 'Warp to Brine-Smithy Row (Klaus’s Forge)' : '傳送至鹽崖鍛造街（克勞斯工坊）', en ? 'Repair weapons, buy oil & 24h salt-bath temper' : '修繕磨刃、購買防鏽油與 24h 鹽浴回火', 'map')}`;
 }
 
@@ -971,8 +1063,8 @@ function renderSkills() {
   const slotCards = ['dash', 'main', 'guard', 'burst'].map((slot) => {
     const def = SWORD_SKILL_MAP[eq[slot]];
     const [slotZh, keyTxt, slotEn] = SLOT_META[slot];
-    return `<div class="f15-slot-card" style="--sk-col:${def?.color || '#5ab8ff'}">
-      <small>[${keyTxt}] ${en ? slotEn : slotZh}${slot === 'burst' ? (en ? ` · Burst ${burstPct}%` : ` · 爆氣 ${burstPct}%`) : ''}</small>
+    return `<div class="f15-slot-card" style="--sk-col:${def?.color || '#5ab8ff'}"><span class="ic">${glyph(slot)}</span>
+      <small>${en ? slotEn : slotZh} <kbd>${keyTxt}</kbd>${slot === 'burst' ? ` ${burstPct}%` : ''}</small>
       <strong>${esc(def ? (en ? def.en : def.name) : (en ? 'Empty' : '未裝備'))}</strong>
     </div>`;
   }).join('');
@@ -984,8 +1076,9 @@ function renderSkills() {
       ? (en ? `${sk.hits.length} hits · Total ×${sk.hits.reduce((a, h) => a + h.mult, 0).toFixed(2)}` : `${sk.hits.length} 段 · 合計 ×${sk.hits.reduce((a, h) => a + h.mult, 0).toFixed(2)}`)
       : (en ? `-${Math.round((1 - (sk.factor ?? 0.3)) * 100)}% DMG · Parry ${sk.parryWindow}s` : `減傷 ${Math.round((1 - (sk.factor ?? 0.3)) * 100)}% · 彈反 ${sk.parryWindow}s`);
     return `<div class="f15-skill-row${isEq ? ' equipped' : ''}" style="--sk-col:${sk.color}">
+      <span class="ic">${glyph(sk.slot)}</span>
       <div class="f15-skill-info">
-        <strong>${esc(en ? sk.en : sk.name)} <em class="f15-tag">${en ? slotEn : slotZh} [${keyTxt}]</em></strong>
+        <strong>${esc(en ? sk.en : sk.name)} <em class="f15-tag">${en ? slotEn : slotZh}</em></strong>
         <small>${esc(en ? (CORE_SKILL_DESC_EN[sk.id] || sk.desc) : sk.desc)} (${hitInfo} · CD ${sk.cd}s)</small>
       </div>
       <div class="f15-skill-btns">
@@ -1006,16 +1099,16 @@ function renderSkills() {
     return row(`equip-${w.id}`, esc(wSk), sub, current ? 'check' : (locked ? 'seal' : 'skills'), current, locked);
   }).join('');
 
-  return `${caption(en ? 'EQUIPPED SWORD SKILLS (SYNCED WITH CLUSTER & HOTKEYS)' : '目前裝備的四槽劍技（右下圓鈕與快捷鍵同步）')}
+  return `${caption(en ? 'Equipped' : '使用中')}
     <div class="f15-slot-grid">${slotCards}</div>
     ${exploring() ? row('warp-training_grounds', en ? 'Warp to Brinehold Training Grounds' : '傳送至「布萊恩港・劍技訓練場」', en ? '3 armored dummies inside the safe zone for free skill & combo practice' : '3 座黃金甲冑訓練木人 · 安全圈內自由試招與連擊計傷', 'sword') : ''}
-    ${caption(en ? 'SAO SWORD SKILL LIBRARY (EQUIP OR CLICK DEMO)' : 'SAO 劍技庫（可自由裝備並點擊「示範」立即出招）')}
+    ${caption(en ? 'All sword skills' : '全部劍技')}
     ${swordSkillRows}
-    ${caption(en ? `EQUIPPED WEAPON: ${esc(WEAPON_EN[wep.id]?.name || wep.en)} · SWITCH WEAPON` : `目前武器：${esc(wep.name)} · 切換對應武器`)}
+    ${caption(en ? 'Weapon skills' : '武器專屬招式')}
     ${skillRows}
-    ${caption(en ? 'QUICK CONSUMABLES' : '即時補給與迴避快捷鍵')}
-    ${row('use-fillet', en ? '[F] Smoked Fjord-Salt Fillet' : '[F] 索爾特崖煙燻魚排', en ? `Left ×${st.items['item-f015-smoked-fjord-fillet'] || 0} · Restores 380 HP` : `剩餘 ×${st.items['item-f015-smoked-fjord-fillet'] || 0} · 回復 380 HP`, 'next', false, (st.items['item-f015-smoked-fjord-fillet'] || 0) <= 0)}
-    ${row('use-oil', en ? '[G] Salt-Bath Anti-Rust Oil' : '[G] 鹽浴回火防鏽油', en ? `Left ×${st.items['item-f015-salt-bath-oil'] || 0} · Protects blade from salt wear` : `剩餘 ×${st.items['item-f015-salt-bath-oil'] || 0} · 保護武器免受鹽蝕`, 'next', false, (st.items['item-f015-salt-bath-oil'] || 0) <= 0)}`;
+    ${caption(en ? 'Supplies' : '補給')}
+    ${row('use-fillet', (en ? 'Smoked Fjord-Salt Fillet' : '索爾特崖煙燻魚排') + ' <kbd>F</kbd>', en ? `Left ×${st.items['item-f015-smoked-fjord-fillet'] || 0} · Restores 380 HP` : `剩餘 ×${st.items['item-f015-smoked-fjord-fillet'] || 0} · 回復 380 HP`, 'next', false, (st.items['item-f015-smoked-fjord-fillet'] || 0) <= 0)}
+    ${row('use-oil', (en ? 'Salt-Bath Anti-Rust Oil' : '鹽浴回火防鏽油') + ' <kbd>G</kbd>', en ? `Left ×${st.items['item-f015-salt-bath-oil'] || 0} · Protects blade from salt wear` : `剩餘 ×${st.items['item-f015-salt-bath-oil'] || 0} · 保護武器免受鹽蝕`, 'next', false, (st.items['item-f015-salt-bath-oil'] || 0) <= 0)}`;
 }
 
 function renderJournal() {
@@ -1060,9 +1153,9 @@ function renderJournal() {
     } else if (qk === 'twin_beacon' && qs.status === 'active') {
       extraNote = `<div class="f15-progress">${en ? `Twin-Beacon bell: ${qs.chimed ? 'Harmonized' : 'Head to SE Cape Great Lighthouse (X 221, Z 208) for the 4-tone sequence'}` : `雙岬燈塔潮鐘：${qs.chimed ? '已和聲' : '前往南東岬角大燈塔（X 221, Z 208）敲響 4 音順序鐘'}`}</div>`;
     }
-    return `<div class="f15-card">
-      <div class="f15-card-head">
-        <div><span class="f15-badge ${badgeCls}">${badgeTxt}</span><span class="f15-tag">${esc(qType)}</span></div>
+    return `<div class="us-card">
+      <div class="us-card-head">
+        <div><span class="us-badge ${badgeCls}">${badgeTxt}</span><span class="f15-tag">${esc(qType)}</span></div>
         <small>${esc(qGiver)}</small>
       </div>
       <h3>${esc(qTitle)}</h3>
@@ -1073,12 +1166,12 @@ function renderJournal() {
   }).join('');
 
   const flagsHtml = Object.entries(st.world_flags).map(([k, v]) =>
-    `<span class="f15-chip${v ? ' on' : ''}">${v ? '✓' : '·'} ${esc(k)}</span>`
+    `<span class="us-tag${v ? ' on' : ''}">${v ? '✓' : '·'} ${esc(k)}</span>`
   ).join('');
   const qlEntries = engine.questLog?.entries?.() || [];
   const qlSummary = qlEntries.length
-    ? `<div class="f15-chip-grid">${qlEntries.map((e) =>
-        `<span class="f15-chip${e.state === 'done' ? ' on' : ''}">${esc(e.id)} · ${esc(e.state)}</span>`
+    ? `<div class="us-tags">${qlEntries.map((e) =>
+        `<span class="us-tag${e.state === 'done' ? ' on' : ''}">${esc(e.id)} · ${esc(e.state)}</span>`
       ).join('')}</div>`
     : '';
   const lsGatherLv = engine.lifeSkills?.proficiency?.level?.('gather') ?? 1;
@@ -1086,20 +1179,20 @@ function renderJournal() {
   const lsForgeLv = engine.lifeSkills?.proficiency?.level?.('forge') ?? 1;
 
   const eggs = countEasterEggs(st);
-  const eggsHtml = `<div class="f15-card"><ul class="f15-obj">${eggs.list.map((e) => (e.found
+  const eggsHtml = `<div class="us-card"><ul class="f15-obj">${eggs.list.map((e) => (e.found
     ? `<li><b>${esc(en ? e.titleEn : e.titleZh)}</b></li>`
     : `<li>${esc(en ? `Unheard: ${e.hintEn}` : `未聽過：${e.hintZh}`)}</li>`)).join('')}</ul></div>`;
 
-  return `${caption(en ? 'SHARED QUEST LOG (S15 · ONE-TIME REWARD PROTECTION)' : '共用任務日誌同步（S15 · 跨分頁安全防重複領獎）')}
-    ${qlSummary}
-    ${caption(en ? `LIFE SKILLS (S17) · Gathering Lv.${lsGatherLv} / Brewing Lv.${lsBrewLv} / Smithing Lv.${lsForgeLv}` : `生活技能熟練度（S17）· 採集 Lv.${lsGatherLv} / 調製 Lv.${lsBrewLv} / 鍛造 Lv.${lsForgeLv}`)}
-    ${caption(en ? `FLOOR 15 QUESTS (${Object.keys(QUEST_CATALOG).length} CORE, COMMUNITY & OUTER SCRIPTS)` : `第 15 層 ${Object.keys(QUEST_CATALOG).length} 條核心、共創與外環探索劇本`)}
+  return `${caption(en ? 'Quests' : '任務')}
     ${questHtml}
-    ${caption(en ? `ODDITIES HEARD ${eggs.found}/${eggs.total}` : `聽過的怪事 ${eggs.found}／${eggs.total}`)}
+    ${caption(en ? `Oddities heard ${eggs.found} / ${eggs.total}` : `聽過的怪事 ${eggs.found} / ${eggs.total}`)}
     ${eggsHtml}
-    ${caption(devMode ? (en ? 'WORLD FLAGS (DEV MODE · TAB ONLY)' : 'WORLD FLAGS（開發模式 · 僅分頁暫存 / Tab only）') : (en ? 'WORLD FLAGS (SHARED AINCRAD SAVE)' : 'WORLD FLAGS（已存入艾恩葛朗特共用存檔）'))}
-    <div class="f15-chip-grid">${flagsHtml}</div>
-    ${caption(en ? 'MORE' : '延伸查閱')}
+    ${caption(en ? 'Life skills' : '生活技能')}
+    <div class="us-facts">${[['採集', 'Gathering', lsGatherLv], ['調製', 'Brewing', lsBrewLv], ['鍛造', 'Smithing', lsForgeLv]].map(([zh, us, lv]) => `<div><small>${en ? us : zh}</small><strong>LV ${lv}</strong></div>`).join('')}</div>
+    ${qlSummary ? caption(en ? 'Quest log record' : '任務領獎紀錄') + qlSummary : ''}
+    ${caption(devMode ? (en ? 'World flags (dev mode, this tab only)' : '世界旗標（開發模式，僅此分頁）') : (en ? 'World flags' : '世界旗標'))}
+    <div class="us-tags">${flagsHtml}</div>
+    ${caption(en ? 'More' : '更多')}
     ${row('rumors', en ? 'Tidemark Inn Tavern Rumors' : '潮痕亭酒館異聞錄', en ? 'Three half-true tales & clues circulating around Brinehold' : '布萊恩港流傳的三則真假秘聞與伏筆', 'rumor')}
     ${row('help', en ? 'Controls & Guide' : '操作手冊', en ? 'Movement, combat, tides, and menu hotkeys' : '移動、戰鬥、潮汐與選單快捷鍵', 'help')}`;
 }
@@ -1152,7 +1245,7 @@ function gorgeChartSvg() {
   const names = [
     ['布萊恩港', -94, 2], ['鍛造街', -98, -30], ['潮鐘樓', -88, 24], ['西渡口', -66, 9], ['東渡口', 66, 14],
     ['索爾特崖採鹽村', 88, -6], ['高架木橋', 61, -72], ['錨石站', 58, -124], ['海門要塞', 0, -124],
-    ['沉潮海閘塔', 0, -170], ['鋼柱潮穴', 0, 82], ['淬火窖', -50, 50], ['鹽沼', -100, 92],
+    ['沉潮海閘塔', 0, -170], ['鋼柱潮穴', 0, 82], ['淬火窖', -50, 50], ['鹽沼', -100, 122], ['北崖上城', -92, -112], ['東岸街區', 160, 92], ['潮燈騎士團', 96, 192],
     ['西崖棧道', -62, -58], ['東崖棧道', 62, 24], ['低潮堤道', -4, 26]
   ].map(([t, x, z]) => mapLabel(mapX(x), mapY(z), en ? (GORGE_LABEL_EN[t] || t) : t, en ? 7.6 : 8.4)).join('');
   return `<svg class="fjord-chart fjord-chart-gorge" viewBox="0 0 ${W} ${H + 40}" role="img" aria-label="${en ? 'Core gorge roads and landmarks chart' : '峽灣核心區道路與據點詳圖'}">
@@ -1160,7 +1253,7 @@ function gorgeChartSvg() {
     <g clip-path="url(#f15-gorge-clip)">
       <rect width="${W}" height="${H}" fill="#3a4f45"/>
       ${L.gorge}
-      <ellipse cx="${mapX(-96)}" cy="${mapY(102)}" rx="44" ry="32" fill="#2c7a72" opacity=".5"/>
+      <ellipse cx="${mapX(-96)}" cy="${mapY(158)}" rx="44" ry="32" fill="#2c7a72" opacity=".5"/>
       ${L.roads}
       <rect x="${mapX(-42)}" y="${mapY(-121.2)}" width="${74 * k}" height="${6.4 * k}" fill="#a8a294" stroke="#2b2f33" stroke-width=".8"/>
       <rect x="${mapX(-15.1)}" y="${mapY(-122.5)}" width="${8.2 * k}" height="${9 * k}" fill="#c4beae" stroke="#2b2f33" stroke-width=".8"/>
@@ -1214,12 +1307,11 @@ function renderMap() {
     return row(`warp-${lm.id}`, esc(lmName), `${tag} · ${esc(lmNote)}`, canTravel ? 'next' : 'seal', lm.zone === curZone, !canTravel);
   }).join('');
 
-  return `${caption(en ? 'FLOOR 15 FULL MAP (8.6 KM DIAMETER)' : '第 15 層全圖（直徑 8.6 公里）')}
-    ${discMapHtml(mapContext())}
-    ${caption(en ? 'CORE GORGE DETAIL (ROADS, CATWALKS & POIS)' : '峽灣核心區詳圖（道路、棧道與全部據點）')}
+  return `${discMapHtml(mapContext())}
+    ${caption(en ? 'The gorge in detail' : '峽灣核心區詳圖')}
     ${gorgeChartSvg()}
     ${row('boss', en ? 'Sunken Sluice Top · Crassus the Tide-Breaker' : '沉潮海閘塔頂層 · 斷潮重螯・克萊斯', en ? 'Enter the Floor Boss Arena directly (keeps current save & gear)' : '直接進入守層 Boss 決戰廳（保留目前存檔與裝備）', 'sword')}
-    ${caption(en ? `CORE GORGE FAST TRAVEL (${Object.values(LANDMARKS).filter((lm) => !lm.disc).length} LANDMARKS · VISIT ON FOOT TO UNLOCK)` : `核心峽谷 ${Object.values(LANDMARKS).filter((lm) => !lm.disc).length} 大地標快速傳送（S13 探索資格：僅限親自到訪區域）`)}
+    ${caption(en ? 'Fast travel in the gorge (visit a place once on foot to unlock it)' : '核心峽谷快速傳送（親自走到一次後開放）')}
     <div class="f15-route">${rows}</div>
     ${discRows}
     <p class="f15-footnote">${en ? `Position X ${Math.round(engine.playerPos.x)}  Y ${engine.playerPos.y.toFixed(1)}m  Z ${Math.round(engine.playerPos.z)} · Tide ${engine.waterY.toFixed(1)}m` : `目前座標 X ${Math.round(engine.playerPos.x)}　Y ${engine.playerPos.y.toFixed(1)}m　Z ${Math.round(engine.playerPos.z)}　·　水位 ${engine.waterY.toFixed(1)}m`}</p>`;
@@ -1261,9 +1353,9 @@ function renderTools() {
     [0, '暫停'], [1, '1× 即時'], [30, '30× 預設'], [60, '60× 探索'], [300, '300× 觀潮']
   ];
   const moods = en ? [
-    ['afternoon', 'Nordic Sun'], ['dawn', 'Dawn Mist'], ['dusk', 'Amber Dusk'], ['warning', 'Crimson Alert']
+    ['afternoon', 'Nordic Sun'], ['dawn', 'Dawn Mist'], ['dusk', 'Amber Dusk'], ['night', 'Lantern Night'], ['warning', 'Crimson Alert']
   ] : [
-    ['afternoon', '北歐晴日'], ['dawn', '晨曦薄霧'], ['dusk', '黃昏金雲'], ['warning', '紅蓮警戒']
+    ['afternoon', '北歐晴日'], ['dawn', '晨曦薄霧'], ['dusk', '黃昏金雲'], ['night', '入夜燈火'], ['warning', '紅蓮警戒']
   ];
   const qualModes = en ? [
     ['cinema', 'Cinema 4×AO'], ['balanced', 'Balanced 60fps'], ['fast', 'Fast / Battery']
@@ -1271,34 +1363,34 @@ function renderTools() {
     ['cinema', '電影 4×AO'], ['balanced', '平衡 60fps'], ['fast', '極速省電']
   ];
 
-  return `<div class="f15-telemetry">
+  return `<div class="us-facts">
       <div><small>${en ? 'Tide Phase' : '潮汐狀態'}</small><strong>${esc(en ? (PHASE_EN[engine.tidePhase.id] || engine.tidePhase.zh) : engine.tidePhase.zh)}</strong></div>
       <div><small>${en ? 'Water Level' : '即時水位'}</small><strong>${engine.waterY.toFixed(1)} m</strong></div>
       <div><small>${en ? 'Pillar Tone' : '鋼柱共鳴'}</small><strong>${Math.round(engine.pillarHz)} Hz</strong></div>
       <div><small>${en ? 'Performance' : '效能監測'}</small><strong>${perf.fps || 60} FPS · ${perf.mainDrawCalls || 0} DC</strong></div>
     </div>
-    ${caption(en ? 'TIDE // QUICK WATER LEVEL (0m ↔ 18m DUAL TERRAIN)' : 'TIDE // 快速切換潮位（0m ↔ 18m 雙態地貌）')}
-    <div class="seg-grid">${tidePresets.map(([id, label, sub]) =>
+    ${caption(en ? 'Water level' : '潮位')}
+    <div class="us-picks">${tidePresets.map(([id, label, sub]) =>
       `<button type="button" data-action="tide-${id}" aria-pressed="${(id === 'lowest' && curTide === 'low_tide' && engine.waterY < 1.0) || (id === 'surge' && curTide === 'rising_surge') || (id === 'high' && curTide === 'high_tide')}">${label}<small>${sub}</small></button>`
     ).join('')}</div>
-    ${caption(en ? 'TIME SCALE // TIDE SPEED' : 'TIME SCALE // 潮汐流速')}
-    <div class="seg-grid">${speeds.map(([spd, label]) =>
+    ${caption(en ? 'Speed of the tide' : '潮汐流速')}
+    <div class="us-picks">${speeds.map(([spd, label]) =>
       `<button type="button" data-action="speed-${spd}" aria-pressed="${engine.timeScale === spd}">${label}</button>`
     ).join('')}</div>
-    ${caption(en ? `WEATHER // FJORD WEATHER (WIND ${w.wind.toFixed(1)} m/s)` : `WEATHER // 峽灣天氣（目前風速 ${w.wind.toFixed(1)} m/s）`)}
-    <div class="seg-grid">${WEATHERS.map((wt, idx) =>
+    ${caption(en ? `Weather (wind ${w.wind.toFixed(1)} m/s)` : `天氣（風速 ${w.wind.toFixed(1)} m/s）`)}
+    <div class="us-picks">${WEATHERS.map((wt, idx) =>
       `<button type="button" data-action="weather-${idx}" aria-pressed="${engine.weatherIdx === idx}">${esc(en ? (WEATHER_EN[wt.id]?.name || wt.zh) : wt.zh)}</button>`
     ).join('')}</div>
     ${almanacRow(en)}
-    ${caption(en ? 'LIGHTING // COLOR GRADING' : 'LIGHTING // 電影光影調色')}
-    <div class="seg-grid">${moods.map(([id, label]) =>
+    ${caption(en ? 'Light' : '光影')}
+    <div class="us-picks">${moods.map(([id, label]) =>
       `<button type="button" data-action="mood-${id}" aria-pressed="${engine.lightingMood === id}">${label}</button>`
     ).join('')}</div>
-    ${caption(en ? 'RENDERER // QUALITY MODE' : 'RENDERER // 進階畫質模式')}
-    <div class="seg-grid cols-3">${qualModes.map(([id, label]) =>
+    ${caption(en ? 'Render quality' : '進階畫質')}
+    <div class="us-picks">${qualModes.map(([id, label]) =>
       `<button type="button" data-action="rawqual-${id}" aria-pressed="${engine.qualityMode === id}">${label}</button>`
     ).join('')}</div>
-    ${caption(en ? 'QUICK TOOLS' : '快捷工具')}
+    ${caption(en ? 'Shortcuts' : '捷徑')}
     ${exploring() ? row('toggle-pov', engine.camMode === 'first' ? (en ? 'Switch to Third-Person View (3P)' : '切換為第三人稱冒險視角 (3P)') : (en ? 'Switch to First-Person View (1P)' : '切換為第一人稱沉浸視角 (1P)'), en ? 'Hotkey C · Instant 1P / 3P toggle' : '快捷鍵 C · 第一／第三人稱即時切換', 'npc') : ''}
     ${exploring() ? row('toggle-cam', engine.camMode === 'orbit' ? (en ? 'Return to Adventure Camera' : '返回冒險視角') : (en ? 'Full-Disc Orbit Overview' : '切換全圖俯瞰軌道視角'), en ? 'Hotkey V · Survey the 8.6 km circular disc' : '快捷鍵 V · 俯瞰直徑 8.6 公里的圓盤', 'eye') : ''}
     ${row('sky-realtime', en ? 'Sync Live Tower Clock (JST)' : '同步全塔即時塔鐘 (JST)', en ? 'S04 Shared Sky · Live sun, moon, starfield & eclipses' : 'S04 共用天空 · 對齊真實日月星表與日月蝕', 'globe')}
@@ -1314,8 +1406,8 @@ function renderRumors() {
     TAVERN_RUMORS.map((r) => {
       const re = en ? CORE_RUMORS_EN[r.id] : null;
       return `
-      <div class="f15-card">
-        <div class="f15-card-head"><strong>${esc(re?.title || r.title)}</strong><small>${esc(re?.source || r.source)}</small></div>
+      <div class="us-card">
+        <div class="us-card-head"><strong>${esc(re?.title || r.title)}</strong><small>${esc(re?.source || r.source)}</small></div>
         <p>${esc(re?.body || r.body)}</p>
         <div class="f15-hint">${esc(re?.hint || r.hint)}</div>
       </div>`;
@@ -1333,7 +1425,9 @@ function renderHelp() {
       <h3>Menu Shortcuts</h3>
       <p>M toggles the main menu, I opens Equipment, K opens Skills, L opens Journal, and Esc goes back or closes. Enable Observatory Mode in Settings to simulate tides and weather freely.</p>
       <h3>Touch Controls</h3>
-      <p>Touch devices show the virtual joystick on the bottom-left and action buttons on the bottom-right; tap the menu orb or the top tide bar anytime.</p>`;
+      <p>Touch devices show the virtual joystick on the bottom-left and action buttons on the bottom-right; tap the menu orb or the tide line under the map anytime.</p>
+      <h3>Credits</h3>
+      <p>Floor keeper @Lun8211. Lotti’s quest by @bruceko.</p>`;
   }
   return `<h3>移動與視角</h3>
     <p>WASD 移動，輕點 Shift 閃避、按住奔跑，空白鍵跳躍，E 與 NPC／機關互動。左鍵拖曳轉動視角，第三人稱滾輪縮放；按 C 即時切換第一人稱（1P）與第三人稱（3P），按 V 切換全圖俯瞰軌道視角。</p>
@@ -1344,7 +1438,9 @@ function renderHelp() {
     <h3>系統選單快捷鍵</h3>
     <p>M 開啟或關閉主選單，I 檢視裝備與物產，K 開啟劍技欄，L 查看任務日誌，Esc 返回上一頁或關閉視窗。在「設定」開啟觀測模式即可使用「觀測工具」自由模擬潮位與天氣。</p>
     <h3>觸控操作</h3>
-    <p>觸控裝置自動顯示左下虛擬搖桿與右下攻擊／劍技／跳躍／互動鈕；點按右上主選單圓鈕或上方潮汐列皆可開啟系統視窗。</p>`;
+    <p>觸控裝置自動顯示左下虛擬搖桿與右下攻擊／劍技／跳躍／互動鈕；點按右上主選單圓鈕或小地圖下方的潮汐列皆可開啟系統視窗。</p>
+    <h3>製作</h3>
+    <p>層主 @Lun8211，洛緹支線 @bruceko。</p>`;
 }
 
 const IS_SHOP_MATERIAL = new Set([
@@ -1414,7 +1510,7 @@ function renderShopSection(shopId) {
     </div>`;
   }).join('');
   const shopName = en ? (SHOP_NAME_EN[shopId] || shop.meta.name) : shop.meta.name;
-  return `${caption(en ? `S19 SHOP · ${esc(shopName)} (${st.col.toLocaleString()} Col)` : `S19 共用商店 · ${esc(shop.meta.name)}（持有 ${st.col.toLocaleString()} Col）`)}
+  return `${caption(`${esc(shopName)}　${st.col.toLocaleString()} Col`)}
     <div class="f15-shop-grid">${rows}</div>`;
 }
 
@@ -1440,7 +1536,7 @@ function addEnhanceActs(addAct) {
   const strike = (quality) => {
     const res = engine.smithy.enhance(wep.id, { quality, opId: _newTxId() });
     if (!res.ok) return addToast(say('材料或柯爾不足，克勞斯把武器還給了你。', 'Not enough materials or Col—Klaus hands your weapon back.'), 'warn');
-    engine.audio.playHit(true);
+    detail(engine.audio,res.success?'forge':'fracture');
     if (res.success) {
       engine.celebrate();
       addToast(say(
@@ -1469,7 +1565,7 @@ function addEnhanceActs(addAct) {
       closeWindow();
       crafts.play('anvil').then((r) => {
         if (!r) return;
-        if (r.status === 'fail') { addToast(say('鐵坯冷裂了，這次沒有動到武器與材料。', 'The blank cracked cold—your weapon and materials were untouched.'), 'warn'); return; }
+        if (r.status === 'fail') { detail(engine.audio,'fracture'); addToast(say('鐵坯冷裂了，這次沒有動到武器與材料。', 'The blank cracked cold—your weapon and materials were untouched.'), 'warn'); return; }
         strike(r.quality);
         persistState(engine.state);
         engine._emitHud();
@@ -1495,6 +1591,7 @@ function addSmokeAct(addAct) {
         const inv = engine.lifeSkills.inventory;
         inv.add('fjord_fish', 1);
         if (!engine.lifeSkills.recipes.craft('smoke_fillet')?.ok) return;
+        detail(engine.audio,'fire');
         st.materials.fjord_fish = Math.max(0, (st.materials.fjord_fish || 0) - 1);
         st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + n;
         st.lifeSkills = engine.lifeSkills.toJSON();
@@ -1673,6 +1770,7 @@ function openTalk() {
   engine.audio.playUiPing(first ? 780 : 920);
   if (!first) return;
   document.body.classList.add('talking');
+  if (document.body.classList.contains('has-touch')) touchHud?.reset('talk'); // the stick goes away under the thumb: let go of it, or he walks on by himself
   engine.talkingNpcId = activeNpcId;
   interactBtn.disabled = true;
   let hp = engine.state.hp;
@@ -2388,7 +2486,7 @@ function renderNpc() {
         if (st.col < repCost) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
         st.col -= repCost;
         st.durability = 100;
-        engine.audio.playHit(true);
+        detail(engine.audio,'repair');
         addToast(say('🔧 克勞斯替你仔細研磨除鏽，武器耐久度恢復 100%！', '🔧 Klaus grinds off the rust and hones your edge—durability back to 100%!'), 'good');
       }
     );
@@ -2677,7 +2775,7 @@ function content(id) {
     case 'skills': return renderSkills();
     case 'journal': return renderJournal();
     case 'map': return renderMap();
-    case 'settings': return settingsPanel(prefs) + renderSaveTools();
+    case 'settings': return skin.control() + settingsPanel(prefs) + row('toggle-lang', lang === 'en' ? '切換為繁體中文' : 'Switch to English', '', 'globe') + renderSaveTools();
     case 'tools': return renderTools();
     case 'rumors': return renderRumors();
     case 'help': return renderHelp();
@@ -2700,6 +2798,7 @@ function renderSaveTools() {
 
 const SAVE_FAIL = {
   'too large': ['檔案太大', 'the file is too large'], unusable: ['檔案不是可用的存檔', 'the file is not a usable save'],
+  memory: ['瀏覽器現在無法保存，重新載入後不會留下', 'the browser cannot store it now, so it would be lost after a reload'],
   readonly: ['檔案來自較新的版本', 'the file comes from a newer version'], empty: ['目前還沒有存檔', 'there is no save yet']
 };
 function saveResult(r, doneZh, doneEn) {
@@ -2734,6 +2833,29 @@ function lockEngine() {
   const paused = sheet.open || ask.open || !!puzzleDialog?.open || crafts.open || !!touchHud?.editing;
   if (paused) unbindKeyboard?.release?.();
   engine?.setPaused?.(paused);
+  engine?.setMenuShot?.(sheet.open && roomBeside.matches ? 0.52 : 0); // narrower, the panel covers the hero
+}
+roomBeside.addEventListener('change', () => { if (sheet.open) lockEngine(); });
+
+// The shared menu writes its rail and settings in Chinese only; these are the same words for English players.
+const MENU_EN = {
+  返回: 'Back', 關閉: 'Close', 主選單: 'Main menu', 畫質: 'Quality', 自動: 'Auto', 精細: 'Fine', 流暢: 'Smooth', 觀測模式: 'Observatory', '觀測工具 ›': 'Tools ›',
+  略過登入動畫: 'Skip the login scene', 減少動態效果: 'Reduce motion', 顯示小地圖: 'Show the map', 靜音: 'Mute', 系統音效: 'Effects', 環境音量: 'Ambience',
+  操作手冊: 'Controls', 返回百層觀測塔: 'Back to the tower', 偏好設定: 'Preferences'
+};
+const MENU_ZH = Object.fromEntries(Object.entries(MENU_EN).map(([zh, en]) => [en, zh]));
+function localizeMenu() {
+  const words = lang === 'en' ? MENU_EN : MENU_ZH;
+  for (const b of sheet.querySelectorAll('nav button')) {
+    const name = (lang === 'en' ? TABS_EN : tabs)[b.dataset.action][0];
+    b.setAttribute('aria-label', name);
+    b.querySelector('span').textContent = name;
+  }
+  for (const el of sheet.querySelectorAll('nav, header button, .ac-settings, .ac-settings *')) {
+    const label = words[el.getAttribute('aria-label')];
+    if (label) el.setAttribute('aria-label', label);
+    for (const n of el.childNodes) if (n.nodeType === 3 && words[n.data.trim()]) n.data = words[n.data.trim()];
+  }
 }
 
 function show(id, update = false) {
@@ -2770,6 +2892,7 @@ function show(id, update = false) {
     animate: !update && motion()
   });
 
+  localizeMenu();
   if (id === 'map') bindMap($('f15-map'), mapContext);
 
   // Safe textContent injection for dynamic / user-supplied strings
@@ -2998,8 +3121,8 @@ function back() {
 
 function question(title, desc, yes) {
   afterYes = yes;
-  ask.innerHTML = `<div class="confirm-panel"><small>CONFIRMATION</small><h2 id="question"></h2><p></p>
-    <div class="confirm-choice">
+  ask.innerHTML = `<div class="us-confirm"><h2 id="question"></h2><p></p>
+    <div class="us-confirm-choice">
       <button type="button" data-action="yes">${icon('check')}${lang === 'en' ? 'Confirm' : '確認'}</button>
       <button type="button" autofocus data-action="no">${icon('close')}${lang === 'en' ? 'Cancel' : '取消'}</button>
     </div></div>`;
@@ -3106,12 +3229,12 @@ function useAction(action) {
   }
   if (action === 'toggle-pov') {
     engine.toggleFirstPerson();
-    if (sheet.open) show(page, true);
+    if (sheet.open) { show(page, true); lockEngine(); }
     return;
   }
   if (action === 'toggle-cam') {
     engine.toggleCameraMode();
-    if (sheet.open) show(page, true);
+    if (sheet.open) { show(page, true); lockEngine(); }
     return;
   }
   if (action === 'edit-hud') {
@@ -3235,7 +3358,7 @@ function useAction(action) {
       ? (SHOP_ITEM_EN[itemId] || ITEMS[itemId]?.en || MATERIAL_EN[itemId]?.name || itemId)
       : (SHOP_ITEM_LABELS[itemId] || ITEMS[itemId]?.name || MATERIALS[itemId]?.name || itemId);
     if (res?.ok) {
-      engine.audio.playUiPing(type === 'shopbuy' ? 980 : 860);
+      detail(engine.audio,type === 'shopbuy' ? 'buy' : 'sell');
       const chatter = pickShopChatter(shopId, type === 'shopbuy' ? 'buy' : 'sell', shopChatterTurn++, lang === 'en' ? 'en' : 'zh');
       npcQuoteOverride = lang === 'en' ? `“${chatter}”` : `「${chatter}」`;
       addToast(type === 'shopbuy'
@@ -3251,6 +3374,7 @@ function useAction(action) {
       const chatter = pickShopChatter(shopId, kind, turn, lang === 'en' ? 'en' : 'zh');
       npcQuoteOverride = lang === 'en' ? `“${chatter}”` : `「${chatter}」`;
       const why = SHOP_FAIL[r] || ['現在沒辦法成交', 'no deal right now'];
+      detail(engine.audio,'denied');
       addToast(say(`⚠ 交易沒有成立：${why[0]}`, `⚠ No trade: ${why[1]}`), 'warn');
     }
     if (sheet.open) show(page, true);
@@ -3328,7 +3452,6 @@ function enterWorldDirect(orbit = false) {
   titleOverlay.inert = true;
   hudLayer.inert = false;
   hudLayer.classList.add('visible');
-  engine.warmupShaders?.();
   engine.startWorld();
   syncPrefs({ applyQuality: false });
   if (orbit) engine.toggleCameraMode('orbit');
@@ -3336,8 +3459,6 @@ function enterWorldDirect(orbit = false) {
 
 $('btn-enter-world').addEventListener('click', () => {
   if (!engine) { location.reload(); return; }
-  // Pre-compile all world/combat shaders during LINK START overlay to eliminate first-slash stutter!
-  engine.warmupShaders?.();
   if (prefs.skip || !motion()) {
     enterWorldDirect(false);
     return;
@@ -3366,7 +3487,6 @@ $('btn-enter-world').addEventListener('click', () => {
 $('btn-enter-orbit').addEventListener('click', () => enterWorldDirect(true));
 $('btn-pov-mode')?.addEventListener('click', () => engine?.toggleFirstPerson?.());
 $('btn-cam-mode')?.addEventListener('click', () => engine?.toggleCameraMode?.());
-$('btn-lang-top').addEventListener('click', () => applyWorldLang(lang === 'en' ? 'zh' : 'en'));
 $('btn-hero-lang').addEventListener('click', () => applyWorldLang(lang === 'en' ? 'zh' : 'en'));
 $('link-hero-boss').addEventListener('click', () => {
   if (engine) {
@@ -3386,21 +3506,18 @@ radarMode.addEventListener('click', () => {
   prefs.radarNear = !prefs.radarNear;
   savePrefs();
   syncRadarMode();
-  if (latestHud) drawRadar(latestHud);
+  if (latestHud) drawRadar(latestHud, true);
   radarMode.blur(); // Space and Enter belong to the game again
 });
 syncRadarMode();
 interactBtn.addEventListener('click', () => engine.triggerInteract());
 
-document.querySelectorAll('.hb-slot[data-wep]').forEach((b) => {
+document.querySelectorAll('.us-slot[data-wep]').forEach((b) => {
   b.addEventListener('click', () => engine.equipWeapon(b.dataset.wep));
 });
-$('hb-skill').addEventListener('click', () => engine.triggerSwordSkill('main'));
-$('sk-atk')?.addEventListener('click', () => { engine.audio.ensure(); engine.performAttack(false); });
 $('sk-dash')?.addEventListener('click', () => { engine.audio.ensure(); engine.triggerSwordSkill('dash'); });
 $('sk-main')?.addEventListener('click', () => { engine.audio.ensure(); engine.triggerSwordSkill('main'); });
 $('sk-guard')?.addEventListener('click', () => { engine.audio.ensure(); engine.triggerSwordSkill('guard'); });
-$('sk-dodge')?.addEventListener('click', () => { engine.audio.ensure(); engine.triggerDodge(); });
 $('sk-burst')?.addEventListener('click', () => { engine.audio.ensure(); engine.triggerSwordSkill('burst'); });
 $('hb-switch')?.addEventListener('click', () => engine.triggerSwitch());
 $('hb-fillet').addEventListener('click', () => engine.useFillet());
@@ -3426,7 +3543,7 @@ bridge = createActionBridge({
       return 'accepted';
     }
     if (e.id === 'move.sprint') {
-      if (e.phase === 'tap') return engine.triggerDodge() ? 'accepted' : 'rejected'; // on the press; held on, it becomes a run
+      if (e.phase === 'tap') return engine.triggerDodge() ? 'accepted' : 'rejected';
       if (e.phase === 'hold') { engine.bridgeSprint = true; return 'accepted'; }
       if (e.phase === 'stop') { engine.bridgeSprint = false; return 'accepted'; }
       return 'rejected';
@@ -3465,7 +3582,7 @@ bridge = createActionBridge({
   reset() {
     engine.resetInput();
   }
-}, { scheme: 'b', deadzone: 0.18 });
+}, { scheme: 'a', deadzone: 0.18 }); // a short press dodges on release; held, it goes straight into the run
 
 touchHud = createTouchHud({
   bridge,
@@ -3509,4 +3626,4 @@ reduced.addEventListener('change', () => syncPrefs({ applyQuality: false }));
 // Initial bootstrap
 applyWorldLang(lang);
 syncPrefs({ applyQuality: true });
-if (latestHud) drawRadar(latestHud);
+if (latestHud) drawRadar(latestHud, true);

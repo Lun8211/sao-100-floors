@@ -1,0 +1,22 @@
+/* 首領血條（boss-bar.js）。位置可由樓層覆寫 --boss-top、--boss-left、--boss-right、--boss-width。 */
+.sh-boss{--boss-gap:10px;position:fixed;z-index:5;box-sizing:border-box;display:none;top:calc(var(--boss-top,7px) + env(safe-area-inset-top,0px));
+  left:calc(var(--boss-left,240px) + env(safe-area-inset-left,0px));right:calc(var(--boss-right,300px) + env(safe-area-inset-right,0px));width:auto;max-width:var(--boss-width,520px);margin-inline:auto;
+  padding:5px 12px 6px;background:var(--sh-panel,#132933d9);border:1px solid var(--sh-line,#8babae);color:var(--sh-text,#dff3ee);font:700 14px/1.35 sans-serif;pointer-events:none;
+  grid-template-columns:auto 1fr auto;align-items:center;column-gap:var(--boss-gap);container-type:inline-size}
+.sh-boss.on{display:grid}
+.sh-boss-name{grid-area:1/1;white-space:nowrap}.sh-boss-count{grid-area:1/3}
+.sh-boss-parts{grid-area:1/2;display:flex;justify-content:center;gap:6px;font-size:12px;white-space:nowrap}
+.sh-boss-parts span{border:2px solid;border-radius:6px;padding:1px 6px}.sh-boss-parts .broken{opacity:.55;text-decoration:line-through}
+.sh-boss-line{position:relative;grid-area:2/1/auto/4;height:10px;margin-top:4px;background:#0009;overflow:hidden}
+.sh-boss-line i{display:block;height:100%;background:var(--sh-boss,#d8434a);transform-origin:left;transform:scaleX(var(--left,1));transition:transform .12s}
+.sh-boss-line em{position:absolute;top:0;bottom:0;left:calc(var(--at)*100%);width:3px;margin-left:-1.5px;background:#f6e9c4;box-shadow:0 0 0 1px #0009}
+.sh-boss.weak .sh-boss-line i{background:var(--sh-foe-weak,#ffda92)}
+.sh-boss-note{grid-area:3/1/auto/4;font-size:12px;line-height:1.3;text-align:center;color:#9dff9a}.sh-boss-note:empty,.sh-boss-parts:empty{display:none}
+/* 被兩旁的介面擠窄時，部位狀態排到血條下面，字不會被切掉 */
+@container (max-width:440px){.sh-boss-parts{grid-area:3/1/auto/4;justify-content:flex-start;margin-top:3px}.sh-boss-note{grid-row:4}}
+@media(pointer:coarse),(max-width:640px){
+  .sh-boss{--boss-gap:8px;padding:3px 8px 5px;font-size:12px}
+  .sh-boss-parts{font-size:10px;gap:3px}.sh-boss-parts span{padding:0 3px;border-width:1px}.sh-boss-line{height:8px;margin-top:3px}.sh-boss-note{font-size:11px}
+  @container (min-width:316px){.sh-boss-parts{grid-area:1/2;justify-content:center;margin-top:0}.sh-boss-note{grid-row:3}}
+}
+@media(prefers-reduced-motion:reduce){.sh-boss-line i{transition:none}}

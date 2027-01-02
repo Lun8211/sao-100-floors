@@ -1,6 +1,6 @@
 // 第 61 层修道院的材质：一个材质画完全部料（石墙、碎石墙、石板瓦、铅皮、铜绿、镀金、彩窗、木门、草地、岩石…），所以整座修道院只要画一次
 // 颜色照圣米歇尔山的照片调：灰褐花岗岩、一块块深浅不一；朝上的面长橘黄地衣；墙脚发黑长青苔；檐口下往下流的雨水痕；蓝灰石板瓦；铜绿尖塔
-// 🔴 2026-12-23 用户「可以在立体一点 不然远看就是一片黄色」→ 三件事：
+// 2026-12-23 墙面要更立体、远看不能只有一片黄，做了三件事：
 //   ① 自己的影子图（abbey.js 的 sunShadow）：全局影子只盖镜头前面约 480 米，从主街看过来城堡身上没有影子；这张不管多远都有，跟全局的取较暗的（不会叠成双重黑）
 //   ② 天光表（abbey.js 的 skyVolume）：一小格一小格算好「看得到多少天」，院子、扶壁之间、墙脚偏暗偏冷，塔和高处偏亮；只压环境光，太阳光只压一点点
 //   ③ 颜色：灰米色花岗岩（黄色降下来）、每栋深浅冷暖不同（TINT）、高处洗得浅、墙脚深、石带亮、石板偏蓝灰
@@ -9,6 +9,7 @@ import { addNight } from './lamp.js';
 import { TK_GLSL } from './texkit.js';
 import { fadeGLSL, gateMouth } from './props.js';
 import { NZ_U, NZ_GLSL } from './noise.js';
+import { lite } from './lite.js';
 import { CRAG_GLSL } from './crag.js';
 import { GU, boardGLSL, leafGLSL, leafNormalGLSL, leafSunGLSL, leafEndGLSL } from './castlegreen.js';
 
@@ -139,9 +140,7 @@ void abShade(inout vec3 col) {
     // ---------- 树叶、藤、草、树皮（castlegreen.js）----------${leafGLSL}
   }
   if (code < 14.5) col *= mix(0.22, 1.0, code < 1.5 || code == 8.0 ? ao * ao : ao);
-#ifdef AB_FAR
-  if (code < 1.5) col *= abs(vAM.y - 204.0) < 0.6 ? 0.67 : abs(vAM.y - 196.0) < 0.6 ? 0.57 : 1.0;   // 远看那份的盲拱是平的一片（abbeykit.js 的 opening，遮暗 0.8）：近看是凹进去、有影子的，这里压暗才接得上
-#endif
+  if (uFar > 0.5 && code < 1.5) col *= abs(vAM.y - 204.0) < 0.6 ? 0.67 : abs(vAM.y - 196.0) < 0.6 ? 0.57 : 1.0;   // 远看那份的盲拱是平的一片（abbeykit.js 的 opening，遮暗 0.8）：近看是凹进去、有影子的，这里压暗才接得上
 }
 // 自己的太阳影子：8 个点 × 显卡自带的 2×2 柔边；远看时取样圈跟一个像素一样大（不会闪）
 float abSunShadow(vec3 P, vec3 N) {
@@ -163,7 +162,7 @@ float abSkyVis(vec3 P, vec3 N) {
 
 // 风：叶子卡轻轻晃，草尖晃多一点（根不动）
 const swayGLSL = `
-if (aAM.x > 14.5) { float gp = uGT * 1.25 + aAM.w * 0.37 + position.x * 0.21 + position.z * 0.17, ga = aAV.x == 0.0 && aAV.y == 0.0 ? (aAM.x < 15.5 ? 0.028 : 0.0) : aAM.x > 15.5 && aAM.y > 200.0 ? 0.05 : 0.0; transformed.xz += vec2(sin(gp) + 0.4 * sin(gp * 2.7 + 1.0), cos(gp * 0.8)) * ga; }
+if (aAM.x > 14.5) { float gp = uGT * 1.25 + mod(aAM.w, 128.0) * 0.37 + position.x * 0.21 + position.z * 0.17, ga = aAV.x == 0.0 && aAV.y == 0.0 ? (aAM.x < 15.5 ? 0.028 : 0.0) : aAM.x > 15.5 && aAM.y > 200.0 ? 0.05 : 0.0; transformed.xz += vec2(sin(gp) + 0.4 * sin(gp * 2.7 + 1.0), cos(gp * 0.8)) * ga; }
 `;
 
 // o：TK（texkit 的贴图）、K（放大几倍）、center＝尖塔中心（世界座标，铜皮接缝用）、uLitC（窗灯颜色）、north＝北边在世界座标的哪一轴（检查朝北用）
@@ -189,20 +188,20 @@ export function buildAbbeyMat({ TK, K, center, uLitC, northAxis, top = 190, shar
   if (!LFB.includes('min( abSunSh')) console.warn('修道院：three.js 的灯光那段改了，自己的影子没接上');   // 方塔屋顶脚的世界高度（夜里从这里往上算尖塔）
   // near：近看那几块用（uFd＝淡入淡出，见 props.js 的 fadeGLSL）；far：远看那一整份用（每个顶点带第几块 aAS，近看的淡出来时这块就淡掉）
   function make(kind, sec = 8) {
-    const uFd = { value: 1 }, uSec = { value: new Float32Array(8).fill(1) };
+    const uFd = { value: 1 }, uSec = { value: new Float32Array(8).fill(1) }, uFar = { value: kind === 'far' ? 1 : 0 };   // 两份同一支着色器，用 uFar 分（一支要编 3.5 秒，不要编两次）
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 1, side: THREE.DoubleSide }); mat.alphaToCoverage = true;   // 叶子边缘用抗锯齿的格子慢慢淡，不会一颗颗锯齿
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, NZ_U, U, SH, GU, { uTn: { value: kind === 'far' ? TINT.map((t) => new THREE.Vector4(...t)) : new THREE.Vector4(...TINT[sec]) } }, TK.uni('stone'), TK.uni('face'), TK.uni('cliff'), { u_rubD: { value: T.rubD }, u_rubN: { value: T.rubN }, uFd, uSec });
+      Object.assign(sh.uniforms, NZ_U, U, SH, GU, { uFar, uTn: { value: TINT.map((t) => new THREE.Vector4(...(kind === 'far' ? t : TINT[sec]))) } }, TK.uni('stone'), TK.uni('face'), TK.uni('cliff'), { u_rubD: { value: T.rubD }, u_rubN: { value: T.rubN }, uFd, uSec });
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 aAU; attribute vec4 aAM; attribute vec2 aAV; attribute vec4 aRO; uniform float uGT; varying float vRO;\nvarying vec2 vAU; varying vec4 vAM; varying vec2 vAV; varying vec3 vAP; varying vec3 vAN; varying vec4 vAT;' + (kind === 'far' ? '\nattribute float aAS; uniform float uSec[8]; uniform vec4 uTn[9]; varying float vAF;' : '\nuniform vec4 uTn;'))
+        .replace('#include <common>', '#include <common>\nattribute vec2 aAU; attribute vec4 aAM; attribute vec2 aAV; attribute vec4 aRO; uniform float uGT; varying float vRO;\nvarying vec2 vAU; varying vec4 vAM; varying vec2 vAV; varying vec3 vAP; varying vec3 vAN; varying vec4 vAT;\nattribute float aAS; uniform float uSec[8]; uniform vec4 uTn[9]; uniform float uFd, uFar; varying float vAF;')
         // 窗洞、门洞凹在墙里面，全局影子图里却只有远看版的平墙 → 先推回墙面再查，不然凹面上一粒一粒的亮斑会跟着影子图乱跳
-        .replace('#include <shadowmap_vertex>', (kind === 'far' ? '' : '#ifdef USE_SHADOWMAP\nworldPosition.xyz += mat3(modelMatrix) * vec3(aRO.x, 0.0, aRO.y) * 8.0;\n#endif\n') + '#include <shadowmap_vertex>')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + boardGLSL() + swayGLSL + 'vRO = ' + (kind === 'far' ? '0.0' : 'aRO.z * 8.0') + '; vAU = aAU; vAM = aAM; vAV = aAV; vAP = (modelMatrix * vec4(transformed, 1.0)).xyz; vAN = mat3(modelMatrix) * normal;' + (kind === 'far' ? '\nvAT = uTn[int(aAS + 0.5)]; vAF = uSec[int(aAS + 0.5)]; if (vAF > 2.995) transformed = vec3(0.0, -9999.0, 0.0);' : '\nvAT = uTn;') + '\nif (aAM.x > 14.5) vAV = vec2(6000.0, abs(aAV.x) + abs(aAV.y) > 0.0 ? 1.0 : 0.0);')
+        .replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\nif (uFar < 0.5) worldPosition.xyz += mat3(modelMatrix) * vec3(aRO.x, 0.0, aRO.y) * 8.0;\n#endif\n#include <shadowmap_vertex>')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + boardGLSL() + swayGLSL + 'vRO = uFar > 0.5 ? 0.0 : aRO.z * 8.0; vAU = aAU; vAM = aAM; vAV = aAV; vAP = (modelMatrix * vec4(transformed, 1.0)).xyz; vAN = mat3(modelMatrix) * normal;\nif (uFar > 0.5) { int sI = int(aAS + 0.5); vAT = uTn[sI]; vAF = uSec[sI]; if (vAF > 2.995) transformed = vec3(0.0, -9999.0, 0.0); } else { vAT = uTn[0]; vAF = uFd; }\nif (aAM.x > 14.5) vAV = vec2(6000.0, abs(aAV.x) + abs(aAV.y) > 0.0 ? 1.0 : 0.0);')
         // 远看那份的窗、盲拱只比墙凸出 5～9 厘米，几百米外深度分不出来会跟墙打架闪烁 → 算深度时往镜头挪半米多（画面上的位置不变）
-        .replace('#include <project_vertex>', '#include <project_vertex>' + (kind === 'far' ? '\n{ float bz = aAM.x == 14.0 || aAM.x == 7.0 || aAM.x == 6.0 ? 0.8 : aAM.x < 1.5 && (abs(aAM.y - 204.0) < 0.6 || abs(aAM.y - 196.0) < 0.6) ? 0.5 : 0.0; if (bz > 0.0) { float dz = length(mvPosition.xyz); vec4 qz = projectionMatrix * vec4(mvPosition.xyz * (1.0 - bz * (1.0 + dz / 600.0) / max(dz, 5.0)), 1.0); gl_Position.z = qz.z / qz.w * gl_Position.w; } }' : ''));
+        .replace('#include <project_vertex>', '#include <project_vertex>\nif (uFar > 0.5) { float bz = aAM.x == 14.0 || aAM.x == 7.0 || aAM.x == 6.0 ? 0.8 : aAM.x < 1.5 && (abs(aAM.y - 204.0) < 0.6 || abs(aAM.y - 196.0) < 0.6) ? 0.5 : 0.0; if (bz > 0.0) { float dz = length(mvPosition.xyz); vec4 qz = projectionMatrix * vec4(mvPosition.xyz * (1.0 - bz * (1.0 + dz / 600.0) / max(dz, 5.0)), 1.0); gl_Position.z = qz.z / qz.w * gl_Position.w; } }');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vAU; varying vec4 vAM; varying vec2 vAV; varying vec3 vAP; varying vec3 vAN; varying vec4 vAT; varying float vRO;\nuniform highp sampler2DShadow uShT; uniform highp sampler3D uAoT; uniform mat4 uShM; uniform float uShOn, uShK, uShB; uniform vec3 uAoO, uAoS;\nuniform float uCLit, uCLitFar, uCFlood, uGLamp, uFd, uHz; uniform vec3 uLitC; uniform sampler2D u_rubD, u_rubN, tGA; uniform vec4 uGK;\n' + (kind === 'far' ? '#define AB_FAR\nvarying float vAF;\n' : '') + TK.decl('stone') + TK.decl('face') + TK.decl('cliff') + TK_GLSL + src)
-        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + fadeGLSL(kind === 'far' ? 'vAF' : 'uFd'))
+        .replace('#include <common>', '#include <common>\nvarying vec2 vAU; varying vec4 vAM; varying vec2 vAV; varying vec3 vAP; varying vec3 vAN; varying vec4 vAT; varying float vRO;\nuniform highp sampler2DShadow uShT; uniform highp sampler3D uAoT; uniform mat4 uShM; uniform float uShOn, uShK, uShB; uniform vec3 uAoO, uAoS;\nuniform float uCLit, uCLitFar, uCFlood, uGLamp, uFd, uHz; uniform vec3 uLitC; uniform sampler2D u_rubD, u_rubN, tGA; uniform vec4 uGK;\n' + 'uniform float uFar; varying float vAF;\n' + TK.decl('stone') + TK.decl('face') + TK.decl('cliff') + TK_GLSL + src)
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + fadeGLSL('vAF'))
         .replace('#include <color_fragment>', '#include <color_fragment>\nabShade(diffuseColor.rgb); diffuseColor.a = abLA;')
         .replace('#include <lights_fragment_begin>', '{ vec3 gN = normalize(vAN); if (vAM.x < 14.5 && !gl_FrontFacing) gN = -gN; abSunSh = vAM.x > 14.5 || dot(mat3(viewMatrix) * gN, directionalLights[0].direction) > -0.35 ? abSunShadow(vAP, gN) : 1.0; abSky = abSkyVis(vAP, vAM.x > 14.5 ? vec3(0.0, 1.0, 0.0) : gN); if (vAM.x > 14.5) { abSunSh = mix(0.35, 1.0, abSunSh); abSky = 0.35 + 0.65 * abSky; } if (abs(vAM.x - 12.0) < 0.5) abSky = mix(abSky, 1.0, smoothstep(0.55, 0.95, vAM.w / 250.0)); { float rcD = smoothstep(0.15, 0.95, vRO); abSunSh *= 1.0 - 0.5 * rcD; abSky *= 1.0 - 0.18 * rcD; } }\n' + LF2)   // 窗洞、盲拱里面：越深太阳和天光照到越少
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat abAK = smoothstep(0.12, 1.02, abSky); reflectedLight.indirectDiffuse *= mix(vec3(0.2, 0.24, 0.31), vec3(1.1, 1.08, 1.05), abAK); reflectedLight.indirectSpecular *= 0.25 + 0.75 * abSky; reflectedLight.directDiffuse *= 0.62 + 0.42 * abAK;\nif (abMt < 0.5) { vec3 sp = reflectedLight.directSpecular; reflectedLight.directSpecular = sp * min(1.0, 0.12 / max(1e-4, max(sp.r, max(sp.g, sp.b)))); }')   // 屋顶、石头不会反光到发白（夜里月光擦过屋顶边会变一条白线）
@@ -237,9 +236,9 @@ export function buildAbbeyMat({ TK, K, center, uLitC, northAxis, top = 190, shar
       addNight(sh, 'vAP');
       mat.userData.ok = sh.fragmentShader.includes('abShade(diffuseColor.rgb)') && sh.vertexShader.includes('vAU = aAU') && sh.fragmentShader.includes('abB * abBk') && sh.fragmentShader.includes('min( abSunSh');   // 检查用：真的编进去了
     };
-    mat.customProgramCacheKey = () => 'abbey-' + kind + '-7';
+    mat.customProgramCacheKey = () => 'abbey-8';
     mat.userData.uFd = uFd; mat.userData.uSec = uSec;
-    return mat;
+    return lite(mat, 'castle');
   }
   return { U, SH, make, ready, textures: () => Object.values(T) };
 }

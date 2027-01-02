@@ -255,6 +255,16 @@ for (const k of [-1, 1])
   }
 // 撞飛的那一扇，斜靠在南側的墩座上。
 export const fallen = { x: doorway.x - 3.5, r: doorway.r - 14.5 };
+// 軌道下到閘門前的那一段，離地不到一個人高，鑽不過去也跨不上去。兩頭都繞得過。
+function ramp() {
+  const list = [];
+  for (let s = BRINK - 6; s < STOP; s += 2) {
+    const o = railAt(s),
+      up = o.y - height(0, false, o.x, o.r);
+    if (up > 0.32 && up < 1.95) list.push({ ...spotOf(o.x, o.r), c: cos(o.yaw), s: sin(o.yaw), hw: 1.15, hd: 1.05, top: up + 0.1, base: 0, reach: 1.56 });
+  }
+  return list;
+}
 export function railSolids(torn = false) {
   const slab = (x, r, hw, hd, top, yaw = 0) => ({ ...spotOf(x, r), c: cos(yaw), s: sin(yaw), hw, hd, top, base: 0, reach: hypot(hw, hd) }),
     disc = (x, r, size, top) => ({ ...spotOf(x, r), r: size, top, base: 0, reach: size });
@@ -262,6 +272,7 @@ export function railSolids(torn = false) {
   return [
     ...bents.flatMap((b) => b.feet.map((o) => disc(o.x, o.r, 0.5, 0))),
     ...crags.map((c) => disc(c.x, c.r, c.size * 0.8, c.tall)),
+    ...ramp(),
     // 閘門框的兩根柱子和門洞。門打開以後裡面只有熔渣，不讓人走進去。
     ...[-1, 1].map((k) => slab(doorway.x + 1.5, doorway.r + k * (doorway.wide / 2 + 1.7), 2.2, 1.9, doorway.tall + 3)),
     slab(doorway.x + 1.2, doorway.r, 0.9, doorway.wide / 2, doorway.tall),
@@ -335,7 +346,7 @@ export const forges = {
     col: [980, 1300],
     just: 0.13,
     vials: 2,
-    drops: [{ id: 'mat_f043_amber_damper', odds: 1, qty: 2 }],
+    drops: [{ id: 'mat_f043_amber_damper', odds: 1, qty: 2 }, { id: 'mat_f043_hornet_stinger', odds: 1, qty: 1 }],
     moves: [
       {
         id: 'royal', name: ['皇室雙劍連刺', 'Royal Twin Thrusts'], turn: f(30), total: f(118), open: [f(84), f(116)], from: 0, to: 4.4, odds: 6,
@@ -379,8 +390,8 @@ export const forges = {
     name: ['鎏金重鎧龍・庚鈞', 'Geng Jun, the Gilded Foundry Dragon'],
     model: 'models/boss/realm-metal-geng-jun.glb',
     rig: 'gengjun',
-    tall: 5.3,
-    body: 1.6,
+    tall: 6.9,
+    body: 2.05,
     bars: 4,
     named: true,
     boss: true,
@@ -395,48 +406,48 @@ export const forges = {
     // 身子重，轉得慢。繞著牠跑就能甩開正面。
     swing: 2.2,
     sight: 0,
-    near: 4.4,
+    near: 4.9,
     exp: 2.75,
     col: [3000, 3600],
     drops: [{ id: 'mat_f043_damascus_ingot', odds: 1, qty: 2 }, { id: 'mat_f043_jet_valve', odds: 1 }],
     just: f(7),
     moves: [
       {
-        id: 'claw', name: ['千鈞碎地爪', 'Thousand-Weight Claw'], turn: f(38), total: f(120), open: [f(69), f(98)], solid: [f(36), f(68)], from: 0, to: 8, odds: 6,
+        id: 'claw', name: ['千鈞碎地爪', 'Thousand-Weight Claw'], turn: f(38), total: f(120), open: [f(69), f(98)], solid: [f(36), f(68)], from: 0, to: 9.2, odds: 6,
         lunge: { from: f(43), to: f(53), far: 2.4 },
-        chain: { at: f(99), near: 3.4, into: 'wings', late: true },
+        chain: { at: f(99), near: 4.2, into: 'wings', late: true },
         beats: [
-          { at: 0, do: 'warn', key: 'paw', area: round(3.3, 4.3), time: f(53), crush: true },
-          { at: f(20), do: 'warn', key: 'vein', area: fan(15, 0.6), time: f(37) },
+          { at: 0, do: 'warn', key: 'paw', area: round(4, 5.2), time: f(53), crush: true },
+          { at: f(20), do: 'warn', key: 'vein', area: fan(15.4, 0.6), time: f(37) },
           { at: f(36), do: 'ringing' },
           { at: f(45), do: 'glint' },
           { at: f(53), do: 'blow', key: 'paw', dmg: 0.19, crush: true, gives: 'sundered', fling: true, big: true, just: f(7) },
-          { at: f(57), do: 'ore', key: 'vein', near: 4.4, far: 8.4, dmg: 0.1, tone: 0 },
-          { at: f(61), do: 'ore', key: 'vein', near: 8.4, far: 11.8, dmg: 0.09, tone: 1 },
-          { at: f(65), do: 'ore', key: 'vein', near: 11.8, far: 15, dmg: 0.08, tone: 2, end: true },
+          { at: f(57), do: 'ore', key: 'vein', near: 5.6, far: 9, dmg: 0.1, tone: 0 },
+          { at: f(61), do: 'ore', key: 'vein', near: 9, far: 12.2, dmg: 0.09, tone: 1 },
+          { at: f(65), do: 'ore', key: 'vein', near: 12.2, far: 15.4, dmg: 0.08, tone: 2, end: true },
         ],
       },
       {
-        id: 'rain', name: ['百煉棘輪雨', 'Ratchet Rain'], turn: f(28), total: f(150), open: [f(109), f(135)], from: 4.6, to: 18, odds: 6,
+        id: 'rain', name: ['百煉棘輪雨', 'Ratchet Rain'], turn: f(28), total: f(150), open: [f(109), f(135)], from: 5.6, to: 18, odds: 6,
         beats: [
           { at: f(2), do: 'charge' },
           { at: f(20), do: 'warn', key: 'field', area: fan(15, 0.62), time: f(32) },
-          { at: f(45), do: 'volley', key: 'field', count: 15, near: 3.6, time: f(9) },
+          { at: f(45), do: 'volley', key: 'field', count: 15, near: 4.6, time: f(9) },
           { at: f(54), do: 'blow', key: 'field', dmg: 0.07, graze: true, just: -1, keep: true },
           { at: f(61), do: 'warn', key: 'gale', area: fan(15.5, 0.66), time: f(33), crush: true },
           { at: f(86), do: 'glint' },
-          { at: f(94), do: 'gale', key: 'gale', dmg: 0.16, near: 2.5 },
+          { at: f(94), do: 'gale', key: 'gale', dmg: 0.16, near: 3 },
         ],
       },
       {
         // 合翼成盾：正面砍上去只剩兩成。張開以後胸口的熔爐露出來。
-        id: 'wings', name: ['鎏金鐵翼震', 'Gilded Wing Quake'], turn: f(14), total: f(108), open: [f(59), f(90)], solid: [0, f(58)], weary: 1.25, bulwark: { from: f(12), to: f(48), share: 0.2 }, from: 0, to: 5.6, odds: 5,
+        id: 'wings', name: ['鎏金鐵翼震', 'Gilded Wing Quake'], turn: f(14), total: f(108), open: [f(59), f(90)], solid: [0, f(58)], weary: 1.25, bulwark: { from: f(12), to: f(48), share: 0.2 }, from: 0, to: 6.6, odds: 5,
         beats: [
-          { at: 0, do: 'warn', key: 'quake', area: round(5.4), time: f(49), crush: true },
+          { at: 0, do: 'warn', key: 'quake', area: round(6.6), time: f(49), crush: true },
           { at: f(14), do: 'shutter' },
           { at: f(41), do: 'glint' },
           { at: f(49), do: 'blow', key: 'quake', dmg: 0.14, crush: true, fling: true, big: true, just: f(7) },
-          { at: f(50), do: 'warn', key: 'tips', area: round(7.4), time: f(6) },
+          { at: f(50), do: 'warn', key: 'tips', area: round(8.8), time: f(6) },
           { at: f(55), do: 'blow', key: 'tips', dmg: 0.05, graze: true, just: -1, gives: 'bleed' },
         ],
       },
@@ -444,13 +455,13 @@ export const forges = {
         id: 'verdict', name: ['庚金神罰・熔金重域', 'Verdict of Molten Gold'], turn: f(40), total: f(240), open: [f(145), f(210)], solid: [0, f(144)], immune: f(121), gone: [f(78), f(85)], aloft: [f(41), f(114)], from: 0, to: 60, odds: 0, crush: true, last: true, every: 34, weary: 1.3,
         beats: [
           { at: 0, do: 'cry' },
-          { at: f(24), do: 'warn', key: 'core', area: round(6.4), home: true, time: f(91), crush: true },
+          { at: f(24), do: 'warn', key: 'core', area: round(7.2), home: true, time: f(91), crush: true },
           { at: f(41), do: 'soar' },
           { at: f(85), do: 'meteor' },
           { at: f(100), do: 'flash' },
           { at: f(110), do: 'hush' },
           { at: f(115), do: 'blow', key: 'core', dmg: 0.3, crush: true, just: -1, final: true, big: true, fling: true },
-          { at: f(121), do: 'wave', from: 5, to: 26, time: f(23), dmg: 0.13 },
+          { at: f(121), do: 'wave', from: 6, to: 26, time: f(23), dmg: 0.13 },
           { at: f(144), do: 'gravity', radius: 25, time: 6 },
         ],
       },
@@ -460,5 +471,7 @@ export const forges = {
 // 重力場：走多慢、閃多遠。護腕讓兩樣都減半。
 export const gravity = { pace: 0.45, eased: 0.72, dodge: 0.55, dodgeEased: 0.78 };
 export const bracers = { stagger: 1.1 };
+// 踏潮靴的寒氣噴在燒紅的甲片上：多近才噴得到、噴多久、用掉幾成冷鹽、脆化撐幾秒、正面多吃幾成。
+export const shock = { near: 3, time: 1, cost: 0.3, last: 12, share: 0.15 };
 export const plugs = { seconds: 120 };
 export const foundry = [{ id: 'gengjun', kind: 'gengjun', level: 62, look: outward, x: court.x, z: court.z, zone: 'rail' }];

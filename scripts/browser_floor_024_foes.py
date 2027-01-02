@@ -55,7 +55,9 @@ def run(session):
         field(page, "?foes=goblin")
         page.evaluate("go(114,-29)")
         page.wait_for_function("document.querySelectorAll('#foes div').length === 1", timeout=20000)
-        for other in ("#minimap", "nav:not([aria-label])", "aside", "h1", "#hero"):
+        # The quest panel steps aside on a phone while he fights.
+        page.wait_for_function("!document.querySelector('aside').checkVisibility({visibilityProperty:true})", timeout=20000)
+        for other in ("#minimap", "nav:not([aria-label])", "h1", "#hero"):
             assert apart(page, "#hp", other), other
         if (ROOT/"docs/shared/aincrad-hud").exists():
             field(page, "?foes=goblin&hud=shared")

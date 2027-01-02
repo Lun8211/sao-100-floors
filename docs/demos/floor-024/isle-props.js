@@ -4,6 +4,7 @@
 import { inside, distanceToLine } from './map-state.js';
 import { lightShadow, ownDepth } from './fewer.js';
 import { leafPaint } from './shade-lift.js';
+import { later } from './files.js';
 
 const fract = v => v-Math.floor(v);
 const random = (i,salt) => fract(Math.sin(i*127.1+salt*311.7)*43758.5453);
@@ -132,7 +133,7 @@ function build(T, mergeGeometries, kit, land, {leaves,wet}) {
   const rock = patch(T,model('Ledge_A').material.clone(),'stone',{isleWet:wet},{fragment:stoneCode});
   const stones = new T.Mesh(mergeGeometries(parts),rock);
   parts.forEach(g => g.dispose());
-  lightShadow(T,stones,.3);
+  lightShadow(T,stones,.5);
   stones.customDepthMaterial = ownDepth(T);
   stones.receiveShadow = true;
   // Loose plants and the grass that belongs to the solid things share one draw, bushes and leaves that cast a shadow another.
@@ -181,7 +182,7 @@ export function placeIsle(scene, land) {
     if (state === 'here') return Promise.resolve();
     if (state !== 'loading') {
       state = 'loading';
-      waiting = fetchKit().catch(error => { state = 'failed'; throw error; });
+      waiting = fetchKit().catch(error => { state = 'failed'; later(() => { if (state === 'failed') state = 'away'; }); throw error; });
     }
     return waiting;
   }

@@ -61,19 +61,20 @@ function rampCut(F) {
 }
 // 城里原来就有的树（buildAbbey 填：[x, f, 树冠半径]）：城堡这边的树和灌木别种进它里面
 export const AVOID = [];
+export const FOOT = { h: islandH };   // 塔脚的石头坐在多高的地上（另外一条线算的时候没有挖平的路，geow.js 换成存好的答案）
 const IN_TREE = (x, f, r) => AVOID.some(([a, b, q]) => Math.hypot(x - a, f - b) < q * 0.9 + r);
 const NOBUTT = (east, i) => !east && i === 2;   // 下层挡土墙：西边 [-44, -28] 那一段紧贴着街，扶壁会踩到石板路上 → 不做
 // 上层草坡往里伸多深、升多高（两头和西边凹进去的地方要伸深一点才碰得到修道院的墙，不然后面是一道悬空的边）
 const DEP = (N) => ({ 46: 17, 62: 18, 75: 27, '-44': 18.5, '-60': 19.5 })[N[0]] ?? 11, RIS = (N) => (N[0] === 75 ? 0.9 : 3.2);
 // 草坡最里面那条边 [x, f]：沿着修道院南面的墙、往墙里伸 0.8 米（转折的地方放在房子里面）
-//   2026-12-23 用户「上次你是做好了结果没有连接」：以前两头拉直线，墙凹进去的地方空了 4～10 米，从上面看下去是一条深二十几米的坑
+//   2026-12-23：以前两头拉直线，墙凹进去的地方空了 4～10 米，从上面看下去是一条深二十几米的坑
 const BACK = [[-76, 27], [-63, 27], [-61.7, 22], [-57, 22.3], [-38, 23.1], [-36.6, 30], [-19.5, 33.6], [-18, 41.6], [-13, 41.6], [13, 40.4], [18, 39.6], [30, 39.6], [35.5, 34.5], [37, 31.5], [39, 31.4], [42, 29.1], [45, 26.8], [48, 24.4], [50.6, 22.2], [54, 21], [58.5, 19.5], [60.5, 17.6], [62.4, 17.6], [65, 11.4], [67.6, 5.2], [68.8, 4.4], [75, 4.4]];
 const backF = (x) => { let i = 0; while (i < BACK.length - 2 && x > BACK[i + 1][0]) i++; const [a, b] = [BACK[i], BACK[i + 1]]; return a[1] + (b[1] - a[1]) * cl((x - a[0]) / (b[0] - a[0]), 0, 1); };
 // 上层草坡的一列（t＝从 A 到 B 走了几成）：f0 起点、y0 起点多高、d0 走多深升完 r0、d1 一共多深
 const slopeCol = (A, B, t) => { const mx = (a, b) => a + (b - a) * t, x = mx(A[0], B[0]), f0 = mx(A[5], B[5]) - 0.5; return { x, f0, y0: mx(A[6], B[6]), d0: mx(DEP(A), DEP(B)) - 0.5, r0: mx(RIS(A), RIS(B)), d1: f0 - backF(x) }; };
 // (x, f) 那里的草坡多高；门楼后面（|x| < 13）是门楼顶的石板平台
 const PLAT = 99.24, upY = (x, f) => { if (Math.abs(x) < 13) return PLAT; const L = x > 0 ? EAST : WEST; for (let i = 0; i + 1 < L.length; i++) { const A = L[i], B = L[i + 1]; if (x < A[0] || x > B[0]) continue; const c = slopeCol(A, B, (x - A[0]) / (B[0] - A[0])); return c.y0 + c.r0 * cl((c.f0 - f) / c.d0, 0, 1); } return 106; };
-// 台地东西两头的封墙、跟圆堡和小圆塔接起来的那一小段（2026-12-23 用户「城堡很多地方没有连接上」）
+// 台地东西两头的封墙、跟圆堡和小圆塔接起来的那一小段（2026-12-23）
 const PIER = [-75.7, 47.9, 1.2, 0.749, 88.1];   // 西头三道墙的墙头碰在一起的地方立一根方墩包住：[x, f, 半边长, 转多少, 顶多高]
 function terraceEnds(K) {
   // o：cren 城齿、back 背面也要整面墙（看得到背面的）、nb 不做扶壁
@@ -96,6 +97,23 @@ function terraceEnds(K) {
     K.capPoly([P(-81, 43.2), P(-75.7, 47.9), P(-75.7, 42.6), P(-79, 41.2)], H(85.5), M.PAVE); }
 }
 
+// 塔顶的旗：[东, 南, 旗子挂多高, 旗杆脚踩的那块地多高, 是不是插在尖屋顶上]。旗布在 abbey.js
+export const FLAGS = [[8.4, 53, 103.4, 100.89], [-8.4, 53, 103.4, 100.89], [80, 44, 107.6, 103.96], [-81, 43, 97.8, 97.55, true]];
+function flagPoles(K) {
+  for (const [x, f, y, g, roof] of FLAGS) {
+    const c = P(x, f), b = H(g), t = H(y + 3.5), m = (v) => v / S;
+    K.withSt({ foot: -1e4, top: 1e4, seed: 0, t: 0.35, ao: 1 }, () => {
+      if (K.FAR) { K.withSt({ m: M.WOOD }, () => K.ring(c, m(0.085), m(0.06), b - m(0.05), t, { seg: 5 })); if (!roof) K.withSt({ m: M.CARVE }, () => { K.ring(c, m(0.42), m(0.3), b, b + m(0.5), { seg: 6 }); K.disc(c, m(0.3), b + m(0.5), { seg: 6 }); }); return; }
+      if (!roof) {
+        K.withSt({ m: M.CARVE }, () => { for (const [r0, r1, h0, h1] of [[0.44, 0.44, -0.04, 0.15], [0.44, 0.36, 0.15, 0.2], [0.33, 0.29, 0.2, 0.5], [0.29, 0.25, 0.5, 0.55], [0.25, 0.06, 0.55, 0.57]]) K.ring(c, m(r0), m(r1), b + m(h0), b + m(h1), { seg: 8, ao: h0 < 0 ? 0.8 : 1 }); });   // 石座
+        for (let i = 0; i < 4; i++) { const a = (i + 0.5) * 1.5708, p = (r, h) => [c[0] + Math.cos(a) * m(r), b + m(h), c[1] + Math.sin(a) * m(r)]; K.rod(p(0.34, 0.2), p(0.07, 1.15), m(0.017), M.LEAD, 5); }   // 四根斜撑
+      }
+      K.withSt({ m: M.LEAD }, () => { for (const h of roof ? [0.12] : [0.56, 1.1]) { K.ring(c, m(0.1), m(0.1), b + m(h), b + m(h + 0.13), { seg: 8 }); K.ring(c, m(0.1), m(0.05), b + m(h + 0.13), b + m(h + 0.135), { seg: 8 }); K.ring(c, m(0.05), m(0.1), b + m(h - 0.005), b + m(h), { seg: 8, ao: 0.6 }); } });   // 铁箍
+      K.withSt({ m: M.WOOD }, () => K.ring(c, m(0.072), m(0.05), b - m(0.05), t, { seg: 10 }));   // 木杆
+      { const q = (h, o) => [c[0] - m(o), b + m(h), c[1] + m(0.02)], top = (t - b) * S - 0.1; K.rod(q(top, 0.075), q(roof ? 0.4 : 1.35, 0.1), m(0.008), M.CARVE, 3); K.rod(q(roof ? 0.42 : 1.42, 0.06), q(roof ? 0.42 : 1.42, 0.14), m(0.014), M.LEAD, 4); }   // 升旗的绳子、绑绳子的铁钩
+    });
+  }
+}
 export function base(K) {
   K.set({ m: M.RUB, foot: H(78), top: 1e4, t: 0.45, seed: 0, ao: 1 });
   const wild = (a, b, c, d, o = {}) => K.withSt({ m: M.ROCK, foot: -1e4, top: 1e4, seed: 0 }, () => {   // 野坡：细网格、起伏、石头和草一块块混着
@@ -155,7 +173,7 @@ export function base(K) {
   // 墙脚一丛丛的灌木（真的是一整片绿，墙从绿里长出来）
   for (let i = 0; i < 74; i++) { const s = 640 + i, x = -48 + 96 * ((i + h2(s, 1)) / 74), f = 46 - Math.abs(x + 4) * 0.02 + 3.4 * h2(s, 2) - (x < -20 ? 9 * sm(-20, -34, x) : 0) - (x > 24 ? 7 * sm(24, 44, x) : 0); if (Math.abs(x) < 14 || NEAR_R(x, f, 1.0 + 1.7 * h2(s, 5) ** 1.4)) continue; if (K.FAR && h2(s, 3) < 0.4) continue; tree(K, x, f, upY(x, f) - 0.15, 1.0 + 1.7 * h2(s, 5) ** 1.4, 1, 0.55 * h2(s, 6), s, 'bush'); }
   if (!K.FAR) for (const [x0, x1, n] of [[-56, -41, 9], [-34.5, -22.5, 7], [42, 50, 5], [61.5, 73, 8]]) for (let i = 0; i < n; i++) { const s = 760 + i + Math.round(x0 * 3), x = x0 + ((x1 - x0) * (i + 0.2 + 0.6 * h2(s, 1))) / n, r = 0.7 + 1.1 * h2(s, 5), f = backF(x) + 1.0 + r * 0.9 + 2.6 * h2(s, 2) ** 2; if (NEAR_R(x, f, r)) continue; tree(K, x, f, upY(x, f) - 0.15, r, 1, 0.5 * h2(s, 6), s, 'bush'); }
-  gate(K); lamps(K);
+  gate(K); lamps(K); flagPoles(K);
   // 东头转角的圆堡（顶上城齿），西头的小圆塔（照片里挑出来那种）
   { const c = P(80, 44), y = H(103.5); K.set({ m: M.RUB, foot: H(82), top: y, t: 0.4 }); K.ring(c, 6.6, 5.4, H(68), H(84), { seg: 26 }); K.ring(c, 5.4, 5.2, H(84), y, { seg: 26 }); K.ringCorb(c, 5.2, y, { d: 0.5, hh: 0.9 }); K.ring(c, 5.75, 5.75, y + 0.25, y + 1.2, { seg: 26 }); K.ring(c, 5.2, 5.2, y + 0.3, y + 1.2, { seg: 26, inn: 1, ao: 0.7 }); K.ring(c, 5.75, 5.2, y + 1.2, y + 1.2, { seg: 26 }); K.disc(c, 5.3, y + 0.35, { m: M.PAVE, seg: 26 }); for (let i = 0; i < 11; i++) K.obox([c[0] + Math.cos((i / 11) * 6.2832) * 5.45, c[1] + Math.sin((i / 11) * 6.2832) * 5.45], (i / 11) * 6.2832, 0.32, 0.95, y + 1.1, y + 2.1, { bot: !K.FAR }); for (let i = 0; i < 9; i++) { const yy = 90 + (i % 3) * 3.4; slitR(K, c, 5.4 - (0.2 * (yy - 84)) / 19.5, 0.4 + i * 0.7, H(yy)); } }
   ringWall(K);   // 外围城墙一整圈（以前只有东西两小段）
@@ -196,7 +214,7 @@ function lamps(K) {
 }
 
 // ---------- 门楼（照修道院真正的入口 Châtelet）：两座圆塔夹一道拱门，天阶从拱门底下穿过去，一路上到门洞里的大木门 ----------
-//   2026-12-23 用户「两个圆柱下面空的 楼梯也要连接过」：塔和墙的脚全部伸进地里（到 66 米）；门槛＝天阶那块平台的高度 GATE.y（terrace.js 的 stats.gateY）
+//   2026-12-23：塔和墙的脚全部伸进地里（到 66 米）；门槛＝天阶那块平台的高度 GATE.y（terrace.js 的 stats.gateY）
 export const GATE = { y: 75.05, top: 77.35 };   // y＝门前平台多高；top＝门洞里最上面那级多高（城堡前庭 77 + 路面 0.35）
 const GF = 52.5, GB = 45.1, GW = 3.2, TW = [[-8.4, 53], [8.4, 53]];   // 门楼正面、门洞尽头离城堡中心几米；门洞半宽；两座圆塔的中心
 function gate(K) {
@@ -247,7 +265,7 @@ function gate(K) {
   K.capPoly([P(-13, 51.2), P(-6, 51.2), P(-6, 52.3), P(6, 52.3), P(6, 51.2), P(13, 51.2), P(13, 40.5), P(-13, 40.5)], yt - 0.2, M.PAVE);   // 门楼顶的平台：往后一直铺到住所的墙里（以前停在 44，后面一条 1～2 米宽、22 米深的沟）
   for (const s of [1, -1]) { const G = K.wall(P(s > 0 ? 6 : -13, 51), P(s > 0 ? 13 : -6, 51), yb, yt - 0.25, {}); K.crenel(G, 0, G.L, yt - 0.25, { mw: 1.3, gap: 0.8, hh: 0.9, low: 0.85 }); }
   // 塔脚：一圈石头和灌木接住地面（台阶两边的草坡上）
-  const gy = (x, f) => { const [wx, wz] = toWorld(x, f); return islandH(wx, wz); };
+  const gy = (x, f) => { const [wx, wz] = toWorld(x, f); return FOOT.h(wx, wz); };
   for (const s of [1, -1]) for (let i = 0; i < 9; i++) { const k = 3100 + i + (s > 0 ? 40 : 0), a = 0.18 + (i / 8) * 1.5, r = 5.0 + 0.7 * h2(k, 1), x = s * (8.4 + Math.cos(a) * r * (i % 9 < 5 ? 0.92 : 0.8) - (i > 5 ? 1.2 : 0)), f = 53 + Math.sin(a) * r; if (Math.abs(x) < 6.5 || Math.abs(x) > 12.6) continue; const y = gy(x, f); if (i % 3 === 1) tree(K, x, f + 0.3, y - 0.15, 0.55 + 0.45 * h2(k, 2), 1, 0.3 + 0.3 * h2(k, 3), k, 'bush'); else rock(K, x, f, y + 0.05, 0.5 + 0.55 * h2(k, 4), k); }
 }
 // 走路挡住人的墙（map.js 的步行用，世界座标）：[1, x0, z0, x1, z1, 半厚] 线段、[2, x, z, 半径] 圆
@@ -285,7 +303,7 @@ export function frontButts() {
   return out;
 }
 
-// ---------- 外围城墙：完整的一圈（2026-12-23 用户「城堡外围的城墙没有把城堡包起来」）----------
+// ---------- 外围城墙：完整的一圈（2026-12-23）----------
 //   从东头圆堡沿东面往北 → 绕过后面跟岩壁之间的窄山沟 → 沿西面往南接回西头小圆塔。墙顶照外面的地自动升降，每个转角都有塔盖住接头，脚全部伸进地里 3 米以上
 //   节点 [x, f, 塔的样子, 半径]；样子：end 现成的塔、tur 小圆塔、big 北塔、bou 多边形棱堡（Tour Boucle）、cone 尖顶圆塔、sq 方塔、gab 矮胖圆塔（Tour Gabriel）、ab 直接顶到修道院的墙
 //   🔴 西边有三栋房子（约 (-87,-1)、(-93,-7)、(-96,4)）紧贴着修道院的外墙，中间塞不下城墙。layout.js 拿掉它们、并写 export const ABBEY_WEST_CLEAR = true 之后，西墙自动走外面那条完整的线；

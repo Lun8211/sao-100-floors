@@ -18,9 +18,9 @@
 
 所有位於 `docs/demos/floor-XXX/` 的樓層實機展示，**不需要重複上傳二進位檔**，直接透過相對路徑 `../floor-001/...` 即可零門檻共用以下已優化完成的公開資源：
 
-### 1. 角色、NPC、怪物與冷兵器（10 個原生 360° PBR `.glb`，支援 GPU 11 骨骼自動綁骨）
+### 1. 角色、NPC、怪物與冷兵器（10 款靜態 360° PBR `.glb`＋46 骨動作庫 `player-run.glb`，共 22 款主體／38 個含 `_lite`・`_phone` 檔）
 - **授權**：`CC BY-SA 4.0`（本計畫非營利原創同人 3D 資產，Meshopt + 1K WebP PBR 壓縮）
-- **目錄**：[`docs/demos/floor-001/models/`](../docs/demos/floor-001/models/manifest.json)
+- **目錄**：[`docs/demos/floor-001/models/`](../docs/demos/floor-001/models/manifest.json)（另含 46 骨角色 `player-run.glb` 及各角色／武器之 `_lite`／`_phone` 輕量版，加上 §1.5 共 11 款建築＝**22 款主體、38 個 `.glb` 檔案**）
 
 | 資產檔名 | 角色／武器 | 壓縮後大小 | 建議身高／長度 | 說明 |
 | :--- | :--- | :---: | :---: | :--- |
@@ -54,8 +54,8 @@
 | `env_blacksmith_stall.glb` | 紅棚鐵匠鍛造與武器攤（含鐵砧武器架） | ~1.5 MB | 高 `3.4 m` | F001–F075 武器鍛造區 |
 
 <!-- SHARED_3D_LIBRARY_V2_START -->
-### 1.8 🧊 全服擴充 3D PBR 共用模型庫（46 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
-- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物與動漫風角色、武器組（`art_style: anime-stylized`）外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **84.40 MB**，單檔全數 ≤ 3 MB）
+### 1.8 🧊 全服擴充 3D PBR 共用模型庫（48 款跨層 `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
+- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物、動漫風角色／武器組與兩位動漫風 NPC（`art_style: anime-stylized`）外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **88.96 MB**，單檔全數 ≤ 3 MB）
 - **目錄與完整視覺圖鑑**：[`docs/shared/models/README.md`](../docs/shared/models/README.md) · 機器可讀索引：[`docs/shared/models/manifest.json`](../docs/shared/models/manifest.json)
 - **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../../shared/models/rig-loader.js` 的 `getSmartGltfLoader()`；`../floor-001/glb-rig-loader.js` 為向下兼容轉接層）
 
@@ -74,7 +74,7 @@
 
 > 本區 6 筆條目於清冊標記 `art_style: "anime-stylized"`，屬動漫風可選風格變體，與主線 7.2–7.5 頭身日系半寫實 PBR 角色（`player_swordsman.glb`、`ally_rapier_fencer.glb`）並存。其中 **`hero_kirito_floor001.glb` 為桐人「第 1 層進入狀態」初期冒險者造型**（無黑風衣／無披風，深灰藍圓領長袖＋銀白半身輕胸甲＋棕色斜跨胸帶與圓角銀扣＋背部對稱雙腰包銀暗扣＋露指手套＋翻口長靴；4K PBR 烘焙母版降採樣 3 通道 WebP + Meshopt 壓縮，靜態未綁骨可接 `rig-loader.js` GPU 11 骨自動綁骨，詳見 [`docs/shared/models/README.md`](../docs/shared/models/README.md#桐人第-1-層進入狀態初期冒險者說明與特點)）。優希為跨篇致敬（Mother's Rosario），屬第 24 層選用造型，與艾恩葛朗特正史時間線區隔。兩組武器歸在本表，不計入下方「經典風格武器與重盾」。
 
-#### 1. 全服通用 NPC 角色（7 款）
+#### 1. 全服通用 NPC 角色（9 款）
 
 | 預覽 | 資產路徑（相對 `docs/shared/models/`） | 名稱 | 大小 | 建議尺度 | 色彩與材質（主色碼） |
 | :---: | :--- | :--- | :---: | :---: | :--- |
@@ -85,6 +85,8 @@
 | <img src="../docs/shared/models/previews/npc_potion_crystal_merchant.webp" width="64" alt="藥水＆結晶道具商人 NPC（每層主城道具店通用）"> | `npcs/npc_potion_crystal_merchant.glb` | **藥水＆結晶道具商人 NPC（每層主城道具店通用）** | 2525 KB | `1.7 m` | 暖棕皮革與布袍、腰間翠綠／冰藍藥水瓶與結晶掛飾、黃銅扣具（`#0C2932` `#473419` `#291608` `#29444A`） |
 | <img src="../docs/shared/models/previews/npc_intel_ranger.webp" width="64" alt="情報游俠 NPC（偵察與迷宮情報商）"> | `npcs/npc_intel_ranger.glb` | **情報游俠 NPC（偵察與迷宮情報商）** | 2379 KB | `1.72 m` | 深橄欖綠／灰褐兜帽斗篷、深棕輕革護甲與收納袋、暗鋼配件（`#482918` `#564935` `#797457` `#988B73`） |
 | <img src="../docs/shared/models/previews/npc_town_gate_guard.webp" width="64" alt="主城城門衛兵 NPC"> | `npcs/npc_town_gate_guard.glb` | **主城城門衛兵 NPC** | 701 KB | `1.82 m` | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件（`#470A18` `#583628` `#170C09` `#795746`） |
+| <img src="../docs/shared/models/previews/npc_blacksmith_marla.webp" width="64" alt="鐵匠 Marla（動漫風格）"> | `npcs/npc_blacksmith_marla.glb` | **鐵匠 Marla（動漫風格）** | 2446 KB | `1.59 m` | 粉紅短髮、米白蓬袖上衣、紅色束腰裙與金邊、深棕圍裙、單手皮手套與長靴；18 骨含 `Idle/Talk/Walk/Wave`（`#BD1532` `#573329` `#F3CEBC` `#67151D`） |
+| <img src="../docs/shared/models/previews/npc_swordsman_corin.webp" width="64" alt="劍士 Corin（動漫風格）"> | `npcs/npc_swordsman_corin.glb` | **劍士 Corin（動漫風格）** | 1884 KB | `1.68 m` | 薄荷綠頭髮、深藍披肩、青綠開衩外衣與橙邊、深棕手套與長靴、腰間彎刀；18 骨含 `Idle/Talk/Walk/Wave`（`#11334C` `#218486` `#694B3F` `#502D22`） |
 
 #### 2. 野外＆迷宮魔物與菁英敵人（15 款）
 
@@ -214,4 +216,5 @@ launchLinkStartLogin({
 3. **3D 模型壓縮門檻**：
    - 進 Git 的實機 `.glb` **必須經過 `gltf-transform`（1K WebP 貼圖 ＋ `EXT_meshopt_compression`）壓縮**，單一模型建議 ≤ **3 MB**；
    - 未壓縮的原始高模（20 MB+ `.glb` / `.blend` / `.usd` / 4K PBR）**禁止直接 commit 進 Git 主分支**，請託管於 **GitHub Releases 或 HuggingFace Datasets**（標明 CC BY-SA 4.0）並在 [`assets/models/manifest.yaml`](./models/manifest.yaml) 登記。
+   - 單層重資產外置載入與備份流程（RFC `#684`／共用系統 `S44`）詳見 [`docs/shared/assets/README.md`](../docs/shared/assets/README.md)。
 4. **版權乾淨**：嚴禁上傳官方動畫截圖、官方遊戲 3D 解包模型或未授權商用貼圖；第三方 CC0 資源（如 Poly Haven）請一併附上 `CREDITS_CC0.json`。

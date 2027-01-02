@@ -40,13 +40,25 @@ camera.fov = baseFov - v.fov; camera.updateProjectionMatrix();
 
 震動幅度是 trauma 的平方，小擊保持輕微。減少動態時只關畫面震動與 FOV，手機震動仍依 `buzz` 設定。`now` 可傳入測試用時鐘。單獨使用：`createShake`、`createPunch`、`createBuzz`。
 
+## 受擊閃白（hit-flash.js）
+
+```js
+import { createHitFlash } from '../../shared/feel/hit-flash.js';
+const flash = createHitFlash(model, { own: true }); // 第一次命中時，或載入時先做好
+flash.set(0.6);                                      // 0 原樣，1 全白；每幀由樓層依剩餘時間設定
+```
+
+白色加在光照之後，貼圖自發光的模型也看得出來。材質原本的著色器改動（夜晚的輪廓光、變透）會保留。多隻怪物共用材質時要傳 `own: true`，否則會一起閃。預設只取有 `emissive` 的材質，可用 `pick` 改。
+
+材質要再加一段自己的著色器改動時，用 `docs/shared/anime/patch-material.js` 的 `patchMaterial(material, 標記, change)`，不要直接換掉 `onBeforeCompile`。three.js 的預設鍵是函式文字，看不到外面傳進來的數值，所以會改變著色器內容的數值都要寫進標記，例如 `tiles 1.6`。複製這種材質用 `cloneMaterial`，`material.clone()` 不會帶走這兩個掛勾。
+
 ## 不含
 
-- 音效、粒子、受擊閃白與數字飄字。
+- 音效、粒子與數字飄字。
 - 設定選單與存檔，由樓層處理。
 
 ## 測試
 
 ```
-node --test "docs/shared/feel/tests/*.test.mjs"
+node --test "docs/shared/feel/tests/*.test.mjs" "docs/shared/anime/tests/*.test.mjs"
 ```

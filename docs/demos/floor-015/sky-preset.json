@@ -12,21 +12,27 @@
     "seams": 0
   },
   "atmosphere": {
-    "turbidity": 3.0,
-    "rayleigh": 1.0,
-    "exposure": 0.92
+    "turbidity": 1.8,
+    "rayleigh": 1.8,
+    "exposure": 0.8,
+    "gradient": {
+      "mix": 0.8,
+      "day": { "zenith": "#3a86e0", "horizon": "#b9dcf5" },
+      "dusk": { "zenith": "#3a4f9a", "horizon": "#f5a869" },
+      "night": { "zenith": "#060b1c", "horizon": "#131f3a" }
+    }
   },
   "fog": {
     "density": 0.0022,
     "horizonHaze": 0.42
   },
   "clouds": {
-    "coverage": 0.58,
-    "density": 2.2,
+    "coverage": 0.44,
+    "density": 1.2,
     "speed": 1.25,
     "altitudeM": 1500,
     "windDeg": 270,
-    "color": "#8f99a4"
+    "color": "#ffffff"
   },
   "weather": {
     "type": "clear",

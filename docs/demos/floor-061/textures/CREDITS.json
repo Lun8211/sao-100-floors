@@ -1,25 +1,434 @@
 {
-  "说明": "第 61 层 3D 页面用到的外部素材、自己算出来的档案，各从哪里来。程式注释里提到的 _local/… 是层主本机的制作脚本，没有放进仓库。",
-  "CC0（不需要署名，照样写出来处）": [
-    {"档案": ["stone_diff.webp", "stone_nr.webp"], "名称": "Sandstone Blocks 05", "来源": "https://polyhaven.com/a/sandstone_blocks_05", "授权": "CC0 1.0", "用在": "城墙、塔楼、城堡、水门、广场拱廊、码头；ui_wall.webp、ui_wall_dark.webp（界面的石墙）是拿这张先打好光"},
-    {"档案": ["face_diff.webp", "face_nr.webp"], "名称": "Sandstone Cracks", "来源": "https://polyhaven.com/a/sandstone_cracks", "授权": "CC0 1.0", "用在": "石柱、压顶石、迷宫塔柱、岩拱、房子白墙的颗粒、沙滩、花箱石瓮"},
-    {"档案": ["../../floor-001/textures/pbr/castle_stone_*.webp", "cobble_*.webp", "plaster_nor.webp", "oak_wood_*.webp"], "名称": "项目共用的 PBR 贴图（Poly Haven）", "授权": "CC0 1.0", "用在": "石墙、路面、灰泥、木头；只用相对路径引用，不复制"}
+ "说明": "第 61 层 3D 页面用到的外部素材、自己算出来的档案，各从哪里来。制作用的脚本在层主自己的电脑上，没有放进仓库。",
+ "CC0（不需要署名，照样写出来处）": [
+  {
+   "档案": [
+    "stone_diff.webp",
+    "stone_nr.webp"
+   ],
+   "名称": "Sandstone Blocks 05",
+   "来源": "https://polyhaven.com/a/sandstone_blocks_05",
+   "授权": "CC0 1.0",
+   "用在": "城墙、塔楼、城堡、水门；ui_wall_dark.webp（地图外面那圈石墙）是拿这张先打好光"
+  },
+  {
+   "档案": [
+    "face_diff.webp",
+    "face_nr.webp"
+   ],
+   "名称": "Sandstone Cracks",
+   "来源": "https://polyhaven.com/a/sandstone_cracks",
+   "授权": "CC0 1.0",
+   "用在": "石柱、压顶石、迷宫塔柱、岩拱、房子白墙的颗粒、沙滩、花箱石瓮"
+  },
+  {
+   "档案": [
+    "../../floor-001/textures/pbr/castle_stone_*.webp",
+    "cobble_*.webp",
+    "plaster_nor.webp",
+    "oak_wood_*.webp"
+   ],
+   "名称": "项目共用的 PBR 贴图（Poly Haven）",
+   "授权": "CC0 1.0",
+   "用在": "石墙、路面、灰泥、木头；只用相对路径引用，不复制"
+  },
+  {
+   "档案": [
+    "sky_day_*.webp"
+   ],
+   "名称": "Rosendal Plains 2",
+   "作者": "Dimitrios Savva（摄影）、Jarod Guest（处理）",
+   "来源": "https://polyhaven.com/a/rosendal_plains_2",
+   "授权": "CC0 1.0",
+   "用在": "白天的云：从 8K 天空照片拆成「云自己的光」和「盖住几成」两层，重新调过颜色；天的颜色、太阳月亮、星星、银河是网页自己画的"
+  },
+  {
+   "档案": [
+    "sky_dusk_*.webp"
+   ],
+   "名称": "Kloppenheim 06 (Pure Sky)",
+   "作者": "Greg Zaal（原片）、Jarod Guest（天空修整）",
+   "来源": "https://polyhaven.com/a/kloppenheim_06_puresky",
+   "授权": "CC0 1.0",
+   "用在": "黄昏的云：从 8K 天空照片拆成「云自己的光」和「盖住几成」两层，重新调过颜色；天的颜色、太阳月亮、星星、银河是网页自己画的"
+  },
+  {
+   "档案": [
+    "sky_night_*.webp"
+   ],
+   "名称": "Table Mountain 1 (Pure Sky)",
+   "作者": "Greg Zaal（原片）、Jarod Guest（天空修整）",
+   "来源": "https://polyhaven.com/a/table_mountain_1_puresky",
+   "授权": "CC0 1.0",
+   "用在": "夜晚的云：从 8K 天空照片拆成「云自己的光」和「盖住几成」两层，重新调过颜色；天的颜色、太阳月亮、星星、银河是网页自己画的"
+  },
+  {
+   "档案": [
+    "lc_cloud.webp"
+   ],
+   "名称": "Rosendal Plains 2、Table Mountain 1 (Pure Sky)",
+   "作者": "Dimitrios Savva、Greg Zaal（摄影）、Jarod Guest（处理）",
+   "来源": "https://polyhaven.com/a/rosendal_plains_2 、https://polyhaven.com/a/table_mountain_1_puresky",
+   "授权": "CC0 1.0",
+   "用在": "迷宮塔顶那一圈云：从上面那两张天空照片里一朵一朵剪下来，再照厚薄重新算光"
+  },
+  {
+   "档案": [
+    "ui_wall_dark.webp"
+   ],
+   "名称": "Sandstone Blocks 05（打好光的版本）",
+   "作者": "Poly Haven",
+   "来源": "https://polyhaven.com/a/sandstone_blocks_05",
+   "授权": "CC0 1.0",
+   "用在": "地图、弹窗外面那圈石墙"
+  }
+ ],
+ "CC BY-SA 4.0": [
+  {
+   "档案": [
+    "../../../shared/models/players/hero_*.glb",
+    "../../../shared/models/weapons/"
+   ],
+   "作者": "SAO 100 Floors 共用素材",
+   "来源": "docs/shared/models/README.md",
+   "用在": "步行时的角色；只用相对路径引用，不复制。ui_face_*.webp（换人按钮的头像）是拿这些模型拍的"
+  },
+  {
+   "档案": [
+    "yuuki_walk.glb",
+    "yuuki_photo.glb",
+    "yuuki_sword.glb",
+    "yuuki_color.webp",
+    "yuuki_surface.webp"
+   ],
+   "asset_id": "hero_yuuki、arms_yuuki",
+   "名称": "優希（有紀）人物模型、優希武器組",
+   "作者": "SAO 100 Floors 共用素材（waterdolphinkiller）；yijye 改作",
+   "来源": "docs/shared/models/players/hero_yuuki.glb、docs/shared/models/weapons/arms_yuuki.glb",
+   "授权": "CC BY-SA 4.0（这里是改作，同样 CC BY-SA 4.0）",
+   "用在": "有纪的精细版：在原模型上磨细、加头发细丝和裙子的骨架、剑鞘加皮带（hero.js、heromat.js、heroflow.js）；载不到就用原来那份"
+  },
+  {
+   "档案": [
+    "gate_c.webp",
+    "gate_n.webp",
+    "gate_m.webp",
+    "../data/gate_lion.bin"
+   ],
+   "asset_id": "landmark_boss_room_bronze_doors",
+   "名称": "守層 Boss 房青銅雙開巨門（每層迷宮終點標配）",
+   "作者": "SAO 100 Floors 共用素材",
+   "来源": "docs/shared/models/landmarks/landmark_boss_room_bronze_doors.glb 和 previews/ 的预览图",
+   "授权": "CC BY-SA 4.0（这里是改作，同样 CC BY-SA 4.0）",
+   "用在": "迷宮區的大门、守层王房间的门（bronze.js）：照它的断面重新砌、门扇分开，贴图从它的预览图做"
+  },
+  {
+   "档案": [
+    "ui_face_*.webp"
+   ],
+   "作者": "SAO 100 Floors 共用素材",
+   "来源": "docs/shared/models/README.md",
+   "授权": "CC BY-SA 4.0（这里是改作，同样 CC BY-SA 4.0）",
+   "用在": "换人按钮的头像：拿共用人物模型拍的"
+  }
+ ],
+ "公有领域": [
+  {
+   "档案": [
+    "../../../shared/sky/data/bsc5.bin"
+   ],
+   "名称": "Yale Bright Star Catalogue 第 5 版",
+   "来源": "docs/shared/sky/CREDITS.md",
+   "用在": "夜空的星星"
+  },
+  {
+   "名称": "圣米歇尔山修道院的平面图、立面图、剖面图",
+   "来源": "Édouard Corroyer，1874～1877 年",
+   "用在": "城堡的尺寸照这些图量，形状自己用程式搭"
+  }
+ ],
+ "自己算出来的（没有用外部素材）": [
+  {
+   "档案": [
+    "mt2_n.jpg",
+    "mt2_s.jpg",
+    "mt2_m.jpg",
+    "crag_a.jpg",
+    "crag_n.jpg",
+    "arch.bin"
+   ],
+   "内容": "大山和岩石的形状、影子、裂缝；沙滩的岩拱"
+  },
+  {
+   "档案": [
+    "../data/stones.bin"
+   ],
+   "内容": "山的起伏、山上的树、岸边的岩块和碎石、崩落的大石头摆在哪"
+  },
+  {
+   "档案": [
+    "ground_a.bin",
+    "ground_b.bin"
+   ],
+   "内容": "主岛的路面、挡土墙、地面网格先算好存起来（开网页快很多）；跟程式对不上时网页会自己现场算"
+  },
+  {
+   "档案": [
+    "gi_a.webp",
+    "gi_b.webp",
+    "gi_c.webp",
+    "gi_h.webp"
+   ],
+   "内容": "主岛每个地方看得到多少天空、反弹多少光（离线追踪光线算的）"
+  },
+  {
+   "档案": [
+    "ppl_geo.bin",
+    "ppl_c.webp",
+    "ppl_cn.webp",
+    "ppl_fn.webp"
+   ],
+   "内容": "街上的行人（衣服、脸、头发都是程式雕的）"
+  },
+  {
+   "档案": [
+    "home_lm.webp",
+    "home_vol.webp",
+    "home_ao.webp"
+   ],
+   "内容": "亚丝娜家室内的光（离线追踪光线算的）；存的是数字，不是照片"
+  },
+  {
+   "档案": [
+    "boot_*.webp",
+    "ui_thumbs.webp"
+   ],
+   "内容": "这一层自己的画面拍下来的图（开场、图鉴）"
+  },
+  {
+   "档案": [
+    "hud_ring.webp",
+    "hud_gem.webp",
+    "hud_slot.webp",
+    "hud_face.webp",
+    "hud_hp.webp",
+    "mark.webp"
+   ],
+   "内容": "界面的金属框（小地图、技能格、头像、血条）和点地面时地上的徽章标记：用程式雕出高低、打光算出来的"
+  },
+  {
+   "档案": [
+    "../data/lair_air.bin",
+    "../data/lair_gi.bin"
+   ],
+   "内容": "守层王大殿的光：空气里的光柱、石头上的亮暗、光弹来弹去的颜色"
+  },
+  {
+   "档案": [
+    "lair_map.webp"
+   ],
+   "内容": "守层王房间的地图：把真的大殿从正上方拍下来再上色"
+  },
+  {
+   "档案": [
+    "fe_crown.webp",
+    "fe_frame.webp",
+    "fe_sword.webp",
+    "fe_wide.webp"
+   ],
+   "内容": "打完守层王的结算窗：金框、皇冠、细剑，用程式打光烘出来"
+  },
+  {
+   "档案": [
+    "../data/ground_far.bin",
+    "../data/ground_mid.bin"
+   ],
+   "内容": "主岛远处、中间那几圈地面先算好的网格"
+  },
+  {
+   "档案": [
+    "../data/bake_a.bin",
+    "../data/bake_b.bin",
+    "../data/bake_w.bin"
+   ],
+   "内容": "迷宮島、針葉島的地面和建筑先算好存起来（开网页快很多）；跟程式对不上时网页会自己现场算"
+  },
+  {
+   "档案": [
+    "lt_a.jpg",
+    "lt_n.jpg"
+   ],
+   "内容": "迷宮塔的石墙：先用程式捏一面 10 米见方、每一块都有缺角和裂缝的石墙，再烤成颜色和凹凸"
+  },
+  {
+   "档案": [
+    "lt_ao.webp",
+    "lt_sun.webp",
+    "lt_far.jpg"
+   ],
+   "内容": "迷宮塔的光（离线追踪光线算的）：看得到几成天空、太阳月亮照不照得到、远处那份塔的明暗"
+  },
+  {
+   "档案": [
+    "../data/lg_mesh.bin",
+    "lg_n.webp"
+   ],
+   "内容": "守门的巨大石像：自己雕的形状和凹凸"
+  },
+  {
+   "档案": [
+    "lq_ao.webp",
+    "lq_floor.webp"
+   ],
+   "内容": "塔前大圆广场的光（离线追踪光线算的）"
+  },
+  {
+   "档案": [
+    "lr_a.webp",
+    "lr_n.webp"
+   ],
+   "内容": "登天大道的石灰岩：颜色和凹凸"
+  },
+  {
+   "档案": [
+    "lw_fall.jpg",
+    "lw_surf.jpg",
+    "lw_mist.jpg"
+   ],
+   "内容": "瀑布：几百万颗水珠撒出来的水丝、水面的白沫、水雾；水雾那张也用在针葉島的雾光、广场的光柱"
+  },
+  {
+   "档案": [
+    "cn_floor.webp",
+    "cn_air.png"
+   ],
+   "内容": "針葉島林地：松针、青苔、路、看得到几成天空"
+  },
+  {
+   "档案": [
+    "../data/cl_ao.bin"
+   ],
+   "内容": "針葉島木屋的明暗（离线追踪光线算的）"
+  },
+  {
+   "档案": [
+    "cu_leaf.webp"
+   ],
+   "内容": "針葉島林下植物的叶子：一笔一笔画出来的"
+  },
+  {
+   "档案": [
+    "../data/lh_mesh.bin"
+   ],
+   "内容": "針葉島大木屋的屋里：圆木墙、石壁炉、皮沙发、餐桌、书架和所有小东西的形状（程式雕的）"
+  },
+  {
+   "档案": [
+    "lh_l0.webp",
+    "lh_l1.webp",
+    "lh_l2.webp",
+    "lh_l4.webp",
+    "lh_d0.webp",
+    "lh_d1.webp",
+    "lh_d2.webp",
+    "lh_d3.webp",
+    "lh_d4.webp",
+    "lh_l3_*.webp"
+   ],
+   "内容": "屋里每个地方的光（白天、黄昏、月光、灯烛、炉火各一份）和光从哪边来，离线追踪光线算的"
+  },
+  {
+   "档案": [
+    "lh_tl_*.webp",
+    "lh_th_*.webp",
+    "lh_art_*.webp"
+   ],
+   "内容": "屋里的木纹、皮、布、铁、藤编、地毯、书脊都是程式画的；其中石头那一格用 face_diff.webp（CC0，出处写在上面）的颗粒和裂缝；两幅油画用本层自己的风景图画的"
+  },
+  {
+   "档案": [
+    "../data/lo_mesh.bin",
+    "../data/lo_low.bin"
+   ],
+   "内容": "針葉島大木屋的外面：圆木墙、墙角、石基、木瓦、门窗、阳台、平台、楼梯、桌椅、花箱的形状（程式雕的）"
+  },
+  {
+   "档案": [
+    "lo_s.webp",
+    "lo_b.webp",
+    "lo_a_*.webp",
+    "lo_d_*.webp"
+   ],
+   "内容": "木屋外面每个地方的天光、太阳弹光、窗里洒出来的灯光和炉火、门廊灯和灯串，还有光从哪边来，离线追踪光线算的"
+  },
+  {
+   "档案": [
+    "pz_ao.webp",
+    "pz_fl.webp"
+   ],
+   "内容": "转移门广场每块石头、地面看得到几成天空、哪里会滴水积灰，离线追踪光线算的"
+  },
+  {
+   "档案": [
+    "pz_b_a.webp",
+    "pz_b_n.webp",
+    "pz_s.webp",
+    "pz_o.webp"
+   ],
+   "内容": "转移门广场的砖墙、光滑石头、雕花：程式先捏高低，再算朝向、凹处的暗和颜色"
+  },
+  {
+   "档案": [
+    "pz_f_a.webp",
+    "pz_f_n.webp"
+   ],
+   "内容": "转移门广场的地面：一块一块捏出来的 28 块旧铺石（程式算的）"
+  },
+  {
+   "档案": [
+    "pz_tp.webp",
+    "pz_fly.webp"
+   ],
+   "内容": "转移门圆坛的雕花、方尖碑上金蜻蜓的翅膀（程式算的）"
+  },
+  {
+   "档案": [
+    "../data/lb_mesh.bin"
+   ],
+   "内容": "針葉島大木屋后面的卧房和阁楼：床、衣柜、浴桶、斗柜、烟囱背面……的形状（程式雕的）"
+  },
+  {
+   "档案": [
+    "lb_l0.webp",
+    "lb_l1.webp",
+    "lb_l2.webp",
+    "lb_l3.webp",
+    "lb_d0.webp",
+    "lb_d1.webp",
+    "lb_d2.webp",
+    "lb_d3.webp"
+   ],
+   "内容": "后面房间每个地方的光（白天、黄昏、月光、灯烛各一份）和光从哪边来，离线追踪光线算的"
+  }
+ ],
+ "声音": {
+  "档案": [
+   "../audio/*.ogg",
+   "../audio/*.mp3"
   ],
-  "CC BY-SA 4.0": [
-    {"档案": ["../../../shared/winter-christmas-pack/props/*.glb"], "作者": "Km（第 90 层层主）", "来源": "docs/shared/winter-christmas-pack/README.md", "用在": "冬日市集的雪松、木摊、雪人、雪橇、灯柱、拱门、火盆、花箱；只用相对路径引用，不复制"},
-    {"档案": ["xpack_lod.bin"], "作者": "改作自上面那一包（Km）", "改了什么": "算出远看用的省面版，每个点带一个颜色；网页载入时另外把贴图并成两张、调了颜色、近看的雪松加了针叶。同样用 CC BY-SA 4.0 分享"},
-    {"档案": ["../../../shared/models/players/hero_*.glb", "../../../shared/models/weapons/"], "作者": "SAO 100 Floors 共用素材", "来源": "docs/shared/models/README.md", "用在": "步行时的角色；只用相对路径引用，不复制。ui_face_*.webp（换人按钮的头像）是拿这些模型拍的"}
-  ],
-  "公有领域": [
-    {"档案": ["../../../shared/sky/data/bsc5.bin"], "名称": "Yale Bright Star Catalogue 第 5 版", "来源": "docs/shared/sky/CREDITS.md", "用在": "夜空的星星"},
-    {"名称": "圣米歇尔山修道院的平面图、立面图、剖面图", "来源": "Édouard Corroyer，1874～1877 年", "用在": "城堡的尺寸照这些图量，形状自己用程式搭"}
-  ],
-  "自己算出来的（没有用外部素材）": [
-    {"档案": ["mt2_n.jpg", "mt2_s.jpg", "mt2_m.jpg", "crag_a.jpg", "crag_n.jpg", "arch.bin"], "内容": "大山和岩石的形状、影子、裂缝；沙滩的岩拱"},
-    {"档案": ["ground_a.bin", "ground_b.bin"], "内容": "主岛的路面、挡土墙、地面网格先算好存起来（开网页快很多）；跟程式对不上时网页会自己现场算"},
-    {"档案": ["gi_a.webp", "gi_b.webp", "gi_c.webp", "gi_h.webp"], "内容": "主岛每个地方看得到多少天空、反弹多少光（离线追踪光线算的）"},
-    {"档案": ["ppl_geo.bin", "ppl_c.webp", "ppl_cn.webp", "ppl_fn.webp"], "内容": "街上的行人（衣服、脸、头发都是程式雕的）"},
-    {"档案": ["santa.bin", "xmas.bin", "xmas_c.webp", "xmas_n.webp"], "内容": "圣诞老人和驯鹿、圣诞树"},
-    {"档案": ["boot_*.webp", "ui_views_*.webp", "ui_thumbs.webp"], "内容": "这一层自己的画面拍下来的图（开场、选单、图鉴）"}
-  ]
+  "内容": "背景音乐和音效都是现成的录音和曲子（CC0、CC BY、CC BY-SA），自己剪短、叠在一起；其中三个全塔共用的声音有 AI 协助，写在 audio/CREDITS.json 的 ai_note；大殿的回声是程式算的",
+  "每个档的出处": "../audio/CREDITS.json"
+ },
+ "SIL OFL 1.1（字体）": [
+  {
+   "档案": [
+    "../fonts/title_f.woff",
+    "../fonts/title_a.woff"
+   ],
+   "名称": "莫大毛筆 Bakudai",
+   "作者": "姚君諭",
+   "授权": "SIL Open Font License 1.1，全文在 title_a.OFL.txt；只留用得到的几十个字、照授权换了名字",
+   "用在": "守层王的招式名、走到灯柱时的教学、打王时的大字和剑技名"
+  }
+ ]
 }

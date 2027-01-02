@@ -1,9 +1,10 @@
-// 第 61 层：湖上的船（2026-12-23 用户「你看看41层的船怎么做 我要全部模组都精细过他 比他好看」）
+// 第 61 层：湖上的船（2026-12-23）
 //   以前：三艘网上的古船 / 小船模组，整艘一个棕色。第 41 层的船好看在：船身有色带、舷板看得出一条条、船里有肋骨和桨、三角帆有条纹和小旗。
 //   现在：全部自己搭（没有搬第 41 层的代码），每一条船板都是真的叠上去的，赛尔姆堡自己的配色（漆色每艘不同 + 米白 + 金线、帆上绣城徽）。
 //     sail ＝单桅帆船（7.4 m：主帆 + 两张前帆、斜桅、绳梯、帆箍、缩帆绳、甲板舱口、小锚）
 //     ferry＝渡船（12.4 m：条纹遮阳篷、软垫长椅、绳栏杆、四盏灯；做好以后缩成 1/1.7，因为地图里渡船的倍率是 1.7）
 //     skiffA＝划桨小船（软垫、野餐篮、水桶、桨）、skiffB＝带收起来的小帆的划桨船
+//     plume＝广场旁边停的阿拉伯式木船（9.7 m：船尾高甲板、一片收起来像羽毛的高帆；2026-12-28 照原著设定集线稿加的）
 //   每种四级：0 近看（6~12 千面）、1 中（约 2 千面）、2 远（约 500 面）、3 很远（一百多面）
 //   座标：船头朝 +z、y 朝上、水面＝0；一共一次绘制（BatchedMesh），漆色＝每艘自己的颜色（料的编号 paintI / clothI）
 import * as THREE from 'three';
@@ -216,16 +217,171 @@ function rudder(k, H, lod) {
   k.tube(C.oak3, [[0, top - 0.05, e[2] - 0.16], [0, top - 0.02, e[2] + 0.25], [0, top + 0.05, e[2] + 0.62], [0, top + 0.13, e[2] + 0.95]], (t) => 0.03 - 0.011 * t, lod ? 4 : 8); if (!lod) { k.ball(C.gold, 0, top + 0.135, e[2] + 0.965, 0.03, 0.03, 0.03, 8); k.tube(C.leather, [[0, top + 0.085, e[2] + 0.76], [0, top + 0.12, e[2] + 0.91]], 0.025, 8); }
 }
 
-// ================= 四种船 =================
+// ================= 广场旁边停的阿拉伯式木船（2026-12-28 转移门广场照原著重做）=================
+//   设定集线稿：大门左右各停一艘，船尾有一截抬高的甲板（船舷线在那里折上去）、尖船头往前翘；一片收起来的高帆直直立着，像一根羽毛／柳叶——
+//   靠桅杆那边是直的，另一边慢慢鼓出来，上下都收尖，上面全是一条条直的褶。帆比桅杆还高，所以从广场里看，它从拱洞下面一直伸到拱脚
+const W = { teak: tint('#7F5A3B', MC.wood), teak2: tint('#6B4A30', MC.wood), teak3: tint('#91694A', MC.wood), old: tint('#543822', MC.wood), tar: tint('#3A2A1F', MC.paint), rail: tint('#A37E57', MC.wood), dk: tint('#CDB189', MC.wood), dk2: tint('#BFA078', MC.wood), dk3: tint('#D6BD97', MC.wood), sail: tint('#ECD7AC', MC.cloth), sailW: tint('#D5B783', MC.cloth), lash: tint('#A98A5C', MC.rope), fend: tint('#9C7F55', MC.rope), clay: tint('#B5714B', MC.stone), clay2: tint('#C99567', MC.stone), sack: tint('#A88D62', MC.cloth) };
+const hsh = (a, b = 0) => { const q = sin(a * 127.1 + b * 311.7) * 43758.5453; return q - Math.floor(q); };
+// 照表查，中间滑滑地接过去：L＝[[位置, 值], …]
+const tab = (L, x) => { let i = 1; while (i < L.length - 1 && L[i][0] < x) i++; const a = L[i - 1], b = L[i], p = L[max(0, i - 2)], n = L[min(L.length - 1, i + 1)], h = b[0] - a[0], t = sat((x - a[0]) / h), ma = ((b[1] - p[1]) / (b[0] - p[0])) * h, mb = ((n[1] - a[1]) / (n[0] - a[0])) * h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * a[1] + (t3 - 2 * t2 + t) * ma + (3 * t2 - 2 * t3) * b[1] + (t3 - t2) * mb; };
+
+// 收起来的羽毛帆。m＝{ y0 帆脚多高, h 帆多高, W 最宽几米, mz(y) 桅杆中线在哪 }；帆在桅杆后面（−z 那边），靠桅杆的一边是直的
+const TIES = [0.06, 0.15, 0.27, 0.41, 0.56, 0.71, 0.85, 0.94];
+function plumeSail(k, lod, m) {
+  const WT = [[0, 0.16], [0.05, 0.32], [0.14, 0.62], [0.26, 0.88], [0.39, 1], [0.52, 0.95], [0.66, 0.75], [0.8, 0.46], [0.9, 0.235], [0.97, 0.085], [1, 0.02]], NP = 24;   // NP＝绕一圈几道褶
+  const pin = (v) => { let q = 0; for (const a of TIES) q = max(q, 1 - abs(v - a) / 0.045); return q > 0 ? q * q * (3 - 2 * q) : 0; };   // 绑绳那里收紧几成（只收一点点：外缘要是一整道顺的弧）
+  const wide = (v) => m.W * tab(WT, v), thick = (v) => 0.05 + 0.4 * wide(v), Y = (v) => m.y0 + m.h * v, tip = (v) => 0.14 * pow(max(0, v - 0.72) / 0.28, 2);   // 帆尖往船头轻轻弯过去
+  // f＝第几道褶（0～NP 绕一圈，0＝靠桅杆、NP/2＝鼓出来的那边）→ 角度：每道褶宽窄不一样、往上走慢慢扭一点。格子就顺着褶走，褶缝才是一条干净的线
+  const ang = (f, v) => { const a = (f / NP) * PI * 2; return a + 0.1 * sin(a * 3 + 1.7) + 0.05 * sin(a * 7 + v * 5) + 0.2 * sin(v * 2.6 + 0.5) * sin(a / 2) * sin(a / 2) + 0.03 * sin(v * 13 + a * 2); };
+  const hump = (f) => { const p = f - Math.floor(f); return pow(abs(sin(p * PI)), 0.7); }, big = (f) => 0.62 + 0.38 * hsh(((Math.floor(f) % NP) + NP) % NP, 3);
+  // 帆面上的点：v＝多高、d＝离帆面多远；fl＝要不要褶（0＝把褶包起来的那层皮，绑绳和布边用）
+  const S = (f, v, d = 0, fl = 1) => {
+    const w = wide(v), T = thick(v), g = ang(f, v), pk = pin(v), D = min(0.12, 0.13 * T + 0.01) * (0.8 + 0.2 * sin(v * 8 + (f / NP) * PI * 2)), dep = fl * D * (1 - hump(f) * big(f)) * (1 - 0.35 * pk), sq = 1 - 0.035 * pk, c = cos(g), s = sin(g);
+    const rx = (T / 2) * sq * Math.sign(s) * pow(abs(s), 0.9) * (1 + 0.14 * c), rz = w * (0.5 - 0.5 * c * (c < 0 ? sq : 1)), nx = s / max(0.1, T), nz = c / max(0.1, w), l = Math.hypot(nx, nz) || 1, o = (d - dep) * min(1, 0.25 + w * 1.6);
+    return [rx + (nx / l) * o, Y(v) + 0.01 * sin(g * 3 + v * 30) * fl, m.mz(Y(v)) - 0.1 + tip(v) - rz + (nz / l) * o];
+  };
+  const tone = (f, v) => {
+    const i = ((Math.floor(f) % NP) + NP) % NP, h = hump(f), pk = pin(v), sm = sat((wide(v) - 0.04) / 0.5) * (lod ? 0.6 : 1), cut = (0.24 + 0.5 * hsh(Math.round(f) % NP, 11)) * sm, a = (1 - cut * (1 - pow(h, 0.75))) * (1 - 0.17 * hsh(i, 1) * sm) * (1 - 0.16 * pk) * (1 - 0.18 * pow(1 - v, 5)) * (0.97 + 0.03 * sin(v * 60 + i * 2));
+    return mixC(shade(W.sail, a), shade(W.sailW, a), 0.6 * hsh(i, 7) + 0.4 * pow(1 - v, 3));
+  };   // 褶缝里暗、鼓起来的地方亮：远远看也是一条条的
+  const per = [3, 2, 0, 0][lod], nu = lod < 2 ? NP * per : [0, 0, 12, 5][lod], nv = [30, 11, 7, 4][lod], F = (i) => (i / nu) * NP, Vv = (j) => (lod ? pow(j / nv, 0.92) : j / nv), face = (f, v) => sub(S(f, v, 0.1, 0), S(f, v, 0, 0));
+  k.surf((i, j) => (lod < 2 ? tone(F(i), Vv(j)) : shade(W.sail, 0.8 - 0.16 * (i % 2))), nu, nv, (i, j) => S(F(i), Vv(j), 0, lod < 2 ? 1 : 0), (p, i, j) => face(F(i), Vv(j)), { uv: (i, j) => [Vv(j) * m.h, (F(i) / NP) * 3.1 + 0.2] });
+  if (lod === 3) return;
+  // 盖在外面的几片布边：从上到下一整条，边缘轻轻翻起来
+  const flaps = lod === 0 ? [[8.5, 1.5, 0.05, 0.95], [15.5, -1.5, 0.07, 0.93], [5.5, 1.2, 0.12, 0.86], [18.6, -1.2, 0.1, 0.88]] : [];
+  for (const [f0, df, v0, v1] of flaps) {
+    const j0 = Math.round(v0 * nv), n = Math.round(v1 * nv) - j0, R = [0, 0.34, 0.66, 0.88, 1], ff = (v, r, e) => f0 + 0.35 * sin(v * 5 + f0) + df * r * (0.25 + 0.75 * e) * (0.86 + 0.14 * sin(v * 9 + f0)), at = (j, q) => { const t = j / n, v = (j0 + j) / nv, e = pow(sin(PI * sat(t * 0.97 + 0.015)), 0.5), r = R[q]; return S(ff(v, r, e), v, q ? 0.02 + (0.022 + 0.014 * sin(v * 19 + f0)) * r * r * e * (1 - 0.9 * pin(v)) : -0.09, 0); };
+    k.surf((j, q) => { const v = (j0 + j) / nv; return shade(q > 3 ? W.sailW : W.sail, [0.4, 0.78, 0.97, 1, 0.86][q] * (1 - 0.14 * pin(v)) * (1 - 0.14 * pow(1 - v, 5))); }, n, 4, at, (p, j, q) => face(ff((j0 + j) / nv, R[q], 1), (j0 + j) / nv), { uv: (j, q) => [(j / n) * m.h * (v1 - v0), 0.1 + q * 0.07] });
+  }
+  // 鼓出来那边的帆边：一条薄薄的布翅，羽毛的边
+  if (lod < 2) { const n = lod ? 8 : 28, at = (j, q) => { const v = lerp(0.05, 0.965, j / n), e = pow(sin(PI * sat(j / n)), 0.6), p = S(NP / 2, v, 0, 0); return [p[0] + 0.035 * sin(v * 15) * (q / 2) * e, p[1] - 0.03 * q, p[2] + 0.05 - (q / 2) * (0.07 + 0.075 * e * (1 - 0.3 * pin(v)))]; }; k.surf((j, q) => shade(q === 2 ? W.sailW : W.sail, [0.5, 0.82, 0.95][q]), n, 2, at, () => [1, 0, 0], { uv: (j, q) => [(j / n) * m.h, q * 0.06] }); }
+  // 斜桁：帆收在这根长杆上，杆绑在桅杆后面，比桅杆高出一截，尖端轻轻弯
+  const yd = (f) => { const y = lerp(m.y0 - 0.35, Y(0.985), f), v = sat((y - m.y0) / m.h); return [0, y, m.mz(y) - 0.13 + tip(v)]; };
+  k.tube(C.mast, arcPts(lod === 0 ? 12 : lod === 1 ? 5 : 2, yd), (f) => 0.062 - 0.036 * f, [8, 4, 3][lod], { caps: lod === 0 });
+  if (lod > 1) return;
+  // 绑绳：每一处斜斜地绕一圈半，打个结、垂一小截绳尾
+  TIES.forEach((v, q) => {
+    if (lod) { if (q % 2) return; k.tube(W.old, arcPts(6, (f) => S(f * NP, v, 0.014, 0)), 0.017, 3, { closed: true }); return; }
+    const tn = 1.55, f0 = 5 + q * 7.3, P0 = (t) => { const f = f0 + t * tn * NP; return S(f, v + ((t - 0.5) * 0.07 + 0.045 * cos((f / NP) * PI * 2)) / m.h, 0.034, 0); };
+    k.tube(W.lash, arcPts(22, P0), 0.0145, 3, { caps: false }); const e = P0(1), o = Math.sign(e[0]) || 1; k.tube(W.lash, arcPts(4, (t) => [e[0] + o * (0.03 + 0.02 * sin(t * 4)), e[1] - t * (0.24 + 0.16 * hsh(q)), e[2] + 0.03 * sin(t * 5 + q)]), 0.0095, 3, { caps: false }); k.ball(W.lash, e[0] + o * 0.015, e[1], e[2], 0.026, 0.024, 0.026, 5);
+  });
+}
+
+function dhow(k, H, lod) {
+  const near = lod === 0, SD = [1, -1], nu = [18, 9, 6, 3][lod], tu = (i) => i / nu, TP = 0.345, HP = 0.84;   // TP＝船尾高甲板到哪里、HP＝那里的船舷再高多少
+  const rise = (t) => HP * ease((TP + 0.03 - t) / 0.085), yd = (t) => H.sm - 0.75 + 0.3 * (H.s(t) - H.sm), yp = (t) => H.s(TP) + 0.1 + 0.35 * (H.s(t) - H.s(TP)), hn = (t) => { const m = H.N(t, 0.96), l = Math.hypot(m[0], m[2]) || 1; return [m[0] / l, m[2] / l]; };
+  const up = (t, h, sd, o = 0) => { const p = H.P(t, 1), n = hn(t); return [(p[0] + n[0] * o - 0.05 * h) * sd, p[1] + h, p[2] + n[1] * o - 0.2 * h * (1 - t / 0.42)]; };
+  const cap = (t) => max(0, rise(t));
+  // ---- 船壳：一条条柚木板，水线以下涂黑焦油，靠上面漆一条颜色（每艘自己的）----
+  const n = 13, q0 = (i) => pow(i / n, 0.9), gain = (t) => 1 - ease((t - 0.88) / 0.12), wd = [W.teak, W.teak2, W.teak3];
+  if (near) {
+    for (const sd of SD) for (let i = 0; i < n; i++) {
+      const a = q0(i), e = q0(i + 1), dl = 0.013, c = i < 6 ? W.tar : i === 10 ? C.paint : wd[(i * 2 + (i >> 2)) % 3], qs = [a, lerp(a, e, 0.86), e], cs = [0.9, 1, 0.62], wear = (u) => (i < 6 ? 1 : 0.9 + 0.17 * hsh(i * 3 + (sd > 0 ? 0 : 50), Math.floor(u / (5 + (i % 3))))) * (i === 6 ? 0.72 : i === 7 ? 0.88 : 1);
+      k.surf((u, j) => shade(c, cs[j] * wear(u)), nu, 2, (u, j) => H.off(tu(u), qs[j], dl * (1 - (qs[j] - a) / (e - a)) * gain(tu(u)), sd), (p, u, j) => { const m = H.N(tu(u), qs[j]); return [m[0] * sd, m[1], m[2]]; });
+      if (i > 5) k.surf(shade(c, 0.42), nu, 1, (u, j) => H.off(tu(u), a, dl * (1 - j) * gain(tu(u)), sd), () => [0, -1, 0]);
+    }
+    for (const sd of SD) for (const i of [10, 11]) k.tube(C.cream, arcPts(nu, (f) => H.off(min(f, 0.994), q0(i), 0.016, sd)), 0.0115, 3, { caps: false });
+  } else {
+    const B = lod === 1 ? [[0.02, 0.5, W.tar], [0.5, q0(8), W.teak2], [q0(8), q0(10), W.teak3], [q0(10), q0(11), C.paint], [q0(11), 1, W.teak2]] : lod === 2 ? [[0.05, q0(10), W.teak], [q0(10), q0(11), C.paint], [q0(11), 1, W.teak2]] : [[0.48, q0(10), W.teak], [q0(10), 1, C.paint]];
+    for (const sd of SD) for (const [a, e, c] of B) k.surf((u, j) => shade(c, j ? 0.98 : 0.7), nu, 1, (u, j) => H.off(tu(u), j ? e : a, 0.008, sd), (p, u) => { const m = H.N(tu(u), (a + e) / 2); return [m[0] * sd, m[1], m[2]]; });
+  }
+  // 两道粗护木（吃水线上面一道、船舷下面一道），船身才有厚度
+  if (lod < 2) for (const sd of SD) { k.sweep(W.old, arcPts(near ? nu : 7, (f) => H.off(lerp(0.004, 0.985, f), q0(8), 0.03, sd)), [0, 1, 0], 0.075, 0.06, { caps: near }); if (near) for (let i = 1; i < 22; i++) { const p = H.off(i / 23, q0(8), 0.062, sd), m = H.N(i / 23, q0(8)); k.disc(C.iron, p, 0.013, [m[0] * sd, m[1], m[2]], 6); } }
+  // ---- 里面：船舷内侧、一根根肋骨 ----
+  const inn = near ? 3 : 1, tA = TP;
+  if (lod < 3) for (const sd of SD) for (let i = 0; i < inn; i++) { const nn = near ? 18 : lod === 1 ? 7 : 3, T = (u) => lerp(tA, 0.985, u / nn), Q = (u, f) => lerp(H.qAt(T(u), yd(T(u)) - 0.03), 0.995, f); k.surf((u, j) => shade(wd[i], 0.62 + 0.36 * ((i + j) / inn)), nn, 1, (u, j) => H.off(T(u), Q(u, (i + j) / inn), -0.05, sd), (p, u) => { const m = H.N(T(u), 0.9); return [-m[0] * sd, 0, -m[2]]; }); }
+  if (near) for (const sd of SD) for (let i = 0; i < 11; i++) { const t = lerp(0.39, 0.93, i / 10); k.sweep(W.old, arcPts(3, (f) => H.off(t, lerp(H.qAt(t, yd(t) - 0.02), 0.985, f), -0.085, sd)), [0, 0, 1], 0.075, 0.07, { caps: false }); }
+  // ---- 甲板 ----
+  const deck = (Y, lim, ta, tb, w, m) => {
+    const T = (i) => lerp(ta, tb, i / m), yy = (t, x) => Y(t) + 0.045 * (1 - pow(x / max(0.05, H.b(t)), 2)), zz = (t) => H.zt(t) - (ta < 0.1 ? (H.ra + 0.02) * pow(1 - t / tb, 3) : 0), mxb = max(...arcPts(8, (f) => lim(lerp(ta, tb, f))));
+    k.surf((i, j) => shade(lod ? W.dk2 : C.black, j === 1 ? 1 : 0.75), m, 2, (i, j) => { const t = T(i), x = (j - 1) * lim(t); return [x, yy(t, x) - (near ? 0.01 : 0), zz(t)]; }, () => [0, 1, 0]); if (!near) return;
+    const nn = Math.ceil(mxb / w); for (let j = -nn; j < nn; j++) k.surf((i, q) => { const x = abs((j + q) * w) / max(0.1, lim(T(i))); return shade([W.dk, W.dk2, W.dk3][(j + 60) % 3], (0.92 + 0.12 * hsh(j, Math.floor((i + (j & 3)) / 4))) * (1 - 0.3 * pow(sat(x), 5))); }, m, 1, (i, q) => { const t = T(i), l = lim(t), x = max(-l, min(l, (j + q) * w + (q ? -0.004 : 0.004))); return [x, yy(t, x), zz(t)]; }, () => [0, 1, 0], { swap: false });
+  };
+  deck(yd, (t) => max(0.01, H.half(t, yd(t)) - 0.05), TP - 0.01, 0.955, 0.13, near ? 11 : lod === 1 ? 5 : 2);
+  deck(yp, (t) => H.b(t) - 0.05, 0.004, TP, 0.13, near ? 6 : lod === 1 ? 3 : 1);
+  // ---- 船舷压条（在船尾那一截变成腰线，高的那段另外有一条，往前折下来：线稿里那个折角）----
+  const rail = (pt, a, b, m, w, h, c) => { for (const sd of SD) k.sweep(c, arcPts(m, (f) => pt(lerp(a, b, f), sd)), [0, 1, 0], h, w, { caps: near }); };
+  if (lod < 2) rail((t, sd) => up(t, 0.02, sd, -0.02), 0.0, 0.992, near ? 20 : 8, 0.17, 0.065, W.rail); else for (const sd of SD) k.surf(W.rail, nu, 1, (u, j) => up(tu(u), 0.03, sd, j ? 0.06 : -0.1), () => [0, 1, 0]);
+  const tE = TP + 0.03, mr = [16, 6, 3, 2][lod], Tr = (i) => (lod === 3 ? [0, 0.29, tE][i] : tE * (1 - pow(1 - i / mr, 1.25)));
+  for (const sd of SD) {   // 高的那段：外面两条板、中间漆色的镶板；里面一层
+    const lay = near ? [[0.03, 0.3, W.teak3], [0.3, 0.68, C.paint], [0.68, 1, W.teak]] : lod === 1 ? [[0.03, 0.3, W.teak3], [0.3, 0.7, C.paint], [0.7, 1, W.teak]] : [[0, 1, W.teak3]];
+    for (const [a, b, c] of lay) k.surf((u, j) => shade(c, j ? 0.98 : 0.84), mr, 1, (u, j) => up(Tr(u), cap(Tr(u)) * (j ? b : a), sd, 0.02), (p, u) => { const h = hn(Tr(u)); return [h[0] * sd, 0, h[1]]; });
+    if (lod < 3) k.surf((u, j) => shade(W.teak2, j ? 0.92 : 0.6), mr, 1, (u, j) => up(Tr(u), cap(Tr(u)) * j, sd, -0.045), (p, u) => { const h = hn(Tr(u)); return [-h[0] * sd, 0, -h[1]]; });
+    if (near) for (const f of [0.3, 0.68]) k.tube(C.cream, arcPts(mr, (g) => { const t = 0.33 * g; return up(t, cap(t) * f, sd, 0.024); }), 0.011, 3, { caps: false });
+  }
+  if (lod < 2) { rail((t, sd) => up(t, cap(t) + 0.03, sd, -0.012), 0.0, tE, near ? 15 : 6, 0.16, 0.07, W.rail); if (near) for (const sd of SD) for (let i = 0; i < 6; i++) { const t = 0.02 + i * 0.056; k.sweep(W.old, [up(t, 0.02, sd, -0.08), up(t, cap(t), sd, -0.08)], [0, 0, 1], 0.07, 0.06, { caps: false }); } }
+  // ---- 尾板：横板 + 漆色的雕花板 + 拱起来的上缘 ----
+  const rows = near ? [0.3, 0.46, 0.58, 0.7, 0.8, 0.9, 1] : [0.4, 0.8, 1], tw = (y) => (y <= H.s(0) ? H.half(0, y) : up(0, y - H.s(0), 1)[0]), tz = (y) => (y <= H.s(0) ? H.P(0, H.qAt(0, y))[2] : up(0, y - H.s(0), 1)[2]), ys = [...rows.map((q) => H.P(0, q)[1]), ...(near ? [0.28, 0.62] : []).map((h) => H.s(0) + h), H.s(0) + HP];
+  ys.slice(0, -1).forEach((a, i) => { const e = ys[i + 1], c = a < 0.25 ? W.tar : near ? (i === ys.length - 3 ? C.paint : wd[i % 3]) : W.teak2, b = i === ys.length - 2 && lod < 2 ? 0.17 : 0; for (const [dz, s, cc] of lod === 3 ? [[0, -1, c]] : [[0, -1, c], [0.07, 1, shade(W.teak2, 0.8)]]) k.surf((u, j) => shade(cc, j ? 1 : near ? 0.66 : 0.85), b ? 8 : 1, 1, (u, j) => { const f = (b ? u / 8 : u) * 2 - 1, y = (j ? e : a) + (j ? b * (1 - f * f) : 0); return [f * tw(j ? e : a), y, tz(j ? e : a) + dz - (j ? b * (1 - f * f) * 0.2 : 0)]; }, () => [0, 0, s]); });
+  if (lod < 2) { const y = H.s(0) + HP, x = tw(y); k.sweep(W.rail, arcPts(near ? 12 : 5, (f) => { const g = f * 2 - 1; return [g * x * 1.03, y + 0.17 * (1 - g * g) + 0.03, tz(y) - 0.02 + 0.03]; }), [0, 0, 1], 0.17, 0.07); }
+  if (near) {
+    const y = H.s(0) + 0.45, z = tz(y) - 0.012, x = tw(y); k.tube(C.goldP, arcPts(30, (f) => { const a = f * PI * 2, c = cos(a), s = sin(a), e = 0.4; return [Math.sign(c) * pow(abs(c), e) * x * 0.8, y + Math.sign(s) * pow(abs(s), e) * 0.125, z]; }), 0.009, 4, { caps: false }); for (const g of [-0.56, -0.28, 0, 0.28, 0.56]) star(k, [g * x, y, z - 0.006], g ? 0.05 : 0.085);
+  }
+  // ---- 船头柱：往前往上翘，头上一个雕圆的木头 ----
+  { const a = H.P(1, 1), b = H.P(1, 0.86), d = unit(sub(a, b)), hd = near ? 6 : 1, top = arcPts(hd, (f) => { const u = 0.52 * (1 - f); return [0, a[1] + d[1] * u + 0.1 * u * u, a[2] + d[2] * u - 0.25 * u * u + 0.03]; }), st = arcPts(lod ? [0, 5, 2, 2][lod] : 14, (f) => { const p = H.P(1, lerp(0.985, 0.04, f)); return [0, p[1], p[2] + 0.035]; }), ke = lod < 2 ? arcPts(near ? 16 : 4, (f) => { const t = lerp(0.97, 0, f); return [0, H.kl(t) - 0.03, H.P(t, 0)[2]]; }) : [];
+    k.sweep(W.teak2, [...top, ...st, ...ke], [1, 0, 0], lod < 2 ? 0.13 : 0.16, (f) => (f < 0.5 ? 0.21 : 0.16)); if (near) { const p = top[0]; k.surf((i, j) => (j === 1 || j === 2 ? C.paint : W.teak3), 14, 5, (i, j) => { const g = (i / 14) * PI * 2, r = [0.001, 0.1, 0.13, 0.125, 0.1, 0.075][j]; return [cos(g) * r * 0.8, p[1] + [0.17, 0.14, 0.07, 0.0, -0.05, -0.08][j], p[2] + 0.015 + sin(g) * r]; }, (q) => [q[0], q[1] - p[1] - 0.02, q[2] - p[2]]); k.ring(C.goldP, [0, p[1] - 0.055, p[2] + 0.015], 0.092, 0.013, [0, 1, 0], 14, 5); } }
+  if (lod < 2) rudder(k, H, lod);
+  // ---- 桅杆、帆 ----
+  const zm = H.zt(0.635), mt = 9.15, mz = (y) => zm + 0.028 * (y - 1.4);
+  k.tube(C.mast, arcPts(near ? 9 : 1, (f) => { const y = lerp(yd(0.635) - 0.03, mt, f); return [0, y, mz(y)]; }), (f) => 0.125 - 0.058 * f, [14, 6, 3, 3][lod], { caps: lod < 2 });
+  plumeSail(k, lod, { y0: 2.12, h: 9.3, W: 1.36, mz });
+  if (lod === 3) return;
+  // 船头斜桅：线稿里船头伸出来的那根斜斜的短杆
+  const bw = H.P(1, 1), bs = [[0.16, yd(0.84) + 0.35, H.zt(0.8)], [0.15, bw[1] + 0.12, bw[2] - 0.25], [0.13, bw[1] + 0.72, bw[2] + 1.05]]; k.tube(C.mast, lod < 2 ? bs : [bs[1], bs[2]], (f) => 0.068 - 0.024 * f, [10, 5, 3][lod]);
+  // 桅索：每边两根、用大木滑车拉紧；前后各一根
+  const hy = 8.4, rr = lod ? 0.016 : 0.0125, ties = [[0.5, 0], [0.575, 0.03]];
+  if (lod < 2) {
+    for (const sd of SD) for (const [t, dz] of ties) {
+      const f = up(t, 0.02, sd, 0.035), u = [0.05 * sd, hy - dz * 8, mz(hy) + dz], d = unit(sub(u, f)); if (lod) { k.rod(C.ropeD, f, u, rr, rr, 3); continue; }
+      const b0 = add(f, d, 0.28), b1 = add(f, d, 1.15); k.rod(C.ropeD, b1, u, rr, rr, 5); for (const o of [-0.022, 0, 0.022]) k.rod(C.rope, add(b0, [0, 0, 1], o), add(b1, [0, 0, 1], o), 0.0075, 0.0075, 4); k.rod(C.ropeD, add(f, d, -0.12), b0, 0.013, 0.013, 5);
+      for (const c of [b0, b1]) { k.ball(W.old, c[0], c[1], c[2], 0.042, 0.092, 0.07, 7); k.ring(W.lash, c, 0.083, 0.011, [1, 0, 0], 9, 3); } k.rbox(C.iron, f[0], f[1] - 0.2, f[2], 0.02, 0.36, 0.05, { b: 0.004 });
+    }
+    k.rod(C.ropeD, [0.13, bs[2][1] - 0.06, bs[2][2] - 0.08], [0, 8.95, mz(8.95)], rr, rr, lod ? 3 : 5); const e = up(0.03, HP + 0.05, -1, -0.02); k.rod(C.ropeD, e, [0, 8.9, mz(8.9)], rr, rr, lod ? 3 : 5);
+  }
+  if (lod) {   // 中等的、远的：甲板上只留几团看得出来的东西
+    if (lod === 1) { k.rbox(W.teak2, 0, yd(0.5) + 0.12, H.zt(0.5), 1.15, 0.24, 0.95, { b: 0 }); k.poly(shade(W.teak, 0.7), [[-H.b(TP) + 0.06, yd(TP), H.zt(TP)], [H.b(TP) - 0.06, yd(TP), H.zt(TP)], [H.b(TP) - 0.06, yp(TP), H.zt(TP)], [-H.b(TP) + 0.06, yp(TP), H.zt(TP)]], [0, 0, 1]); for (const x of [-0.42, 0.42]) k.rbox(W.old, x, yd(0.82) + 0.36, H.zt(0.82), 0.13, 0.75, 0.14, { b: 0 }); k.tube(W.teak3, [[-0.5, yd(0.82) + 0.45, H.zt(0.82)], [0.5, yd(0.82) + 0.45, H.zt(0.82)]], 0.12, 6); const e = up(0.0, HP + 0.2, 1, -0.4); lantern(k, 0, e[1] + 0.05, e[2], 1.5, 1); }
+    return;
+  }
+  // ================= 近看才有的 =================
+  for (const y of [3.0, 4.9, 6.8, 8.45]) for (const o of [0, 0.04]) k.ring(W.lash, [0, y + o, mz(y) - 0.055], 0.165 - 0.004 * y, 0.018, [0, 1, 0.1 - o * 3], 9, 3);   // 把斜桁绑在桅杆上的绳圈
+  k.turn(C.iron, [[0.066, 0], [0.082, 0.01], [0.082, 0.07], [0.066, 0.08]], 14, 0, mt - 0.2, mz(mt - 0.15)); k.turn(C.gold, [[0.066, 0], [0.095, 0.02], [0.095, 0.05], [0.05, 0.08], [0.075, 0.14], [0.05, 0.2], [0.015, 0.25], [0, 0.26]], 14, 0, mt, mz(mt));
+  k.turn(W.old, [[0.27, 0], [0.27, 0.06], [0.2, 0.1], [0.135, 0.12]], 14, 0, yd(0.635) + 0.03, mz(1.45)); for (const y of [1.75, 1.95]) k.turn(C.iron, [[0.12, -0.02], [0.134, -0.018], [0.134, 0.018], [0.12, 0.02]], 14, 0, y, mz(y));
+  // 桅脚的横栏：两根柱 + 一根横木，系着升帆的绳子
+  { const z = H.zt(0.585), y = yd(0.585); for (const s of SD) { k.rbox(W.old, s * 0.4, y + 0.36, z, 0.11, 0.74, 0.11, { b: 0.014 }); k.rod(C.rope, [s * 0.2, y + 0.63, z + 0.02], [s * 0.04, 8.5, mz(8.5) + 0.07], 0.011, 0.011, 4); for (const o of [0.12, 0.28]) k.turn(W.rail, [[0, 0], [0.013, 0.01], [0.013, 0.17], [0.022, 0.19], [0.022, 0.2], [0.018, 0.27], [0.024, 0.3], [0, 0.32]], 5, s * o, y + 0.5, z); k.tube(C.rope, arcPts(18, (f) => { const a = f * PI * 6; return [s * 0.2 + sin(a) * 0.055, y + 0.6 + 0.06 * sin(a * 0.5) + f * 0.03, z + 0.03 + cos(a) * 0.045]; }), 0.012, 4); } k.rbox(W.teak3, 0, y + 0.62, z, 1.08, 0.075, 0.13, { b: 0.012 }); }
+  // 舱口：高起来的框 + 一格格的木栅
+  { const z = H.zt(0.475), y = yd(0.475) + 0.03, w = 1.2, d = 1.0; k.poly(C.black, [[-w / 2, y + 0.06, z - d / 2], [w / 2, y + 0.06, z - d / 2], [w / 2, y + 0.06, z + d / 2], [-w / 2, y + 0.06, z + d / 2]], [0, 1, 0]); for (const s of SD) { k.rbox(W.teak2, s * w / 2, y + 0.1, z, 0.09, 0.26, d + 0.09, { b: 0.014 }); k.rbox(W.teak2, 0, y + 0.1, z + s * d / 2, w, 0.26, 0.09, { b: 0.014 }); } for (let i = 1; i < 9; i++) k.rbox(W.teak3, -w / 2 + (w * i) / 9, y + 0.165, z, 0.05, 0.045, d - 0.07, { b: 0 }); for (let i = 1; i < 7; i++) k.rbox(W.teak, 0, y + 0.178, z - d / 2 + (d * i) / 7, w - 0.07, 0.03, 0.05, { b: 0 }); }
+  // 船尾舱的前墙：竖板、两扇矮门、两级木梯
+  { const z = H.zt(TP), y0 = yd(TP) + 0.01, y1 = yp(TP) + 0.02, X = H.b(TP) - 0.05, m = 18; for (let i = 0; i < m; i++) { const a = lerp(-X, X, i / m), b = lerp(-X, X, (i + 1) / m); k.poly(shade(wd[(i * 5) % 3], 0.78 + 0.12 * hsh(i, 9)), [[a + 0.004, y0, z], [b - 0.004, y0, z], [b - 0.004, y1, z], [a + 0.004, y1, z]], [0, 0, 1]); } k.poly(C.black, [[-X, y0, z - 0.012], [X, y0, z - 0.012], [X, y1, z - 0.012], [-X, y1, z - 0.012]], [0, 0, 1]);
+    k.rbox(W.rail, 0, y1 + 0.005, z + 0.03, X * 2, 0.085, 0.13, { b: 0.014 }); for (const s of SD) { k.rbox(C.paint, s * 0.2, y0 + 0.38, z + 0.018, 0.375, 0.66, 0.035, { b: 0.008 }); k.rbox(W.teak3, s * 0.2, y0 + 0.38, z + 0.036, 0.26, 0.5, 0.016, { b: 0.005 }); k.ring(C.gold, [s * 0.05, y0 + 0.38, z + 0.05], 0.03, 0.006, [0, 0.1, 1], 10, 4); for (const h of [0.18, 0.58]) k.rbox(C.iron, s * 0.31, y0 + h, z + 0.046, 0.13, 0.025, 0.01, { b: 0.002 }); k.rbox(W.old, s * 0.42, y0 + 0.4, z + 0.03, 0.06, 0.76, 0.06, { b: 0.01 }); }
+    const lx = 0.86; for (const s of SD) k.sweep(W.old, [[lx + s * 0.2, y0, z + 0.36], [lx + s * 0.2, y1 + 0.03, z + 0.08]], [1, 0, 0], 0.035, 0.1); for (let i = 1; i < 4; i++) { const f = i / 4.1; k.rbox(W.teak3, lx, lerp(y0, y1, f), z + lerp(0.36, 0.08, f), 0.38, 0.03, 0.15, { b: 0.006 }); } }
+  // 绞盘：两根粗柱夹着一根八角滚筒，缆绳绕在上面，插着两根推杆
+  { const z = H.zt(0.815), y = yd(0.815) + 0.03; for (const s of SD) { k.rbox(W.old, s * 0.46, y + 0.38, z, 0.13, 0.8, 0.17, { b: 0.018 }); k.rbox(W.rail, s * 0.46, y + 0.79, z, 0.17, 0.05, 0.21, { b: 0.012 }); k.sweep(W.old, [[s * 0.46, y + 0.42, z + 0.06], [s * 0.46, y + 0.02, z + 0.5]], [1, 0, 0], 0.09, 0.1); k.ring(C.iron, [s * 0.33, y + 0.46, z], 0.128, 0.017, [1, 0, 0], 16, 5); }
+    k.tube(W.teak3, [[-0.62, y + 0.46, z], [-0.52, y + 0.46, z], [-0.3, y + 0.46, z], [0, y + 0.46, z], [0.3, y + 0.46, z], [0.52, y + 0.46, z], [0.62, y + 0.46, z]], 0.115, 8); k.tube(C.rope, arcPts(46, (f) => { const a = f * PI * 2 * 6; return [-0.2 + f * 0.27, y + 0.46 + sin(a) * 0.138, z + cos(a) * 0.138]; }), 0.022, 4); k.tube(C.rope, arcPts(12, (f) => [0.07 + f * 0.03, lerp(y + 0.335, bw[1] - 0.15, pow(f, 1.6)), lerp(z + 0.05, bw[2] - 0.35, f)]), 0.02, 5);
+    k.rod(W.rail, [0.2, y + 0.46, z], [0.24, y + 1.12, z - 0.42], 0.03, 0.024, 8, true); k.rod(W.rail, [-0.27, y + 0.46, z], [-0.3, y + 0.86, z + 0.62], 0.03, 0.024, 8, true); }
+  // 甲板上的东西：卷好的缆绳、水桶、陶罐、绑好的货包、小锚
+  const on = (t, x) => yd(t) + 0.045 * (1 - pow(x / H.b(t), 2)) + 0.004; const heap = (x, y, z, R, r, tn, up2) => k.tube(C.rope, arcPts(tn * 12, (f) => { const a = f * PI * 2 * tn, l = f * tn, w = min(Math.floor(l / 3), Math.ceil(tn / 3) - 1), g = (l - w * 3) / 3, q = w % 2 ? 1 - g : g; return [x + cos(a) * (R - q * r * 5), y + r + w * r * 1.8 * up2 + 0.004 * sin(a * 3), z + sin(a) * (R - q * r * 5)]; }), r, 4, { caps: false }); heap(0.72, on(0.42, 0.72), H.zt(0.415), 0.29, 0.026, 5, 1); heap(-0.62, on(0.72, 0.6), H.zt(0.725), 0.24, 0.022, 3, 1); heap(-0.9, yp(0.2) + 0.035, H.zt(0.2), 0.25, 0.022, 3, 1);
+  { const x = -0.98, z = H.zt(0.575), y = on(0.575, x); k.turn((r, h, a) => (abs(h - 0.35) > 0.27 && r > 0.2 ? W.teak2 : [W.teak, W.teak3, W.teak2][Math.floor((a / (PI * 2)) * 14.99) % 3]), [[0, 0], [0.23, 0], [0.25, 0.08], [0.283, 0.22], [0.29, 0.35], [0.283, 0.48], [0.25, 0.62], [0.23, 0.7], [0.205, 0.7], [0.205, 0.665], [0, 0.665]], 13, x, y, z); for (const [h, r] of [[0.07, 0.253], [0.2, 0.284], [0.5, 0.284], [0.63, 0.253]]) k.turn(C.iron, [[r - 0.012, h - 0.024], [r + 0.004, h - 0.022], [r + 0.004, h + 0.022], [r - 0.012, h + 0.024]], 13, x, y, z); k.rbox(W.dk3, x, y + 0.685, z, 0.12, 0.03, 0.12, { b: 0.006, ry: 0.4 }); }
+  const jar = (x, z, y, s, c) => { k.turn(c, [[0, 0], [0.1, 0], [0.13, 0.05], [0.205, 0.22], [0.215, 0.32], [0.17, 0.45], [0.085, 0.53], [0.075, 0.6], [0.105, 0.64], [0.105, 0.66], [0.07, 0.655], [0.055, 0.6]], 12, x, y, z, s); for (const a of [0.5, 0.5 + PI]) k.tube(c, arcPts(5, (f) => { const r = (0.085 + 0.1 * sin(f * PI) + 0.06 * f) * s; return [x + cos(a) * r, y + lerp(0.6, 0.42, f) * s, z + sin(a) * r]; }), 0.018 * s, 4); k.turn(C.cream, [[0.2, 0.225], [0.2085, 0.226], [0.2165, 0.27], [0.21, 0.28]], 12, x, y, z, s); };
+  jar(-0.98, H.zt(0.44), on(0.44, 0.98), 1, W.clay); jar(-1.03, H.zt(0.495), on(0.495, 1.0), 0.86, W.clay2);
+  { const z = H.zt(0.545), y = on(0.545, 0.98), x = 0.98; k.surf((i, j) => shade(W.sack, (0.62 + 0.38 * sat(1.25 - j / 6)) * (0.9 + 0.1 * sin(i * 2.3 + j))), 16, 8, (i, j) => { const a = (i / 16) * PI * 2, b = (j / 8) * PI, e = (q, h) => Math.sign(q) * pow(abs(q), h), l = 1 + 0.035 * sin(a * 3 + b * 4) + 0.02 * sin(a * 7); return [x + e(cos(a), 0.55) * e(sin(b), 0.45) * 0.265 * l, y + 0.2 + e(cos(b), 0.6) * 0.205, z + e(sin(a), 0.55) * e(sin(b), 0.45) * 0.38 * l]; }, (p) => [p[0] - x, p[1] - y - 0.2, p[2] - z]); for (const d of [-0.2, 0.17]) k.tube(C.ropeD, arcPts(16, (f) => { const a = f * PI * 2, e = 0.36; return [x + Math.sign(cos(a)) * pow(abs(cos(a)), e) * 0.268, y + 0.2 + Math.sign(sin(a)) * pow(abs(sin(a)), e) * 0.208, z + d]; }), 0.012, 4, { caps: false }); }
+  anchor(k, 0.42, on(0.9, 0.3) + 0.02, H.zt(0.875), 1.5);
+  // 船舷上的系缆柱、护舷的绳球、船尾灯、船头的眼环
+  for (const sd of SD) { for (const [t, h] of [[0.86, 0.03], [0.09, cap(0.09) + 0.05]]) { const p = up(t, h, sd, -0.02); for (const d of [-0.09, 0.09]) k.turn(W.old, [[0.045, 0], [0.042, 0.17], [0.056, 0.19], [0.05, 0.22], [0, 0.23]], 7, p[0], p[1], p[2] + d); } for (const t of [0.27, 0.62]) { const p = H.P(t, 0.8), x = (p[0] + 0.12) * sd, y = p[1] - 0.12; k.turn((r, h) => shade(W.fend, 0.72 + 0.28 * abs(sin(h * 42))), arcPts(9, (f) => { const h = lerp(-0.24, 0.24, f), e = Math.sqrt(max(0, 1 - pow(abs(h) / 0.24, 3.2))); return [0.095 * e * (0.93 + 0.07 * abs(sin(h * 42))), h]; }), 7, x, y, p[2]); const r = up(t, cap(t) + 0.07, sd, 0); k.tube(W.lash, [[x, y + 0.23, p[2]], [r[0] + 0.105 * sd, r[1] - 0.06, p[2]], [r[0] + 0.07 * sd, r[1] + 0.012, p[2]], [r[0] - 0.1 * sd, r[1] + 0.012, p[2]], [r[0] - 0.135 * sd, r[1] - 0.2, p[2]]], 0.0115, 4); } }
+  { const y = H.s(0) + HP + 0.2, z = tz(H.s(0) + HP) + 0.02; k.tube(C.iron, [[0, y - 0.05, z], [0, y + 0.42, z - 0.04], [0, y + 0.52, z - 0.14], [0, y + 0.5, z - 0.26]], 0.017, 7); k.ring(C.iron, [0, y + 0.47, z - 0.26], 0.025, 0.006, [1, 0, 0], 10, 4); lantern(k, 0, y + 0.02, z - 0.26, 1.45); }
+  lantern(k, -0.62, yp(TP) + 0.08, H.zt(TP) - 0.08, 1.15); oar(k, [1.12, yd(0.45) + 0.1, H.zt(0.4)], [0.98, yd(0.7) + 0.32, H.zt(0.79)], 0);
+}
+
+// ================= 每一种船 =================
 const SPEC = {
   sail: { L: 7.4, B: 1.2, tr: 0.6, sm: 0.74, sb: 1.24, ss: 0.92, D: 0.55, ov: 0.42, ra: 0.12 },
   ferry: { L: 12.4, B: 1.95, tr: 0.62, sm: 1.02, sb: 1.85, ss: 1.32, D: 0.7, ov: 0.75, ra: 0.2 },
   skiffA: { L: 5.2, B: 0.84, tr: 0.56, sm: 0.52, sb: 0.86, ss: 0.66, D: 0.34, ov: 0.26, ra: 0.1 },
   skiffB: { L: 5.4, B: 0.88, tr: 0.6, sm: 0.54, sb: 0.9, ss: 0.68, D: 0.34, ov: 0.3, ra: 0.1 },
+  plume: { L: 8.0, B: 1.52, tr: 0.68, sm: 2.12, sb: 3.42, ss: 2.62, D: 0.8, ov: 1.35, ra: 0.4 },
 };
 function draw(kind, lod) {
   const G = { p: [], n: [], c: [], t: [], i: [] }, k = solidKit(G), H = hullOf(SPEC[kind]), near = lod === 0;
-  hull(k, H, lod);
+  if (kind === 'plume') dhow(k, H, lod); else hull(k, H, lod);
   if (kind === 'sail') {
     floor(k, H, lod, 0.22, 0.03, 0.72); foredeck(k, H, lod, 0.66, { fl: 0.22 });
     if (near) { ribs(k, H, [0.08, 0.15, 0.22, 0.29, 0.36, 0.43, 0.5, 0.57, 0.63]); stringer(k, H, 0.86, 0.03, 0.66, 14); }
@@ -279,7 +435,7 @@ function draw(kind, lod) {
     }
     if (lod === 2) for (const t of [0.4, 0.49, 0.65]) k.rbox(C.canvasI, 0, 0.9, H.zt(t), H.half(t, 0.9) * 1.8, 0.06, 0.42, { b: 0 });
     const bz = H.P(1, 1)[2]; rig(k, H, lod, { z: H.zt(0.57), top: 11.2, boom: 3.25, foot: 4.3, y0: 0.4, crest: 0.8, flag: 1.7, jib: [[bz - 0.02, 2.15, 9.9, 2.0, 2.5]] });
-  } else {
+  } else if (kind !== 'plume') {
     const A = kind === 'skiffA'; floor(k, H, lod, 0.2, 0.03, 0.95);
     if (near) { ribs(k, H, [0.12, 0.21, 0.3, 0.39, 0.48, 0.57, 0.66, 0.75, 0.83]); stringer(k, H, 0.84, 0.04, 0.86, 16); }
     if (lod < 2) {
@@ -311,28 +467,34 @@ function mooring(kind, lod) {
     if (lod === 0) { for (const h of [0.55, 1.34]) for (let i = 0; i < 4; i++) { const a = i * PI / 2 + 0.4; k.ball(C.gold, cos(a) * 0.157, h, sin(a) * 0.157, 0.014, 0.014, 0.014, 6); } k.tube(C.rope, arcPts(52, (f) => { const a = f * PI * 2 * 4; return [cos(a) * 0.165, 1.02 + f * 0.13, sin(a) * 0.165]; }), 0.018, 5); k.tube(C.rope, arcPts(8, (f) => [0.165 + 0.02 * sin(f * 6), 1.03 - f * 0.3, 0.02 * sin(f * 9)]), 0.016, 5); } else if (lod === 1) k.turn(C.rope, [[0.14, 1.0], [0.178, 1.02], [0.178, 1.14], [0.14, 1.16]], g, 0, 0, 0);
   } else if (kind === 'ring') {   // 墙上的铁环：底座朝 +z
     if (lod < 2) { k.rbox(C.iron, 0, 0, 0.015, 0.2, 0.2, 0.03, { b: lod ? 0 : 0.006 }); k.rod(C.iron, [0, 0.03, 0.02], [0, 0.03, 0.09], 0.02, 0.018, g > 7 ? 7 : 4); k.ring(C.iron, [0, -0.07, 0.085], 0.1, 0.014, [0, 0.12, 1], lod ? 8 : 16, lod ? 3 : 6); if (!lod) for (const x of [-0.075, 0.075]) for (const y of [-0.075, 0.075]) k.ball(C.gold, x, y, 0.032, 0.012, 0.012, 0.008, 6); } else k.rbox(C.iron, 0, -0.04, 0.04, 0.12, 0.2, 0.04, { b: 0 });
-  } else k.tube(C.rope, arcPts([12, 6, 3, 1][lod], (f) => [0, -4 * 0.13 * f * (1 - f), f]), lod ? 0.018 : 0.016, [6, 3, 3, 3][lod], { caps: false });   // 缆绳：从 (0,0,0) 到 (0,0,1)，中间垂 0.13 m
+  } else if (kind === 'hitch') {   // 套在广场系船柱上的绳圈：绕三圈，半径 1（map.js 照柱子的粗细放大），圈的下面那道在 y＝0
+    if (lod === 0) k.tube(C.rope, arcPts(66, (f) => { const a = f * PI * 6; return [cos(a) * (1 + 0.05 * sin(f * 9)), f * 0.42 + 0.05 * sin(a * 0.5 + 1), sin(a) * (1 + 0.05 * sin(f * 9))]; }), 0.082, 6);
+    else k.turn(C.rope, [[0.95, -0.08], [1.08, 0.02], [1.08, 0.42], [0.95, 0.5]], g, 0, 0.0, 0);
+  } else if (kind === 'bend') k.tube(C.rope, arcPts([7, 4, 2, 1][lod], (f) => { const a = f * 1.22; return [0, 0.10 * (cos(a) - 1), 0.10 * sin(a)]; }), lod ? 0.018 : 0.016, [6, 3, 3, 3][lod], { caps: false });   // 缆绳翻过石头边的弯头：从平的 +z 弯到往下 70 度，半径 10 公分
+  else k.tube(C.rope, arcPts([12, 6, 3, 1][lod], (f) => [0, -4 * 0.13 * f * (1 - f), f]), lod ? 0.018 : 0.016, [6, 3, 3, 3][lod], { caps: false });   // 缆绳：从 (0,0,0) 到 (0,0,1)，中间垂 0.13 m
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(new Float32Array(G.p), 3)); o.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(G.n), 3)); o.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(G.c), 3)); o.setAttribute('aTk', new THREE.BufferAttribute(new Float32Array(G.t), 3)); o.setIndex(new THREE.BufferAttribute(new Uint32Array(G.i), 1));
   return o;
 }
 
-export const BOAT_LEN = { sail: SPEC.sail, ferry: SPEC.ferry, skiffA: SPEC.skiffA, skiffB: SPEC.skiffB };
-export const BOAT_KINDS = ['sail', 'ferry', 'skiffA', 'skiffB'];
+export const BOAT_LEN = { sail: SPEC.sail, ferry: SPEC.ferry, skiffA: SPEC.skiffA, skiffB: SPEC.skiffB, plume: SPEC.plume };
+export const BOAT_KINDS = ['sail', 'ferry', 'skiffA', 'skiffB', 'plume'];
 export const PAINTS = ['#2A4E93', '#1F7C82', '#A83A3A', '#6A559E', '#3B7A57', '#4F86BE'];   // 王蓝、湖绿、砖红、紫藤、林绿、天蓝
-export function buildBoatKit(TK) {
-  const geo = {}; for (const n of BOAT_KINDS) geo[n] = [0, 1, 2, 3].map((l) => draw(n, l)); for (const n of ['pile', 'ring', 'line']) geo[n] = [0, 1, 2, 3].map((l) => mooring(n, l));
+export function boatGeo() { const geo = {}; for (const n of BOAT_KINDS) geo[n] = [0, 1, 2, 3].map((l) => draw(n, l)); for (const n of ['pile', 'ring', 'line', 'hitch', 'bend']) geo[n] = [0, 1, 2, 3].map((l) => mooring(n, l)); return geo; }   // 只算形状（另外一条线可以先算好，见 geow.js）
+export function buildBoatKit(TK, geo = boatGeo()) {
   const mat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.7, side: THREE.DoubleSide, emissive: '#000000' });
-  mat.userData.sail = { value: 0.14 }; mat.userData.lamp = { value: 0.25 };   // 帆布透多少光、船灯多亮（map.js 照时间改）
+  mat.userData.sail = { value: 0.14 }; mat.userData.lamp = { value: 0.25 }; mat.userData.sailT = { value: 0 };   // 帆布透多少光、船灯多亮（map.js 照时间改）
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uSailGlow = mat.userData.sail; sh.uniforms.uBoatLamp = mat.userData.lamp;
+    sh.uniforms.uSailGlow = mat.userData.sail; sh.uniforms.uBoatLamp = mat.userData.lamp; sh.uniforms.uSailT = mat.userData.sailT;
     matCodes(sh, TK, { inst: 'bInst' });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aCol;\nvarying vec3 vCol2;\nvarying float vBy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol2 = aCol; vBy = position.y;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol2;\nvarying float vBy;\nuniform float uSailGlow, uBoatLamp;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol2;\nvarying float vBy;\nuniform float uSailGlow, uBoatLamp, uSailT;')
       // 漆色（每艘自己的颜色）只染「漆」和「彩帆」；水线附近湿湿的：暗一点、亮一点反光
       .replace('#include <color_fragment>', '#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA) || defined(USE_BATCHING_COLOR)\nvec3 bInst = vColor.rgb;\n#ifdef USE_COLOR_ALPHA\n' + fadeGLSL('vColor.a') + '\n#endif\n#else\nvec3 bInst = vec3(0.03, 0.08, 0.29);\n#endif\ndiffuseColor.rgb *= vCol2 * mix(0.55, 1.0, smoothstep(-0.02, 0.2, vBy));')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= mix(0.55, 1.0, smoothstep(0.02, 0.2, vBy));')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float bm = floor(vMc.z + 0.5); if (bm == 7.0 || bm == 10.0) totalEmissiveRadiance += diffuseColor.rgb * uSailGlow; else if (bm == 12.0) totalEmissiveRadiance += diffuseColor.rgb * uBoatLamp; }');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float bm = floor(vMc.z + 0.5); if (bm == 7.0 || bm == 10.0) totalEmissiveRadiance += diffuseColor.rgb * uSailGlow; else if (bm == 12.0) totalEmissiveRadiance += diffuseColor.rgb * uBoatLamp; }')
+      // 太阳在帆的另一面：光从布里透过来，暖暖的（黄昏才开）
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n{ float bm = floor(vMc.z + 0.5); if (uSailT > 0.0 && (bm == 7.0 || bm == 10.0)) reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseColor) * directionalLights[ 0 ].color * vec3(1.0, 0.80, 0.52) * (uSailT * max(0.0, -dot(normal, directionalLights[ 0 ].direction))); }\n#endif');
   };
-  mat.customProgramCacheKey = () => 'boat61-2';
+  mat.customProgramCacheKey = () => 'boat61-3';
   return { geo, mat, tris: (n, l) => geo[n][l].index.count / 3 };
 }

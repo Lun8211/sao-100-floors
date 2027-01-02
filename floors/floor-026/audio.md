@@ -4,9 +4,9 @@ audio_pack_id: "audio-floor-026"
 composer_or_curator: "@justatipfromthedeadsequoiatree"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
-ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首配樂與全部音效後認可；規格、作曲、音效與製作程式由 AI 完成；層主已讀完全部內容的英文版，中文稿待雙語核對"
+ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首配樂與全部音效後認可；規格、作曲、音效與製作程式由 AI 完成；層主已讀完全部內容的英文版；中文由 @Lun8211 校對（讀完全文）"
 human_curator: "@justatipfromthedeadsequoiatree"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 🎵 第 26 層音樂與聲景規格（Audio & Music Spec）
@@ -140,5 +140,5 @@ human_reviewed: false
 
 ## 8. 待補
 
-- **腳步聲**：草地、空洞帶、石路、大樹的露根和坑底的鋼板，踩起來都不一樣（見 [`environment.yaml`](./environment.yaml)），等 3D 場景一起做。
-- **切換**：等 3D 場景做好，再依時段和 Boss 階段切換曲目，並照第 2 節的步驟，讓環境聲一樣一樣停。
+- **腳步聲**：3D 版已經有草地、山丘小路、鎮上石路和木門廊的腳步聲，用的是專案共用的音效。空洞帶、大樹的露根和坑底的鋼板，踩起來都不一樣（見 [`environment.yaml`](./environment.yaml)），還要另外做。
+- **切換**：3D 版已經會依時段切換曲目，地面塌下去以前，也會照第 2 節的步驟，讓環境聲一樣一樣停。依 Boss 階段切換曲目，要等 Boss 做成 3D 再接。

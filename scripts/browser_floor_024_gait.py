@@ -1,6 +1,8 @@
 """Walking, running and fencing steps with real keys, measured on the bones of both heroes.
 
 The page's clock is driven by hand, so every run has exactly 30, 60 or 144 pictures a second."""
+import time
+
 FRAMES = """() => {
   // Frames come only from advance(). Nothing is drawn while bones are measured.
   // The music fades on the same clock, so every waiting callback is kept, not just the last.
@@ -21,6 +23,15 @@ FRAMES = """() => {
   };
   return new Promise(done => setTimeout(done,200));
 }"""
+
+def quick_click(page, x, y):
+    """A click of 60 ms by its own time stamps. Playwright's click releases only after the page has answered the
+    press, so a busy page turns it into a real hold, which rightly is no attack."""
+    cdp, at = page.context.new_cdp_session(page), time.time()
+    for kind, buttons, stamp in (("mousePressed",1,at),("mouseReleased",0,at+.06)):
+        cdp.send("Input.dispatchMouseEvent",dict(type=kind,x=x,y=y,button="left",buttons=buttons,clickCount=1,timestamp=stamp))
+    cdp.detach()
+
 
 # Heel, ball and tip of a sole are taken from the standing hero and then carried along by the foot and toe bones.
 PROBE = """() => {
@@ -197,7 +208,7 @@ def rules(keys, page):
     page.mouse.up()
     page.evaluate("advance(.1,60)")
     assert "這裡不能戰鬥" not in page.locator("#heroMessage").text_content()
-    page.mouse.click(640,300,delay=60)
+    quick_click(page,640,300)
     page.evaluate("advance(.1,60)")
     assert "這裡不能戰鬥" in page.locator("#heroMessage").text_content(), "no word about fighting here"
     assert page.evaluate("test24.fight.probe().swings") == 0

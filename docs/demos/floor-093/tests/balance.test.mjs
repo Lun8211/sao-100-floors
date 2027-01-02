@@ -1,21 +1,26 @@
-// 難度：模擬玩家各打 108 場，不等於真人。要跑二十幾秒，所以單獨一個檔案，和其他規則測試平行跑
-import test from 'node:test';
+// 難度：模擬玩家各打 60 場，不等於真人。要跑一分鐘左右，所以單獨一個檔案，和其他規則測試平行跑
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-const { play, PEOPLE } = await import('./finale-bots.mjs');
+const { play, PEOPLE, C } = await import('./finale-bots.mjs');
 
-// 及格的比例從一開始就沒變：新手贏六分之一以上、熟練贏四分之三以上。2026-12-23 只加場數（12 → 36 → 108）：
-// 目標是新手 26%、熟練 82%，36 場的抽樣誤差有 13% 的機率讓同一組數值不及格；改規則只要動到亂數順序就會重抽一次
-const GAMES = 108,
-  wins = who => {
+// 層主 2026-12-28 定的通關率：新手 25%、一般 40%、熟練 60%（四十八人、照真人的限制量）。
+// 之前的門檻（新手六分之一以上、熟練四分之三以上）是舊的難度，跟著換掉。
+// 60 場的抽樣誤差約 6 個百分點，所以容許上下 17；要看準一點，用 tools/lab/tune.sh 每種打幾百場
+const GAMES = 60,
+  GOAL = { novice: 25, normal: 40, skilled: 60 },
+  rate = {},
+  was = C.CFG.raid.on;
+C.CFG.raid.on = true;
+after(() => (C.CFG.raid.on = was));
+// 種子打散：亂數產生器遇到連號的種子，每場開頭會很像，一整批一起偏
+const spread = q => ((Math.imul(q, 2654435761) >>> 0) % 2147483000) + 1;
+for (const [who, goal] of Object.entries(GOAL))
+  test(`${{ novice: '新手', normal: '一般', skilled: '熟練' }[who]}的通關率在 ${goal}% 上下`, () => {
     let n = 0;
-    for (let seed = 1; seed <= GAMES; seed++) if (play(PEOPLE[who], seed).over === 'win') n++;
-    return n;
-  };
-test('新手贏得了', () => {
-  const n = wins('novice');
-  assert.ok(n >= GAMES / 6, `新手 ${n}／${GAMES}`);
-});
-test('熟練的人贏得多', () => {
-  const n = wins('skilled');
-  assert.ok(n >= GAMES * 0.75, `熟練 ${n}／${GAMES}`);
+    for (let q = 1; q <= GAMES; q++) if (play(PEOPLE[who], spread(q)).over === 'win') n++;
+    rate[who] = (n / GAMES) * 100;
+    assert.ok(Math.abs(rate[who] - goal) <= 17, `${rate[who].toFixed(0)}%`);
+  });
+test('越熟練贏得越多', () => {
+  assert.ok(rate.skilled > rate.novice + 12, JSON.stringify(rate));
 });

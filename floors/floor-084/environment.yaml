@@ -19,13 +19,19 @@ climate:
     dominant_direction: "NW"
     speed_m_s_range: [4.0, 14.0]
     gust_character: "冷冽陣風穿過外殼格柵；風旗貼向扶欄，橋頭機械鐘預告風向轉變，遮蔽處風勢減弱。"
+  # 層主要求（2026-12）：時間跟隨玩家現實時鐘，天氣有晴、陰、雨、雪。
+  # Demo 每 30 分鐘依現實時間換一次天氣（同一時刻所有玩家相同），冬季（12–2 月）較常下雪。
+  # 機率為非冬季數值，註解為冬季／夏季；high_wind 仍由風橋的週期側風表現，不另列天氣。
+  time_of_day: "real_local_clock"
   weather_cycle:
     - state: "clear_sky"
-      probability: 0.60
-    - state: "passing_clouds"
-      probability: 0.25
-    - state: "high_wind"
-      probability: 0.15
+      probability: 0.50   # 冬季 0.38；夏季 0.55
+    - state: "overcast"
+      probability: 0.25   # 冬季 0.27；夏季 0.20
+    - state: "rain"
+      probability: 0.20   # 冬季 0.15；夏季 0.25
+    - state: "snow"
+      probability: 0.05   # 冬季 0.20；夏季 0
 
 lighting:
   sky_dome_ceiling_height_m: 380

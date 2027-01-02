@@ -2,6 +2,7 @@
 import { roll, rollBoss, items, bossFirst } from './drops-data.js';
 import { bossExp, repeatRate } from './growth-data.js';
 import { slotCount } from './skill-slots.js';
+import { keys } from './store.js';
 
 const showFor = 5, lines = 3; // seconds a line stays, lines shown at once
 
@@ -51,12 +52,14 @@ export function createProgress({growth, vitals, bag, loot, sfx, wallet, cheer = 
       }
       return {gained,levels,drops};
     },
-    // Experience and Col from a finished commission; the piece is already in the bag.
-    reward({exp,item,col}) {
-      if (col && wallet?.add(col)) { say('Col +'+col); sfx.play('col-credit'); }
+    // Experience and Col from a finished commission; the piece is already in the bag. `late`: it was handed in at an earlier visit, so the line says what it is for.
+    reward({exp,item,col,late}) {
+      if (col && wallet?.add(col)) { say('Col +'+col+(late ? '（補發上次委託的報酬）' : '')); sfx.play('col-credit'); }
       gain(exp);
       cheer();
     },
+    // What reward() will leave in the save, so that the board can write it together with the note that the reward was paid.
+    owed:({exp,col}) => ({...(col && wallet ? {[keys.wallet]:wallet.after(col)} : {}),[keys.growth]:growth.after(exp)}),
     // Takes the nearest piece in reach. Returns false when there is none or the bag has no room.
     take(player) {
       const got = loot.take(player);

@@ -54,6 +54,18 @@ outline.dispose();
 - 硬邊模型（法線不連續）轉角可能斷開，可改用平滑法線的版本或加大線寬。
 - 透明材質的角色外框會從後方透出。
 
+## 任務目標描邊（target.js）
+
+一次只亮一個目標，舊的完全淡出才換下一個；每個目標最多 4 個描邊網格，線寬固定 4 像素，暫停時立即隱藏。硬邊道具會自動改用平滑法線，外框才連續。
+
+```js
+import { createTargetOutline } from '../../shared/outline/target.js';
+const glow = createTargetOutline(THREE, mergeVertices, { lever: [leverMesh], chart: [table, map] });
+glow.update(targetId, dt, paused);   // 沒有目標傳 null
+```
+
+`mergeVertices` 由樓層從自己的 `BufferGeometryUtils.js` 傳入。
+
 ## 測試
 
 ```

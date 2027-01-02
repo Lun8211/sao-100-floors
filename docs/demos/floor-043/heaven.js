@@ -45,6 +45,24 @@ const [rim, rimNight] = [clear, starry].map((p) => ({ ...p, dome: dome(R) }));
 export const presets = { clear, glowing, starry, smoke, sand, rim, rimNight };
 const presetOf = (id, hour) => (/^[FW]04$/.test(id) ? smoke : /^[FW]05$/.test(id) ? sand : id === 'E01' ? (hour === 2 ? rimNight : rim) : [clear, glowing, starry][hour]);
 
+// 起雲下雨時的同一片天。k 從零到一，雲越厚天越灰，日月和星星跟著淡。煙、沙和塔外的天不變。
+const gray = { day: pair('#7d8b9b', '#b4bfc9'), dusk: pair('#4a5068', '#a08f92'), night: pair('#10182e', '#2c3a58') },
+  mixed = (a, b, k) => '#' + new T.Color(a).lerp(new T.Color(b), k).getHexString();
+export function overcast(p, k) {
+  if (!k || ![clear, glowing, starry].includes(p)) return p;
+  const lerp = (a, b) => a + (b - a) * k,
+    kept = p.atmosphere.gradient,
+    gradient = { mix: lerp(kept?.mix ?? 0, 0.78) };
+  for (const part in gray)
+    if (kept ? kept[part] : true) gradient[part] = kept ? pair(mixed(kept[part].zenith, gray[part].zenith, k), mixed(kept[part].horizon, gray[part].horizon, k)) : gray[part];
+  return {
+    ...p,
+    atmosphere: { ...p.atmosphere, gradient },
+    clouds: { ...p.clouds, coverage: lerp(p.clouds.coverage, 1), density: lerp(p.clouds.density, 1), color: mixed(p.clouds.color ?? '#ffffff', '#aeb8c3', k) },
+    stars: { brightness: lerp(p.stars.brightness, 0.2), milkyWay: lerp(p.stars.milkyWay, 0) },
+  };
+}
+
 // 各機位的影子早已定好方向。從一年裡挑出太陽正好在那裡的時刻，天上和地上的光就對得起來。
 // 數字是月、日、時、分（日本時間）。北面來光的機位沒有對應的時刻，取最接近的。
 const day = {
@@ -73,8 +91,10 @@ const day = {
 Object.assign(day, { S04: day.S02, S05: day.S03, F06: day.F01, T02: day.T01, T03: day.T01 });
 // 孤塔的暮色要有霞光落在塔後。塔在東邊，借用日出前後的天色。
 const dusk = { S02: [6, 16, 5, 2], S04: [6, 16, 5, 2], S06: day.S06 };
-const moment = (id, hour) => {
-  const at = hour === 2 ? [9, 22, 21, 0] : (hour ? dusk[id] : day[id]) ?? (hour ? [10, 28, 16, 36] : [9, 7, 14, 10]);
+// 正午不分機位，太陽都在最高的地方。
+const zenith = [6, 22, 12, 10];
+const moment = (id, hour, high) => {
+  const at = high ? zenith : hour === 2 ? [9, 22, 21, 0] : (hour ? dusk[id] : day[id]) ?? (hour ? [10, 28, 16, 36] : [9, 7, 14, 10]);
   return jstToMs(2026, ...at);
 };
 
@@ -82,6 +102,9 @@ export function heaven(renderer, scene, camera) {
   loadSkyData();
   const eco = new URLSearchParams(location.search).get('quality') === 'eco';
   const sky = new AincradSky({ renderer, scene, camera, preset: clear, quality: eco && innerWidth >= 790 ? 'low' : 'auto', nightVision: false });
+  // 天幕位於遠裁面、只讀深度。實景先寫入深度，屋頂與地面後方就不必重算兩層天空。
+  sky.skyMesh.renderOrder = 100;
+  sky.skyProjMesh.renderOrder = 101;
   // 水面倒影只看這一層。
   sky.group.traverse((o) => o !== sky.skyEnvMesh && o.layers.enable(2));
   // 給反光用的那一份本層沒有用到，不必編譯。
@@ -118,7 +141,8 @@ export function heaven(renderer, scene, camera) {
     stage = '',
     ms = 0,
     last = 0,
-    worn = clear;
+    worn = clear,
+    shade = 0;
   const phase = (y) => (y > 0.24 ? 0 : y > -0.07 ? 1 : 2);
   return {
     sky,
@@ -146,14 +170,16 @@ export function heaven(renderer, scene, camera) {
     get hour() {
       return phase(sky.lighting.sunDir.y);
     },
-    advance(id, hour, moving) {
+    advance(id, hour, moving, high = false, cloud = 0) {
       const now = performance.now(),
         dt = moving && last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
-      if (id && worn !== presetOf(id, hour)) sky.setPreset((worn = presetOf(id, hour)));
-      const key = live ? 'live' : id + hour;
+      // 雲量分四十級換，慢慢聚攏時看不出跳動，也不必每一幀重設。
+      const veil = id ? Math.round(cloud * 40) / 40 : shade;
+      if (id && (worn !== presetOf(id, hour) || veil !== shade)) sky.setPreset(overcast((worn = presetOf(id, hour)), (shade = veil)));
+      const key = live ? 'live' : id + hour + (high ? 'noon' : '');
       if (live) ms = clock.tick(dt);
-      else if (key !== stage) ms = moment(id, hour);
+      else if (key !== stage) ms = moment(id, hour, high);
       else ms += dt * 1000;
       stage = key;
       // 預覽的不是現在，就不畫全塔同步的流星。

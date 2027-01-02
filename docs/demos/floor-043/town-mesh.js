@@ -32,8 +32,10 @@ import { fern } from './understory.js';
 import { verdure, crownClump } from './verdure.js';
 import { town, nearbyLots, streetsOfWard } from './town-plan.js';
 import { board } from './plaque.js';
+import { plain } from './stucco.js';
 
 import { furnish } from './town-use.js';
+import { shutPorches } from './porch.js';
 
 // 在門面本地坐標中製作，隨後寫進街區共享的實例批次。
 function frame(b, q, turn = 0) {
@@ -73,8 +75,15 @@ function pickUV(v) {
   return uv;
 }
 const gable = wedge();
-// 中距離的窗是一塊平板。沿用木紋，黃昏時和近處的玻璃一樣亮燈。
+// 中距離的窗是一塊平板，黃昏時和近處的玻璃一樣亮燈。著色器沿用木料的，圖換成淡淡的反光。
 const dim = wood.clone();
+dim.map = dim.bumpMap = canvas(64, (g, n) => {
+  const sheen = g.createLinearGradient(0, 0, n, n);
+  for (const [t, tone] of [[0, '#dfe6e8'], [0.35, '#f4f7f7'], [0.5, '#d2dbde'], [0.8, '#eef2f2'], [1, '#dfe6e8']]) sheen.addColorStop(t, tone);
+  g.fillStyle = sheen;
+  g.fillRect(0, 0, n, n);
+});
+dim.roughness = 0.42;
 dim.onBeforeCompile = wood.onBeforeCompile;
 dim.customProgramCacheKey = wood.customProgramCacheKey;
 lampLit(dim, { strength: 3.4 });
@@ -83,7 +92,7 @@ function roof(b, q, x, y, z, w, d, pitch, side = false, split = false) {
     along = side ? w : d,
     ang = side ? pi * 0.5 : 0;
   const rise = run * 0.5 * pitch;
-  b.add(gable, stone, q.wall, x, y - 0.05, z, run, rise, along, ang);
+  b.add(gable, plain, q.wall, x, y - 0.05, z, run, rise, along, ang);
   for (const s of [-1, 1]) {
     const e = split && s * x < 0 ? 0 : 0.46;
     const delta = s * (run * 0.25 + e * 0.5);
@@ -213,7 +222,7 @@ function doorway(b, q, x, z, h) {
   for (let j = 0; j < 10; j++)
     b.b(
       wood,
-      j % 4 === 0 ? 0x754023 : 0x8a5832,
+      j % 4 === 0 ? 0x9a6238 : 0xb07a48,
       x + (j - 4.5) * 0.248,
       1.6,
       z + 0.135,
@@ -312,7 +321,7 @@ function panelRow(b, q, width, base, top, door, work, close, mid, side) {
   const kit = work ? (slot < 0 || slot < n * 0.5 ? n - 1 : 0) : -1;
   const c = q.wood;
   if (!mid) {
-    if (!base) b.b(limestone, 0x987854, 0, 0.43, 0.029, width, 0.76, 0.18);
+    if (!base) b.b(limestone, 0xd6c7ab, 0, 0.43, 0.029, width, 0.76, 0.18);
     for (let j = 0; j <= n; j++) {
       const x = (j / n - 0.5) * width;
       b.b(wood, c, x, (top + base) / 2, 0.084, 0.176, top - base, 0.183);
@@ -331,7 +340,7 @@ function panelRow(b, q, width, base, top, door, work, close, mid, side) {
       if (mid) {
         b.b(
           ground && slot === j ? wood : dim,
-          ground && slot === j ? 0x613825 : 0x374339,
+          ground && slot === j ? 0x9a6a42 : 0x4d6877,
           x,
           ground && slot === j ? 1.69 : y,
           0.038,
@@ -339,7 +348,8 @@ function panelRow(b, q, width, base, top, door, work, close, mid, side) {
           ground && slot === j ? 3.37 : 2.13,
           0.105,
         );
-        b.b(wood, 0x977351, x, y, 0.112, 0.112, 2.22, 0.1);
+        if (!(ground && slot === j)) b.b(wood, c, x, y, 0.012, 2.56, 2.52, 0.09);
+        b.b(wood, 0xe6d3b2, x, y, 0.112, 0.112, 2.22, 0.1);
         continue;
       }
       if (ground && slot === j) {
@@ -500,11 +510,12 @@ export function neighborhoods(scene) {
     const b = frame(roads, road),
       { width: w, depth: d, curb } = road;
     if (curb) {
-      b.b(pavement, 0xcbb69a, 0, 0.025, 0, w, 0.05, d);
-      for (let edge of [-1, 1]) b.b(stone, 0xa9987a, edge * (w / 2 + 0.06), 0.061, 0, 0.28, 0.078, d);
-    } else b.b(pavement, 0xbba790, 0, 0.018, 0, w, 0.045, d);
+      b.b(pavement, 0xe9dcc6, 0, 0.025, 0, w, 0.05, d);
+      for (let edge of [-1, 1]) b.b(stone, 0xd2c4a8, edge * (w / 2 + 0.06), 0.061, 0, 0.28, 0.078, d);
+    } else b.b(pavement, 0xdfceb4, 0, 0.018, 0, w, 0.045, d);
   }
   blocksBatch.finish(scene, true);
+  shutPorches(scene);
   roads.finish(scene, false);
   trees.finish(foliage, false);
   // 走近時換成近景樹的那幾株。其餘照常挑選，原始資料留在 whole。

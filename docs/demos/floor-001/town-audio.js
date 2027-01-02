@@ -4,7 +4,7 @@
  * and Web Audio API spatial ambience & UI SFX:
  * - Safe Area (Town of Beginnings / Black Iron Palace): `floor-001-town-beginnings.ogg`
  * - Outer Field (Emerald Plains): `floor-001-emerald-plains.ogg`
- * - Field Monster Combat / Skill Practice outside Town: `floor-001-field-combat.ogg`
+ * - Field Monster Combat (loaded on the first fight): `floor-001-field-combat.ogg`
  * - Fallback procedural D-major harp + wind/water loops if audio streaming fails
  */
 
@@ -29,6 +29,8 @@ const STEP_GAINS = {
   snow: 0.42,
 };
 
+const TOWN_TRACKS = { town: './audio/floor-001-town-beginnings.ogg', christmas: './audio/bgm-christmas.ogg' };
+
 export class TownAudioEngine {
   constructor() {
     this.ctx = null;
@@ -47,18 +49,14 @@ export class TownAudioEngine {
     this.sfx = new Floor001SfxBank();
     this.bgm = new BgmCrossfader({
       tracks: {
-        town: './audio/floor-001-town-beginnings.ogg',
-        christmas: './audio/bgm-christmas.ogg',
+        ...TOWN_TRACKS,
         plains: './audio/floor-001-emerald-plains.ogg',
-        combat: './audio/floor-001-field-combat.ogg',
-        boss: './audio/floor-001-boss-illfang.ogg',
       },
       baseVolumes: {
         town: 0.44,
         christmas: 0.44,
         plains: 0.48,
         combat: 0.52,
-        boss: 0.56,
       },
       fadeInMs: 1800,
       fadeOutMs: 1400,
@@ -68,6 +66,9 @@ export class TownAudioEngine {
 
   setChristmasMode(flag) {
     this.christmasMode = !!flag;
+    // 解鎖播放時，清單上的每一首都會整首下載。只留這一趟會聽到的城鎮曲。
+    Object.assign(this.bgm.trackUrls, TOWN_TRACKS);
+    delete this.bgm.trackUrls[this.christmasMode ? 'town' : 'christmas'];
     if (this.christmasMode && this.ctx) {
       this.sfx.preloadGroup('christmas');
     }
@@ -163,6 +164,7 @@ export class TownAudioEngine {
     this.init();
     this.ambienceStarted = true;
     this.inCombat = true;
+    this.bgm.trackUrls.combat = './audio/floor-001-field-combat.ogg';   // 真的開打才下載
     this._clearCombatTimer();
     this.bgm.play('combat', { fadeInMs: 900, fadeOutMs: 1100 });
     if (durationMs > 0) {

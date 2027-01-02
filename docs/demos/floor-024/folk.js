@@ -1,12 +1,13 @@
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { lightPeople } from './people-light.js';
+import { lightTownsfolk } from './people-light.js';
 import { joined } from './joined.js';
 import { lighten, lodFile } from './npcs.js';
+import { later } from './files.js';
 import { folk, needed, shaded, shown } from './folk-places.js';
 
-// Townspeople who stand at their trade, breathe, glance and blink.
-export function createFolk(scene, quality = () => 'laptop') {
+// Townspeople who stand at their trade, breathe, glance and blink. `seen(x, y, z)`: someone out of the picture is not drawn.
+export function createFolk(scene, quality = () => 'laptop', seen = () => true) {
   const people = folk.map(({file,center:[x,y],yaw,always},i) => ({file,yaw,always,at:new T.Vector3(x,.8,-y),start:i*1.7,blink:2+i}));
   let time = 0, loading = false;
 
@@ -23,7 +24,7 @@ export function createFolk(scene, quality = () => 'laptop') {
       p.mixer.clipAction(clip).play();
       p.mixer.setTime(p.start);
       p.model = model;
-      lightPeople(model);
+      lightTownsfolk(model);
       lighten(p.body,lodFile(p.file,quality()));
       scene.add(model);
     } finally {
@@ -36,9 +37,9 @@ export function createFolk(scene, quality = () => 'laptop') {
     for (const p of people) {
       const distance = p.at.distanceTo(player);
       // One file at a time, so that a group does not arrive in a single frame.
-      if (!p.asked && !loading && needed(distance)) load(p);
+      if (!p.asked && !loading && needed(distance)) load(p).catch(error => { console.warn('居民載入失敗 '+p.file,error); later(() => { p.asked = false; }); });
       if (!p.model) continue;
-      p.model.visible = shown(distance,hours,p.always);
+      p.model.visible = shown(distance,hours,p.always) && seen(p.at.x,p.at.y,p.at.z);
       if (!p.model.visible) continue;
       p.body.castShadow = shaded(distance);
       p.mixer.update(dt);

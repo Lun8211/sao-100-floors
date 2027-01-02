@@ -28,10 +28,10 @@ check('body emissive zero', CRYSTAL_MATERIAL_PARAMS.body.emissive === 0 &&
 check('frame emissive zero', CRYSTAL_MATERIAL_PARAMS.frame.emissive === 0 &&
   CRYSTAL_MATERIAL_PARAMS.frame.emissiveIntensity === 0);
 
-// 日夜參數表：白天關、夜晚亮，與既有天空時間水晶強度一致（行為不變）
+// 日夜參數表：白天關、夜晚亮，與天空時間表的水晶強度一致；夜間上限 1.5，避免霓虹感
 check('sky table day off / night on',
   CORE_INTENSITY_BY_SKY.morning === 0 && CORE_INTENSITY_BY_SKY.noon === 0 &&
-  CORE_INTENSITY_BY_SKY.golden === 0.9 && CORE_INTENSITY_BY_SKY.night === 2.4);
+  CORE_INTENSITY_BY_SKY.golden === 0.7 && CORE_INTENSITY_BY_SKY.night === 1.35);
 const indexSrc = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 for (const [key, v] of Object.entries(CORE_INTENSITY_BY_SKY)) {
   const m = indexSrc.match(new RegExp(`${key}:\\s*\\{[^}]*crystal: ([0-9.]+)`));

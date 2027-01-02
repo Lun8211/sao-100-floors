@@ -1,0 +1,33 @@
+# 東牧場環境規格。溫度與天氣跟對岸的「外城的河」一致。
+floor: 1
+zone_id: "floor-001-w12-east-ranch"
+zone_name: "東牧場"
+human_curator: "@YiShan8787"
+ai_assisted: true
+
+climate:
+  base_temp_c:
+    day: 18.5
+    night: 11.0
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.66
+    - state: "passing_clouds"
+      probability: 0.22
+    - state: "gentle_shower"
+      probability: 0.12
+
+sensory_details:
+  olfactory_scents:
+    - source: "剪毛棚"
+      note: "羊油和碎毛"
+    - source: "草棚"
+      note: "曬乾的草，聞起來甜甜的"
+  tactile_surfaces:
+    - material: "溝上的木板"
+      footstep_feedback: "往下沉一點，又彈回來"
+  soundscape_layers:
+    ambient_bed: "河水聲，和羊嚼草的聲音"
+    midground_events:
+      - "早上五點半和下午一點，對岸傳來古斯塔敲的鐘"
+      - "蕾娜特數羊的聲音"

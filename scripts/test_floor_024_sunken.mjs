@@ -12,12 +12,24 @@ const stop = charted.places.find(p => p.id === 'sunken-town');
 const land = createLand(charted,null,[field]), step = .2;
 const key = (x,y) => Math.round(x/step)+','+Math.round(y/step);
 
+// The fill below covers the roads of the whole floor and comes to a point from up to four sides, mostly at one height.
+// The ground does not change here, so each question is asked once.
+const answers = new Map();
+function standAt(i,j,from) {
+  const id = i*65536+j;
+  let known = answers.get(id);
+  if (!known) answers.set(id,known = []);
+  for (let k=0;k<known.length;k+=2) if (known[k] === from) return known[k+1];
+  const h = land.stand(i*step,j*step,from);
+  known.push(from,h);
+  return h;
+}
 // Every point a walker can reach from the travel stone on a 20 cm grid, with its height.
 const reached = new Map([[key(...stop.arrive),stop.level]]);
 for (const queue=[[...stop.arrive.map(v => Math.round(v/step)),stop.level]];queue.length;) {
   const [i,j,h] = queue.pop();
   for (const [a,b] of [[i+1,j],[i-1,j],[i,j+1],[i,j-1]]) {
-    const k = a+','+b, next = reached.has(k) ? null : land.stand(a*step,b*step,h);
+    const k = a+','+b, next = reached.has(k) ? null : standAt(a,b,h);
     if (next === null) continue;
     reached.set(k,next);
     queue.push([a,b,next]);
@@ -59,7 +71,7 @@ test('steps between neighbours stay small and every slope can be walked back up'
     for (const [a,b] of [[1,0],[0,1]]) {
       const next = reached.get((i+a)+','+(j+b));
       if (next === undefined || Math.abs(next-h) > .35) continue;
-      assert.ok(land.stand(i*step,j*step,next) !== null,'way back at '+k);
+      assert.ok(standAt(i,j,next) !== null,'way back at '+k);
     }
   }
   // Stairs first, then the three ramps.
@@ -141,4 +153,28 @@ test('every placed piece exists in the model, which keeps its budget',() => {
     assert.ok(total < most,(phone ? 'phone ' : 'laptop ')+total+' triangles around the player');
   }
   assert.ok(mirrors.length <= 16 && barriers.length > 5);
+});
+
+test('the camera stays out of every house beside the streets and the ways',() => {
+  const {near,same,far} = scenery(false), houses = [...near,...same,...far].filter(o => o.piece.startsWith('House'));
+  for (const {piece,at:[x,y]} of houses) {
+    const close = [...reached.keys()].some(k => { const [a,b] = k.split(',').map(n => n*step); return Math.hypot(a-x,b-y) < 9.5; });
+    if (close) assert.ok(barriers.some(b => b.ridge && Math.hypot(b.at[0]-x,b.at[1]-y) < .01),`${piece} at ${x-1040}, ${y-1866} has no barrier`);
+  }
+});
+
+test('on phones the shutters are whole boards, not single triangles',() => {
+  const file = readFileSync(new URL('../docs/demos/floor-024/sunken_low.glb',import.meta.url)), from = 20+file.readUInt32LE(12)+8;
+  const doc = JSON.parse(file.subarray(20,from-8));
+  const rows = (number, read, bytes) => { const a = doc.accessors[number], v = doc.bufferViews[a.bufferView], wide = v.byteStride ?? bytes; return Array.from({length:a.count},(_,i) => read(from+(v.byteOffset ?? 0)+(a.byteOffset ?? 0)+i*wide)); };
+  for (const [name,most] of [['HouseA-far',3],['HouseB-far',4],['HouseC-far',4]]) {
+    const node = doc.nodes.find(n => n.name === name), {attributes,indices} = doc.meshes[node.mesh].primitives[0], size = node.scale[0]/32767;
+    const points = rows(attributes.POSITION,o => [0,2,4].map(k => file.readInt16LE(o+k)*size),6), index = rows(indices,o => file.readUInt16LE(o),2), root = new Map();
+    const id = i => points[i].map(v => Math.round(v*1e3)).join(), find = k => { while (root.has(k) && root.get(k) !== k) k = root.get(k); return k; };
+    for (let t=0;t<index.length;t+=3) { const [a,b,c] = [0,1,2].map(k => find(id(index[t+k]))); root.set(a,a); root.set(b,a); root.set(c,a); }
+    const count = new Map(), corners = new Map();
+    for (let t=0;t<index.length;t+=3) { const k = find(id(index[t])); count.set(k,(count.get(k) ?? 0)+1); corners.set(k,(corners.get(k) ?? new Set()).add(id(index[t])).add(id(index[t+1])).add(id(index[t+2]))); }
+    const boards = [...count].filter(([k,n]) => n === 12 && corners.get(k).size === 8);
+    assert.ok(boards.length >= most,`${name}: ${boards.length} whole boards`);
+  }
 });

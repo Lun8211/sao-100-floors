@@ -331,7 +331,9 @@ export const guardian = {
     drift:{clip:'drift',length:180,warn:96,damage:1400,cue:'bells',speed:8,lane:9,span:16,width:4,thick:.6,bells:[48,120,192],every:[900,1260]},
     ring:{clip:'ring',length:186,warn:108,damage:1000,cue:'ripples',speed:8,thick:.6,most:27},
     flow:{clip:'flow',length:360,warn:270,damage:1500,cue:'swell',speed:6,thick:.4,high:1.6,carry:2.5,inset:5,edges:[18,21],every:[1320,1680]},
-    charge:{clip:'charge',length:72,warn:72,damage:1600,cue:'wake',speed:9,past:5,most:34,far:7}
+    charge:{clip:'charge',length:72,warn:72,damage:1600,cue:'wake',speed:9,past:5,most:34,far:7,
+      // What strikes: from behind the middle of the body to its front, and how thick. The mark on the floor is measured from the same two.
+      body:[[0,1.7,-1.3],[0,1.5,2.1]],reach:1.3}
   },
   brake:{clip:'brake',length:114,way:[[0,0],[9,1.14],[18,1.9],[27,2.36],[36,2.6],[45,2.69],[54,2.7]]},
   staggers:{parried:{clip:'stagger',length:144,open:[32,123]},crash:{clip:'crash',length:180,open:[41,157]}},

@@ -2,7 +2,8 @@
 // 後面接共用存檔模組：每一層開一個 openSave，具名請求翻成 patch。
 // 原型用自己的資料庫（TRIAL_DB_NAME），不碰玩家真正的存檔。
 
-import { openSave, idbAdapter, memoryAdapter, itemsByTab, SLOT } from '../../aincrad-save/save.js';
+import { BOOT_CONFLICT_TEXT } from '../boot-destination.js';
+import { openSave, idbAdapter, memoryAdapter, itemsByTab, resumePoint, SLOT } from '../../aincrad-save/save.js';
 
 export const TRIAL_DB_NAME = 'aincrad-shell-trial';
 // 通知頻道也用自己的名稱。共用存檔預設的 aincrad-save 是正式存檔在用的，不能串在一起
@@ -130,7 +131,7 @@ const HANDLERS = {
 // 成功提交換層進度時：目前樓層和續玩位置（樓層、場景、安全點）記在共用存檔的全域欄位 progression.resume。
 // 那個欄位只有一格，只記最後換進去的那一層。不寫樓層私有的 floorNNN_world：那是各層自己的，
 // 樓層整包覆寫自己的資料時，主程式放在裡面的東西會被洗掉。
-// 以前版本寫在 floorNNN_world.shell 的值不再更新，也不讀、不清。主程式目前只寫這個欄位，還不會讀它來決定進哪個場景
+// 以前版本寫在 floorNNN_world.shell 的值不再更新，也不讀、不清。網址沒寫樓層時，開機用目前樓層和 progression.resume 決定場景
 const commitTravel = (w, { scene, safePoint }) => {
   w.enterFloor({ scene, safePoint });
 };
@@ -156,7 +157,12 @@ const readIndexedDB = () => { try { return globalThis.indexedDB; } catch { retur
 // 這一層對共用存檔來說永遠是成功的，它的實例不會各自降級。
 function sharedBackend(real, onFallback) {
   const known = new Map(); // 鍵 → 最後一次成功讀到或寫入的內容；null 是確認過沒有內容
-  let memory = null;
+  // 沒有 IndexedDB 也要保留開機狀態。記憶體裡的成功不能替下一頁決定樓層。
+  let memory = real ? null : memoryAdapter();
+  // 開機到第一次寫入之間，別的分頁可能改了位置。undefined 表示不檢查，null 表示只准建新檔。
+  let bootBase;
+  let bootConflict = false;
+  const denied = () => ({ ok: false, status: 'rejected', reason: BOOT_CONFLICT_TEXT });
   const fallBack = (err) => {
     if (memory) return;
     memory = memoryAdapter(new Map([...known].filter(([, text]) => typeof text === 'string')));
@@ -164,6 +170,11 @@ function sharedBackend(real, onFallback) {
   };
   return {
     get memory() { return memory; },
+    get bootConflict() { return bootConflict; },
+    get bootWritePending() { return bootBase !== undefined; },
+    protectFirstWrite(readOK) {
+      bootBase = readOK && known.has(SLOT) ? (known.get(SLOT) ?? null) : null;
+    },
     async read(key = SLOT) {
       if (memory) return memory.read(key);
       try {
@@ -176,17 +187,30 @@ function sharedBackend(real, onFallback) {
       }
     },
     async update(fn, key = SLOT) {
+      // 一旦確認有衝突，這一頁的重試也要拒絕，不因儲存後端失效而放行。
+      if (key === SLOT && bootConflict) return denied();
       if (memory) return memory.update(fn, key);
       let ran = null;   // 回呼在真的後端上跑過：它讀到的內容和算出的結果
       let threw = null; // 回呼自己丟的錯，不是儲存的問題
       const wrapped = (current) => {
+        // 在 update 的同一筆交易裡比對。回拒絕結果，不丟儲存例外，也不執行原寫入回呼。
+        if (key === SLOT && bootBase !== undefined && (current ?? null) !== bootBase) {
+          bootConflict = true;
+          const out = { result: denied() };
+          ran = { current, out };
+          return out;
+        }
         try { return (ran = { current, out: fn(current) }).out; } catch (err) { threw = { err }; throw err; }
       };
       try {
         const result = await real.update(wrapped, key);
-        if (ran) {
+        // 後端可以在算出新內容後拒絕提交。此時原文與第一次寫入的保護都不能更新。
+        if (ran && result?.ok !== false) {
           known.set(key, ran.current ?? null);
-          for (const [k, text] of ran.out?.puts ?? []) known.set(k, text);
+          for (const [k, text] of ran.out?.puts ?? []) {
+            known.set(k, text);
+            if (k === SLOT) bootBase = undefined;
+          }
         }
         return result;
       } catch (err) {
@@ -214,6 +238,7 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
   const floors = new Map(); // 樓層 → { save, off }：每一層開一個，開過的留著重複用
   let issue = false;
   let issueReason = null;
+  let bootReadProblem = null;
   // 通知時資料已經寫入，訂閱者出錯只記下來。非同步訂閱者不等它，免得卡住後面的請求
   const notify = (change) => {
     const onError = (err) => warn(`[shell] 存檔請求 ${change.name} 的訂閱者出錯`, err);
@@ -230,8 +255,7 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
     notify({ name: 'storage', floor: null, persistent: false });
   };
   const backend = adapter ?? (indexedDB ? idbAdapter({ indexedDB, name: TRIAL_DB_NAME }) : null);
-  const shared = backend ? sharedBackend(backend, switched) : null;
-  const store = shared ?? memoryAdapter();
+  const shared = sharedBackend(backend, switched);
   let queue = Promise.resolve();
   let ownChannel = null; // 自己開的頻道，關服務時才要關
   let channelOpened = channel !== undefined;
@@ -274,29 +298,32 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
 
   const persistent = () => !volatile && !issue;
   // 儲存出問題之後，記憶體裡還沒有任何存檔內容（讀不到、也還沒寫過）：不知道正式存檔裡有什麼，各層都照「儲存無法使用」報
-  const untrusted = () => issue && !shared?.memory?.map.has(SLOT);
+  const untrusted = () => issue && !shared.memory?.map.has(SLOT);
   const loadFor = async (floor) => {
     const state = await saveFor(floor).load();
     return untrusted() && state.status === 'empty' ? { ...state, status: 'unavailable', reason: 'storage' } : state;
   };
 
+  // 開一個這一層的存檔實例（不留著）。玩家名稱在建立的那一刻讀，所以還沒登入時開的不能留給後面的存檔用
+  const openFor = (floor) => open({
+    floor,
+    adapter: shared,
+    handle: handle?.() ?? undefined,
+    legacy: null, // 不讀也不寫舊的存檔鍵
+    mirror: false,
+    dev: false, // 共用存檔預設看網址的 dev=1 變唯讀；主程式的 dev=1 是另一個意思，一定要明講
+    channel: channelFor(),
+    fallback: 'memory',
+    // 儲存問題由上面的共用後端處理，各層的實例不會自己降級；萬一還是降級了（共用存檔自己的原因），也記下來
+    onStorageIssue: (info) => {
+      if (!issue) switched(info?.reason);
+    },
+  });
+
   const saveFor = (floor) => {
     let entry = floors.get(floor);
     if (entry) return entry.save;
-    const save = open({
-      floor,
-      adapter: store,
-      handle: handle?.() ?? undefined,
-      legacy: null, // 不讀也不寫舊的存檔鍵
-      mirror: false,
-      dev: false, // 共用存檔預設看網址的 dev=1 變唯讀；主程式的 dev=1 是另一個意思，一定要明講
-      channel: channelFor(),
-      fallback: 'memory',
-      // 儲存問題由上面的共用後端處理，各層的實例不會自己降級；萬一還是降級了（共用存檔自己的原因），也記下來
-      onStorageIssue: (info) => {
-        if (!issue) switched(info?.reason);
-      },
-    });
+    const save = openFor(floor);
     // 別的分頁寫入時，通知訂閱者。所有層的實例聽的是同一個頻道，每一次外部寫入每個實例都會收到，
     // 所以只讓第一個實例通知：同一次外部寫入只通知一次，也不帶樓層（那個樓層只是「哪個實例收到」，不是「哪一層寫的」）
     const off = floors.size === 0 ? save.onChange(() => notify({ name: 'external', floor: null })) : () => {};
@@ -330,6 +357,9 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
   return {
     get backend() { return volatile || issue ? 'memory' : adapter ? 'custom' : 'indexeddb'; },
     get persistent() { return persistent(); },
+    get bootConflict() { return shared.bootConflict; },
+    get bootWritePending() { return shared.bootWritePending; },
+    get bootReadProblem() { return bootReadProblem; },
     // 儲存出問題的原因（文字）；沒出問題是 null。給選單提示「沒有存檔」用，出問題的那一刻也會通知訂閱者 { name: 'storage', floor: null, persistent: false }
     get storageIssue() { return issueReason; },
     // 每次掛載拿到一份限域的介面；離場後 revoke，晚到的請求改不到資料
@@ -422,6 +452,36 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
       return enqueue(async () => {
         const r = await saveFor(floor).exportFile();
         return r?.ok === true ? { ...r, persistent: r.persistent !== false && persistent() } : r;
+      });
+    },
+    // 開機時用，唯讀：存檔記的目前樓層和續玩位置（共用存檔的 resumePoint：格式完整、而且記在目前樓層才算數，否則是 null）。
+    // 沒有存檔、只存在記憶體、存檔壞掉或讀不到都回 null；讀取丟錯不往外丟，記一筆警告。不寫存檔，回傳的是副本。
+    // floor 只是用來開一個讀取的存檔實例，存檔本身整份只有一個，讀到的和樓層無關
+    resumeInfo(floor) {
+      return enqueue(async () => {
+        let reader = null;
+        let readOK = false;
+        bootReadProblem = null;
+        try {
+          // 讀完就關：不放進 floors 留著。開機時還沒登入，留下來的實例會把「沒有玩家名稱」帶到之後第一次建檔
+          reader = openFor(floor);
+          const { status, doc } = await reader.load();
+          // 存檔損壞或版本較新時，原文已經確實讀到，留作首次寫入比對基準，讓後續寫入回報真正原因
+          if (status === 'unusable' || status === 'readonly') { bootReadProblem = status; readOK = true; return null; }
+          const current = doc?.progression?.current_floor;
+          if (status !== 'ok' || !Number.isInteger(current)) return null;
+          const r = resumePoint(doc);
+          const saved = { floor: current, resume: r ? { floor: r.floor, scene: r.scene, safe_point: r.safe_point } : null };
+          // 確認已讀到主檔原文後才沿用；空檔或讀不到時只允許在空白主檔上建立。
+          readOK = true;
+          return saved;
+        } catch (err) {
+          warn('[shell] 開機讀存檔失敗，當成沒有存檔', err);
+          return null;
+        } finally {
+          shared.protectFirstWrite(readOK);
+          try { reader?.close?.(); } catch { /* 關不掉也不影響結果 */ }
+        }
       });
     },
     // 加一批測試用的物品，給真人驗收看物品頁；回傳和 request 一樣的結果形狀

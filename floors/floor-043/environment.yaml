@@ -61,14 +61,14 @@ sensory_details:
       friction: 0.38
       temperature_feel: "水霧貼上腳踝時發涼"
       footstep_feedback: "急停易滑，踩實後鞋底擠出水聲"
-    - material: "圓廳外圈磨石"
+    - material: "圓廳黑色玄武岩柱"
       friction: 0.48
-      temperature_feel: "陰涼"
-      footstep_feedback: "急轉有鞋底摩擦聲"
-    - material: "圓廳粗面嵌銅槽"
+      temperature_feel: "岩面陰涼，柱縫透出熱氣"
+      footstep_feedback: "踏過柱縫聲音一空一實"
+    - material: "圓廳白色石英柱"
       friction: 0.74
       temperature_feel: "透涼"
-      footstep_feedback: "鞋釘扣入橫紋，落腳回震清楚"
+      footstep_feedback: "落腳聲清脆，重擊過後整片輕顫"
   soundscape_layers:
     ambient_bed: "花田近處蜂鳴與遠處市集人聲隨風交替"
     midground_events: ["輪軸轉動", "曬索亭收纜", "拱門退閂時的五聲敲擊"]
@@ -83,4 +83,4 @@ sub_zones:
   - {id: fire, name: "鳴汽谷", type: field, friction: 0.57, cue: "裂隙冒出暖氣，白灰先揚起"}
   - {id: earth, name: "階硯臺", type: field, friction: 0.79, cue: "碎石逐級滾落"}
   - {id: tower, name: "孤塔", type: labyrinth, friction: 0.69, cue: "過橋護欄連震兩次"}
-  - {id: arena, name: "塔頂圓廳", type: labyrinth, friction: 0.48, cue: "踩上銅槽後回震增強"}
+  - {id: arena, name: "塔頂圓廳", type: labyrinth, friction: 0.48, cue: "黑岩下沉時，對面的白晶隆起"}

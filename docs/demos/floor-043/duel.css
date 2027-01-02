@@ -438,6 +438,12 @@
 #marks i.on {
   opacity: 1;
 }
+/* 支線是藍色。 */
+#marks i.side {
+  color: #8fd6ff;
+  -webkit-text-stroke-color: #0f4668;
+  filter: drop-shadow(0 0 8px #3aa8ff99);
+}
 @keyframes f43-bob {
   50% {
     transform: translateY(-6px);
@@ -1037,7 +1043,7 @@
 
 /* ---- 步行時收起地圖瀏覽的介面 ---- */
 body.afoot > :is(header, footer),
-body.afoot :is(aside, #modes, #compass, #info, #coord, #home, #sun, #clock, #names, #lens, #lang) {
+body.afoot :is(aside, #modes, #compass, #info, #coord, #home, #sun, #clock, #weather, #names, #lens, #lang) {
   /* 直式版面另有顯示說明列的規則。 */
   display: none !important;
 }
@@ -1120,6 +1126,21 @@ body.afoot #goal {
 #goal em {
   color: #6c7680;
   font-variant-numeric: tabular-nums;
+}
+/* 支線接在主線下面，同樣是藍色。 */
+#goal [hidden] {
+  display: none;
+}
+#goal div:not([hidden]) + #errand {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #3b424926;
+}
+#errand b {
+  color: #1f6d9c;
+}
+#errand i {
+  border-bottom-color: #3a9bd0;
 }
 body.afoot #notice {
   bottom: 21%;
@@ -1571,7 +1592,7 @@ body.pad #cry {
 }
 
 /* ---- 店鋪 ---- */
-#counter {
+:is(#counter, #bench, #satchel) {
   position: fixed;
   inset: 0;
   margin: auto;
@@ -1585,13 +1606,13 @@ body.pad #cry {
   border: 0;
   box-shadow: 0 16px 48px #06121c66;
 }
-#counter[open] {
+:is(#counter, #bench, #satchel)[open] {
   animation: f43-open 0.42s cubic-bezier(0.16, 1, 0.3, 1);
 }
-#counter::backdrop {
+:is(#counter, #bench, #satchel)::backdrop {
   background: #06121c40;
 }
-#counter :is(header, footer) {
+:is(#counter, #bench, #satchel) :is(header, footer) {
   inset: auto;
   width: auto;
   height: auto;
@@ -1605,11 +1626,11 @@ body.pad #cry {
   text-shadow: none;
   letter-spacing: 0;
 }
-#counter footer p {
+:is(#counter, #bench, #satchel) footer p {
   margin: 0;
   font: 14px/1.4 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
 }
-#counter header {
+:is(#counter, #bench, #satchel) header {
   position: static;
   display: flex;
   align-items: baseline;
@@ -1617,29 +1638,29 @@ body.pad #cry {
   padding: 16px 28px 14px;
   border-bottom: 1px solid #c9d1d8;
 }
-#counter h2 {
+:is(#counter, #bench, #satchel) h2 {
   margin: 0;
   font: 600 18px/1.3 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
   color: inherit;
 }
-#counter header span {
+:is(#counter, #bench, #satchel) header span {
   margin-left: auto;
   font-size: 14px;
   color: #6c7680;
   font-variant-numeric: tabular-nums;
 }
-#counter header b {
+:is(#counter, #bench, #satchel) header b {
   font-size: 18px;
   color: #a86a00;
 }
-#counter ul {
+:is(#counter, #bench, #satchel) ul {
   margin: 0;
   padding: 12px 16px;
   list-style: none;
   display: grid;
   gap: 4px;
 }
-#counter li button {
+:is(#counter, #bench, #satchel) li button {
   display: grid;
   grid-template-columns: 28px 1fr auto;
   place-items: center stretch;
@@ -1655,16 +1676,16 @@ body.pad #cry {
   border-radius: 6px;
   transition: background 0.16s, translate 0.16s;
 }
-#counter li button:is(:hover, :focus-visible) {
+:is(#counter, #bench, #satchel) li button:is(:hover, :focus-visible) {
   background: #f5a6232e;
   outline: 0;
   translate: 4px 0;
 }
-#counter li button:disabled {
+:is(#counter, #bench, #satchel) li button:disabled {
   opacity: 0.5;
   translate: 0;
 }
-#counter kbd {
+:is(#counter, #bench, #satchel) kbd {
   display: grid;
   place-items: center;
   height: 28px;
@@ -1674,12 +1695,12 @@ body.pad #cry {
   border: 0;
   border-radius: 14px;
 }
-#counter strong {
+:is(#counter, #bench, #satchel) strong {
   display: block;
   font-size: 16px;
   font-weight: 600;
 }
-#counter small {
+:is(#counter, #bench, #satchel) small {
   display: block;
   letter-spacing: 0;
   margin-top: 3px;
@@ -1687,13 +1708,13 @@ body.pad #cry {
   line-height: 1.5;
   color: #6c7680;
 }
-#counter em {
+:is(#counter, #bench, #satchel) em {
   font-style: normal;
   font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-#counter footer {
+:is(#counter, #bench, #satchel) footer {
   position: static;
   display: flex;
   justify-content: space-between;
@@ -1706,7 +1727,7 @@ body.pad #cry {
   color: #6c7680;
   font-size: 14px;
 }
-#counter footer button {
+:is(#counter, #bench, #satchel) footer button {
   height: 40px;
   padding: 0 22px;
   color: #3b4249;
@@ -1714,8 +1735,61 @@ body.pad #cry {
   border: 0;
   border-radius: 20px;
 }
-#counter .done {
+:is(#counter, #bench, #satchel) .done {
   animation: f43-bought 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#bench {
+  width: min(720px, 94vw);
+}
+#bench li {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 6px;
+}
+#bench li + li {
+  border-top: 1px solid #dde3e8;
+}
+#bench li.held {
+  background: #f5a6231c;
+}
+#bench li > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+#bench li > div:first-child span {
+  margin-left: auto;
+  font-size: 14px;
+  color: #6c7680;
+  font-variant-numeric: tabular-nums;
+}
+#bench li i {
+  font-style: normal;
+  color: #b0452a;
+}
+#bench li .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#bench li button {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+  background: #e6ebef;
+  border-radius: 20px;
+}
+#bench li button:is(:hover, :focus-visible) {
+  background: #f5a623;
+  color: #fff;
+  translate: 0;
+}
+#bench li button[aria-disabled='true'] {
+  opacity: 0.55;
 }
 @keyframes f43-bought {
   20% {
@@ -2031,13 +2105,21 @@ body.pad #cry {
   opacity: 0;
   scale: 0.9;
   transition: opacity 0.24s, scale 0.4s var(--out);
-  filter: drop-shadow(0 3px 10px #06121c66);
+}
+/* 小地圖一直在重畫。影子用 filter 的話每次都要跟著重算，所以另外墊一圈固定的。 */
+#chart::before {
+  content: '';
+  position: absolute;
+  inset: 3.2%;
+  border-radius: 50%;
+  box-shadow: 0 3px 10px #06121c66;
 }
 #chart.on {
   opacity: 1;
   scale: 1;
 }
 #chart canvas {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -2393,5 +2475,72 @@ body.pad #ride .way {
   #ride .cue {
     animation: none !important;
     transition-duration: 0.01s;
+  }
+}
+#counter .beside {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 32px;
+  padding: 4px 14px;
+  font: 14px/1.3 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
+  letter-spacing: 0;
+  color: #3b4249;
+  background: #e6ebef;
+  border: 0;
+  border-radius: 16px;
+}
+#counter .beside:is(:hover, :focus-visible) {
+  background: #f5a6234d;
+  outline: 0;
+}
+#counter .beside[hidden],
+#counter .side[hidden] {
+  display: none;
+}
+#counter .side {
+  display: flex;
+  gap: 4px;
+  width: max-content;
+  margin: 14px 28px 0;
+  padding: 3px;
+  background: #e6ebef;
+  border-radius: 19px;
+}
+#counter .side button {
+  min-width: 76px;
+  height: 32px;
+  padding: 0 18px;
+  font: 600 14px/1 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
+  letter-spacing: 0;
+  color: #6c7680;
+  background: none;
+  border: 0;
+  border-radius: 16px;
+  transition: background 0.18s, color 0.18s;
+}
+#counter .side button:is(:hover, :focus-visible) {
+  color: #3b4249;
+  outline: 0;
+  box-shadow: inset 0 0 0 2px #f5a62380;
+}
+#counter .side button[aria-pressed='true'] {
+  color: #fff;
+  background: #f5a623;
+}
+#counter .none {
+  padding: 28px 16px;
+  text-align: center;
+  color: #6c7680;
+}
+#counter .armed button {
+  background: #f5a62338;
+}
+#counter .armed em {
+  color: #a86a00;
+}
+@media (pointer: coarse) {
+  #counter .side button {
+    height: 40px;
   }
 }

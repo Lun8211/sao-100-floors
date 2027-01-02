@@ -1,0 +1,64 @@
+[
+  {
+    "slug": "wooden_crate_02",
+    "name": "Wooden Crate 02",
+    "authors": [
+      "James Ray Cock",
+      "Jurita Burger"
+    ],
+    "source_url": "https://polyhaven.com/a/wooden_crate_02",
+    "license": "CC0",
+    "modifications": "Poly Haven 1k glTF; simplified (ratio 0.5), textures resized to 512 px WebP, compressed with EXT_meshopt_compression (gltf-transform optimize)."
+  },
+  {
+    "slug": "Barrel_01",
+    "name": "Barrel_01",
+    "authors": [
+      "Jorge Camacho"
+    ],
+    "source_url": "https://polyhaven.com/a/Barrel_01",
+    "license": "CC0",
+    "modifications": "Poly Haven 1k glTF; simplified (ratio 0.5), textures resized to 512 px WebP, compressed with EXT_meshopt_compression (gltf-transform optimize)."
+  },
+  {
+    "slug": "barrel_stove",
+    "name": "Barrel Stove",
+    "authors": [
+      "MP"
+    ],
+    "source_url": "https://polyhaven.com/a/barrel_stove",
+    "license": "CC0",
+    "modifications": "Poly Haven 1k glTF; simplified (ratio 0.5), textures resized to 512 px WebP, compressed with EXT_meshopt_compression (gltf-transform optimize)."
+  },
+  {
+    "slug": "metal_tool_chest",
+    "name": "Metal Tool Chest",
+    "authors": [
+      "Yann Kervran",
+      "John Hutcheson"
+    ],
+    "source_url": "https://polyhaven.com/a/metal_tool_chest",
+    "license": "CC0",
+    "modifications": "Poly Haven 1k glTF; simplified (ratio 0.5), textures resized to 512 px WebP, compressed with EXT_meshopt_compression (gltf-transform optimize)."
+  },
+  {
+    "slug": "hanging_industrial_lamp",
+    "name": "Hanging Industrial Lamp",
+    "authors": [
+      "Kuutti Siitonen"
+    ],
+    "source_url": "https://polyhaven.com/a/hanging_industrial_lamp",
+    "license": "CC0",
+    "modifications": "Poly Haven 1k glTF; simplified (ratio 0.5), textures resized to 512 px WebP, compressed with EXT_meshopt_compression (gltf-transform optimize)."
+  },
+  {
+    "slug": "wooden_barrels_01",
+    "name": "Wooden Barrels 01",
+    "authors": [
+      "James Ray Cock"
+    ],
+    "source_url": "https://polyhaven.com/a/wooden_barrels_01",
+    "license": "CC0",
+    "modifications": "Poly Haven 1k glTF; simplified (ratio 0.5), textures resized to 512 px WebP, compressed with EXT_meshopt_compression (gltf-transform optimize)."
+  }
+]

@@ -1,7 +1,8 @@
 // 外圈居民：約九百個站位，只畫玩家附近的數十人。骨架動作先烘成貼圖，同一種人一次繪製。
 // 模型沿用第 24 層鎮民與共用 NPC（tools 減面後打包成 data/people.bin），不另外下載原始檔。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
+import { SKYLIGHT_GLSL, skylight } from '../world-skylight.js';
 import { loadTextureArray } from './tex-array.js';
 import { gunzip, walkHeight, fieldHeight, fieldControl, pushOut } from './field.js';
 import { treeBlocks } from './flora.js';
@@ -37,19 +38,26 @@ void person(inout vec3 p, inout vec3 n) {
 `;
 export class DiscCrowd {
   constructor(engine, npcs, base, tex) {
-    this.engine = engine; this.base = base; this.tex = tex; this.group = new THREE.Group(); this.group.name = 'disc-crowd'; this.ready = false; this.list = npcs.map((q, idx) => Object.assign(q, { idx: q.idx ?? idx, r: hash(q.x, q.z), r2: hash(q.z, q.x + 7) })); this.active = []; this._t = -1; this.uPA = { value: null }; this.uPN = { value: null }; this.cap = 44; this.u = { uTime: { value: 0 }, uBones: { value: null }, uCloth: { value: CLOTH.map((c) => new THREE.Vector3(...c)) } };
+    this.engine = engine; this.base = base; this.tex = tex; this.group = new THREE.Group(); this.group.name = 'disc-crowd'; this.ready = false; this.list = npcs.map((q, idx) => { const idNum = q.idx ?? idx; return Object.assign(q, { idx: idNum, _id: `disc:${idNum}`, r: hash(q.x, q.z), r2: hash(q.z, q.x + 7) }); }); this.active = []; this._t = -1; this.uPA = { value: null }; this.uPN = { value: null }; this.cap = 44; this.u = { uTime: { value: 0 }, uBones: { value: null }, uCloth: { value: CLOTH.map((c) => new THREE.Vector3(...c)) } };
     this._regActiveIds = new Set();
+    this._regNextIds = new Set();
     this._propGrid = null;
     this._scenePropsLoaded = new Set();
     this._scenePropsReady = false;
+    this._routedCount = 0;
+    this._sharpened = false;
+    this._curSite = '';
+    this._boundFree = (tx, ty, tz, rad) => this._free(tx, ty, tz, rad, this._curSite);
     this._freeOut = { s: 0, x: 0, z: 0, y: 0, found: false };
-    this._stepCtx = { registry: null, isWalkable: null, playerPos: null, talkingToPlayer: false, stopNearPlayerDist: 3.2, coarse: false, maxStep: 0.24 };
+    this._stepCtx = { registry: null, isWalkable: this._boundFree, playerPos: null, talkingToPlayer: false, stopNearPlayerDist: 3.2, coarse: false, maxStep: 0.24 };
     this.interact = createInteractDirector({ seed: 15061 });
     this._activeWalkers = [];
+    this._interactCtx = { walkers: this._activeWalkers, playerPos: null, talkingNpcId: null, isWalkable: this._boundFree, registry: null };
   }
   async load() {
-    const buf = (await gunzip(new URL('people.bin', this.base))).buffer, dv = new DataView(buf), n = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), B = 4 + n; let rows = 0; for (const h of head) { h.row = rows; rows += h.frames; }
+    const buf = (await gunzip(new URL('people.bin', this.base))).buffer, dv = new DataView(buf), n = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), B = 4 + n; let rows = 0; for (const h of head) { h.row = rows; rows += h.frames; } const milk = await this._milking(); for (const c of milk.clips) { const h = head.find((k) => k.name === c.name && k.joints === c.joints); if (!h) continue; c.row = rows; rows += c.frames; h.clips.Milk = [c.row - h.row, c.frames, c.seconds]; }
     const bones = new Uint16Array(JW * rows * 4); for (const h of head) if (h.F) { const s = new Uint16Array(buf, B + h.F[0], h.F[1]), w = h.joints * 12; for (let f = 0; f < h.frames; f++) bones.set(s.subarray(f * w, f * w + w), (h.row + f) * JW * 4); }
+    for (const c of milk.clips) if (c.row !== undefined) { const w = c.joints * 12, s = new Uint16Array(milk.buf, milk.at + c.at, c.len); for (let f = 0; f < c.frames; f++) bones.set(s.subarray(f * w, f * w + w), (c.row + f) * JW * 4); }
     const bt = new THREE.DataTexture(bones, JW, rows, THREE.RGBAFormat, THREE.HalfFloatType); bt.needsUpdate = true; this.u.uBones.value = bt; this.names = head.map((h) => `people/${h.name}`); await this._maps(512);
     this.types = {}; head.forEach((h, layer) => { this.types[h.name] = this._type(h, buf, B, layer); });
     for (const q of this.list) this._cast(q);
@@ -58,8 +66,14 @@ export class DiscCrowd {
     await this._loadSceneProps();
     this.ready = true; return this;
   }
+  /** 擠奶動作另存一檔，接在居民骨架貼圖後面；讀不到就只是站著 */
+  async _milking() { try { const buf = (await gunzip(new URL('milking.bin', this.base))).buffer, n = new DataView(buf).getUint32(0, true); return { buf, at: 4 + n, clips: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) }; } catch { return { clips: [] }; } }
   async _maps(size) { const tx = await loadTextureArray({ renderer: this.engine.renderer, base: this.tex, names: this.names, size, threads: 3 }), old = this.maps; this.maps = tx; this.uPA.value = tx.albedo; this.uPN.value = tx.normal; old?.albedo.dispose(); old?.normal.dispose(); }
-  sharpen() { return this._maps(1024); }
+  sharpen() {
+    if (this._sharpened || this.engine?.qualityMode !== 'cinema') return Promise.resolve();
+    this._sharpened = true;
+    return this._maps(1024);
+  }
   _cast(q) {
     const raid = RAID.has(q.site) && RAIDERS[q.role], pool = (q.site === 'quenchyard' && (q.role === 'merchant' || q.role === 'crowd') ? ['smith', 'crowd_m2'] : raid) || ROLE[q.role] || FOLK; q.type = q.look || pool[Math.floor(q.r * pool.length) % pool.length]; q.sc = 0.94 + 0.11 * q.r2; q.cloth = q.type.startsWith('crowd') ? Math.floor(q.r2 * CLOTH.length) : 0; q.yaw = q.ry || 0;
     q._radius = this._actorRadius(q);
@@ -67,110 +81,212 @@ export class DiscCrowd {
   _actorRadius(q) {
     return actorRadius({ look: q.type, role: q.role });
   }
-  _addPropToGrid(grid, kind, x, y, z) {
-    if (!kind || !Number.isFinite(x) || !Number.isFinite(z)) return;
-    const gx = Math.floor(x / 32), gz = Math.floor(z / 32);
-    const key = `${gx},${gz}`;
-    let arr = grid.get(key);
-    if (!arr) { arr = []; grid.set(key, arr); }
-    arr.push({ kind, x, y: Number.isFinite(y) ? y : 0, z });
+  _createPropStage() {
+    return {
+      kindList: [], kindMap: new Map(),
+      kinds: new Uint16Array(2048),
+      xyz: new Float32Array(2048 * 3),
+      keys: new Int32Array(2048),
+      count: 0
+    };
   }
-  async _loadSceneProps() {
-    if (this._scenePropsReady) return;
-    const grid = this._ensurePropGrid();
-    const pl = this.engine.disc?.placer;
-    if (!pl?.index?.scenes) { this._scenePropsReady = true; return; }
-    const M = new THREE.Matrix4(), T = new THREE.Matrix4(), W = new THREE.Matrix4();
+  _stageProp(st, kind, x, y, z) {
+    if (!kind || !Number.isFinite(x) || !Number.isFinite(z)) return;
+    let kid = st.kindMap.get(kind);
+    if (kid === undefined) { kid = st.kindList.length; st.kindList.push(kind); st.kindMap.set(kind, kid); }
+    const idx = st.count;
+    if (idx >= st.kinds.length) {
+      const cap = st.kinds.length * 2;
+      const nk = new Uint16Array(cap), nxyz = new Float32Array(cap * 3), nkey = new Int32Array(cap);
+      nk.set(st.kinds); nxyz.set(st.xyz); nkey.set(st.keys);
+      st.kinds = nk; st.xyz = nxyz; st.keys = nkey;
+    }
+    st.kinds[idx] = kid;
+    const o = idx * 3;
+    st.xyz[o] = x; st.xyz[o + 1] = Number.isFinite(y) ? y : 0; st.xyz[o + 2] = z;
+    st.keys[idx] = Math.floor(x / 32) * 8192 + Math.floor(z / 32);
+    st.count = idx + 1;
+  }
+  _sealPropStage(st) {
+    const EMPTY = -2147483648;
+    const n = st.count;
+    if (n === 0) {
+      return {
+        kindList: st.kindList, kinds: new Uint16Array(0), xyz: new Float32Array(0),
+        htKey: new Int32Array([EMPTY]), htOff: new Uint32Array(1), htLen: new Uint32Array(1),
+        csrIds: new Uint32Array(0), htMask: 0, count: 0
+      };
+    }
+    let cap = 16;
+    while (cap < (n >> 2) + 16) cap <<= 1;
+    let mask = cap - 1;
+    let htKey = new Int32Array(cap).fill(EMPTY), htLen = new Uint32Array(cap), unique = 0;
+    const keys = st.keys;
+    for (let i = 0; i < n; i++) {
+      const k = keys[i];
+      if (unique * 2 >= cap) {
+        const oldK = htKey, oldL = htLen;
+        cap <<= 1; mask = cap - 1;
+        htKey = new Int32Array(cap).fill(EMPTY); htLen = new Uint32Array(cap);
+        for (let j = 0; j < oldK.length; j++) {
+          const ok = oldK[j]; if (ok === EMPTY) continue;
+          let s = (Math.imul(ok, 2654435761) >>> 0) & mask;
+          while (htKey[s] !== EMPTY) s = (s + 1) & mask;
+          htKey[s] = ok; htLen[s] = oldL[j];
+        }
+      }
+      let s = (Math.imul(k, 2654435761) >>> 0) & mask;
+      while (true) {
+        const hk = htKey[s];
+        if (hk === k) { htLen[s]++; break; }
+        if (hk === EMPTY) { htKey[s] = k; htLen[s] = 1; unique++; break; }
+        s = (s + 1) & mask;
+      }
+    }
+    const htOff = new Uint32Array(cap);
+    let off = 0;
+    for (let s = 0; s < cap; s++) if (htKey[s] !== EMPTY) { htOff[s] = off; off += htLen[s]; }
+    const csrIds = new Uint32Array(off), cur = new Uint32Array(htOff);
+    for (let i = 0; i < n; i++) {
+      const k = keys[i];
+      let s = (Math.imul(k, 2654435761) >>> 0) & mask;
+      while (htKey[s] !== k) s = (s + 1) & mask;
+      csrIds[cur[s]++] = i;
+    }
+    return {
+      kindList: st.kindList,
+      kinds: st.kinds.slice(0, n),
+      xyz: st.xyz.slice(0, n * 3),
+      htKey, htOff, htLen, csrIds, htMask: mask, count: n
+    };
+  }
+  _ingestPlaceProps(st, pl, mStack, tmpM) {
+    if (!pl?.place) return;
+    const N = pl.place.names || [];
+    const props = pl.props || {};
     const matOf = (x, y, z, ry, s, o) => {
       const c = Math.cos(ry) * s, sn = Math.sin(ry) * s;
       return o.set(c, 0, sn, x, 0, s, 0, y, -sn, 0, c, z, 0, 0, 0, 1);
     };
     const m12 = (a, o) => o.set(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], 0, 0, 0, 1);
-    const expandNested = (name, mat, depth) => {
-      this._addPropToGrid(grid, name, mat.elements[12], mat.elements[13], mat.elements[14]);
-      const P = pl.props?.[name];
+    const expand = (name, mat, depth) => {
+      this._stageProp(st, name, mat.elements[12], mat.elements[13], mat.elements[14]);
+      const P = props[name];
       if (!P || depth >= 4) return;
+      const cm = mStack[depth + 1];
       for (const [child, a] of P.i || []) {
-        const cm = new THREE.Matrix4().multiplyMatrices(mat, m12(a, new THREE.Matrix4()));
-        expandNested(child, cm, depth + 1);
+        cm.multiplyMatrices(mat, m12(a, tmpM));
+        expand(child, cm, depth + 1);
       }
     };
-    for (const key of SCENES) {
-      if (this._scenePropsLoaded.has(key)) continue;
-      const sc = pl.index.scenes[key];
-      if (!sc) continue;
-      try {
-        const res = await fetch(new URL(`scene_${key}.json`, this.base));
-        if (!res.ok) continue;
-        const d = await res.json();
-        const [sx, , sz, sry] = sc.at;
-        matOf(sx, 0, sz, sry, 1, M);
-        for (const entry of d.i || []) {
-          const [name, a] = entry;
-          T.fromArray(a);
-          W.multiplyMatrices(M, T);
-          expandNested(name, W, 0);
-        }
-        this._scenePropsLoaded.add(key);
-      } catch {
-        // Optional enrichment; place.json props already cover the rest of the disc
-      }
+    const rootM = mStack[0];
+    for (const [k, x, y, z, ry, s] of pl.place.inst || []) {
+      const name = N[k];
+      if (!name) continue;
+      matOf(x, y, z, ry, s, rootM);
+      expand(name, rootM, 0);
     }
-    this._scenePropsReady = true;
+    for (const [name, x, z] of pl.place.boats || []) {
+      this._stageProp(st, name, x, fieldHeight(x, z), z);
+    }
+    for (const sp of pl.spots || []) {
+      if (sp.prefab) this._stageProp(st, sp.prefab, sp.x, sp.y, sp.z);
+    }
   }
-  _ensurePropGrid() {
-    if (this._propGrid) return this._propGrid;
-    const grid = new Map();
+  async _loadSceneProps() {
+    if (this._scenePropsReady) return;
+    const st = this._createPropStage();
     const pl = this.engine.disc?.placer;
-    if (pl?.place) {
-      const N = pl.place.names || [];
-      const props = pl.props || {};
-      const M = new THREE.Matrix4();
+    const mStack = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()];
+    const tmpM = new THREE.Matrix4();
+    this._ingestPlaceProps(st, pl, mStack, tmpM);
+    if (pl?.index?.scenes) {
+      const M = new THREE.Matrix4(), T = new THREE.Matrix4();
       const matOf = (x, y, z, ry, s, o) => {
         const c = Math.cos(ry) * s, sn = Math.sin(ry) * s;
         return o.set(c, 0, sn, x, 0, s, 0, y, -sn, 0, c, z, 0, 0, 0, 1);
       };
       const m12 = (a, o) => o.set(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], 0, 0, 0, 1);
-      const expand = (name, mat, depth) => {
-        this._addPropToGrid(grid, name, mat.elements[12], mat.elements[13], mat.elements[14]);
-        const P = props[name];
+      const expandNested = (name, mat, depth) => {
+        this._stageProp(st, name, mat.elements[12], mat.elements[13], mat.elements[14]);
+        const P = pl.props?.[name];
         if (!P || depth >= 4) return;
+        const cm = mStack[depth + 1];
         for (const [child, a] of P.i || []) {
-          const cm = new THREE.Matrix4().multiplyMatrices(mat, m12(a, new THREE.Matrix4()));
-          expand(child, cm, depth + 1);
+          cm.multiplyMatrices(mat, m12(a, tmpM));
+          expandNested(child, cm, depth + 1);
         }
       };
-      for (const [k, x, y, z, ry, s] of pl.place.inst || []) {
-        const name = N[k];
-        if (!name) continue;
-        matOf(x, y, z, ry, s, M);
-        expand(name, M, 0);
-      }
-      for (const [name, x, z] of pl.place.boats || []) {
-        this._addPropToGrid(grid, name, x, fieldHeight(x, z), z);
-      }
-      for (const sp of pl.spots || []) {
-        if (sp.prefab) this._addPropToGrid(grid, sp.prefab, sp.x, sp.y, sp.z);
+      const W = mStack[0];
+      const cache = pl._sceneJsonCache;
+      for (const key of SCENES) {
+        if (this._scenePropsLoaded.has(key)) continue;
+        const sc = pl.index.scenes[key];
+        if (!sc) continue;
+        try {
+          let d = cache ? (cache instanceof Map ? cache.get(key) : cache[key]) : null;
+          if (!d) {
+            const res = await fetch(new URL(`scene_${key}.json`, this.base));
+            if (!res.ok) continue;
+            d = await res.json();
+          }
+          const [sx, , sz, sry] = sc.at;
+          matOf(sx, 0, sz, sry, 1, M);
+          for (const entry of d.i || []) {
+            const [name, a] = entry;
+            T.fromArray(a);
+            W.multiplyMatrices(M, T);
+            expandNested(name, W, 0);
+          }
+          this._scenePropsLoaded.add(key);
+        } catch {
+          // Optional enrichment; place.json props already cover the rest of the disc
+        }
       }
     }
-    this._propGrid = grid;
-    return grid;
+    this._propGrid = this._sealPropStage(st);
+    this._scenePropsReady = true;
+  }
+  _ensurePropGrid() {
+    if (this._propGrid) return this._propGrid;
+    const st = this._createPropStage();
+    const pl = this.engine.disc?.placer;
+    const mStack = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()];
+    this._ingestPlaceProps(st, pl, mStack, new THREE.Matrix4());
+    this._propGrid = this._sealPropStage(st);
+    return this._propGrid;
   }
   _queryProps(x, z, radius = 22) {
     const grid = this._ensurePropGrid();
     const out = [];
+    if (!grid.count) return out;
+    const EMPTY = -2147483648;
+    const { kindList, kinds, xyz, htKey, htOff, htLen, csrIds, htMask } = grid;
     const r2 = radius * radius;
     const x0 = Math.floor((x - radius) / 32), x1 = Math.floor((x + radius) / 32);
     const z0 = Math.floor((z - radius) / 32), z1 = Math.floor((z + radius) / 32);
     for (let gx = x0; gx <= x1; gx++) {
       for (let gz = z0; gz <= z1; gz++) {
-        const arr = grid.get(`${gx},${gz}`);
-        if (!arr) continue;
-        for (let i = 0; i < arr.length; i++) {
-          const p = arr[i];
-          const dx = p.x - x, dz = p.z - z;
+        const k = gx * 8192 + gz;
+        let s = (Math.imul(k, 2654435761) >>> 0) & htMask;
+        let slot = -1;
+        while (true) {
+          const hk = htKey[s];
+          if (hk === k) { slot = s; break; }
+          if (hk === EMPTY) break;
+          s = (s + 1) & htMask;
+        }
+        if (slot < 0) continue;
+        const start = htOff[slot], end = start + htLen[slot];
+        for (let i = start; i < end; i++) {
+          const id = csrIds[i], o = id * 3;
+          const px = xyz[o], py = xyz[o + 1], pz = xyz[o + 2];
+          const dx = px - x, dz = pz - z;
           const d2 = dx * dx + dz * dz;
-          if (d2 <= r2) out.push({ n: p.kind, kind: p.kind, x: p.x, y: p.y, z: p.z, d: Math.sqrt(d2) });
+          if (d2 <= r2) {
+            const kind = kindList[kinds[id]];
+            out.push({ n: kind, kind, x: px, y: py, z: pz, d: Math.sqrt(d2) });
+          }
         }
       }
     }
@@ -180,9 +296,9 @@ export class DiscCrowd {
   _type(h, buf, B, layer) {
     const A = (T, k, s, norm) => new THREE.BufferAttribute(new T(buf, B + h[k][0], h[k][1]), s, norm), big = h.n > 65535, attrs = { position: A(Int16Array, 'P', 4, false), normal: A(Int8Array, 'N', 4, true), uv: A(Uint16Array, 'U', 2, true), aJ: A(Uint8Array, 'J', 4, false), aW: A(Uint8Array, 'W', 4, true) };
     const uni = { ...this.u, uJ: { value: h.joints }, uH0: { value: h.h }, uPA: this.uPA, uPN: this.uPN, uLayer: { value: layer } }, mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); mat.name = 'disc-crowd'; const real = !h.joints;
-    const vs = (s) => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec3 uCloth[${CLOTH.length}];\n${VERT}`); };
+    const vs = (s) => { Object.assign(s.uniforms, uni, skylight); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec3 uCloth[${CLOTH.length}];\n${VERT}`); };
     mat.onBeforeCompile = (s) => { vs(s); applyAir(s, 'vPw'); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, pp = position; person(pp, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = pp;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uPA, uPN; uniform float uLayer, uJ; varying vec2 vUv2; varying vec3 vPw, vCl; float gR2;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uPA, uPN; uniform float uLayer, uJ; varying vec2 vUv2; varying vec3 vPw, vCl; float gR2;\n' + SKYLIGHT_GLSL)
         .replace('#include <map_fragment>', /* glsl */`{ vec4 a = texture(uPA, vec3(vUv2, uLayer)); vec3 c = a.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 0.001), skin = step(c.b, c.g) * step(c.g, c.r) * smoothstep(0.30, 0.42, c.r) * smoothstep(0.12, 0.22, sat) * (1.0 - smoothstep(0.62, 0.78, sat)); float l = dot(c, vec3(0.3, 0.59, 0.11));
           if (uJ > 0.5) { vec3 k = mix(vec3(l), c, 0.62) * vCl * 0.74; k = mix(k, k * 0.72, smoothstep(0.55, 0.9, l)); c = mix(k, c * 0.80, skin); } float fade = 1.-smoothstep(3.,12.,distance(vPw,cameraPosition));
           float twill = sin(456.*vUv2.x)*cos(338.*vUv2.y);
@@ -191,8 +307,9 @@ export class DiscCrowd {
           diffuseColor.rgb = c*mix(vec3(1.),vec3(1.09,1.01,.94),skin);
           gR2 = clamp(a.a+.07*fade*twill*cloth,0.26,.94); }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR2;')
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float o = mix(0.30, 1.0, skyOpen(vPw, vec3(0.0, 1.0, 0.0)).x); reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= o; reflectedLight.indirectDiffuse += diffuseColor.rgb * lampPool() * 0.8; } // people in a narrow street stand in its shade')
         .replace('#include <normal_fragment_maps>', real ? /* glsl */`{ vec2 nx = texture(uPN, vec3(vUv2, uLayer)).rg * 2.0 - 1.0; vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vUv2), s1 = dFdy(vUv2); vec3 a1 = cross(q1, normal), b1 = cross(normal, q0), Tn = a1 * s0.x + b1 * s1.x, Bn = a1 * s0.y + b1 * s1.y; float d1 = max(dot(Tn, Tn), dot(Bn, Bn)), k1 = d1 == 0.0 ? 0.0 : inversesqrt(d1); normal = normalize(Tn * nx.x * k1 - Bn * nx.y * k1 + normal * sqrt(max(0.05, 1.0 - dot(nx, nx)))); }` : ''); };
-    mat.customProgramCacheKey = () => `f015-disc-crowd-${real ? 1 : 0}-1`;
+    mat.customProgramCacheKey = () => `f015-disc-crowd-${real ? 1 : 0}-2`;
     const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); dm.onBeforeCompile = (s) => { vs(s); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position, pn = vec3(0.0, 1.0, 0.0); person(transformed, pn);'); if (!/attribute vec2 uv|USE_UV/.test(s.vertexShader)) s.vertexShader = s.vertexShader; }; dm.customProgramCacheKey = () => 'f015-disc-crowd-d-1';
     const cap = 24, lods = ['I0', 'I1'].map((k) => { const g = new THREE.InstancedBufferGeometry(); for (const a in attrs) g.setAttribute(a, attrs[a]); g.setIndex(new THREE.BufferAttribute(new (big ? Uint32Array : Uint16Array)(buf, B + h[k][0], h[k][1]), 1)); const mk = (s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(s, a); return a; }; const o = { P: mk('iP'), A: mk('iA'), B: mk('iB'), n: 0 }; g.instanceCount = 0; const me = o.mesh = new THREE.Mesh(g, mat); me.customDepthMaterial = dm; me.frustumCulled = false; me.castShadow = true; me.receiveShadow = true; me.visible = false; me.name = `disc-crowd-${h.name}-${k}`; me.matrixAutoUpdate = false; this.group.add(me); return o; });
     return { h, lods, cap, mat, dm };
@@ -286,6 +403,7 @@ export class DiscCrowd {
     q._walkState = ws;
     q.path = isStat ? null : ws.route;
     q.wx = ws.x; q.wy = ws.y; q.wz = ws.z; q.cy = ws.y;
+    if (++this._routedCount >= this.list.length && this._scenePropsReady) this._propGrid = null;
   }
   /** N2 + N3: Resolve all 53 named residents (45 hand-crafted routes + 8 unrigged stationary) and guard unrigged looks */
   _route(q) {
@@ -355,8 +473,10 @@ export class DiscCrowd {
   }
   _select(px, py, pz) {
     const A = this._cand ??= [], S = this.engine.disc.placer.scenes; A.length = 0;
-    const nextIds = new Set();
-    for (const q of this.list) {
+    const nextIds = this._regNextIds;
+    nextIds.clear();
+    for (let i = 0; i < this.list.length; i++) {
+      const q = this.list[i];
       const d = (q.x - px) ** 2 + (q.z - pz) ** 2;
       if (d < 5200 && Math.abs(q.y - py) < 40 && (!SCENES.has(q.site) || S[q.site]?.near)) { q.d = d; A.push(q); }
       else q.on = false;
@@ -366,8 +486,9 @@ export class DiscCrowd {
     const reg = this.engine.npcRegistry;
     // Pass 1: build routes for any newly visible residents and register ALL stationary ones FIRST
     // so no walker can ever spawn on top of a standing resident or tight-stall fallback.
-    for (const q of A) {
-      const id = `disc:${q.idx}`;
+    for (let i = 0; i < A.length; i++) {
+      const q = A[i];
+      const id = q._id || (q._id = `disc:${q.idx}`);
       nextIds.add(id);
       if (q._walkState === undefined) this._route(q);
       const ws = q._walkState;
@@ -381,14 +502,15 @@ export class DiscCrowd {
       }
     }
     // Pass 2: de-conflict every newly entering walker against all stationary NPCs + previously placed walkers
-    for (const q of A) {
-      const id = `disc:${q.idx}`;
+    for (let i = 0; i < A.length; i++) {
+      const q = A[i];
+      const id = q._id || (q._id = `disc:${q.idx}`);
       const ws = q._walkState;
       if (!q.on) {
         q.on = true;
         if (ws && !ws.stationary && ws.route && reg) {
-          const check = (tx, ty, tz, rad) => this._free(tx, ty, tz, rad, q.site);
-          findFreeRoutePoint(ws.route, ws.s, ws.y, q._radius, ws.id, reg, check, this._freeOut);
+          this._curSite = q.site;
+          findFreeRoutePoint(ws.route, ws.s, ws.y, q._radius, ws.id, reg, this._boundFree, this._freeOut);
           if (this._freeOut.found) {
             ws.s = this._freeOut.s; ws.x = this._freeOut.x; ws.z = this._freeOut.z; ws.y = this._freeOut.y;
           }
@@ -411,6 +533,7 @@ export class DiscCrowd {
         if (!nextIds.has(oldId)) reg.setActive(oldId, false);
       }
     }
+    this._regNextIds = this._regActiveIds;
     this._regActiveIds = nextIds;
     this.active = A;
   }
@@ -424,6 +547,7 @@ export class DiscCrowd {
     ctx.registry = reg;
     ctx.playerPos = p;
     ctx.stopNearPlayerDist = 3.2;
+    ctx.isWalkable = this._boundFree;
 
     // N6: Run unified outer-disc inter-NPC interaction director (zero-GC walker list)
     this._activeWalkers.length = 0;
@@ -431,20 +555,20 @@ export class DiscCrowd {
       const w = this.active[i]._walkState;
       if (w) this._activeWalkers.push(w);
     }
-    this.interact.update(dt, now, {
-      walkers: this._activeWalkers,
-      playerPos: p,
-      talkingNpcId: talkingId,
-      isWalkable: (tx, ty, tz, rad) => this._free(tx, ty, tz, rad, this.active[0]?.site || ''),
-      registry: reg
-    });
+    this._curSite = this.active[0]?.site || '';
+    const ictx = this._interactCtx;
+    ictx.playerPos = p;
+    ictx.talkingNpcId = talkingId;
+    ictx.registry = reg;
+    this.interact.update(dt, now, ictx);
 
     for (const k in this.types) for (const l of this.types[k].lods) l.n = 0;
 
-    for (const q of this.active) {
+    for (let i = 0; i < this.active.length; i++) {
+      const q = this.active[i];
       const T = this.types[q.type], C = T.h.clips;
       const ws = q._walkState;
-      const actorId = `disc:${q.idx}`;
+      const actorId = q._id || (q._id = `disc:${q.idx}`);
       const isTalking = talkingId === actorId;
       const curX = ws ? ws.x : (q.wx ?? q.x);
       const curY = ws ? ws.y : (q.wy ?? q.y0);
@@ -452,12 +576,13 @@ export class DiscCrowd {
       const vzPre = m[2] * curX + m[6] * (curY + 1) + m[10] * curZ + m[14];
       ctx.talkingToPlayer = isTalking;
       ctx.coarse = vzPre > 6;
-      ctx.isWalkable = (tx, ty, tz, rad) => this._free(tx, ty, tz, rad, q.site);
+      this._curSite = q.site;
 
       if (ws) {
         stepWalker(ws, dt, ctx);
       }
 
+      if (q.milk && ws) { ws.x = q.x; ws.z = q.z; ws.y = q.y0; ws.yaw = q.ry; } // 擠奶的人坐在矮凳上，不起身也不轉頭
       const x = ws ? ws.x : q.x;
       const y = ws ? ws.y : q.y0;
       const z = ws ? ws.z : q.z;
@@ -473,6 +598,7 @@ export class DiscCrowd {
         clip = 'Talk';
       }
       if (!ws?.interacting && close && C.Wave && q.role !== 'guard' && Math.sin(now * 0.5 + q.r * 9) > 0.55) clip = 'Wave';
+      if (q.milk && C.Milk) clip = 'Milk';
       if (!C[clip]) clip = 'Idle';
 
       q.yaw = yaw; q.wx = x; q.wz = z; q.wy = y;
@@ -482,14 +608,36 @@ export class DiscCrowd {
       const d = Math.hypot(x - cam.position.x, z - cam.position.z), L = T.lods[d < 17 ? 0 : 1]; if (L.n >= T.cap) continue; const o = L.n++ * 4, F = C[q.clip] || C.Idle; let f0 = 0, f1 = 0, fr = 0; if (F) { q.ct += dt * rate; const f = ((q.ct % F[2]) / F[2]) * F[1]; f0 = Math.floor(f); fr = f - f0; f1 = (f0 + 1) % F[1]; f0 += T.h.row + F[0]; f1 += T.h.row + F[0]; }
       const a = L.P.array, b = L.A.array, c = L.B.array; a[o] = x; a[o + 1] = y - 0.01; a[o + 2] = z; a[o + 3] = q.yaw; b[o] = f0; b[o + 1] = f1; b[o + 2] = fr; b[o + 3] = 0; c[o] = q.cloth; c[o + 1] = q.sc; c[o + 2] = 0; c[o + 3] = q.r;
     }
-    for (const k in this.types) for (const l of this.types[k].lods) { l.mesh.visible = l.n > 0; l.mesh.geometry.instanceCount = l.n; if (l.n) for (const a of [l.P, l.A, l.B]) { a.clearUpdateRanges(); a.addUpdateRange(0, l.n * 4); a.needsUpdate = true; } }
+    for (const k in this.types) {
+      const lods = this.types[k].lods;
+      for (let i = 0; i < lods.length; i++) {
+        const l = lods[i];
+        l.mesh.visible = l.n > 0;
+        l.mesh.geometry.instanceCount = l.n;
+        if (l.n) {
+          const cnt = l.n * 4;
+          l.P.clearUpdateRanges(); l.P.addUpdateRange(0, cnt); l.P.needsUpdate = true;
+          l.A.clearUpdateRanges(); l.A.addUpdateRange(0, cnt); l.A.needsUpdate = true;
+          l.B.clearUpdateRanges(); l.B.addUpdateRange(0, cnt); l.B.needsUpdate = true;
+        }
+      }
+    }
   }
   /** 玩家不會穿過人 */
   push(x, z, y, r, out) { let hit = false; for (const q of this.active) { const qx = q.wx ?? q.x, qz = q.wz ?? q.z, dx = x - qx, dz = z - qz, d = Math.hypot(dx, dz), R = r + (q._radius ?? 0.35); if (d < R && Math.abs(y - (q.wy ?? q.y)) < 1.4) { const k = d < 1e-3 ? 1 : R / d; out[0] = qx + (d < 1e-3 ? R : dx * k); out[1] = qz + dz * k; x = out[0]; z = out[1]; hit = true; } } return hit; }
-  setQuality(mode) { this.cap = mode === 'cinema' ? 64 : mode === 'fast' ? 18 : 44; for (const k in this.types || {}) for (const l of this.types[k].lods) l.mesh.castShadow = mode !== 'fast'; }
+  setQuality(mode) {
+    this.cap = mode === 'cinema' ? 64 : mode === 'fast' ? 18 : 44;
+    for (const k in this.types || {}) for (const l of this.types[k].lods) l.mesh.castShadow = mode !== 'fast';
+    if (mode === 'cinema' && this.ready && !this._sharpened && this.names) {
+      this._sharpened = true;
+      this._maps(1024);
+    }
+  }
   dispose() {
+    this._propGrid = null;
     const reg = this.engine.npcRegistry;
     if (reg) { for (const id of this._regActiveIds) reg.setActive(id, false); this._regActiveIds.clear(); }
+    this._regNextIds.clear();
     for (const k in this.types || {}) { const t = this.types[k]; t.mat.dispose(); t.dm.dispose(); for (const l of t.lods) l.mesh.geometry.dispose(); }
     this.maps?.albedo.dispose(); this.maps?.normal.dispose(); this.u.uBones.value?.dispose(); this.group.removeFromParent();
   }

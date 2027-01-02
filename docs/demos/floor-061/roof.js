@@ -1,4 +1,4 @@
-// 第 61 层：主岛每一栋房子的屋顶（2026-12-24 第十一批；用户「屋子太统一了 基本屋顶都一样」）
+// 第 61 层：主岛每一栋房子的屋顶（2026-12-24 第十一批）
 // 以前全城一千六百多栋只有两种屋顶（陡两坡、陡四坡）、一种石板。现在一栋一个样，像迪南、圣马洛、罗滕堡那种老城：
 //   形状：平行街道的两坡、山墙朝街（阶梯 / 石压顶 / 木风板）、四坡、半四坡、孟莎双折、一高一低、正面冒出小山墙、钟形檐、平顶石栏杆，街角再加小圆塔
 //   瓦：蓝灰石板、暖灰石片、陶土平瓦、长青苔的旧红瓦、木瓦，小塔有铜绿；每种瓦自己的大小、排法、厚薄、破的补的都在着色器里画
@@ -7,9 +7,11 @@
 // planRoofs 只决定「这栋长什么样」（别的程式问屋顶多高、哪面墙有屋檐都问它）；buildRoofs 才真的盖。
 import * as THREE from 'three';
 import { NZ_U, NZ_GLSL } from './noise.js';
+import { lite } from './lite.js';
 import { GABLE_WOOD } from './wall.js';   // 木架的六种颜色（跟外墙同一组）
 import { rng, WG, UG, AV_LEN } from './layout.js';
 import { PART_COV_GLSL } from './parts.js';
+import { clumpSort } from './clumpgeo.js';   // 三角面分成一小堆一小堆，画之前挑（clump.js，2026-12-28）
 
 export const ROOF_DIST = [[1e7, 1e8], [300, 340], [50, 60], [23, 28]];   // 每一层：完全显出来的距离, 完全看不到的距离
 // 料的编号（着色器照它画）
@@ -326,10 +328,8 @@ function pots(M, p, c, n, detail) {
   }
 }
 
-// ---------- 盖全城 ----------
-export function buildRoofs({ PL, wallOf, U, half }) {
-  const t0 = performance.now(), plans = PL.plans.filter(Boolean), mat = roofMat(U, half), blocks = new Map(), GS = 45;
-  for (const p of plans) { const k = Math.floor(p.h.x / GS) * 4096 + Math.floor(p.h.z / GS); if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
+// 画一栋屋顶用的几支笔（buildRoofs 和 roofParts 共用）：wallOf(i)＝那一栋的墙是什么料、什么颜色
+function drawer(wallOf) {
   const lookOf = (p) => {
     const w = wallOf(p.i); M9.tsd = Math.floor(w.tk * 255); const wm = S[w.m] ?? S.stone, [r, g, b] = w.col, look = { mat: S[p.tile], wm, wc: [enc(r), enc(g), enc(b)], dk: (w.dk || [0.09, 0.055, 0.034]).map(enc) };
     // 老虎窗的小屋身：石板的多半是白木 / 白灰，乡下的是旧木板；两侧有的钉石板
@@ -353,21 +353,32 @@ export function buildRoofs({ PL, wallOf, U, half }) {
     for (const [q, k] of p.fin) finial(M, p, q, k, false); if (p.tur) finial(M, p, null, p.tur.kind === 'cone' ? 'spike' : p.seed % 3 ? 'spike' : 'vane', false); if (p.tur) turretWins(M, p); if (p.flat) drawFlat(M, p, look, 1);
   }
   function feats(M, p, look) { const F = { eave: [], ridge: [], hip: [], verge: [], valley: [], gable: [] }; for (const q of p.prisms) drawPrism(M, p, q, look, F, false); for (const c of p.cross) drawCross(M, p, c, look, F, false); return F; }
-  const M = new Mesher(40000, 80000), stat = { tris: [0, 0], ms: 0 };
-  // 一格一格搭好，记下来再一次放进大网格（要先知道一共多少点）
-  const parts = []; let nv = 0, ni = 0;
-  for (const list of blocks.values()) for (const [tier, fn] of [[0, core], [1, extra]]) { M.reset(); for (const p of list) fn(M, p); if (!M.ni) continue; const A = {}; for (const k in M.A) A[k] = M.A[k].slice(0, (M.A[k].length / M.capV) * M.nv); parts.push({ tier, A, I: M.I.slice(0, M.ni), nv: M.nv, ni: M.ni }); nv += M.nv; ni += M.ni; stat.tris[tier] += M.ni / 3; }
-  const SLOT = half ? 26 : 56, SV = 5200, SI = 9600, mesh = new THREE.BatchedMesh(parts.length + SLOT, nv + 200 + SLOT * SV, ni + 200 + SLOT * SI, mat), G = (o) => { const g = new THREE.BufferGeometry(), at = (n, a, k, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); at('position', o.A.p, 3); at('normal', o.A.n, 4, true); at('aU', o.A.u, 2); at('aE', o.A.e, 4); at('aK', o.A.k, 4); at('aC', o.A.c, 4, true); at('aD', o.A.d, 4); g.setIndex(new THREE.BufferAttribute(o.I, 1)); return g; };
+  return { core, extra, feats, setHouse };
+}
+// 全城屋顶的形状，45 米一格（不用显卡、不碰场景，另外一条线可以先算好，见 geow.js）→ { parts: [{ tier 0 主体／1 中等距离, A 各种顶点资料, I 三角形, nv, ni }], tris, blocks }
+export function roofParts(plans, wallOf) {
+  const { core, extra } = drawer(wallOf), blocks = new Map(), GS = 45, M = new Mesher(40000, 80000), parts = [], tris = [0, 0];
+  for (const p of plans) { const k = Math.floor(p.h.x / GS) * 4096 + Math.floor(p.h.z / GS); if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
+  for (const list of blocks.values()) for (const [tier, fn] of [[0, core], [1, extra]]) { M.reset(); for (const p of list) fn(M, p); if (!M.ni) continue; const A = {}; for (const k in M.A) A[k] = M.A[k].slice(0, (M.A[k].length / M.capV) * M.nv); const I = M.I.slice(0, M.ni); parts.push({ tier, A, I, nv: M.nv, ni: M.ni, tab: clumpSort(A.p, I, { cell: 2000, deco: (i) => A.k[i * 4] === S.win }) }); tris[tier] += M.ni / 3; }
+  return { parts, tris, blocks: blocks.size };
+}
+// ---------- 盖全城 ----------
+export function buildRoofs({ PL, wallOf, U, half, geo = null, clump = null }) {   // geo＝另外一条线先算好的 roofParts
+  const t0 = performance.now(), plans = PL.plans.filter(Boolean), mat = roofMat(U, half);
+  const { core, extra, feats, setHouse } = drawer(wallOf);
+  const { parts, tris, blocks } = geo || roofParts(plans, wallOf), stat = { tris, ms: 0 }; let nv = 0, ni = 0; for (const o of parts) { nv += o.nv; ni += o.ni; }   // 要先知道一共多少点，再一次放进大网格
+  const SLOT = half ? 26 : 56, SV = 5450, SI = 9980, mesh = new THREE.BatchedMesh(parts.length + SLOT, nv + 200 + SLOT * SV, ni + 200 + SLOT * SI, mat), G = (o) => { const g = new THREE.BufferGeometry(), at = (n, a, k, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); at('position', o.A.p, 3); at('normal', o.A.n, 4, true); at('aU', o.A.u, 2); at('aE', o.A.e, 4); at('aK', o.A.k, 4); at('aC', o.A.c, 4, true); at('aD', o.A.d, 4); g.setIndex(new THREE.BufferAttribute(o.I, 1)); return g; };
   mesh.name = 'roofs'; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = -5;   // 先画屋顶：后面被屋顶挡住的墙就不用算了（量过：一格画面省 1.2~1.7 毫秒）
-  const far = [], sp = new THREE.Sphere();
-  for (const o of parts) { const id = mesh.addInstance(mesh.addGeometry(G(o))); if (o.tier) { mesh.getBoundingSphereAt(mesh.getGeometryIdAt(id), sp); far.push({ id, c: sp.center.clone(), r: sp.radius, on: true }); } }
+  const far = [], sp = new THREE.Sphere(), PT = [];
+  for (const o of parts) { const gid = mesh.addGeometry(G(o)), id = mesh.addInstance(gid); PT.push({ tab: o.tab, i0: mesh._geometryInfo[gid].indexStart, far: o.tier ? ROOF_DIST[1][1] + 4 : 0 }); if (o.tier) { mesh.getBoundingSphereAt(mesh.getGeometryIdAt(id), sp); far.push({ id, c: sp.center.clone(), r: sp.radius, on: true }); } }
   // 2、3 近处的细节：大数组后面预留 SLOT 个位子，走近哪栋才现做哪栋（自己写进去；three 自带的 setGeometryAt 会一格一格补零，太慢）
   const slots = [], BG = mesh.geometry; { const m0 = new Mesher(4, 6); m0.house(plans[0].h); m0.poly([[0, 0, 0], [0.01, 0, 0], [0, 0, 0.01]], 0); const g0 = m0.geo(); for (let k = 0; k < SLOT; k++) { const gid = mesh.addGeometry(g0), id = mesh.addInstance(gid), f = mesh._geometryInfo[gid]; mesh.setVisibleAt(id, false); slots.push({ gid, id, p: null, v0: nv + 200 + k * SV, i0: ni + 200 + k * SI, f }); } }
+  if (clump) clump.batch(mesh, PT, { slots: () => slots.filter((s) => s.p).map((s) => s.f2) });
   const AK = { position: 'p', normal: 'n', aU: 'u', aE: 'e', aK: 'k', aC: 'c', aD: 'd' };
   function fill(s, p) {
     detail(p); const { nv: n, ni: m } = MD; for (const k in AK) { const at = BG.attributes[k], z = at.itemSize; at.array.set(MD.A[AK[k]].subarray(0, n * z), s.v0 * z); at.addUpdateRange(s.v0 * z, n * z); at.needsUpdate = true; }
     const I = BG.index, J = I.array; for (let i = 0; i < m; i++) J[s.i0 + i] = MD.I[i] + s.v0; I.addUpdateRange(s.i0, m); I.needsUpdate = true;
-    const h = p.h; Object.assign(s.f, { vertexStart: s.v0, vertexCount: n, indexStart: s.i0, indexCount: m, start: s.i0, count: m, boundingBox: null, boundingSphere: new THREE.Sphere(new THREE.Vector3(h.x, h.top + p.H / 2, h.z), Math.hypot(h.w, h.d, p.H + 2) / 2 + 1.2) });
+    const h = p.h; Object.assign(s.f, { vertexStart: s.v0, vertexCount: n, indexStart: s.i0 + MD.shade, indexCount: m - MD.shade, start: s.i0 + MD.shade, count: m - MD.shade, boundingBox: null, boundingSphere: new THREE.Sphere(new THREE.Vector3(h.x, h.top + p.H / 2, h.z), Math.hypot(h.w, h.d, p.H + 2) / 2 + 1.2) }); s.f2 = { start: s.i0 + MD.shade, count: m - MD.shade, tail: Math.min(m, MD.tail) - MD.shade, sh0: s.i0, sh: MD.shade, r2: ROOF_DIST[2][1] + 0.5, r3: ROOF_DIST[3][1] + 0.5, sphere: s.f.boundingSphere };
   }
   const MD = new Mesher(SV, SI), sizes = []; let big = 0;
   function detail(p) {
@@ -386,10 +397,10 @@ export function buildRoofs({ PL, wallOf, U, half }) {
     const t = performance.now(); let n = 0;
     while (queue.length && (jump || performance.now() - t < 1.3 || !n)) { const p = queue.pop(), s = slots.find((q) => !q.p); if (!s) break; fill(s, p); mesh.setVisibleAt(s.id, true); s.p = p; held.set(p, s); n++; }
   }
-  stat.ms = Math.round(performance.now() - t0); stat.verts = nv; stat.blocks = blocks.size;
+  stat.ms = Math.round(performance.now() - t0); stat.verts = nv; stat.blocks = blocks;
   window.__roofs = () => { const c = {}, t = {}, z = {}; for (const p of plans) { c[p.shape] = (c[p.shape] || 0) + 1; t[p.tile] = (t[p.tile] || 0) + 1; z[p.zone] = (z[p.zone] || 0) + 1; } return { ...stat, n: plans.length, shapes: c, tiles: t, zones: z, turrets: plans.filter((p) => p.tur).length, chims: plans.reduce((a, p) => a + p.chim.length, 0), dorm: plans.reduce((a, p) => a + p.dorm.length, 0), over: Math.max(...plans.filter((p) => p.zone === 'avenue').map((p) => p.H - p.old)), held: held.size, sizes: sizes.slice().sort((a, b) => a - b).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 8)) === 0), queue: queue.length, big }; };
   window.__roofAt = (x, z) => { let b = null, m = 1e9; for (const p of plans) { const d = Math.hypot(p.h.x - x, p.h.z - z); if (d < m) { m = d; b = p; } } return { i: b.i, shape: b.shape, tile: b.tile, tone: b.tone, fin: b.fin0, H: b.H, old: b.old, w: b.h.w, d: b.h.d, top: b.h.top, yaw: b.h.yaw, x: b.h.x, z: b.h.z, dorm: b.dorm.length && b.dorm[0].type, chim: b.chim.map((c) => c.type), tur: b.tur && b.tur.kind }; };
-  return { mesh, update, detail, stat, plans };
+  return { mesh, update, detail, stat, plans, PT };
 }
 // 山墙的打扮：阶梯山墙 / 石压顶、一两扇阁楼小窗
 function gableDress(M, p, g, look) {
@@ -452,6 +463,21 @@ function roofDetail(M, p, look, F) {
   M.tier = 2;
   // 半圆的瓦 / 檐沟：沿 a→b，u＝拱顶朝哪
   const tube = (a, b, r0, r1, u, seg, half0, mat, e) => { const d = nrm(sub(b, a)), sd = nrm(crs(d, u)); let P0 = null; for (let k = 0; k <= seg; k++) { const g = -half0 + (2 * half0 * k) / seg, n = add(mul(sd, Math.sin(g)), u, Math.cos(g)), q = [add(a, n, r0), add(b, n, r1), n]; if (P0) M.poly([P0[0], q[0], q[1], P0[1]], mat, { n: add(P0[2], n), N: [P0[2], n, n, P0[2]], E: e ? [[0, e]] : NOE, U: sd }); P0 = q; } };
+  // ---- 只给太阳影子用的（排最前面，2026-12-28）：屋檐、檐沟、木风板、脊瓦各一根长条，代替下面那一两千片 ----
+  //   屋顶的瓦面是一张皮，晒得到的那一坡自己不投影子；地上影子的边就是靠这几根撑出来的。影子图一格 16 公分，看不出是不是一片片的
+  for (const e of F.eave) {
+    M.frame(e.q); const L = len(sub(e.b, e.a)), d = nrm(sub(e.b, e.a)), o = e.o, up = e.up, m = lerp(e.a, e.b, 0.5); if (L < 0.4) continue; const nn = nrm(add(mul(o, up[1]), UP, Math.hypot(up[0], up[2])));
+    M.box(add(add(m, up, 0.1), nn, th * 0.9), mul(d, L / 2), mul(up, 0.14), mul(nn, th), S.wood); if (p.gut || e.j) M.box(add(add(m, o, -0.035), UP, -0.055), mul(d, L / 2), [0, 0.05, 0], mul(o, 0.02), S.wood); if (p.gut && !e.j) M.box(add(add(m, o, 0.075), UP, -0.084), mul(d, L / 2), [0, 0.039, 0], mul(o, 0.078), S.wood);
+  }
+  for (const v of F.verge) {
+    const kind = v.cross ? (p.fin0 === 'board' ? 'board' : 'cope') : v.q.eL.t === 'j' ? 'board' : p.fin0; if (kind !== 'board') continue; M.frame(v.q); const L = len(sub(v.b, v.a)); if (L < 0.2) continue;
+    const d = nrm(sub(v.b, v.a)), out = v.cross ? [0, 0, v.sg] : [v.sx, 0, 0], u = nrm(crs(d, out)), un = u[1] > 0 ? u : mul(u, -1), og = v.cross ? Math.max(0.1, Math.abs(v.zf) - p.h.d / 2) : v.q.og, c = lerp(v.a, v.b, 0.5);
+    M.box(add(add(c, un, -0.07), out, 0.02), mul(d, L / 2 + 0.05), mul(un, 0.115), mul(out, 0.028), S.wood); M.box(add(add(c, un, -0.16), out, -og / 2), mul(d, L / 2), mul(un, 0.016), mul(out, og / 2 + 0.02), S.wood);
+  }
+  for (const r of F.ridge) { M.frame(r.q); const L = len(sub(r.b, r.a)); if (L > 0.3) { const d = nrm(sub(r.b, r.a)); M.box(lerp(r.a, r.b, 0.5), mul(d, L / 2), [0, 0.07, 0], mul(nrm(crs(d, UP)), 0.09), S.wood, 'y-'); } }
+  for (const r of F.hip) { const L = len(sub(r.b, r.a)); if (L < 0.3) continue; M.frame(r.q); const d = nrm(sub(r.b, r.a)), u = nrm(sub(UP, mul(d, d[1]))); M.box(add(lerp(r.a, r.b, 0.5), u, 0.02), mul(d, L / 2), mul(u, 0.06), mul(nrm(crs(d, u)), 0.08), S.wood, 'x-x+'); }
+  M.frame(null); for (const c of p.chim) M.box([c.x, c.y1 - 0.02, c.z], [c.a / 2 + 0.09, 0, 0], [0, 0.05, 0], [0, 0, c.b / 2 + 0.09], S.wood);
+  M.shade = M.ni; M.col = base;
   const ridgeCol = () => { if (T === 'slate') return p.seed % 5 < 2 ? M.color('#8A5545') : M.color('#7E858C', 0.8); if (T === 'slab') return M.color('#8B8375'); if (T === 'shingle') return M.color('#6E655A'); M.col = base.map((v) => v * 0.94); return M; };
   const caps = (a, b, u, w) => { const L = len(sub(b, a)), n = Math.max(1, Math.round(L / 0.42)); for (let k = 0; k < n; k++) { ridgeCol(); const j = 0.88 + 0.24 * R(); M.col = M.col.map((v) => Math.min(255, v * j)); const p0 = lerp(a, b, k / n), p1 = lerp(a, b, Math.min(1, (k + 1.12) / n)); tube(add(p0, u, -0.055 + 0.02 * R()), add(p1, u, -0.075), w * 1.14, w * 0.95, u, 4, 1.35, T === 'shingle' ? S.wood : T === 'slate' && p.seed % 5 >= 2 ? S.lead : S.pot, E.eave); } };
   for (const r of F.ridge) { M.frame(r.q); caps(r.a, r.b, UP, 0.135); }
@@ -484,7 +510,7 @@ function roofDetail(M, p, look, F) {
   // 露台的石栏杆柱（真的一根根）
   if (p.flat) { const w = p.h.w / 2 - 0.06, d = p.h.d / 2 - 0.06; M.frame(null); M.col = tc; for (const [a, b] of [[[-w, d], [w, d]], [[w, -d], [-w, -d]], [[w, d], [w, -d]], [[-w, -d], [-w, d]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 0.26); for (let k = 1; k < n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n; const pr = [[0.045, 0.36], [0.075, 0.5], [0.035, 0.72], [0.06, 0.88]]; for (let i = 0; i < 3; i++) for (let s = 0; s < 4; s++) { const g = (s / 4) * 6.283 + 0.785, g2 = g + 1.571, c1 = Math.cos(g), s1 = Math.sin(g), c2 = Math.cos(g2), s2 = Math.sin(g2), [r0, y0] = pr[i], [r1, y1] = pr[i + 1]; M.poly([[x + c2 * r0, y0, z + s2 * r0], [x + c1 * r0, y0, z + s1 * r0], [x + c1 * r1, y1, z + s1 * r1], [x + c2 * r1, y1, z + s2 * r1]], S.trim, { n: [c1 + c2, 0, s1 + s2], N: [[c2, 0, s2], [c1, 0, s1], [c1, 0, s1], [c2, 0, s2]] }); } } } }
   // 檐口第一排瓦：一片片真的有厚度、出头不齐（28 米内；排最后，位子不够时先少它）
-  M.tier = 3; for (const e of F.eave) {
+  M.tail = M.ni; M.tier = 3; for (const e of F.eave) {
     M.frame(e.q); const L = len(sub(e.b, e.a)), d = nrm(sub(e.b, e.a)), o = e.o, up = e.up; if (L < 0.4) continue; const nn = nrm(add(mul(o, up[1]), UP, Math.hypot(up[0], up[2])));
     const n = Math.min(90, Math.floor(L / tw)); for (let k = 0; k < n; k++) { const w = L / n, j = 0.72 + 0.46 * R(), hu = (R() - 0.5) * 0.12, l = 0.13 + 0.02 * R(), out = 0.02 + 0.045 * R() ** 2, q = add(add(e.a, d, (k + 0.5) * w), up, l - out), c = add(q, nn, th * 0.9 + 0.006 * R()); M.col = base.map((v, i) => Math.min(255, v * Math.sqrt(j * (1 + (i - 1) * hu)))); M.box(c, mul(d, w * 0.485), mul(up, l), mul(add(nn, up, 0.04 * (R() - 0.5)), th), S[T], 'y+z-', TPL); }
   }
@@ -492,6 +518,8 @@ function roofDetail(M, p, look, F) {
 const TPL = { v0: 0.04, D: [0, 0, 0, 1] };   // D 第四个＝1：这一块本身就是一片瓦，不要再画瓦缝
 
 // ---------- 材质：一种材质画全部（料号在顶点里）----------
+// 提早编译用的假屋顶（跟真的同一种物件、同一个材质工厂）
+export const earlyRoof = (U, half) => { const m = new THREE.BatchedMesh(1, 3, 3, roofMat(U, half)), g = new THREE.BufferGeometry(); for (const n of ['position', 'normal']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(9), 3)); m.addGeometry(g); return m; };   // 要有法线，不然会编成另一支
 function roofMat(U, half) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
   m.onBeforeCompile = (sh) => {
@@ -641,5 +669,5 @@ totalEmissiveRadiance += rEmi;
     outgoingLight += (1.0 - uDayK) * vec3(0.027, 0.041, 0.075) * (0.5 + 0.5 * rShn) * (0.38 + 1.4 * g) * up9 * (0.35 + 5.0 * lm); } }   // 夜里：光滑的瓦映着一点天光，屋顶才不会黑成一片
 #include <opaque_fragment>`);
   };
-  return m;
+  return lite(m, 'roof');
 }

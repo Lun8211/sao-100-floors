@@ -30,11 +30,13 @@ export function readPrefs(store, reduced = false) {
     muted: on('muted', false),
     radar: on('radar', true),
     effects: Number.isFinite(raw?.effects) ? Math.min(100, Math.max(0, raw.effects)) : 70,
+    // 配樂比音效小聲，蓋不過出手的提示音。
+    music: Number.isFinite(raw?.music) ? Math.min(100, Math.max(0, raw.music)) : 45,
   };
 }
-export function writePrefs(store, { quality, quiet, skip, desk, muted, radar, effects }) {
+export function writePrefs(store, { quality, quiet, skip, desk, muted, radar, effects, music }) {
   try {
-    store.setItem(PREFS, JSON.stringify({ quality, quiet, skip, desk, muted, radar, effects }));
+    store.setItem(PREFS, JSON.stringify({ quality, quiet, skip, desk, muted, radar, effects, music }));
     return true;
   } catch {
     return false;

@@ -1,4 +1,4 @@
-// 第 61 层：把路「挖平」、做真的梯级（2026-12-21 用户：「修干净 看清楚 需要的就做梯级」「被挡道的就挖土做路」「每条都做的合理」）
+// 第 61 层：把路「挖平」、做真的梯级（2026-12-21）
 // 以前：路面是一条贴着山坡铺的带子（每个点各自照地面高），山坡往一边斜，路就跟着往一边歪（量到 3 m 宽的巷子左右差 7.4 m）；
 //   陡的地方只是斜坡、梯级是画上去的；地面网格一格 4.2 m，路边的石板是一个个尖三角。
 // 现在（这个文件不碰 three.js，node 也能跑，方便检查）：
@@ -28,10 +28,19 @@ export const TP = {
   REACH: 12.0,    // 路管到路边外多远（铺地 + 房子前加宽 + 缓坡接回山坡）
 };
 
-export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做网格，叫的人自己接着叫 remesh(门口开口)
+// 取样点放进 4 米一格的格子（跟下面 addToIndex 同一个先后，只是一次排好、快十几倍）：读存档的时候用
+function sampleGrid(SV, SB, REACH) {
+  const { SX, SZ } = SV.S, RL = SV.RD.filter((R) => !R.skip), cnt = new Map(), each = (f) => { for (const R of RL) { const rr = R.half + REACH; for (let i = R.i0; i < R.i1; i += 2) { const x0 = Math.floor((SX[i] - rr) / SB), x1 = Math.floor((SX[i] + rr) / SB), z0 = Math.floor((SZ[i] - rr) / SB), z1 = Math.floor((SZ[i] + rr) / SB); for (let a = x0; a <= x1; a++) f(a * 16384 + z0, z1 - z0 + 1, i); } } };
+  let lo = Infinity, hi = -Infinity; each((k, n) => { if (k < lo) lo = k; if (k + n > hi) hi = k + n; }); const C = new Int32Array(hi - lo + 1); each((k, n) => { for (let q = k - lo, e = q + n; q < e; q++) C[q]++; });
+  let s = 0; const at = new Int32Array(C.length); for (let q = 0; q < C.length; q++) { at[q] = s; s += C[q]; } const L = new Int32Array(s), w = at.slice(); each((k, n, i) => { for (let q = k - lo, e = q + n; q < e; q++) L[w[q]++] = i; }); void cnt;
+  return { get: (k) => { const q = k - lo; return q >= 0 && q < C.length && C[q] ? L.subarray(at[q], at[q] + C[q]) : undefined; } };
+}
+// SV＝先算好的存档（bake.js；save() 交出去的那份）：有就跳过下面全部「算」的部分，只把结果放回来。🔴 改动哪一段「算」都要重存（step.sh / merge.sh 会自己跑）
+export function buildTerrace(lay, lazyMesh = false, SV = null) {   // lazyMesh：先不做网格，叫的人自己接着叫 remesh(门口开口)
   const { DS, SINK, RISE, STEP_G, REACH } = TP;
   const runs = [], wallLines = [];   // wallLines：每一道挡土墙的线 [[x, z], …]
-  const stats = { shrunk: 0, removed: 0, corners: 0, steps: 0, stairRuns: 0, ramps: 0, parapet: 0, reground: 0, doorsDown: 0 };
+  const stats = SV ? SV.stats : { shrunk: 0, removed: 0, corners: 0, steps: 0, stairRuns: 0, ramps: 0, parapet: 0, reground: 0, doorsDown: 0 };
+  if (!SV) {   // ======== 从这里到「1) 每条路重新取样」前面：有存档就不用算 ========
 
   // ---------- 0a) 之字形石阶：收成一条顺着往上的石阶 ----------
   // 以前（L01「山路」）：3 m 宽的石阶每 5~8 m 折返一次，两段之间比路还窄、叠在一起，从上面看是一团白线。
@@ -68,7 +77,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
     }
   }
 
-  // ---------- 0a2) 大街不要一段宽一段窄（2026-12-22 用户「全部道路要连接得自然」）----------
+  // ---------- 0a2) 大街不要一段宽一段窄（2026-12-22）----------
   // 以前同一条等高线上的街，碰到陡一点的地方就换成 3 m 小巷、过了又变回 7 m，像一串瓶子。
   //   两头都接着同一种大街的小巷：升级成那种街；再把头尾相接的几段接成一整条（路面的石头从头铺到尾，中间没有接缝）
   stats.laneUp = 0; stats.merged = 0;
@@ -98,7 +107,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
   };
   joinStreets(0.4);
 
-  // ---------- 0b) 断头路（2026-12-21 用户「每条都做的合理」）----------
+  // ---------- 0b) 断头路（2026-12-21）----------
   // 路的一头 1.5 m 内没有别的路＝断头。离别的路 8 m 内、接过去不太陡：直接接上；
   //   上下街之间的石阶接不上的：拿掉（通不到地方）；不到 16 m 的小断头：拿掉；剩下的长街尽头记下来（rd.dead），后面做一个小圆场收尾
   {
@@ -139,7 +148,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
       }
       if (!changed) break;
     }
-    // 2026-12-22 用户「道路全部重做」：剩下的断头路再收拾一遍（石板走到草坡上突然没了，看着像没修完）
+    // 2026-12-22：剩下的断头路再收拾一遍（石板走到草坡上突然没了，看着像没修完）
     //   ① 往前 45 m 内有别的路、中间没有房子和城墙、不太陡：直直接过去（两条断头对着的就连成一条）
     //   ② 接不上的：退回到最后一栋只靠它的房子门前；一栋都没有就退到最近的路口（只多留一点，让接在街尾的石阶口完整）
     //   ③ 退完只剩一小截、或者两头都断的孤零零一段：整条拿掉
@@ -229,7 +238,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
 
   joinStreets(5);   // 断头接上以后才连到大街的那几段
 
-  // ---------- 0b4) 街角（2026-12-22 用户「全部道路要连接得自然」）----------
+  // ---------- 0b4) 街角（2026-12-22）----------
   // 两条路在尽头相遇、拐个角：以前是一个方方的街尾，小路从它侧面伸出来。改成宽的那条顺着弧线弯过去，头对头接上窄的（宽窄由后面的渐变管）
   {
     const lenP = (P) => { let l = 0; for (let k = 1; k < P.length; k++) l += H2(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); return l; };
@@ -356,10 +365,12 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
     }
   }
 
+  }
   // ---------- 1) 每条路重新取样 ----------
   // 全部取样点放在几条大数组里（id＝第几个点）；每条路记自己的范围 [i0, i1)
-  const SX = [], SZ = [], SY = [], STX = [], STZ = [], SS = [], SROAD = [], SLEG = [];
-  const RD = [];   // { rd, i0, i1, half, kid, hook, corners: [id…] }
+  const { SX, SZ, SY, STX, STZ, SS, SROAD, SLEG } = SV ? SV.S : { SX: [], SZ: [], SY: [], STX: [], STZ: [], SS: [], SROAD: [], SLEG: [] };
+  const RD = SV ? SV.RD : [];   // { rd, i0, i1, half, kid, hook, corners: [id…] }
+  if (!SV) {   // ======== 取样 ========
   const order = lay.roads.map((rd, i) => i).sort((a, b) => PRIO(lay.roads[a]) - PRIO(lay.roads[b]) || a - b);
   // 丁字路口：直通的那条要盖在上面，接上来的那条在它的路边停下（以前同一种路照编号排，接上来的会伸到人家路中间，把花纹切掉半边）
   {
@@ -426,9 +437,10 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
     R.i1 = SX.length; R.len = s0;
     RD.push(R);
   }
+  }
 
   // ---------- 2) 沿路的高度：照中线的地面，修顺；转角前后放平；路口对齐先做好的那条路 ----------
-  const SB = 4, sIdx = new Map();   // 4 m 一格：格子里是「会管到这一格」的取样点（每条路的点连在一起）
+  const SB = 4, sIdx = SV ? sampleGrid(SV, SB, REACH) : new Map();   // 4 m 一格：格子里是「会管到这一格」的取样点（每条路的点连在一起）
   const bkey = (x, z) => Math.floor(x / SB) * 16384 + Math.floor(z / SB);
   const nearSample = (x, z, maxD, skipRoad = -1) => {   // 最近的取样点（只看已经放进格子的路）
     let best = -1, bd = maxD * maxD;
@@ -447,12 +459,13 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
       for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) { const k = a * 16384 + b; let L = sIdx.get(k); if (!L) sIdx.set(k, (L = [])); L.push(i); }
     }
   };
+  if (!SV) {   // ======== 沿路的高度 ========
   RD.forEach((R, rI) => {
     const n = R.i1 - R.i0, y = new Float64Array(n);
     for (let i = 0; i < n; i++) y[i] = islandH0(SX[R.i0 + i], SZ[R.i0 + i]);
     if (!R.hook) for (let i = 0; i < n; i++) y[i] += SINK;   // 主街：路面＝地面 + 0.35（跟以前一样）
     if (R.rd.kind === 'grandstair') {
-      // 天阶（2026-12-21 用户「水门和天阶要精致」）：不再是一条斜坡——一段梯级（约 20 级）接一块 2.6 m 深的平台，一路上到城堡大门；
+      // 天阶（2026-12-21）：不再是一条斜坡——一段梯级（约 20 级）接一块 2.6 m 深的平台，一路上到城堡大门；
       //   头尾（城门广场、城堡前庭）是平的。R.gs＝[梯级从第几个点开始, 到第几个点]；平台的位置记在 R.lands（立灯柱用）
       const yA = y[0], yB = y[n - 1]; let iA = 0, iB = n - 1;
       while (iA < n - 1 && y[iA + 1] < yA + 0.25) iA++;
@@ -474,7 +487,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
         const hw = O.half + 0.7;
         if (u1 > LAND + 1 && u0 < L - 1) req.push([Math.max(LAND + 0.5, u0 - hw), Math.min(L, u1 + hw)]);
       }
-      // 2026-12-23 用户「楼梯也要连接过」：修道院的门楼立在天阶的半路上（离城堡中心 52.5 m）→ 门前到门槛（60.5 ~ 50.8 m）留一块平台，
+      // 2026-12-23：修道院的门楼立在天阶的半路上（离城堡中心 52.5 m）→ 门前到门槛（60.5 ~ 50.8 m）留一块平台，
       //   门槛＝平台那么高（stats.gateY，abbeybase.js 照它盖门），剩下的梯级从拱门底下穿过去，一直上到门洞里那扇大木门
       let gu0 = 1e9, gu1 = -1e9; for (let i = 0; i < n; i++) { const f = castleLocal(SX[R.i0 + i], SZ[R.i0 + i])[0], u = SS[R.i0 + i] - sA; if (f < 60.5 && f > 50.8) { gu0 = Math.min(gu0, u); gu1 = Math.max(gu1, u); } }
       if (gu1 > gu0 && gu1 < L - 1) req.push([gu0, gu1]);
@@ -596,7 +609,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
         join(SROAD[sp.j], SS[R.i0 + a]);
       }
     }
-    // 小路从中间横穿大路（2026-12-21 用户「很多道路连接有bug」：有条 3 m 的巷子横穿天阶，比天阶高 2 m 多，一块石板悬在天阶上面）：
+    // 小路从中间横穿大路（2026-12-21：有条 3 m 的巷子横穿天阶，比天阶高 2 m 多，一块石板悬在天阶上面）：
     //   压在大路（比自己宽 0.9 m 以上、先做好的）路面里的那一截，高度跟大路走、不另画（R.holes），两边 8 m 慢慢接回去。头尾接进去的归上面的 snap 管
     if (R.hook && R.rd.kind !== 'grandstair') {
       const inO = new Int32Array(n).fill(-1);
@@ -647,12 +660,15 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
     }
   });
   { const dead = new Set(RD.filter((R) => R.skip).map((R) => R.rd)); if (dead.size) for (let k = lay.roads.length - 1; k >= 0; k--) if (dead.has(lay.roads[k])) lay.roads.splice(k, 1); }
+  }
 
   // 每个取样点左右两边各自的半宽（HW[0]＝左 / u 负的那边，HW[1]＝右）。
   //   头对头接着窄的路：宽的那条最后十几米慢慢收成窄的那么宽（以前只有 6 m，像瓶颈）；接到大路旁边的：路口两边张开成喇叭口（在 houseDist 后面算，要避开房子）
-  for (const R of RD) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = R.i0; i < R.i1; i++) { x0 = Math.min(x0, SX[i]); x1 = Math.max(x1, SX[i]); z0 = Math.min(z0, SZ[i]); z1 = Math.max(z1, SZ[i]); } R.bb = [x0 - 14, x1 + 14, z0 - 14, z1 + 14]; }
+  if (!SV) for (const R of RD) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = R.i0; i < R.i1; i++) { x0 = Math.min(x0, SX[i]); x1 = Math.max(x1, SX[i]); z0 = Math.min(z0, SZ[i]); z1 = Math.max(z1, SZ[i]); } R.bb = [x0 - 14, x1 + 14, z0 - 14, z1 + 14]; }
   const outBB = (R, x, z) => x < R.bb[0] || x > R.bb[1] || z < R.bb[2] || z > R.bb[3];   // 离这条路整条都在 14 m 外
-  const HW = [new Float32Array(SX.length), new Float32Array(SX.length)]; for (const R of RD) for (const H of HW) H.fill(R.half, R.i0, R.i1);
+  const HW = SV ? SV.HW : [new Float32Array(SX.length), new Float32Array(SX.length)];
+  if (!SV) {   // ======== 半宽、断头 ========
+  for (const R of RD) for (const H of HW) H.fill(R.half, R.i0, R.i1);
   for (const R of RD) for (const O of RD) {
     if (R.skip || O.skip || R.half <= O.half || O.rd.kind === 'grandstair' || R.rd.kind === 'grandstair' || R.rd.kind === 'avenue') continue;
     for (const a of [R.i0, R.i1 - 1]) for (const b of [O.i0, O.i1 - 1]) {
@@ -665,10 +681,11 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
   for (const R of RD) if (R.rd.kind === 'avenue' && !R.skip) for (let i = R.i0; i < R.i1 && SS[i] < 10; i++) SY[i] = 4.55 + (SY[i] - 4.55) * sst(1, 10, SS[i]);   // 城门外那 9 m 慢慢降到石板平台的高度
   // 哪一头是断头（没接到别的路）
   for (const R of RD) { R.dead = [false, false]; if (R.skip) continue; for (const e of [0, 1]) { const a = e ? R.i1 - 1 : R.i0; let hit = false; for (const O of RD) { if (O === R || O.skip) continue; for (let i = O.i0; i < O.i1 && !hit; i += 2) if (H2(SX[i] - SX[a], SZ[i] - SZ[a]) < O.half + 1.6) hit = true; if (hit) break; } R.dead[e] = !hit; } }
+  }
   // 路两旁的铺地多宽：沿路整段先算好再修顺（2026-12-22 检查：以前每一点自己判断，铺地忽有忽无，护墙外面多出一块块悬着的小平台）
   //   0＝没有（路边直接立墙 / 接草坡），1＝3 m。外面掉下去的那边、沿路很陡的地方（楼梯两旁）没有；不到 6 m 的一小截并进前后
-  const VW = [new Float32Array(SX.length), new Float32Array(SX.length)];
-  for (const R of RD) {
+  const VW = SV ? SV.VW : [new Float32Array(SX.length), new Float32Array(SX.length)];
+  if (!SV) for (const R of RD) {
     if (R.skip) continue; const n = R.i1 - R.i0;
     for (let q = 0; q < 2; q++) {
       const sd = q ? 1 : -1, v = new Uint8Array(n), pinV = new Uint8Array(n);
@@ -765,7 +782,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
   };
   const HB2 = 16, hIdx = new Map(), hNo = new Map();   // hNo＝第几栋房子
   const hkey = (x, z) => Math.floor(x / HB2) * 8192 + Math.floor(z / HB2);
-  lay.houses.forEach((h) => { const r = H2(h.w, h.d) / 2 + 5, x0 = Math.floor((h.x - r) / HB2), x1 = Math.floor((h.x + r) / HB2), z0 = Math.floor((h.z - r) / HB2), z1 = Math.floor((h.z + r) / HB2);
+  lay.houses.forEach((h) => { if (h.gone) return; const r = H2(h.w, h.d) / 2 + 5, x0 = Math.floor((h.x - r) / HB2), x1 = Math.floor((h.x + r) / HB2), z0 = Math.floor((h.z - r) / HB2), z1 = Math.floor((h.z + r) / HB2);
     for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) { const k = a * 8192 + b; let L = hIdx.get(k); if (!L) hIdx.set(k, (L = [])); L.push(h); } });
   const houseDist = (x, z) => {
     let best = 1e9;
@@ -775,10 +792,10 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
     }
     return best;
   };
-  // 喇叭口（2026-12-22 用户「全部道路要连接得自然」）：小路接到大路旁边，最后两三米两边各自往外张开，边石顺着弯过去接上大路的边（以前直角硬切）
+  // 喇叭口（2026-12-22）：小路接到大路旁边，最后两三米两边各自往外张开，边石顺着弯过去接上大路的边（以前直角硬切）
   //   左右分开算：斜着接的，尖角那边张开少、钝角那边多；旁边是房子就少张一点，放不下就不张
-  stats.flares = 0;
-  {
+  if (!SV) {   // ======== 喇叭口、圆头 ========
+    stats.flares = 0;
     const F = [new Float32Array(SX.length), new Float32Array(SX.length)];
     for (let rI = 0; rI < RD.length; rI++) {
       const R = RD[rI]; if (R.skip || R.rd.kind === 'avenue' || R.rd.kind === 'grandstair') continue;
@@ -867,7 +884,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
     }
     return sw > 0 ? h0 + sd / sw : h0;
   };
-  // 水门港（2026-12-21 用户「水门和天阶要精致」）：水门前本来是一片草坡 + 沙滩，离水三四十米。把门前挖成一个港池，水一直进到码头台前：
+  // 水门港（2026-12-21）：水门前本来是一片草坡 + 沙滩，离水三四十米。把门前挖成一个港池，水一直进到码头台前：
   //   码头台前沿（WG.z + 20.5）往湖那边、左右各 22 m 内挖到水下 3 m（22~27 m 是斜的岸）；大台阶那一条（左右各 12.5 m、从 WG.z + 12 起）也挖空——
   //   上面盖着 gates.js 的石板平台、码头台、台阶，都是实心一路到水下。数字要跟 gates.js 对得上
   const basin = (x, z, h) => {
@@ -884,10 +901,12 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
   const labelAt = (x, z, h0) => { near(x, z); return nN ? labelNear(x, z, h0) : NAT; };
   const heightAs = (l, x, z, h0) => { near(x, z); return basin(x, z, nN ? labY(l, x, z, h0) : h0); };   // 当成 l 这一块时多高
   // 走路、摆东西用的地面：路面里＝路面高 − 0.35（别的文件一直这样约定：站在路上要自己加 0.35）；路外＝真正看到的地面
+  // 读存档的时候改用一整张方格表 OG（六十五万格：一格格放进 Map 要花两三百毫秒、占几十 MB）：[数字（没有的是 NaN）, 从第几格 x、z 开始, 宽, 高]
+  let OG = null; const ov1 = (i, j) => { if (!OG) return OV.get(i * 65536 + j); const a = i - OG[1], b = j - OG[2]; if (a < 0 || b < 0 || a >= OG[3] || b >= OG[4]) return undefined; const v = OG[0][b * OG[3] + a]; return v === v ? v : undefined; };
   const OV = new Map(), ovAt = (x, z) => {   // 旁边四格平均着算（不会一格一格跳）
-    if (!OV.size) return undefined; if (OV.get(Math.floor(x * 2) * 65536 + Math.floor(z * 2)) === undefined) return undefined;
-    const u = x * 2 - 0.5, v = z * 2 - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; let s = 0, w = 0; const y0 = OV.get(Math.floor(x * 2) * 65536 + Math.floor(z * 2));
-    for (const [p, q, k] of [[i, j, (1 - a) * (1 - b)], [i + 1, j, a * (1 - b)], [i, j + 1, (1 - a) * b], [i + 1, j + 1, a * b]]) { const y = OV.get(p * 65536 + q); if (y !== undefined && Math.abs(y - y0) < 1.2) { s += y * k; w += k; } }
+    if (!OG && !OV.size) return undefined; const y0 = ov1(Math.floor(x * 2), Math.floor(z * 2)); if (y0 === undefined) return undefined;
+    const u = x * 2 - 0.5, v = z * 2 - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; let s = 0, w = 0;
+    for (const [p, q, k] of [[i, j, (1 - a) * (1 - b)], [i + 1, j, a * (1 - b)], [i, j + 1, (1 - a) * b], [i + 1, j + 1, a * b]]) { const y = ov1(p, q); if (y !== undefined && Math.abs(y - y0) < 1.2) { s += y * k; w += k; } }
     return w > 1e-6 ? s / w : y0;
   };   // 压平过的小块（见 buildGround）：0.5 m 一格 → 新高度
   const hook = (x, z, h0) => { const ov = ovAt(x, z); near(x, z); if (ov !== undefined && !(nN && isRoadLab(labelNear(x, z, h0)))) return ov; if (!nN) return basin(x, z, h0); const l = labelNear(x, z, h0), y = labY(l, x, z, h0); return basin(x, z, isRoadLab(l) ? y - SINK : y); };
@@ -944,7 +963,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
   const paveK = (x, z) => { const h0 = islandH0(x, z), l = labelAt(x, z, h0); return l !== NAT ? 1 : paveMask(x, z); };
 
   // ---------- 5) 房子重新落地 ----------
-  for (const h of lay.houses) {
+  if (!SV) for (const h of lay.houses) {
     if (!h.floors) continue;
     const c = Math.cos(h.yaw), s = Math.sin(h.yaw), at = (a, b) => [h.x + a * c - b * s, h.z + a * s + b * c];
     let gmin = 1e9;
@@ -1202,12 +1221,12 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
           }
         }
         LV = 0; stats.steps += ns; stats.stairRuns++;
-        runs.push({ ri: rI, a: a0 + i, b: a0 + j, ns, rise, legA: R.i0, legB: R.i1 - 1, cutA: a0, cutB: R.i1 - 1 });   // 检查用（_local/stair_joints.mjs）
+        runs.push({ ri: rI, a: a0 + i, b: a0 + j, ns, rise, legA: R.i0, legB: R.i1 - 1, cutA: a0, cutB: R.i1 - 1 });   // 检查用
         i = j;
       }
       edgeStones(R, rI);
     });
-    // 路口两片石板高低差没有立面的几处（2026-12-23 _local/r14/scan/riser.mjs 扫出来的，斜着看会看穿到湖水）：附近「没有邻居」的边往下垂一片
+    // 路口两片石板高低差没有立面的几处（2026-12-23 扫出来的，斜着看会看穿到湖水）：附近「没有邻居」的边往下垂一片
     {
       const SK = [[353.17, -718.93, 1.2], [285.0, -722.58, 1.1], [225.82, -742.42, 1.1], [-301.0, -694.12, 0.5], [350.15, -661.09, 0.5], [358.64, -706.53, 0.5], [248.19, -679.33, 0.5], [304.57, -753.92, 0.5]];
       const V = pv.pos, Q = pv.idx, E = new Map(), kk = (i) => Math.round(V[i * 3] * 250) + ',' + Math.round(V[i * 3 + 1] * 250) + ',' + Math.round(V[i * 3 + 2] * 250), nQ = Q.length;
@@ -1339,7 +1358,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
     // 交界的墙：高的那一块不是路（路边的矮墙、路缘石上面已经做了）、而且高差超过 0.3 m
     const keep = (s) => { const d0 = s[4] - s[6], d1 = s[5] - s[7], m = Math.abs(d0) > Math.abs(d1) ? d0 : d1; if (Math.abs(m) < 0.12) return 0; const up = m > 0 ? s[2] : s[3]; return isRoadLab(up) ? 0 : m > 0 ? 1 : 2; };
     const wallProf = (p) => { const T = p.hi + 0.05, D = Math.max(0, T - p.lo), b = Math.min(0.6, 0.06 * D), W = 0.37 - 0.3 * (p.tf || 0) + (p.lw || 0), lip = p.tf ? 0.07 * Math.max(0.03, 1 - sst(0, 0.5, p.tf)) : 0.07 * (1 - 0.93 * (p.lk || 0)); return [[-0.1 - b, p.lo - 1.0, 0], [-0.1, T, 1], [-0.1 - lip, T, 1], [-0.1 - lip, T + 0.1, 1], [-0.07 - lip, T + 0.13, 1], [W, T + 0.13, 1], [W, T - 0.02, 0], [W, Math.max(p.lo - 0.5, p.hi - 2.5), 0]]; };   // 朝里那面做深 2.5 米：里侧的地有时比墙顶低一米多，以前只做 0.4 米，墙底下漏空
-    // 太短的挡土墙不立（2026-12-22 用户「全部道路要连接得自然」）：露在外面不到 6 m、高低差不到 1.3 m 的，两边 3 m 内慢慢抹成一个缓坡，铺地就是连着的一整片
+    // 太短的挡土墙不立（2026-12-22）：露在外面不到 6 m、高低差不到 1.3 m 的，两边 3 m 内慢慢抹成一个缓坡，铺地就是连着的一整片
     {
       const P = G.pos, near2 = new Map(), key = (x, z) => Math.floor(x / 3.2) * 65536 + Math.floor(z / 3.2); stats.eased = 0;
       for (const c of chainSegs(G.segs, keep)) {
@@ -1592,7 +1611,7 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
     return G;
   };
   // 长在路面、楼梯上的树拿掉（路改过位置、两头伸长以后，有的树正好在踏步中间）
-  { const n0 = lay.trees.length; for (let i = n0 - 1; i >= 0; i--) { const t = lay.trees[i], r = roadInfo(t.x, t.z); if (r && r.edge < 0.6) lay.trees.splice(i, 1); } stats.treesOff = n0 - lay.trees.length; }
+  if (!SV) { const n0 = lay.trees.length; for (let i = n0 - 1; i >= 0; i--) { const t = lay.trees[i], r = roadInfo(t.x, t.z); if (r && r.edge < 0.6) lay.trees.splice(i, 1); } stats.treesOff = n0 - lay.trees.length; }
   // 天阶每块平台两头、左右各一根灯柱的位置（gates.js 立石灯柱）
   const posts = [];
   for (const R of RD) if (R.lands) for (const [s0, s1, y] of R.lands) for (const sv of s1 - s0 < 5.5 ? [(s0 + s1) / 2] : [s0 + 0.5, s1 - 0.5]) {
@@ -1604,8 +1623,12 @@ export function buildTerrace(lay, lazyMesh = false) {   // lazyMesh：先不做�
   const roadY = (x, z) => { const r = roadInfo(x, z); return r && r.edge <= 0 ? r.y : null; };   // 路面高度：不在路上＝null
   // 读存档：铺路、石墙的三角面、矮墙的线、走路用的高度表放回来（跟现场算的一样）
   const restore = (b) => {
-    Object.assign(pv, { pos: b.pvPos, col: b.pvCol, road: b.pvRoad, idx: Array.from(b.pvIdx) }); Object.assign(wl, { pos: b.wlPos, nor: b.wlNor, uv: b.wlUv, idx: Array.from(b.wlIdx) }); Object.assign(wk, { pos: b.wkPos, nor: b.wkNor, uv: b.wkUv, idx: Array.from(b.wkIdx) });
-    parSegs.length = 0; for (let i = 0; i < b.parSeg.length; i += 4) parSegs.push([b.parSeg[i], b.parSeg[i + 1], b.parSeg[i + 2], b.parSeg[i + 3]]); PM.g = b.pave; OV.clear(); for (let i = 0; i < b.ovK.length; i++) OV.set(b.ovK[i], b.ovV[i]); Object.assign(stats, b.meta.stats);
+    Object.assign(pv, { pos: b.pvPos, col: b.pvCol, road: b.pvRoad, idx: b.pvIdx }); Object.assign(wl, { pos: b.wlPos, nor: b.wlNor, uv: b.wlUv, idx: b.wlIdx }); Object.assign(wk, { pos: b.wkPos, nor: b.wkNor, uv: b.wkUv, idx: b.wkIdx });
+    parSegs.length = 0; for (let i = 0; i < b.parSeg.length; i += 4) parSegs.push([b.parSeg[i], b.parSeg[i + 1], b.parSeg[i + 2], b.parSeg[i + 3]]); PM.g = b.pave; OV.clear(); {
+      const K = b.ovK, n = K.length, kz = (k) => ((k + 32768) & 65535) - 32768; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < n; i++) { const j = kz(K[i]), a = (K[i] - j) / 65536; if (a < x0) x0 = a; if (a > x1) x1 = a; if (j < z0) z0 = j; if (j > z1) z1 = j; }
+      if (n) { const w = x1 - x0 + 1, h = z1 - z0 + 1, G = new Float32Array(w * h).fill(NaN); for (let i = 0; i < n; i++) { const j = kz(K[i]); G[(j - z0) * w + (K[i] - j) / 65536 - x0] = b.ovV[i]; } OG = [G, x0, z0, w, h]; }
+    } Object.assign(stats, b.meta.stats);
   };
-  return { restore, OV, PM, pv, wl, wk, posts, stats, runs, remesh, buildGround, parSegs, wallLines, meshH, topY, onRoad, roadInfo, roadY, paveK, paveMask, fineAt, houseDist, eachRoad, isRoadLab, labelAt, heightAs, islandH0, NAT, VERGE, RD, S: { SX, SZ, SY, STX, STZ, SS, SROAD, SLEG } };
+  const save = () => ({ stats, S: Object.fromEntries(Object.entries({ SX, SZ, SY, STX, STZ, SS, SROAD, SLEG }).map(([k, a]) => [k, /^S(ROAD|LEG)$/.test(k) ? Int32Array.from(a) : Float64Array.from(a)])), RD, HW, VW });   // 给 bake.js 存的（要在 remesh 之前叫）
+  return { save, restore, OV, PM, pv, wl, wk, posts, stats, runs, remesh, buildGround, parSegs, wallLines, meshH, topY, onRoad, roadInfo, roadY, paveK, paveMask, fineAt, houseDist, eachRoad, isRoadLab, labelAt, heightAs, islandH0, NAT, VERGE, RD, S: { SX, SZ, SY, STX, STZ, SS, SROAD, SLEG } };
 }

@@ -1,0 +1,16 @@
+{
+  "dark_iron": {
+    "source": "Poly Haven (CC0)",
+    "id": "metal_plate",
+    "url": "https://polyhaven.com/a/metal_plate",
+    "copied_from": "docs/demos/floor-001/textures/pbr/",
+    "use": "triplanar detail on floor-084 steel, armour and bronze surfaces"
+  },
+  "cobble": {
+    "source": "Poly Haven (CC0)",
+    "id": "cobblestone_floor_02",
+    "url": "https://polyhaven.com/a/cobblestone_floor_02",
+    "copied_from": "docs/demos/floor-001/textures/pbr/",
+    "use": "triplanar detail on floor-084 stone decks (royal city flagstones)"
+  }
+}

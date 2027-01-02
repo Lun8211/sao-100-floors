@@ -83,8 +83,8 @@ for (const [i, zh, en, r, x] of [
 ])
   view('A0' + (i + 1), zh, en, i * step, r, x, 2.25, r + 120, -x * 0.42, 6.4, 63);
 view('T01', '雙梯與三橋', 'Twin helices', step, tower - 125, 0, 49.2, tower, 0, 49.2, 48.6);
-view('T02', '塔頂圓廳', 'Crown Hall', step, tower - 28.7, 0, 351.6, tower, 0, 341, 54);
-view('T03', '通往第 44 層', 'Ascent to Floor 44', step, tower - 28.7, 0, 351.6, tower, 0, 341, 54);
+view('T02', '塔頂圓廳', 'Crown Hall', step, tower - 34, -7, 290.4, tower + 14, 1.5, 292.6, 66);
+view('T03', '通往第 44 層', 'Ascent to Floor 44', step, tower + 14, 6, 287.4, tower + 46, 0, 293, 62);
 view('E01', '鋼構外緣', 'Outer trusses', step * 4.5, 2903.3, 0, 3.1, 2901, -23, -4.5, 64, true);
 for (const [i, [zh, en, , , y]] of biomes.entries()) {
   const water = i === 1;

@@ -4,6 +4,7 @@ import { T } from './kit.js';
 import { onStage } from './foes.js';
 import { WHITE } from './embers.js';
 import { doorway, spotOf } from './rail-plan.js';
+import { grown } from './strikes-plan.js';
 
 const { sin, cos, min, max, PI, random, exp } = Math;
 const F = (n) => n / 60,
@@ -134,7 +135,8 @@ export function createAlloy({ scene, embers, shards, heightAt, admit, body }) {
   scene.add(root);
   kept.add(make(disc, mirror, T.NormalBlending), make(disc, curtain, T.AdditiveBlending), make(disc, pool, T.NormalBlending, { seed: { value: 0 } }), new T.Mesh(nail, steel));
   const ward = onStage(make(new T.SphereGeometry(1, 40, 20, 0, 2 * PI, 0, PI / 2), hex, T.AdditiveBlending));
-  ward.scale.set(3.9, 4.6, 3.9);
+  const girth = grown('gengjun');
+  ward.scale.set(3.9 * girth, 4.6 * girth, 3.9 * girth);
   ward.renderOrder = 3;
   root.add(ward);
   kept.scale.setScalar(1e-3);
@@ -449,7 +451,7 @@ export function createAlloy({ scene, embers, shards, heightAt, admit, body }) {
       const k = t < 0 ? 0 : smooth((t - F(12)) / 0.12) * (1 - smooth((t - F(41)) / 0.07));
       ward.visible = k > 0.01;
       if (!ward.visible) return;
-      ward.position.set(x + sin(yaw) * 0.9, y - 0.2, z + cos(yaw) * 0.9);
+      ward.position.set(x + sin(yaw) * 0.9 * girth, y - 0.2, z + cos(yaw) * 0.9 * girth);
       ward.rotation.y = yaw;
       ward.material.uniforms.now.value = now;
       ward.material.uniforms.power.value = k;

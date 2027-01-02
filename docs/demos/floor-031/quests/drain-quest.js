@@ -2,7 +2,7 @@
  * The quest that opens the way from the black market to the Twin-Crest Sanctum: 排水道深處的暗門鑰匙
  * (floors/floor-031/quests/quest-blackmarket-smuggle-tunnel.md). Stages, flags and karma follow its state machine:
  *   available -> infiltrate (S1) -> opened (S2) -> breached (S3A) or leaked (S3B); the two endings exclude each other.
- * What is not here: the guards of act 1 (no fights on this page yet), and Col, EXP and standing (the page has no purse).
+ * What is not here: the guards of act 1 (no fights on this page yet), and Col, EXP and standing (not paid out yet; the page has a purse since quests/night-visit.js).
  * Steps are things to do with F: messenger (market), wheel, gears, cell, chain (tunnel). No DOM and no three.js.
  */
 const FLAGS = { breached: 'flag_f031_bm_tunnel_breached', leaked: 'flag_f031_bm_hostage_hint_leaked' };
@@ -18,10 +18,10 @@ export const QUEST_NOTES = {
   leaked: ['已完成：暗留生機', '鐵閘已開，少年手上有了逃生圖與開鎖工具。', 'The sluice is up, and the boy has a map and tools.'],
 };
 
-/** `locked()`: do the doors of the floor keep their conditions? `mayTake()`: is the player welcome in the black market? */
-export function createDrainQuest({ locked = () => false, mayTake = () => true } = {}) {
-  let stage = 'available';
-  let open = false;
+/** `locked()`: do the doors of the floor keep their conditions? `mayTake()`: is the player welcome in the black market? `saved`: what save() has returned. */
+export function createDrainQuest({ locked = () => false, mayTake = () => true, saved = null } = {}) {
+  let stage = Object.hasOwn(QUEST_NOTES, saved?.stage ?? '') ? saved.stage : 'available';
+  let open = saved?.open === true || ['opened', 'breached', 'leaked'].includes(stage);
   const say = (zh, en, more = {}) => ({ text: `${zh} ${en}`, karma: 0, ...more });
   const steps = {
     messenger: {
@@ -66,8 +66,14 @@ export function createDrainQuest({ locked = () => false, mayTake = () => true } 
     },
   };
   return {
-    get stage() { return stage; },
+    get stage() { return stage; }, save: () => ({ stage, open }),
     get open() { return open; },
+    /** Would the messenger give it to the player now? */
+    get offered() { return stage === 'available' && !(locked() && !mayTake()); },
+    /** What to do next, one line; '' = nothing. */
+    get goal() { return { infiltrate: '沿著排水道走到底，轉動絞盤。', opened: '毀掉齒輪，或把逃生圖交給暗牢裡的人。' }[stage] ?? ''; },
+    /** Where that is, { room, step }, or null. */
+    get target() { return { infiltrate: { room: 'sluice-tunnel', step: 'wheel' }, opened: { room: 'sluice-tunnel', step: 'gears' } }[stage] ?? null; },
     /** { zh, en } or null when there is nothing to do. */
     label(step) { const words = steps[step].label(); return words && { zh: words[0], en: words[1] }; },
     /** { text, karma, action?, passing? } */

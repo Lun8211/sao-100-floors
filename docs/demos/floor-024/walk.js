@@ -30,5 +30,8 @@ export function slide(p, dx, dz, { city, land } = {}) {
   const [ux,uy,solid] = land?.along(p.x,-p.z) ?? [0,0], pace = Math.hypot(dx,dz), turn = dx*ux-dz*uy;
   // Straight into a solid the step has no share along its edge; take a fixed share of it to one side so the walker goes round.
   const s = solid && Math.abs(turn) < .35*pace ? (turn < 0 ? -.35 : .35)*pace : turn;
-  [[dx,0],[0,dz],[ux*s,-uy*s]].map(m => [m,m[0]*dx+m[1]*dz]).sort((a,b) => b[1]-a[1]).some(([m,gain]) => (gain > 0 || solid && m[0]*m[0]+m[1]*m[1] > 0) && move(m));
+  if ([[dx,0],[0,dz],[ux*s,-uy*s]].map(m => [m,m[0]*dx+m[1]*dz]).sort((a,b) => b[1]-a[1]).some(([m,gain]) => (gain > 0 || solid && m[0]*m[0]+m[1]*m[1] > 0) && move(m))) return;
+  // Held by a corner of a few centimetres, as where two edges meet at an angle: half to one side and he is past it. A wall stops both.
+  const k = Math.SQRT1_2;
+  move([(dx-dz)*k,(dz+dx)*k]) || move([(dx+dz)*k,(dz-dx)*k]);
 }

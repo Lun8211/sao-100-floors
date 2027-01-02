@@ -7,6 +7,8 @@ import { shine, spill } from './glow.js';
 import { verdure, Fronds } from './verdure.js';
 import { masonry, Mason } from './masonry.js';
 import * as kit from './promenade.js';
+import * as bower from './bower.js';
+import { bowers } from './bower-plan.js';
 
 // 五條大街的行道樹、花壇、燈柱、彩旗與路口地標。
 // 每件擺設依遠近換網格，只送出鏡頭看得到的，五條街加起來仍是幾十次繪製。
@@ -76,6 +78,7 @@ export function placements() {
     }
   }
   parkways(put);
+  list.push(...bowers());
   for (const p of list) p.inner = p.i === 1 && Math.hypot(p.x, p.z) < QUARTER;
   return list;
 }
@@ -125,7 +128,7 @@ function parkways(put) {
 }
 
 // 俯瞰全城時，街具不到半個像素，只送出看得出顏色的。
-const broad = /^(tree|bed|median|landmark)/;
+const broad = /^(tree|bed|median|landmark|arbor|basin)/;
 const recipes = {
   tree0: [(s, f, l, i) => kit.tree(s, f, l, i, 0), 7.5],
   tree1: [(s, f, l, i) => kit.tree(s, f, l, i, 1), 7.5],
@@ -142,6 +145,10 @@ const recipes = {
   landmark: [kit.landmark, 13],
   ivy0: [(s, f, l, i) => kit.ivyWall(s, f, l, i, 0), 17],
   ivy1: [(s, f, l, i) => kit.ivyWall(s, f, l, i, 1), 17],
+  ...Object.fromEntries([0, 1, 2, 3].map((n) => ['vine' + n, [(s, f, l, i) => bower.vine(s, f, l, i, n), 8]])),
+  ...Object.fromEntries([0, 1].map((n) => ['swag' + n, [(s, f, l, i) => bower.swag(s, f, l, i, n), 6.5]])),
+  arbor: [bower.arbor, 5.5],
+  basin: [bower.basin, 3],
 };
 // 小件走遠後只剩一兩個像素，提早收起。
 const reach = { bench: 210, cafe: 420, trade0: 380, trade1: 380, bed: 420, tub: 420 };
@@ -205,6 +212,7 @@ function waters(parent, list) {
     );
   const discs = [];
   for (const p of list) {
+    if (p.kind === 'basin') discs.push(at(p, bower.POOL.y, bower.POOL.r, 1, bower.POOL.r));
     if (p.i !== 1) continue;
     if (p.kind.startsWith('median')) pools.push(at(p, 0.25, 2.85, 1, kit.MEDIAN - 0.25));
     if (p.kind === 'landmark') {
@@ -300,7 +308,7 @@ export function boulevards(scene) {
     if (!kinds.has(key)) kinds.set(key, { kind: p.kind, i: p.i, items: [], sheets: [null, null, null] });
     size.fromArray(Array.isArray(p.size) ? p.size : [p.size, p.size, p.size]);
     m.compose(at.set(p.x, 0, p.z), q.setFromAxisAngle(Y, p.yaw), size);
-    kinds.get(key).items.push({ x: p.x, z: p.z, inner: p.inner, ring: p.ring ?? 0, matrix: m.toArray() });
+    kinds.get(key).items.push({ x: p.x, z: p.z, inner: p.inner, ring: p.ring ?? 0, cap: p.cap ?? Infinity, matrix: m.toArray() });
   }
   const quarter = group(root);
   waters(root, list.filter((p) => !p.inner));
@@ -354,13 +362,18 @@ export function boulevards(scene) {
     look = new T.Vector3(),
     way = new T.Vector3(),
     last = new T.Vector3(1e9, 0, 0),
+    // 附近的擺設先挑出來，走出四十公尺才重挑。全城一萬多件，不必每次轉頭都看一遍。
+    hub = new T.Vector3(1e9, 0, 0),
+    STRIDE = 40,
     wide = new T.PerspectiveCamera();
   let lens = '',
+    latest = null,
     street = -2;
   // 回傳是否換過網格，供陰影判斷要不要重畫。
   function update(camera, { show, above = false, only = -1, inner = true }) {
     root.visible = show;
     quarter.visible = inner;
+    latest = show ? [camera, { show, above, only, inner }] : null;
     if (!show) return false;
     const p = camera.position;
     camera.getWorldDirection(look);
@@ -381,22 +394,32 @@ export function boulevards(scene) {
     wide.updateMatrixWorld();
     view.setFromProjectionMatrix(vp.multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse));
     const sharp = Math.min(2.2, camera.zoom);
+    if (hub.y !== sharp || Math.hypot(p.x - hub.x, p.z - hub.z) > STRIDE) {
+      hub.set(p.x, sharp, p.z);
+      for (const entry of kinds.values()) {
+        const far = (reach[entry.kind] ?? FAR) * sharp,
+          r = recipes[entry.kind][1] + STRIDE;
+        entry.around = entry.items.filter((o) => Math.hypot(o.x - p.x, o.z - p.z) < Math.min(far, o.cap * sharp) + r);
+      }
+    }
     // 鏡頭在各街區裡離廣場多遠。
     const out = [0, 1, 2, 3, 4].map((i) => p.x * sin(i * step) - p.z * cos(i * step));
     for (const entry of kinds.values()) {
       const rows = [[], [], []],
+        // 側街的花牆和彩布收得早，用不到最遠一級，少分一批繪製。
+        pair = /^(vine|swag|basin|arbor)/.test(entry.kind),
         r = recipes[entry.kind][1],
         limit = above ? (p.y < 420 || broad.test(entry.kind) ? Infinity : 0) : (reach[entry.kind] ?? FAR) * sharp;
       if (only < 0 || entry.i === only)
-        for (const item of entry.items) {
+        for (const item of above ? entry.items : entry.around) {
           if (item.inner && !inner) continue;
           const d = Math.hypot(item.x - p.x, item.z - p.z, above ? p.y : 0);
-          if (d - r > limit) continue;
+          if (d - r > limit || (!above && d - r > item.cap * sharp)) continue;
           if (item.ring && !above && d - r > (Math.abs(out[entry.i] - item.ring) < RING_BAND ? RING_REACH * sharp : RING_CORNER)) continue;
           ball.center.set(item.x, r * 0.5, item.z);
           ball.radius = r + 1.5;
           if (!view.intersectsSphere(ball)) continue;
-          rows[above ? 2 : d - r * 0.4 < NEAR * sharp ? 0 : d < MIDDLE * sharp ? 1 : 2].push(item);
+          rows[above ? 2 : d - r * 0.4 < NEAR * sharp ? 0 : d < MIDDLE * sharp || pair ? 1 : 2].push(item);
         }
       fill(entry, rows);
     }
@@ -422,10 +445,12 @@ export function boulevards(scene) {
     for (const entry of kinds.values()) {
       const rows = [[], [], []],
         r = recipes[entry.kind][1];
-      // 藤牆貼著牆面，外圈看不出它的影子。
-      if (!(ring && entry.kind.startsWith('ivy')))
-        for (const item of entry.items) {
+      // 藤牆貼著牆面，外圈看不出它的影子。跨巷的布也只在近處投影。
+      if (!(ring && /^(ivy|vine|swag)/.test(entry.kind)))
+        for (const item of latest?.[1].above ? entry.items : (entry.around ?? entry.items)) {
           if (item.inner && !quarter.visible) continue;
+          // 側街的矮花壇在遠處投不出看得見的影子，只留樹。
+          if (ring > 1 && item.cap < Infinity && !entry.kind.startsWith('tree')) continue;
           ball.center.set(item.x, r * 0.5, item.z);
           ball.radius = r + 1.5;
           if (frustum.intersectsSphere(ball)) rows[Math.min(2, ring)].push(item);
@@ -433,7 +458,11 @@ export function boulevards(scene) {
       fill(entry, rows);
     }
   }
-  const lit = () => (lens = '');
+  // 影子畫完，立刻換回鏡頭看得到的那一批。等到下一幀才換，走動時花牆和行道樹會閃一下。
+  const lit = () => {
+    lens = '';
+    if (latest) update(...latest);
+  };
   return { root, update, shade, lit };
 }
 // 落花飄哪一區的顏色。大街和兩圈環路都有行道樹。

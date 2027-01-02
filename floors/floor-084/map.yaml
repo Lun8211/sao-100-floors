@@ -12,8 +12,8 @@ name_en: "Floor 84: Astral Steel Citadel"
 strata_act: 8
 human_curator: "@Angus20030"
 ai_assisted: true
-human_review: pending
-human_reviewed: false
+human_review: reviewed
+human_reviewed: true
 
 coordinate_system:
   origin: "樓層圓盤中心 (0, 0, 0)"

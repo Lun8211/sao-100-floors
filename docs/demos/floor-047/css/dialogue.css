@@ -8,14 +8,6 @@
 .toast small{display:block;font-size:10px;letter-spacing:.3em;color:#f2b64d;font-weight:900}
 @keyframes tin{from{opacity:0;transform:translateY(-8px) scale(.97)}to{opacity:1}}
 .toast.out{transition:.4s;opacity:0}
-#dlg{position:absolute;left:50%;transform:translateX(-50%) translateY(14px);bottom:calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(640px,94vw);background:linear-gradient(160deg,rgba(20,28,39,.92),rgba(11,16,24,.94));border:1px solid rgba(255,255,255,.42);box-shadow:0 14px 44px rgba(0,0,0,.55);padding:16px 20px 14px 24px;opacity:0;pointer-events:none;transition:.2s;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
-#dlg.on{opacity:1;transform:translateX(-50%);pointer-events:auto;cursor:pointer}
-#dlg.on.fading{opacity:0;transform:translateX(-50%) translateY(10px);pointer-events:none;transition:.38s}
-#dlg:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(#ffd23e,#f2a81d)}
-#dlgname{font-size:12px;font-weight:900;letter-spacing:.26em;color:#f2b64d}
-#dlgname span{color:#9fc6de;letter-spacing:.1em;font-weight:700;margin-left:8px}
-#dlgtext{font-size:16.5px;line-height:1.75;margin-top:5px;min-height:56px;font-weight:500}
-#dlgnext{text-align:right;font-size:10.5px;letter-spacing:.24em;color:#b9d2e4;font-weight:700;animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.25}}
 /* Gemini：區域名移至 top:18%，不擋 NPC 名牌（名牌在畫面中段） */
 #zoneflash{position:absolute;left:50%;top:18%;pointer-events:none;transform:translate(-50%,-50%);text-align:center;opacity:0;transition:opacity .5s;width:100%}

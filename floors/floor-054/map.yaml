@@ -1,7 +1,7 @@
 floor: 54
 ai_assisted: true
 ai_role: "Codex 撰寫候鯨地標、花冠門、王街換手與遭遇資料"
-human_reviewed: true
+human_reviewed: false
 human_curator: "@jerry860416-del"
 coordinates:
   axes: [east, north]
@@ -77,7 +77,8 @@ arena:
     trigger: "命中前站在紅扇內靠近目標柱角喊退，再離開扇面。左柱延長下一次破甲一秒，右柱打斷連刺。"
   phase_attacks: [[thrust], [thrust, hook], [hook, thrust, thrust]]
 encounters:
-  - {name: "花庭甲", place: fields, level: 71, count: [3, 3], hp: 2250, cue: "第一隻掀起亮殼，沿直線預警撲擊。後兩隻近身才出現圓形警示。", disengage_m: 6.4}
+  - {name: "花庭甲", place: fields, level: 71, count: [3, 3], hp: 2250, cue: "第一隻收腿壓低甲殼，花瓣向前合尖，沿直線預警撲擊。後兩隻展開背花，近身出現圓形警示，花瓣攤平時撲下。", disengage_m: 6.4}
+  - {name: "捲瓣甲", place: fields, level: 71, count: [1, 1], hp: 2250, cue: "西側選走的小徑。推花 1.6 秒內誘向金紋石，花團撞散會露出側腹 3.4 秒。順坡滾落命中一次 950。可從東側繞開。"}
   - {name: "王街槍騎・阿斯特", place: press, boss_id: boss-floor-054, hp: 25200, count: [1, 1], respawn_on_clear: false}
 economy:
   inn_night_col: 2400

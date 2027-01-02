@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFoes } from '../docs/demos/floor-024/foes.js';
 import { foes as kinds } from '../docs/demos/floor-024/foe-data.js';
+import { stats } from '../docs/demos/floor-024/combat-edge.js';
 
 const combo = [300,320,320,560]; // Kirito's basic combo (combat-data.js); the sword and the level multiply by 1 at Lv.38
 const rng = seed => { let s = seed; return () => (s = s*16807%2147483647)/2147483647; };
@@ -76,6 +77,29 @@ for (const place of places) {
     if (row) row.kill = hits;
   });
 }
+// The player always ahead of the snail or always behind it, and one blow of the combo every 22 steps.
+function snailBlows(spec, front, seed) {
+  const foes = createFoes([{kind:'snail',at:[0,0]}],{stand:() => 0,random:rng(seed)}), [foe] = foes.all, edge = stats(spec.level).damage;
+  foes.player.radius = .3;
+  let hits = 0;
+  for (let i = 0; i < 6000 && foe.alive; i++) {
+    const s = Math.sin(foe.yaw), c = Math.cos(foe.yaw), far = front ? 1.6 : -2.1, on = front ? .5 : -.9;
+    Object.assign(foes.player,{x:foe.x+s*far,z:foe.z+c*far,y:0});
+    foes.step();
+    if (i%22) continue;
+    foe.hurt(Math.round(combo[hits%4]*edge*(1+Math.min(.25,Math.floor((hits+1)/10)*.05))*foe.share([foe.x+s*on,foe.y+.5,foe.z+c*on])));
+    hits++;
+  }
+  assert.ok(!foe.alive,'the snail still lives');
+  return hits;
+}
+test('the snail falls to 13 to 16 blows from the front and to 8 to 11 from behind', () => {
+  const spec = kinds.snail;
+  for (const seed of [3,7,11]) {
+    const front = snailBlows(spec,true,seed), behind = snailBlows(spec,false,seed), told = `Lv.${spec.level} ${spec.health} HP: ${front} from the front, ${behind} from behind`;
+    assert.ok(front >= 13 && front <= 16 && behind >= 8 && behind <= 11 && front-behind >= 4,told);
+  }
+});
 test('report', () => { console.table(table); });
 test('main.js places the frost crab as one that fights back once struck', async () => {
   const {readFileSync} = await import('node:fs');

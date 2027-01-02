@@ -307,14 +307,17 @@ function buildHouse(m, plot, glass) {
 }
 
 export function buildMarketStreet(m,scene,colliders,loadModel) {
-  const glass = makeCasementGlass(m.windowGlassMat);
+  const glass = makeCasementGlass(m.windowGlassMat), houses = [];
   for(const plot of plots) {
     const { x,z,w,model }=plot;
     const house=buildHouse(m,plot,glass);
     house.position.set(x,0,z);
     house.rotation.y=-Math.sign(x)*Math.PI/2;
     scene.add(house);
-    const footprint = {x,z,halfX:4.25,halfZ:w/2};
+    houses.push(house);
+    // 給鏡頭用：top 是樓高，eaves 是雨棚和二樓各從哪個高度起往街道（out）與兩側（side）突出多少，lamps 是門兩側的壁燈。
+    const lampAt = s => ({x:x-Math.sign(x)*4.62,z:z+Math.sign(x)*(w/3*plot.door+s*1.19)});
+    const footprint = {x,z,halfX:4.25,halfZ:w/2,top:10,soft:true,lamps:[lampAt(-1),lampAt(1)],eaves:[{from:2.35,out:1.6,side:0},{from:3.4,out:1.6,side:.6}]};
     colliders.push(footprint);
     // Only one of each sculpted landmark. A failed request leaves its own lot intact.
     if(model) loadModel(model,{targetWidth:w,sinkY:.01,preset:'stone'}).then(res=>{
@@ -375,7 +378,7 @@ export function buildMarketStreet(m,scene,colliders,loadModel) {
           add(footing,niche.rotateY(yaw),px,1.7,pz);
         }
       }
-      colliders.push({x:s*x,z,halfX:w/2,halfZ:d/2});
+      colliders.push({x:s*x,z,halfX:w/2,halfZ:d/2,top:H+1.5});
     }
     for(const [ix,iz,yaw,iw,ih] of [[15.4,25.2,Math.PI,3.4,6.4],[13.8,26.8,0,4,7.4],[23.5,26.8,0,5,6.2]]) ivy(add,s*ix,iz,yaw,iw,ih,s*ix+iz);
     // Town colours beside the gate.
@@ -406,10 +409,11 @@ export function buildMarketStreet(m,scene,colliders,loadModel) {
       add(tiles,turned(spireShape(r+.6,8.4),sides),x,H+2.5,tz);
       add(m.brassMat,new THREE.CylinderGeometry(.04,.1,2.4,6),x,H+11.8,tz);
       add(m.brassMat,new THREE.SphereGeometry(.24,10,8),x,H+11.2,tz);
-      colliders.push({x,z:tz,r:r+.5});
+      colliders.push({x,z:tz,r:r+.5,top:H});
     }
     box(ashlar(0xa89c86,1.1,1.1),s*22.6,.04,1,13.5,.13,45);
     for(let i=-11;i<=10;i++) box(m.limestoneMat,s*15.86,.105,2*i+1,.35,.185,1.97);
   }
   scene.add(finish('Curtain walls and footways'));
+  return houses;
 }

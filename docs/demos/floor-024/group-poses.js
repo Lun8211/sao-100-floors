@@ -28,8 +28,8 @@ export const groupPoses = [
       // Waves with the right hand up beside the head, the elbow bent; the other arm hangs loose.
       left:{twist:-10,nod:-2,cock:6,tilt:4,hips:[0,0,-.03],right:[.04,.02,.02,0,10,8],left:[0,0,0,0,-6,0],
         arms:{right:{swing:30,bend:120,out:75,curl:4},left:{swing:-2,bend:22,out:8,curl:24}}},
-      // A V beside the face, the other hand at the hip.
-      center:{twist:0,nod:-3,cock:-4,tilt:-3,hips:[0,0,.02],right:[0,0,0,0,8,0],left:[.04,.02,-.02,0,-10,8],
+      // A V beside the face, the other hand at the hip. hipHand is where floor 85 rests that hand; here it is not read.
+      center:{twist:0,nod:-3,cock:-4,tilt:-3,hips:[0,0,.02],right:[0,0,0,0,8,0],left:[.04,.02,-.02,0,-10,8],hipHand:[.04,-.17,1.02],
         arms:{right:{swing:40,bend:122,out:36,curl:30},left:{swing:-18,bend:100,out:32,curl:40}}},
       // Both hands up in a V beside the shoulders, clear of the chin, the head a little to one side.
       right:{twist:10,nod:4,cock:-8,tilt:-4,hips:[0,0,.03],right:[0,0,0,0,8,0],left:[.03,.02,-.02,0,-10,8],

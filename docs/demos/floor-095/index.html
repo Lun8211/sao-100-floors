@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>第 95 層：空白地圖原型</title>
+<!-- 零建置：importmap 載入 Three.js 0.187.0，再用 ES module 進入場景。入口是 map.js。 -->
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }
+</script>
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
+<link rel="stylesheet" href="../../shared/status-hud/status-hud.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1420; }
+  canvas { display: block; touch-action: none; }
+  #caption {
+    position: fixed; left: 16px; top: 12px;
+    color: #d7e2ee; font: 15px/1.5 "Noto Sans CJK TC", "Noto Sans CJK HK", sans-serif;
+    pointer-events: none; opacity: 0.9; z-index: 5;
+  }
+  #caption small { display: block; opacity: 0.7; font-size: 12px; }
+  #controls {
+    position: fixed; right: 16px; bottom: 16px;
+    padding: 10px 14px;
+    color: #e6eef6;
+    background: rgba(11, 20, 32, 0.78);
+    border: 1px solid rgba(215, 226, 238, 0.28);
+    border-radius: 10px;
+    font: 13px/1.55 "Noto Sans CJK TC", "Noto Sans CJK HK", sans-serif;
+    pointer-events: none;
+    z-index: 5;
+  }
+  #controls strong { display: block; margin-bottom: 2px; font-size: 14px; }
+  #controls p { margin: 0 0 6px; color: #ffd27a; font-weight: 600; }
+  #controls dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; }
+  #controls dt { color: #b9cbe0; white-space: nowrap; }
+  #controls dd { margin: 0; }
+  #controls {
+    box-sizing: border-box;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 290px);
+    overflow: auto;
+  }
+  #controls-content { display: flex; gap: 20px; align-items: flex-start; }
+  #controls-common {
+    border-left: 1px solid rgba(215, 226, 238, 0.28);
+    padding-left: 20px;
+  }
+  #controls-common dl { margin-top: 8px; }
+  #controls-save-status { margin-top: 10px; color: #b9cbe0; }
+  #controls-restore { display: none; }
+  #controls.is-collapsed { padding: 5px 10px; }
+  #controls.is-collapsed #controls-content { display: none; }
+  #controls.is-collapsed #controls-restore { display: block; }
+  #top-right {
+    position: fixed; top: 16px; right: 16px; z-index: 5;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+    pointer-events: none;
+  }
+  #top-right > * { position: static !important; }
+  #sky-controls { pointer-events: auto; }
+  #compass {
+    box-sizing: border-box; width: 104px; padding: 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: #e6eef6; background: rgba(11, 20, 32, 0.82);
+    border: 1px solid rgba(215, 226, 238, 0.28); border-radius: 10px;
+    font: 12px/1.4 "Noto Sans CJK TC", "Noto Sans CJK HK", sans-serif;
+    pointer-events: none;
+  }
+  #compass-face { position: relative; width: 80px; height: 80px; }
+  #compass-dial {
+    position: absolute; inset: 5px; box-sizing: border-box;
+    border: 1px solid rgba(215, 226, 238, 0.5); border-radius: 50%;
+  }
+  #compass-dial:before, #compass-dial:after {
+    content: ""; position: absolute; background: rgba(215, 226, 238, 0.2);
+  }
+  #compass-dial:before { left: 50%; top: 20px; bottom: 20px; width: 1px; }
+  #compass-dial:after { top: 50%; left: 20px; right: 20px; height: 1px; }
+  .compass-label {
+    position: absolute; font-size: 13px; font-weight: 700; line-height: 1;
+    transform: translate(-50%, -50%);
+  }
+  .compass-label.north { color: #ffd27a; }
+  #compass-forward {
+    position: absolute; left: 50%; top: -1px; transform: translateX(-50%);
+    width: 0; height: 0; border-left: 4px solid transparent;
+    border-right: 4px solid transparent; border-top: 6px solid #fff;
+    z-index: 1;
+  }
+  #compass-source { white-space: nowrap; color: #d7e2ee; }
+  #caption { max-width: calc(100vw - 300px); }
+  @media (max-width: 760px) {
+    #controls-content { flex-direction: column; gap: 8px; }
+    #controls-common { border-left: 0; padding-left: 0; border-top: 1px solid rgba(215,226,238,.28); padding-top: 8px; }
+  }
+  .quest ul { padding-left: 1.2em; }
+  .quest li.done { opacity: 0.55; text-decoration: line-through; }
+  .quest li.now { color: #ffd27a; }
+  /* 左上狀態列保留樓層、HP 與等級；任務步驟只在任務紀錄中顯示。 */
+  .sh-root .sh-place { top: calc(88px + var(--st)); }
+  .sh-root .sh-hp { top: calc(118px + var(--st)); }
+  .sh-root .sh-lv { top: calc(146px + var(--st)); }
+  .sh-root .sh-fx { top: calc(174px + var(--st)); }
+  .sh-root .sh-message { left: calc(16px + var(--sl)); bottom: auto; top: calc(204px + var(--st)); }
+  .sh-root .sh-objective, .sh-root .sh-hints { display: none; }
+</style>
+</head>
+<body>
+<div id="caption">第 95 層：空白地圖原型<small>直徑 1.30 km · 半徑 650 m · 東 +x · 北 −z · 1 單位 = 1 公尺</small><small>地圖上有一個約 1.7 m 高的走路角色（hero_kirito_low，動漫風桐人，程式驅動站立／走路／跑步／攻擊／格擋／閃避／劍技），用來對照真實比例 · 地面為共用水面</small></div>
+<!-- 內容由 map.js 依目前模式填入：開場是飛行檢視，按 F 依序切換三種視角。 -->
+<aside id="controls" aria-label="目前視角：飛行檢視" data-mode="flight">
+  <div id="controls-content">
+    <div id="controls-mode">
+      <strong id="mode-title">目前模式：飛行檢視</strong>
+      <p id="mode-switch">按 F 依序切換：飛行檢視 → 第三人稱 → 第一人稱</p>
+      <dl>
+        <dt>W / S</dt><dd>前進 / 後退</dd>
+        <dt>A / D</dt><dd>左移 / 右移</dd>
+        <dt>空白鍵</dt><dd>上升</dd>
+        <dt>Shift</dt><dd>下降</dd>
+        <dt>滑鼠拖曳</dt><dd>旋轉視角</dd>
+        <dt>滾輪</dt><dd>拉近 / 拉遠</dd>
+        <dt>R</dt><dd>回到開場視角</dd>
+        <dt>F</dt><dd>切換到第三人稱</dd>
+        <dt>1 / 2 / 3</dt><dd>飛行 / 第三人稱 / 第一人稱</dd>
+      </dl>
+    </div>
+    <div id="controls-common">
+      <strong>介面與存檔</strong>
+      <dl>
+        <dt>Esc / M</dt><dd>選單</dd>
+        <dt>J</dt><dd>任務</dd>
+        <dt>B</dt><dd>商店</dd>
+        <dt>F</dt><dd>切換視角</dd>
+        <dt>存檔</dt><dd>按 Esc / M 開啟選單，<br>點選「立即存檔」</dd>
+        <dt>H</dt><dd>隱藏 / 顯示說明</dd>
+      </dl>
+      <div id="controls-save-status" role="status">存檔載入中</div>
+    </div>
+  </div>
+  <div id="controls-restore">H 顯示說明</div>
+</aside>
+<div id="top-right">
+  <div id="compass" role="img" aria-label="指南針，角色面向 · 北 0°">
+    <div id="compass-face">
+      <div id="compass-dial">
+        <span class="compass-label north" style="left:50%;top:16%">北</span>
+        <span class="compass-label" style="left:84%;top:50%">東</span>
+        <span class="compass-label" style="left:50%;top:84%">南</span>
+        <span class="compass-label" style="left:16%;top:50%">西</span>
+      </div>
+      <div id="compass-forward" title="前方"></div>
+    </div>
+    <div id="compass-source">角色面向 · 北 0°</div>
+  </div>
+</div>
+<dialog id="window"></dialog>
+<script type="module">
+  import { launchLinkStartLogin } from '../../shared/link-start-login.js';
+
+  launchLinkStartLogin({
+    floorNumber: 95,
+    floorTitle: '星海皓月之下',
+    allowCustomId: true,
+  });
+</script>
+<script type="module" src="./map.js"></script>
+</body>
+</html>

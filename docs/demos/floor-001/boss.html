@@ -900,7 +900,7 @@
       .util-bar { top: 16px; right: 16px; }
     }
   </style>
-  <link rel="stylesheet" href="./interface.css?v=4">
+  <link rel="stylesheet" href="./interface.css?v=5">
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Floor 001 Boss 3D 實機試玩：狗頭人領主・伊爾方 | SAO 100 Floors" />
@@ -1106,7 +1106,7 @@
       <div class="reward-strip">
         <div>
           <strong>LAST ATTACK BONUS · 午夜大衣（Coat of Midnight）</strong>
-          <span>第 1 層守層 Boss 尾刀限定稀有防具 · 已登錄攻略組戰果</span>
+          <span>第 1 層守層 Boss 尾刀限定稀有防具 · 戰果記在這個瀏覽器</span>
         </div>
         <div class="rank-letter" id="vic-rank">S</div>
       </div>
@@ -1118,6 +1118,7 @@
       </dl>
 
       <div class="modal-footer">
+        <a class="btn-brass" href="./?return=town">回到起點之鎮</a>
         <button type="button" class="btn-brass" id="btn-replay-win">↺ 再戰伊爾方</button>
         <a class="btn-ivory" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-002" target="_blank" rel="noopener">踏入第 2 層轉移門（烏爾巴斯）↗</a>
       </div>
@@ -1129,19 +1130,18 @@
     <div class="modal-card defeat-card">
       <div class="eyebrow" style="color: #fb7185;">SYSTEM ALERT // HP DEPLETED</div>
       <h2 class="modal-title defeat-title">YOU ARE DEAD</h2>
-      <p class="modal-desc" id="defeat-desc">
-        虛擬體已在月光石室中碎裂為多邊形。善用右鍵精準彈反（1.75x 破防硬直）與 Q 鍵呼叫細劍隊友 Switch! 承接仇恨，再次挑戰伊爾方。
-      </p>
+      <p class="modal-desc" id="defeat-desc"></p>
       <div class="modal-footer">
         <a class="btn-brass" href="../../">← 返回 100 層觀測塔</a>
+        <a class="btn-brass" href="./?return=town">回到起點之鎮</a>
         <button type="button" class="btn-ivory" id="btn-replay-lose">重新推開青銅巨門</button>
       </div>
     </div>
   </div>
 
   <script type="module">
-    import { Floor001SliceGame } from './game.js?v=25';
-    import { bindField, chime } from './controls.js?v=3';
+    import { Floor001SliceGame } from './game.js?v=26';
+    import { bindField, chime } from './controls.js?v=4';
 
 
 
@@ -1175,6 +1175,7 @@
     const touchActions = document.querySelector('.touch-actions');
     const controlsStrip = document.querySelector('.controls-strip');
 
+    const touch = matchMedia('(any-pointer:coarse)').matches;   // 和觸控按鈕出現的條件相同
     let bannerTimer = null;
     let calloutTimer = null;
     const partner = document.querySelector('.touch-actions [data-key=KeyQ]');
@@ -1380,6 +1381,8 @@
         $('vic-rank').textContent = rank;
         touchActions.hidden = true;
         victoryOverlay.classList.remove('hidden');
+        // 野外 3D 的塔門要知道這個人打贏過。只存在這個瀏覽器
+        try { localStorage.setItem('f001.boss.v1','won'); } catch {}
       },
       onDefeat(isIronman) {
         lastDanger = false;
@@ -1388,7 +1391,7 @@
         reticleEl.classList.remove('visible');
         $('defeat-desc').textContent = isIronman
           ? '【鐵人一命模式】你的名字已在黑鐵宮生命之碑劃上橫線，角色碎裂為多邊形消散。是否開啟新輪迴再次挑戰第 1 層守層 Boss？'
-          : '虛擬體已在月光石室中碎裂為多邊形。善用右鍵精準彈反（1.75x 破防硬直）與 Q 鍵呼叫細劍隊友 Switch! 承接仇恨，再次挑戰伊爾方。';
+          : `虛擬體已在月光石室中碎裂為多邊形。善用${touch ? '「彈反」按鈕' : '右鍵'}精準彈反（1.75x 破防硬直）與${touch ? '「換手」按鈕' : ' Q 鍵'}呼叫細劍隊友 Switch! 承接仇恨，再次挑戰伊爾方。`;
         touchActions.hidden = true;
         defeatOverlay.classList.remove('hidden');
       }
@@ -1476,6 +1479,14 @@
       chime(game.audio, 'confirm');
       game.startFight();
     });
+
+    // 從野外 3D 的塔門來的（?from=tower）：「返回探索」回塔門外，不回主城
+    if (new URLSearchParams(location.search).get('from') === 'tower' && history.length > 1) {
+      document.querySelectorAll('a[href="./?return=1"]').forEach(a => a.addEventListener('click', e => {
+        e.preventDefault();
+        history.back();
+      }));
+    }
 
     $('btn-mute').addEventListener('click', () => {
       muted = !muted;

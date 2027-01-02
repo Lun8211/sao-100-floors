@@ -30,36 +30,31 @@ body.touch #help{display:none}
 /* 訊息、Boss 血條與字幕的位置和寬度由 hud-layout.js 決定 */
 #toast{position:fixed;left:0;top:18%;box-sizing:border-box;padding:10px 22px;font-size:17px;opacity:0;transition:opacity .4s;pointer-events:none;color:#fff7dc}
 #toast.on{opacity:1}
-#mapview{position:fixed;inset:0;display:none;background:rgba(6,14,20,.82);z-index:20;align-items:center;justify-content:center;gap:18px;padding:16px;box-sizing:border-box}
-#mapview.on{display:flex}
-#bigmap{width:min(78vh,62vw);height:min(78vh,62vw);background:#f8f4e6;border-radius:12px}
 #minimapCanvas{display:block;border-radius:50%;cursor:pointer}
-#side{display:flex;flex-direction:column;gap:6px;max-height:90vh;overflow:auto}
-#side h2{margin:0 0 6px;font-size:16px}
-#travel button{display:block;width:100%;text-align:left;margin-bottom:6px}
-@media (max-aspect-ratio:1/1){#mapview{flex-direction:column}#bigmap{width:92vw;height:92vw}.btns{top:140px}header.panel{padding:6px 10px}header.panel h1{font-size:13px}#zone{font-size:12px}}
+@media (max-aspect-ratio:1/1){.btns{top:140px}header.panel{padding:6px 10px}header.panel h1{font-size:13px}#zone{font-size:12px}}
 body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0c1a26;z-index:30;font-size:15px}
+#loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:#0c1a26;z-index:30;font-size:15px;text-align:center;padding:0 24px}
+#loading b{font-weight:400;font-variant-numeric:tabular-nums}
+#loading small{font-size:12px;opacity:.75;max-width:34em;line-height:1.6}
+#loading button{min-width:140px;min-height:44px;font-size:15px;background:#ffd24a;color:#1a1408;border:0;border-radius:6px;cursor:pointer}
+#loading button[hidden]{display:none}
+/* 瀏覽器內建的進度條太細時不畫已完成的部分，所以自己畫 */
+#loading progress{appearance:none;-webkit-appearance:none;width:min(260px,70vw);height:6px;border:0;border-radius:3px;overflow:hidden;background:rgba(244,241,230,.22)}
+#loading progress::-webkit-progress-bar{background:rgba(244,241,230,.22)}
+#loading progress::-webkit-progress-value{background:#ffd24a}
+#loading progress::-moz-progress-bar{background:#ffd24a}
 #pbar{position:fixed;left:12px;bottom:46px;width:min(300px,60vw);padding:8px 10px;font-size:12px}
 .bar{height:10px;background:rgba(0,0,0,.45);border-radius:5px;overflow:hidden;margin:3px 0}
 .bar i{display:block;height:100%;width:100%;background:#5bd06a;transition:width .12s}
 #spfill{background:#4fb6ff}
 #pbar .row{display:flex;justify-content:space-between;color:#d8e8ee}
 #pstatus{color:#ffb4a0;min-height:14px}
-#bossbar{position:fixed;left:0;top:12px;box-sizing:border-box;width:min(520px,60vw);padding:8px 12px;display:none;z-index:5}
-#bossbar.on{display:block}
-#bossbar h3{margin:0;font-size:14px;display:flex;justify-content:space-between}
-#bhpfill{background:#d8434a}
-#bheads{display:flex;gap:6px;font-size:12px;flex-wrap:wrap}
-#bheads span{border:2px solid;border-radius:6px;padding:1px 6px}
-#bheads span.broken{opacity:.55;text-decoration:line-through}
-#bseal{font-size:12px;color:#9dff9a;min-height:14px}
 #foebar{position:fixed;left:0;top:0;width:100px;height:6px;background:rgba(0,0,0,.5);border-radius:3px;display:none;pointer-events:none}
 #foebar i{display:block;height:100%;background:#e04a3a}
 #foebar::before{content:attr(data-name);position:absolute;top:-15px;left:0;font-size:11px;white-space:nowrap;text-shadow:0 1px 2px #000}
 #dmg,#headtags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.pop{position:absolute;left:0;top:0;font-weight:700;font-size:18px;text-shadow:0 1px 3px #000;opacity:0;white-space:nowrap}
-.pop.crit{color:#ffd24a;font-size:21px}.pop.block{color:#a8b8c8}.pop.hurt{color:#ff6b5a}.pop.ok{color:#9dff9a}.pop.skill{color:#7fe0ff;font-size:16px}
+.pop{position:absolute;left:0;top:0;font:700 24px/1 sans-serif;text-shadow:0 0 4px #10303f,0 2px 3px #000;opacity:0;white-space:nowrap}
+.pop.crit{color:#ffda92;font-size:32px}.pop.block{color:#a8b8c8}.pop.hurt{color:#ff6b5a}.pop.dot{color:#d98cff;font-size:20px}.pop.ok{color:#9dff9a}.pop.skill{color:#7fe0ff;font-size:16px}
 .htag{position:absolute;left:0;top:0;display:none;padding:2px 8px;border:2px solid;border-radius:6px;background:rgba(10,20,30,.75);font-size:13px;font-weight:700}
 #tracker{position:fixed;left:12px;top:132px;max-width:260px;padding:8px 12px;font-size:12px;display:flex;flex-direction:column;gap:2px}
 #tracker b{color:#ffe6a8;font-size:12px}#tracker small{color:#a8c4cc}
@@ -103,7 +98,7 @@ body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
 @media (max-aspect-ratio:1/1){#tracker{top:100px;max-width:200px}}
 #life{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(680px,98vw);max-height:96vh;max-height:96dvh;overflow:auto;padding:8px 10px;z-index:61}#life.on{display:block}#life h2{margin:0 0 6px;font-size:15px}#closelife{float:right}#life canvas{max-width:100%;height:auto}@media (orientation:landscape) and (max-height:500px){#life{width:min(820px,98vw);padding:6px 8px}#life h2{font-size:13px;margin:0 0 4px}#life .mg-panel{display:grid;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:auto auto 1fr;column-gap:8px;padding:6px}#life .mg-panel canvas{grid-row:1/4;max-height:calc(100dvh - 70px);width:auto;max-width:100%;justify-self:center}#life .mg-panel .mg-msg{margin-top:0;font-size:13px}#life .mg-panel .mg-row{margin-top:4px;align-content:flex-start}#life .mg-panel .mg-row button{flex:1 1 90px}}
 #shop{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(460px,96vw);max-height:92vh;max-height:92dvh;overflow:auto;padding:10px 14px;z-index:60}#closeshop{position:sticky;top:0;float:right;z-index:1}@media (orientation:landscape) and (max-height:500px){#shop{width:min(760px,96vw)}#shop ul.shop{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#shop .sline img{width:40px;height:40px}}#shop.on{display:block}#shop h2{margin:0 0 6px;font-size:16px}#shop h3{margin:8px 0 4px;font-size:14px}#shop .sline{display:flex;gap:8px;align-items:center;font-size:13px}#shop .sline img{width:56px;height:56px;border-radius:8px;object-fit:cover}#shop .col{font-size:13px;margin:6px 0}ul.shop{list-style:none;margin:0;padding:0}ul.shop li{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px}ul.shop img{width:32px;height:32px;border:2px solid #776;border-radius:6px}ul.shop span{flex:1}ul.shop small{margin-left:6px;opacity:.7}
-#journal .cxchips{position:sticky;top:-14px;z-index:1;display:flex;flex-wrap:wrap;gap:4px;padding:6px 0;background:#1c252e}#journal .cxchips button{min-height:32px;padding:2px 10px;font-size:13px;border-radius:16px}#journal h3[id^=cx-]{scroll-margin-top:84px}#journal ul.codex li.locked{opacity:.6;font-style:italic}
+#journal .cxchips{position:sticky;top:-14px;z-index:1;display:flex;flex-wrap:wrap;gap:4px;padding:6px 0;background:#1c252e}#journal .cxchips button{min-height:32px;padding:2px 10px;font-size:13px;border-radius:16px}#journal ul.codex li.locked{opacity:.6;font-style:italic}
 #journal{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92vw);max-height:78vh;overflow:auto;padding:14px 16px;z-index:30}
 #journal.on{display:block}#journal h2{margin:0 0 8px;font-size:16px}#journal h3{margin:10px 0 4px;font-size:14px}#journal h3 small{opacity:.7;margin-left:6px}
 #journal ol{margin:0;padding-left:20px;font-size:13px}#journal li.done{opacity:.55;text-decoration:line-through}#journal li.now{color:#ffd27a}#journal .rw{font-size:12px;opacity:.8}
@@ -111,25 +106,30 @@ body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
 #subtitle{position:fixed;left:0;top:70%;box-sizing:border-box;padding:8px 16px;border-radius:8px;background:rgba(8,16,22,.62);color:#f4f1e6;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:25}
 #subtitle.on{opacity:1}#subtitle b{color:#ffd27a;margin-right:8px}
 #dportrait{display:none;position:absolute;left:8px;bottom:100%;width:128px;height:128px;margin-bottom:-12px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));pointer-events:none}#dportrait.on{display:block}
-#journal .jtabs{display:flex;gap:6px;margin-bottom:8px}#journal ul.codex{list-style:none;margin:0;padding:0}#journal ul.codex li{margin:6px 0;font-size:13px}#journal ul.codex li p{margin:2px 0}#journal ul.codex li.locked{opacity:.5}#journal ul.codex img{width:28px;height:28px;float:left;margin-right:6px}#journal ul.codex img.cxart{float:none;display:block;width:100%;max-width:256px;height:auto;margin:6px 0 0}#journal h3 small{opacity:.7;margin-left:6px}
+#journal .save textarea{width:100%;box-sizing:border-box;font:12px monospace}#journal .save p{margin:6px 0;font-size:13px}#journal .jtabs{display:flex;gap:6px;margin-bottom:8px}#journal ul.codex{list-style:none;margin:0;padding:0}#journal ul.codex li{margin:6px 0;font-size:13px}#journal ul.codex li p{margin:2px 0}#journal ul.codex li.locked{opacity:.5}#journal ul.codex img{width:28px;height:28px;float:left;margin-right:6px}#journal ul.codex img.cxart{float:none;display:block;width:100%;max-width:256px;height:auto;margin:6px 0 0}#journal h3 small{opacity:.7;margin-left:6px}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:20;transition:opacity .4s ease-out}#fade.cut{opacity:1;transition:none}
 /* 觸控時拿掉本層面板按鈕上的鍵盤提示字 */
-.btns kbd,#mapview kbd,#life kbd,#shop kbd,#journal kbd{font:inherit}
-body.touch :is(.btns,#mapview,#life,#shop,#journal) kbd{display:none}
+.btns kbd,#life kbd,#shop kbd,#journal kbd{font:inherit}
+body.touch :is(.btns,#life,#shop,#journal) kbd{display:none}
 /* 介面用第 24 層同一套共用外框（hud-frame.js）。本層原本的按鈕列、搖桿、動作鍵、標題框、HP 條與任務追蹤只留著給程式讀寫，不顯示 */
 :is(.btns,#help,#joy,#runbtn,#actpad,#prompt,header.panel,#pbar,#tracker,#foebar){display:none!important}
-/* 手機打 Boss 時收起任務面板；血條改成三行以內，封印提示換到名稱那一行 */
+#foes .elite span{color:#ffd45e;font-size:1.15em;margin:0 -20px}
+/* 手機打 Boss 時收起任務面板，訊息與字幕小一點 */
 @media (pointer:coarse),(max-width:640px){
   body:has(#bossbar.on) aside.hf{visibility:hidden}
-  #bossbar{padding:4px 8px}#bossbar h3{font-size:12px;white-space:nowrap}#bheads{gap:4px;font-size:11px;flex-wrap:nowrap;white-space:nowrap}#bheads span{padding:0 4px}
   #toast{padding:6px 12px;font-size:14px}#subtitle{padding:5px 10px;font-size:14px}
-  #bseal{position:absolute;left:8px;top:4px;min-height:0;line-height:1.4}#bossbar:has(#bseal:not(:empty)) h3 span:first-child{visibility:hidden}
 }
 /* 矮的直式手機開 ?hud=shared 時空位不夠，打 Boss 時連地名與等級也收起 */
 @media (max-width:640px) and (min-height:521px) and (max-height:700px){[data-hud=shared] body:has(#bossbar.on) header.hf{visibility:hidden}}
+/* 小螢幕：窄的直式讓名牌不碰到音樂鈕，短的橫式讓地名不被小地圖蓋住 */
+@media (max-width:374px){header.hf #hero{padding:5px 16px}}
+@media (max-width:720px) and (max-height:520px){header.hf h1{font-size:12px}}
+/* 桌機：互動鍵放在操作說明上方；開著對話或視窗時，下面的說明與互動鍵收起來 */
+@media (pointer:fine) and (hover:hover){body:not(:has(#combat:not([hidden]))) #inspect{bottom:112px;right:16px}}
+body:has(:is(#dialog,#shop,#life).on) :is(output.hf,#inspect){visibility:hidden}
+@media (pointer:fine) and (hover:hover){body:has(:is(#dialog,#shop,#life).on) aside.hf{visibility:hidden}}
 /* 瀏海與圓角：視窗左右都讓出安全區；商販與生活技能的底色加深，後面的介面不會透出來干擾閱讀 */
 :is(#menu,#shop,#life,#dialog,#journal){max-width:calc(100vw - 2*max(8px,var(--sl,0px),var(--sr,0px)))}
-#mapview{padding-left:max(16px,var(--sl,0px));padding-right:max(16px,var(--sr,0px))}
 :is(#shop,#life).panel{background:rgba(14,30,40,.95)}
 /* 對話時收起搖桿、動作鍵與互動鍵 */
 body:has(#dialog.on) :is(#stick,#combat,#inspect){visibility:hidden}
@@ -138,7 +138,7 @@ body:has(#menu[open])>:not(#stage):not(#menu){visibility:hidden}
 #menu #journal{position:static;transform:none;display:block;width:auto;box-sizing:border-box;max-height:min(460px,calc(100dvh - 150px));overflow:auto;padding:2px 4px;z-index:auto;color:#0f172a;font-size:14px}
 #menu #journal>h2,#menu #closejournal{display:none}
 #menu #journal li.now{color:#b45309;font-weight:600}#menu #journal .cxchips{background:#fff;top:0}
-#menu #journal button{color:#0f172a;background:#e0f2fe;border-color:#7dd3fc}#menu #journal ul.bag img{background:#e2e8f0;border-color:#94a3b8}
+#menu #journal button{color:#0f172a;background:#e0f2fe;border-color:#7dd3fc}#menu #journal button[aria-pressed=true]{color:#fff;background:#0369a1;border-color:#0369a1}#menu #journal ul.bag img{background:#e2e8f0;border-color:#94a3b8}
 /* 除錯資訊（fps、輸入延遲）只在 ?debug 時顯示 */
 html:not([data-debug]) :is(#fps,.th-stats){display:none!important}
 /* ?hud=shared：本層沒有跳躍；用滑鼠時收起共用觸控介面的觸控區與搖桿 */
@@ -151,6 +151,9 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <!-- 共用介面外框（第 24 層同款）與 SAO 選單視窗，放在本層樣式之後 -->
 <link rel="stylesheet" href="../../shared/status-hud/frame.css">
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
+<link rel="stylesheet" href="../../shared/status-hud/boss-bar.css">
+<link rel="stylesheet" href="../../shared/floor-map/floor-map.css">
+<link rel="stylesheet" href="./fight-view.css">
 </head>
 <body>
 <div id="stage"></div>
@@ -164,14 +167,11 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <button id="herobtn" aria-label="切換主角">主角 桐人<kbd> Tab</kbd></button>
 <a href="../../#atlas"><button tabindex="-1">百層塔圖</button></a>
 </div>
-<div id="help" class="panel">WASD 移動・Shift 奔跑・J 攻擊・K/L 劍技・Space 閃避・Tab 切換主角・Q 格擋（按住）・E 互動・M 地圖・O 日誌・N 日夜</div>
+<div id="help" class="panel">WASD 移動・Shift 奔跑・J 攻擊・K/L 劍技・Space 翻滾・Tab 切換主角・Q 格擋（按住）・E 互動・M 地圖・O 日誌・N 日夜</div>
 <div id="joy"><i></i></div>
 <button id="runbtn" aria-pressed="false">奔跑</button>
 <div id="toast" class="panel"></div>
-<div id="mapview" role="dialog" aria-label="全層地圖">
-<canvas id="bigmap"></canvas>
-<div id="side" class="panel" style="position:static;padding:12px"><h2>全層地圖・傳送</h2><div id="travel"></div><button id="closemap">關閉<kbd> Esc</kbd></button></div>
-</div>
+<div id="mapview"></div>
 <div id="pbar" class="panel"><div class="row"><span>HP</span><span id="hptext"></span></div><div class="bar"><i id="hpfill"></i></div><div class="bar" style="height:6px"><i id="spfill"></i></div><div id="pstatus"></div></div>
 <div id="life" class="panel" role="dialog" aria-label="生活技能"><button id="closelife">離開<kbd> Esc</kbd></button><h2></h2><div class="mg-host"></div></div>
 <div id="shop" class="panel" role="dialog" aria-label="商販"><button id="closeshop">離開<kbd> Esc</kbd></button><h2>商販</h2><div class="sline"><img id="shopportrait" alt=""><span id="shopline"></span></div><div id="shoplist"></div></div>
@@ -179,26 +179,37 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <div id="fade"></div>
 <div id="subtitle" aria-live="polite"><b></b><span></span></div>
 <div id="tracker" class="panel" aria-live="polite"></div>
-<div id="bossbar" class="panel"><h3><span>三頭漩渦 The Maelstrom Of Trihead</span><span id="bbars"></span></h3><div class="bar"><i id="bhpfill"></i></div><div id="bheads"></div><div id="bseal"></div></div>
 <div id="foebar" data-name=""><i></i></div>
 <div id="dmg"></div><div id="headtags"></div>
 <button id="prompt"></button>
 <div id="dialog" class="panel" role="dialog" aria-label="對話"><img id="dportrait" alt=""><div id="dwho"></div><div id="dtext"></div><div id="dchoices"></div><div class="acts"><button id="dskip">跳過</button><button id="dnext">下一句 ▶</button></div></div>
-<div id="actpad"><button id="b-arc">水平迴旋<small id="cd-arc"></small></button><button id="b-leap">音速衝擊<small id="cd-leap"></small></button><button id="b-dodge">閃避</button><button id="b-guard">格擋</button><button id="b-attack">攻擊</button><button id="b-use">互動</button><button id="b-potion">藥<small id="potion-n"></small></button></div>
+<div id="actpad"><button id="b-arc">水平迴旋<small id="cd-arc"></small></button><button id="b-leap">音速衝擊<small id="cd-leap"></small></button><button id="b-dodge">翻滾</button><button id="b-guard">格擋</button><button id="b-attack">攻擊</button><button id="b-use">互動</button><button id="b-potion">藥<small id="potion-n"></small></button></div>
 <div id="deadview"><div class="panel" style="position:static;padding:16px 24px">HP 歸零……回到最近的節點</div></div>
 <div id="result" role="dialog" aria-label="戰鬥結算"><div class="panel"><h2>CONGRATULATIONS</h2><div id="result-body"></div><button id="result-close">繼續</button></div></div>
 <dialog id="menu" aria-label="選單"></dialog>
-<div id="loading">連線至第 85 層…</div>
+<div id="loading" role="status"><b>連線至第 85 層…</b><progress aria-hidden="true"></progress><small></small><button hidden>再試一次</button></div>
 <script type="module">
-import { startPhone } from './phone.js';
-import { launchLinkStartLogin } from '../../shared/link-start-login.js';
-startPhone();
+// 程式也可能下載不到，所以全部用動態載入，失敗時才說得出來。模型與貼圖的重試在 files.js
+const box = document.getElementById('loading'), note = box.querySelector('small');
+const late = () => setTimeout(() => { if (!note.textContent) note.textContent = '網路比較慢，還在下載程式'; }, 10000);
+let slow = late();
+try {
+const { startPhone } = await import('./phone.js');
+const { launchLinkStartLogin } = await import('../../shared/link-start-login.js');
+startPhone(); clearTimeout(slow);
 const q = new URLSearchParams(location.search);
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 if (!q.has('nologin') && location.hash !== '#map') {
   await launchLinkStartLogin({ floorNumber: 85, floorTitle: '尼德拉特與清流石窟', playerId: 'VISITOR' });
 }
-await import('./world.js');
+slow = late(); await import('./world.js');
+} catch (e) {
+  console.error('第 85 層啟動失敗', e);
+  const el = box.cloneNode(true), again = el.querySelector('button'); box.replaceWith(el); // 換一個新的，還在跑的下載才不會蓋掉這段話
+  el.querySelector('b').textContent = '第 85 層沒有載入完成'; el.querySelector('progress').remove();
+  el.querySelector('small').textContent = '請檢查網路後再試一次。遊戲進度不受影響。';
+  again.hidden = false; again.onclick = () => location.reload(); again.focus();
+} finally { clearTimeout(slow); }
 </script>
 </body>
 </html>

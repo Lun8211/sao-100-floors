@@ -1,23 +1,23 @@
 // 第 61 层 赛尔姆堡：地形与城市布局生成器（2026-12-19 照原作动画 / 设定集重做，方案 A）
 // 不依赖 three.js：地图页（index.html）和以后的 3D 世界共用这一份，保证两边长得一样。
 // 坐标：1 单位 = 1 米，x 向东、z 向南、y 向上，湖面 y = 0；原点是旧版广场的位置，现在只是参考点。
-// 整层排法（2026-12-19 用户自己画的，照 5 张原作图对过）：
+// 整层排法（2026-12-19 层主自己画的，照 5 张原作图对过）：
 //   - 主岛在整层正中间：又尖又陡的岩山占北半边，城在南半边朝南、一栋贴一栋往上叠，水门在南岸；
 //   - 转移门广场在西边、快到整层边缘：马蹄拱大门朝东、两边弧形拱廊，前面只有一段 4 盏灯的等船码头，不连主岛（坐船）；
 //   - 迷宫区在东边、快到整层边缘：一根顶到天花板的大柱子，从广场朝东看正好在岛后面、岩峰右边；
 //   - 远景那张（从南往北看）柱子在画面右边外面，所以看不到。
 // 同一个种子永远生成同一座城（确定性），改布局只要改这里的参数。
 
-// 天花板高度按视角换（2026-12-19 用户「在传送区看相迷宫区的时候就1300 正面看主岛就450」）：
-//   原作两种画面本身对不上——远景（从南往北看）天花板的边只在山尖 0.58 倍高的地方（约 450 m）；
-//   从转移门广场看迷宫区，柱子比岩峰高、比岩峰粗，要约 1300 m。
-//   所以像拍电影搭景一样分两套：low＝450 m（远景和其他视角），high＝1300 m（广场、拱门视角，和站在广场附近的自订机位）。
-//   迷宫区的小岛、柱子、柱脚平台、岛上的树各有两套（ISLETS 里 v: 'low' / 'high'），map.js 切视角时换着显示。
-// 预览用：网址加 ?ceil=900 把两套都临时换成 900（不改默认值；node 里没有 location 就用默认）
+// 天花板高度：哪里看都是 450 m（原作远景里，天花板的边只在山尖 0.58 倍高的地方）。
+//   2026-12-19～12-24 有过两套：从转移门广场看用 1300 m（柱子比岩峰高、比岩峰粗），其他地方 450 m；
+//   2026-12-25 → 1300 m 那套（柱子、小岛、岛上的树）整套拿掉。
+//   迷宫区小岛的 v: 'low' 留着当「迷宫区的标签」：树、灯、草、地名都照它认。
+// 预览用：网址加 ?ceil=900 临时换成 900（不改默认值；node 里没有 location 就用默认）
 const CEIL_Q = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('ceil')) : 0;
 const CEIL_OK = CEIL_Q >= 200 && CEIL_Q <= 3000;
-export const CEIL = { low: CEIL_OK ? CEIL_Q : 450, high: CEIL_OK ? CEIL_Q : 1300 };
-export const CEILING = CEIL.low;   // 默认那一套（远景）
+export const CEILING = CEIL_OK ? CEIL_Q : 450;
+import { coniH, coniTrees, LODGE as CON_LODGE, DOCK as CON_DOCK, at as conAt, yawOut as conYaw } from './conplan.js';   // 針葉島的图纸（2026-12-27 整座重做）
+import { labH, labTree } from './labplan.js';   // 迷宮島的图纸（2026-12-26 整座重建）
 export const FLOOR_C = { x: 0, z: -720 };    // 整层圆心＝主岛中心（主岛在正中间）
 export const FLOOR_EDGE = 2600;              // 整层半径（外圈支柱）
 
@@ -25,99 +25,9 @@ export const FLOOR_EDGE = 2600;              // 整层半径（外圈支柱）
 // Math.sin / cos / atan2 / exp / log 各家 JS 引擎算法不同，最后一位小数会不一样（实测 node 和 Edge 有 3%~17% 的输入不同）；
 //   城是「随机撒点、合格才盖」，一点点差会被放大成整串不同的房子 → 不同浏览器看到的城不一样，node 跑的检查也对不上网页。
 //   这里照 fdlibm 的做法自己算：只用加减乘除、Math.round / floor、Math.sqrt（这些 IEEE 规定每家都一模一样），误差约 1e-16。
-const DM_F64 = new Float64Array(1), DM_U32 = new Uint32Array(DM_F64.buffer);
-const DM_HI = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1 ? 1 : 0;   // 高 32 位在哪一格（几乎都是小端 → 1）
-const pow2i = (k) => { DM_F64[0] = 0; DM_U32[DM_HI] = (k + 1023) << 20; return DM_F64[0]; };   // 2^k（k 在 -1022..1023）
-const PIO2_1 = 1.57079632673412561417e+00, PIO2_1T = 6.07710050650619224932e-11, INV_PIO2 = 6.36619772367581382433e-01;
-const kSin = (x) => { const z = x * x; return x + x * z * (-1.66666666666666324348e-01 + z * (8.33333333332248946124e-03 + z * (-1.98412698298579493134e-04 + z * (2.75573137070700676789e-06 + z * (-2.50507602534068634195e-08 + z * 1.58969099521155010221e-10))))); };
-const kCos = (x) => { const z = x * x; return 1 - 0.5 * z + z * z * (4.16666666666666019037e-02 + z * (-1.38888888888741095749e-03 + z * (2.48015872894767294178e-05 + z * (-2.75573143513906633035e-07 + z * (2.08757232129817482790e-09 + z * -1.13596475577881948265e-11))))); };
-const reduce = (x) => { const n = Math.round(x * INV_PIO2); return [((n % 4) + 4) % 4, (x - n * PIO2_1) - n * PIO2_1T]; };   // |x| < 1e5 够准
-export const dsin = (x) => { const [q, y] = reduce(x); return q === 0 ? kSin(y) : q === 1 ? kCos(y) : q === 2 ? -kSin(y) : -kCos(y); };
-export const dcos = (x) => { const [q, y] = reduce(x); return q === 0 ? kCos(y) : q === 1 ? -kSin(y) : q === 2 ? -kCos(y) : kSin(y); };
-const AT_HI = [4.63647609000806093515e-01, 7.85398163397448278999e-01, 9.82793723247329054082e-01, 1.57079632679489655800e+00];
-const AT_LO = [2.26987774529616870924e-17, 3.06161699786838301793e-17, 1.39033110312309984516e-17, 6.12323399573676603587e-17];
-const AT = [3.33333333333329318027e-01, -1.99999999998764832476e-01, 1.42857142725034663711e-01, -1.11111104054623557880e-01, 9.09088713343650656196e-02,
-  -7.69187620504482999495e-02, 6.66107313738753120669e-02, -5.83357013379057348645e-02, 4.97687799461593236017e-02, -3.65315727442169155270e-02, 1.62858201153657823623e-02];
-function datan(v) {
-  const sg = v < 0 ? -1 : 1; let x = Math.abs(v), id;
-  if (x > 7.37869762948382064640e+19) return sg * (AT_HI[3] + AT_LO[3]);
-  if (x < 0.4375) { if (x < 7.450580596923828e-9) return v; id = -1; }
-  else if (x < 0.6875) { id = 0; x = (2 * x - 1) / (2 + x); }
-  else if (x < 1.1875) { id = 1; x = (x - 1) / (x + 1); }
-  else if (x < 2.4375) { id = 2; x = (x - 1.5) / (1 + 1.5 * x); }
-  else { id = 3; x = -1 / x; }
-  const z = x * x, w = z * z;
-  const s1 = z * (AT[0] + w * (AT[2] + w * (AT[4] + w * (AT[6] + w * (AT[8] + w * AT[10])))));
-  const s2 = w * (AT[1] + w * (AT[3] + w * (AT[5] + w * (AT[7] + w * AT[9]))));
-  if (id < 0) return sg * (x - x * (s1 + s2));
-  return sg * (AT_HI[id] - ((x * (s1 + s2) - AT_LO[id]) - x));
-}
-const DM_PI = 3.1415926535897931160e+00, DM_PI_LO = 1.2246467991473531772e-16;
-export function datan2(y, x) {
-  if (x === 0) return y > 0 ? DM_PI / 2 : y < 0 ? -DM_PI / 2 : 0;
-  if (y === 0) return x > 0 ? 0 : DM_PI;
-  const a = datan(Math.abs(y / x));
-  if (x > 0) return y > 0 ? a : -a;
-  return y > 0 ? DM_PI - (a - DM_PI_LO) : -(DM_PI - (a - DM_PI_LO));
-}
-export const dhypot = (x, y) => Math.sqrt(x * x + y * y);
-const LN2_HI = 6.93147180369123816490e-01, LN2_LO = 1.90821492927058770002e-10;
-export function dlog(x) {   // x > 0
-  DM_F64[0] = x; let k = (DM_U32[DM_HI] >>> 20) - 1023;
-  let m = x / pow2i(k);                              // 1 ≤ m < 2（不处理次正规数）
-  if (m > 1.4142135623730951) { m *= 0.5; k++; }      // m 落在 [√2/2, √2)
-  const f = m - 1, s = f / (2 + f), z = s * s, w = z * z, hfsq = 0.5 * f * f;
-  const R = z * (6.666666666666735130e-01 + w * (2.857142874366239149e-01 + w * (1.818357216161805012e-01 + w * 1.479819860511658591e-01)))
-    + w * (3.999999999940941908e-01 + w * (2.222219843214978396e-01 + w * 1.531383769920937332e-01));
-  return k * LN2_HI - ((hfsq - (s * (hfsq + R) + k * LN2_LO)) - f);
-}
-export function dexp(x) {
-  if (x > 709) return Infinity;
-  if (x < -745) return 0;
-  const k = Math.round(x / 6.93147180559945286227e-01), hi = x - k * LN2_HI, lo = k * LN2_LO, r = hi - lo, t = r * r;
-  const c = r - t * (1.66666666666666019037e-01 + t * (-2.77777777770155933842e-03 + t * (6.61375632143793436117e-05 + t * (-1.65339022054652515390e-06 + t * 4.13813679705723846039e-08))));
-  const y = 1 - ((lo - (r * c) / (2 - c)) - hi);
-  return k < -1021 ? y * pow2i(k + 1000) * pow2i(-1000) : y * pow2i(k);
-}
-export const dpow = (x, p) => (x <= 0 ? (x === 0 && p > 0 ? 0 : x === 0 ? 1 : NaN) : dexp(p * dlog(x)));
-
-// ---------- 随机数与噪声 ----------
-export function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-function hash2(ix, iz, seed) {
-  let h = (Math.imul(ix, 374761393) + Math.imul(iz, 668265263) + Math.imul(seed, 982451653)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-const fade = (t) => t * t * (3 - 2 * t);
-export function noise2(x, z, seed = 1) {
-  const ix = Math.floor(x), iz = Math.floor(z);
-  const fx = x - ix, fz = z - iz;
-  const a = hash2(ix, iz, seed), b = hash2(ix + 1, iz, seed);
-  const c = hash2(ix, iz + 1, seed), d = hash2(ix + 1, iz + 1, seed);
-  const u = fade(fx), v = fade(fz);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-export function fbm(x, z, seed = 1, oct = 4) {
-  let s = 0, amp = 0.5, f = 1, norm = 0;
-  for (let i = 0; i < oct; i++) { s += amp * noise2(x * f, z * f, seed + i * 17); norm += amp; f *= 2; amp *= 0.5; }
-  return s / norm; // 0..1
-}
-// 山脊噪声：一条条尖尖的岩脊（0..1）
-export function ridged(x, z, seed = 1, oct = 4) {
-  let s = 0, amp = 0.5, f = 1, norm = 0;
-  for (let i = 0; i < oct; i++) { const n = 1 - Math.abs(2 * noise2(x * f, z * f, seed + i * 31) - 1); s += amp * n * n; norm += amp; f *= 2.1; amp *= 0.5; }
-  return s / norm;
-}
-export const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+import { RK, rockH } from './rockplan.js'; import { ROCK_TREES } from './rocktree.js';   // 八座无名小岛（2026-12-29 重做）
+import { dsin, dcos, datan2, dhypot, dlog, dexp, dpow, rng, noise2, fbm, ridged, smoothstep } from './dmath.js';   // 2026-12-26 拆成单独一支
+export { dsin, dcos, datan2, dhypot, dlog, dexp, dpow, rng, noise2, fbm, ridged, smoothstep };
 export const angDiff = (a, b) => datan2(dsin(a - b), dcos(a - b));
 // 圆滑的 max(0, v)，w 越大转角越圆（2026-12-19 从 w·log1p(exp(v/w)) 换成平方根版本：Math.exp 在 node 和 Edge 最后一位小数不一样，
 //   城里随机撒点盖房子会把这一点点差放大，两边差了 32 栋，不同浏览器看到的城也会不一样；Math.sqrt 按 IEEE 规定每个浏览器都一模一样。
@@ -129,12 +39,12 @@ const smax = (a, b, k) => { const h = Math.min(1, Math.max(0, 0.5 + (0.5 * (b - 
 export const IC = { x: 0, z: -720 };         // 岛的中心（岸线按这里量）
 export const PEAK = { x: -60, z: -890 };     // 岩峰（岛中间偏西、偏北：从西边看山尖离北岸约三分之一）
 const MOUNT = { low: 28, mid: 0.58 };        // 城那面的两段：缓坡抬高几米、城区坡度（约 30 度）
-// 山尖（2026-12-20 用户「我要把山移到中间」：从主街往上看，山尖要正对城堡尖塔）：以前在岩峰中心往西 22 m，从主街看偏左约 2 度；
+// 山尖（2026-12-20：从主街往上看，山尖要正对城堡尖塔）：以前在岩峰中心往西 22 m，从主街看偏左约 2 度；
 //   现在放回主街那条线上（主街从水门 (0, 约 -340) 指向岩峰中心，往后延 12 m：x 只差 1.3 m）。
 //   TIP0X＝以前的位置：城区范围、西边树坡的界线照旧按它算（不然整片城的边界跟着挪 22 m、房子全变）
 const TIP0X = PEAK.x - 22;
 const TIP = { x: PEAK.x - 5, z: PEAK.z - 12 };   // 量出来最高点比 TIP 偏东约 6 m（山脊两边形状不一样），所以往西补回 6 m：最高点才落在主街那条线上
-// 城那半边的地面（2026-12-19 用户「岩峰应该是慢慢往上的 现在却城堡的路几乎是90度」「Asuna家的窗口看出去能看到前面的两间屋子」）：
+// 城那半边的地面（2026-12-19）：
 //   以前城＝岩峰的坡（城区约 30 度、再加一条条岩沟），40 m 以上的房子脚下中位 32~40 度，亚丝娜家窗外的邻居全在脚下很远；
 //   原作（远景、主街夜景、亚丝娜家窗外）是一片往上慢慢叠的城：邻居的屋顶跟窗户差不多高。
 //   现在：沿着「从岩峰往外」那条线，从临湖城墙往里量 D 米（越往岩峰越高），下城每走 1 m 升 g1，D 过了 Dk 再慢慢变成 g2，只加一点点起伏；
@@ -145,8 +55,8 @@ export function townH(x, z) {
   const sp = softPos;
   return TOWN.y0 + TOWN.g1 * sp(D, 10) + (TOWN.g2 - TOWN.g1) * sp(D - TOWN.Dk, TOWN.kk) + 3 * (fbm(x * 0.008, z * 0.008, 71) - 0.5);
 }
-// 整座山＝一座大岩峰（2026-12-19 用户「山就是岩峰 你仔细的照Selmburg做」，又在远景图上描了轮廓线）：
-//   从南边看整座岛是一个大三角形。山脊东西走向穿过尖顶，脊高照用户描的线逐点量（离尖顶多远 m, 多高 m）：
+// 整座山＝一座大岩峰（2026-12-19 照层主描的轮廓线）：
+//   从南边看整座岛是一个大三角形。山脊东西走向穿过尖顶，脊高照层主描的线逐点量（离尖顶多远 m, 多高 m）：
 //   东：右边从尖顶一路斜着下到东岸，城就盖在这条斜坡上；西：上半段陡、下面一小段缓坡到西岸
 //   北面陡崖（每走 1 m 降 1.35 m）下到湖；南面尖顶附近 1.6（城堡以上），往东西两头放缓到 0.6（约 31 度，跟城区一样）
 //   （1.0＝45 度时等高线街只隔 16 m，中间塞不下房子，远景里露出一道道光秃秃的路）
@@ -155,10 +65,10 @@ const ROCK = {
   west: [[0, 344], [60, 274], [123, 218], [198, 99], [299, 77], [437, 0]],
   n: 1.35, sTop: 1.6, sEnd: 0.6,
   nSh: 0.7, nShP: 0.6,   // 北面山肩：最高是山脊的几倍、往北岸降的曲线（越小越像「一路高、到岸边才陡崖」）
-  // 北面山肩垫高（2026-12-19 用户「山我要加宽」＋俯视图圈出山脊北边两块「这边一起补上来」）：离尖顶多远 m → 山肩最高多高 m；
+  // 北面山肩垫高（2026-12-19 山脊北边两块一起补上来）：离尖顶多远 m → 山肩最高多高 m；
   //   从山脊往北（q 0→shC）爬到这个高度，再往北一路慢慢降到湖边（凹形：(1-t)^shP）。山肩比山脊离南边镜头远，从南边看会冒出山脊上面＝山变宽
-  //   🔴别做成「一路高到快到北岸才断崖」：从转移门广场往东看会变成平顶 + 一面直墙（用户：「你看这个山自然吗？我要笑死」）
-  //   表是照用户红线逐点调出来的（_local/silhouette.mjs 比红线、_local/tune_shoulder.mjs 自动调）
+  //   🔴别做成「一路高到快到北岸才断崖」：从转移门广场往东看会变成平顶 + 一面直墙
+  //   表是照层主红线逐点调出来的（自动比对、自动调）
   shW: [[0, 300], [50, 300], [100, 253], [150, 207], [200, 178], [300, 126], [400, 33], [500, 33], [600, 30], [700, 0]],
   shE: [[0, 300], [50, 300], [100, 296], [150, 249], [225, 208], [300, 185], [450, 66], [600, 32], [750, 20], [850, 0]],
   shC: 0.18, shP: 1.35,
@@ -179,7 +89,7 @@ function ridgeH(prof, d) {   // 照逐点表插值；超出表就是 0 以下
 
 // 某个方向上的海岸线半径（从岛中心量）：东西长、南北短
 export function shoreR(th) {
-  // 接近圆形（用户画的主岛是圆的；原作从西边看、从南边看岛都很宽）：东西约 1080 m、南北约 920 m
+  // 接近圆形（层主画的主岛是圆的；原作从西边看、从南边看岛都很宽）：东西约 1080 m、南北约 920 m
   return 500 + 40 * dcos(2 * th) + 30 * dsin(3 * th + 0.7) + 18 * dsin(5 * th + 2.1) + 10 * dsin(9 * th + 0.3);
 }
 function polarIC(x, z) {
@@ -203,7 +113,7 @@ function wallFromPeak(phi) {
   return WALL_FROM_PEAK[i] * (1 - t) + WALL_FROM_PEAK[i + 1] * t;
 }
 
-// 没有削平城堡平台之前的自然地形（export 给 _local/slope_check.mjs ⑧ 量城堡挖掉多少山）
+// 没有削平城堡平台之前的自然地形（export 给检查工具量城堡挖掉多少山）
 export function rawH(x, z) {
   const { t } = polarIC(x, z);
   const base = 34 * dpow(Math.max(0, 1 - t), 1.15) + 5 * (1 - smoothstep(0.88, 1.0, t)) - 27 * smoothstep(1.0, 1.2, t);
@@ -225,7 +135,7 @@ export function rawH(x, z) {
   //   贴着湖岸那一圈（岛半径的 0.84~0.92 倍往外）也照原来的地面（原来那一带本来就缓）：东头岸边缓坡起步比原来高 2~5 m，远景天际线差 3.6 像素
   const wTown = smoothstep(1.57, 1.57 - 0.3, Math.abs(angDiff(a, 1.42))) * smoothstep(TIP0X - 260, TIP0X - 180, x) * smoothstep(0.92, 0.84, t);
   if (wTown > 0) m0 += (townH(x, z) - m0) * wTown;
-  // 大岩峰：东西走向的山脊（脊高照用户描的轮廓线），往北陡崖、往南城往上爬
+  // 大岩峰：东西走向的山脊（脊高照层主描的轮廓线），往北陡崖、往南城往上爬
   {
     const dx = x - TIP.x;
     const pz = ridgePZ(x, z);
@@ -233,7 +143,7 @@ export function rawH(x, z) {
     const kS = ROCK.sTop + (ROCK.sEnd - ROCK.sTop) * smoothstep(80, 260, Math.abs(dx));
     let rock = hr - (pz < 0 ? ROCK.n : kS) * Math.abs(pz);
     if (pz < 0) {
-      // 北半边全是山（2026-12-19 用户「主岛按我之前圈的北边都是山」）：陡崖下面接一大片岩石山肩，一路斜到北岸、岸边陡崖进湖。
+      // 北半边全是山（2026-12-19）：陡崖下面接一大片岩石山肩，一路斜到北岸、岸边陡崖进湖。
       //   q＝从山脊往北岸走了几成（用岛的半径比例 t 量）；山肩最高是山脊的 nSh 倍＝从南边看藏在山脊后面（蓝线轮廓不变）
       const tr = islandT(x, z - pz), q = Math.min(1, Math.max(0, (t - tr) / Math.max(0.05, 1 - tr)));
       // 直接取高的（不用 smax：平滑合并会在接缝鼓出几米，东头山脊很矮，从南边远景看得到——2026-12-19 天际线检查抓到的）
@@ -296,14 +206,14 @@ export const CASTLE_R = 46, CASTLE_RP = 128.7;   // CASTLE_RP＝城堡中心离�
 const CASTLE_XZ = { x: PEAK.x + dcos(PHI_A) * CASTLE_RP, z: PEAK.z + dsin(PHI_A) * CASTLE_RP };
 export const CG = { x: CASTLE_XZ.x + dcos(PHI_A) * CASTLE_R, z: CASTLE_XZ.z + dsin(PHI_A) * CASTLE_R };   // 城堡大门
 export const CASTLE_Y = Math.round(rawH(CG.x, CG.z) + 2);
-// 城堡分两层（2026-12-19 用户「现在的城堡像是挖掉山来盖的 我要的是盖在山上 不要挖那么明显 要壮观」）：
+// 城堡分两层（2026-12-19）：
 //   以前半径 46 m 的圆平台整个削到 77 m：城堡中心天然地面 105 m、最后面 170 m → 挖出一个将近 100 m 深的大圆坑（从上面看是白色大圆盘）
 //   现在照原作夜景（一整排宽宫殿背靠着山）：下层前庭 CASTLE_Y（大门后面本来就比较平那块，几乎不用挖）；
 //   上层宫殿 CASTLE_Y1（往岩峰那边，前面一道约 30 m 高的石砌基座墙，背面贴着岩壁）。天阶照旧接到大门 CG（77 m、约 17 度）
 //   f＝沿主街方向（正＝往城门）、s＝横向；两层都是圆角长方形（f0~f1、横向 ±s、圆角 rc）
 export const CASTLE_Y1 = 106;
-// 2026-12-20 用户「修道院再做大一点，像照片那样壮观」→ 问要不要加宽地盘，答「加」：前庭横向 ±62 → ±85（圆角 16）、上层 ±46 → ±70（圆角 12）；
-//   前后（f）不动：上层再往岩峰那边深 10 m 就要多挖 5 万立方米的山（用户「不要挖那么明显」）
+// 2026-12-20 地盘加宽：前庭横向 ±62 → ±85（圆角 16）、上层 ±46 → ±70（圆角 12）；
+//   前后（f）不动：上层再往岩峰那边深 10 m 就要多挖 5 万立方米的山
 //   2026-12-23 修道院照真平面图重做（abbeyparts.js）：前面多一层挡土墙平台（front，正中间大门那段留空），后面跟岩峰之间一条窄山沟（up 往后加深）
 export const CASTLE_FP = { low: { f0: 12, f1: 52, s: 85, rc: 16 }, up: { f0: -62, f1: 12, s: 84, rc: 12 }, front: { f0: 40, f1: 60, s0: 14, s: 85, rc: 3 } };
 // 拿掉旁边的房子、街、树还是照上一版的地盘（新地盘多出来的地方本来就没有房子和街，已量过）
@@ -342,7 +252,7 @@ export function abbeyDistFS(f, s) {   // 载入时要叫几百万次：用平的
   return (inside ? -1 : 1) * Math.sqrt(d2) * ABBEY.K;
 }
 // 岩峰南坡改形状（只有看到的、走的地形；排房子照旧用原来的）：100 米以下不动、山脊不动，中间「下面缓、越往上越陡」＝尖峰的样子。
-//   2026-12-23 用户「山也是（超精细、电影质感）」；以前用户也说过「岩峰应该是慢慢往上的」。离城堡 120 米以内全改，240 米以外不改
+//   2026-12-23；以前层主也说过「岩峰应该是慢慢往上的」。离城堡 120 米以内全改，240 米以外不改
 function hornH(x, z, h) {
   if (h <= 106) return h;
   const [, s] = castleLocal(x, z), w = smoothstep(240, 120, Math.abs(s)); if (w <= 0) return h;
@@ -366,8 +276,8 @@ export function castleDist(x, z) { return fpDist(x, z, CASTLE_FP); }
 export function castleParts(x, z) { const [f, s] = castleLocal(x, z); return [f, rrDist(f, s, CASTLE_FP.low), rrDist(f, s, CASTLE_FP.up)]; }
 const CITY_TOP = 104;                         // 民房最高盖到这个高度
 // 主街：水门往上 300 米是一道城门（动画夜景里街尽头那道亮着的拱门），再往上是又陡又宽的天阶接到城堡
-// 宽度：拿动画夜景里的人当尺子量是路面约 10 米，但用户看了觉得太窄（2026-12-19「主街太窄了」）→ 16 米（楼到楼约 18 米）
-// 长度：2026-12-19 用户「主街太短了」：150 → 300 m。沿线天然地面 0~300 m 只从 4.5 升到约 31 m（缓），再往上才陡；天阶剩约 116 m
+// 宽度：拿动画夜景里的人当尺子量是路面约 10 米，但层主看了觉得太窄（2026-12-19「主街太窄了」）→ 16 米（楼到楼约 18 米）
+// 长度：2026-12-19：150 → 300 m。沿线天然地面 0~300 m 只从 4.5 升到约 31 m（缓），再往上才陡；天阶剩约 116 m
 export const AV_W = 16, AV_LEN = 300;
 export const UG = { x: WG.x - dcos(PHI_A) * AV_LEN, z: WG.z - dsin(PHI_A) * AV_LEN };
 export const E_GATE = rawH(UG.x, UG.z);
@@ -402,13 +312,13 @@ function heightFP(x, z, FP, wall) {
   if (tt > -0.1 && tt < 1.1) {
     const dperp = dhypot(x - (WG.x + ux * tt), z - (WG.z + uz * tt)), tc = Math.min(1, Math.max(0, tt));
     // 两旁地面也照路面：离中线 32 m 内（前后两排房子都在里面）整片照路面，32~48 m 再接回天然地面
-    //   （2026-12-20 用户「那现在两排你都优化一下」：以前 9~20 m 就接回去，第一排房子坐在路边土坡上、朝街多露一两层；原作房子直接贴着街）
+    //   （2026-12-20：以前 9~20 m 就接回去，第一排房子坐在路边土坡上、朝街多露一两层；原作房子直接贴着街）
     const w = smoothstep(AV_W / 2 + 40, AV_W / 2 + 24, dperp) * smoothstep(-0.1, 0, tt) * smoothstep(1.1, 1.0, tt);
     // 坡从水门前平地边（18 m）开始、到城门广场边（离城门 14 m）爬完（2026-12-19：以前从水门正中算，平地边那一段 14.5 度）
     const ta = Math.min(1, Math.max(0, (tc * AV_LEN - 18) / (AV_LEN - 32)));
     if (w > 0) h += (4.5 + (E_GATE - 4.5) * ta - h) * w;
   }
-  // 天阶（城门 → 城堡大门）也修成一条平顺的坡：以前照天然地形，最后 40 m 有 54 度（2026-12-19 用户「城堡的路几乎是90度」）
+  // 天阶（城门 → 城堡大门）也修成一条平顺的坡：以前照天然地形，最后 40 m 有 54 度（2026-12-19）
   {
     const S0 = { x: UG.x - dcos(PHI_A) * 14, z: UG.z - dsin(PHI_A) * 14 };   // 城门广场（半径 14 m 整片平）的边
     const vx = CG.x - S0.x, vz = CG.z - S0.z, t2 = ((x - S0.x) * vx + (z - S0.z) * vz) / (vx * vx + vz * vz);
@@ -427,32 +337,28 @@ function heightFP(x, z, FP, wall) {
 
 // ---------- 转移门广场（西边湖上）和等船码头 ----------
 // 广场：在主岛正西、快到整层边缘；大拱门在广场东边，朝着岛
-export const PLAZA = { x: -2150, z: -720, r: 40, y: 3, face: 0 };   // face＝大拱门朝向（0＝朝东 +x）
+export const PLAZA = { x: -2166.6, z: -720, r: 56.6, y: 3, face: 0 };   // face＝大拱门朝向（0＝朝东 +x）。2026-12-25：面积 2 倍（半径 40 → 56.6）；大门和码头留在原地，圆心往西挪
 // 码头：从大拱门往东伸出去一段，左手边（北侧）4 盏等船灯；不连主岛
 export const PIER = { x0: PLAZA.x + PLAZA.r - 2, len: 50, z: PLAZA.z, w: 20, y: 2.6 };
 
 // ---------- 其他岛 ----------
 // 原作：整层几乎全是湖，只有少数小岛，全是山；最大的两座＝赛尔姆堡、迷宫区。
-// 夕暮沙滩、岩拱参考手游 SAOIF；针叶岛是用户自己的点子（湖中针叶林小岛木屋）。
+// 夕暮沙滩、岩拱的地点概念从哪里来写在 floors/floor-061/rumors/；针叶岛是层主自己的点子（湖中针叶林小岛木屋）。
 export const ISLETS = [
-  { id: 'labyrinth', v: 'low', name: '迷宮區', x: 2050, z: -560, R: 380, H: 120, seed: 13, kind: 'rock' },   // 天花板 450 m 那一套（1300 m 那套在最后面）
+  { id: 'labyrinth', v: 'low', name: '迷宮區', x: 1820, z: -560, R: 537.4, H: 120, seed: 13, kind: 'rock' },   // v＝迷宫区的标签。2026-12-25：面积 2 倍（R 380 × √2）；往城那边挪 230 m，不然伸出这一层的边
   { id: 'beach', name: '夕暮沙灘', x: -1700, z: -150, R: 170, H: 12, seed: 15, kind: 'sand' },
-  { id: 'conifer', name: '針葉島', x: 900, z: -240, R: 110, H: 55, seed: 14, kind: 'forest' },
-  { id: 'rock-a', x: -1150, z: -1350, R: 70, H: 30, seed: 21, kind: 'rock' },   // 别挡在广场看岛、看柱子那条线上
-  { id: 'rock-b', x: 900, z: -1700, R: 85, H: 40, seed: 22, kind: 'rock' },
-  { id: 'rock-c', x: -1400, z: -1500, R: 60, H: 34, seed: 23, kind: 'rock' },
-  { id: 'rock-d', x: 1450, z: -1550, R: 65, H: 30, seed: 24, kind: 'rock' },
-  { id: 'rock-e', x: 650, z: 450, R: 40, H: 16, seed: 25, kind: 'rock' },
-  { id: 'rock-f', x: -750, z: 620, R: 50, H: 20, seed: 26, kind: 'rock' },
-  { id: 'rock-g', x: -250, z: -2400, R: 75, H: 36, seed: 27, kind: 'rock' },
-  { id: 'rock-h', x: 1650, z: 150, R: 55, H: 26, seed: 28, kind: 'rock' },
-  // 天花板 1300 m 那一套迷宫区：柱子粗到柱脚半径三百多米，小岛放大才放得下柱脚和平台（放最后面：前面各岛的树照旧不变）；
-  //   这套的柱子也往西挪 150 m（PILLAR_HI）：原来的位置离整层边缘太近，岛要够大才放得下柱脚，够大又出界（_local/pillar_numbers.mjs 查）
-  { id: 'labyrinth', v: 'high', name: '迷宮區', x: 1900, z: -560, R: 450, H: 60, seed: 13, kind: 'rock' },
+  { id: 'conifer', name: '針葉島', x: 900, z: -240, R: 142, H: 85, seed: 14, kind: 'forest' },   // 2026-12-27 整座重做：形状在 conplan.js（R、H 只给别处认大小用）
+  { id: 'rock-a', x: -1150, z: -1350, R: 70, H: 38, seed: 21, kind: 'rock' },   // 别挡在广场看岛、看柱子那条线上
+  { id: 'rock-b', x: 900, z: -1700, R: 85, H: 49, seed: 22, kind: 'rock' },
+  { id: 'rock-c', x: -1400, z: -1500, R: 60, H: 49, seed: 23, kind: 'rock' },
+  { id: 'rock-d', x: 1450, z: -1550, R: 65, H: 37, seed: 24, kind: 'rock' },
+  { id: 'rock-e', x: 650, z: 450, R: 40, H: 19, seed: 25, kind: 'rock' },
+  { id: 'rock-f', x: -750, z: 620, R: 50, H: 21, seed: 26, kind: 'rock' },
+  { id: 'rock-g', x: -250, z: -2400, R: 75, H: 52, seed: 27, kind: 'rock' },
+  { id: 'rock-h', x: 1650, z: 150, R: 55, H: 33, seed: 28, kind: 'rock' },
 ];
-export const PILLAR_HI = { x: 1970, z: -560 };   // 天花板 1300 m 那套的柱子（从广场看近了 150 m，大小只差约 3.7%）
-export const PILLAR = { x: 2120, z: -560 };   // 迷宫柱（顶到天花板）；在主岛正东：从广场朝东看在岛后面、岩峰右边一点，柱脚被城挡住（照原作）
-// 夕暮沙滩的天然岩拱（2026-12-24 搬到南岸、横跨沙滩）：站在沙滩上往东看，岩拱在左、洞底下是走得过去的沙地，右边是海、城和夕阳（照原作手游的构图）；从洞里正好看得到城
+export const PILLAR = { x: 1919, z: -560 };   // 迷宫柱（顶到天花板）；在主岛正东：从广场朝东看在岛后面、岩峰右边一点，柱脚被城挡住（照原作）
+// 夕暮沙滩的天然岩拱（2026-12-24 搬到南岸、横跨沙滩）：站在沙滩上往东看，岩拱在左、洞底下是走得过去的沙地，右边是海、城和夕阳；从洞里正好看得到城
 //   本地座标：u＝往海那边（负的＝往沙丘里）、v＝往西边沙滩上看过来的人
 export const ARCH = { x: -1662, z: 2, yaw: 0.9599, span: 22, h: 14 };
 const ARC = dcos(ARCH.yaw), ARS = dsin(ARCH.yaw);
@@ -474,7 +380,11 @@ function sandDune(x, z, t) {
   const w = noise2(x * 0.013, z * 0.013, 171), v = noise2(x * 0.034, z * 0.034, 172), ph = (x * 0.6 + z * 0.8) / 34 + 2.6 * w + 0.7 * v, f = ph - Math.floor(ph), u = Math.min(1, f / 0.7), q = Math.max(0, (f - 0.7) / 0.3);
   return m * ((u * u * (3 - 2 * u) * (1 - q * q * (3 - 2 * q)) - 0.4) * (0.9 + 1.9 * noise2(x * 0.021, z * 0.021, 173)) + (noise2(x * 0.09, z * 0.09, 174) - 0.5) * 0.5);
 }
-export function isletH(isl, x, z, plain = false) {   // plain＝不加沙丘（种树的时候用：树的位置跟以前一样）
+const CON0 = { id: 'conifer', x: 900, z: -240, R: 110, H: 55, seed: 14, kind: 'forest', old: 1 };   // 重做以前的針葉島：只用来让别的岛的树、帆船照旧抽到同样的乱数
+export function isletH(isl, x, z, plain = false) { if (isl.id === 'conifer' && !isl.old) return coniH(x, z);   // 針葉島：照 conplan.js
+  if (RK[isl.id] && !isl.old) return rockH(isl.id, x, z);   // 无名小岛：照 rockplan.js
+  if (isl.v === 'low') return labH(x, z);   // 迷宮島：照 labplan.js（没有 v 的那份旧岛只给帆船抽位置用）
+    // plain＝不加沙丘（种树的时候用：树的位置跟以前一样）
   const dx = x - isl.x, dz = z - isl.z;
   const t = dhypot(dx, dz) / isletShoreR(isl, datan2(dz, dx));
   if (isl.kind === 'sand') {   // 低低的沙洲
@@ -495,31 +405,30 @@ export function isletH(isl, x, z, plain = false) {   // plain＝不加沙丘（�
   }
   return h;
 }
-// 迷宫柱的样子（2026-12-19 用户发设定稿线稿「注意迷宫区的形状」）：
+// 迷宫柱的样子（2026-12-19 层主发设定稿线稿「注意迷宫区的形状」）：
 //   一根上下几乎一样粗的直柱子，高约是直径的 4 倍（设定稿量的：宽 82 px、高 323 px），顶端直接接天花板，没有斜石块；
-//   柱脚左右对称、像喇叭口一样张开（用户描红线「是左右对称的」，左边只是被岛和城挡住了）：
+//   柱脚左右对称、像喇叭口一样张开（层主描红线「是左右对称的」，左边只是被岛和城挡住了）：
 //   从离地约 42% 高开始张，越往下张得越快，到地面半径是柱身的 2.1 倍；最顶上 25% 慢慢粗 5%（接天花板）
-//   两套天花板各一根：柱子高、粗都跟着天花板（半径＝柱高的 1/8），形状一样
-export const labIslet = (v) => ISLETS.find((i) => i.id === 'labyrinth' && i.v === v);
+//   半径本来是柱高的 1/8、柱脚张到 2.1 倍（喇叭口）；2026-12-25 → 直径 320 m、只有最底下一小段张开 5%（墙脚约 80 度）
+//   rf＝柱脚多宽：门楼、平台、小岛的平地都照它摆
+export const labIslet = (v = 'low') => ISLETS.find((i) => i.id === 'labyrinth' && i.v === v);
 function pillarShape(v) {
-  const { x, z } = v === 'high' ? PILLAR_HI : PILLAR;
-  const ceil = CEIL[v], yb = isletH(labIslet(v), x, z) - 12, H = ceil - yb, r = H / 8;   // yb＝柱底（埋进地里 12 m）
-  return { v, x, z, ceil, yb, H, r, ground: yb + 12, flareK: 1.11, flareF: 0.42, flareP: 1.7 };
+  const { x, z } = PILLAR, yb = 92.45090889350863 - 12 /* 塔脚的地多高＝labplan.js 的 TW.G；直接写数字，两支程式才不用互相等 */, H = CEILING - yb, r = 160;   // yb＝柱底（埋进地里 12 m）
+  return { v, x, z, ceil: CEILING, yb, H, r, ground: yb + 12, flareK: 0.05, flareF: 0.22, flareP: 1.7, rf: r * 1.05 };
 }
-export const PILLARS = { low: pillarShape('low'), high: pillarShape('high') };
-export const PILLAR_SHAPE = PILLARS.low;
-// 迷宫柱在高度 y 的半径（左右对称；theta 留着不用，方便以后改）；P＝哪一套（默认天花板 450 m 那套）
+export const PILLARS = { low: pillarShape('low') };
+export const PILLAR_SHAPE = PILLARS.low, footR = (P) => P.rf;
+// 迷宫柱在高度 y 的半径（左右对称；theta 留着不用，方便以后改）；P＝柱子的尺寸
 export function pillarR(y, theta = 0, P = PILLAR_SHAPE) {
   const f = Math.min(1, Math.max(0, (y - P.ground) / (P.ceil - P.ground)));   // 离地高度占柱高的比例
   return P.r * (1 + P.flareK * dpow(Math.max(0, 1 - f / P.flareF), P.flareP) + 0.05 * smoothstep(0.75, 1, f));
 }
-for (const v of ['low', 'high']) { const P = PILLARS[v]; labIslet(v).foot = { x: P.x, z: P.z, top: P.ground, rb: pillarR(P.ground, 0, P) + 40 }; }
+{ const P = PILLAR_SHAPE; labIslet().foot = { x: P.x, z: P.z, top: P.ground, rb: footR(P) + 40 }; }
 
 // 任意一点的地面高度（主岛和各小岛取最高）
 export function groundH(x, z) {
   let h = islandH(x, z);
-  // 天花板 1300 m 那套迷宫区不算：湖上的船、标签都照远景那套摆（那套只在广场看，柱脚被主岛挡住）
-  for (const isl of ISLETS) if (isl.v !== 'high' && Math.abs(x - isl.x) < isl.R * 1.5 && Math.abs(z - isl.z) < isl.R * 1.5) h = Math.max(h, isletH(isl, x, z));
+  for (const isl of ISLETS) if (Math.abs(x - isl.x) < isl.R * 1.5 && Math.abs(z - isl.z) < isl.R * 1.5) h = Math.max(h, isletH(isl, x, z));
   return h;
 }
 
@@ -631,15 +540,15 @@ export const westSlope = (x, z) => {
 //   里面只盖小的、浅的型，第一版从 50 m 开始，亚丝娜家挑不到够大的房子、被挤到 40 m 外）。
 //   这里的民房可以盖在约 40 度的坡上（平常 31 度），房子下面垫石砌平台（h.plinth＝朝山下那面平台多高；石墙等 map.js 画）。slope_check ③ 也照这个范围放宽
 export function cliffZone(x, z) { return smoothstep(1.3, 1.15, phiOf(x, z)) * smoothstep(58, 64, rawH(x, z)); }
-// 山脊北边不盖房子（北半边是山，2026-12-19 用户「主岛按我之前圈的北边都是山」）
+// 山脊北边不盖房子（北半边是山，2026-12-19）
 export function inCity(x, z) { const p = phiOf(x, z); return p >= PHI0 && p <= PHI1 && islandT(x, z) < 0.93 && rawH(x, z) < CITY_TOP && !westSlope(x, z) && ridgePZ(x, z) > -15; }
 
 // 城里几块小公园（原作：城里到处有绿树）
 const PARKS = [rayPoint(0.45, 28), rayPoint(1.85, 36), rayPoint(1.1, 66), rayPoint(0.85, 18), rayPoint(2.3, 30)].map((p, i) => ({ ...p, r: [22, 20, 18, 16, 18][i] }));
 
-// 房子的「型」（2026-12-20 用户「屋子不要每一间都一样 例子：一种10间然后随机分配」）：10 种，每栋随机抽一种（p＝占几成）。
+// 房子的「型」（2026-12-20）：10 种，每栋随机抽一种（p＝占几成）。
 //   这里先定大小、层数、屋顶（flat＝平顶露台、hip＝尖顶），写进 h.type；外观（窗、阳台、塔、拱廊……）之后 map.js 照 h.type 画
-//   （用户选「先排法，样子之后做」：另一个对话正在改 map.js）
+//   （先定排法，样子之后做）
 export const HOUSE_TYPES = [
   { name: '窄高连排屋', w: [5, 6.5], d: [8, 10], fl: [3, 4], roof: 'hip', p: 0.15 },
   { name: '宽矮民房', w: [10, 13], d: [7, 9], fl: [2, 2], roof: 'hip', p: 0.12 },
@@ -656,7 +565,7 @@ export const HOUSE_TYPES = [
 //   6.4 m 以下每层只有 1 扇窗、店屋（7~9 m）2 扇。2026-12-20 第一版有三成多是窄的，夜里主街亮窗少了一半（night_check 亮窗占比 2.2% → 1.2%）；
 //   拿掉窄高连排屋、方塔屋以后还有店屋，靠水门 120 m 朝街的窗 145 扇（改前 165 扇）
 const AVE_TYPES = [5, 7, 9];
-// 东北角山坡「贴着悬崖盖」（2026-12-20 用户问「东北的屋子稀缺是吗？」→ 选「贴着悬崖盖」：像圣托里尼那样盖在陡坡上）用的型：小的、窄的
+// 东北角山坡「贴着悬崖盖」（2026-12-20 → 选「贴着悬崖盖」：像圣托里尼那样盖在陡坡上）用的型：小的、窄的
 const CLIFF_TYPES = [0, 1, 2, 3, 6];
 // r（0~1 的随机数）→ 第几型；only＝只从这几型里抽（照 p 的比例）
 function pickType(r, only = null) {
@@ -667,7 +576,7 @@ function pickType(r, only = null) {
 }
 const STAIR_G = 0.42;   // 台阶巷每一段最陡多少（tan 22.8 度）
 const GREEN_LO = 0.575;   // 住宅区平滑随机图（fbm）超过这个值的地方空出来当花园、长树（越小空地越多）
-// 山路（2026-12-20 用户「你根本没在做山路啊」，截图：城门上面那条横街有路灯、往上爬，旁边一大片陡坡整片铺石板）：
+// 山路（2026-12-20，截图：城门上面那条横街有路灯、往上爬，旁边一大片陡坡整片铺石板）：
 //   量到：横街经过主街、天阶两旁修平过的地方，路面比等高线高 5 m / 低 3 m（先凹下去再爬上来，最陡 27 度）；
 //   横街有两成多修在 30 度以上的山腰（5 m 宽的路面整条往一边歪）；房子、路旁边 4 m 一律铺石板，陡坡上就是一整面石板坡
 const ZIG_G = 0.25;     // 上下两条街之间的石阶：直直上去最陡超过这个（tan 14 度）就走之字形（以前超过 0.47 才走，大部分直直上去）
@@ -737,9 +646,9 @@ export function buildLayout(seed = 61) {
   });
 
   // 4) 上下两条街之间的小台阶巷（每隔约 55 米一条，上下错开）
-  //    2026-12-20 用户贴圣托里尼伊亚小镇的照片「屋子排法和道路要这样的风格 因为有些在半山的屋子道路已经45度了」（量到最陡 53 度）：
+  //    2026-12-20 层主贴圣托里尼伊亚小镇的照片「屋子排法和道路要这样的风格 因为有些在半山的屋子道路已经45度了」（量到最陡 53 度）：
   //    缓的地方照旧直直上去；直直上去会超过 STAIR_G + 0.05 的，改成之字形石阶——斜着横过山坡、走 8~14 m 就折回来，每一段都不超过约 23 度
-  //    同一天用户「你根本没在做山路啊」→ 超过 ZIG_G（14 度）就走之字形、山腰加密（见下面）
+  //    同一天→ 超过 ZIG_G（14 度）就走之字形、山腰加密（见下面）
   const nearestOnContour = (segs, phi) => {
     let best = null, bd = 1e9;
     for (const s of segs) for (const p of s) { const d = Math.abs(p[2] - phi); if (d < bd) { bd = d; best = p; } }
@@ -875,7 +784,7 @@ export function buildLayout(seed = 61) {
     if (hi - lo > Math.max(3.5, (0.42 + 0.42 * cf) * dhypot(w, d))) { stats.steep++; return false; }   // 2026-12-19：以前 15 m（45 度坡也盖），现在约 23 度以内
     if (islandH(cx, cz) >= 45 || !relax) {   // 正中间的坡度（±3 m 量）也要 ≤ 约 31 度：岩棱尖顶上四个角差不多高、中间却很陡（2026-12-19 东边山脊线上抓到 45 度的房子）
       // 主街楼（relax）只在山上（地面 45 m 以上）管：主街路面比两旁低，第一排房子本来就盖在路边土坡上（中间坡度 0.63~0.70），
-      //   以前城里也管，挡掉主街两边 22 次，主街右手边第 2、3 栋没了（2026-12-20 用户「主街的两间屋子移位了」）；
+      //   以前城里也管，挡掉主街两边 22 次，主街右手边第 2、3 栋没了（2026-12-20）；
       //   一般民房 2026-12-20 起到处都管（照圣托里尼一排排排以后，城里有一栋盖在 36 度的坡上，slope_check ③）
       //   2026-12-20 起前后左右各量 3 m（跟 slope_check ③ 一样）：各量 2 m 是 30.7 度的那栋，检查量出来 35.1 度
       const gx = islandH(cx + 3, cz) - islandH(cx - 3, cz), gz = islandH(cx, cz + 3) - islandH(cx, cz - 3);
@@ -899,7 +808,7 @@ export function buildLayout(seed = 61) {
   // 照型抽大小、层数：[w, d, floors]
   const sizeOf = (t) => { const T = HOUSE_TYPES[t]; return [T.w[0] + R() * (T.w[1] - T.w[0]), T.d[0] + R() * (T.d[1] - T.d[0]), T.fl[0] + Math.floor(R() * (T.fl[1] - T.fl[0] + 1))]; };
   // 5a) 主街两边：照动画夜景，一整排连排楼——一栋贴一栋，只在横街穿过的地方断开
-  //     2026-12-20 用户「一起改」（照圣托里尼的排法）：每栋照「型」宽窄、深浅、高矮不一样，前缘往后错开 0~0.8 m，偶尔留一条 1.5~3 m 的窄巷
+  //     2026-12-20 （照圣托里尼的排法）：每栋照「型」宽窄、深浅、高矮不一样，前缘往后错开 0~0.8 m，偶尔留一条 1.5~3 m 的窄巷
   {
     const ax = (UG.x - WG.x) / AV_LEN, az = (UG.z - WG.z) / AV_LEN, yawA = datan2(az, ax);
     const F1 = AV_W / 2 + SETBACK, DB1 = 13;   // 第一排前缘离中线多远、第一排最深多少（第二排从 F1 + DB1 + 0.6 起）
@@ -924,7 +833,7 @@ export function buildLayout(seed = 61) {
           if (s0 + w > AV_LEN - 16) continue;
           const sc = s0 + w / 2, bx = WG.x + ax * sc, bz = WG.z + az * sc;
           // 楼层：动画主街是三四层（flT：七成 4 层、三成 3 层、方塔屋 5 层）；但右边那排（往城堡走的右手边，side＝1）靠水门前两间照原作主街夜景盖两层
-          //   （2026-12-20 用户「主街的两间屋子移位了 然后按照原著的图是二楼罢了」，问哪两间答「右边那排」）
+          //   （2026-12-20，问哪两间答「右边那排」）
           const fl = side === 1 && nLow < 2 ? 2 : flT;
           const o1 = F1 + st + dd / 2;
           if (!tryHouse(bx + nx * o1, bz + nz * o1, yawA, w, dd, 'avenue', fl, true, t)) continue;
@@ -964,7 +873,7 @@ export function buildLayout(seed = 61) {
       if (k >= 0) grid[k] = 2;
     }
   }
-  // 5b) 住宅区照圣托里尼（2026-12-20 用户贴伊亚小镇的照片「屋子排法和道路要这样的风格」）：
+  // 5b) 住宅区照圣托里尼（2026-12-20 层主贴伊亚小镇的照片「屋子排法和道路要这样的风格」）：
   //     每条等高线街往上、往下一排一排叠（每排都顺着街，往上一排就高一截）；排里一栋贴一栋，但大小照「型」、前后错开，偶尔空一段（小巷、花园、露台）。
   //     先排每条街的第 1 排、再排每条街的第 2 排……两条街中间就从上下两边一起往中间排满（以前是沿街两排 + 在空地上乱撒，朝向东歪西歪）
   const streets = roads.filter((r) => r.kind === 'street' || r.kind === 'lakeside' || r.lane).map((rd) => {   // lane＝横街改成的石阶巷（陡的山腰）
@@ -1027,7 +936,7 @@ export function buildLayout(seed = 61) {
   if (asuna) Object.assign(asuna, { kind: 'asuna', roof: 'hip', roofTone: 1, wallTone: 4, top: asuna.base + 0.8 + 3 * 3.4 + (asuna.top - asuna.base - asuna.floors * 3.4 - 0.8), floors: 3 });
   if (asuna) {
     const ax = asuna.x - PEAK.x, az = asuna.z - PEAK.z, al = dhypot(ax, az);
-    // ① 往山下那一面（背对岩峰左右 60 度、45 m 以内）的邻居盖成两层（用户「Asuna家的窗口看出去能看到前面的两间屋子」）：
+    // ① 往山下那一面（背对岩峰左右 60 度、45 m 以内）的邻居盖成两层：
     //   原作窗外近处的邻居，屋檐跟窗户差不多高、越过屋顶看得到城的灯；城是缓坡，三四层的邻居会高过二楼的窗户、只看得到对面的墙
     for (const o of houses) {
       if (o === asuna || o.kind !== 'house' || o.floors <= 2) continue;
@@ -1035,7 +944,7 @@ export function buildLayout(seed = 61) {
       if (d > 45 || d < 1 || (vx * ax + vz * az) / (d * al) < 0.5) continue;
       o.top -= (o.floors - 2) * 3.4; o.floors = 2;
     }
-    // ② 窗前只留两栋（用户「原著从窗口看出去的屋子比较少一点」）：落地窗朝房子四条轴线里最朝山下那条（map.js 直接朝这面），
+    // ② 窗前只留两栋：落地窗朝房子四条轴线里最朝山下那条（map.js 直接朝这面），
     //   从窗户那里（房子中心往外 5 m）量 75 m 以内：正前方左右 24 度全部不盖（前面不能有墙），24~40 度左右两边各留最近一栋
     //   （原作窗外：左一个屋顶、右一个屋顶，中间看出去是远处的灯）；那片地不铺石板、街也跟着断开，留成一片暗绿空地
     //   （格子还记着「有房子」，不会种树挡住远处的灯）
@@ -1248,18 +1157,25 @@ export function buildLayout(seed = 61) {
 
 // ---------- 小岛上的东西 ----------
 export function buildIslets(seed = 610) {
-  const R = rng(seed);
+  const R00 = rng(seed);
   const out = [];
   for (const isl of ISLETS) {
+    if (isl.id === 'conifer') {   // 針葉島：旧的那圈照旧抽一次（只为了乱数），树和木屋用图纸的
+      const nO = Math.round(CON0.R * CON0.R * 0.016); for (let k = 0; k < nO; k++) { const a = R00() * Math.PI * 2, rr = Math.sqrt(R00()) * isletShoreR(CON0, a) * 0.9; if (isletH(CON0, CON0.x + dcos(a) * rr, CON0.z + dsin(a) * rr, true) < 1.5) continue; R00(); R00(); }
+      const [lx, lz] = conAt(CON_LODGE.s, CON_LODGE.t), [dx, dz] = conAt(CON_DOCK.head.s, CON_DOCK.head.t1), yaw = datan2(IC.z - isl.z, IC.x - isl.x) + Math.PI / 2;
+      out.push({ ...isl, trees: coniTrees(), huts: [{ x: lx, z: lz, w: CON_LODGE.w, d: CON_LODGE.d, yaw, kind: 'cabin' }, { x: dx, z: dz, w: 3, d: 14, yaw, kind: 'dock' }] }); continue;
+    }
+    if (RK[isl.id]) { out.push({ ...isl, trees: ROCK_TREES[isl.id].trees.map(([x, z, s, k]) => (k === 2 ? { x, z, s, type: 'round' } : { x, z, s, type: 'conifer', k: k ? 'fir' : 'pine' })), huts: [] }); continue; }   // 无名小岛（排在最后面，不用照旧抽乱数）
+    const R = isl.v === 'low' ? rng(seed + 61) : R00; if (isl.v === 'low') for (let i = 0; i < 2144; i++) R00();   // 迷宫岛放大（2026-12-25）用自己的乱数；原来那串照旧跳过它以前用掉的个数，别的岛的树一棵都没动
     const trees = [], huts = [];
     const dens = isl.kind === 'forest' ? 0.016 : isl.kind === 'sand' ? 0.0012 : 0.004;
-    const nT = Math.round(isl.R * isl.R * dens);
+    const nT = isl.v === 'low' ? 3200 : Math.round(isl.R * isl.R * dens);
     for (let k = 0; k < nT; k++) {
       const a = R() * Math.PI * 2, rr = Math.sqrt(R()) * isletShoreR(isl, a) * 0.9;
       const x = isl.x + dcos(a) * rr, z = isl.z + dsin(a) * rr;
       if (isletH(isl, x, z, true) < 1.5) continue;
       const PV = PILLARS[isl.v];
-      if (isl.id === 'labyrinth' && dhypot(x - PV.x, z - PV.z) < pillarR(PV.ground, datan2(z - PV.z, x - PV.x), PV) + 30) continue;   // 柱脚外 30 m 以内不长树
+      if (isl.v === 'low' && !labTree(x, z)) continue;   // 迷宮島：不长在崖壁上、路上、溪里、塔脚边；一丛一丛的
       trees.push({ x, z, s: 2.4 + R() * 2.6, type: isl.kind === 'sand' ? 'round' : R() < 0.8 ? 'conifer' : 'round' });
     }
     if (isl.kind === 'sand') {   // 沙滩岛的树（2026-12-24 第十三批）：以前一棵棵隔开、大小差不多，像摆的模型 → 三五成群，一群里一两棵高的、几棵矮的
@@ -1270,7 +1186,7 @@ export function buildIslets(seed = 610) {
     const edge = (ang, f) => { const r = isletShoreR(isl, ang) * f; return [isl.x + dcos(ang) * r, isl.z + dsin(ang) * r]; };
     if (isl.id === 'labyrinth') {   // 迷宫柱脚下朝南的整队平台
       const PV = PILLARS[isl.v], a = datan2(IC.z - PV.z, IC.x - PV.x);
-      const rp = pillarR(PV.ground, a, PV) + 22;   // 紧贴柱脚
+      const rp = footR(PV) + 22;   // 紧贴柱脚
       huts.push({ x: PV.x + dcos(a) * rp, z: PV.z + dsin(a) * rp, w: 34, d: 24, yaw: a + Math.PI / 2, kind: 'platform' });
     }
     if (isl.id === 'conifer') {     // 湖边小木屋 + 小码头
@@ -1283,6 +1199,10 @@ export function buildIslets(seed = 610) {
 }
 
 // ---------- 船：湖上的帆船、等船码头和水门港口系着的小船 ----------
+const LAB0 = { id: 'labyrinth', x: 2050, z: -560, R: 380, H: 120, seed: 13, kind: 'rock' };   // 放大以前的迷宫岛：只用来让帆船照旧抽到同样的位置
+const ROCK0 = { 'rock-a': 30, 'rock-b': 40, 'rock-c': 34, 'rock-d': 30, 'rock-e': 16, 'rock-f': 20, 'rock-g': 36, 'rock-h': 26 };   // 重做以前的高度：只给帆船照旧抽位置用
+const groundOld = (x, z) => { let h = islandH(x, z); for (const q of ISLETS) { const i = q.v === 'low' ? LAB0 : q.id === 'conifer' ? CON0 : ROCK0[q.id] ? { ...q, H: ROCK0[q.id], old: 1 } : q; if (Math.abs(x - i.x) < i.R * 1.5 && Math.abs(z - i.z) < i.R * 1.5) h = Math.max(h, isletH(i, x, z)); } return h; };
+const offLab = (x, z) => { const L = labIslet('low'), d = dhypot(x - L.x, z - L.z), need = isletShoreR(L, datan2(z - L.z, x - L.x)) + 170; return d >= need ? [x, z] : [L.x + ((x - L.x) * need) / d, L.z + ((z - L.z) * need) / d]; };   // 离岸不到 170 m 的往外挪
 export function buildBoats(seed = 616) {
   const R = rng(seed), out = [];
   let tries = 0;
@@ -1290,9 +1210,9 @@ export function buildBoats(seed = 616) {
     const a = R() * Math.PI * 2, rr = 250 + R() * 1900;
     const x = FLOOR_C.x + dcos(a) * rr, z = FLOOR_C.z + dsin(a) * rr;
     if (dhypot(x - FLOOR_C.x, z - FLOOR_C.z) > FLOOR_EDGE - 150) continue;
-    if (dhypot(x - PLAZA.x, z - PLAZA.z) < 160) continue;   // 广场、码头旁边不放帆船
-    if ([[0, 0], [18, 0], [-18, 0], [0, 18], [0, -18]].some(([ox, oz]) => groundH(x + ox, z + oz) > -5)) continue;
-    out.push({ x, z, yaw: R() * Math.PI * 2, s: 0.9 + R() * 0.7, sail: true });
+    if (dhypot(x + 2150, z + 720) < 160) continue;   // 广场、码头旁边不放帆船（照放大以前的圆心量：乱数才对得上，别的帆船一艘都不会换位置）
+    if ([[0, 0], [18, 0], [-18, 0], [0, 18], [0, -18]].some(([ox, oz]) => groundOld(x + ox, z + oz) > -5)) continue;
+    let [bx, bz] = offLab(x, z); { const d = dhypot(bx - CON0.x, bz - CON0.z); if (d < 250) { bx = CON0.x + ((bx - CON0.x) * 250) / d; bz = CON0.z + ((bz - CON0.z) * 250) / d; } } out.push({ x: bx, z: bz, yaw: R() * Math.PI * 2, s: 0.9 + R() * 0.7, sail: true });
   }
   for (let k = 0; k < 6; k++) {   // 等船码头两边靠着的小船（船头朝东）
     const side = k % 2 ? 1 : -1, along = 14 + Math.floor(k / 2) * 14;

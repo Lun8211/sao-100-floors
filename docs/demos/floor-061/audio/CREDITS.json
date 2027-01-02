@@ -1,0 +1,2425 @@
+{
+ "说明": "第 61 层网页里的声音，各从哪里来。曲子和音效都是网上现成的：每一个的名称、作者、授权、网页写在下面，照各自的授权用（CC0、CC BY 3.0、CC BY 4.0、CC BY-SA 4.0）。没有用原作动画、游戏的原声带或音效，也没有拆包。",
+ "ai_generated": false,
+ "ai_note": "本层自己挑的录音和曲子都不是 AI 产生的。例外是三个全塔共用的声音：bgm-boss-cleared、bgm-requiem（作者标注为 AI 辅助创作）、sys-polygon-shatter（SoundForge 程式合成，AI 协助设计及验证），作者都是 @waterdolphinkiller，CC BY-SA 4.0。",
+ "human_reviewed": false,
+ "背景音乐": {
+  "怎么来的": "全部是现成的曲子，要标作者的名字和网址。我们改过的地方：剪短、调整大小声、接成可以一直循环",
+  "工具": "ffmpeg；接口用 LOOPSTART／LOOPEND 写在档头",
+  "曲子": [
+   {
+    "档案": "bgm_day.ogg",
+    "什么时候放": "城裡・白天",
+    "曲名": "Echoes Of Home",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/echoes-of-home/",
+    "标示": "'Echoes Of Home' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_dusk.ogg",
+    "什么时候放": "城裡・黃昏",
+    "曲名": "Amberlight",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/amberlight/",
+    "标示": "'Amberlight' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_night.ogg",
+    "什么时候放": "城裡・夜晚",
+    "曲名": "Cicadas",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/cicadas/",
+    "标示": "'Cicadas' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_home.ogg",
+    "什么时候放": "亞絲娜的家",
+    "曲名": "Solstice",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/solstice/",
+    "标示": "'Solstice' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_plaza.ogg",
+    "什么时候放": "轉移門廣場",
+    "曲名": "Clear Skies",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/clear-skies/",
+    "标示": "'Clear Skies' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_pier.ogg",
+    "什么时候放": "等船碼頭",
+    "曲名": "The Great Sea",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/the-great-sea/",
+    "标示": "'The Great Sea' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_water-gate.ogg",
+    "什么时候放": "水門",
+    "曲名": "Skyward",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/skyward/",
+    "标示": "'Skyward' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_lakeside.ogg",
+    "什么时候放": "湖濱街",
+    "曲名": "Reawakening",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/reawakening/",
+    "标示": "'Reawakening' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_avenue.ogg",
+    "什么时候放": "主街",
+    "曲名": "Eidolon",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/eidolon/",
+    "标示": "'Eidolon' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_gate.ogg",
+    "什么时候放": "城門・天階",
+    "曲名": "Home Was You",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/home-was-you/",
+    "标示": "'Home Was You' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_castle.ogg",
+    "什么时候放": "城堡・尖塔群",
+    "曲名": "Victor Lux",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/victor-lux/",
+    "标示": "'Victor Lux' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_peak.ogg",
+    "什么时候放": "岩峰",
+    "曲名": "Path Through The Mountains",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/path-through-the-mountains/",
+    "标示": "'Path Through The Mountains' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_labyrinth.ogg",
+    "什么时候放": "迷宮區",
+    "曲名": "The Illusionist",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/the-illusionist/",
+    "标示": "'The Illusionist' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_beach.ogg",
+    "什么时候放": "夕暮沙灘・岩拱",
+    "曲名": "Cirrus",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/cirrus/",
+    "标示": "'Cirrus' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_conifer.ogg",
+    "什么时候放": "針葉島",
+    "曲名": "Glow",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/glow/",
+    "标示": "'Glow' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "bgm_lake.ogg",
+    "什么时候放": "湖上、山地小島",
+    "曲名": "Hymn to the Dawn",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/hymn-to-the-dawn/",
+    "标示": "'Hymn to the Dawn' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   }
+  ],
+  "守层王的房间": [
+   {
+    "档案": "king_bgm_pre.mp3",
+    "什么时候放": "守层王的房间：走进来、还没开打",
+    "曲名": "Sanctuary",
+    "作者": "Scott Buckley",
+    "授权": "CC BY 4.0",
+    "出处": "https://www.scottbuckley.com.au/library/sanctuary/",
+    "标示": "'Sanctuary' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+   },
+   {
+    "档案": "king_bgm_a.mp3",
+    "什么时候放": "打守层王：王一出场就放，播完接下一首",
+    "曲名": "Colossal Boss Battle Theme",
+    "作者": "Matthew Pablo",
+    "授权": "CC BY 3.0",
+    "出处": "https://opengameart.org/content/colossal-boss-battle-theme",
+    "标示": "Music by Matthew Pablo, www.matthewpablo.com"
+   },
+   {
+    "档案": "king_bgm_b.mp3",
+    "什么时候放": "打守层王：第二首，播完回到上一首，一直绕",
+    "曲名": "Boss Battle Music",
+    "作者": "Juhani Junkala (SubspaceAudio)",
+    "授权": "CC0 1.0",
+    "出处": "https://opengameart.org/node/55649"
+   },
+   {
+    "档案": "../../floor-001/audio/bgm-boss-cleared.ogg",
+    "什么时候放": "打赢守层王",
+    "曲名": "bgm-boss-cleared",
+    "作者": "waterdolphinkiller（SAO 100 Floors 全塔共用，AI 辅助创作）",
+    "授权": "CC BY-SA 4.0",
+    "出处": "audio/bgm/README.md（SAO 100 Floors 全塔共用曲目表）"
+   },
+   {
+    "档案": "../../floor-001/audio/bgm-requiem.ogg",
+    "什么时候放": "全滅",
+    "曲名": "bgm-requiem",
+    "作者": "waterdolphinkiller（SAO 100 Floors 全塔共用，AI 辅助创作）",
+    "授权": "CC BY-SA 4.0",
+    "出处": "audio/bgm/README.md（SAO 100 Floors 全塔共用曲目表）"
+   }
+  ]
+ },
+ "音效": {
+  "来源": {
+   "现成的真录音": "网上现成的录音，自己剪短、调高低快慢、叠在一起、加大殿的回声。每一个的名称、作者、授权、网页写在下面「录音」",
+   "FSD50K": "freesound.org 上的录音整理成的一套（Eduardo Fonseca 等，2020），https://zenodo.org/records/4060432 ；每个录音照它自己的授权（CC0 或 CC BY）",
+   "Kenney": "Interface Sounds、50 RPG sound effects、51 UI sound effects（Kenney，www.kenney.nl，CC0 1.0）",
+   "程式算的": "守层王大殿的回声：用程式直接算出来"
+  },
+  "档案": [
+   {
+    "档案": "tap_0.mp3, tap_1.mp3, tap_2.mp3",
+    "什么时候响": "按一般的按钮",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "select.mp3",
+    "什么时候响": "选一样东西",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "back.mp3",
+    "什么时候响": "关掉小窗、返回",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "menu_open.mp3",
+    "什么时候响": "打开选单",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "menu_close.mp3",
+    "什么时候响": "关上选单",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "cloth.mp3",
+    "什么时候响": "打开「關於」（旗子放下来）",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "page.mp3",
+    "什么时候响": "打开地点、图鉴、说明",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "map_open.mp3",
+    "什么时候响": "摊开地图",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "map_close.mp3",
+    "什么时候响": "收起地图",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "deny.mp3",
+    "什么时候响": "去不了的地方",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "notice.mp3",
+    "什么时候响": "小提示",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "clean_on.mp3",
+    "什么时候响": "淨景",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "slide_tick.mp3",
+    "什么时候响": "拉音量条",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "swap.mp3",
+    "什么时候响": "换人",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "go.mp3",
+    "什么时候响": "到别的地方",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "arrive.mp3",
+    "什么时候响": "到了，打出地名",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "vista.mp3",
+    "什么时候响": "好看的角度",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "glide.mp3",
+    "什么时候响": "镜头飞过去",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "walk_in.mp3",
+    "什么时候响": "走进城里",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "fly_up.mp3",
+    "什么时候响": "飞起来",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "land.mp3",
+    "什么时候响": "降落",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "t_day.mp3",
+    "什么时候响": "换成白天",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "t_dusk.mp3",
+    "什么时候响": "换成傍晚",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "t_night.mp3",
+    "什么时候响": "换成夜晚",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "tower.mp3",
+    "什么时候响": "塔楼的钟",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "ferry.mp3",
+    "什么时候响": "渡船的铃",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "door_open.mp3",
+    "什么时候响": "进亚丝娜家",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "door_shut.mp3",
+    "什么时候响": "从亚丝娜家出来",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "step_stone.mp3, step_wood.mp3, step_grass.mp3, step_sand.mp3",
+    "什么时候响": "脚步（石头、木头、草、沙）",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "amb_shore.mp3",
+    "什么时候响": "湖水拍岸",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "amb_falls.mp3",
+    "什么时候响": "迷宮區的瀑布（越近越大声）",
+    "用了": [
+     "现成的真录音",
+     "FSD50K"
+    ]
+   },
+   {
+    "档案": "amb_river.mp3",
+    "什么时候响": "迷宮區的河",
+    "用了": [
+     "现成的真录音",
+     "FSD50K"
+    ]
+   },
+   {
+    "档案": "amb_wind.mp3",
+    "什么时候响": "风",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "amb_birds.mp3",
+    "什么时候响": "鸟",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "shutter.mp3",
+    "什么时候响": "拍照按快门",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_ir.mp3",
+    "什么时候响": "守层王：不会直接听到：拿来算大殿的回声",
+    "用了": [
+     "程式算的"
+    ]
+   },
+   {
+    "档案": "king_air.mp3",
+    "什么时候响": "守层王：守层王的大殿：一直有的水声和空气声",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_eyes.mp3",
+    "什么时候响": "守层王：出场：雾里只看到两只眼睛亮着",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_fall.mp3",
+    "什么时候响": "守层王：出场：从穹顶坠下来",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_crash.mp3",
+    "什么时候响": "守层王：出场：砸进湖里",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_scream.mp3",
+    "什么时候响": "守层王：出场、砸完以后仰头长吼",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_call_0.mp3, king_call_1.mp3, king_call_2.mp3, king_call_3.mp3, king_call_4.mp3",
+    "什么时候响": "守层王：王平常的叫声",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_idle_0.mp3, king_idle_1.mp3",
+    "什么时候响": "守层王：王平常身体动的声音",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_inhale.mp3",
+    "什么时候响": "守层王：出招前吸气",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_step_0.mp3, king_step_1.mp3, king_step_2.mp3, king_step_3.mp3",
+    "什么时候响": "守层王：王的脚踩水",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_flap_0.mp3, king_flap_1.mp3",
+    "什么时候响": "守层王：翅膀拍一下",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_jump.mp3",
+    "什么时候响": "守层王：跳起来",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_land.mp3",
+    "什么时候响": "守层王：落地",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_over.mp3",
+    "什么时候响": "守层王：从头上飞过去",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_slam.mp3",
+    "什么时候响": "守层王：双爪重拍",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_slam2.mp3",
+    "什么时候响": "守层王：最重的几下砸地",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_doom.mp3",
+    "什么时候响": "守层王：最重的几下砸地，底下那层很低的声音",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_snap.mp3",
+    "什么时候响": "守层王：冲上来咬",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_rush.mp3",
+    "什么时候响": "守层王：冲过去",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_gust.mp3",
+    "什么时候响": "守层王：振翅",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_whip_0.mp3, king_whip_1.mp3",
+    "什么时候响": "守层王：甩尾",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_tailhit.mp3",
+    "什么时候响": "守层王：尾巴拍水",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_gather_0.mp3, king_gather_1.mp3",
+    "什么时候响": "守层王：聚气",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_fuse.mp3",
+    "什么时候响": "守层王：快要炸开以前",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_star.mp3",
+    "什么时候响": "守层王：气氛变紧张",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_cut_0.mp3, king_cut_1.mp3",
+    "什么时候响": "守层王：爪子划过去",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_slash_0.mp3, king_slash_1.mp3",
+    "什么时候响": "守层王：一道道刀光飞过来",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_surge.mp3",
+    "什么时候响": "守层王：一排水柱往前炸",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_pops_0.mp3, king_pops_1.mp3",
+    "什么时候响": "守层王：一连串小爆炸",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_thud.mp3",
+    "什么时候响": "守层王：爪子按进水里",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_ring_0.mp3, king_ring_1.mp3, king_ring_2.mp3",
+    "什么时候响": "守层王：星環三踏的三圈",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_press.mp3",
+    "什么时候响": "守层王：潮汐重壓拍下去",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_field.mp3",
+    "什么时候响": "守层王：潮汐重壓：东西浮起来的时候",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_zap_0.mp3, king_zap_1.mp3, king_zap_2.mp3",
+    "什么时候响": "守层王：闪电",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_nova_0.mp3, king_nova_1.mp3",
+    "什么时候响": "守层王：星湖挪移：星空球炸开",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_beam.mp3",
+    "什么时候响": "守层王：星光束",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_plop_0.mp3, king_plop_1.mp3, king_plop_2.mp3",
+    "什么时候响": "守层王：石头、水珠掉回湖里",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_drip_0.mp3, king_drip_1.mp3, king_drip_2.mp3",
+    "什么时候响": "守层王：出场第二幕：一滴水从穹顶掉进湖里",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_gate_open.mp3",
+    "什么时候响": "守层王：迷宫区的大门：往里推开",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_gate_shut.mp3",
+    "什么时候响": "守层王：迷宫区的大门：在身后关上",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_crack_0.mp3, king_crack_1.mp3",
+    "什么时候响": "守层王：石柱被打碎、裂开",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_groan.mp3",
+    "什么时候响": "守层王：整根石柱要倒了，慢慢歪过去",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_fell_0.mp3, king_fell_1.mp3",
+    "什么时候响": "守层王：石柱砸下来碎掉",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_gash_0.mp3, king_gash_1.mp3",
+    "什么时候响": "守层王：星刃劈到墙上：墙裂开、留下星空刀疤",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_hail_0.mp3, king_hail_1.mp3",
+    "什么时候响": "守层王：碎石像下雨一样掉进湖里",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_lamp_0.mp3, king_lamp_1.mp3, king_lamp_2.mp3",
+    "什么时候响": "守层王：石灯一对一对点着",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_ghost.mp3",
+    "什么时候响": "守层王：教学：石灯的冷火聚成幻影",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_wade_0.mp3, king_wade_1.mp3, king_wade_2.mp3, king_wade_3.mp3",
+    "什么时候响": "守层王：人踩在水里",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_foot_0.mp3, king_foot_1.mp3, king_foot_2.mp3, king_foot_3.mp3, king_foot_4.mp3, king_foot_5.mp3",
+    "什么时候响": "守层王：人走在大殿的石头路、门口平台上",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_stun.mp3",
+    "什么时候响": "守层王：架势被打破",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_shatter.mp3",
+    "什么时候响": "守层王：打赢：王碎成光",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_bar.mp3",
+    "什么时候响": "王的血条打光一条：玻璃碎掉",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "fight_charge.mp3, fight_crit.mp3, fight_dash.mp3, fight_heal.mp3, fight_hit_0.mp3, fight_hit_1.mp3, fight_hit_2.mp3, fight_hurt_0.mp3, fight_hurt_1.mp3, fight_ko.mp3, fight_lose.mp3, fight_perfect.mp3, fight_ready.mp3, fight_skill.mp3, fight_sw.mp3, fight_swing_0.mp3, fight_swing_1.mp3, fight_swing_2.mp3, fight_win.mp3",
+    "什么时候响": "打守层王：挥剑、砍中、闪开、受伤、没血、回复、换人、剑技、打赢、打输",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_warp.mp3",
+    "什么时候响": "星湖挪移：王不見、出來的時候各一聲",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_timber_0.mp3",
+    "什么时候响": "守层王的大殿：木头、树枝被打碎",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_timber_1.mp3",
+    "什么时候响": "守层王的大殿：木头、树枝被打碎",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_iron_0.mp3",
+    "什么时候响": "守层王的大殿：吊灯、火盆这些铁器被打碎",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_iron_1.mp3",
+    "什么时候响": "守层王的大殿：吊灯、火盆这些铁器被打碎",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_glass_0.mp3",
+    "什么时候响": "守层王的大殿：彩窗碎掉；影片里窗户拼回去",
+    "用了": [
+     "现成的真录音"
+    ]
+   },
+   {
+    "档案": "king_glass_1.mp3",
+    "什么时候响": "守层王的大殿：彩窗碎掉；影片里窗户拼回去",
+    "用了": [
+     "现成的真录音"
+    ]
+   }
+  ],
+  "录音": [
+   {
+    "名称": "destruction of bottle.wav",
+    "作者": "13GPanska_Langerova_Lucie",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/378285/",
+    "收录在": "FSD50K",
+    "用在": "king_glass_0.mp3, king_shatter.mp3, king_stun.mp3"
+   },
+   {
+    "名称": "destruction of light bulb.wav",
+    "作者": "13GPanska_Langerova_Lucie",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/378289/",
+    "收录在": "FSD50K",
+    "用在": "fight_ko.mp3"
+   },
+   {
+    "名称": "destruction of tree branch.wav",
+    "作者": "13GPanska_Langerova_Lucie",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/378292/",
+    "收录在": "FSD50K",
+    "用在": "king_crack_0.mp3, king_crack_1.mp3, king_snap.mp3, king_timber_0.mp3, king_timber_1.mp3"
+   },
+   {
+    "名称": "Thud_metallic_2.wav",
+    "作者": "Adam_N",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/164219/",
+    "收录在": "FSD50K",
+    "用在": "king_iron_0.mp3"
+   },
+   {
+    "名称": "Thud_metallic_1.wav",
+    "作者": "Adam_N",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/164220/",
+    "收录在": "FSD50K",
+    "用在": "king_iron_1.mp3"
+   },
+   {
+    "名称": "Water splash 3.wav",
+    "作者": "Adam_N",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/164592/",
+    "收录在": "FSD50K",
+    "用在": "king_crash.mp3, king_hail_0.mp3, king_hail_1.mp3, king_surge.mp3"
+   },
+   {
+    "名称": "Water splash 2.wav",
+    "作者": "Adam_N",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/164593/",
+    "收录在": "FSD50K",
+    "用在": "king_crash.mp3, king_hail_0.mp3, king_hail_1.mp3"
+   },
+   {
+    "名称": "Water splash 1.wav",
+    "作者": "Adam_N",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/164594/",
+    "收录在": "FSD50K",
+    "用在": "king_crash.mp3, king_hail_0.mp3, king_hail_1.mp3"
+   },
+   {
+    "名称": "Lock rattle 1.wav",
+    "作者": "Adam_N",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/164649/",
+    "收录在": "FSD50K",
+    "用在": "deny.mp3"
+   },
+   {
+    "名称": "Fabric Flap.wav",
+    "作者": "akennedybrewer",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/389170/",
+    "收录在": "FSD50K",
+    "用在": "cloth.mp3"
+   },
+   {
+    "名称": "Gentle Waves - Quiet Beach 2",
+    "作者": "amholma",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/376796/",
+    "收录在": "FSD50K",
+    "用在": "amb_shore.mp3"
+   },
+   {
+    "名称": "Wing Flap (Flag Flapping) 4a",
+    "作者": "ani_music",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/244976/",
+    "收录在": "FSD50K",
+    "用在": "king_flap_0.mp3"
+   },
+   {
+    "名称": "Big impact.wav",
+    "作者": "AudioPapkin",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/430977/",
+    "收录在": "FSD50K",
+    "用在": "king_warp.mp3"
+   },
+   {
+    "名称": "Swoosh 1.wav",
+    "作者": "Benboncan",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/74688/",
+    "收录在": "FSD50K",
+    "用在": "fight_swing_0.mp3, king_cut_1.mp3"
+   },
+   {
+    "名称": "Swoosh 2.wav",
+    "作者": "Benboncan",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/74689/",
+    "收录在": "FSD50K",
+    "用在": "fight_swing_1.mp3"
+   },
+   {
+    "名称": "Swoosh 3.wav",
+    "作者": "Benboncan",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/74690/",
+    "收录在": "FSD50K",
+    "用在": "fight_swing_2.mp3"
+   },
+   {
+    "名称": "Swoosh 6.wav",
+    "作者": "Benboncan",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/74864/",
+    "收录在": "FSD50K",
+    "用在": "fight_dash.mp3"
+   },
+   {
+    "名称": "Swoosh 7.wav",
+    "作者": "Benboncan",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/74876/",
+    "收录在": "FSD50K",
+    "用在": "fight_crit.mp3, fight_skill.mp3, king_cut_0.mp3"
+   },
+   {
+    "名称": "Ropeswoosh 1.wav",
+    "作者": "Benboncan",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/77936/",
+    "收录在": "FSD50K",
+    "用在": "fight_perfect.mp3, king_slash_0.mp3, king_whip_0.mp3"
+   },
+   {
+    "名称": "Ropeswoosh 2.wav",
+    "作者": "Benboncan",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/77937/",
+    "收录在": "FSD50K",
+    "用在": "king_cut_1.mp3"
+   },
+   {
+    "名称": "Ropeswoosh 3.wav",
+    "作者": "Benboncan",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/77938/",
+    "收录在": "FSD50K",
+    "用在": "king_slash_1.mp3, king_whip_1.mp3"
+   },
+   {
+    "名称": "Ropeswoosh 4.wav",
+    "作者": "Benboncan",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/78248/",
+    "收录在": "FSD50K",
+    "用在": "fight_sw.mp3, king_cut_0.mp3, king_whip_0.mp3"
+   },
+   {
+    "名称": "Ropeswoosh 6.wav",
+    "作者": "Benboncan",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/78250/",
+    "收录在": "FSD50K",
+    "用在": "fight_dash.mp3, king_whip_1.mp3"
+   },
+   {
+    "名称": "Cinematic Build.wav",
+    "作者": "bigmanjoe",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/341652/",
+    "收录在": "FSD50K",
+    "用在": "king_field.mp3"
+   },
+   {
+    "名称": "gong.WAV",
+    "作者": "BOSS MUSIC",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/121800/",
+    "收录在": "FSD50K",
+    "用在": "fight_win.mp3"
+   },
+   {
+    "名称": "Cartoony whooshes",
+    "作者": "BranRainey",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/142348/",
+    "收录在": "FSD50K",
+    "用在": "swap.mp3"
+   },
+   {
+    "名称": "Large_thunder_clap.wav",
+    "作者": "CGEffex",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/121568/",
+    "收录在": "FSD50K",
+    "用在": "king_zap_1.mp3"
+   },
+   {
+    "名称": "Large thunder crack_01.wav",
+    "作者": "CGEffex",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/127978/",
+    "收录在": "FSD50K",
+    "用在": "king_zap_0.mp3"
+   },
+   {
+    "名称": "Splash.mp3",
+    "作者": "CGEffex",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/93079/",
+    "收录在": "FSD50K",
+    "用在": "king_crash.mp3, king_fell_1.mp3, king_hail_0.mp3, king_hail_1.mp3"
+   },
+   {
+    "名称": "Three medium splashes in water.mp3",
+    "作者": "CGEffex",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/93082/",
+    "收录在": "FSD50K",
+    "用在": "king_crash.mp3"
+   },
+   {
+    "名称": "Fire-breathing dragon.flac",
+    "作者": "CGEffex",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/94102/",
+    "收录在": "FSD50K",
+    "用在": "king_beam.mp3"
+   },
+   {
+    "名称": "Trex roar.wav",
+    "作者": "CGEffex",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/96223/",
+    "收录在": "FSD50K",
+    "用在": "king_scream.mp3"
+   },
+   {
+    "名称": "backwards swoosh with fast delay.wav",
+    "作者": "Chriddof",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/135508/",
+    "收录在": "FSD50K",
+    "用在": "king_gather_0.mp3, king_gather_1.mp3, king_star.mp3"
+   },
+   {
+    "名称": "Explosion and Rubble/Debris",
+    "作者": "CkSned",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/132929/",
+    "收录在": "FSD50K",
+    "用在": "king_crack_0.mp3, king_crack_1.mp3, king_gash_0.mp3, king_gash_1.mp3"
+   },
+   {
+    "名称": "Huge Waterfall",
+    "作者": "deleted_user_7146007",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/383732/",
+    "收录在": "FSD50K",
+    "用在": "amb_falls.mp3"
+   },
+   {
+    "名称": "Large River Rushing",
+    "作者": "deleted_user_7146007",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/383775/",
+    "收录在": "FSD50K",
+    "用在": "amb_river.mp3"
+   },
+   {
+    "名称": "Fire Spell 01.wav",
+    "作者": "DiscoveryME",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/275608/",
+    "收录在": "FSD50K",
+    "用在": "king_nova_1.mp3"
+   },
+   {
+    "名称": "Old Church Bell.wav",
+    "作者": "dsp9000",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/76405/",
+    "收录在": "FSD50K",
+    "用在": "tower.mp3"
+   },
+   {
+    "名称": "Fire_Swish_Monster_Truck.aif",
+    "作者": "Dynamicell",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/17836/",
+    "收录在": "FSD50K",
+    "用在": "king_fall.mp3, king_over.mp3, king_rush.mp3, king_slash_0.mp3"
+   },
+   {
+    "名称": "Heavy_wooden_door_close_mansion.wav",
+    "作者": "elliottmoo",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/367221/",
+    "收录在": "FSD50K",
+    "用在": "king_gate_shut.mp3"
+   },
+   {
+    "名称": "Short Increasing Rumble",
+    "作者": "epicdude959",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/431390/",
+    "收录在": "FSD50K",
+    "用在": "king_field.mp3"
+   },
+   {
+    "名称": "Windchimes 2.wav",
+    "作者": "esperri",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/118979/",
+    "收录在": "FSD50K",
+    "用在": "clean_on.mp3"
+   },
+   {
+    "名称": "Explosion with Debris.wav",
+    "作者": "FxKid2",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/367622/",
+    "收录在": "FSD50K",
+    "用在": "king_crash.mp3, king_doom.mp3, king_gash_0.mp3, king_nova_1.mp3, king_pops_0.mp3, king_pops_1.mp3, king_press.mp3"
+   },
+   {
+    "名称": "Crickets and Owl",
+    "作者": "gfrog",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/159727/",
+    "收录在": "FSD50K",
+    "用在": "t_night.mp3"
+   },
+   {
+    "名称": "Metal sound 9 (knife unsheathed)",
+    "作者": "giddster",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/387957/",
+    "收录在": "FSD50K",
+    "用在": "king_slash_1.mp3"
+   },
+   {
+    "名称": "Monster breathing 2",
+    "作者": "giddster",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/400150/",
+    "收录在": "FSD50K",
+    "用在": "king_idle_1.mp3, king_inhale.mp3"
+   },
+   {
+    "名称": "Boom 1",
+    "作者": "greenvwbeetle",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/343451/",
+    "收录在": "FSD50K",
+    "用在": "fight_crit.mp3, king_fell_1.mp3, king_pops_0.mp3, king_pops_1.mp3, king_ring_0.mp3, king_slam.mp3, king_slash_0.mp3, king_slash_1.mp3, king_stun.mp3, king_tailhit.mp3, king_thud.mp3, king_timber_0.mp3, king_timber_1.mp3"
+   },
+   {
+    "名称": "footsteps in a water puddle",
+    "作者": "hintringer",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/249911/",
+    "收录在": "FSD50K",
+    "用在": "king_step_0.mp3, king_step_1.mp3, king_step_2.mp3, king_step_3.mp3, king_wade_0.mp3, king_wade_3.mp3"
+   },
+   {
+    "名称": "F4_clothes in the wind.mp3",
+    "作者": "Iamgiorgio",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/371717/",
+    "收录在": "FSD50K",
+    "用在": "cloth.mp3"
+   },
+   {
+    "名称": "F8_wind leaves.mp3",
+    "作者": "Iamgiorgio",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/371719/",
+    "收录在": "FSD50K",
+    "用在": "king_timber_0.mp3, king_timber_1.mp3"
+   },
+   {
+    "名称": "Energy impact 1",
+    "作者": "ihitokage",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/413219/",
+    "收录在": "FSD50K",
+    "用在": "king_beam.mp3"
+   },
+   {
+    "名称": "Energy explosion 1",
+    "作者": "ihitokage",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/413220/",
+    "收录在": "FSD50K",
+    "用在": "king_doom.mp3, king_nova_0.mp3"
+   },
+   {
+    "名称": "Glass Smash, Bottle, D.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/344265/",
+    "收录在": "FSD50K",
+    "用在": "king_glass_1.mp3"
+   },
+   {
+    "名称": "Glass Smash, Bottle, A.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/344268/",
+    "收录在": "FSD50K",
+    "用在": "king_glass_1.mp3"
+   },
+   {
+    "名称": "Glass Smash, Bottle, H.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/344269/",
+    "收录在": "FSD50K",
+    "用在": "king_glass_1.mp3"
+   },
+   {
+    "名称": "Glass Smash, Bottle, G.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/344270/",
+    "收录在": "FSD50K",
+    "用在": "king_shatter.mp3"
+   },
+   {
+    "名称": "Glass Smash, Bottle, F.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/344271/",
+    "收录在": "FSD50K",
+    "用在": "king_glass_0.mp3"
+   },
+   {
+    "名称": "Glass Smash, Bottle, E.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/344272/",
+    "收录在": "FSD50K",
+    "用在": "king_glass_0.mp3"
+   },
+   {
+    "名称": "Snapping, Wooden Fence, A.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/352181/",
+    "收录在": "FSD50K",
+    "用在": "king_gash_0.mp3, king_slam2.mp3, king_timber_0.mp3"
+   },
+   {
+    "名称": "Snapping, Wooden Fence, G.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/352183/",
+    "收录在": "FSD50K",
+    "用在": "king_gash_0.mp3, king_groan.mp3, king_timber_0.mp3"
+   },
+   {
+    "名称": "Snapping, Wooden Fence, E.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/352185/",
+    "收录在": "FSD50K",
+    "用在": "king_crack_1.mp3, king_gash_1.mp3"
+   },
+   {
+    "名称": "Snapping, Wooden Fence, J.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/352186/",
+    "收录在": "FSD50K",
+    "用在": "king_timber_1.mp3"
+   },
+   {
+    "名称": "Snapping, Wooden Fence, X.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/352189/",
+    "收录在": "FSD50K",
+    "用在": "king_crack_0.mp3, king_gash_1.mp3"
+   },
+   {
+    "名称": "Snapping, Wooden Fence, U.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/352190/",
+    "收录在": "FSD50K",
+    "用在": "king_snap.mp3"
+   },
+   {
+    "名称": "Snapping, Wooden Fence, Y.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/352192/",
+    "收录在": "FSD50K",
+    "用在": "king_timber_1.mp3"
+   },
+   {
+    "名称": "Camera Shutter, Fast, A.wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/360329/",
+    "收录在": "FSD50K",
+    "用在": "shutter.mp3"
+   },
+   {
+    "名称": "Alto Gong, Metal Hit, B (H6 XY).wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/411574/",
+    "收录在": "FSD50K",
+    "用在": "king_iron_1.mp3"
+   },
+   {
+    "名称": "Alto Gong, Metal Hit, B (H4n).wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/411575/",
+    "收录在": "FSD50K",
+    "用在": "king_iron_0.mp3"
+   },
+   {
+    "名称": "Alto Gong, Metal Hit, B (H1).wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/411576/",
+    "收录在": "FSD50K",
+    "用在": "fight_perfect.mp3"
+   },
+   {
+    "名称": "Door, Wooden, Close, A (H4n).wav",
+    "作者": "InspectorJ",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/411790/",
+    "收录在": "FSD50K",
+    "用在": "door_shut.mp3"
+   },
+   {
+    "名称": "Firecracker",
+    "作者": "j1987",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/140716/",
+    "收录在": "FSD50K",
+    "用在": "king_pops_0.mp3, king_pops_1.mp3"
+   },
+   {
+    "名称": "river_1.wav",
+    "作者": "jaava73",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/54272/",
+    "收录在": "FSD50K",
+    "用在": "amb_river.mp3"
+   },
+   {
+    "名称": "Wind on grass",
+    "作者": "Joaofmms",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/424740/",
+    "收录在": "FSD50K",
+    "用在": "amb_wind.mp3"
+   },
+   {
+    "名称": "SFX_MAGIC_FIREBALL_001.wav",
+    "作者": "JoelAudio",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/77691/",
+    "收录在": "FSD50K",
+    "用在": "fight_skill.mp3, king_jump.mp3, king_slash_1.mp3"
+   },
+   {
+    "名称": "Breath Riser",
+    "作者": "JoeyCorlett",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/208824/",
+    "收录在": "FSD50K",
+    "用在": "king_ghost.mp3"
+   },
+   {
+    "名称": "Sword_Clash (52).wav",
+    "作者": "JohnBuhr",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/326802/",
+    "收录在": "FSD50K",
+    "用在": "fight_crit.mp3"
+   },
+   {
+    "名称": "Sword_Clash (22).wav",
+    "作者": "JohnBuhr",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/326838/",
+    "收录在": "FSD50K",
+    "用在": "fight_hit_0.mp3, king_stun.mp3"
+   },
+   {
+    "名称": "Sword_Clash (40).wav",
+    "作者": "JohnBuhr",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/326848/",
+    "收录在": "FSD50K",
+    "用在": "fight_hit_2.mp3"
+   },
+   {
+    "名称": "Sword_Clash (39).wav",
+    "作者": "JohnBuhr",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/326850/",
+    "收录在": "FSD50K",
+    "用在": "fight_hit_1.mp3, king_cut_1.mp3"
+   },
+   {
+    "名称": "wind_gust.aif",
+    "作者": "joseph.larralde",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/352421/",
+    "收录在": "FSD50K",
+    "用在": "king_gust.mp3"
+   },
+   {
+    "名称": "wind_gust.aif",
+    "作者": "joseph.larralde",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/352421/",
+    "收录在": "FSD50K",
+    "用在": "fly_up.mp3, glide.mp3"
+   },
+   {
+    "名称": "Dry Thunder3.wav",
+    "作者": "juskiddink",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/101948/",
+    "收录在": "FSD50K",
+    "用在": "king_zap_2.mp3"
+   },
+   {
+    "名称": "Nearby explosion with debris.wav",
+    "作者": "juskiddink",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/108641/",
+    "收录在": "FSD50K",
+    "用在": "king_fell_1.mp3, king_gash_1.mp3, king_slam.mp3, king_slam2.mp3"
+   },
+   {
+    "名称": "glass_004.ogg",
+    "作者": "Kenney",
+    "授权": "CC0 1.0",
+    "网页": "https://kenney.nl/assets/interface-sounds",
+    "收录在": "Interface Sounds",
+    "用在": "king_bar.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：bookFlip1.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "page.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：bookFlip2.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "map_open.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：bookFlip3.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "page.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：bookPlace1.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "map_close.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：cloth1.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "cloth.mp3, fly_up.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：cloth2.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "land.mp3, swap.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：cloth3.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "map_open.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：creak1.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "door_open.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：dropLeather.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "land.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：footstep00.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "step_stone.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：footstep01.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "step_stone.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：footstep02.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "step_stone.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：footstep03.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "step_stone.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：footstep04.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "step_stone.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：footstep06.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "step_stone.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：footstep07.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "step_stone.mp3"
+   },
+   {
+    "名称": "50 RPG sound effects：footstep08.ogg",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/50-rpg-sound-effects",
+    "用在": "land.mp3, step_stone.mp3"
+   },
+   {
+    "名称": "51 UI sound effects：click4.wav",
+    "作者": "Kenney (www.kenney.nl)",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks",
+    "用在": "slide_tick.mp3"
+   },
+   {
+    "名称": "Sharp_Impact_Girl_OS.wav",
+    "作者": "KevinDuffy1234",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/340289/",
+    "收录在": "FSD50K",
+    "用在": "fight_hurt_0.mp3"
+   },
+   {
+    "名称": "Wooden Door, Open, Soft Close, Hard Close",
+    "作者": "Kinoton",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/352439/",
+    "收录在": "FSD50K",
+    "用在": "door_open.mp3"
+   },
+   {
+    "名称": "implosion_far.WAV",
+    "作者": "Klerrp",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/121941/",
+    "收录在": "FSD50K",
+    "用在": "king_warp.mp3"
+   },
+   {
+    "名称": "Rocks_Falling_in_Water(Isolated).aif",
+    "作者": "Krisboruff",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/17751/",
+    "收录在": "FSD50K",
+    "用在": "king_crash.mp3, king_fell_0.mp3, king_fell_1.mp3, king_hail_0.mp3, king_hail_1.mp3, king_plop_0.mp3, king_plop_1.mp3, king_plop_2.mp3"
+   },
+   {
+    "名称": "door metal big heavy close kinda slam thud echo offmic.wav",
+    "作者": "kyles",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/406197/",
+    "收录在": "FSD50K",
+    "用在": "king_gate_shut.mp3"
+   },
+   {
+    "名称": "Door Open Close Heavy Wooden Medium Creak Seal Theatre",
+    "作者": "LampEight",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/402464/",
+    "收录在": "FSD50K",
+    "用在": "king_gate_open.mp3"
+   },
+   {
+    "名称": "Door Open Close Heavy Wooden Hard Loud Creak Seal Theatre",
+    "作者": "LampEight",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/402465/",
+    "收录在": "FSD50K",
+    "用在": "king_timber_0.mp3"
+   },
+   {
+    "名称": "Charged laser",
+    "作者": "LegoLunatic",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/151243/",
+    "收录在": "FSD50K",
+    "用在": "king_fuse.mp3"
+   },
+   {
+    "名称": "Dragon_Growl_01.wav",
+    "作者": "LittleRobotSoundFactory",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/270385/",
+    "收录在": "FSD50K",
+    "用在": "king_call_3.mp3"
+   },
+   {
+    "名称": "Dragon_Growl_00.wav",
+    "作者": "LittleRobotSoundFactory",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/270386/",
+    "收录在": "FSD50K",
+    "用在": "king_call_0.mp3, king_call_2.mp3, king_scream.mp3, king_stun.mp3"
+   },
+   {
+    "名称": "Footstep_Water_00.wav",
+    "作者": "LittleRobotSoundFactory",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/270423/",
+    "收录在": "FSD50K",
+    "用在": "king_step_0.mp3, king_step_1.mp3, king_step_2.mp3, king_step_3.mp3, king_wade_1.mp3, king_wade_2.mp3"
+   },
+   {
+    "名称": "Blood_Drip_01.wav",
+    "作者": "LittleRobotSoundFactory",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/270483/",
+    "收录在": "FSD50K",
+    "用在": "king_drip_1.mp3"
+   },
+   {
+    "名称": "Blood_Drip_06.wav",
+    "作者": "LittleRobotSoundFactory",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/270486/",
+    "收录在": "FSD50K",
+    "用在": "king_drip_2.mp3"
+   },
+   {
+    "名称": "Blood_Drip_09.wav",
+    "作者": "LittleRobotSoundFactory",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/270489/",
+    "收录在": "FSD50K",
+    "用在": "king_drip_0.mp3"
+   },
+   {
+    "名称": "Dinosaur_11.wav",
+    "作者": "LittleRobotSoundFactory",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/316411/",
+    "收录在": "FSD50K",
+    "用在": "king_call_2.mp3"
+   },
+   {
+    "名称": "Dinosaur_10.wav",
+    "作者": "LittleRobotSoundFactory",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/316412/",
+    "收录在": "FSD50K",
+    "用在": "king_call_2.mp3"
+   },
+   {
+    "名称": "Dinosaur_14.wav",
+    "作者": "LittleRobotSoundFactory",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/316416/",
+    "收录在": "FSD50K",
+    "用在": "king_call_1.mp3"
+   },
+   {
+    "名称": "Birds Chirping.wav",
+    "作者": "Lizardhood",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/427040/",
+    "收录在": "FSD50K",
+    "用在": "amb_birds.mp3"
+   },
+   {
+    "名称": "charge up and explode",
+    "作者": "lowpolygon",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/423351/",
+    "收录在": "FSD50K",
+    "用在": "king_doom.mp3, king_star.mp3"
+   },
+   {
+    "名称": "Harp Down Run 2.wav",
+    "作者": "luckylittleraven",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/415434/",
+    "收录在": "FSD50K",
+    "用在": "t_dusk.mp3"
+   },
+   {
+    "名称": "Harp Down Run 1.wav",
+    "作者": "luckylittleraven",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/415435/",
+    "收录在": "FSD50K",
+    "用在": "menu_close.mp3"
+   },
+   {
+    "名称": "Harp Up Run 1.wav",
+    "作者": "luckylittleraven",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/415438/",
+    "收录在": "FSD50K",
+    "用在": "menu_open.mp3"
+   },
+   {
+    "名称": "Harp Run with Wind Chimes and Birds.wav",
+    "作者": "luckylittleraven",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/415439/",
+    "收录在": "FSD50K",
+    "用在": "t_day.mp3"
+   },
+   {
+    "名称": "Harp Short 1.wav",
+    "作者": "luckylittleraven",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/415452/",
+    "收录在": "FSD50K",
+    "用在": "walk_in.mp3"
+   },
+   {
+    "名称": "Harp Short 14.wav",
+    "作者": "luckylittleraven",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/415455/",
+    "收录在": "FSD50K",
+    "用在": "vista.mp3"
+   },
+   {
+    "名称": "Harp Short Tinkle 2.wav",
+    "作者": "luckylittleraven",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/415459/",
+    "收录在": "FSD50K",
+    "用在": "t_night.mp3"
+   },
+   {
+    "名称": "Harp Short Lovely.wav",
+    "作者": "luckylittleraven",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/415466/",
+    "收录在": "FSD50K",
+    "用在": "arrive.mp3"
+   },
+   {
+    "名称": "footsteps wooden dock low boomy.wav",
+    "作者": "lwdickens",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/275252/",
+    "收录在": "FSD50K",
+    "用在": "step_wood.mp3"
+   },
+   {
+    "名称": "Machette drawn from a sheath",
+    "作者": "Mafon2",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/245204/",
+    "收录在": "FSD50K",
+    "用在": "fight_ready.mp3, king_slash_0.mp3"
+   },
+   {
+    "名称": "Waterfall.wav",
+    "作者": "mas123456",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/250943/",
+    "收录在": "FSD50K",
+    "用在": "king_air.mp3"
+   },
+   {
+    "名称": "Forest Birds singing",
+    "作者": "Maxyspb",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/427085/",
+    "收录在": "FSD50K",
+    "用在": "amb_birds.mp3"
+   },
+   {
+    "名称": "Dinosaur Dragon Growls",
+    "作者": "Mega-X-stream",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/427414/",
+    "收录在": "FSD50K",
+    "用在": "king_idle_0.mp3"
+   },
+   {
+    "名称": "flapping cloth.wav",
+    "作者": "memuse",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/280205/",
+    "收录在": "FSD50K",
+    "用在": "king_flap_1.mp3, king_gust.mp3, king_jump.mp3, king_over.mp3"
+   },
+   {
+    "名称": "flapping cloth.wav",
+    "作者": "memuse",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/280205/",
+    "收录在": "FSD50K",
+    "用在": "swap.mp3"
+   },
+   {
+    "名称": "Steel_On_Steel_Impacts_Many.wav",
+    "作者": "mickyman5000",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/340493/",
+    "收录在": "FSD50K",
+    "用在": "king_iron_0.mp3, king_iron_1.mp3"
+   },
+   {
+    "名称": "wind in bushes edited.wav",
+    "作者": "mricken1",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/380941/",
+    "收录在": "FSD50K",
+    "用在": "amb_wind.mp3"
+   },
+   {
+    "名称": "water splash.wav",
+    "作者": "music.boy",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/189504/",
+    "收录在": "FSD50K",
+    "用在": "king_step_0.mp3, king_step_1.mp3, king_step_2.mp3, king_step_3.mp3"
+   },
+   {
+    "名称": "Footsteps_In_Sand 01.wav",
+    "作者": "n_audioman",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/321841/",
+    "收录在": "FSD50K",
+    "用在": "step_sand.mp3"
+   },
+   {
+    "名称": "Weathering 01 - earth, water and frost.",
+    "作者": "newagesoup",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/336732/",
+    "收录在": "FSD50K",
+    "用在": "king_groan.mp3"
+   },
+   {
+    "名称": "GLEAM-GLOW-SFX-CHIME.wav",
+    "作者": "newagesoup",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/351408/",
+    "收录在": "FSD50K",
+    "用在": "fight_charge.mp3, fight_heal.mp3, fight_ko.mp3, king_fuse.mp3, king_gather_0.mp3, king_nova_1.mp3, king_shatter.mp3"
+   },
+   {
+    "名称": "GLEAM-GLOW-SFX-CHIME.wav",
+    "作者": "newagesoup",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/351408/",
+    "收录在": "FSD50K",
+    "用在": "fly_up.mp3"
+   },
+   {
+    "名称": "Mouth-swoosh-01.wav",
+    "作者": "newagesoup",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/372520/",
+    "收录在": "FSD50K",
+    "用在": "king_ghost.mp3"
+   },
+   {
+    "名称": "long wispy woosh1.wav",
+    "作者": "newagesoup",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/377830/",
+    "收录在": "FSD50K",
+    "用在": "king_over.mp3, king_rush.mp3, king_whip_0.mp3, king_whip_1.mp3"
+   },
+   {
+    "名称": "RockScrape03.wav",
+    "作者": "nickyg11p",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/390858/",
+    "收录在": "FSD50K",
+    "用在": "king_groan.mp3"
+   },
+   {
+    "名称": "Dragon Spit Fire 1 WAV",
+    "作者": "OGsoundFX",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/423009/",
+    "收录在": "FSD50K",
+    "用在": "king_beam.mp3"
+   },
+   {
+    "名称": "Gate-Heavy-OpenClose-WAV.wav",
+    "作者": "Omnisis",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/336888/",
+    "收录在": "FSD50K",
+    "用在": "king_gate_open.mp3, king_gate_shut.mp3"
+   },
+   {
+    "名称": "Impact Cinematic",
+    "作者": "original_sound",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/376817/",
+    "收录在": "FSD50K",
+    "用在": "king_warp.mp3"
+   },
+   {
+    "名称": "Kung Fu punch 1",
+    "作者": "peridactyloptrix",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/209392/",
+    "收录在": "FSD50K",
+    "用在": "fight_hit_2.mp3, fight_hurt_0.mp3"
+   },
+   {
+    "名称": "Kung Fu punch 4",
+    "作者": "peridactyloptrix",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/209627/",
+    "收录在": "FSD50K",
+    "用在": "fight_hit_0.mp3, king_slam.mp3, king_thud.mp3"
+   },
+   {
+    "名称": "Kung Fu punch 5",
+    "作者": "peridactyloptrix",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/210897/",
+    "收录在": "FSD50K",
+    "用在": "fight_hit_1.mp3, fight_hurt_1.mp3, king_tailhit.mp3"
+   },
+   {
+    "名称": "At the Top of a Large Waterfall",
+    "作者": "ProductionNow",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/352902/",
+    "收录在": "FSD50K",
+    "用在": "amb_falls.mp3"
+   },
+   {
+    "名称": "Gong ",
+    "作者": "qubodup",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/157432/",
+    "收录在": "FSD50K",
+    "用在": "fight_lose.mp3, king_star.mp3"
+   },
+   {
+    "名称": "Explosion",
+    "作者": "qubodup",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/182429/",
+    "收录在": "FSD50K",
+    "用在": "king_pops_0.mp3, king_pops_1.mp3, king_ring_1.mp3, king_ring_2.mp3"
+   },
+   {
+    "名称": "Windy Explosion.flac",
+    "作者": "qubodup",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/182797/",
+    "收录在": "FSD50K",
+    "用在": "king_crash.mp3, king_fall.mp3, king_field.mp3, king_fuse.mp3"
+   },
+   {
+    "名称": "Magic Wand Glitter",
+    "作者": "qubodup",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/211624/",
+    "收录在": "FSD50K",
+    "用在": "fight_skill.mp3, fight_win.mp3, king_cut_0.mp3, king_cut_1.mp3, king_doom.mp3, king_ghost.mp3, king_nova_0.mp3, king_pops_0.mp3, king_pops_1.mp3, king_slash_0.mp3, king_slash_1.mp3"
+   },
+   {
+    "名称": "Magic Wand Glitter",
+    "作者": "qubodup",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/211624/",
+    "收录在": "FSD50K",
+    "用在": "go.mp3"
+   },
+   {
+    "名称": "SPLASH (by blaukreuz)",
+    "作者": "qubodup",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/212143/",
+    "收录在": "FSD50K",
+    "用在": "king_crash.mp3, king_fell_0.mp3, king_jump.mp3, king_land.mp3, king_press.mp3, king_ring_0.mp3, king_ring_2.mp3, king_slam.mp3, king_slam2.mp3, king_step_0.mp3, king_step_1.mp3, king_step_2.mp3, king_step_3.mp3, king_surge.mp3, king_tailhit.mp3, king_warp.mp3"
+   },
+   {
+    "名称": "Light Metal Gate Close",
+    "作者": "qubodup",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/219587/",
+    "收录在": "FSD50K",
+    "用在": "king_iron_1.mp3"
+   },
+   {
+    "名称": "Glass Shatter Mix",
+    "作者": "qubodup",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/219940/",
+    "收录在": "FSD50K",
+    "用在": "king_glass_0.mp3"
+   },
+   {
+    "名称": "male-foot-walk-marble-stereo.aif",
+    "作者": "ragamuffin",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/118985/",
+    "收录在": "FSD50K",
+    "用在": "king_foot_0.mp3, king_foot_1.mp3, king_foot_2.mp3, king_foot_3.mp3, king_foot_4.mp3, king_foot_5.mp3"
+   },
+   {
+    "名称": "newspaper_open_point.wav",
+    "作者": "rambler52",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/332112/",
+    "收录在": "FSD50K",
+    "用在": "map_close.mp3, map_open.mp3"
+   },
+   {
+    "名称": "big thud2.wav",
+    "作者": "Reitanna",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/332668/",
+    "收录在": "FSD50K",
+    "用在": "fight_hurt_1.mp3, fight_ko.mp3, king_land.mp3, king_snap.mp3, king_thud.mp3"
+   },
+   {
+    "名称": "CinematicBoom_Re-created_Rhapsodize.wav",
+    "作者": "rhapsodize",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/255111/",
+    "收录在": "FSD50K",
+    "用在": "fight_lose.mp3, fight_perfect.mp3, fight_win.mp3, king_gash_0.mp3, king_gate_shut.mp3, king_gather_1.mp3, king_land.mp3, king_nova_1.mp3, king_press.mp3, king_ring_0.mp3, king_ring_1.mp3, king_shatter.mp3, king_slam2.mp3, king_star.mp3"
+   },
+   {
+    "名称": "80 CC0 creature SFX：monster_07",
+    "作者": "rubberduck",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/80-cc0-creature-sfx",
+    "用在": "king_call_4.mp3"
+   },
+   {
+    "名称": "80 CC0 creature SFX #2：roar_05",
+    "作者": "rubberduck",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/80-cc0-creture-sfx-2",
+    "用在": "king_call_1.mp3, king_call_4.mp3"
+   },
+   {
+    "名称": "80 CC0 creature SFX #2：roar_06",
+    "作者": "rubberduck",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/80-cc0-creture-sfx-2",
+    "用在": "king_snap.mp3"
+   },
+   {
+    "名称": "80 CC0 creature SFX #2：stomp_01",
+    "作者": "rubberduck",
+    "授权": "CC0 1.0",
+    "网页": "https://opengameart.org/content/80-cc0-creture-sfx-2",
+    "用在": "king_step_0.mp3, king_step_1.mp3, king_step_2.mp3, king_step_3.mp3"
+   },
+   {
+    "名称": "Sounds For Earthquakes - Kitchen Utilery 2 Metal.wav",
+    "作者": "RutgerMuller",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/51105/",
+    "收录在": "FSD50K",
+    "用在": "king_iron_0.mp3"
+   },
+   {
+    "名称": "Forest birds 2.WAV",
+    "作者": "Sandermotions",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/278870/",
+    "收录在": "FSD50K",
+    "用在": "amb_birds.mp3"
+   },
+   {
+    "名称": "Blade-12.wav",
+    "作者": "shnur_",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/336982/",
+    "收录在": "FSD50K",
+    "用在": "fight_skill.mp3, fight_sw.mp3, king_cut_0.mp3"
+   },
+   {
+    "名称": "Ship Bell Two Chimes",
+    "作者": "Sojan",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/353232/",
+    "收录在": "FSD50K",
+    "用在": "ferry.mp3, notice.mp3"
+   },
+   {
+    "名称": "Door - Heartbeat ",
+    "作者": "Soughtaftersounds",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/145419/",
+    "收录在": "FSD50K",
+    "用在": "king_eyes.mp3"
+   },
+   {
+    "名称": "splashing footsteps1.mp3",
+    "作者": "soundmary",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/194991/",
+    "收录在": "FSD50K",
+    "用在": "king_step_0.mp3, king_step_1.mp3, king_step_2.mp3, king_step_3.mp3"
+   },
+   {
+    "名称": "Wine Glass Hit Eb4",
+    "作者": "spectral9",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/255619/",
+    "收录在": "FSD50K",
+    "用在": "back.mp3"
+   },
+   {
+    "名称": "Wine Glass Hit G#5",
+    "作者": "spectral9",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/255650/",
+    "收录在": "FSD50K",
+    "用在": "tap_0.mp3"
+   },
+   {
+    "名称": "Wine Glass Hit Bb4",
+    "作者": "spectral9",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/255659/",
+    "收录在": "FSD50K",
+    "用在": "select.mp3, tap_1.mp3"
+   },
+   {
+    "名称": "Wine Glass Hit Eb5",
+    "作者": "spectral9",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/255662/",
+    "收录在": "FSD50K",
+    "用在": "tap_2.mp3"
+   },
+   {
+    "名称": "Wine Glass Hit F6",
+    "作者": "spectral9",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/255668/",
+    "收录在": "FSD50K",
+    "用在": "select.mp3"
+   },
+   {
+    "名称": "Waving Torch.wav",
+    "作者": "spookymodem",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/249809/",
+    "收录在": "FSD50K",
+    "用在": "king_lamp_0.mp3, king_lamp_1.mp3, king_lamp_2.mp3"
+   },
+   {
+    "名称": "wind_gust_short_sqeeeek.wav",
+    "作者": "sqeeeek",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/381853/",
+    "收录在": "FSD50K",
+    "用在": "go.mp3"
+   },
+   {
+    "名称": "Dino Hiss Dragon Roar",
+    "作者": "syrvive",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/320345/",
+    "收录在": "FSD50K",
+    "用在": "king_call_3.mp3, king_scream.mp3"
+   },
+   {
+    "名称": "destruction01.mp3",
+    "作者": "Taira Komori",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/215593/",
+    "收录在": "FSD50K",
+    "用在": "king_crack_1.mp3, king_fell_0.mp3, king_gash_1.mp3, king_tailhit.mp3"
+   },
+   {
+    "名称": "Medium Splash 1.aif",
+    "作者": "timgormly",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/148317/",
+    "收录在": "FSD50K",
+    "用在": "king_crash.mp3, king_hail_0.mp3, king_hail_1.mp3, king_ring_1.mp3, king_surge.mp3, king_thud.mp3"
+   },
+   {
+    "名称": "WalkMedDryGrass.wav",
+    "作者": "UATaudio",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/31153/",
+    "收录在": "FSD50K",
+    "用在": "step_grass.mp3"
+   },
+   {
+    "名称": "Medium Far Explosion",
+    "作者": "unfa",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/156499/",
+    "收录在": "FSD50K",
+    "用在": "king_fell_0.mp3, king_gate_open.mp3, king_nova_0.mp3, king_press.mp3, king_surge.mp3"
+   },
+   {
+    "名称": "Big Far Explosion",
+    "作者": "unfa",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/156500/",
+    "收录在": "FSD50K",
+    "用在": "fight_lose.mp3, king_beam.mp3, king_crash.mp3, king_doom.mp3, king_ring_2.mp3"
+   },
+   {
+    "名称": "Glass Break",
+    "作者": "unfa",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/221528/",
+    "收录在": "FSD50K",
+    "用在": "king_glass_1.mp3"
+   },
+   {
+    "名称": "Shot? Blow? Destruction?",
+    "作者": "urupin",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/192104/",
+    "收录在": "FSD50K",
+    "用在": "king_crack_0.mp3, king_pops_0.mp3, king_pops_1.mp3"
+   },
+   {
+    "名称": "Instrument_gong_soft.aif",
+    "作者": "vrodge",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/119545/",
+    "收录在": "FSD50K",
+    "用在": "t_dusk.mp3"
+   },
+   {
+    "名称": "sys-polygon-shatter",
+    "作者": "waterdolphinkiller（SAO 100 Floors 全塔共用音效）",
+    "授权": "CC BY-SA 4.0",
+    "网页": "docs/demos/floor-001/audio/sfx/global/",
+    "用在": "king_shatter.mp3"
+   },
+   {
+    "名称": "Welding_Electric Sparks.wav",
+    "作者": "weaveofkev",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/396240/",
+    "收录在": "FSD50K",
+    "用在": "king_zap_0.mp3, king_zap_2.mp3"
+   },
+   {
+    "名称": "bathswish2.mp3",
+    "作者": "wrenshep098",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/132229/",
+    "收录在": "FSD50K",
+    "用在": "king_air.mp3"
+   },
+   {
+    "名称": "Spark sounds",
+    "作者": "xavimuse",
+    "授权": "CC0 1.0",
+    "网页": "https://freesound.org/s/232841/",
+    "收录在": "FSD50K",
+    "用在": "king_zap_1.mp3"
+   },
+   {
+    "名称": "Metalliputket, helähdys / Small metal tubes, chimes, a short tinkle, like fairy dust, magic, sparkle",
+    "作者": "YleArkisto",
+    "授权": "CC BY 3.0",
+    "网页": "https://freesound.org/s/369610/",
+    "收录在": "FSD50K",
+    "用在": "fight_heal.mp3, king_gather_1.mp3"
+   }
+  ]
+ },
+ "AI 帮忙的地方": "挑选、剪短、叠在一起、调大小声。除了上面 ai_note 写的三个共用声音和用程式算的大殿回声，其他都是真人录的、写的"
+}

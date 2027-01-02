@@ -467,3 +467,13 @@ body.pad #calls button {
     animation: none;
   }
 }
+/* 直拿手機時右邊放不下兩直排：道具改成橫排，提示讓開左側的指令。 */
+@media (max-width: 660px) and (min-height: 541px) {
+  body.pad:has(#lines.on) #belt {
+    flex-direction: row;
+    top: calc(178px + env(safe-area-inset-top));
+  }
+  body.pad:has(#lines.on) #aside {
+    top: 59%;
+  }
+}

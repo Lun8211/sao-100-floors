@@ -144,7 +144,7 @@ export function createBoss({random = Math.random} = {}) {
     s.to[1] = b;
   }
   const hammer = striker('bellback-hammer',0,moves.strike.reach,{parried() { if (boss.state === 'strike') reel('parried'); }});
-  const charge = striker('bellback-body',moves.charge.damage,1.3);
+  const charge = striker('bellback-body',moves.charge.damage,moves.charge.reach);
   const logs = floating.map(l => striker(l.id,moves.drift.damage,moves.drift.thick/2));
   const ring = striker('bellback-ring',moves.ring.damage,moves.ring.thick/2);
   const wall = striker('bellback-flow',moves.flow.damage,moves.flow.thick/2,{carry:moves.flow.carry});
@@ -531,7 +531,7 @@ export function createBoss({random = Math.random} = {}) {
     boss.time = boss.t/60;
   }
   function body() {
-    return [point(0,1.7,-1.3),point(0,1.5,2.1)];
+    return moves.charge.body.map(at => point(...at));
   }
   function rushing() {
     const m = moves.charge;

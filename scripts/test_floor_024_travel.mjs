@@ -181,7 +181,7 @@ test('a slow place keeps the screen black, and a lost one gives up without movin
     await end();
     await run(slow.travel,.3);
     assert.equal(slow.moves.length,1);
-    assert.equal(slow.travel.view().notice,'那裡暫時去不了');
+    assert.equal(slow.travel.view().notice,'那裡沒有下載完，請檢查網路後再試一次');
     assert.equal(slow.travel.moving,false);
   }
   finish(); // An answer after giving up must not count for the next trip.

@@ -7,9 +7,9 @@
     "engine_repo": "https://github.com/waterdolphinkiller/the-seed",
     "manifest_url": "https://github.com/waterdolphinkiller/sao-100-floors/blob/main/world-pack.yaml"
   },
-  "updated_date": "2026-12-20",
-  "updated_at": "2026-12-20T16:36:21+08:00",
-  "commit": "af0eb35985a579d0480d9922254cf00a8628ee33",
+  "updated_date": "2026-12-30",
+  "updated_at": "2026-12-30T23:27:04+08:00",
+  "commit": "7ed32d53426179c12a5d03c1160db1a12ad70013",
   "canonical_url": "https://waterdolphinkiller.github.io/sao-100-floors/",
   "repository": "https://github.com/waterdolphinkiller/sao-100-floors",
   "non_commercial": true,
@@ -19,20 +19,20 @@
   },
   "stats": {
     "total_floors": 100,
-    "floors_illuminated": 61,
-    "floor_dossiers": 67,
-    "open_upper_f76_f99": 11,
-    "playable_total": 30,
-    "playable_3d": 28,
-    "playable_2d": 2,
-    "shared_models_cross_floor": 45,
-    "shared_models_f001": 22,
-    "shared_models_total": 67,
+    "floors_illuminated": 68,
+    "floor_dossiers": 75,
+    "open_upper_f76_f99": 12,
+    "playable_total": 49,
+    "playable_3d": 48,
+    "playable_2d": 1,
+    "shared_models_cross_floor": 48,
+    "shared_models_f001": 38,
+    "shared_models_total": 86,
     "avatar_motion_clips": 71,
-    "monument_builders": 35,
+    "monument_builders": 61,
     "ledger_merged_prs": 0,
-    "ledger_active_contributors": 35,
-    "ledger_floors_covered": 67
+    "ledger_active_contributors": 61,
+    "ledger_floors_covered": 75
   },
   "portals": {
     "zh-Hant": "https://waterdolphinkiller.github.io/sao-100-floors/",
@@ -109,9 +109,9 @@
   "shared_labs": [
     {
       "id": "shared-models",
-      "title": "Shared 3D PBR Model Catalog (45 Cross-Floor + 22 F001)",
+      "title": "Shared 3D PBR Model Catalog (48 Cross-Floor + 38 F001)",
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/",
-      "summary": "CC BY-SA 4.0 Meshopt + 1K WebP PBR .glb library (82.29 MB pack)."
+      "summary": "CC BY-SA 4.0 Meshopt + 1K WebP PBR .glb library (88.96 MB pack)."
     },
     {
       "id": "avatar-lab",
@@ -196,7 +196,9 @@
       "keeper": "@Dawnowo1101",
       "diameter_km": 9.6,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/",
-      "subpages": []
+      "subpages": [
+        "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/labyrinth.html"
+      ]
     },
     {
       "floor": 7,
@@ -210,6 +212,17 @@
       "subpages": [
         "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/gallery/"
       ]
+    },
+    {
+      "floor": 8,
+      "name_zh": "風車高台／雲海崖",
+      "name_en": "Floor 8: Windmill Plateau & Sea-of-Clouds Cliffs",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@tsengpo",
+      "diameter_km": 9.3,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-008/",
+      "subpages": []
     },
     {
       "floor": 10,
@@ -228,7 +241,7 @@
       "name_en": "Floor 11: Taft and the Steel Bridge Canyon",
       "kind": "2d",
       "status": "review",
-      "keeper": "@james941022",
+      "keeper": "開放認領（初稿：@james941022）",
       "diameter_km": 9.0,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/",
       "subpages": []
@@ -248,15 +261,16 @@
     },
     {
       "floor": 16,
-      "name_zh": "鹽脈濕木與換殼隱者（Venasaltus Wetwood）",
-      "name_en": "Floor 16: Salt Veins, Wetwood, and The Strike Hermit",
+      "name_zh": "濕木雨林與鱷魚王（Venasaltus Wetwood）",
+      "name_en": "Floor 16: The Drowned Wetwood and the Crocodile King",
       "kind": "3d",
       "status": "beta3d",
-      "keeper": "開放認領（初稿：@roblox01011 × @isc777）",
+      "keeper": "@isc777（初稿：@roblox01011）",
       "diameter_km": 8.5,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/",
       "subpages": [
-        "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/boss.html"
+        "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/boss.html",
+        "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/classic.html"
       ]
     },
     {
@@ -267,9 +281,9 @@
       "status": "beta3d",
       "keeper": "@SYZBZ",
       "diameter_km": 8.1,
-      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/",
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html",
       "subpages": [
-        "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html"
+        "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/"
       ]
     },
     {
@@ -277,10 +291,32 @@
       "name_zh": "帕納雷澤與決鬥小島（Panareze）",
       "name_en": "Floor 24: Panareze and Duel Island",
       "kind": "3d",
-      "status": "draft",
+      "status": "beta3d",
       "keeper": "@YiShan8787",
       "diameter_km": 7.7,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-024/",
+      "subpages": []
+    },
+    {
+      "floor": 25,
+      "name_zh": "最初的慘劇之層（重裝騎士與巨型守層 Boss）",
+      "name_en": "Floor 25: Fortress of the First Tragedy",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@Complexcattt-1105",
+      "diameter_km": 7.6,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-025/",
+      "subpages": []
+    },
+    {
+      "floor": 26,
+      "name_zh": "大樹之丘與領頭羊鎮（The Great Tree & Bellwether）",
+      "name_en": "Floor 26: The Great Tree and Bellwether",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@justatipfromthedeadsequoiatree",
+      "diameter_km": 7.5,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-026/",
       "subpages": []
     },
     {
@@ -308,6 +344,17 @@
       ]
     },
     {
+      "floor": 29,
+      "name_zh": "薄冰湖與繫舟鎮（Moorwick）",
+      "name_en": "Floor 29: Thin Ice Lake and Moorwick",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@dick12339-arch",
+      "diameter_km": 7.2,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-029/",
+      "subpages": []
+    },
+    {
       "floor": 30,
       "name_zh": "聽雨驛特里鐘與三十雨鐘（Tricampana）",
       "name_en": "Floor 30: Tricampana & The Thirty Rain Bells",
@@ -321,6 +368,19 @@
       ]
     },
     {
+      "floor": 31,
+      "name_zh": "灰石鎮與雙徽要塞（Greystone Village and Twin-Crest Citadel）",
+      "name_en": "Floor 31: Greystone Village and Twin-Crest Citadel",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@angbp833-dotcom（初稿：@james941022）",
+      "diameter_km": 7.0,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-031/",
+      "subpages": [
+        "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-031/map.html"
+      ]
+    },
+    {
       "floor": 32,
       "name_zh": "虹瀑群峰與藏風谷",
       "name_en": "Floor 32: Prism Falls and the Sheltered Vale",
@@ -329,7 +389,9 @@
       "keeper": "@CyberNovaPixelPulse",
       "diameter_km": 6.9,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/",
-      "subpages": []
+      "subpages": [
+        "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/mobile/"
+      ]
     },
     {
       "floor": 34,
@@ -343,6 +405,28 @@
       "subpages": [
         "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/board.html"
       ]
+    },
+    {
+      "floor": 35,
+      "name_zh": "密歇與迷路森林（Mishe）",
+      "name_en": "Floor 35: Mishe & the Forest of Wandering",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@cccc4545（初稿：@roblox01011）",
+      "diameter_km": 6.6,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-035/",
+      "subpages": []
+    },
+    {
+      "floor": 38,
+      "name_zh": "巨構峽谷／機偶神殿",
+      "name_en": "Floor 38: The Colossal Gorge & Automaton Temples",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@hozircon",
+      "diameter_km": 6.3,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-038/",
+      "subpages": []
     },
     {
       "floor": 40,
@@ -370,6 +454,17 @@
       ]
     },
     {
+      "floor": 43,
+      "name_zh": "星芒花海與孤塔",
+      "name_en": "Floor 43: Starbloom Fields and the Lone Tower",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@waterdolphinkiller",
+      "diameter_km": 5.8,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-043/",
+      "subpages": []
+    },
+    {
       "floor": 45,
       "name_zh": "琉璃水都與千瀑花園",
       "name_en": "Floor 045: The Glasswater City and the Gardens of a Thousand Falls",
@@ -378,6 +473,17 @@
       "keeper": "@KuoBoss",
       "diameter_km": 5.6,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-045/",
+      "subpages": []
+    },
+    {
+      "floor": 46,
+      "name_zh": "藏春園城與天青水園（Hidden-Spring Town & the Celadon Water Garden）",
+      "name_en": "Floor 46: Hidden-Spring City & the Celadon Water Garden",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@olivervvvv",
+      "diameter_km": 5.5,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-046/",
       "subpages": []
     },
     {
@@ -395,11 +501,33 @@
       "floor": 49,
       "name_zh": "邁延山丘與暗夜交易道（Myujen）",
       "name_en": "Floor 49: Myujen, the Hills and the Duskway",
-      "kind": "2d",
-      "status": "review",
+      "kind": "3d",
+      "status": "beta3d",
       "keeper": "@dimon-kee",
       "diameter_km": 5.2,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/",
+      "subpages": []
+    },
+    {
+      "floor": 52,
+      "name_zh": "懸穀城與逆秤糧廊（Hanging Granaries）",
+      "name_en": "Floor 52: Hanging Granaries",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@dick12339-arch",
+      "diameter_km": 4.9,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-052/",
+      "subpages": []
+    },
+    {
+      "floor": 54,
+      "name_zh": "月桂城的候鯨夜（Starfin Night in Laurel City）",
+      "name_en": "Starfin Night in Laurel City",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@jerry860416-del",
+      "diameter_km": 4.7,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-054/",
       "subpages": []
     },
     {
@@ -444,7 +572,9 @@
       "keeper": "@andyy0216",
       "diameter_km": 4.2,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/",
-      "subpages": []
+      "subpages": [
+        "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/boss.html"
+      ]
     },
     {
       "floor": 60,
@@ -462,7 +592,7 @@
       "name_zh": "湖心城堡賽爾姆堡與昆蟲之湖（Selmburg）",
       "name_en": "Floor 61: Selmburg, the Castle-City on the Insect Lake",
       "kind": "3d",
-      "status": "draft",
+      "status": "beta3d",
       "keeper": "@yijye",
       "diameter_km": 4.0,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-061/",
@@ -478,6 +608,41 @@
       "diameter_km": 3.3,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-068/",
       "subpages": []
+    },
+    {
+      "floor": 69,
+      "name_zh": "敗兵殿（Hall of Fallen Arms）",
+      "name_en": "Floor 069: Hall of Fallen Arms",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@luckystar7810",
+      "diameter_km": 3.2,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-069/",
+      "subpages": []
+    },
+    {
+      "floor": 73,
+      "name_zh": "回聲書塔（Spire of Echoes）",
+      "name_en": "Floor 73: Spire of Echoes",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@Themaximum929",
+      "diameter_km": 2.8,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-073/",
+      "subpages": []
+    },
+    {
+      "floor": 74,
+      "name_zh": "卡姆戴特與閃耀魔眼（Kamdet）",
+      "name_en": "Floor 74: Kamdet & The Gleam Eyes",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@waqas86812",
+      "diameter_km": 2.7,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-074/world/",
+      "subpages": [
+        "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-074/"
+      ]
     },
     {
       "floor": 76,
@@ -496,7 +661,7 @@
       "name_en": "Floor 80: Cloudbreak Point — High-Altitude Gale & Outer Steel Truss",
       "kind": "3d",
       "status": "beta3d",
-      "keeper": "@jeffery0103",
+      "keeper": "開放認領（初稿：@jeffery0103）",
       "diameter_km": 2.1,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/",
       "subpages": []
@@ -511,68 +676,123 @@
       "diameter_km": 1.85,
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-084/",
       "subpages": []
+    },
+    {
+      "floor": 85,
+      "name_zh": "尼德拉特與清流石窟（Nidrat）",
+      "name_en": "Floor 85: Nidrat and the Stream Grotto",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@YiShan8787",
+      "diameter_km": 1.8,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-085/",
+      "subpages": []
+    },
+    {
+      "floor": 87,
+      "name_zh": "銀蝕大地與摺鋼聖殿",
+      "name_en": "Floor 87: Silver Erosion & The Folded Sanctum",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@momo4091",
+      "diameter_km": 1.7,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-087/",
+      "subpages": []
+    },
+    {
+      "floor": 90,
+      "name_zh": "蒼穹迴廊（最終十層前哨要塞）",
+      "name_en": "Floor 90: Celestial Corridor",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@tommykm",
+      "diameter_km": 1.55,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-090/",
+      "subpages": []
+    },
+    {
+      "floor": 93,
+      "name_zh": "未曉櫻庭與守誓騎士城（The Undawned Sakura Court & Oathkeep）",
+      "name_en": "Floor 93: The Undawned Sakura Court & Oathkeep",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@NatsusakaCalice",
+      "diameter_km": 1.4,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-093/",
+      "subpages": []
+    },
+    {
+      "floor": 95,
+      "name_zh": "星海皓月之下",
+      "name_en": "Floor 95: Mirror-Steel Reflection Trial Temple Beneath the Starry Sea and Bright Moon",
+      "kind": "3d",
+      "status": "beta3d",
+      "keeper": "@ABSDEATH",
+      "diameter_km": 1.3,
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-095/",
+      "subpages": []
     }
   ],
   "recent_changes": [
     {
-      "date": "2026-12-20T16:34:26+08:00",
-      "title": "fix(seo): preserve build_llms_files legacy signature and single integration link",
-      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/f596210c6353921defdc58584770aeadf2781187",
+      "date": "2026-12-30T22:44:06+08:00",
+      "title": "perf(floor-007): HUD 提示與引導箭頭 DOM 髒門控 (#1107)",
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/",
+      "category": "playable-floor"
+    },
+    {
+      "date": "2026-12-30T22:07:11+08:00",
+      "title": "docs(avatar): 說明手腕與腳踝的限制只在 FK 生效",
+      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/61c2ea7bf40f19da3e80f5524271a34363778c0f",
+      "category": "shared-lab"
+    },
+    {
+      "date": "2026-12-30T22:06:46+08:00",
+      "title": "feat(avatar): 標準 65 骨範本加上控制器與六組姿勢",
+      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/ce9e14ce40e34a9c2543567fa6aa687f173d4e30",
+      "category": "shared-lab"
+    },
+    {
+      "date": "2026-12-30T20:24:05+08:00",
+      "title": "chore(creature-library): 重新產生第 15 層 5 筆生物的程式位置與版本雜湊",
+      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/909022b1583a9d9976f1b9b364d98b639f1f6d6b",
       "category": "update"
     },
     {
-      "date": "2026-12-20T16:27:38+08:00",
-      "title": "feat(seo,geo): frontier 2026 SEO/GEO, live feeds, WebMCP, IndexNow & single-source sync",
-      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/b6125fd80e45ee293aacb19243f6df4069a45015",
-      "category": "update"
-    },
-    {
-      "date": "2026-12-20T16:16:33+08:00",
-      "title": "docs(S08): 對齊手冊 §9，維持現行預設並明列 RFC-0004 為選用試行",
-      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/08a239671daf5e18202f11382cf7b73dd92c65db",
-      "category": "update"
-    },
-    {
-      "date": "2026-12-20T15:57:27+08:00",
-      "title": "Sync ACL source locations and version hashes for 15 procedural assets",
-      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/3226599b4be038198c291b7762246fdead689a22",
-      "category": "update"
-    },
-    {
-      "date": "2026-12-20T15:56:42+08:00",
-      "title": "feat(floor-015): integrate 14/14 L2 shared systems, rigged Boss & props, fix #510",
+      "date": "2026-12-30T20:18:27+08:00",
+      "title": "perf(floor-015): 夜凜改用減面版模型，外觀維持不變",
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/",
       "category": "playable-floor"
     },
     {
-      "date": "2026-12-20T15:51:18+08:00",
-      "title": "docs(integration): list createLockpick and LOCK_TIERS under S18",
-      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/4ecde059bc3dbd6550936974ce24e840134de6fa",
+      "date": "2026-12-30T20:10:47+08:00",
+      "title": "feat(floor-015): 重做瀑布、整修岩壁與鏡頭，預設畫質改為原生像素",
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/",
+      "category": "playable-floor"
+    },
+    {
+      "date": "2026-12-30T19:11:36+08:00",
+      "title": "fix(floor-015): 兩個分頁存檔不再互相蓋掉，匯入沒存下來時不顯示成功",
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/",
+      "category": "playable-floor"
+    },
+    {
+      "date": "2026-12-30T18:08:45+08:00",
+      "title": "Add files via upload",
+      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/131213a8a83964b2543b12b49bce2fe5e5998c66",
       "category": "update"
     },
     {
-      "date": "2026-12-20T15:50:35+08:00",
-      "title": "fix(shared): 修正共用解謎審查指出的問題",
-      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/4c892cf759426aa17de887f7370a2c1afe517cd2",
-      "category": "update"
+      "date": "2026-12-30T18:03:41+08:00",
+      "title": "docs(floor-026): 狀態改為 3D 實機演進中",
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-026/",
+      "category": "playable-floor"
     },
     {
-      "date": "2026-12-20T15:50:35+08:00",
-      "title": "feat(shared): 共用解謎加入撬鎖小遊戲",
-      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/d1807348c0d7751f7f1280561a01b99ca22414b6",
+      "date": "2026-12-30T17:57:48+08:00",
+      "title": "Update html",
+      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/e382c5ac4a4d0ff77ccd007cbe3afa2916d7bd87",
       "category": "update"
-    },
-    {
-      "date": "2026-12-20T15:50:34+08:00",
-      "title": "feat(shared): 共用解謎小遊戲（#632）",
-      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/27dbf3bf162d0df9eeae7a3871970dc6ee2cd4ad",
-      "category": "update"
-    },
-    {
-      "date": "2026-12-20T15:42:36+08:00",
-      "title": "docs(floor-093): 守層 Boss 與概念圖",
-      "url": "https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-093",
-      "category": "floor-spec"
     }
   ]
 }

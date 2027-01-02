@@ -142,6 +142,7 @@ assert(drive(pixels(26)).low < 1, '快慢幀交錯也要降');
 assert.equal(drive(pixels(60)).share, 0.65, '很吃力時降到底');
 assert.equal(drive(pixels(60), { quality: 'high' }).low, 1, '高畫質不降');
 assert.equal(drive(pixels(60), { floor: 0.87 }).low, 0.87, '花海最多降一檔');
+assert.equal(drive(pixels(60), { floor: 0.75 }).low, 0.75, '城裡最多降兩檔');
 {
   const { governor } = drive(pixels(60));
   assert.equal(governor.next(1 / 60, 6, 'auto', 0.87), 0.87, '從城裡走進花海，立刻回到花海的下限');

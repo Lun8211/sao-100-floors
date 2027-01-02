@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true · MIT
+// ai_assisted: true · human_reviewed: false · MIT
 // Includes the leaf tips around the rim for visibility checks.
 export const flowerSign=Object.freeze({x:-3.73,y:3.56,z:5.17,radius:1.1,depth:.56});
 
@@ -6,7 +6,7 @@ export const flowerSign=Object.freeze({x:-3.73,y:3.56,z:5.17,radius:1.1,depth:.5
 // visitors' walking lane and leave the green door free for the quest.
 export function flowerCart({box,drum,face,strut,solid,groundShadow}){
   const {PI,cos,sin}=Math, tau=2*PI;
-  const oak=0x985331,cedar=0x783723,gold=0xf1c578,green=0x146752,rose=0xb32f59;
+  const oak=0x985331,cedar=0x783723,gold=0xf1c578,green=0x146752;
   const x=-5.08,z=6.22;
   const at=(a,b,c)=>[x+a,b,z+c];
   const sides=[-1,1];
@@ -61,19 +61,6 @@ export function flowerCart({box,drum,face,strut,solid,groundShadow}){
           at(u+.198*cos(q),y-.03,v+.198*sin(q)),at(u+.056*sin(q),y-.156,v-.056*cos(q))]);
       }
       bloom(...at(u,y,v),.092+.021*(k%3),palette[k%2],.68+.31*cos(angle));
-    }
-  }
-  // Flowering vines spill down from the shop canopy; the centre is open.
-  for(const side of sides){
-    for(let k=0;k<9;k++){
-      const v=4+side*(1.46+k*.19),h=2.48-.35*Math.sin(k*.56)**2;
-      const stem=[-4.34,2.7,v];
-      strut('leaf',green,stem,[-4.29,h-.1,v],.022);
-      for(let i=0;i<4;i++){
-        const y=2.62-i*(2.62-h)/3,sgn=i%2?1:-1;
-        face('leaf',k%3?0x39824b:0x87b34f,[[-4.35,y,v],[-4.24,y+.09,v+sgn*.097],[-4.12,y-.13,v+sgn*.21],[-4.18,y-.11,v+sgn*.035]]);
-      }
-      bloom(-4.199,h,v,.126,k%3?0xffb9bd:rose,1.38);
     }
   }
 }

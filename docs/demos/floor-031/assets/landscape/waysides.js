@@ -8,9 +8,10 @@ import * as THREE from 'three';
 import { shore } from './citadel-island.js';
 import { foot, MINE, MOUTH } from './mithril-mine.js';
 import { cairn, charcoal, clamp, cordwood, dryWall, hedge, rick, rock, sack, wagon, WALL } from './farm-models.js';
-import { FIELDS, GLADES, HEDGES, lumps, YARDS } from '../materials/mud-ground.js';
+import { BOUNDARY, FIELDS, GLADES, HEDGES, lumps, YARDS } from '../materials/mud-ground.js';
 import { boat, cargo, log, logPile, stake } from './outskirts.js';
 import { ruin, RUIN } from '../architecture/slum-ruin.js';
+import { steelRail } from '../architecture/steel-rim.js';
 import { balustrade, bars, brazier, cart, drum, move } from '../architecture/stonework.js';
 
 const GRASS = -0.1;
@@ -169,7 +170,8 @@ function lookout(kit) {
   kit.box('stone', [w * 2, 0.5, to - from], [0, y - 0.25, (from + to) / 2]); kit.box('stone', [w * 2 + 0.5, 0.3, 0.6], [0, y - 0.2, to]);   // terrace, on piers against the cliff
   for (const x of [-4.2, 0, 4.2]) { kit.box('stone', [1.5, 5.5, 2.4], [x, -2.9, 8.3]); kit.box('stone', [1.1, 3, 2.6], [x, -6.4, 7.2]); }
   if (kit.detail) for (let i = 0; i < 9; i++) for (let k = 0; k < 9; k++) if (lumps(i * 3.1, k * 2.7, 182) > 0.3) kit.box('stone', [1.02 - kit.rng() * 0.05, 0.06, 1.02 - kit.rng() * 0.05], [(i - 4) * 1.08, y + 0.01 + kit.rng() * 0.025, 0.65 + k * 1.08], [0, (kit.rng() - 0.5) * 0.05, 0]);
-  balustrade(kit, [-w + 0.2, y, 0.5], [-w + 0.2, y, to - 0.2]); balustrade(kit, [-w + 0.2, y, to - 0.2], [w - 0.2, y, to - 0.2]); balustrade(kit, [w - 0.2, y, to - 0.2], [w - 0.2, y, 0.5]);
+  balustrade(kit, [-w + 0.2, y, 0.5], [-w + 0.2, y, to - 2.4]); balustrade(kit, [w - 0.2, y, to - 2.4], [w - 0.2, y, 0.5]);   // stone on the land side, the steel of the castle over the drop
+  steelRail(kit, [-w + 0.2, y, to - 2.1], [-w + 0.2, y, to - 0.2]); steelRail(kit, [-w + 0.2, y, to - 0.2], [w - 0.2, y, to - 0.2]); steelRail(kit, [w - 0.2, y, to - 0.2], [w - 0.2, y, to - 2.1]);
   for (const s of [-1, 1]) brazier(kit, s * 3.9, y, 8.9, { stone: true, size: 0.9 });
   for (const s of [-1, 1]) kit.box('stone', [0.4, 0.45, 0.5], [-1.9 + s * 0.9, y + 0.2, 6.6]); kit.box('plank', [2.5, 0.1, 0.55], [-1.9, y + 0.48, 6.6]);
   kit.within(move(1.7, y, 8.7), () => { for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; kit.beam([Math.sin(a) * 0.45, 0, Math.cos(a) * 0.45], [0, 1.2, 0], 0.07); } kit.beam([0, 1.18, -0.6], [0, 1.42, 0.45], 0.12, 0.12, 'barrel'); kit.beam([0, 1.4, 0.4], [0, 1.54, 1], 0.16, 0.16, 'barrel'); kit.beam([0, 1.53, 0.95], [0, 1.55, 1.04], 0.19, 0.19, 'iron'); });   // spyglass
@@ -193,6 +195,11 @@ export function waysideWorks({ citadel: { lake } }) {
     add(`field-${kind}`, kind === 'hay' ? hayfield : cropField, at[0], at[1], yaw, 40);
   });
   HEDGES.forEach((line) => pieces(line).forEach(([x, z, turn], i) => { if (lumps(i * 2.3, line[0][0], 172) > 0.16) add('hedge', hedge, x, z, turn + (i % 2 ? Math.PI : 0), 34); }));
+  // The boundary: dry walls without a gap, in the meadow with a stretch of hedge now and then, and a boundary stone every 50 m.
+  BOUNDARY.forEach((line, n) => pieces(line).forEach(([x, z, turn], i) => {
+    const green = n === 0 && i % 7 > 4; add(green ? 'hedge' : 'dry-wall', green ? hedge : (kit) => dryWall(kit, false), x, z, turn + (i % 2 ? Math.PI : 0), 34);
+    if (i % 8 === 2) { const inward = 1.3 / Math.hypot(x, z); add('milestone', milestone, x * (1 - inward), z * (1 - inward), Math.atan2(-x, -z)); }
+  }));
   add('charcoal-kilns', kilnYard, YARDS.kilns.x, YARDS.kilns.z, 0.4, 42);
   for (const [x, z, yaw] of [[-97.5, 22.5, 0.1], [-108.5, 20, -0.2], [-121.5, 12, -0.45]]) add('slum-garden', garden, x, z, yaw);
   for (const [x, z] of [[-90, 15.5], [-66, -100.5]]) add('drain-grate', grate, x, z, x * 0.3, 30);

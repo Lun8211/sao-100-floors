@@ -4118,7 +4118,7 @@ export function buildTown(THREE, scene, onNotice) {
       }
       return { townTrees: townTrees.length, trees: townTrees, hits, minGap: +minGap.toFixed(2) };
     },
-    crowdAgents, stallSpots, vendorSpots, crowdAudit, crowdStats, updateCrowd,
+    group, crowdAgents, stallSpots, vendorSpots, crowdAudit, crowdStats, updateCrowd,
     setCityQuality(level) {
       crowdVisible = level === "low" ? 24 : level === "medium" ? 56 : CROWD_MAX;
       decorGroup.visible = level !== "low";

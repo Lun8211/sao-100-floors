@@ -30,17 +30,19 @@ progression:
   raid_size: [42, 48]
   formulas:
     exp_to_next: "round(120 * Lv^1.85)"
-    hp_max: "round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)"
+    hp_max: "round(342 + (Lv-1)*128.356 + (Lv-1)^1.52 * 5.8)"
     attributes: ["STR", "AGI"]
     points_per_level: 3
-    note: "repo 專案公式，非原作公式【本計畫原創校準】"
+    note: "照 systems/CORE_MECHANICS_SPEC.md 的全塔公式，非原作公式【本計畫原創校準】"
   level_table:
-    - {level: 78, hp_max: 15305, exp_to_next: 379801}
-    - {level: 80, hp_max: 15754, exp_to_next: 398013}
-    - {level: 83, hp_max: 16434, exp_to_next: 426065}
+    - {level: 78, hp_max: 14500, exp_to_next: 379801}
+    - {level: 80, hp_max: 14927, exp_to_next: 398013}
+    - {level: 83, hp_max: 15571, exp_to_next: 426065}
   exp_decay: {below_player_by_8: 0.10, below_player_by_12: 0.0, last_attack_bonus_exp_mult: 1.15}
   inn_night_col: [3200, 6500]
 map_space:
+  # 以下座標是文字設計稿的排法。3D 試玩版另有自己的佈局（整層半徑 2600 m；轉移門廣場是湖上獨立的小島，離城約 2.2 km；渡船走等船碼頭到水門），
+  # 以 docs/demos/floor-061/layout.js 為準【本計畫原創】
   coordinate_system: {origin: "賽爾姆堡轉移門廣場", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
   radius_m: 2000
   nodes:
@@ -53,7 +55,7 @@ map_space:
     - {id: insect-lake-surface, name_zh: "昆蟲之湖湖面", pos: [0, 0, -700], zone_tag: field, radius_m: 1500}
     - {id: labyrinth-island, name_zh: "迷宮島整隊平台", pos: [1240, 36, -1420], zone_tag: field, radius_m: 220}
     - {id: floor-061-labyrinth, name_zh: "迷宮區地下水道", pos: [1320, -12, -1500], zone_tag: labyrinth, radius_m: 520}
-    - {id: ripplewing-boss-room, name_zh: "漣漪蜻王 Boss 房", pos: [1420, 8, -1640], zone_tag: boss_room, diameter_m: 64, ceiling_m: 24, anti_crystal: false}
+    - {id: ripplewing-boss-room, name_zh: "漣漪蜻王 Boss 房", pos: [1420, 8, -1640], zone_tag: boss_room, diameter_m: 292, ceiling_m: 460, anti_crystal: false}   # 3D 試玩版放大過的舞台；正式版往湖底下挖，拱頂不高過本層天花板 340 m
   edges:
     - {from: selmburg-teleport-gate-plaza, to: selmburg-ferry-pier, mode: walk, distance_m: 460}
     - {from: selmburg-ferry-pier, to: net-drying-islet, mode: ferry, distance_m: 1080, ferry_min: 18}
@@ -61,7 +63,7 @@ map_space:
     - {from: selmburg-ferry-pier, to: labyrinth-island, mode: ferry, distance_m: 1900, ferry_min: 34}
     - {from: labyrinth-island, to: floor-061-labyrinth, mode: walk, distance_m: 160}
     - {from: floor-061-labyrinth, to: ripplewing-boss-room, mode: walk, distance_m: 180}
-  art_scale: {corridor_min_width_m: 3.6, door_m: [2.3, 1.3], boss_room_min_diameter_m: 40, boss_room_min_ceiling_m: 18, boss_room_diameter_m: 64, boss_room_ceiling_m: 24}
+  art_scale: {corridor_min_width_m: 3.6, door_m: [2.3, 1.3], boss_room_min_diameter_m: 40, boss_room_min_ceiling_m: 18, boss_room_diameter_m: 292, boss_room_ceiling_m: 460}
   fog_of_war: "初抵僅亮賽爾姆堡與轉移門廣場；島嶼與迷宮親踏、搭渡船經過或購買情報圖解鎖【本計畫原創】"
   spawn_policy:
     safe_zone_spawn: selmburg-teleport-gate-plaza
@@ -91,16 +93,15 @@ boss:
   last_attack_bonus: {item_zh: "湖光", item_en: "Lakelight", type: equipment, weapon_type: rapier, source_tier: original}
   phases:
     - {phase: 1, hp_range_percent: [100, 60], name_zh: "掠水試探"}
-    - {phase: 2, hp_range_percent: [60, 25], name_zh: "黏液水面"}
-    - {phase: 3, hp_range_percent: [25, 0], name_zh: "斷翅狂掠"}
+    - {phase: 2, hp_range_percent: [60, 25], name_zh: "花落滿湖"}
+    - {phase: 3, hp_range_percent: [25, 0], name_zh: "彩翼狂舞"}
   attacks:
     - {id: skimming_dive, name_zh: "掠水俯衝", phase: 1, telegraph_s: 1.2, damage_pct_hp: {tank: [0.35, 0.55], non_tank: [0.60, 0.90]}, switch_window_s: 2.0, counter: "橫向離開 V 形漣漪軸線，Switch 集火翅根"}
-    - {id: wingbeat_water_curtain, name_zh: "振翅水幕", phase: 1, telegraph_s: 1.4, damage_pct_hp: {tank: [0.15, 0.25], non_tank: [0.20, 0.35]}, switch_window_s: 2.0, counter: "退至石柱後方，水幕後打口器基部"}
-    - {id: mucus_low_skim, name_zh: "黏液低掠", phase: 2, telegraph_s: 1.3, damage_pct_hp: {raidwide: [0.25, 0.40]}, switch_window_s: 3.0, counter: "貼石柱站位，低掠後翅根沾黏窗口"}
-    - {id: egg_sac_drop, name_zh: "卵囊投放", phase: 2, telegraph_s: 1.1, damage_pct_hp: {mechanic_fail: [0.50, 1.00]}, switch_window_s: 0, counter: "外圍組優先打碎卵囊"}
-    - {id: tail_stinger_hook, name_zh: "尾刺倒鉤", phase: 2, telegraph_s: 1.0, damage_pct_hp: {tank_unmitigated: [0.70, 0.95], non_tank: ">=1.0"}, switch_window_s: 2.5, counter: "後排聽嗡鳴轉向換位，Switch 繞側打腹側氣門"}
+    - {id: wingbeat_water_curtain, name_zh: "振翅水幕", phase: 1, telegraph_s: 1.4, damage_pct_hp: {tank: [0.15, 0.25], non_tank: [0.20, 0.35]}, switch_window_s: 2.0, counter: "貼近牠的腳讓風從頭上過去，水幕後打口器基部"}
+    - {id: petal_low_skim, name_zh: "落花低掠", phase: 2, telegraph_s: 1.3, damage_pct_hp: {raidwide: [0.25, 0.40]}, switch_window_s: 3.0, counter: "迎著牠跑、從翅膀底下穿過，低掠後翅根發沉窗口"}
+    - {id: flower_bud_drop, name_zh: "花苞投放", phase: 2, telegraph_s: 1.1, damage_pct_hp: {mechanic_fail: [0.50, 1.00]}, switch_window_s: 0, counter: "外圍組優先打碎花苞"}
     - {id: arc_triple_skim, name_zh: "弧線三連掠", phase: 3, telegraph_s: 0.9, hits: 3, damage_pct_hp: {per_hit: [0.20, 0.35]}, switch_window_s: 4.0, counter: "小步換位，位移劍技留給第三段"}
-    - {id: final_skim_shadow, name_zh: "最終掠影", phase: 3, telegraph_s: 2.0, damage_pct_hp: {mechanic_fail: [0.50, 1.00]}, switch_window_s: 5.0, counter: "躲八根石柱正後方，撞擊停轉總輸出"}
+    - {id: final_skim_shadow, name_zh: "最終掠影", phase: 3, telegraph_s: 2.0, damage_pct_hp: {mechanic_fail: [0.50, 1.00]}, switch_window_s: 5.0, counter: "往影子兩側散開，撞擊停轉總輸出"}
   damage_pct_hp_note: "分母=同層合格裝備最大 HP，減傷前【本計畫原創規格】"
 sword_skills:
   - skill_id: "skill-f061-ripple-thrust"
@@ -182,6 +183,7 @@ music_soundscape:
     - {id: boss_phase_2, bpm: 142, key: "G minor", zone_tag: boss_room}
     - {id: boss_phase_3, bpm: 148, key: "A minor", zone_tag: boss_room}
 tech:
+  demo_note: "這一段是給日後引擎版的目標。目前的 3D 試玩版用 three.js 0.187 的 WebGLRenderer 和自訂著色器，走路和碰撞自己算，沒有用 Rapier3D 或 TSL"
   renderer: "Three.js WebGPURenderer + TSL（await renderer.init()，降級 WebGL2；禁 ShaderMaterial/onBeforeCompile/EffectComposer，鎖 three 版本）"
   physics: "Rapier3D（@dimforge/rapier3d-compat，await RAPIER.init()；Kinematic Character Controller offset 0.01；劍技膠囊掃掠；換層 world.free()；friction 對接 environment.yaml）"
   assets: "Tripo3D 生成後人工修拓撲、Mixamo 綁骨、gltf-transform .glb；圖 <=500KB、大模型外部託管 manifest"
@@ -194,4 +196,4 @@ tech:
     membrane_wing: {roughness: [0.10, 0.25], metalness: 0, emissive: true}
     albedo_range: ["#14161A", "#EBE7DF"]
     tone_mapping: "ACES Filmic"
-  save_flags: ["flag_f061_ferry_route_learned", "flag_f061_housing_registry_helped", "flag_f061_waterway_cleared", "flag_f061_labyrinth_mapped"]
+  save_flags: ["flag_f061_ferry_route_learned", "flag_f061_housing_registry_helped", "flag_f061_waterway_cleared", "flag_f061_labyrinth_mapped", "flag_f061_ferry_damaged", "flag_f061_slug_nest_destroyed", "flag_f061_waterway_sealed", "flag_f061_retreat_map_public", "flag_f061_map_sold", "flag_f061_house_sitting", "flag_f061_owner_truth_told", "flag_f061_owner_truth_kept"]

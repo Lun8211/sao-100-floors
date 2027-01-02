@@ -1,4 +1,4 @@
-// 第 61 层：街上小东西的精细版（2026-12-23 用户「我要全部模组都精细过他 比他好看」，他＝第 41 层）
+// 第 61 层：街上小东西的精细版（2026-12-23，他＝第 41 层）
 //   dress.js 在镜头 26 m 内用这里的，再远用原来的省面版。全部自己写的；颜色＝赛尔姆堡的白石、王蓝、深蓝铁、金铜。
 //   每个 draw 函数：k＝props.js 的 solidKit（只搭硬的部分；花、旗、伞布这些软的在 dress.js 里搭），座标＝脚下是原点、y 朝上
 import { solidKit, MC, tint, shade, mixC, V, catenary, arcPts, matCodes } from './props.js';
@@ -189,7 +189,7 @@ export function bollard(k, rope = true) {
   if (rope) { k.tube(S.rope, arcPts(44, (f) => { const a = f * TAU * 3; return [cos(a) * 0.222, 0.25 + 0.17 * f, sin(a) * 0.222]; }), 0.027, 6); k.tube(S.rope, [[0.222, 0.26, 0], [0.28, 0.16, 0.14], [0.38, 0.11, 0.3], [0.42, 0.11, 0.5], [0.3, 0.11, 0.62], [0.14, 0.11, 0.55], [0.16, 0.11, 0.42], [0.3, 0.115, 0.4]], 0.026, 6); }
 }
 
-// 转台检查用（_local/house41/show61.html）
+// 转台检查用
 export function showcase(items, TK, THREE) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }); mat.onBeforeCompile = (sh) => matCodes(sh, TK);
   const L = { bench: bench, barrel: (k) => barrel(k, 0, 0, 1, 0.3, -0.06, true), crate: (k) => crate(k, 0, 0, 0, 0.62, 0, 1), crateLid: (k) => crate(k, 0, 0, 0, 0.62, 0, 0), doorPot, urn, planter, trough, treeRing, cafe: (k) => { cafe(k); parasolFrame(k, 0, -0.62, 2.75, 2.32, 1.35, 8, 0.2); }, chair: (k) => chair(k, 0, 0, 0), lamp: (k) => { lamp(k, 0); lampBanner(k); lampHook(k, -0.5, 2.02); }, bollard };

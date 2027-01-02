@@ -87,12 +87,28 @@ const roofs = [
   [0x8d3626, 0xba5431, 0x664538],
   [0x9a613d, 0xb77146, 0x84523d],
 ];
+// 五條街各有主色：奶油金、淺藍、嫩綠、珊瑚粉、暖杏。每街三種深淺，同一排不會連成一片。
 const plaster = [
-  [0xecd6a9, 0xd4c7ae],
-  [0xe2d7b6, 0x9fbdaf],
-  [0xe9bd85, 0xe1d2a1],
-  [0xd3a077, 0xe8c78d],
-  [0xd9976a, 0xeac591],
+  [0xf5dfa9, 0xf7ecd0, 0xf0cf8a],
+  [0xc6dee9, 0xeef2ec, 0xa9cddd],
+  [0xd0e2b6, 0xf2f0da, 0xb5d09b],
+  [0xf4c6b4, 0xf9e7db, 0xeba995],
+  [0xf6d4a4, 0xf8ecd5, 0xecba86],
+];
+// 屋瓦和木構的顏色。順序對應上面的 roofs 和 trim，選樣時仍認舊的編號，房屋的門窗配置才不會跟著變。
+const tiles = [
+  [0x5f909c, 0xcf7d54, 0x79ad9f],
+  [0x3f86a2, 0x6db2c0, 0xc9795c],
+  [0x6f9f6c, 0xc27a4c, 0x93b57b],
+  [0xc9583f, 0xdd8156, 0x9c5a68],
+  [0xc98a50, 0xdba764, 0xb0705a],
+];
+const timbers = [
+  [0x3f7f7a, 0xa9713f, 0x8f5a35, 0x5f8f86, 0xf0e2c4, 0xb98149],
+  [0x3f7391, 0x5b8ea8, 0x9a6f4a, 0x2f6078, 0xeef0ea, 0x7fa9ba],
+  [0x5b8052, 0xa5733f, 0x7d9a62, 0x8a5f38, 0xf0ecd6, 0x4c7257],
+  [0xb05a48, 0xa8604c, 0xc9836a, 0x9a6a54, 0xf6e6da, 0xb8624e],
+  [0xb87d46, 0xa9764a, 0x6f8f7c, 0xc88f52, 0xf5e6cb, 0x97795a],
 ];
 const trim = [0x244c47, 0x713d2b, 0x823923, 0x425345, 0x3f5362, 0x794424];
 export const structures = [
@@ -178,7 +194,8 @@ function record(q, adjacent = []) {
     q.depth = +(q.depth ?? 13.3 + R() * 3.7).toFixed(2);
     q.pitch = +(0.32 + R() * 0.33).toFixed(3);
     q.roof = pick(roofs[i], R);
-    q.wall = pick(plaster[i], R);
+    // 牆色在最後才定，這裡只讓亂數照原來的次數往下走。
+    R();
     q.wood = pick(trim, R);
     // 單獨的面寬和進深讓出檐口、鄰間距及前門操作區。
     if (q.type === 5) q.width = 12.54;
@@ -229,6 +246,9 @@ function record(q, adjacent = []) {
     }
     q.surface = style();
     used.add(q.surface);
+    q.wall = plaster[i][q.seed % 3];
+    q.roof = tiles[i][roofs[i].indexOf(q.roof)];
+    q.wood = timbers[i][trim.indexOf(q.wood)];
     q.workSide = q.door * 2 < q.bays ? 1 : -1;
   }
   if (index.has(id)) throw Error(id);

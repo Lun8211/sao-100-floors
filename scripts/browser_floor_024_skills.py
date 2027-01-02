@@ -78,7 +78,8 @@ def chains(page, hero):
             assert row["count"] > row["before"] or move == 0 and row["count"] >= row["before"], what
             assert row["last"] == row["next"], what
             worst = max(worst,row["worst"])
-            assert row["focus"] == (1 if skill == "burst" else 0), what
+            # The camera comes close only for the first burst: at the dummies each hero has one cut-in.
+            assert row["focus"] == (1 if skill == "burst" and move == 0 else 0), what
     print(f"  {hero}: fastest step of a joint {worst[0]:.1f} degrees, {worst[1]}",flush=True)
     assert worst[0] <= 80, f"{hero} jumps {worst}"
     print(f"  {hero}: 12 ways from the loop into a skill and back, at most {worst[0]:.0f} degrees a step ({worst[1]})",flush=True)
@@ -103,9 +104,9 @@ def cancels(page, hero):
           tick(60);
           return {steps:steps.length,mode};
         }""",skill)
-        # A burst counts its cut-in too. Since the hit-stop floors (feel.js) a critical blow holds 6 steps, 10 in the cut-in,
+        # The cut-in has been shown before, so the burst starts at once. Since the hit-stop floors (feel.js) a critical blow holds 6 steps, 10 in a burst,
         # instead of 3 (5): up to six crits in a seven-blow burst add 30 steps, so the end depends on the dice.
-        want = dict(dash=(24,36),skill=(12,42),burst=(95,270))[skill]
+        want = dict(dash=(24,36),skill=(12,42),burst=(35,200))[skill]
         assert row["mode"] == "dodge" and want[0] <= row["steps"] <= want[1], f"{hero} {skill} and a dodge: {row}"
 
 

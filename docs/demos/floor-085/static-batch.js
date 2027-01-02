@@ -8,12 +8,17 @@ function* instances(o) {
   for (let i = 0; i < o.count; i++) { const m = new T.Matrix4(); o.getMatrixAt(i, m); yield m.premultiply(o.matrixWorld); }
 }
 
-// items：[{ geo, matrix }]；只保留 attrs 列出的頂點屬性
+// items：[{ geo, matrix, tint }]；只保留 attrs 列出的頂點屬性。attrs 有 'color' 時，頂點色取 tint（沒有就是白色）
 export function bake(items, attrs) {
   let nv = 0, ni = 0;
   for (const { geo } of items) { const c = geo.attributes.position.count; nv += c; ni += geo.index ? geo.index.count : c; }
   const out = new T.BufferGeometry(), idx = new Uint32Array(ni), v = new T.Vector3(), nm = new T.Matrix3();
   for (const name of attrs) {
+    if (name === 'color') {
+      const arr = new Float32Array(nv * 3).fill(1); let o = 0;
+      for (const { geo, tint } of items) for (let i = 0; i < geo.attributes.position.count; i++, o += 3) tint?.toArray(arr, o);
+      out.setAttribute(name, new T.BufferAttribute(arr, 3)); continue;
+    }
     const size = items[0].geo.attributes[name].itemSize, arr = new Float32Array(nv * size);
     let o = 0;
     for (const { geo, matrix } of items) {
@@ -50,6 +55,34 @@ export function mergeMeshes(meshes, name) {
     for (const m of list) out.set(m, mesh);
   }
   return out; // 原網格 → 合併後的網格
+}
+
+// 小道具每種各一個 InstancedMesh：同材質、同一區（離哪個節點最近）的烘成一個網格，一區一次畫完。
+// 就地換掉 lists 裡的原網格；每個實例的顏色改寫進頂點色，所以傳進來的材質不能有別人在用（tint 為 false 時不碰顏色，有顏色的就不併）
+export function mergeByNode(scene, lists, nodes, name, { tint = false, pick = /./ } = {}) {
+  const by = new Map(), c = new T.Vector3();
+  for (const m of new Set(lists.flat())) {
+    if (!m.isMesh || !pick.test(m.name) || !m.geometry.index || (!tint && m.instanceColor)) continue;
+    let i = 0; m.geometry.boundingSphere || m.geometry.computeBoundingSphere();
+    for (const matrix of instances(m)) {
+      c.copy(m.geometry.boundingSphere.center).applyMatrix4(matrix);
+      const near = nodes.reduce((a, b) => (Math.hypot(b.x - c.x, b.y + c.z) < Math.hypot(a.x - c.x, a.y + c.z) ? b : a)), key = `${near.id}|${m.material.uuid}`;
+      const e = by.get(key) || by.set(key, { mat: m.material, id: near.id, items: [], from: new Set() }).get(key), color = m.instanceColor && new T.Color();
+      if (color) m.getColorAt(i, color);
+      e.items.push({ geo: m.geometry, matrix: matrix.clone(), tint: color }); e.from.add(m); i++;
+    }
+  }
+  const made = new Map();
+  for (const { mat, id, items, from } of by.values()) {
+    if (tint) mat.vertexColors = true;
+    const o = new T.Mesh(bake(items, tint ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv']), mat);
+    o.name = `${name}:${id}`; o.receiveShadow = true; o.boundingSphere = o.geometry.boundingSphere; o.matrixAutoUpdate = false; scene.add(o);
+    for (const m of from) (made.get(m) || made.set(m, []).get(m)).push(o);
+  }
+  // 沒併的同材質網格補上白色頂點色
+  if (tint) for (const m of lists.flat()) if (!made.has(m) && m.material.vertexColors && !m.geometry.attributes.color) m.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(m.geometry.attributes.position.count * 3).fill(1), 3));
+  for (const list of lists) { const now = new Set(list.flatMap((m) => made.get(m) || [m])); list.length = 0; list.push(...now); }
+  for (const m of made.keys()) { m.removeFromParent(); m.dispose?.(); }
 }
 
 // 不會動的投影物件：依區域合成少數幾個只在陰影貼圖出現的網格，影子形狀與原本相同。
@@ -153,7 +186,8 @@ export class FogCull {
 // ── 遠處建築 ──
 // far-tris.json（scripts/bake_floor_085_far.py 產生）記著每個建築網格從八個方向各看得到哪些三角形；
 // FAR 公尺外只畫看得到的那些，屋內、屋底與背面不畫。頂點共用同一份。
-const FAR = 28;
+// DISTANT 公尺外（1 公尺剩八個像素）再把落在同一小格（最長邊的 1/60，約一個像素）的頂點併成一個。
+const FAR = 28, DISTANT = 45;
 export class FarBuildings {
   constructor(groups, data) {
     this.list = []; const cache = new Map();
@@ -165,7 +199,8 @@ export class FarBuildings {
         const bits = Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), idx = [];
         for (let t = 0; t < d.tris; t++) if (bits[t >> 3] >> (t & 7) & 1) idx.push(full.index.getX(t * 3), full.index.getX(t * 3 + 1), full.index.getX(t * 3 + 2));
         full.boundingSphere || full.computeBoundingSphere();
-        const far = withIndex(full, idx); far.boundingSphere = full.boundingSphere; return far;
+        const far = withIndex(full, idx); far.boundingSphere = full.boundingSphere;
+        return { far, tiny: coarse(far, 60, true) };
       }));
       o.updateWorldMatrix(true, false);
       this.list.push({ o, full, far: cache.get(full), inv: o.matrixWorld.clone().invert(), at: full.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) });
@@ -174,25 +209,28 @@ export class FarBuildings {
   update(camera) {
     const v = new T.Vector3();
     for (const { o, full, far, inv, at } of this.list) {
-      if (at.distanceTo(camera) < FAR) { o.geometry = full; continue; }
+      const d = at.distanceTo(camera);
+      if (d < FAR) { o.geometry = full; continue; }
       v.copy(camera).applyMatrix4(inv).sub(full.boundingSphere.center);
-      o.geometry = far[(Math.floor(Math.atan2(v.x, v.z) / (Math.PI * 2) * far.length) + far.length) % far.length];
+      o.geometry = far[(Math.floor(Math.atan2(v.x, v.z) / (Math.PI * 2) * far.length) + far.length) % far.length][d > DISTANT ? 'tiny' : 'far'];
     }
   }
 }
 
 // ── 遠處鎮民（手機）──
-// FOLK_FAR 公尺外身高只剩幾十個像素：把落在同一小格（全高的 1/34）又在貼圖同一塊的頂點併成一個，三角形約剩三分之一。
+// FOLK_FAR 公尺外身高只剩四十多個像素（橫拿），一小格約一個像素：把落在同一小格（全高的 1/34）又在貼圖同一塊的頂點併成一個，三角形約剩三分之一。
 // 頂點、骨架權重與表情沿用原本的，只換索引。
-const FOLK_FAR = 32;
-export function coarse(geo, cells = 34) {
+// FOLK_DOT 公尺外身高不到二十個像素，小格再放大到全高的 1/20。
+// facing：朝向不同的面不共用頂點（平面多的建築，明暗才不會變）。
+const FOLK_FAR = 16, FOLK_DOT = 28;
+export function coarse(geo, cells = 34, facing = false) {
   geo.boundingBox || geo.computeBoundingBox();
-  const p = geo.attributes.position, uv = geo.attributes.uv, v = new T.Vector3(), size = geo.boundingBox.getSize(new T.Vector3()), step = Math.max(size.x, size.y, size.z) / cells;
+  const p = geo.attributes.position, uv = geo.attributes.uv, nor = facing && geo.attributes.normal, v = new T.Vector3(), size = geo.boundingBox.getSize(new T.Vector3()), step = Math.max(size.x, size.y, size.z) / cells;
   const cell = [], rep = [], first = new Map(), idx = [];
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).sub(geo.boundingBox.min).divideScalar(step).floor();
     cell[i] = `${v.x},${v.y},${v.z}`;
-    const key = uv ? `${cell[i]}|${Math.floor(uv.getX(i) * 12)},${Math.floor(uv.getY(i) * 12)}` : cell[i];
+    const key = uv ? `${cell[i]}|${Math.floor(uv.getX(i) * 12)},${Math.floor(uv.getY(i) * 12)}${nor ? `|${Math.round(nor.getX(i) * 2)},${Math.round(nor.getY(i) * 2)},${Math.round(nor.getZ(i) * 2)}` : ''}` : cell[i];
     if (!first.has(key)) first.set(key, i); rep[i] = first.get(key);
   }
   const seen = new Set();
@@ -208,7 +246,18 @@ export function coarse(geo, cells = 34) {
 }
 export class FarFolk {
   constructor(groups) {
-    this.list = groups.map((g) => { const parts = []; g.traverse((o) => { if (o.isSkinnedMesh && o.geometry.index?.count > 900) parts.push({ o, full: o.geometry, far: coarse(o.geometry) }); }); return { g, parts }; });
+    this.list = groups.map((g) => { const parts = []; g.traverse((o) => { if (o.isSkinnedMesh && o.geometry.index?.count > 900) parts.push({ o, full: o.geometry, far: coarse(o.geometry), dot: coarse(o.geometry, 20) }); }); return { g, parts }; });
   }
-  update(camera) { for (const { g, parts } of this.list) { const far = g.position.distanceTo(camera) > FOLK_FAR; for (const p of parts) p.o.geometry = far ? p.far : p.full; } }
+  update(camera) { for (const { g, parts } of this.list) { const d = g.position.distanceTo(camera); for (const p of parts) p.o.geometry = d > FOLK_DOT ? p.dot : d > FOLK_FAR ? p.far : p.full; } }
+}
+
+// ── 遠處主角（手機）──
+// 鏡頭在主角後方八、九公尺，橫拿時全身只有六十多個像素高：小格（全高的 1/CELLS）小於 PIXEL 個實際像素時換成併過的三角形，
+// 走近、特寫與合照用完整模型。頂點、骨架權重、表情與貼圖都是原本那一份。
+const HERO_CELLS = 100, PIXEL = 1.15;
+export class FarHero {
+  constructor() { this.list = []; }
+  add(holder) { holder.traverse((o) => { if (o.isSkinnedMesh && o.geometry.index?.count > 6000) { const full = o.geometry; full.boundingBox || full.computeBoundingBox(); const s = full.boundingBox.getSize(new T.Vector3()); this.list.push({ o, full, far: coarse(full, HERO_CELLS, true), size: Math.max(s.x, s.y, s.z) }); } }); }
+  // pixels：一公尺在畫面上有幾個實際像素；near：這一刻一定要完整模型
+  update(pixels, near) { for (const h of this.list) h.o.geometry = !near && h.size / HERO_CELLS * pixels < PIXEL ? h.far : h.full; }
 }

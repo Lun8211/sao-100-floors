@@ -1,5 +1,6 @@
 import * as T from '../floor-041/three.module.min.js';
 import { random } from './chance.js';
+import { markMoving } from './temporal.js';
 
 // 廣場小動物的關節與習性。造型沿用原本的四種模型，只在顯示卡上轉動腿、頸、尾和翅膀。
 // 步幅由實際走過的距離推動，腳掌落地時不滑動。所有動作只看時間和附近的人與動物，不影響玩法。
@@ -149,6 +150,7 @@ function limber(mat, joint) {
     key = mat.customProgramCacheKey.call(mat);
   mat.onBeforeCompile = (s, renderer) => {
     base.call(mat, s, renderer);
+    markMoving(s);
     Object.assign(s.uniforms, joint);
     s.vertexShader = s.vertexShader
       .replace('void main() {', joints + '\nvoid main() {\nvec3 posed=position,facing=normal;\ncritter(posed,facing);')
@@ -163,8 +165,9 @@ function limber(mat, joint) {
 // 每個像素的深度由地平面直接算出，身體各部位重疊時只會暗一次。原本就在陰影裡的地方不再加深。
 const sunlight = { value: new T.Vector3(0, 1, 0) },
   frameSize = { value: new T.Vector2() };
+// 雙面的透明材質預設會正反各畫一遍，還每幀重新配對著色器。這裡用不到，只畫一遍。
 function silhouette(joint) {
-  const m = new T.ShadowMaterial({ color: 0x17161f, opacity: 0.62, transparent: true, depthWrite: true, depthFunc: T.LessDepth, side: T.DoubleSide });
+  const m = new T.ShadowMaterial({ color: 0x17161f, opacity: 0.62, transparent: true, depthWrite: true, depthFunc: T.LessDepth, side: T.DoubleSide, forceSinglePass: true });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, joint, { sunlight, frameSize });
     s.vertexShader = s.vertexShader
@@ -612,7 +615,7 @@ const minds = {
           nod = 0.12;
           if (o.clock % 1.6 < dt) o.glance = o.between(-1, 1);
         }
-        const fright = away < 2.6 && o.state !== 'freeze';
+        const fright = !o.cue && away < 2.6 && o.state !== 'freeze';
         if (fright && !(o.shy > 0)) {
           // 先定住不動，再竄到樹的另一側。
           o.enter('freeze', 0.55);
@@ -646,27 +649,31 @@ const minds = {
       const f = o.air;
       f.t += dt / f.span;
       const t = min(1, f.t),
-        s = t * t * (3 - 2 * t);
+        s = f.next ? t : t * t * (3 - 2 * t);
       o.x = f.x0 + (f.x1 - f.x0) * s;
       o.z = f.z0 + (f.z1 - f.z0) * s;
       o.base = o.land.ground(o.x, o.z);
       o.y = f.y0 + (f.y1 - f.y0) * s + f.high * sin(pi * t) ** 0.8;
       o.yaw = wrap(o.yaw + clamp(wrap(f.yaw - o.yaw), -7 * dt, 7 * dt));
-      o.spread = near(o.spread ?? 0, t < 0.95 ? 1 : 0, dt, 16);
+      o.spread = near(o.spread ?? 0, t < 0.95 || f.next ? 1 : 0, dt, 16);
       o.beat = (o.beat ?? 0) + dt * (t < 0.3 ? 9.5 : t > 0.75 ? 8.5 : 6.5);
       // 起飛和降落時身體抬起，中途放平。
-      tip = -0.12 + 0.55 * ease(0.7, 0.92, t) + 0.4 * ease(0.2, 0, t);
+      tip = f.next ? 0 : -0.12 + 0.55 * ease(0.7, 0.92, t) + 0.4 * ease(0.2, 0, t);
       for (let i = 0; i < 2; i++) o.a[i] = near(o.a[i], t > 0.8 ? 0.35 : -1.1, dt, 8);
       if (f.t >= 1) {
-        o.air = null;
-        o.y = o.base;
-        o.rest(o.between(0.6, 2));
+        // 繞圈飛的時候一段接一段，不落地。
+        const more = f.next?.();
+        o.air = more ? { x0: o.x, z0: o.z, y0: o.y, t: 0, ...more } : null;
+        if (!more) {
+          o.y = o.base;
+          o.rest(o.between(0.6, 2));
+        }
       }
       o.look = near(o.look, 0, dt, 8);
     } else {
       o.spread = near(o.spread ?? 0, 0, dt, 9);
       if (o.spread < 0.02) o.spread = 0;
-      const threat = world.threats.find((q) => q !== o && hypot(q.x - o.x, q.z - o.z) < q.scare);
+      const threat = !o.cue && world.threats.find((q) => q !== o && hypot(q.x - o.x, q.z - o.z) < q.scare);
       if (threat) {
         o.fly(threat, world);
       } else if (o.state === 'walk') {
@@ -745,6 +752,52 @@ Animal.prototype.fly = function (threat, world) {
   };
 };
 
+// 演小劇場的時候由走位決定牠做什麼，自己不拿主意。cue：state 平時的姿勢，to、pace 要走去哪裡，y 踩在多高的東西上，
+// leap 原地跳，nod 抬頭，paw 伸手，hidden 不畫。
+function direct(o) {
+  const q = o.cue;
+  if (o.air || o.hop || o.route?.length) return;
+  o.time = 9;
+  if (q.to) {
+    if (!q.off) {
+      q.off = true;
+      o.go(q.to, q.pace);
+      o.time = 9;
+    } else if (o.state !== 'walk') q.to = null;
+  }
+  if (!q.to && o.state !== q.state) o.enter(q.state, 9);
+}
+function flourish(o, dt) {
+  const q = o.cue;
+  if (o.kind === 'redSquirrel' || o.air) {
+    if (!o.hop && !o.air && q.leap) o.y = o.base;
+  } else o.base = q.y ?? o.base;
+  o.lift = 0;
+  if (q.leap) {
+    q.leap.t = min(1, q.leap.t + dt / 0.55);
+    o.lift = q.leap.high * 4 * q.leap.t * (1 - q.leap.t);
+    if (o.kind === 'shibaDog') for (let i = 0; i < 4; i++) o.pa[i] += (i < 2 ? -0.7 : 0.6) * sin(pi * q.leap.t);
+    if (q.leap.t === 1) q.leap = null;
+  }
+  if (q.look) {
+    q.turn = near(q.turn ?? 0, clamp(wrap(atan2(q.look.x - o.x, q.look.z - o.z) - o.yaw), -1.1, 1.1), dt, 5);
+    o.c[1] = q.turn;
+  }
+  // 抬頭長嚎、尾巴一抖、伸手一拍，各有自己的長度。
+  for (const k of ['howl', 'twitch', 'tap']) {
+    if (!(q[k] > 0)) continue;
+    q[k] = max(0, q[k] - dt);
+    if (k === 'howl') o.c[0] += 0.95 * ease(0, 0.5, q[k]) * ease(3.2, 2.7, q[k]);
+    else if (k === 'twitch') ((o.d[2] += 0.5 * sin(q[k] * 17) * q[k]), (o.c[1] += 0.2 * sin(q[k] * 9) * q[k]));
+    else {
+      const p = sin(pi * (1 - q[k] / 0.7)) ** 2;
+      o.pa[0] += 1.5 * p;
+      o.pb[0] -= 0.8 * p;
+      o.c[0] -= 0.22 * p;
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 整群。light 為太陽，land 提供地面高度、障礙和松鼠的路線。
 // ---------------------------------------------------------------------------
@@ -800,13 +853,15 @@ export function menagerie(light, land) {
       minds[name](o, 0.001, { eye: { x: 1e6, z: 1e6 }, all: [], threats: [] });
       return o;
     });
-    groups.push({ name, animals, crews: troupe(parcel, name, proto, spots.length) });
+    const added = { name, animals, crews: troupe(parcel, name, proto, spots.length) };
+    groups.push(added);
     all.push(...animals);
-    write(null);
+    // 分批進場只初始化新組，不能清掉已在畫面上的動物範圍，或重設牠們的遠近網格。
+    write(null, null, [added]);
     return parcel;
   }
   // 只送出鏡頭看得到的，近的用原本的網格，遠的用輕量版。傳回每秒該畫幾張，看不到動物時為零。
-  function write(camera, size) {
+  function write(camera, size, collection = groups) {
     if (camera) {
       camera.updateMatrixWorld();
       view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -815,23 +870,26 @@ export function menagerie(light, land) {
     }
     let shown = 0,
       closest = 1e9;
-    patches.length = 0;
-    for (const { animals, crews } of groups) {
+    if (camera) patches.length = 0;
+    for (const { animals, crews } of collection) {
       for (const crew of crews) crew.count = 0;
       for (const o of animals) {
+        if (o.cue?.hidden) continue;
         let crew = crews[0];
         if (camera) {
           const d = camera.position.distanceTo(P.set(o.x, o.y + 0.2, o.z));
           ball.center.copy(P);
           ball.radius = 1.1;
           if (d > SIGHT || !view.intersectsSphere(ball)) continue;
-          if (d > FAR) crew = crews[1];
+          // 邊界留一小段回差，鏡頭呼吸時不在兩副網格之間來回切換。
+          o.distant = d > FAR + (o.distant ? 0 : 2);
+          if (o.distant) crew = crews[1];
           shown++;
           closest = min(closest, d);
           patches.push(patch(camera, o));
         }
         const i = crew.count++;
-        M.compose(P.set(o.x, o.y + 0.005, o.z), Q.setFromAxisAngle(Y, o.yaw), S.setScalar(o.size));
+        M.compose(P.set(o.x, o.y + (o.lift ?? 0) + 0.005, o.z), Q.setFromAxisAngle(Y, o.yaw), S.setScalar(o.size));
         M.toArray(crew.matrix.array, i * 16);
         [o.pa, o.pb, o.c, o.d].forEach((v, k) => crew.pose[k].array.set(v, i * 4));
         crew.level.array[i] = o.base;
@@ -860,11 +918,13 @@ export function menagerie(light, land) {
       o.clock += dt;
       o.time -= dt;
       o.paced = 0;
+      if (o.cue) direct(o);
       minds[o.kind](o, dt, world);
       if (!o.air && !o.hop && o.kind !== 'redSquirrel') {
-        o.base = land.ground(o.x, o.z);
+        o.base = o.cue?.y ?? land.ground(o.x, o.z);
         o.y = near(o.y, o.base, dt, 14);
       }
+      if (o.cue) flourish(o, dt);
     }
   }
   return {
@@ -872,6 +932,26 @@ export function menagerie(light, land) {
     write,
     patches,
     animals: all,
+    ground: land.ground,
+    // 借一隻去演小劇場。seen 傳回那個地方現在看不看得到，看得到的不搬。
+    borrow(kind, spot, seen) {
+      const o = all.filter((q) => q.kind === kind && !q.cue && !q.air && !q.hop && !seen(q)).sort((a, b) => hypot(a.x - spot.x, a.z - spot.z) - hypot(b.x - spot.x, b.z - spot.z))[0];
+      if (!o) return null;
+      o.kept = { x: o.x, z: o.z, y: o.y, home: o.home, tree: o.tree, tether: o.tether };
+      o.cue = { state: spot.state, y: spot.y };
+      Object.assign(o, { x: spot.x, z: spot.z, yaw: spot.yaw, tether: null, home: { x: spot.x, z: spot.z, r: 12 }, blocks: [], route: null, goal: null, speed: 0 });
+      o.y = o.base = spot.y ?? land.ground(o.x, o.z);
+      o.enter(spot.state, 9);
+      return o;
+    },
+    // 演完回到自己的地盤。
+    give(o) {
+      if (!o.kept) return;
+      Object.assign(o, o.kept, { cue: null, kept: null, air: null, hop: null, route: null, lift: 0, spread: 0, speed: 0 });
+      o.base = o.y;
+      o.blocks = land.around(o.home.x, o.home.z, o.home.r + 3);
+      o.rest(1 + o.rand() * 3);
+    },
     // 掉幀時分成幾小步走，動作不會跳。
     advance(dt, eye) {
       const n = clamp(Math.ceil(dt / 0.034), 1, 6);

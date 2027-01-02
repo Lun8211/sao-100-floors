@@ -1,5 +1,5 @@
 // 第 61 层：亚丝娜的家（室内）——照原作设定集（Design Works）的室内设定画：客厅、厨房、卧室、梳妆角
-// 2026-12-24 第十批 home 整间重做（用户「要精细的 渲染要电影质感的」）：形状在 home_geo.js、做东西的工具在 home_kit.js、事先算好的光在 home_light.js
+// 2026-12-24 第十批 home 整间重做：形状在 home_geo.js、做东西的工具在 home_kit.js、事先算好的光在 home_light.js
 // 盖在外面那栋「亚丝娜的家」二楼里面（map.js 摆位置）：窗户开的洞看出去就是真的赛尔姆堡；外墙是单面的，从里面看不到
 // 座标：原点＝房子中心、地板高度；x 往右、z 往前（-z 是有落地窗和阳台的那面），单位米；房子 9.8 × 9.8 m
 // 光怎么来的（室内不吃外面那盏太阳灯，自己一套）：
@@ -8,6 +8,7 @@
 //   ③ 太阳直接照进来那几块：换时间时从太阳那边看一次屋子，拍一张影子图 → 地上有窗格、桌椅的影子，越远越糊
 //   ④ 反光：看反射的方向会打到哪面墙、是不是窗户 → 釉砖、铜锅、地板都映得出窗户
 // 夜里：落地灯、壁灯、床头灯、炉火各自的光也都算好了；炉火会一闪一闪
+import { worldNow } from './clock.js';
 import { homeSteps, LAMP, H, X0, X1, Z0, Z1, XK, ZB, W2, ROOMS } from './home_geo.js';
 import LIGHT from './home_light.js';
 
@@ -321,7 +322,7 @@ export function buildAsunaHome(THREE, TK = null, { renderer = null, half = false
   if (scene) {
     const hid = [], sp = new THREE.Sphere(), inv = new THREE.Matrix4(), v = new THREE.Vector3();
     const keep = (o) => {   // 这样东西要不要画
-      const A = o.geometry && o.geometry.attributes; if (A && A.aSeed && A.aCol) return false;   // 雪不会飘进屋里
+      const A = o.geometry && o.geometry.attributes; if (A && A.aSeed && A.aCol) return false;   // 花瓣不会飘进屋里
       v.setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv); if (Math.abs(v.x) < 4.8 && Math.abs(v.z) < 4.8 && v.y > -0.6 && v.y < H) return true;   // 屋里的人
       if (o.isPoints && o.parent && o.parent.name === 'cine') return true;   // 阳光里的浮尘
       if (!exits.length) return false; if (exits.includes(null)) return true; if (!o.frustumCulled || !o.geometry) return true;
@@ -348,7 +349,7 @@ export function buildAsunaHome(THREE, TK = null, { renderer = null, half = false
       if (built !== true) { if (inn) work(Infinity); else if (d < 45) work(5); }
       inside.visible = inn && built === true; if (!inside.visible) return;
       if (dirty) shadow();
-      const now = performance.now() * 0.001; U.uT.value = now % 1000; const f = Math.sin(now * 9.1) * 0.3 + Math.sin(now * 14.7 + 1.3) * 0.25 + Math.sin(now * 5.3 + 0.4) * 0.35; U.uFl.value = f * 0.2;
+      const now = worldNow() * 0.001; U.uT.value = now % 1000; const f = Math.sin(now * 9.1) * 0.3 + Math.sin(now * 14.7 + 1.3) * 0.25 + Math.sin(now * 5.3 + 0.4) * 0.35; U.uFl.value = f * 0.2;
       camera.getWorldDirection(cd); cd.transformDirection(group.matrixWorld.clone().invert()); const hf = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), pitch = Math.min(1.4, Math.abs(Math.asin(Math.max(-1, Math.min(1, cd.y)))) + camera.fov * Math.PI / 360); mainCam = camera; seenAt = rooms(cp.x, cp.y, cp.z, Math.atan2(cd.x, cd.z), pitch > 1.2 ? Math.PI : Math.min(Math.PI, Math.atan(Math.tan(hf) / Math.max(0.2, Math.cos(pitch))) + 0.05));
       for (const n in WHICH) mesh[n].visible = seenAt.has(WHICH[n]) && (n !== 'flame' || !!mesh.flame.userData.on);
     },

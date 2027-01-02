@@ -1,4 +1,5 @@
 // 玩家、怪物、同伴。畫面座標：角色面向 +z，yaw = atan2(x, z)
+import { stride } from './temper.js';
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { clamp, lerp, damp, dampA, wrapA, smooth, TAU } from './util.js';
@@ -18,7 +19,7 @@ export { MOVES };
 export class Player {
   constructor(G) {
     this.G = G; this.sword = swordMesh(null, { col: '#c9d6e6' }); this.h = new Human(G.A.glb.hero, { weapon: this.sword, style: 'hero' }); G.scene.add(this.h.root); this.p = this.h.root.position; this.v = V(); this.yaw = Math.PI; this.y = 0; this.vy = 0; this.r = .38;
-    this.lv = 68; this.exp = 0; this.col = 1800; this.pot = 3; this.mat = { tooth: 0, shell: 0, iron: 0 }; this.wlv = 0; this.cloak = false; this.rack = false; this.crown = false; this.warm = false; this.hp = this.max = hpMax(68); this.st = 100; this.stWait = 0; this.sack = null; this.wind = 0; this.state = 'free'; this.t = 0; this.inv = 0; this.cd = { s1: 0, s2: 0 }; this.combo = 0; this.comboT = 0; this.combat = 0; this.lock = null; this.safe = V(); this.safeT = 0; this.walk = false; this.boost = 0; this.stepT = 0; this.guardT = 9; this.dmgT = 0; this.fell = 0;
+    this.lv = 68; this.exp = 0; this.col = 1800; this.pot = 3; this.mat = { tooth: 0, shell: 0, iron: 0, awn: 0, gum: 0, ore: 0 }; this.wlv = 0; this.cloak = false; this.rack = false; this.crown = false; this.warm = false; this.hp = this.max = hpMax(68); this.st = 100; this.stWait = 0; this.sack = null; this.wind = 0; this.state = 'free'; this.t = 0; this.inv = 0; this.cd = { s1: 0, s2: 0 }; this.combo = 0; this.comboT = 0; this.combat = 0; this.lock = null; this.safe = V(); this.safeT = 0; this.walk = false; this.boost = 0; this.stepT = 0; this.guardT = 9; this.dmgT = 0; this.fell = 0;
   }
   get atk() { return 620 * (1 + (this.lv - 68) * .045) * (1 + this.wlv * .14) * (this.crown ? 1.18 : 1); }
   full() { return Math.round(hpMax(this.lv) * (this.warm ? 1.12 : 1)); }
@@ -33,7 +34,7 @@ export class Player {
   hurt(frac, src, { unblock = false, knock = 5 } = {}) { // 回傳 'dodge' | 'parry' | 'block' | 'hit'
     const G = this.G; if (this.dead || this.state === 'fell' || G.mode !== 'play' || this.state === 'lift') return 'dodge'; if (this.inv > 0) { if (this.state === 'roll' && !this.perfect) { this.perfect = true; this.st = Math.min(100, this.st + 12); G.ui.num(this.p, '閃避', 'good', 2); } return 'dodge'; } const face = src ? this.front(src) < 1.25 : false;
     if (this.state === 'guard' && face && !unblock) { if (this.guardT < .42) { G.snd.play('clang', this.p); A0.copy(this.p).y += 1.3; A0.x += Math.sin(this.yaw) * .7; A0.z += Math.cos(this.yaw) * .7; G.fx.clang(A0); G.stop(.13, .05); G.shake(.25); this.h.play('parry'); this.st = Math.min(100, this.st + 18); this.guardT = 0; G.ui.num(this.p, '彈反', 'crit', 2.1); G.did('parry'); this.boost = 3; return 'parry'; } const c = 14 + frac * 90; if (this.st >= c * .5) { this.st = Math.max(0, this.st - c); this.stWait = .9; G.snd.play('clang', this.p, .6); A0.copy(this.p).y += 1.2; G.fx.hit(A0, V(), false); this.lose(frac * .22); this.v.set(-Math.sin(this.yaw) * knock * .7, 0, -Math.cos(this.yaw) * knock * .7); this.h.kick(.45 + frac); return 'block'; } }
-    if (this.sack) this.dropSack(); this.lose(frac); G.snd.play('hurt', this.p); G.shake(.3 + frac * 1.6); G.stop(.05, .1); G.ui.hurt(frac); if (src) { const a = yawTo(src, this.p); this.v.set(Math.sin(a) * knock, 0, Math.cos(a) * knock); if (!this.dead) this.yaw = a + Math.PI; } A0.copy(this.p).y += 1.1; G.fx.burst(2, A0, 12, 3, .6, .10, ['#ff5a4a', '#ff9a8a'], { grav: -5, drag: 2 }); if (!this.dead) { this.h.play('hit', 1, { amp: clamp(.7 + frac * 3, .7, 1.7) }); this.setState('hit'); this.inv = .75; } return 'hit';
+    if (this.sack) this.dropSack(); this.lose(frac*(1-.05*(G.book?.vest||0))); G.snd.play('hurt', this.p); G.shake(.3 + frac * 1.6); G.stop(.05, .1); G.ui.hurt(frac); if (src) { const a = yawTo(src, this.p); this.v.set(Math.sin(a) * knock, 0, Math.cos(a) * knock); if (!this.dead) this.yaw = a + Math.PI; } A0.copy(this.p).y += 1.1; G.fx.burst(2, A0, 12, 3, .6, .10, ['#ff5a4a', '#ff9a8a'], { grav: -5, drag: 2 }); if (!this.dead) { this.h.play('hit', 1, { amp: clamp(.7 + frac * 3, .7, 1.7) }); this.setState('hit'); this.inv = .75; } return 'hit';
   }
   lose(frac) { this.hp -= Math.round(this.max * frac * this.G.diff); this.dmgT = 6; this.combat = Math.max(this.combat, 5); if (this.hp <= 0) { this.hp = 0; if (!this.dead) { this.dead = true; this.setState('dead'); this.h.roll = 0; this.h.play('death', 2.3); this.G.onDeath(); } } }
   heal(f) { this.hp = Math.min(this.max, this.hp + this.max * f); }
@@ -71,7 +72,7 @@ export class Player {
     else if (S === 'fell') { this.v.set(0, 0, 0); if (this.t > .55) { this.setState('free'); const q = this.safe.clone(); this.place(q.x, q.z); this.lose(.12); this.inv = 1.8; G.camSnap = true; if (!this.dead) this.busy('getup', 1.2, null); } }
     else if (S === 'dead') { this.v.multiplyScalar(Math.exp(-5 * dt)); }
     else { const g = this.grip = grip(E, G.W, this.p.x, this.p.z, this.y), K = (this.sack ? 7 : 13) * g * (sp ? 1 : .35 + .65 * g), tx = Math.sin(wantYaw) * sp, tz = Math.cos(wantYaw) * sp, q = 1 - Math.exp(-K * dt); this.v.x += (tx - this.v.x) * q; this.v.z += (tz - this.v.z) * q; if (S === 'guard') { const t = this.lock || this.aim(8); if (t) this.yaw = dampA(this.yaw, yawTo(this.p, t.p), 10, dt); else if (sp) this.yaw = dampA(this.yaw, wantYaw, 6, dt); } else if (sp) this.yaw = dampA(this.yaw, wantYaw, spr ? 9 : this.sack ? 7 : 13, dt); }
-    if (spr) { this.st -= 8.5 * dt; this.stWait = .35; } this.stWait -= dt; if (this.stWait < 0 && S !== 'guard') this.st = Math.min(100, this.st + (this.sack ? 18 : 30) * dt); if (this.st < 0) this.st = 0;
+    if (spr) { this.st -= 8.5 * dt*stride(this.G.book?.boots||0); this.stWait = .35; } this.stWait -= dt; if (this.stWait < 0 && S !== 'guard') this.st = Math.min(100, this.st + (this.sack ? 18+3*Math.min(3,this.G.book?.band||0) : 30) * (1+.10*(this.G.book?.band||0)) * dt); if (this.st < 0) this.st = 0;
     if (this.state !== 'roll') h.roll = 0; // 翻滾途中被打斷也要回到站姿
     // 位移與碰撞
     const fromX = this.p.x, fromZ = this.p.z;

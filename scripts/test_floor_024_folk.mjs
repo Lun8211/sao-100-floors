@@ -23,7 +23,7 @@ for (const {file} of folk) test(`${file} keeps to its limits and can be driven l
   assert.deepEqual([g.materials.length,g.images.length,g.skins.length],[1,1,1]);
   assert.deepEqual(skin.joints.map(i => g.nodes[i].name).sort(),bones);
   const triangles = Object.fromEntries(g.meshes.map(m => [m.name,m.primitives.reduce((n,p) => n+g.accessors[p.indices].count/3,0)]));
-  assert.ok(triangles.Body <= 18000,`${triangles.Body}`);
+  assert.ok(triangles.Body <= 8000,`${triangles.Body}`);
   assert.ok((triangles.Basket ?? triangles.Seat ?? 0) <= 1400);
   assert.ok(g.meshes.length <= 2);
   for (const m of g.meshes) for (const {attributes} of m.primitives) assert.ok(!attributes.JOINTS_1,'at most four weights');

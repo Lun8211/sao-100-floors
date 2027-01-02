@@ -36,11 +36,14 @@ function rippleMaterial(uniforms) {
   return mat;
 }
 
+/** Metres beyond which a mark is flatter than one line of a picture `height` pixels high, seen from 4 m above the ground. */
+const markRange = height => Math.sqrt(2*radius*4*height/.93);
+
 // Ripples on the ground around every open stone, and the black cover of a trip.
 // Test hook: the loaded glow material.
 export const stoneGlow = {of:() => null};
 
-export function createTravelView(scene, points) {
+export function createTravelView(scene, points, placed = () => {}) {
   const uniforms = {tTime:{value:0},tNight:{value:0}};
   const ids = points().filter(({place}) => place.open && !place.gate).map(({place}) => place.id);
   const lit = new T.InstancedBufferAttribute(new Float32Array(ids.length),1);
@@ -49,6 +52,19 @@ export function createTravelView(scene, points) {
   for (const {place:{id,stone:[x,y],level}} of points()) {
     if (ids.includes(id)) marks.setMatrixAt(ids.indexOf(id),new T.Matrix4().makeTranslation(x,level+.006,-y));
   }
+  // Only the marks near the camera are drawn: flat on the ground, one farther off is less than a line on the screen.
+  const on = ids.map(() => 0), spots = ids.map((_,i) => { const m = new T.Matrix4(); marks.getMatrixAt(i,m); return m; });
+  let slots = ids.map((_,i) => i);
+  marks.computeBoundingSphere(); // of all of them, before any is left out
+  marks.onBeforeRender = (renderer,scene_,camera) => {
+    const eye = camera.matrixWorld.elements, reach = markRange(renderer.domElement.clientHeight || 900);
+    const now = ids.map((_,i) => i).filter(i => Math.hypot(spots[i].elements[12]-eye[12],spots[i].elements[14]-eye[14]) < reach);
+    if (now.join() === slots.join()) return;
+    slots = now;
+    now.forEach((i,n) => { marks.setMatrixAt(n,spots[i]); lit.array[n] = on[i]; });
+    marks.count = now.length;
+    marks.instanceMatrix.needsUpdate = lit.needsUpdate = true;
+  };
   const dark = {value:0};
   let want = false;
   const cover = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -74,6 +90,8 @@ export function createTravelView(scene, points) {
         for (const m of [o.material].flat()) if (m?.name === 'CausewayStone_Glow') glow = m;
       });
       scene.add(stone);
+      stone.updateWorldMatrix(true,true);
+      placed(stone);
     }).catch(() => {});
   stoneGlow.of = () => glow;
   return (time, night, shade) => {
@@ -82,8 +100,9 @@ export function createTravelView(scene, points) {
     if (glow) glow.emissiveIntensity = want ? 1.6 : 0;
     for (const {place,usable} of points()) {
       const i = ids.indexOf(place.id);
-      if (i < 0 || lit.array[i] === Number(usable)) continue;
-      lit.array[i] = Number(usable);
+      if (i < 0 || on[i] === Number(usable)) continue;
+      on[i] = Number(usable);
+      if (slots.includes(i)) lit.array[slots.indexOf(i)] = on[i];
       if (place.id === 'channel-causeway') want = usable;
       lit.needsUpdate = true;
     }

@@ -35,17 +35,19 @@ export const chin = 1.399, lift = [2.30,1.72,1.70];
 // The shorts under the skirt, 3B2C2E of the figure's sheet.
 export const shorts = [.0437,.0252,.0273];
 
+// What the hair keeps out of, as bone, bone and radius: the body, the sword arm and the thighs. Floor 85 uses it too.
+export const solids = [['Spine','Chest',.088],['Chest','Neck',.098],['Pelvis','Spine',.112],
+  ...['L','R'].flatMap(s => [['Arm'+s,'Forearm'+s,.042],['Forearm'+s,'Hand'+s,.036],['Thigh'+s,'Calf'+s,.070]])];
+
 export async function loadAsuna() {
-  const T = await import('three'), {getSmartGltfLoader} = await import('../floor-001/glb-rig-loader.js'), {createSway} = await import('./xi-sway.js');
+  const T = await import('three'), {heroFile} = await import('./files.js'), {createSway} = await import('./xi-sway.js');
   const small = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const model = await loadHero(T,file => getSmartGltfLoader().loadAsync(file),'asuna',small), group = new T.Group();
+  const model = await loadHero(T,heroFile,'asuna',small), group = new T.Group();
   let face;
   model.traverse(n => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.customDepthMaterial = clearFace(T,chin); face = n; } });
   group.add(model);
   const bone = name => model.getObjectByName(name);
-  // The hair keeps out of the body, the sword arm and the thighs.
-  const sway = createSway(model,[[bone('Spine'),bone('Chest'),.088],[bone('Chest'),bone('Neck'),.098],[bone('Pelvis'),bone('Spine'),.112],
-    ...['L','R'].flatMap(s => [[bone('Arm'+s),bone('Forearm'+s),.042],[bone('Forearm'+s),bone('Hand'+s),.036],[bone('Thigh'+s),bone('Calf'+s),.070]])],calm,hair);
+  const sway = createSway(model,solids.map(([a,b,radius]) => [bone(a),bone(b),radius]),calm,hair);
   const {Blink} = face.morphTargetDictionary;
   let last = 0, owed = 0, blink = 2;
   return {

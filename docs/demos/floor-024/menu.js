@@ -3,6 +3,8 @@
 import { describe } from './item-info.js';
 import { sorts, rows, quickSlots } from './settings.js';
 import { stepAt, steps } from './guide-data.js';
+import { byDevice } from '../../shared/status-hud/keys.js';
+import { LOST_NOTICE } from '../../shared/aincrad-save/notices.js';
 import { consumables } from './shop-data.js';
 import { keepIds } from './winter-data.js';
 
@@ -10,6 +12,7 @@ const keyTab = 'key';
 export const tabs = [['consumable','消耗品'],['material','素材'],[keyTab,'關鍵物品']];
 const pages = [['bag','背包','消耗品、素材與關鍵物品'],['log','任務記錄','目標、每日委託與紀念物'],['gear','裝備','武器、衣甲與飾品的穿戴、耐久與負重'],['skills','技能','技能書與熟練度'],['map','地圖','全層地圖與傳送'],['guide','教學','移動、攻擊、技能、背包與地圖'],['save','存檔','保存時間、匯出入與重置本層進度'],['settings','設定','音量、畫質與操作']];
 const keyNames = ['Z','X','V'];
+const unreadable = '目前讀不到原本的進度，請重新整理頁面再試';
 const heroNames = {kirito:'桐人',asuna:'亞絲娜'}, slotNames = {weapon:'武器',armor:'衣甲',trinket:'飾品'};
 
 // `ctx`: save (the store of save.js: info(), exportText(), importText(), reset(keep)), reload() and keep (keys a reset leaves alone), bag, items, settings, story (journal()), board (cards, describe()) or null, objective() -> text, sfx, go(target) for 'skills' and 'map'.
@@ -44,7 +47,7 @@ export function createMenu(ctx) {
       selected:item ? {id:item.id,name:info.name,count:item.count,text:info.text,facts:info.facts,
         use:tab === 'consumable',drop:tab !== keyTab,slotable:tab === 'consumable',
         confirm:confirm?.id === item.id ? (confirm.all ? '全部丟棄' : '丟棄 1 個') : null} : null,
-      slots:quick.map((id,i) => ({n:i+1,key:keyNames[i],id,name:consumables[id]?.name ?? id,count:bag.count(id)})),
+      slots:quick.map((id,i) => ({n:i+1,key:byDevice(keyNames[i],''),id,name:consumables[id]?.name ?? id,count:bag.count(id)})),
       empty:query ? '沒有名稱含「'+query+'」的物品' : '這一類目前沒有物品'
     };
   }
@@ -70,7 +73,7 @@ export function createMenu(ctx) {
   function saveView() {
     const info = ctx.save?.info() ?? {savedAt:null,damaged:'',keys:0,version:1};
     return {saved:stamp(info.savedAt),version:info.version,keys:info.keys,moved:info.moved ?? 0,
-      warning:info.damaged ? '存檔毀損（'+info.damaged+'）：已保留原文不覆寫，本次進度不會保存。可匯入備份或重置。' : '',
+      warning:info.newer ? LOST_NOTICE.zh.newer : info.damaged ? '存檔毀損（'+info.damaged+'）：已保留原文不覆寫，本次進度不會保存。可匯入備份或重置。' : LOST_NOTICE.zh[info.lost] ?? '',
       exported,confirm:sure};
   }
   function gearView() {
@@ -143,28 +146,30 @@ export function createMenu(ctx) {
       if (from >= 0) quick[from] = quick[slot-1];
       quick[slot-1] = id;
       settings.set('quick',quick);
-      note = consumables[id].name+'已放到快捷 '+slot+'（'+keyNames[slot-1]+'）';
+      note = consumables[id].name+'已放到快捷 '+slot+byDevice('（'+keyNames[slot-1]+'）','');
       return true;
     },
     // The save page. Export shows the text to copy; import takes a text and reloads the page when it was a save; reset asks twice.
     export() {
       if (!open || page !== 'save' || !ctx.save) return false;
       exported = ctx.save.exportText();
-      note = '已產生存檔文字，請複製保存';
+      note = ctx.save.info().lost ? LOST_NOTICE.zh.exported : '已產生存檔文字，請複製保存';
       return true;
     },
     import(text) {
       if (!open || page !== 'save' || !ctx.save) return false;
       const done = ctx.save.importText(String(text ?? '').trim());
-      note = done.ok ? '已匯入，正在重新載入' : '匯入失敗：'+done.reason;
+      note = done.ok ? '已匯入，正在重新載入' : '匯入失敗：'+(ctx.save.info().lost ? unreadable : done.reason);
       if (done.ok) ctx.reload?.();
       return done.ok;
     },
     reset(cancel = false) {
       if (!open || page !== 'save' || !ctx.save) return false;
       if (cancel) { sure = false; note = ''; return true; }
-      if (!sure) { sure = true; note = '再按一次「確定重置」會清除本層全部進度（設定保留）'; return true; }
-      try { ctx.save.reset(ctx.keep); } catch { note = '重置失敗'; sure = false; return false; }
+      // Nothing is written while the earlier progress cannot be read, so there is nothing to confirm either.
+      if (ctx.save.info().lost) { note = '沒有重置：'+unreadable; return false; }
+      if (!sure) { sure = true; note = (ctx.save.info().newer ? '存檔來自較新的版本，重新整理頁面就能接續；重置會蓋掉它。' : '')+'再按一次「確定重置」會清除本層全部進度（設定保留）'; return true; }
+      try { ctx.save.reset(ctx.keep); } catch (error) { note = error?.code === 'unread' ? '沒有重置：'+unreadable : '重置失敗'; sure = false; return false; }
       sure = false;
       note = '本層進度已重置，正在重新載入';
       ctx.reload?.();

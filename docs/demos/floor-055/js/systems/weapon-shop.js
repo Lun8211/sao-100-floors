@@ -17,19 +17,19 @@ const WEAPONS = [
     weight_kg: 1.1, durability_max: 800, balance: "後重靈活", smith: "格朗札姆工坊",
     enhance_level: 0, trail: 0x7fc8f0, dmgMul: 1, speedMul: 1, rangeMul: 1, staggerMul: 1,
     bonus: {}, desc: "攻守均衡的攻略組制式劍，基準手感。" },
-  { id: "snow-warhammer", name: "雪原戰錘", category: "單手鈍器", price: 4500,
+  { id: "snow-warhammer", name: "雪原戰錘", category: "單手鈍器", price: 33000,
     weight_kg: 2.4, durability_max: 1100, balance: "前重劈砍", smith: "布洛克",
     enhance_level: 0, trail: 0xbfe6fa, dmgMul: 1.05, speedMul: 0.8, rangeMul: 0.95, staggerMul: 1.35,
     bonus: { armored: 1.15 }, desc: "攻速 -20%，對重甲／骨骼 +15%，命中硬直更久。" },
-  { id: "rift-greatsword", name: "裂谷雙手巨劍", category: "雙手巨劍", price: 9600,
+  { id: "rift-greatsword", name: "裂谷雙手巨劍", category: "雙手巨劍", price: 44000,
     weight_kg: 4.6, durability_max: 1300, balance: "前重劈砍", smith: "布洛克",
     enhance_level: 0, trail: 0xffc46a, dmgMul: 1.45, speedMul: 0.65, rangeMul: 1.25, staggerMul: 1.2,
     bonus: {}, desc: "攻速 -35%，單發 +45%，攻擊距離 +25%，收招更慢。" },
-  { id: "ironlord-hammer", name: "鑄鐵君主之錘", category: "單手鈍器", price: 15800,
+  { id: "ironlord-hammer", name: "鑄鐵君主之錘", category: "單手鈍器", price: 55000, shopRemoved: true, /* Cardinal 估值參考，商店不賣 */
     weight_kg: 3.1, durability_max: 1600, balance: "前重劈砍", smith: "裂谷鑄鐵君主",
     enhance_level: 0, trail: 0xff7a29, dmgMul: 1.18, speedMul: 0.85, rangeMul: 1.05, staggerMul: 1.25,
     bonus: { lord: 1.12, construct: 1.12 }, safeZoneMul: 1.08,
-    desc: "對君主系／機關造物 +12%，鐵砧安全圈內攻擊 +8%。Boss 掉落或商店購買。" },
+    desc: "對君主系／機關造物 +12%，鐵砧安全圈內攻擊 +8%。只由 Boss 掉落，商店不賣。" },
 ];
 const byId = id => WEAPONS.find(w => w.id === id) || WEAPONS[0];
 
@@ -384,6 +384,10 @@ function buy(id) {
   }
   const w = byId(id), p = kernel.player;
   if (state.ownedWeapons.includes(id)) return equip(id);
+  if (w.shopRemoved) {
+    kernel.toast("商店不賣", `${w.name} 只由裂谷鑄鐵君主掉落。`, 3);
+    return { ok: false, msg: "商店不賣" };
+  }
   if (p.col < w.price) {
     kernel.toast("柯爾不足", `${w.name} 需要 ${w.price.toLocaleString("en-US")} 柯爾，目前 ${p.col.toLocaleString("en-US")}。`, 3);
     return { ok: false };
@@ -413,7 +417,7 @@ function renderShop() {
   const cur = byId(state.equippedWeapon);
   body.innerHTML = `<p style="color:#5d7484;font-size:12px">布洛克的武器架：買下即裝備，之後在選單「裝備」頁切換。
     Boss 戰中不可切換。持有柯爾 <b>${fmt(kernel.player.col)}</b></p>`;
-  WEAPONS.forEach(w => {
+  WEAPONS.filter(w => !w.shopRemoved || state.ownedWeapons.includes(w.id)).forEach(w => {
     const owned = state.ownedWeapons.includes(w.id);
     const equipped = state.equippedWeapon === w.id;
     const b = document.createElement("button");
@@ -439,6 +443,9 @@ export function register(context) {
       owned: state.ownedWeapons.includes(w.id), equipped: state.equippedWeapon === w.id })),
     current: () => byId(state.equippedWeapon),
     equip, buy, bossLocked,
+    sell(id) { const i = state.ownedWeapons.indexOf(id);
+      if (i < 0 || id === "standard-sword" || state.equippedWeapon === id) return false;
+      state.ownedWeapons.splice(i, 1); save(); return true; },
   };
   kernel.openWeaponShop = openWeaponShop;
   kernel.grantWeapon = grantWeapon;

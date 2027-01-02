@@ -1,7 +1,7 @@
 import { T } from './kit.js';
 import { bounce } from './crew.js';
 import { ready, shelf, single, fetchLight } from './light.js';
-import { moonlit } from './sky.js';
+import { moonlit, gloom } from './sky.js';
 import { NX, NY, NZ, W, H, D } from './bounce.js';
 import { step, tower, gate as waterGate } from './layout.js';
 import { views } from './views.js';
@@ -203,6 +203,7 @@ export function probes(scene, footY = () => 0) {
       probeSize: { value: new T.Vector3() },
       probeTransform: { value: new T.Matrix4() },
       worldInverse: { value: new T.Matrix4() },
+      gloom,
       probeGain: { value: 1 },
       // 跟著鏡頭走的第二份。probeMix 從 0 到 1 時由前一份換成這一份。
       radianceNext: { value: null },
@@ -231,14 +232,17 @@ export function probes(scene, footY = () => 0) {
     };
   // 夜裡的光偏藍，仍歸入點燈的那一套。預先算好的只有日暮版，取用時調暗；其餘當場照月光算。
   const lampTime = () => !!moonlit.value || keyLight.color.b < 0.24;
+  // 塔裡和天坑不取樣，直接用天光。天坑的地形會動，算好的也不準。
+  const bare = (id) => ['T02', 'T03', 'T04'].includes(id);
   const regionKey = (id) => id + '-' + lampTime() + scene.userData.lightRegion + (moonlit.value ? '-night' : '');
   // 取出局部體素和光源。之後的追蹤不再讀取場景，可以交給背景執行緒。
   // 走到沒有專屬範圍的地方時，以鏡頭為中心取樣。站得越高，範圍越大。
-  function around(camera) {
+  function around(camera, tile) {
     const high = Math.min(3.2, 1 + Math.max(0, camera.position.y - footY(camera.position) - 4) / 26),
       span = [66 * high, 33 * high, 66 * high],
       way = camera.getWorldDirection(new T.Vector3()).setY(0).multiplyScalar(span[0] * 0.14),
       hub = camera.position.clone().add(way);
+    if (tile) hub.set(tile.x, camera.position.y, tile.z);
     hub.y = Math.max(footY(hub) - 1.5, camera.position.y - span[1] * 0.75) + span[1] / 2;
     const unit = new T.Matrix4()
       .makeScale(1 / span[0], 1 / span[1], 1 / span[2])
@@ -270,9 +274,7 @@ export function probes(scene, footY = () => 0) {
               : 48;
     const span = free
       ? [range, range * 0.62, range]
-      : ['T02', 'T03'].includes(id)
-        ? [54, 27, 56]
-        : id === 'T01'
+      : id === 'T01'
           ? [96, 114, 88]
           : id === 'S06'
             ? [64, 29, 118]
@@ -292,9 +294,7 @@ export function probes(scene, footY = () => 0) {
       .addScaledVector(camera.getWorldDirection(new T.Vector3()), range * 0.233);
     const start = free
       ? [anchor.x - range / 2, anchor.y - range * 0.23, anchor.z - range / 2]
-      : ['T02', 'T03'].includes(id)
-        ? [-27, 337, -tower - 28]
-        : id === 'T01'
+      : id === 'T01'
           ? [-48, -4, -tower - 44]
           : id === 'S06'
             ? [-32, -2, -waterGate]
@@ -330,21 +330,63 @@ export function probes(scene, footY = () => 0) {
     job = 0,
     since = 0;
   const parted = (field, p) => Math.hypot(p.x - field.hub.x, p.z - field.hub.z) > field.span[0] * 0.27 || Math.abs(p.y - field.hub.y) > field.span[1] * 0.62;
-  function stream(camera, mood) {
-    const p = camera.position,
-      latest = coming ?? active;
-    if (latest?.hub && latest.mood === mood && !parted(latest, p)) return;
-    if (streaming && streaming.mood === mood && !parted(streaming, p)) return;
-    const area = Object.assign(around(camera), { mood }),
-      mine = ++job;
+  // 固定街廓的探針在世界座標烘焙，動物和玩家不寫入體素。每頁沿用原本的密度及反射次數。
+  // 頁距 16 米，體積寬 66 米，兩頁重疊 50 米。折返時可直接取回同一份資料。
+  const pages = new Map();
+  function blendTo(field) {
+    if (field === coming) return;
+    const now = performance.now();
+    if (field === active) {
+      if (coming) {
+        // 邊界折返時反向淡入，保留此刻兩份光照的權重。
+        [active, coming] = [coming, active];
+        since = now - Math.max(0, 900 - (now - since));
+      }
+      return;
+    }
+    drop(coming);
+    coming = field;
+    since = now;
+  }
+  function keepPage(field) {
+    pages.set(field.key, field);
+    if (pages.size <= 8) return;
+    for (const [key, page] of pages) {
+      if (page === active || page === coming) continue;
+      pages.delete(key);
+      for (const tex of Object.values(page.tex)) tex.dispose();
+      break;
+    }
+  }
+  function stream(camera, mood, city) {
+    const p = camera.position, latest = coming ?? active;
+    const tile = city && p.y - footY(p) <= 4 ? { x: Math.round(p.x/16)*16, z: Math.round(p.z/16)*16 } : null;
+    if (tile) mood += '/' + scene.userData.townLight;
+    const key = tile && [mood, tile.x, tile.z].join('/');
+    const covered = latest?.hub && latest.mood === mood && !parted(latest, p);
+    if (covered && (!tile || latest.key === key)) return;
+    // 跨過半頁先計算，走出目前覆蓋區後才切換。反向走時不套用先前的預取結果。
+    if (key && pages.has(key)) {
+      if (covered) return;
+      const page = pages.get(key);
+      pages.delete(key);
+      pages.set(key, page);
+      job++;
+      streaming = null;
+      blendTo(page);
+      return;
+    }
+    if (streaming && streaming.mood === mood && (key ? key === streaming.key : !parted(streaming, p))) return;
+    const area = Object.assign(around(camera, tile), { mood, key }), mine = ++job;
     streaming = area;
     (async () => {
       const tex = await sample(cellsOf(area.unit), { ...lighting(area.local), span: area.span }, () => mine === job);
-      if (!tex || mine !== job) return;
+      if (mine !== job) return;
       streaming = null;
-      drop(coming);
-      coming = { tex: volumes(tex), ...area, gain: 1, own: true };
-      since = performance.now();
+      if (!tex) return;
+      const field = { tex: volumes(tex), ...area, gain: 1, own: !key };
+      if (key) keepPage(field);
+      else blendTo(field);
       wake();
     })().catch((e) => {
       console.error('[floor-043] radiance', e);
@@ -431,7 +473,7 @@ export function probes(scene, footY = () => 0) {
       uniforms.worldInverse.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
       const key = regionKey(id);
       // 停在入口時切換日暮或夜晚，這個機位的那一份在背景算好再換上。
-      if (!roamed && !cache.has(key) && !adopt(key, camera, id) && !solving.has(key) && !failed.has(key))
+      if (!roamed && !bare(id) && !cache.has(key) && !adopt(key, camera, id) && !solving.has(key) && !failed.has(key))
         solving.set(
           key,
           gain(key, camera, id, () => regionKey(id) === key)
@@ -444,22 +486,30 @@ export function probes(scene, footY = () => 0) {
               wake();
             }),
         );
-      const own = roamed ? null : cache.get(key);
+      // 廣場日間、黃昏已有高密度烘焙資料。只有在內圈且光源相符時才直接採用。
+      const p = camera.position, city = id === 'C01' && roamed;
+      const baked = city && scene.userData.townBaked && Math.abs(p.x) <= 16 &&
+        p.z >= -35 && p.z <= 5 && p.y >= 0 && p.y < 7 && ready.has(onShelf(camera, id));
+      if (baked && !cache.has(key)) adopt(key, camera, id);
+      const own = (roamed && !baked) || bare(id) ? null : cache.get(key);
       let next = null;
       if (own) own.seat ??= camera.position.clone();
       if (own && (inBox(own, camera.position) || own.seat.distanceTo(camera.position) < 12)) {
         // 進場的地方有現成的一份，優先採用。
         next = own.field ??= { tex: own.tex, unit: own.unit, span: own.span };
         own.field.gain = moonlit.value && shelf(id, true) ? 0.3 : 1;
-      } else if (id !== 'T04' && (roamed || own || failed.has(key)) && camera.position.y - footY(camera.position) < 90) stream(camera, lampTime() + '-' + moonlit.value + '-' + aspect());
-      if (next && next !== active && next !== coming) {
-        // 剛進場直接換上，途中走回來才漸變。
-        if (!active || !roaming) [active, coming] = [next, null];
-        else {
-          drop(coming);
-          coming = next;
-          since = performance.now();
+      } else if (!bare(id) && (roamed || own || failed.has(key)) && camera.position.y - footY(camera.position) < 90) stream(camera, lampTime() + '-' + moonlit.value + '-' + aspect(), city);
+      if (next) {
+        if (streaming && !streaming.key) {
+          job++;
+          streaming = null;
         }
+        // 剛進場直接換上，途中走回來才漸變。
+        if (!active || !roaming) {
+          if (next !== coming) drop(coming);
+          if (next !== active) drop(active);
+          [active, coming] = [next, null];
+        } else blendTo(next);
       }
       roaming = roamed || !next;
       const mix = coming ? Math.min(1, (performance.now() - since) / 900) : 0;
@@ -467,8 +517,7 @@ export function probes(scene, footY = () => 0) {
         drop(active);
         [active, coming] = [coming, null];
       }
-      // 塔裡走動時不取樣，直接用天光。
-      load(id === 'T04' ? null : active, '');
+      load(bare(id) ? null : active, '');
       load(coming, 'Next');
       uniforms.probeMix.value = coming ? mix : 0;
       return !!coming;
@@ -485,17 +534,18 @@ export function probes(scene, footY = () => 0) {
       drop(active);
       active = coming = null;
       roaming = false;
+      for (const page of pages.values()) for (const tex of Object.values(page.tex)) tex.dispose();
+      pages.clear();
     },
   };
 }
 export const probeShader = `
 uniform highp sampler3D radianceVolume,directionVolume,skyVolume,radianceNext,directionNext,skyNext;
 uniform vec3 probeSize,probeSizeNext;
-uniform float probeGain,probeGainNext,probeMix;
+uniform float probeGain,probeGainNext,probeMix,gloom;
 uniform mat4 probeTransform,probeTransformNext,worldInverse;
-vec3 diffuseField(vec3 color,vec2 uv){
- vec4 seat=worldInverse*vec4(uv*2.-1.,texture2D(surface,uv).r*2.-1.,1.);
- vec3 world=seat.xyz/seat.w,wx=dFdx(world),wy=dFdy(world);
+vec3 diffuseField(vec3 color,vec3 world){
+ vec3 wx=dFdx(world),wy=dFdy(world);
  // 兩份之間按雜點比例交替，前後幾幀疊起來就是平順的漸變。
  bool other=probeMix>fract(52.9829189*fract(dot(gl_FragCoord.xy+floor(probeMix*61.)*5.588,vec2(.06711056,.00583715))));
  mat4 unit=other?probeTransformNext:probeTransform;
@@ -513,7 +563,8 @@ vec3 diffuseField(vec3 color,vec2 uv){
  vec3 farther=samplePos+n*vec3(.022,.046,.02);
  vec4 light=mix(FIELD(radianceVolume,radianceNext,farther),FIELD(radianceVolume,radianceNext,samplePos),moment.w);
  vec3 axis=(moment.xyz*255.-128.)/127.;
- vec3 indirectDiffuse=light.rgb*.5*gain*clamp(1.+1.52*dot(axis,n),.28,1.88);
+ // 陰天沒有曬熱的牆和地，回光弱一些。
+ vec3 indirectDiffuse=light.rgb*.5*gain*(1.-.32*gloom)*clamp(1.+1.52*dot(axis,n),.28,1.88);
  vec3 approxAlbedo=sqrt(clamp(color*1.35,0.,1.));
  float luma=dot(color,vec3(.2126,.7152,.0722));
  vec4 sky=FIELD(skyVolume,skyNext,samplePos);

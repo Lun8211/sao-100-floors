@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { heroes } from '../docs/demos/floor-024/combat-data.js';
 import { yuukiSkills } from '../docs/demos/floor-024/moves-yuuki.js';
-import { createCinema, cinema, softFinal } from '../docs/demos/floor-024/burst-cinema.js';
+import { createCinema, createShown, cinema, peace, pickTurn, softFinal, turns } from '../docs/demos/floor-024/burst-cinema.js';
 import { createMastery } from '../docs/demos/floor-024/mastery.js';
 import { createLoadout } from '../docs/demos/floor-024/loadout.js';
 
@@ -87,11 +87,32 @@ test('the burst overlay stacks over the canvas but under the HUD, in the layer o
   const z = (src,re) => Number(src.match(re)?.[1]);
   const overlay = readFileSync(new URL('burst-overlay.js',dir),'utf8'), tint = readFileSync(new URL('skill-fx.js',dir),'utf8');
   const html = readFileSync(new URL('index.html',dir),'utf8');
-  const burst = z(overlay,/#burst-cinema\{[^}]*z-index:(\d+)/), skill = z(tint,/#?pointer-events:none;z-index:(\d+)/);
+  const burst = z(overlay,/zIndex:(\d+)/), skill = z(tint,/#?pointer-events:none;z-index:(\d+)/);
   const hud = Math.min(...[...html.matchAll(/(?:header|#minimap|#combat)[^{]*\{[^}]*z-index:(\d+)/g)].map(m => Number(m[1])));
   assert.ok(Number.isFinite(burst) && Number.isFinite(hud));
   assert.equal(burst,skill,'same layer as the skill tint');
   assert.ok(burst < hud,`burst z-index ${burst} under the HUD ${hud}`);
-  assert.match(overlay,/pointer-events:none/);
+  assert.match(readFileSync(new URL('../../shared/burst/burst-overlay.js',dir),'utf8'),/pointer-events:none;z-index/);
+  assert.match(overlay,/foot:true/);
+  assert.match(overlay,/hide:'body>:not\(canvas\):not\(#burst-cinema\)'/);
   assert.match(overlay,/doc\.body\.prepend\(root\)/,'first in the body, so later HUD pieces paint over it');
+});
+test('each hero has one cut-in in a fight; the fight is over after four seconds without an enemy', () => {
+  const shown = createShown(), wait = (n, fighting) => { for (let i = 0; i < n; i++) shown.step(fighting); };
+  wait(1,true);
+  assert.deepEqual([shown.first('kirito',true),shown.first('kirito',true),shown.first('asuna',true)],[true,false,true]);
+  wait(peace-1,false);
+  assert.equal(shown.first('kirito',false),false,'the fight is not over yet');
+  wait(1,true);
+  wait(peace,false);
+  assert.equal(shown.first('kirito',false),false,'outside a fight only the very first one');
+  assert.equal(shown.first('yuuki',false),true);
+  wait(peace,false);
+  assert.equal(shown.first('kirito',true),true,'a new fight');
+  assert.equal(peace,240);
+});
+test('the camera of the cut-in takes the first side from which the face is free', () => {
+  assert.equal(pickTurn(() => true),turns[0]);
+  assert.equal(pickTurn(a => a < 0),turns[1]);
+  assert.equal(pickTurn(() => false),turns[0]);
 });

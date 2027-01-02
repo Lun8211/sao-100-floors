@@ -1,21 +1,26 @@
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { compile as peopleShader, lightPeople } from './people-light.js';
+import { compile, lightTownsfolk, seeThroughFigure } from './people-light.js';
 import { joined } from './joined.js';
 import { lighten, lodFile } from './npcs.js';
+import { talking, talkingPhone } from './far-view.js';
 import { chat, createTownCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from '../../shared/town-life/index.js';
 import { fir } from './xmas-data.js';
-import { crowdCap, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
+import { shadowIndex } from './fewer.js';
+import { later, spare } from './files.js';
+import { crowdCap, crowdEntry, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
 
 // The crowd itself is the shared S28 town-life module; this floor passes its bodies, clothes, lighting and limits,
 // and keeps here only the named walkers (full models that talk, wave and blink).
-// The walking townspeople's bodies have a light twin, worn by the members farther off.
-const crowdEntry = name => ({name,url:`./${name}.glb`,...(/^folk_(?!.*_low)/.test(name) ? {low:`./${name}_low.glb`} : {}),...(/child|kid/.test(name) ? {neck:.78} : {})});
+
+// The crowd's light, and the thinning out close to the camera. The shared crowd puts its own clothes and walk on top.
+const passer = seeThroughFigure({onBeforeCompile:compile,customProgramCacheKey:() => ''}), peopleShader = shader => passer.onBeforeCompile(shader);
 
 // Walking townspeople and the crowd between them. `ground(x,z)` is the height of the ground there (null over water),
 // `free(x,y)` the same test in map metres, `shown` lets a rule from outside (a cutscene, a shop) hide them all.
+// `guards` are map points of people who always stand there in their full body.
 // `festive()` says whether the year-end fir stands in the plaza, so passers-by stop to look at it.
-export function createTownLife({scene, data, ground, free, quality = () => 'laptop', shown = () => true, look = () => null, seen = () => true, festive = () => false}) {
+export function createTownLife({scene, data, ground, free, quality = () => 'laptop', shown = () => true, look = () => null, seen = () => true, festive = () => false, guards = []}) {
   // Besides the stalls they rest a moment by a bench now and then, and look up at the fir when it is up.
   const people = walkerData.map((d,i) => {
     const route = routeFrom(data,d.route);
@@ -26,13 +31,20 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     const walker = createWalker(route,{speed:d.speed,start:d.start,lane:d.lane,stops,rank:(i+1)/(walkerData.length+1)});
     return {file:d.file,walker,here:true,blink:2+i};
   });
+  let close = 0, guarded = false;
   const routes = crowdRoutes.map(spec => routeFrom(data,spec));
   for (const r of routes) fit(r,free);
   const town = createTownCrowd({
     scene, routes, shown, look, seen, quality,
     models: {laptop:crowdModels.laptop.map(crowdEntry),phone:crowdModels.phone.map(crowdEntry)},
-    load: url => getSmartGltfLoader().loadAsync(url),
+    load: spare,
     ground: (x,z,last) => ground(x,z) ?? last ?? .8,
+    detail: level => level === 'laptop' ? talking : talkingPhone+1.5,
+    // On a laptop the nearest four of the crowd wear the full body, two beside the guard. On a phone it is one, and none while a walker or a guard is beside the player.
+    fine: level => level === 'laptop' ? guarded ? 2 : 4 : 1-close,
+    // Ten metres off a person is 50 lines high on a phone: a coarse copy of the light body, whose points lie 6 cm apart, looks the same.
+    // Where people crowd together, in front of the fir, only the nearest (three and ten; one on a phone when a walker or the guard is close) keep the light body itself.
+    afar: {from:level => level === 'laptop' ? 20 : 10,most:level => level === 'laptop' ? 10 : 3-2*close,index:geometry => shadowIndex(T,geometry,.06)},
     caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
   });
   let time = 0, loading = false, level = null;
@@ -49,7 +61,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
       p.body = joined(model);
       p.model = model;
       p.current = null;
-      lightPeople(model);
+      lightTownsfolk(model);
       lighten(p.body,lodFile(p.file,level));
       model.visible = false;
       scene.add(model);
@@ -70,6 +82,8 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     people,crowd:town.crowd,meshes:town.meshes,
     looks: town.looks, around: town.around,
     dispose: town.dispose,
+    // Whether the player stands by the guard, who then wears the full body.
+    get guarded() { return guarded; },
     update(player, hours, dt, current = quality()) {
       time += dt;
       level = current;
@@ -78,14 +92,14 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
       people.forEach((p, i) => {
         const w = p.walker, far = Math.hypot(w.x-here[0],w.y-here[1]);
         // Who is out follows the hour, but nobody appears or vanishes in front of the player.
-        if (far > 25 || !p.model?.visible) p.here = w.rank <= share && (!phone || i === 0);
+        if (far > 25 || !p.out) p.here = w.rank <= share && (!phone || i === 0);
         w.update(dt,far < 30 ? here : null,free,walkersOnly);
         w.h = ground(w.x,-w.y) ?? w.h ?? .8;
-        if (!p.asked && !loading && far < 60 && p.here) load(p);
+        if (!p.asked && !loading && far < 60 && p.here) load(p).catch(error => { console.warn('居民載入失敗 '+p.file,error); later(() => { p.asked = false; }); });
         if (!p.model) return;
-        const visible = p.here && shown() && far < (phone ? 30 : 45);
-        p.model.visible = visible;
-        if (!visible) return;
+        p.out = p.here && shown() && far < (phone ? 30 : 45);
+        p.model.visible = p.out && seen(w.x,w.h,-w.y);
+        if (!p.model.visible) return;
         p.model.position.set(w.x,w.h,-w.y);
         p.model.rotation.y = w.yaw;
         p.body.castShadow = far < 16;
@@ -95,6 +109,9 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
         if (time > p.blink+.16) p.blink = time+2+3*Math.random();
         if (p.body.morphTargetInfluences) p.body.morphTargetInfluences[0] = Math.sin(Math.PI*T.MathUtils.clamp((time-p.blink)/.16,0,1));
       });
+      const reach = talkingPhone+(close ? 3 : 1.5);
+      guarded = guards.some(([x,y]) => Math.hypot(x-here[0],y-here[1]) < reach+4);
+      close = +(guarded || people.some(p => p.model?.visible && Math.hypot(p.walker.x-here[0],p.walker.y-here[1]) < reach));
       chat(walkersOnly,Math.random);
       town.update(player,hours,dt,level,walkersOnly);
     }

@@ -1,7 +1,8 @@
 // 兩次孵化共用同一套殼片。只在圓廳展示，不建立角色或戰鬥狀態。
 import { T, sin, cos, pi, tau, random, group, mesh } from './kit.js';
 
-const height = 6.35;
+const height = 6.35,
+  thick = 0.085;
 function surface(a, t, d = 0) {
   const h = -cos(t * pi),
     r = (2.24 - 0.38 * h) * sin(t * pi) + d;
@@ -9,6 +10,7 @@ function surface(a, t, d = 0) {
 }
 
 // 甲片的交界共用輪廓。殼頂偏窄，下半部較重，每片都能獨自脫落。
+// 外圈多一圈點折向殼內，裂開和飛散時看得到厚度。
 function scales() {
   const geo = new T.BufferGeometry(),
     pos = [],
@@ -24,17 +26,20 @@ function scales() {
       const id = pos.length / 3,
         seed = rand(),
         center = (tau * (i + 0.5)) / cols;
-      for (let y = 0; y <= n; y++)
-        for (let x = 0; x <= n; x++) {
-          const u = x / n,
-            v = y / n;
+      const side = n + 3,
+        at = (k) => Math.min(n, Math.max(0, k - 1)) / n;
+      for (let y = 0; y < side; y++)
+        for (let x = 0; x < side; x++) {
+          const u = at(x),
+            v = at(y),
+            lip = !x || !y || x === side - 1 || y === side - 1;
           const t = (j + v + 0.37 * sin(pi * u) * sin(((j + v) * pi) / rows)) / rows;
           const a = (tau * (i + u)) / cols + 0.86 * sin(3.75 * t - 1.6) + 0.08 * sin(t * 12);
           const ridge = Math.pow(Math.max(0, sin(pi * u) * sin(pi * v)), 0.42);
           const d =
             (0.012 + 0.078 * ridge + 0.036 * Math.exp(-Math.abs(u - 0.5) * 32) * sin(pi * v)) *
             sin(t * pi);
-          pos.push(...surface(a, t, d));
+          pos.push(...surface(a, t, lip ? -thick * sin(t * pi) : d));
           uv.push(u, v);
           data.push(
             center + 0.86 * sin((3.75 * (j + 0.5)) / rows - 1.6),
@@ -43,8 +48,8 @@ function scales() {
             i < cols / 2 ? 1 : 0,
           );
           if (x && y) {
-            const k = id + y * (n + 1) + x;
-            idx.push(k - n - 2, k - n - 1, k, k - n - 2, k, k - 1);
+            const k = id + y * side + x;
+            idx.push(k - side - 1, k - side, k, k - side - 1, k, k - 1);
           }
         }
     }
@@ -59,10 +64,12 @@ function scales() {
 // 裂紋紋理的紅通道是寬度，綠通道紀錄裂紋沿分支到達的時間。
 function fractures() {
   const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 768;
+  // 座標照 1024×768 畫，畫布放大一倍，走近時裂紋的邊才不會一格一格。
+  c.width = 2048;
+  c.height = 1536;
   const g = c.getContext('2d'),
     rand = random(4382);
+  g.scale(2, 2);
   g.lineCap = 'round';
   function path(x, y, dir, len, w, birth, fork) {
     for (let k = 0; k < len; k++) {
@@ -149,7 +156,16 @@ export function makeShell(root) {
       );
     s.fragmentShader =
       vars +
-      'uniform sampler2D fissure;\n' +
+      `uniform sampler2D fissure;
+ // 浮雕的高低：中脊和鑲邊凸起，羽槽凹下去。隔得遠時羽槽比像素還細，由 keep 收掉。
+ float carved(vec2 p,vec2 keep){
+  float dx=abs(p.x-.5),edge=min(.5-dx,min(p.y,1.-p.y));
+  float phase=p.y-dx*.93,clear=smoothstep(.03,.075,edge);
+  float feather=.5+.5*sin(phase*115.+sin(dx*18.)*.7);
+  return .010*(1.-smoothstep(.0,.026,dx))*smoothstep(.06,.31,p.y)+.013*(1.-smoothstep(.0,.055,edge))
+   +(.0046*feather*keep.x+.0009*sin(phase*460.+dx*30.)*keep.y)*smoothstep(.0,.2,dx)*clear;
+ }
+` +
       s.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -167,6 +183,14 @@ export function makeShell(root) {
    vec3 base=mix(vec3(.016,.022,.037),vec3(.89,.87,.78),whiteSide);
    diffuseColor.rgb=mix(base*(.69+.28*piece.y+.23*flute),metalTint,trim);
    diffuseColor.rgb*=.46+.54*smoothstep(0.,.09,edge);
+   // 羽枝：主紋之間再刻一層細線，走近才看得到，遠了淡掉免得閃爍。
+   float barb=(panel.y-dx*.93)*460.+dx*30.;
+   float wide=fwidth(barb),near=1.-smoothstep(.5,2.2,wide);
+   vec2 keep=vec2(1.-smoothstep(.9,6.5,wide),near);
+   float fine=sin(barb)*near*smoothstep(.02,.08,dx)*(1.-trim);
+   diffuseColor.rgb*=1.+.16*fine;
+   // 殼的裡面沒有花紋，是一層粗糙的暗色。
+   if(!gl_FrontFacing)diffuseColor.rgb=mix(vec3(.05,.028,.02),vec3(.46,.42,.36),whiteSide)*(.8+.3*piece.y);
    vec2 loc=vec2(atan(shellP.x,shellP.z)/6.283185+.5,clamp(shellP.y/6.35,0.,1.));
    vec2 mark=texture2D(fissure,loc).rg;
    float progress=mark.g/max(.01,mark.r);
@@ -175,6 +199,28 @@ export function makeShell(root) {
    float line=(1.-smoothstep(0.,.014,edge))*(.17+.43*beat+split*.8);
    totalEmissiveRadiance+=heat*(line+scar*(2.3+beat*3.4)+trim*.035);
    totalEmissiveRadiance+=vec3(.21,.32,.48)*pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),3.)*.44;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `
+   #include <roughnessmap_fragment>
+   roughnessFactor=gl_FrontFacing?mix(roughnessFactor+.12*(1.-feather),.17,trim):.82;`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `
+   #include <normal_fragment_maps>
+   if(gl_FrontFacing){
+    vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);
+    vec3 r1=cross(sy,normal),r2=cross(normal,sx);
+    float det=dot(sx,r1);
+    // vViewPosition 與視空間座標反號，兩次相消後 det 的正負不變。
+    float level=carved(panel,keep);
+    vec3 grad=sign(det)*((carved(panel+dFdx(panel),keep)-level)*r1+(carved(panel+dFdy(panel),keep)-level)*r2);
+    normal=normalize(abs(det)*normal+grad);
+    // 一個像素裡法線變化太大時把反光攤開，不然會閃。
+    roughnessFactor=min(1.,roughnessFactor+.45*min(1.,length(fwidth(normal))));
+   }`,
       );
   };
   const shell = mesh(holder, scales(), mat);
@@ -240,14 +286,14 @@ export function makeShell(root) {
   return (state) => {
     holder.visible = dust.visible = contact.visible = !!state;
     if (!state) return;
-    const { dual, age, beat, split, burst } = state;
+    const { dual, age, beat, split, burst, still } = state;
     u.dual.value = +dual;
     u.beat.value = beat;
     u.split.value = split;
     u.burst.value = burst;
     dust.material.uniforms.age.value = age;
-    // 剛合攏時由小長到大。
-    const born = 1 - (1 - Math.min(1, age / 0.45)) ** 3;
+    // 剛合攏時由小長到大。預覽還沒播放時停在第零秒，直接擺完整的一顆。
+    const born = still ? 1 : 1 - (1 - Math.min(1, age / 0.45)) ** 3;
     holder.scale.set(1 + 0.018 * beat, 1 + 0.009 * beat, 1 + 0.018 * beat).multiplyScalar(Math.max(0.02, born));
     core.material.uniforms.color.value.set(dual ? 0xfff1ca : 0xff5109).multiplyScalar(1 + beat);
     core.scale.set(1.56, 2.61, 1.56).multiplyScalar(1 - burst);

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Mark over the current goal, or at the edge of the picture, with name and distance. Tests (from the repository root): node --test \"docs/shared/goal-marker/tests/*.test.mjs\""
+}

@@ -4,10 +4,13 @@ import json
 KNOWN = json.dumps(dict(version=1, places=["panareze", "reed-shore", "sunken-town"], routes=[], charts=[]))
 # Ground, its stone, a monster to look for, how high the hero stands beside it. The browser clock starts in the morning (ecology.js): crabs and wolves on the shore, snails and goblins among the planks.
 GROUNDS = [("reed-shore", (-5, 1460, .8), "wolf", .22), ("sunken-town", (1033, 1856.6, 1.4), "goblin", -.35)]
+# The bodies of the passers-by are left out: each of their few forms is uploaded when chance first shows it, then kept.
 COUNT = """() => {
   const {renderer,scene} = review24;
   scene.traverse(({material}) => { for (const m of [material].flat()) for (const t of Object.values(m ?? {})) if (t?.isTexture && t.image && !t.isRenderTargetTexture) renderer.initTexture(t); });
-  return [test24.read().geometry,renderer.info.memory.textures];
+  const folk = new Set();
+  scene.traverse(({isInstancedMesh,geometry}) => { if (isInstancedMesh && geometry.attributes.hairTint && geometry._listeners?.dispose?.length) folk.add(geometry); });
+  return [test24.read().geometry-folk.size,renderer.info.memory.textures];
 }"""
 # He turns to the nearest one that is awake, goes there and strikes, as a player would.
 FIGHT = """() => {
@@ -38,10 +41,10 @@ def arrive(page, stone):
     page.wait_for_timeout(700)
 
 
-def beside(page, kind, height):
-    """Three metres from one of them, on the side of the stone."""
-    page.evaluate("""([kind,height]) => { const f = foes().all.find(f => f.kind === kind && f.alive);
-      for (let a = 0; a < 6.3; a += .3) { const x = f.x+3*Math.sin(a), z = f.z+3*Math.cos(a); if (f.inside(x,z) && f.stand(x,z,f.ground) !== null) { test24.player.set(x,height,z); return; } } }""", [kind, height])
+def beside(page, kind, height, away=3):
+    """`away` metres from one of them, on the side of the stone."""
+    page.evaluate("""([kind,height,away]) => { const f = foes().all.find(f => f.kind === kind && f.alive);
+      for (let a = 0; a < 6.3; a += .3) { const x = f.x+away*Math.sin(a), z = f.z+away*Math.cos(a); if (f.inside(x,z) && f.stand(x,z,f.ground) !== null) { test24.player.set(x,height,z); return; } } }""", [kind, height, away])
 
 
 def run(session):
@@ -104,11 +107,10 @@ def help_folds(page):
     page.evaluate("() => { for (const f of foes().all) f.damage = 0; }")
     beside(page, "wolf", .22)
     page.wait_for_function("document.querySelectorAll('#foes div').length > 1", timeout=20000)
-    assert not page.evaluate(folded)
+    page.wait_for_function(folded, timeout=2000)  # as soon as the fight begins, long before the ten seconds of the straw dummies
     # A name for the target and for those that attack, a bar alone for the others.
     page.wait_for_function("""() => { const named = [...document.querySelectorAll('#foes div')].map(n => [n.classList.contains('named'),n.firstChild.checkVisibility()]);
       return named.some(n => n[0]) && named.some(n => !n[0]) && named.every(n => n[0] === n[1]); }""", timeout=20000)
-    page.wait_for_function(folded, timeout=30000)
     page.keyboard.press("h")
     page.wait_for_function(f"!{folded}", timeout=2000)
     page.keyboard.press("h")
@@ -144,7 +146,7 @@ def won(page):
 def lost(page, stone, kind, height):
     alive = page.evaluate("kind => foes().all.find(f => f.alive && f.kind === kind)?.kind ?? foes().all.find(f => f.alive && !f.spec.water).kind", kind)
     page.evaluate("() => { for (const f of foes().all) Object.defineProperty(f,'damage',{get:() => 9000,set() {},configurable:true}) }")
-    beside(page, alive, height)
+    beside(page, alive, height, 2.4)  # a crab, the last one when both wolves are beaten, minds nobody farther off than three metres
     page.wait_for_function("test24.fight.probe().down > 0", timeout=90000)
     assert page.evaluate(TRAVEL, "panareze") == "rejected"
     page.wait_for_function(f"!test24.fight.probe().down && Math.hypot(test24.player.x-({stone[0]}),test24.player.z+{stone[1]}) < 1", timeout=20000)

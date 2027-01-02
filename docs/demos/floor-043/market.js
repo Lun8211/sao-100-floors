@@ -29,6 +29,7 @@ import {
   iron,
 } from './kit.js';
 import { limestone, azur, bronze, brass, teal, ebony, sphere, hoop, shade } from './artisan.js';
+import { stucco } from './stucco.js';
 
 const linenMap = canvas(512, (c, n) => {
   c.fillStyle = '#d9cfc1';
@@ -241,33 +242,60 @@ function stoneArch(b, x, y, z, r) {
     for (let h of [0.32, y]) b.b(limestone, 0xf1cc9f, x + s * r, h, z, 0.6, 0.29, 0.61);
   }
 }
+// 近景店面的木作照街道的顏色上漆：深色的樑柱用房子自己的漆色，中間色的換成蜜色原木。門和招牌不動。
+const honeyed = new T.Color(0xd9a868),
+  shadeOf = new T.Color();
+function painted(b, house) {
+  const known = new Map(),
+    coat = (m, c) => {
+      if (m !== wood && m !== chestnut) return c;
+      if (!known.has(c)) {
+        const { r, g, b: blue } = shadeOf.set(c),
+          light = 0.3 * r + 0.59 * g + 0.11 * blue;
+        known.set(c, light < 0.075 ? house.wood : light < 0.3 ? shadeOf.lerp(honeyed, 0.42).getHex() : c);
+      }
+      return known.get(c);
+    },
+    add = (g, m, c, ...at) => b.add(g, m, coat(m, c), ...at);
+  return {
+    add,
+    b: (...at) => add(box, ...at),
+    beam: (m, c, ...at) => b.beam(m, coat(m, c), ...at),
+  };
+}
+// style.wide：中間幾個開間朝街敞開，樓下不做門窗，門面由 openFront() 另外砌。
 export function hall(b, x, z, w, h, id, close = true, style = null) {
-  const plaster = style?.plaster ?? [0xf9d8ad, 0xfde1b3, 0xffe9c6, 0xf1c388][id % 4];
-  const roof = style?.roof ?? [0xba5a38, 0x994322, 0xd3894a][id % 3];
-  if (!style?.building) b.b(limestone, plaster, x, h / 2, z - 5, w, h, 10);
+  // 廣場上的店鋪不屬於哪條街，五街的顏色輪著用。
+  b = painted(b, style?.building ?? { wood: [0x5a9690, 0xc27a64, 0x769c69, 0x6096b0][id % 4] });
+  const plaster = style?.plaster ?? [0xf7ecd0, 0xf9e7db, 0xf2f0da, 0xdcebf0][id % 4];
+  const roof = style?.roof ?? [0xcf7d54, 0x5f909c, 0xd9955c][id % 3];
+  if (!style?.building) b.b(stucco, plaster, x, h / 2, z - 5, w, h, 10);
   const n = style?.building?.bays ?? Math.max(2, Math.floor(w / 4.5)),
     bay = w / n;
   for (let j = 0; j < n; j++) {
     const u = x - w / 2 + bay * (j + 0.5) + 0.083 * sin(id * 2.483 + j * 1.781);
-    b.b(wood, 0x654027, u, 1.53, z + 0.03, 2.81, 3.06, 0.17);
-    b.add(round, wood, 0x593627, u, 3.03, z + 0.035, 1.4, 0.18, 1.4, 0, pi / 2);
-    stoneArch(b, u, 3, z + 0.14, 1.6);
-    b.b(matte, 0x2b3031, u, 2.37, z + 0.145, 2.38, 1.9, 0.13);
-    for (let k = -2; k <= 2; k++) b.b(wood, 0x9e6533, u + k * 0.54, 2.45, z + 0.23, 0.075, 2.04, 0.13);
-    for (let y of [1.44, 2.54, 3.42]) b.b(wood, 0xb0763f, u, y, z + 0.24, 2.4, 0.1, 0.1);
-    b.b(wood, ebony, u, 0.81, z + 0.19, 0.105, 1.5, 0.12);
-    b.add(ball, metal, brass, u + 0.21, 1.18, z + 0.28, 0.09, 0.09, 0.09);
+    const wide = !!style?.wide && j > 0 && j < n - 1;
+    if (!wide) {
+      b.b(wood, 0x654027, u, 1.53, z + 0.03, 2.81, 3.06, 0.17);
+      b.add(round, wood, 0x593627, u, 3.03, z + 0.035, 1.4, 0.18, 1.4, 0, pi / 2);
+      stoneArch(b, u, 3, z + 0.14, 1.6);
+      b.b(matte, 0x2b3031, u, 2.37, z + 0.145, 2.38, 1.9, 0.13);
+      for (let k = -2; k <= 2; k++) b.b(wood, 0x9e6533, u + k * 0.54, 2.45, z + 0.23, 0.075, 2.04, 0.13);
+      for (let y of [1.44, 2.54, 3.42]) b.b(wood, 0xb0763f, u, y, z + 0.24, 2.4, 0.1, 0.1);
+      b.b(wood, ebony, u, 0.81, z + 0.19, 0.105, 1.5, 0.12);
+      b.add(ball, metal, brass, u + 0.21, 1.18, z + 0.28, 0.09, 0.09, 0.09);
+    }
     const X = u + bay * 0.5;
     b.b(wood, ebony, X, h * 0.5 + 2.4, z + 0.25, 0.26, h - 4.8, 0.32);
     if (close) {
-      if (w < 12 || (id + j) % 3 === 0) shopfront(b, u, z, bay, h, id, j);
+      if (!wide && (w < 12 || (id + j) % 3 === 0)) shopfront(b, u, z, bay, h, id, j);
       lamp(b, X, 3.45, z + 0.65);
       spill(b, X, 0.13, z + 1.5, 3.1);
       if ((id + j) % 2 === 0) {
         carpentry(b, u, 7, z, bay - 0.25, id + j);
         cascade(b, X, 5.84, z + 0.89, 1.25, 2.91, 4);
       }
-      for (const k of [-1, 1]) {
+      for (const k of wide ? [] : [-1, 1]) {
         for (let h of [1.14, 2.07, 3.11])
           b.b(bronze, brass, u + k * 0.65, h, z + 0.335, 0.76, 0.064, 0.05);
         b.add(ring, bronze, brass, u + k * 0.23, 1.09, z + 0.37, 0.091, 0.128, 0.095);
@@ -300,7 +328,7 @@ export function hall(b, x, z, w, h, id, close = true, style = null) {
     }
     if (close && (j + id) % 3 !== 1 && (w >= 12 || j === 0)) {
       canopy(b, u, 4.14, z + 0.46, bay - 0.3, 2.1, style?.color ?? (id % 3 === 0 ? 0xba6f28 : 0xe0a246));
-      flowers(b, u + 1.59, 0.39, z + 1.3, 1.32, 13);
+      if (!wide) flowers(b, u + 1.59, 0.39, z + 1.3, 1.32, 13);
     }
   }
   for (let y = 5; y < h; y += 3.65) b.b(wood, ebony, x, y, z + 0.19, w, 0.35, 0.67);
@@ -363,6 +391,8 @@ export function hall(b, x, z, w, h, id, close = true, style = null) {
   }
 }
 export function arcade(b, x, z, w) {
+  // 骨架是上過銅綠漆的鐵，和頂上的銅瓦同一個色系，不再是一片黑。
+  const frame = 0x9fd6c4;
   const n = 4;
   for (let k = 0; k < n; k++) {
     const u = x - w * 0.5 + ((k + 0.5) * w) / n;
@@ -389,21 +419,21 @@ export function arcade(b, x, z, w) {
   }
   for (let j = 0; j <= n; j++) {
     const u = x + (j / n - 0.5) * w;
-    b.add(post, bronze, iron, u, 2.48, z, 0.154, 5, 0.154);
+    b.add(post, bronze, frame, u, 2.48, z, 0.154, 5, 0.154);
     b.b(limestone, 0xf7e0bd, u, 0.51, z, 0.71, 1, 0.73);
     for (let y of [1.05, 1.35, 4.35, 4.85]) b.add(post, metal, brass, u, y, z, 0.245, 0.14, 0.245);
     for (let s of [-1, 1])
       if (j + s >= 0 && j + s <= n) {
-        b.beam(metal, iron, [u, 3.55, z], [u + s * 1.45, 4.92, z], 0.12);
+        b.beam(metal, frame, [u, 3.55, z], [u + s * 1.45, 4.92, z], 0.12);
         b.add(ring, metal, brass, u + s * 0.49, 4.52, z, 0.31, 0.31, 0.31);
       }
     // 後排立柱。拱廊四面臨空，只有前排時屋頂後半懸在空中。
-    b.add(post, bronze, iron, u, 2.48, z - 4, 0.154, 5, 0.154);
+    b.add(post, bronze, frame, u, 2.48, z - 4, 0.154, 5, 0.154);
     b.b(limestone, 0xf7e0bd, u, 0.35, z - 4, 0.6, 0.68, 0.6);
     for (let y of [0.76, 4.35, 4.85]) b.add(post, metal, brass, u, y, z - 4, 0.225, 0.13, 0.225);
     for (let s of [-1, 1])
-      if (j + s >= 0 && j + s <= n) b.beam(metal, iron, [u, 3.75, z - 4], [u + s * 1.2, 4.88, z - 4], 0.1);
-    b.beam(metal, iron, [u, 4.98, z], [u, 4.98, z - 4], 0.13);
+      if (j + s >= 0 && j + s <= n) b.beam(metal, frame, [u, 3.75, z - 4], [u + s * 1.2, 4.88, z - 4], 0.1);
+    b.beam(metal, frame, [u, 4.98, z], [u, 4.98, z - 4], 0.13);
     for (let i = 0; i < 16; i++) {
       const a = ((i + 0.5) * pi) / 16;
       b.b(bronze, brass, u, 5 + sin(a) * 2.09, z - 2 + cos(a) * 2.09, 0.1, 0.109, 0.43, 0, pi / 2 - a);
@@ -423,7 +453,7 @@ export function arcade(b, x, z, w) {
   }
   for (let j = 0; j < 48; j++)
     b.add(ball, metal, brass, x - w / 2 + (j * w) / 48, 5, z + 0.13, 0.051, 0.051, 0.051);
-  for (let y of [4.88, 5.08]) for (const d of [0, 4]) b.b(metal, iron, x, y, z - d, w + 0.5, 0.17, 0.24);
+  for (let y of [4.88, 5.08]) for (const d of [0, 4]) b.b(metal, frame, x, y, z - d, w + 0.5, 0.17, 0.24);
 }
 export function stalls(parent) {
   for (const s of [-1, 1]) {

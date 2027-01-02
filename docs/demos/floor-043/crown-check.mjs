@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { drive, eggs, fork, forms, heaps, heart, heat, lineAt, mercy, orders, party, cordon } from './crown-plan.js';
 import { createDuel } from './duel.js';
 import { wilds } from './duel-plan.js';
-import { TOP, inward, spireAt } from './spire-plan.js';
+import { WALK } from './crater-plan.js';
+import { TOP, inward, spireAt, threshold, tread } from './spire-plan.js';
 
 const { hypot, sin, cos, atan2, abs, PI } = Math;
 const rules = JSON.parse(readFileSync(new URL('../../shared/stats/stats-rules.json', import.meta.url)));
@@ -14,7 +15,7 @@ const dice = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 const DT = 1 / 60;
 function hall(seed = 7, level = 60) {
   const duel = createDuel({ level, rules, camp: wilds, roll: dice(seed), safe: () => false }),
-    p = { ...spireAt(0, 16, TOP) },
+    p = { ...threshold },
     log = [];
   duel.hero.kit.wedge = 5;
   function step(input = { moving: false, facing: null }) {
@@ -243,9 +244,12 @@ function play(seed) {
     if (w.push) ((p.x += w.push.x), (p.z += w.push.z));
     const [u, v] = inward(p),
       r = hypot(u, v);
-    if (r > 22.4) Object.assign(p, spireAt((u / r) * 22.4, (v / r) * 22.4, TOP));
+    if (r > WALK) Object.assign(p, spireAt((u / r) * WALK, (v / r) * WALK, p.y));
+    // 走路那一段由 walk.js 負責，這裡用同一套腳下的規則。
+    const o = tread(p);
+    if (o) Object.assign(p, spireAt(o.u, o.v, o.y));
     assert(Number.isFinite(hero.hp) && Number.isFinite(p.x) && (!q || (Number.isFinite(q.hp) && Number.isFinite(q.x))), '數值壞掉');
-    if (q && q.state !== 'dead') assert(hypot(...inward(q)) < 23, q.id + ' 走出圓廳');
+    if (q && q.state !== 'dead') assert(hypot(...inward(q)) < WALK + 0.5 && abs(q.y - TOP) < 2.2, q.id + ' 走出天坑');
   }
   return { form: raid.form, stage: raid.stage, used };
 }

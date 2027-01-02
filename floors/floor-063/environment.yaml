@@ -1,0 +1,55 @@
+floor: 63
+zone_id: "floor-063-frostvein"
+zone_name: "霜脈溫室與銅閘堡"
+human_curator: "@GgQaQ2016"
+ai_assisted: true
+ai_role: "依 Act VII 起草環境規格；數值為遊戲設計估值"
+human_reviewed: true
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 93.5
+  air_density_kg_m3: 1.13
+climate:
+  base_temp_c:
+    day: -7.0
+    night: -13.0
+  humidity_percent: 58
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [5.0, 10.0]
+    gust_character: "鋼肋間風聲急促；溫室外局部吹雪，暖渠凝霧"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.35
+    - state: "blizzard"
+      probability: 0.35
+    - state: "ice_mist"
+      probability: 0.30
+lighting:
+  sky_dome_ceiling_height_m: 300
+  sunlight_kelvin_noon: 6200
+  sunset_kelvin: 2800
+  night_ambient_source: "鑄鐵路燈與溫室暖橙燈"
+  steel_visibility_percent: 65
+  steel_castle_visibility: "上層底盤、鋼肋、鉚釘橋梁及外露回水管；非真實天空"
+sensory_details:
+  olfactory_scents:
+    - source: "溫室入口"
+      intensity: 0.55
+      note: "潮濕壤土、葉片與木框的溫暖氣息"
+    - source: "銅閘亭"
+      intensity: 0.25
+      note: "濕金屬與冷風"
+  tactile_surfaces:
+    - material: "凍裂石階"
+      friction: 0.42
+      temperature_feel: "硬冷、腳下略滑"
+      footstep_feedback: "冰面清響"
+    - material: "溫室防滑木板"
+      friction: 0.73
+      temperature_feel: "溫暖乾燥"
+      footstep_feedback: "短促木響"
+  soundscape_layers:
+    ambient_bed: "低沉寒風、溫室暖渠水鳴"
+    midground_events: ["銅輪齒聲", "水滴", "玻璃凝霜的細響"]
+    spatial_acoustics: "堡廊短回音；溫室柔和反射；外圈空曠無強殘響"

@@ -215,3 +215,49 @@ body:has(#bossbar:not([hidden])) #toast{top:20%}
  .pn:has(.atlas) .tabs{grid-area:1/1;margin:0}
  .atlas{grid-area:2/1/3/3;grid-template-columns:min(calc(100dvh - 74px),48%) 1fr}
 }
+.maptools .views{display:flex;gap:5px}.views button:first-child{color:#172636;background:#94e3df}
+/* 橫放與直放都讓鳥瞰圖填滿視窗，留給手勢的座標取自畫布本身。 */
+.lookout{display:none}
+#panel:has(.scenic){overflow:hidden}
+.sheet.scenic{position:fixed;inset:0;overflow:hidden;background:#163347;z-index:4}
+#panel .scenic #big{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max(100vw,100dvh);border:0}
+.scenic .lookout{display:flex;align-items:center;justify-content:center;gap:4px;position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#101e2de8;padding:5px;border:1px solid #aacfdb88;border-radius:7px}
+.lookout button{white-space:nowrap;background:#254458;color:#f0faff;min-height:44px;padding:5px clamp(5px,1.5vw,16px);font:bold 14px system-ui;border:1px solid #8baabf66}
+.lookout button:first-child{background:#eec583;color:#152833}
+.lookout button:nth-last-child(-n+2){min-width:35px}
+.views button:last-child{color:#ffdd9f}
+@media(max-width:370px){.lookout button{font-size:12px;padding:4px}.views button{padding:3px}}
+.sheet>select{display:none}
+.sheet.scenic>select{display:block;position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-height:44px;background:#102432ef;color:#ffda9a;padding:8px 14px;border:1px solid #9cafbb;border-radius:5px;font:bold 15px system-ui}
+.sheet>.flip{display:none}
+.sheet.scenic>.flip{display:block;position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));min-height:44px;background:#102432ef;color:#ffda9a;padding:8px 14px;border:1px solid #9cafbb;border-radius:5px;font:bold 15px system-ui}
+
+/* 王房觀賞 */
+.lodrun{position:fixed;inset:0;z-index:120;pointer-events:none;color:#fff5d9;background:linear-gradient(#03101d92,transparent 19%,transparent 69%,#04121cce);text-shadow:0 2px 8px #06111c}
+.lodrun div{position:absolute;left:6%;bottom:10%;display:grid;gap:6px}
+.lodrun small{font:600 10px system-ui;letter-spacing:.23em;color:#f6cc87}
+.lodrun strong{font:700 clamp(21px,3.4vw,46px) serif;letter-spacing:.12em;min-height:1.3em}
+.lodrun nav{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex;gap:6px;pointer-events:auto}
+.lodrun button{height:44px;min-width:58px;border:1px solid #ffdfa761;background:#091826aa;color:#ffedca;font-size:14px;padding:0 12px}
+.lodrun i{position:absolute;bottom:0;width:100%;height:3px;background:#f1c17c;transform-origin:left}
+.ss .watch29{position:absolute;top:max(15px,env(safe-area-inset-top));right:max(15px,env(safe-area-inset-right));padding:0 15px;height:46px;color:#ffe2aa;border:1px solid #ffe2aa99;background:#091b2ebd;font-size:15px;letter-spacing:.07em;pointer-events:auto;cursor:pointer}
+.lodrun{outline:none}
+.lodrun.clean{pointer-events:auto;cursor:pointer;background:none;touch-action:manipulation}
+.lodrun.clean>*{display:none}
+body:has(.lodrun) .fps-meter{display:none!important}
+.lodrun nav{gap:2px;border-radius:4px;overflow:hidden;border:1px solid #efd1a45e}
+.lodrun button{border:none;background:#061422ad;letter-spacing:.06em}
+.lodrun button:hover,.lodrun button:focus-visible{background:#52412b}
+.lodrun small{display:flex;align-items:center;gap:10px}
+.lodrun small:before{content:'';width:34px;height:1px;background:#d2a968}
+.lodrun strong{filter:drop-shadow(0 2px 8px #001628)}
+/* 招名：中文在上，金線與英文小字在下 */
+.lodrun em{font:600 clamp(9px,1.05vw,14px) 'Cormorant Garamond','Times New Roman',serif;font-style:normal;letter-spacing:.30em;color:#f0c987;border-top:1px solid #d2a96888;padding-top:7px;justify-self:start;transform-origin:left;min-height:1.2em}
+.lodrun em:empty{border-color:transparent}
+@media(max-width:380px){.lodrun button{padding:0 7px;min-width:50px}}
+.lodrun .log29{pointer-events:auto;position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:min(94vw,440px);max-height:70dvh;overflow:auto;padding:14px;box-sizing:border-box;background:#061526f5;border:1px solid #ab9267;border-radius:6px;font:13px/1.6 system-ui;font-variant-numeric:tabular-nums}
+.log29 table{width:100%;text-align:right;margin:8px 0;border-collapse:collapse}
+.log29 th,.log29 tr:last-child{color:#ffd490;border-bottom:1px solid #846e4a}
+.log29 tr>:first-child{text-align:left}
+.log29 button{float:right;height:32px;margin-top:-5px}
+.lodrun .log29 small{letter-spacing:0}

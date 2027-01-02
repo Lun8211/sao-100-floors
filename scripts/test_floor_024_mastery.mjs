@@ -98,3 +98,15 @@ test('mastery: a save from before the record keeps every skill; the book will no
   assert.equal(book.view('kirito').learn.learned,false);
   assert.equal(book.view('kirito').list.find(s => s.id === id).locked,true);
 });
+test('mastery: the list of the book says in a few words what a locked skill still needs', () => {
+  const {mastery} = make(), book = pick('book');
+  assert.equal(mastery.brief('kirito',heroes.kirito.skills[0].id),'');
+  assert.equal(mastery.brief('kirito',book.id),'讀教材＋熟練度 '+need.book);
+  assert.equal(mastery.brief('kirito',pick('quest').id),'守衛試課＋熟練度 '+need.quest);
+  assert.equal(mastery.brief('kirito',pick('boss').id),'擊敗撞鐘背甲＋熟練度 '+need.boss);
+  mastery.study('kirito',book.id);
+  mastery.cast({hero:'kirito',skill:book.id,foes:0,dummies:1});
+  assert.equal(mastery.brief('kirito',book.id),'熟練度 '+need.book+' 解鎖');
+  while (mastery.proficiency('kirito') < need.book) hit(mastery,3);
+  assert.equal(mastery.brief('kirito',book.id),'');
+});

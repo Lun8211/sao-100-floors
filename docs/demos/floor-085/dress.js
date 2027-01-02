@@ -1,11 +1,16 @@
 // 第四階段美術：環境套件（models/env/env*.glb＋共用圖集）、地表貼圖混合、樹木 LOD、近景草花、城鎮道具、湖水、石窟頂蓋、天空與遠山。
 // 套件由 scripts/build_floor_085_env.py 產生、scripts/pack_floor_085_env.py 打包；圖集只下載一次，依材質名稱套上。
 import * as T from '../floor-041/three.module.min.js';
-import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
+import { glb } from './glb.js';
+import { image, need } from './files.js';
 import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
 import { SPOTS } from './quest.js';
 import { blobField } from './kit.js';
 import { surfaceAt } from './nature.js';
+import { terrainAt } from './ground.js';
+import { Collider } from './collide.js';
+import { thinProp } from './sight.js';
+import { cloneMaterial, patchMaterial } from '../../shared/anime/patch-material.js';
 import { createWaterMaterial } from '../../shared/water/water-material.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
@@ -13,16 +18,19 @@ const yawTo = (fx, fy) => Math.atan2(fx, -fy);
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ── 載入 ──
-export async function loadEnv(lowSpec) {
-  const tl = new T.TextureLoader(), dir = './models/env/';
-  const tex = (f, srgb = true, wrap = false) => tl.loadAsync(dir + f).then((t) => {
+export const ENV_FILES = 8; // 一個模型、七張貼圖
+/** one：每好一個檔案呼叫一次 */
+export async function loadEnv(lowSpec, one = () => {}) {
+  const dir = './models/env/';
+  const tex = (f, srgb = true, wrap = false) => need(dir + f, image).then((img) => {
+    const t = new T.Texture(img); t.needsUpdate = true; one();
     if (srgb) t.colorSpace = T.SRGBColorSpace;
     if (wrap) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = lowSpec ? 2 : 8; }
     t.flipY = false; if (wrap) t.flipY = true;
     return t;
   });
   const [gltf, atlas, cards, ...grounds] = await Promise.all([
-    new GLTFLoader().loadAsync(dir + (lowSpec ? 'env_low.glb' : 'env.glb')),
+    glb.loadAsync(dir + (lowSpec ? 'env_low.glb' : 'env.glb')).then((g) => { one(); return g; }),
     tex(lowSpec ? 'env_512.jpg' : 'env_1024.jpg'), tex(lowSpec ? 'cards_512.png' : 'cards_1024.png'),
     ...['grass', 'dirt', 'flagstone', 'sand', 'rockface'].map((g) => tex(`ground_${g}.jpg`, true, true)),
   ]);
@@ -216,7 +224,7 @@ diffuseColor.rgb *= mix(1.0, mix(0.5, 1.0, smoothstep(0.8, 0.997, normalize(vWN)
 export function worldMaterial(tex, scale = 5, color = '#ffffff', opts = {}) {
   const { phong, vary, ...rest } = opts;
   const m = phong ? new T.MeshPhongMaterial({ color, ...rest }) : new T.MeshLambertMaterial({ color, ...rest });
-  m.onBeforeCompile = (sh) => {
+  patchMaterial(m, `world ${scale.toFixed(1)}${vary ? ' vary' : ''}`, (sh) => { // 磚的大小寫在程式裡，所以也要寫進名稱，否則不同大小會共用同一支
     sh.uniforms.t_w = { value: tex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2; varying vec3 vN2;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW2 = (modelMatrix * vec4(transformed, 1.0)).xyz; vN2 = normalize(mat3(modelMatrix) * normal);');
@@ -228,34 +236,7 @@ diffuseColor.rgb *= tw;${vary ? `
 // 低頻色差打散重複：大尺度取樣同一貼圖的亮度
 float lv = dot(texture2D(t_w, vW2.xz / 41.0 + 0.3).rgb, vec3(0.33)) + 0.5 * dot(texture2D(t_w, vW2.xz / 17.0 + 0.7).rgb, vec3(0.33));
 diffuseColor.rgb *= mix(vec3(0.9, 0.88, 0.84), vec3(1.06, 1.04, 1.0), smoothstep(0.55, 1.05, lv));` : ''}`);
-  };
-  return m;
-}
-
-// 鏡頭與角色之間的牆柱：抖動鏤空（石窟、石廳）
-export const cutUniforms = { uCam: { value: new T.Vector3() }, uPly: { value: new T.Vector3() }, uCut: { value: 0 } };
-export function addCameraCut(m) {
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (sh, r) => {
-    prev?.call(m, sh, r);
-    Object.assign(sh.uniforms, cutUniforms);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWc;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-#ifdef USE_INSTANCING
-vWc = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
-#else
-vWc = (modelMatrix * vec4(transformed, 1.0)).xyz;
-#endif`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uCam, uPly; uniform float uCut; varying vec3 vWc;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-if (uCut > 0.5) {
-  vec3 ab = uPly - uCam; float t = clamp(dot(vWc - uCam, ab) / dot(ab, ab), 0.0, 1.0);
-  float d = length(vWc - (uCam + ab * t));
-  float dith = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
-  if (t < 0.9 && d < 2.2 + dith * 0.15 && vWc.y > uPly.y - 0.8) discard;
-}`);
-  };
-  m.customProgramCacheKey = () => 'cut' + (m.uuid);
+  });
   return m;
 }
 
@@ -264,14 +245,24 @@ const EAVE_KINDS = /shrub|flower|bush|hedge|barrel|crate/, EAVE_C = new T.Color(
 function eaveW(x, y) { const dx = -200 / 297, dy = 220 / 297, t = x * dx + y * dy, o = Math.abs(x * dy - y * dx);
   const sm = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   return sm(7, 9, o) * (1 - sm(17, 20, o)) * sm(14, 24, t) * (1 - sm(110, 125, t)); }
+// 順著坡擺：先照坡傾斜，再往下沉到一圈露土都不懸空（最多 0.13 倍，石頭在地面下留了 0.15）。石窟是石地，露土整圈埋掉，可以沉深一點
+function sit(it) {
+  const { x, y, s } = it, e = 0.8 * s, gx = (terrainAt(x + e, y) - terrainAt(x - e, y)) / (2 * e), gy = (terrainAt(x, y + e) - terrainAt(x, y - e)) / (2 * e), h = terrainAt(x, y);
+  const cave = caveDist(x, y) < 60; let low = cave ? 0.045 * s : 0;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, u = Math.cos(a) * 1.1 * s, v = Math.sin(a) * 1.1 * s; low = Math.max(low, h + gx * u + gy * v - terrainAt(x + u, y + v) + (cave ? 0.045 * s : 0)); }
+  it.h = h - Math.min(low, (cave ? 0.25 : 0.13) * s); it.up = new T.Vector3(-gx, 1, gy).normalize();
+}
 export class Instancer {
   constructor(env) { this.env = env; this.items = new Map(); }
   add(name, x, y, ry = 0, s = 1, h = null) {
     if (!this.env.assets[name]) return;
-    (this.items.get(name) || this.items.set(name, []).get(name)).push({ x, y, ry, s, h: h ?? surfaceAt(x, y) - 0.05 });
+    const it = { x, y, ry, s, h: h ?? surfaceAt(x, y) - 0.05 };
+    // 石頭帶一圈露土：貼著畫出來的地面，順著坡傾斜
+    if (this.env.assets[name].ground && h === null) sit(it);
+    (this.items.get(name) || this.items.set(name, []).get(name)).push(it);
   }
   build(scene, collider, { solid = [], shadow = false, tag = 'prop', mat = null, cell = 80, whole = [] } = {}) {
-    const out = [], lights = [], m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
+    const out = [], lights = [], m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3(), lean = new T.Quaternion();
     for (const [name, all] of this.items) {
       const a = this.env.assets[name];
       // 依 80 公尺分格，讓視錐與距離剔除生效
@@ -280,7 +271,7 @@ export class Instancer {
       for (const list of cells.values()) for (const [k, geo] of Object.entries(a.parts)) {
         const material = mat?.[k] || this.env.mats[k];
         const im = new T.InstancedMesh(geo, material, list.length);
-        list.forEach((p, i) => { im.setMatrixAt(i, m4.compose(v.set(p.x, p.h, -p.y), q.setFromAxisAngle(up, p.ry), s.setScalar(p.s))); });
+        list.forEach((p, i) => { q.setFromAxisAngle(up, p.ry); if (p.up) q.premultiply(lean.setFromUnitVectors(up, p.up)); im.setMatrixAt(i, m4.compose(v.set(p.x, p.h, -p.y), q, s.setScalar(p.s))); });
         // 目標卡 street R8：屋簷側（離街軸 8–17 公尺）花叢與灌木壓暗偏冷，與地面同調
         if (EAVE_KINDS.test(name) && list.some((p) => eaveW(p.x, p.y) > 0)) list.forEach((p, i) => { const w = eaveW(p.x, p.y); im.setColorAt(i, EAVE_C.setRGB(1 - 0.45 * w, 1 - 0.38 * w, 1 - 0.22 * w)); });
         im.computeBoundingSphere(); im.name = `${tag}:${name}:${k}`;
@@ -308,11 +299,11 @@ export const nearSpot = (x, y, r = 3.5) => Object.values(SPOTS).some((p) => Math
 const DARK = new T.Color(0.5, 0.47, 0.45), WHITE = new T.Color(1, 1, 1);
 // 近景模型與遠景卡片交接帶（10 公尺）以螢幕抖動交叉淡入，走動時不再整棵跳換
 const TREE_U = { cam: { value: new T.Vector3() }, near: { value: 70 } };
-function treeFade(m, near) {
+export function treeFade(m, near, U = TREE_U, band = 10) {
   const c = m.clone(), prev = m.onBeforeCompile;
   c.onBeforeCompile = (sh, r) => {
     prev?.call(c, sh, r);
-    sh.uniforms.uTC = TREE_U.cam; sh.uniforms.uTN = TREE_U.near;
+    sh.uniforms.uTC = U.cam; sh.uniforms.uTN = U.near;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -322,11 +313,11 @@ vTW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #endif`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; uniform vec3 uTC; uniform float uTN;')
       .replace('void main() {', `void main() {
-  float tf = smoothstep(uTN - 10.0, uTN, distance(vTW.xz, uTC.xz));
+  float tf = smoothstep(uTN - ${band.toFixed(1)}, uTN, distance(vTW.xz, uTC.xz));
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (${near ? 'ign < tf' : 'ign >= tf'}) discard;`);
   };
-  c.customProgramCacheKey = () => `treefade${near ? 1 : 0}${m.uuid}`;
+  c.customProgramCacheKey = () => `treefade${near ? 1 : 0}${band}${m.uuid}`;
   return c;
 }
 export class Trees {
@@ -334,7 +325,7 @@ export class Trees {
     this.lowSpec = lowSpec;
     const r = rng(851), sp = lowSpec ? 17 : 12;
     const C = { x: 0, y: 700 }, R = 900;
-    const list = { tree_pine: [], tree_oak: [], tree_twist: [], tree_willow: [] };
+    const list = { tree_pine: [], tree_oak: [], tree_twist: [] };
     for (let y = C.y - R; y < C.y + R; y += sp) for (let x = C.x - R; x < C.x + R; x += sp) {
       const px = x + (r() - 0.5) * sp * 0.9, py = y + (r() - 0.5) * sp * 0.9;
       if (!inDisc(px, py, 18)) continue;
@@ -363,7 +354,7 @@ export class Trees {
       this.total += arr.length;
       for (const t of arr) collider.addCircle(t.x, t.y, 0.45 * t.s, 'tree');
       const lv = (name, nearLv) => Object.entries(env.assets[name].parts).map(([k, g]) => {
-        const im = new T.InstancedMesh(g, treeFade(env.mats[k], nearLv), arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
+        const im = new T.InstancedMesh(g, nearLv ? thinProp(treeFade(env.mats[k], true)) : treeFade(env.mats[k], false), arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
       });
       this.kinds.push({ arr, near: lv(kind, true), far: lv(`${kind}_card`, false) });
     }
@@ -540,6 +531,7 @@ vGW = transformed.xz;`);
     for (const m of this.cache.values()) if (m) m.visible = vis.has(m);
     if (this.cache.size > 160) for (const [k, m] of this.cache) if (!m || !vis.has(m)) { if (m) { this.scene.remove(m); m.geometry.dispose(); } this.cache.delete(k); }
   }
+  hide() { for (const m of this.cache.values()) if (m) m.visible = false; }
   warm(x, y) { this.update(new T.Vector3(x, 0, -y), 0); for (let k = 0; k < 8; k++) this.update(new T.Vector3(x, 0, -y), 0); }
 }
 
@@ -622,31 +614,26 @@ export function buildProps(scene, env, collider, lowSpec) {
   for (let i = 0; i < 18; i++) {
     const a = r2() * 6.28, dd = 10 + r2() * 22, x = g7.x + Math.cos(a) * dd, y = g7.y - 20 + Math.sin(a) * dd;
     if (routeDist(x, y) < 5 || !ok(x, y, 1)) continue;
-    I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, 1.2 + r2() * 1.4);
+    I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, (1.2 + r2() * 1.4) * (i % 3 ? 2 : 1)); // 峽谷大，小石群放大才撐得住
   }
-  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160, whole: lowSpec ? [] : ['street_lamp', 'barrel', 'crate', 'bench', 'shrub_flower', 'shrub_round'] }); // 桌機：這幾種不分格，一次畫完
+  // 燈柱、攤位、木桶等擋住主角時變透；材質另存一份，別處的地面與圍邊不受影響
+  const thin = Object.fromEntries(Object.entries(env.mats).map(([k, m]) => [k, thinProp(cloneMaterial(m))]));
+  const res = I.build(scene, collider, { mat: thin, solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 24 : 160, whole: lowSpec ? [] : ['street_lamp', 'barrel', 'crate', 'bench', 'shrub_flower', 'shrub_round'] }); // 桌機：這幾種不分格，一次畫完
+  // 大石的碰撞照畫出來的形狀量（ground.js），要等森林種好以後；這裡先留出不種樹的範圍
+  res.room = new Collider();
+  for (const p of I.items.get('rock_boulder') || []) { const c = Math.cos(p.ry), n2 = Math.sin(p.ry), u = -0.067 * p.s, w = 0.026 * p.s; res.room.addBox(p.x + c * u + n2 * w, p.y + n2 * u - c * w, 0.788 * p.s, 0.75 * p.s, p.ry); }
   return res;
 }
 
-// ── 石窟：機關房前後的谷道加上 4 公尺岩洞模組（有頂），內嵌水晶燈 ──
-export function buildTunnel(scene, env, collider) {
+// ── 石窟：機關房前後的谷道。暗色岩洞拱圈移動時擋鏡頭，只留「人在不在谷道裡」的判定 ──
+export function buildTunnel() {
   const [g7, s8, h9] = NODES.slice(6);
   const segs = [];
   for (const [a, b, s0, s1] of [[g7, s8, 22, 24], [s8, h9, 23, 36]]) {
     const L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
-    for (let s = s0; s < L - s1; s += 4) segs.push({ x: a.x + ux * s, y: a.y + uy * s, ry: yawTo(ux, uy) });
+    for (let s = s0; s < L - s1; s += 4) segs.push({ x: a.x + ux * s, y: a.y + uy * s });
   }
-  const mats = { main: addCameraCut(env.mats.main.clone()) };
-  const out = [], lights = [];
-  // 每 6 節一組（各自視錐剔除）
-  // pass 9：石窟→機關房→大廳的暗色岩洞拱圈在移動時擋鏡頭，不再生成網格，只保留 inside() 判定
-  for (let k = segs.length; k < segs.length; k += 6) {
-    const I = new Instancer(env);
-    for (const p of segs.slice(k, k + 6)) I.add('cave_straight', p.x, p.y, p.ry, 1, heightAt(p.x, p.y) - 0.15);
-    const res = I.build(scene, null, { tag: 'tunnel', mat: mats });
-    out.push(...res.meshes); lights.push(...res.lights);
-  }
-  return { meshes: out, lights, segs, inside: (x, y) => segs.some((p) => Math.hypot(p.x - x, p.y - y) < 3.2) };
+  return { inside: (x, y) => segs.some((p) => Math.hypot(p.x - x, p.y - y) < 3.2) };
 }
 
 // ── 湖水：細網格帶深度屬性，材質用共用水面 S35 的 grotto 預設；月光碎帶與「霧後拉回深藍」由本層以 onBeforeCompile 疊加 ──

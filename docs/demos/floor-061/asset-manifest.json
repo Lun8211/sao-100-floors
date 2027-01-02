@@ -1,0 +1,3075 @@
+{
+  "schema_version": 1,
+  "prefix": "floor-061/",
+  "files": {
+    "audio/amb_birds.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 294669,
+      "sha256": "2aac379aab8cd742cdade466c3f06d3b360fc801d4f23224921e50119236d1b4",
+      "blob": "723c1ef7b4aab07cd1de5702f48d66e644f8b265",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/amb_falls.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 246861,
+      "sha256": "1879974dc313c8ca09ba74dfa0adeb755ae50750917bf32f3abed39ee2bebb97",
+      "blob": "aa11364a929046650a8e3e16a7d37af8f4e79c37",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/amb_river.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 246861,
+      "sha256": "dc4b0716d01ea353f0b95da9f4cd2885999a88be48eb83735a97c00b6988bcd2",
+      "blob": "4f0f7ed205ea5419fdac53241fd3981dc9e5337a",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/amb_shore.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 294669,
+      "sha256": "519d5e3ddf79e598d9f1d44bfe261faf668be63928f2237f040d34d9c73b3a27",
+      "blob": "64fbf0f1bffe20399ac6a890936663a79326d9ee",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/amb_wind.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 246861,
+      "sha256": "c7b72115a77a5fc28502a85f3998a1d8510d7900a77a4dc80ff9126cea966125",
+      "blob": "3650a547f295ea5aa8c50812a07cf3d6c4df3690",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/arrive.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 30765,
+      "sha256": "7f1873a17b132d21a7df0288cb2c8493dd0a0053bb12a282506865a0a126c937",
+      "blob": "349ab0b1103769a3714e93771e5683c65610431c",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/back.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 3501,
+      "sha256": "06643f1b4778090b7835e04ca5af2518b21b27c6485f3690c556b8eca5738ae0",
+      "blob": "beecc96f9adf9eb547119ca03f9c1e66781b4916",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_avenue.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1587800,
+      "sha256": "eca26c89911d55e7f73173e5e37c00dd1040149c309284d3d516908cc13c01f1",
+      "blob": "235d525e51b6a574496ebddd014475fc7b919d99",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_beach.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1405895,
+      "sha256": "8d99f183e56deec29080546d8628977cc96c3258d9b0654fa2a6753e42a6ec2d",
+      "blob": "123190b7ffb0253a47e4b4333abb3696e276d2b1",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_castle.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1361332,
+      "sha256": "eb4cfaaadd29e8b21a3de27b38db15b4104b5530dcf3b8c96a1d7f4e5d58bde7",
+      "blob": "e7388593be2004ea330213cd8a896e691519b8ff",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_conifer.ogg": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1042440,
+      "sha256": "acab6299220469ebbeba3de6800ef79da568bb69e12565a746aeade2d974c2e8",
+      "blob": "803f2a1cbd398c5e9fe1ff3abf6abebc16bda669",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_day.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1226767,
+      "sha256": "e51495471d482e82603e77e497315f7d41e6a19c7b0488799ad82a4d5e0b7d09",
+      "blob": "2f080d4d3e4cf0b031a32e2b1185fded5390fe45",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_dusk.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1286183,
+      "sha256": "732c8cad3a8599cecb673d7fd15c115210dbbbc7ff016a033145d319b82668c4",
+      "blob": "9e4a27981f3a571b856c8b6cefb4e19fafce3609",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_gate.ogg": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1197248,
+      "sha256": "b5d8848acd9ffd7ed70b5a9e73dd9d5a224c289f2b18101de49ea7194dbea8b8",
+      "blob": "579a6f7e00f8e87528aa43add223d5e4f8729579",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_home.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1164647,
+      "sha256": "cee19c2f0f3518bd8d5cc0a429a0178dd7f01f6f0eb059bc6e494929afd47627",
+      "blob": "7d4b8a8b3cbfe8cdf69e1a5fd5c114bbc073a538",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_labyrinth.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1375968,
+      "sha256": "6ee3f97ab9f1de084cc3812fbac3b8e662032818c24e2535a3036e6cafab9b78",
+      "blob": "288f5016b37b7d47fb7fa53b890b4d7b58c2f7a2",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_lake.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1371293,
+      "sha256": "84bee6f53df44c723853f3c409833e01efa703fa284d6005f41f6d1d9d3c3ad9",
+      "blob": "e1b3d14ce38f600a4c3505292e352f5ab7370b9a",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_lakeside.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1228210,
+      "sha256": "d2ce1632f54892a1682f527dc327a226349963c0c8bf11b48cd2363efe28593f",
+      "blob": "882683133eb78af4e0a7f67a940443c73ff6daa2",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_night.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1601875,
+      "sha256": "e91535ac58d5b9e1ad865067aedd9bb90c81d102b92c6226d0ed69b7331ed8fb",
+      "blob": "d0a69c1416cc9af9f6408efcfafdec23e9eb3e10",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_peak.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1584051,
+      "sha256": "d5ad5fc8fc0250aa323030e8df6e97643785dbdd584788a865f60440b24acbc6",
+      "blob": "aebebb928772898315b40f32595f9728d4c77bd0",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_pier.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1283938,
+      "sha256": "b7070235c96ceea61066c449fe618845b9fd29c15f59223ccc47b669bcf959ff",
+      "blob": "82c863c0ac2c5d04cb6faafcd0b071b904b26c26",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_plaza.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1220087,
+      "sha256": "9b0ec86faacd373c225253dcc6562b404da27d59fb5e92e03b2a27e9cbe0e751",
+      "blob": "51e20d7769e120545bcb0ddffb753af620d375bf",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/bgm_water-gate.ogg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1413458,
+      "sha256": "c3d9b7f1f9d7d5eeb3b080b8807ce3cdfb4786bef7ae603f3c292cda21cb4a6c",
+      "blob": "7241dc407b3e8b2b1435591164d50f3bb4e8e70b",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/clean_on.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 8877,
+      "sha256": "ab9254afe4764715c724bcf76dd6ce2491f074361ce10491d0e6b5f6950c7886",
+      "blob": "064799898c9cc97a0107fdc114c184440282ab61",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/cloth.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 8877,
+      "sha256": "59afd603516f330fb2395e71dc1ca2580a0b07e747afc0375180e6042eb44bde",
+      "blob": "4f0562f1c61432f93608a8fac3b211e46fa99ca2",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/deny.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 4653,
+      "sha256": "9adc5a14584dd8626551e49e4f7dc6038f7611a6f649bb43ab78044cccf552d7",
+      "blob": "68b98a776275fabfb642d243ff0973e5591df366",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/door_open.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 14637,
+      "sha256": "2c4272085960e7d525edf1d6c1ee12e1ca084dca9059b54b1fb7e5a1c815ed23",
+      "blob": "1efb6dd1d4456b5472cb5351d05de6d8794a5d0d",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/door_shut.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 12333,
+      "sha256": "ee3e24d7fb39e28a9e63c55a199a8582ed1d385d196c1a7902d35ab1ce5f5edd",
+      "blob": "63f39d8895300869f8dae5f1d5ff35bdbe136106",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/ferry.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 24237,
+      "sha256": "28777809dc991f62382567337bb107eb2fb5f431bb772c62bdf1062f2753abac",
+      "blob": "a0ac93159b42a084fb8175015a9731b0612eda1b",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_charge.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 11565,
+      "sha256": "98abe5ac6de6e55ec97461734c9c6343d45395fe34c6ba6a7f1d31cdf5b90bea",
+      "blob": "e01c48c90cc85e33e140e3afbaba0c5e7cb490ba",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_crit.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 19245,
+      "sha256": "ad6707dafc6b52854c3fd05dd54ecec0f479c9c01442b564b1638a23814309fe",
+      "blob": "79ade4846cb29f3ad9452a826ea71020266decb7",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_dash.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 8877,
+      "sha256": "c6d463b6775a9fa820c23db232972ce82fcaeab129759229ac9d1cf3c5e909df",
+      "blob": "10217820ad29027dd5b74c594716ea3dfe77874b",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_heal.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 28845,
+      "sha256": "0188a641f83b281d5674595e8e2a966c4f34a76e9fb5630f5f5237d2ce066bec",
+      "blob": "072d9bd01e4554fa4f5871e1fdf339cff1231445",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_hit_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 12333,
+      "sha256": "b2e3eec8a82a7f3ba236b2499bc1c599e2dffb1124562fba8378c4c600479c50",
+      "blob": "4598672dc11209c7721f0f66ee8012225de34cb4",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_hit_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 12333,
+      "sha256": "3ad4ec7d10eae7f2853838f77dcc997461ca6e8170d2e2df1eae78c187bc18ad",
+      "blob": "0efc0988308ab283ab5787c143706dc562242124",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_hit_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 12333,
+      "sha256": "34852930f30e9f35b4a72361f86f2bf82f62a7e87661460cbfab0387eb66b90e",
+      "blob": "60963c53eca729022fcd127efedf58418e399fe7",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_hurt_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10797,
+      "sha256": "951fa949a3bdc5f08995a08614aa0e719cd02f36a05674e108ed06cb7dfe0778",
+      "blob": "f0a2d1cb96264df0473aa9a72661abf5e3a7f3b2",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_hurt_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 9261,
+      "sha256": "ea0ccc9a55c4b82c4a70ed24ccf2ca7fc0d74c4c81985a8b118e957e07e46b8a",
+      "blob": "1672b24e86289e76dea1e0045980e7adf1c1018e",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_ko.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 30381,
+      "sha256": "44da3f9ea3f8e23128897a730cc2468820453520df949fcc49849fcce999d397",
+      "blob": "8072bb58860f1af5511de4b915cffc1d46296a70",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_lose.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 64941,
+      "sha256": "a918adb5b8b98487afe1c324b053b0bd5f87f7f49f0fbaaa70f44f9fe73445c6",
+      "blob": "a602d6ee7363e085768cca6f1b5112b0353c4148",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_perfect.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 31533,
+      "sha256": "074c113ee8f896769961b61a67bcd35ec5aed9e81127efa0d9324a54000e9a64",
+      "blob": "d64979823f1c1e78558cb29282db8bfd427d1e4a",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_ready.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 16173,
+      "sha256": "77cc9087388b485483c761c502ebf1004e87f60e3068d7114a7b164ece746e0b",
+      "blob": "7af775e575d1e3935ea190d8bc05f106f5c13514",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_skill.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 20397,
+      "sha256": "64289c337b7af7998e42c9659b49c7437032c1a128f99d70c2d68aac6fc1368a",
+      "blob": "b682e17e5164da96c0eff740233c3498314608d6",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_sw.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 6957,
+      "sha256": "f32cb5704b1cffd5d49ccfe797dcce29cbb5ad848433f79ee61025718fb01326",
+      "blob": "b97a673cf4a8c55f0001ac510ce3dbb628855ff9",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_swing_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 8493,
+      "sha256": "403e06237873f57bdabeafb0dbd8d469263f19ea01cb2c0d61895ba21728989c",
+      "blob": "8d24f0da626afb47401d131be4f84727de735d9e",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_swing_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 7725,
+      "sha256": "f93677f2028e46873f3fa8ab51fb8576b57d0a871f0bf9f28bf48cfafbcb6b75",
+      "blob": "0ec28efdad082d5ad749e6639a5e0bdd70ebd96e",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_swing_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 8109,
+      "sha256": "b158b0a73ca4e693bd37a210ba36e4e0af5554c35a3f58b9457d1b7446c88545",
+      "blob": "f820ef6b0614e38e20e930a86678808c9a8e60a6",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fight_win.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 61869,
+      "sha256": "bb0f7f8b3aa397e6bb49c3649d91dee3c4d0fdb4951a4b2c2be107aeae20f195",
+      "blob": "0c9fb955444440b9e2c944b98b308ab76345214f",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/fly_up.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 24237,
+      "sha256": "efa488871fbab27ecce844a6a90522cf1d3c65cdccd4c6acab4c830f9712b0a0",
+      "blob": "738f01ac5d8b0fc0bc626da5e6187f21aa3ff374",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/glide.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 25389,
+      "sha256": "dcfb424a3f88b091da20a14df97f90a852fe5a639cdeb319aac8aa1057e0b4d5",
+      "blob": "2f604183457f06275bb11af5119a8b32c4e1965e",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/go.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 27309,
+      "sha256": "754950e21b77044733329e14e384e9ef947ebc7b46e8ab4d2aa0c4d4fc6e7e46",
+      "blob": "6f6829a0ac460612b88cf2be8b02363c7e3d63fc",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_air.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 192813,
+      "sha256": "ec1e0f21ab964511180feca7bd077db3d6ce1dab429df36459d8efcf80500cf4",
+      "blob": "8b035404d55f1365d0a1e354e36164cffa2d7323",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_bar.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 11949,
+      "sha256": "9af162c8c1a426b3336ccda9196a73c262c537746af10899f0009aa9c030f203",
+      "blob": "48a973a9c2523558c38b9db86d60638b403ac9ac",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_beam.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 68013,
+      "sha256": "543afddfb65b5d28f2ecdf3f981ce078b4ca3a70e4777246b64685b0498393e3",
+      "blob": "9d072b9ba06e4e290d6a8e76a768c44e49565701",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_bgm_a.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1819269,
+      "sha256": "b65c7c57f0dea798f4465a2f8e178294e6233664131d98343dcc465839e912eb",
+      "blob": "01434390564749fc93c61a2aed3b8ffb85f0ea38",
+      "license": "CC-BY-3.0",
+      "author": "Matthew Pablo",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/king_bgm_b.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1933509,
+      "sha256": "75d505682b95fb513d325441c2e98a9247725ac7b927cf01e1ec4ec48d3ed2d3",
+      "blob": "d9c7639bc288cfb4a14f05d2973e7c89c78ac109",
+      "license": "CC0-1.0",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/king_bgm_pre.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1658733,
+      "sha256": "1706bfca38131a3c305a56249167c1fa1dc35daec1d42e0ecb7ecc0adc70bfc3",
+      "blob": "14526496a0d532455fcabc2e2ef879e0223fd1f7",
+      "license": "CC-BY-4.0",
+      "author": "Scott Buckley",
+      "note": "第 61 層的背景音樂（剪短、接成循環）；曲名和出處見 audio/CREDITS.json"
+    },
+    "audio/king_call_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 47277,
+      "sha256": "af19ce0233288b915896f4aa27157bbc32d5195402895339eb405eadf004b254",
+      "blob": "5d60721d3c8b1dabb72729940f474c8f72734867",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_call_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 40365,
+      "sha256": "ee120a22f2491dfadb67875b4d5ee53f3e4cf994935e98a4743b11708c01802b",
+      "blob": "2cdc28ef08d69f38edbd8f77d5fefb0fef305ecb",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_call_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 30381,
+      "sha256": "1b44a5f7496b32304e2e3789e72f6df76534536af13aa6204c3603de4a9fed2d",
+      "blob": "4d1f5e1f4e76ad600a3ba97e4a32ad39985853d1",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_call_3.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 58413,
+      "sha256": "850226c6e490d16c846f343a30a16f1280ae0ff9fd5f10968ac0b612439be10c",
+      "blob": "2fd238788b8611163eb2e2eee59bb8ae7f94b807",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_call_4.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 23853,
+      "sha256": "f3cfdb4ac712efa0c9d777565490f7c69dee9a8c7878fd787aa2f617f9656093",
+      "blob": "135ff593f7d41e37d359c6ff63906c57376c5a87",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_crack_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 34989,
+      "sha256": "fe92b337713eaf628141adf3803c1ec56d617757930a529234ef4246e676427c",
+      "blob": "cefac2cbe17356deb96db18b44ecd06b5cb39d3a",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_crack_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 34605,
+      "sha256": "f291e36ecc0ad2f48aa5c68b23c19dbd821deb1aeb53562233c7b7c9202a1011",
+      "blob": "4160d59166de5233218b40653fea696b6f0a7bd1",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_crash.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 90669,
+      "sha256": "526d1b89504afe006d220ba42909b2de54b2f70be4298129477968b54f6f7a30",
+      "blob": "9449d172b7bbace1b6adf9c7819d4101ec16c088",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_cut_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 24237,
+      "sha256": "089bf0d9c7d18dd28a7d0e48175b16459ac4afe8e27e6325baf918a3827b5442",
+      "blob": "3f93d555d13836a3c9ef6b703c0cdf333996adde",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_cut_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 26925,
+      "sha256": "be2a63dbd7e558c6af0ae17cd69769a2979dd5e6d06dbba3b405c7a0701edc2b",
+      "blob": "9e39ce207fc2c20f5fcb3ac2f83ec154fed5e5b5",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_doom.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 81069,
+      "sha256": "73c11328808293e251103d9afed269bd3db1b7cc9f176501dc66f5742166834c",
+      "blob": "8f8f9688186661404eea635c6f2fc27143e849cd",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_drip_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 9645,
+      "sha256": "bac5587d3123c7304cce2432ab8d2e61e8abdcf1323c9929df9e80b6c7e8aa64",
+      "blob": "3c73e8fd78c5a5e982116317e76db1cdd614b550",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_drip_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10797,
+      "sha256": "5b79f6213f3d3407e8f04a42ec02a36113957310145d044cfde8919530bfc2e3",
+      "blob": "01cc9294359153d67e573c154762899394e54948",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_drip_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 9645,
+      "sha256": "5fc5af902add1348ba689ed7ad02dc43487869420d5b714fff9d41706fcd52ed",
+      "blob": "f8f102c64f9c155c723dd23b08a69d4578e3b842",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_eyes.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 46893,
+      "sha256": "02b94ee378ad7627e0e25222873a6e1217d8a1e1114193aeadc92fbbf19ee238",
+      "blob": "ae55be7049d60f1d63417768dfba4d74825b470f",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_fall.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 30381,
+      "sha256": "486ef725a44c99985cdb4bfa8dd9d54f7c4ee87d74f15b9f6ab2eab2f5af2e64",
+      "blob": "21eac782a4cc8cbf87d5286c7a2936e4b5ea6af0",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_fell_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 46509,
+      "sha256": "1562276faeb5bf1e8202086e28c8c25dc38b2b48d1cd1decaf55565e7256581c",
+      "blob": "3d1603776e986dd38b98f0d8f89ad9b790c37333",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_fell_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 58413,
+      "sha256": "48c2778d7ad86620d5c2c9d601cab2da6a7843182221dd536c07a46286a106b6",
+      "blob": "283cefde6b07dcf3a7b4a75da2c2167dbe2d6766",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_field.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 58413,
+      "sha256": "f160ea91683cd3db206775ffc2af512ebfbd9fdadf119369ec66e5d1139a40b9",
+      "blob": "29d6b9922b7d42d804adc6536325bf6cb6baf869",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_flap_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 11565,
+      "sha256": "810c52ca2df82671287fc8e8726fea8fdb1df02bd93197c26d689f9bd9982125",
+      "blob": "ffe91899c8393a2f93c202b53f64c1879d53db86",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_flap_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 14253,
+      "sha256": "10ab9cffe7e21f62bab71a6d591020e1792ab031d7d693e6e1aa29055cd777f8",
+      "blob": "63ae96591c3a5368b25965205832d82426a5c55d",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_foot_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10413,
+      "sha256": "4ec458ca266bb232d2db1f272bd4e409a51720fb64c03321f84dbc716aa19dec",
+      "blob": "26ee9a054356c4cc829e401b5f97afa9d54bd03a",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_foot_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10413,
+      "sha256": "87f1678ca598f8398a6322da7a00f82ff0daa33576e2833cb818658d069643d1",
+      "blob": "82d0bbfa4d72f66471bc70ece25e592954ed009c",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_foot_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10413,
+      "sha256": "4a7769cfe4af9ed8ca2a3f457737121b59c9c1115b82ff7a010f05452576d2ff",
+      "blob": "ced1492f60f399b264af6c97b8a87260083a8846",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_foot_3.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10413,
+      "sha256": "f7c329ba83939b878b2d845a96cf0cb3a1d37b7348e52781c92d9a309efed3b5",
+      "blob": "ed9540b7af3d3a34138967ace397f8da6a3429f0",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_foot_4.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10413,
+      "sha256": "d88379a7559e0ac27474de33ac3c0165ec751c7f5a86bfc644fa7529e4b59ea5",
+      "blob": "1ad55a75c60738c621360885ba7fedea9998779c",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_foot_5.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10413,
+      "sha256": "9c5e4e7d45416b49444d5bb778d556539a3e9f95d8258d6465d858cabbac89ff",
+      "blob": "b16b1bd1ee8b5522958c2a950e1d43cf9d202dfd",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_fuse.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 28845,
+      "sha256": "336583c8019df7bef8b2c5ce05e21e0a51388fe08a2757669f8fa790c81e5bd6",
+      "blob": "052f8a3fe0ced6370f6b3e64e85b2f0d5d4da1ef",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_gash_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 84141,
+      "sha256": "b2e9ab4fd44922f2faf9e5e93bf38dc7bd5a234355670bc81cec22b751530e6b",
+      "blob": "0af848306cf09c6a619a24c853f6c8135f2f637b",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_gash_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 87213,
+      "sha256": "0c501ebc56d71a49ed2edd17b9066f2c5c172184921424690a06302e159eea40",
+      "blob": "7c83cf65e0cdcf60ae1214fa8f0d5c98c9c83b0e",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_gate_open.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 68781,
+      "sha256": "2445ac89b64184bb63f4033a1abc133e504756ed3750cc27491c4fbf0b8b884e",
+      "blob": "7f569660c015687abcde4fb44085a4c57828a32b",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_gate_shut.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 61101,
+      "sha256": "45751938dad52263ea94954b43ebe3332bb21802a0c4af5fcd03efcca87001f8",
+      "blob": "f133ecda3f0c71940744c47acb3a4f4fcca62374",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_gather_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 28077,
+      "sha256": "6fdccd540d8acbfd901d9c0fafa42ec86ad08181207cc80dd681a72c32fb51bc",
+      "blob": "b3a31d1e52a160e53f0ca76143f4e0155330bd4a",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_gather_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 28077,
+      "sha256": "91467060c3239141d8b24c093534381fceeb29ef6ceac7ffd58e54e23ea4548f",
+      "blob": "5e7fb7d05b2fde9daa7e924e17a7d99fc792467d",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_ghost.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 41517,
+      "sha256": "6bf772a0c8c2334049e0669820a8bac060a85d65e4592730136f355c261ed7fe",
+      "blob": "629a0f087a48cf15d02d881a210e3af3f5e3197a",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_glass_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 48813,
+      "sha256": "e5749a1d1037aeb2ee2c03cad3d74b04a52347e866c2cf90992498e6431aaef9",
+      "blob": "372480aefca8bbb6e966118346dad6edcb29e338",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_glass_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 32301,
+      "sha256": "71b90b4baef97d14e0d0c69b9949c2f16d5c9bfab354b096a9dd4ab5b137674f",
+      "blob": "910747c1f316ffa7be401c4b67ef9c38fb13df55",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_groan.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 58413,
+      "sha256": "a88154bee053f793b67901302b3b9a4ed387708f4f48c6f07ee3306717b00791",
+      "blob": "41b862e96fd150cf1ca4702241d7e9639c659b73",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_gust.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 52269,
+      "sha256": "e2e46608997125bc30c2c991da7e8733c209712651fc573c30ef36ebd6048117",
+      "blob": "cce862418edb55a6ce8c7b28e16ab81cc02379f5",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_hail_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 75693,
+      "sha256": "c23ac14a7335630c1a3289c5ec88b897e57edaec142d2a6761e74bdfa90a459a",
+      "blob": "e9d54c005f0f6921d367c0e7c65b2829bd20694f",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_hail_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 62253,
+      "sha256": "998427d9669f5aea2f1d47e1af56becf737603639b78f4b2f3dfb9fb5041996a",
+      "blob": "9ab17c5b219d1ae7461c54b9ed8440f1eff67780",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_idle_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 52269,
+      "sha256": "80bb7bb49d20a3b8d6d81e8cd64f6679b2a5c1bbb9e2e522aad30e50daa204b0",
+      "blob": "6686dd9d62ab1794fc498a283b6c638515ea6432",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_idle_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 44205,
+      "sha256": "3a45bcfc538dc75b5aece4b7e3750cc68c79bc7134fb422e6a20fe7dd190d237",
+      "blob": "558c3abfe369818d2a92a861f41d48d86c2bdb64",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_inhale.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 36141,
+      "sha256": "2f75b8a1a5133f8a71a92abcbebfa326acd7d02077bb030105994b853a49cf51",
+      "blob": "dcd69765f564a09ba8b458d3df1e370a68540633",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_ir.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 56205,
+      "sha256": "426f121ee7733e041d206ba968fa311e0d0549cba81579d60ce924f884429089",
+      "blob": "78eb560283169fcf7813ab4a2ec43c27c7be93c8",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層守層王大殿的回聲（程式算的）"
+    },
+    "audio/king_iron_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 47277,
+      "sha256": "dffe38cc1f6eb40a0d0c73539e82378bc745ed7c53511e356ddcdb0e063c2943",
+      "blob": "2d2447df38eb2f742067fe6aa5cdea6abd47d70c",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_iron_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 47277,
+      "sha256": "cce22de335f77eeb7ff4b06801a13d5999d1f229f8d5d59de15bb1073c80e747",
+      "blob": "4da421098a86ef562f9bcbdff92892b6ad1c8c82",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_jump.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 36141,
+      "sha256": "6176fefb3ced5724de47f0efbba7ad6ced4212c7fdf3dbddcab3a3447f1a4fab",
+      "blob": "a5cbdb0b83617b70a9a47ad142aab56e28003294",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_lamp_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 15021,
+      "sha256": "1af2a72c7d1d4a5042a142f5c5576247d7d25a6fd4dd843b733d040bd6a89a99",
+      "blob": "d9d601028efa1cc5b000404476e027c08e026dae",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_lamp_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 13101,
+      "sha256": "85a3e435b6f0b72c516744fbf7774f97febe73019f8e23a17c7201d050475338",
+      "blob": "862aea097a5759b824cf5f5c026be1b3b063462b",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_lamp_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 17325,
+      "sha256": "143cf5142febf72483e6f39ad5852a29d47f6aee691fd028b984e209a33e286e",
+      "blob": "b9276d45fe963af0c7d58d9d0705fade45ff1127",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_land.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 40365,
+      "sha256": "09cacd068e0a1ed00471695cc5e2cd777b75e1aad62ea1a112a18fa4d97857c3",
+      "blob": "b6a215e0d20f2e10b6889483ac97c5d23632ab9f",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_nova_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 63405,
+      "sha256": "c2bc6e4a93be5db6a0f972a46b0e138a93a55db31654de8f8fd113cbd053dec7",
+      "blob": "d74089814cb4aebddcde5602ea7f7b0d4d8e329b",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_nova_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 61485,
+      "sha256": "7a7867553ade1b4b24f8f46cce93f6103cee21b841261d9923b38bd58608bc7b",
+      "blob": "6965849b9f0134b8aa27dd75746e143149f13963",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_over.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 36141,
+      "sha256": "4eecd78d123c9177e36516f7bb33e738c7269c907678a3bb6b1fd245b01c6d3d",
+      "blob": "2c825e20daaacd2090c562c5e08e60de829cb62d",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_plop_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 15789,
+      "sha256": "5a40064d548e3e1f152686f11def49bd39373dcac1849d0f34d89acb543dbc39",
+      "blob": "03cc345f8b7c177985abb5d1a110aee18f42dece",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_plop_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 20397,
+      "sha256": "7f03fbf02ad789e663d3eb9aaa010586f01b527de77e78700f30a82050e46313",
+      "blob": "681d72b6a963f284188c1e914e6a132978f528c2",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_plop_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 21165,
+      "sha256": "f3560ff6ffe832db57ce41e73379d29c21ee7a4e038d7fd77a74bf5a84e69b64",
+      "blob": "bc461589e5caafbec6bb9efed8385fdac7d347df",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_pops_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 55341,
+      "sha256": "cc41b94bf0177a65115812f3fe634bd52aa15a059264d807033fb2ee8cb96e8f",
+      "blob": "3e7857193547614b416e1548b1eaa3dc714d4dfb",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_pops_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 55341,
+      "sha256": "7127ab4f7db03d874c8906cf26f29ae893b0c0a49afb6e634b36759ee4128c9e",
+      "blob": "1c5de1287391e2ca5601a5c72b5926630b4c98f3",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_press.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 68013,
+      "sha256": "73d39ff0f665bb92879601bf77c4953821cc8bf5b339899e8aee3b85414a227e",
+      "blob": "6e9930306107783dea602f5a3e1ff9e36c3ca79a",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_ring_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 43053,
+      "sha256": "cd39419e15c95d41b0597acc83c15427ba8f727c12c57e7f8ba9fbf72e64bf3a",
+      "blob": "27a4c23dff5efec03e9745def7058f16b5d3fda0",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_ring_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 34605,
+      "sha256": "9377a700028d3dab332616906af85c307340a6052f334544d4e2310997bdf526",
+      "blob": "b6aad51e788c6321ac7263e775f468929fc0f238",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_ring_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 46125,
+      "sha256": "7545cf26461ad05c7dcccd8a182a88bc3a38743b82d4ea8c05e2b3ed0622f9e4",
+      "blob": "0ab3a37c152e3decf5fcaacfac10aadcd8d4f7c4",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_rush.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 25005,
+      "sha256": "af785cf8a2f4248a45b969a40e11bdd9cef164eccc14899712ef6bf1bf7347f6",
+      "blob": "d85db4cae7bdb1d493c586200d8aebf09fe4fa9c",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_scream.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 84141,
+      "sha256": "382290002571218504e2519752f56adb38be8e9413d7634b85cf2a4e3c7ff272",
+      "blob": "c5ed2cadd041b5b9eb51d7aca4425acc07cdb9cf",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_shatter.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 47277,
+      "sha256": "cb9910b60a97aaf2c02423ddf05854b8f05623f9bfea92d3e02700b74892e633",
+      "blob": "8edfc17555d4f1a86ba1b8dbb3e52c7308a23fd3",
+      "license": "CC-BY-SA-4.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_slam.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 44205,
+      "sha256": "285e0819589ba7682bce25bf76f16652ad7dd7229a13da465d11d2ccb2cf2254",
+      "blob": "fdb353a888f05e8e46e952e0af1ea351f0ee5eb1",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_slam2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 56493,
+      "sha256": "16211f727788780ff6e6d71fc06a746c7331ddce91be262c0d206eb19f88812e",
+      "blob": "731283b9855111c11ae59bdab2e0f8b0040290c7",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_slash_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 30381,
+      "sha256": "0066c06ad423839dc5726c4d99de6677d257b24f2f0c7bc3e1efc7c097f743b3",
+      "blob": "d1c5e1c959fa05725f735c42d7f164bcf8d57a7f",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_slash_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 27693,
+      "sha256": "c26e1aa90570df767ae5648fe9f074e9185f1298dd016543307a6ac81064c939",
+      "blob": "23006f2c14f109cac64031d97e5e3a9b86a4bd20",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_snap.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 20781,
+      "sha256": "ea39e4a1527065b261f7e37e1d9a3e17b4c5ea122ff3f929a5b29aa897ea8989",
+      "blob": "f4031e7e74284facaf148de1ed411d15b7f22a02",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_star.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 32301,
+      "sha256": "b96ee89d18d634ae407c15595d9b68e0f19dc7cb6eb4ec0950b8d0de0b190a62",
+      "blob": "5e140c7a224cbeb10bc52bc4ad88fbfc94c6222d",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_step_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 23085,
+      "sha256": "48eb4908dc78e5870dc37fc4f4b6faa1bf3cb25670f63e0ebe1d6af95e2cb881",
+      "blob": "fd18157346451ba4cffe99818671e7ea3f0dc87a",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_step_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 23469,
+      "sha256": "a71cb94e147b95a1ce26c8ef08c1a4a15e3ba05e0e9c38eab48400b1bae480ed",
+      "blob": "228d41acb358c8949ca50d47b9ec78ebf8b0a0b8",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_step_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 23469,
+      "sha256": "f3dcf1d660c0fa6a20191a176a886e63cc0c68cdc5c5985d53a3dd331b2fbd3c",
+      "blob": "245aee0497ac5a2671503296c74f8ea6c85ff02b",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_step_3.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 23469,
+      "sha256": "53442b2678847f651f94d80c14454eadaac2ed569011437f519daf0d343ca49c",
+      "blob": "50f63959bd4cd4f043331c54116e3d33acf88182",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_stun.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 48813,
+      "sha256": "8413a3d27deb59b075d96948184c31362cca1635439f108416cf766bce07c52c",
+      "blob": "fd6f729a703a09974e7dd41d9a570fbb1b7a44d6",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_surge.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 47277,
+      "sha256": "7560bff2f0076a2472ecb60c80f00205d87b9dad913876ec85b48dcbd93332bc",
+      "blob": "653622d342f5497b7476332d40137778eef9097f",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_tailhit.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 41517,
+      "sha256": "a06bf9e05886f153ddea1a1579f23ce50c474c2a57c9c1ef3613ca4c7f749711",
+      "blob": "b3738f3e7f8b663dd94d3a85d1d4e430d81dd64b",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_thud.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 26157,
+      "sha256": "0fdf57c030390574f67f49cfded2a4737695e32199ce478c416721b62c0b7e25",
+      "blob": "30567a8b41503f992e837be0e63b9ce4e9b5be23",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_timber_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 47277,
+      "sha256": "335eaf2961e096c8426b91b45d20abeab21950d7f116f1cfcbf46cb89231fff6",
+      "blob": "339bc44073a92b982daec26a3057e16deeb443eb",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_timber_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 47277,
+      "sha256": "3c735a13ce05903aad00481e3c0341254e23c54145ed9c6e3136607109efcf48",
+      "blob": "e6e82cbb282a0ad9ff715ca3a123b58e7515ab1f",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_wade_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 9261,
+      "sha256": "005e84f84e0e7d8602a511d670b00720a18e92cab4645b60026a42ce2e5a138b",
+      "blob": "e61aa82717a92efe75ed5c919f6e82659129a063",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_wade_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 12333,
+      "sha256": "46e1ad9a43d4ec68e19a63c9bd5d38005fe30689fa26885aab749725a181dba5",
+      "blob": "1fe3f1a002919abf1e560807b9a005b1bd883bc3",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_wade_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10797,
+      "sha256": "bd4ced14ffe71b06e91d0c104696b1cd39ac4ee00eacefac8086be7199721588",
+      "blob": "a4a37f2ceff7cf02bddd4508c2a73f22cf6dd617",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_wade_3.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 9261,
+      "sha256": "e7dffe1164c211fbf03be79cf31045599ac02153fa793c5932f0b7653ef2c854",
+      "blob": "d905e2d2353d17bab8e40abe212cc370508654bb",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_warp.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 74541,
+      "sha256": "998b996f984130e418e452ea68d11ca2b91171672c5af1174c73649e86f6d27f",
+      "blob": "4168109412548eced350d2419793163102243559",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_whip_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 23469,
+      "sha256": "0f7754e30be7af7c5beb169f5e70ffc4a474032b3cb92f4abf99816409139bf7",
+      "blob": "7ab3cd1e663a43723cc92adb2dea5bf8c6929c60",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_whip_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 20781,
+      "sha256": "85e64811efcfc77c7c3ecb767d308577065c7ba1c21b82e43e10442f1883673f",
+      "blob": "80089c3e38a3725d58410a9495804bef383eeef3",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_zap_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 38829,
+      "sha256": "edcfbf59c37759a321557cb9047dbb7259ce2aa54da926981ad717a3ab25da99",
+      "blob": "0880f604c6c8901f2bfe400ae9857c56c5e0c02f",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_zap_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 39213,
+      "sha256": "dc701d76cd64f7f1282e728ee1e350ff4eb9dd537025ac75970bf5b82956965d",
+      "blob": "33360c49ff736d0f9fbf4f0146077917fc726191",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/king_zap_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 41901,
+      "sha256": "fcca67ca9d2d7cbd099a5a4256ab13ee2f46fe9d9c852f8a750a67215bb17467",
+      "blob": "431a5329bb909b2d5181d1954e6c1b96905f0641",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/land.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10413,
+      "sha256": "8845d8406b9e00e21cb56384906fa212a67616de7d327f36a9ec8caaccecc52c",
+      "blob": "c5af9351edd7b951a12145ba4de52040dd2ce911",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/map_close.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 8877,
+      "sha256": "880272ea1a2a9bcc74af915ecb4cdee13075d32031add21c85aeb3406d3b7373",
+      "blob": "c7f0cf1a69a37e110538e6968d4e17c847fe5ae9",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/map_open.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 13101,
+      "sha256": "335e6c6a77c2db6dd05427601a332c33665d2b335c1cdec5af5552351893f05b",
+      "blob": "a7c430254cdf5cc14dad172a5574dfbbf35aa4ab",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/menu_close.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 6189,
+      "sha256": "9369e344e4e7f2902ac92e14f5ab2665fc026c100daaf06e7d8addc4b65f77a8",
+      "blob": "8f072524c72c57c2c11b0f63b85e8b59f2bfe1fa",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/menu_open.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 8877,
+      "sha256": "eef122fac3026be51f4deb5d0da7570ad62b99ebab2e1fd9f4717b8f9ba87a33",
+      "blob": "773763a5df29b9bb27821e8c5a3d83713b1dbd44",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/notice.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 8109,
+      "sha256": "023c745670a30b641b8dafe7816a5af4b5030f9b50a1979ed9cce079fc36827c",
+      "blob": "c6dc3d147dc1dd5814a99504b4216766a7a4f3f5",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/page.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 4653,
+      "sha256": "3667d4f503a7d5f464432138127e82e9fa47e5d482ee3c9e95ebfa7d2dfe26b6",
+      "blob": "c0b31931ef7eb5f8af10a942bd15c56638195ec2",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/select.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 4269,
+      "sha256": "279a6012cd8b1af287ff750a2951b19d0c670e49720f8606f5ee69361a2e6cfd",
+      "blob": "619c1c3cdc82006ad5c4fccbceb9d0d1f4b1149b",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/shutter.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 9645,
+      "sha256": "774b5fb089bce9e77ca5ce6f2f9d172b932246da83bd6652fec05f696059cfb7",
+      "blob": "19ad366aa8fb922dd5c8ff6966730f53c5325b86",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/slide_tick.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 1581,
+      "sha256": "6b29edacb0f0f6426a920888d552a1ff3dd54f67994dda201f897f9749ce493c",
+      "blob": "96e062165f68bfa08dddfab0edf2391c471b1d24",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/step_grass.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 58413,
+      "sha256": "43ec3316ec2e504cabcda23dba3fc4633899a6944f79b377b20b9c8503f2b603",
+      "blob": "29fbc9debd7c254b81d4779d5fd330045e79cccc",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/step_sand.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 58413,
+      "sha256": "d06c1d0c9081c14595a83ac10bd4fe80db576164f66d483b8326062031fd06a4",
+      "blob": "fa748ec3ea05d5c82b1b1867d387c9110ff35ca6",
+      "license": "CC-BY-3.0",
+      "author": "多位作者，見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/step_stone.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 77613,
+      "sha256": "8a3407a11c537f5d418a5b347f67084af4ebc6d7c3dce6bbeaba1bce6136b0dc",
+      "blob": "3f5a7fc50e7ce8ad9ff1005dbe7c4e4081d5302e",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/step_wood.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 58413,
+      "sha256": "15612214d818b0fc6121580dfcd5dddb77794d1db280a80b0f31a0eebab5dac9",
+      "blob": "17c97a006ad6b34edc49e4aa3e3da71350cf12bf",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/swap.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 6957,
+      "sha256": "12820183ffad4b707ee1381a688bced023af02dd91e07efe2e5dd74a33973452",
+      "blob": "8e056e3f1e42dc221a6174768729f635df1f5a5e",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/t_day.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 30765,
+      "sha256": "7361ba53d45f34c666390036cc7a073317660e8d647c982a6ac93c917f062194",
+      "blob": "075f55e6a2b9306d618cb378f5e3e4e2bc6aa0db",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/t_dusk.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 30765,
+      "sha256": "c4fd17fc270affde0d40cbc13d02e25e6c7800ee3f221693c64ba6722dced52d",
+      "blob": "e2865af15ea46578cadaa637f3b6e643611aef8e",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/t_night.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 33069,
+      "sha256": "43ce2e9aa78881a910ced2010551b21125a6be97beb3756e5b1821bea20d9063",
+      "blob": "8f7ca4ed325c12b9d07401bf1aa45c781a195822",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/tap_0.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 2733,
+      "sha256": "82b9abed6e6dc648da1eea8b0f650037d9b3977d5e7d6158d823a64a5f9e07d5",
+      "blob": "8879b02d765aa1d5ceb1c1f906d9f5258b1189e2",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/tap_1.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 2733,
+      "sha256": "d66c7fe8ab1ff8f65432fb4069cd2e9418b051ce4226294cc2b6a07a859d8f8b",
+      "blob": "cbd28daeafdac2e8a929cdf968b6c278977c0889",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/tap_2.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 2733,
+      "sha256": "afbaa9ef0fa3af63b24c10b0cd2426bf444d679d2def68246a39ffafe2811ed1",
+      "blob": "245a63a68444712f6e9d2518bb4ca98431838cca",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/tower.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 34605,
+      "sha256": "0352a1140581273146e88dd765a7fe9897071fb5228139b02479bb8568aaaeba",
+      "blob": "c0e0fb0f7154617e968436b3cbab42778b58fea3",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/vista.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 31533,
+      "sha256": "b21cb1ea7ac295b740e9a8fa57dc37fe26f1f7f03d34b0add319f13bf77d5890",
+      "blob": "0f5c69c1473fd6b3f4c4f08f3f75d6d18ea3ca82",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "audio/walk_in.mp3": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 27693,
+      "sha256": "f211a3e8771086bd19131f799a0c8d14fb14cc3b0f625d3a42c81f9aa8222543",
+      "blob": "4b18ef01dee5a9df889fcfca69d0e7e7fc544fa2",
+      "license": "CC0-1.0",
+      "author": "多位作者（CC0），見 audio/CREDITS.json",
+      "note": "第 61 層的音效：現成真錄音剪過、疊過，每一個的錄音者和出處見 audio/CREDITS.json"
+    },
+    "data/bake_a.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 2719964,
+      "sha256": "c019268dba87cddefc61541fb9ac6f44cbd42431977fb6519ded5ace3a7941c5",
+      "blob": "b390c86dd36f6fe1992072193d0719cd4c7452f8",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "data/bake_b.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 454174,
+      "sha256": "78c787cce0c084e00f60363f1610f466ea185074415079fbf20e3a95706ce779",
+      "blob": "4569b4aeec1d257b70fc08de481128b1e6233285",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "data/bake_w.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 279868,
+      "sha256": "5326ce635e65f26b60b1828f806535c65c9b72e8e1e7ca6ac700a318b9ede430",
+      "blob": "b1974528172a9687de4886aff26c44cc91edf0e1",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "data/cl_ao.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 129633,
+      "sha256": "c0025150bf70b83264d7115a4eb25f1ef9e36e780bda1833b5b6e0718ab4e65f",
+      "blob": "2d5a38d28d01b80bfd2b0ec664ab922d7fd8a006",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島：林地、木屋、蕨葉"
+    },
+    "data/gate_lion.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 12272,
+      "sha256": "964f09bfa1c681967e76682f4c8c366d30b6d5e8e54e919e5d14fb53e00d5a20",
+      "blob": "a89a608ff9aa80fd2b529d3984711cb63d2c3079",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller（共用大門原模型）、yijye（改作）",
+      "note": "第 61 層迷宮區青銅大門：改作自共用素材 landmark_boss_room_bronze_doors"
+    },
+    "data/ground_far.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 307363,
+      "sha256": "279d33478dafc61559217084cb20b6b48fab847914d46fb6f3dd26bf713b8caf",
+      "blob": "3f0ea7efae40c3ae55f4ab1a7bb448c1f31de2f9",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "data/ground_mid.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 299882,
+      "sha256": "51ca37e926a2e4520a594304002db54e5a61c3196356d306c11c3998d17cd44a",
+      "blob": "c86e94b0fa16cb43cf1ebcd6fee2d3b7e484f0fb",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "data/lair_air.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 867586,
+      "sha256": "96c91a5ce439926e2cfb62d4add651fdaab11f81f96217113c97d8a80ba04c1e",
+      "blob": "e8edf7a7d0c28fe8e4706b49fbc6776130410d4d",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層守層王大殿的光和地圖"
+    },
+    "data/lair_gi.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 870965,
+      "sha256": "dd9cb06ec35fdc6173e6e88d3d7f95e8f191b05803561c4c8f08728d37e14e5b",
+      "blob": "73e03a27fe5a9460940871522a11d9dc384a060b",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層守層王大殿的光和地圖"
+    },
+    "data/lb_mesh.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 771068,
+      "sha256": "d364bf7957ea0f90ad9452a1e284f5d1f10070c5b1be81b300fe1e5626045e11",
+      "blob": "66a3c076e6ed54d9c87d7477396c14a7addb2f13",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "data/lg_mesh.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 450810,
+      "sha256": "7056bacaf2653d8eb0fcb0a83007d09a86e3945e7814b237c70ee0d858f68f79",
+      "blob": "7de3f401bfb8b2bbbc15b120744c9311e305a093",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "data/lh_mesh.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1971476,
+      "sha256": "19cc42f15f0ff455354076c94749f9ae2579b308635986af6316904040d40515",
+      "blob": "6ef112221baf8ea9df17abb53e1c0170751c9c5f",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "data/lo_low.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1008625,
+      "sha256": "4ba6eeb07c7cd4d7034494eb116c6e458f091e87ac918c48beedc34535c36b1f",
+      "blob": "e7ae741b31860e8b93df4c6d82f70881f43e9cf6",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "data/lo_mesh.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 2187923,
+      "sha256": "4054b60b2ebfaa70c4714d2babb0d36e36d1858f1e5a8cd63ea660417fd1f302",
+      "blob": "3ae782d39c45406f3c69b73169ab1f622a05d272",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "data/low_a.bin": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1325869,
+      "sha256": "115b909c32040667a7048a83a945905b34a28a135d6c627f80bd6f58683fa0c8",
+      "blob": "c43e7ebfb5777f5a6557a93700891199080e6c84",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "data/stones.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 102221,
+      "sha256": "c19798adb296281e5e259d298e04b6509f3d20439eeb307f6e0964e9bc7f359f",
+      "blob": "e48186258febe2f06332f1a6e3251e5c8bca4bd0",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "fonts/title_a.woff": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 30056,
+      "sha256": "bcbb01f53adda670fb0358e9b52547c75bef804878c3178ded49d724613fbdf3",
+      "blob": "f344e1abf2caf5d1faaa177728d46f0ccf58d2a0",
+      "license": "OFL-1.1",
+      "author": "姚君諭",
+      "note": "莫大毛筆 Bakudai：只留用得到的字、照授權換了名字，授權全文在 fonts/title_a.OFL.txt"
+    },
+    "fonts/title_f.woff": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 71084,
+      "sha256": "b77c62ff19e0cd42b2ac888106d1bc4bf41fcb8d406b5931ea8de7f602e2f3a2",
+      "blob": "c02de234d43be4038250f1a606ba9f354f2526ff",
+      "license": "OFL-1.1",
+      "author": "姚君諭",
+      "note": "莫大毛筆 Bakudai：只留用得到的字、照授權換了名字，授權全文在 fonts/title_a.OFL.txt"
+    },
+    "textures/arch.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 782631,
+      "sha256": "3ef2d33d2661acb7b98eb90adb2b5e9a56506541a6bee215ac9b2af23aaee2d1",
+      "blob": "dd230c4ca439a86a79e78bbcc27ab7a018be3e7b",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "textures/boot_day.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 286212,
+      "sha256": "d3639cf7ad613a2a7aa8f48ed042ef64d314c4be8fbfbb6fc6751a7f87d17397",
+      "blob": "88218325fc78959b34a0bf54b7831b67d94f7e7b",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/boot_day_p.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 114460,
+      "sha256": "d47852b40609b784ebc59347c591e6ea197828844181e508a61d46476f735622",
+      "blob": "b4459a2057e73a3bd321a2f9aaf83f3973d21a13",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/boot_dusk.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 255182,
+      "sha256": "645b6f8c1d6bed2b8cd22aa0ee04e9b0e1cd65ff3a63dc7491b7455287aad636",
+      "blob": "76cce7c6a1018482d0db3f9babc0545b63614ce0",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/boot_dusk_p.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 141136,
+      "sha256": "dfb81820fa65a428534c6fd16e855a2aa238e6d8178da44191d044baa2d8dcd8",
+      "blob": "8deb7002434508673bb1647722489d2bc232bb40",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/boot_night.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 186530,
+      "sha256": "2bf59cd851fba5b50a43acd18962ae34d9d285f3e4edba9868c8bdbdc692167c",
+      "blob": "cef685133ba453b15760dedf910943ef930cbc1d",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/boot_night_p.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 94406,
+      "sha256": "04e3cb4f9e1f599975cc5f140c4146131d79dcaa9cbac5b43426cade90555bc0",
+      "blob": "fddb8661b6b07749fba2ebb0136271a3df3bc6cb",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/cn_air.png": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 37335,
+      "sha256": "49283be74d461834d0c354686b62bf95a6ef23b953c66a168a94637280192d27",
+      "blob": "b5b9f1ebb61876d8473c3e45c93d034ecec01c8b",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島：林地、木屋、蕨葉"
+    },
+    "textures/cn_floor.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 411456,
+      "sha256": "5b521d7ed21ca0fef7340d61d906be9c9655c7b0a2b1d1370ea1fa8f1a5613e0",
+      "blob": "7a708f6422dc3196a52f5e41060c13e9f1618033",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島：林地、木屋、蕨葉"
+    },
+    "textures/crag_a.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 461770,
+      "sha256": "6035841c442106bb5430e0eb1677e199bb7cfc44076bed2a181e7a179bec3da7",
+      "blob": "df899527543dd73b8c82dd8ac595b9636cfef904",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "textures/crag_n.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 471567,
+      "sha256": "8161c7f18567f2cba8d0dc6e492e5276e533430d9c424850b66c6e43f0f024e4",
+      "blob": "bbd158117d089632a4e9cbf3b9c35c17acc983bc",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "textures/cu_leaf.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 193138,
+      "sha256": "5a5e6f66c2bc7b5ce4ff54c615c149d475fe706923c5b765ca5b83d9ce55a9d5",
+      "blob": "b4301d4e5c3725d27673ef0833ae21f1ad85ff4a",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島：林地、木屋、蕨葉"
+    },
+    "textures/face_diff.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 254606,
+      "sha256": "7a8d834cba4003ac218949d9e08809025d49ac5f6086c46354733bf5fc9c586a",
+      "blob": "a537d4ed739cb5f7b4038332f1d77262bd32683a",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層的石牆：Sandstone Blocks 05、Sandstone Cracks"
+    },
+    "textures/face_nr.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 485384,
+      "sha256": "43873ecb081c0dc4cdf556a8bedcb80eb5e38608bd486ea2ae3b4668563a06f6",
+      "blob": "782dd2f2fcab5db28eb5536ca5ad0c5d49debffb",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層的石牆：Sandstone Blocks 05、Sandstone Cracks"
+    },
+    "textures/fe_crown.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 6242,
+      "sha256": "517ac91284b1faae213d9b98c40ec730ba7d85cb40d953a993bed095114aa037",
+      "blob": "6a919afed2e6a326b2fbb438537faca63412575c",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/fe_frame.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 78514,
+      "sha256": "0c593051f446394e040d30e0e15e0b78ecc511576170def718a65234f1cd0e94",
+      "blob": "1b98451d56296877e22f4fa80c8887b6c17e35e2",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/fe_sword.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 20926,
+      "sha256": "6b5df42b8bed6ea6884e499763b8f3a3c38f4b256433874959106bc952cbf844",
+      "blob": "2824d77566dbf65d3b946f705b399b1d1e75cd84",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/fe_wide.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 49102,
+      "sha256": "67ee2a96809424ad55ef91b2ba9f96a075c42a8f25c0d35449b8c904ff8c82e7",
+      "blob": "52913eeb5c99d60844ee3021e073776c947b5739",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/gate_c.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 479632,
+      "sha256": "625610af2b2d0862ba2b2812b9be10cec3ae6dfcc80405f0039a30014bc36a1f",
+      "blob": "b24cc016b6ecd3e3a60e3e785398fb05f29aab8a",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller（共用大門原模型）、yijye（改作）",
+      "note": "第 61 層迷宮區青銅大門：改作自共用素材 landmark_boss_room_bronze_doors"
+    },
+    "textures/gate_m.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 127450,
+      "sha256": "f9cfb34d99aba5a414d779a8fef5664426dba814eb81867241eea8b3b7045331",
+      "blob": "e88e1dc20e948ba78b1bc99a08eb20f56085fc97",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller（共用大門原模型）、yijye（改作）",
+      "note": "第 61 層迷宮區青銅大門：改作自共用素材 landmark_boss_room_bronze_doors"
+    },
+    "textures/gate_n.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 391942,
+      "sha256": "94077ce18fa2f9815d945c77ab4ef034bf4767dc119a3e43472e95f3758c1bbf",
+      "blob": "2e56ef384a316bc1dd841539d11091a0e9e9fc93",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller（共用大門原模型）、yijye（改作）",
+      "note": "第 61 層迷宮區青銅大門：改作自共用素材 landmark_boss_room_bronze_doors"
+    },
+    "textures/gi_a.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 123296,
+      "sha256": "e1d43d95b882cc0e5380a7a64ee99b55556106745ac70be1e79efe385ea8d0d9",
+      "blob": "a2ea45872735197c257b178dc8b4ab2dfd526651",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層事先算好的光（主島、亞絲娜的家）"
+    },
+    "textures/gi_b.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 106544,
+      "sha256": "88aef45b0e7990fcf80226dcf1210bcca847050c3729c83056a10ef22b92fa08",
+      "blob": "7f34e63ae28018692e706878fab719c407009365",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層事先算好的光（主島、亞絲娜的家）"
+    },
+    "textures/gi_c.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 129114,
+      "sha256": "44aef786c8e0ffa6302f5fd44199688517541bd2cab7846ea5e7cd54532b4356",
+      "blob": "b44070e62cd670ab54dc51b1327f9b6a413f4d7f",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層事先算好的光（主島、亞絲娜的家）"
+    },
+    "textures/gi_h.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 154600,
+      "sha256": "92624e7c10ab198df0da54d65b69449b0706dae338fe6923cefd6de373028ead",
+      "blob": "730b49db6e487d0efc56c1dcb603c065717dc271",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層事先算好的光（主島、亞絲娜的家）"
+    },
+    "textures/ground_a.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 2181449,
+      "sha256": "06bac34be9528a65249af2ca3dc0d7ed351450a47b63ecb6a0f6f3259aee1092",
+      "blob": "6428617534c9346ff414073b0f63d4c398518baf",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "textures/ground_b.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 2493173,
+      "sha256": "c0ea6d9d2ae5bcb0077d63ca85a5363bad868b84b001826526838441f6013760",
+      "blob": "39c047dc70a26d0678d5b84f428497f199f0edd7",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "textures/home_ao.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 89372,
+      "sha256": "6d37c2a2135032a0683db34496db19aa76f441c0214d9d6e54004e0a6ff93531",
+      "blob": "d18d3c9a39a12b35dd426db9da53ee798e343786",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層事先算好的光（主島、亞絲娜的家）"
+    },
+    "textures/home_lm.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 44976,
+      "sha256": "65ee38bd2c4b8542bb9abd7edbf5e729820d204cf63cb9968b1822b0f81c88f8",
+      "blob": "39fb9fafde65850f9143e808582cba9000383392",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層事先算好的光（主島、亞絲娜的家）"
+    },
+    "textures/home_vol.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 145566,
+      "sha256": "22c26de62fa11341597a07255a0e80ba6a249d87cfd3f6ef2a3931cfefd9c296",
+      "blob": "803b3d29d67e324125e4131a7c4a8a4eecfac6ce",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層事先算好的光（主島、亞絲娜的家）"
+    },
+    "textures/hud_face.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 14424,
+      "sha256": "0b93b8de5ded9bdac46c7ec34fc4c4a0002eaa76e8dd07bf33153e6afe71001f",
+      "blob": "d81e3b730d4538d85e4ebfe7151ee8f7bf965e2c",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/hud_gem.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 19792,
+      "sha256": "a3999f922cda38eed405ce01d93e5f88f14f452a00c5d9ab6ae6f8d693eda175",
+      "blob": "ea143c4dcfc4b7ee15895080021c1d7ac15b1c31",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/hud_hp.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 6200,
+      "sha256": "7abe59338c4c9f41a8468c825358a2d5ca3e6271e918e41b664f23898931ba8f",
+      "blob": "ae9180e0ac73a4b40cbe11510732f2d702494cd0",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/hud_ring.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 119220,
+      "sha256": "0deac66eb4ef6c543c4197b583a5af4892b4ba934540993a9e0476ec98f29240",
+      "blob": "fd0ba4f0f4d37b60bf0b4133e316b1acb825f3fa",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/hud_slot.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 23162,
+      "sha256": "b23a0da8274de8b3b2723dc5f9458d150a75f087d7e8c5741fa6195a8174882a",
+      "blob": "f0e5537fd37139efa0a5865eda36362476e258d5",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/lair_map.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 481882,
+      "sha256": "2ecf5ddf9c08c7077e92130f998afacd6c3efa4ac4c62461a33d38e09db93864",
+      "blob": "a99d13eb6ba5f25359de1a99c9649e049a2e0d15",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層守層王大殿的光和地圖"
+    },
+    "textures/lb_d0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 130030,
+      "sha256": "a650ebf21eab2c13ee0d8c161296097e100cc9b37fd4f0ca6dba7a919e59b48b",
+      "blob": "fc6b51d01b53c9afd370947ad4904380bc5eb5b1",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_d1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 122292,
+      "sha256": "00069ce0af9ab7bbf1169be23e8dd1ebbed53e33911deeb968da0a4c1ef8ac4e",
+      "blob": "63664f111d28bf53d332ba11283fde61bbf339ae",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_d2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 122412,
+      "sha256": "8b8c38aae5000734cf0b9485c57c670b8b2d2802d38ffc406d78ba4a61207e03",
+      "blob": "74820dd13d592595388dff2d5f00e2d3a6617b8d",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_d3.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 125464,
+      "sha256": "3431529d9c63bf15a94dee26a1f7c4e86530a2f6e14459e0d2c5f534e74d7016",
+      "blob": "1e7487b83a7796644047351cfef02a35c7a31ba3",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_l0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 55842,
+      "sha256": "a301391f00315fababb60640c7d636b01b81a7e223767c6139622142e8f7cb51",
+      "blob": "95b678897c35732aef7462b2f96bb72cd9ea6d1a",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_l1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 39090,
+      "sha256": "aab264be398cd18c03ccbdc767a3321fceb71eaf0c391fbce8cbeb361edec14a",
+      "blob": "942c850797444b65ed2370846ca99268ec4133ba",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_l2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 14980,
+      "sha256": "44d4465554fbc20c4aa3dfd69c44c1ea8eff833260258f0fde84a431446883f7",
+      "blob": "b2177f04cc2e9ffa502b01e8c944996ecfa775c9",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lb_l3.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 169652,
+      "sha256": "d56cc9032fe8aabe64c522b5ebc65df95318c49955f204295a8a3ddb19e3f51f",
+      "blob": "de483bbaaa157e46d6ffec4fa2b09700877c3eb6",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lc_cloud.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 210572,
+      "sha256": "1871f821fc712550be18555c5c5e5146118dcb3af526c8a1c0487f7a3213bdfe",
+      "blob": "899b052e02d63e563a3bff6dac6e091db7bb3ff1",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層迷宮塔頂的雲：從天空照片剪下來、重新算光"
+    },
+    "textures/lg_n.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 456522,
+      "sha256": "5d0348a2bab746e00823241f1192aa242fec10744dbe064b88a2feab098b8f2a",
+      "blob": "e1537289c40540a7ccc697980fafc904556f5d9a",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lh_art_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 496886,
+      "sha256": "65b3b4ac9460a43cfa6c93102e1beba889ef192970e20f50a6276f92f031949c",
+      "blob": "3cdd9838b3a46e04023e61b357ad9e3b92f99482",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_art_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 335192,
+      "sha256": "0634954791b4783259d3c8dba22701c78f1163329c74af63daf73f7efc66f6f7",
+      "blob": "65bca474515aa91afee0ecf6e934af26630a94cd",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_d0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 461784,
+      "sha256": "422852a964e03a73c29c264932338e81cb99652a813a4deaafa487e29cc3bc17",
+      "blob": "d4e510c066b84e52c012be09ec395403c3009760",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_d1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 444326,
+      "sha256": "4a7fb3a24cd3f3359d8694beac66090b29d645f62b0c5902a98ce6b595c3baca",
+      "blob": "cb204019857f51a456bea6ec90ddafeeb046254a",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_d2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 487296,
+      "sha256": "e4e99abd4a47fc328f449e7eb440f05b56e0024960fa105c375361ad47a50469",
+      "blob": "4ca2fc0bd772c7bf59f9890d026d5807981c8276",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_d3.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 437574,
+      "sha256": "339236eb56b171d504cb4adca9897efdbb764fb1e5d3eb80d6018a414b05d624",
+      "blob": "9f1abec8e733c989f2b8d882d3c6991e79a78e04",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_d4.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 459492,
+      "sha256": "06ab02e2093bee53b6285a70a5507175bb9ebcf2d962fae34d37076beadb312f",
+      "blob": "5e0f703243904018fd76c2ed20c059c9be306e50",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 466950,
+      "sha256": "9e1b68cbd707dce16b7a17176ce59a8c4874bc972782bbae29a272343bca6b72",
+      "blob": "60270252a6be8d440a1d767646f4c751e03fa70b",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 449264,
+      "sha256": "a92754d677286c718ba255bf1da17faa2254f890fa73ff7a7df8023b86a8ccd6",
+      "blob": "306c1b0b4d70a92f776d56c874b8d0d7ed1caae2",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 337688,
+      "sha256": "5cc83cb95d1109ae25050ae3d74431300546505f07b79211f64ce9faf454305b",
+      "blob": "a1105c0603809c3e31290a3bd551446ae37c8c63",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l3_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 190834,
+      "sha256": "ddfdf2f2f21fcfe247c39c938e5317941b639653ba6b3478efa80c2a7d3817d5",
+      "blob": "54e28d4f9e5601a2ecfd6492e5b702212b467760",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l3_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 330842,
+      "sha256": "7918159c2408ca2e5f3777a5b34a3c2e83eb5c0adf508db8b984d635a338a116",
+      "blob": "488a44d6d3c7cb4ef88f1d41cac4334481f9d4f5",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_l4.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 436340,
+      "sha256": "be4a9c595a61e44ce835afe814185f642bfb32c36e814f5808c8313cf4c3fc4b",
+      "blob": "a59e16353246ab22b2ab3f684830b7bdded322bb",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 77526,
+      "sha256": "1a8129b65d02b2260ebf7d7a0c274a99ba49d36d3f47543146f5a6fcbcf83272",
+      "blob": "ca724ee8f80f39eeaf55b5bc66c38c1b0b8f22f0",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 113782,
+      "sha256": "b2fe396a5094945d1743837086fe4fd881e20b7b9bc4388a075777207a17a9da",
+      "blob": "4a92d9f0a50dbaf6396cb614a02c8bf251f30b36",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_10.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 53382,
+      "sha256": "df254c92066d52abc377842955fddb2c15a2133c8646eb2c4737c597fab00369",
+      "blob": "6908d74b4b9fa06d4d5e2a5b4f355dd01d938744",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_11.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 446658,
+      "sha256": "e6ffaaab9674210b0b0b7d58bc20475105bce95e124f32337899cd2c504c7ef2",
+      "blob": "56542b49d9a0b8f865e3a2cd9f4eeb0ec0243ea6",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 68376,
+      "sha256": "e5922644faeb454f0ac29a22666bd6e34129762fa84199762f8d5f818079c550",
+      "blob": "91ea1497d89d276e7cbc34e571e79c68745cb5a8",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_3.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 372120,
+      "sha256": "0d07a4c9a06aa6a4f306d65035a4667caafb810df5aa84c6406817a103d00de0",
+      "blob": "3e2b0b24be7a061c94c2d40c2321ab6c510724b7",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_4.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 328374,
+      "sha256": "7f2523b01c17959c50428264eb47be4fde5cf3c85ae4fd9a20914b35afc2283d",
+      "blob": "727d3255b6174d28f70a5a1f415b18b59677fb76",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_5.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 339986,
+      "sha256": "86ce83d792cafd741b5ac2538b1dbe65e2071633588932707c1d9f48285a27d0",
+      "blob": "f8abdb9ff8ed544bd0a4e99cb19506cbdb442d7d",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_6.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 210548,
+      "sha256": "e2806a08263274f4313962dc407088475f78dc04b72af8410bb57f6258c933cc",
+      "blob": "124e78392976e23f2823723d4d5d26c28c4c1b18",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_7.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 287554,
+      "sha256": "aaa1a7a1c43f8a348258f8f8b7127c7870a87774725198afe5df834c0ab01527",
+      "blob": "7c44ef6e38b93837ad695432a29d2a7f76996129",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_8.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 284844,
+      "sha256": "8ea00f45f1eefd1a857a0cfd79d939060f607a018af6de98afca19edd320a07a",
+      "blob": "4d879c934a36304954fce003363914bdc633cf27",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_th_9.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 284930,
+      "sha256": "4ead42bacc64931705ae0ce3236d10fd3ffb29ba55937949d4e881cfc87da00d",
+      "blob": "ddba9b849eeebc870bbcc59529429db54b8e5d0e",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 62386,
+      "sha256": "c35893ed11b9159d697df44444141a62ffb417213118821292cf580796bc5146",
+      "blob": "f2db9710e93ba2b7ff5d743df9dd2016c9d8e4a4",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 79022,
+      "sha256": "c20f0c0a6fcb1b65c42c6c6f0a0a8b63a0d041b445bca5f13ac988382720b001",
+      "blob": "ebcc75efed871034b37ce536b5ea30074c2818b9",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_10.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 73742,
+      "sha256": "e28c2a534006cd96e314c31f2d2a86119b98089ec7033b550c3494ac6b0f4d56",
+      "blob": "57b67aaf92fead5da84bd7aab8b13c6f59156f48",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_11.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 183104,
+      "sha256": "be144b566d557976f88dd2e49846568e41e4033e1ca7ff06e7d14dc30f9a35ad",
+      "blob": "b2d49e4149cb3e7194aa4d3dfc2664e6d6fd1970",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_2.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 185404,
+      "sha256": "7d345c4ac306759a19e66d121311c75f0811451c9868bd11ccecee2afec3c583",
+      "blob": "c0f67fd1c16be977e48aca3560bc35fc74001143",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_3.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 268358,
+      "sha256": "ed4464150aa2ee6df640380349099788c3cfa9e50243ed1d810de6cc4481cce8",
+      "blob": "b11b02af64ab3052733ff9919cdb0d5930f34fca",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_4.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 131868,
+      "sha256": "88c319af0326ee9b2aefe4b67d2c78291d5ee0bf0ec20778c022507ed8c9f7c0",
+      "blob": "69ed1111d626e6a42cb474c993173099416f39fa",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_5.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 210596,
+      "sha256": "60abc9b2cc8b21fc7d1a56ee312975cbe2d89be548001b0799f41e1aad4e17c7",
+      "blob": "a3d18629f40e49d50cad67cce5ad8cd0134e9eaf",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_6.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 212928,
+      "sha256": "6d365e5f9302cf0427b1f09a26eb139002f4f5ecda4e75b85d37449f518e2934",
+      "blob": "6a04c896d4f16094801b26949867435837989a3f",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_7.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 97638,
+      "sha256": "eca2e735f6b3b25410adc4da702ce15d06f2c7a630d0a5f0ab354c7bcbdf9b77",
+      "blob": "3d3c3b6c0dea435b1533127a68601ce777858505",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_8.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 245208,
+      "sha256": "84a12c02957f58fb528fe6fd3f055baa3204908555d5273e9d96fc9c1e08d618",
+      "blob": "db95486fc88b6fe8e459f6f8912c728e26665ee8",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lh_tl_9.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 237548,
+      "sha256": "64e81eebc3a812e33565dfc9dba18ad01f4bc6c004811724610716a785cd1410",
+      "blob": "7dbc35fcdeaea239ad6038b23d5f8e3d12eb8487",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_a_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 197768,
+      "sha256": "f79435e8b30eccdb3db65d35250d00123f74454b2057308cef08e709754d6202",
+      "blob": "39e5b8abaf75a26cccea71212e955f165a6877c2",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_a_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 489300,
+      "sha256": "30eafd7b6f8205a544abc740b6cc6758d18e88c6edbfc3c9b2c88f8175b6f0ec",
+      "blob": "b81bfc3a662f37194d1d072245e071fb33cf62d2",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_b.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 282450,
+      "sha256": "dbeed476c5014529f57904608b487b3f1559cbd08a81cca9c01becf389d06a77",
+      "blob": "15952079556668e67159c12c42605c9c1195277b",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_d_0.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 272512,
+      "sha256": "15cf1dc5966a220d3c2fc0641b55f5fb3357ebba7383ff5dd9330f1b1c5c9234",
+      "blob": "f4ec9e50e2be2942ad083dc3e27d299ffe08aefb",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_d_1.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 292836,
+      "sha256": "df32254e3834d9fc54eaf67a6541a2004b3ec4685188b8fc36eebdaa5d883bdc",
+      "blob": "ff83a1ec89efe5771855130f850d907e980c2c0f",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lo_s.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 404814,
+      "sha256": "707cb8cd5ffb9063df145007da2cecd377f59f1680f711212100fc6cd9e7deb4",
+      "blob": "150954e2f112310a9e8bbab842445cd0b1b1fc3a",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層針葉島大木屋：屋裡屋外的形狀、光、木紋布紋（程式算的；石頭那一格用 Poly Haven Sandstone Cracks 的顆粒，CC0）"
+    },
+    "textures/lq_ao.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 314244,
+      "sha256": "6bc0b2ea2187fa0c9905e9bbd9dfbcc51eb37aa52dd32cf0691d3ea0eb3ef38a",
+      "blob": "1e30b99d94de4794c81abeafcf7ddf19144c93a8",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lq_floor.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 17770,
+      "sha256": "fe05004b9cd7c0a8886e018117a329f967665d4224b891c3eb47177cf5f4daf2",
+      "blob": "880828f309733bb74572d49a76aacdd413a895c3",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lr_a.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 131416,
+      "sha256": "53a8c6d775f1dc89b46cd22d42c8e7943919fde94ac8a19dde0ba741442cc13b",
+      "blob": "a53b1b058833c70ffab18b9f808b73dcf3bbc281",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lr_n.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 385374,
+      "sha256": "753b8446bc95c49ed10a73416465e1d2ee42971ca5247243b19fa205e57bcf4f",
+      "blob": "6d5b32d166af820833542820f1a00d6cdaa8ca4b",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lt_a.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 232893,
+      "sha256": "b6a20a879c240ba24edc1ca152b16072b1d62818514f3c7e9ebae446dcd9d5e6",
+      "blob": "fae5d2dac8e3084b8fd07d706c9f62d7390e070a",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lt_ao.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 333100,
+      "sha256": "da453626f95a11c2fb542be7c46492f4a39d3de2218db0eae68653e563b47d29",
+      "blob": "26a72704936a5cbd2a3f94cf81180651f34538a3",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lt_far.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 239641,
+      "sha256": "452ac9907cd098d4dc7c19074740a62ecb7ff37e8853eb0786d64a83a655927c",
+      "blob": "6c5296c48be702e96618619e078cc9142d64e02a",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lt_n.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 479718,
+      "sha256": "7e5f42f34b87dc7fb1be721a96de0eaa892e2185aa40de85c67b062edd392adf",
+      "blob": "21fd0fc879e12c1ce8fabe0dead8df1d05eb28a9",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lt_sun.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 296790,
+      "sha256": "64d1c177bf36b0293fe532d1507ed7f99fcd9f5736a492528bdfd4984e35ec5b",
+      "blob": "4ac81cc2bd70a700d2e2f139b04950206260f2a5",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lw_fall.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 388762,
+      "sha256": "74a3747af85c16b2d32a7aa71c66caf596936ec17ec56b42b976173d16e9908d",
+      "blob": "7350231339831024ffb7bad8f2699e3ac8c3c0ba",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lw_mist.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 164659,
+      "sha256": "6ea1e7290a8e204202cd9f5333b767c0ad758b96b0b08a69248a2422d7e0ca35",
+      "blob": "727878c5d2ed36183851066ef7b1b74077060cf3",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/lw_surf.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 154238,
+      "sha256": "e485d5264e71782fd85b81eee9c914bec83feefa89e034545836cf5f7ec90903",
+      "blob": "86c8a910c88cd6d589b25225efa96f718079f981",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層迷宮島：塔、廣場、大道、守門石像、瀑布"
+    },
+    "textures/mark.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 227378,
+      "sha256": "ea02db2e3db0db8fcdb444cc9f34de8fb9a6528504d28b838689fe31c3d43004",
+      "blob": "af6432e0a7b0b21bce2d9ebd1c3c08a71eceb930",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/mt2_m.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 172779,
+      "sha256": "47384efab07c8aa5144270cca864786ec626810597e7d0be5cafaf33d2d2bb29",
+      "blob": "e458ba4735ca0bcd8da9ff681393a7ad19b4d5c0",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "textures/mt2_n.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 438115,
+      "sha256": "d77cd8d6422d7239c2afc478cf251fae84cd42223605f9c49b1015ccf674c885",
+      "blob": "0fed3485fbeb6814b21ba48a741ea90be71f8373",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "textures/mt2_s.jpg": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 421332,
+      "sha256": "c930c51195d7168ca729a6ce8c3748ef4f86d8283255a54d84ae29a8a9bdaa8c",
+      "blob": "2e95f87c58e9676bfbbac75501c71fb76f588c2f",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層主島的地形、山、岩石（程式算好的資料）"
+    },
+    "textures/ppl_c.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 270850,
+      "sha256": "3c2292cf0069097d45d5ff7e10bfc76a94f931736a93d528dc3a6b21d342faa6",
+      "blob": "1d581e74eb77ea1a340678fcb3b512dfb8f8fed3",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層街上的行人：衣服、臉、頭髮"
+    },
+    "textures/ppl_cn.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 372858,
+      "sha256": "87b7f7d73ef4399704e4ed6e2c46c8e293c19ff56f0d21f10bebb579e22271a2",
+      "blob": "18ddf0f37caaf867fdfc25bcee3ba404cb70abf7",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層街上的行人：衣服、臉、頭髮"
+    },
+    "textures/ppl_fn.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 398432,
+      "sha256": "289cbef1475cc72fdd0d2ca8c698ffd41f660ff5df1b516c32f90e20136a221e",
+      "blob": "00570f90737331a4a60f6e1795fbaa1c3512ab85",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層街上的行人：衣服、臉、頭髮"
+    },
+    "textures/ppl_geo.bin": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 371784,
+      "sha256": "6e45f94b1fdedd02ffbc35821df9ed44d7798a5a28ed49d46cb206a34d7e1211",
+      "blob": "a89c4d0445f2e216dd2222f585d28e8c2a8fc7b9",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層街上的行人：衣服、臉、頭髮"
+    },
+    "textures/pz_ao.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 397666,
+      "sha256": "81c094879d53d0f784d56bbef1f88e8bf282dad5ddb74579503ee2edbdfd34c7",
+      "blob": "97fcbdbf48230c41e4db8c16490d7f58cbef2aa0",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_b_a.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 270938,
+      "sha256": "6deea920629fb9b77f5e83a80c0e5117394b7a69eda6b28359effae8f1824104",
+      "blob": "fb5477afaadbe05506283246084e41245904e256",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_b_n.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 476506,
+      "sha256": "c50c112a5fabd2354dafefd409bc582e3514b02990e44f160e5f8511b1b75dec",
+      "blob": "8866784f1be6c075a3b99dfbb4f066a0b9219bbf",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_f_a.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 426494,
+      "sha256": "519c0afc81e77072b32ca183221f7080c0e44e75cf582053b511e7b8738b2995",
+      "blob": "53418f1c9d7612fc51c773e93179baa30c0bf043",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_f_n.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 465602,
+      "sha256": "d86bccc7061042441be41fff9a09f5538c77cdc1f4557424b3674a6e9ea69980",
+      "blob": "2dd71faa10c9c312116ba139066a1b390158634c",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_fl.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 78544,
+      "sha256": "9dd055eb96f18af43bd7535183d38e712c0fc7de5d4d0c9c1d7ea51412be7b9b",
+      "blob": "1872d7ac5dc5ab210d965f916ed0feb2ff16abbc",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_fly.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 106982,
+      "sha256": "47a36537bc6b9a40f8eff457f348cc66c2c4fdcad95dccc8c8972bacdd1e708c",
+      "blob": "7ddc15e55a113fc2739fe011cf3d75b107ed5f66",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_o.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 496188,
+      "sha256": "0650c6fba25c2193411e1a30d6228925301dfb3b58d9dfe20f73781aa6cf167b",
+      "blob": "778257fca030007fe6584b1dd190dc577cda3daa",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_s.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 225220,
+      "sha256": "464a2a2d4dc26536c72ab237519697d7d35fbeed651c4fa7654dd6c791c89bf7",
+      "blob": "7f19b5261fa962b23e6bc500be351befe779bf0e",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/pz_tp.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 453924,
+      "sha256": "f1813046ec183b553cae34dba9687d8ee4141244088a3c8d4bfd182af90f07a5",
+      "blob": "e26ae55530870da4d7b8372d1eeae1487e860fef",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層轉移門廣場：磚、鋪石、雕花、算好的明暗（程式算的）"
+    },
+    "textures/sky_day_0.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 204924,
+      "sha256": "242c330df83331f4599ae60a4ad2e54c184159103d374a21f5a62e8f9d33e769",
+      "blob": "826db158ca8cd7f3ccbf13540384559e51e6f83e",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_day_1.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 203526,
+      "sha256": "f875cdc324a8a6fa1e331c90c08edbb91823b49e4dd5953698bfbc0b01ee578e",
+      "blob": "1b02627fa09cce340ab3571ce0240d1aff88d3af",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_day_2.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 153792,
+      "sha256": "9db8a4070529eb843b6f36c3e25ce512af618fde2b7dc839de71cd75469e2283",
+      "blob": "04049c5e6ed911c6ca6033dc2a228979c9f1a106",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_day_3.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 194926,
+      "sha256": "517af450d42199a254a8719a5a36928223c1b8339e5ae0d1afad2825b3ff1144",
+      "blob": "93e4aecfa6dd42fcea56f2f596b27af475bd2b05",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_day_h.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 287274,
+      "sha256": "bcf23ee4cc8bcfb9101b5b09fa7d20c8f7966ce4d857a1190ddb277c7db03ebf",
+      "blob": "f119e45789ecb16bad20665b5ff49f6011120033",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_day_s.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 35534,
+      "sha256": "5c44da9c71c72cf443b803a5c76719f94d176ead054b4d4d9498a23e4c6d1fec",
+      "blob": "6dcbdfee08675ee3d9db83a07ee7e179f757b345",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_dusk_0.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 298008,
+      "sha256": "c470e99c46912cee5520aa12093c5ea120ba68b7e30aee052b80d03f144611fb",
+      "blob": "ddd3b8771e02cfdd2631a0fdbdd6b1841c9f07c8",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_dusk_1.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 307364,
+      "sha256": "ba46d09ebbcf9501485ee3b6c99716372869809218473aca0e12bd37d825b1a8",
+      "blob": "9d72983db135b8fb70d316413343e33b8ddca28c",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_dusk_2.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 307242,
+      "sha256": "74b33e336564043048a5741d55500d4335ad7e9678bd162c0b0200639bdab651",
+      "blob": "d0279692c32c7af19afa7cfb6255a2fb7d69657e",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_dusk_3.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 227678,
+      "sha256": "d99c729aa8af0cbbda0c75fdc26a727ee33accd0637f397e78a89c5094d7f3a3",
+      "blob": "bac24a609d97a3056f0198fea9034dce0661a600",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_dusk_h.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 432946,
+      "sha256": "16ada336e9098e57aad435b0c6c2940b89232fcfc0067401b6ce009c85b5fb49",
+      "blob": "1775863b9b1358c53fdfea32e9a3fdc4a2a58eff",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_dusk_s.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 40984,
+      "sha256": "d1e33031134824e8320d7d3e486157a51d19eddd37ae42b0d3e4fa7e2b8d6b91",
+      "blob": "ada8b4edc72740cd282f09136748e9f4622706da",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_night_0.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 193114,
+      "sha256": "4416260f03d365f27bf38128d4725602a7d2c4307d42fa5c902084b279057d96",
+      "blob": "83db243e70b8246f5d47671262efe495b2d0c251",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_night_1.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 167882,
+      "sha256": "7c9666e9583db27ba37bce965d9c7adf125fc268ef809f4848aec908475d2033",
+      "blob": "3eb2317e1041bed5f24cc21bd83eb1b5416cdcce",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_night_2.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 168072,
+      "sha256": "4187fdbb4ddd2bd5e55810ea4ba1effcd489bbee5eb70d1e51996ba97a51b120",
+      "blob": "8e1a4b1aecbce1d99646eaa8ebd1acf8261c44cd",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_night_3.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 186284,
+      "sha256": "f7071b0649e25013cbec1c9623ed460fd60155415be6fb4095ae765593fec8d8",
+      "blob": "13a1e99b2bc5c6eb63b6e8b643a444369b3b09b9",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_night_h.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 281650,
+      "sha256": "017d41b05d3f6a0c3219286c52f6c9d7da8cc3c94c3fdcb844e3f361f3194411",
+      "blob": "a8170916d2ce42121ff6180cc357c8c179ae8814",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/sky_night_s.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 36720,
+      "sha256": "4e64427462796971d330dcbe573a8e9f2e9b2704e4974743f2f3c7b7af2f0932",
+      "blob": "1ade39f5e72bba902e87a424dba6103873929c62",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層天空的雲：從 8K 天空照片拆出來，重新調過顏色"
+    },
+    "textures/stone_diff.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 483864,
+      "sha256": "c4e63e77c6f47cc82152e913450a1ddad069a9a14b7e71ecc369e4c2a5b563db",
+      "blob": "5fa4ccc600de133e74966051e0330556c9112624",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層的石牆：Sandstone Blocks 05、Sandstone Cracks"
+    },
+    "textures/stone_nr.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 479644,
+      "sha256": "583e1bb4adb764408ebb26e74003cdeb84a7a8337660b81feeb5b193a3294197",
+      "blob": "772ce0dae029d798972d5793b4342ea626748dec",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層的石牆：Sandstone Blocks 05、Sandstone Cracks"
+    },
+    "textures/ui_face_asuna.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 13472,
+      "sha256": "73e1f92ad62ee1612acdf0cb84baa4f00889eaa1c4ac38aa8d283d59913bf23a",
+      "blob": "e63c065011cbc6ce09031cfa7be6cb8f63b39474",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型、yijye（截圖）",
+      "note": "第 61 層換人按鈕的頭像：拿共用人物模型拍的"
+    },
+    "textures/ui_face_kirito.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 10132,
+      "sha256": "ac04639bf1d81d1675edc56a39e5be7b741b7be7af2ff4d4ae5fa4c154edabda",
+      "blob": "e63fc00378e9ca0030305919721b4a3a83cdc53c",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型、yijye（截圖）",
+      "note": "第 61 層換人按鈕的頭像：拿共用人物模型拍的"
+    },
+    "textures/ui_face_yuuki.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 8826,
+      "sha256": "848f78774aa2e08513620e1c5613620118547dc1cf8925b414cb3848fe819011",
+      "blob": "1eae887ced9cce0b71daf7147817e7d39823a9be",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型、yijye（截圖）",
+      "note": "第 61 層換人按鈕的頭像：拿共用人物模型拍的"
+    },
+    "textures/ui_thumbs.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 323184,
+      "sha256": "8699db22eb6093c0db0b08766c7e4c5eb26391c200a4c041972c7615ce411430",
+      "blob": "71c34e7a488509f7dd102165e5725e56e1488cd3",
+      "license": "CC-BY-SA-4.0",
+      "author": "yijye",
+      "note": "第 61 層的介面：開場圖、圖鑑、金屬框、結算窗"
+    },
+    "textures/ui_wall_dark.webp": {
+      "revision": "c0a2d25cd3aaf00519df0317bea356f06eae52c2",
+      "bytes": 218494,
+      "sha256": "d9e34cdf2e095e8c482b45de58ce81f02788b78b318c53e899110064acc50939",
+      "blob": "5cdc84587105feff8cd9dec33d32f3f3c6382c5d",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "第 61 層介面的石牆：Sandstone Blocks 05 打好光"
+    },
+    "textures/yuuki_color.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 121004,
+      "sha256": "891c3b2c78f2e208cde04bd06a3b79fa37b99ceed36f1a8436d8aa32eac30ea7",
+      "blob": "241a6ccb8737a7dc2c692909ef8f874b25e8b01c",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型（waterdolphinkiller）、yijye（改作）",
+      "note": "第 61 層的有紀精細版：改作自共用素材 hero_yuuki、arms_yuuki（磨細、頭髮細絲、裙子骨架、劍帶）"
+    },
+    "textures/yuuki_photo.glb": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 1962652,
+      "sha256": "398950bb23a58d8a166efbc00495bf48da7c3062eb98d4c15e574c923718d340",
+      "blob": "4b4a6136d760f37b114c6545d4754345e8670ae9",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型（waterdolphinkiller）、yijye（改作）",
+      "note": "第 61 層的有紀精細版：改作自共用素材 hero_yuuki、arms_yuuki（磨細、頭髮細絲、裙子骨架、劍帶）"
+    },
+    "textures/yuuki_surface.webp": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 21552,
+      "sha256": "a36726ef6f0672fb0a4268e73c87632bfecb689c707ebd5a3eb01fe9792abd03",
+      "blob": "e63d367c347a4be35aace978d0b217883f088ba3",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型（waterdolphinkiller）、yijye（改作）",
+      "note": "第 61 層的有紀精細版：改作自共用素材 hero_yuuki、arms_yuuki（磨細、頭髮細絲、裙子骨架、劍帶）"
+    },
+    "textures/yuuki_sword.glb": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 97292,
+      "sha256": "55bf1ba927f6f6beaec2b2101867b17757e6225aa3cdf4b94c8ba1e5c902cb75",
+      "blob": "6e74a5b8cca760336c35d29fa21c9c97d1f1466d",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型（waterdolphinkiller）、yijye（改作）",
+      "note": "第 61 層的有紀精細版：改作自共用素材 hero_yuuki、arms_yuuki（磨細、頭髮細絲、裙子骨架、劍帶）"
+    },
+    "textures/yuuki_walk.glb": {
+      "revision": "b0a5a9a965267ddd06be251fd8fab5d8d212dee2",
+      "bytes": 650728,
+      "sha256": "bd7fa41503cd84de3b594888cecd5167f0ba074cfcd2fc0ede3a4f7cb2258ec2",
+      "blob": "21031ad0eb62de37fb18a684e8c19899181e2951",
+      "license": "CC-BY-SA-4.0",
+      "author": "SAO 100 Floors 共用人物模型（waterdolphinkiller）、yijye（改作）",
+      "note": "第 61 層的有紀精細版：改作自共用素材 hero_yuuki、arms_yuuki（磨細、頭髮細絲、裙子骨架、劍帶）"
+    }
+  }
+}

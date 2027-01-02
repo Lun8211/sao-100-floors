@@ -1,4 +1,4 @@
-// 第 61 层：水门、天阶的细部（2026-12-21 用户「水门和天阶要精致」「全部都要电影级别」）
+// 第 61 层：水门、天阶的细部（2026-12-21）
 // 以前：水门只是一面带尖拱门洞的墙 + 两座塔，门前是一片草坡直接到水边；天阶是一条斜坡。
 // 现在：
 //   水门——墙顶一圈托石线脚 + 城垛；门洞两边扶壁、门洞上面一道线脚 + 蓝底金十字的圆徽；门洞里吊着铁闸门；两边各一面长挂旗；
@@ -14,7 +14,7 @@ export function buildGateDress(o) {
   const { scene, WG, islandH, TERR, NIGHT, LAMP_WARM, flat = (m) => m, TK, UG, PHI_A, AV_W, E_GATE } = o;   // flat＝朝上的面铺卵石（ground.js）
   const pos = [], nor = [], col = [], kin = [], c = new THREE.Color();   // kin＝这个顶点是什么料（texkit.js：0 石头面、1 砌石、2 不套、3 布、4 木头）
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
-  // 棱削掉一点的方块（2026-12-22 用户「看起来像乐高」：笔直的直角边就是积木感的来源，真石头的棱都磨圆了一点、会反一条细光）
+  // 棱削掉一点的方块（2026-12-22：笔直的直角边就是积木感的来源，真石头的棱都磨圆了一点、会反一条细光）
   const cham = (w, h, d) => {
     const r = Math.min(0.07, 0.16 * Math.min(w, h, d)), X = w / 2, Y = h / 2, Z = d / 2, P = [], D = [X, Y, Z];
     const tri = (a, b, c0) => { const u = [0, 1, 2].map((i) => b[i] - a[i]), v = [0, 1, 2].map((i) => c0[i] - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = [0, 1, 2].map((i) => a[i] + b[i] + c0[i]); P.push(...a, ...(n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0 ? [...b, ...c0] : [...c0, ...b])); };
@@ -148,6 +148,6 @@ export function buildGateDress(o) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float gH = vTkP.y - ' + (UG ? `(distance(vTkP.xz, vec2(${UG.x.toFixed(2)}, ${UG.z.toFixed(2)})) < 24.0 ? ${(E_GATE - 1).toFixed(2)} : 4.5)` : '4.5') + ', gU = vTkP.y > 30.0 && gH > 25.0 ? 0.2 : gH < 0.0 ? 0.12 : 0.08 + 0.72 / (1.0 + pow(gH / 7.0, 1.6)); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.62, 0.26) * (mix(0.5, 1.0, smoothstep(60.0, 420.0, length(cameraPosition - vTkP))) * uGFlood * gU); }'); addNight(sh, 'vTkP');
   };
   mm.customProgramCacheKey = () => pk + '|gflood';
-  mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+  mesh.name = 'gates-stone'; mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); if (o.cut) o.cut(mesh);
   return { flood, quay, quayDeck, tris: pos.length / 9, lamps: 0 };
 }

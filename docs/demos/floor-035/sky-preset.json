@@ -1,0 +1,13 @@
+{
+  "$schema": "../../shared/sky/sky-preset.schema.json",
+  "id": "floor-035",
+  "floor": 35,
+  "name": { "zh": "第 35 層・迷路森林", "en": "Floor 35 · Forest of Wandering" },
+  "notes": "Mechanic prototype. Damp temperate forest under a 280 m dome (environment.yaml); thin mist, light southerly wind.",
+  "dome": { "heightM": 280, "seams": 0.1 },
+  "atmosphere": { "turbidity": 1.8, "rayleigh": 1.0, "exposure": 1.0 },
+  "fog": { "density": 0.016, "horizonHaze": 0.6 },
+  "clouds": { "coverage": 0.5, "density": 0.9, "speed": 0.8, "altitudeM": 1200, "windDeg": 180 },
+  "weather": { "type": "clear", "intensity": 0 },
+  "stars": { "brightness": 1.0, "milkyWay": 0.9 }
+}

@@ -11,7 +11,7 @@ import { drawBossEffects } from './boss-effects.js';
 import { guardian as spec } from './combat-data.js';
 import { floor, waters } from './chamber-plan.js';
 
-const barsWithin = 45, none = [];
+const none = [];
 
 export async function createGuardian({scene, chamber, store, line, won}) {
   const record = readRecord(store);
@@ -20,7 +20,7 @@ export async function createGuardian({scene, chamber, store, line, won}) {
   const rules = createBoss(), {boss,strikers} = rules, sound = createBossSound(line);
   const fx = createFoeFx(scene), areas = createBossFx(scene,{calm});
   const view = await createFoeView(scene,[boss]).catch(error => { fx.dispose(); areas.dispose(); throw error; });
-  const [holder] = view.holders, gills = [], targets = [boss], point = new T.Vector3();
+  const [holder] = view.holders, gills = [], targets = [boss];
   holder.name = 'Bellback';
   let glow = null, time = 0, warning = record.warning, splashed = 0;
   holder.traverse(o => {
@@ -37,9 +37,9 @@ export async function createGuardian({scene, chamber, store, line, won}) {
   const splash = (x, z, count = 1) => { if (boss.water > floor) for (let i = 0; i < count; i++) fx.emit('splash',boss,x+(Math.random()-.5)*2.4,boss.water,z+(Math.random()-.5)*2.4); };
   function heard(e) {
     if (e.kind === 'bell') sound.bell(e.i);
-    else if (e.kind === 'slam') { sound.slam(); feel.slam(); splash(boss.x,boss.z,4); }
+    else if (e.kind === 'slam') { sound.slam(); feel.emit('slam'); splash(boss.x,boss.z,4); }
     else if (e.kind === 'flow') sound.flow();
-    else if (e.kind === 'crash') { sound.slam(); feel.slam(); splash(boss.x,boss.z,3); }
+    else if (e.kind === 'crash') { sound.slam(); feel.emit('slam'); splash(boss.x,boss.z,3); }
     else if (e.kind === 'launch') { sound.splash(); splash(boss.logs[e.i].x,boss.logs[e.i].z,3); }
     else if (e.kind === 'phase') areas.phase?.(e.x,e.y,e.z);
     else if (e.kind === 'hit') areas.hit?.(e.point[0],e.point[1],e.point[2],e.strength);
@@ -70,10 +70,13 @@ export async function createGuardian({scene, chamber, store, line, won}) {
   function effects() {
     drawBossEffects({boss,rules,strikers,areas,fx,time});
   }
+  const entrance = {foe:boss,room:['Bellback chamber','Bellback'],bare:['Chamber debris','bell-1','bell-2'],tick() { if (boss.t < spec.wakes.length-1) boss.time = ++boss.t/60; sound.follow(boss); }};
   return {
     targets, strikers,
     foes:{all:[boss],rules},
     get engaged() { return rules.engaged; },
+    // While it wakes; not once it has been beaten. A tick lets it go on waking while the fight waits.
+    get entrance() { return boss.state === 'wake' && !defeats(store) ? entrance : null; },
     get safe() { return false; },
     get busy() { return boss.busy; },
     get notice() { return boss.notice || warning; },
@@ -100,15 +103,8 @@ export async function createGuardian({scene, chamber, store, line, won}) {
       areas.update?.(dt);
       fx.update(dt,none,rest);
     },
-    // The name and health over the guardian while it fights.
-    bars(camera, aimed) {
-      if (!boss.fighting || boss.state === 'calm') return none;
-      point.set(boss.x,boss.y+spec.height+.9,boss.z);
-      const far = point.distanceTo(camera.position);
-      point.project(camera);
-      if (far > barsWithin || point.z > 1) return none;
-      return [{id:boss.id,name:boss.name,level:boss.level,share:boss.health/spec.health,weak:boss.open,named:true,x:point.x*.5+.5,y:Math.max(.1,.5-point.y*.5)}];
-    },
+    // The name and health of the guardian while it fights, for the fixed bar.
+    bars:() => !boss.fighting || boss.state === 'calm' ? none : [{id:boss.id,name:boss.name,level:boss.level,share:boss.health/spec.health,weak:boss.open,chief:true}],
     dispose() {
       chamber.water = waters[0];
       rules.reset();

@@ -377,11 +377,11 @@ def lantern():
     return out
 
 
-def light(obj, share):
+def light(obj, share, end="-low"):
     """A version with fewer triangles for the distance and for phones. It uses the same picture."""
     low = obj.copy()
     low.data = obj.data.copy()
-    low.name = low.data.name = obj.name + "-low"
+    low.name = low.data.name = obj.name + end
     bpy.context.scene.collection.objects.link(low)
     modify(low, "DECIMATE", ratio=share)
     return low

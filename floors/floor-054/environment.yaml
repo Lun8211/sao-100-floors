@@ -4,7 +4,7 @@ zone_id: "floor-054-patchwork"
 zone_name: "月桂城的候鯨夜"
 ai_assisted: true
 ai_role: "Codex 設計月桂城、星降湖、雲崖與守層戰的五感及分支回饋"
-human_reviewed: true
+human_reviewed: false
 human_curator: "@jerry860416-del"
 
 physics:
@@ -74,5 +74,6 @@ world_flag_effects:
   flag_f054_cleared: {place: press, effect: "通往格朗札姆的第一級台階旁，舟的盾沿掛著小雨的花冠。"}
   flag_f054_shared: {place: pegs, effect: "亭邊守燈人認得兩張半票。通過花冠門後可抄守燈小徑。"}
   flag_f054_split: {place: hall, effect: "桂花攤多出兩領短披肩。餘溫旅店收下兩人送的花茶，調低房價。"}
-  flag_f054_pocket: {place: hall, effect: "花冠鋪找零時陶片碰在一起，零錢落進向外翻的布兜。"}
-  flag_f054_sheet: {place: hall, effect: "旅店南窗夜間開一掌寬，樓下有人喊收工，樓上敲兩下碗。"}
+  flag_f054_pocket: {place: hall, effect: "花冠鋪櫃邊的散盤換成高低兩只布兜。樣片直立，找零沿著翻出的接縫滑進斜口。"}
+  flag_f054_moons: {place: hall, effect: "畫裡原本空蕩蕩的棧橋多出兩個小鞋印，鞋尖朝著岸。"}
+  flag_f054_sheet: {place: hall, effect: "旅店南窗夜間開一掌寬，樓下有人喊收工。窗簾輕動，樓上敲兩下碗，碗沿也閃兩下。"}

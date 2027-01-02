@@ -8,6 +8,7 @@
 
 let kernel;
 let buckets;
+let bucketSuffix=null; /* fix29: 建築外殼分桶（牆/屋頂透視淡出用） */
 
 
 function put(mat,geo,x,y,z,o){
@@ -16,7 +17,8 @@ function put(mat,geo,x,y,z,o){
   kernel._e.set(o.rx||0,o.ry||0,o.rz||0);kernel._q.setFromEuler(kernel._e);
   kernel._m4.compose(new kernel.V3(x,y,z),kernel._q,new kernel.V3(o.sx||1,o.sy||1,o.sz||1));
   geo.applyMatrix4(kernel._m4);
-  (buckets[mat]=buckets[mat]||[]).push(geo);
+  var bk=bucketSuffix?mat+"@"+bucketSuffix:mat;
+  (buckets[bk]=buckets[bk]||[]).push(geo);
   return geo;
 }
 
@@ -60,16 +62,19 @@ function lathe(mat,x,y,z,pts,seg,o){
   return kernel.put(mat,new kernel.THREE.LatheGeometry(p,seg||16),x,y,z,o||{});
 }
 
+function setBucketSuffix(name){bucketSuffix=name||null;}
 function flushBuckets(){
   Object.keys(buckets).forEach(function(k){
+    var matName=k.split("@")[0], suffix=k.indexOf("@")>=0?k.slice(k.indexOf("@")+1):null;
     var geos=buckets[k].map(function(g){return g.index?g.toNonIndexed():g});
     geos.forEach(function(g){Object.keys(g.attributes).forEach(function(a){
       if(a!=="position"&&a!=="normal"&&a!=="uv")g.deleteAttribute(a);});
       if(!g.attributes.uv)g.setAttribute("uv",new kernel.THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2));});
     var merged=kernel.THREE.BufferGeometryUtils.mergeGeometries(geos,false);
-    var mesh=new kernel.THREE.Mesh(merged,kernel.MAT[k]);
+    var mesh=new kernel.THREE.Mesh(merged,suffix?kernel.MAT[matName].clone():kernel.MAT[matName]);
+    if(suffix){mesh.userData.fadeShell=suffix;mesh.userData.fadeMat=matName;(kernel.fadeShellMeshes=kernel.fadeShellMeshes||[]).push(mesh);}
     mesh.castShadow=true;mesh.receiveShadow=true;
-    if(k==="crystal"||k==="lampGlow"||k==="glass"||k==="winLit")mesh.castShadow=false;
+    if(matName==="crystal"||matName==="lampGlow"||matName==="glass"||matName==="winLit")mesh.castShadow=false;
     kernel.scene.add(mesh);
   });
   buckets={};
@@ -88,6 +93,7 @@ export function register(context) {
   kernel.prismGeo = prismGeo;
   kernel.lathe = lathe;
   kernel.flushBuckets = flushBuckets;
+  kernel.setBucketSuffix = setBucketSuffix;
 }
 
 /** 依原單檔順序執行本模組的頂層敘述。 */

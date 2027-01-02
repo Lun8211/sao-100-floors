@@ -2,7 +2,7 @@
  * 第 56 層 帕尼村與巨樹古道 — 木樁牆與西門
  * 職責：不可破壞木樁牆、牆上走道、瞭望台、木門
  * 來源：原單檔 index.html 第 1279–1429 行（逐字保留，只改模組邊界）
- * 依賴（kernel 共享）：CONE, CYL, GATE_X, MAT, PLANE, RB, SPH, TAU, TOR, WALL_R, beam, brazier, collide, collideRock, collideSeg, composeM, fbm, flushBuckets, groundH, lanternHead, lathe, lerp, mergeList, pop, push, put, rng, rockGeo, rr, scene, supportBox, supportRamp, tube, worldPt
+ * 依賴（kernel 共享）：CONE, CYL, GATE_X, HOUSES, MAT, PLANE, RB, SPH, TAU, TOR, WALL_R, beam, brazier, collide, collideRock, collideSeg, composeM, fbm, flushBuckets, groundH, lanternHead, lathe, lerp, mergeList, pop, push, put, rng, rockGeo, rr, scene, supportBox, supportRamp, tube, worldPt
  * 匯出（kernel 共享）：buildDoorLeaf, buildGate, buildPalisade, inGap
  */
 
@@ -12,6 +12,16 @@ let wallGaps;
  // west gate, east, north postern
 function inGap(a){return wallGaps.some(gp=>{let d=Math.abs(((a-gp.a+Math.PI*3)%kernel.TAU)-Math.PI);return d<gp.w})}
 
+/* 2026-12-29b 岩屋室內深 14.2m 後後段越過木樁牆環（r36），
+   牆體在房屋 footprint 內中斷（岩體即牆），避免木樁穿進室內。 */
+function inHouse(x,z,margin){
+  for(const hs of kernel.HOUSES||[]){
+    const c=Math.cos(hs[2]),s=Math.sin(hs[2]),dx=x-hs[0],dz=z-hs[1];
+    const lx=dx*c-dz*s,lz=dx*s+dz*c;
+    if(Math.abs(lx)<(hs[3]+1.05)/2+margin&&lz<margin&&lz>-14.2-margin)return true;
+  }
+  return false;
+}
 function buildPalisade(){
   const logGeo=kernel.mergeList([
     [kernel.CYL(.155,.20,5.6,7),0,2.8,0,{uvy:2.2,uv:1}],
@@ -21,6 +31,7 @@ function buildPalisade(){
   for(let i=0;i<n;i++){const a=i/n*kernel.TAU;if(kernel.inGap(a))continue;
     const r=kernel.WALL_R+(kernel.fbm(Math.cos(a)*4+9,Math.sin(a)*4)-.5)*1.1;
     const x=Math.cos(a)*r,z=Math.sin(a)*r,y=kernel.groundH(x,z);
+    if(inHouse(x,z,.5))continue;
     const hs=.9+kernel.fbm(a*7,3.3)*.34;
     mats.push(kernel.composeM(x,y-.35,z,{ry:-a+kernel.rr(-.1,.1),rz:(kernel.rng()-.5)*.045,rx:(kernel.rng()-.5)*.045,sy:hs,sx:kernel.rr(.88,1.18),sz:kernel.rr(.88,1.18)}));
     C.setHSL(.07+kernel.rng()*.02,.24+kernel.rng()*.16,.42+kernel.rng()*.3);cols.push(C.clone())}
@@ -32,6 +43,7 @@ function buildPalisade(){
   for(let i=0;i<=180;i++){const a=i/180*kernel.TAU;
     if(kernel.inGap(a)){prev=null;prevWalk=null;continue}
     const r=kernel.WALL_R-0.42,x=Math.cos(a)*r,z=Math.sin(a)*r,y=kernel.groundH(x,z);
+    if(inHouse(x,z,.9)){prev=null;prevWalk=null;continue}
     if(prev){[1.7,3.6].forEach(h=>kernel.beam("log",[prev[0],prev[2]+h,prev[1]],[x,y+h,z],.085));
       if(i%3===0)kernel.beam("log",[prev[0],prev[2]+1.7,prev[1]],[x,y+3.6,z],.06);
       // wall-walk planks — and a real support ribbon under them
@@ -49,6 +61,7 @@ function buildPalisade(){
   // stone footing ring
   for(let i=0;i<150;i++){const a=i/150*kernel.TAU;if(Math.abs(((a-Math.PI+Math.PI*3)%kernel.TAU)-Math.PI)<.17)continue; /* 村口淨空：門洞兩側 ±6m 無基腳巨石 */
     const x=Math.cos(a)*(kernel.WALL_R+.5),z=Math.sin(a)*(kernel.WALL_R+.5),gy=kernel.groundH(x,z);
+    if(inHouse(x,z,.5))continue;
     const g=kernel.rockGeo(i*1.7,10,.4,.3),o={sx:kernel.rr(.7,1.2),sy:kernel.rr(.4,.7),sz:kernel.rr(.6,.95),ry:kernel.rr(0,3),uv:1.4};
     kernel.put("rock",g,x,gy+.18,z,o);
     kernel.collideRock(g,x,gy+.18,z,o,{y1:gy+.18+o.sy*.95,kind:"footingrock",los:false})}

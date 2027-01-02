@@ -99,7 +99,10 @@ for (const clip of boss.clips) test(`${clip}: feet stay where they stand, nothin
       if (p[1] < .020) stood++;
     });
     if (was) for (const n of boss.names) assert.ok(apart(boss.joint(world, n), boss.joint(was, n)) < (clip === 'sweep' ? .75 : .42), `${n} jumps at ${t.toFixed(3)}`);
-    if (Math.round(t * FPS) % 6 === 0) assert.ok(Math.min(...boss.skin(world).map(p => p[1])) > -.03, `sinks in at ${t.toFixed(2)}: ${Math.min(...boss.skin(world).map(p => p[1]))}`);
+    if (Math.round(t * FPS) % 6 === 0) {
+      const lowest = boss.skin(world).reduce((least, p) => Math.min(least, p[1]), Infinity);
+      assert.ok(lowest > -.03, `sinks in at ${t.toFixed(2)}: ${lowest}`);
+    }
     was = world; feet = now;
   }
   assert.ok(stood > 0, 'no foot on the ground');

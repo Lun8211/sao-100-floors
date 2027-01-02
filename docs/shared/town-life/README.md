@@ -35,7 +35,9 @@ const crowd = createTownCrowd({
   caps: { laptop: 30, phone: 10 }, pool: 110,
   outfits: [['E8DEC6', '4A5568'], /* [淺色布, 深色布] */], hair: ['1E1814', /* … */],
   seen: (x, y, z) => inView(x, y, z),                              // 選填：不在畫面內的人不畫
-  detail: 15,                                                      // 選填：model 有 `low` 網址時，超過幾公尺改用輕量身體
+  detail: 15,                                                      // 選填：model 有 `low` 網址時，超過幾公尺改用輕量身體；也可給函式 level => 公尺
+  fine: Infinity,                                                  // 選填：最多幾人同時穿完整身體，近的優先（只算有 `low` 的 model）；也可給函式 level => 人數
+  afar: { from: 10, most: 4, index: geometry => 粗略索引 },          // 選填：超過幾公尺，或不在最近幾人之內的，改用同一批頂點的粗略外形，不另外載檔；`from`、`most` 也可給函式 level => 數值
   look: () => cameraDirection,                                     // 選填：人群優先補在視線前方
 });
 
@@ -49,6 +51,7 @@ crowd.dispose();
 - `shader(shader)` 可在換色前套上樓層自己的光照修改。
 - `neck` 是頭部起點占身高的比例，以上不是膚色的部分視為頭髮，預設 0.845。
 - 衣服數與髮色數若和模型數互質，人群池內每人造型都不同。
+- 模型下載失敗時不會每幀重抓：過 `again` 毫秒（預設 30000）才再試一次，錯誤交給 `onError`。這段時間穿該模型的人不出現，名額讓給其他人；只有 `low` 失敗時，遠近都穿完整身體。
 - 單一具名行人（完整骨架模型、說話、揮手）可用 `createWalker`、`stopsFor`，動畫播放由樓層自行處理。
 - 走路不再只走直線（預設開啟，可調）：
   - `routeFrom(streets, spec, {round})`：轉角圓成弧線，`round: 0` 回到折線。

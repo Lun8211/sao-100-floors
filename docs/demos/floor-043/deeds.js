@@ -12,8 +12,9 @@ import { BEARING, JOINT } from './wares.js';
 import { AMBER, BLOSSOM, CANVAS, GEAR, GLASS, NITRATE, POWDER, PURE, SPIKE, WOOL } from './wares.js';
 import { corner, step } from './layout.js';
 import { zoneOf } from './walk.js';
+import { battleSights } from './sight-plan.js';
 import { WEDGE } from './wares.js';
-import { TOP, bridges, camp as aloft, caches as lofts, crank, door, foot, garrison, gateway, golden, inCamp, inHall, inKeep, indoors, passed, purse, state as tower, storey, threshold, doorstep, twins, waystone, wayTo } from './spire-plan.js';
+import { GATE, TOP, bridges, camp as aloft, caches as lofts, crank, door, foot, garrison, gateway, golden, inCamp, inHall, inKeep, indoors, passed, purse, state as tower, storey, threshold, doorstep, twins, waystone, wayTo } from './spire-plan.js';
 import { chore } from './raid-hud.js';
 import { lead } from './walk.js';
 import { everyScene, people, vanguard } from './story.js';
@@ -53,6 +54,8 @@ export function createDeeds(host) {
     foe = (id) => duel().foes.find((q) => q.id === id),
     // 採過的地方要隔開，不能站著不動一直採。
     picked = [];
+  // 花海裡的隱藏鐵箱。阿爾登標過以後才上小地圖。
+  const meadow = ['F06', 'F07', 'F08', 'F09', BLUE];
   const boxes = [...chests.map((c) => ({ ...c, zone: 'W03', book: act2, scene: 'grove' })), ...caches.map((c) => ({ ...c, zone: 'W04', book: kiln, scene: 'kiln' })), { ...stash, zone: 'F07', book: kiln, scene: 'kiln' }, ...crates.map((c) => ({ ...c, zone: 'W01', book: ridge, scene: 'rail' })), { ...hoard, zone: 'F09', book: ridge, scene: 'rail' }, { ...saltbox, zone: BLUE, book: mere, scene: 'mirror' }, ...vaults.map((c) => ({ ...c, zone: 'W05', book: ink, scene: 'quarry' })), { ...orangebox, zone: ORANGE, book: ink, scene: 'quarry' }, ...[...lofts, golden].map((c) => ({ ...c, zone: 'tower', book: spire, scene: 'keep', col: purse }))].map((c) => ({ ...c, wide: 0.3, prompt: c.id === golden.id ? ['打開黃金鐵箱', 'Open the gilt chest'] : ['打開鐵箱', 'Open the iron chest'], use: () => open(c) }));
   const havens = [
     { id: 'hearth', zone: 'W03', ...hearth, wide: 0.6, prompt: ['在營火旁整備', 'Rest at the campfire'], use: rest },
@@ -151,10 +154,10 @@ export function createDeeds(host) {
     hearthfire = { ...aloft.fire, wide: 0.2, prompt: ['在營火旁整備', 'Rest at the campfire'], use: rest },
     gates = { ...gateway, wide: 1.4, prompt: ['推開圓廳大門', 'Push open the hall doors'], use: () => knock() },
     leave = { id: 'leave', x: threshold.x, y: TOP, z: threshold.z, wide: 1.2, prompt: ['離開圓廳', 'Leave the hall'], use: () => host.pass(doorstep) },
-    above = { id: 'upward', ...sideOf(-20.4), wide: 1.6, prompt: ['通往第 44 層的門', 'The door to Floor 44'], use: () => (host.tell('第 44 層已經解鎖。那一層還沒有做出來，先回五梭城歇一歇', 'Floor 44 is unlocked. It hasn’t been built yet, so rest in the City of Five Shuttles for now'), true) };
+    above = { id: 'upward', ...sideOf(-41.6), wide: 1.6, prompt: ['通往第 44 層的門', 'The door to Floor 44'], use: () => (host.tell('第 44 層已經解鎖。那一層還沒有做出來，先回五梭城歇一歇', 'Floor 44 is unlocked. It hasn’t been built yet, so rest in the City of Five Shuttles for now'), true) };
   function sideOf(v) {
     // 出口在大門的正對面。
-    const k = v / 18.6;
+    const k = v / 40.4;
     return { x: threshold.x * k + (1 - k) * heart.x, y: TOP, z: threshold.z * k + (1 - k) * heart.z };
   }
   async function brighten() {
@@ -234,13 +237,15 @@ export function createDeeds(host) {
     if (jar?.id) camped = jar.id;
     clash.supply();
     hero.hp = hero.max;
+    // 有了榛婆的配方，歇腳的地方就能自己烤。
+    if (shared().side.rod) clash.duel.eat();
     const full = act2().oil >= coat.charges,
       mixed = !full && shared().brew();
     host.pack();
     clash.ring('confirm');
     host.tell(
-      '生命和隨身補給已補滿。' + (mixed ? '用一份桐油補滿了油壺' : full ? '' : '身上沒有桐油，油壺沒有補'),
-      'HP and supplies restored. ' + (mixed ? 'One tung oil refilled the flask' : full ? '' : 'No tung oil, so the flask was not refilled'),
+      '生命和隨身補給已補滿。' + (shared().side.rod ? '順手烤了一塊焦糖蜜餅。' : '') + (mixed ? '用一份桐油補滿了油壺' : full ? '' : '身上沒有桐油，油壺沒有補'),
+      'HP and supplies restored. ' + (shared().side.rod ? 'You baked a honey cake. ' : '') + (mixed ? 'One tung oil refilled the flask' : full ? '' : 'No tung oil, so the flask was not refilled'),
     );
     return true;
   }
@@ -272,6 +277,8 @@ export function createDeeds(host) {
   }
   return {
     board,
+    // 花海裡還沒打開的鐵箱。
+    stashes: () => boxes.filter((c) => meadow.includes(c.zone) && !c.book().chests.includes(c.id)).map((c) => ({ x: c.x, z: c.z })),
     // 身邊能互動的東西。
     around(at) {
       if (!shared() || !host.clash()) return [];
@@ -392,23 +399,26 @@ export function createDeeds(host) {
       const pack = shared()?.pack;
       if (!pack) return [];
       const row = (name, n, of) => [name, Math.min(n, of), of],
-        goal = { 'cross-bridge-1': bridges[0].y, 'cross-bridge-2': bridges[1].y, 'light-waystone': 175, 'cross-bridge-3': bridges[2].y, 'open-hall': TOP, 'slay-azrael': TOP }[stage];
+        goal = { 'cross-bridge-1': bridges[0].y, 'cross-bridge-2': bridges[1].y, 'light-waystone': 175, 'cross-bridge-3': bridges[2].y, 'open-hall': GATE, 'slay-azrael': GATE }[stage];
       if (goal) return here && indoors(here) && here.y < goal - 1 ? [row(['高度', 'Height'], Math.max(0, Math.round(here.y)), Math.round(goal))] : [];
       return { 'win-gears': [row(['齒輪', 'Gears'], pack.gear, parts[GEAR]), row(['鏡片', 'Glass'], pack.glass, parts[GLASS])], 'pack-cloak': [row(['粉英', 'Blossoms'], pack.blossom, cloth[BLOSSOM]), row(['帆布', 'Canvas'], pack.canvas, cloth[CANVAS])], 'win-joints': [row(['球關節', 'Ball joints'], pack.joint, sole[JOINT])], 'win-ambers': [row(['琥珀液', 'Amber'], pack.amber, steel[AMBER])], 'win-powder': [row(['冷晶粉', 'Powder'], pack.powder, brew[POWDER])] }[stage] ?? [];
     },
-    // 護目鏡看得見的管子和閥門。
+    // 護目鏡看得見的管子和閥門，打鬥時還有對手的真身和拖曳的邊界。
     sights(at, ground) {
+      const hints = (p) => battleSights(duel().foes, p).map((o) => ({ ...o, y: (p.y ?? ground.heightAt(o) ?? 0) + o.up }));
       const k = duel().kiln;
-      if (k.shut || zoneOf(at) !== 'W04') return [];
+      if (k.shut || zoneOf(at) !== 'W04') return hints(at);
       return [
         { ...valve, name: ['總減壓銅閥', 'Main Relief Valve'], up: 2.7 },
         ...(k.eased ? [] : [{ ...pipe, name: ['分流氣管', 'Side Pipe'], up: 2.5 }]),
       ]
         .map((o) => ({ ...o, y: (ground.heightAt(o) ?? 0) + o.up, away: hypot(o.x - at.x, o.z - at.z) }))
-        .filter((o) => o.away > 5 && o.away < (o.id === 'pipe' ? 90 : 460));
+        .filter((o) => o.away > 5 && o.away < (o.id === 'pipe' ? 90 : 460))
+        .concat(hints(at));
     },
     // 戰鬥裡發生的事。
     async done(what, id) {
+      if (what === 'feather') return host.shared().feather();
       const s = shared(),
         realm = { canggu: 'wood', kael: 'fire', gengjun: 'metal', serentis: 'water', targon: 'earth' }[what];
       // 最後一枚刻紋：等結算收起來，塔上五口鐘依序響過，門才打開。

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared rules and look of the stronger field monster 「名字 [菁英]」 (no three.js import). Tests (from the repository root): node --test \"docs/shared/elite/tests/*.test.mjs\""
+}

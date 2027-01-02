@@ -318,7 +318,7 @@ section:has(p) {
     left: var(--pad);
   }
   #compass {
-    top: 68px;
+    top: calc(126px + env(safe-area-inset-top));
   }
   aside {
     bottom: 90px;
@@ -426,6 +426,9 @@ body.atlas #edge {
 @media (max-width: 660px) and (min-height: 541px) {
   html:lang(en) nav {
     top: calc(98px + env(safe-area-inset-top));
+  }
+  html:lang(en) #compass {
+    top: calc(152px + env(safe-area-inset-top));
   }
   html:lang(en) h1 {
     font-size: 16px;

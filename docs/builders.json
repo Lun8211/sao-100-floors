@@ -7,7 +7,8 @@
     "titles": [
       "Beater",
       "World Architect",
-      "Master Smith"
+      "Master Smith",
+      "3D World Architect"
     ],
     "floors": [
       43
@@ -21,18 +22,62 @@
       "code": 95
     },
     "quote": "必須是真的飛上去的鋼鐵之城。",
-    "maintainer_status": "active",
-    "steward_domains": [
-      "全塔治理、站點與總覽"
-    ],
-    "steward_confirmed": true,
-    "council_role": "maintainer",
     "badges": [
       "founder",
       "maintainer",
       "steward",
       "code",
       "keeper"
+    ],
+    "maintainer_status": "active",
+    "steward_domains": [
+      "全塔治理、站點與總覽"
+    ],
+    "steward_confirmed": true,
+    "council_role": "maintainer"
+  },
+  {
+    "handle": "CyberNovaPixelPulse",
+    "display_name": "CyberNovaPixelPulse",
+    "level": 20,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Core Maintainer",
+      "RFC Author",
+      "Floor 032 Keeper",
+      "Domain Steward",
+      "3D World Architect"
+    ],
+    "floors": [
+      32
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 84,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 32 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "maintainer",
+      "steward",
+      "rfc",
+      "code",
+      "audio",
+      "keeper"
+    ],
+    "maintainer_status": "active",
+    "steward_domains": [
+      "共用系統索引、鍵鼠與生物／角色素材庫"
+    ],
+    "steward_confirmed": true,
+    "council_role": "maintainer",
+    "rfcs": [
+      "RFC-0004"
     ]
   },
   {
@@ -44,10 +89,10 @@
       "Beater",
       "Bard of Aincrad",
       "3D World Architect",
-      "Floor Pioneer",
       "Core Maintainer",
       "Domain Steward",
-      "RFC Author"
+      "RFC Author",
+      "Floor Pioneer"
     ],
     "floors": [],
     "la_bonuses": [],
@@ -59,6 +104,14 @@
       "code": 95
     },
     "quote": "領域代表：全塔主程式殼、共用天空、存檔與觸控 HUD",
+    "badges": [
+      "maintainer",
+      "steward",
+      "rfc",
+      "code",
+      "audio",
+      "pioneer"
+    ],
     "maintainer_status": "active",
     "steward_domains": [
       "全塔主程式殼、共用天空、存檔與觸控 HUD"
@@ -72,15 +125,44 @@
     ],
     "rfcs": [
       "RFC-0010"
+    ]
+  },
+  {
+    "handle": "YiShan8787",
+    "display_name": "YiShan8787",
+    "level": 19,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 024 Keeper",
+      "Domain Steward",
+      "3D World Architect"
     ],
+    "floors": [
+      24,
+      85
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 25,
+      "map_env": 88,
+      "audio": 20,
+      "code": 95
+    },
+    "quote": "第 24 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
-      "maintainer",
       "steward",
-      "rfc",
       "code",
       "audio",
-      "pioneer"
-    ]
+      "keeper"
+    ],
+    "steward_domains": [
+      "生活技能、鍛造、共用模組與模型減面工具"
+    ],
+    "steward_confirmed": true,
+    "council_role": "steward"
   },
   {
     "handle": "Lun8211",
@@ -91,8 +173,9 @@
       "Beater",
       "Bard of Aincrad",
       "3D World Architect",
+      "Core Maintainer",
       "Floor 015 Keeper",
-      "Core Maintainer"
+      "Domain Steward"
     ],
     "floors": [
       15
@@ -106,61 +189,53 @@
       "code": 95
     },
     "quote": "第 15 層開拓層主 — 共同築起鋼鐵之城。",
-    "maintainer_status": "active",
-    "steward_domains": [
-      "3D 實機工程與全系統接入標竿"
-    ],
-    "steward_confirmed": false,
-    "council_role": "maintainer",
     "badges": [
       "maintainer",
       "steward",
       "code",
       "audio",
       "keeper"
-    ]
+    ],
+    "maintainer_status": "active",
+    "steward_domains": [
+      "3D 實機工程、全系統接入標竿與 PR 發布維護"
+    ],
+    "steward_confirmed": true,
+    "council_role": "maintainer"
   },
   {
-    "handle": "CyberNovaPixelPulse",
-    "display_name": "CyberNovaPixelPulse",
-    "level": 12,
+    "handle": "rg147258",
+    "display_name": "rg147258",
+    "level": 16,
     "exp_percent": 65,
     "titles": [
       "Beater",
-      "Bard of Aincrad",
-      "Floor 032 Keeper",
-      "Core Maintainer",
-      "RFC Author"
+      "Domain Steward",
+      "Floor 060 Keeper",
+      "3D World Architect"
     ],
     "floors": [
-      32
+      60
     ],
     "la_bonuses": [],
     "stats": {
-      "lore": 84,
+      "lore": 78,
       "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 80
+      "map_env": 55,
+      "audio": 20,
+      "code": 95
     },
-    "quote": "第 32 層開拓層主 — 共同築起鋼鐵之城。",
-    "maintainer_status": "active",
-    "steward_domains": [
-      "共用系統索引、鍵鼠與生物／角色素材庫"
-    ],
-    "steward_confirmed": false,
-    "council_role": "maintainer",
-    "rfcs": [
-      "RFC-0004"
-    ],
+    "quote": "第 60 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
-      "maintainer",
       "steward",
-      "rfc",
       "code",
-      "audio",
       "keeper"
-    ]
+    ],
+    "steward_domains": [
+      "人形角色客製化系統（HCS）"
+    ],
+    "steward_confirmed": true,
+    "council_role": "steward"
   },
   {
     "handle": "HentaiP",
@@ -170,7 +245,8 @@
     "titles": [
       "Beater",
       "Core Maintainer",
-      "RFC Architect"
+      "RFC Architect",
+      "Domain Steward"
     ],
     "floors": [],
     "la_bonuses": [],
@@ -182,54 +258,22 @@
       "code": 80
     },
     "quote": "メタモルフォーゼ",
-    "maintainer_status": "active",
-    "steward_domains": [
-      "Cardinal 引擎轉換與 Online 銜接"
-    ],
-    "steward_confirmed": false,
-    "council_role": "maintainer",
-    "rfcs": [
-      "RFC-0002",
-      "RFC-0006",
-      "RFC-0007"
-    ],
     "badges": [
       "maintainer",
       "steward",
       "rfc",
       "code"
-    ]
-  },
-  {
-    "handle": "rg147258",
-    "display_name": "rg147258",
-    "level": 8,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Floor 060 Keeper",
-      "Domain Steward"
     ],
-    "floors": [
-      60
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 55,
-      "audio": 20,
-      "code": 35
-    },
-    "quote": "第 60 層開拓層主 — 共同築起鋼鐵之城。",
+    "maintainer_status": "active",
     "steward_domains": [
-      "人形角色客製化系統（HCS）"
+      "Cardinal 引擎轉換與 Online 銜接"
     ],
     "steward_confirmed": true,
-    "council_role": "steward",
-    "badges": [
-      "steward",
-      "keeper"
+    "council_role": "maintainer",
+    "rfcs": [
+      "RFC-0002",
+      "RFC-0006",
+      "RFC-0007"
     ]
   },
   {
@@ -251,23 +295,24 @@
       "code": 80
     },
     "quote": "卡迪納爾議會核心維護者 — 守護鋼鐵之城。",
-    "maintainer_status": "active",
-    "council_role": "maintainer",
     "badges": [
       "maintainer",
       "code"
-    ]
+    ],
+    "maintainer_status": "active",
+    "council_role": "maintainer"
   },
   {
     "handle": "roblox01011",
     "display_name": "roblox01011",
-    "level": 17,
+    "level": 21,
     "exp_percent": 65,
     "titles": [
       "Beater",
       "Bard of Aincrad",
       "3D Forge Crafter",
-      "Floor 013 Keeper"
+      "Floor 013 Keeper",
+      "3D World Architect"
     ],
     "floors": [
       13,
@@ -280,9 +325,15 @@
       "boss": 82,
       "map_env": 88,
       "audio": 76,
-      "code": 82
+      "code": 95
     },
     "quote": "第 13 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper",
+      "pioneer"
+    ],
     "pioneer_floors": [
       16,
       18,
@@ -296,12 +347,368 @@
       74,
       75,
       99
+    ]
+  },
+  {
+    "handle": "james941022",
+    "display_name": "james941022",
+    "level": 18,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Interactive Prototype Crafter",
+      "3D Forge Crafter",
+      "Floor 010 Keeper",
+      "3D World Architect"
     ],
+    "floors": [
+      10,
+      27
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 10 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
       "code",
       "audio",
       "keeper",
       "pioneer"
+    ],
+    "pioneer_floors": [
+      11
+    ]
+  },
+  {
+    "handle": "dick12339-arch",
+    "display_name": "dick12339-arch",
+    "level": 17,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 029 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      29,
+      52
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 29 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "5000user5000",
+    "display_name": "5000user5000",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 068 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      68
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 68 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "andyy0216",
+    "display_name": "andyy0216",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "3D Forge Crafter",
+      "Floor 059 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      59
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 59 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "angbp833-dotcom",
+    "display_name": "angbp833-dotcom",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "3D Forge Crafter",
+      "Floor 031 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      31
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 31 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "BearTechnician",
+    "display_name": "BearTechnician",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "3D Forge Crafter",
+      "Floor 003 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      3
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 3 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "chiaomao666",
+    "display_name": "chiaomao666",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "3D Forge Crafter",
+      "Bard of Aincrad",
+      "Floor 040 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      40
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 55,
+      "audio": 20,
+      "code": 95
+    },
+    "quote": "第 40 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "clktease",
+    "display_name": "clktease",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 028 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      28
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 28 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "Dawnowo1101",
+    "display_name": "Dawnowo1101",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 005 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      5
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 5 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "dimon-kee",
+    "display_name": "dimon-kee",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Interactive Prototype Crafter",
+      "Floor 049 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      49
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 49 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "jacky013579",
+    "display_name": "jacky013579",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Interactive Prototype Crafter",
+      "Floor 034 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      34
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 34 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "jerry860416-del",
+    "display_name": "jerry860416-del",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 054 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      54
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 54 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
     ]
   },
   {
@@ -424,111 +831,193 @@
     ]
   },
   {
-    "handle": "james941022",
-    "display_name": "james941022",
+    "handle": "tommykm",
+    "display_name": "tommykm",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 090 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      90
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 90 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "yijye",
+    "display_name": "yijye",
+    "level": 15,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 061 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      61
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 95
+    },
+    "quote": "第 61 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "hozircon",
+    "display_name": "hozircon",
     "level": 14,
     "exp_percent": 65,
     "titles": [
       "Beater",
-      "Bard of Aincrad",
-      "Interactive Prototype Crafter",
-      "3D Forge Crafter",
-      "Floor 010 Keeper"
+      "Floor 038 Keeper",
+      "3D World Architect"
     ],
     "floors": [
-      10,
-      27
+      38
     ],
     "la_bonuses": [],
     "stats": {
       "lore": 78,
       "boss": 82,
       "map_env": 88,
-      "audio": 76,
-      "code": 82
+      "audio": 20,
+      "code": 95
     },
-    "quote": "第 10 層開拓層主 — 共同築起鋼鐵之城。",
-    "pioneer_floors": [
-      11
-    ],
+    "quote": "第 38 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
       "code",
-      "audio",
-      "keeper",
-      "pioneer"
-    ]
-  },
-  {
-    "handle": "andyy0216",
-    "display_name": "andyy0216",
-    "level": 11,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "3D Forge Crafter",
-      "Floor 059 Keeper"
-    ],
-    "floors": [
-      59
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 82
-    },
-    "quote": "第 59 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "code",
-      "audio",
       "keeper"
     ]
   },
   {
-    "handle": "angbp833-dotcom",
-    "display_name": "angbp833-dotcom",
-    "level": 11,
+    "handle": "momo4091",
+    "display_name": "momo4091",
+    "level": 14,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 087 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      87
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 20,
+      "code": 95
+    },
+    "quote": "第 87 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "Complexcattt-1105",
+    "display_name": "Complexcattt-1105",
+    "level": 13,
     "exp_percent": 65,
     "titles": [
       "Beater",
       "Bard of Aincrad",
-      "Floor 031 Keeper",
+      "RFC Author",
+      "Floor 025 Keeper",
       "3D Forge Crafter"
     ],
     "floors": [
-      31
+      25
     ],
     "la_bonuses": [],
     "stats": {
-      "lore": 78,
+      "lore": 84,
       "boss": 82,
       "map_env": 88,
       "audio": 76,
       "code": 82
     },
-    "quote": "第 31 層開拓層主 — 共同築起鋼鐵之城。",
+    "quote": "第 25 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
+      "rfc",
       "code",
       "audio",
+      "keeper"
+    ],
+    "rfcs": [
+      "RFC-0003"
+    ]
+  },
+  {
+    "handle": "KuoBoss",
+    "display_name": "KuoBoss",
+    "level": 13,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Interactive Prototype Crafter",
+      "3D Forge Crafter",
+      "Floor 045 Keeper",
+      "3D World Architect"
+    ],
+    "floors": [
+      45
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 25,
+      "map_env": 55,
+      "audio": 20,
+      "code": 95
+    },
+    "quote": "第 45 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
       "keeper"
     ]
   },
   {
-    "handle": "BearTechnician",
-    "display_name": "BearTechnician",
+    "handle": "dominickwan1025",
+    "display_name": "dominickwan1025",
     "level": 11,
     "exp_percent": 65,
     "titles": [
       "Beater",
       "Bard of Aincrad",
-      "3D Forge Crafter",
-      "Floor 003 Keeper"
+      "Floor 058 Keeper",
+      "3D Forge Crafter"
     ],
     "floors": [
-      3
+      58
     ],
     "la_bonuses": [],
     "stats": {
@@ -538,7 +1027,7 @@
       "audio": 76,
       "code": 82
     },
-    "quote": "第 3 層開拓層主 — 共同築起鋼鐵之城。",
+    "quote": "第 58 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
       "code",
       "audio",
@@ -546,28 +1035,86 @@
     ]
   },
   {
-    "handle": "chiaomao666",
-    "display_name": "chiaomao666",
+    "handle": "isc777",
+    "display_name": "isc777",
     "level": 11,
     "exp_percent": 65,
     "titles": [
       "Beater",
-      "3D Forge Crafter",
-      "Floor 040 Keeper",
-      "Bard of Aincrad"
+      "Bard of Aincrad",
+      "Floor 016 Keeper",
+      "3D Forge Crafter"
     ],
     "floors": [
-      40
+      16
     ],
     "la_bonuses": [],
     "stats": {
       "lore": 78,
       "boss": 82,
-      "map_env": 55,
-      "audio": 20,
+      "map_env": 88,
+      "audio": 76,
       "code": 82
     },
-    "quote": "第 40 層開拓層主 — 共同築起鋼鐵之城。",
+    "quote": "第 16 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "NatsusakaCalice",
+    "display_name": "NatsusakaCalice",
+    "level": 11,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 093 Keeper",
+      "3D Forge Crafter"
+    ],
+    "floors": [
+      93
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 82
+    },
+    "quote": "第 93 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "olivervvvv",
+    "display_name": "olivervvvv",
+    "level": 11,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 046 Keeper",
+      "3D Forge Crafter"
+    ],
+    "floors": [
+      46
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 82
+    },
+    "quote": "第 46 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
       "code",
       "audio",
@@ -604,18 +1151,18 @@
     ]
   },
   {
-    "handle": "dick12339-arch",
-    "display_name": "dick12339-arch",
-    "level": 9,
+    "handle": "Themaximum929",
+    "display_name": "Themaximum929",
+    "level": 11,
     "exp_percent": 65,
     "titles": [
       "Beater",
       "Bard of Aincrad",
-      "Floor 029 Keeper"
+      "Floor 073 Keeper",
+      "3D Forge Crafter"
     ],
     "floors": [
-      29,
-      52
+      73
     ],
     "la_bonuses": [],
     "stats": {
@@ -623,11 +1170,124 @@
       "boss": 82,
       "map_env": 88,
       "audio": 76,
-      "code": 35
+      "code": 82
     },
-    "quote": "第 29 層開拓層主 — 共同築起鋼鐵之城。",
+    "quote": "第 73 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
+      "code",
       "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "tsengpo",
+    "display_name": "tsengpo",
+    "level": 11,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 008 Keeper",
+      "3D Forge Crafter"
+    ],
+    "floors": [
+      8
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 82
+    },
+    "quote": "第 8 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "waqas86812",
+    "display_name": "waqas86812",
+    "level": 11,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Bard of Aincrad",
+      "Floor 074 Keeper",
+      "3D Forge Crafter"
+    ],
+    "floors": [
+      74
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 82
+    },
+    "quote": "第 74 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "audio",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "Angus20030",
+    "display_name": "Angus20030",
+    "level": 10,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 084 Keeper",
+      "3D Forge Crafter"
+    ],
+    "floors": [
+      84
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 20,
+      "code": 82
+    },
+    "quote": "第 84 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
+      "keeper"
+    ]
+  },
+  {
+    "handle": "luckystar7810",
+    "display_name": "luckystar7810",
+    "level": 10,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 069 Keeper",
+      "3D Forge Crafter"
+    ],
+    "floors": [
+      69
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 20,
+      "code": 82
+    },
+    "quote": "第 69 層開拓層主 — 共同築起鋼鐵之城。",
+    "badges": [
+      "code",
       "keeper"
     ]
   },
@@ -654,184 +1314,6 @@
       "code": 35
     },
     "quote": "第 81 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "YiShan8787",
-    "display_name": "YiShan8787",
-    "level": 9,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Floor 024 Keeper",
-      "Bard of Aincrad"
-    ],
-    "floors": [
-      24,
-      85
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 25,
-      "map_env": 88,
-      "audio": 20,
-      "code": 35
-    },
-    "quote": "第 24 層開拓層主 — 共同築起鋼鐵之城。",
-    "steward_domains": [
-      "生活技能、鍛造與模型減面工具"
-    ],
-    "steward_confirmed": false,
-    "badges": [
-      "steward",
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "Complexcattt-1105",
-    "display_name": "Complexcattt-1105",
-    "level": 9,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 025 Keeper",
-      "RFC Author"
-    ],
-    "floors": [
-      25
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 84,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 25 層開拓層主 — 共同築起鋼鐵之城。",
-    "rfcs": [
-      "RFC-0003"
-    ],
-    "badges": [
-      "rfc",
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "dimon-kee",
-    "display_name": "dimon-kee",
-    "level": 9,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Interactive Prototype Crafter",
-      "Floor 049 Keeper"
-    ],
-    "floors": [
-      49
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 68
-    },
-    "quote": "第 49 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "code",
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "jacky013579",
-    "display_name": "jacky013579",
-    "level": 9,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Interactive Prototype Crafter",
-      "Floor 034 Keeper"
-    ],
-    "floors": [
-      34
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 68
-    },
-    "quote": "第 34 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "code",
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "KuoBoss",
-    "display_name": "KuoBoss",
-    "level": 9,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Interactive Prototype Crafter",
-      "3D Forge Crafter",
-      "Floor 045 Keeper"
-    ],
-    "floors": [
-      45
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 25,
-      "map_env": 55,
-      "audio": 20,
-      "code": 82
-    },
-    "quote": "第 45 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "code",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "5000user5000",
-    "display_name": "5000user5000",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 068 Keeper"
-    ],
-    "floors": [
-      68
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 68 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
       "audio",
       "keeper"
@@ -973,17 +1455,17 @@
     ]
   },
   {
-    "handle": "clktease",
-    "display_name": "clktease",
+    "handle": "GgQaQ2016",
+    "display_name": "GgQaQ2016",
     "level": 7,
     "exp_percent": 65,
     "titles": [
       "Beater",
       "Bard of Aincrad",
-      "Floor 028 Keeper"
+      "Floor 063 Keeper"
     ],
     "floors": [
-      28
+      63
     ],
     "la_bonuses": [],
     "stats": {
@@ -993,88 +1475,7 @@
       "audio": 76,
       "code": 35
     },
-    "quote": "第 28 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "Dawnowo1101",
-    "display_name": "Dawnowo1101",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 005 Keeper"
-    ],
-    "floors": [
-      5
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 5 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "dominickwan1025",
-    "display_name": "dominickwan1025",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 058 Keeper"
-    ],
-    "floors": [
-      58
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 58 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "isc777",
-    "display_name": "isc777",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 016 Keeper"
-    ],
-    "floors": [
-      16
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 16 層開拓層主 — 共同築起鋼鐵之城。",
+    "quote": "第 63 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
       "audio",
       "keeper"
@@ -1087,8 +1488,8 @@
     "exp_percent": 65,
     "titles": [
       "Beater",
-      "Floor 077 Keeper",
-      "Bard of Aincrad"
+      "Bard of Aincrad",
+      "Floor 077 Keeper"
     ],
     "floors": [
       77
@@ -1102,33 +1503,6 @@
       "code": 35
     },
     "quote": "第 77 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "jerry860416-del",
-    "display_name": "jerry860416-del",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 054 Keeper"
-    ],
-    "floors": [
-      54
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 54 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
       "audio",
       "keeper"
@@ -1183,60 +1557,6 @@
       "code": 35
     },
     "quote": "第 9 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "NatsusakaCalice",
-    "display_name": "NatsusakaCalice",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 093 Keeper"
-    ],
-    "floors": [
-      93
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 93 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "olivervvvv",
-    "display_name": "olivervvvv",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 046 Keeper"
-    ],
-    "floors": [
-      46
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 46 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
       "audio",
       "keeper"
@@ -1351,114 +1671,6 @@
     ]
   },
   {
-    "handle": "Themaximum929",
-    "display_name": "Themaximum929",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 073 Keeper"
-    ],
-    "floors": [
-      73
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 73 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "tommykm",
-    "display_name": "tommykm",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 090 Keeper"
-    ],
-    "floors": [
-      90
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 90 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "tsengpo",
-    "display_name": "tsengpo",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 008 Keeper"
-    ],
-    "floors": [
-      8
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 8 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "waqas86812",
-    "display_name": "waqas86812",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 074 Keeper"
-    ],
-    "floors": [
-      74
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 74 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
     "handle": "xela0227",
     "display_name": "xela0227",
     "level": 7,
@@ -1480,33 +1692,6 @@
       "code": 35
     },
     "quote": "第 72 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "audio",
-      "keeper"
-    ]
-  },
-  {
-    "handle": "yijye",
-    "display_name": "yijye",
-    "level": 7,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Bard of Aincrad",
-      "Floor 061 Keeper"
-    ],
-    "floors": [
-      61
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 76,
-      "code": 35
-    },
-    "quote": "第 61 層開拓層主 — 共同築起鋼鐵之城。",
     "badges": [
       "audio",
       "keeper"
@@ -1567,106 +1752,6 @@
     ]
   },
   {
-    "handle": "Angus20030",
-    "display_name": "Angus20030",
-    "level": 6,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Floor 084 Keeper"
-    ],
-    "floors": [
-      84
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 20,
-      "code": 35
-    },
-    "quote": "第 84 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "keeper"
-    ]
-  },
-  {
-    "handle": "hozircon",
-    "display_name": "hozircon",
-    "level": 6,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Floor 038 Keeper"
-    ],
-    "floors": [
-      38
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 20,
-      "code": 35
-    },
-    "quote": "第 38 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "keeper"
-    ]
-  },
-  {
-    "handle": "luckystar7810",
-    "display_name": "luckystar7810",
-    "level": 6,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Floor 069 Keeper"
-    ],
-    "floors": [
-      69
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 20,
-      "code": 35
-    },
-    "quote": "第 69 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "keeper"
-    ]
-  },
-  {
-    "handle": "momo4091",
-    "display_name": "momo4091",
-    "level": 6,
-    "exp_percent": 65,
-    "titles": [
-      "Beater",
-      "Floor 087 Keeper"
-    ],
-    "floors": [
-      87
-    ],
-    "la_bonuses": [],
-    "stats": {
-      "lore": 78,
-      "boss": 82,
-      "map_env": 88,
-      "audio": 20,
-      "code": 35
-    },
-    "quote": "第 87 層開拓層主 — 共同築起鋼鐵之城。",
-    "badges": [
-      "keeper"
-    ]
-  },
-  {
     "handle": "BlackShadowLimit",
     "display_name": "BlackShadowLimit",
     "level": 4,
@@ -1685,11 +1770,11 @@
       "code": 60
     },
     "quote": "共同建造真正飛上去的鋼鐵之城。",
-    "rfcs": [
-      "RFC-0001"
-    ],
     "badges": [
       "rfc"
+    ],
+    "rfcs": [
+      "RFC-0001"
     ]
   },
   {

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Floor 26: The Great Tree and Bellwether | SAO 100 Floors</title>
+<!-- AI-assisted: scene, code and wording. human_reviewed: false -->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" href="../../shared/sky/data/bsc5.bin" as="fetch" crossorigin>
+<link rel="preload" href="../../shared/sky/data/eclipses.json" as="fetch" crossorigin>
+<link rel="preload" href="../../shared/sky/data/dome-heights.json" as="fetch" crossorigin>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" data-label="title"></canvas>
+<p id="loading" role="status" data-say="loading">Getting the hill ready…</p>
+<div id="hud" hidden>
+  <header class="sign">
+    <p data-say="floor">Floor 26</p>
+    <h1 data-say="name">The Great Tree and Bellwether</h1>
+    <p class="where" id="place" data-say="town" aria-live="polite">Bellwether</p>
+  </header>
+  <div class="buttons">
+    <button type="button" id="help" aria-controls="controls" aria-expanded="true" data-say="help">Controls</button>
+    <button type="button" id="sound" data-say="soundOn">Sound: on</button>
+    <button type="button" id="language" data-say="language" data-label="languageLabel">中文</button>
+  </div>
+  <dl id="controls">
+    <dt data-say="move">Walk</dt><dd class="keys" data-say="moveKeys">W A S D or arrow keys</dd><dd class="fingers" data-say="moveTouch">Drag on the left side</dd>
+    <dt data-say="run">Run</dt><dd class="keys" data-say="runKeys">Hold Shift</dd><dd class="fingers" data-say="runTouch">Drag farther</dd>
+    <dt data-say="look">Look around</dt><dd class="keys" data-say="lookKeys">Drag the view</dd><dd class="fingers" data-say="lookTouch">Drag on the right side</dd>
+    <dt class="keys" data-say="zoom">Closer or farther</dt><dd class="keys" data-say="zoomKeys">Mouse wheel</dd>
+    <dt data-say="rest">Sit under the tree</dt><dd class="keys" data-say="restKeys">E, close to the trunk</dd><dd class="fingers" data-say="restTouch">Tap the button by the trunk</dd>
+    <dt class="keys" data-say="mute">Sound on or off</dt><dd class="keys" data-say="muteKeys">M</dd>
+    <dt id="calmName" data-say="calm">Less flicker</dt><dd><button type="button" id="calm" role="switch" aria-checked="false" aria-labelledby="calmName" data-say="off">Off</button></dd>
+  </dl>
+  <div id="words"><p id="note" role="status" hidden></p><div id="speech" role="status"></div></div>
+  <p id="building" data-say="building">Early build: the hill, the tree, the flock, and the town of Bellwether with a few of its people.</p>
+</div>
+<button type="button" id="rest" class="act" aria-keyshortcuts="E" hidden><span data-say="sit">Sit down</span> <kbd aria-hidden="true">E</kbd></button>
+<button type="button" id="climb" class="act" aria-keyshortcuts="E" hidden><span data-say="climb">Climb out</span> <kbd aria-hidden="true">E</kbd></button>
+<button type="button" id="pull" class="act" aria-keyshortcuts="E" hidden><span data-say="pull">Pull Burr</span> <kbd aria-hidden="true">E</kbd></button>
+<button type="button" id="ask" class="act" aria-keyshortcuts="E" hidden><span data-say="ask">Ask about the tree</span> <kbd aria-hidden="true">E</kbd></button>
+<button type="button" id="talk" class="act" aria-keyshortcuts="E" hidden><span data-say="talkWren">Talk to Wren</span> <kbd aria-hidden="true">E</kbd></button>
+<div id="questions" role="group" data-label="askWren" aria-label="What to say to Wren" hidden></div>
+<script type="module" src="./js/boot.js"></script>
+</body>
+</html>

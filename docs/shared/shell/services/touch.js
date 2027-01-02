@@ -36,7 +36,7 @@ export function createTouchService({
 } = {}) {
   const bindings = new Set(); // 目前還沒解除的場景
   let loading = null;
-  let styled = false;
+  let styling = null;
 
   // 「現在有沒有掛著觸控介面」：有場景的介面建好了就是 true，包括選單開著、換層時暫時藏起來的時候。
   // 值變了才通知，通知時先複製名單，訂閱者出錯只記警告
@@ -61,15 +61,23 @@ export function createTouchService({
   };
 
   function loadOnce() {
-    if (!styled) {
-      const link = doc.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = HUD_CSS;
-      doc.head.append(link);
-      styled = true;
-    }
+    styling ??= new Promise((resolve, reject) => {
+      const request = (retry) => {
+        const link = doc.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = HUD_CSS;
+        link.onload = () => resolve();
+        link.onerror = () => {
+          link.remove();
+          if (!retry && bindings.size) request(true);
+          else reject(new Error('HUD stylesheet failed to load'));
+        };
+        doc.head.append(link);
+      };
+      request(false);
+    }).catch((err) => { styling = null; throw err; });
     loading ??= load().catch((err) => { loading = null; throw err; }); // 載入失敗下次再試
-    return loading;
+    return Promise.all([loading, styling]).then(([modules]) => modules);
   }
 
   // 「顯示小地圖」設定交給 HUD。樓層有放小地圖進 HUD 時才看得到差別

@@ -63,9 +63,28 @@ function poses(info, values, names, parent, clip) {
   });
 }
 
+// A piece is closed, so the winding number changes only at its skin: in a cell of its box that no face touches one answer
+// holds for every point. Only points in cells with skin are worked out one by one.
+const CELLS = 24;
 const inside = (p, piece) => {
-  for (let i = 0; i < 3; i++) if (p[i] <= piece.box[i][0] || p[i] >= piece.box[i][1]) return false;
-  const [x, y, z] = p, s = piece.flat;
+  const cell = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const [low, high] = piece.box[i];
+    if (p[i] <= low || p[i] >= high) return false;
+    cell[i] = Math.min(CELLS - 1, Math.floor((p[i] - low) / (high - low) * CELLS));
+  }
+  const cells = piece.cells ??= new Map(), key = (cell[0] * CELLS + cell[1]) * CELLS + cell[2];
+  if (!cells.has(key)) {
+    const [low, high] = [0, 1].map(e => cell.map((c, i) => piece.box[i][0] + (piece.box[i][1] - piece.box[i][0]) * (c + e) / CELLS + (e ? 1e-6 : -1e-6)));
+    const s = piece.flat;
+    let empty = true;
+    for (let i = 0; i < s.length && empty; i += 9) empty = [0, 1, 2].some(k => Math.max(s[i + k], s[i + 3 + k], s[i + 6 + k]) < low[k] || Math.min(s[i + k], s[i + 3 + k], s[i + 6 + k]) > high[k]);
+    cells.set(key, empty ? winds(low.map((v, i) => (v + high[i]) / 2), piece) : null);
+  }
+  return cells.get(key) ?? winds(p, piece);
+};
+const winds = ([x, y, z], piece) => {
+  const s = piece.flat;
   let sum = 0;
   for (let i = 0; i < s.length; i += 9) {
     const ax = s[i] - x, ay = s[i + 1] - y, az = s[i + 2] - z, bx = s[i + 3] - x, by = s[i + 4] - y, bz = s[i + 5] - z, cx = s[i + 6] - x, cy = s[i + 7] - y, cz = s[i + 8] - z;

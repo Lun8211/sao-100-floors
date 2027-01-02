@@ -52,6 +52,10 @@ button {border:0;border-radius:.5rem;background:#ffda92;color:#142937;padding:.8
 dialog {background:#092532;color:white;max-width:min(78vw,25rem);border:1px solid #ffda92;border-radius:1rem}
 dialog::backdrop {background:#06162399}
 dialog form {margin-top:1rem;text-align:right}
+#loadAsk h2 {margin:0 0 .5rem;font-size:1.15rem;color:#f2c585}
+#loadAsk p {margin:0}
+#loadAsk div {display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end;margin-top:1rem}
+#loadAsk button {min-height:44px;padding:0 1.2rem}
 @media(max-height:520px){aside {padding:.3rem;font-size:.8rem}h1{font-size:1rem}}
 #stick {position:fixed;bottom:6%;left:6%;width:120px;height:120px;background:#09253288;
   border:1px solid #fffc;border-radius:50%;touch-action:none;display:grid;place-items:center}
@@ -136,8 +140,8 @@ html.gp-busy body>*:not(canvas):not(.gp-preview):not(.gp-flash){visibility:hidde
 html.xmas-still body>*:not(canvas){display:none!important}
 .round.gp-desk{width:44px;height:44px;background:#132933f2;border-color:#8babae}
 .gp-phone{position:fixed;z-index:2;right:26px;bottom:318px;width:40px;height:40px}
-/* On an upright phone the camera leaves the prompt its place, and the prompt stays in the column right of the quest box. */
-@media(pointer:coarse) and (min-height:521px) and (max-width:640px){.gp-phone{right:90px;bottom:262px}}
+/* On an upright phone the camera stands under the minimap, away from the names of monsters in the middle; the prompt stays in the column right of the quest box. */
+@media(pointer:coarse) and (min-height:521px) and (max-width:640px){:root:not([data-hud=shared]) .gp-phone{right:44px;top:174px;bottom:auto;margin:var(--st) var(--sr) 0 0}}
 @media(pointer:coarse) and (min-height:521px) and (max-height:900px) and (max-width:640px){#inspect{box-sizing:border-box;max-width:calc(150px - 6vw)}}
 /* On a low screen the step to do and what just happened come first in the quest box; the weather takes what is left. */
 @media(max-height:520px){aside{display:flex;flex-direction:column;font-size:13px;line-height:1.3;padding:4px 9px}aside>*{flex:none}aside>strong{display:none}#board,#crossing{order:1;font-size:12px}
@@ -147,10 +151,10 @@ html.xmas-still body>*:not(canvas){display:none!important}
 /* One button at a time. The shared styles come after these, so the hiding names both classes. */
 .gp-button.gp-phone{display:none}
 @media not all and (pointer:fine) and (hover:hover){.gp-button.gp-phone{display:grid}.round.gp-desk{display:none}}
-/* A phone on its side: the photo button goes under the minimap, clear of the quest box. The box takes the room down to the guard
+/* A phone on its side: the photo button goes left of the top row, clear of the quest box and of the names of monsters in the middle. The box takes the room down to the guard
    key (186px from the foot) in whole lines, small type, so the last line is never cut; more text than that scrolls. */
 @media(max-height:520px) and (pointer:coarse){
-  :root:not([data-hud=shared]) .gp-phone{right:calc(var(--mini-right) + 20px);top:102px;bottom:auto;margin:var(--st) var(--sr) 0 0}
+  :root:not([data-hud=shared]) .gp-phone{right:276px;top:16px;bottom:auto;margin:var(--st) var(--sr) 0 0}
   :root:not([data-hud=shared]) aside{--row:16px;padding:3px 9px 0;font-size:12px;line-height:var(--row);max-height:calc(100dvh - 259px - var(--st) - var(--sb));
     max-height:calc(round(down,100dvh - 259px - var(--st) - var(--sb),var(--row)) + 5px);overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto}
   :root:not([data-hud=shared]) aside :is(strong,div,#board){font-size:inherit;line-height:inherit;margin:0;padding:0}}
@@ -173,6 +177,20 @@ aside,output{margin:var(--st) var(--sr) var(--sb) var(--sl)}
 }
 #stick{margin:0 0 var(--sb) var(--sl)}#combo{margin-left:var(--sl)}
 #inspect,#combat button{margin:0 var(--sr) var(--sb) 0}
+</style>
+<link rel="stylesheet" href="../../shared/status-hud/boss-bar.css">
+<style>
+@media(pointer:coarse){.key{display:none}}
+/* The fixed bar of a chief. What a phone puts away meanwhile stands in hud.js; of the corners only the bar of health, the menu and the change of hero stay. */
+:root{--boss-left:300px;--boss-right:380px}
+@media(pointer:coarse),(max-width:640px){
+  .chief-fight:not([data-hud=shared]){--boss-top:66px;--boss-left:8px;--boss-right:8px}
+  .chief-fight:not([data-hud=shared]) aside{top:112px!important}}
+@media(max-height:520px){.chief-fight:not([data-hud=shared]){--boss-top:10px;--boss-left:186px;--boss-right:140px}}
+@media(pointer:coarse) and (max-height:520px){:is(.field-fight,.chief-fight):not([data-hud=shared]) aside{left:140px!important;right:auto!important;top:146px!important;max-width:min(270px,32vw)!important;max-height:76px!important}
+  .chief-fight:not([data-hud=shared]) aside{left:12px!important;top:52px!important}}
+/* With the shared touch HUD the panel folds the same way. */
+@media(pointer:coarse),(max-width:640px){[data-hud=shared]:is(.field-fight,.chief-fight) aside>:not(#heroMessage),[data-hud=shared]:is(.field-fight,.chief-fight) aside:not(:has(#heroMessage:not(:empty))){display:none!important}}
 </style>
 <style>
 body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
@@ -214,7 +232,7 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
 <button class="round" id="openBook" aria-label="開啟技能書"><svg viewBox="0 0 24 24"><path d="M12 6q-4-3-9-2v14q5-1 9 2 4-3 9-2V4q-5-1-9 2zm0 0v14"/></svg></button>
 <button class="round" id="openMenu" aria-label="開啟選單"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <button class="round" id="switch" aria-label="切換主角"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3"/><path d="M3 20q0-10 13-6m1-11 4 4-4 4m-2-4h6"/></svg></button></nav>
-<aside><strong>24F　／　湖岸調查</strong><div id="board"></div><div id="crossing"></div><div id="summary"></div><div id="heroMessage" role="status"></div><button hidden id="reset">用本次進度取代損壞存檔</button></aside>
+<aside><strong>24F　／　湖岸調查</strong><div id="summary"></div><div id="heroMessage" role="status"></div><div id="board"></div><div id="crossing"></div><button hidden id="reset">用本次進度取代損壞存檔</button></aside>
 <div id="foes"></div><div id="hits"></div><div hidden id="combo"><b></b>連擊<i></i></div><div hidden id="combat"><button data-act="dash"></button><button data-act="main"></button><button data-act="guard"></button><button data-act="burst"></button><button data-act="attack">攻擊</button><button data-act="dodge">翻滾</button></div><div hidden id="skillName"></div><div hidden id="quick"><b></b></div>
 <button hidden id="inspect"></button><output aria-live="polite">正在載入湖岸…</output>
 <dialog id="clueDialog" aria-labelledby="clue">
@@ -232,14 +250,17 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
     </g>
   </svg>
   <div id="clueChoices" role="group" aria-label="選項"></div>
-  <div id="clueSteps" hidden><button type="button" id="clueNext"></button><button type="button" id="clueSkip">跳過 · Esc</button></div>
-  <form method="dialog" id="clueClose"><button autofocus>關閉 · Esc</button></form>
+  <div id="clueSteps" hidden><button type="button" id="clueNext"></button><button type="button" id="clueSkip">跳過<span class="key"> · Esc</span></button></div>
+  <form method="dialog" id="clueClose"><button autofocus>關閉<span class="key"> · Esc</span></button></form>
 </dialog>
 <button id="minimap" aria-label="開啟全層地圖"></button>
 <div id="hosts" hidden>
 <div id="mapDialog" class="host" aria-label="第 24 層地圖">
   <div id="mapCanvas"></div><div id="mapNote" role="status"></div>
   <div id="travel" role="group" aria-labelledby="tripNote"><span id="tripNote"></span><div id="trips"></div></div>
+  <p id="mapGoal"></p>
+  <div id="mapTools" role="group" aria-label="地圖範圍"></div>
+  <ul id="mapLegend" aria-label="圖例"></ul>
 </div>
 <div id="book" class="host" aria-label="技能書">
   <div class="top"><div id="bookHeroes" role="group" aria-label="主角"></div></div>
@@ -250,6 +271,7 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
 </div>
 </div>
 <dialog id="menu" aria-label="選單"></dialog>
+<dialog id="loadAsk" aria-labelledby="loadTitle"><h2 id="loadTitle"></h2><p aria-live="polite"></p><div><button type="button" data-load="back" hidden>回到帕納雷澤</button><button type="button" data-load="again" hidden>再試一次</button></div></dialog>
 <script type="importmap">
 {
   "imports": {
@@ -266,11 +288,13 @@ let lastTouch = 0;
 document.addEventListener("touchend", e => { if (!e.target.closest?.("[data-act]")) return; const now = e.timeStamp; if (now - lastTouch < 350) e.preventDefault(); lastTouch = now; }, {passive:false});
 </script>
 <script type="module">
-  import { shouldPlayLogin, markLoginPlayed } from './login-gate.js';
   // The shared opening plays first (the modules of the scene are fetched meanwhile); the scene itself is built once it is over or skipped.
+  const output = document.querySelector('output');
+  const slow = setTimeout(() => { output.textContent = '正在載入湖岸…　網路比較慢，還在下載程式'; },10000);
   const loading = import('./main.js');
-  loading.catch(() => {});
+  loading.catch(() => {}).then(() => clearTimeout(slow));
   (async () => {
+    const { shouldPlayLogin, markLoginPlayed } = await import('./login-gate.js');
     if (shouldPlayLogin({search:location.search,storage:sessionStorage,skip:window.floor024NoLogin})) {
       markLoginPlayed(sessionStorage);
       try {
@@ -280,8 +304,15 @@ document.addEventListener("touchend", e => { if (!e.target.closest?.("[data-act]
     }
     return (await loading).start();
   })().catch(error => {
-    document.querySelector('output').textContent = '港景啟動失敗，請重新整理頁面｜' + error.message;
+    // A script that did not arrive, or a fault: the browser keeps failed scripts, so only a new page can try again.
     console.error(error);
+    const box = document.querySelector('#loadAsk'), again = box.querySelector('[data-load=again]');
+    output.textContent = box.querySelector('h2').textContent = '第 24 層沒有載入完成';
+    box.querySelector('p').textContent = '請檢查網路後再試一次。遊戲進度不受影響。';
+    box.querySelector('[data-load=back]').hidden = true;
+    again.hidden = false;
+    again.onclick = () => location.reload();
+    if (!box.open) box.showModal();
   });
 </script>
 </html>

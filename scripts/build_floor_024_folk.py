@@ -2,6 +2,7 @@
 
 Townspeople of the main city on CC0 base bodies (see scripts/data/README.md). A further person is an entry in PEOPLE:
 base, build, pose, face, colours, and the garments to put on. Every garment fits itself to the body it gets.
+The files the game loads are the lighter ones build_floor_024_light_folk.py derives from what this writes (committed first).
 """
 import math
 from pathlib import Path

@@ -80,10 +80,13 @@ function fenceRun(x0,z0,x1,z1){const d=Math.hypot(x1-x0,z1-z0),n=Math.max(2,Math
     y1:Math.max(kernel.groundH(x0,z0),kernel.groundH(x1,z1))+1.28,kind:"fence",los:false})}
 
 function standingStone(x,z,h,ry,rune){const y=kernel.groundH(x,z);ry=ry==null?kernel.rr(0,3):ry;
-  const g=kernel.rockGeo(kernel.rr(0,20),14,.3,.4),o={sx:.55,sy:h*.58,sz:.38,ry:ry,rz:(kernel.rng()-.5)*.09,uv:1.6};
-  kernel.put("rock",g,x,y+h*.42,z,o);
+  /* 落地公式：rockGeo flat=.4 扁底偏移 -.508sy；原中心 y+h*.42 使
+     石底浮空 h*.125。改以石腳埋入地面 .3m、石頂 y+h 反推中心與 sy。 */
+  const bf=.508,footY=y-.3,topY=y+h,sy=(topY-footY)/(1+bf),cy=footY+bf*sy;
+  const g=kernel.rockGeo(kernel.rr(0,20),14,.3,.4),o={sx:.55,sy:sy,sz:.38,ry:ry,rz:(kernel.rng()-.5)*.09,uv:1.6};
+  kernel.put("rock",g,x,cy,z,o);
   if(rune)kernel.glowPts.push(new kernel.V3(x,y+h*.62,z));
-  kernel.collideRock(g,x,y+h*.42,z,o,{y1:y+h,kind:"stone"})}
+  kernel.collideRock(g,x,cy,z,o,{y1:y+h,kind:"stone"})}
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
 export function register(context) {

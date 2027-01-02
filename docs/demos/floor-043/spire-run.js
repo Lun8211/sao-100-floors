@@ -150,6 +150,12 @@ export function createSpire({ at, hero, foes, tell, suffer, stumble, fell, lookA
   return {
     works,
     gate,
+    // 懷表看的：腳下這座橋走了幾秒，或雙梯數到哪裡。
+    timing() {
+      if (gate.count) return { stairs: gate.count.t };
+      const w = works.find((o) => o.t >= 0 && near(o.plan.y));
+      return w ? { bridge: w.t } : null;
+    },
     flap,
     hold: (q) => q.deck && q.deck !== 'hall' && hold(q),
     step(dt, y) {

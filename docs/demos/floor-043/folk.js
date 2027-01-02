@@ -1,5 +1,6 @@
 // 城裡的人和任務用的物件，只在步行時出現。模型用共用 NPC，走近才下載，走遠就不畫。
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
+import { createAssets } from '../../shared/assets/assets.js';
 import { T, Batch, ball, canvas, group, matte, metal, ring, round, wood } from './kit.js';
 import { bronze, brass } from './artisan.js';
 import { forged } from './crew.js';
@@ -8,6 +9,10 @@ import { createFigure } from './figure.js';
 import { wheel } from './yard.js';
 import { people, things } from './story.js';
 import { createCarter } from './carter.js';
+import { halberd } from './halberd.js';
+import { runner } from './plot-plan.js';
+import { cloak, guards } from './night-plan.js';
+import { lantern, robe } from './night-props.js';
 
 const { sin, cos, hypot, atan2, PI } = Math;
 const wrap = (a) => a - 2 * PI * Math.floor((a + PI) / (2 * PI));
@@ -321,7 +326,7 @@ function silverware(root) {
   b.finish(root, false);
 }
 // 洛安的鐵輪貨車：空車斗、一對鐵箍大輪、纏著紅油布的推柄。前面是局部的 +z。
-function handcart(root) {
+export function handcart(root) {
   const b = new Batch(),
     oak = 0x94673a,
     dark = 0x5f4022,
@@ -366,22 +371,34 @@ async function lookout(root) {
 export function createFolk({ scene, sun, ground, admit }) {
   const crowd = group(scene);
   crowd.name = 'floor43_folk';
-  const cast = [...people, ...things].map((spec) => ({
+  // runner 只在該出現的夜裡出現，見 appear()。
+  const cast = [...people, ...things, runner, ...guards, cloak].map((spec) => ({
     spec,
     at: { x: spec.x, y: spec.y ?? ground.heightAt(spec) ?? 0, z: spec.z },
     yaw: spec.yaw,
     state: 'away',
+    gone: !!spec.gone,
     away: Infinity,
     // 說話的對象。
     heed: null,
     // 要換去的地方，以及坐在車上時由誰決定位置。
     move: null,
     ride: null,
+    // 演小劇場的時候：原本站的地方、眼睛看著誰、走去哪裡、是不是正在說話。
+    home: null,
+    gaze: null,
+    walk: null,
+    voice: false,
+    course: 0,
+    phase: 0,
     age: spec.x % 7,
   }));
   const find = (id) => cast.find((c) => c.spec.id === id);
   let veil = null;
+  // 小劇場的道具，和人畫在同一層。
+  const extras = new Set();
 
+  const store = createAssets({ base: import.meta.url, manifest: './asset-manifest.json' });
   async function summon(c) {
     c.state = 'coming';
     const root = new T.Group(),
@@ -389,11 +406,18 @@ export function createFolk({ scene, sun, ground, admit }) {
     root.name = 'floor43_' + spec.id;
     try {
       if (spec.model) {
-        const made = await loadModelFromUrl(new URL(spec.model, import.meta.url).href, { targetHeight: spec.height, role: spec.tune, frustumCulled: false });
+        // 本層專屬的模型放在資產倉，全塔共用的就在站上。
+        const own = !spec.model.startsWith('../'),
+          url = own ? await store.blobUrl(spec.model) : new URL(spec.model, import.meta.url).href;
+        const made = await loadModelFromUrl(url, { targetHeight: spec.height, role: spec.tune, frustumCulled: false });
+        if (own) store.release(url);
         if (!made) throw Error('model unavailable');
         root.add(made.group);
         if (spec.shield && made.backSocket) shield(made.backSocket);
         if (spec.id === 'rowan') c.gear = createCarter(made);
+        if (spec.id === 'gareth' || spec.lamp) halberd(root, made);
+        if (spec.lamp) lantern(root, made);
+        if (spec.grey) robe(root, made);
         c.pose = made.updatePose;
         c.bones = made.bones;
         if (!c.pose && made.animations.length) {
@@ -401,6 +425,10 @@ export function createFolk({ scene, sun, ground, admit }) {
           const clip = (name) => made.animations.find((a) => a.name === name);
           c.idle = c.mixer.clipAction(clip('Idle') ?? made.animations[0]).play();
           c.talk = clip('Talk') && c.mixer.clipAction(clip('Talk'));
+          c.step = clip('Walk') && c.mixer.clipAction(clip('Walk'));
+          c.perch = clip('Ride') && c.mixer.clipAction(clip('Ride'));
+          c.habit = clip('Gesture') && c.mixer.clipAction(clip('Gesture'));
+          c.itch = c.age + 7 + (Math.abs(spec.x) % 7);
         }
       } else if (spec.id === 'telescope') await lookout(root);
       else if (spec.id === 'dyer') dyeing(root);
@@ -422,9 +450,19 @@ export function createFolk({ scene, sun, ground, admit }) {
       c.state = 'missing';
     }
   }
-  function speak(c, on) {
-    if (!c.talk) return;
-    const [from, to] = on ? [c.idle, c.talk] : [c.talk, c.idle];
+  // 站著、說話、走路、坐車，閒著的時候偶爾做一下習慣動作。換的時候淡過去。
+  function act(c) {
+    let next = c.ride && c.perch ? 'perch' : c.walk ? 'step' : c.heed || c.voice ? 'talk' : 'idle';
+    if (next === 'idle' && c.habit && c.age > c.itch) {
+      const long = c.habit.getClip().duration;
+      if (c.age < c.itch + long - 0.25) next = 'habit';
+      else c.itch = c.age + 15 + (Math.abs(c.spec.x) % 9);
+    }
+    if (next === (c.doing ?? 'idle')) return;
+    const from = c[c.doing ?? 'idle'] ?? c.idle,
+      to = c[next] ?? c.idle;
+    c.doing = next;
+    if (from === to || !to) return;
     to.reset().fadeIn(0.25).play();
     from.fadeOut(0.25);
   }
@@ -433,22 +471,69 @@ export function createFolk({ scene, sun, ground, admit }) {
     attend(id, to) {
       const c = find(id);
       if (!c?.spec.model) return;
-      const turn = !c.heed !== !to;
       c.heed = to;
-      if (turn) speak(c, !!to);
+    },
+    // ---- 小劇場 ----
+    // 借去別的地方站，演完還回來。這段時間別處安排的位置先記著。
+    loan(id, spot, now = false) {
+      const c = find(id);
+      if (!c || c.ride) return false;
+      // 還沒回到家又被借走的，家是正要回去的那個地方。
+      const { x, y, z, yaw } = c.move ?? c.spec;
+      c.home ??= { x, y, z, yaw };
+      c.move = { ...spot };
+      c.rush = now;
+      return true;
+    },
+    restore(id, now = false) {
+      const c = find(id);
+      Object.assign(c, { gaze: null, walk: null, voice: false });
+      if (!c.home) return;
+      const same = c.spec.x === c.home.x && c.spec.z === c.home.z;
+      c.move = same ? null : c.home;
+      if (same) c.spec.yaw = c.home.yaw;
+      c.home = null;
+      c.rush = now;
+    },
+    loaned: (id) => !!find(id)?.home,
+    // 已經站到借去的地方了沒有。
+    set: (id) => find(id).state === 'here' && !find(id).move,
+    stroll(id, to, pace = 1.15) {
+      find(id).walk = { ...to, pace };
+    },
+    gaze(id, to) {
+      find(id).gaze = to;
+    },
+    voice(id, on) {
+      find(id).voice = on;
+    },
+    prop(body, on) {
+      if (on) extras.add(body);
+      else extras.delete(body);
+      body.root.visible = on;
     },
     // 看望遠鏡時不畫鏡筒。
     veil(id) {
       veil = id;
     },
     state: (id) => find(id).state,
+    // 正在跟誰說話。
+    heeding: (id) => find(id).heed,
+    // 現在站在哪裡。劇情裡會換地方，不能看名冊上的座標。
+    spot: (id) => find(id)?.at ?? null,
+    // 只在某些時候才在場的人。
+    appear(id, on) {
+      find(id).gone = !on;
+    },
     // 換一個地方站。正被看著的時候不動，等對方走開或轉過身去。
     station(id, spot, now = false) {
       const c = find(id);
+      if (c.home) return void (c.home = { ...spot });
       c.move = c.spec.x === spot.x && c.spec.z === spot.z ? null : spot;
       c.rush = now;
     },
     // 坐上車。at() 傳回位置、朝向和身體壓低多少，傳 null 就下車。
+    // 巡夜的人也這樣走，at() 另外帶著 pace 和 phase。
     seat(id, at) {
       find(id).ride = at;
     },
@@ -468,6 +553,7 @@ export function createFolk({ scene, sun, ground, admit }) {
         if (c.heed) this.attend(c.spec.id, null);
         if (c.body) c.body.root.visible = false;
       }
+      for (const o of extras) o.root.visible = false;
     },
     // 傳回有沒有人出現、離開或轉身。
     advance(dt, eye, lively, camera) {
@@ -478,30 +564,60 @@ export function createFolk({ scene, sun, ground, admit }) {
         c.away = hypot(spot.x - eye.x, spot.z - eye.z, spot.y > 20 || eye.y > 60 ? spot.y - eye.y : 0);
         if (c.move && !c.heed && !c.ride) {
           const seen = (p) => (p.x - eye.x) * -sin(camera.rotation.y) + (p.z - eye.z) * -cos(camera.rotation.y) > -1;
-          if (c.rush || c.state !== 'here' || c.away > SEEN || (c.away > 5 && !seen(c.at) && !seen(c.move))) {
+          // 要去的地方也得沒人看著，不然會憑空冒出來。
+          // 去演小劇場的人，隔著六十公尺換位置就看不出來。
+          const far = c.home ? 60 : SEEN,
+            bare = hypot(c.move.x - eye.x, c.move.z - eye.z) > far || !seen(c.move);
+          if (c.rush || c.state !== 'here' || (bare && (c.away > far || (c.away > 5 && !seen(c.at))))) {
+            c.walk = null;
             Object.assign(c.spec, { x: c.move.x, y: c.move.y, z: c.move.z, yaw: c.move.yaw });
             Object.assign(c.at, { x: c.move.x, y: c.move.y ?? ground.heightAt(c.move) ?? 0, z: c.move.z });
             c.yaw = c.move.yaw;
             c.move = null;
+            // 身體也得一起搬，不然會一直拿原來的位置判斷看不看得到。
+            c.body?.plant(c.at, c.yaw, sun);
             ground.shift(c.spec.id, c.spec);
             c.away = hypot(c.at.x - eye.x, c.at.z - eye.z, c.at.y > 20 || eye.y > 60 ? c.at.y - eye.y : 0);
             changed = true;
           }
         }
-        if (c.state === 'away' && c.away < NEAR) summon(c);
+        if (c.state === 'away' && c.away < NEAR && !c.gone) summon(c);
         if (c.state === 'missing' && c.away > NEAR + 40) c.state = 'away';
         if (c.state !== 'here') continue;
         // 車會一下子換到遠處，先放到新的位置，再看有沒有在畫面裡。
         if (ride) c.body.plant(ride, ride.yaw, sun);
         const { root } = c.body,
-          show = c.away < SEEN && veil !== c.spec.id && !!c.body.patch(camera);
+          // 灰袍先載入好等著，走出來才看得到。
+          show = c.away < SEEN && !c.gone && !(c.spec.grey && !ride) && veil !== c.spec.id && !!c.body.patch(camera);
         if (root.visible !== show) {
           root.visible = show;
           changed = true;
         }
         if (!show) continue;
         c.body.cast(c.away < SHADED);
-        const want = c.heed ? atan2(c.heed.x - c.at.x, c.heed.z - c.at.z) : c.spec.yaw,
+        let pace = 0;
+        if (c.walk && !ride) {
+          const dx = c.walk.x - c.at.x,
+            dz = c.walk.z - c.at.z,
+            left = hypot(dx, dz);
+          pace = lively ? Math.min(c.walk.pace, left / Math.max(dt, 1e-3)) : 0;
+          const go = lively ? Math.min(left, pace * dt) : left;
+          if (left > 1e-4) {
+            c.at.x += (dx / left) * go;
+            c.at.z += (dz / left) * go;
+          }
+          c.at.y = ground.heightAt(c.at) ?? c.at.y;
+          c.phase += go * 4.4;
+          changed = true;
+          if (left - go < 0.02) {
+            c.walk = null;
+            Object.assign(c.spec, { x: c.at.x, z: c.at.z });
+            ground.shift(c.spec.id, c.spec);
+          } else c.course = atan2(dx, dz);
+        }
+        act(c);
+        const look = c.heed ?? (c.walk ? null : c.gaze),
+          want = look ? atan2(look.x - c.at.x, look.z - c.at.z) : c.walk ? c.course : c.spec.yaw,
           turn = wrap(want - c.yaw);
         if (Math.abs(turn) > 0.004) {
           c.yaw = wrap(c.yaw + turn * (1 - Math.exp(-6 * dt)));
@@ -509,23 +625,32 @@ export function createFolk({ scene, sun, ground, admit }) {
         }
         if (lively) {
           c.age += dt;
+          c.gear?.before();
           c.mixer?.update(dt);
           if (c.pose) {
-            c.pose({ time: c.age });
-            if (c.heed) {
+            const going = ride?.pace ?? pace;
+            c.pose({ time: c.age, speed: going > 2.4 ? 1 : going > 0.05 ? 0.5 : 0, walkPhase: ride?.phase ?? c.phase });
+            // 提燈的手抬著，不跟著步子甩。
+            if (c.spec.lamp) Object.assign(c.bones.rightArm.rotation, { x: -0.42, z: -0.12 }), (c.bones.rightForeArm.rotation.x = -0.95);
+            if (!c.walk && (c.heed || c.voice)) {
               c.bones.rightArm.rotation.x -= 0.28 + 0.1 * sin(c.age * 2.3);
               c.bones.rightForeArm.rotation.x -= 0.75 + 0.2 * sin(c.age * 3.1);
               c.bones.head.rotation.x += 0.05 * sin(c.age * 3.7);
             }
           }
-          c.gear?.(c.age, ride, !!c.heed);
+          c.gear?.after(c.age, dt, ride);
         }
         if (ride) changed = true;
         else c.body.plant(c.at, c.yaw, sun);
       }
+      for (const o of extras) {
+        o.root.visible = true;
+        o.plant(o.spot, o.spot.yaw, sun);
+        if (o.live) changed = true;
+      }
       return changed;
     },
-    patches: (view) => cast.filter((c) => c.body?.root.visible).map((c) => c.body.patch(view)),
+    patches: (view) => [...cast.map((c) => c.body), ...extras].filter((o) => o?.root.visible).map((o) => o.patch(view)),
     dispose() {
       for (const c of cast) c.body?.dispose();
       crowd.removeFromParent();

@@ -33,6 +33,20 @@ export function fill(root) {
   };
 }
 
+// 這些東西用到的貼圖，每張一次。直接掛在材質上的，和自己加進著色器的都算（後者要先 renderer.compile 過才找得到）
+export function pictures(renderer, list) {
+  const out = new Set(),
+    seen = new Set();
+  for (const o of list)
+    for (const m of [o.material].flat()) {
+      if (!m || seen.has(m)) continue;
+      seen.add(m);
+      const own = Object.values(renderer.properties.get(m).uniforms ?? {}).flatMap(u => u?.value ?? []);
+      for (const v of [...Object.values(m), ...own]) if (v?.isTexture && !v.isRenderTargetTexture) out.add(v);
+    }
+  return out;
+}
+
 const LAYER = 30,
   A_FRAME = 2; // 一格最多準備幾件
 

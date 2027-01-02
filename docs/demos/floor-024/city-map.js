@@ -3,10 +3,12 @@
 export const margin = .35;
 const rad = Math.PI/180;
 
-export function inside([x,y], ring) {
+// Asked thousands of times a second, so it takes points apart by index.
+export function inside(p, ring) {
+  const x = p[0], y = p[1];
   let odd = false;
   for (let i=0,j=ring.length-1;i<ring.length;j=i++) {
-    const [ax,ay] = ring[i], [bx,by] = ring[j];
+    const a = ring[i], b = ring[j], ax = a[0], ay = a[1], bx = b[0], by = b[1];
     if ((ay > y) !== (by > y) && x < (bx-ax)*(y-ay)/(by-ay)+ax) odd = !odd;
   }
   return odd;
@@ -82,8 +84,8 @@ export function createCity(data) {
     }
     let best = null;
     for (const isle of islands) {
-      const [[x0,x1],[y0,y1]] = isle.box;
-      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      const [across,along] = isle.box;
+      if (x < across[0] || x > across[1] || y < along[0] || y > along[1]) continue;
       if ((best === null || isle.level > best) && inside([x,y],isle.polygon)) best = isle.level;
     }
     return best;

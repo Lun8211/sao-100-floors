@@ -10,14 +10,15 @@ import { createSkillFx } from './skill-fx.js';
 import { createStrikeSound } from './strike-sound.js';
 import { createStrikeDebug } from './strike-debug.js';
 import { createCombo } from './combo.js';
-import { createCinema } from './burst-cinema.js';
+import { createCinema, createShown } from './burst-cinema.js';
+import { chiefs, createMeetings, entrances, short } from './entrance.js';
 import { createDummies } from './dummies.js';
 import { createGait, gaits } from './gait.js';
-import { foldSword, rollPose, rollWay } from './roll.js';
+import { foldSword, rollPose, rollWay } from '../../shared/roll/roll.js';
 import { createMover, dodge, dodgeStep, near, wish } from './mover.js';
 import { sweep } from './hit.js';
 import { footing, slide } from './walk.js';
-import { createRollDust } from './roll-dust.js';
+import { createRollDust } from '../../shared/roll/roll-dust.js';
 import { createPoser } from './poses.js';
 import { loadWeapons } from './weapons.js';
 
@@ -39,13 +40,13 @@ const each = (value, i) => Array.isArray(value) ? value[i] : value;
 export async function createFight({quality = () => 'laptop', player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, rolled:touch = () => {}, underfoot = () => 'stone', status = null, kit = null, edge = {attack:() => 1, guard:() => 1}, wear = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
   const arms = await loadWeapons(heroes), dummiesHere = createDummies(pieces,field), targets = [...dummiesHere,...foes.targets];
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches}), skillFx = createSkillFx(scene,{calm:calm.matches,quality});
-  const dust = createRollDust(scene,{calm:calm.matches}), stands = footing(ground);
-  const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), combo = createCombo(), tracing = debug ? createStrikeDebug(scene,targets) : null;
+  const dust = createRollDust(T,scene,{calm:calm.matches}), stands = footing(ground);
+  const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), shown = createShown(), combo = createCombo(), meetings = createMeetings(), tracing = debug ? createStrikeDebug(scene,targets) : null;
   const posers = new Map(), strikes = new Map(), rules = new Map(), kick = new T.Vector3(), mover = createMover(), screen = new T.Vector3();
   let spec, poser, gear, gait, drawing, clock = 0, drawn = 0, shares = {torso:0,arms:0,body:0};
   let strike, stop = 0, hits = 0, swings = 0, carried = null, seen = 0, numbers = [];
   let combat = false, mode = 'walk', held = false, asked = -buffer, dash = null, rested = 0, told = -reading, message = '';
-  let pending = null; // a burst whose cut-in is over, cast at the next chance
+  let pending = null, brisk = false; // a burst whose cut-in is over, cast at the next chance; whether the last one had none
   let down = 0, spared = 0; // steps on the knee, and steps in which nothing hurts
   let aim = targets[0] ?? nobody, skills, flinch = 0, shove = null, title = null, focus = 0, blow = null, tags = 0, since = Infinity, show = null, owed = 0, twin = 0, trails = [false,false], tumbling = false, narrow = 0, grade = 0;
 
@@ -64,6 +65,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     }
     strike?.reset();
     strike = strikes.get(id);
+    // Whoever leaves in the middle of a roll or a turn stands upright when he comes back.
+    if (tumbling) poser?.stand();
     poser = posers.get(id);
     skills?.lower();
     skills = rules.get(id);
@@ -105,6 +108,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     if (!targets.includes(aim) || gap(best) < gap(aim)-.4) aim = best;
   }
   function tell(text) { message = text; told = clock; }
+  const peace = '這裡不能戰鬥，遇到怪物或在訓練場木人前才能出招';
   const body = () => ({x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y});
 
   // The pose on the screen without the part that comes from the gait, and back.
@@ -372,7 +376,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   // The arm of the drill dummy, the weapon of a monster or something it threw has reached the hero.
   function meet(target, point) {
     if (dash && dash.age >= dodge.safe[0] && dash.age <= dodge.safe[1]) { blow = 'dodge'; return; }
-    if (strike.play?.raw.fixed) { blow = 'through'; spared = target.drill ? 0 : shielded; sound.hurt(); suffer(target.damage,point); feel.hurt(); return; }
+    if (strike.play?.raw.fixed) { blow = 'through'; spared = target.drill ? 0 : shielded; sound.hurt(); suffer(target.damage,point); feel.emit('hurt'); return; }
     let {kind,factor} = skills.meet(near(bearing(target),player.rotation.y)*180/Math.PI), {pushed} = skillRules;
     // Logs, waves and the guardian's body cannot be turned aside, only held off.
     if (kind === 'parry' && target.parry === false) [kind,factor] = ['guard',target.guard];
@@ -395,12 +399,12 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       if (counter) pending = counter;
       else strike.follow(spec.parried,own(idle()));
       fx.slash(new T.Vector3(...point),up,out,spec.id,true);
-      feel.guarded();
+      feel.emit('guard');
       stop = 6;
       note('彈刀',point);
     } else if (kind === 'guard') {
       shoved(target,pushed.guard,6);
-      feel.guarded();
+      feel.emit('guard');
       note('擋下 '+Math.round((1-factor)*100)+'%',point);
       suffer(target.damage*factor,point.map((v,i) => v-(i === 1 ? .35 : 0)));
     } else {
@@ -414,7 +418,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       dash = null;
       combo.reset();
       sound.hurt();
-      feel.hurt();
+      feel.emit('hurt');
       suffer(target.damage,point);
       if (vitals.now) status?.afflict(target.kind);
     }
@@ -429,7 +433,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     for (const foe of foes.strikers) {
       if (foe.glint) fx.warn(foe.sign);
       if (!foe.striking || spared || down || foes.safe) continue;
-      for (const {point} of sweep(foe.blade,[body],foe.struck,foe.reach)) {
+      // A crab closes both claws: the first that meets him counts. A parry ends the attack, and with it this loop.
+      for (let arm = 0; arm < (foe.plan?.arms ?? 1); arm++) for (const {point} of sweep(k => foe.blade(k,arm),[body],foe.struck,foe.reach)) {
         meet(foe,point);
         if (blow !== 'dodge') foe.landed();
       }
@@ -441,6 +446,20 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       if (!strikes) { target.struck = new Set(); continue; }
       for (const {point} of sweep(target.drill.swept,[body],target.struck,reach.enemy)) meet(target,point);
     }
+  }
+  // A chief who has just woken is shown, see entrance.js.
+  function chief() {
+    // A burst that has begun goes first: the two never overlap.
+    if (pending || strike.play?.confirmed && strike.play.raw.slot === 'burst') return false;
+    const foe = !down && foes.entrance?.foe, length = foe ? meetings.ask(foe.kind,calm.matches) : 0;
+    if (!length) return false;
+    if (strike.play) endAttack(true);
+    strike.forget();
+    skills.lower();
+    pending = null;
+    combat = true;
+    cinema.enter(entrances[foe.kind],length,foe,length === short);
+    return true;
   }
   // Two bodies never stand in one another, but a dodge goes past.
   function part() {
@@ -552,7 +571,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     }
   }
   function ask(i) {
-    const refusal = combat ? skills.ask(i) : '這裡不能戰鬥';
+    if (cinema.deaf) { cinema.skip(); return; }
+    const refusal = combat ? skills.ask(i) : peace;
     if (refusal) tell(refusal);
   }
 
@@ -575,8 +595,9 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   return {
     handlers:{
       'combat.attack'({phase}) {
+        if (cinema.deaf) { if (phase === 'start' || phase === 'fire') cinema.skip(); return true; }
         if (!combat && phase !== 'cancel') {
-          if (phase !== 'start') tell('這裡不能戰鬥');
+          if (phase !== 'start') tell(peace);
           if (phase === 'fire') return true;
         }
         if (phase === 'start' && !combat) return true;
@@ -591,6 +612,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       'combat.parry'({phase}) { if (phase === 'start') ask(2); else skills.release(); },
       // Held it runs. In a fight only the moment of pressing counts, and it dodges.
       'move.sprint'({phase}) {
+        if (cinema.deaf && phase !== 'stop' && phase !== 'cancel') { cinema.skip(); return true; }
         if (phase === 'start') held = true;
         else if (phase !== 'fire') { held = false; return true; }
         if (combat) asked = clock;
@@ -600,10 +622,13 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     step(stick) {
       const dt = 1/60;
       equip();
+      // The close-up of a chief: nothing moves but him, and no clock runs.
+      if (cinema.entering) { cinema.step(); foes.entrance?.tick(); return; }
       clock++;
       since++;
       kick.multiplyScalar(.76);
       vitals.step(foes.engaged,foes.safe);
+      if (!cinema.cutting) shown.step(foes.engaged);
       combat = foes.engaged || targets.length > 0 && inRange();
       drawn = Math.min(lengthOf(spec.draw),Math.max(0,drawn+(combat || strike.play ? 1 : -1)));
       carry();
@@ -612,7 +637,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       if (title && ++title.age >= shownFor) title = null;
       let lowered = false;
       for (const r of rules.values()) if (r.step() && r === skills) lowered = true;
-      const burst = cinema.cutting || strike.play?.raw.fixed && strike.play.t < strike.play.move.windup+strike.play.move.active;
+      const burst = cinema.cutting || strike.play?.raw.fixed && !(brisk && strike.play.raw.slot === 'burst') && strike.play.t < strike.play.move.windup+strike.play.move.active;
       if (!calm.matches) focus = clamp(focus+(burst ? .08 : -.05),0,1);
       if (stop > 0) { stop--; return; }
       // The cut-in of a burst: the fight waits, foes too, until the name has been called.
@@ -628,8 +653,9 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       for (const target of dummiesHere) target.step(dt);
       if (!strike.play?.confirmed) look();
       enemies();
+      if (chief()) return;
       if (stop > 0) return;
-      if (down && ++down === kneeling) fallen();
+      if (down && ++down === kneeling) { for (const foe of foes.foes?.all ?? []) if (foe.fighting) meetings.lost(foe.kind); fallen(); }
       if (flinch) flinch--;
       const on = strike.play, {windup,active} = on?.move ?? {};
       const over = !on?.confirmed || !on.raw.fixed && on.t >= windup+active, loose = over || !on.raw.fixed && on.t < windup;
@@ -644,8 +670,13 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
           if (!queued && raw.slot === 'burst' && !show) {
             if (strike.play) endAttack(true);
             strike.forget();
-            cinema.start(raw,looks[raw.light ?? spec.id]?.color ?? looks[spec.id].color);
-            sound.shout(spec.id);
+            // Once in a fight for each hero; after that it starts at once and the camera stays where it is.
+            brisk = !shown.first(spec.id,foes.engaged);
+            if (brisk) cast(raw,stick);
+            else {
+              cinema.start(raw,looks[raw.light ?? spec.id]?.color ?? looks[spec.id].color);
+              sound.shout(spec.id);
+            }
           } else cast(raw,stick);
         }
       }
@@ -708,7 +739,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       hero.models()[spec.id].sway?.tumble(roll?.over > .2 ? player.position.y : null,slopeAt);
       for (const target of dummiesHere) target.draw();
       const frozen = stop || cinema.cutting;
-      foes.draw(frozen ? 0 : dt,frozen ? 1 : rest,camera,aim);
+      foes.draw(frozen && !cinema.entering ? 0 : dt,frozen ? 1 : rest,camera,aim);
       const light = (play?.raw ?? strike.rest?.raw)?.light;
       gear.glow(shine(),light && looks[light].color);
       gear.reveal(twin,shine(),light && looks[light].color);
@@ -747,13 +778,20 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     get focus() { return focus; },
     // The cut-in and the full-screen light of a burst, see burst-cinema.js; null when there is none.
     get cinema() { return cinema.view(); },
+    // The close-up of a chief: while it lasts, and what a finger or button going down or up does to it.
+    get entering() { return cinema.entering; },
+    // While one of those with a close-up is fought.
+    get chief() { return !down && Boolean(foes.engaged && foes.foes?.all.some(foe => entrances[foe.kind] && foe.fighting && foe.state !== 'calm')); },
+    // What the interface makes room for: 'field' in any fight, 'chief' with the fixed bar, null when it is over.
+    get fold() { return down || !foes.engaged ? null : foes.foes?.all.some(foe => chiefs.has(foe.kind) && foe.fighting && foe.state !== 'calm') ? 'chief' : 'field'; },
+    press:on => cinema.press(on),
     get notice() { return clock-told < reading ? message : ''; },
     // Numbers float at a share of the picture's width and height.
     view:camera => combat || combo.count || numbers.length ? {ready:combat,skills:skills.view(),title:title && named(camera),count:combo.count,left:combo.left,numbers:numbers.map(({id,point,value,heavy,miss = false,age}) => {
       // A miss drifts up less, and not at all when motion is to be kept down.
       const {x,y} = screen.copy(point).setY(point.y+age*(miss ? calm.matches ? 0 : .004 : .008)).project(camera);
       return {id,value,heavy,miss,x:x*.5+.5,y:.5-y*.5,age:age/floating};
-    }),foes:foes.bars(camera,aim)} : null,
+    }),foes:cinema.entering ? [] : foes.bars(camera,aim)} : null,
     get engaged() { return combat; },
     get rolling() { return Boolean(dash); },
     probe:() => ({id:spec.id,confirmed:Boolean(strike.play?.confirmed),move:strike.play?.index,next:strike.next,settling:Boolean(strike.rest),count:combo.count,stop,hits,swings,drawn:ready(),shares,poser,gait,mode,combat,target:aim.foot,skill:strike.play?.raw.name ?? null,guard:skills.guard,energy:skills.energy,rules:skills,blow,flinch,drill:targets.find(t => t.drill)?.drill,targets,down,foes:foes.foes,

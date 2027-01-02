@@ -4,19 +4,22 @@ import { keys } from './store.js';
 export const routeId = route => route.from+'--'+route.to;
 const key = keys.map;
 
-export function inside([x,y], polygon) {
+// Asked thousands of times a second, so these two take points apart by index.
+export function inside(p, polygon) {
+  const x = p[0], y = p[1];
   let hit = false;
   for (let i=0,j=polygon.length-1;i<polygon.length;j=i++) {
-    const [ax,ay] = polygon[i], [bx,by] = polygon[j];
+    const a = polygon[i], b = polygon[j], ax = a[0], ay = a[1], bx = b[0], by = b[1];
     if ((ay>y) !== (by>y) && x < (bx-ax)*(y-ay)/(by-ay)+ax) hit = !hit;
   }
   return hit;
 }
 
-export function distanceToLine([x,y], points) {
+export function distanceToLine(p, points) {
+  const x = p[0], y = p[1];
   let best = Infinity;
   for (let i=1;i<points.length;i++) {
-    const [ax,ay] = points[i-1], [bx,by] = points[i];
+    const a = points[i-1], b = points[i], ax = a[0], ay = a[1], bx = b[0], by = b[1];
     const dx = bx-ax, dy = by-ay;
     const t = Math.min(1,Math.max(0,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy || 1)));
     best = Math.min(best,Math.hypot(x-ax-t*dx,y-ay-t*dy));

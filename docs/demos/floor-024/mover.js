@@ -1,9 +1,16 @@
 // How fast and where the player goes, and which way the body looks. No DOM and no Three.js here.
+import { ROLL, rollStep } from '../../shared/roll/roll.js';
+
 export const speeds = {walk:2.8,run:6,combat:{forward:3.2,side:2.8,back:2.2}};
 // The dodge is a roll. Nothing hurts during it, and .35 s pass from one to the next in which it can be hit.
 // wading: the share of the way it goes in the flooded chamber, the second phase of the guardian.
-export const dodge = {length:3.6,steps:30,cooldown:51,safe:[0,29],wading:.75};
-const runFrom = .92, runUntil = .85, gain = 1/.15; // a stick pushed this far runs; full speed is reached within 0.15 s
+export const dodge = {...ROLL,wading:.75};
+const runFrom = .92, runUntil = .85;
+// The rule every floor shares; the speeds are its own. `pushed` is the last answer, so the edge does not flicker.
+export const stickRuns = (far, pushed) => far >= (pushed ? runUntil : runFrom);
+// How much of the walking speed a half-pushed stick gives.
+export const walkShare = far => Math.min(1,far/runUntil);
+const gain = 1/.15; // full speed is reached within 0.15 s
 
 export const near = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 // The stick turned by the camera, as a world direction no longer than 1.
@@ -16,8 +23,7 @@ export function fencingSpeed(angle) {
   const {forward,side,back} = speeds.combat, f = Math.cos(angle), r = Math.sin(angle);
   return 1/Math.hypot(f/(f > 0 ? forward : back),r/side);
 }
-// The dodge starts fast and runs out, and always covers the same ground.
-export const dodgeStep = age => { const at = k => k*(1.7-.7*k); return dodge.length*(at((age+1)/dodge.steps)-at(age/dodge.steps)); };
+export const dodgeStep = age => rollStep(age);
 
 export function createMover() {
   let vx = 0, vz = 0, pushed = false;
@@ -27,10 +33,10 @@ export function createMover() {
     // Speed for one step. held is Shift, target the direction of the enemy while fencing.
     step(stick, facing, {combat,held,target}, dt) {
       const [dx,dz] = wish(stick), far = Math.hypot(dx,dz);
-      pushed = stick.analog && far >= (pushed ? runUntil : runFrom);
+      pushed = stick.analog && stickRuns(far,pushed);
       const run = far > 0 && !combat && (held || pushed);
       const full = combat ? fencingSpeed(near(Math.atan2(dz,-dx),facing)) : run ? speeds.run : speeds.walk;
-      const share = !far ? 0 : run || !stick.analog ? 1/far : Math.min(1,far/runUntil)/far;
+      const share = !far ? 0 : run || !stick.analog ? 1/far : walkShare(far)/far;
       const ax = dx*share*full-vx, az = dz*share*full-vz, off = Math.hypot(ax,az), most = (run || Math.hypot(vx,vz) > speeds.combat.forward ? speeds.run : speeds.walk)*gain*dt;
       const k = off > most ? most/off : 1;
       vx += ax*k;

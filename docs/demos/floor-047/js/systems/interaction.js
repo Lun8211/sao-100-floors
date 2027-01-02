@@ -10,7 +10,7 @@ let kernel;
 
 
 function nearestInteract(){
-  if(kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return null;
+  if(kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.tradeOpen)return null; /* 交易/武器面板開啟時不顯示/觸發場景互動，防疊面板 */
   const p=kernel.player.pos;let best=null;
   // cand 第 6 參數 y＝互動點高度（室內/樓層點必傳）；未傳以該點地面高度計。
   // 垂直容差 |Δy|<1.8：旅館 2F 不再觸發 1F 門/櫃檯等跨樓層互動。
@@ -20,11 +20,8 @@ function nearestInteract(){
     const d=Math.hypot(p.x-x,p.z-z);
     if(d<=r&&(!best||d<best.d))best={d,label,fn};
   }
-  if(kernel.player.sitting)return {d:0,label:"站起來",fn:()=>{kernel.player.sitting=null;kernel.Snd.ui()}};
-  if(kernel.player.lying)return {d:0,label:"起身",fn:()=>{const L=kernel.player.lying;
-    kernel.player.lying=null; // 移到床邊站起，避免卡在床體碰撞內
-    kernel.player.pos.set(L.x+Math.cos(L.ry)*1.05,0,L.z-Math.sin(L.ry)*1.05);
-    kernel.player.y=L.y;kernel.Snd.ui()}};
+  if(kernel.player.sitting)return {d:0,label:"站起來",fn:()=>standUp()};
+  if(kernel.player.lying)return {d:0,label:"起身",fn:()=>standUp()};
   for(const n of kernel.npcs){
     if(n.id==="rei"&&kernel.quest.stage===1&&Math.hypot(p.x-kernel.SHRINE.x,p.z-kernel.SHRINE.z)<9)continue;
     cand(n.pos.x,n.pos.z,2.7,"與 "+n.name+" 交談",()=>talkTo(n));
@@ -32,9 +29,9 @@ function nearestInteract(){
   cand(-5.4,7.5,2.4,"買一束晨露波斯菊（120 Col）",buyFlower);
   cand(kernel.FOUNTAIN.x,kernel.FOUNTAIN.z+6.2,2.6,"對噴泉許願（10 Col）",wishFountain);
   cand(kernel.FOUNTAIN.x,kernel.FOUNTAIN.z-6.2,2.6,"對噴泉許願（10 Col）",wishFountain);
-  cand(-20.6,-4,3.2,"敲響教堂鐘",ringBell);
+  cand(-21.6,-4,3.2,"敲響教堂鐘",ringBell);
   cand(kernel.GATE.x,kernel.GATE.z-4.6,3.4,"轉移門",openGate);
-  cand(kernel.INN.x-7.4,kernel.INN.z,3,"在庭園旅館休息",restInn);
+  cand(kernel.INN.x-4.6,kernel.INN.z,3,"在庭園旅館休息",restInn); // 旅館外移擴大後門口在 INN.x-4.75
   if(kernel.quest.stage!==2&&!kernel.bloomEvent) /* 綻放中隱藏花床提示，防重複觸發 */
     cand(kernel.SHRINE.x,kernel.SHRINE.z+3.4,3.4,kernel.quest.stage>=3?"凝望靈魂之花":"白石花床",pneumaInteract);
   for(const b of kernel.anim.benches){
@@ -49,10 +46,117 @@ function nearestInteract(){
     ]);
   });
   if(kernel.expansionInteract)kernel.expansionInteract(cand); /* 世界擴充：門/特色玩法/探索 */
+  if(kernel.tradeInteract)kernel.tradeInteract(cand); /* 交易：攤位/倉庫場景點 */
+  if(kernel.wildInteract)kernel.wildInteract(cand); /* 野外採集點 */
   return best;
 }
 
+
+/* 起身還原（2026-12-29 修復 1）：優先回互動前站位；被佔/不自由時在家具周圍
+ * 環狀搜尋最近可站點（isFreeSpot 驗證），速度歸零，不再卡進家具/地形碰撞。 */
+function standUp(){
+  const p=kernel.player, cur=p.sitting||p.lying;
+  if(!cur)return false;
+  const ret=cur.returnPos, fy=cur.y!==undefined?cur.y:p.y;
+  p.sitting=null;p.lying=null;p.vel.set(0,0,0);p.vy=0;p.grounded=true;
+  const free=(x,z)=>!kernel.isFreeSpot||kernel.isFreeSpot(x,z,.38,fy);
+  if(ret&&Math.hypot(ret.x-cur.x,ret.z-cur.z)<3.2&&free(ret.x,ret.z)){
+    p.pos.set(ret.x,0,ret.z);p.y=fy;if(ret.yaw!==undefined)p.yaw=ret.yaw;
+  }else{
+    let placed=false;
+    for(const r of [.85,1.15,1.5,1.9])for(let i=0;i<12&&!placed;i++){
+      const a=(cur.ry||0)+i/12*Math.PI*2;
+      const x=cur.x+Math.sin(a)*r,z=cur.z+Math.cos(a)*r;
+      if(free(x,z)){p.pos.set(x,0,z);p.y=fy;placed=true}
+    }
+    if(!placed){p.pos.set(cur.x+Math.cos(cur.ry||0)*1.2,0,cur.z-Math.sin(cur.ry||0)*1.2);p.y=fy;
+      kernel.resolveCollisions(p.pos,.38,null,fy);}
+  }
+  kernel.Snd.ui();
+  return true;
+}
+/* 花束手持（2026-12-29b Jimmy 改版）：取消 90 秒自動收起，一直拿在手上；
+ * 畫面左上花束 chip 有「收起/拿出」選項按鈕（也可按 H），玩家主動決定；
+ * 拿著花靠近 NPC 交談可選擇把花轉交給 NPC（專屬台詞見 FLOWER_GIFT_LINES）。 */
+function syncFlowerChip(){
+  const p=kernel.player,chip=kernel.$("flowerchip"),nm=kernel.$("flowername"),btn=kernel.$("flowerput");
+  if(chip)chip.style.display=p.hasFlower?"flex":"none";
+  if(nm)nm.textContent=p.hasFlower?(p.hasFlower+(p.flowerHeld?"":"（已收起）")):"花束";
+  if(btn){btn.textContent=p.flowerHeld?"收起":"拿出";
+    btn.title=p.flowerHeld?"收起花束（H）":"拿出花束（H）";}
+  if(kernel.bouquetMesh)kernel.bouquetMesh.visible=!!(p.hasFlower&&p.flowerHeld);
+}
+function giveFlower(name){
+  const p=kernel.player;
+  p.hasFlower=name;p.flowerHeld=true;p.flowerT=0;
+  syncFlowerChip();
+}
+function setFlowerHeld(held,announce){
+  const p=kernel.player;
+  if(!p.hasFlower)return false;
+  p.flowerHeld=!!held;
+  syncFlowerChip();
+  if(announce)kernel.toast(held?"拿出「"+p.hasFlower+"」——靠近 NPC 可送花":"已收起「"+p.hasFlower+"」（按 H 或點「拿出」再拿出來）","ITEM",2000);
+  return true;
+}
+/* 送花專屬台詞（依 NPC 個性）；{f}=花束名。重複送花用 again 句。 */
+const FLOWER_GIFT_LINES={
+  rei:["……給我的？{f}。琉璃以前最喜歡蹭這種花了。","謝謝你。等琉璃回來，我第一件事就是把這束花給她聞。"],
+  flora:["哎呀，這配色——是{f}呢！你眼光越來越好了。","我把最漂亮的那枝插回櫃台，讓今天進店的人都看見你的心意。"],
+  otto:["哼，{f}。年輕人送花給老園丁，倒是頭一遭。","花莖切得不錯。我拿去溫室水養，能多開三天。"],
+  yuma:["欸、給我？{f}……小葵在旁邊看著呢，你這傢伙。","好啦收下。回頭我請你喝花茶，別跟小葵說我臉紅。"],
+  aoi:["哇——{f}！悠真你看，人家送花比你浪漫多了。","謝謝！我要別在頭髮上，今天整天都香香的。"],
+  marian:["{f}，正好配旅館大廳的花瓶。客人一進門就會看見。","謝謝你，親愛的。今晚的房間我幫你多放一壺花茶。"],
+  silas:["{f}……教堂的花瓶正空著，這是很好的安排。","願這束花的香氣，也替你把願望帶到祭壇前。"],
+  bride:["{f}！天啊，顏色跟我的捧花好像……","謝謝你。婚禮那天，我想把其中一枝別在拓海的胸口。"],
+  groom:["給、給我？{f}……雪乃說我緊張的時候手會抖，你看。","謝了。我會好好拿著，不會讓它掉進噴泉的。"],
+  pico:["花花！{f}！可以給蜜蜂聞嗎？","謝謝哥哥/姐姐！我要拿去給池塘的魚看，牠們一定沒看過。"],
+  baba:["{f}啊……年輕時，他每週都送我一束。","好孩子。坐下陪婆婆看一會兒噴泉，花放中間。"],
+  bard:["{f}——這旋律我記下了，下一首歌就叫這個名字。","謝謝。今晚在茶館，我把這束花放在琴邊唱。"],
+  mitsu:["{f}！蜜蜂們已經在繞著它轉了，你看！","謝謝你，花房今天的蜂蜜一定特別甜。"],
+  sora:["{f}？送我這個……好吧，我不客氣了。","謝啦。等我練好劍技，換我罩你。"],
+  ren:["{f}的光影真好，借我畫三分鐘——不，送我了對吧？","謝謝。這幅畫完成後，第一個給你看。"],
+  towa:["{f}……巡禮的路上收到花，是很好的徵兆。","我會把它帶上回憶之丘，放在石床邊。謝謝你。"],
+  gaku:["{f}？旅人收到花，行囊都變輕了。","謝了。北邊花田的捕蠅草，記得繞著走。"],
+};
+function giftFlowerTo(n){
+  const p=kernel.player;
+  if(!p.hasFlower)return false;
+  const name=p.hasFlower;
+  p.hasFlower=null;p.flowerHeld=false;p.flowerT=0;
+  p.flowerGifts=(p.flowerGifts||0)+1;
+  n.flowerGifts=(n.flowerGifts||0)+1;
+  syncFlowerChip();
+  n.talking=true;
+  n.yaw=Math.atan2(p.pos.x-n.pos.x,p.pos.z-n.pos.z);
+  const tpl=FLOWER_GIFT_LINES[n.id]||["{f}……是送給我的嗎？謝謝你。","這座城的花果然要送出去，才開得最漂亮。"];
+  const lines=tpl.map(t=>t.replaceAll("{f}",name));
+  if(n.flowerGifts>1)lines[0]="又一束"+name+"？"+lines[0];
+  kernel.burst(n.pos.x,(n.y||p.y)+1.7,n.pos.z,34,0xffb7cf,2.0,1.2,-.8,1.9);
+  kernel.Snd.ui();
+  kernel.openDialogue(n.name,n.title,lines,()=>{n.talking=false;
+    kernel.toast("把「"+name+"」送給了"+n.name,"FLOWER GIFT",2200);},n);
+  return true;
+}
+
 function talkTo(n){
+  const p=kernel.player;
+  const shop=kernel.trade?kernel.trade.shopForNpc(n.id):null;
+  if(kernel.openChoices&&(p.hasFlower||shop)){
+    const opts=[["閒聊","TALK",()=>{kernel.trade?.onChat(n);talkToInner(n)}]];
+    if(shop)opts.push(["看看商品・"+shop.name,"TRADE",()=>kernel.trade.openShop(shop,n)]);
+    if(p.hasFlower){
+      opts.push(["把「"+p.hasFlower+"」送給"+n.name,"GIVE FLOWER",
+        ()=>{kernel.trade?.onGift(n);giftFlowerTo(n)}]);
+      opts.push([p.flowerHeld?"先收起花束":"拿出花束","FLOWER",()=>setFlowerHeld(!p.flowerHeld,true)]);
+    }
+    kernel.openChoices("與 "+n.name+" 交談",opts);
+    return;
+  }
+  kernel.trade?.onChat(n);
+  talkToInner(n);
+}
+function talkToInner(n){
   n.talking=true;
   const lines=typeof n.lines==="function"?n.lines():n.lines;
   kernel.openDialogue(n.name,n.title,lines,()=>{
@@ -73,9 +177,7 @@ function talkTo(n){
 
 function buyFlower(){
   if(kernel.player.col<120){kernel.toast("Col 不足","");return}
-  kernel.player.col-=120;kernel.player.hasFlower="晨露波斯菊";
-  kernel.bouquetMesh.visible=true;
-  kernel.$("flowerchip").style.display="flex";kernel.$("flowername").textContent="晨露波斯菊";
+  kernel.player.col-=120;giveFlower("晨露波斯菊");
   kernel.updateHUD();kernel.Snd.coin();
   kernel.burst(kernel.player.pos.x,kernel.player.y+1.4,kernel.player.pos.z,20,0xffb7cf,1.8,.9,-1,1);
   kernel.toast("獲得「晨露波斯菊」花束","ITEM GET");
@@ -106,8 +208,8 @@ function openGate(){
     ["回憶之丘・丘腳","HILL OF MEMORIES",()=>kernel.warpTo(kernel.pathX(-30),-28,Math.PI)],
     ["花田池塘","POND",()=>kernel.warpTo(29,-43,2.4)],
     ["巨大花森林・花門","BOSS GATE",()=>kernel.warpTo(0,-114,Math.PI)],
-    ["婚禮教堂","CHAPEL",()=>kernel.warpTo(-17,-4,-Math.PI/2)],
-    ["庭園旅館","GARDEN INN",()=>kernel.warpTo(17.5,-2,Math.PI/2)],
+    ["婚禮教堂","CHAPEL",()=>kernel.warpTo(-20,-4,-Math.PI/2)],
+    ["庭園旅館","GARDEN INN",()=>kernel.warpTo(20.5,-2,Math.PI/2)],
     ["第 55 層 格朗札姆","GRANZAM",()=>{location.href="../floor-055/"}],
     ["第 56 層 帕尼村","PANI",()=>{location.href="../floor-056/"}],
   ]);
@@ -123,7 +225,7 @@ function restInn(){
 }
 
 function sitBench(b){
-  kernel.player.sitting=b;
+  kernel.player.sitting={...b,returnPos:{x:kernel.player.pos.x,z:kernel.player.pos.z,yaw:kernel.player.yaw}};
   kernel.player.pos.set(b.x+Math.sin(b.ry)*.05,0,b.z+Math.cos(b.ry)*.05);
   kernel.player.yaw=b.ry;kernel.player.y=kernel.groundH(b.x,b.z);kernel.player.vel.set(0,0,0);
   kernel.cam.yaw=b.ry+Math.PI+.5;kernel.cam.pitch=.14;kernel.cam.dist=6.4;
@@ -154,6 +256,7 @@ function pneumaInteract(){
 }
 
 function startBloomEvent(){
+  if(kernel.bloomEvent||kernel.quest.stage>=3)return; /* 防重複觸發重置時間軸/任務倒退 */
   kernel.quest.stage=2;
   kernel.setQuest("靈魂之花","見證綻放");
   kernel.bloomEvent={t:0,phase:0};
@@ -174,6 +277,11 @@ function showBubble(n,text,secs){
 export function register(context) {
   kernel = context;
   kernel.nearestInteract = nearestInteract;
+  kernel.standUp = standUp;
+  kernel.giveFlower = giveFlower;
+  kernel.setFlowerHeld = setFlowerHeld;
+  kernel.giftFlowerTo = giftFlowerTo;
+  kernel.syncFlowerChip = syncFlowerChip;
   kernel.startBloomEvent = startBloomEvent;
   kernel.showBubble = showBubble;
 }

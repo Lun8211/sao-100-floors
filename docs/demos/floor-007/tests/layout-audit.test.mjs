@@ -4,11 +4,16 @@
 // 樓梯頂走廊全寬、貼花跟 PALM_LAYOUT、seed 子流隔離、材質鍵穩定。
 import { readFileSync } from 'node:fs';
 import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS, ALLEYS } from '../terrain.js';
-import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
-import { createCasino } from '../casino.js';
-import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_COLLIDERS, CITY2_LOOKOUT, CITY2_ROAD_CONTROL, CITY2_ROAD_BENDS, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_RAMPS, CITY2_SEED, city2StairInfo, city2RampInfo, city2LayoutData, lectioSheetMask, CITY2_DENSE_ANNEX, CITY2_VIEWPOINT_RAIL } from '../second-city.js';
-import { EXPLORE_VIEWPOINT, EXPLORE_INTEL, createExplorationLoop } from '../exploration.js';
-import { TRIBULA, TRIBULA_PATH, TRIBULA_PATH_CONTROL, TRIBULA_HOUSES, TRIBULA_CHURCH, TRIBULA_RUIN, TRIBULA_GATE, TRIBULA_RUMOURS, tribulaPathInfo, tribulaLaneInfo, tribulaHeightAt, inTribulaWalkable } from '../tribula.js';
+import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, frontBridgeDeckY, buildAudience } from '../scenery.js';
+import { THEATRE, CHURCH, CAFE, HIPPO } from '../leisure-data.js';
+import { CANAL, CANAL_BRIDGES, canalBlocked, canalBridgeDeckAt } from '../canal-bridge.js';
+import { createCasino, DETERMINISTIC } from '../casino.js';
+import { createLifeSkills } from '../life-skills.js';
+import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_COLLIDERS, CITY2_LOOKOUT, CITY2_ROAD_CONTROL, CITY2_ROAD_BENDS, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, HILL_TOWN, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_RAMPS, CITY2_SEED, city2StairInfo, city2RampInfo, city2LayoutData, CITY2_DENSE_ANNEX, CITY2_VIEWPOINT_RAIL } from '../second-city.js';
+import { LECTIO_CITY, LECTIO_COLLIDERS } from '../lectio-plain.js';
+import { EAST_ROADS, eastRoadInfo } from '../east-plain.js';
+import { EXPLORE_VIEWPOINT as VIEWPOINT_W, EXPLORE_INTEL as INTEL_W, createExplorationLoop } from '../exploration.js';
+import { TRIBULA, TRIBULA_PATH, TRIBULA_PATH_CONTROL, TRIBULA_HOUSES, TRIBULA_CHURCH, TRIBULA_RUIN, TRIBULA_GATE, TRIBULA_RUMOURS, createTribulaRecord, tribulaPathInfo, tribulaLaneInfo, tribulaHeightAt, inTribulaWalkable } from '../tribula.js';
 import { WAYSTATION, WAYSTATION_BRANCH, WAYSTATION_BRANCH_CONTROL, WAYSTATION_MAIN, WAYSTATION_WELL, WAYSTATION_SHED, WAYSTATION_SIGN, WAYSTATION_VIEWPOINT, BONE_PLAIN, DISCOVERY_POINTS, createDiscoveryRecord, waystationBranchInfo, waystationHeightAt, inWaystationWalkable } from '../waystation.js';
 
 let failed = 0;
@@ -84,11 +89,11 @@ const indexSrc = src('index.html'), scenerySrc = src('scenery.js'),
   check('outer houses terrain flat', worst < 0.5, `worst h=${worst.toFixed(2)}`);
   check('mountain still rises outside plaza', field.heightAt(110, 0) > 5,
     `h(110,0)=${field.heightAt(110, 0).toFixed(1)}`);
-  check('outer houses count 34 eco 23', OUTER_HOUSES.length === 34
-    && OUTER_HOUSES.filter((_, i) => i % 3 !== 2).length === 23,
+  check('outer houses count 31 eco 21 (leisure forecourts cleared)', OUTER_HOUSES.length === 31
+    && OUTER_HOUSES.filter((_, i) => i % 3 !== 2).length === 21,
     `n=${OUTER_HOUSES.length}`);
   const houseR = OUTER_HOUSES.map(([x, z]) => Math.hypot(x, z));
-  const stallR = [...RING_STALLS.map(([x, z]) => Math.hypot(x, z)), 40, Math.hypot(33, 40)]; // 含南排 z40
+  const stallR = [...RING_STALLS.map(([x, z]) => Math.hypot(x, z)), 40, Math.hypot(18, 40)]; // 海邊南排 4 攤 z40 x+-18/+-6
   check('layer order arena<alley<market<alley<houses<mountain',
     35.6 < Math.min(...stallR) && Math.max(...stallR) < Math.min(...houseR)
     && Math.max(...houseR) < 92,
@@ -106,14 +111,20 @@ const indexSrc = src('index.html'), scenerySrc = src('scenery.js'),
     min = Math.min(min, Math.hypot(px - hx, pz - hz));
   check('palm-house trunk clearance', min > 7, `min=${min.toFixed(1)}m`);
   check('veg sample excludes houses', terrainSrc.includes('植被不入房屋 footprint'));
-  check('veg exclusion legacy-only (no seed drift)', terrainSrc.includes('buildings.slice(0, eco ? 10 : 14)'));
+  check('veg exclusion legacy-only (no seed drift)', terrainSrc.includes('buildings.slice(0, eco ? 8 : 12)'));
 }
 
 // 4) 樓梯頂隱形牆：走廊全寬 halfW、高台頂地面全寬、門面仍封
 check('stair-top corridor full width',
   indexSrc.includes('Math.abs(x) < FRONT_STAIR.halfW && z < -63.1 && z > -66.15'));
 check('platform-top ground full width', indexSrc.includes('platformTop'));
-check('stair geometry sane', FRONT_STAIR.halfW === 4.5 && FRONT_STAIR.steps === 18);
+check('casino bridge geometry sane', FRONT_STAIR.halfW === 3.5 && FRONT_STAIR.zTop === -64
+  && FRONT_STAIR.zFlat === -44 && FRONT_STAIR.zBottom === -36
+  && frontBridgeDeckY(0, -64) === 4 && frontBridgeDeckY(0, -44) === 4
+  && Math.abs(frontBridgeDeckY(0, -36) - .55) < 1e-9 && frontBridgeDeckY(4, -50) === null,
+  `deck z-64=${frontBridgeDeckY(0, -64)} z-40=${frontBridgeDeckY(0, -40)} z-36=${frontBridgeDeckY(0, -36)}`);
+check('casino bridge underpass clearance >=3.2', FRONT_STAIR.topY - .45 - .1 >= 3.2,
+  `clear=${(FRONT_STAIR.topY - .45 - .1).toFixed(2)}m`);
 
 // 5) 貼花跟搬：棕櫚貼花讀 PALM_LAYOUT、花槽座標對齊、花園房屋貼花傳入
 check('decals follow PALM_LAYOUT', scenerySrc.includes('...PALM_LAYOUT.map'));
@@ -124,14 +135,14 @@ check('palm colliders follow layout', indexSrc.includes('...PALM_LAYOUT.map(([x,
 // 6) seed 漂移：子流隔離存在；同子種子可重現、不同子種子不同流
 {
   for (const name of [':scatter-trees', ':scatter-rocks', ':stalls', ':veg-palms',
-    ':fill-patches', ':density:', ':facade:', ':crates:'])
+    ':fill-patches', ':density:', ':crates:']) // :facade: 隨舊立面移除；立面改由 volupta-palazzi.js 固定配置
     check(`seed substream ${name}`, terrainSrc.includes(name));
   const a = seededRng('f007-aegean01:stalls'), b = seededRng('f007-aegean01:stalls');
   check('seed reproducible', a() === b() && a() === b());
 }
 
 // 7) 藍毯逐級貼踏面（非斜面埋鼻）
-check('carpet per-tread instanced', scenerySrc.includes('carpetIM') && !scenerySrc.includes('carpet.rotation.x'));
+check('bridge marble inlay, no cobalt carpet', scenerySrc.includes('大理石中線') && !scenerySrc.includes('carpetIM') && !scenerySrc.includes('mat.cobalt, 0, .6, -44'));
 
 // 8) 材質鍵：hall M() 穩定鍵＋函式入鍵；風化鍵含 groundY
 check('hall material key stable', hallSrc.includes('restKey') && hallSrc.includes("k + '=fn:'"));
@@ -162,7 +173,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     if (d < a.r + b.r) hits.push(`${a.id}<->${b.id} ${d.toFixed(2)}<${(a.r + b.r).toFixed(2)}`);
   }
   check('layout footprints no overlap', hits.length === 0, `checked=${items.length} hits=${hits.join(';') || 0}`);
-  check('layout items 62 (white4+palm8+outer34+stall16)', items.length === 62, `n=${items.length}`);
+  check('layout items 43 (white4+palm8+outer31+stall0)', items.length === 43, `n=${items.length}`);
   check('palm layout keeps 8 points', PALM_LAYOUT.length === 8, `n=${PALM_LAYOUT.length}`);
   check('wall stain at platform south face', scenerySrc.includes('-63.92') && !scenerySrc.includes('-43.92'));
   // 地圖 SVG 單一真相：座標查 blockout.json（plan.svg 匯出）與 plan.svg 本體，
@@ -173,8 +184,11 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('map plan svg single source', src('floor-007-plan.svg').includes('viewBox="-450 -450 900 900"')
     && src('floor-007-plan-en.svg').includes('viewBox="-450 -450 900 900"')
     && indexSrc.includes("'./floor-007-plan.svg'") && indexSrc.includes("'./floor-007-plan-en.svg'")
-    && blockout.pois.length === 15 // +Tribula 教堂/村口
-    && blockout.pois.some((q) => q.name === 'Lectio 萊克西奧主城' && !q.provisional && q.x === 255 && q.z === -205));
+    && blockout.pois.length === 27 // +山城、兩座橋、規劃圖地標
+    && blockout.pois.some((q) => q.name === '萊克西奧' && !q.provisional && q.x === 255 && q.z === -150)
+    && blockout.pois.some((q) => q.name === '港區山城' && q.x === 300 && q.z === 60));
+  // rotate(角度 x y) 只繞點旋轉、不搬位置：地標色塊曾全部疊在原點
+  check('map markers placed by translate', ['floor-007-plan.svg', 'floor-007-plan-en.svg'].every((f) => !/<rect[^>]*transform="rotate\(/.test(src(f))));
   check('bud hare lazy eco-gated', src('bud-hare.js').includes("count: 2")
     && src('bud-hare.js').includes('../../creature-library/kit/install.mjs')
     && indexSrc.includes('buildBudHares(scene, { eco: ecoMode'));
@@ -186,22 +200,21 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 
 // 12) 走巷：分層半徑次序、放射道淨空、南北軸線無放射道、地圖同源
 {
-  const stallR = [...RING_STALLS.map(([x, z]) => Math.hypot(x, z)), 40, Math.hypot(33, 40)];
+  const stallR = [...RING_STALLS.map(([x, z]) => Math.hypot(x, z)), 40, Math.hypot(18, 40)];
   const houseR = OUTER_HOUSES.map(([x, z]) => Math.hypot(x, z));
-  // 南角兩攤 r56.4 佔外圈巷帶中段：驗兩側通行寬度，不假裝巷帶全空
-  const encroach = stallR.filter((r) => r > ALLEYS.outer.r0);
-  check('alley layer radii arena<inner<market<outer<houses',
+  // 環圈攤位全撤：水道環帶與內岸無攤位侵入
+  const encroach = stallR.filter((r) => r > ALLEYS.canal.r0 - 0.9);
+  check('alley layer radii arena<inner<market<canal<houses',
     35.6 < ALLEYS.inner.r0 && ALLEYS.inner.r1 <= 44.5
     && ALLEYS.outer.r1 < Math.min(...houseR) - 2.4
-    && encroach.length === 2
-    && encroach.every((r) => r - 0.9 - ALLEYS.outer.r0 >= 1.5 && ALLEYS.outer.r1 - (r + 0.9) >= 1.5),
-    `inner ${ALLEYS.inner.r0}-${ALLEYS.inner.r1} outer ${ALLEYS.outer.r0}-${ALLEYS.outer.r1} encroach=${encroach.map((r) => r.toFixed(1)).join(',')} houseMin=${Math.min(...houseR).toFixed(1)}`);
+    && encroach.length === 0,
+    `inner ${ALLEYS.inner.r0}-${ALLEYS.inner.r1} canal ${ALLEYS.canal.r0}-${ALLEYS.canal.r1} houseMin=${Math.min(...houseR).toFixed(1)}`);
   check('alley widths walkable', ALLEYS.inner.r1 - ALLEYS.inner.r0 >= 4
-    && ALLEYS.outer.r1 - ALLEYS.outer.r0 >= 4 && ALLEYS.spokeWidth >= 3);
+    && ALLEYS.outer.r1 - ALLEYS.canal.r1 >= 1.8 && ALLEYS.spokeWidth >= 3);
   // 放射道淨空：線段距攤位/房屋/白屋/棕櫚/噴泉 footprint 外接圓 > 半寬
   const items = [
     ...RING_STALLS.map(([x, z]) => ({ x, z, r: 1.7 })),
-    ...Array.from({ length: 12 }, (_, i) => ({ x: -33 + i * 6, z: 40, r: 1.7 })),
+    ...Array.from({ length: 4 }, (_, i) => ({ x: -18 + i * 12, z: 40, r: 1.7 })),
     ...OUTER_HOUSES.map(([x, z]) => ({ x, z, r: 5.5 })),
     ...HOUSE_LAYOUT.map((h) => ({ x: h.x, z: h.z, r: Math.hypot(h.w, h.d) / 2 })),
     ...PALM_LAYOUT.map(([x, z]) => ({ x, z, r: 2.2 })),
@@ -230,9 +243,9 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   // 道路分級：主大道 > 環路 > 放射道 > 巷弄（寬度遞減）
   check('road hierarchy widths main>ring>spoke>lane',
     ALLEYS.mainWidth > ALLEYS.inner.r1 - ALLEYS.inner.r0
-    && ALLEYS.outer.r1 - ALLEYS.outer.r0 > ALLEYS.spokeWidth
+    && ALLEYS.inner.r1 - ALLEYS.inner.r0 > ALLEYS.spokeWidth
     && ALLEYS.spokeWidth > ALLEYS.laneWidth && ALLEYS.laneWidth >= 2,
-    `main=${ALLEYS.mainWidth} ring=${(ALLEYS.inner.r1 - ALLEYS.inner.r0).toFixed(1)}/${(ALLEYS.outer.r1 - ALLEYS.outer.r0).toFixed(1)} spoke=${ALLEYS.spokeWidth} lane=${ALLEYS.laneWidth}`);
+    `main=${ALLEYS.mainWidth} ring=${(ALLEYS.inner.r1 - ALLEYS.inner.r0).toFixed(1)} walkway=${(ALLEYS.outer.r1 - ALLEYS.canal.r1).toFixed(1)} spoke=${ALLEYS.spokeWidth} lane=${ALLEYS.laneWidth}`);
   // 巷弄：起點接外圈環路、終點接外圈步道（無斷頭），逐段避房屋 footprint
   const laneItems = [
     ...OUTER_HOUSES.map(([x, z]) => ({ x, z, r: 4.3 })),
@@ -267,8 +280,9 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('lectio buildings clear of road', worst > 1.5, `worst clearance=${worst.toFixed(2)}m`);
   check('lectio entrance clear', CITY2_BUILDINGS.every((b) => Math.hypot(b.x - 248, b.z + 142) > 12));
   const blocked = (x, z) => CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7);
-  const walk = (x, z) => (Math.hypot(x, z) <= 113 || inSecondCityWalkable(x, z)) && !blocked(x, z);
-  const seen = new Set(['80,-80']), q = [[80, -80]];
+  // 從濱海路口上山起算；主城到路口的整段由 world-height.test.mjs 以真實走路規則驗
+  const walk = (x, z) => inSecondCityWalkable(x, z) && !blocked(x, z);
+  const seen = new Set(['160,-190']), q = [[160, -190]];
   while (q.length) { const [x, z] = q.pop();
     for (const [dx, dz] of [[4,0],[-4,0],[0,4],[0,-4]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
       if (!seen.has(k) && walk(nx, nz)) { seen.add(k); q.push([nx, nz]); } } }
@@ -282,9 +296,11 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 // 14) 傳送門：兩端存在、落點淨空、出生點淨空
 {
   const clear = (x, z) => !CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + 1 && Math.abs(z - b.z) < b.d / 2 + 1);
-  check('portals exist in index', indexSrc.includes('MAIN_PORTAL') && indexSrc.includes('CITY2_PORTAL')
+  check('portals exist in index', indexSrc.includes('MAIN_PORTAL') && indexSrc.includes('LECTIO_CITY.portal')
     && indexSrc.includes('Portal to Lectio') && indexSrc.includes('Return to Spawn'));
-  check('portal landings clear', clear(...CITY2_PORTAL.landing) && inSecondCityWalkable(...CITY2_PORTAL.landing));
+  check('portal landings clear', clear(...CITY2_PORTAL.landing) && inSecondCityWalkable(...CITY2_PORTAL.landing)
+    && LECTIO_COLLIDERS.every((b) => Math.hypot(b.x - LECTIO_CITY.portal.landing[0], b.z - LECTIO_CITY.portal.landing[1]) > Math.hypot(b.hw, b.hd) + .4));
+  check('hill town has no portal (only Lectio)', !src('second-city.js').includes('group.add(buildPortal('));
   check('spawn clear of portal', Math.hypot(MAIN_PORTAL.x - 0, MAIN_PORTAL.z - 58) > 5
     && Math.hypot(MAIN_PORTAL.landing[0], MAIN_PORTAL.landing[1] - 58) > 3);
 }
@@ -292,12 +308,12 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 {
   const blockout = JSON.parse(src('blockout.json'));
   check('ports in blockout', blockout.pois.some((q) => q.name === '南岸港口')
-    && blockout.pois.some((q) => q.name === 'Lectio 港口'));
-  check('ferry labels bilingual', indexSrc.includes('Ferry to Lectio Port') && indexSrc.includes('Ferry to South Port'));
-  check('lectio naming + core functions', blockout.pois.some((q) => q.name === 'Lectio 萊克西奧主城')
-    && blockout.pois.some((q) => q.name === 'Lectio 傳送門廣場')
-    && indexSrc.includes('Portal to Lectio') && indexSrc.includes('Lectio Inn: Rest')
-    && indexSrc.includes('Lectio Market') && indexSrc.includes('Lectio Port Labour')
+    && blockout.pois.some((q) => q.name === '山城港'));
+  check('ferry labels bilingual', indexSrc.includes('Ferry to Harbour Hill') && indexSrc.includes('Ferry to South Port'));
+  check('lectio naming + core functions', blockout.pois.some((q) => q.name === '萊克西奧')
+    && blockout.pois.some((q) => q.name === '萊克西奧轉移門')
+    && indexSrc.includes('Portal to Lectio') && indexSrc.includes('Harbour Hill Inn: Rest')
+    && indexSrc.includes('Harbour Hill Market') && indexSrc.includes('Harbour Hill Port Labour')
     && !indexSrc.includes('Second City') && !indexSrc.includes('第二城'));
   check('main pier reachable (r<113)', Math.hypot(MAIN_PORT.x, MAIN_PORT.z) < 113);
   check('city port landing walkable+clear', inSecondCityWalkable(...CITY2_PORT.landing)
@@ -418,14 +434,12 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   const houseDiff = CITY2_BUILDINGS.map((b) => Math.abs(secondCityHeightAt(b.x, b.z) - b.y));
   check('lectio houses grounded (pad wins road/harbour)', Math.max(...houseDiff) < 1.6,
     `worst=${Math.max(...houseDiff).toFixed(2)}m`);
-  check('lectio sheet sinks under main terrain between cities/behind waystation',
-    lectioSheetMask(128, -135) === 0 && lectioSheetMask(140, -90) === 0 && lectioSheetMask(255, -205) === 1);
   // 回退原版後只修兩項：天空斜切（穹頂跟隨相機＋遠脊 Lectio 缺口）＋樹冠三色票
   {
     const scSrc = src('second-city.js'), skySrc = src('scenery.js'), distSrc = src('distant.js');
     check('sky dome follows camera + distant ridge gap (no diagonal cut)',
       skySrc.includes('sky.position.copy(camera.position)')
-      && distSrc.includes('天空斜切修復'));
+      && distSrc.includes('不再切過平原與山城'));
     check('canopy 3-tone palette', scSrc.includes('CANOPY = [0x55763f, 0x6f8f4e, 0x8fae5e]'));
     // 階梯開口保留（原版行為）：擋土牆在巷口留缺口、牆垛只框巷側
     check('stair alley opening kept (walls skip alley, piers flank)',
@@ -433,18 +447,78 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
       && scSrc.includes('ax + s * 2.1'));
   }
 }
-// 17) 經濟：hidden 商品擋、playTide 單注上限 100、可達籌碼計算、勞務日上限
+// 17) 經濟：移除下注玩法、預測/前搖、確定收入 1900、舊 21 點退注一次
 {
   let chips = 500; const store = new Map();
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
-  const c = createCasino({ getChips: () => chips, onChips: (d) => { chips += d; }, storage, rng: () => 0.1 });
+  const c = createCasino({ getChips: () => chips, onChips: (d) => { chips += d; }, storage });
   check('buyGear blocks hidden', c.buyGear('cloak_tribra').ok === false && chips === 500);
-  check('playTide single bet cap 100', c.playTide('ping', 101).ok === false && chips === 500);
+  check('betting APIs removed', !('playTide' in c) && !('dice' in c) && !('dealBlackjack' in c) && !('buyInfo' in c));
+  check('deterministic total 1900 covers gear with 100 left',
+    DETERMINISTIC.reduce((a, x) => a + x.amount, 0) === 1900 && 500 + 1900 - 2300 === 100);
+  const pred = c.registerPrediction('ping'), predAgain = c.registerPrediction('zhang');
+  check('prediction first complete unlocks arena +400, no stake/reward',
+    pred.ok && pred.first && chips === 500 && c.getState().reachableDeterministic === 400
+    && predAgain.ok === false && predAgain.already && chips === 500);
+  const tell = c.buyTellHint();
+  check('tell hint costs 10 and grants no win-rate bonus',
+    tell.ok && tell.hint && chips === 490 && !('bonus' in tell) && tell.msg.includes('不改勝率'));
+  check('tell hint starts at first lot (no index skip)', tell.lot === 'ping');
   c.unlockClaim('tutorial'); c.unlockClaim('chamber'); c.unlockClaim('life');
-  check('reachable deterministic computed 700', c.getState().reachableDeterministic === 700);
+  check('reachable deterministic computed 1100 after arena unlock', c.getState().reachableDeterministic === 1100);
   const l1 = c.claimLabour(), l2 = c.claimLabour();
-  check('labour 300/day cap', l1.ok && l1.amount === 300 && chips === 800 && l2.ok === false
+  check('labour 300/day cap', l1.ok && l1.amount === 300 && chips === 790 && l2.ok === false
     && c.getState().labourClaimedToday === true);
+  // broker: only a successful paid grey-hat interaction completes it
+  let brokerDone = 0, lifeChips = 500;
+  const life = createLifeSkills({ getChips: () => lifeChips, onChips: (d) => { lifeChips += d; },
+    onBrokerComplete: () => { brokerDone++; }, storage: { getItem: () => null, setItem: () => {} } });
+  life.chooseNpc('free');
+  check('broker free request does not complete', brokerDone === 0 && lifeChips === 500);
+  life.chooseNpc('intel');
+  check('broker paid intel completes once per interaction', brokerDone === 1 && lifeChips === 450);
+  check('index wires broker + prediction completion',
+    indexSrc.includes("onBrokerComplete: () => unlockDeterministic('broker')")
+    && indexSrc.includes("onPredictionComplete: () => unlockDeterministic('arena_quest')"));
+  // tribula: five rumours, duplicate-safe, unlock +200 once
+  const tStore = new Map();
+  const tStorage = { getItem: (k) => tStore.get(k) ?? null, setItem: (k, v) => tStore.set(k, v) };
+  const tRec = createTribulaRecord({ storage: tStorage });
+  let tLast = null;
+  for (const r of TRIBULA_RUMOURS) tLast = tRec.record(r.id);
+  const tDup = tRec.record(TRIBULA_RUMOURS[0].id);
+  check('tribula rumours 5/5 duplicate-safe', tLast.complete && tLast.count === 5 && !tDup.ok && tDup.count === 5);
+  c.unlockClaim('explore'); c.unlockClaim('broker'); c.unlockClaim('tribula');
+  check('all deterministic reachable 1900', c.getState().reachableDeterministic === 1900);
+  const tClaim1 = c.claimDeterministic('tribula'), tClaim2 = c.claimDeterministic('tribula');
+  check('tribula claim +200 once only', tClaim1.ok && tClaim1.amount === 200 && !tClaim2.ok);
+  check('index wires tribula record + load resync',
+    indexSrc.includes('tribulaRecord.record(rum.id)')
+    && indexSrc.includes("if (tribulaRecord.complete()) unlockDeterministic('tribula')"));
+  // legacy blackjack: stake already deducted in old save; refund exactly once
+  let legacyChips = 450; const legacyStore = new Map();
+  legacyStore.set('floor007-casino-v1', JSON.stringify({ date: '2000-01-01', balance: 450,
+    bjHand: { bet: 50, player: [{ r: '9', v: 9 }, { r: '8', v: 8 }], dealer: [{ r: '7', v: 7 }, { r: '6', v: 6 }] } }));
+  const legacyStorage = { getItem: (k) => legacyStore.get(k) ?? null, setItem: (k, v) => legacyStore.set(k, v), removeItem: (k) => legacyStore.delete(k) };
+  createCasino({ getChips: () => legacyChips, onChips: (d) => { legacyChips += d; }, storage: legacyStorage, startingChips: 450 });
+  const afterFirst = legacyChips;
+  createCasino({ getChips: () => legacyChips, onChips: (d) => { legacyChips += d; }, storage: legacyStorage, startingChips: 450 });
+  check('legacy blackjack stake refunded exactly once', afterFirst === 500 && legacyChips === 500,
+    `chips=${legacyChips}`);
+  // host-authoritative balance already reconciled: no second legacy refund
+  let hostChips = 450; const hostStore = new Map();
+  hostStore.set('floor007-casino-v1', JSON.stringify({ date: '2000-01-01', balance: 450,
+    bjHand: { bet: 50 } }));
+  const hostStorage = { getItem: (k) => hostStore.get(k) ?? null, setItem: (k, v) => hostStore.set(k, v), removeItem: (k) => hostStore.delete(k) };
+  createCasino({ getChips: () => hostChips, onChips: (d) => { hostChips += d; }, storage: hostStorage,
+    startingChips: 450, balanceAuthority: 'host' });
+  check('host-restored balance does not double-refund legacy stake', hostChips === 450,
+    `chips=${hostChips}`);
+  const hallSrc = src('js/world/casino-hall.js');
+  check('hall felts match tables, no blackjack/dice wording',
+    hallSrc.includes("drawFelt('prediction'") && hallSrc.includes("drawFelt('tell'")
+    && hallSrc.includes("drawFelt('commission'") && !hallSrc.includes('BLACKJACK')
+    && !hallSrc.includes('保 險') && !hallSrc.includes('骰 子 節 奏'));
 }
 // 18) 雪花濾鏡：手動開關、預設關、不綁日期；註解不提其他專案名
 {
@@ -497,32 +571,32 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     cm.minRadius >= 4.5 && cm.longestStraight < 18,
     `radius=${cm.minRadius.toFixed(1)}m straight=${cm.longestStraight.toFixed(1)}m bends=${CITY2_ROAD_BENDS.length}`);
   check('switchback no turn platforms (bend markers only)',
-    CITY2_ROAD_BENDS.length === 13
+    CITY2_ROAD_BENDS.length === CITY2_ROAD_CONTROL.length - 2 + 5
     && !src('second-city.js').includes('ROAD_' + 'PLATFORMS')
     && !src('second-city.js').includes('CylinderGeometry(5.4, 6.1')); // 台面圓台建模已移除
   const wayClear = Math.min(
-    city2RoadInfo(WAYSTATION_MAIN.x, WAYSTATION_MAIN.z).d - WAYSTATION_MAIN.r,
-    city2RoadInfo(WAYSTATION_SHED.x, WAYSTATION_SHED.z).d - 4.5,
-    city2RoadInfo(WAYSTATION_WELL.x, WAYSTATION_WELL.z).d - 1.6);
+    eastRoadInfo(WAYSTATION_MAIN.x, WAYSTATION_MAIN.z).d - WAYSTATION_MAIN.r,
+    eastRoadInfo(WAYSTATION_SHED.x, WAYSTATION_SHED.z).d - 4.5,
+    eastRoadInfo(WAYSTATION_WELL.x, WAYSTATION_WELL.z).d - 1.6);
   check('waystation structures clear of switchback road', wayClear > 8, `worst clearance=${wayClear.toFixed(1)}m`);
   check('backdrop tribula grid removed + east road seg removed',
     !src('boss-aghyellr.js').includes('特里布拉村：白屋群') && !src('boss-aghyellr.js').includes('[40, -34, 110, -100]'));
   check('terrain carves road corridors + scatter avoids road',
-    terrainSrc.includes('步行路廊切山') && terrainSrc.includes('city2RoadInfo(x, z).d > 5.2')
+    terrainSrc.includes('步行路廊切山') && terrainSrc.includes('eastRoadInfo(x, z).d > 5.2')
     && terrainSrc.includes('tribulaPathInfo(x, z).d > 4.6'));
   const fieldC = createTerrainField();
   check('channel entrance not buried by mountain',
-    CITY2_ROAD.every(([x, z, y]) => Math.abs(fieldC.heightAt(x, z) - y) < 0.4),
+    EAST_ROADS[0].pts.filter(([x, z]) => Math.hypot(x, z) < 150).every(([x, z, y]) => Math.abs(fieldC.heightAt(x, z) - y) < 0.4),
     `h(74,-54)=${fieldC.heightAt(74, -54).toFixed(2)} h(94,-82)=${fieldC.heightAt(94, -82).toFixed(2)}`);
   const blockedC = (x, z) => CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7)
     || Math.hypot(x - WAYSTATION_MAIN.x, z - WAYSTATION_MAIN.z) < WAYSTATION_MAIN.r + .7;
-  const walkC = (x, z) => (Math.hypot(x, z) <= 113 || inSecondCityWalkable(x, z)) && !blockedC(x, z);
-  const seenC = new Set(['74,-54']), qC = [[74, -54]];
+  const walkC = (x, z) => inSecondCityWalkable(x, z) && !blockedC(x, z);
+  const seenC = new Set(['160,-190']), qC = [[160, -190]];
   while (qC.length) { const [x, z] = qC.pop();
     for (const [dx, dz] of [[3,0],[-3,0],[0,3],[0,-3]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
       if (!seenC.has(k) && walkC(nx, nz)) { seenC.add(k); qC.push([nx, nz]); } } }
   const nearC = (tx, tz) => [...seenC].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - tx, z - tz) < 9; });
-  check('BFS volupta->switchback->portal->lookout', nearC(248, -142) && nearC(255, -250), `cells=${seenC.size}`);
+  check('BFS coast junction->hill road->plaza->lookout', nearC(248, -142) && nearC(255, -250), `cells=${seenC.size}`);
   const blockoutC = JSON.parse(src('blockout.json'));
   check('blockout road/tribula same source (control skeletons)',
     JSON.stringify(blockoutC.secondCity.road) === JSON.stringify(CITY2_ROAD_CONTROL)
@@ -541,7 +615,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     `grade=${(bm.maxGrade * 100).toFixed(1)}% radius=${bm.minRadius.toFixed(1)}m straight=${bm.longestStraight.toFixed(1)}m`);
   const [bx, bz] = WAYSTATION_BRANCH_CONTROL[0];
   check('waystation branch joins switchback centreline',
-    city2RoadInfo(bx, bz).d < 1.2, `d=${city2RoadInfo(bx, bz).d.toFixed(2)}m`);
+    eastRoadInfo(bx, bz).d < 1.2, `d=${eastRoadInfo(bx, bz).d.toFixed(2)}m`);
   const structClear = Math.min(
     waystationBranchInfo(WAYSTATION_MAIN.x, WAYSTATION_MAIN.z).d - WAYSTATION_MAIN.r,
     waystationBranchInfo(WAYSTATION_SHED.x, WAYSTATION_SHED.z).d - 4.5,
@@ -560,15 +634,40 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   const rec1 = createDiscoveryRecord(fake);
   const r1 = rec1.record('waystation-rest'), r2 = rec1.record('waystation-rest');
   const rec2 = createDiscoveryRecord(fake);
-  check('discovery record logs once + persists (zero reward)',
+  check('discovery record logs once + persists (reward unlocked by host at 6/6)',
     r1.isNew && !r2.isNew && r2.count === 1 && rec2.found().includes('waystation-rest')
     && r1.total === DISCOVERY_POINTS.length);
+  // PR1：探索 6/6 解鎖 explore +300；未滿不解鎖、只能領一次、重建後狀態保留
+  {
+    let chips2 = 500; const store2 = new Map();
+    const storage2 = { getItem: (k) => store2.get(k) ?? null, setItem: (k, v) => store2.set(k, v), removeItem: (k) => store2.delete(k) };
+    const c2 = createCasino({ getChips: () => chips2, onChips: (d) => { chips2 += d; }, storage: storage2, rng: () => 0.1 });
+    c2.unlockClaim('tutorial'); c2.unlockClaim('chamber'); c2.unlockClaim('life');
+    check('explore locked before 6/6 (reachable 700)', c2.getState().reachableDeterministic === 700
+      && c2.claimDeterministic('explore').ok === false && chips2 === 500);
+    const dStore = new Map();
+    const dFake = { getItem: (k) => dStore.get(k) ?? null, setItem: (k, v) => dStore.set(k, v) };
+    const dRec = createDiscoveryRecord(dFake);
+    let last = null;
+    for (const p of DISCOVERY_POINTS) last = dRec.record(p.id);
+    check('discovery 6/6 complete', last.count === last.total && last.total === 6);
+    if (last.count >= last.total) c2.unlockClaim('explore'); // 與 index.html 宿主接線同路徑
+    check('explore unlock raises reachable 700->1000', c2.getState().reachableDeterministic === 1000);
+    const claim1 = c2.claimDeterministic('explore'), claim2 = c2.claimDeterministic('explore');
+    check('explore claim +300 once only', claim1.ok && claim1.amount === 300 && chips2 === 800 && claim2.ok === false);
+    const c3 = createCasino({ getChips: () => chips2, onChips: (d) => { chips2 += d; }, storage: storage2, rng: () => 0.1 });
+    check('explore claimed state persists after rebuild', c3.getState().reachableDeterministic === 1000
+      && c3.claimDeterministic('explore').ok === false && chips2 === 800);
+    check('index wires discovery 6/6 + load resync to explore unlock',
+      indexSrc.includes("if (rec.count >= rec.total) unlockDeterministic('explore')")
+      && indexSrc.includes("discovery.found().length >= DISCOVERY_POINTS.length"));
+  }
   const blockedW = (x, z) => Math.hypot(x - WAYSTATION_MAIN.x, z - WAYSTATION_MAIN.z) < WAYSTATION_MAIN.r + .7
     || Math.hypot(x - WAYSTATION_WELL.x, z - WAYSTATION_WELL.z) < 2
     || Math.abs(x - WAYSTATION_SHED.x) < 4.4 && Math.abs(z - WAYSTATION_SHED.z) < 3.2
     || Math.hypot(x - BONE_PLAIN.skullX, z - BONE_PLAIN.skullZ) < BONE_PLAIN.skullR + .7
-    || CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7);
-  const walkW = (x, z) => (Math.hypot(x, z) <= 113 || inSecondCityWalkable(x, z) || inWaystationWalkable(x, z)) && !blockedW(x, z);
+    ;
+  const walkW = (x, z) => (Math.hypot(x, z) <= 113 || eastRoadInfo(x, z).d < 6 || inWaystationWalkable(x, z)) && !blockedW(x, z);
   const seenW = new Set(['74,-54']), qW = [[74, -54]];
   while (qW.length) { const [x, z] = qW.pop();
     for (const [dx, dz] of [[2,0],[-2,0],[0,2],[0,-2]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
@@ -587,6 +686,9 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 }
 // 22) 探索最小驗證：觀景/情報點可達（BFS）、淨空、狀態機、零數值、地圖圖標預設隱藏
 {
+  // 山城測試用區域座標：世界座標減去 HILL_TOWN 位移
+  const toLocal = (p) => ({ ...p, x: p.x - HILL_TOWN.dx, z: p.z - HILL_TOWN.dz });
+  const EXPLORE_VIEWPOINT = toLocal(VIEWPOINT_W), EXPLORE_INTEL = toLocal(INTEL_W);
   const clearOf = (x, z) => Math.min(
     Math.hypot(x - CITY2_LOOKOUT.x, z - CITY2_LOOKOUT.z) - CITY2_LOOKOUT.r,
     ...CITY2_COLLIDERS.map((b) => {
@@ -598,13 +700,13 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     check(`explore ${name} walkable`, inSecondCityWalkable(pt.x, pt.z));
     check(`explore ${name} clearance >2m`, clearOf(pt.x, pt.z) > 2, `clear=${clearOf(pt.x, pt.z).toFixed(1)}m`);
   }
-  // 觀景石碑 (257.2,-246)：index 以 viewpoint.x+2.2 放置、底半徑 .75，邊緣距碰撞體須 >2m
+  // 觀景石碑（區域座標 249.2,-266）：index 以 viewpoint.x+2.2 放置、底半徑 .75，邊緣距碰撞體須 >2m
   const stoneX = EXPLORE_VIEWPOINT.x + 2.2, stoneZ = EXPLORE_VIEWPOINT.z;
-  check('explore viewpoint stone at (257.2,-246) in index', indexSrc.includes('EXPLORE_VIEWPOINT.x + 2.2')
-    && Math.abs(stoneX - 257.2) < 1e-9 && stoneZ === -246);
+  check('explore viewpoint stone beside viewpoint in index', indexSrc.includes('EXPLORE_VIEWPOINT.x + 2.2')
+    && Math.abs(stoneX - 249.2) < 1e-9 && stoneZ === -266);
   check('explore viewpoint stone clearance >2m', clearOf(stoneX, stoneZ) - .75 > 2,
     `edgeClear=${(clearOf(stoneX, stoneZ) - .75).toFixed(1)}m`);
-  check('explore viewpoint on highest terrace', secondCityHeightAt(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z) > 51.5,
+  check('explore viewpoint above highest terrace', secondCityHeightAt(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z) > 51.5,
     `h=${secondCityHeightAt(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z).toFixed(1)}`);
   check('explore intel off main road', city2RoadInfo(EXPLORE_INTEL.x, EXPLORE_INTEL.z).d > 10,
     `roadD=${city2RoadInfo(EXPLORE_INTEL.x, EXPLORE_INTEL.z).d.toFixed(1)}m`);
@@ -633,15 +735,15 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   const store = new Map();
   const loop = createExplorationLoop({ storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
   check('explore starts hidden, intel locked', loop.state() === 'hidden'
-    && loop.collect(EXPLORE_INTEL.x, EXPLORE_INTEL.z) === null && loop.record().count === 0);
-  check('explore viewpoint reveals once', loop.visitViewpoint(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z) === true
-    && loop.visitViewpoint(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z) === false && loop.state() === 'revealed');
-  const got = loop.collect(EXPLORE_INTEL.x, EXPLORE_INTEL.z);
+    && loop.collect(INTEL_W.x, INTEL_W.z) === null && loop.record().count === 0);
+  check('explore viewpoint reveals once', loop.visitViewpoint(VIEWPOINT_W.x, VIEWPOINT_W.z) === true
+    && loop.visitViewpoint(VIEWPOINT_W.x, VIEWPOINT_W.z) === false && loop.state() === 'revealed');
+  const got = loop.collect(INTEL_W.x, INTEL_W.z);
   check('explore collect logs discovery', Boolean(got) && got.record.count === 1 && got.record.total === 1
-    && loop.collect(EXPLORE_INTEL.x, EXPLORE_INTEL.z) === null);
+    && loop.collect(INTEL_W.x, INTEL_W.z) === null);
   // 零數值：探索模組不碰錢包/賠率；地圖圖標預設 hidden、點亮才顯示
   const exploreSrc = src('exploration.js');
-  check('explore zero-value (no wallet/odds writes)', !/onChips|claimLabour|playTide|chips\s*[+\-]=/.test(exploreSrc));
+  check('explore zero-value (no wallet/odds writes)', !/onChips|claimLabour|chips\s*[+\-]=/.test(exploreSrc));
   check('explore map icon hidden until revealed', indexSrc.includes('id="f007PlanIntel"')
     && indexSrc.includes("intelIcon.hidden = exploreLoop.state() === 'hidden'"));
   // 情報長文：換行面板完整顯示＋取得後可重讀，不走 #status 單行截斷
@@ -677,8 +779,83 @@ check('overpass crossings reassert road height (not sunk)',
   check('portal plaza flat r4.5 (east half included)', plazaDev < 0.05,
     'maxDev=' + plazaDev.toFixed(3));
   const distantSrc = src('distant.js');
-  check('distant poi uses existing road-station name',
-    distantSrc.includes("poi('山路驛站', 128, -118)") && !distantSrc.includes('東北遠景聚落'));
+  check('distant props stay off walkable plain',
+    distantSrc.includes('const openLand') && (distantSrc.match(/openLand\(x, z\)/g) || []).length >= 5 && !distantSrc.includes('東北遠景聚落'));
+}
+
+// 18) leisure 前庭淨空＋攤位 4＋水道內環（劇場/聖堂/馬場穿模、水道、橋）
+{
+  // leisure footprint（劇場圓/聖堂盒/咖啡館盒/馬場膠囊含入口外擴）與房屋實際 OBB 不交：
+  // 房屋尺寸複刻 terrain addBuilding 逐棟子種子，邊界取樣求最小間距。
+  const houseOBB = ([x, z, sc = 0.95]) => {
+    const rng = seededRng('f007-aegean01:density:' + x + ',' + z);
+    const w = (6 + rng() * 2.6) * sc, d = (5.4 + rng() * 1.6) * sc, rot = Math.atan2(-x, -z);
+    const pts = [];
+    for (let i = 0; i <= 24; i++) { const t = i / 24;
+      for (const [lx, lz] of [[-w / 2 + w * t, -d / 2], [-w / 2 + w * t, d / 2], [-w / 2, -d / 2 + d * t], [w / 2, -d / 2 + d * t]])
+        pts.push([x + lx * Math.cos(rot) + lz * Math.sin(rot), z - lx * Math.sin(rot) + lz * Math.cos(rot)]);
+    }
+    return pts;
+  };
+  const leisureDist = {
+    theatre: (x, z) => Math.hypot(x - THEATRE.x, z - THEATRE.z) - (THEATRE.r0 + THEATRE.tiers * THEATRE.run),
+    church: (x, z) => Math.hypot(Math.max(Math.abs(x - CHURCH.x) - CHURCH.w / 2, 0), Math.max(Math.abs(z - CHURCH.z) - CHURCH.d / 2, 0)),
+    cafe: (x, z) => Math.hypot(Math.max(Math.abs(x - CAFE.x) - CAFE.d / 2, 0), Math.max(Math.abs(z - CAFE.z) - CAFE.w / 2, 0)),
+    hippo: (x, z) => { const dx = Math.max(Math.abs(x - HIPPO.x) - (HIPPO.hw - HIPPO.hd), 0);
+      return Math.hypot(dx, z - HIPPO.z) - HIPPO.hd; },
+  };
+  const hits = [];
+  for (const [id, dist] of Object.entries(leisureDist))
+    for (const h of OUTER_HOUSES) {
+      const gap = Math.min(...houseOBB(h).map(([x, z]) => dist(x, z)));
+      if (gap < 0.3) hits.push(`${id}<->house(${h[0]},${h[1]}) gap=${gap.toFixed(2)}`);
+    }
+  check('leisure footprints clear of outer houses', hits.length === 0, hits.join(';') || 'clear');
+  check('clip houses removed', !OUTER_HOUSES.some(([x, z]) =>
+    (x === -65 && z === 17) || (x === -40 && z === -66) || (x === 40 && z === -66)));
+  // 攤位只留海邊南排 4 攤
+  check('stalls exactly 4 seaside south row', RING_STALLS.length === 0
+    && terrainSrc.includes('for (let i = 0; i < 4; i++)')
+    && terrainSrc.includes('x: -18 + i * 12, z: 40'));
+  // 水道：參數/橋數/碰撞/橋面高/地形下切
+  check('canal params single source', CANAL.r0 === 53.8 && CANAL.r1 === 57.8
+    && CANAL.r1 - CANAL.r0 === 4 && CANAL.waterY === -0.3
+    && ALLEYS.outer.r1 - CANAL.r1 >= 1.8, `canal ${CANAL.r0}-${CANAL.r1} walkway to ${ALLEYS.outer.r1}`);
+  check('canal bridges 6 spokes + south main', CANAL_BRIDGES.length === 7
+    && CANAL_BRIDGES.slice(0, 6).every((b, i) => b.deg === ALLEYS.spokesDeg[i] && b.halfW * 2 >= 3.2)
+    && CANAL_BRIDGES[6].deg === 90 && CANAL_BRIDGES[6].halfW * 2 === 8);
+  const midR = (CANAL.r0 + CANAL.r1) / 2;
+  check('canal blocked off-bridge, open on bridges',
+    canalBlocked(midR, 0) === true // 東側 0 度無橋
+    && ALLEYS.spokesDeg.every((deg) => { const a = deg * Math.PI / 180;
+      return canalBlocked(Math.cos(a) * midR, Math.sin(a) * midR, .35) === false; })
+    && canalBlocked(0, midR, .35) === false // 南主橋
+    && canalBlocked(0, -midR, .35) === true); // 北軸地面無橋（高架橋跨越，index 依腳高豁免）
+  check('canal bridge deck arch heights',
+    Math.abs(canalBridgeDeckAt(0, midR) - CANAL.deckPeakY) < 1e-9
+    && Math.abs(canalBridgeDeckAt(0, CANAL.r0) - CANAL.bankY) < 1e-9
+    && canalBridgeDeckAt(midR, 0) === null);
+  const field = createTerrainField();
+  let canalMaxH = -Infinity;
+  for (let deg = 0; deg < 360; deg += 5) { const a = deg * Math.PI / 180;
+    canalMaxH = Math.max(canalMaxH, field.heightAt(Math.cos(a) * midR, Math.sin(a) * midR)); }
+  check('canal terrain below waterline', canalMaxH < CANAL.waterY, `maxH=${canalMaxH.toFixed(2)} waterY=${CANAL.waterY}`);
+  // 房屋踏台不入水道：踏台中心 r = houseR-4.1 須在外岸步道或更外
+  check('house aprons clear of canal', OUTER_HOUSES.every(([x, z]) => Math.hypot(x, z) - 4.1 > CANAL.r1),
+    `minApronR=${Math.min(...OUTER_HOUSES.map(([x, z]) => Math.hypot(x, z) - 4.1)).toFixed(1)}`);
+  // 地圖：水道藍圈＋橋口、兩畫法圖例、map.yaml 登記 3D 值
+  check('map canal ring + two-scale legend',
+    ['floor-007-plan.svg', 'floor-007-plan-en.svg'].every((f) => src(f).includes('id="canal-ring"'))
+    && indexSrc.includes('f007PlanScaleBar') && indexSrc.includes('遠景地標淡化示意'));
+  const mapYaml = readFileSync(new URL('../../../../floors/floor-007/map.yaml', import.meta.url), 'utf8');
+  check('map.yaml lectio registered at 3D value', mapYaml.includes('x: 255') && mapYaml.includes('y: 150')
+    && !mapYaml.includes('x: 128'));
+  // 白金化：賭場/府邸圓頂無 cobalt、drape 全域偏移
+  const palazziSrc = src('volupta-palazzi.js');
+  check('domes white-gold, drape clear of facade',
+    !palazziSrc.includes('V.cobalt); Q(\'ribs\'')
+    && palazziSrc.includes('d / 2 + 1.05') && palazziSrc.includes('3.0, d / 2')
+    && !scenerySrc.includes('mat.cobalt, 0, 11.9'));
 }
 console.log('failed=' + failed);
 process.exit(failed ? 1 : 0);

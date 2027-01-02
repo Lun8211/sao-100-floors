@@ -21,8 +21,12 @@ import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
 import { createExpression, paintExpression } from '../../shared/avatar/expression.js';
 import { CLIP_BODY, clipAt, curve } from './hero-moves.js';
 import { createHeroBody } from './hero-body.js';
+import { createHeroGait } from './hero-gait.js';
 import { ensureAvatarSockets } from '../../shared/avatar/weapon-profiles.js';
 import { loadSwordswoman } from './hero-swordswoman.js';
+
+/** Where in each clip the right foot comes down, 0–1. */
+const RUN_FOOT = 0.94, SPRINT_FOOT = 0.79;
 
 // The finest rigged player in the project (61,682 triangles, 46 bones); the clip library was made on this very rig
 const HERO_FINE_URL = new URL('../floor-001/models/player-run.glb', import.meta.url).href;
@@ -355,6 +359,7 @@ export async function loadFloor15Kirito({
 
     const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const motion = lady?.controls(still);
+    const gait = createHeroGait({ pivot, still, bone: (n) => sockets.bones.byName.get(n) });
     const body = createHeroBody({ pivot, model, build: lady ? 1.02 : fine ? 1.25 : 1, bone: (n) => sockets.bones.byName.get(n), still });
     if (sockets.rightHandSocket) { // until a page measures its own weapon, assume a blade of ordinary length in the fist
       const point = new THREE.Object3D();
@@ -552,6 +557,9 @@ export async function loadFloor15Kirito({
       if (!state.activeAction) light = false;
       else if (light && speed > 0.3) { stopMove(); light = false; }
 
+      const jumping = state.activeAction === 'Jump';
+      gait.advance(safeDt, { grounded, wade, free: !playing && (!state.activeAction || light || jumping) });
+
       let isFrozen = false;
       if (playing) {
         stepMove(safeDt);
@@ -583,6 +591,8 @@ export async function loadFloor15Kirito({
         if (currentMainAction && (targetClip === 'Walk' || targetClip === 'Run' || targetClip === 'Sprint')) {
           const ref = targetClip === 'Sprint' ? 1.15 : targetClip === 'Run' ? 0.72 : 0.35;
           currentMainAction.setEffectiveTimeScale(THREE.MathUtils.clamp(speed / ref, 0.72, 1.35));
+          // the clip keeps the shoulders and coat; its steps follow the gait's
+          if (targetClip !== 'Walk') { currentMainAction.time = ((gait.phase + (targetClip === 'Run' ? RUN_FOOT : SPRINT_FOOT)) % 1) * currentMainAction.getClip().duration; currentMainAction.timeScale = 0; }
         }
       }
 
@@ -599,7 +609,8 @@ export async function loadFloor15Kirito({
       }
       const poseDt = isFrozen ? 0 : safeDt;
       motion?.pose(poseDt, playing, state, currentMainAction);
-      lady?.dress(); lady?.clench(poseDt, sockets.rightHandSocket?.children.some((c) => c.visible), motion);
+      lady?.clench(poseDt, sockets.rightHandSocket?.children.some((c) => c.visible), motion);
+      if (!playing) gait.pose({ armed: sockets.rightHandSocket?.children.some((c) => c.visible) });
       body.step(poseDt, { grounded, motion, target, busy: !!state.activeAction && !light });
       strands?.step(safeDt, { floor: grounded ? pivot.parent.matrixWorld.elements[13] : -Infinity }); lady?.feel();
 

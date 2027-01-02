@@ -2,14 +2,24 @@
 // 石脊開通後首次走近石脊 → 不傷人的低空俯衝掠過 → 停棲岩台 → 一次對話 → 回高洞口；之後偶爾巡飛。
 // 不進 foes 清單：打不到、鎖不到、不擋路。模型延後載入（開石脊且在機關房 80 m 內）。
 import * as T from '../floor-041/three.module.min.js';
-import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
+import { glb } from './glb.js';
 import { heightAt, NODES } from './data.js';
 import { SLUICE, SYLVERN_LINES } from './quest.js';
 import { blobShadow } from './kit.js';
+import { AGAIN } from './files.js';
 
 const FACE = 0; // 模型正面朝 +Z；行進方向轉 yaw 時加上此偏移
 const at = (a, b) => ({ x: SLUICE.c.x + SLUICE.u.x * a + SLUICE.p.x * b, y: SLUICE.c.y + SLUICE.u.y * a + SLUICE.p.y * b });
 const bez = (a, b, c, t) => { const s = 1 - t; return a.clone().multiplyScalar(s * s).add(b.clone().multiplyScalar(2 * s * t)).add(c.clone().multiplyScalar(t * t)); };
+
+const free = (o) => { if (o.isMesh) { o.geometry.dispose(); o.skeleton?.dispose(); [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); }); } };
+/** 模型下載不到時的簡單外型：身體、脖子、頭、尾巴與一對張開的翅膀，正面朝 +Z */
+function standIn() {
+  const scene = new T.Group(), skin = '#5f8f86', pale = '#a9c8b8', put = (geo, color, x, y, z, rx = 0, rz = 0) => { const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color, side: T.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); scene.add(m); };
+  put(new T.SphereGeometry(0.9, 12, 8).scale(0.8, 0.75, 1.7), skin, 0, 1.3, 0); put(new T.CylinderGeometry(0.2, 0.42, 1.9, 8), skin, 0, 2.2, 1.6, 0.8); put(new T.ConeGeometry(0.34, 1.1, 8), pale, 0, 2.9, 2.6, 1.7); put(new T.ConeGeometry(0.4, 3.4, 8), skin, 0, 1.1, -2.8, -1.65);
+  for (const s of [-1, 1]) { const wing = new T.BufferGeometry(); wing.setAttribute('position', new T.Float32BufferAttribute([s * 0.4, 1.8, 0.9, s * 5, 2.7, 0.3, s * 3.4, 2, -1.5, s * 0.4, 1.6, -1], 3)); wing.setIndex([0, 1, 2, 0, 2, 3]); wing.computeVertexNormals(); put(wing, pale, 0, 0, 0); put(new T.CylinderGeometry(0.12, 0.16, 1.2, 6), skin, s * 0.45, 0.6, 0.2); }
+  return { scene, animations: [] };
+}
 
 export class Sylvern {
   constructor({ scene, quest, hud, state, lowSpec, sfx, music }) {
@@ -23,30 +33,45 @@ export class Sylvern {
   get met() { return this.quest.flag('flag_f085_sylvern_met'); }
   async load() {
     if (this.loading) return; this.loading = true;
-    let gl;
-    try { gl = await new GLTFLoader().loadAsync(`./models/sylvern${this.lowSpec ? '_low' : ''}.glb`); } catch (err) { this.loading = false; console.warn('sylvern load failed', err); return; }
-    const g = gl.scene; g.name = 'sylvern';
-    g.traverse((o) => { if (o.isMesh) { o.castShadow = !this.lowSpec; o.frustumCulled = false; } });
-    this.g = g; this.scene.add(g);
-    this.mixer = new T.AnimationMixer(g); this.clips = {};
-    for (const c of gl.animations) this.clips[c.name] = this.mixer.clipAction(c);
-    for (const n of ['Land', 'Look', 'Takeoff']) if (this.clips[n]) { this.clips[n].setLoop(T.LoopOnce, 1); this.clips[n].clampWhenFinished = true; }
-    this.bones = ['Neck4', 'Neck5', 'Head'].map((n) => g.getObjectByName(n)).filter(Boolean);
+    const gl = await this.fetch();
+    this.g = new T.Group(); this.g.name = 'sylvern'; this.scene.add(this.g); this.wear(gl ?? standIn());
     this.shadow = blobShadow(7); this.shadow.material = this.shadow.material.clone(); this.shadow.material.opacity = 0.55; this.scene.add(this.shadow); // 翼影貼花（手機代替陰影）
     this.place(this.seen ? (this.met ? this.P.mouth : this.P.perch) : this.P.mouth, 0);
-    g.visible = this.seen && !this.met; this.shadow.visible = g.visible;
+    this.g.visible = this.seen && !this.met; this.shadow.visible = this.g.visible;
     this.mode = this.seen ? (this.met ? 'home' : 'perch') : 'wait';
     this.quest.sylvernAway = this.mode !== 'perch';
     this.play(this.mode === 'perch' ? 'Perch' : 'Glide');
   }
+  /** 下載模型；失敗回傳 null，30 秒內不再向伺服器要 */
+  async fetch() {
+    if (performance.now() < (this.askAt ?? 0)) return null;
+    try { const gl = await glb.once(`./models/sylvern${this.lowSpec ? '_low' : ''}.glb`); this.askAt = 0; return gl; } catch (err) { this.askAt = performance.now() + AGAIN; console.warn(`希爾文的模型下載失敗，${AGAIN / 1000} 秒後再試，先用簡單的外型`, err); return null; }
+  }
+  /** 換上模型；飛行路線、位置與進行到哪裡都不變 */
+  wear(gl) {
+    this.mixer?.stopAllAction(); this.mixer?.uncacheRoot(this.g); this.g.traverse(free); this.g.clear(); this.g.add(gl.scene);
+    gl.scene.traverse((o) => { if (o.isMesh) { o.castShadow = !this.lowSpec; o.frustumCulled = false; } });
+    this.plain = !gl.animations.length; this.mixer = new T.AnimationMixer(this.g); this.clips = {};
+    for (const c of gl.animations) this.clips[c.name] = this.mixer.clipAction(c);
+    for (const n of ['Land', 'Look', 'Takeoff']) if (this.clips[n]) { this.clips[n].setLoop(T.LoopOnce, 1); this.clips[n].clampWhenFinished = true; }
+    this.bones = ['Neck4', 'Neck5', 'Head'].map((n) => gl.scene.getObjectByName(n)).filter(Boolean);
+    this.cur = null; const name = this.name; this.name = null; if (name) this.play(name);
+  }
+  /** 還是簡單的外型時，時間到了再試 */
+  async better() {
+    if (this.asking || performance.now() < this.askAt) return; this.asking = true;
+    const g = this.g, gl = await this.fetch(); this.asking = false;
+    if (gl && this.g === g) this.wear(gl);
+  }
   unload() {
     if (!this.g) return;
-    this.scene.remove(this.g, this.shadow); this.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); }); } });
+    this.scene.remove(this.g, this.shadow); this.g.traverse(free);
     clearTimeout(this.callT); clearTimeout(this.perchT); this.callT = this.perchT = 0;
-    this.mixer?.stopAllAction(); this.mixer?.uncacheRoot(this.g); this.mixer = null;
+    this.mixer?.stopAllAction(); this.mixer?.uncacheRoot(this.g); this.mixer = null; this.cur = this.name = null;
     this.shadow.geometry.dispose(); this.shadow.material.dispose(); this.g = null; this.loading = false; this.mode = 'off';
   }
   play(name, fade = 0.3) {
+    this.name = name;
     const a = this.clips?.[name]; if (!a || this.cur === a) return;
     a.reset().fadeIn(fade).play(); this.cur?.fadeOut(fade); this.cur = a;
   }
@@ -86,7 +111,7 @@ export class Sylvern {
     const near = Math.hypot(x - s8.x, y - s8.y) < 80 && Math.hypot(x - h9.x, y - h9.y) > 40;
     if (!this.quest.ridgeOpen || !near) { if (this.g && Math.hypot(x - s8.x, y - s8.y) > 80) this.unload(); else if (this.g) { this.g.visible = false; this.shadow.visible = false; } return; }
     if (!this.g) { this.load(); return; }
-    this.mixer.update(dt);
+    this.mixer.update(dt); if (this.plain) this.better();
     if (this.mode === 'wait') { if (Math.hypot(x - SLUICE.c.x, y - SLUICE.c.y) < 10) this.swoop(); }
     else if (this.mode === 'echo') { this.t += dt; if (this.t > 1) this.afterEcho(); }
     else if (this.mode === 'takeoff') { this.t += dt; if (this.t > 0.8) this.afterTakeoff(); }

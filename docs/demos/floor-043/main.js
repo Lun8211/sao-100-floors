@@ -20,20 +20,24 @@ import { realmScenes, floorAt as footing } from './realm.js';
 import { worlds } from './realm-plan.js';
 import { cadence, performanceMeter, screenBudget, shareGovernor } from './viewer-performance.js';
 import { meadows, fields } from './bloom.js';
-import { phases, crownHall } from './crown-hall.js';
+import { phases, createCrater } from './crater-scene.js';
 import { eggDuration, shellState, stages } from './hatch.js';
-import { floor as hallFloor } from './flight.js';
+import { LEVEL as hallFloor } from './crater-plan.js';
 import { duskStreet } from './evening.js';
 import { waterfront } from './harbor.js';
 import { boulevards } from './boulevard.js';
 import { overhead } from './spire.js';
-import { inHall, indoors, state as gateway } from './spire-plan.js';
+import { inHall, indoors, state as gateway, stops as portals } from './spire-plan.js';
+import { blankOutfit, dress, setIds } from './carry-plan.js';
 import { openWater } from './horizon.js';
 import { wheelCourt } from './yard.js';
 import { reliefs, relieve, dock } from './crew.js';
 import { painted, apartFrom } from './artisan.js';
 import { resume } from './chance.js';
 import { studio } from './studio.js';
+import { bakeCrag } from './crag.js';
+import { bakeBark } from './bark.js';
+import { bakeMagma } from './magma.js';
 import { instanceCulling, scenery } from './cull.js';
 import { signs } from './plaque.js';
 import { sample } from './town-mesh.js';
@@ -48,12 +52,17 @@ import { buildTower } from './tower.js';
 import { buildCity } from './city.js';
 import { wild, swatches } from './wild.js';
 import { hide } from './beacon.js';
+import { pebbly } from './whitestone.js';
 import { views } from './views.js';
 import { blossom } from './nectar.js';
 import { arrival, prefs, store } from './entry.js';
 import { actionAdapter, grades, pastAct1, writePrefs } from './passage.js';
 import { people } from './story.js';
-import { setOut } from './walk.js';
+import { setOut, zoneOf } from './walk.js';
+import { ailments } from './duel-plan.js';
+import { arms } from './arms-plan.js';
+import { rainfall } from './rain.js';
+import { blankLife } from './life-plan.js';
 // 鏡頭此刻所在的地方。選單的機位是 current，走開以後兩者可以不同。
 const place = whereabouts();
 let macro = null;
@@ -66,11 +75,17 @@ let trek = null,
   gauge = null,
   // 店鋪的視窗，以及軸木林裡能做的事。
   counter = null,
+  satchel = null,
+  bench = null,
+  dulled = 0,
   deeds = null,
   // 關古窯銅閥的小視窗。
   valve = null,
   // 小地圖。
   survey = null,
+  // 支線，以及支線留在世界裡的東西。
+  errands = null,
+  leftovers = null,
   carillon = null;
 const afoot = () => !!trek?.on;
 function closely() {
@@ -334,13 +349,18 @@ function showPhase(i) {
 const canvas = document.querySelector('canvas');
 const $ = (s) => document.querySelector(s),
   by = (id) => document.getElementById(id);
-if (!canvas.getContext('webgl2', { alpha: true, antialias: true })) {
+const args = new URLSearchParams(location.search);
+const powerPreference = args.get('quality') === 'high' ? 'high-performance' : 'default';
+if (!canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference })) {
   by('loading').textContent = '需要啟用 WebGL 2 · Please enable WebGL 2';
   throw Error('WebGL 2 unavailable');
 }
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference });
 renderer.info.autoReset = false;
 dock.send = (texture) => renderer.initTexture(texture);
+bakeCrag(renderer);
+bakeBark(renderer);
+bakeMagma(renderer);
 const meter = performanceMeter(renderer);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.shadowMap.enabled = true;
@@ -352,14 +372,23 @@ const flowers = meadows(scene),
   landforms = habitats(scene);
 const realms = realmScenes(scene, landforms);
 const light = climate(scene, renderer, camera);
-const crowd = instanceCulling(scene);
+const crowd = instanceCulling(scene, true);
 // 會投影的東西分兩批名單：固定的實例由 crowd 管，大街的擺設自己管。
 const shades = umbra(renderer, scene, light.sun, [
   crowd,
   { shade: (...a) => avenues?.shade(...a), lit: () => avenues?.lit() },
 ]);
 scene.matrixWorldAutoUpdate = false;
-const finish = studio(renderer, scene, (p) => footing(place.id, p) ?? 0);
+const finish = studio(renderer, scene, (p) => footing(place.id, p) ?? 0, crowd);
+// 天氣照塔的時刻排，看得到雨的地方才畫。
+const rain = rainfall({ renderer, scene, camera, sky: light.sky });
+let rained = 0,
+  drops = 0;
+finish.veil = (depth) => {
+  const now = performance.now();
+  rain.draw(motion && drops ? Math.min(0.1, (now - drops) / 1000) : 0, depth);
+  drops = now;
+};
 finish.onlight = signs.written = () => (dirty = true);
 if (!/^#[MTX]/.test(location.hash)) {
   const opening = location.hash.slice(1);
@@ -424,6 +453,7 @@ const text = {
   home: ['全層地圖', 'Floor atlas'],
   sun: ['白天、日暮、夜晚', 'Day / dusk / night'],
   clock: ['跟隨塔鐘（日本時間）', 'Follow the tower clock (JST)'],
+  weather: ['天氣：自動、下雨、放晴', 'Weather: automatic / rain / clear'],
   names: ['地圖標記', 'Map labels'],
   lens: ['切換構圖與實距（L）', 'Toggle compressed / true distance (L)'],
   walk: ['步行（V）', 'Walk (V)'],
@@ -528,6 +558,7 @@ function wording() {
   by('names').setAttribute('aria-pressed', labels);
   by('sun').setAttribute('aria-pressed', evening);
   by('clock').setAttribute('aria-pressed', light.sky.live);
+  by('weather').setAttribute('aria-pressed', !!rain.forced);
   dirty = true;
 }
 // 俯瞰直接畫到螢幕，其餘都走同一套後製。
@@ -594,6 +625,7 @@ function go(id, storeIndex = -1, site = null, angle = 'street') {
   // 逛到別處時，夜晚和塔鐘保持不變。
   hour = light.sky.live ? light.sky.hour : hour === 2 ? 2 : +v.dusk;
   evening = hour > 0;
+  if (evening) noon = false;
   release();
   const view = site ? townView(site, angle) : shop >= 0 ? shopCamera(shop) : v;
   place.enter(id, view.eye);
@@ -611,7 +643,7 @@ function go(id, storeIndex = -1, site = null, angle = 'street') {
   spire.open(+(id === 'S05' || id === 'T01'));
   spire.upper(+(id === 'T03'));
   stroll = -1;
-  light.set(hour, atlas);
+  light.set(hour, atlas, noon);
   canvas.focus({ preventScroll: true });
   wording();
   resize();
@@ -680,10 +712,14 @@ function render(waterOnly) {
   spire.roof.visible = !atlas && p.y < 380 && !['C01', 'S03', 'S05'].includes(here) && !onAvenue();
   spire.stair.visible = inside || here === 'S05' || here === 'T01';
   spire.hall.visible = inside || here === 'S05';
-  light.dome.visible = current.id !== 'M01';
+  // 天坑有自己的風暴，外頭的天和城都看不到。
+  light.dome.visible = current.id !== 'M01' && !topView(here);
   // 跟隨塔鐘時，日落月升會換上對應的街燈與配色。
   if (light.sky.live && light.sky.hour !== hour) turn(light.sky.hour, true);
+  light.weather = rain.state;
   const easing = light.focus(p, address || shop >= 0 ? 'shop' : onAvenue() ? 'avenue' : here, here, motion, place.roamed);
+  // 廣場的霧是替街景調的。人在樓上往窗外看時放淡，湖和孤塔才看得清楚。
+  if (housing?.room && scene.fog) scene.fog.density = Math.min(scene.fog.density, 0.00039);
   erect(here);
   yard.visible = here === 'C02';
   harbor.visible = here === 'S02';
@@ -696,15 +732,22 @@ function render(waterOnly) {
   if (sites.includes(here) || ['T01', 'S06'].includes(here)) spire.roof.visible = false;
   const top = topView(here);
   spire.root.visible = !top;
+  // 爬到第三座橋以上就先在背景備好，推開大門時不必停下來等。
+  if (!hall && aloft && p.y > 200 && !top) {
+    hall = createCrater(scene, renderer);
+    hall.root.visible = false;
+    arrivals.push([hall.root, () => {}]);
+    settle();
+  }
   if (top) {
-    hall ??= crownHall(scene);
+    hall ??= createCrater(scene, renderer);
     spire.roof.visible = false;
   }
   if (hall) {
     // 走進來打的時候，火光、蛋殼、銅線和出口照戰況走。
     const raid = aloft ? clash.duel.raid : null,
       at = raid ? { idle: 0, over: 0, fight: raid.form + 1, egg: raid.form + 4 }[raid.stage] : phase,
-      egg = raid ? (raid.egg ? shellState(at, raid.egg.t) : null) : inEgg() ? shellState(phase, elapsedEgg) : null;
+      egg = raid ? (raid.egg ? shellState(at, raid.egg.t) : null) : inEgg() ? { ...shellState(phase, elapsedEgg), still: !elapsedEgg } : null;
     if (egg && !raid) showEggTime();
     hall(
       top,
@@ -713,23 +756,25 @@ function render(waterOnly) {
       p,
       egg,
       raid && (raid.form === 2 || raid.stage === 'over') ? raid.lines.map((l) => (raid.stage === 'over' ? 0.8 : l.left > 0 ? 0 : raid.window > 0 ? 1.5 : 0.42)) : null,
+      raid?.crater ?? null,
     );
   }
   if (onAvenue()) shops(strolling(p), true);
   else shops(shop);
   const inField = fields.includes(here);
   background.visible =
-    (!inField && zone < 0 && here !== 'T04' && !(aloft && here === 'T02')) ||
-    Math.hypot(p.x, p.z) < 1100 ||
-    (p.y > 80 && here[0] !== 'T') ||
-    p.x * sin(camera.rotation.y) + p.z * cos(camera.rotation.y) > 0;
+    !top &&
+    ((!inField && zone < 0 && here !== 'T04') ||
+      Math.hypot(p.x, p.z) < 1100 ||
+      (p.y > 80 && here[0] !== 'T') ||
+      p.x * sin(camera.rotation.y) + p.z * cos(camera.rotation.y) > 0);
   let herd = null;
   if (background.visible) {
     // 搭好一段就先送出它的著色器，顯示卡不必等整座城搭完才開工。
     city ??= buildCity(background, light.sun, () => {
       if (swift && !visits) finish.eager(scene, camera, closeView(), here);
     });
-    herd = city(p, atlas, address ? 'town' : shop >= 0 ? 'shop' : here, compressed, swift);
+    herd = city(p, atlas, address ? 'town' : shop >= 0 ? 'shop' : here, compressed, swift, !!theatre?.herd);
   }
   // 廣場和望塔街先開門，行道樹隨後送到。其他地方一起出現。
   if (alongStreet() && !(swift && !opened)) {
@@ -755,7 +800,7 @@ function render(waterOnly) {
   }
   if (avenues && !avenues.held) avenues.update(camera, { show: alongStreet(), above: atlas, inner: !['C01', 'S01'].includes(here) });
   fauna = herd?.zoo ?? null;
-  fauna?.write(camera, renderer.getDrawingBufferSize(frameSize));
+  fauna?.write(camera, renderer.getDrawingBufferSize(frameSize).multiplyScalar(closeView() ? finish.share : 1).round());
   flowers(p, here, budget, evening, camera);
   realms.update(zone, p, budget, camera);
   if (address || shop >= 0 || /^[FEW]/.test(here)) spire.roof.visible = false;
@@ -771,7 +816,8 @@ function render(waterOnly) {
   camera.updateMatrixWorld();
   landscape?.(p, atlas, here, camera);
   // 廣場上看不到城外。地形遠在霧後，不必送去繪製。
-  if (landscape && (localPlaza || sealed)) land.visible = false;
+  // 塔頂的天坑四面是坑壁，山下的地形同樣看不到。
+  if (landscape && (localPlaza || sealed || top)) land.visible = false;
   scene.userData.lightRegion = address
     ? address.id + angleMode + hour
     : shop >= 0
@@ -784,6 +830,8 @@ function render(waterOnly) {
   scene.userData.townInspection = !!address;
   scene.userData.flowerFocus = macro ? camera.position.distanceTo(pivot) : 0;
   scene.userData.roamed = place.roamed;
+  scene.userData.townLight = scenery.revision + '/' + hour;
+  scene.userData.townBaked = !light.sky.live && hour !== 2 && !housing?.room && !address && shop < 0;
   scene.userData.meadowEco = (inField || zone >= 0) && budget < 0.75;
   // 花影隨風擺動，近處的陰影隔一小段時間重畫。
   if ((inField || zone >= 0) && clock.value - lastGardenShadow > (budget < 0.75 ? 0.4 : 0.18)) {
@@ -793,12 +841,14 @@ function render(waterOnly) {
   const mode = localTown ? 'shop' : here;
   // 位置一幀只算一次，主畫面、倒影和陰影共用。
   scenery.frame++;
-  scene.updateMatrixWorld();
+  // 場景根矩陣固定為單位矩陣。未進入的店鋪和區域，重新顯示時才更新整棵樹。
+  for (const branch of scene.children) if (branch.visible) branch.updateMatrixWorld(true);
   if (!warming && !cold) {
-    const scenes = [hour, shop, address?.id, background.visible, scenery.revision, land.visible, avenues?.root.visible, swap].join('/');
-    shades.refresh(camera, scenes, lastGardenShadow, scenery.detail, place.roamed && hour === shaded);
+    const scenes = [hour, shop, address?.id, background.visible, land.visible, avenues?.root.visible, swap].join('/');
+    shades.refresh(camera, scenes, lastGardenShadow, scenery.detail, place.roamed && hour === shaded, scenery.revision);
     shaded = hour;
-    crowd.update(camera, canvas.height, mode === 'C01' ? 0.642 : null, atlas);
+    // 步行時鏡頭一直在動，細節以三分之一的高度換級，看不出差別，頂點少很多。
+    crowd.update(camera, canvas.height * (afoot() ? 0.34 : 1), mode === 'C01' ? 0.642 : null, atlas, scenes);
   }
   front.on = mode[0] === 'W';
   if (cold) {
@@ -866,6 +916,7 @@ function render(waterOnly) {
     warming = true;
   }
   if (warming) return;
+  if (!warming && !cold) rain.prepare(afoot() ? trek.eye : p, scenery.revision + '/' + swap);
   finish.movers(afoot() ? trek.patches(camera) : [], afoot() && trek.brisk);
   finish(scene, camera, closeView(), mode, waterOnly);
   if (!opened) {
@@ -917,6 +968,14 @@ let boarding = false,
   glide = null,
   stones = null,
   chimes = null,
+  housing = null,
+  pastime = null,
+  daily = null,
+  theatre = null,
+  passers = null,
+  nightfall = null,
+  album = null,
+  score = null,
   market = null,
   hud = null,
   // 上次記下的位置，以及站定的時刻。
@@ -929,13 +988,27 @@ const tell = (zh, eng) => {
   clearTimeout(tell.fade);
   tell.fade = setTimeout(() => (el.hidden = true), 3600);
 };
+// 小劇場的字幕。第一句上面寫劇名，點一下跳到下一句。
+const reel = Object.assign(document.createElement('button'), { id: 'reel', type: 'button', hidden: true });
+reel.onclick = () => (theatre?.skip(), canvas.focus({ preventScroll: true }));
+document.body.append(reel);
+function subtitle(name, text) {
+  reel.hidden = !text;
+  if (!text) return;
+  const line = document.createElement('span'),
+    head = name && Object.assign(document.createElement('b'), { textContent: en ? name[1] : name[0] });
+  line.textContent = en ? text[1] : text[0];
+  line.setAttribute('role', 'status');
+  reel.replaceChildren(...(head ? [head] : []), line);
+}
 async function board() {
-  const [{ createTrek }, { createEncounter }, { createClash }, { createGauge }, { createCounter }, { createDeeds }, { createChart }, { createValve }, { createJourney }, { createCarillon }, { createGlide, dip }, { createStones }, { createChimes }, { createMarket }, rules] = await Promise.all([
+  const [{ createTrek }, { createEncounter }, { createClash }, { createGauge }, { createCounter }, { createBench }, { createDeeds }, { createChart }, { createValve }, { createJourney }, { createCarillon }, { createGlide, dip }, { createStones }, { createChimes }, { createMarket }, { createSide }, { createSideProps, relaySolids }, { createHousing }, { createPastime }, { createRooms }, { rooms, within, overlook }, { roomScript, roomExtras }, rules, { createLife }, { lifeSolids, scope }, { createPassers }, { createScore }, { createSatchel }, , { createStage }, { buildProps }, { createNight }, { createAlbum }] = await Promise.all([
     import('./trek.js'),
     import('./encounter.js'),
     import('./clash.js'),
     import('./gauge.js'),
     import('./counter.js'),
+    import('./bench.js'),
     import('./deeds.js'),
     import('./chart.js'),
     import('./valve.js'),
@@ -945,7 +1018,24 @@ async function board() {
     import('./stones.js'),
     import('./chimes.js'),
     import('./market-tune.js'),
+    import('./side-run.js'),
+    import('./side-props.js'),
+    import('./rooms-run.js'),
+    import('./pastime.js'),
+    import('./rooms.js'),
+    import('./rooms-plan.js'),
+    import('./rooms-words.js'),
     fetch(new URL('../../shared/stats/stats-rules.json', import.meta.url)).then((r) => r.json()),
+    import('./life-run.js'),
+    import('./life-plan.js'),
+    import('./passers.js'),
+    import('./score.js'),
+    import('./satchel.js'),
+    import('./life-props.js'),
+    import('./scene-run.js'),
+    import('./scene-props.js'),
+    import('./night-run.js'),
+    import('./album.js'),
   ]);
   // 走近才載入的人、物件和怪物，同樣先備妥著色器。
   const admit = (root, appear) => {
@@ -954,6 +1044,7 @@ async function board() {
     settle();
   };
   const made = await createTrek({ scene, camera, sun: light.sun, admit });
+  made.ground.piles(realms.piles);
   const glowing = [0, 0, 0, 0, 0];
   carillon = createCarillon({
     strike: (i) => (glowing[i] = 1),
@@ -962,7 +1053,153 @@ async function board() {
     creak: () => (clash.ring('crack', { pitch: 0.32, gain: 1 }), tell('五聲都響了。孤塔的門正在打開', 'All five bells have rung. The tower door is opening')),
     done: () => tell('塔門開了。回城找柯林', 'The tower stands open. Return to Corin in the city'),
   });
+  warpHome = dip;
   deeds ??= createDeeds({ bells: { hold: () => carillon.hold(), play: (wait) => carillon.play(wait) }, shared: () => shared, clash: () => clash, stage: () => meet.stage, tell, pack: () => host.packed(), valve: (job) => (release(), valve.show(job)), formal: arrival.formal, ride: async () => (release(), !!(await journey?.board())), glide: (id, back) => (release(), !!glide?.ride(id, back)), folk: () => trek?.folk, stones: () => stones, pass: (spot, then) => (release(), dip(() => (trek.to(spot, spot.look), then?.()))) });
+  // 城鎮日常：補給箱、屋門、街頭動物、二十五行和小屋。
+  album ??= createAlbum();
+  daily ??= createLife({
+    live: async (deal) => (await systems).live(deal),
+    life: () => shared?.life ?? blankLife(),
+    view: () => errands.view(),
+    has: (id) => shared?.has(id) ?? 0,
+    gear() {
+      const p = shared?.pack ?? {},
+        { worn = null, owned = {} } = shared?.rack ?? {},
+        { hero } = clash.duel;
+      return { worn, top: Object.values(owned).some((o) => o.level >= 10), dull: !!worn && owned[worn].left < arms[worn].wear / 5, boots: !!p.boots, treads: !!p.treads, bracers: !!p.bracers, goggles: !!p.goggles, clasp: !!p.clasp, cloak: !!p.cloak, oil: hero.oil > 0 };
+    },
+    tell,
+    ring: (name, o) => clash.ring(name, o),
+    bell: (hz) => clash.rumble.toll(hz),
+    flute: (hz, len) => clash.rumble.flute(hz, len, 1),
+    play: (kind, song) => (release(), pastime.play(kind, song)),
+    counter: (who) => (release(), counter.show(who)),
+    eat: (big) => clash.duel.eat(big),
+    // 手上的武器還剩幾成耐久。隨身佩劍不會磨損，傳回 null。
+    wear() {
+      const { worn = null, owned = {} } = shared?.rack ?? {};
+      return worn ? owned[worn].left / arms[worn].wear : null;
+    },
+    restore: async (share) => (await systems).restore(share),
+    warm: () => (clash.duel.hero.hp = clash.duel.hero.max),
+    snap: (who, name, id) => snap(who, name, id),
+    prints: album,
+    sip: (long) => clash.duel.sip(long),
+    pass: (spot) => dip(() => trek.to(spot, spot.look)),
+    stuck: () => (clash.engaged ? ['附近還有敵人，車夫不肯走', 'The driver won’t leave with enemies nearby'] : null),
+    yard: () => shared?.kiln.goggles || shared?.quarry.treads || shared?.tide.boots || !!shared?.flask || meet?.stage === 'ready',
+    blink: (then) => dip(then),
+    peer: (on) => trek.peer(on ? scope : null),
+    climb: (o, up) => (release(), trek.rung(o, up), true),
+    watch: (id) => theatre.play(id),
+    watchmen: () => nightfall?.men ?? [],
+    perch: (p, look) => trek.perch(p, look),
+    animals: () => fauna?.animals ?? [],
+    moved: () => housing.moved(),
+    after: (s, fn) => setTimeout(() => afoot() && fn(), s * 1000),
+    flash() {
+      const el = Object.assign(document.createElement('div'), { id: 'shutter' });
+      document.body.append(el);
+      el.addEventListener('animationend', () => el.remove());
+      setTimeout(() => el.remove(), 900);
+    },
+  });
+  // 支線。留在世界裡的東西走近才搭。
+  errands ??= createSide({ shared: () => shared, stage: () => meet.stage, tell, ring: (name, o) => clash.ring(name, o), now: () => performance.now(),
+    hour: () => hour,
+    turn: (next) => (next === 'noon' ? turn(0, false, true) : turn(+next)),
+    noon: () => noon,
+    play: (kind) => (release(), pastime.play(kind)),
+    crafted: (kind, quality) => daily.crafted(kind, quality),
+    duel: () => clash.duel,
+    go: (id) => housing.go(id),
+    blink: (then) => dip(then),
+    pass: (spot) => dip(() => trek.to(spot, spot.look)),
+    eat: () => clash.duel.eat(),
+    mend(cure) {
+      const { hero, ill } = clash.duel;
+      hero.hp = hero.max;
+      if (cure) for (const id of Object.keys(ailments)) ill.clear([id]);
+      clash.supply();
+    },
+    menu: async () => (await systems).open('profile'),
+    peer: (on) => trek.peer(on ? overlook : null),
+    cabin: () => daily.cabin,
+    caption: (zh, en) => (zh ? tell(zh, en) : null),
+    bell: (hz) => clash.rumble.toll(hz),
+    flute: (hz, len) => clash.rumble.flute(hz, len, 1),
+    pay: async (n) => (await systems).spendCol(n),
+    restore: async (share) => (await systems).restore(share),
+  });
+  made.ground.add([...relaySolids(), ...lifeSolids()]);
+  const dwelling = () => ({ ...errands.view(), life: daily.life, prints: album });
+  // 推得開門的八間屋子。
+  const chambers = createRooms({ scene, admit, extras: roomExtras });
+  housing ??= createHousing({
+    trek: () => made,
+    rooms: chambers,
+    state: dwelling,
+    cabin: () => daily.cabin,
+    shut: (id) => (clash.engaged ? ['附近還有敵人，不能進屋', 'You can’t go in with enemies nearby'] : errands.shut(id)),
+    tell,
+    ring: (name, o) => clash.ring(name, o),
+    scripts: (id) => roomScript(id, errands.view()),
+    entered: (id) => (errands.entered(id), daily.entered(id)),
+  });
+  // 路人繞開站在街上的熟面孔。
+  const standing = people.map((p) => ({ x: p.x, y: -p.z }));
+  nightfall ??= createNight({
+    folk: () => trek.folk,
+    height: (p) => made.ground.heightAt(p),
+    view: () => errands.view(),
+    lurking: () => errands.lurking,
+    forge: people.find((p) => p.id === 'marla'),
+    ring: (name, o) => clash.ring(name, o),
+    glimpsed: () => daily.act('life:glimpse'),
+  });
+  passers ??= createPassers({ scene, camera, height: made.ground.heightAt, small: matchMedia('(pointer: coarse)').matches, view: () => errands.view(), english: () => en });
+  score ??= createScore(() => (prefs.muted ? 0 : prefs.music / 100));
+  // 小劇場。人和動物走近才就位，字幕浮在畫面上方，不擋走路。
+  theatre ??= createStage({
+    view: () => daily.now,
+    folk: () => trek.folk,
+    zoo: () => fauna,
+    ground: made.ground,
+    eye: () => (!afoot() || housing.room || zoneOf(trek.at) !== 'city' ? null : trek.at),
+    seen(p) {
+      const { position: eye, rotation } = camera,
+        x = p.x - eye.x,
+        z = p.z - eye.z;
+      return Math.hypot(x, z) < 55 && x * -Math.sin(rotation.y) + z * -Math.cos(rotation.y) > -1;
+    },
+    aim: () => meet.wanted,
+    props(list, spot) {
+      const body = buildProps(scene, list),
+        key = JSON.stringify(list);
+      body.spot = { x: spot.x, y: made.ground.heightAt(spot) ?? 0, z: spot.z, yaw: spot.yaw };
+      body.root.name = 'floor43_scene_' + key.length;
+      body.root.visible = false;
+      body.plant(body.spot, spot.yaw, light.sun);
+      body.root.updateMatrixWorld(true);
+      admit(body.root, () => body.gone || trek.folk.prop(body, true));
+      return body;
+    },
+    drop(body) {
+      body.gone = true;
+      trek.folk.prop(body, false);
+      body.root.removeFromParent();
+      body.dispose();
+    },
+    line: subtitle,
+    done: (id) => daily.act('life:seen:' + id),
+    busy: () => meet.open || trek.at.high || clash.engaged || pastime.open || counter.open || satchel.open || stones.moving || housing.moving,
+    blink: (then) => dip(then),
+    bell: (hz) => clash.rumble.toll(hz),
+    ring: (name, o) => clash.ring(name, o),
+    english: () => en,
+  });
+  const keepsakes = createSideProps({ scene, ground: made.ground, admit, side: errands, daily });
+  leftovers = keepsakes;
   // 路石之間的傳送。黑幕和滑索共用一張。
   stones ??= createStones({
     at: () => trek.at,
@@ -971,6 +1208,14 @@ async function board() {
     move: (spot) => trek.to(spot, spot.look),
     prepare: () => clash.foes.keep.ready(),
     search: location.search,
+  });
+  pastime ??= createPastime({
+    get en() {
+      return en;
+    },
+    sound: (name, o) => clash.ring(name, o),
+    note: (hz) => clash.rumble.flute(hz, 0.34, 1),
+    close: () => canvas.focus({ preventScroll: true }),
   });
   chimes ??= createChimes({
     get en() {
@@ -995,12 +1240,54 @@ async function board() {
     },
     pack: () => shared.pack,
     realms: () => shared.lit,
+    side: () => shared.side,
     buy: async (who, id) => (await systems).buy(who, id),
+    sell: async (who, id) => (await systems).sell(who, id),
+    have: (id) => shared.has(id),
+    rations: (id) => shared.life.rations[id] ?? 0,
     done: (id) => id === 'meal' && clash.duel.eat(),
     sound: (name) => clash.ring(name),
     close: () => canvas.focus({ preventScroll: true }),
   });
+  satchel ??= createSatchel({
+    get en() {
+      return en;
+    },
+    pack: () => shared.pack,
+    bag: () => shared.life.bag,
+    outfit: () => shared.life.outfit,
+    zone: () => zoneNow(),
+    use: carryUse,
+    outfitTo: rig,
+    async refit(id, slot, have) {
+      if (clash.engaged) return ['附近還有敵人，不能換裝', 'You can’t change with enemies nearby'];
+      const ok = await daily.act(`life:refit:${id}:${slot}`, have);
+      host.packed();
+      return ok;
+    },
+    manual: async () => {
+      const ok = await daily.act('life:manual');
+      host.packed();
+      return ok;
+    },
+    sound: (name) => clash.ring(name),
+    close: () => canvas.focus({ preventScroll: true }),
+  });
+  bench ??= createBench({
+    get en() {
+      return en;
+    },
+    rack: () => shared.rack,
+    col: () => shared.pack.col,
+    has: (id) => shared.has(id),
+    realms: () => shared.lit,
+    smith: async (verb, key) => (await systems).smith(verb, key),
+    sound: (name, o) => clash.ring(name, o),
+    close: () => canvas.focus({ preventScroll: true }),
+  });
   meet ??= createEncounter({
+    side: errands,
+    life: daily,
     get en() {
       return en;
     },
@@ -1011,19 +1298,21 @@ async function board() {
     check: async () => (await systems).check(),
     bounty: async () => (await systems).bounty(),
     counter: (who) => (release(), counter.show(who)),
+    bench: () => (release(), bench.show()),
     gift: (what) => deeds.gift(what),
     lit: () => shared?.lit ?? [],
     board: () => deeds.board(),
     read: (what) => deeds.read(what),
-    script: (id, stage) => deeds.script(id, stage),
-    route: (at, goal) => deeds.route(at, goal),
+    script: (id, stage) => deeds.script(id, stage) ?? housing.script(id),
+    room: (deed) => errands.room(deed),
+    route: (at, goal) => housing.route(at, goal) ?? deeds.route(at, goal),
     chimes: () => (release(), chimes.show()),
     warp(id) {
       release();
       const why = stones.request(id);
       if (why) tell(...why);
     },
-    around: (at) => deeds.around(at),
+    around: (at) => (at.high ? daily.around(at) : within(at) ? housing.around(at) : [...housing.around(at), ...errands.around(at), ...daily.around(at), ...deeds.around(at)]),
     place: (stage) => deeds.place(stage),
     tally: (stage) => deeds.tally(stage),
   });
@@ -1038,8 +1327,10 @@ async function board() {
     name: () => rank().name,
     exp: () => rank().exp,
     marks: () => meet.marks,
-    goggles: () => !!shared?.pack.goggles,
+    goggles: () => clash.duel.hero.goggles,
+    watch: () => !!shared?.pack.watch,
     sights: () => deeds.sights(made.at, made.ground),
+    mess: () => daily?.mess.view ?? [],
     flask: () => !!shared?.flask,
     haven: () => deeds.haven(made.at).name,
     press: fight,
@@ -1065,11 +1356,12 @@ async function board() {
       hitRealm: (i, hit) => realms.hit(i, hit, motion, false),
       sound: () => prefs,
       flask: () => !!shared?.flask,
-      goggles: () => !!shared?.pack.goggles,
+      goggles: () => clash.duel.hero.goggles,
       spend: (id) => shared?.spend(id),
       deed: (what, id) => deeds.done(what, id),
       async earn(gain) {
-        await shared?.earn(gain);
+        if (gain.exp) daily.felled();
+        await shared?.earn(gain.exp && errands.zeal > 1 ? { ...gain, exp: Math.round(gain.exp * errands.zeal) } : gain);
         const lv = rank().level;
         if (lv <= clash.duel.hero.level) return;
         clash.raise(lv);
@@ -1078,6 +1370,7 @@ async function board() {
     },
   });
   made.fight = clash;
+  made.missed = (how) => how === 'slip' && (clash.ring('hit', { pitch: 0.5, gain: 0.5 }), tell('踩空了。順著瓦坡滑回街上', 'You miss the boards and slide down the tiles to the street'));
   journey = createJourney({
     trek: made,
     clash,
@@ -1097,11 +1390,50 @@ async function board() {
   const chart = createChart(gauge.root),
     // 四十五公尺內看得到的怪物。藤牆和管子是地形，不算。
     crowd = (at) => clash.duel.foes.filter((q) => !['dead', 'bound'].includes(q.state) && !['hedge', 'pipe', 'relief'].includes(q.kind) && Math.hypot(q.x - at.x, q.z - at.z) < 45).map((q) => ({ x: q.x, z: q.z, mended: q.mended, big: q.plan.boss }));
+  // 配樂跟著人在哪裡、和誰打。
+  const fluted = people.find((p) => p.id === 'hazel');
+  const orchestra = (at) => {
+    if (!clash.audio) return;
+    score.begin(clash.audio);
+    const { duel } = clash,
+      lord = duel.foes.find((q) => q.plan.boss && !['bound', 'dead', 'return'].includes(q.state)),
+      foot = housing.street ?? at;
+    score.update(
+      {
+        zone: zoneOf(foot), room: !!housing.room, indoors: indoors(at), dead: clash.dead, egg: duel.raid.stage === 'egg',
+        // 小屋裡有銅匣，清晨的鐘、編鐘和小遊戲都要聽得清楚。
+        quiet: housing.room === 'cabin' || errands.dawning || chimes.open || pastime.open || !!carillon.pending,
+        boss: lord && { kind: lord.kind, share: lord.hp / lord.max, move: lord.move?.plan, t: lord.t },
+      },
+      { hour, whole: !!shared?.spire.cleared, near: Math.hypot(fluted.x - foot.x, fluted.z - foot.z) < 46 },
+    );
+  };
   survey = (dt) => {
     const { at, facing } = made,
       { stage } = meet;
     // 領到五境工圖才有小地圖。直達網址不走劇情，直接給。
-    chart.draw(dt, prefs.radar && (!arrival.formal || stage === 'ready' || pastAct1(stage)), at, facing, () => ({ ground: made.ground, folk: people, foes: crowd(at), aim: meet.aim(at) }));
+    chart.draw(dt, prefs.radar && !within(at) && (!arrival.formal || stage === 'ready' || pastAct1(stage)), at, facing, () => ({ ground: made.ground, folk: people, foes: crowd(at), aim: meet.aim(at), errand: errands.goal(at)?.spot, pins: daily.flags, stashes: [...(errands.charted ? deeds.stashes() : []), ...daily.spots] }));
+    errands.update(dt, at);
+    trek.folk.appear('runner', errands.lurking);
+    daily.update(dt, zoneOf(at) === 'city', housing.room ? null : at, zoneOf(at), ['swim', 'ice'].includes(clash.duel.tide.mode) ? clash.duel.tide.mode : null);
+    trek.drift = daily.mess.sway(performance.now() / 1000);
+    // 進了境域，換上那裡非穿不可的裝備。
+    if (zoneNow() !== dressed) host.packed();
+    {
+      // 人在樓上時，窗外的街上照樣有人走。
+      const foot = housing.street ?? at;
+      passers.update(dt, zoneOf(foot) === 'city', foot, hour, standing, noon);
+      nightfall.update(dt, zoneOf(foot) === 'city' && !housing.room ? foot : null);
+    }
+    clash.duel.hero.merry = daily.merry;
+    clash.duel.rail.flagged = errands.lane;
+    // 武器磨掉的耐久，打完這一場或攢到六十才寫一次。
+    const nick = clash.chipped();
+    dulled += nick;
+    if (nick) shared?.blunt(nick);
+    if (dulled && (dulled > 60 || !clash.engaged)) shared?.blunt((dulled = 0), true);
+    if (keepsakes.advance(at)) dirty = true;
+    theatre.update(dt);
     made.awake = !!shared?.lit.includes('wood');
     carillon.update(dt);
     for (const [i, k] of glowing.entries()) if (k) spire.pulse(i, (glowing[i] = k < 0.01 ? 0 : k * Math.exp(-1.5 * dt)));
@@ -1109,18 +1441,49 @@ async function board() {
     deeds.rest(at);
     stones.step(dt);
     const shade = by('dip');
-    if (stones.moving || shade.style.opacity) shade.style.opacity = stones.moving ? stones.dark : '';
+    housing.step(dt);
+    if (chambers.update(dt, hour, dwelling())) dirty = true;
+    const dark = stones.moving ? stones.dark : housing.dark;
+    if (dark || shade.style.opacity) shade.style.opacity = dark || '';
     market.update(dt, at);
+    orchestra(at);
   };
   // 先備妥著色器再現身，走動途中不會停住。
   arrivals.push([made.root, () => ((dirty = true), made.appear())]);
   return made;
 }
+// 現在算哪一境。塔裡不自動換裝。
+const zoneNow = () => (!trek || indoors(trek.at) || housing?.room ? 'city' : (zoneOf(trek.at) ?? 'city'));
+// 換成第幾組。打鬥中不換。
+async function rig(id) {
+  if (clash.engaged) return ['附近還有敵人，不能換裝', 'You can’t change with enemies nearby'];
+  const ok = await daily.act('life:outfit:' + id);
+  if (ok) host.packed(true);
+  return ok;
+}
+// 隨身包裡的東西用一次。傳回布林，或傳回不能用的原因。
+async function carryUse(id) {
+  if (id === 'tea' || id === 'brew') return daily.act('life:brew:' + id);
+  if (id === 'cure') return fight0('cure') || ['身上沒有異常狀態', 'Nothing to cure right now'];
+  if (id === 'nut') return satchel.shut(), fight('nut');
+  const why = clash.dead || inHall(trek.at) ? ['圓廳裡用不了轉移', 'Teleports don’t work in the Crown Hall'] : clash.engaged ? ['附近還有敵人，不能傳送', 'You can’t travel with enemies nearby'] : zoneNow() === 'city' && !indoors(trek.at) ? ['你已經在城裡了', 'You are already in the city'] : null;
+  if (why) return why;
+  if (!shared.pack[id]) return false;
+  satchel.shut();
+  shared.spend(id);
+  clash.ring('crystal');
+  tell('轉移：五梭城', 'Teleport: City of Five Shuttles');
+  const { spot } = portals.find((o) => o.id === 'plaza');
+  warpHome(() => trek.to(spot, spot.look));
+  return true;
+}
+const fight0 = (name) => clash.command(name);
+let warpHome = (fn) => fn();
 // 步行時的一個戰鬥動作。回傳有沒有做成。
 function fight(name) {
   if (glide?.on) return false;
   if (journey?.on) return journey.press(name.replace('-off', ''), !name.endsWith('-off'));
-  if (!afoot() || !clash || meet.open || counter.open || valve.open || chimes.open || stones.moving || clash.dead) return false;
+  if (!afoot() || !clash || meet.open || counter.open || bench.open || satchel.open || valve.open || chimes.open || pastime.open || errands.dawning || stones.moving || housing.moving || housing.room || clash.dead) return false;
   // 附近沒有怪物時，滑鼠左鍵留給轉鏡頭。
   if (name === 'attack' && !hud && !clash.hot) return false;
   // 沒拔劍也沒有敵人時，閃避鍵用來跳。
@@ -1154,6 +1517,7 @@ async function walk(spot = null) {
     clash.level(shared?.rank.level ?? 56);
     host.packed();
     deeds.resume();
+    errands.resume();
     gauge.root.classList.toggle('calm', !motion);
     gauge.begin();
     document.body.classList.remove('clean');
@@ -1187,13 +1551,22 @@ function halt() {
   carillon?.finish();
   glide?.quit();
   counter.shut();
+  bench.shut();
+  shared?.blunt(0, true);
   valve.shut();
   chimes.shut();
   meet.leave();
   gauge.leave();
   if (document.pointerLockElement) document.exitPointerLock();
-  shared?.walked(trek.at);
+  shared?.walked(housing?.street ?? trek.at);
   trek.end();
+  leftovers?.hide();
+  theatre?.dismiss(true);
+  housing?.quit();
+  errands?.quit();
+  daily?.quit();
+  passers?.hide();
+  score?.quit();
   hud?.destroy();
   hud = null;
   document.body.classList.remove('afoot', 'pad');
@@ -1257,12 +1630,54 @@ function show(help) {
   canvas.focus();
   panel.showModal();
 }
-function turn(next, live = false) {
+// 白天分成清晨和正午。跟著現在的時刻走時，十點到十七點算正午。
+let noon = false;
+function turn(next, live = false, high = live && new Date().getHours() >= 10) {
   if (!live && light.sky.live) light.sky.follow(false);
   hour = next;
+  noon = next === 0 && high;
   evening = hour > 0;
-  light.set(hour, atlas);
+  light.set(hour, atlas, noon);
   wording();
+}
+// 合照：鏡頭繞到兩個人面前拍一張，貼成拍立得給你看幾秒。影像收進瀏覽器裡的相冊，存檔只記拍過哪一張。
+function snap(who, name, id) {
+  const p = trek.folk.spot(who),
+    me = trek.at,
+    to = p ?? { x: me.x + Math.sin(trek.facing), z: me.z + Math.cos(trek.facing) },
+    mid = { x: (me.x + to.x) / 2, z: (me.z + to.z) / 2 },
+    away = Math.atan2(to.x - me.x, to.z - me.z),
+    apart = Math.hypot(to.x - me.x, to.z - me.z);
+  // 站在兩人連線的側面，挑沒有牆的那一邊。
+  const reach = Math.max(2.7, apart * 1.15),
+    free = [away + Math.PI / 2, away - Math.PI / 2].find((a) => [1, 1.6, 2.2, reach].every((r) => trek.ground.free(mid.x + Math.sin(a) * r, mid.z + Math.cos(a) * r, 0.2))) ?? away + Math.PI / 2,
+    spot = { x: mid.x + Math.sin(free) * reach, y: me.y + 1.55, z: mid.z + Math.cos(free) * reach };
+  trek.faceTo(Math.atan2(spot.x - me.x, spot.z - me.z));
+  if (p) trek.folk.attend(who, spot);
+  trek.peer({ eye: spot, target: { x: mid.x, y: me.y + 1.05, z: mid.z }, zoom: 1, both: true });
+  dirty = true;
+  // 等人轉過來再按快門。
+  setTimeout(() => {
+    if (!afoot()) return;
+    render(false);
+    const print = document.createElement('figure'),
+      sheet = document.createElement('canvas'),
+      side = Math.min(canvas.width, canvas.height);
+    print.id = 'print';
+    sheet.width = sheet.height = 480;
+    sheet.getContext('2d').drawImage(canvas, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side, 0, 0, 480, 480);
+    if (id) album.keep(id, sheet).then((ok) => ok || tell('瀏覽器不讓存照片，關掉頁面以後就看不到了', 'The browser won’t store photos, so this one is lost when you close the page'));
+    print.append(sheet, Object.assign(document.createElement('figcaption'), { textContent: en ? name[1] : name[0] }));
+    document.getElementById('print')?.remove();
+    document.body.append(print);
+    const flash = Object.assign(document.createElement('div'), { id: 'shutter' });
+    document.body.append(flash);
+    setTimeout(() => flash.remove(), 900);
+    setTimeout(() => print.remove(), 5200);
+    trek.peer(null);
+    if (p) trek.folk.attend(who, null);
+    dirty = true;
+  }, 900);
 }
 const actions = {
   lens: () => {
@@ -1284,6 +1699,13 @@ const actions = {
   },
   sun: () => {
     turn((hour + 1) % 3);
+  },
+  // 自動、下雨、放晴輪流換。
+  weather: () => {
+    const next = { auto: 'shower', shower: 'clear', clear: null }[rain.forced ?? 'auto'];
+    rain.force(next);
+    tell(...{ shower: ['下雨', 'Rain'], clear: ['放晴', 'Clear skies'], auto: ['天氣自動變化', 'Weather changes on its own'] }[next ?? 'auto']);
+    wording();
   },
   clock: () => {
     const on = !light.sky.live,
@@ -1408,8 +1830,10 @@ canvas.onpointermove = (e) => {
 };
 // 試行共用鍵位時，滑鼠攻擊由共用模組送來。
 const controlled = () => prefs.desk;
+// 現在這身裝備是照哪一境換的。
+let dressed = null;
 // 步行時的戰鬥按鍵。
-const moves = { e: 'skill', q: 'burst', ' ': 'dodge', c: 'guard', tab: 'lock', z: 'potion', x: 'crystal', t: 'coat', b: 'salve', 1: 'switch', 2: 'wedge', 3: 'rush' };
+const moves = { e: 'skill', q: 'burst', ' ': 'dodge', c: 'guard', tab: 'lock', z: 'potion', x: 'crystal', t: 'coat', b: 'salve', y: 'cure', n: 'nut', 1: 'switch', 2: 'wedge', 3: 'rush' };
 canvas.onkeydown = (e) => {
   if (
     panel.open ||
@@ -1432,6 +1856,13 @@ canvas.onkeydown = (e) => {
     e.preventDefault();
     // 牠敲完四聲鐘的時候，第三個鍵換成敲校音叉。
     if (!e.repeat) fight(k === '3' ? gauge.call : moves[k]);
+    return;
+  }
+  if (afoot() && ['4', '5', '6', 'i'].includes(k)) {
+    e.preventDefault();
+    if (e.repeat || !shared || clash.dead || housing.moving || stones.moving || journey?.on || glide?.on) return;
+    if (k === 'i') return release(), satchel.show();
+    rig(setIds[k - 4]).then((r) => Array.isArray(r) && tell(...r));
     return;
   }
   if (['w', 's', 'a', 'd', 'q', 'e', 'shift'].includes(k)) {
@@ -1520,7 +1951,7 @@ function frame(now) {
     if (trek.speed) stood = now;
     else if (now - stood > 1500 && (!kept || Math.hypot(kept.x - trek.at.x, kept.z - trek.at.z) > 3)) {
       kept = trek.at;
-      shared?.walked(kept);
+      shared?.walked(housing?.street ?? kept);
     }
   } else if (keys.size) {
     const speed =
@@ -1546,6 +1977,14 @@ function frame(now) {
     flow.value += weather() * elapsed;
     tick(elapsed);
   }
+  // 雲在聚散、地面在變乾時，隔一小段時間換一次光。
+  const { soak } = rain.state;
+  if (rain.advance(place.id, motion ? Math.min(0.35, frameDt) : 0, !!housing?.room) || soak !== rain.state.soak) {
+    if (now - rained > 240) (rained = now), (dirty = true);
+  }
+  if (soak > 0.01 && opened && !warming && !cold && !atlas) finish.soak();
+  clash?.drizzle(rain.heard, !!housing?.room);
+  let drawn = true;
   // 完整的天空編好了，正在淡入。
   if (light.sky.dawning) dirty = true;
   let astir = false,
@@ -1556,14 +1995,14 @@ function frame(now) {
     fauna?.advance(frameDt, afoot() ? trek.eye : camera.position);
     // 鏡頭剛停下的片刻不接手，拖曳視角途中不必為此多畫一次街景。
     if (!dirty && !playing && now - moved > 120 && now - lastWave >= 1000 / 31) {
-      pace = Math.max(fauna?.write(camera) ?? 0, afoot() ? 31 : 0);
+      pace = Math.max(fauna?.write(camera, renderer.getDrawingBufferSize(frameSize)) ?? 0, afoot() ? 31 : 0);
       astir = pace > 0 && now - lastWave >= 1000 / pace;
     }
   }
   if ((dirty || playing) && due(now, isGarden(place.id) ? 60 : 25, dirty)) {
     // 只採用連續繪製的樣本，靜止期間的限幀與休眠不是 GPU 壓力。
     const continuous = !warming && !cold && now - lastWave <= frameDt * 1000 + 0.5;
-    finish.share = governor.next(continuous ? frameDt : 0, labour, quality, fields.includes(place.id) ? 0.87 : 0);
+    finish.share = governor.next(continuous ? frameDt : 0, labour, quality, fields.includes(place.id) ? 0.87 : topView(place.id) ? 0 : 0.75);
     lastWave = moved = now;
     const start = performance.now();
     render(!dirty);
@@ -1576,10 +2015,11 @@ function frame(now) {
     ]);
     // 間接光開始換新的一份，底圖也要跟著換，不能只換動物周圍。
     if (finish.restless) dirty = true;
-  } else if (!pace && opened && !warming && !cold && !playing && now - moved > (company && motion ? 160 : 0)) {
+  } else if (!pace && !(motion && (afoot() || fauna?.patches.length)) && opened && !warming && !cold && !playing && now - moved > (company && motion ? 160 : 0)) {
     // 停下來以後補畫十幾幀，把畫面疊細，然後完全停下，不佔用顯示卡。
-    finish.rest(scene, camera, closeView(), address || shop >= 0 || onAvenue() ? 'shop' : place.id);
-  }
+    drawn = finish.rest(scene, camera, closeView(), address || shop >= 0 || onAvenue() ? 'shop' : place.id);
+  } else drawn = false;
+  if (!drawn && motion && rain.falling && opened && !warming && !cold && now - drops >= 1000 / 31) finish.replay();
   requestAnimationFrame(frame);
 }
 window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'M01'));
@@ -1608,7 +2048,7 @@ let foreseen = false;
 // 遠處地標的表皮也是走近才用得到的。
 const skins = () =>
   worlds.flatMap((id, i) =>
-    (hide(i) ? swatches(id, hide(i)).slice(0, 1) : []).map((o) => {
+    (hide(i) ? [hide(i), ...(i ? [] : [pebbly()])].flatMap((skin) => swatches(id, skin).slice(0, 1)) : []).map((o) => {
       o.userData.where = { x: 895 * Math.sin(i * step), z: -895 * Math.cos(i * step) };
       return new T.Group().add(o);
     }),
@@ -1650,7 +2090,7 @@ const host = {
     return current.id;
   },
   get busy() {
-    return panel.open || arrival.pending || !!meet?.open || !!counter?.open || !!valve?.open;
+    return panel.open || arrival.pending || !!meet?.open || !!counter?.open || !!bench?.open || !!satchel?.open || !!valve?.open;
   },
   get target() {
     return afoot() ? meet.target : inEgg() ? 'egg' : undefined;
@@ -1674,15 +2114,28 @@ const host = {
     return afoot();
   },
   walk,
+  bag: () => (release(), satchel?.show()),
   // 讀到存檔以後補上等級，打開聲音時順便解鎖音效。
   ranked: () => clash?.level(shared?.rank.level ?? 56),
   // 身上的東西或軸木林的進度變了。
-  packed: () => shared && clash?.stock(shared.pack),
+  packed(aloud = false) {
+    if (!shared || !clash) return;
+    const zone = zoneNow(),
+      moved = dressed !== null && dressed !== zone,
+      pack = dress(shared.pack, shared.life?.outfit ?? blankOutfit(), zone),
+      was = clash.stock(pack);
+    dressed = zone;
+    // 換上了什麼，說一聲。
+    if (was && (aloud || moved)) tell(`換上${was[0]}`, `Now wearing: ${was[1]}`);
+    trek?.wield(pack.arm.key);
+  },
+  fighting: () => afoot() && !!clash?.engaged,
   lit(list) {
     spire.marks(list);
     if (list.length === 5 && !carillon?.pending) (spire.unbar(1), (gateway.open = true));
     dirty = true;
     deeds?.resume();
+    errands?.resume();
   },
   sounding: () => clash?.wake(),
   controls: {
@@ -1712,7 +2165,6 @@ systems.catch((e) => {
   text.system = ['系統選單載入失敗，請重新整理', 'System menu failed to load. Please refresh'];
   wording();
 });
-const args = new URLSearchParams(location.search);
 if (!args.has('quality') && prefs.quality !== 'auto') {
   quality = grades[prefs.quality];
   budget = quality === 'eco' ? 0.67 : 1;
@@ -1737,6 +2189,7 @@ if (!located) {
 }
 if (entryField >= 0 && args.get('macro') === '1') closely();
 if (args.get('time') === 'live') actions.clock();
+if (['clear', 'clouds', 'shower'].includes(args.get('weather'))) rain.force(args.get('weather'));
 if (args.get('time') === 'night') turn(2);
 requestAnimationFrame(frame);
 // 塔鐘走動時，靜止的畫面也定期更新天色。

@@ -6,8 +6,10 @@
  */
 
 import { isRewardClaimed } from '../../shared/aincrad-save/save.js';
-import { FLOOR, readProgress, patchLatest, unpaid } from './progress.js';
+import { FLOOR, START_CLAIM, readProgress, patchLatest, unpaid } from './progress.js';
 import { heroId } from './hero-cast.js';
+import { SPAWN } from './town-plan.js';
+import { adopt, mergeLevel, mergeWorld, SHOWN } from './save-merge.js';
 import { discCatalog, discQuestState, backfillOuterQuestFlags } from './disc/story.js';
 
 export const DEFAULT_WORLD_FLAGS = {
@@ -167,9 +169,9 @@ export const LANDMARKS = {
     id: 'plaza',
     name: '布萊恩港・轉移門廣場',
     zone: 'brinehold',
-    x: -98.5, z: 0, elev: 32,
+    x: SPAWN.x, z: SPAWN.z, elev: 32,
     safe: true,
-    note: '海拔 +32m 安全圈主城西側轉移門拱廊'
+    note: '全層最大的城鎮・轉移門、公會大廳、潮鐘門、市集街與四個街區'
   },
   belltower: {
     id: 'belltower',
@@ -231,7 +233,7 @@ export const LANDMARKS = {
     id: 'fen',
     name: '海霧鹽沼（西南濕地）',
     zone: 'fen',
-    x: -96, z: 102, elev: 4.0,
+    x: -96, z: 158, elev: 4.0,
     safe: false,
     note: '常年鹹濕白霧・礁霧蜥棲地與沼澤韌革產區'
   },
@@ -261,11 +263,11 @@ export const LANDMARKS = {
   },
   west_bazaar: {
     id: 'west_bazaar',
-    name: '海風市集・西崖貿易廣場',
+    name: '海風市集・南門市集街',
     zone: 'west_bazaar',
-    x: -198, z: 0, elev: 32,
+    x: -186, z: 58, elev: 32,
     safe: true,
-    note: '西側外環繁華市集・費利克斯雜貨、米娜鍛造攤與潮鐘禮拜堂'
+    note: '布萊恩港主城通往南門的市集街・兩側攤位與商家'
   },
   nw_ruins: {
     id: 'nw_ruins',
@@ -473,7 +475,7 @@ export const TAVERN_RUMORS = [
     title: '異聞三：《沉潮海閘塔原本有第五根鹽柱？》',
     source: '前封測開荒老兵',
     body: '「封測時頂層 Boss 廳中央原本還有一根最粗的第五根中心鹽柱，能把斷潮重螯・克萊斯死死卡在半場之外安全繞圈打；正式版開服後卻憑空消失，只剩廳底碎鹽基座與北壁斷裂青銅鎖鏈——沒人敢再拍胸脯保證封測打法正式版一定行。」',
-    hint: '💡 實戰情報：正式版克萊斯在 Phase 3 滿潮（4.2m）會發動「斷柱撞擊」，刻意撞垮完整鹽柱，但右爪會卡柱硬直 3.2 秒（×1.95 Break）！'
+    hint: '💡 實戰情報：克萊斯衝撞時只走直線。讓完好的石柱留在自己背後再側閃，牠撞上去就會露出破綻（×1.95 Break）！'
   }
 ];
 
@@ -715,7 +717,7 @@ export const NPC_DEFS = [
     name: '市集商人・費利克斯',
     en: 'Felix the Bazaar Merchant',
     role: '海風市集總管（S19 商店）',
-    x: -190, z: -8, elev: 32, rotY: 0.25,
+    x: -208.5, z: 24.5, elev: 32, rotY: 2.45,
     coatHex: 0x4b3b2a, trimHex: 0x38bdf8, hairHex: 0x5c4632,
     catchphrase: '「西崖海風市集天天有新貨！想寄急件鹽箱去東岸嗎？報酬絕不虧待！」',
     shopId: 'brinehold_bazaar',
@@ -726,7 +728,7 @@ export const NPC_DEFS = [
     name: '見習鍛造師・米娜',
     en: 'Mina the Apprentice Armorer',
     role: '海風市集裝備坊 · 燈塔潮鐘委託',
-    x: -206, z: -16, elev: 32, rotY: -0.35,
+    x: -215.5, z: -20, elev: 32, rotY: 1.0,
     coatHex: 0x6b2f3f, trimHex: 0xe2c894, hairHex: 0xd98aa0,
     catchphrase: '「聽說南東岬角大燈塔的潮鐘跟西崖有和聲共鳴，能幫我去敲一次對音嗎？」',
     shopId: 'smithy_exchange',
@@ -757,7 +759,7 @@ export const NPC_DEFS = [
     name: '斥候・奧托',
     en: 'Scout Otto',
     role: '西南鹽沼／礁灣漁村偵察員',
-    x: -102.5, z: 113.5, elev: 4, rotY: -0.9,
+    x: -102.5, z: 169.5, elev: 4, rotY: -0.9,
     coatHex: 0x3b4d3b, trimHex: 0xa38b6d, hairHex: 0x52463a,
     catchphrase: '「礁灣碼頭藏著一隻走私鹽庫密碼箱，聽說解開 1A2B 暗號就能打開它！」',
     shopId: 'wharf_fishmonger',
@@ -985,7 +987,7 @@ export function loadPersistedState() {
   const st = createDefaultState();
   try {
     const save = readProgress();
-    if (!save) { base = tally(st); return st; } // another tab may write first: this page still only adds its own changes
+    if (!save) { base = remember(st); return st; } // another tab may write first: this page still only adds its own changes
     if (save.world_flags && typeof save.world_flags === 'object') {
       for (const [k, v] of Object.entries(save.world_flags)) {
         if (isFloor015WorldFlag(k)) {
@@ -1047,7 +1049,9 @@ export function loadPersistedState() {
       }
     }
     // Authoritative cross-floor sync from save.player (falls back to floor015_world or defaults when absent)
-    const sharedPlayer = (save.player && typeof save.player === 'object') ? save.player : null;
+    // A character no floor has levelled or paid yet is only a stand-in: this floor's own starting values hold,
+    // whether another floor made the save or the player started over. The first write then settles the character.
+    const sharedPlayer = (save.player && typeof save.player === 'object' && !unpaid(save)) ? save.player : null;
     if (sharedPlayer) {
       if (typeof sharedPlayer.level === 'number' && Number.isFinite(sharedPlayer.level)) {
         st.lv = Math.min(150, Math.max(1, Math.round(sharedPlayer.level)));
@@ -1059,7 +1063,9 @@ export function loadPersistedState() {
         st.exp = Math.max(0, Math.round(sharedPlayer.exp));
       }
     }
-    st.safePoint = save.progression?.resume?.floor === 15 ? (save.progression.resume.safe_point ?? null) : null;
+    // The shared save holds one resume point for the whole tower; after a visit elsewhere this floor uses its own note
+    const ownPoint = typeof worldSnap?.safePoint === 'string' ? worldSnap.safePoint : null;
+    st.safePoint = (save.progression?.resume?.floor === 15 ? save.progression.resume.safe_point : null) ?? ownPoint;
     if (st.world_flags.flag_f015_boss_cleared) {
       st.quests.before_the_bell.status = 'completed';
     }
@@ -1089,16 +1095,26 @@ export function loadPersistedState() {
       st.hp = Math.max(0, Math.min(st.hpMax, Math.round(st.hp)));
     }
   } catch {}
-  base = tally(st);
+  base = remember(st, readProgress());
   return st;
 }
 
 /** Amounts shared with other floors, as this page last read or wrote them. Only the difference is ever written. */
 let base = null;
+/** The starting Col and EXP are on screen as soon as the page opens, but in the save only after the first write. */
+function remember(st, save = null) {
+  const own = save?.floor015_world || {}, sent = snapshot(st);
+  // What the save says wins over what loading worked out, so that anything worked out counts as this page's change
+  for (const k of Object.keys(sent.world)) if (own[k] !== undefined) sent.world[k] = structuredClone(own[k]);
+  const start = !save || unpaid(save) ? { col: whole(st.col), exp: whole(st.exp) } : null;
+  return { ...tally(st), start, sent };
+}
 const whole = (n) => Math.max(0, Math.floor(Number(n) || 0));
 const tally = (st) => ({
   col: Math.max(0, Math.round(st.col)),
   exp: Math.max(0, Math.round(st.exp)),
+  lv: st.lv,
+  expNext: st.expNext,
   bag: Object.fromEntries(BAG.map((b) => [b.id, whole(st[b.from]?.[b.key])]))
 });
 
@@ -1131,6 +1147,7 @@ export function payReward(st, id, pay) {
   unsettled.set(id, gave);
   return true;
 }
+const CLAIMABLE = /^[a-z0-9][a-z0-9_.-]{0,63}$/; // what the shared module takes; one odd id must not stop the whole save
 /** Rewards a floor-015 world snapshot shows as received, from before claims were recorded. */
 function paidBefore(world) {
   const ids = Object.entries(world.quests || {}).filter(([k, q]) => k !== 'before_the_bell' && q?.status === 'completed').map(([k]) => `quest.${k}`);
@@ -1138,14 +1155,12 @@ function paidBefore(world) {
   if (world.tideEvents?.lowGatherClaimed) ids.push('event.low_gather');
   if (world.tideEvents?.surgeRefugeClaimed) ids.push('event.surge_refuge');
   if (world.quests?.tide_niche_keeper?.leftSupply) ids.push('gift.lotti_supply');
-  return ids;
+  return ids.filter((id) => CLAIMABLE.test(id));
 }
 
-/** Saves the world state. Returns a promise, but callers need not wait: writes queue up in order. */
-export function persistState(st) {
-  // Copied now: the write runs a moment later, while the world keeps changing.
-  const now = tally(st);
-  const snap = structuredClone({
+/** Everything of `st` that goes into the save, copied: the write runs a moment later, while the world keeps changing. */
+function snapshot(st) {
+  return structuredClone({
     lv: Math.min(150, Math.max(1, Math.round(st.lv))),
     hp: Math.max(0, Math.round(st.hp)),
     hpMax: Math.max(1, Math.round(st.hpMax)),
@@ -1174,13 +1189,22 @@ export function persistState(st) {
       shops: st.shops || {},
       forge: st.forge || null,
       equippedSkills: st.equippedSkills || { ...DEFAULT_EQUIPPED_SKILLS },
-      tideEvents: st.tideEvents || null
+      tideEvents: st.tideEvents || null,
+      safePoint: st.safePoint ?? null
     },
     safePoint: st.safePoint ?? null
   });
+}
+
+/** Saves the world state. Returns a promise, but callers need not wait: writes queue up in order. */
+export function persistState(st) {
+  const now = tally(st), snap = snapshot(st);
   const claims = [...unsettled.values()]; // kept by reference: an earlier write may settle them while this one waits
   return patchLatest((w) => writeWorld(w, snap, now, base, claims), ({ value }) => {
-    base = value.now;
+    base = { ...value.now, start: null, sent: { ...snap, world: { ...snap.world, quests: value.world.quests } } };
+    // Another tab's finished quests, opened chests and gear show here too, so this page cannot do them again or undo them
+    adopt(st, snap.world, Object.fromEntries(SHOWN.map((k) => [k, value.world[k]])));
+    adopt(st.world_flags, snap.flags, value.flags);
     for (const gave of claims) {
       if (gave.state) continue;
       gave.state = value.repeats.includes(gave.id) ? 'repeat' : 'paid';
@@ -1192,7 +1216,7 @@ export function persistState(st) {
 
 /**
  * Applies one world snapshot to the shared save through the module's writer. Exported for tests.
- * Returns the amounts really written and the ids in `claims` that another tab had already claimed.
+ * Returns the amounts and world really written, and the ids in `claims` that another tab had already claimed.
  */
 export function writeWorld(w, snap, now, before = base, claims = []) {
   const cur = w.get();
@@ -1205,6 +1229,8 @@ export function writeWorld(w, snap, now, before = base, claims = []) {
     if (gave.state === 'paid' || (!gave.state && w.claimReward(gave.id, () => {}))) continue;
     if (!gave.state) repeats.push(gave.id);
     now = {
+      ...now,
+      ...(now.lv ? { lv: now.lv - gave.lv, expNext: now.expNext - gave.expNext } : {}),
       col: Math.max(0, now.col - gave.col),
       exp: Math.max(0, now.exp - gave.exp),
       bag: Object.fromEntries(Object.entries(now.bag).map(([id, n]) => [id, Math.max(0, n - gave.bag[id])]))
@@ -1212,23 +1238,30 @@ export function writeWorld(w, snap, now, before = base, claims = []) {
     const hpMax = snap.hpMax - gave.hpMax, hp = Math.min(snap.hp, hpMax);
     snap = { ...snap, lv: snap.lv - gave.lv, hpMax, hp, world: { ...snap.world, hpMax, hp } };
   }
-  w.enterFloor(snap.safePoint ? { scene: 'world', safePoint: snap.safePoint } : {});
+  const merged = mergeWorld(before?.sent, snap, cur);
+  const spot = 'safePoint' in merged.world ? merged.world.safePoint : snap.safePoint;
+  w.enterFloor(spot ? { scene: 'world', safePoint: spot } : {});
 
-  w.raiseLevel(snap.lv);
+  const both = !unpaid(cur) && mergeLevel(before, now, cur.player);
+  w.raiseLevel(both ? Math.min(150, both.level) : snap.lv);
   const handle = playerId();
   if (handle) w.setPlayer({ handle });
   // Another tab may have paid into the save since this page opened: add this page's own change to it, never replace it
   if (unpaid(cur)) w.setPlayer({ col: now.col, exp: now.exp });
   else if (before) {
-    if (!w.addCol(now.col - before.col)) w.setPlayer({ col: 0 });
-    if (!w.addExp(now.exp - before.exp)) w.setPlayer({ exp: 0 });
+    // Another floor paid first, after this page had already shown its starting money: the player keeps both
+    const start = before.start && !cur.floor015_world && !isRewardClaimed(cur, FLOOR, START_CLAIM) ? before.start : { col: 0, exp: 0 };
+    if (!w.addCol(now.col - before.col + start.col)) w.setPlayer({ col: 0 });
+    if (both) w.setPlayer({ exp: both.exp });
+    else if (!w.addExp(now.exp - before.exp + start.exp)) w.setPlayer({ exp: 0 });
   }
-  const hpMax = fresh ? snap.hpMax : Math.max(snap.hpMax, cur.player.hp_max);
+  const hpMax = fresh ? snap.hpMax : Math.max(snap.hpMax, cur.player.hp_max + (both ? both.ups * 45 : 0));
   w.setPlayer({ hp_max: hpMax, hp: Math.min(hpMax, snap.hp) });
 
-  for (const [name, value] of Object.entries(snap.flags)) w.setFlag(name, value);
-  if (snap.flags.flag_f015_boss_cleared) w.clearBoss();
-  if (snap.owned['item-f015-tide-cleaver-falchion']) w.addLastAttackBonus('item-f015-tide-cleaver-falchion');
+  for (const [name, value] of Object.entries(merged.flags)) w.setFlag(name, value);
+  if (merged.flags.flag_f015_boss_cleared) w.clearBoss();
+  const owned = Object.fromEntries(GEAR.map((g) => [g.id, !!(merged.world[g.owned] ?? snap.owned[g.id])]));
+  if (owned['item-f015-tide-cleaver-falchion']) w.addLastAttackBonus('item-f015-tide-cleaver-falchion');
 
   for (const b of BAG) {
     const extra = { category: b.category, name_zh: b.name_zh, ...(b.name_en ? { name_en: b.name_en } : {}) };
@@ -1256,21 +1289,22 @@ export function writeWorld(w, snap, now, before = base, claims = []) {
     }
     given.add(id);
   };
-  for (const g of GEAR) if (snap.owned[g.id]) give(g.id, ITEMS[g.id], g.key);
+  for (const g of GEAR) if (owned[g.id]) give(g.id, ITEMS[g.id], g.key);
   for (const id of ['hammer', 'sword', 'rapier']) give(`f015-${id}`, WEAPONS[id], false);
 
   const worn = w.get().inventory.equipped;
-  const hand = snap.weaponId === 'falchion' ? 'item-f015-tide-cleaver-falchion' : `f015-${snap.weaponId}`;
+  const weapon = merged.world.weaponId ?? snap.weaponId;
+  const hand = weapon === 'falchion' ? 'item-f015-tide-cleaver-falchion' : `f015-${weapon}`;
   if (!worn.main_hand || isFloor015GearId(worn.main_hand) || snap.weaponPicked) w.equip('main_hand', hand);
   for (const g of GEAR) {
     if (!g.slot) continue;
-    if (snap.owned[g.id]) w.equip(g.slot, g.id);
+    if (owned[g.id]) w.equip(g.slot, g.id);
     else if (isFloor015GearId(worn[g.slot])) w.equip(g.slot, null);
   }
 
   const { items, materials, col, lv, exp, ...kept } = world; // now in the shared inventory and player
-  w.setWorld({ ...kept, ...snap.world, bag: 1, given: [...given] });
-  return { now, repeats };
+  w.setWorld({ ...kept, ...merged.world, bag: 1, given: [...given] });
+  return { now, repeats, ...merged };
 }
 
 const playerId = () => { try { return localStorage.getItem('sao_player_id'); } catch { return null; } };

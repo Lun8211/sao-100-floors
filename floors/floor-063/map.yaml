@@ -1,0 +1,38 @@
+floor: 63
+map_version: "0.4"
+name_zh: "霜脈溫室與銅閘堡"
+name_en: "Frostvein Conservatory & Brassgate"
+ai_assisted: true
+ai_role: "AI 整理機制原型動線和虛構座標，已由真人作者逐字審閱"
+human_curator: "@GgQaQ2016"
+human_reviewed: true
+coordinates:
+  unit: m
+  origin: "原型中央地面"
+  axes: [東, 上, 南]
+  prototype_status: "局部原型另行提交；本規格不包含 Demo"
+  full_floor_diameter_m: 3800
+  scope: "局部原型；正式樓層尚未定位"
+locations:
+  spawn: {name: 轉移入口, xyz: [0, 0, 17]}
+  inspect: {name: 中央刻度, site: inspect, xyz: [0, 0, 10]}
+  oran: {name: 奧蘭・修繕員, site: oran, xyz: [0, 0, 4]}
+  rein: {name: 芮恩・溫室員, site: rein, xyz: [-7, 0, 6]}
+  eda: {name: 艾妲・搬運員, site: eda, xyz: [7, 0, 6]}
+  shelter: {name: 溫室分流, site: shelter, xyz: [-12, 0, 3]}
+  shortcut: {name: 捷徑分流, site: shortcut, xyz: [12, 0, 3]}
+  shelter_gate: {name: 左側閘門出口, xyz: [-12, 0, -5]}
+  shortcut_gate: {name: 右側閘門出口, xyz: [12, 0, -5]}
+  supply: {name: 西側配給站, site: supply, xyz: [-17, 0, -9]}
+  arena: {name: 守衛入口, site: arena, xyz: [0, 0, -10]}
+  pillar1: {name: 第一洩壓柱, site: pillar1, xyz: [-12, 0, -21]}
+  pillar2: {name: 第二洩壓柱, site: pillar2, xyz: [12, 0, -21]}
+  pillar3: {name: 第三洩壓柱, site: pillar3, xyz: [0, 0, -28]}
+routes:
+  arrival: [spawn, inspect]
+  shelter: {path: [inspect, shelter, shelter_gate, supply, arena], requires: flag_f063_route_shelter, arena_requires: flag_f063_supply_confirmed}
+  shortcut: {path: [inspect, shortcut, shortcut_gate, arena], requires: flag_f063_route_shortcut}
+  warden: [arena, pillar1, pillar2, pillar3]
+notes:
+  - "溫室支路須走到西側配給站確認收據才能開啟守衛，捷徑可直接抵達。三位居民固定地標依旗標提供對話，勝利回流後兩閘可通過並返回訪問。完整 NPC 3D 模型、作息及共用系統尚未實裝。"
+  - "旗標只在原型的局部狀態表達，不寫入全塔存檔。"

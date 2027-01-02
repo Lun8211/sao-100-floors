@@ -76,7 +76,10 @@ after(() => { for (const s of services) s.close(); });
 //   instance：額外放進 mount() 回傳物件的成員（activate、beforeUnmount 等）
 //   unmount：換掉預設的卸載（預設是關掉 scope）
 //   events：進場相關的呼叫順序，例如 'town:activate'、'town:focus'
-function makeWorld({ controllerOptions = {}, frame = { onFrame: () => () => {} } } = {}) {
+// manualDefer：services.travel.request 排的換層不走控制器預設的真計時器，改排進這個世界自己的佇列（w.deferred），
+//   由 settleTimers(w) 送出。只有要等「場景自己要求換層」做完的測試開；其他測試照舊走預設的真計時器
+function makeWorld({ controllerOptions = {}, frame = { onFrame: () => () => {} }, manualDefer = false } = {}) {
+  const deferred = [];
   const backend = fakeBackend();
   const timers = fakeTimers();
   const log = {
@@ -97,7 +100,7 @@ function makeWorld({ controllerOptions = {}, frame = { onFrame: () => () => {} }
     splash() { this.splashShown = true; this.splashes += 1; },
     hideSplash() { this.splashShown = false; this.hides += 1; },
     clearError() { this.cleared += 1; },
-    error(text, actions) { this.errors.push({ text, actions, owner: input.owner }); },
+    error(text, actions, options) { this.errors.push({ text, actions, options, owner: input.owner }); },
   };
   const input = { owner: 'boot', setOwner(next) { this.owner = next; events.push(`owner:${next}`); } };
   const env = {
@@ -175,10 +178,11 @@ function makeWorld({ controllerOptions = {}, frame = { onFrame: () => () => {} }
     registry: { FLOORS, resolveDestination },
     legacyUrlFor: (floor) => `legacy/${floor}`,
     setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+    ...(manualDefer ? { deferRequest: (fn) => { deferred.push(fn); } } : {}),
     ...controllerOptions,
   });
   const where = () => controller.current && `${controller.current.floor}/${controller.current.scene}`;
-  return { controller, backend, save, ui, input, env, log, stats, probes, timers, events, slots, add, where };
+  return { controller, backend, save, ui, input, env, log, stats, probes, timers, events, slots, add, where, deferred, manualDefer };
 }
 
 // ── 一、場景正式進場之前，存檔請求不寫入 ──
@@ -494,6 +498,16 @@ test('更新函式丟錯：顯示錯誤畫面（重試、開原本的單層網�
   assert.equal(w.input.owner, 'travel', '錯誤畫面蓋著的時候，操作不在場景手上');
   assert.equal(w.frame.size, 0, '出錯的訂閱被移除');
   assert.equal(w.frameLog.errors.length, 1, '記一筆錯誤');
+});
+
+test('更新函式出錯的畫面：是真的錯誤，不帶 busy，轉圈藏起來', OPTS, async () => {
+  const w = frameWorld();
+  w.add('town', { onMount: (svc) => { svc.frame.onFrame(boom); } });
+  assert.equal(await w.controller.travel(80, 'town'), true);
+  step();
+  assert.equal(w.ui.errors.length, 1);
+  assert.match(w.ui.errors[0].text, FRAME_ERROR);
+  assert.notEqual(w.ui.errors[0].options?.busy, true);
 });
 
 test('更新函式出錯的錯誤畫面：「開原本的單層網址」開單層頁；「重試」重新進這個場景', OPTS, async () => {
@@ -835,7 +849,27 @@ test('重入：beforeUnmount() 的同步段裡叫換層，town 只卸載一次�
 // ── 五、自動回退過一次之後，下一次換層成功之前又失敗：不再自動回退 ──
 // 場景自己要求去一個一直失敗的目的地：主程式回退過一次之後，再失敗就停在有按鈕的錯誤畫面，不會沒有盡頭地回退、重掛、再要求
 
-const settleTimers = async () => { for (let i = 0; i < 12; i += 1) await new Promise((r) => setTimeout(r, 10)); }; // services.travel.request 用真的計時器
+// 等這個世界裡場景自己要求的換層都做完。世界要用 manualDefer 建：services.travel.request 排的換層放在 w.deferred，不靠真的計時器，
+// 所以機器再忙也不會因為計時器晚到而超過時限。每一輪先讓出一次事件迴圈（setImmediate 在所有微任務之後，換層本身只靠微任務），
+// 再把排著的換層一個一個送出去；連續 SETTLE_QUIET_ROUNDS 輪沒有東西可送就結束。
+// 為什麼夠：一次換層（含失敗之後的回退、重掛）從頭到尾只靠微任務，一次 flush 就跑完；它做完之後場景才可能排下一個要求，
+// 所以每一輪最多接上一個要求。場景自己發出的要求在每個世界裡總共不超過 MAX_ASKS（6）次，連鎖最多 6 輪，
+// 再加 SETTLE_QUIET_ROUNDS 輪確認沒有新的排進來；SETTLE_MAX_ROUNDS 比這個多很多。
+// 輪數用完還有東西在送，代表換層沒有盡頭，直接丟錯，不會悄悄通過
+const SETTLE_QUIET_ROUNDS = 3;
+const SETTLE_MAX_ROUNDS = 200;
+async function settleTimers(w) {
+  if (!w.manualDefer) throw new Error('settleTimers 只能用在 manualDefer 的世界');
+  let quiet = 0;
+  for (let round = 0; round < SETTLE_MAX_ROUNDS; round += 1) {
+    await flush();
+    const due = w.deferred.splice(0);
+    for (const fn of due) fn();
+    quiet = due.length === 0 ? quiet + 1 : 0;
+    if (quiet >= SETTLE_QUIET_ROUNDS) return;
+  }
+  throw new Error(`settleTimers：${SETTLE_MAX_ROUNDS} 輪之後還有換層在排，沒有盡頭`);
+}
 const THREE_BUTTONS = ['重試', '開原本的單層網址', '回到上一個場景'];
 const MAX_ASKS = 6; // 測試自己的保險：每個測試世界裡，場景自己發出的要求超過這個次數就不再發，免得壞掉的程式讓測試跑不完
 // 場景自己要求換層，一律包在這裡：總數有上限，測試結束之後也不再發新的（排著的計時器就不會再生出新的）
@@ -857,7 +891,7 @@ function newAskGuard() {
 // town 是第一站；b 每次正式進場之後（activate）都要求去 d；d 照 fail 的方式失敗。dFails.on 可以中途關掉，讓 d 成功
 // 要求寫在 activate() 裡，不寫在 mount() 裡：mount() 途中提出的要求算轉交，另外有格子測；這裡測的是進場之後自己要求
 function chainWorld({ fail = 'load', ask = 'request' } = {}) {
-  const w = makeWorld();
+  const w = makeWorld({ manualDefer: true });
   const tries = { d: 0 };
   const dFails = { on: true };
   const tryAsk = newAskGuard();
@@ -882,7 +916,7 @@ for (const fail of ['load', 'mount', 'commit']) {
       const { w, tries } = chainWorld({ fail, ask });
       await w.controller.travel(80, 'town');
       await w.controller.travel(80, 'b');
-      await settleTimers();
+      await settleTimers(w);
       assert.equal(tries.d, 2, 'd 只試兩次：原本一次，回退之後 b 再要求的一次');
       assert.equal(w.stats.b.mounts, 2, 'b 掛載兩次');
       assert.equal(w.ui.errors.length, 1, '只有一張錯誤畫面');
@@ -898,7 +932,7 @@ for (const fail of ['load', 'mount', 'commit']) {
 
 // 回退重掛的場景用別的路要求換層：在 focus()、更新函式、取消訊號的監聽器裡，或兩個場景互相要求，都有盡頭
 function askingWorld(how) {
-  const w = makeWorld({ frame: createFrameService({ log: { error() {} } }) });
+  const w = makeWorld({ frame: createFrameService({ log: { error() {} } }), manualDefer: true });
   const tries = { d: 0 };
   const tryAsk = newAskGuard();
   w.add('town');
@@ -919,7 +953,7 @@ function askingWorld(how) {
 
 // 兩個場景互相要求對方：b 每次進場之後都要求去 d，d 進場之後就要求回 b；b 只有第一次載得進來，之後一直失敗
 test('兩個場景互相要求對方、其中一個之後一直失敗：嘗試的次數有上限，最後停在三顆按鈕的錯誤畫面', OPTS, async () => {
-  const w = makeWorld();
+  const w = makeWorld({ manualDefer: true });
   const tries = { b: 0, d: 0 };
   const tryAsk = newAskGuard();
   w.add('town');
@@ -933,7 +967,7 @@ test('兩個場景互相要求對方、其中一個之後一直失敗：嘗試�
   });
   await w.controller.travel(80, 'town');
   await w.controller.travel(80, 'b');
-  await settleTimers();
+  await settleTimers(w);
   assert.ok(tryAsk.count() < MAX_ASKS, `沒有碰到測試的保險上限（b ${tries.b} 次、d ${tries.d} 次）`);
   assert.deepEqual(labelsOf(lastError(w)), THREE_BUTTONS);
   assert.equal(w.where(), null);
@@ -944,7 +978,7 @@ for (const how of ['focus', 'frame', 'abort']) {
     const { w, tries } = askingWorld(how);
     await w.controller.travel(80, 'town');
     await w.controller.travel(80, 'b');
-    for (let i = 0; i < 8; i += 1) { step(); await settleTimers(); }
+    for (let i = 0; i < 8; i += 1) { step(); await settleTimers(w); }
     assert.equal(tries.d, 2, 'd 只試兩次：原本一次，回退之後 b 再要求的一次');
     assert.deepEqual(labelsOf(lastError(w)), THREE_BUTTONS);
     assert.equal(w.where(), null);
@@ -953,7 +987,7 @@ for (const how of ['focus', 'frame', 'abort']) {
 
 // 只供檢視的場景進場不提交、不更新最後成功的場景：不算「有新的安全點」，不清自動回退的旗標
 test('一般場景要求只供檢視的場景，它再要求一直失敗的目的地：回退一次之後停在三顆按鈕的錯誤畫面，嘗試的次數有上限', OPTS, async () => {
-  const w = makeWorld();
+  const w = makeWorld({ manualDefer: true });
   const tries = { b: 0 };
   const tryAsk = newAskGuard();
   w.add('town');
@@ -962,7 +996,7 @@ test('一般場景要求只供檢視的場景，它再要求一直失敗的目�
   w.add('b', { onLoad: async () => { tries.b += 1; throw new Error('b 載入壞了'); } });
   await w.controller.travel(80, 'town');
   await w.controller.travel(80, 'c');
-  await settleTimers();
+  await settleTimers(w);
   assert.equal(tries.b, 2, 'b 只試兩次：原本一次，回退之後再一次');
   assert.deepEqual(labelsOf(lastError(w)), THREE_BUTTONS);
   assert.equal(w.where(), null);
@@ -990,12 +1024,12 @@ test('回退之後停在錯誤畫面：按「回到上一個場景」是一趟�
   const { w, tries } = chainWorld({ fail: 'load', ask: 'request' });
   await w.controller.travel(80, 'town');
   await w.controller.travel(80, 'b');
-  await settleTimers();
+  await settleTimers(w);
   for (let round = 1; round <= 2; round += 1) {
     const before = tries.d;
     assert.deepEqual(lastError(w).actions.map(([l]) => l), THREE_BUTTONS);
     await pressLabel(w, '回到上一個場景');
-    await settleTimers();
+    await settleTimers(w);
     assert.equal(tries.d - before, 2, `第 ${round} 次按：b 進場、要求 d 失敗、回退一次、再要求一次失敗，然後停下`);
   }
   assert.deepEqual(lastError(w).actions.map(([l]) => l), THREE_BUTTONS);
@@ -1013,12 +1047,12 @@ test('停在錯誤畫面之後按「重試」而且目的地這次成功：正�
   });
   await w.controller.travel(80, 'town');
   await w.controller.travel(80, 'b');
-  await settleTimers();
+  await settleTimers(w);
   assert.deepEqual(lastError(w).actions.map(([l]) => l), THREE_BUTTONS);
   dFails.on = false;
   const errorsBefore = w.ui.errors.length;
   assert.equal(await pressLabel(w, '重試'), true, 'd 這次成功');
-  await settleTimers();
+  await settleTimers(w);
   // d 進場之後去 e 失敗：旗標已經清掉，自動回退到 d
   assert.equal(w.where(), '80/d');
   assert.equal(w.ui.errors.length, errorsBefore, '沒有新的錯誤畫面');
@@ -1239,13 +1273,14 @@ const REJECT_TEXT = '這個目的地需要的服務還沒有';
 const backAction = (w) => lastError(w).actions.find(([, , options]) => options?.back)[1];
 
 // b 的更新函式第一次被呼叫時，先要求去一個描述檔檢查不過的目的地，再丟錯（rejectFirst 為 false 就只丟錯）
-function frameRejectWorld({ rejectFirst = true } = {}) {
+function frameRejectWorld({ rejectFirst = true, manualDefer = false } = {}) {
   loop.pending.clear();
   const frameLog = { errors: [], error(...args) { this.errors.push(args.join(' ')); } };
   const frame = createFrameService({ log: frameLog });
   const gateState = { reject: false };
   const w = makeWorld({
     frame,
+    manualDefer,
     controllerOptions: { checkFloorEntry: () => (gateState.reject ? { ok: false, code: 'missing-service', detail: '缺服務', message: REJECT_TEXT } : { ok: true }), availableServices: {} },
   });
   let first = true;
@@ -1265,12 +1300,12 @@ function frameRejectWorld({ rejectFirst = true } = {}) {
 }
 
 async function frameThenRejected(options) {
-  const w = frameRejectWorld(options);
+  const w = frameRejectWorld({ ...options, manualDefer: true });
   await w.controller.travel(80, 'town');
   assert.equal(await w.controller.travel(80, 'b'), true);
   step();
   assert.match(lastError(w).text, FRAME_ERROR, '先出現更新出錯的畫面');
-  await settleTimers();
+  await settleTimers(w);
   return w;
 }
 

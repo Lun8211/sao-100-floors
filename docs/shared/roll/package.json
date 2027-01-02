@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared dodge roll: timing, direction, poses, skeleton driver and dust. Tests (from the repository root): node --test \"docs/shared/roll/tests/*.test.mjs\""
+}

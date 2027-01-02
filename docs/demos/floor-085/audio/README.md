@@ -12,3 +12,9 @@
 | `trihead-phase-2.ogg` | 三頭漩渦 Boss 第二階段 |
 
 音樂皆為原創；未使用或取樣任何既有作品。來源為第 85 層離線渲染的 WAV 預覽。
+
+每首另有同名 `.mp3`（56 kbit/s，由 `.ogg` 轉出），給不支援 Ogg Vorbis 的 iPhone 使用，做法和第 24 層打擊音效相同。`audio.js` 會自動選擇，其他裝置只下載 `.ogg`。MP3 循環接縫會有極短的空白。重做 `.ogg` 時請一起轉檔：
+
+```
+ffmpeg -i forest.ogg -map_metadata -1 -c:a libmp3lame -b:a 56k forest.mp3
+```

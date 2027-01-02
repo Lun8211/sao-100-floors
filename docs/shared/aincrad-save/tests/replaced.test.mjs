@@ -124,12 +124,18 @@ test('沒有頻道時，匯入帶著 restarted_at 的檔案仍擋得住', async 
   assert.equal(stored(a).player.col, 77);
 });
 
-test('沒有給 onReplaced 的樓層照舊寫入', async () => {
+test('沒有給 onReplaced 的樓層預設改存記憶體並提示一次，不寫入新主檔', async () => {
   for (const onReplaced of [undefined, null]) {
-    const a = memoryAdapter(), ch = bus(), old = await oldTab(a, { onReplaced, channel: ch() });
+    const a = memoryAdapter(), ch = bus(), issues = [];
+    const old = await oldTab(a, { onReplaced, channel: ch(), onStorageIssue: (i) => issues.push(i) });
     await at(15, a, { channel: ch() }).replace(null, YES);
-    assert.equal((await old.save()).ok, true);
-    assert.deepEqual([stored(a).player.col, stored(a).progression.cleared_bosses], [10, [30]]);
+    const r = await old.save();
+    assert.deepEqual([r.ok, r.persistent, r.notice], [true, false, REPLACED_NOTICE]);
+    assert.deepEqual([stored(a).player.col, stored(a).progression.cleared_bosses], [0, []]);
+    assert.deepEqual(issues, [{ backend: 'memory', reason: 'replaced', notice: REPLACED_NOTICE }]);
+    await old.s.load();
+    assert.equal((await old.save()).persistent, false);
+    assert.deepEqual([stored(a).player.col, stored(a).progression.cleared_bosses], [0, []]);
   }
 });
 
@@ -355,21 +361,22 @@ test('主檔被清掉後直接存檔：建出新檔，之後照常寫', async ()
   assert.deepEqual([stored(a).player.col, old.calls.length], [20, 0]);
 });
 
-test('沒有給 onReplaced：讀寫不多取序號，寫出的內容和通知都和原本一樣', async () => {
+test('沒有給 onReplaced：預設比對換檔序號，寫出的內容和 onChange 通知不變，換檔後改存記憶體不蓋新主檔', async () => {
   const a = memoryAdapter(), ch = bus(), asked = [], heard = [];
   const spy = { ...a, read: (key, also) => { asked.push(also); return a.read(key, also); }, update: (fn, key, also) => { asked.push(also); return a.update(fn, key, also); } };
   const s = at(30, spy, { channel: ch() });
   s.onChange((m) => heard.push(m));
   await s.load();
   await s.patch((w) => w.addCol(1));
-  assert.deepEqual([...new Set(asked)], [undefined]);
+  assert.deepEqual([...new Set(asked)], [SWAP_KEY]);
   assert.deepEqual([...a.map.keys()], [SLOT]);
   const other = at(15, a, { channel: ch() });
   await other.patch((w) => w.addCol(1));
   await other.replace(null, YES);
   assert.deepEqual(heard, [{ rev: 2, by: 'f015' }, { rev: 0, by: 'f015', replaced: true }]);
-  assert.equal((await s.patch((w) => w.addCol(5))).ok, true);
-  assert.equal(stored(a).player.col, 5);
+  const r = await s.patch((w) => w.addCol(5));
+  assert.deepEqual([r.ok, r.persistent, r.notice], [true, false, REPLACED_NOTICE]);
+  assert.equal(stored(a).player.col, 0);
 });
 
 test('換檔序號不進存檔和匯出檔', async () => {
@@ -383,18 +390,24 @@ test('換檔序號不進存檔和匯出檔', async () => {
   assert.equal(plain.map.has(SWAP_KEY), false);
 });
 
-test('舊版模組的分頁：多了換檔序號照樣讀寫、換檔，也不會動到它', async () => {
-  const a = memoryAdapter(), old = at(30, oldModule(a));
-  await old.patch((w) => w.addCol(1));
-  await at(15, a).replace(null, YES);
+test('無序號後端接獲換檔通知後採用新進度，仍可正式讀寫且不改序號', async () => {
+  const a = memoryAdapter(), notices = [];
+  const old = at(30, oldModule(a), { onReplaced: (n) => notices.push(n) });
+  assert.equal((await old.patch((w) => w.addCol(1))).persistent, true);
+  assert.equal((await at(15, a).replace(null, YES)).persistent, true);
   const no = a.map.get(SWAP_KEY);
   assert.ok(Number(no) > 0);
-  assert.equal((await old.load()).doc.player.col, 0);
-  assert.equal((await old.patch((w) => w.addCol(2))).ok, true);
+  const loaded = await old.load();
+  assert.deepEqual([loaded.status, loaded.persistent, loaded.doc.player.col], ['ok', true, 0]);
+  assert.equal(notices.length, 1);
+  const written = await old.patch((w) => w.addCol(2));
+  assert.deepEqual([written.ok, written.persistent], [true, true]);
   assert.equal((await old.backupStatus()).rev, 1);
-  assert.equal((await old.replace(await old.exportJSON(), YES)).ok, true);
+  const replaced = await old.replace(await old.exportJSON(), YES);
+  assert.deepEqual([replaced.ok, replaced.persistent], [true, true]);
   assert.equal(stored(a).player.col, 2);
   assert.equal(a.map.get(SWAP_KEY), no);
+  assert.equal(notices.length, 1);
 });
 
 test('換檔沒寫成：序號不變、不發通知，別的分頁照常寫', async () => {

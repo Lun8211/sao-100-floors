@@ -43,6 +43,7 @@ export function footing(id, p) {
     : soil(i, x, r);
 }
 import { profiles, stand } from './realm-plan.js';
+import { occupy, strut } from './footprint.js';
 import { nectar } from './nectar.js';
 import { flower } from './corolla.js';
 export function material(i, shadow = false, realm = -1) {
@@ -346,10 +347,7 @@ function landmark(i, parent) {
       for (let k = 0; k < 13; k++) {
         const x = side * ((r - corner) / Math.tan(half) + length * rand());
         const d = rand() * 1.75 + 0.37;
-        b.add(
-          leaf,
-          rock,
-          k % 2 ? 0x635340 : 0x897458,
+        const at = [
           x,
           -0.19 + rand() * 0.29,
           -r + rand() * 3,
@@ -359,7 +357,9 @@ function landmark(i, parent) {
           rand() * 6,
           rand() * 0.3,
           rand() * 0.31,
-        );
+        ];
+        b.add(leaf, rock, k % 2 ? 0x635340 : 0x897458, ...at);
+        occupy(i + 0.5, leaf, 0, ...at);
       }
     }
   }
@@ -497,6 +497,9 @@ function landmark(i, parent) {
       geo.computeVertexNormals();
       return geo;
     });
+    // 整道牆一段一段擋路，兩頭繞得過去。
+    const crest = (r) => [1.93 + (r - 1147.4) / 6 + 0.17 * sin(0.647 * (r - 1147.4)), soil(i, 1.93 + (r - 1147.4) / 6, r) + 0.5, -r];
+    for (let r = 1147.4; r < 1180; r += 1.5) strut(i + 0.5, crest(r), crest(r + 1.5), 0.5, (x, r) => soil(i, x, r));
     for (let h = 0; h < 5; h++) {
       let r = 1147.36 + (h % 2) * 0.24;
       while (r < 1180) {

@@ -66,7 +66,7 @@ export function solids() {
   const disc = (x, r, size, top) => ({ ...spotOf(x, r), r: size, top, base: LEVEL - 4, reach: size }),
     turn = -step,
     wall = (x) => ({ ...spotOf(x, (stair.from + stairEnd) / 2 + 0.2), c: cos(turn), s: sin(turn), hw: 0.45, hd: (stairEnd - stair.from) / 2 + 0.2, top: 0.6, base: LEVEL - 4, reach: hypot(0.45, 6) });
-  return [...keep.map((o) => ({ ...disc(o.x, o.r, o.size, 40), keep: true })), ...buoys.map((o) => disc(o.x, o.r, isle.core, 2)), wall(-stair.half - 0.4), wall(stair.half + 0.4)];
+  return [...keep.map((o) => ({ ...disc(o.x, o.r, o.size, 40), keep: true })), ...buoys.map(({ sea: [x, r] }) => disc(x, r, isle.core, 2)), wall(-stair.half - 0.4), wall(stair.half + 0.4)];
 }
 
 // ---- 游泳 ----
@@ -103,7 +103,7 @@ export const ice = {
 // 弧形粗霜：最近八公尺裡轉了六十度以上，那一段冰面就又粗又滑。牠吃過一次虧，十二秒內會看著腳下。
 export const arc = { length: 8, turn: 1.05, skid: 1.5, near: 1.7, every: 12 };
 // 落水以後多久會被暗潮捲走，捲走要付多少代價。
-export const rescue = { time: 3, share: 0.15, from: 40 };
+export const rescue = { time: 3, share: 0.15, from: 40, hook: 32 };
 // 塞壬提斯在遠處試探：還沒點亮的航標附近，隔一陣子就有一道水刃掠過來。
 export const probe = { near: 5, far: 40, every: 3.1, first: 1.4, warn: 0.95, life: 0.75, off: 13, reach: 26, wide: 1.5, dmg: 0.07, level: 60 };
 
@@ -145,7 +145,7 @@ export function createTide({ roll = Math.random } = {}) {
     bend = bend.slice(from);
     let turned = 0;
     for (let i = 1; i < bend.length; i++) turned += wrap(bend[i].heading - bend[i - 1].heading);
-    const fresh = far >= arc.length * 0.8 && abs(turned) >= arc.turn;
+    const fresh = far >= arc.length * 0.8 && abs(turned) * (s.clasp ? 1.2 : 1) >= arc.turn;
     if (fresh) for (const o of bend) o.floe.coarse = true;
     return { floe, curved: fresh };
   };
@@ -167,12 +167,26 @@ export function createTide({ roll = Math.random } = {}) {
       s.loading = ice.load;
       return 'load';
     },
+    // 三秒內用鉤爪勾回最近一座點亮的浮樁。太遠就搆不到。
+    hook(p) {
+      if (!s.fallen) return null;
+      const to = refuge(p);
+      if (to.id === 'steps' || hypot(to.x - p.x, to.z - p.z) > rescue.hook) return null;
+      Object.assign(s, { fallen: false, left: 0, salt: max(s.salt, ice.salt * 0.25) });
+      return to;
+    },
     strapOn() {
       if (s.strap > ice.strap.seconds - 5 || s.boots) return false;
       Object.assign(s, { strap: ice.strap.seconds, fallen: false, left: 0 });
       return true;
     },
     // 急排：把一口藥量全噴出去。
+    // 陸上急排，share 是用掉幾成。
+    spill(share) {
+      if (!s.boots || s.salt < ice.salt * share) return false;
+      s.salt -= ice.salt * share;
+      return true;
+    },
     vent() {
       if (!s.boots || s.mode !== 'ice' || s.salt < ice.salt * ice.vent) return false;
       s.salt -= ice.salt * ice.vent;
@@ -415,8 +429,8 @@ export const tides = {
     name: ['潮汐裁決者・塞壬提斯', 'Tide-Arbiter Serentis'],
     model: 'models/boss/realm-water-serentis.glb',
     rig: 'serentis',
-    tall: 3.5,
-    body: 0.75,
+    tall: 4.2,
+    body: 0.88,
     bars: 4,
     named: true,
     boss: true,
@@ -430,7 +444,7 @@ export const tides = {
     pace: 5.4,
     swing: 5,
     sight: 0,
-    near: 4.6,
+    near: 4.7,
     exp: 2.7,
     col: [3200, 3800],
     drops: [{ id: 'mat_f043_porcelain_shard', odds: 1, qty: 2 }],
@@ -443,11 +457,11 @@ export const tides = {
         id: 'crescent', name: ['弦月掠影斬', 'Crescent Skim'], lead: f(20), turn: f(12), total: f(58), open: [f(42), f(56)], from: 0, to: 11, odds: 6, skids: [-f(20), f(42)],
         lunge: { from: -f(18), to: f(10), far: 6.4 },
         beats: [
-          { at: -f(20), do: 'warn', key: 'one', area: fan(4.4, 1.1), time: f(36) },
+          { at: -f(20), do: 'warn', key: 'one', area: fan(5, 1.1), time: f(36) },
           { at: f(9), do: 'glint' },
           { at: f(16), do: 'blow', key: 'one', dmg: 0.06, blade: true, firm: true, graze: true, tone: 0 },
           { at: f(16), do: 'crest', turns: [0], over: f(40), near: 4.2, far: 17, wide: 1.8, dmg: 0.05, tone: 0 },
-          { at: f(17), do: 'warn', key: 'two', area: fan(4.6, 1.1), time: f(12), face: true },
+          { at: f(17), do: 'warn', key: 'two', area: fan(5.2, 1.1), time: f(12), face: true },
           { at: f(28), do: 'blow', key: 'two', dmg: 0.075, blade: true, tone: 1 },
           { at: f(28), do: 'crest', turns: [-0.42, 0.42], over: f(40), near: 4.2, far: 17, wide: 1.4, dmg: 0.05, tone: 1 },
           { at: f(33), do: 'leap', far: 5.4, over: f(10) },
@@ -487,7 +501,7 @@ export const tides = {
         beats: [
           { at: 0, do: 'cry' },
           { at: f(2), do: 'soar' },
-          { at: f(14), do: 'warn', key: 'moon', area: round(4.6), prey: true, time: f(40), crush: true },
+          { at: f(14), do: 'warn', key: 'moon', area: round(5), prey: true, time: f(40), crush: true },
           { at: f(25), do: 'charge' },
           { at: f(44), do: 'hush' },
           { at: f(48), do: 'dive', key: 'moon', over: f(6) },

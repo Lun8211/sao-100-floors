@@ -3,6 +3,7 @@ import * as T from 'three';
 import { elbow } from './ik.js';
 import { middle, onChest } from './moves.js';
 import { roll } from './gait.js';
+import { lowest, measureSkin } from '../../shared/roll/skin-hull.js';
 
 const V = (...a) => new T.Vector3(...a);
 const model = ([f,r,u]) => V(-r,u,f);
@@ -163,28 +164,13 @@ export function createPoser(body, hero, {sole}) {
     sheath.updateMatrixWorld(true);
     holder.attach(sheath);
   }
-  // For a roll: the outermost points of the skin on every bone, in the bone's own space, so the body can lie on the ground
-  // without looking at each vertex. The coat and the hair are not part of the body.
+  // For a roll: the outermost points of the skin. The coat and the hair are not part of the body.
   let hulls = null, outer = [];
   function measure() {
     let mesh;
     group.traverse(n => { if (n.isSkinnedMesh) mesh ??= n; });
-    const {skinIndex,skinWeight} = mesh.geometry.attributes, position = mesh.geometry.userData.built ?? mesh.geometry.attributes.position, ways = [], p = V();
-    for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (x || y || z) ways.push(V(x,y,z).normalize());
-    const best = mesh.skeleton.bones.map(() => ways.map(() => ({far:-Infinity,at:V()}))), pull = mesh.skeleton.boneInverses.map(m => m.clone().multiply(mesh.bindMatrix));
     // Long hair is laid on the ground by its own chains (xi-sway.js); its roots are no part of the head.
-    const strand = i => [0,1,2,3].reduce((sum,j) => sum+(/Mane|Lock/.test(mesh.skeleton.bones[skinIndex.getComponent(i,j)].name) ? skinWeight.getComponent(i,j) : 0),0) > .1;
-    for (let i = 0; i < position.count; i++) for (let j = 0; j < 4 && !strand(i); j++) {
-      if (skinWeight.getComponent(i,j) < .3) continue;
-      const b = skinIndex.getComponent(i,j);
-      p.fromBufferAttribute(position,i).applyMatrix4(pull[b]);
-      ways.forEach((way,k) => { const far = p.dot(way), seat = best[b][k]; if (far > seat.far) { seat.far = far; seat.i = i; seat.at.copy(p); } });
-    }
-    hulls = new Map(mesh.skeleton.bones.map((bone,b) => [bone,[...new Map(best[b].filter(e => e.far > -Infinity).map(e => [e.at.toArray().join(),e.at])).values()]]));
-    // Those of the trunk and the legs with all the bones they follow: at the seat and the shoulders the skin is drawn from two sides.
-    const names = carriers.filter(key => bones[key]).map(key => bones[key]), seen = new Set(best.flatMap((seats,b) => names.includes(mesh.skeleton.bones[b]) ? seats.filter(e => e.i !== undefined).map(e => e.i) : []));
-    outer = [...seen].map(i => ({parts:[0,1,2,3].map(j => ({bone:mesh.skeleton.bones[skinIndex.getComponent(i,j)],share:skinWeight.getComponent(i,j),at:V().fromBufferAttribute(position,i).applyMatrix4(pull[skinIndex.getComponent(i,j)])})).filter(e => e.share > 0)}));
-    for (const point of outer) point.spare = point.parts.some(({bone,share}) => bone === bones.head && share >= .5) ? headroom : 0;
+    ({hulls,outer} = measureSkin(T,mesh,{carriers:carriers.filter(key => bones[key]).map(key => bones[key]),loose:/Mane|Lock/,head:bones.head,headroom,position:mesh.geometry.userData.built}));
   }
   const cased = {q:sheath.quaternion.clone(),p:sheath.position.clone(),long:rig.sheath ? model(rig.sheath.mouth).distanceTo(model(rig.sheath.tip)) : 0};
   group.quaternion.copy(home.q);
@@ -223,14 +209,14 @@ export function createPoser(body, hero, {sole}) {
     return {knee,u,l,normal};
   }
   // The blade lies in the plane of forearm and hand. The wrist bends up to 30 degrees, the grip slants in the fist for the rest.
-  function hold(f, blade, s, bare) {
+  function hold(f, blade, s, bare, before) {
     const cross = blade.clone().addScaledVector(f,-blade.dot(f)), open = Math.atan2(cross.length(),blade.dot(f));
-    const up = V(.25*s,.9,.1), {side:palmSide} = arm[s];
+    const up = V(.25*s,.9,.1);
     cross.addScaledVector(up.addScaledVector(f,-up.dot(f)),.22).normalize();
     // With the blade in line with the forearm the palm has no side of its own, so it turns over a few steps.
-    if (palmSide) {
-      const before = palmSide.clone().addScaledVector(f,-palmSide.dot(f)).normalize(), angle = before.angleTo(cross);
-      if (angle > turnOver) cross.copy(before.applyAxisAngle(f,turnOver*(Math.sign(V().crossVectors(before,cross).dot(f)) || 1)));
+    if (before) {
+      const last = before.clone().addScaledVector(f,-before.dot(f)).normalize(), angle = last.angleTo(cross);
+      if (angle > turnOver) cross.copy(last.applyAxisAngle(f,turnOver*(Math.sign(V().crossVectors(last,cross).dot(f)) || 1)));
     }
     const bend = bare ? 0 : clamp(open-65*rad,-30*rad,30*rad);
     const side = cross.clone(), main = f.clone().multiplyScalar(Math.cos(bend)).addScaledVector(cross,Math.sin(bend));
@@ -251,10 +237,8 @@ export function createPoser(body, hero, {sole}) {
   // Lays the body on the ground: whatever is lowest touches it. The head stays off it.
   function settle() {
     if (!hulls) measure();
-    let low = Infinity;
     bones.hips.updateWorldMatrix(false,true);
-    for (const {parts,spare} of outer) low = Math.min(low,parts.reduce((sum,{bone,share,at}) => sum+share*highOf(hung.copy(at).applyMatrix4(bone.matrixWorld).applyMatrix4(inverse)),0)-spare);
-    group.position.y -= low;
+    group.position.y -= lowest(outer,p => highOf(p.applyMatrix4(inverse)),hung);
     group.updateMatrix();
     group.updateWorldMatrix(false,false);
     inverse.copy(group.matrixWorld).invert();
@@ -342,12 +326,18 @@ export function createPoser(body, hero, {sole}) {
     const from = point(bones[a]), raised = (target.y-from.y)/(upper+size), by = twist*rad;
     const pole = V(0,lift-.7,.9*raised-.2).applyAxisAngle(V(0,1,0),by).add(V(-.5*s,0,0).applyAxisAngle(V(0,1,0),by));
     let f = target.clone().sub(from).normalize(), grasp, wrist;
-    for (let i = 0; i < 4; i++) {
+    const reach = () => { wrist = target.clone().addScaledVector(grasp.main,-rig.palm[0]).addScaledVector(grasp.palm,-rig.palm[1]); };
+    // The forearm and the hand follow from each other. Each round goes half of the way, or with the blade nearly along the forearm they
+    // would swing to and fro and the blade would show its flat and its edge in turn. How fast the palm may turn counts only at the end.
+    for (let i = 0; i < 8; i++) {
       grasp = hold(f,blade,s,bare);
-      wrist = target.clone().addScaledVector(grasp.main,-rig.palm[0]).addScaledVector(grasp.palm,-rig.palm[1]);
+      reach();
       const {joint:mid} = elbow(space(from),space(wrist),upper,size,space(pole));
-      f = wrist.clone().sub(model(mid)).normalize();
+      const next = wrist.clone().sub(model(mid)).normalize();
+      f = i ? f.lerp(next,.5).normalize() : next;
     }
+    grasp = hold(f,blade,s,bare,arm[s].side);
+    reach();
     arm[s].side = grasp.side;
     const {l,normal} = limb(a,b,from,wrist,[upper,size],pole,.6);
     const full = turn(frame(along,side),frame(grasp.main,grasp.across));
@@ -593,15 +583,23 @@ export function createPoser(body, hero, {sole}) {
   // Turns a model-space rotation into the space of the bone's parent.
   const q0 = (bone, q) => { const parent = heading(bone.parent); return parent.clone().invert().multiply(q).multiply(parent); };
 
+  // Turns, tumbles and lifts the whole body about its middle, the way moves.js does with the points of a pose.
+  function tumble({turn:by = 0,flip = 0,rise = 0}) {
+    const q = about(0,1,0,by).multiply(about(0,0,1,flip)), centre = V(0,middle,0);
+    group.quaternion.copy(q).multiply(home.q);
+    group.position.copy(home.p).sub(centre).applyQuaternion(q).add(centre);
+    group.position.y += rise;
+  }
+
   return {
-    grip,sheath,rig,
+    grip,sheath,rig,tumble,
     offGrip:arm[-1].grip,
-    // Turns, tumbles and lifts the whole body about its middle, the way moves.js does with the points of a pose.
-    tumble({turn:by = 0,flip = 0,rise = 0}) {
-      const q = about(0,1,0,by).multiply(about(0,0,1,flip)), centre = V(0,middle,0);
-      group.quaternion.copy(q).multiply(home.q);
-      group.position.copy(home.p).sub(centre).applyQuaternion(q).add(centre);
-      group.position.y += rise;
+    // For a hero who leaves in the middle of a roll or a turn: upright again. Only the sword arm turns the collarbone on its side,
+    // so with the sword away it would stay where the roll left it.
+    stand() {
+      tumble({});
+      if (bones.collar) bones.collar.quaternion.copy(rest.collar.local);
+      shown = [];
     },
     // pose: feet, hips and torso as given. arms says how much the sword takes the arms from the gait. Between attacks
     // (calm) the arms turn at a limited rate, so drawing and sheathing never snap.

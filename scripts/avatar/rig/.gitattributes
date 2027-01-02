@@ -1,0 +1,4 @@
+# standard.json is compared by SHA-256: Git must hand it out byte for byte on every system
+standard.json -text
+*.py text eol=lf
+*.npz binary

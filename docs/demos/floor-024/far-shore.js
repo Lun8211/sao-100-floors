@@ -1,7 +1,8 @@
-// Hills on the far side of the lake and a few tree islets, one mesh and one draw call.
+// Hills on the far side of the lake and a few tree islets, two draws.
 // The hills are three painted curtains beyond every place and route of map.yaml, which reach 3290 m.
 // They sink to a low bank in the north, where the stairs to floor 25 stand. The painting starts and ends there.
 import * as T from 'three';
+import { onlyInView } from './in-view.js';
 import { noiseCode } from './ceiling.js';
 
 // Radius and share of the haze, from the farthest to the nearest.
@@ -97,11 +98,12 @@ export function makeFarShore(scene) {
     const a = i*Math.PI/96-Math.PI/2;
     return [r*Math.cos(a),r*Math.sin(a),r*a,far,k*37.3,0];
   }),-60,250));
+  const round = index.length;
   islets.forEach(([x,y,w],i) => strip([-.5,.5].map(side => [x,-y,side,0,i%2 ? 1 : -1,w]),-.25*w,.55*w));
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));
   geometry.setAttribute('spot',new T.Float32BufferAttribute(spot,4));
-  geometry.setIndex(index);
+  geometry.setIndex(index.slice(0,round));
   const color = () => ({value:new T.Color()});
   const uniforms = {light:{value:new T.Vector3()},sun:color(),sky:color(),haze:color(),fogColor:color(),mist:{value:0}};
   const mesh = new T.Mesh(geometry,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
@@ -109,7 +111,13 @@ export function makeFarShore(scene) {
   mesh.name = 'Far shore';
   mesh.frustumCulled = false;
   mesh.renderOrder = -40; // over the pillars' feet, under the lake
-  scene.add(mesh);
+  onlyInView(T,mesh,{ring:true});
+  // The islets stand in front of every hill, so they are drawn after all of them.
+  const islands = new T.Mesh(geometry.clone().setIndex(index.slice(round)),mesh.material);
+  islands.name = 'Far islets';
+  islands.frustumCulled = false;
+  islands.renderOrder = -39.9;
+  scene.add(mesh,islands);
   const day = new T.Color(.40,.56,.74), dusk = new T.Color(.40,.20,.16), dark = new T.Color(.62,.64,.70);
   return (lighting,density) => {
     const {sunDir,keyDir,keyColor,keyIntensity,hemiSky,fogColor,night} = lighting;

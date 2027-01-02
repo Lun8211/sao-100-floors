@@ -1,12 +1,14 @@
 // 首領和鹿神的出招。照 root-plan.js、kiln-plan.js 的時間表逐拍發生，傷害、彈反和失衡仍由 duel.js 結算。
 import { covers, resolveArea } from '../../shared/ground-warn/ground-warn-core.js';
 import { treads } from './quarry-plan.js';
+import { court } from './rail-plan.js';
+import { inLane } from './side-plan.js';
 
 const { sin, cos, hypot, abs, min, max, PI, floor: floorOf } = Math;
 
 // tools 由 duel.js 提供。tug 把人往某個方向帶，mirror 是用斗篷格開光束。
 // raid 是圓廳守層戰的進程，牠盯著誰由它決定，傷害仍只看玩家站在哪裡。
-export function createWarden({ at, hero, traps, tell, suffer, seize, drop, lookAt, headingTo, wrap, roll, tug, mirror, tide, rally, raid, stumble }) {
+export function createWarden({ at, hero, traps, tell, suffer, seize, drop, lookAt, headingTo, wrap, roll, tug, mirror, tide, rally, raid, stumble, rail }) {
   const mark = (q) => raid?.mark(q) ?? at,
     span = (q) => hypot(q.x - mark(q).x, q.z - mark(q).z);
   const place = (q, a, b = {}) => {
@@ -79,7 +81,7 @@ export function createWarden({ at, hero, traps, tell, suffer, seize, drop, lookA
       const r = suffer(b.flurry ? { ...q, x: at.x + sin(b.tone * 2.4), z: at.z + cos(b.tone * 2.4) } : q, { dmg: b.dmg, just: b.just ?? -1, firm: true, graze: !b.tally, big: false });
       if (!b.tally || r !== 'parry') return;
       m.tally = (m.tally ?? 0) + 1;
-      if (m.tally === 4) (tell('foursome', { id: q.id }), stumble(q, 1.4, 'parried'));
+      if (m.tally === 4) (tell('foursome', { id: q.id }), stumble(q, 1.4 * (hero.bracers ? 1.15 : 1), 'parried'));
     }
     return {
       cut,
@@ -194,12 +196,15 @@ export function createWarden({ at, hero, traps, tell, suffer, seize, drop, lookA
         raid.smite(area, b.dmg, b.near);
         if (b.slag) raid.splash(area);
         if (b.crush) raid.topple(area);
+        raid.crater.impact(q, area, b);
         // 裂開的地方還燒著。
         if (b.pyre) acts.blaze(q, { area: strip12, look: 'slag', life: 2.2, every: 0.6, dmg: 0.014, hot: true });
         // 身上帶著白刃的印記，這一刀連印記一起引爆。
         if (b.marks && raid.marks > 0) ((b = { ...b, dmg: b.dmg + 0.012 * raid.marks }), (raid.marks = 0), tell('brandburst', { x: at.x, z: at.z }));
       }
       if (!covers(area, at.x, at.z) || (b.near && hypot(at.x - area.x, at.z - area.z) < b.near)) return;
+      // 腳下的白晶隆起來了，貼地的一擊搆不到。
+      if (q.plan.crowned && !b.final && raid.crater.clears(area, 'blow')) return tell('overstep', { id: q.id });
       if (b.ray && mirror(q, b)) return;
       const r = suffer(q, { dmg: b.dmg, fling: b.fling, gives: q.fury >= 1 && b.blade ? 'scorched' : b.gives, crush: b.crush, just: b.ray ? -1 : (b.just ?? (b.blade ? q.plan.just : -1)), firm: b.firm ?? m.plan.firm, final: b.final, big: b.big ?? b.blade, stun: b.stun, graze: b.graze, flame: b.flame, quake: b.quake });
       if (b.breaks && r === 'hurt' && tide.fall()) tell('plunged');
@@ -301,6 +306,8 @@ export function createWarden({ at, hero, traps, tell, suffer, seize, drop, lookA
           a = area.facing + ((row - 2 + (roll() - 0.5) * 0.7) / 2.5) * area.halfAngle,
           r = b.near + ((floorOf(k / 5) + 0.2 + 0.6 * roll()) / 3) * (area.radius - b.near - 0.6),
           trap = { kind: 'stake', id: `${q.id}-stake${k}-${roll()}`, from: q.id, x: area.x + sin(a) * r, z: area.z + cos(a) * r, r: 0.3, t: 0, wear: 2, turn: a, wait: b.time * (0.6 + 0.4 * roll()), number: k };
+        // 台地邊插了紅旗，那一圈不落釘子。
+        if (rail?.flagged && inLane(trap, q.home, court.radius)) continue;
         traps.push(trap);
         stakes.push(trap);
       }
@@ -499,7 +506,7 @@ export function createWarden({ at, hero, traps, tell, suffer, seize, drop, lookA
       // 把人往身邊帶，或用翅膀的風推開。
       const g = plan.pull;
       const off = hypot(q.x - at.x, q.z - at.z);
-      if (g && q.t >= g.from && q.t < g.to && off < g.reach && off > q.plan.body + 0.9) tug(headingTo(at, q), g.speed * dt * (g.sand && hero.treads ? (g.still ? 0 : treads.pull) : 1));
+      if (g && q.t >= g.from && q.t < g.to && off < g.reach && off > q.plan.body + 0.9) tug(headingTo(at, q), g.speed * dt * (hero.treads ? (g.sand ? (g.still ? 0 : treads.pull) : ['kael', 'serentis'].includes(q.kind) && g.speed > 0 ? 0.4 : 1) : 1));
       while (q.move === m && m.done < plan.beats.length && q.t >= plan.beats[m.done].at) {
         const b = plan.beats[m.done++];
         acts[b.do](q, b);

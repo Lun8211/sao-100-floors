@@ -185,6 +185,28 @@ for(const [name,phase] of attackCases) test(`${name}: cue, first live step, and 
   assert.equal(contactAt(liveBlade,striker.reach,hitAt[0]+40,hitAt[1]+40),false);
 });
 
+test('the charge strikes as far as its mark on the floor reaches, and no farther',()=>{
+  for(const gap of [7.5,10,12]) {
+    const {rules,boss,player,striker}=encounter('charge',2);
+    Object.assign(boss,{z:cz-13});
+    Object.assign(player,{x:cx,z:cz-13+gap});
+    let mark=null, last=-Infinity, wide=0;
+    const areas={lane:(...args)=>{ if(args[4]>0) mark=args; },ring() {},wall() {}};
+    for(let i=0;i<400&&boss.state!=='brake';i++) {
+      boss.step();
+      drawBossEffects({...rules,rules,areas,fx:{wake() {}},time:0});
+      if(!striker.live&&boss.state!=='brake') continue;
+      for(const [,,z] of striker.blade(1)) last=Math.max(last,z+striker.reach);
+      wide=striker.reach;
+    }
+    assert.equal(boss.state,'brake');
+    const [x,,z,yaw,length,width]=mark;
+    assert.ok(Math.abs(yaw)<1e-6&&x===cx);
+    assert.ok(z+length>=last-1e-6&&z+length-last<.2,`gap ${gap}: mark ends at ${z+length}, the body strikes to ${last}`);
+    assert.equal(width,2*wide);
+  }
+});
+
 test('boss FX keep drift origin fixed, end claw glints at warning end, and center the flow current',()=>{
   const record=()=>({lane:[],edge:[],current:[],ring:[],wall:[],wake:[]});
   const mockAreas=calls=>Object.fromEntries(['lane','edge','current','ring','wall'].map(name=>[

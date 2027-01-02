@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true · MIT
+// ai_assisted: true · human_reviewed: false · MIT
 import * as T from 'three';
 import {LAKE_TURN} from './lake-landmarks.js';
 
@@ -61,7 +61,7 @@ export function wayfinder(group){
     return plate;
   }
   // Foreshortening on the street needs a deeper tile than the upright plaque.
-  const start=enamel(2.08,.047,7.55,2.6,1.53,false,'ahead');
+  const start=enamel(1.87,.047,-1.54,2.6,1.53,false,'ahead');
   const bend=enamel(1.77,.047,LAKE_TURN.z+2.57,2.38,1.57,false,'turn');
   enamel(7.43,LAKE_TURN.lintel,LAKE_TURN.z,3.33,.78,true,'arch');
   let locale,aspect;
@@ -71,7 +71,7 @@ export function wayfinder(group){
       // Keep the turn arrow inside the portrait view. Only the enamel
       // changes size. The path, its bend and all collisions stay put.
       const t=T.MathUtils.smoothstep(ratio,.43,.77);
-      start.position.x=1.31+.77*t;
+      start.position.x=1.31+.56*t;
       start.scale.x=.62+.38*t;
       bend.position.x=1.36+.41*t;
       bend.scale.x=.69+.31*t;
@@ -100,14 +100,16 @@ export function lakeApproach({box,drum,face,strut,solid}){
     return [p.x-v.y*d,y,p.y+v.x*d];
   };
   for(let i=0;i<segments;i++){
-    const band=(a,b,c,h)=>{
+    const band=(a,b,c,h,batch='paint')=>{
       const point=(s,d)=>edge(s,d,h);
-      face('paint',c,[point(i,a),point(i,b),point(i+.982,b),point(i+.982,a)]);
+      face(batch,c,[point(i,a),point(i,b),point(i+.982,b),point(i+.982,a)]);
     };
     band(-.224,.224,i%2?0x0b637e:0x186d89,.034);
     for(const s of [-1,1]){
       band(.179*s-.019,.179*s+.019,gold,.035);
-      band(.11*s-.028,.11*s+.028,i%3?0x53dacc:0xa1fff0,.035);
+      // Two thin enamel rails keep a soft turquoise floor of light at night.
+      // Reuse the windows' unlit batch. The blue tile and brass still take shadows.
+      band(.11*s-.028,.11*s+.028,i%3?0x45a9a7:0x87decf,.035,'glow');
     }
     if(i%3===1)face('paint',ivory,[edge(i+.04,0,.036),edge(i+.49,.085,.036),edge(i+.94,0,.036),edge(i+.49,-.085,.036)]);
   }

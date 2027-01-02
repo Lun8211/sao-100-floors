@@ -3,21 +3,25 @@ import { createInteractTargets } from '../../shared/interact/target.js';
 import { errand } from './errand.js';
 import { pastAct1 } from './passage.js';
 import { lead } from './walk.js';
+import { apart } from './spire-plan.js';
 import { loot } from './duel-plan.js';
 import { ASCENT, EARTH, FIRE, GROVE, METAL, OIL, QUEST, SUMMIT, WATER, bearing, bills, goals, prize, sceneOf, sight, sites, spots, title, titles } from './story.js';
 
 const { hypot, round, PI } = Math;
-// 塔裡一層疊一層，高度差太多的不算在旁邊。
-const apart = (o, at) => ((o.y ?? 0) < 20 && (at.y ?? 0) < 20) || Math.abs((o.y ?? 0) - (at.y ?? 0)) < 2.5 ? hypot(o.x - at.x, o.z - at.z) : Infinity;
 const make = (tag, id, html = '') => Object.assign(document.createElement(tag), { id, innerHTML: html });
 
 // host 由 main.js 提供：en、release()、focus()、tell(zh, en)、pay()。
 export function createEncounter(host) {
   const prompt = make('button', 'prompt', '<kbd>F</kbd><span></span>'),
     goal = make('div', 'goal', '<b></b><p><i aria-hidden="true"></i><span></span><em></em></p>'),
+    main = make('div', ''),
+    aside = make('div', 'errand', goal.innerHTML),
     talk = make('dialog', 'talk', '<h2 id="speaker"><span></span><small></small></h2><p aria-live="polite"></p><div></div>');
   prompt.type = 'button';
   prompt.hidden = goal.hidden = true;
+  // 支線的目標接在主線下面，同一塊面板。
+  main.append(...goal.childNodes);
+  goal.append(main, aside);
   talk.setAttribute('aria-labelledby', 'speaker');
   document.body.append(goal, prompt, talk);
   const say = (pair) => pair[+host.en],
@@ -109,9 +113,16 @@ export function createEncounter(host) {
   }
   // 任務的進展只在這裡發生。quiet：同一個選項前面已經提示過。
   async function act(deed, quiet) {
+    if (deed.startsWith('side:')) return host.side.act(deed);
+    if (deed.startsWith('life:')) return host.life.act(deed);
+    if (deed.startsWith('room:')) return host.room(deed);
     if (deed.startsWith('shop:')) {
       // 先收起對話再開貨架。
       setTimeout(() => host.counter(deed.slice(5)));
+      return false;
+    }
+    if (deed === 'bench') {
+      setTimeout(() => host.bench());
       return false;
     }
     if (deed === 'board') {
@@ -201,7 +212,9 @@ export function createEncounter(host) {
   function open(id) {
     who = id;
     if (['ready', 'filled', 'rooted', 'cooled', 'raised', 'struck', 'crossed', 'climbed', 'sounded'].includes(errand.stage)) errand.settle();
-    script = host.script?.(id, errand.stage) ?? sceneOf(id, errand.stage, host.lit?.() ?? []);
+    script = host.life.weave(id, host.side.script(id, host.life.script(id) ?? host.script?.(id, errand.stage) ?? sceneOf(id, errand.stage, host.lit?.() ?? [])));
+    // 瑪拉隨時可以看武器，接在最後一個選項前面。
+    if (id === 'marla' && script.start.choices) script = { ...script, start: { ...script.start, choices: [...script.start.choices.slice(0, -1), { text: ['打造、強化、修理武器。', 'Forge, enhance or repair a weapon.'], do: ['bench'] }, script.start.choices.at(-1)] } };
     host.release();
     pick.clear();
     const spot = spotOf(id);
@@ -237,19 +250,26 @@ export function createEncounter(host) {
   const near = [...spots.values()].map((spot) => ({ id: spot.id, distance: Infinity, prompt: say(label(spot)), use: () => open(spot.id) }));
 
   // ---- 目標 ----
-  let written = '';
+  const written = new Map();
   function guide(at) {
-    const aim = goals[errand.stage];
-    goal.hidden = !aim;
-    if (!aim) return;
+    const aim = goals[errand.stage],
+      extra = host.side.goal(at);
+    goal.hidden = !aim && !extra;
+    main.hidden = !aim;
+    aside.hidden = !extra;
+    // 要收集的東西直接寫出數量。
+    if (aim) write(main, at, api.aim(at), titles[aim.quest] ?? title, aim.text, host.tally?.(errand.stage) ?? []);
+    if (extra) write(aside, at, extra.spot && way(at, extra.spot), extra.title, extra.text, extra.counts, extra.left);
+  }
+  const way = (at, spot) => host.route?.(at, spot) ?? lead(at, spot);
+  // spot 可以沒有，例如到處找機偶的時候。left 是還剩幾秒。
+  function write(goal, at, spot, name, does, counts, left) {
     // 隔著城牆時先指向順路的城門。
-    const spot = api.aim(at),
-      away = spot.left ?? hypot(spot.x - at.x, spot.z - at.z),
+    const away = spot ? (spot.left ?? hypot(spot.x - at.x, spot.z - at.z)) : 0,
       far = away < 10 ? round(away) : round(away / 5) * 5,
-      // 要收集的東西直接寫出數量。
-      text = [say(titles[aim.quest] ?? title), say(aim.text), say([far + ' 公尺', far + ' m']), ...(host.tally?.(errand.stage) ?? []).map(([name, n, of]) => `${say(name)} ${n}/${of}`)];
-    if (text.join() !== written) {
-      written = text.join();
+      text = [say(name), say(does), spot ? say([far + ' 公尺', far + ' m']) : '', ...counts.map(([what, n, of]) => `${say(what)} ${n}/${of}`), ...(left ? [say([`剩 ${left} 秒`, `${left} s left`])] : [])];
+    if (text.join() !== written.get(goal)) {
+      written.set(goal, text.join());
       goal.querySelector('b').textContent = text[0];
       goal.querySelector('span').replaceChildren(
         text[1],
@@ -262,7 +282,8 @@ export function createEncounter(host) {
       );
       goal.querySelector('em').textContent = text[2];
     }
-    goal.querySelector('i').style.rotate = round((bearing(at, spot, at.yaw) * 180) / PI) + 'deg';
+    goal.querySelector('i').hidden = !spot;
+    if (spot) goal.querySelector('i').style.rotate = round((bearing(at, spot, at.yaw) * 180) / PI) + 'deg';
   }
   const api = {
     get open() {
@@ -270,12 +291,18 @@ export function createEncounter(host) {
     },
     // 頭上要掛記號的人：有新任務是驚嘆號，等著回報是問號。
     get marks() {
-      const aim = goals[errand.stage],
-        spot = aim?.at && spots.get(aim.at);
-      if (!trek || talk.open || !spot?.model) return [];
+      const aim = goals[errand.stage];
+      if (!trek || talk.open) return [];
       const at = trek.at,
-        away = apart(spot, at);
-      return away < 60 ? [{ id: spot.id + !!aim.turnIn, x: spot.x, y: (spot.y ?? trek.ground.heightAt(spot)) + spot.height + 0.12, z: spot.z, away, done: aim.turnIn }] : [];
+        // 主線和支線同時找一個人時，只掛主線的。
+        list = [...(aim?.at ? [{ who: aim.at, done: aim.turnIn }] : []), ...host.side.marks.filter((m) => m.who !== aim?.at).map((m) => ({ ...m, side: true }))];
+      return list.flatMap(({ who, done, side, spot = spots.get(who) }) => {
+        const
+          away = apart(spot, at);
+        // 物件只有支線會用到，記號掛在貨台上方。
+        if (away >= 60 || (!spot.model && !side)) return [];
+        return [{ id: spot.id + !!done + !!side, x: spot.x, y: (spot.y ?? trek.ground.heightAt(spot)) + (spot.height ?? 1.75) + 0.12, z: spot.z, away, done, side }];
+      });
     },
     get target() {
       return pick.getInteractTarget();
@@ -283,6 +310,10 @@ export function createEncounter(host) {
     // 任務走到哪一步，現在要去哪裡。
     get stage() {
       return errand.stage;
+    },
+    // 任務正要找的人。
+    get wanted() {
+      return goals[errand.stage]?.at ?? null;
     },
     aim(at) {
       const aim = goals[errand.stage];
@@ -298,7 +329,8 @@ export function createEncounter(host) {
       if (!talk.open) {
         for (const c of near) {
           const spot = spots.get(c.id);
-          c.distance = apart(spot, at);
+          // 站在屋頂上搆不到街上的人。
+          c.distance = at.high ? Infinity : apart(spot, at);
           c.prompt = say(label(spot));
         }
         extras.clear();

@@ -875,18 +875,20 @@ export function buildBlackIronPalace(mats) {
   });
 
   // --- D. INTERIOR HAGIA-SOPHIA DOUBLE COLONNADE (10 GLOSSY BLACK-IRON PILLARS) ---
+  // 柱子擋住主角時要單獨變透，所以另用一份材質。
+  const [columnMat, plinthMat, ringMat] = [glossyIronMat, wroughtIronMat, brassMat].map(material => Object.assign(material.clone(), { name: 'hall column' }));
   for (const cx of [-11.5, 11.5]) {
     for (let i = 0; i < 5; i++) {
       const cz = -14.0 + i * 7.2;
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 2.2), wroughtIronMat);
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 2.2), plinthMat);
       plinth.position.set(cx, 0.8, cz);
       g.add(plinth);
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.88, 21.5, 16), glossyIronMat);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.88, 21.5, 16), columnMat);
       col.position.set(cx, 11.8, cz);
       col.castShadow = true;
       g.add(col);
       [1.8, 11.0, 21.2].forEach(ry => {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.08, 8, 20), brassMat);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.08, 8, 20), ringMat);
         ring.rotation.x = Math.PI / 2;
         ring.position.set(cx, ry, cz);
         g.add(ring);

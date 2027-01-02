@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared anime look and material helpers (three.js injected). Tests (from the repository root): node --test \"docs/shared/anime/tests/*.test.mjs\""
+}

@@ -1,4 +1,4 @@
-# ai_assisted: true · human_reviewed: true
+# ai_assisted: true · human_reviewed: false
 """驗證第 054 層機讀資料與 The Seed 轉檔後的劇情規則，需 Python 3.11+ 與 PyYAML。"""
 import json
 import math
@@ -34,6 +34,7 @@ QUESTS = {
     "quest-f054-one-step-back": ("main_story", {"brief", "raid", "teach", "sample", "cleared"}),
     "quest-f054-one-coat": ("side_story", {"receipt", "short", "long", "shared", "split"}),
     "quest-f054-crooked-pocket": ("side_story", {"lining", "pocket"}),
+    "quest-f054-two-moons": ("side_story", {"sketch", "glint", "moons"}),
     "quest-f054-last-sheet": ("side_story", {"folded", "sheet"}),
 }
 counts = Counter()
@@ -57,6 +58,10 @@ STEPS = {
     "lining": (set(), PHASES, set()),
     "pocket": ({"lining"}, PHASES, {SHUO}),
     "folded": (set(), PHASES, set()),
+    # 首舞者存在 floor054_world，Seed 只檢查是否已在北門接過邀請。
+    "sketch": ({"brief"}, PHASES, set()),
+    "glint": ({"sketch"}, PHASES, set()),
+    "moons": ({"glint"}, PHASES, set()),
     "sheet": ({"folded"}, {"evening"}, {HEMO}),
 }
 
@@ -128,6 +133,11 @@ def main_routes(zone):
     scouts = [("brief", route, "sample", "cleared") for route in sorted(ROUTES)]
     coats = [("receipt", first, second, ending) for first, second in permutations(("short", "long"))
              for ending in sorted(ENDINGS)]
+    moons = ("sketch", "glint", "moons")
+    for main in scouts:
+        verify_path(zone, main[:1] + moons + main[1:])
+        verify_path(zone, main + moons)
+        verify_path(zone, main[:2] + moons[:2] + main[2:] + moons[2:])
     for path in scouts + coats:
         verify_path(zone, path)
         print("PASS 單獨完成", " → ".join(path))
@@ -161,7 +171,7 @@ def sweep(zone):
                     copy = reload_world(state)
                     transact(copy, name, cast)
                     todo.append(reload_world(copy))
-    # 四條任務進度應能自由組合。Seed 允許未選隊形時寫入試劍旗標，Demo 另有交易檢查。
+    # 雙月從北門集合後開放，原有四條任務進度可自由組合。Seed 允許未選隊形時寫入試劍旗標，Demo 另有交易檢查。
     scouts = [set()] + [{"brief"} | team | progress
                         for team in (set(), {"raid"}, {"teach"})
                         for progress in (set(), {"sample"}, {"sample", "cleared"})]
@@ -169,9 +179,11 @@ def sweep(zone):
     coat.extend({"receipt", "short", "long"} | ending for ending in (set(), {"shared"}, {"split"}))
     pocket = [set(), {"lining"}, {"lining", "pocket"}]
     sheet = [set(), {"folded"}, {"folded", "sheet"}]
-    expected = {frozenset().union(*parts) for parts in product(scouts, coat, pocket, sheet)}
+    moons = [set(), {"sketch"}, {"sketch", "glint"}, {"sketch", "glint", "moons"}]
+    expected = {frozenset().union(*parts) for parts in product(scouts, coat, pocket, sheet, moons)
+                if not parts[-1] or "brief" in parts[0]}
     assert seen == expected, ("missing", expected - seen, "unexpected", seen - expected)
-    print(f"PASS Seed {len(seen)} 個旗標組合 × {len(PHASES)} 時段 × {len(STEPS)} 旗，主線及三條支線可獨立進行")
+    print(f"PASS Seed {len(seen)} 個旗標組合 × {len(PHASES)} 時段 × {len(STEPS)} 旗，雙月接在北門集合後，四條支線均不擋主線")
 
 
 def verify_data(zone, output):

@@ -8,7 +8,7 @@ const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8');
 // lets through to sound.enable() although no action handles it.
 test('a phone tap (touchend) unlocks the audio, and music and blows get a running line', async () => {
   const hud = read('docs/demos/floor-024/hud.js'), main = read('docs/demos/floor-024/main.js');
-  assert.match(hud,/\['touchend','click','keydown'\]\) document\.addEventListener\(kind,\(\) => send\(\{id:'audio\.unlock'\}\)/);
+  assert.match(hud,/unlockOnTap\(\(\) => send\(\{id:'audio\.unlock'\}\)\)/);
   assert.match(main,/if \(result === 'unsupported' && event\.id !== 'audio\.unlock'\) return;\s*if \(event\.id !== 'sound\.toggle'\) sound\.enable\(\);/);
   const made = [];
   globalThis.document = {hidden:false,addEventListener() {}};

@@ -46,18 +46,18 @@ export function streetFront(parent, side, start, district, end = 33) {
       h = house.h,
       front = side * 24;
     for (const s of [-1, 1]) b.b(wood, house.wood, front, h * 0.5, z + s * 9.55, 0.8, h, 0.8);
-    for (let y of [1, 5, h - 0.55]) b.b(wood, 0x75452b, front, y, z, 0.7, 0.44, 19.69);
+    for (let y of [1, 5, h - 0.55]) b.b(wood, house.wood, front, y, z, 0.7, 0.44, 19.69);
     for (let j = -2; j <= 2; j++) {
       const f = z + j * 3.74;
-      b.b(wood, 0x5e3522, front, 2.5, f, 0.85, 5, 0.45);
+      b.b(wood, house.wood, front, 2.5, f, 0.85, 5, 0.45);
       for (let y = 7.5; y < h - 1; y += 4) {
-        b.b(wood, 0x583f31, front, y, f, 0.48, 3.1, 2.5);
-        b.b(pane, 0x344449, front - side * 0.3, y, f, 0.14, 2.5, 1.9);
+        b.b(wood, house.wood, front, y, f, 0.48, 3.1, 2.5);
+        b.b(pane, 0x5f7a86, front - side * 0.3, y, f, 0.14, 2.5, 1.9);
         b.b(wood, 0xe5ba80, front - side * 0.42, y, f, 0.12, 2.6, 0.12);
         b.b(wood, 0xe5ba80, front - side * 0.42, y, f, 0.12, 0.15, 2);
         b.b(stone, 0xf7deb6, front - side * 0.45, y - 1.5, f, 0.85, 0.29, 2.9);
       }
-      b.b(wood, 0x483127, front, 2, f + 1.1, 0.1, 3.9, 2.26);
+      b.b(wood, 0x8f6038, front, 2, f + 1.1, 0.1, 3.9, 2.26);
     }
     const { color, kind } = lot(district, i, side);
     for (let j = -9; j <= 9; j++) {
@@ -120,7 +120,7 @@ export function buildCity(scene, sun, progress = () => {}) {
   let legacy, oldSteps;
   const b = new Batch();
   const base = new T.CylinderGeometry(1, 1, 1, 5);
-  b.add(base, road, 0xd9ba91, 0, -1, 0, gate / Math.cos(pi / 5), 2, gate / Math.cos(pi / 5));
+  b.add(base, road, 0xead9bf, 0, -1, 0, gate / Math.cos(pi / 5), 2, gate / Math.cos(pi / 5));
   b.add(new T.CylinderGeometry(1, 1, 1, 128), mosaic, 0xffdfaf, 0, 0.035, 0, 130, 0.07, 130);
   b.finish(scene);
   const details = workshops(scene);
@@ -159,8 +159,8 @@ export function buildCity(scene, sun, progress = () => {}) {
     }
     for (const d of [340, 640]) {
       const w = 2 * d * Math.tan(pi / 5);
-      m.b(road, 0xffdfae, 0, 0.017, -d, w, 0.026, d === 340 ? 18 : 12);
-      for (const s of [-1, 1]) m.b(matte, 0x835e41, 0, 0.043, -d + s * 5, w, 0.03, 0.4);
+      m.b(road, 0xf7e8d0, 0, 0.017, -d, w, 0.026, d === 340 ? 18 : 12);
+      for (const s of [-1, 1]) m.b(matte, 0xb59a78, 0, 0.043, -d + s * 5, w, 0.03, 0.4);
     }
     if (i === 1) {
       oldSteps = group(g);
@@ -208,14 +208,14 @@ export function buildCity(scene, sun, progress = () => {}) {
     scene,
     town.filter((q) => q.type !== 4).map((q) => [q.east, q.h + 3, q.south]),
   );
-  return (p, atlas, id, compressed, swift = false) => {
+  return (p, atlas, id, compressed, swift = false, touring = false) => {
     lightLamps();
     embers.visible = atlas && dusk.value > 0;
     quarter(p, atlas, id);
     legacy.visible = id !== 'C02';
     oldSteps.visible = id !== 'S02';
     details(p, atlas || id === 'shop' || id === 'town', id, compressed);
-    const herd = plazaProps(p, atlas, id, swift);
+    const herd = plazaProps(p, atlas, id, swift, touring);
     for (const [g, a, s] of facades) {
       const d = p.x * sin(a) - p.z * cos(a),
         x = p.x * cos(a) + p.z * sin(a);

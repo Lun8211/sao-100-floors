@@ -28,7 +28,7 @@ export function scaleForHeight(nativeHeight, targetHeight) {
   if (!(nativeHeight > 0) || !(targetHeight > 0)) throw new RangeError('height must be > 0');
   return targetHeight / nativeHeight;
 }
-export function initSharedProps(scene, { eco = false, getChamber = null, sharedGlb = 'board', onModel } = {}) {
+export function initSharedProps(scene, { eco = false, lite = false, getChamber = null, sharedGlb = 'board', onModel } = {}) {
   const loaded = {};
   let ally = null, allyTimer = 0;
   if (eco) return { loaded, triggerSwitchAlly: () => false };
@@ -39,7 +39,7 @@ export function initSharedProps(scene, { eco = false, getChamber = null, sharedG
   defer(async () => {
     try {
       const { loadEnvGlb } = await import('../floor-001/env-model-loader.js');
-      for (const item of ENV) {
+      for (const item of lite ? [] : ENV) { // lite（手機幾何檔）：每件約 10 萬面，不載
         try {
           const res = await loadEnvGlb(item.file, item.opts);
           if (!res?.group) continue;
@@ -61,7 +61,7 @@ export function initSharedProps(scene, { eco = false, getChamber = null, sharedG
       const [{ getSmartGltfLoader }, THREE] = await Promise.all([
         import('../floor-001/glb-rig-loader.js'), import('three'),
       ]);
-      for (const item of sharedGlbPlan(eco, sharedGlb)) {
+      for (const item of sharedGlbPlan(eco || lite, sharedGlb)) {
         try {
           const gltf = await getSmartGltfLoader().loadAsync(item.file);
           const group = gltf?.scene;

@@ -72,7 +72,7 @@ def main():
         b = p.chromium.launch(channel="msedge", args=["--use-angle=d3d11", "--enable-gpu"])
         page = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True).new_page()
         page.on("console", lambda m: m.type == "log" and print(m.text))
-        page.goto(f"http://127.0.0.1:{srv.server_port}/demos/floor-085/index.html?nologin&nofar")
+        page.goto(f"http://127.0.0.1:{srv.server_port}/demos/floor-085/index.html?nologin&nofar&dynres=0")
         page.wait_for_function("window.__f085 && window.__f085.ready", timeout=180000)
         page.set_default_timeout(0)
         data = page.evaluate(BAKE)

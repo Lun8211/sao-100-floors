@@ -1,5 +1,5 @@
 // 塔內剖面與入口共用標高。距離單位為米。
-export const floor = 339,
+export const floor = 284,
   landing = 8.64,
   turns = 12,
   steps = 160,

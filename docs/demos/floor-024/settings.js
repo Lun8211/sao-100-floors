@@ -3,7 +3,7 @@
 import { keys } from './store.js';
 
 export const quickSlots = 3;
-export const defaults = {music:1,sfx:1,quality:'auto',sensitivity:1,skipStory:false,shake:true,buzz:true,sort:'name',guided:false,quick:['potion','crystal-heal','potion-rich']};
+export const defaults = {music:1,sfx:1,quality:'auto',sensitivity:1,skipStory:false,foeTurn:true,shake:true,buzz:true,sort:'name',guided:false,quick:['potion','crystal-heal','potion-rich']};
 export const qualities = [['auto','自動'],['high','高（筆電）'],['mid','中（手機）'],['low','低']];
 // What the page offers, in order. A range goes from `min` to `max` in steps of `step`.
 export const rows = [
@@ -11,6 +11,7 @@ export const rows = [
   {key:'sfx',label:'音效音量',kind:'range',min:0,max:1,step:.1},
   {key:'quality',label:'畫質檔位',kind:'choice',options:qualities},
   {key:'sensitivity',label:'鏡頭靈敏度',kind:'range',min:.5,max:2,step:.1},
+  {key:'foeTurn',label:'被攻擊時鏡頭轉向敵人',kind:'toggle'},
   {key:'skipStory',label:'跳過劇情預設',kind:'toggle'},
   {key:'shake',label:'畫面震動',kind:'toggle'},
   {key:'buzz',label:'手機震動',kind:'toggle'}

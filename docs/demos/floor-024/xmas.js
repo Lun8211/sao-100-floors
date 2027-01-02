@@ -5,12 +5,26 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { fir, caps, placements } from './xmas-data.js';
 import { lit } from './winter-data.js';
+import { distant, smallCoarse } from './fewer.js';
+import { onlyFacing } from './in-view.js';
+import { seeThroughAll } from './see-through.js';
+import { later } from './files.js';
 
 const pieces = {wreath:'xmas_wreath',ribbon:'xmas_rail_ribbon',candle:'xmas_window_candle',icicle:'xmas_icicles',snowman:'xmas_snowman',gifts:'xmas_gifts'};
 const range = {laptop:{near:14,drop:55},phone:{near:0,drop:55}};
 const tints = {wave:0x6fb7ff,fish:0xff9a4a,oars:0x7fe08a};
 const foot = {snowman:.6,gifts:.75};
+// Metres from the player within which a laptop draws the full fir, and the one with the same tiers in fewer faces.
+const firNear = 4, firMid = 60;
+// Metres from which a phone draws the fir by points `cell` metres apart, and `phoneCell` from `firLess` on (about three points of the screen there); a laptop by the first ones from `firMid` on.
+const firFar = 26, firLess = 28, cell = .14, phoneCell = .2;
+// Metres from which it is drawn by points farther apart.
+const firTiny = 120, wideCell = .35;
+// From here on it is under forty lines high.
+const firDot = 220, dotCell = .8, firDotPhone = 140;
 // Only these are modelled finely enough to show a near model; the others draw the low one at every distance (one draw call fewer each).
+// Metres from which the small pieces are drawn by points `size` metres apart.
+const bare = {laptop:45,phone:28}, size = .06;
 const closeup = new Set(['snowman','gifts','wreath']);
 
 function soft() {
@@ -28,7 +42,7 @@ function soft() {
 }
 
 // `data` is the city's map data and `ground` a walkable city; `height(x, z)` the ground of the scene; `open()` tells whether the event is on.
-export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
+export function placeXmas(scene, {data, ground, height, open, hung, lantern, wall = null, placed = () => {}}) {
   const all = placements(data,ground,{phone:false}), root = new T.Group(), parts = {};
   root.visible = false;
   scene.add(root);
@@ -112,7 +126,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
   let batch = null;
   function decor(jobs) {
     const lists = Object.keys(pieces);
-    const total = lists.reduce((n,key) => n+all[key].length*(closeup.has(key) ? 2 : 1),0);
+    const total = lists.reduce((n,key) => n+all[key].length*(closeup.has(key) ? 3 : 2),0);
     let vertices = 0, indices = 0;
     for (const {geometry} of jobs.values()) { vertices += geometry.getAttribute('position').count; indices += geometry.index.count; }
     if (!total || !jobs.size || !shared) return;
@@ -135,7 +149,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
           batch.setVisibleAt(id,false);
           return id;
         };
-        spots.push({x,y:e.y,z,low:make('low'),near:closeup.has(key) ? make('near') : -1});
+        spots.push({x,y:e.y,z,yaw:e.yaw,low:make('low'),near:closeup.has(key) ? make('near') : -1,far:make('far')});
       }
       parts[key] = {spots};
     }
@@ -145,14 +159,47 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
     loading = true;
     const names = ['xmas_fir_low',...Object.values(pieces).map(n => n+'_low')];
     const laptop = !phone;
-    if (laptop) names.push('xmas_fir',...Object.values(pieces));
+    if (laptop) names.push('xmas_fir','xmas_fir_mid',...Object.values(pieces));
     const models = Object.fromEntries(await Promise.all(names.map(async n => [n,await load(n)])));
-    if (!models.xmas_fir_low) { loading = false; return; }
+    if (!models.xmas_fir_low) { later(() => { loading = false; }); return; }
     const x = fir.center[0], z = -fir.center[1];
     tree = new T.Group();
     tree.position.set(x,height(x,z) ?? .8,z);
-    for (const n of ['xmas_fir','xmas_fir_low']) if (models[n]) { remember(models[n]); fuse(models[n]); tree.add(models[n]); }
+    // Everything but the glints, whose drawing also keeps the small pieces up to date.
+    const body = new T.Group();
+    tree.add(body);
+    // The middle fir wears the materials of the full one: no picture of its own on the card.
+    if (models.xmas_fir && models.xmas_fir_mid) {
+      const own = {};
+      models.xmas_fir.traverse(o => { if (o.isMesh) own[o.material.name] = o.material; });
+      models.xmas_fir_mid.traverse(o => { if (o.isMesh) o.material = own[o.material.name] ?? o.material; });
+    }
+    // From 15 m on its baubles are round enough with their points 4 cm apart.
+    models.xmas_fir_mid?.traverse(o => { if (o.isMesh && /Glass/.test(o.material.name)) o.geometry = smallCoarse(T,o.geometry,{cell:.045/o.matrixWorld.getMaxScaleOnAxis(),size:1,least:8}) ?? o.geometry; });
+    for (const n of ['xmas_fir','xmas_fir_mid','xmas_fir_low']) if (models[n]) { remember(models[n]); fuse(models[n]); body.add(models[n]); }
+    const [far,less,tiny,speck] = [cell,phoneCell,wideCell,dotCell].map(room => {
+      const model = models.xmas_fir_low.clone(true);
+      model.traverse(o => { if (o.isMesh) o.geometry = distant(T,o.geometry,(/Glow/.test(o.material.name) ? room*.7 : room)/o.matrixWorld.getMaxScaleOnAxis()); });
+      body.add(model);
+      return model;
+    });
+    // Its floats, bulbs and ring are thinner than half a line there and are left out; the light of the sprites stays.
+    speck.traverse(o => { if (o.isMesh && /Glass|Glow/.test(o.material.name)) o.visible = false; });
+    // From 17 m on the lights and the star of the phone's fir have their points 5 cm apart.
+    const little = [];
+    models.xmas_fir_low.traverse(o => { if (o.isMesh && /Glow/.test(o.material.name)) little.push([o,o.geometry,distant(T,o.geometry,.05/o.matrixWorld.getMaxScaleOnAxis())]); });
+    Object.assign(tree.userData,{far,less,tiny,speck,little});
+    // Nobody sees the back of the tiers. The barrel and the gifts under them stay whole, and so does the open star on top (the glowing parts).
+    for (const model of [models.xmas_fir,models.xmas_fir_mid,models.xmas_fir_low,far,less,tiny,speck]) if (model) {
+      const cut = [];
+      model.traverse(o => { if (o.isMesh && !/Glow/.test(o.material.name) && o.geometry.index?.count > 900) cut.push(o); });
+      for (const o of cut) {
+        const at = new T.Vector3(0,1.15,0).applyMatrix4(o.matrixWorld.clone().invert()), below = onlyFacing(T,o,{foot:at.y,axis:[at.x,at.z]});
+        if (below) o.parent.add(below);
+      }
+    }
     tree.userData.near = models.xmas_fir ?? null;
+    tree.userData.mid = models.xmas_fir_mid ?? null;
     tree.userData.low = models.xmas_fir_low;
     let info = null;
     models.xmas_fir_low.traverse(o => { if (o.userData.xmas_fir) info = o.userData.xmas_fir; });
@@ -168,6 +215,8 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
     pool = new T.Mesh(new T.CircleGeometry(4.6,40).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:dot,color:0xffa850,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
     pool.position.y = .06;
     pool.renderOrder = 2;
+    // Not in the body: so wide a ring would keep the whole fir in the picture where only the ground beside it is in sight.
+    pool.visible = false;
     tree.add(pool);
     glints.frustumCulled = false;
     // The pieces are placed from the camera that draws them, about ten times a second.
@@ -189,15 +238,20 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
       hooked.material.emissive = hooked.material.emissive?.clone() ?? new T.Color(0xffb35a);
       hooked.position.set(hook[0],hook[1]-.25,hook[2]);
       hooked.visible = false;
-      tree.add(hooked);
+      body.add(hooked);
     }
+    seeThroughAll(body);
     root.add(tree);
+    placed(body);
     const jobs = new Map();
     for (const key of Object.keys(pieces)) {
       for (const [lod,name] of [['near',pieces[key]],['low',pieces[key]+'_low']]) {
         if (!models[name]) continue;
         const [part] = meshes(models[name]);
-        if (part && (lod === 'low' || closeup.has(key))) jobs.set(key+':'+lod,part);
+        if (part && (lod === 'low' || closeup.has(key))) {
+          jobs.set(key+':'+lod,part);
+          if (lod === 'low') jobs.set(key+':far',{...part,geometry:distant(T,part.geometry,size)});
+        }
       }
     }
     decor(jobs);
@@ -207,6 +261,8 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
 
   const centre = new T.Vector3(), frustum = new T.Frustum(), screen = new T.Matrix4(), mix = new T.Matrix4(), sphere = new T.Sphere();
   let last = 0, view = 'phone', rung = -9, fade = 1, halo = 0;
+  // Whether houses, its own too, hide a piece: from half a metre before it and a step to either side.
+  const covered = (s, c) => wall && [0,1.2,-1.2].every(k => wall(c,[s.x+.5*Math.sin(s.yaw)+k*Math.cos(s.yaw),s.y+.3,s.z+.5*Math.cos(s.yaw)-k*Math.sin(s.yaw)]));
   function refresh(camera, level) {
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(screen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -215,11 +271,13 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
       const limit = Math.min(spots.length,caps[key][level === 'laptop' ? 'laptop' : 'phone']);
       let shown = 0;
       spots.forEach((s,i) => {
-        const d = Math.hypot(s.x-c.x,s.z-c.z), seen = i < limit && d <= r.drop && frustum.intersectsSphere(sphere.set(centre.set(s.x,s.y+1,s.z),4));
+        const d = Math.hypot(s.x-c.x,s.z-c.z), seen = i < limit && d <= r.drop && frustum.intersectsSphere(sphere.set(centre.set(s.x,s.y+1,s.z),4)) && !(d > 6 && covered(s,c));
         const fine = seen && level === 'laptop' && d < r.near && s.near >= 0;
         if (!batch) return;
         if (s.near >= 0) batch.setVisibleAt(s.near,fine);
-        if (s.low >= 0) batch.setVisibleAt(s.low,seen && !fine);
+        s.bare = s.far >= 0 && d > bare[level === 'laptop' ? 'laptop' : 'phone']-(s.bare ? 2 : 0);
+        if (s.low >= 0) batch.setVisibleAt(s.low,seen && !fine && !s.bare);
+        if (s.far >= 0) batch.setVisibleAt(s.far,seen && !fine && s.bare);
         if (seen) shown++;
       });
       parts[key].shown = shown;
@@ -241,10 +299,19 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
     halo += ((night ? .9*pulse : 0)-halo)*k;
     glints.material.opacity = halo*fade;
     pool.material.opacity += ((night ? .45 : 0)-pool.material.opacity)*k;
+    pool.visible = pool.material.opacity > .004;
     light.intensity = night && !phone ? 10 : 0;
-    const near = Boolean(tree.userData.near) && !phone && Math.hypot(tree.position.x-player.x,tree.position.z-player.z) < 60;
-    if (tree.userData.near) tree.userData.near.visible = near;
-    tree.userData.low.visible = !near;
+    const {near,mid,low,far,less,tiny,speck,little} = tree.userData, away = Math.hypot(tree.position.x-player.x,tree.position.z-player.z);
+    const fine = Boolean(near) && !phone && away < (mid ? firNear+(near.visible ? 1.5 : 0) : firMid), middle = Boolean(mid) && !phone && !fine && away < firMid;
+    if (near) near.visible = fine;
+    if (mid) mid.visible = middle;
+    speck.visible = away > (phone ? firDotPhone : firDot)-(speck.visible ? 5 : 0);
+    tiny.visible = !speck.visible && away > firTiny-(tiny.visible ? 2 : 0);
+    const apart = !speck.visible && !tiny.visible && !fine && !middle && away > (phone ? firFar : firMid)-(far.visible || less.visible ? 2 : 0);
+    less.visible = apart && phone && away > firLess-(less.visible ? 2 : 0);
+    far.visible = apart && !less.visible;
+    low.visible = !speck.visible && !tiny.visible && !fine && !middle && !apart;
+    for (const [mesh,all,few] of little) mesh.geometry = away > 17 ? few : all;
     if (hooked) {
       const mark = hung(), tint = tints[mark];
       hooked.visible = Boolean(tint);

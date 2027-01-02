@@ -88,17 +88,19 @@ function chunkedInstanced(geo,mat,items,shadow,quads){
   return meshes;
 }
 
-/* Gemini 二包：草叢/花叢排除建築 footprint＋階梯外擴 1.0m。
-   房屋室內深 6.4（interiors，2026-12-27 擴大）、台階伸至 local z≈1.26，擴 1m → z<2.3；
-   驛站深 6.4、門廊台階至 z≈2.5 → z<3.9。樓梯在 footprint 內一併排除。 */
-function grassExcluded(x,z){
+/* 草叢/花叢/松樹/散石排除建築 footprint＋階梯外擴 1.0m。
+   2026-12-29b 室內再擴大：岩屋深 14.2、內寬 w+1.05；驛站 16.4x14.6。
+   散石 r>=38、松樹 r>=42 會落進擴大後後段（實測驛站門口/露露家睡位
+   有 boulder 碰撞），一併用同一排除函數擋下。 */
+function grassExcluded(x,z,extra){
+  const m=1.0+(extra||0);
   const test=(bx,bz,ry,hw,front,back)=>{
     const c=Math.cos(ry),s=Math.sin(ry),dx=x-bx,dz=z-bz;
     const lx=dx*c-dz*s, lz=dx*s+dz*c;
-    return Math.abs(lx)<hw+1.0 && lz<front && lz>-back-1.0;
+    return Math.abs(lx)<hw+m && lz<front+m*.5 && lz>-back-m;
   };
   for(const hs of kernel.HOUSES||[])
-    if(test(hs[0],hs[1],hs[2],hs[3]/2,2.3,6.4))return true; /* 室內擴大後深度 */
+    if(test(hs[0],hs[1],hs[2],(hs[3]+1.05)/2,2.3,14.2))return true;
   const sh=kernel.EXP56&&kernel.EXP56.stationHall;
   if(sh&&test(sh.x,sh.z,sh.ry,sh.w/2,3.9,sh.d))return true;
   return false;
@@ -114,6 +116,9 @@ function scatterNature(){
     if(Math.hypot(x-kernel.TREE.x,z-kernel.TREE.z)<17||Math.hypot(x-kernel.FORT.x,z-kernel.FORT.z)<26)continue;
     if(roadDist(x,z)<5.2||Math.hypot(x-47,z-10)<13||Math.hypot(x+30,z+132)<23)continue;
     if(x>-58&&x<-28&&Math.abs(z)<8.5)continue; // 村口通道淨空（修復第 4 項）
+    if(z>30&&Math.abs(x-(30+6*Math.sin(z*.03)))<20)continue; // 2026-12-30 南溪谷溪流/梯田淨空
+    if(Math.hypot(x-96,z+84)<23||Math.hypot(x-104,z-86)<23||Math.hypot(x+96,z-84)<23)continue; // 對角區平台淨空
+    if(grassExcluded(x,z,4.5))continue; // 擴大後建築 footprint 不長樹（樹冠半徑大，邊距加大）
     if(kernel.fbm(x*.02+30,z*.02)<.42)continue;
     const s=kernel.rr(.75,1.7);
     const v=.82+kernel.rng()*.3,warm=kernel.rng()*.06;
@@ -129,6 +134,7 @@ function scatterNature(){
     const x=Math.cos(a)*r,z=Math.sin(a)*r,zc=4+7*Math.sin((x+40)*.018);
     if(x<-36&&Math.abs(z-zc)<6)continue;
     if(x>-58&&x<-28&&Math.abs(z)<8.5)continue; // 村口通道淨空
+    if(grassExcluded(x,z,1.6))continue; // 擴大後建築 footprint 不落石
     if(roadDist(x,z)<3.4||Math.hypot(x-47,z-10)<11||Math.hypot(x+30,z+132)<19||
        Math.hypot(x-kernel.TREE.x,z-kernel.TREE.z)<15||Math.hypot(x-kernel.FORT.x,z-kernel.FORT.z)<24)continue;
     const s=kernel.rr(.35,1.9),gy=kernel.groundH(x,z);

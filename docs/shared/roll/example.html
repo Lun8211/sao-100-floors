@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>共用翻滾範例</title>
+<style>body{margin:0;overflow:hidden;background:#8fa3b0}#bar{position:fixed;left:10px;top:10px;font:15px system-ui,sans-serif;color:#fff}button{font:inherit;padding:8px 14px;margin-right:6px}</style>
+<div id="bar"><button data-way="0">前</button><button data-way="90">左</button><button data-way="-90">右</button><button data-way="180">後</button></div>
+<script type="importmap">{"imports":{"three":"../../demos/floor-041/three.module.min.js","three/addons/":"../../demos/floor-010/vendor/"}}</script>
+<script type="module">
+// 範例：共用模型庫的 NPC，用普通人形骨架，按鈕或 WASD 翻滾。?npc=檔名 換模型，?wall=1 劍貼身直立，?slope=0.2 斜坡。
+import * as T from 'three';
+import { loadModelFromUrl } from '../models/rig-loader.js';
+import { createRoll } from './roll.js';
+import { createRollBody, SKELETONS } from './roll-body.js';
+import { createRollDust } from './roll-dust.js';
+const q = new URLSearchParams(location.search), slope = Number(q.get('slope')) || 0;
+const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight); document.body.append(renderer.domElement);
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+scene.background = new T.Color('#8fa3b0');
+scene.add(new T.HemisphereLight('#ffffff', '#776655', 2.2), new T.DirectionalLight('#ffffff', 2));
+const floor = new T.Mesh(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#6f7f68' }));
+floor.rotation.x = -Math.atan(slope); scene.add(floor, new T.GridHelper(40, 40, '#445544', '#5d6d58').rotateX(-Math.atan(slope)));
+
+const loaded = await loadModelFromUrl(`../models/npcs/${q.get('npc') || 'npc_swordsman_corin'}.glb`, { targetHeight: 1.72, role: 'npc_male', frustumCulled: false });
+const root = new T.Group(); root.add(loaded.group); scene.add(root);
+const blade = new T.Mesh(new T.BoxGeometry(0.04, 0.85, 0.012).translate(0, 0.5, 0), new T.MeshStandardMaterial({ color: '#dfe6ee' }));
+(loaded.rightHandBone ?? root.getObjectByName('HandR')).add(blade);
+const bones = loaded.isProceduralRig ? SKELETONS.auto : SKELETONS.native;
+const roll = createRoll(), body = createRollBody(T, { root, bones, sword: { object: blade, length: 0.92 } });
+const dust = createRollDust(T, scene, { calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+// 樓層原本的動畫照常播放，翻滾疊在上面
+const mixer = new T.AnimationMixer(loaded.model), clip = loaded.animations.find((a) => /idle/i.test(a.name)) ?? loaded.animations[0];
+if (clip) mixer.clipAction(clip).play();
+const go = (deg) => roll.start(root.rotation.y + deg * Math.PI / 180, root.rotation.y);
+document.querySelectorAll('button').forEach((b) => { b.onclick = () => go(Number(b.dataset.way)); });
+addEventListener('keydown', (e) => { const deg = { KeyW: 0, KeyA: 90, KeyD: -90, KeyS: 180 }[e.code]; if (deg !== undefined) go(deg); });
+let was = 0;
+function frame(dt) {
+  const now = roll.step(dt), p = root.position;
+  if (now) {
+    p.x += Math.sin(now.way) * now.move; p.z += Math.cos(now.way) * now.move; p.y = p.z * slope;
+    for (const at of [0, 0.3, 0.77]) if (now.share > at && was <= at) dust.puff(p.toArray(), [0, 0], 3, 'mud');
+  }
+  was = now?.share ?? 0;
+  body.release(); mixer.update(dt);
+  const a = root.rotation.y + (now?.turn ?? 0);
+  body.apply(now, { grade: slope * Math.cos(a), narrow: q.get('wall') ? 1 : 0 });
+  camera.position.set(p.x + 3.6, p.y + 1.7, p.z + 2.6); camera.lookAt(p.x, p.y + 0.7, p.z);
+  camera.updateMatrixWorld(); dust.update(dt, camera);
+  renderer.render(scene, camera);
+}
+window.example = { T, root, roll, body, blade, camera, scene, renderer, go, frame, stop: () => renderer.setAnimationLoop(null) };
+let last = performance.now();
+renderer.setAnimationLoop((now) => { const dt = Math.min(0.1, (now - last) / 1000); last = now; frame(dt); });
+</script>
+</html>

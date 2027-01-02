@@ -1,5 +1,9 @@
 name: Autonomous AI Agent Gate
 
+# NOTE: GitHub Actions defaults to blocking `pull_request_target` on public repos
+# (since 2026-12-02), which can cause `startup_failure` with 0 jobs until either
+# allowed in Settings -> Actions -> General (event policies) or switched to `pull_request`.
+# Intentionally left unchanged in this Draft PR pending maintainer decision (Plan A vs B).
 on:
   pull_request_target:
     branches: [main]
@@ -34,6 +38,11 @@ jobs:
         with:
           ref: refs/heads/main
           persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/autonomous-agents.json
+            /scripts/
 
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -45,5 +54,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_EVENT_PATH: ${{ github.event_path }}
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: python scripts/check_autonomous_agent_pr.py --event-path "$GITHUB_EVENT_PATH" --summary "$GITHUB_STEP_SUMMARY"

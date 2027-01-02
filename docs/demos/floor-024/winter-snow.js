@@ -1,6 +1,7 @@
 // A thin cover of snow on every upward-facing surface, as a mask in the shader of the scene's own materials. No DOM here.
 // The materials are patched a few at a time and only once snow is wanted, so a clear day never pays for it; the amount is one shared uniform.
 import * as T from 'three';
+import { patchMaterial } from '../../shared/anime/patch-material.js';
 
 const colour = new T.Color(0xeaf1ff);
 
@@ -9,17 +10,14 @@ export function createSnowCover(scene, {perFrame = 5, rescan = 180} = {}) {
   let frames = 0, level = 0;
   const key = {value:colour};
 
+  // Keeps the shader changes and the key each material has: the walls of the town and a plain stone must not share one program.
   function patch(material) {
-    const before = material.onBeforeCompile, name = material.customProgramCacheKey?.bind(material);
-    material.onBeforeCompile = (shader, renderer) => {
-      before?.call(material,shader,renderer);
+    patchMaterial(material,'snow',shader => {
       shader.uniforms.uSnow = amount;
       shader.uniforms.uSnowColour = key;
       shader.fragmentShader = 'uniform float uSnow;\nuniform vec3 uSnowColour;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',
         '#include <normal_fragment_maps>\n  float snowUp = smoothstep(.72,.9,inverseTransformDirection(normal,viewMatrix).y);\n  diffuseColor.rgb = mix(diffuseColor.rgb,uSnowColour,uSnow*snowUp*.8);');
-    };
-    material.customProgramCacheKey = () => (name?.() ?? '')+'|snow';
-    material.needsUpdate = true;
+    });
   }
 
   function scan() {

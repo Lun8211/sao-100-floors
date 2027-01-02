@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createFighter as make } from '../models/fighter.mjs';
 import { enliven } from './motion.mjs';
 import { wear } from './hero.mjs';
+import { inSteps } from './steps.mjs';
 export const current = { player: null, ally: null };
 
 // 誓痕：左手背上的暗紅裂紋，外加一圈柔光，從背後也看得到。平常藏起來，違誓才顯示（game.mjs 每格更新）
@@ -96,11 +97,13 @@ function addScar(f) {
   f.scar = s;
 }
 // 動作骨架照舊，外表換成上游的角色（core/hero.mjs）；模型沒有載到時，退回原本的替身
-export function createFighter(o) {
-  const f = wear(enliven(make(o), o), o.role);
+export const createFighter = inSteps(function* (o) {
+  const bare = enliven(make(o), o);
+  yield;
+  const f = wear(bare, o.role);
   if (o.role === 'player') {
     current.player = f;
     addScar(f);
   } else if (o.role === 'ally') current.ally = f;
   return f;
-}
+});

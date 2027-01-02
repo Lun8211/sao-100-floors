@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keptAt, easeStrength, createSeeThrough, markThin, DEFAULTS } from '../see-through.js';
+import { keptAt, easeStrength, createSeeThrough, figureKept, markThin, DEFAULTS } from '../see-through.js';
 
 const cam = { x: 0, y: 1, z: 0 }, hero = { x: 0, y: 1, z: -6 };
 
@@ -76,4 +76,66 @@ test('dither threshold never drops fully kept pixels and always drops fully gone
     assert.ok(!(1 < threshold(h)), `kept=1 must survive at hash ${h}`);
     assert.ok(0 < threshold(h), `kept=0 must drop at hash ${h}`);
   }
+});
+
+test('with `above`, the floor under the hero stays and the wall over it goes', () => {
+  const o = { ...DEFAULTS, above: .4 }, at = y => ({ x: 0, y, z: -3 });
+  assert.equal(keptAt(cam, hero, at(.3), o), 1);
+  assert.equal(keptAt(cam, hero, at(1), o), 0);
+  const shader = s => { const m = { onBeforeCompile: null }; createSeeThrough(s).patch(m); const out = { uniforms: {}, vertexShader: '', fragmentShader: '#include <clipping_planes_fragment>' }; m.onBeforeCompile(out); return out.fragmentShader; };
+  assert.match(shader({ above: .4 }), /vSight\.y > sightHero\.y\+\(-0\.6\)/);
+  assert.doesNotMatch(shader({}), /vSight\.y >/);
+});
+
+test('materials with different hooks keep different programs under three.js\'s default key', () => {
+  class Material { customProgramCacheKey() { return String(this.onBeforeCompile); } }
+  const st = createSeeThrough(), a = new Material(), b = new Material();
+  a.onBeforeCompile = () => 'a'; b.onBeforeCompile = () => 'b';
+  st.patch(a); st.patch(b);
+  assert.notEqual(a.customProgramCacheKey(), b.customProgramCacheKey());
+});
+
+test("geometry marked 'step': only what rises over his feet goes, a marked rail beside it goes whole", () => {
+  const at = y => ({ x: 0, y, z: -3 }), feet = hero.y - DEFAULTS.heroLift;
+  assert.equal(keptAt(cam, hero, at(feet + .3), DEFAULTS, 1, true), 1);
+  assert.equal(keptAt(cam, hero, at(feet + 1), DEFAULTS, 1, true), 0);
+  assert.equal(keptAt(cam, hero, at(feet + .5), DEFAULTS, 1, false), 0);
+  class A { constructor(array) { this.array = array; } }
+  const mark = value => { const g = { attributes: { position: { count: 2 } }, setAttribute(name, a) { this[name] = a; } }; markThin(g, value, A); return [...g.thin.array]; };
+  assert.deepEqual([mark('step'), mark(true), mark(false)], [[2, 2], [1, 1], [0, 0]]);
+});
+
+test('a second target adds its own way through, and only when asked for', () => {
+  const build = (o) => { const st = createSeeThrough(o), m = { onBeforeCompile: null }; st.patch(m); const s = { uniforms: {}, vertexShader: '#include <fog_vertex>', fragmentShader: '#include <clipping_planes_fragment>' }; m.onBeforeCompile(s); return { st, s, key: m.customProgramCacheKey() }; };
+  const one = build(), two = build({ second: true });
+  assert.ok(!one.s.fragmentShader.includes('sightFoe') && !one.s.uniforms.sightFoe);
+  assert.ok(two.s.fragmentShader.includes('uniform vec3 sightFoe') && two.s.uniforms.sightFoe === two.st.uniforms.sightFoe);
+  assert.notEqual(one.key, two.key);
+  two.st.update({ x: 0, y: 0, z: 0 }, 1, true, { x: 1, y: 2, z: 3 });
+  assert.deepEqual([two.st.uniforms.sightFoe.value, two.st.uniforms.sightFoeStrength.value], [{ x: 1, y: 2, z: 3 }, 1]);
+  two.st.update({ x: 0, y: 0, z: 0 }, 1, true, null);
+  assert.equal(two.st.uniforms.sightFoeStrength.value, 0);
+});
+
+test('a passer-by is gone beside the camera at any height of his body, whole from two metres on', () => {
+  const eye = { x: 0, y: 1.4, z: 0 };
+  assert.equal(figureKept(eye, { x: 0.5, y: 0, z: 0.4 }), 0);
+  assert.equal(figureKept(eye, { x: 2, y: 0, z: 0 }), 1);
+  const half = figureKept(eye, { x: 1.4, y: 0, z: 0 });
+  assert.ok(half > 0.3 && half < 0.7);
+  // Far above his head he does not stand in the way.
+  assert.equal(figureKept({ x: 0, y: 5, z: 0 }, { x: 0.2, y: 0, z: 0 }), 1);
+  assert.equal(figureKept(eye, { x: 0, y: 0, z: 0 }, undefined, 0), 1);
+});
+
+test('the patch of a figure keeps the hook and the key of the material', () => {
+  let ran = 0;
+  const mat = { onBeforeCompile() { ran++; }, customProgramCacheKey: () => 'mine' };
+  createSeeThrough().patchFigure(mat);
+  const shader = { uniforms: {}, vertexShader: 'a\n#include <fog_vertex>\nb', fragmentShader: 'a\n#include <clipping_planes_fragment>\nb' };
+  mat.onBeforeCompile(shader, null);
+  assert.equal(ran, 1);
+  assert.match(mat.customProgramCacheKey(), /mine/);
+  assert.match(shader.vertexShader, /vFigure = /);
+  assert.match(shader.fragmentShader, /vFigure < .*discard/);
 });

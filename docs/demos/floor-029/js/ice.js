@@ -29,7 +29,7 @@ export class IceField {
   }
 }
 // 冰面倒影來自 mirror.js（第 61 層水面倒影的做法），冰的配色和氣泡維持這一層原本的
-export const glacier = { tMir: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirK: { value: 0 } };
+export const glacier = { tMir: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirK: { value: 0 }, uGlintD: { value: new THREE.Vector3(0, 1, 0) }, uGlintC: { value: new THREE.Vector3() } };
 export function iceMaterial(field, noiseTex, { clip = 0 } = {}) {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .2, metalness: 0, envMapIntensity: 1.15 });
   m.onBeforeCompile = s => {
@@ -38,7 +38,7 @@ export function iceMaterial(field, noiseTex, { clip = 0 } = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       #define DRIFTK ${clip ? '.0' : '1.'}
       vec4 iceHash(vec2 p){ vec4 q=fract(vec4(p.xyx,p.y)*vec4(.1031,.1030,.0973,.1099)); q+=dot(q,q.wzxy+33.33); return fract((q.xxyz+q.yzzw)*q.zywx); }
-      varying vec3 vW; uniform sampler2D uIce,uN; uniform vec3 uIceB; uniform float uMelt,uT; uniform sampler2D tMir; uniform mat4 uMirM; uniform float uMirK; uniform vec4 uHoles[${MAXH}]; float gR,gW,gMir; vec2 gN;`)
+      varying vec3 vW; uniform sampler2D uIce,uN; uniform vec3 uIceB; uniform float uMelt,uT; uniform sampler2D tMir; uniform mat4 uMirM; uniform float uMirK; uniform vec3 uGlintD,uGlintC; uniform vec4 uHoles[${MAXH}]; float gR,gW,gMir; vec2 gN;`)
       .replace('#include <map_fragment>', `
       vec2 w=vW.xz; vec4 I=texture2D(uIce,(w-uIceB.xy)/uIceB.z); vec4 n1=texture2D(uN,w*.021),n2=texture2D(uN,w*.093+.3),n3=texture2D(uN,w*.6);
       float th=I.r-uMelt*.13+(n2.r-.5)*.07+(n1.a-.5)*.05;
@@ -68,6 +68,7 @@ export function iceMaterial(field, noiseTex, { clip = 0 } = {}) {
       diffuseColor.rgb=col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
       .replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(gN.x,0.,gN.y,0.)).xyz);').replace('#include <opaque_fragment>', `if(uMirK>.5&&gMir>.02){ vec3 vd=normalize(vW-cameraPosition); float cv=max(-vd.y,0.),F=.04+.96*pow(1.-cv,4.); vec4 mq=uMirM*vec4(vW.x,0.,vW.z,1.); vec2 mu=mq.xy/mq.w+(gN*vec2(.05,.10)+(vec2(n3.r,n2.a)-.5)*vec2(.004,.012))*(1.+.8*(1.-gMir))*min(1.,7./distance(vW,cameraPosition)); if(mu.x>0.&&mu.x<1.&&mu.y>0.&&mu.y<1.){ vec3 rc=texture2D(tMir,mu).rgb; float soft=1.-gMir; rc=mix(rc,(texture2D(tMir,mu+vec2(.004,.010)).rgb+texture2D(tMir,mu+vec2(-.004,-.010)).rgb+rc)/3.,soft); outgoingLight=mix(outgoingLight,rc,clamp(F*gMir*1.12,0.,.94)); } }
+      ${clip ? '' : `{ /* 月光與夕陽在冰上拉出一條碎光 */ vec3 vd=normalize(vW-cameraPosition); float cg=distance(vW,cameraPosition),t2=texture2D(uN,w*1.7+.1).a; vec3 ng=normalize(vec3((n3.a-.5)*.16+(t2-.5)*.13+gN.x*.2,1.,(n3.r-.5)*.16+(texture2D(uN,w*1.7+.6).a-.5)*.13+gN.y*.2)); float sp=max(0.,dot(reflect(vd,ng),uGlintD)); float path=pow(max(0.,dot(normalize(vd.xz+1e-4),normalize(uGlintD.xz+1e-4))),40.); outgoingLight+=uGlintC*(pow(sp,150.)*2.6+pow(sp,18.)*.10*path+pow(sp,34.)*.16*path*smoothstep(.45,.75,t2))*mix(1.,.35,sn)*smoothstep(1.,8.,cg); }`}
       #include <opaque_fragment>`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a=1.;');
   };
   return m;

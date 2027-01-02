@@ -1,15 +1,36 @@
 // 每一招落下時的物理效果：碎石、瓷片、羽毛、斷劍、火星、裂痕和塵土各多少，往哪裡飛。
 // 怎麼飛、怎麼落地在 strikes.js。不碰畫面，Node 可以直接檢查。
 
+import { planOf } from './duel-plan.js';
+
+// ---- 身高 ----
+// 錄製逐格演出和編配方時，首領的身高（公尺）。之後長高多少，演出的位置和份量就跟著放大多少。
+const filmed = { canggu: 3.9, kael: 2.85, targon: 4.7, gengjun: 5.3, serentis: 3.5, gorgon: 4.6, seraphina: 2.75, azrael: 3.7 };
+export const grown = (kind) => (filmed[kind] ? planOf(kind).tall / filmed[kind] : 1);
+// 貼著身子的跟著長，離得遠的（石刺、浪頭）留在規則給的位置。
+export const outward = (far, k) => 1 + (k - 1) * Math.min(1, Math.max(0, (14 - far) / 8));
+// 大個子砸下去，裂痕、石塊和塵土也大一號。
+export function enlarge(r, k) {
+  if (k === 1) return r;
+  const o = { ...r },
+    root = Math.sqrt(k);
+  if (r.crack) o.crack = [r.crack[0] * k, r.crack[1]];
+  if (r.rock) o.rock = [r.rock[0], r.rock[1] * root, r.rock[2] * root];
+  if (r.dust) o.dust = [r.dust[0], r.dust[1] * root];
+  // 掃到身邊的一圈跟著長，推到場邊的浪不變。
+  if (r.ring && r.ring[0] < 8) o.ring = [r.ring[0] * k, r.ring[1]];
+  return o;
+}
+
 // ---- 兵器 ----
 // 刀刃的根和尖，以身高為一的模型座標，跟著哪根骨頭走。edge 是刃口的光，rim 是後面拖著的顏色。
 const pair = (bone, base, tip) => [1, -1].map((s) => [bone + (s > 0 ? 'L' : 'R'), [s * base[0], base[1], base[2]], [s * tip[0], tip[1], tip[2]]]);
 const twin = (base, tip) => [['blade', [base[0], base[1], base[2]], [tip[0], tip[1], tip[2]]], ['sword', [-base[0], base[1], base[2]], [-tip[0], tip[1], tip[2]]]];
 // grit 是腳下崩起來的石頭顏色，shell 是兵器或身上掉下來的碎片。heat 是拖地刮痕有多燙。
 export const arms = {
-  gorgon: { blades: [['sword', [-0.21, 0.6, 0.035], [-0.218, 1.136, 0.059]]], edge: [2.1, 0.75, 0.25], rim: [0.85, 0.07, 0.03], grit: [[0.23, 0.2, 0.19], [0.36, 0.31, 0.28], [0.13, 0.11, 0.11]], shell: [[0.3, 0.27, 0.26], [0.18, 0.15, 0.15]], heat: 1 },
-  seraphina: { blades: twin([0.19, 0.6, 0.028], [0.19, 1.105, 0.028]), edge: [1.9, 2, 2.15], rim: [0.42, 0.52, 0.72], grit: [[0.62, 0.62, 0.66], [0.42, 0.42, 0.46]], shell: [[0.86, 0.89, 0.95], [0.66, 0.71, 0.82]], heat: 0.2 },
-  azrael: { blades: [['sword', [-0.15, 0.58, 0.02], [-0.154, 1.129, 0.021]]], edge: [2.2, 1.95, 1.3], rim: [0.72, 0.4, 0.12], grit: [[0.5, 0.46, 0.4], [0.3, 0.27, 0.25], [0.68, 0.62, 0.5]], shell: [[0.95, 0.88, 0.68], [0.3, 0.05, 0.08]], heat: 0.5 },
+  gorgon: { pit: true, blades: [['sword', [-0.21, 0.6, 0.035], [-0.218, 1.136, 0.059]]], edge: [2.1, 0.75, 0.25], rim: [0.85, 0.07, 0.03], grit: [[0.23, 0.2, 0.19], [0.36, 0.31, 0.28], [0.13, 0.11, 0.11]], shell: [[0.3, 0.27, 0.26], [0.18, 0.15, 0.15]], heat: 1 },
+  seraphina: { pit: true, blades: twin([0.19, 0.6, 0.028], [0.19, 1.105, 0.028]), edge: [1.9, 2, 2.15], rim: [0.42, 0.52, 0.72], grit: [[0.62, 0.62, 0.66], [0.42, 0.42, 0.46]], shell: [[0.86, 0.89, 0.95], [0.66, 0.71, 0.82]], heat: 0.2 },
+  azrael: { pit: true, blades: [['sword', [-0.15, 0.58, 0.02], [-0.154, 1.129, 0.021]]], edge: [2.2, 1.95, 1.3], rim: [0.72, 0.4, 0.12], grit: [[0.5, 0.46, 0.4], [0.3, 0.27, 0.25], [0.68, 0.62, 0.5]], shell: [[0.95, 0.88, 0.68], [0.3, 0.05, 0.08]], heat: 0.5 },
   canggu: { blades: [['sword', [-0.222, 0.4, -0.01], [-0.186, 0.7, -0.022]]], edge: [1.6, 1.8, 1.55], rim: [0.2, 0.36, 0.16], grit: [[0.29, 0.22, 0.14], [0.19, 0.15, 0.1], [0.36, 0.3, 0.19]], shell: [[0.86, 0.89, 0.88], [0.6, 0.67, 0.64]], heat: 0 },
   kael: { blades: [['sword', [-0.115, 0.88, 0.04], [0.197, 0.711, 0.034]]], edge: [2.2, 1.25, 0.55], rim: [1, 0.14, 0.03], grit: [[0.27, 0.2, 0.17], [0.42, 0.3, 0.23], [0.13, 0.1, 0.1]], shell: [[0.82, 0.76, 0.66], [0.56, 0.48, 0.4]], heat: 1 },
   targon: { blades: [['sword', [-0.36, 0.72, 0.06], [-0.07, 0.9, 0.06]]], edge: [1.9, 1.5, 0.85], rim: [0.6, 0.36, 0.12], grit: [[0.5, 0.32, 0.2], [0.36, 0.22, 0.14], [0.62, 0.45, 0.3]], shell: [[0.42, 0.55, 0.46], [0.5, 0.4, 0.24]], heat: 0.3 },
@@ -225,7 +246,7 @@ export const strikes = {
     'overdose.infuse': { way: 'out', bits: ['plate', 24, 9], spark: [90, 11], crack: [2.4, 0.4], dust: [8, 1] },
   },
 };
-export const stuffs = ['rock', 'slab', 'plate', 'feather', 'splinter', 'sword', 'gear', 'link', 'ice', 'thread', 'needle'];
+export const stuffs = ['rock', 'slab', 'stub', 'plate', 'feather', 'splinter', 'sword', 'gear', 'link', 'ice', 'thread', 'needle'];
 
 // 不是主動出招、但也有影片的幾件事：放哪一份演出，從第幾格到第幾格。
 // 最後一格寫 true 的，把影片裡的落點對準事件發生的地方。

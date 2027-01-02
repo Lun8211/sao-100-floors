@@ -27,8 +27,11 @@
 | `status-hud.css` | 模組自己建立的 `.sh-*` 元素的外觀。顏色用 `--sh-*` 變數。 |
 | `frame.js` | `createHudFrame(config)`：第 24 層樣式的介面外框與觸控操作。`buildHudFrame(config)` 只建節點。 |
 | `frame.css` | 外框的外觀（第 24 層原樣）。 |
+| `frame-skin.css` | 頁面開了[介面風格](../ui-skin/README.md)（S54）時外框的顏色。由 `frame.css` 載入，沒開時不作用。 |
 | `menu-frame.js` | `createMenuFrame(dialog,config)`：SAO 選單視窗外框（左側圖示列、關閉鈕、借放樓層面板）。 |
-| `example.html` | 不載入任何樓層的示範頁。`?hud=shared` 改用 aincrad-hud，`?bare=1` 只用狀態顯示。 |
+| `keys.js` | `promptWords(鍵,動作)`、`byDevice(鍵盤的字,觸控的字)`：觸控螢幕寫按鈕，有鍵盤才寫按鍵。 |
+| `boss-bar.js`、`boss-bar.css` | `createBossBar(config)`：固定在上方的首領血條；`createFightFold(config)`：戰鬥中收起介面。 |
+| `example.html` | 不載入任何樓層的示範頁。`?hud=shared` 改用 aincrad-hud，`?bare=1` 只用狀態顯示，`?skin=white`、`?skin=holo` 看介面風格。 |
 | `tests/` | `node --test "docs/shared/status-hud/tests/*.test.mjs"` |
 
 ## 用法
@@ -98,7 +101,7 @@ import { createStatusHud } from '../../shared/status-hud/status-hud.js';
 const ui = createHudFrame({
   name: '85F', hero: '桐人', place: '尼德拉特', title: '85F　／　清流石窟', loading: '載入中…',
   keys: { main: 'K', burst: 'L', guard: 'Q' },          // 技能鍵上的按鍵字
-  interactKey: 'E',                                      // 互動鍵前的字
+  interactKey: 'E',                                      // 互動鍵前的字；觸控螢幕只寫動作，不寫按鍵
   buttons: [                                             // 右上圖示鈕，依序排列
     { id: 'sound', label: '音效', icon: 'M3 9h4…', toggle: ['音效開', '音效關'], event: { id: 'sound.toggle' } },
     { id: 'openMap', label: '地圖', icon: 'M3 6l6…', event: { id: 'ui.map' }, solo: true },
@@ -121,7 +124,41 @@ ui.render({ party, prompt: { label, item }, combat: { ready, skills: [{ slot: 'm
 
 離開時呼叫 `ui.dispose()`：放開按住的鍵，移除監聽、建立的節點與顏色變數，並還原 `guardZoom` 改過的 viewport。先呼叫 `status.dispose()`，再呼叫 `ui.dispose()`。
 
+### 介面風格（S54）
+
+`<html>` 有 `data-ui-skin` 時，外框、觸控鍵與選單外框改用 S54 的 `--us-*` 顏色，蓋過 `colors`；位置、大小、觸控範圍與按鍵不變。關掉風格就回到樓層的顏色。本模組不載入 S54。
+
+- 外框是自己寫的、只沿用同樣 id 的樓層：另外載入 `frame-skin.css`，並在 `header`、`nav`、`aside`、`output` 加上 `class="hf"`。
+- 樓層 CSS 用 id 寫的底色與字色（例如 `#menu #journal button`、`#bossbar`）會蓋過風格，要改成 `--us-*` 或移除。
+
 選單外框：`createMenuFrame(dialog,{rail:[[id,名稱,英文,圖示]],floor,send,visit,hosts})`，`show(id)` 換頁時回傳 `true`，頁面內容由樓層畫進 `body`。頁面要載入 `docs/shared/aincrad-ui/menu.css`。`dispose()` 把借放的面板還給 `hosts.home` 並清空 `dialog`。
+
+## 首領血條與戰鬥時的收合（boss-bar.js）
+
+跟著首領頭頂跑的血條，在手機上會壓到小地圖或自己的血條下面，也會跑出畫面。首領改用固定的這一條。
+
+```html
+<link rel="stylesheet" href="../../shared/status-hud/boss-bar.css">
+```
+
+```js
+import { barView, createBossBar, createFightFold } from '../../shared/status-hud/boss-bar.js';
+
+const bar = createBossBar();
+const fold = createFightFold({ fold: { field: ['aside'], chief: ['#minimap', '#openMap'] } });
+// 每幀
+const { share, left } = barView({ now: foe.health, max: foe.most, bars: 9 }); // 多條血的首領；一條血省略 bars
+bar.render(foe && { name: 'Lv.45 首領名', share, count: `×${left}`, note: '', weak: false,
+  parts: [{ id: 'L', text: '左頭 40%', color: '#f66', off: false }] });        // 沒有首領時傳 null
+fold.set(foe ? 'chief' : fighting ? 'field' : null);
+```
+
+- `marks: [.6, .25]` 在血條上畫刻度，數字是剩餘血量的比例，例如換階段的位置。不傳就沒有刻度。
+- `parts` 是可以個別破壞的部位，`note` 是血條下的一行字，都可省略。血條太窄時部位會排到血條下面。
+- 收合只在觸控或窄畫面（640px 以下）作用：`field` 列的每場戰鬥都收，`chief` 列的只在首領戰收。戰鬥一結束傳 `null` 就全部回來。`?hud=shared` 時不收。
+- `<html>` 會有 `field-fight` 或 `chief-fight`，樓層可以用來調整自己的版面。攻擊、閃避、選單等操作鍵不要列進去。
+- 位置用 `--boss-top`、`--boss-left`、`--boss-right`、`--boss-width` 調整，顏色沿用 `--sh-*`，血條是 `--sh-boss`。
+- 樓層或測試需要固定節點 id 時傳 `ids: { bar, name, count, parts, note }`。
 
 ## 不在這裡
 

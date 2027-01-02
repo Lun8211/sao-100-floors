@@ -20,7 +20,7 @@ convention:
 legacy_keys:
   - current_key: "f007_bag_v1"
     reserved_name: "f007.bag.v1"
-    content: "背包道具 ID 字串陣列"
+    content: "背包道具數量物件 {id: count}（舊 ID 字串陣列載入時自動遷移）"
     status: "legacy_active"
   - current_key: "f007_life_v1"
     reserved_name: "f007.life.v1"

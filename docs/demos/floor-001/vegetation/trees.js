@@ -160,11 +160,13 @@ export function treeGeometry(kind, form, lod) {
 
 export function treeLibrary(snow) {
   const material = leafMaterial(snow), cache = new Map()
-  return (kind, form, lod) => {
+  const get = (kind, form, lod) => {
     const key = [kind,form,lod].join('/')
     if (!cache.has(key)) cache.set(key,treeGeometry(kind,form,lod))
     return {geometry:cache.get(key),material}
   }
+  get.material = material
+  return get
 }
 
 const edges = [30,80,160]

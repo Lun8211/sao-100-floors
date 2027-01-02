@@ -29,10 +29,27 @@ dynres.reset(performance.now());
 
 全部參數見 `dynres.js` 的 `DEFAULTS`，可在 `createDynres` 直接覆寫。單獨用判斷邏輯：`createState`、`step`。
 
+## 畫質自動降級（quality.js）
+
+降低解析度仍不夠時，逐步減少陰影與細節。只降不升，重新載入才恢復。
+
+```js
+import { initialQuality, sampleQuality, trimOf } from '../../shared/dynres/quality.js';
+
+let level = initialQuality(coarse, params.get('quality')), slow = 0, trim = 0;   // 'laptop' | 'phone' | 'low'
+// 每幀；settled 為 false 時不計（剛載入、剛切回、玩家自選畫質）
+const next = sampleQuality(level, slow, frameMs, settled, trim);
+slow = next.slow;
+if (next.level !== level || next.trim !== trim) { level = next.level; trim = next.trim; applyQuality(level, trimOf(trim)); }
+```
+
+- `laptop` 連續 4 秒每幀超過 22 毫秒、其他等級超過 40 毫秒，就降一步。
+- 每級先走 `trims` 的兩步，再降到下一級。`trimOf(trim)` 回傳 `{snow, shadow, near, cast}`：雪量與陰影貼圖倍率、是否縮短細節距離、是否投影。用不到的欄位可忽略。
+- 每一級實際畫什麼由樓層決定。
+
 ## 不含
 
-- 畫質選單、裝置分級與基礎像素比，由樓層或 S02 決定。
-- 陰影、粒子等其他降載手段。
+- 畫質選單與基礎像素比，由樓層或 S02 決定。
 
 ## 測試
 

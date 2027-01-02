@@ -187,7 +187,7 @@ function interior(root) {
     stair = group(root);
   const b = new Batch(),
     m = new Batch(),
-    top = 339;
+    top = 284;
   const turns = 4,
     count = 1600;
   // 雙螺旋的同高踏面相距 180°，橋面齊平。

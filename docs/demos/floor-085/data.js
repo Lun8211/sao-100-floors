@@ -16,6 +16,13 @@ export const NODES = [
   { id: 'hall', n: 9, name: '三頭漩渦·圓形石廳', short: 'Boss 房', x: -160, y: 1440 },
 ];
 
+/** 傳送與倒下後站起來的地方：節點往路線來向退幾步，面向前進的方向 */
+export function landing(n) {
+  const off = n.id === 'nidrat' ? 14 : n.id === 'hall' ? 18 : 6, i = NODES.indexOf(n), prev = NODES[Math.max(0, i - 1)];
+  const dx = n.x - prev.x, dy = n.y - prev.y, L = Math.hypot(dx, dy) || 1;
+  return { x: n.x - (i ? dx / L : 0) * off, y: n.y - (i ? dy / L : -1) * off, yaw: i ? Math.atan2(dx, dy) : Math.PI };
+}
+
 // 版圖 map.png 像素換算：圖心 (600,680)，0.6 px/m，門在 (600,1100)。
 const px = (p) => p.map(([a, b]) => ({ x: Math.round((a - 600) / 0.6), y: Math.round((1100 - b) / 0.6) }));
 

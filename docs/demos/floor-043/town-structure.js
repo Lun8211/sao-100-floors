@@ -16,10 +16,12 @@ import {
   random,
 } from './kit.js';
 import { limestone, bronze, brass } from './artisan.js';
+import { stucco, plain } from './stucco.js';
 import { green, spray } from './grove.js';
 import { lampLit } from './glow.js';
 
 import { volumes } from './town-plan.js';
+import { hollows } from './rooms-plan.js';
 export { volumes };
 const archShell = new T.CylinderGeometry(1, 1, 1, 24, 1, true, -pi * 0.5, pi);
 archShell.rotateX(-pi / 2);
@@ -34,7 +36,7 @@ function arc(b, q, x, y, z, r, h, d, n = 13) {
     const a = ((k + 0.5) * pi) / n;
     b.b(
       limestone,
-      k === n >> 1 ? 0xeed09a : k % 3 ? 0xc3a279 : 0xd4b790,
+      k === n >> 1 ? 0xf5e2b8 : k % 3 ? 0xddcdb0 : 0xe8dabe,
       x + r * cos(a),
       y + h * sin(a),
       z,
@@ -54,7 +56,16 @@ export function mass(b, q, roof) {
     const { x, width: a, front, base, top } = v,
       l = front + z,
       mid = (front - z) * 0.5;
-    b.b(limestone, q.wall, x, (base + top) * 0.5, mid, a, top - base, l);
+    const hole = !base && hollows.get(q.id);
+    if (!hole) b.b(stucco, q.wall, x, (base + top) * 0.5, mid, a, top - base, l);
+    else {
+      // 敞開的店面：後半棟照舊，前半棟留兩側和上半截。這裡朝街的是 -z。
+      const { half, high, deep } = hole,
+        side = a / 2 - half;
+      b.b(plain, q.wall, x, top / 2, (front + deep - z) / 2, a, top, l - deep);
+      for (const s of [-1, 1]) b.b(plain, q.wall, x + s * (half + side / 2), top / 2, deep / 2 - z, side, top, deep);
+      if (top > high) b.b(plain, q.wall, x, (top + high) / 2, deep / 2 - z, half * 2, top - high, deep);
+    }
     b.b(wood, c, x, top - 0.18, mid, a + 0.17, 0.29, l + 0.23);
     if (!v.finish) continue;
     if (k === 5) {
@@ -94,7 +105,7 @@ export function mass(b, q, roof) {
         b.b(glazing, 0xffffff, xx + span * 0.5, top + p * span * 0.5, mid, 0.14, p * span, l);
         for (const side of [-1, 1]) {
           const geo = ramp;
-          b.add(geo, stone, q.wall, xx, top, mid + side * l * 0.5, span, span * p, 1);
+          b.add(geo, plain, q.wall, xx, top, mid + side * l * 0.5, span, span * p, 1);
         }
       }
     } else if (k === 6 && x * q.workSide > 0) {
@@ -120,7 +131,7 @@ export function mass(b, q, roof) {
       const u = (j / n - 0.5) * (w - 0.58);
       b.b(
         k ? limestone : wood,
-        k ? 0xc9af8e : c,
+        k ? 0xe4d6ba : c,
         u,
         2.36,
         z - 0.29,
@@ -128,7 +139,7 @@ export function mass(b, q, roof) {
         4.72,
         k ? 0.63 : 0.34,
       );
-      b.b(stone, 0xaf8969, u, 0.39, z - 0.29, 0.73, 0.78, 0.75);
+      b.b(stone, 0xdccdb0, u, 0.39, z - 0.29, 0.73, 0.78, 0.75);
       b.b(wood, c, u, 4.4, z - 0.29, 0.71, 0.34, 0.74);
     }
     b.b(wood, c, 0, 4.53, z - 0.32, w, 0.31, 0.81);
@@ -142,7 +153,7 @@ export function mass(b, q, roof) {
   if (['forge', 'oven', 'vat'].includes(q.gear) || (q.seed % 4 === 0 && k !== 5)) {
     const height = h + (k === 6 ? 6.37 : 4.95),
       u = -q.workSide * w * 0.244;
-    b.b(stone, 0x98684b, u, h + 1.46, -z * 0.52, 1.1, (height - h - 1.46) * 2, 1.1);
+    b.b(stone, 0xc98f6c, u, h + 1.46, -z * 0.52, 1.1, (height - h - 1.46) * 2, 1.1);
     b.b(limestone, 0xba9973, u, height, -z * 0.52, 1.38, 0.35, 1.39);
     b.add(post, matte, 0x483325, u, height + 0.32, -z * 0.52, 0.47, 0.52, 0.47);
   }

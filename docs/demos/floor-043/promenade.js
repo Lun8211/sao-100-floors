@@ -13,7 +13,7 @@ export const accents = [
   { cloth: 0xb23420, trim: 0xf8c46a, metal: 0xc77a3c, bloom: cells.ember, low: cells.gold },
   { cloth: 0xa9632f, trim: 0xf3dfb8, metal: 0xc2895a, bloom: cells.white, low: cells.rose },
 ];
-const stoneTone = [0xd8c39a, 0xc4cdc8, 0xcdbb98, 0xc39a80, 0xd0a983],
+export const stoneTone = [0xd8c39a, 0xc4cdc8, 0xcdbb98, 0xc39a80, 0xd0a983],
   timberTone = 0x7d4c2a,
   ironTone = 0x2f3533;
 
@@ -205,7 +205,7 @@ export function tub(s, f, lod, i) {
   bed(f, 0.62, 2.8, 0.52, 0.6, [a.bloom, a.low], lod, 51 + i);
 }
 
-const lantern = [
+export const lantern = [
   // 金街八角銅燈
   (s, x, y, z) => {
     s.drum(0xffdf9a, FLAME, x, y - 0.46, z, 0.16, 0.44, { top: 1.28, sides: 8 });

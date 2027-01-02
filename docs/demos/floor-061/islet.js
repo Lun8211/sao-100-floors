@@ -102,11 +102,15 @@ function build(k, lite, { yc, top, W, D, g, dz }) {
   { const x = -0.95, z = zz(-1.6); k.rbox(C.plank[2], x, Y + 0.28, z, 0.7, 0.52, 0.5, { b: 0.012, ry: 0.2 }); for (const h of [0.12, 0.44]) k.rbox(C.dark, x, Y + h, z, 0.73, 0.06, 0.53, { b: 0, ry: 0.2 }); for (let i = 0; i < 4; i++) k.ring(C.rope, [x + 0.15, Y + 0.03 + 0.045 * i, z + 0.95], 0.24 - 0.012 * i, 0.026, [0, 1, 0], 14, 5); }   // 木箱、一盘缆绳
 }
 
-export function buildIsletHut({ scene, TK, NIGHT, LAMP_WARM, cab, dock, top, H }) {
+// 只算形状：[近看, 远看]（另外一条线可以先算好，见 geow.js）。🔴 H＝那里的地多高：问的先后次序不能改（那边是照次序拿存好的答案）
+export function hutGeo({ cab, dock, top, H }) {
   const c = Math.cos(cab.yaw), s = Math.sin(cab.yaw), g = (a, b) => H(cab.x + a * c - b * s, cab.z + a * s + b * c), dz = -(dock.x - cab.x) * s + (dock.z - cab.z) * c;
+  return [false, true].map((lite) => { const G = { p: [], n: [], c: [], t: [], i: [], g: [] }, k = solidKit(G); build(k, lite, { yc: H(cab.x, cab.z), top, W: cab.w, D: cab.d, g, dz });
+    const geo = new THREE.BufferGeometry(); for (const [a, b, n] of [['position', 'p', 3], ['normal', 'n', 3], ['color', 'c', 3], ['aTk', 't', 3], ['aGlow', 'g', 1]]) geo.setAttribute(a, new THREE.Float32BufferAttribute(G[b], n)); geo.setIndex(G.i); geo.computeBoundingSphere(); return geo; });
+}
+export function buildIsletHut({ scene, TK, NIGHT, LAMP_WARM, cab, dock, top, H, geo = hutGeo({ cab, dock, top, H }) }) {
+  const c = Math.cos(cab.yaw), s = Math.sin(cab.yaw), dz = -(dock.x - cab.x) * s + (dock.z - cab.z) * c;
   const mk = (lite) => {
-    const G = { p: [], n: [], c: [], t: [], i: [], g: [] }, k = solidKit(G); build(k, lite, { yc: H(cab.x, cab.z), top, W: cab.w, D: cab.d, g, dz });
-    const geo = new THREE.BufferGeometry(); for (const [a, b, n] of [['position', 'p', 3], ['normal', 'n', 3], ['color', 'c', 3], ['aTk', 't', 3], ['aGlow', 'g', 1]]) geo.setAttribute(a, new THREE.Float32BufferAttribute(G[b], n)); geo.setIndex(G.i); geo.computeBoundingSphere();
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, emissive: '#FFB25A', emissiveIntensity: 0 }), uK = { value: 1 };
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uIsK = uK;
@@ -115,7 +119,7 @@ export function buildIsletHut({ scene, TK, NIGHT, LAMP_WARM, cab, dock, top, H }
       matCodes(sh, TK); addNight(sh, 'vIWP');
     };
     mat.customProgramCacheKey = () => 'islet-hut-1'; NIGHT.glowMats.push([mat, 0.12, 1.5]);
-    const m = new THREE.Mesh(geo, mat); m.position.set(cab.x, 0, cab.z); m.rotation.y = -cab.yaw; m.castShadow = m.receiveShadow = true; m.userData.k = uK; m.name = 'isletHut'; scene.add(m); return m;
+    const m = new THREE.Mesh(geo[lite ? 1 : 0], mat); m.position.set(cab.x, 0, cab.z); m.rotation.y = -cab.yaw; m.castShadow = m.receiveShadow = true; m.userData.k = uK; m.name = 'isletHut'; scene.add(m); return m;
   };
   const near = mk(false), far = mk(true), A = 390, B = 430; far.castShadow = false;
   for (const [x, y, z, r] of [[0.86, H(cab.x, cab.z) + 1.6, -(cab.d / 2 + 0.45), 1.5], [-0.98, 3.44, dz - 6.6, 2]]) NIGHT.halos.push([cab.x + x * c - z * s, y, cab.z + x * s + z * c, r, LAMP_WARM, { k: 'hut', s: r > 1.8 ? 1.22 : 1, yaw: cab.yaw, zone: 'hut' }]);   // 门廊、码头两盏灯夜里的光晕

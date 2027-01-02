@@ -1,9 +1,13 @@
 // 第六階段美術：崖壁石窟套件（models/cliff，Blender 產生）——石窟入口峽谷與圓形石廳。
 // 崖壁以 P_port 首尾相接沿曲線排列；同型零件合併為 InstancedMesh（每種材質一次繪製）。手機改用 _low。
 import * as T from '../floor-041/three.module.min.js';
-import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
+import { glb } from './glb.js';
+import { shareSources } from '../../shared/models/texture-budget.js';
 import { NODES, heightAt, rng } from './data.js';
 import { Kit } from './kit.js';
+import { thinHall } from './sight.js';
+import { Collider } from './collide.js';
+import { addShell, addSolid, layTreads } from './ground.js';
 import { mergeMeshes } from './static-batch.js';
 import { GATE_ITEMS, GATE_REANCHOR } from './grotto-gate-data.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
@@ -15,7 +19,7 @@ const PARTS = ['cliff_straight', 'cliff_mossy', 'falls_veil', 'falls_thin', 'fal
 // 岩層彩度過高：貼圖取樣後往灰階拉回，並略偏冷
 function desaturate(m, keep) {
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include map_fragment', `#include map_fragment
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, ${keep.toFixed(2)}) * vec3(0.96, 0.98, 1.0);`);
   };
   m.customProgramCacheKey = () => `desat${keep}`;
@@ -79,10 +83,21 @@ function convert(src, cache) {
   return m;
 }
 
+const partFile = (p, lowSpec) => `./models/cliff/${p}${lowSpec ? '_low' : ''}.glb`, gateFile = (lowSpec) => `./models/grotto-gate-kit${lowSpec ? '_low' : ''}.glb`;
+export const cliffFiles = (lowSpec) => [...PARTS.map((p) => partFile(p, lowSpec)), gateFile(lowSpec)];
+
+/** 同一種材質，貼圖換成一半大小的一份；瀏覽器不能縮圖時照用原來的 */
+async function halved(mat) {
+  const { image } = mat.map, small = await createImageBitmap(image, { resizeWidth: image.width / 2, resizeHeight: image.height / 2, resizeQuality: 'high', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).catch(() => null);
+  if (!small || small.width !== image.width / 2) return mat;
+  const own = Object.assign(mat.clone(), { onBeforeCompile: mat.onBeforeCompile, customProgramCacheKey: mat.customProgramCacheKey });
+  own.map = mat.map.clone(); own.map.source = new T.Source(small); own.map.needsUpdate = true; return own;
+}
+
 export async function loadCliffKit(lowSpec) {
-  const loader = new GLTFLoader(), suf = lowSpec ? '_low' : '', kit = {}, cache = new Map();
+  const kit = {}, cache = new Map();
   await Promise.all(PARTS.map(async (p) => {
-    const g = await loader.loadAsync(`./models/cliff/${p}${suf}.glb`);
+    const g = await glb.loadAsync(partFile(p, lowSpec));
     g.scene.updateMatrixWorld(true);
     const subs = [];
     g.scene.traverse((o) => {
@@ -92,6 +107,8 @@ export async function loadCliffKit(lowSpec) {
     });
     kit[p] = subs;
   }));
+  // 圓頂外側的苔只在 130 公尺外看得到幾個像素：用一半大小的圖，不必和湖岸岩崖共用整張
+  for (const sub of lowSpec ? [] : kit.hall_dome) if (sub.mat.name === 'cliff85_moss') sub.mat = await halved(sub.mat);
   kit.cache = cache;
   kit.materials = [...cache.values()];
   return kit;
@@ -104,6 +121,10 @@ class Placer {
     const m = new T.Matrix4().compose(new T.Vector3(x, h, -y), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry), new T.Vector3(s, sy, s));
     if (!this.list.has(part)) this.list.set(part, []);
     this.list.get(part).push(m);
+  }
+  // 沒有 COL_ 盒的落地件：依畫出來的形狀加碰撞
+  solid(collider, names) {
+    for (const [part, ms] of this.list) if (names.test(part)) for (const m of ms) for (const { geo, mat } of this.kit[part]) if (!mat.transparent) addSolid(collider, geo, m, 'rock');
   }
   build(scene, tag, { shadow = false } = {}) {
     const out = [];
@@ -140,8 +161,12 @@ function chain(P, path, s0, s1, faceSign, r, { scale = 1.6, types, base, col }) 
 // ── 石窟入口峽谷：grotto-gate-kit 層岩牆、石階、晶燈與植物（取代舊崖壁鏈、前景矮崖與 grotto_steps）──
 // 擺放來自 grotto-gate-data.js（地形提案版）；同 instanceGroup 合成 InstancedMesh；手機用 _low 並略過 mobile=0 的件。
 // 舊瀑布與水晶保留，改貼新牆面（reanchor）。
+// 不同的零件檔帶著同一張圖（模型檔裡一位元組不差）；流動的水要自己捲動，所以貼圖分開、像素共用
+const SAME = { cliff85_card: 'card', cliff85_cardwater: 'card', cliff85_main: 'main', cliff85_glow: 'main', cliff85_falls: 'water', GrottoGate_Water: 'water' };
+export const shareCliff = (cache) => shareSources(cache.values(), (m) => SAME[m.name]);
+
 export async function loadGateKit(lowSpec, cache) {
-  const g = await new GLTFLoader().loadAsync(`./models/grotto-gate-kit${lowSpec ? '_low' : ''}.glb`);
+  const g = await glb.loadAsync(gateFile(lowSpec));
   const kit = {};
   for (const root of g.scene.children) {
     root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.scale.set(1, 1, 1); root.updateMatrixWorld(true);
@@ -160,6 +185,7 @@ export async function loadGateKit(lowSpec, cache) {
 export function buildGrottoCliffs(scene, kit, lowSpec, collider, gate) {
   const P = new Placer(kit);
   for (const [part, x, y, h, ry, sc] of GATE_REANCHOR[lowSpec ? 'mobile' : 'desktop']) P.add(part, x, y, h, ry, sc);
+  P.solid(collider, /crystal_ground|falls_steps/);
   const meshes = P.build(scene, 'grotto', { shadow: !lowSpec });
   // 新套件：按 instanceGroup 分組
   const groups = new Map();
@@ -171,6 +197,9 @@ export function buildGrottoCliffs(scene, kit, lowSpec, collider, gate) {
     const m = new T.Matrix4().compose(new T.Vector3(x, h, -y), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry), new T.Vector3(sc, sc * sy, sc));
     if (!groups.has(grp)) groups.set(grp, { k, ms: [] });
     groups.get(grp).ms.push(m);
+    if (/Strata[ABC]/.test(piece)) for (const { geo, mat } of k.subs) if (!mat.transparent) { addShell(collider, geo, m, 'cliff', 0.45, 2.6); addShell(collider.over ??= new Collider(), geo, m, 'cliff', 2.6, 8); }
+    if (/Seep/.test(piece)) for (const { geo, mat } of k.subs) if (!mat.transparent) addSolid(collider, geo, m, 'rock', { ry });
+    if (/Steps/.test(piece)) for (const { geo } of k.subs) layTreads(geo, m);
     // 碰撞：COL_ 盒（局部 xz 中心與半寬）轉到平面座標
     const c = Math.cos(ry), sn = Math.sin(ry);
     for (const b of k.cols) {
@@ -226,10 +255,18 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.2, x = h9.x + Math.cos(a) * 30, y = h9.y + Math.sin(a) * 30;
     P.add('crystal_pillar', x, y, hh + 0.4, -a, 1.25);
-    collider.addCircle(x, y, 1.4, 'pillar'); lights.push(new T.Vector3(x, hh + 4.2, -y));
+    collider.addCircle(x, y, 2.2, 'pillar'); lights.push(new T.Vector3(x, hh + 4.2, -y));
   }
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + 0.5, x = h9.x + Math.cos(a) * 34.5, y = h9.y + Math.sin(a) * 34.5; P.add('crystal_ground', x, y, hh + 0.3, r() * 6, 1.3); }
+  P.solid(collider, /crystal_ground/);
   const meshes = P.build(scene, 'hall', { shadow: false });
+  // 水晶在首領戰會變透；材質和石窟、圓頂共用，所以這裡用自己的一份
+  const own = new Map();
+  for (const q of meshes.filter((o) => /crystal/.test(o.name))) {
+    const m = q.material;
+    if (!own.has(m)) own.set(m, thinHall(Object.assign(m.clone(), { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey })));
+    q.material = own.get(m);
+  }
   // 金色底座：水晶柱下的冠狀台座（圓台＋一圈尖瓣＋綠寶石），合併成一次繪製
   const k = new Kit();
   for (const v of lights) {
@@ -239,7 +276,7 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
     for (let j = 0; j < 8; j++) { const b = (j / 8) * Math.PI * 2; k.add(new T.ConeGeometry(0.42, 1.3, 4), '#e0bb5c', x + Math.cos(b) * 1.5, y + 2.9, z + Math.sin(b) * 1.5, Math.sin(b) * 0.25, 0, -Math.cos(b) * 0.25); }
     k.add(new T.OctahedronGeometry(0.35, 0), '#4fe0c0', x, y + 1.6, z + 1.65);
   }
-  const bases = k.mesh(new T.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: '#ffe2a0' }));
+  const bases = k.mesh(thinHall(new T.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: '#ffe2a0' })));
   bases.name = 'hall-crystal-bases'; scene.add(bases); meshes.push(bases);
   // 天井：圓頂頂端的光柱（加色漸層圓錐，交叉數道）
   const top = hh + 2 + 21 * ds, tex = shaftTexture();
@@ -253,6 +290,11 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
     g.translate(fx, top, -fy); gs.push(g);
   }
   const shafts = new T.Mesh(mergeGeometries(gs), new T.MeshBasicMaterial({ map: tex, color: new T.Color('#fff0c8').multiplyScalar(1.8), transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
+  // 側邊往外淡出，看不出圓錐的硬邊；只多幾個運算，沒有多一次繪製
+  shafts.material.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying float vSide;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vSide = dot(normalize(normalMatrix * normal), normalize(mvPosition.xyz));');
+    s.fragmentShader = 'varying float vSide;\n' + s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.a *= smoothstep(0.25, 0.95, abs(vSide));');
+  };
   shafts.name = 'hall-shafts'; shafts.renderOrder = 3; scene.add(shafts); meshes.push(shafts);
   // 破損列柱：外圈 8 根低多邊形石柱（高度不一）與相鄰柱間的半圓拱（部分斷裂），合併一次繪製
   const ck = new Kit(), cr = rng(77), CR = 34.2, tops = [];
@@ -264,7 +306,7 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
     if (ht > 8) ck.add(new T.CylinderGeometry(1.25, 0.95, 0.6, 8), '#a49f90', x, hh + 0.8 + ht + 0.3, -y);
     else ck.add(new T.DodecahedronGeometry(0.9, 0), '#8f8b7e', x + 1.6, hh + 0.7, -y + 0.8, cr(), cr(), 0);
     tops.push({ a, x, y, top: ht > 8 ? hh + 0.8 + ht + 0.6 : null });
-    collider.addCircle(x, y, 1.2, 'pillar');
+    collider.addCircle(x, y, 1.5, 'pillar'); if (ht <= 8) collider.addCircle(x + 1.6, y - 0.8, 0.9, 'rock');
   }
   for (let i = 0; i < 8; i++) {
     const p = tops[i], q = tops[(i + 1) % 8]; if (!p.top || !q.top) continue;
@@ -272,7 +314,7 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
     const arc = i % 4 === 1 ? Math.PI * 0.55 : Math.PI; // 每四拱斷一拱
     ck.add(new T.TorusGeometry(span / 2, 0.55, 4, 10, arc), '#b3ad9e', mx, Math.min(p.top, q.top) - 0.2, -my, 0, yaw, 0); // TorusGeometry 在 XY 平面，繞 y 轉到柱間連線
   }
-  const cols = ck.mesh(new T.MeshLambertMaterial({ vertexColors: true }));
+  const cols = ck.mesh(thinHall(new T.MeshLambertMaterial({ vertexColors: true })));
   cols.name = 'hall-colonnade'; scene.add(cols); meshes.push(cols);
   return { meshes, crystalPts: lights };
 }
@@ -281,7 +323,7 @@ function shaftTexture() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 128;
   const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128);
   // 上亮下淡：離地 40% 以下已幾乎透明，Boss 不被光柱蓋住
-  g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.35, 'rgba(255,255,255,0.4)'); g.addColorStop(0.6, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 128);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.08, 'rgba(255,255,255,0.8)'); g.addColorStop(0.35, 'rgba(255,255,255,0.4)'); g.addColorStop(0.6, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 128);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
   return t;
 }

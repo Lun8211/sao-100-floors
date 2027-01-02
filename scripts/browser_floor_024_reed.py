@@ -27,11 +27,16 @@ VIEWS = [(-13.2, 1460.8, 0), (-27.6, 1460, -.5), (-37.5, 1452.5, .55), (-37.5, 1
 
 
 def place(page, x, y, level):
-    page.evaluate(f"test24.player.set({x},{level},{-y})")
+    page.evaluate(f"test24.teleport({x},{-y},{level})")
 
 
 def count(page):
-    return page.evaluate("[test24.read().geometry,review24.renderer.info.memory.textures]")
+    """Uploaded geometries and textures. The signs of the monsters' blows are left out: each is one square, uploaded when a monster first uses it and kept."""
+    return page.evaluate("""() => {
+  let signs = 0;
+  review24.scene.traverse(o => { if (o.name === 'ground-warn' && o.geometry._listeners?.dispose) signs++; });
+  return [test24.read().geometry-signs,review24.renderer.info.memory.textures];
+}""")
 
 
 def visit(page):

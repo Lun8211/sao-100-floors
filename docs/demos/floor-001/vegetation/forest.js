@@ -1,6 +1,6 @@
 // Ported from the Floor 041 vegetation set. Floor 001 loads Three from its import map.
 import * as T from 'three'
-import { treeLibrary, levelAt, shrubs, shrubBase } from './trees.js'
+import { treeLibrary, levelAt, shrubs, shrubBase } from './trees.js?v=2'
 
 export function forest(scene, snow) {
   const get = treeLibrary(snow), groups = new Map(), last = new T.Vector3(Infinity,0,0)
@@ -65,5 +65,5 @@ export function forest(scene, snow) {
       }
     }
   }
-  return {plant,clear,update,counts:()=>[0,1,2,3].map(i=>Array.from(groups.values()).reduce((s,g)=>s+(g.levels[i]?.count||0),0))}
+  return {material:get.material,plant,clear,update,counts:()=>[0,1,2,3].map(i=>Array.from(groups.values()).reduce((s,g)=>s+(g.levels[i]?.count||0),0))}
 }

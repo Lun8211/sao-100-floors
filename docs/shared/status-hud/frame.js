@@ -8,6 +8,7 @@
 // frame.css hides the stick, the thumb buttons, the interact button, the hero box and the HP bar, and they send nothing.
 // Text from `config` is written with textContent and setAttribute; no markup is put together from strings.
 import { touchHudOn, colorVars } from './status-hud.js';
+import { promptWords } from './keys.js';
 
 export const FRAME_VERSION = '0.1.0';
 export const DEFAULT_KEYS = {dash:'Q',main:'E',guard:'R',burst:'T'};
@@ -219,7 +220,7 @@ export function guardZoom(doc = globalThis.document) {
  * @param {object} [config.keys]    key letters over the skill buttons (DEFAULT_KEYS)
  * @param {object} [config.events]  what each thumb button sends (THUMB_EVENTS)
  * @param {object} [config.colors]  colours of frame.css (box, panel, line, accent …), set as --hf-* on <html>
- * @param {string} [config.interactKey]  letter before the interact label (default F)
+ * @param {string} [config.interactKey]  letter before the interact label (default F), not shown on touch screens
  * @param {(id:string)=>Node|null} [config.icon]  picture of an item shown on the interact button
  */
 export function createHudFrame(config = {}) {
@@ -269,7 +270,7 @@ export function createHudFrame(config = {}) {
     /** `state` as floor 24 renders it: {party,prompt:{label,item},combat:{ready,skills},minimap}. */
     render(state) {
       if (state.party) { party = state.party; text(nodes.hero,party.find(p => p.active)?.name); }
-      const inspect = nodes.inspect, words = state.prompt ? key+' · '+state.prompt.label : '', mark = words+'|'+(state.prompt?.item ?? '');
+      const inspect = nodes.inspect, words = state.prompt ? promptWords(key,state.prompt.label) : '', mark = words+'|'+(state.prompt?.item ?? '');
       if (inspect.dataset.shown !== mark) {
         inspect.dataset.shown = mark;
         inspect.textContent = words;

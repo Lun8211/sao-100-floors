@@ -89,8 +89,10 @@ kernel._mark("terrain");
   flatRect(0,38,10.5,12,0,"cobble",.5,.08);
   flatRect(-17,-4,26,6.5,0,"cobble",.5,.05);               // 教堂道
   flatRect(17,-2,26,6.5,0,"cobble",.5,.05);                // 旅館道
-  kernel.flatDisc(kernel.CHAPEL.x+9,kernel.CHAPEL.z,7,"cobble",.5,.11);
-  kernel.flatDisc(kernel.INN.x-8,kernel.INN.z,7.5,"cobble",.5,.11);
+  // 前庭盤不得伸進建築 footprint（2026-12-30 HD 截圖：旅館室內左半被 cobble 盤蓋住、教堂門內 cobble 斑）
+  // 教堂門面 x=-21.5、旅館門面 x=23.1，盤緣止於門面外
+  kernel.flatDisc(kernel.CHAPEL.x+13,kernel.CHAPEL.z,4.4,"cobble",.5,.11);
+  kernel.flatDisc(kernel.INN.x-11,kernel.INN.z,5,"cobble",.5,.11);
   // 廣場放射花壇磚邊
   for(let i=0;i<8;i++){const a=i/8*kernel.TAU+.39;
     if(Math.abs(Math.sin(a))>.92)continue;

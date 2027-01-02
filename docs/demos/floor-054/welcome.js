@@ -3,6 +3,8 @@
 // Three draws for the entire route: moving garlands, shop lights, and raised silk.
 import * as T from 'three';
 import {flowerSign} from './flower-cart.js';
+import {floristWindows} from './florist-house.js';
+import {innGlass,southSash} from './inn-house.js';
 import {innSign} from './inn-front.js';
 import {LAKE_TURN} from './lake-landmarks.js';
 const {PI,sin,cos}=Math, {lerp,smoothstep}=T.MathUtils;
@@ -61,7 +63,7 @@ function silk(group,masts){
   return {cloth,unfurl};
 }
 
-export function welcomeStreet(group,sight){
+export function welcomeStreet(group,sight,has=()=>false){
   const masts=[];
   for(const side of [-1,1]){
     const sign=side<0?flowerSign:innSign;
@@ -164,17 +166,21 @@ export function welcomeStreet(group,sight){
     add(panes,0x7c4634,7.97,5.83,9.23,2.48,.089,.111);
     add(panes,gold,6.81,(5.83+lampY)*.5,9.23,.022,5.83-lampY,.022);
     lamp(6.81,lampY,9.23,.269,home||welcome||elapsed>3.2,blossom);
-    // Align each pane to the same depth and mullions as outside.house().
-    for(const side of [-1,1])for(const upper of [false,true]){
-      const front=side*(side<0?7.36:9.1),z=side<0?4:7;
-      for(const u of upper?[-1,0,1]:[-1,1]){
-        const on=welcome?elapsed>1.1+u*.22+side*.37:home?upper&&u===0:side>0&&u===1&&elapsed>3.2;
-        for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)
-          add(panes,on?[0xe05f26,amber,ivory][b+1]:home?0x222b49:0x566072,
-            front-side*(upper?.66:.41),(upper?4.7:1.47)+b*.5,z+2.22*u+a*.408,
-            .009,.445,.362,0,0,on?1.54:.84+.065*b);
-      }
+    // 花冠鋪平時露出本身的玻璃。點燈與散場共用建模時的窗格尺寸。
+    for(const {x,upper,panes:rows} of floristWindows){
+      const on=welcome?elapsed>1.1-x/2.22*.22-.37:home&&upper&&x===0;
+      if(!on&&!home)continue;
+      for(let i=0;i<rows.length;i++)
+        add(panes,on?[0xe05f26,amber,ivory][i]:0x222b49,...rows[i].light,0,0,on?1.54:.84+.065*(i-1));
     }
+    // The first guest has already lit one of the downstairs windows.
+    for(const {pos:[x,y,z],w,h,upper,bay,b} of innGlass){
+      const on=welcome?elapsed>1.47+bay*.22:home?upper&&bay===0:
+        !upper&&bay===1||upper&&bay===0&&elapsed>3.2;
+      const c=on?[0xffb359,0xffca79,0xffdc90][b+1]:home?0x222b49:upper?0x816050:0x8e5741;
+      add(panes,c,x-.016,y,z,.008,h+.002,w+.002,0,0,on?1.184:.79+.16*b);
+    }
+    southSash((...args)=>add(panes,...args),has('folded'),has('sheet'),!home);
     for(const [x,y,z] of [[3.8,2.72,-.64],[-3.83,2.73,-12.27],[3.66,2.94,-15.47]]){
       lamp(x,y,z,.204,welcome||home,blossom);
       if(welcome)crown(x,y-.21,z,.28,.32,blossom);

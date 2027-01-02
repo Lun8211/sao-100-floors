@@ -1,4 +1,4 @@
-// 第 61 层 街道上的植物和小物（2026-12-20 用户拿第 41 层比：「街上空、花是色块、树是多面球」）
+// 第 61 层 街道上的植物和小物（2026-12-20 层主拿第 41 层比：「街上空、花是色块、树是多面球」）
 // 学第 41 层的做法（同一个仓库，LICENSE-CODE 是 MIT），颜色换成赛尔姆堡自己的白石、蓝瓦、深蓝铁、金铜：
 //   · 树、灌木、花、藤：一张张「镂空叶片卡」（程序画的叶片贴图 + alphaTest），不是实心多面球（学第 41 层 assets/vegetation/trees.js、sprays.js、materials/leaves.js）
 //   · 路灯：车床轮廓的铸铁灯（学第 41 层 assets/street/lamp.js），主街的挂蓝底金徽长旗、吊花篮
@@ -7,17 +7,17 @@
 //   每样东西先做成几份样板（近 / 中 / 远，面数一级比一级少），照距离挑一级、抄进那两个大网格。镜头走 1.5 m 看一次：谁跨过换级线，谁自己慢慢淡过去（只动它自己那一小段，不整套重搭；见第 ⑥ 段）。
 // 随机数一律用 rng(自己的种子)；不动 layout.js 的输出、不用 map.js 的全局 R()。
 // ?nodress=1：整个关掉（对照用）
+import { worldNow, WIND_U } from './clock.js';
 import * as THREE from 'three';
 import { FIX } from './lamp.js';
 import { bakeFlora, floraLight, floraUniforms, barkLight, growTree, UVR, floraTime } from './flora.js';
 import { solidKit, MC, matCodes, fadeGLSL } from './props.js';
+import { bush, vines, raceme } from './bloom.js';   // 真的花、真的叶子（2026-12-25）
 import * as SK from './streetkit.js';   // 26 m 内的精细版（2026-12-23）
 import { islandH, rng, WG, UG, AV_LEN, castleDist } from './layout.js';
 
-export function buildDressing(ctx) {
-  const { scene, lay, params, NIGHT, LAMP_WARM } = ctx;
-  if (params.get('nodress')) return { ready: Promise.resolve(), textures: [], update() {}, setTime() {}, probe: () => ({ off: true }) };
-
+// 搭样板的工具：颜色、kit()、长一棵树。不碰场景、不用显卡，所以树可以在另外一条线先长好（geow.js）
+export function dressKit() {
   const K = (hex) => new THREE.Color(hex);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   // 颜色（底色都在 #14161A～#EBE7DF 里）
@@ -30,6 +30,126 @@ export function buildDressing(ctx) {
 
   // 每种颜色是什么料（props.js 的 matCodes 照它上木纹、釉光、金属光；没写的＝原来的斑驳）
   for (const [k, n] of Object.entries({ iron: MC.iron, ironD: MC.iron, gold: MC.gold, stone: MC.stone, stoneD: MC.stone, glaze: MC.glaze, belt: MC.glaze, wood: MC.wood, wood2: MC.wood, wood3: MC.wood, cream: MC.paint, royal: MC.paint, bark: 13, barkD: 13, basket: MC.wood, rope2: MC.rope })) C[k].tk = n;
+
+  // ================= ③ 搭样板的小工具 =================
+  // 一份样板＝硬的（位置、法线、颜色、发光）+ 软的（位置、法线、颜色、贴图座标、风），都用自己的本地座标（原点＝脚下、y 朝上）
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _n3 = new THREE.Matrix3();
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), _c1 = new THREE.Color();
+  const GEO = new Map();
+  const geoOf = (key, make) => { if (!GEO.has(key)) GEO.set(key, make()); return GEO.get(key); };
+  function kit(lite = 0) {   // lite＝精细版的「省面模式」（见 props.js）
+    const H = { p: [], n: [], c: [], g: [], t: [], i: [] }, S = { p: [], n: [], c: [], u: [], w: [], i: [] }, CD = [], RD = [];   // CD＝每张叶片卡从第几个点开始、几个点；RD＝每根树枝同样（树碰到墙时一张张、一根根挪）
+    // 把一份 three 几何照矩阵 m 摆进来；col 可以是颜色，也可以是 (本地 x, y, z) → 颜色 的函数
+    function solid(geo, m, col, glow = 0) {
+      const base = H.p.length / 3, P = geo.attributes.position, N = geo.attributes.normal, fn = typeof col === 'function';
+      _n3.getNormalMatrix(m);
+      const E = m.elements, SX = Math.hypot(E[0], E[1], E[2]), SY = Math.hypot(E[4], E[5], E[6]), SZ = Math.hypot(E[8], E[9], E[10]), UVa = geo.attributes.uv, isBox = geo.type === 'BoxGeometry', L = SX >= SY && SX >= SZ ? 0 : SY >= SZ ? 1 : 2, s0 = (H.i.length % 97) * 0.137;
+      for (let k = 0; k < P.count; k++) {
+        _v.fromBufferAttribute(P, k); const cc = fn ? col(_v.x, _v.y, _v.z) : col;
+        {   // 纹路座标：方块＝顺着最长那边；圆的＝高、绕一圈几米
+          const q = [_v.x * SX, _v.y * SY, _v.z * SZ]; let u, v;
+          if (isBox) { const a = Math.abs(N.getX(k)) > 0.5 ? 0 : Math.abs(N.getY(k)) > 0.5 ? 1 : 2, g = a === L ? (a + 1) % 3 : L; u = q[g]; v = q[3 - a - g]; } else if (Math.abs(N.getY(k)) > 0.95) { u = q[0]; v = q[2]; } else { u = q[1]; v = (UVa ? UVa.getX(k) : 0) * 6.2832 * Math.max(0.03, Math.hypot(q[0], q[2])); }
+          H.t.push(u + s0, v + s0, cc.tk || 0);
+        }
+        _v.applyMatrix4(m); H.p.push(_v.x, _v.y, _v.z);
+        _n.fromBufferAttribute(N, k).applyMatrix3(_n3).normalize(); H.n.push(_n.x, _n.y, _n.z);
+        H.c.push(cc.r, cc.g, cc.b); H.g.push(glow);
+      }
+      if (geo.index) { const ix = geo.index.array; for (let k = 0; k < ix.length; k++) H.i.push(base + ix[k]); } else for (let k = 0; k < P.count; k++) H.i.push(base + k);
+    }
+    const at = (x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(sx, sy, sz));
+    const k = {
+      H, S, solid, lite, RD, CD, CX: [], leafy: null, sk: solidKit(H, { lite }),   // sk＝精细版用的工具
+      box(col, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, glow = 0) { solid(geoOf('box', () => new THREE.BoxGeometry(1, 1, 1)), at(x, y, z, sx, sy, sz, ry, rx, rz), col, glow); },
+      // 圆柱 / 圆台：中心在 (x, y, z)，底半径 r、顶半径 rTop、高 h、几条边；open＝不要上下盖
+      cyl(col, x, y, z, r, h, sides = 8, rTop = r, open = false, glow = 0) {
+        solid(geoOf(`cyl${sides}${open ? 'o' : 'c'}${(rTop / r).toFixed(3)}`, () => new THREE.CylinderGeometry(rTop / r, 1, 1, sides, 1, open)), at(x, y, z, r, h, r), col, glow);
+      },
+      // 车床：pts＝[[半径, 高], …]
+      lathe(col, pts, segs, x = 0, y = 0, z = 0, s = 1, glow = 0) {
+        solid(geoOf(`lathe${segs}:${pts.join(';')}`, () => new THREE.LatheGeometry(pts.map(([r, yy]) => new THREE.Vector2(r, yy)), segs)), at(x, y, z, s, s, s), col, glow);
+      },
+      // 两点之间一根杆（ra、rb＝两头的半径）
+      rod(col, a, b, ra, rb = ra, sides = 4, glow = 0) {
+        _a.set(...a); _b.set(...b); const L = _a.distanceTo(_b);
+        _q.setFromUnitVectors(UP, _v.copy(_b).sub(_a).normalize());
+        _m.compose(_p.copy(_a).lerp(_b, 0.5), _q, _s.set(ra, L, ra));
+        solid(geoOf(`cyl${sides}o${(rb / ra).toFixed(3)}`, () => new THREE.CylinderGeometry(rb / ra, 1, 1, sides, 1, true)), _m, col, glow);
+      },
+      ball(col, x, y, z, rx, ry = rx, rz = rx, detail = 1, glow = 0) { solid(geoOf('ico' + detail, () => new THREE.IcosahedronGeometry(1, detail)), at(x, y, z, rx, ry, rz), col, glow); },
+      // ---- 软的 ----
+      sv(x, y, z, nx, ny, nz, col, u, v, amp = 0, ph = 0, lift = 0) {
+        S.p.push(x, y, z); const l = Math.hypot(nx, ny, nz) || 1; S.n.push(nx / l, ny / l, nz / l); S.c.push(col.r, col.g, col.b); S.u.push(u, v); S.w.push(amp, ph, lift);
+        return S.p.length / 3 - 1;
+      },
+      tri(a, b, c) { S.i.push(a, b, c); },
+      bl: { v(x, y, z, nx, ny, nz, c, tl, u, v, amp, ph) { const r = UVR[tl]; S.p.push(x, y, z); S.n.push(nx, ny, nz); S.c.push(c[0], c[1], c[2]); S.u.push(r[0] + (r[2] - r[0]) * u, r[1] + (r[3] - r[1]) * v); S.w.push(amp, ph, 0); return S.p.length / 3 - 1; }, t(a, b, c) { S.i.push(a, b, c); } },   // bloom.js 的真花真叶放进来
+      // 花丛 / 叶丛面片：一块中间鼓、四边往后弯的小面片（学第 41 层 sprays.js 的 sprayGeometry）。中心 (x, y, z)、宽 w 高 h；ry＝朝哪边（0＝朝 +z）、rz＝滚一点；
+      //   cB / cT＝下缘 / 上缘的顶点色；amp＝随风摆多远；seg＝分几段（3＝18 面、2＝8 面、1＝2 面）；hang＝垂下来的（下面摆得多）
+      plume(tile, x, y, z, w, h, ry, rz, cB, cT, amp = 0.012, ph = 0, seg = 3, hang = false) {
+        const [u0, v0, u1, v1] = UVR[tile], base = S.p.length / 3, dp = Math.min(w, 2.4) * 0.87;
+        const cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+        const rot = (lx, ly, lz) => { const rx = lx * cz - ly * sz, yy = lx * sz + ly * cz; return [rx * cy + lz * sy, yy, -rx * sy + lz * cy]; };
+        for (let j = 0; j <= seg; j++) for (let i = 0; i <= seg; i++) {
+          const a = i / seg - 0.5, b = j / seg - 0.5, t = b + 0.5;
+          const [X, Y, Z] = rot(a * w, b * h, (seg === 1 ? 0.065 : 0.17 - 0.63 * (a * a + b * b)) * dp), [NX, NY, NZ] = rot(a * 1.3, b * 1.1, 0.7);
+          _c1.copy(cB).lerp(cT, t);
+          k.sv(x + X, y + Y, z + Z, NX, NY + 0.45, NZ, _c1, u0 + (u1 - u0) * (a + 0.5), v0 + (v1 - v0) * t, amp * (hang ? 1.3 - t : 0.35 + t), ph);
+        }
+        for (let j = 0; j < seg; j++) for (let i = 0; i < seg; i++) { const a = base + j * (seg + 1) + i, b = a + seg + 1; S.i.push(a, a + 1, b + 1, a, b + 1, b); }
+      },
+      // 树冠的叶片卡（学第 41 层 trees.js 的 spray）：中心 c、朝向 a、半宽 size、半高 tall、往后仰 tilt；nc＝树冠中心（假法线从这里往外）；
+      //   fan＝多一个中间点往外鼓（4 面），不然就是一张平的（2 面）
+      card(tile, cx, cy, cz, a, size, tall, tilt, cB, cM, cT, nc, amp, ph, fan) {
+        const [u0, v0, u1, v1] = UVR[tile], ca = Math.cos(a), sa = Math.sin(a), st = Math.sin(tilt), ct = Math.cos(tilt), ix = []; CD.push(S.p.length / 3, fan ? 5 : 4);
+        for (const y of [-1, 1]) for (const x of [-1, 1]) {
+          const px = cx + size * x * ca - tall * y * sa * st, pz = cz + size * x * sa + tall * y * ca * st, py = cy + tall * y * ct;
+          ix.push(k.sv(px, py, pz, px - nc[0], py - nc[1] + nc[3], pz - nc[2], y < 0 ? cB : cT, x < 0 ? u0 : u1, y < 0 ? v0 : v1, amp * (y < 0 ? 0.7 : 1.3), ph));
+        }
+        if (fan) {
+          const px = cx - sa * size * 0.24, py = cy + 0.25 * size * 0.24, pz = cz + ca * size * 0.24;   // 鼓 0.24（第 41 层是 0.36：侧着看那张卡时中间一道亮棱太显眼）
+          const mi = k.sv(px, py, pz, px - nc[0], py - nc[1] + nc[3], pz - nc[2], cM, (u0 + u1) / 2, (v0 + v1) / 2, amp, ph);
+          S.i.push(ix[0], ix[1], mi, ix[1], ix[3], mi, ix[3], ix[2], mi, ix[2], ix[0], mi);
+        } else S.i.push(ix[0], ix[1], ix[2], ix[2], ix[1], ix[3]);
+      },
+      // 一块布（四个角 p0 左下、p1 右下、p2 左上、p3 右上）：贴 tile 的 (ua..ub, va..vb) 那一段；n＝法线；w＝四个角各摆多远
+      //   ph＝摆动的节奏：一个数，或四个角各一个（一截接一截的长旗，接头那两个角要一样，不然会裂开一条缝）
+      cloth(tile, p0, p1, p2, p3, col, n, w = [0, 0, 0, 0], ph = 0, uv = [0, 0, 1, 1], lift = 0) {
+        const Q = Array.isArray(ph) ? ph : [ph, ph, ph, ph];
+        const [u0, v0, u1, v1] = UVR[tile], U0 = u0 + (u1 - u0) * uv[0], U1 = u0 + (u1 - u0) * uv[2], V0 = v0 + (v1 - v0) * uv[1], V1 = v0 + (v1 - v0) * uv[3];
+        const cs = Array.isArray(col) ? col : [col, col, col, col];
+        const a = k.sv(...p0, ...n, cs[0], U0, V0, w[0], Q[0], lift * w[0]), b = k.sv(...p1, ...n, cs[1], U1, V0, w[1], Q[1], lift * w[1]);
+        const cI = k.sv(...p2, ...n, cs[2], U0, V1, w[2], Q[2], lift * w[2]), d = k.sv(...p3, ...n, cs[3], U1, V1, w[3], Q[3], lift * w[3]);
+        S.i.push(a, b, cI, cI, b, d);
+      },
+      // 贴地的地方压暗一点（便宜的「接地」：学第 41 层 world.js 离地越近越暗）
+      groundAO(h = 0.6, k0 = 0.68) { for (let i = 0; i < H.p.length / 3; i++) { const f = k0 + (1 - k0) * clamp(H.p[i * 3 + 1] / h, 0, 1); H.c[i * 3] *= f; H.c[i * 3 + 1] *= f; H.c[i * 3 + 2] *= f; } return k; },
+      done() {
+        return { cards: CD, cx: k.CX, rods: RD, hp: new Float32Array(H.p), hn: new Float32Array(H.n), hc: new Float32Array(H.c), hg: new Float32Array(H.g), ht: new Float32Array(H.t), hi: new Uint32Array(H.i),
+          sp: new Float32Array(S.p), sn: new Float32Array(S.n), sc: new Float32Array(S.c), su: new Float32Array(S.u), sw: new Float32Array(S.w), si: new Uint32Array(S.i) };
+      },
+    };
+    return k;
+  }
+  const lerpC = (a, b, t) => { const o = a.clone().lerp(b, clamp(t, 0, 1)); o.tk = a.tk; return o; };
+  const SH = { lo: K('#C8C8C8'), hi: K('#FFFFFF') };   // 画好颜色的花丛：下面暗一点、上面原色
+
+  // ---- 树（叶片卡的排法学第 41 层 trees.js / crowns.js；骨架简化成「主干三节 + 每个芽点一根枝」）----
+  // 2026-12-24：树改由 flora.js 的 growTree 长（树干连着树根、大枝、小枝、一团团叶子）。lod：-1 近看、0 中、1 以上 远
+  // 2026-12-25：近看以外全部用同一棵的省面版（0.5），走远了还是那一棵；以前中、远两级是另外长的，形状差很多
+  const crown = (k, kind, seed, lod) => growTree(k, kind, seed, lod < 0 ? 0 : 0.5, C.bark, C.barkD);   // 云杉的中级也用这一级：最省的那级平着看只剩一根杆子（2026-12-24）
+  const LEAFY = { linden: [5, 3], holm: [6, 4], lilac: [7, 4], snow: [7, 4], oldR: [5, 3], oldRd: [6, 4], oldRh: [5, 3] };   // LEAFY＝近处每一枝照片上再长几片真叶子 [前面, 后面]（见 flora.js 的 lifted）
+  const treeTpl = (kind, seed, lod, leafy = null) => { const k = kit(); k.leafy = leafy; crown(k, kind, seed, lod); return k.done(); };
+  return { K, clamp, C, kit, SH, lerpC, crown, treeTpl, LEAFY };
+}
+// 要用到的树：[种类, 种子, 第几级, 要不要真叶子]，跟下面 T.tree、OT 用到的一样（少写了也不会错，只是那一棵要现场长）。先排一开场就要的（0），再排走近才要的
+export const DRESS_TREES = (leafy = {}) => { const L = [], S = []; for (const [ks, s0, dv] of [[['linden', 'holm', 'lilac', 'snow', 'cypress'], 31, 17], [['oldR', 'oldRd', 'oldC', 'oldRh', 'pine'], 51, 13]]) for (const kind of ks) for (let v = 0; v < (kind === 'oldRh' ? 2 : 3); v++) S.push([kind, s0 + v * dv + kind.length]); for (const [k, s] of S) L.push([k, s, 0, 0]); L.push(['oldRh', 51 + 2 * 13 + 5, 0, 0]); for (const [k, s] of S) { L.push([k, s, -1, 0]); if (leafy[k]) L.push([k, s, -1, 1]); } return L; };
+export function dressTrees(half = false) { const { treeTpl, LEAFY } = dressKit(), o = {}; for (const [kind, seed, l, y] of DRESS_TREES(half ? {} : LEAFY)) o[kind + '|' + seed + '|' + l + '|' + y] = treeTpl(kind, seed, l, y ? LEAFY[kind] : null); return o; }
+export function buildDressing(ctx) {
+  const { scene, lay, params, NIGHT, LAMP_WARM } = ctx;
+  if (params.get('nodress')) return { ready: Promise.resolve(), textures: [], update() {}, setTime() {}, probe: () => ({ off: true }) };
+
+  const { K, clamp, C, kit, SH, lerpC, crown, treeTpl: treeNew, LEAFY } = dressKit(), treeTpl = (kind, seed, lod, leafy = null) => { const k = kind + '|' + seed + '|' + lod + '|' + (leafy ? 1 : 0), t = ctx.treeGeo && ctx.treeGeo[k]; if (t) { delete ctx.treeGeo[k]; return t; } return treeNew(kind, seed, lod, leafy); };   // ctx.treeGeo＝另外一条线先长好的树（geow.js）
 
   // ================= ① 合图：叶片、花丛、紫藤、长旗、白布 =================
   // 2026-12-24：叶片、花丛、藤、紫藤、树皮改由 flora.js「拍照」（一片片 3D 叶子排成枝条拍下来：颜色、凹凸、透光）；长旗和白布还是在这里画
@@ -52,39 +172,40 @@ export function buildDressing(ctx) {
       c.globalCompositeOperation = 'source-over';
     }, 128, 384);
     tile('white', (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); for (let k = 0; k < 120; k++) { c.fillStyle = 'rgba(0,0,0,0.035)'; c.fillRect(R() * w, R() * h, 2, 2); } }, 64, 64);
-    return bakeFlora(ctx.renderer, { half: ctx.half, canvas: out });
+    return bakeFlora(ctx.renderer, { half: ctx.half, canvas: out, geo: ctx.floraGeo });
   })();
 
   // ================= ② 两个材质 =================
   // uDTime：风的时钟；uDSelf：软的东西有几成「自己的颜色、不吃光」（rgb＝那一份的色调、a＝几成；学第 41 层 world.js 的花丛材质：背光的花照样鲜艳）
   //   uDRim：硬的东西掠射角的边光；uDGlow：灯罩的亮度再乘几倍（黄昏就点灯；NIGHT.glowMats 只分「夜晚 / 其他」）
   //   uDTime 跟岛上旧树（ground.js 的 TREES）共用同一个时钟：旧树消失、叶片卡显出来，两边要刚好互补
-  const U = { uDTime: ctx.treeSwap ? ctx.treeSwap.clock : { value: 0 }, uDSelf: { value: new THREE.Vector4(0.95, 0.95, 0.95, 0.4) }, uDRim: { value: 0.2 }, uDGlow: { value: 1 } };
+  //   uDW＝风的钟（clock.js）：拍照定格时风停住，但是走近的植物照样要慢慢变清楚，所以跟 uDTime 分开
+  const U = { uDW: WIND_U, uDTime: ctx.treeSwap ? ctx.treeSwap.clock : { value: 0 }, uDSelf: { value: new THREE.Vector4(0.95, 0.95, 0.95, 0.4) }, uDRim: { value: 0.2 }, uDGlow: { value: 1 } };
   const softMat = new THREE.MeshLambertMaterial({ map: FL.A, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true }), UF = floraUniforms(); softMat.alphaToCoverage = true; UF.uFs.value = 0;   // 太阳影子本来就往外量 0.8 米（normalBias），不用再加
   softMat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U); floraLight(sh, FL, { ...UF, tree: '(vMapUv.y > 0.5 || vMapUv.x < 0.25 ? 1.0 : 0.0)' });   // 合图上半排＋开花那块＝树
+    Object.assign(sh.uniforms, U); floraLight(sh, FL, { ...UF, tree: '(vMapUv.y > 0.5 || vMapUv.x < 0.25 || vTl > 0.5 ? 1.0 : 0.0)' });   // 合图上半排＋开花那块＝树
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aWind;\nuniform float uDTime;\nvarying vec3 vDPW;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 aWind;\nuniform float uDTime, uDW;\nvarying vec3 vDPW;\nvarying float vTl;')
       .replace('#include <begin_vertex>', [
         '#include <begin_vertex>',
         '{ // dress-wind：aWind＝(摆多远 m, 相位, 上下抖多远 m)；风从西边来——整体往东（+x）偏一点、再来回摆；阵风一阵一阵扫过去',
-        '  float ph = aWind.y + position.x * 0.31 + position.z * 0.23;',
-        '  float gust = 0.62 + 0.38 * sin(uDTime * 0.47 - position.x * 0.021 + position.z * 0.013);',
-        '  float w1 = sin(uDTime * 1.7 + ph), w2 = sin(uDTime * 3.9 + ph * 1.7);',
+        '  float ph = aWind.y + position.x * 0.31 + position.z * 0.23; vTl = step(aWind.z, -1e-6);',
+        '  float gust = 0.62 + 0.38 * sin(uDW * 0.47 - position.x * 0.021 + position.z * 0.013);',
+        '  float w1 = sin(uDW * 1.7 + ph), w2 = sin(uDW * 3.9 + ph * 1.7);',
         '  transformed.x += aWind.x * gust * (0.55 + w1 + 0.35 * w2);',
-        '  transformed.z += aWind.x * gust * 0.45 * sin(uDTime * 1.3 + ph * 1.3);',
+        '  transformed.z += aWind.x * gust * 0.45 * sin(uDW * 1.3 + ph * 1.3);',
         '  transformed.y += aWind.z * gust * w1;',
         '}',
         'vDPW = transformed;',
       ].join('\n'));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uDSelf;\nvarying vec3 vDPW;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uDSelf;\nvarying vec3 vDPW;\nvarying float vTl;')
       // 法线是搭的时候算好的「整团树冠像一颗球」的假法线：正反两面用同一个，不然背面那一半叶片卡全黑、像一张张纸（学第 41 层 leaves.js）
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
       // 路灯照上来的那一份（totalEmissiveRadiance）不参加混合：夜里「自己的颜色」调得很暗（不然月光下的树跟白天一样绿），灯光照到的地方照样亮
       .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight - totalEmissiveRadiance, diffuseColor.rgb * uDSelf.rgb, uDSelf.a) + totalEmissiveRadiance;\n#include <opaque_fragment>');
     sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', [
-      'if (vMapUv.y > 0.5 || vMapUv.x < 0.935) {',   // 树的叶片卡（合图上半排＋开花那块）：快要侧着看的那几张慢慢淡掉，不会变成一条条细线
+      'if (vMapUv.y > 0.5 || (vMapUv.x < 0.935 && abs(vMapUv.x - 0.5) > 0.125)) {',   // 树的叶片卡（合图上半排＋开花那块）：快要侧着看的那几张慢慢淡掉，不会变成一条条细线
       '  vec3 gN = cross(dFdx(vViewPosition), dFdy(vViewPosition)); float fc = abs(dot(normalize(gN), normalize(vViewPosition))); diffuseColor.a *= smoothstep(0.2, 0.62, fc);', '}', '#include <alphatest_fragment>'].join('\n'));
     ctx.addNightGround(sh, 'vDPW', '0.85', 'diffuseColor.rgb * clamp(0.12 / max(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.01), 1.0, 2.0)', 0.55);   // 夜里也吃一点路灯光（0.55 时路灯旁边整棵树从下到上一样亮、像自己在发光）
   };
@@ -133,109 +254,6 @@ export function buildDressing(ctx) {
     m.customProgramCacheKey = () => 'dress-fade-depth-2'; return m;
   };
 
-  // ================= ③ 搭样板的小工具 =================
-  // 一份样板＝硬的（位置、法线、颜色、发光）+ 软的（位置、法线、颜色、贴图座标、风），都用自己的本地座标（原点＝脚下、y 朝上）
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _n3 = new THREE.Matrix3();
-  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), _c1 = new THREE.Color();
-  const GEO = new Map();
-  const geoOf = (key, make) => { if (!GEO.has(key)) GEO.set(key, make()); return GEO.get(key); };
-  function kit(lite = 0) {   // lite＝精细版的「省面模式」（见 props.js）
-    const H = { p: [], n: [], c: [], g: [], t: [], i: [] }, S = { p: [], n: [], c: [], u: [], w: [], i: [] }, CD = [], RD = [];   // CD＝每张叶片卡从第几个点开始、几个点；RD＝每根树枝同样（树碰到墙时一张张、一根根挪）
-    // 把一份 three 几何照矩阵 m 摆进来；col 可以是颜色，也可以是 (本地 x, y, z) → 颜色 的函数
-    function solid(geo, m, col, glow = 0) {
-      const base = H.p.length / 3, P = geo.attributes.position, N = geo.attributes.normal, fn = typeof col === 'function';
-      _n3.getNormalMatrix(m);
-      const E = m.elements, SX = Math.hypot(E[0], E[1], E[2]), SY = Math.hypot(E[4], E[5], E[6]), SZ = Math.hypot(E[8], E[9], E[10]), UVa = geo.attributes.uv, isBox = geo.type === 'BoxGeometry', L = SX >= SY && SX >= SZ ? 0 : SY >= SZ ? 1 : 2, s0 = (H.i.length % 97) * 0.137;
-      for (let k = 0; k < P.count; k++) {
-        _v.fromBufferAttribute(P, k); const cc = fn ? col(_v.x, _v.y, _v.z) : col;
-        {   // 纹路座标：方块＝顺着最长那边；圆的＝高、绕一圈几米
-          const q = [_v.x * SX, _v.y * SY, _v.z * SZ]; let u, v;
-          if (isBox) { const a = Math.abs(N.getX(k)) > 0.5 ? 0 : Math.abs(N.getY(k)) > 0.5 ? 1 : 2, g = a === L ? (a + 1) % 3 : L; u = q[g]; v = q[3 - a - g]; } else if (Math.abs(N.getY(k)) > 0.95) { u = q[0]; v = q[2]; } else { u = q[1]; v = (UVa ? UVa.getX(k) : 0) * 6.2832 * Math.max(0.03, Math.hypot(q[0], q[2])); }
-          H.t.push(u + s0, v + s0, cc.tk || 0);
-        }
-        _v.applyMatrix4(m); H.p.push(_v.x, _v.y, _v.z);
-        _n.fromBufferAttribute(N, k).applyMatrix3(_n3).normalize(); H.n.push(_n.x, _n.y, _n.z);
-        H.c.push(cc.r, cc.g, cc.b); H.g.push(glow);
-      }
-      if (geo.index) { const ix = geo.index.array; for (let k = 0; k < ix.length; k++) H.i.push(base + ix[k]); } else for (let k = 0; k < P.count; k++) H.i.push(base + k);
-    }
-    const at = (x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(sx, sy, sz));
-    const k = {
-      H, S, solid, lite, RD, CD, sk: solidKit(H, { lite }),   // sk＝精细版用的工具
-      box(col, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, glow = 0) { solid(geoOf('box', () => new THREE.BoxGeometry(1, 1, 1)), at(x, y, z, sx, sy, sz, ry, rx, rz), col, glow); },
-      // 圆柱 / 圆台：中心在 (x, y, z)，底半径 r、顶半径 rTop、高 h、几条边；open＝不要上下盖
-      cyl(col, x, y, z, r, h, sides = 8, rTop = r, open = false, glow = 0) {
-        solid(geoOf(`cyl${sides}${open ? 'o' : 'c'}${(rTop / r).toFixed(3)}`, () => new THREE.CylinderGeometry(rTop / r, 1, 1, sides, 1, open)), at(x, y, z, r, h, r), col, glow);
-      },
-      // 车床：pts＝[[半径, 高], …]
-      lathe(col, pts, segs, x = 0, y = 0, z = 0, s = 1, glow = 0) {
-        solid(geoOf(`lathe${segs}:${pts.join(';')}`, () => new THREE.LatheGeometry(pts.map(([r, yy]) => new THREE.Vector2(r, yy)), segs)), at(x, y, z, s, s, s), col, glow);
-      },
-      // 两点之间一根杆（ra、rb＝两头的半径）
-      rod(col, a, b, ra, rb = ra, sides = 4, glow = 0) {
-        _a.set(...a); _b.set(...b); const L = _a.distanceTo(_b);
-        _q.setFromUnitVectors(UP, _v.copy(_b).sub(_a).normalize());
-        _m.compose(_p.copy(_a).lerp(_b, 0.5), _q, _s.set(ra, L, ra));
-        solid(geoOf(`cyl${sides}o${(rb / ra).toFixed(3)}`, () => new THREE.CylinderGeometry(rb / ra, 1, 1, sides, 1, true)), _m, col, glow);
-      },
-      ball(col, x, y, z, rx, ry = rx, rz = rx, detail = 1, glow = 0) { solid(geoOf('ico' + detail, () => new THREE.IcosahedronGeometry(1, detail)), at(x, y, z, rx, ry, rz), col, glow); },
-      // ---- 软的 ----
-      sv(x, y, z, nx, ny, nz, col, u, v, amp = 0, ph = 0, lift = 0) {
-        S.p.push(x, y, z); const l = Math.hypot(nx, ny, nz) || 1; S.n.push(nx / l, ny / l, nz / l); S.c.push(col.r, col.g, col.b); S.u.push(u, v); S.w.push(amp, ph, lift);
-        return S.p.length / 3 - 1;
-      },
-      tri(a, b, c) { S.i.push(a, b, c); },
-      // 花丛 / 叶丛面片：一块中间鼓、四边往后弯的小面片（学第 41 层 sprays.js 的 sprayGeometry）。中心 (x, y, z)、宽 w 高 h；ry＝朝哪边（0＝朝 +z）、rz＝滚一点；
-      //   cB / cT＝下缘 / 上缘的顶点色；amp＝随风摆多远；seg＝分几段（3＝18 面、2＝8 面、1＝2 面）；hang＝垂下来的（下面摆得多）
-      plume(tile, x, y, z, w, h, ry, rz, cB, cT, amp = 0.012, ph = 0, seg = 3, hang = false) {
-        if (tile === 'red' || tile === 'pink' || tile === 'blue') { w *= 0.84; h *= 0.84; }
-        const [u0, v0, u1, v1] = UVR[tile], base = S.p.length / 3, dp = Math.min(w, 2.4) * 0.87;
-        const cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
-        const rot = (lx, ly, lz) => { const rx = lx * cz - ly * sz, yy = lx * sz + ly * cz; return [rx * cy + lz * sy, yy, -rx * sy + lz * cy]; };
-        for (let j = 0; j <= seg; j++) for (let i = 0; i <= seg; i++) {
-          const a = i / seg - 0.5, b = j / seg - 0.5, t = b + 0.5;
-          const [X, Y, Z] = rot(a * w, b * h, (0.17 - 0.63 * (a * a + b * b)) * dp), [NX, NY, NZ] = rot(a * 1.3, b * 1.1, 0.7);
-          _c1.copy(cB).lerp(cT, t);
-          k.sv(x + X, y + Y, z + Z, NX, NY + 0.45, NZ, _c1, u0 + (u1 - u0) * (a + 0.5), v0 + (v1 - v0) * t, amp * (hang ? 1.3 - t : 0.35 + t), ph);
-        }
-        for (let j = 0; j < seg; j++) for (let i = 0; i < seg; i++) { const a = base + j * (seg + 1) + i, b = a + seg + 1; S.i.push(a, a + 1, b + 1, a, b + 1, b); }
-      },
-      // 树冠的叶片卡（学第 41 层 trees.js 的 spray）：中心 c、朝向 a、半宽 size、半高 tall、往后仰 tilt；nc＝树冠中心（假法线从这里往外）；
-      //   fan＝多一个中间点往外鼓（4 面），不然就是一张平的（2 面）
-      card(tile, cx, cy, cz, a, size, tall, tilt, cB, cM, cT, nc, amp, ph, fan) {
-        const [u0, v0, u1, v1] = UVR[tile], ca = Math.cos(a), sa = Math.sin(a), st = Math.sin(tilt), ct = Math.cos(tilt), ix = []; CD.push(S.p.length / 3, fan ? 5 : 4);
-        for (const y of [-1, 1]) for (const x of [-1, 1]) {
-          const px = cx + size * x * ca - tall * y * sa * st, pz = cz + size * x * sa + tall * y * ca * st, py = cy + tall * y * ct;
-          ix.push(k.sv(px, py, pz, px - nc[0], py - nc[1] + nc[3], pz - nc[2], y < 0 ? cB : cT, x < 0 ? u0 : u1, y < 0 ? v0 : v1, amp * (y < 0 ? 0.7 : 1.3), ph));
-        }
-        if (fan) {
-          const px = cx - sa * size * 0.24, py = cy + 0.25 * size * 0.24, pz = cz + ca * size * 0.24;   // 鼓 0.24（第 41 层是 0.36：侧着看那张卡时中间一道亮棱太显眼）
-          const mi = k.sv(px, py, pz, px - nc[0], py - nc[1] + nc[3], pz - nc[2], cM, (u0 + u1) / 2, (v0 + v1) / 2, amp, ph);
-          S.i.push(ix[0], ix[1], mi, ix[1], ix[3], mi, ix[3], ix[2], mi, ix[2], ix[0], mi);
-        } else S.i.push(ix[0], ix[1], ix[2], ix[2], ix[1], ix[3]);
-      },
-      // 一块布（四个角 p0 左下、p1 右下、p2 左上、p3 右上）：贴 tile 的 (ua..ub, va..vb) 那一段；n＝法线；w＝四个角各摆多远
-      //   ph＝摆动的节奏：一个数，或四个角各一个（一截接一截的长旗，接头那两个角要一样，不然会裂开一条缝）
-      cloth(tile, p0, p1, p2, p3, col, n, w = [0, 0, 0, 0], ph = 0, uv = [0, 0, 1, 1], lift = 0) {
-        const Q = Array.isArray(ph) ? ph : [ph, ph, ph, ph];
-        const [u0, v0, u1, v1] = UVR[tile], U0 = u0 + (u1 - u0) * uv[0], U1 = u0 + (u1 - u0) * uv[2], V0 = v0 + (v1 - v0) * uv[1], V1 = v0 + (v1 - v0) * uv[3];
-        const cs = Array.isArray(col) ? col : [col, col, col, col];
-        const a = k.sv(...p0, ...n, cs[0], U0, V0, w[0], Q[0], lift * w[0]), b = k.sv(...p1, ...n, cs[1], U1, V0, w[1], Q[1], lift * w[1]);
-        const cI = k.sv(...p2, ...n, cs[2], U0, V1, w[2], Q[2], lift * w[2]), d = k.sv(...p3, ...n, cs[3], U1, V1, w[3], Q[3], lift * w[3]);
-        S.i.push(a, b, cI, cI, b, d);
-      },
-      // 贴地的地方压暗一点（便宜的「接地」：学第 41 层 world.js 离地越近越暗）
-      groundAO(h = 0.6, k0 = 0.68) { for (let i = 0; i < H.p.length / 3; i++) { const f = k0 + (1 - k0) * clamp(H.p[i * 3 + 1] / h, 0, 1); H.c[i * 3] *= f; H.c[i * 3 + 1] *= f; H.c[i * 3 + 2] *= f; } return k; },
-      done() {
-        return { cards: CD, rods: RD, hp: new Float32Array(H.p), hn: new Float32Array(H.n), hc: new Float32Array(H.c), hg: new Float32Array(H.g), ht: new Float32Array(H.t), hi: new Uint32Array(H.i),
-          sp: new Float32Array(S.p), sn: new Float32Array(S.n), sc: new Float32Array(S.c), su: new Float32Array(S.u), sw: new Float32Array(S.w), si: new Uint32Array(S.i) };
-      },
-    };
-    return k;
-  }
-  const lerpC = (a, b, t) => { const o = a.clone().lerp(b, clamp(t, 0, 1)); o.tk = a.tk; return o; };
-  const SH = { lo: K('#C8C8C8'), hi: K('#FFFFFF') };   // 画好颜色的花丛：下面暗一点、上面原色
-
   // ================= ④ 样板 =================
   // ---- 路灯（轮廓学第 41 层 assets/street/lamp.js：铸铁灯座、滴水边的灯碗、旋出来的灯顶；颜色换成深蓝黑铁 + 金铜环 + 暖色玻璃）----
   const FOOT = [[0.212, 0], [0.212, 0.067], [0.189, 0.085], [0.176, 0.1], [0.153, 0.38], [0.135, 0.45], [0.117, 0.49], [0.1, 0.56], [0.081, 0.64], [0.072, 0.67]];
@@ -278,55 +296,45 @@ export function buildDressing(ctx) {
         for (let q = 0; q < 3; q++) { const a = q * 2.094 + 0.5; k.rod(C.rope, [bx, 2.7, 0], [bx + Math.cos(a) * 0.2, by + 0.14, Math.sin(a) * 0.2], 0.006, 0.006, 3); }
         k.lathe(C.basket, [[0.02, 0], [0.13, 0.03], [0.2, 0.09], [0.22, 0.16]], 8, bx, by - 0.02, 0);
         }
-        for (let q = 0; q < 5; q++) { const a = q * 1.257 + 0.3; k.plume(q % 2 ? opt.basket : 'pink', bx + Math.cos(a) * 0.14, by + 0.33, Math.sin(a) * 0.14, 0.56, 0.5, Math.PI / 2 - a, 0.2 * Math.sin(q * 2), SH.lo, SH.hi, 0.02, q); }
-        for (let q = 0; q < 3; q++) { const a = q * 2.094 + 1.1; k.plume('trail', bx + Math.cos(a) * 0.21, by - 0.12, Math.sin(a) * 0.21, 0.52, 0.7, Math.PI / 2 - a, 0.15 * (q - 1), SH.lo, SH.hi, 0.035, q + 3, 2, true); }
       } else {
-        k.rod(IR, [0, 2.62, 0], [bx, 2.72, 0], 0.018, 0.014, 3);
-        k.cyl(C.basket, bx, by + 0.06, 0, 0.12, 0.16, 5, 0.22, true);
-        for (let q = 0; q < 2; q++) k.plume(opt.basket, bx, by + 0.3, 0, 0.7, 0.58, q * 1.57, 0, SH.lo, SH.hi, 0.02, q, 1);
+        k.rod(IR, [0, 2.62, 0], [bx, 2.72, 0], 0.018, 0.014, 3); k.lathe(C.basket, [[0.02, 0], [0.13, 0.03], [0.22, 0.16]], 6, bx, by - 0.02, 0);
       }
+      const lv = fine ? 0 : lod + 1; bush(k.bl, opt.basket, { x: bx, y: by + 0.1, z: 0, r: 0.28, h: 0.36, seed: opt.basket === 'red' ? 2.3 : 3.6, lv, k: 0.9, amp: 0.02 });
+      for (let q = 0; q < 3; q++) { const a = q * 2.094 + 1.1; vines(k.bl, { x: bx + Math.cos(a) * 0.16, y: by + 0.16, z: Math.sin(a) * 0.16, ox: Math.cos(a), oz: Math.sin(a), w: 0.32, len: 0.5, n: 4, seed: q + 3, lv, amp: 0.035, lip: 0.07 }); }
     }
     return k.done();
   }
 
-  // ---- 树（叶片卡的排法学第 41 层 trees.js / crowns.js；骨架简化成「主干三节 + 每个芽点一根枝」）----
-  // 2026-12-24：树改由 flora.js 的 growTree 长（树干连着树根、大枝、小枝、一团团叶子）。lod：-1 近看、0 中、1 以上 远
-  const crown = (k, kind, seed, lod) => growTree(k, kind, seed, lod < 0 ? 0 : lod === 0 || kind === 'oldC' ? 1 : 2, C.bark, C.barkD);   // 云杉的中级也用这一级：最省的那级平着看只剩一根杆子（2026-12-24）
-  const treeTpl = (kind, seed, lod) => { const k = kit(); crown(k, kind, seed, lod); return k.done(); };
+  const FAR_T = ctx.half ? 28 : 54, NEAR_T = [FAR_T, FAR_T, 0], one = (t) => [t, t, t];
   // ---- 白石大花盆（车床）里的球形灌木 / 白石方花箱里的小树：主街上代替行道树（原作主街没有树）----
   const URN = [[0.3, 0], [0.32, 0.05], [0.24, 0.1], [0.2, 0.17], [0.24, 0.24], [0.4, 0.46], [0.47, 0.62], [0.47, 0.68], [0.51, 0.7], [0.51, 0.76], [0.44, 0.76], [0.4, 0.7]];
   const urnCol = (x, y) => (y > 0.69 ? C.stone : y > 0.5 && y < 0.63 ? C.belt : y < 0.06 ? C.stoneD : C.stone);
   function potTreeTpl(kind, seed, lod, flower) {
-    const k = kit(lod === -2), fine = lod < 0; if (fine) { lod = 0; (kind === 'ball' ? SK.urn : SK.planter)(k.sk); }
+    const k = kit(lod === -2), fine = lod < 0, far = lod > 0; if (fine) { lod = 0; (kind === 'ball' ? SK.urn : SK.planter)(k.sk); }
     if (fine) { /* 精细版已经搭好 */ } else if (kind === 'ball') {
-      if (lod === 0) k.lathe(urnCol, URN, 12, 0, -0.06); else if (lod === 1) k.lathe(urnCol, [[0.3, 0], [0.2, 0.17], [0.47, 0.62], [0.51, 0.76], [0.4, 0.7]], 6, 0, -0.06); else k.cyl(C.stone, 0, 0.32, 0, 0.3, 0.76, 4, 0.5, true);
-      if (lod < 2) k.cyl(C.soil, 0, 0.66, 0, 0.42, 0.04, 6);
+      k.lathe(urnCol, URN, far ? 8 : 12, 0, -0.06); k.cyl(C.soil, 0, 0.66, 0, 0.42, 0.04, far ? 8 : 12);
     } else {   // 方花箱：白石板 + 蓝色嵌板 + 四个角柱
-      if (lod < 2) {
+      {
         k.box(C.stone, 0, 0.36, 0, 0.9, 0.84, 0.9); k.box(C.stoneD, 0, 0.8, 0, 0.98, 0.07, 0.98); k.box(C.soil, 0, 0.82, 0, 0.8, 0.05, 0.8);
-        if (lod === 0) { for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) k.box(C.belt, dx * 0.455, 0.42, dz * 0.455, dx ? 0.02 : 0.62, 0.5, dx ? 0.62 : 0.02); for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.ball(C.stoneD, sx * 0.45, 0.9, sz * 0.45, 0.07, 0.07, 0.07, 0); }
-      } else k.box(C.stone, 0, 0.36, 0, 0.9, 0.84, 0.9);
+        { for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { k.box(C.belt, dx * 0.455, 0.42, dz * 0.455, dx ? 0.02 : 0.62, 0.5, dx ? 0.62 : 0.02); k.box(C.gold, dx * 0.468, 0.42, dz * 0.468, dx ? 0.02 : 0.13, 0.13, dx ? 0.13 : 0.02); } for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.ball(C.gold, sx * 0.42, 0.88, sz * 0.42, 0.05, 0.075, 0.05, 0); }
+      }
     }
     k.groundAO(0.5, 0.72);
     crown(k, kind, seed, fine && !k.lite ? -1 : lod);
-    if (lod < 2) {   // 树脚下一圈花
-      const n = lod === 0 ? 4 : 1, r = kind === 'ball' ? 0.26 : 0.27;
-      for (let q = 0; q < n; q++) { const a = q * 1.571 + seed; k.plume(q % 2 ? flower : 'ivy', Math.cos(a) * r, 0.95, Math.sin(a) * r, 0.72, 0.52, Math.PI / 2 - a, 0.15 * Math.sin(q * 3 + seed), SH.lo, SH.hi, 0.012, q, lod === 0 ? 3 : 1); }
+    {   // 树脚下：一大丛矮矮的花围着树干，几绺常春藤从盆边垂下来
+      const box = kind !== 'ball', lv = fine ? (k.lite ? 1 : 0) : lod + 1, y0 = box ? 0.82 : 0.66; bush(k.bl, flower, { x: 0, y: y0, z: 0, r: box ? 0.44 : 0.42, h: 0.34, seed: seed * 0.37 + 1, lv, k: 1.5 });
+      for (let q = 0; q < 3; q++) { const a = (q + (seed & 1)) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); vines(k.bl, { x: c * 0.36, y: y0 + 0.05 + (box ? 0 : 0.06), z: s * 0.36, ox: c, oz: s, w: 0.34, len: 0.3, n: 3, seed: seed + q, lv, lip: box ? 0.15 : 0.17 }); }
     }
     return k.done();
   }
   // ---- 门口的白釉蓝腰带花盆 ----
-  const POT = [[0.17, 0], [0.19, 0.03], [0.24, 0.188], [0.241, 0.192], [0.272, 0.32], [0.276, 0.358], [0.277, 0.362], [0.28, 0.4], [0.25, 0.47], [0.262, 0.488], [0.264, 0.492], [0.27, 0.54], [0.22, 0.54]];
-  const potCol = (x, y) => (y > 0.49 ? C.belt : y > 0.19 && y < 0.36 ? C.belt : C.glaze);
+  const POT = [[0.165, 0], [0.182, 0.035], [0.2, 0.08], [0.235, 0.16], [0.262, 0.25], [0.272, 0.33], [0.262, 0.4], [0.245, 0.44], [0.286, 0.465], [0.29, 0.5], [0.24, 0.522]], potM = [0.52, 0.32].map((f) => lerpC(C.glaze, C.belt, f));
+  const potCol = (x, y) => (y > 0.445 || y < 0.03 ? C.belt : y > 0.1 && y < 0.38 ? potM[y > 0.2 && y < 0.3 ? 1 : 0] : C.glaze);
   function doorPotTpl(lod, flower, seed) {
-    const k = kit(lod === -2), fine = lod < 0; if (fine) { lod = 0; SK.doorPot(k.sk); }
-    if (fine) { /* 精细版已经搭好 */ } else if (lod === 0) { k.lathe(potCol, POT, 9, 0, -0.05); k.cyl(C.soil, 0, 0.44, 0, 0.24, 0.04, 6); } else k.lathe(potCol, [[0.18, 0], [0.27, 0.3], [0.28, 0.42], [0.25, 0.5]], 5, 0, -0.05);
+    const k = kit(lod === -2), fine = lod < 0, far = lod > 0; if (fine) { lod = 0; SK.doorPot(k.sk); }
+    if (fine) { /* 精细版已经搭好 */ } else { const g = far ? 7 : 10; k.lathe(potCol, POT, g, 0, -0.05); k.cyl(C.soil, 0, 0.42, 0, 0.24, 0.04, g); k.cyl(C.glaze, 0, -0.028, 0, 0.2, 0.035, g, 0.283, true); }
     k.groundAO(0.3, 0.7);
-    if (lod === 0) {
-      k.rod(C.bark, [0, 0.38, 0], [0.015, 0.78, 0.01], 0.022, 0.014, 4); for (let q = 0; q < 2; q++) k.plume('ivy', 0, 0.55, 0, 0.62, 0.42, q * 1.571 + seed + 0.5, 0, SH.lo, SH.hi, 0.012, q + 5, 1);   // 茎和盆口一圈绿叶（以前花球浮在盆上面）
-      for (let q = 0; q < 3; q++) { const a = q * 2.094 + seed; k.plume(flower, Math.cos(a) * 0.1, 0.8 + 0.05 * Math.sin(q * 2 + seed), Math.sin(a) * 0.1, 0.72, 0.62, Math.PI / 2 - a, 0.2 * Math.sin(q + seed), SH.lo, SH.hi, 0.014, q); }
-      { const a = seed + 1; k.plume('trail', Math.cos(a) * 0.22, 0.36, Math.sin(a) * 0.22, 0.36, 0.36, Math.PI / 2 - a, 0.1, SH.lo, SH.hi, 0.02, 3, 2, true); }   // 只垂一小绺（多了把白釉蓝腰带全盖住）
-    } else { k.plume('ivy', 0, 0.55, 0, 0.62, 0.42, seed + 0.5, 0, SH.lo, SH.hi, 0.012, 5, 1); for (let q = 0; q < 2; q++) k.plume(flower, 0, 0.79, 0, 0.78, 0.64, q * 1.571 + seed, 0, SH.lo, SH.hi, 0.014, q, 1); }
+    { const lv = fine ? 0 : lod + 1, a = seed + 1; bush(k.bl, flower, { x: 0, y: 0.43, z: 0, r: 0.31, h: 0.58, seed: seed + 1, lv, k: 1.2 }); vines(k.bl, { x: Math.cos(a) * 0.2, y: 0.51, z: Math.sin(a) * 0.2, ox: Math.cos(a), oz: Math.sin(a), w: 0.26, len: 0.26, n: 3, seed: seed + 2, lv, lip: 0.1 }); }   // 只垂一小绺（多了把白釉蓝腰带全盖住）
     return k.done();
   }
   // ---- 长椅：木条 + 深蓝铁脚（本地：长边沿 x、人朝 +z 坐）----
@@ -344,24 +352,20 @@ export function buildDressing(ctx) {
   }
   // ---- 白石长花槽：槽身 + 蓝腰线 + 满满一排花，前后垂下来的藤（配方学第 41 层 scenery.js 的码头花槽：每 0.3 m 顶上一团花、前面垂一团叶）----
   function troughTpl(lod, kinds, seed) {
-    const k = kit(lod === -2), L = 2.0, fine = lod < 0; if (fine) { lod = 0; SK.trough(k.sk); } else k.box(C.stone, 0, 0.27, 0, L, 0.5, 0.46);
-    if (lod === 0 && !fine) { k.box(C.stoneD, 0, 0.5, 0, L + 0.08, 0.06, 0.54); k.box(C.belt, 0, 0.3, 0, L - 0.1, 0.23, 0.475); for (const sx of [-0.96, -0.31, 0.31, 0.96]) k.box(C.stone, sx, 0.3, 0, 0.09, 0.3, 0.49); for (const sx of [-1, 1]) k.box(C.stoneD, sx * (L / 2 - 0.16), 0.0, 0, 0.2, 0.12, 0.5); }
+    const k = kit(lod === -2), L = 2.0, fine = lod < 0, far = lod > 0; if (fine) { lod = 0; SK.trough(k.sk); } else k.box(C.stone, 0, 0.27, 0, L, 0.5, 0.46);
+    if (!fine) { k.box(C.stoneD, 0, 0.5, 0, L + 0.08, 0.06, 0.54); k.box(C.soil, 0, 0.525, 0, L - 0.1, 0.03, 0.4); k.box(C.belt, 0, 0.3, 0, L - 0.1, 0.23, 0.475); for (const sx of [-0.96, -0.31, 0.31, 0.96]) k.box(C.stone, sx, 0.3, 0, 0.09, 0.3, 0.49); for (const sx of [-1, 1]) k.box(C.stoneD, sx * (L / 2 - 0.16), 0.0, 0, 0.2, 0.12, 0.5); }
     k.groundAO(0.4, 0.72);
-    const n = lod ? 3 : 7;
-    for (let q = 0; q < n; q++) {
-      const x = (q - (n - 1) / 2) * (L / n);
-      if (fine) k.plume('ivy', x + 0.12, 0.62, (q % 2 ? 0.07 : -0.07), 0.5, 0.36, q * 1.9 + seed, 0.1 * q, SH.lo, SH.hi, 0.008, q + 5, 2);
-      k.plume(kinds[q % kinds.length], x, (fine ? 0.79 : 0.86) + 0.05 * Math.sin(q * 2 + seed), 0.05 * Math.sin(q * 3), lod ? 1.0 : 0.82, 0.64, q * 2.371 + seed, 0.081 * q, SH.lo, SH.hi, 0.014, q, lod ? 1 : 3);
-      if (lod === 0) for (const sz of [-1, 1]) if ((q + (sz > 0 ? 1 : 0)) % 2) k.plume('trail', x, 0.34, sz * 0.26, 0.6, 0.4, sz > 0 ? 0 : Math.PI, 0.1 * Math.sin(q), SH.lo, SH.hi, 0.02, q + 9, 2, true);
-    }
+    const n = 5, lv = fine ? (k.lite ? 1 : 0) : lod + 1;
+    for (let q = 0; q < n; q++) bush(k.bl, kinds[q % kinds.length], { x: (q - 2) * 0.385, y: 0.51, z: 0, r: 0.235, rz: 0.24, h: 0.37 + 0.05 * Math.sin(q * 2.4 + seed), seed: seed + q * 1.3 + 1, lv, k: 0.75 });
+    for (const sz of [-1, 1]) vines(k.bl, { x: 0, y: 0.56, z: sz * 0.19, ox: 0, oz: sz, w: 1.7, len: 0.26, n: 6, seed: seed + sz * 3 + 5, lv, lip: 0.1 });
     return k.done();
   }
   // ---- 树池：树脚下一圈矮石沿，里面种一圈花 ----
   function ringTpl(lod, kinds, seed) {
-    const k = kit(lod === -2); if (lod < 0) { lod = 0; SK.treeRing(k.sk); } else { k.lathe(C.stone, [[0.98, -0.25], [0.98, 0.16], [0.8, 0.16], [0.8, 0.05]], lod ? 6 : 12); k.cyl(C.soil, 0, 0.03, 0, 0.82, 0.08, lod ? 6 : 12); }
+    const k = kit(lod === -2), lv = lod === -1 ? 0 : lod < 0 ? 1 : lod + 1; if (lod < 0) { lod = 0; SK.treeRing(k.sk); }   /* 2026-12-28：-2（十几米外那级）的花改用中看的；以前跟脚边一样细，一圈花一万七千片。花槽、盆树也一样 */ else { k.lathe(C.stone, [[0.98, -0.25], [0.98, 0.16], [0.8, 0.16], [0.8, 0.05]], 12); k.cyl(C.soil, 0, 0.03, 0, 0.82, 0.08, 12); }
     k.groundAO(0.3, 0.75);
-    const n = lod ? 3 : 6;
-    for (let q = 0; q < n; q++) { const a = q * 6.2832 / n + seed; k.plume(kinds[q % kinds.length], Math.cos(a) * 0.5, 0.36 + 0.04 * Math.sin(q * 2), Math.sin(a) * 0.5, lod ? 0.95 : 0.74, 0.56, Math.PI / 2 - a, 0.15 * Math.sin(q * 3), SH.lo, SH.hi, 0.012, q, lod ? 1 : 3); }
+    const n = 6;
+    for (let q = 0; q < n; q++) { const a = q * 6.2832 / n + seed; bush(k.bl, kinds[q % kinds.length], { x: Math.cos(a) * 0.5, y: 0.05, z: Math.sin(a) * 0.5, r: 0.3, h: 0.38 + 0.05 * Math.sin(q * 2), seed: seed + q * 1.7 + 1, lv, k: 0.85 }); }
     return k.done();
   }
   // ---- 木桶、木箱（一小堆）----
@@ -468,7 +472,7 @@ export function buildDressing(ctx) {
     lampB: ['red', 'blue'].map((f) => [0, 1, 2].map((l) => lampTpl(l, { basket: f }))),
     ball: ['blue', 'pink'].map((f, i) => [0, 1, 2].map((l) => potTreeTpl('ball', 3 + i, l, f))),
     small: ['red', 'blue', 'pink'].map((f, i) => [0, 1, 2].map((l) => potTreeTpl('small', 11 + i * 7, l, f))),
-    cypressPot: [0, 1, 2].map((l) => { const k = kit(); k.box(C.stone, 0, 0.36, 0, 0.9, 0.84, 0.9); if (l < 2) { k.box(C.stoneD, 0, 0.8, 0, 0.98, 0.07, 0.98); for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) k.box(C.belt, dx * 0.455, 0.42, dz * 0.455, dx ? 0.02 : 0.62, 0.5, dx ? 0.62 : 0.02); } k.groundAO(0.5, 0.72); crown(k, 'cyp2', 5, l); return k.done(); }),
+    cypressPot: [0, 1, 2].map((l) => { const k = kit(); k.box(C.stone, 0, 0.36, 0, 0.9, 0.84, 0.9); { for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) k.box(C.gold, dx * 0.468, 0.42, dz * 0.468, dx ? 0.02 : 0.13, 0.13, dx ? 0.13 : 0.02); for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.ball(C.gold, sx * 0.42, 0.88, sz * 0.42, 0.05, 0.075, 0.05, 0); k.box(C.soil, 0, 0.82, 0, 0.8, 0.05, 0.8); k.box(C.stoneD, 0, 0.8, 0, 0.98, 0.07, 0.98); for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) k.box(C.belt, dx * 0.455, 0.42, dz * 0.455, dx ? 0.02 : 0.62, 0.5, dx ? 0.62 : 0.02); } k.groundAO(0.5, 0.72); crown(k, 'cyp2', 5, l); return k.done(); }),
     doorPot: ['red', 'pink', 'red', 'blue'].map((f, i) => [doorPotTpl(0, f, i * 1.7), doorPotTpl(1, f, i * 1.7), null]),
     bench: [benchTpl(0), benchTpl(1), null],
     ring: [['blue', 'pink'], ['pink', 'red', 'blue'], ['blue', 'ivy', 'pink']].map((kd, i) => [ringTpl(0, kd, i * 1.3), ringTpl(1, kd, i * 1.3), null]),
@@ -479,7 +483,8 @@ export function buildDressing(ctx) {
   };
   // 精细版 / 省面版搭到多远（米）：东西越小越近才换（一件 1.4~7 千面，全部 26 m 内都换会多 9 万面）。省面版＝同一份搭法少三分之二的面，颜色形状一样，换的时候看不出
   const ALL = [];   // 全部要做的精细版（开场空闲时一样一样先做好，走近时才不会卡一下）
-  const fineOf = (a, make, fd = 16, ld = 0) => { let t = null, t2 = null; a.fd2 = fd * fd; a.fine = () => t || (t = make(-1)); ALL.push(a.fine); if (ld) { a.ld2 = ld * ld; a.lite = () => t2 || (t2 = make(-2)); ALL.push(a.lite); } };
+  const fullOf = (a, kind, seed) => { if (ctx.half || !LEAFY[kind]) return a; let t = null; a.full = () => t || (t = treeTpl(kind, seed, -1, LEAFY[kind])); a.fd2 = 13 * 13; ALL.push(a.full); return a; };   // 近处长真叶子的那一份：第一次走近（或开好以后有空）才做
+  const fineOf = (a, make, fd = 16, ld = 0) => { let t = null, t2 = null; a.fd2 = fd * fd; a.fine = () => t || (t = make(-1)); a.fineOk = () => !!t; ALL.push(a.fine); if (ld) { a.ld2 = ld * ld; a.lite = () => t2 || (t2 = make(-2)); ALL.push(a.lite); } };
   ['red', 'pink'].forEach((f, i) => fineOf(T.lampAv[i], (v) => lampTpl(v, { banner: true, basket: f }), 13, 21)); fineOf(T.lamp, (v) => lampTpl(v), 13, 21); ['red', 'blue'].forEach((f, i) => fineOf(T.lampB[i], (v) => lampTpl(v, { basket: f }), 13, 21));
   ['blue', 'pink'].forEach((f, i) => fineOf(T.ball[i], (v) => potTreeTpl('ball', 3 + i, v, f), 14, 22)); ['red', 'blue', 'pink'].forEach((f, i) => fineOf(T.small[i], (v) => potTreeTpl('small', 11 + i * 7, v, f), 14, 22));
   fineOf(T.cypressPot, (v) => { const k = kit(v === -2); SK.planter(k.sk); k.groundAO(0.5, 0.72); crown(k, 'cyp2', 5, 0); return k.done(); }, 14, 22);
@@ -487,7 +492,7 @@ export function buildDressing(ctx) {
   [['blue', 'pink'], ['pink', 'red', 'blue'], ['blue', 'ivy', 'pink']].forEach((kd, i) => fineOf(T.ring[i], (v) => ringTpl(v, kd, i * 1.3), 10, 17)); [['blue', 'pink', 'blue'], ['red', 'pink'], ['pink', 'blue', 'red']].forEach((kd, i) => fineOf(T.trough[i], (v) => troughTpl(v, kd, i * 2.3), 11, 19));
   [21, 22, 23].forEach((sd, i) => fineOf(T.barrels[i], (v) => barrelsTpl(v, sd), 10, 18)); [0.2, 0.9].forEach((sd, i) => fineOf(T.cafe[i], (v) => cafeTpl(v, sd), 10, 18));
   T.bollard = [0, 1, 2].map((l) => { const k = kit(), g = [10, 6, 4][l]; k.lathe(C.iron, [[0.3, 0.06], [0.2, 0.2], [0.19, 0.5], [0.33, 0.66], [0.22, 0.785], [0, 0.8]], g); if (l < 2) k.cyl(C.rope2, 0, 0.34, 0, 0.235, 0.2, g, 0.235); return k.done(); }); fineOf(T.bollard, (v) => { const k = kit(v === -2); SK.bollard(k.sk); return k.done(); }, 13, 24);
-  for (const kind of ['linden', 'holm', 'lilac', 'snow', 'cypress']) T.tree[kind] = [0, 1, 2].map((v) => { const a = [0, 1].map((l) => treeTpl(kind, 31 + v * 17 + kind.length, l)); a.push(a[1]); fineOf(a, () => treeTpl(kind, 31 + v * 17 + kind.length, -1), 18); return a; });
+  for (const kind of ['linden', 'holm', 'lilac', 'snow', 'cypress']) T.tree[kind] = [0, 1, 2].map((v) => { const a = one(treeTpl(kind, 31 + v * 17 + kind.length, 0)); fineOf(a, () => treeTpl(kind, 31 + v * 17 + kind.length, -1), 18); return fullOf(a, kind, 31 + v * 17 + kind.length); });
 
   // ---- 主街：路灯（挂长旗、吊花篮）每 24 m 一对；中间隔 12 m 一对白石花盆（球形灌木 / 小树轮流）；长椅每 40 m 一张两边轮流 ----
   //      都贴着路边（离中线 6.6~7.8 m：行人只走到 6 m），横街口让开
@@ -517,9 +522,9 @@ export function buildDressing(ctx) {
   }
   // 夜里：主街新路灯的灯晕、地上的暖光（NIGHT.ground＝夜灯光照图；主街路面比旁边高，不贴圆片）
   for (const [x, y, z, yaw, s] of avLamps) NIGHT.halos.push([x, y, z, 3.6, LAMP_WARM, { k: 'street', s, yaw }]);
-  // 壁灯、城门灯、石柱灯、门灯、码头高灯、迷宫区路灯的铁件（造型在 lamp.js 的 FIX）
+  // 壁灯、城门灯、石柱灯、门灯、迷宫区路灯的铁件（造型在 lamp.js 的 FIX）
   {
-    const LV = { wall: [8, 13, 21, 46, 170], gate: [12, 20, 30, 66, 260], post: [9, 15, 22, 46, 180], lab: [9, 15, 22, 46, 180], door: [6, 9, 13, 26, 70], pier: [18, 32, 50, 130, 1e9] }, FT = {};
+    const LV = { wall: [8, 13, 21, 46, 170], gate: [12, 20, 30, 66, 260], post: [9, 15, 22, 46, 180], lab: [9, 15, 22, 46, 180], door: [6, 9, 13, 26, 70] }, FT = {};
     for (const kd in LV) { const mkF = (q, lite) => { const k = kit(lite); FIX[kd](k.sk, q); return k.done(); }, a = [mkF(1), mkF(2), mkF(3)]; fineOf(a, (v) => (v === -2 ? mkF(1, true) : mkF(0)), LV[kd][0], LV[kd][1]); FT[kd] = a; }
     for (const f of NIGHT.fix) { const it = put(f.x, f.y, f.z, f.yaw, f.s, FT[f.k], LV[f.k].slice(2)); if (f.v) it.tv = f.v; }
   }
@@ -567,32 +572,29 @@ export function buildDressing(ctx) {
       nVines++;
       const wist = hv < 0.11, ry = Math.atan2(F.nrm[0], F.nrm[1]), [ox, oz] = F.pt(0, 0), oy = F.b0;
       const P = (u, v, n) => [F.tan[0] * u + F.nrm[0] * n, v, F.tan[1] * u + F.nrm[1] * n];   // 墙面座标 → 样板的本地座标（原点＝墙面中间、一楼地板高）
-      const tpl = [0, 1].map((lod) => {
-        const k = kit(), RR = rng(6540 + a.hi), seg = lod ? 1 : 3, AW = awnOf.get(a.hi) || [], inAw = (u, m = 0.3) => AW.some(([a0, a1]) => u > a0 - m && u < a1 + m), e0 = RR() < 0.5 ? -1 : 1, cor = (e) => inAw(e * (F.W / 2 - 0.9), 0);
+      const mk = (lod0) => {
+        const lv = lod0 < 0 ? 0 : lod0 + 1, lod = Math.max(0, lod0), k = kit(), RR = rng(6540 + a.hi), AW = awnOf.get(a.hi) || [], inAw = (u, m = 0.3) => AW.some(([a0, a1]) => u > a0 - m && u < a1 + m), e0 = RR() < 0.5 ? -1 : 1, cor = (e) => inAw(e * (F.W / 2 - 0.9), 0);
         const end = cor(e0) && !cor(-e0) ? -e0 : e0, u0 = end * (F.W / 2 - 0.32), gV = Math.min(F.gW(u0, 0.1), F.gW(u0 - end * 0.3, 0.2));   // 这一头挂了遮阳棚就换另一头爬；gV：茎脚那里真正的地面（以前用整间的平均，茎停在半空）
         // 2026-12-24 重做：同一面墙的藤用真的长法（茎 → 分枝 → 叶子一层压一层），叶尖一律朝下；花是正着开的一小簇，下半截藏在叶子后面
-        const TN = (t, r = 1, g = 1, b = 1) => { const q = [SH.lo, SH.hi].map((c) => { const o = c.clone(); o.r *= t * r; o.g *= t * g; o.b *= t * b; return o; }); return q; };
-        const leafy = (u, v, n, w, h, rz, t, ph, sg = 2) => { const [a, b] = TN(t, 0.94 + 0.24 * (t - 0.8), 1, 0.96 - 0.3 * (t - 0.8)); k.plume('ivy', ...P(u, v, n), w, h, ry, rz, a, b, 0.01, ph, sg); };   // 叶子：暗的偏蓝绿、嫩的偏黄
+        const wall = (u, v, n) => ({ v: (x, y, z, nx, ny, nz, ...e) => k.bl.v(...P(u + x, v - z, n + y), ...P(nx, -nz, ny), ...e), t: k.bl.t });   // 从墙上往外长的一丛：样板的「上」＝墙朝外、z＝往下
+        const leafy = (u, v, n, w, h, t, sd) => bush(wall(u, v, n), 'wleaf', { x: 0, y: 0, z: 0, r: w * 0.5, rz: h * 0.5, h: 0.2, seed: sd, lv, k: Math.min(1.7, w * h * 2.6), amp: 0.01, fall: [0, 0, 1], tint: [t * (0.94 + 0.24 * (t - 0.8)), t, t * (0.96 - 0.3 * (t - 0.8))] });   // 叶子：暗的偏蓝绿、嫩的偏黄
         if (wist) {
           const v1 = F.FH + 0.12, span = Math.min(F.W - 1.2, 5.5 + RR() * 3.5), u1 = u0 - end * span, tw = (t, s) => [u0 - end * (0.12 * t + 0.05) + s * 0.055 * Math.sin(t * 7), gV - 0.25 + (v1 - gV + 0.25) * t, 0.11 + s * 0.045 * Math.cos(t * 7)];
           if (lod === 0) {   // 两股老茎互相缠着往上，到二楼线脚再横着走
             for (const s of [-1, 1]) for (let q = 0; q < 5; q++) k.rod(q % 2 ? C.barkD : C.bark, P(...tw(q / 5, s)), P(...tw((q + 1) / 5, s)), 0.05 - q * 0.004, 0.046 - q * 0.004, 4);
             for (let q = 0; q < 4; q++) k.rod(C.barkD, P(u0 - end * (0.17 + (span - 0.17) * q / 4), v1 + 0.04 * Math.sin(q * 2.2), 0.15), P(u0 - end * (0.17 + (span - 0.17) * (q + 1) / 4), v1 + 0.04 * Math.sin(q * 2.2 + 2.2), 0.15), 0.034 - q * 0.005, 0.029 - q * 0.005, 4);
           }
-          for (let t = 0.1, i = 0; t < span; t += lod ? 1.05 : 0.5, i++) {
-            const u = u0 - end * t, aw = inAw(u, 0.35), e = Math.min(1, (span - t) / 1.6), wob = Math.sin(t * 1.9 + a.hi) * 0.07;   // 遮阳棚上面：叶子抬高一点、花串不垂（以前从棚布里穿出来）；e：越往尾巴越稀
-            leafy(u, v1 + 0.1 + wob + RR() * 0.12 + (aw ? 0.14 : 0), 0.17 + RR() * 0.07, lod ? 1.3 : 0.85 + 0.25 * RR(), (lod ? 0.66 : 0.5 + 0.18 * RR()) * (0.7 + 0.3 * e), (RR() - 0.5) * 0.7, 1.0 + 0.3 * RR(), t);
-            if (aw) continue;
-            const h = (0.85 + RR() * 0.6) * (0.65 + 0.35 * e), cs = TN(0.82 + 0.1 * RR());   // 后面一层：贴着墙、长一点、暗一点
-            k.plume('wist', ...P(u + (RR() - 0.5) * 0.2, v1 + 0.14 + wob - h * 0.5, 0.17), 0.76, h, ry + (RR() - 0.5) * 0.4, 0, cs[0], cs[1], 0.04, t * 2, lod ? 1 : 2, true);
-            if (lod === 0 && i % 2 === 0) { const h2 = (0.6 + RR() * 0.45) * (0.7 + 0.3 * e); k.plume('wist', ...P(u + 0.25 * (RR() - 0.5), v1 + 0.12 + wob - h2 * 0.5, 0.33), 0.62, h2, ry + (RR() - 0.5) * 0.7, 0, SH.hi, SH.hi, 0.05, t * 2 + 1, 2, true); }
+          for (let t = 0.1, i = 0; t < span; t += 0.5, i++) {   // 三级用同一串随机数：叶子、花串都在同一个位置
+            const u = u0 - end * t, aw = inAw(u, 0.35), e = Math.min(1, (span - t) / 1.6), wob = Math.sin(t * 1.9 + a.hi) * 0.07, q = [RR(), RR(), RR(), RR()];   // 遮阳棚上面：叶子抬高一点、花串不垂（以前从棚布里穿出来）；e：越往尾巴越稀
+            leafy(u, v1 + 0.1 + wob + q[0] * 0.12 + (aw ? 0.14 : 0), 0.1 + q[1] * 0.05, 0.85 + 0.25 * q[1], (0.5 + 0.18 * q[2]) * (0.7 + 0.3 * e), 1.0 + 0.3 * q[3], i * 1.3 + a.hi * 0.17 + 1);
+            for (let s = 0; s < 5; s++) { const r1 = RR(), r2 = RR(), r3 = RR(); if (aw || r3 > 0.5 + 0.5 * e) continue; const [x, y, z] = P(u + (s - 2) * 0.1 + (r2 - 0.5) * 0.1, v1 + 0.06 + wob - 0.05 * (s % 2), 0.17 + 0.13 * (s % 2) + 0.06 * r2); raceme(k.bl, { x, y, z, len: (0.32 + 0.48 * r1 * r1 + 0.1 * r3) * (0.65 + 0.35 * e), seed: i * 5 + s + a.hi * 0.31, lv }); }
           }
-          for (let v = gV + 1.15; v < v1 - 0.1; v += lod ? 0.75 : 0.42) { const u = u0 - end * 0.12 + (RR() - 0.5) * 0.34, z = 0.6 + 0.3 * RR(); if (!(inAw(u, 0.2) && v > F.FH * 0.985 - 1.2)) leafy(u, v, 0.13, z * (lod ? 1.3 : 1), z, (RR() - 0.5) * 0.9, 0.8 + 0.4 * RR(), v); }
+          for (let v = gV + 1.15; v < v1 - 0.1; v += 0.42) { const u = u0 - end * 0.12 + (RR() - 0.5) * 0.34, z = 0.6 + 0.3 * RR(), tn = 0.8 + 0.4 * RR(); if (!(inAw(u, 0.2) && v > F.FH * 0.985 - 1.2)) leafy(u, v, 0.06, z, z, tn, v + a.hi * 0.11); }
         }
         return k.done();
-      });
+      }, tpl = [mk(0), mk(1), null]; fineOf(tpl, mk, 13);
       vineTpls.push(tpl);
-      put(ox, oy, oz, 0, 1, [tpl[0], tpl[1], null], [70, 180, 0]);
+      put(ox, oy, oz, 0, 1, tpl, [70, 180, 0]);   // 用同一份样板：近看那级才换得到
     }
   });
 
@@ -667,7 +669,7 @@ export function buildDressing(ctx) {
   //      躲开房子（格子值 2）、路面（值 1）、已经有的树、亚丝娜家窗前那片（layout.js 的 asuna.win：窗前 75 m、左右 40 度不能有东西挡）
   const trees = []; let nTreeOff = 0;
   {
-    const RT = rng(6502), TD = ctx.treeSwap ? [30, 54, 0] : [50, 140, 1e9];   // 54 米外换成照片板（fartree.js）
+    const RT = rng(6502), TD = ctx.treeSwap ? NEAR_T : [50, 140, 1e9];   // 54 米外换成照片板（fartree.js）
     const old = new Map();   // 已经有的树（layout 种的）：8 m 一格
     for (const t of lay.trees) { if (t.gone) continue; const key = `${Math.floor(t.x / 8)},${Math.floor(t.z / 8)}`; if (!old.has(key)) old.set(key, []); old.get(key).push(t); }
     const nearOld = (x, z, r) => { const gx = Math.floor(x / 8), gz = Math.floor(z / 8); for (let i = gx - 1; i <= gx + 1; i++) for (let j = gz - 1; j <= gz + 1; j++) for (const t of old.get(`${i},${j}`) || []) if (Math.hypot(t.x - x, t.z - z) < r) return true; return false; };
@@ -777,14 +779,14 @@ export function buildDressing(ctx) {
   let nSwap = 0;
   if (SW) {
     const OT = {};
-    for (const kind of ['oldR', 'oldRd', 'oldC', 'oldRh']) OT[kind] = [0, 1, 2].map((v) => { const a = [0, 1].map((l) => treeTpl(kind, 51 + v * 13 + kind.length, l)); a.push(a[1]); fineOf(a, () => treeTpl(kind, 51 + v * 13 + kind.length, -1), 18); return a; }); OT.oldRh.length = 2;   // oldRh＝树冠修高的（路边那几棵，底下看得穿）：两种就够
+    for (const kind of ['oldR', 'oldRd', 'oldC', 'oldRh', 'pine']) OT[kind] = [0, 1, 2].map((v) => { const a = one(treeTpl(kind, 51 + v * 13 + kind.length, 0)); fineOf(a, () => treeTpl(kind, 51 + v * 13 + kind.length, -1), 18); return fullOf(a, kind, 51 + v * 13 + kind.length); }); OT.oldRh.length = 2;   // oldRh＝树冠修高的（路边那几棵，底下看得穿）：两种就够
     // 2026-12-20 原来的树改成按格子分块（ground.js）：藏 / 还原一棵树＝SW.hide(是不是圆树, 第几棵, 藏不藏, 从哪一秒开始淡；null＝马上)；SW.busy＝它那一块正在换近 / 远，等一下再换
     SW.owned = true;   // 时钟由这里拨（update）
     // 2026-12-24：54 米外换成照片板（fartree.js：拿近看那一级的真树从几个角度拍下来），所以这里只剩近、中两级；街上的树也一样
     //   照片板和真树用同一种长相、同一个颜色；走近要换成真树时，真树先转到「从镜头看过去跟照片一样」的角度（SW.turn），剪影对得上，看不出换级
-    const RS = rng(6503), D = [30, 54, 0], LOOKS = [], LK = new Map(), KD = new Map();
-    for (const [kind, vs] of [...Object.entries(OT), ...Object.entries(T.tree)]) vs.forEach((a) => { LK.set(a, LOOKS.length); KD.set(a, kind); if (kind === 'oldC' || kind === 'cypress') KDN.add(a); LOOKS.push({ kind, tp: a.fine() }); });
-    const card = (it, id) => { it.bk = true; if (id < 0) return; it.hid = false; it.swap = (hide, t0) => SW.hide(id, hide, t0, it.yaw, pf); it.busy = () => false; it.turn = (cam) => { it.yaw = SW.turn(id, cam); it.fx = null; }; };
+    const RS = rng(6503), D = NEAR_T, LOOKS = [], LK = new Map(), KD = new Map();
+    for (const [kind, vs] of [...Object.entries(OT), ...Object.entries(T.tree)]) vs.forEach((a) => { LK.set(a, LOOKS.length); KD.set(a, kind); if (kind === 'oldC' || kind === 'cypress' || kind === 'pine') KDN.add(a); LOOKS.push({ kind, tp: a.fine() }); });
+    const card = (it, id) => { it.bk = true; if (id < 0) return; it.hid = false; it.swap = (hide, t0) => SW.hide(id, hide, t0, it.yaw, pf); it.busy = () => false; it.turn = (cam) => { it.yaw = SW.turn(id, cam); it.fx = it.fo = null; }; };
     const tintOf = () => { const v = 0.92 + RS() * 0.14; return [v * (0.96 + RS() * 0.08), v, v * (0.94 + RS() * 0.1)]; };
     const skip = () => { for (let k = 0; k < 4; k++) RS(); };   // 占位的树（t.gone）：照样抽 4 次（转向 1 次、颜色 3 次），后面的树才不会跟着换样子
     SW.round.forEach((t, i) => {
@@ -794,7 +796,7 @@ export function buildDressing(ctx) {
     });
     SW.con.forEach((t, j) => {
       if (t.v) return; if (t.gone) return skip();
-      const it = put(t.x, t.y, t.z, RS() * 6.28, t.s, OT.oldC[j % 3], D, tintOf()); vary(it, 'oldC'); nSwap++;
+      const it = put(t.x, t.y, t.z, RS() * 6.28, t.s, (t.k === 'pine' ? OT.pine : OT.oldC)[j % 3], D, tintOf()); vary(it, 'oldC'); nSwap++;
       SW.dress(SW.round.length + j, { ...t, sw: it.sw }, LK.get(it.l), KD.get(it.l), it.tint); card(it, SW.round.length + j); it.tree = 0.27 * t.s; it.foot = t.foot;
     });
     // 石板路上原来是针叶树、换成阔叶街树的（map.js 的 t.cv）
@@ -810,13 +812,33 @@ export function buildDressing(ctx) {
   }
 
   // ================= ⑥ 两个大网格（硬的、软的）=================
-  //   2026-12-23 用户「走路的时候细节还是一样跳出来 还没有淡进淡出」：以前每走 16 米整套重搭，75 米外、还有「从没有到有」的都是直接换。
+  //   2026-12-23：以前每走 16 米整套重搭，75 米外、还有「从没有到有」的都是直接换。
   //   现在每样东西在大网格里各占一小段，镜头走 LOOK 米看一次谁跨过了换级线：谁跨线，谁自己淡——
   //     新的一级抄进空位、慢慢显出来；旧的一级原地慢慢消失（点阵互补，中间不会空掉）；淡完才把旧的那段拿掉。从无到有只有前一半，从有到无只有后一半。
   //   只抄、只传那一小段（以前一次重搭好几毫秒、传好几 MB）。整套重搭只剩：开场、一下子跳很远（传送、切视角）、检查用的 force
   const LOOK = 1.5, FAR_JUMP = 45, SHADOW_STEP = 16, NEARER = 0.96, FARTHER = 1.055;   // 换级线留一成回差：走近到门槛的 0.96 倍才换细、走远到 1.055 倍才换粗（站在线上不会来回闪；平均下来跟以前一样多面）
   const BUDGET = 2.5;   // 一帧最多花几毫秒换级；换不完的下一帧接着换
   const dyn = (n, sz) => { const a = new THREE.BufferAttribute(new Float32Array(n * sz), sz); a.setUsage(THREE.DynamicDrawUsage); return a; };
+  // ---- 影子用的省面版（2026-12-28）----
+  //   太阳的影子图一格 16 公分，查的时候还会糊开半米 → 几公分的叶子、花瓣、铃铛、铁花画进去也看不出来。以前影子跟画面用同一份，一趟二、三十万片
+  //   ① 树：叶片卡抽着画、每张放大 FAT 倍（盖住的面积一样多，树冠的轮廓、漏光都一样），平的一张两片；FULL 米（树越高影子越长，再加一倍半的半径）内的照旧每张都画（影子就落在脚边，看得清楚），只是弯的、有真叶子的也画成平的一张 ② 别的：面积大的三角形排前面，影子只画到盖住 AREA 成为止（MID_S 米外 AREA2 成）；太小的不画
+  //   ③ 很远又很小的不投（FAR_S 米外的小东西；花盆那么小的，六成远就不投）：影子在画面上只有几个点
+  const AREA = [0.9, 0.6, 0.8], AREA2 = [0.62, 0.36, 0.52], MID_S = 70, FAT = 1.6, FULL = 60, FAR_S = 150, SHC = new WeakMap(), CUTON = !!(ctx.CUT && ctx.CUT.on), SEYE = new THREE.Vector3();
+  function shadeCut(tp, soft) {   // 回 { n: 影子画前几个编号, x: 另外接在后面的影子专用编号（没有＝null）, v、u、w: 影子专用的点（位置、贴图座标、风） }
+    const I = soft ? tp.si : tp.hi, P = soft ? tp.sp : tp.hp, C = soft && tp.cards && tp.cards.length ? tp.cards : null, key = C ? P : I; let c = SHC.get(key); if (c) return c; const nt = I.length / 3; c = { n: I.length, x: null, v: null }; SHC.set(key, c); if (!nt || !CUTON) return c;
+    if (C) {   // 有叶片卡的树（点可能照墙挪过，所以每一份位置各算一次）
+      const nv = P.length / 3, own = new Uint8Array(nv), X = [], V = [], U2 = [], W2 = [], K0 = [0, 0, 0], nc = C.length / 2, mid = (b) => [0, 1, 2].map((k) => (P[b * 3 + k] + P[b * 3 + 3 + k] + P[b * 3 + 6 + k] + P[b * 3 + 9 + k]) / 4); for (let q = 0; q < nc; q++) { const b = C[q * 2]; own.fill(1, b, b + C[q * 2 + 1] + (tp.cx && tp.cx.length ? tp.cx[q] : 0)); mid(b).forEach((v, k) => { K0[k] += v / nc; }); }
+      const flat = C[1] === 4 && !(tp.cx && tp.cx.some((v) => v > 0)); if (!flat) for (let q = 0; q < nc; q++) { const b = C[q * 2]; X.push(b, b + 1, b + 3, b, b + 3, b + 2); }   // 近看那级：弯的四片、十几片真叶子 → 四个角连成的一张
+      else for (let q = 0, s = 0; q < nc; q++) { s += 1 / (FAT * FAT); if (s < 1) continue; s -= 1; const b = C[q * 2], m = mid(b), d = m.map((v, k) => K0[k] - v), l = Math.hypot(...d) || 1, h = Math.hypot(P[b * 3] - P[b * 3 + 9], P[b * 3 + 1] - P[b * 3 + 10], P[b * 3 + 2] - P[b * 3 + 11]) * 0.35, g = Math.min(0.5, (h * (FAT - 1) * 0.6) / l), v9 = nv + V.length / 3;   // 放大了往树心收一点，树冠才不会变胖
+        for (let e = 0; e < 4; e++) { const i = b + e; for (let k = 0; k < 3; k++) { V.push(m[k] + d[k] * g + (P[i * 3 + k] - m[k]) * FAT); W2.push(tp.sw[i * 3 + k]); } U2.push(tp.su[i * 2], tp.su[i * 2 + 1]); } X.push(v9, v9 + 1, v9 + 3, v9, v9 + 3, v9 + 2); }
+      const rest = []; for (let t = 0; t < I.length; t += 3) if (!own[I[t]]) rest.push(I[t], I[t + 1], I[t + 2]); if (rest.length) { const q = { cards: null, sp: P, si: new Uint32Array(rest) }, z = shadeCut(q, true); for (let k = 0; k < z.n; k++) X.push(q.si[k]); }
+      c.x = new Uint32Array(X); c.n = 0; c.flat = flat; if (V.length) { c.v = new Float32Array(V); c.u = new Float32Array(U2); c.w = new Float32Array(W2); } return c;
+    }
+    const A = new Float32Array(nt), ord = Array.from({ length: nt }, (_, t) => t); let all = 0; for (let t = 0; t < nt; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, d = I[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2]; all += A[t] = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx); }
+    ord.sort((p, q) => A[q] - A[p]); let s = 0, k = 0; const kd = soft ? 1 : tp.rods && tp.rods.length ? 2 : 0, lim = all * AREA[kd], lim2 = all * AREA2[kd]; let k2 = 0; while (k < nt && s < lim) { s += A[ord[k++]]; if (s < lim2) k2 = k; } if (k > nt * 0.92) return c; const cut = A[ord[k - 1]], cut2 = A[ord[k2]], J = new I.constructor(I.length); let o = 0;
+    for (const big of [2, 1, 0]) for (let t = 0; t < nt; t++) if ((A[t] >= cut2 ? 2 : A[t] >= cut ? 1 : 0) === big) { J[o++] = I[t * 3]; J[o++] = I[t * 3 + 1]; J[o++] = I[t * 3 + 2]; if (big) c.n = o; if (big > 1) c.n2 = o; } I.set(J); return c;   // 大的排前面、小的排后面，各自照原来的先后
+  }
+  const shadeOf = (q) => { const b = q.ball, d2 = b ? (b[0] - SEYE.x) ** 2 + (b[2] - SEYE.z) ** 2 : 0; if (b && ((b[3] < 2.2 && d2 > FAR_S * FAR_S) || (b[3] < 1.7 && d2 > 0.36 * FAR_S * FAR_S))) return null; if (q.nm && b && d2 < (FULL + 1.5 * b[3]) ** 2) return [q.i0, q.nm]; return q.nm ? [q.i0 + q.nm, q.ni - q.nm] : q.sn ? [q.i0, d2 > MID_S * MID_S ? q.sn2 : q.sn] : [q.i0, q.ni]; };
   // 一个大网格＝点的仓库（有空位名单）+ 编号的仓库（一段接一段；拿掉的那段先填 0、攒多了再往前挤紧）
   const mk = (nv, ni, mat, soft, name) => {
     const g = new THREE.BufferGeometry();
@@ -830,7 +852,7 @@ export function buildDressing(ctx) {
     scene.add(m);
     return { m, g, A: g.attributes, all: Object.values(g.attributes), IX: ix, NV: nv, NI: ni, vTop: 0, iTop: 0, dead: 0, free: [], list: [] };
   };
-  const QH = mk(300000, 800000, hardMat, false, 'dress-hard'), QS = mk(180000, 380000, softMat, true, 'dress-soft'), QQ = [QH, QS];   // 点、编号的上限：走路最多用到一半；按 Shift 快飞过城里时，正在淡掉的和空位一起占，软的用到 13 万点 / 27.6 万编号（2026-12-23 检查：以前上限 13 万，会放不下）
+  const QH = mk(300000, 800000, hardMat, false, 'dress-hard'), QS = ctx.half ? mk(480000, 1200000, softMat, true, 'dress-soft') : mk(1050000, 1900000, softMat, true, 'dress-soft'), QQ = [QH, QS]; if (ctx.CUT) for (const Q of QQ) ctx.CUT.bag(Q.m, () => Q.list, () => Q.iTop, shadeOf);   // 背后的、画面外的不送显卡（leaf.js 的 bag）。点、编号的上限：走路最多用到一半；按 Shift 快飞过城里时，正在淡掉的和空位一起占，软的用到 13 万点 / 27.6 万编号（2026-12-23）。2026-12-25：54 米内的树都用同一棵的省面版，密林里最多一百多棵真树（见 crowd），约 33 万点 / 50 万编号，加上正在淡的 → 46 万 / 76 万；手机 24 万 / 42 万够用
   const st = { items: items.length, lamps: avLamps.length + (oldLamps ? oldLamps.pts.length : 0), avLamps: avLamps.length, trees: trees.length, treeOff: nTreeOff, doorPots: nDoorPots, homePots: nHomePots, vines: nVines, bunting: nBunting, awnings: nAwn, cafes: nCafe,
     oldTrees: nSwap, swapped: 0, hardTris: 0, softTris: 0, near: 0, fine: 0, lite: 0, fading: 0, over: 0, rebuilds: 0, ms: 0, nearMs: 0, nearN: 0, nearMsMax: 0, changes: 0, packs: 0, hv: 0, hi: 0, sv: 0, si: 0 };
   let bulk = false;   // 整套重搭时：最后一次传，不一段一段记
@@ -868,20 +890,26 @@ export function buildDressing(ctx) {
     const r = { v0, nv, i0: Q.iTop, ni, dead: false }; Q.iTop += ni; Q.list.push(r); return r;
   }
   function drop(Q, r) { giveV(Q, r.v0, r.nv); r.dead = true; Q.IX.array.fill(0, r.i0, r.i0 + r.ni); Q.dead += r.ni; touch(Q.IX, r.i0, r.ni, Q.iTop); }
+  // 一样东西装得进多大的球 [x, y, z, 半径]：样板的高低、最宽量一次记着；斜坡上跟着歪的、风吹的都留了余地（看不到的不送显卡，见 leaf.js 的 bag）
+  const SIZE = new WeakMap();
+  const ballOf = (tp, it) => {
+    let b = SIZE.get(tp); if (!b) { let y0 = 1e9, y1 = -1e9, r = 0; for (const P of [tp.hp, tp.sp]) for (let k = 0; k < P.length; k += 3) { const y = P[k + 1], d = P[k] * P[k] + P[k + 2] * P[k + 2]; if (y < y0) y0 = y; if (y > y1) y1 = y; if (d > r) r = d; } r = Math.sqrt(r); SIZE.set(tp, (b = [(y0 + y1) / 2, Math.hypot(r, (y1 - y0) / 2), r])); }
+    const s = it.s, tilt = Math.abs(it.gx || 0) * (b[2] + Math.abs(it.step || 0)) * s; return [it.x, it.y + b[0] * s, it.z, b[1] * Math.max(s, s * (it.sw || 1)) + tilt + 0.8];
+  };
   // 把一份样板抄进大网格；fd＝淡入淡出（见 aFd）。回 { tp, h, s }＝它占的那两段；放不下回 null
   function append(tp, it, fd = 0) {
     const c = Math.cos(it.yaw), sn = Math.sin(it.yaw), s = it.s, sw = s * (it.sw || 1), tn = it.tint, gx = it.gx, st0 = it.step, up = gx ? (st0 ? (x, y) => (y < 1.2 && x > 0.45 ? st0 * gx : y < 1.2 && x < -0.45 ? -st0 * gx : 0) : (x) => x * gx) : null;
-    const hn = tp.hp.length / 3, sn2 = tp.sp.length / 3, h = hn ? room(QH, hn, tp.hi.length) : null; if (hn && !h) return null;
-    const f = sn2 ? room(QS, sn2, tp.si.length) : null; if (sn2 && !f) { if (h) drop(QH, h); return null; }
+    const hn = tp.hp.length / 3, sn2 = tp.sp.length / 3, cH = hn ? shadeCut(tp, false) : null, cS = sn2 ? shadeCut(tp, true) : null, h = hn ? room(QH, hn, tp.hi.length) : null; if (hn && !h) return null;
+    const nx = cS && cS.v ? cS.v.length / 3 : 0, f = sn2 ? room(QS, sn2 + nx, tp.si.length + (cS.x ? cS.x.length : 0)) : null; if (h && cH.n < tp.hi.length) { h.sn = cH.n; h.sn2 = cH.n2; } if (f) { if (cS.x) { f.nm = tp.si.length; f.flat = cS.flat; } else if (cS.n < tp.si.length) { f.sn = cS.n; f.sn2 = cS.n2; } } if (sn2 && !f) { if (h) drop(QH, h); return null; }
     const xf = (P, N, p, n, m, v0) => {
       for (let k = 0, o = v0 * 3; k < m * 3; k += 3, o += 3) {
         const x = p[k] * sw, z = p[k + 2] * sw; P[o] = it.x + x * c - z * sn; P[o + 1] = it.y + p[k + 1] * s + (up ? up(p[k], p[k + 1]) * s : 0); P[o + 2] = it.z + x * sn + z * c;
         N[o] = n[k] * c - n[k + 2] * sn; N[o + 1] = n[k + 1]; N[o + 2] = n[k] * sn + n[k + 2] * c;
       }
     };
-    const put1 = (Q, r, ti) => {
+    const put1 = (Q, r, ti, tx) => {
       Q.A.aFd.array.fill(fd, r.v0, r.v0 + r.nv);
-      const I = Q.IX.array; for (let k = 0, i0 = r.i0, v0 = r.v0; k < ti.length; k++) I[i0 + k] = ti[k] + v0;
+      const I = Q.IX.array; for (let k = 0, i0 = r.i0, v0 = r.v0; k < ti.length; k++) I[i0 + k] = ti[k] + v0; if (tx) for (let k = 0, i0 = r.i0 + ti.length, v0 = r.v0; k < tx.length; k++) I[i0 + k] = tx[k] + v0;
       for (const at of Q.all) touch(at, r.v0, r.nv, Q.vTop); touch(Q.IX, r.i0, r.ni, Q.iTop); Q.g.setDrawRange(0, Q.iTop);
     };
     if (h) { const A = QH.A, v = h.v0; xf(A.position.array, A.normal.array, tp.hp, tp.hn, hn, v); A.color.array.set(tp.hc, v * 3); A.aGlow.array.set(tp.hg, v); A.aTk.array.set(tp.ht, v * 3); if (it.bk && s > 1.05) { const q = A.aTk.array; for (let k = v * 3, e = k + hn * 3; k < e; k += 3) if (q[k + 2] === 13) q[k] *= s; for (let j = 0, R = tp.rods; j < R.length; j += 2) for (let k = (v + R[j]) * 3, e = k + R[j + 1] * 3; k < e; k += 3) if (q[k + 2] === 13) q[k + 1] *= s; } put1(QH, h, tp.hi); }
@@ -892,45 +920,54 @@ export function buildDressing(ctx) {
         if (tn) { Cc[o] = cc[k] * tn[0]; Cc[o + 1] = cc[k + 1] * tn[1]; Cc[o + 2] = cc[k + 2] * tn[2]; }
       }
       if (!tn) Cc.set(cc, v * 3);
-      A.uv.array.set(tp.su, v * 2); put1(QS, f, tp.si);
+      A.uv.array.set(tp.su, v * 2); if (nx) { const o = v + sn2; xf(A.position.array, A.normal.array, cS.v, cS.v, nx, o); A.uv.array.set(cS.u, o * 2); for (let k = 0; k < nx * 3; k += 3) { W[o * 3 + k] = cS.w[k] * s; W[o * 3 + k + 1] = cS.w[k + 1]; W[o * 3 + k + 2] = cS.w[k + 2] * s; } } put1(QS, f, tp.si, cS.x);
     }
+    const ball = ballOf(tp, it); if (h) h.ball = ball; if (f) f.ball = ball;
     it.cl = null; if (it.bk) clrNew = true; return { tp, h, s: f };
   }
   const kill = (c) => { if (c.h) drop(QH, c.h); if (c.s) drop(QS, c.s); };
   const fadeOut = (c, t0) => { for (const [Q, r] of [[QH, c.h], [QS, c.s]]) if (r) { Q.A.aFd.array.fill(-t0, r.v0, r.v0 + r.nv); touch(Q.A.aFd, r.v0, r.nv, Q.vTop); } };
   // 一样东西现在是哪一级：4 精细、3 省面、0 / 1 / 2 近 / 中 / 远、-1 不画
-  const tplOf = (it, v) => { const tp = v === 4 ? it.l.fine() : v === 3 ? it.l.lite() : v < 0 ? null : it.l[v]; return tp && it.tree ? fitTree(it, v, tp) : tp; };
+  const tplOf = (it, v) => { const tp = v === 4 ? (it.l.full ? it.l.full() : it.l.fine()) : v === 3 ? it.l.lite() : v < 0 ? null : it.l[v]; return tp && it.tree ? fitTree(it, v, tp) : tp; };
   // 树照它站的地方修一下（2026-12-23）。大多数树不用修，直接用共用的样板；要修的抄一份自己的点（每一级只算一次，三角面一片不多）：
   //   ① 旁边有墙：穿过墙的叶片卡整片往树干那边挪（或往上抬），挪到不碰墙为止；树枝缩到墙这边。每一级都照同一条规矩，换级时不会忽然冒出来
   //   ② 斜坡：树根、树干底往下接到地面
   const OCT = Array.from({ length: 8 }, (_, i) => [1.04 * Math.cos((i + 0.5) * 0.7854), 1.04 * Math.sin((i + 0.5) * 0.7854)]);   // 叶子占卡片中间这一圈（四个角是透明的）
+  // 一根树枝的两头：[靠树干那头, 另一头]
+  const rodEnds = (P, b, N) => { const k3 = Math.min(3, N >> 1), end = (a) => { const o = [0, 0, 0]; for (let i = a; i < a + k3; i++) for (let k = 0; k < 3; k++) o[k] += P[i * 3 + k] / k3; return o; }, e0 = end(b), e1 = end(b + N - k3); return Math.hypot(e0[0], e0[2]) <= Math.hypot(e1[0], e1[2]) ? [e0, e1] : [e1, e0]; };
   function fitTree(it, v, tp) {
     const fx = it.fx || (it.fx = {}); if (fx[v]) return fx[v];
     const c = Math.cos(it.yaw), sn = Math.sin(it.yaw), s = it.s, sw = s * (it.sw || 1), WL = ctx.treeWalls; let sp = null, hp = null;
     if (it.F === undefined) { let R = it.l.R; if (!R) { R = 0; for (const l of [it.l[0], it.l[2]]) for (let k = 0; k < l.sp.length; k += 3) R = Math.max(R, Math.hypot(l.sp[k], l.sp[k + 2])); it.l.R = R; } it.F = WL ? WL.far(it.x, it.z, R * sw * 1.1) : null; it.R = R * sw; }
     const F = it.F, W = (P, i) => { const x = P[i * 3] * sw, z = P[i * 3 + 2] * sw; return [it.x + x * c - z * sn, it.y + P[i * 3 + 1] * s, it.z + x * sn + z * c]; };
-    if (F) {
-      const near = F.near / sw, P = tp.sp; let y0 = 1e9, y1 = -1e9; for (let k = 1; k < P.length; k += 3) { y0 = Math.min(y0, P[k]); y1 = Math.max(y1, P[k]); }
+    // 2026-12-25 避墙：精细（4）和省面（0）的叶片卡一一对应，照鼓得比较出来的精细版算一次、两级共用；开场时精细版还没做好就先照省面版算
+    const TF = it.l.fine && (v === 4 || it.l.fineOk()) ? it.l.fine() : tp, lean = TF === tp && v !== 4; if (F && it.fo && it.fo.lean && !lean) { it.fo = null; for (const k in fx) delete fx[k]; }
+    if (F && !it.fo) {
+      const fo = it.fo = { lean, o: [], g: [] }, near = F.near / sw, P = TF.sp; let y0 = 1e9, y1 = -1e9; for (let k = 1; k < P.length; k += 3) { y0 = Math.min(y0, P[k]); y1 = Math.max(y1, P[k]); }
       const cc = [it.x, it.y + (y0 + (y1 - y0) * 0.55) * s, it.z];   // 树冠中间
-      for (let q = 0; q < tp.cards.length; q += 2) {
-        const b = tp.cards[q], n = tp.cards[q + 1]; let R = 0; for (let i = b; i < b + 4; i++) R = Math.max(R, Math.hypot(P[i * 3], P[i * 3 + 2])); if (R * 1.02 < near) continue;
+      for (let q = 0; q < TF.cards.length; q += 2) {
+        const b = TF.cards[q], n = TF.cards[q + 1]; let R = 0; for (let i = b; i < b + 4; i++) R = Math.max(R, Math.hypot(P[i * 3], P[i * 3 + 2])); if (R * 1.02 < near) continue;
         const V = [0, 1, 2, 3].map((i) => W(P, b + i)), m = [0, 1, 2].map((k) => (V[0][k] + V[1][k] + V[2][k] + V[3][k]) / 4), ux = [0, 1, 2].map((k) => (V[1][k] - V[0][k]) / 2), uy = [0, 1, 2].map((k) => (V[2][k] - V[0][k]) / 2);
         const dx = it.x - m[0], dz = it.z - m[2], L = Math.hypot(dx, dz), big = L < 0.3 * Math.hypot(...ux);   // big＝最远那级正中间的大卡：不挪，从下缘往上收
         const B6 = n === 6 ? W(P, b + 4).map((g, k) => (g + W(P, b + 5)[k]) / 2 - m[k]) : null, B5 = n === 5 ? W(P, b + 4).map((g, k) => g - m[k]) : B6;   // 精细、近两级的叶片中间鼓出来（大树可以鼓半米多）：鼓起来的那一点、那几片斜面也不能碰到墙
-        const bad = (ix, iy, iz, f) => { const M = [m[0] + ix, m[1] + iy, m[2] + iz], O = OCT.map(([a, e]) => [0, 1, 2].map((k) => M[k] + ux[k] * a * f + uy[k] * e * f)); if ((!big && WL.hit(F, cc, M) <= 1) || WL.cut(F, O)) return true; if (!B5) return false; const C = [0, 1, 2].map((k) => M[k] + B5[k] * f); return (!big && WL.hit(F, cc, C) <= 1) || [0, 2, 4, 6].some((i) => WL.cut(F, [C, O[i], O[(i + 2) % 8]])) || (B6 && WL.cut(F, O.map((p, i) => p.map((g, k) => g + B6[k] * Math.max(0, 1 - OCT[i][1] * OCT[i][1]) * f)))); };
+        const Fq = WL.pick(F, [0, 1, 2].map((k) => { const e = (Math.abs(ux[k]) + Math.abs(uy[k])) * 1.05 + 0.01, h = B5 ? B5[k] : 0; return [Math.min(m[k] - e + Math.min(0, h), cc[k]), Math.max(m[k] + e + Math.max(0, h) + (k === 1 ? 0.62 * it.R : 0), cc[k])]; })); if (!Fq) continue;
+        const bad = (ix, iy, iz, f) => { const M = [m[0] + ix, m[1] + iy, m[2] + iz], O = OCT.map(([a, e]) => [0, 1, 2].map((k) => M[k] + ux[k] * a * f + uy[k] * e * f)); if ((!big && WL.hit(Fq, cc, M) <= 1) || WL.cut(Fq, O)) return true; if (!B5) return false; const C = [0, 1, 2].map((k) => M[k] + B5[k] * f); return (!big && WL.hit(Fq, cc, C) <= 1) || [0, 2, 4, 6].some((i) => WL.cut(Fq, [C, O[i], O[(i + 2) % 8]])) || (B6 && WL.cut(Fq, O.map((p, i) => p.map((g, k) => g + B6[k] * Math.max(0, 1 - OCT[i][1] * OCT[i][1]) * f)))); };
         if (!bad(0, 0, 0, 1)) continue;
         let o = null; for (let k = 1; k <= 24 && !o; k++) { const d = k * 0.042 * it.R; if (big) { const f = 1 - k * 0.025; if (!bad(0, (1 - f) * uy[1], 0, f)) o = [0, (1 - f) * uy[1], 0, f]; continue; } if (d <= L && !bad((dx / L) * d, 0, (dz / L) * d, 1)) o = [(dx / L) * d, 0, (dz / L) * d, 1]; else if (d < 0.6 * it.R && !bad(0, d, 0, 1)) o = [0, d, 0, 1]; else { const g = Math.min(d, L) * 0.7; if (d < 0.6 * it.R && !bad((dx / L) * g, d * 0.7, (dz / L) * g, 1)) o = [(dx / L) * g, d * 0.7, (dz / L) * g, 1]; } }
         if (!o) o = big ? [0, 0.4 * uy[1], 0, 0.6] : [0, 0, 0, 0];   // 实在挪不开：这一片收掉
-        if (!sp) sp = P.slice(); const lx = (o[0] * c + o[2] * sn) / sw, lz = (o[2] * c - o[0] * sn) / sw, ly = o[1] / s, M = [0, 1, 2].map((k) => (P[b * 3 + k] + P[b * 3 + 3 + k] + P[b * 3 + 6 + k] + P[b * 3 + 9 + k]) / 4);
-        for (let i = b; i < b + n; i++) { sp[i * 3] = M[0] + (P[i * 3] - M[0]) * o[3] + lx; sp[i * 3 + 1] = M[1] + (P[i * 3 + 1] - M[1]) * o[3] + ly; sp[i * 3 + 2] = M[2] + (P[i * 3 + 2] - M[2]) * o[3] + lz; }
+        fo.o.push([q, (o[0] * c + o[2] * sn) / sw, o[1] / s, (o[2] * c - o[0] * sn) / sw, o[3]]);
       }
-      for (let q = 0; q < tp.rods.length; q += 2) {   // 树枝：碰到墙就往靠树干那头缩短到墙这边（2026-12-24：几圈点都行，先看哪头离树干近）
-        const b = tp.rods[q], N = tp.rods[q + 1], P = tp.hp; let R = 0; for (let i = b; i < b + N; i++) R = Math.max(R, Math.hypot(P[i * 3], P[i * 3 + 2])); if (R < near) continue;
-        const k3 = Math.min(3, N >> 1), end = (a) => { const o = [0, 0, 0]; for (let i = a; i < a + k3; i++) for (let k = 0; k < 3; k++) o[k] += P[i * 3 + k] / k3; return o; }, e0 = end(b), e1 = end(b + N - k3), in0 = Math.hypot(e0[0], e0[2]) <= Math.hypot(e1[0], e1[2]), a0 = in0 ? e0 : e1, A = W(a0, 0), B = W(in0 ? e1 : e0, 0), L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) || 1;
-        const V = Array.from({ length: 9 }, (_, i) => W(P, b + Math.round((i * (N - 1)) / 8))), at = (p, g) => A.map((a, k) => a + (p[k] - a) * g), low = (p) => [p[0], p[1] - 0.08, p[2]], bad = (g) => WL.hit(F, A, at(B, g + 0.3 / L)) <= 1 || WL.hit(F, low(A), low(at(B, g + 0.3 / L))) <= 1 || WL.hit(F, cc, at(B, g)) <= 1 || V.some((p) => WL.hit(F, A, at(p, g)) <= 1); if (!bad(1)) continue;
-        let g = 0.95; while (g > 0.03 && bad(g)) g -= 0.05; if (!hp) hp = P.slice();
-        for (let i = b * 3; i < (b + N) * 3; i++) hp[i] = a0[i % 3] + (P[i] - a0[i % 3]) * g;
+      for (let q = 0; q < TF.rods.length; q += 2) {   // 树枝：碰到墙就往靠树干那头缩短到墙这边（2026-12-24：几圈点都行，先看哪头离树干近）
+        const b = TF.rods[q], N = TF.rods[q + 1], P = TF.hp; let R = 0; for (let i = b; i < b + N; i++) R = Math.max(R, Math.hypot(P[i * 3], P[i * 3 + 2])); if (R < near) continue;
+        const [a0, a9] = rodEnds(P, b, N), A = W(a0, 0), B = W(a9, 0), L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) || 1;
+        const V = Array.from({ length: 9 }, (_, i) => W(P, b + Math.round((i * (N - 1)) / 8))), at = (p, g) => A.map((a, k) => a + (p[k] - a) * g), low = (p) => [p[0], p[1] - 0.08, p[2]], Fq = WL.pick(F, [0, 1, 2].map((k) => { const v = [A[k], B[k], cc[k], ...V.map((p) => p[k])]; return [Math.min(...v) - 0.45, Math.max(...v) + 0.45]; })); if (!Fq) continue;
+        const bad = (g) => WL.hit(Fq, A, at(B, g + 0.3 / L)) <= 1 || WL.hit(Fq, low(A), low(at(B, g + 0.3 / L))) <= 1 || WL.hit(Fq, cc, at(B, g)) <= 1 || V.some((p) => WL.hit(Fq, A, at(p, g)) <= 1); if (!bad(1)) continue;
+        let g = 0.95; while (g > 0.03 && bad(g)) g -= 0.05; fo.g.push([q, g]);
       }
+    }
+    if (F) {   // 照算好的挪：叶片整片移、树枝往树干那头缩
+      for (const [q, lx, ly, lz, f] of it.fo.o) { const P = tp.sp, b = tp.cards[q], n = tp.cards[q + 1], M = [0, 1, 2].map((k) => (P[b * 3 + k] + P[b * 3 + 3 + k] + P[b * 3 + 6 + k] + P[b * 3 + 9 + k]) / 4); if (!sp) sp = P.slice(); for (let i = b * 3, e = (b + n + (tp.cx ? tp.cx[q >> 1] : 0)) * 3; i < e; i += 3) { sp[i] = M[0] + (P[i] - M[0]) * f + lx; sp[i + 1] = M[1] + (P[i + 1] - M[1]) * f + ly; sp[i + 2] = M[2] + (P[i + 2] - M[2]) * f + lz; } }
+      for (const [q, g] of it.fo.g) { const P = tp.hp, b = tp.rods[q], N = tp.rods[q + 1], a0 = rodEnds(P, b, N)[0]; if (!hp) hp = P.slice(); for (let i = b * 3; i < (b + N) * 3; i++) hp[i] = a0[i % 3] + (P[i] - a0[i % 3]) * g; }
     }
     if (!it.foot) it.foot = [islandH(it.x, it.z), ...Array.from({ length: 8 }, (_, a) => islandH(it.x + Math.cos(a * 0.7854) * it.tree, it.z + Math.sin(a * 0.7854) * it.tree))];
     const G = it.foot, lo = Math.min(...G);
@@ -963,7 +1000,14 @@ export function buildDressing(ctx) {
   const pf = new THREE.Vector3(1e9, 0, 1e9), pc = new THREE.Vector3(1e9, 0, 1e9);   // 上次看换级时 / 上次重画影子时镜头在哪
   let again = false, cur = 0, lastPack = -1e9, wasNearish = true;
   // 整套重搭（keep＝false：照镜头现在的位置全部直接换；true：只是把仓库挤紧，正在淡的照样淡）
+  // 密林里提早换照片板：FAR_T 米内超过 CROWD 棵，就把换照片的距离缩到大约只剩 CROWD 棵（最近缩到六成）
+  const CROWD = ctx.half ? 60 : 110, WOOD = ctx.treeSwap ? items.filter((it) => it.bk) : [];
+  function crowd(cam) {
+    let n = 0; const R = FAR_T * FAR_T; for (const it of WOOD) { const dx = it.x - cam.x, dz = it.z - cam.z; if (dx * dx + dz * dz < R) n++; }
+    const r = n > CROWD ? Math.max(0.6 * FAR_T, FAR_T * Math.sqrt(CROWD / n)) : FAR_T; if (r === FAR_T || Math.abs(r - NEAR_T[0]) > 1.5) NEAR_T[0] = NEAR_T[1] = r;
+  }
   function full(cam, keep = false) {
+    if (!keep) crowd(cam);
     const t0 = performance.now(); bulk = true; st.over = 0;
     for (const Q of QQ) { Q.vTop = Q.iTop = Q.dead = 0; Q.free = []; Q.list = []; }
     if (!keep) { for (const it of queue) it.q = false; queue.length = 0; }
@@ -1005,7 +1049,7 @@ export function buildDressing(ctx) {
       const wide = con ? B[2] * Math.max(0.12, 1.02 - Math.max(0, hh)) : B[2] * Math.sqrt(Math.max(0, 1 - (2 * hh - 1) ** 2)) * 0.95, inside = hh > -0.04 && hh < 1.02 && rr < wide * (it.cin ? 1.12 : 1); it.cin = inside;   // 镜头在树冠里面
       const mark = (k, h, Q, r, b, m) => { if (!!it.cl[k] === h) return; it.cl[k] = h ? 1 : 0; it.cn += h ? 1 : -1; Q.A.aFd.array.fill(h ? -(T0 + 1e6) : now0 ? 0 : T0 + 1e6, r.v0 + b, r.v0 + b + m); touch(Q.A.aFd, r.v0 + b, m, Q.vTop); };
       for (let q = 0; q < n; q++) {
-        const b = C[q * 2], P = tp.sp, i = b * 3, x = ((P[i] + P[i + 3] + P[i + 6] + P[i + 9]) / 4) * sw - cx, y = ((P[i + 1] + P[i + 4] + P[i + 7] + P[i + 10]) / 4) * s - dy, z = ((P[i + 2] + P[i + 5] + P[i + 8] + P[i + 11]) / 4) * sw - cz, hs = Math.hypot(P[i] - P[i + 6], P[i + 1] - P[i + 7], P[i + 2] - P[i + 8]) * 0.42 * s, g = Math.hypot(x, y, z) - hs, h = inside ? g < (con ? 1e9 : 5.5) : g < NEAR_CUT * (it.cl[q] ? 1.18 : 1); mark(q, h, QS, a.s, b, C[q * 2 + 1]);
+        const b = C[q * 2], P = tp.sp, i = b * 3, x = ((P[i] + P[i + 3] + P[i + 6] + P[i + 9]) / 4) * sw - cx, y = ((P[i + 1] + P[i + 4] + P[i + 7] + P[i + 10]) / 4) * s - dy, z = ((P[i + 2] + P[i + 5] + P[i + 8] + P[i + 11]) / 4) * sw - cz, hs = Math.hypot(P[i] - P[i + 6], P[i + 1] - P[i + 7], P[i + 2] - P[i + 8]) * 0.42 * s, g = Math.hypot(x, y, z) - hs, h = inside ? g < (con ? 1e9 : 5.5) : g < NEAR_CUT * (it.cl[q] ? 1.18 : 1); mark(q, h, QS, a.s, b, C[q * 2 + 1] + (tp.cx ? tp.cx[q] : 0));
       }
       if (a.h) for (let q = 0; q < tp.rods.length / 2; q++) { const b = tp.rods[q * 2], m = tp.rods[q * 2 + 1], P = tp.hp, i0 = b * 3, thin = Math.hypot(P[i0] - P[i0 + 6], P[i0 + 1] - P[i0 + 7], P[i0 + 2] - P[i0 + 8]) * s < 0.075; let g = 1e9; for (let e = 0; e < 5; e++) { const i = (b + Math.round((e * (m - 1)) / 4)) * 3; g = Math.min(g, Math.hypot(P[i] * sw - cx, P[i + 1] * s - dy, P[i + 2] * sw - cz)); } mark(n + q, inside ? g < (con ? 1e9 : 5) : g < (thin && it.cn > 0 ? 6 : 1.1) * (it.cl[n + q] ? 1.2 : 1), QH, a.h, b, m); }
       clearN += it.cn;
@@ -1013,7 +1057,7 @@ export function buildDressing(ctx) {
   }
   // 看一遍谁跨线了（两千样东西算距离，约 0.1 毫秒）
   function look(cam, now) {
-    const t0 = performance.now(); let n = 0; pf.copy(cam); again = false;
+    const t0 = performance.now(); let n = 0; pf.copy(cam); again = false; crowd(cam);
     for (let j = 0; j < N; j++) {
       const k = (cur + j) % N, it = items[k]; if (it.q) continue;   // 还在淡的：淡完那一帧会再看一次
       const v = verOf(it, cam); if (v === it.v) continue;
@@ -1025,7 +1069,7 @@ export function buildDressing(ctx) {
   }
   // 树、遮阳棚、花盆会投影子：镜头走开 SHADOW_STEP 米影子重画一次。现在和上次都只有「远」那一级（鸟瞰时拖着地图走）就不用
   function shade(cam) {
-    pc.copy(cam); let nearish = 0;
+    pc.copy(cam); SEYE.copy(cam); let nearish = 0;
     for (const it of items) if (it.a && (it.v !== 2 || it.d[2] < 1e8)) { nearish = 1; break; }
     if (nearish || wasNearish) ctx.SHADOW.markDirty();
     wasNearish = nearish;
@@ -1047,10 +1091,11 @@ export function buildDressing(ctx) {
   const SELF = { day: [0.95, 0.95, 0.93, 0.06, 0.2, 1], dusk: [0.9, 0.66, 0.5, 0.07, 0.14, 3], night: [0.2, 0.26, 0.4, 0.12, 0.03, 1] };
   return {
     ready: Promise.resolve(), textures: [], flora: { ...FL, UVR },   // 叶子合图：室内的盆栽也用（asuna_home.js）
-    update(cam) {
-      U.uDTime.value = hold === null ? performance.now() / 1000 : hold;
+    update(cam) { SEYE.copy(cam);   /* 影子挑哪一份要用现在的位置：转头也会重画影子 */
+      U.uDTime.value = hold === null ? performance.now() / 1000 : hold; WIND_U.value = hold === null ? worldNow() / 1000 : hold;
       if (made < ALL.length) prep();
       const now = U.uDTime.value, d2 = cam.distanceToSquared(pf);
+      if (ctx.SHADOW.busy && d2 <= FAR_JUMP * FAR_JUMP) { clearLeaves(cam, now, false); return; }   // 太阳影子正分几格画（passes.js，最多 5 格）：这几格先不搬树，不然后面几格会照旧单子拿错树
       while (queue.length && queue[0].t0 + FADE < now) { const it = queue.shift(); it.q = false; if (it.o) { kill(it.o); it.o = null; } again = true; }   // 淡完了：旧那一级拿掉
       for (const Q of QQ) if (Q.dead > 36000 || (Q.dead && !queue.length)) squeeze(Q);
       if (d2 > FAR_JUMP * FAR_JUMP) { full(cam); nearT = null; clearLeaves(cam, now, true); shade(cam); return; }   // 一下子跳很远：直接换，不淡
@@ -1059,7 +1104,7 @@ export function buildDressing(ctx) {
       if (cam.distanceToSquared(pc) > SHADOW_STEP * SHADOW_STEP) shade(cam);
     },
     U, flora: FL,   // flora＝植物的合图（parts.js 的花箱和藤也用这一份）
-    setTime(name) { floraTime(name); const v = SELF[name] || SELF.day; U.uDSelf.value.set(v[0], v[1], v[2], v[3]); U.uDRim.value = v[4]; U.uDGlow.value = v[5]; },
+    setTime(name) { floraTime(name); if (ctx.treeSwap && ctx.treeSwap.tone) ctx.treeSwap.tone(name); const v = SELF[name] || SELF.day; U.uDSelf.value.set(v[0], v[1], v[2], v[3]); U.uDRim.value = v[4]; U.uDGlow.value = v[5]; },
     flora: FL,   // 叶子合图（草地 grass.js 也用同一张）
     // feet()：每样东西贴着地的那一圈有多大 [x, z, 转角, 半宽, 半深, 高度]（草不能从花盆、长椅、树干里长出来）
     feet: () => items.map((it) => { const l = Array.isArray(it.l) ? it.l[0] || it.l[1] : null; if (!l) return null; let b = l.foot; if (!b) { const P = l.hp; b = l.foot = [1e9, 1e9, -1e9, -1e9]; for (let k = 0; k < P.length; k += 3) if (P[k + 1] < 0.3 && P[k + 1] > -0.4) { b[0] = Math.min(b[0], P[k]); b[1] = Math.min(b[1], P[k + 2]); b[2] = Math.max(b[2], P[k]); b[3] = Math.max(b[3], P[k + 2]); } }

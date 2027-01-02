@@ -60,6 +60,7 @@ export function shareGovernor() {
       patience = 90;
     },
     // floor 是這個地方最低可以降到多少。花海滿是細碎的花瓣，降多了會糊成一片。
+    // 城裡和野外到 0.75 為止，再降就看得出糊。只有王房要顧打鬥順暢，可以降到底。
     next(dt, labour, quality, floor = 0) {
       if (quality === 'high') return 1;
       const last = SHARES.findLastIndex((v) => v >= floor);

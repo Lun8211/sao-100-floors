@@ -49,7 +49,7 @@
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#162436" stroke="#E6D5A8" stroke-width="0.9"/>
   <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">CORE MAINTAINER</text>
 
-  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.0" font-weight="600">Beater  ·  Bard of Aincrad  ·  3D World Architect</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.0" font-weight="600">Floor 015 Keeper  ·  Core Maintainer</text>
+  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Beater  ·  Bard of Aincrad  ·  3D World Architect</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Core Maintainer  ·  Floor 015 Keeper  ·  Domain Stew…</text>
 
   <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F015</tspan></text>
 

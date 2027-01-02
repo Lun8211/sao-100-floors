@@ -1,8 +1,10 @@
 // Quick travel between places the player has walked to, and to the training yard. Works in map coordinates. No DOM and no Three.js here.
+import { byDevice } from '../../shared/status-hud/keys.js';
+
 const fade = .2, black = .1, patience = 10, reading = 4; // seconds
 const reach = 2.6, close = 10; // metres
 const reasons = {
-  duel:'決鬥中不能傳送', boss:'守層戰中不能傳送', trial:'先按 Esc 結束挑戰',
+  duel:'決鬥中不能傳送', boss:'守層戰中不能傳送', trial:byDevice('先按 Esc 結束挑戰','先結束挑戰'),
   down:'倒下時不能傳送', combat:'離開敵人 8 秒後再試'
 };
 // A place with `gate` uses its teleport gate and that name instead of a stone.
@@ -43,7 +45,7 @@ export function createTravel({map, at, move, busy = () => '', prepare = () => {}
       phase = 'in';
       t = Math.min(t-black,dt);
       if (trip.state === 'ready') move(trip.place);
-      else tell('那裡暫時去不了');
+      else tell('那裡沒有下載完，請檢查網路後再試一次');
     },
     in() {
       if (t >= fade) { phase = 'idle'; trip = null; }
@@ -83,6 +85,8 @@ export function createTravel({map, at, move, busy = () => '', prepare = () => {}
     },
     // Back to the stone the player was at last, whatever stands against travelling.
     recall() { if (phase === 'idle') go(last); },
+    // Back to the town, which is always there, from a place whose files are missing (place-guard.js).
+    home() { if (phase === 'idle') go(stones.find(p => p.gate) ?? stones[0]); },
     // The way a transfer crystal goes: to the last stone or gate, under the same limits as the map. Returns '' when the trip starts, else the reason.
     warp() {
       if (phase !== 'idle') return '正在傳送';

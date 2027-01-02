@@ -1,12 +1,13 @@
 // 階硯臺的採石場：三級石台、深坑、吊橋、配重、制震楔和刑場上的岩臺。
 // 位置和規則在 quarry-plan.js，這裡只負責畫面。地面自己有一張網格，天然地形的網格在這個範圍裡讓開。
-import { T, Batch, ball, canvas, iron, matte, metal, pi, post, random, ring, round, stone, tau, wood } from './kit.js';
+import { T, Batch, ball, box, canvas, iron, matte, metal, pi, post, random, ring, round, stone, tau, wood } from './kit.js';
 import { coffer } from './coffer.js';
 import { scenery } from './cull.js';
 import { onStage } from './foes.js';
 import { strata } from './frontier.js';
 import { step } from './layout.js';
 import { HALF, LEDGE, RIM, SPAN, WIDE, baskets, boulder, caches, court, cuts, decks, drifts, heave, hoard, ledges, marks, paved, pins, props, quarryAt, rests, roadMid, roads, solids, spotOf, stones, tilt, wedge, wedges } from './quarry-plan.js';
+import { occupy, strut } from './footprint.js';
 
 const { sin, cos, min, max, abs, hypot, exp, atan2 } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)),
@@ -267,7 +268,10 @@ export function createQuarryScene({ scene, ground, admit, shards, embers }) {
         tip = [x + side * 4.4, y + 7.6, z + 0.6];
       b.beam(matte, TIMBER[0], [x, y - 0.3, z], [x, y + 8, z], 0.36);
       b.beam(matte, TIMBER[1], [x, y + 1.5, z], tip, 0.24);
-      for (const [u, v] of [[-1.7, 1.2], [-1.4, -1.6]]) b.beam(matte, TIMBER[2], [x + u * side, y - 0.2, z + v], [x, y + 4.4, z], 0.2);
+      for (const [u, v] of [[-1.7, 1.2], [-1.4, -1.6]]) {
+        b.beam(matte, TIMBER[2], [x + u * side, y - 0.2, z + v], [x, y + 4.4, z], 0.2);
+        strut(4, [x + u * side, y - 0.2, z + v], [x, y + 4.4, z], 0.2, y);
+      }
       for (const h of [1.5, 4.4, 7.8]) b.add(ring, metal, iron, x, y + h, z, 0.27, 0.27, 1.2, 0, pi / 2);
       b.beam(matte, 0x9a8660, [x, y + 7.9, z], tip, 0.05);
       const low = y + 2.2 + rand();
@@ -318,13 +322,18 @@ export function createQuarryScene({ scene, ground, admit, shards, embers }) {
         rise = (c.top - c.floor) / n,
         run = (b1 - a) / n;
       for (let k = 0; k < n; k++) b.b(stone, HEWN[k % 4], a + (k + 0.5) * run, c.floor + (k + 0.5) * rise, -(c.from + 1.5), abs(run) + 0.02, rise + 0.36, 3, 0);
-      for (let k = 0; k < 8; k++) b.add(shard, crag, k % 2 ? 0xae7a4c : 0x93653e, -HALF + 3 + 5 * k + 2 * rand(), c.floor + 0.3, -(c.to - 1 - 1.6 * rand()), 0.7 + rand(), 0.9 + 1.2 * rand(), 0.7 + rand(), rand() * 6, 0.2 * rand());
+      for (let k = 0; k < 8; k++) {
+        const at = [-HALF + 3 + 5 * k + 2 * rand(), c.floor + 0.3, -(c.to - 1 - 1.6 * rand()), 0.7 + rand(), 0.9 + 1.2 * rand(), 0.7 + rand(), rand() * 6, 0.2 * rand()];
+        b.add(shard, crag, k % 2 ? 0xae7a4c : 0x93653e, ...at);
+        occupy(4, shard, c.floor, ...at);
+      }
     }
     // 入口兩側的石燈和界石。
     for (const [r, k] of [[1196, 1], [1196, -1], [1420, 1], [1420, -1]]) {
       const x = 5.9 * k + (r < 1200 ? roadMid(r) : 0) * 0.6,
         y = high(x > 0 ? 4.2 : -4.2, r);
       block(b, x * 0.68, y, -r, 0.62, 1.1, 0.62, 0.05 * k, 1);
+      occupy(4, box, y, x * 0.68, y + 0.55, -r, 0.62, 1.1, 0.62, 0.05 * k);
       lamp(b, x * 0.68, y + 1.35, -r);
     }
     // 運石道路邊的矮墩。
@@ -332,7 +341,12 @@ export function createQuarryScene({ scene, ground, admit, shards, embers }) {
       const k = Math.round(r / 9) % 2 ? 1 : -1,
         x = roadMid(r) + k * (roads[0].half - 0.35),
         y = quarryAt(x, r);
-      if (y !== null && rand() > 0.2) block(b, x, y - 0.15, -r, 0.5 + 0.2 * rand(), 0.55 + 0.35 * rand(), 0.55, rand(), Math.round(r));
+      if (y === null || rand() <= 0.2) continue;
+      const w = 0.5 + 0.2 * rand(),
+        h = 0.55 + 0.35 * rand(),
+        turn = rand();
+      block(b, x, y - 0.15, -r, w, h, 0.55, turn, Math.round(r));
+      occupy(4, box, y, x, y - 0.15 + h / 2, -r, w, h, 0.55, turn);
     }
   }
   // 吊架：橋頭兩根柱、一根橫樑、三只滑輪。籃子的繩子從樑上垂下來。
@@ -409,6 +423,7 @@ export function createQuarryScene({ scene, ground, admit, shards, embers }) {
         r = wedge.lr - 6.4 * cos(a),
         q = high(x, r);
       block(nest, x, q - 0.1, -r, 0.95, 1.15, 0.95, a, k);
+      occupy(4, box, q, x, q + 0.475, -r, 0.95, 1.15, 0.95, a);
       nest.b(metal, iron, x, q + 1.14, -r, 0.5, 0.2, 0.5, a);
       const link = new T.Group(),
         n = 27,
@@ -485,7 +500,9 @@ export function createQuarryScene({ scene, ground, admit, shards, embers }) {
         r = court.lr + d * cos(a),
         s = 0.35 + rand() ** 2 * 1.4;
       if (abs(x) < 6 && r < court.lr) continue;
-      b.add(shard, crag, k % 3 ? 0xae7a4c : 0x8d6240, x, high(x, r) + s * 0.25, -r, s, s * 1.3, s * 0.9, a, 0.3 * rand(), 0.3 * rand());
+      const at = [x, high(x, r) + s * 0.25, -r, s, s * 1.3, s * 0.9, a, 0.3 * rand(), 0.3 * rand()];
+      b.add(shard, crag, k % 3 ? 0xae7a4c : 0x8d6240, ...at);
+      occupy(4, shard, high(x, r), ...at);
     }
   }
 

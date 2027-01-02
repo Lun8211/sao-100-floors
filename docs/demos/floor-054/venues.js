@@ -1,7 +1,10 @@
-// AI-assisted · human_reviewed: true · MIT
+// ai_assisted: true · human_reviewed: true · MIT
 // Shuo's workshop and the Afterglow inn. Static joinery is batched by finish;
 // the shutters, cloth rack and still-life details keep their own state.
 import * as T from 'three';
+import {changeRack} from "./pockets.js";
+import {paperStand} from './sketch.js';
+import {counterTickets} from './counter-tickets.js';
 
 const {PI,sin,cos}=Math, tau=PI*2;
 const brown=0x604030, oak=0x975633, brass=0xd5964b, gold=0xf5c35b,
@@ -100,6 +103,98 @@ function batch(group,mats){
   return {block,orb,pot,ring,bar,finish};
 }
 
+// The sheet is folded over the one section of sill which rattled. A hand-wide
+// gap behind the bowl lets the breeze catch the short, pleated inner curtain.
+const bowlZ=5.693;
+const sillTrimZ=bowlZ-.287-.015/2;
+// Let the player slide along the sill and through the middle of the doorway.
+// The common shop bounds would put the player's head inside the bowl.
+export const innBounds=Object.freeze([5.67,-5.62,sillTrimZ-.496]);
+function innWindow(wall,mats){
+  const lip=new T.Group(),spoon=new T.Group(),cloth=new T.Group();
+  wall.add(lip,cloth);lip.position.set(3.29,1.426,bowlZ);lip.add(spoon);
+  const b=batch(lip,mats);
+  b.block('wood',oak,0,-.116,.07,2.26,.127,.707);
+  b.block('metal',brass,0,-.128,-.287,2.26,.02,.015);
+  // Only show the pad once Hemo’s mother has received the sheet.
+  const pad=new T.Group();pad.name='南窗 · 雙摺床單';lip.add(pad);pad.visible=false;
+  const folds=batch(pad,mats);
+  for(let i=0;i<3;i++){
+    folds.block('mat',i===2?0xfff0d1:ivory,-.18,-.045+.017*i,.077,1.707-i*.038,.019,.543);
+  }
+  for(const side of [-1,1]){
+    for(const [u,w,col] of [[.702,.044,0x1b7681],[.765,.024,0x174657]]){
+      folds.block('mat',col,-.18+side*u,-.027,.076,w,.055,.552);
+    }
+  }
+  for(let i=-4;i<=4;i++){
+    const x=.131*i-.16;
+    folds.orb('mat',0xe4a440,x,.002,-.164,.021,.004,.015);
+    folds.orb('mat',0x628453,x-.022,.002,-.145,.025,.004,.009,[0,.72,0]);
+  }
+  folds.finish();
+  // Lathe profile runs under the foot, around the rolled rim and down the
+  // glazed interior. Vertex colour bands make the enamel a single draw.
+  const profile=[[0,0,0x103646],[.108,0,0x153045],[.11,.021,0xd1ab65],[.093,.033,0x20444f],
+    [.152,.052,0x126f73],[.202,.093,0x138989],[.239,.154,0x19526a],[.249,.195,0x112c50],
+    [.255,.216,0x527387],[.241,.222,0xffedc3],[.232,.2,0xffefcb],[.21,.143,0xe5c58d],
+    [.172,.098,0xffe6b9],[.115,.068,0xc49975],[0,.067,0xb98757]];
+  const ceramic=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),40);
+  const tint=profile.map(([,,color])=>new T.Color(color)),colors=[];
+  for(let i=0;i<ceramic.attributes.position.count;i++)colors.push(...tint[i%tint.length].toArray());
+  ceramic.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  lip.add(new T.Mesh(ceramic,mats.mat));
+  b.ring('metal',gold,0,.075,0,.187,[PI/2,0,0]);
+  b.ring('metal',gold,0,.184,0,.246,[PI/2,0,0]);
+  for(let i=0;i<16;i++){
+    const a=tau*i/16;
+    b.orb('mat',ivory,.23*sin(a),.135,.23*cos(a),.017,.028,.012,[-.51,a,0,'YXZ']);
+    for(const s of [-1,1]){
+      const u=a+s*.125;
+      b.orb('metal',gold,.219*sin(u),.115,.219*cos(u),.026,.009,.009,[-.51,u,s*.42,'YXZ']);
+    }
+  }
+  b.finish();
+  const handle=batch(spoon,mats);
+  spoon.position.set(-.236,.222,-.021);
+  handle.bar('wood',brown,[.099,-.078,0],[-.249,.167,0],.025);
+  handle.orb('wood',oak,.125,-.106,0,.071,.013,.051,[0,0,-.5]);
+  handle.orb('metal',brass,-.246,.166,0,.034,.022,.023,[0,0,-.64]);
+  handle.finish();
+  const rim=new T.Mesh(new T.TorusGeometry(.25,.009,7,40),new T.MeshStandardMaterial({
+    color:gold,emissive:0xffdf96,emissiveIntensity:.17,metalness:.44,roughness:.33
+  }));
+  lip.add(rim);rim.rotation.x=PI/2;rim.position.y=.218;
+  const glint=new T.Group(),spark=batch(glint,mats);
+  lip.add(glint);glint.position.set(-.204,.231,-.162);
+  spark.orb('glass',0xffffdb,0,0,0,.016,.104,.016);
+  spark.orb('glass',0xffebae,0,0,0,.069,.015,.015);
+  spark.orb('glass',0xf9dd86,-.062,.095,0,.013,.025,.012);
+  spark.finish();glint.visible=false;
+  // Narrow folds with different lengths, a stitched hem and a little weight.
+  cloth.position.set(4.46,3.784,5.67);
+  const c=batch(cloth,mats);
+  for(let i=0;i<14;i++){
+    const u=(i-7)*.059,v=2.672-.39*u+.032*cos(i*1.45),z=.083*sin(i*1.51);
+    const x=u+.062;
+    c.block('mat',i%2?0xf1b667:0xf4cb84,x,-v/2,z,.077,v,.062,[0,.49*cos(i*1.51),0]);
+    c.block('mat',wine,x,-v+.114,z,.077,.078,.075);
+    c.block('mat',0xffedb4,x,-v+.21,z,.077,.023,.075);
+    c.orb('metal',brass,x,-v,z,.025,.043,.025);
+  }
+  c.finish();
+  function reply(t,strength){
+    cloth.rotation.x=.045*sin(t*4.7)*Math.min(1,t);
+    cloth.rotation.z=-.034*(1-cos(t*3.42));
+    rim.material.emissiveIntensity=.17+strength*3;
+    spoon.rotation.z=-.32*strength;
+    glint.visible=strength>.005;
+    glint.scale.setScalar(Math.sqrt(strength));
+  }
+  reply.folded=value=>{pad.visible=value;lip.position.y=value?1.426:1.374};
+  return reply;
+}
+
 // The follow camera is free to pass behind the entrance. Hide only this
 // wall's geometry on those views, keeping the back and sides in frame.
 function southWall(group,mats,inn){
@@ -149,11 +244,13 @@ function southWall(group,mats,inn){
     }
   }
   finish();
-  for(const m of [...wall.children,...leaf.children]){
+  const bowl=inn?innWindow(wall,mats):null;
+  for(const layer of [wall,leaf])layer.traverse(m=>{
+    if(!m.isMesh)return;
     const count=m.geometry.index.count;
     m.onBeforeRender=(_r,_s,camera)=>m.geometry.setDrawRange(0,camera.position.z>5.75?0:count);
-  }
-  return leaf;
+  });
+  return {shutter:leaf,bowl};
 }
 
 export function createVenue(group,zone){
@@ -168,7 +265,7 @@ export function createVenue(group,zone){
     tile:lit({map:carpet(inn)}),
   };
   const {block,orb,pot,ring,bar,finish}=batch(group,mats);
-  const shutter=southWall(group,mats,inn);
+  const {shutter,bowl}=southWall(group,mats,inn);
   const shade=surface(64,(g,n)=>{
     const grad=g.createRadialGradient(32,32,0,32,32,32);
     grad.addColorStop(0,'rgba(24,12,26,.95)');
@@ -339,11 +436,15 @@ export function createVenue(group,zone){
   // Hooks keep story-dependent batches small, without rebuilding the room.
   const updates=[];
   if(!inn){
+    solid(1.91,-3.18,1.32,.73,2.08);
+    updates.push(changeRack(group,mats,batch));
     wreath(0,3.25,-5.58,.83);
     for(const s of [-1,1]){
       wreath(4.91*s,3.54,-5.64,.41);
       for(let j=0;j<3;j++){
-        const z=-1.39+j*1.37,y=2.59+(j%2)*.6,x=3.9*s;
+        // Raise the outer east wreath clear of the sightline from the
+        // counter to the ticket tray when the follow camera tilts down.
+        const z=-1.39+j*1.37,y=s>0&&j===2?4.16:2.59+(j%2)*.6,x=3.9*s;
         bar('metal',brass,[x,5.2,z],[x,y,z],.014);
         wreath(x,y,z,.35+.095*j,.9);
       }
@@ -372,6 +473,8 @@ export function createVenue(group,zone){
     }
     b.finish();group.add(returned);
     updates.push((t,world)=>{returned.visible=!!world.firstDance});
+    updates.push(paperStand(group));
+    updates.push(counterTickets(group,mats,batch,{block,orb}).update);
     // Twigs, the left-ear opening, unbound flowers and the two torn ticket halves.
     wreath(-3.31,1.32,-1.25,.323,.56);
     bar('wood',brown,[-3.31,.993,-1.39],[-3.31,1.47,-1.39],.032);
@@ -465,6 +568,7 @@ export function createVenue(group,zone){
       b.finish();
     }
     updates.push((t,world,has)=>{
+      bowl.folded(has('folded'));
       shutter.position.set(has('sheet')?-.217:0,0,-.063);
       key.intensity=16+sin(11*t)+1.44*cos(13*t-.52);
       flames.forEach((f,i)=>{
@@ -545,7 +649,7 @@ export function createVenue(group,zone){
     }
   }
   finish();
-  return {colliders,update(t,dt,p,world={},has=()=>false){
+  return {colliders,bowl,bounds:inn?innBounds:undefined,update(t,dt,p,world={},has=()=>false){
     for(const fn of updates)fn(t,world,has);
   }};
 }

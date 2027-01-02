@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createLand, ribbon } from '../docs/demos/floor-024/land.js';
 import { createCity, inside } from '../docs/demos/floor-024/city-map.js';
-import { mapData, createMapState } from '../docs/demos/floor-024/map-state.js';
+import { distanceToLine, mapData, createMapState } from '../docs/demos/floor-024/map-state.js';
 import { slide } from '../docs/demos/floor-024/walk.js';
 import { speeds, wish } from '../docs/demos/floor-024/mover.js';
 import { nearby } from '../docs/demos/floor-024/quest.js';
@@ -168,4 +168,34 @@ test('from the plaza on foot to the reed shore and the sunken town, and back', (
   assert.ok(Math.abs(wild.stand(1004,1866)-.8) < .01);
   assert.ok(Math.abs(wild.stand(1012,1866,1)-1.125) < .01);
   assert.ok(Math.abs(wild.stand(1020,1866,1.4)-1.4) < .01);
+});
+test('every solid keeps the walker 35 cm away on all sides and takes no more ground than that', () => {
+  // The same ground with nothing on it tells what the solids alone take away.
+  const bare = createLand(data,city), untested = [];
+  bare.solids.length = 0;
+  // Places marked bare bring their own ground, so what stands on it is their tests' business.
+  const elsewhere = new Set(data.places.filter(p => p.bare).flatMap(p => p.props ?? []));
+  const gap = (x,y,solids) => Math.min(...solids.map(({center:[cx,cy],length = 0,radius,rot = 0}) => {
+    const half = length/2-radius, ux = Math.cos(rot*Math.PI/180)*half, uy = Math.sin(rot*Math.PI/180)*half;
+    return (length ? distanceToLine([x,y],[[cx-ux,cy-uy],[cx+ux,cy+uy]]) : Math.hypot(x-cx,y-cy))-radius;
+  }));
+  for (const solid of land.solids) {
+    if (elsewhere.has(solid)) continue;
+    const {kind,center:[cx,cy],length = 0,radius} = solid, seen = {shut:0,open:0}, reach = Math.max(length/2,radius)+.5;
+    const near = land.solids.filter(s => Math.hypot(s.center[0]-cx,s.center[1]-cy) < reach+Math.max((s.length ?? 0)/2,s.radius)+1);
+    for (let r=0;r<=reach;r+=.05) for (let i=0;i<24;i++) {
+      const x = cx+r*Math.cos(i*Math.PI/12), y = cy+r*Math.sin(i*Math.PI/12), left = gap(x,y,near)-.35;
+      if (Math.abs(left) < .001 || bare.stand(x,y) === null) continue;
+      assert.equal(land.stand(x,y) === null,left < 0,`${kind ?? 'spot'} at ${cx}, ${cy}: ${left.toFixed(3)} m from its limit at ${x}, ${y}`);
+      seen[left < 0 ? 'shut' : 'open']++;
+    }
+    if (!seen.shut || !seen.open) untested.push([kind,cx,cy,seen.shut,seen.open].join(' '));
+  }
+  assert.ok(land.solids.length > 50);
+  assert.deepEqual(untested,[],'solids with no free ground beside them');
+  // The list is live: whoever leaves gives the ground back.
+  const all = land.solids.splice(0), {center} = all.find(s => bare.stand(...s.center) !== null);
+  assert.notEqual(land.stand(...center),null);
+  land.solids.push(...all);
+  assert.equal(land.stand(...center),null);
 });

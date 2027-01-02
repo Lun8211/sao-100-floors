@@ -5,8 +5,10 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { near } from './mover.js';
 import { dressSlime } from './slime.js';
 import { lightBeast } from './people-light.js';
+import { loadBodies, nearestOf, share as shareOut, triangles } from './foe-bodies.js';
 
 const closeBy = 15, farOff = 32, flashing = 7; // metres for the fine model, metres for every picture, pictures a blow stays bright
+const most = 40000; // triangles of all bodies of a group together; its shadows come on top
 const up = new T.Vector3(0,1,0);
 
 // The rules move the creature, so the clips keep it on its spot.
@@ -14,28 +16,39 @@ function still(clip) {
   for (const track of clip.tracks) if (track.name === 'root.position') for (let i = 0; i < track.values.length; i += 3) { track.values[i] = 0; track.values[i+2] = 0; }
   return clip;
 }
-// `sparing` leaves the fine model to the nearest one only, for grounds that are costly themselves.
+// `sparing`, for grounds that are costly themselves, leaves the fine model to the nearest one only, and on phones the near model as well (but see `plainFar`).
 export async function createFoeView(scene, crowd, {sparing = false} = {}) {
   const files = new Map(), loader = getSmartGltfLoader();
   const load = name => {
     if (!files.has(name)) files.set(name,loader.loadAsync('./'+name));
     return files.get(name);
   };
-  await Promise.all(crowd.flatMap(({spec}) => [load(spec.file),load(spec.far)]));
+  const bodies = new Map();
+  for (const {spec} of crowd) if (!bodies.has(spec.file)) bodies.set(spec.file,loadBodies(T,load,spec));
+  await Promise.all(bodies.values());
   const from = ({x,z}, {position:p}) => Math.hypot(x-p.x,z-p.z);
+  const nearest = nearestOf(crowd);
   let first = null;
   const views = await Promise.all(crowd.map(async foe => {
-    const [fine,coarse] = await Promise.all([load(foe.spec.file),load(foe.spec.far)]);
-    for (const clip of fine.animations) still(clip);
-    return createOne(scene,foe,fine,coarse);
+    const body = await bodies.get(foe.spec.file);
+    for (const clip of body.fine.animations) still(clip);
+    return createOne(scene,foe,body);
   }));
+  const costs = crowd.map(() => ({away:0,full:0,near:0,fine:false,shown:false}));
   return {
     holders:views.map(v => v.holder),
     // rest is the part of a step that has not run yet, aimed the one the player faces. `light`, for phones, leaves out every
-    // fine model and all shadows but that of the nearest.
+    // fine model, and all shadows but that of the nearest where a monster has no light one.
     draw(dt, rest, camera, aimed, light = false) {
-      if (sparing) for (const foe of crowd) if (!foe.gone && foe !== first && (!first || first.gone || from(foe,camera) < from(first,camera)-.5)) first = foe;
-      crowd.forEach((foe,i) => views[i].draw(dt,rest,camera,aimed,!light && (!sparing || foe === first),!light || foe === first));
+      if (sparing) first = nearest(foe => from(foe,camera),dt);
+      const near = [];
+      if (!light) crowd.forEach((foe,i) => {
+        const cost = costs[i], away = from(foe,camera);
+        if (foe.gone || away > closeBy+1.5) { cost.fine = cost.shown = false; return; }
+        near.push(Object.assign(cost,views[i].cost,{away,shown:cost.fine}));
+      });
+      shareOut(near,most);
+      crowd.forEach((foe,i) => views[i].draw(dt,rest,camera,aimed,!light && costs[i].fine && (!sparing || foe === first),!light || foe === first || !sparing && views[i].light,!light || !sparing || foe === first || views[i].plainFar));
     },
     async dispose() {
       for (const view of views) view.dispose();
@@ -50,11 +63,14 @@ export async function createFoeView(scene, crowd, {sparing = false} = {}) {
   };
 }
 
-function createOne(scene, foe, fine, coarse) {
-  const {spec} = foe, holder = Object.assign(new T.Group(),{name:'Monster'}), owned = new Set(), lit = [];
+function createOne(scene, foe, bodies) {
+  const {spec} = foe, {fine} = bodies, holder = Object.assign(new T.Group(),{name:'Monster'}), owned = new Set(), lit = [];
   const looping = new Set([...spec.gaits ?? [],...spec.rest.map(r => [r]),[spec.stand],[spec.threat]].map(g => g[0]));
   const eye = {material:null,bright:0,keys:null};
-  const [detailed,plain] = [fine,coarse].map(({scene:source}) => {
+  // One copy of each body; where two of the three are the same file, one copy serves for both.
+  const copies = new Map();
+  const [detailed,plain,remote] = [bodies.full,bodies.near,bodies.far].map(source => {
+    if (copies.has(source)) return copies.get(source);
     const model = clone(source), own = new Map();
     model.traverse(o => {
       if (o.userData.eye) eye.keys = o.userData.eye;
@@ -63,6 +79,7 @@ function createOne(scene, foe, fine, coarse) {
       if (!own.has(o.material)) own.set(o.material,o.material.clone());
       o.material = own.get(o.material);
       o.receiveShadow = true;
+      bodies.dress(o);
       if (o.isSkinnedMesh) o.boundingSphere = new T.Sphere(new T.Vector3(0,spec.height/2,0),spec.height+1);
     });
     const slime = foe.kind === 'slime' ? dressSlime(model) : null;
@@ -81,13 +98,15 @@ function createOne(scene, foe, fine, coarse) {
     }
     model.visible = false;
     holder.add(model);
-    return {model,mixer,actions,slime};
+    const copy = {model,mixer,actions,slime};
+    copies.set(source,copy);
+    return copy;
   });
   // A swarm is one creature to the rules; the picture shows `spec.swarm` of them, each with a clock of its own, circling its middle.
   const members = [];
   for (let k = 1; k < (spec.swarm ?? 1); k++) {
-    const model = clone(coarse.scene), mixer = new T.AnimationMixer(model), actions = {};
-    model.traverse(o => { if (o.isMesh) { o.material = plain.model.getObjectByName(o.name)?.material ?? o.material; o.receiveShadow = false; if (o.isSkinnedMesh) o.boundingSphere = new T.Sphere(new T.Vector3(),spec.height+1); } });
+    const model = clone(bodies.far), mixer = new T.AnimationMixer(model), actions = {};
+    model.traverse(o => { if (o.isMesh) { o.material = remote.model.getObjectByName(o.name)?.material ?? o.material; o.receiveShadow = false; if (o.isSkinnedMesh) o.boundingSphere = new T.Sphere(new T.Vector3(),spec.height+1); } });
     for (const clip of fine.animations) { const action = actions[clip.name] = mixer.clipAction(clip); action.play(); action.timeScale = 0; action.setEffectiveWeight(0); }
     model.visible = false;
     holder.add(model);
@@ -96,7 +115,7 @@ function createOne(scene, foe, fine, coarse) {
   scene.add(holder);
   // How much of each clip is in the pose. They always add up to one, so a change in the middle of a change does not jump.
   const share = Object.fromEntries(fine.animations.map(c => [c.name,0])), times = {...share}, names = Object.keys(share);
-  let plays = -1, health = foe.health, flash = 0, turn = 0, shown = null, owed = 0;
+  let plays = -1, health = foe.health, flash = 0, turn = null, shown = null, owed = 0;
 
   function blend(dt) {
     const {clip} = foe, fresh = foe.plays !== plays;
@@ -133,8 +152,8 @@ function createOne(scene, foe, fine, coarse) {
     eye.material.emissiveIntensity = eye.bright*(b[0] > a[0] ? T.MathUtils.lerp(a[1],b[1],T.MathUtils.clamp((foe.time-a[0])/(b[0]-a[0]),0,1)) : b[1]);
   }
   return {
-    holder,
-    draw(dt, rest, camera, aimed, fineOne, shades) {
+    holder, light:bodies.light, plainFar:bodies.plainFar, cost:{full:triangles(bodies.full),near:triangles(bodies.near)},
+    draw(dt, rest, camera, aimed, fineOne, shades, nearOne) {
       holder.visible = !foe.gone;
       if (foe.gone) return;
       const x = foe.px+(foe.x-foe.px)*rest, y = foe.py+(foe.y-foe.py)*rest, z = foe.pz+(foe.z-foe.pz)*rest, far = Math.hypot(camera.position.x-x,camera.position.z-z);
@@ -143,10 +162,9 @@ function createOne(scene, foe, fine, coarse) {
       // Leans about its feet, the way a blow pushed it.
       const [lx,lz] = foe.tilt, lean = Math.hypot(lx,lz);
       if (lean > .001) holder.quaternion.premultiply(tip.setFromAxisAngle(axis.set(lz/lean,0,-lx/lean),lean));
-      const use = fineOne && far < closeBy+(shown === detailed ? 1.5 : 0) ? detailed : plain;
+      const use = !nearOne || far >= closeBy+(shown === remote ? 0 : 1.5) ? remote : fineOne ? detailed : plain;
       if (use !== shown) {
-        detailed.model.visible = use === detailed;
-        plain.model.visible = use === plain;
+        for (const {model} of copies.values()) model.visible = model === use.model;
         shown = use;
         owed = 9;
       }
@@ -155,7 +173,7 @@ function createOne(scene, foe, fine, coarse) {
       if (++owed >= (far < closeBy ? 1 : far < farOff ? 2 : 4)) { owed = 0; pose(use); for (const m of members) { const keep = {...times}; for (const n of names) times[n] += m.phase*.1; pose(m); Object.assign(times,keep); } }
       if (members.length) circle(far);
       const casts = shades && far < closeBy;
-      if (casts !== Boolean(turn)) { turn = Number(casts); holder.traverse(o => { if (o.isMesh) o.castShadow = casts; }); }
+      if (casts !== turn) { turn = casts; holder.traverse(o => { if (o.isMesh) o.castShadow = casts && !o.userData.shadeless && o.name !== 'Glow'; }); }
       glare();
       if (foe.health < health) flash = flashing;
       health = foe.health;
@@ -169,7 +187,7 @@ function createOne(scene, foe, fine, coarse) {
     dispose() {
       scene.remove(holder);
       for (const {mixer,model} of members) { mixer.stopAllAction(); mixer.uncacheRoot(model); model.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); }
-      for (const {mixer,model} of [detailed,plain]) {
+      for (const {mixer,model} of copies.values()) {
         mixer.stopAllAction();
         mixer.uncacheRoot(model);
         model.traverse(o => { if (o.isMesh) o.material.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });

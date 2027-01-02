@@ -1,6 +1,9 @@
 // 戰鬥用的資料：劍技、怪物、招式和營地。不碰畫面，Node 可以直接測。
 // 劍技的起手、有效格、收招硬直和弱點倍率取自 systems/skills/sword-skills/，時間以每秒六十格計。
 // power 是相對普通攻擊的倍率。水平四方斬沿用技能檔，其餘四招是本層暫定值。
+import { goods } from './arms-plan.js';
+import { goods as carried } from './carry-plan.js';
+import { outlawPlans, outlaws } from './outlaws.js';
 import { corner, step } from './layout.js';
 import { furnace, herd, kilns } from './kiln-plan.js';
 import { forges, foundry, swarm } from './rail-plan.js';
@@ -105,7 +108,7 @@ export const honey = 'cons_f043_pure_honey';
 export const bell = 'mat_f043_silver_bell';
 // 獵犬的骨瓷殼裂了，補一層釉，牠就認得人。
 export const glaze = 'mat_f043_porcelain_glaze';
-export const planOf = (kind) => kinds[kind] ?? woods[kind] ?? kilns[kind] ?? forges[kind] ?? tides[kind] ?? quarries[kind] ?? wardens[kind] ?? crowns[kind];
+export const planOf = (kind) => kinds[kind] ?? woods[kind] ?? kilns[kind] ?? forges[kind] ?? tides[kind] ?? quarries[kind] ?? wardens[kind] ?? crowns[kind] ?? outlawPlans[kind];
 export const ailments = {
   bound: { seconds: 2.4, pace: 0.35, name: '紅線束縛', glyph: '縛', text: '移動變慢，不能閃避' },
   thorned: { seconds: 0.6, pace: 0.65, name: '荊棘纏繞', glyph: '棘', text: '移動變慢' },
@@ -127,9 +130,13 @@ export const ailments = {
   bleed: { seconds: 6, every: 1, percent: 0.004, name: '出血', glyph: '血', text: '持續失去生命' },
 };
 // 榛婆的焦糖蜜餅：十五分鐘內體力上限多一成五，體力回得快兩成。
-export const buffs = { meal: { name: '焦糖蜜餅', glyph: '餅', text: '生命上限 +15%，體力回復 +20%' } };
-export const meal = { share: 0.15, breath: 0.2, seconds: 900 };
+export const buffs = {
+  meal: { name: '焦糖蜜餅', glyph: '餅', text: '生命上限 +15%，體力回復 +20%' },
+  tea: { name: '星芒五色花茶', glyph: '茶', text: '異常狀態抗性 +20%' },
+};
+export const meal = { share: 0.15, breath: 0.2, seconds: 900, big: 1500 };
 export const loot = {
+  cons_f043_guild_teleport: { name_zh: '行會集體轉移結晶', name_en: 'Guild Group Teleport Crystal' },
   mat_f043_spool_core: { name_zh: '紅線木軸', name_en: 'Red Thread Spool' },
   mat_f043_tung_oil: { name_zh: '桐油', name_en: 'Tung Oil' },
   mat_f043_crimson_blade: { name_zh: '紅綢剪片', name_en: 'Crimson Shear Blade' },
@@ -175,6 +182,8 @@ export const loot = {
   cons_f043_potion_high: { name_zh: '高階藍蓮藥水', name_en: 'High Blue Lotus Potion', category: 'consumable' },
   cons_f043_potion_mid: { name_zh: '中階回血藥水', name_en: 'Mid-Grade Potion', category: 'consumable' },
   cons_f043_heal_crystal: { name_zh: '治癒結晶', name_en: 'Healing Crystal', category: 'consumable' },
+  ...goods,
+  ...carried,
 };
 // 出城時帶的補給，數值取自 systems-and-gear.md 的消耗品表。
 // 冷卻膏抹一次撐兩分鐘，擋掉四分之三的熱。
@@ -196,7 +205,7 @@ export const camp = [
   { id: 'shears', kind: 'shears', level: 58, ...meadow(-7, 1226) },
 ];
 // 走動時會遇到的全部目標。
-export const wilds = [...camp.map((q) => ({ ...q, zone: 'meadow' })), ...grove, ...herd, ...furnace, ...swarm, ...foundry, ...brood, ...arbiter, ...patrol, ...remnants, ...executioner, ...garrison, ...throne];
+export const wilds = [...camp.map((q) => ({ ...q, zone: 'meadow' })), ...grove, ...herd, ...furnace, ...swarm, ...foundry, ...brood, ...arbiter, ...patrol, ...remnants, ...executioner, ...garrison, ...throne, ...outlaws];
 // 沒發現人的時候：離出生點最遠走多少，走多快，停多久。
 export const roam = { reach: 5, pace: 0.75, rest: [2.5, 7] };
 // 花海入口。倒下以後從這裡重新開始，木傀看不到這麼遠。

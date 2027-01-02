@@ -18,7 +18,7 @@ export const herbs = {
   'herb-moon-eye':{name:'月眼芹',area:'mist',label:'霧隱群島高架橋落地處',respawn:120,rarity:'rare',price:32,sell:64,stock:1,hours:[17,5],
     spots:[[1819.5,948.5]]},
   'herb-sail-knotweed':{name:'風帆蓼',area:'mist',label:'霧隱群島屋頂棧道坡腳',respawn:90,rarity:'uncommon',price:14,sell:28,stock:2,hours:null,
-    spots:[[1842,955],[1843,954]]}
+    spots:[[1842.5,955.3],[1843,954]]}
 };
 export const herbIds = Object.keys(herbs);
 export const areas = {causeway:'蘆葦長堤',reed:'蘆葦淺灘',sunken:'沉沒舊城',mist:'霧隱群島'};

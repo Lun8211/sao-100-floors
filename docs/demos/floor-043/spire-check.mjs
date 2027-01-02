@@ -9,6 +9,15 @@ import { sites } from './story.js';
 
 const { hypot, abs } = Math;
 const { inward, state, storey, tread, wayTo } = plan;
+// 伸手搆不搆得到：沒標高度的東西就在地面上，山上也搆得到。塔裡上下兩層隔開。
+{
+  const hill = { x: 900, y: 57, z: -900 },
+    inside = { ...plan.spireAt(3, 3, 60) };
+  assert.equal(plan.apart({ x: 902, z: -900 }, hill), 2, '海拔高的地方按不到東西');
+  assert.equal(plan.apart({ x: 902, y: 57.4, z: -900 }, hill), 2);
+  assert(plan.indoors(inside) && plan.apart({ x: inside.x, z: inside.z }, inside) === Infinity, '隔著樓層也按得到');
+  assert.equal(plan.apart({ x: inside.x, y: 30, z: inside.z }, inside), Infinity);
+}
 // 照著指路的箭頭一步一步走。
 function hike(at, goal, far = 3) {
   const seen = [];

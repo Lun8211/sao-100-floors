@@ -1,6 +1,7 @@
 // 五境各有一座遠遠就能認出方向的地標。都立在世界遠側，不圍場地，也不佔用平地。
 import { T, Batch, random, sin, cos, pi, tau, mesh, metal, matte, round, leaf, ball, box, cone } from './kit.js';
 import { stand } from './realm-plan.js';
+import { drape, fork, occupy } from './footprint.js';
 import { bronze } from './artisan.js';
 import { clock } from './field-events.js';
 import { tower } from './layout.js';
@@ -8,6 +9,13 @@ import { noise, underMoon } from './sky.js';
 import { realmFloor } from './wild.js';
 import { strata } from './frontier.js';
 import { spreadRoots, limb } from './understory.js';
+import { massif, peak, whitestone } from './whitestone.js';
+
+// 放一塊會擋路的石頭。
+function solid(b, i, geo, mat, color, ...at) {
+  b.add(geo, mat, color, ...at);
+  return occupy(i, geo, (x, r) => realmFloor(i, x, r), ...at);
+}
 
 // 地標比近景高大得多。霧只按部分距離計算，輪廓才不會整個被吞掉。
 function clear(mat, key, thin, glow = '') {
@@ -30,8 +38,9 @@ function clear(mat, key, thin, glow = '') {
   };
   return mat;
 }
-// 水境岩脈、神木和天門的表皮最費時編譯，又要等地形算好才能搭。先備好表皮，開場就送去編譯。
+// 白石、水境岩脈、神木和天門的表皮最費時編譯，又要等地形算好才能搭。先備好表皮，開場就送去編譯。
 const hides = {
+  0: () => whitestone(),
   1: () => clear(strata(1, true), 'dyke', 0.8),
   2: () =>
     clear(
@@ -83,117 +92,20 @@ function column(parent, x, y, z, w, h, body, uniforms = {}) {
   m.frustumCulled = false;
   return m;
 }
-function spire(seed) {
-  // 六面粗細不一的晶柱。頂端各面收尖的高度不同，尖頂偏在一側。
-  const g = new T.CylinderGeometry(1, 1, 1, 6, 12),
-    p = g.attributes.position,
-    rng = random(seed),
-    side = Array.from({ length: 6 }, () => [0.72 + 0.5 * rng(), 0.6 + 0.24 * rng(), 0.86 + 0.2 * rng()]);
-  for (let k = 0; k < p.count; k++) {
-    const y = p.getY(k) + 0.5,
-      a = Math.atan2(p.getX(k), p.getZ(k)),
-      rim = Math.hypot(p.getX(k), p.getZ(k)) > 0.01,
-      [wide, from, notch] = side[(Math.round((a / tau) * 6) + 6) % 6];
-    const cap = y > from ? 1 - (y - from) / (1 - from) : 1;
-    const s = rim ? wide * (1 - 0.2 * y) * (y > 0.34 ? notch : 1) * cap : 0;
-    p.setXYZ(k, s * sin(a) + (1 - cap) * 0.42, y, s * cos(a));
-  }
-  const flat = g.toNonIndexed();
-  flat.computeVertexNormals();
-  return flat;
-}
-// 巨晶用大塊的明暗分層，不放細碎紋理，遠看才不會閃爍。
-function crystal() {
-  const m = new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.38, flatShading: true });
-  m.userData.local = true;
-  m.onBeforeCompile = (s) => {
-    s.vertexShader =
-      'varying vec3 rise;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
- rise=vec3(position.y,(instanceMatrix*vec4(position,1.)).xz);`,
-      );
-    s.fragmentShader =
-      'varying vec3 rise;\n' +
-      noise +
-      s.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
- float seam=noise(vec2(rise.x*7.+rise.y*.05,rise.z*.07));
- float band=smoothstep(.34,.66,noise(vec2(rise.x*19.+seam*3.,rise.y*.11+rise.z*.09)));
- diffuseColor.rgb*=mix(vec3(.36,.24,.14),vec3(1.05,.88,.6),seam)*(.74+.4*band);`,
-        )
-        .replace(
-          '#include <emissivemap_fragment>',
-          `#include <emissivemap_fragment>
- float graze=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
- totalEmissiveRadiance+=vec3(1.1,.47,.05)*(.34*graze+.42*smoothstep(.4,1.,rise.x)*seam+.2*band*seam*(1.+.6*sin(beat*.7+rise.x*9.)));`,
-        );
-  };
-  return m;
-}
-// 金：折斷的巨晶與橫跨礦谷的鉚接高架。
-function goldSpires(root) {
+// 金：裂開的白石大山，和橫跨礦谷的鉚接高架。
+function whitePeak(root) {
   const b = new Batch(),
     rng = random(4301),
-    forms = [spire(5), spire(17), spire(29)];
-  const ore = clear(crystal(), 'ore', 0.45);
-  const r0 = tower + 212,
-    x0 = 17,
-    base = realmFloor(0, x0, r0) - 6;
-  let n = 0;
-  for (const [dx, dr, h, w, lean, tilt] of [
-    [0, 0, 124, 15, 0.09, 0.05],
-    [13, 6, 98, 11.5, -0.27, 0.03],
-    [-12, 8, 84, 10.4, 0.33, -0.06],
-    [22, -4, 62, 8.4, -0.55, 0.12],
-    [-21, -2, 54, 8, 0.62, 0.1],
-    [7, -13, 56, 8.6, -0.17, 0.27],
-    [-6, -12, 42, 7, 0.24, 0.36],
-    [31, 2, 40, 6.4, -0.82, 0.1],
-  ]) {
-    const x = x0 + dx,
-      r = r0 + dr;
-    stand(0, x, r, w * 0.92, base + h);
-    b.add(
-      forms[n++ % 3],
-      ore,
-      [0xffb93c, 0xf2a22c, 0xffcb62][n % 3],
-      x,
-      Math.min(base, realmFloor(0, x, r) - 4),
-      -r,
-      w,
-      h,
-      w,
-      rng() * 0.8,
-      tilt,
-      lean,
-    );
-  }
-  for (let k = 0; k < 54; k++) {
-    const a = rng() * tau,
-      d = 20 + rng() * 34,
-      x = x0 + sin(a) * d,
-      r = r0 + cos(a) * d * 0.8,
-      h = 4 + rng() ** 2 * 22;
-    stand(0, x, r, 0.9 + h * 0.1, realmFloor(0, x, r) + h);
-    b.add(
-      forms[k % 3],
-      ore,
-      [0xdd9321, 0xe0af4f, 0xffce68][k % 3],
-      x,
-      realmFloor(0, x, r) - 1.4,
-      -r,
-      1 + h * 0.11,
-      h,
-      1 + h * 0.11,
-      rng() * 6,
-      -0.5 * cos(a) * rng(),
-      -0.6 * sin(a) * rng(),
-    );
-  }
+    ore = hide(0),
+    x0 = peak.x,
+    r0 = tower + peak.r,
+    ground = (dx, dr) => realmFloor(0, x0 + dx, r0 + dr);
+  massif((geo, color, dx, dr, y, wide, ...rest) => {
+    const at = [x0 + dx, y, -(r0 + dr), wide, ...rest];
+    if (wide < 14) return solid(b, 0, geo, ore, color, ...at);
+    b.add(geo, ore, color, ...at);
+    drape(0, geo, (x, r) => realmFloor(0, x, r), 12, ...at);
+  }, ground);
   // 礦車高架：兩端插進谷壁，谷底只落細腳架，人可以從下面穿過。
   const r = tower + 98,
     deck = realmFloor(0, 0, r) + 27,
@@ -205,6 +117,7 @@ function goldSpires(root) {
     if (k % 2 === 0 && floor < deck - 3)
       for (const s of [-1, 1]) {
         b.beam(metal, steel, [x, floor - 1, -r + s * 4.4], [x, deck, -r + s * 1.7], 0.62);
+        stand(0, x, r - s * 4.25, 0.42, deck);
         for (let y = floor + 6; y < deck - 2; y += 7) {
           const w = T.MathUtils.lerp(4.4, 1.7, (y - floor) / (deck - floor));
           b.beam(metal, rust, [x, y, -r - w], [x, Math.min(deck, y + 6), -r + w * 0.8], 0.24);
@@ -227,7 +140,7 @@ function goldSpires(root) {
     b.b(metal, 0x6d4a35, x, deck + 1.72, -r, 3.4, 1.5, 1.9);
     b.b(metal, 0x4a382f, x, deck + 2.5, -r, 3.7, 0.18, 2.2);
     for (let n = 0; n < 9; n++)
-      b.add(leaf, ore, 0xf2b84c, x + rng() * 2.6 - 1.3, deck + 2.6, -r + rng() * 1.3 - 0.65, 0.6, 0.45, 0.5, n);
+      b.add(leaf, ore, 0xffffff, x + rng() * 2.6 - 1.3, deck + 2.6, -r + rng() * 1.3 - 0.65, 0.6, 0.45, 0.5, n);
     for (const s of [-1, 1])
       for (const q of [-1, 1])
         b.add(round, metal, 0x3a302c, x + q * 1.05, deck + 0.86, -r + s * 0.72, 0.36, 0.14, 0.36, 0, pi / 2);
@@ -306,9 +219,8 @@ function elderTree(root) {
     p.setXYZ(k, s * sin(a) + 0.16 * sin(t * 3.4), t, s * cos(a));
   }
   g.computeVertexNormals();
-  b.add(g, bark, 0x8d6242, x, y - 2, -r, wide, h, wide);
-  stand(2, x, r, wide * 1.8, y + h);
-  spreadRoots(b, bark, x, y - 0.4, -r, 5.6, 5);
+  solid(b, 2, g, bark, 0x8d6242, x, y - 2, -r, wide, h, wide);
+  spreadRoots(b, bark, x, y - 0.4, -r, 5.6, 5, (geo, ...at) => occupy(2, geo, y, ...at));
   for (let k = 0; k < 9; k++) {
     const a = k * 2.4,
       t = 0.3 + k * 0.045,
@@ -321,7 +233,7 @@ function elderTree(root) {
       new T.MeshStandardMaterial({ roughness: 0.6 }),
       'fungus',
       0.2,
-      'totalEmissiveRadiance+=diffuseColor.rgb*(1.15+.35*sin(beat*.8+vFogDepth*.7));',
+      'totalEmissiveRadiance+=diffuseColor.rgb*(1.15+.35*sin(beat*.8+vViewPosition.z*.7));',
     );
   for (let k = 0; k < 92; k++) {
     const t = 0.02 + (k / 92) * 0.52,
@@ -464,16 +376,17 @@ function skyArch(root) {
   const rough = g.toNonIndexed();
   rough.computeVertexNormals();
   b.add(rough, clay, 0xc47a48, 0, 0, 0, 1, 1, 1);
-  stand(4, x0 - 61, r - 3, 18, left + 40);
-  stand(4, x0 + 59, r - 4, 18, right + 40);
+  // 兩腳各算各的，中間走得過去。
+  for (const [s, y] of [[-1, left], [1, right]]) fork(4, rough, y, (x) => (x < x0 ? -1 : 1) === s, false, 0, 0, 0, 1, 1, 1);
   // 崩落的岩板散在門腳。
   for (let k = 0; k < 64; k++) {
     const s = k % 2 ? 1 : -1,
       x = x0 + s * (44 + rng() * 34),
       z = r - 22 + rng() * 34,
       w = 1.2 + rng() ** 2 * 6;
-    if (w > 1.8) stand(4, x, z, w * 0.85, realmFloor(4, x, z) + w * 0.45);
-    b.add(
+    solid(
+      b,
+      4,
       ball,
       clay,
       [0xd6874c, 0x995532, 0xb15d32][k % 3],
@@ -491,5 +404,5 @@ function skyArch(root) {
   b.finish(root, false);
 }
 export function beacon(root, i) {
-  [goldSpires, waterspouts, elderTree, volcano, skyArch][i](root);
+  [whitePeak, waterspouts, elderTree, volcano, skyArch][i](root);
 }

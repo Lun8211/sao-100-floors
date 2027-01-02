@@ -17,17 +17,21 @@ import { readSlot } from './palette.js?v=2';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TownAudioEngine } from './town-audio.js?v=7';
+import { TownAudioEngine } from './town-audio.js?v=8';
 import { isChristmasActive } from './season-config.js?v=1';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
-import { buildMarketStreet } from './market-street.js?v=3';
+import { footing } from './town-space.js?v=1';
+import { createSeeThrough } from '../../shared/camera/see-through.js';
+import { blockersFrom, createTownCamera, HALLS } from './town-camera.js?v=2';
+import { createGapWalls } from './gap-walls.js?v=1';
+import { buildMarketStreet } from './market-street.js?v=5';
 import { buildCastle, buildLabyrinthGate, clearOldShell } from './castle.js?v=2';
 import { hewn } from './fabric.js?v=2';
 import { loadEnvGlb } from './env-model-loader.js?v=2';
-import { createTownLight } from './town-light.js';
+import { createTownLight } from './town-light.js?v=2';
 import { buildHills, hillWoods, plantWoods, boulderGeometry, mossy, meadowGround, turfNoise, capSnow, thin, bake, daisTexture } from './land.js?v=2';
-import { forest } from './vegetation/forest.js';
+import { forest } from './vegetation/forest.js?v=2';
 import { plantMeadow } from './vegetation/meadow.js?v=2';
 import { windClock } from './vegetation/wind.js';
 import { AincradClock, sunState } from '../../shared/sky/sky-core.js';
@@ -40,7 +44,7 @@ import {
   buildLabyrinthCitadel,
   buildStonePlanterAndBench,
   buildPlazaBuntingGarlands,
-} from './town-assets.js?v=17';
+} from './town-assets.js?v=18';
 
 function skipCast(node) { if (node.isMesh) node.castShadow = false; }
 
@@ -365,6 +369,7 @@ export class Floor001TownWorld {
     this.qualityPref = 'auto';
     this.zone = 'town';
     this.christmasMode = isChristmasActive();
+    this.audio.setChristmasMode(this.christmasMode);
     this._reduceMotion = false;
     this.nearWeather = null;
     this._christmasCtrl = null;
@@ -387,6 +392,12 @@ export class Floor001TownWorld {
     this.camPitch = 0.11;
     this.camDist = this.zoom = 7.8;
     this.cameraTarget = new THREE.Vector3();
+    this.view = createTownCamera((x, z) => z < 26.5 ? .65 : getTerrainHeight(x, z) + .7);
+    this.viewStale = true;
+    // 樹冠、大殿的柱子和火盆不擋鏡頭，擋在主角前面時變透。
+    this.sight = createSeeThrough({ tubeBase: .5, tubeGrow: .7 });
+    this.gapWalls = createGapWalls();
+    this.viewSlip = new THREE.Vector3();
     this.isDragging = false;
     this.lastPtr = { x: 0, y: 0 };
 
@@ -396,6 +407,7 @@ export class Floor001TownWorld {
     this.activeInteract = null;
     this.npcCursors = [];
     this.colliders = [];
+    this.stonework = { gate: false, tower: false };
     this.windTimeUniform = { value: 0 };
 
     this._initRenderer();
@@ -415,23 +427,80 @@ export class Floor001TownWorld {
     this.scene.addEventListener('childadded', ({ child }) => {
       if (this.christmasMode) capSnow(child);
       this.renderer.shadowMap.needsUpdate = true;
+      this.viewStale = true;
     });
     this._buildPlayerAndNpcs();
     this._initEpisode1ArrivalAtmosphere();
     this._buildKayabaWarningAvatar();
     this._bindInputs();
-    // Defer heavy .glb meshopt decode + CPU auto-skinning slightly so Frame 1 & LINK START respond instantly (<16ms)!
-    setTimeout(() => {
-      this._tryLoadPlayerGlb();
-      this._upgradeEnvironmentModels();
-      if (this.christmasMode) this._initChristmasMode();
-    }, 180);
+    // 火盆的光一開始就在場景裡，點燃前亮度是零。光源數量一變，全部的 shader 都要重新編譯。
+    this._brazierLights = [-7.2, 7.2].map((x, i) => {
+      const light = new THREE.PointLight(0xff8e3a, 0, 22, 1.6);
+      light.position.set(x, 2.94, -22);
+      this.scene.add(light);
+      return { light, phase: i * 2.1, lit: false };
+    });
+
+    this._treeLights = this.christmasMode ? [0, 1].map(() => new THREE.PointLight(0xffcb80, 0, 17, 1.7)) : [];
+    if (this.christmasMode) this.scene.add(...this._treeLights);
 
     this.setTimeOfDay('realtime');
-    this._initSharedSky();
     this.clock = new THREE.Clock();
     this._loop = this._loop.bind(this);
-    this._loop(performance.now());
+    // 開始畫之前 shader 已經編好，標題畫面不會停住。模型等第一格畫面出來才載入。
+    this.ready = this._initSharedSky().then(() => this._warm(this.scene)).then(() => {
+      this.clock.getDelta();
+      this._loop(performance.now());
+      const people = [this._tryLoadPlayerGlb(), this._loadTownNpcs()];
+      this._upgradeEnvironmentModels();
+      this.nearby = Promise.allSettled([...people, this._plazaModels]);
+      if (this.christmasMode) this._initChristmasMode();
+      for (const house of this.houses) this.gapWalls.add(house, root => this._compile(root));
+    });
+  }
+
+  // 在背景編譯 shader，再一格上傳一張貼圖。做完才放進場景，畫面不會停住。
+  async _warm(root) {
+    if (this.christmasMode) capSnow(root);
+    const { renderer } = this, textures = new Set();
+    await this._compile(root);
+    root.traverse(({ material }) => {
+      for (const m of [material ?? []].flat()) for (const value of Object.values(m)) if (value?.isTexture) textures.add(value);
+    });
+    for (const texture of textures) {
+      this._uploads = (this._uploads ?? Promise.resolve()).then(() => new Promise(requestAnimationFrame)).then(() => renderer.initTexture(texture)).catch(() => {});
+    }
+    await this._uploads;
+  }
+
+  _compile(root) {
+    const { renderer } = this, tone = renderer.toneMapping;
+    try {
+      // shader 的內容和畫到哪裡有關，要和 town-light.js 用同一張畫布。
+      if (this.cinemaPipeline) {
+        renderer.toneMapping = THREE.NoToneMapping;
+        renderer.setRenderTarget(this.cinemaPipeline.surface);
+      }
+      return renderer.compileAsync(root, this.camera, this.scene);
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.toneMapping = tone;
+    }
+  }
+
+  async _model(filename, options, prepare) {
+    const res = await loadEnvGlb(filename, options);
+    if (!res) return null;
+    prepare?.(res.group);
+    await this._warm(res.group);
+    if (/tudor|gatehouse/.test(filename)) await this.gapWalls.add(res.group, root => this._compile(root));
+    return res;
+  }
+
+  async _person(filename, options) {
+    const res = await loadSmartGlb(filename, options);
+    if (res) await this._warm(res.group);
+    return res;
   }
 
   _loadSavedWeapon() {
@@ -994,6 +1063,9 @@ export class Floor001TownWorld {
     this.palaceCtrl.group.add(buildCastle(this.mats));
     this.palaceCtrl.group.position.set(0, 0, -51);
     this.scene.add(this.palaceCtrl.group);
+    const columns = new Set();
+    this.palaceCtrl.group.traverse(({ material }) => { if (material?.name === 'hall column') columns.add(material); });
+    columns.forEach(material => this.sight.patch(material));
     // 大廳的兩道光柱在高動態合成下過亮，會蓋住石碑上的名字。
     // 石材方塊按實際尺寸鋪貼圖，長條的橋面與矮牆才不會拉長石紋。
     this.palaceCtrl.group.traverse(({ geometry, material }) => {
@@ -1025,9 +1097,9 @@ export class Floor001TownWorld {
       .catch(() => {});
 
     // Solid colliders ONLY on the flanking front fortress walls (leaving the 10m Moat Bridge & Open Gate walkable!)
-    this.colliders.push({ x: -12.5, z: -32.8, r: 6.2 });
-    this.colliders.push({ x: 12.5, z: -32.8, r: 6.2 });
-    for (const x of [-22, 22]) this.colliders.push({ x, z: -33.6, r: 5 }, { x, z: -73.8, r: 4.4 });
+    this.colliders.push({ x: -12.5, z: -32.8, r: 6.2, top: 20 });
+    this.colliders.push({ x: 12.5, z: -32.8, r: 6.2, top: 20 });
+    for (const x of [-22, 22]) this.colliders.push({ x, z: -33.6, r: 5, top: 20 }, { x, z: -73.8, r: 4.4, top: 20 });
 
     // Interactive Monument of Life Inspector inside the Grand Public Hall
     this.interactables.push({
@@ -1039,8 +1111,13 @@ export class Floor001TownWorld {
       type: 'monument'
     });
 
-    buildMarketStreet(this.mats, this.scene, this.colliders, loadEnvGlb);
+    this.houses = buildMarketStreet(this.mats, this.scene, this.colliders, (...model) => this._model(...model));
 
+    // 燈柱另用一份會變透的材質，同樣的鐵件別處不受影響。
+    const lampLook = new Map(), dressed = material => {
+      if (!lampLook.has(material)) lampLook.set(material, this.sight.patch(material.clone()));
+      return lampLook.get(material);
+    };
     // Ornate Wrought-Iron Plaza Streetlamps lining the Teleport Gate Square
     [
       [-12.5, -12, 0], [12.5, -12, Math.PI],
@@ -1052,6 +1129,7 @@ export class Floor001TownWorld {
       lamp.position.set(lx, 0.04, lz);
       lamp.rotation.y = rot;
       const baked = bake(lamp);
+      for (const mesh of baked.children) if (mesh.material !== this.mats.warmLanternMat) mesh.material = dressed(mesh.material);
       this._plazaStreetLamps.push(baked);
       this.scene.add(baked);
     });
@@ -1103,18 +1181,18 @@ export class Floor001TownWorld {
     stall.add(canopy);
     this._procStall = stall;
     this.scene.add(stall);
-    this.colliders.push({ x: 13.8, z: 4.8, r: 2.3 });
+    this.colliders.push({ x: 13.8, z: 4.8, r: 2.3, spanX: 2.1, spanZ: 2.9, top: 4 });
     // West Plaza Market Cart collider (matches env_market_cart.glb)
-    this.colliders.push({ x: -12.8, z: 6.0, r: 2.1 });
+    this.colliders.push({ x: -12.8, z: 6.0, r: 2.1, spanX: 2.1, spanZ: 1.7, top: 3.3 });
 
     // South Monumental Vaulted European Medieval Gatehouse leading out to Emerald Plains
     const gate = buildSouthGatehouse(this.mats);
     gate.position.set(0, 0, 26);
     this._procGate = gate;
     this.scene.add(gate);
-    [-8.6, 8.6].forEach(gx => {
-      this.colliders.push({ x: gx, z: 26, r: 4.3 });
-    });
+    // 通道兩側的牆距離中線 2.1 公尺。
+    for (const x of [-7.2, 7.2]) this.colliders.push({ x, z: 25.3, halfX: 5.1, halfZ: 2.6, top: 14, soft: true });
+    for (const x of [-8, 8]) this.colliders.push({ x, z: 25.9, r: 2.9, top: 14, soft: true });
 
     // Vertex-Cloth Wind Banners fluttering across the Black Iron Palace & South Gate
     const clothMat = new THREE.ShaderMaterial({
@@ -1337,7 +1415,7 @@ export class Floor001TownWorld {
     fGroup.add(sprayPoints);
 
     this.scene.add(fGroup);
-    this.colliders.push({ x: 0, z: 12.2, r: 3.45 });
+    this.colliders.push({ x: 0, z: 12.2, r: 3.45, view: 1.4, top: 5 });
   }
 
   /* =========================================================
@@ -1373,6 +1451,7 @@ export class Floor001TownWorld {
       [-14.5, -20], [14.5, -20], [-14.4, -10], [14.4,-9], [-14.3, 15], [14.3,15]
     ];
     this.forest = forest(this.scene, this.christmasMode);
+    this.sight.patch(this.forest.material);
     treeSpots.forEach(([tx, tz], idx) => {
       // 聖誕活動在這裡擺放雪松。
       if (tz < 26 && this.christmasMode) return;
@@ -1422,7 +1501,10 @@ export class Floor001TownWorld {
     citadel.position.set(0, 0, 122);
     this._procCitadel = citadel;
     this.scene.add(citadel);
-    this.colliders.push({ x: 0, z: 122, r: 13.5 });
+    this.colliders.push({ x: 0, z: 122, r: 13.5, top: 40 });
+    // 塔門兩側往前伸出的扶壁。
+    for (const x of [-7, 7]) this.colliders.push({ x, z: 107.2, halfX: 1.3, halfZ: 3.4, top: 13 });
+    for (const x of [-3.75, 3.75]) this.colliders.push({ x, z: 108.7, halfX: .95, halfZ: 1.4, top: 10 });
     for (const x of [-4.9, 4.9]) this.colliders.push({ x, z: 101.5, r: .8 });
 
     this.interactables.push({
@@ -1697,6 +1779,7 @@ export class Floor001TownWorld {
     const rig = this.playerRig;
     // Prefer the authored town animation and retain the shared auto-rig as fallback.
     const pRes = await loadTownPlayer();
+    if (pRes) await this._warm(pRes.group);
     if (pRes && this.playerRig !== rig) {
       disposeTree(pRes.group);
     } else if (pRes) {
@@ -1708,7 +1791,7 @@ export class Floor001TownWorld {
 
       const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier.glb' : 'weapon_straight_sword.glb';
       const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
-      const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.18, role: wepRole });
+      const wRes = await this._person(wepFile, { targetHeight: 1.18, role: wepRole });
       if (wRes && this.playerRig !== rig) {
         disposeTree(wRes.group);
       } else if (wRes) {
@@ -1744,14 +1827,16 @@ export class Floor001TownWorld {
         (pRes.backSocket || pRes.group).add(scabbardGroup);
       }
     }
+  }
 
+  async _loadTownNpcs() {
     // 2. Mount unique 360° PBR 11-bone auto-rigged NPCs (Asuna, Argo the Rat, Town Blacksmith!)
     if (!this._townNpcsUpgraded) {
       this._townNpcsUpgraded = true;
       const [aRes, argoRes, smithRes] = await Promise.all([
-        loadSmartGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
-        loadSmartGlb('npc_argo.glb', { targetHeight: 1.58, role: 'npc_argo' }),
-        loadSmartGlb('npc_blacksmith.glb', { targetHeight: 1.78, role: 'npc_blacksmith' })
+        this._person('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
+        this._person('npc_argo.glb', { targetHeight: 1.58, role: 'npc_argo' }),
+        this._person('npc_blacksmith.glb', { targetHeight: 1.78, role: 'npc_blacksmith' })
       ]);
       aRes?.group.traverse(skipCast);
       if (aRes && this.npcRigs && this.npcRigs.asuna) {
@@ -1781,10 +1866,14 @@ export class Floor001TownWorld {
   async _upgradeEnvironmentModels() {
     if (this._envModelsUpgraded) return;
     this._envModelsUpgraded = true;
-    this._brazierLights = [];
+    // 廣場上的先來，遠處的塔和尖頂等它們都到了再載入。
+    const waiting = [];
+    const near = (...model) => { const res = this._model(...model); waiting.push(res); return res; };
+    this._plazaModels = Promise.resolve().then(() => Promise.allSettled(waiting));
+    const far = (...model) => this._plazaModels.then(() => this._model(...model));
 
     // 1. Baroque Three-Tier Griffin Fountain (keeps live GLSL Caustics water + GPU spray droplets!)
-    loadEnvGlb('env_fountain.glb', { targetHeight: 5.1, sinkY: 0.05, preset: 'marble' }).then((res) => {
+    near('env_fountain.glb', { targetHeight: 5.1, sinkY: 0.05, preset: 'marble' }).then((res) => {
       if (!res || !this.fountainGroup) return;
       if (this._procFountainStone) this._procFountainStone.visible = false;
       this.fountainGroup.add(res.group);
@@ -1800,8 +1889,9 @@ export class Floor001TownWorld {
     });
 
     // 2. Sculpted Twin-Tower Red-Roof South Gatehouse (wide open central vaulted arch to Emerald Plains!)
-    loadEnvGlb('env_south_gatehouse.glb', { targetHeight: 16.2, sinkY: 0.06, preset: 'stone' }).then((res) => {
+    near('env_south_gatehouse.glb', { targetHeight: 16.2, sinkY: 0.06, preset: 'stone' }).then((res) => {
       if (!res) return;
+      this.stonework.gate = true;
       if (this._procGate) this._procGate.visible = false;
       if (this._procGateBanners) this._procGateBanners.visible = false;
       res.group.position.set(0, 0, 26.2);
@@ -1815,14 +1905,14 @@ export class Floor001TownWorld {
 
     // 3. Sculpted Gothic Black Iron Palace crowning directly behind the Walkable Monument of Life Hall!
     //    (Zero interior clipping: half-depth 26.85m -> front edge at z=-72.65, safely behind z=-71.5 north wall while spires soar to y=56m!)
-    loadEnvGlb('env_black_iron_palace.glb', { targetHeight: 56.0, sinkY: 0.35, preset: 'iron' }).then((res) => {
+    far('env_black_iron_palace.glb', { targetHeight: 56.0, sinkY: 0.35, preset: 'iron' }).then((res) => {
       if (!res) return;
       res.group.position.set(0, 0, -99.5);
       this.scene.add(res.group);
     });
 
     // 4. Town of Beginnings Medieval Stone Clocktower anchoring the North-East Skyline!
-    loadEnvGlb('env_clocktower.glb', { targetHeight: 28.5, sinkY: 0.08, preset: 'stone' }).then((res) => {
+    far('env_clocktower.glb', { targetHeight: 28.5, sinkY: 0.08, preset: 'stone' }).then((res) => {
       if (!res) return;
       res.group.position.set(23.5, 0, -24.8);
       res.group.rotation.y = -Math.PI * 0.24;
@@ -1830,15 +1920,17 @@ export class Floor001TownWorld {
     });
 
     // 5. Distant Gothic Multi-Tier Labyrinth Tower (z = 122) — rotated North (-Z) so its arched portal greets the road!
-    loadEnvGlb('env_labyrinth_tower.glb', { targetHeight: 62.0, sinkY: 0.4, preset: 'stone' }).then((res) => {
-      if (!res) return;
-      if (this._procCitadel) this._procCitadel.visible = false;
-      res.group.position.set(0, 0, 122);
+    far('env_labyrinth_tower.glb', { targetHeight: 62.0, sinkY: 0.4, preset: 'stone' }, group => {
       const stones = new Set();
-      res.group.traverse(({ material }) => {
+      group.traverse(({ material }) => {
         if (material?.color && !stones.has(material)) { stones.add(material); material.color.multiply(new THREE.Color(1.75, 1.6, 1.42)); }
       });
       for (const stone of stones) hewn(stone);
+    }).then((res) => {
+      if (!res) return;
+      this.stonework.tower = true;
+      if (this._procCitadel) this._procCitadel.visible = false;
+      res.group.position.set(0, 0, 122);
       const gate = buildLabyrinthGate(this.mats);
       gate.position.set(0, getTerrainHeight(0, 108), 109.9);
       gate.rotation.y = Math.PI;
@@ -1848,7 +1940,7 @@ export class Floor001TownWorld {
     });
 
     // 7. East Plaza Blacksmith Armory Stall (replaces procedural box counter!)
-    loadEnvGlb('env_blacksmith_stall.glb', { targetWidth: 5.8, sinkY: 0.04, preset: 'prop' }).then((res) => {
+    near('env_blacksmith_stall.glb', { targetWidth: 5.8, sinkY: 0.04, preset: 'prop' }).then((res) => {
       if (!res) return;
       if (this._procStall) this._procStall.visible = false;
       res.group.position.set(14.0, 0.04, 4.8);
@@ -1857,7 +1949,7 @@ export class Floor001TownWorld {
     });
 
     // 8. West Plaza Striped Market Bread & Goods Cart beside Argo!
-    loadEnvGlb('env_market_cart.glb', { targetHeight: 3.1, sinkY: 0.04, preset: 'prop' }).then((res) => {
+    near('env_market_cart.glb', { targetHeight: 3.1, sinkY: 0.04, preset: 'prop' }).then((res) => {
       if (!res) return;
       res.group.position.set(-12.8, 0.04, 6.0);
       res.group.rotation.y = Math.PI * 0.36;
@@ -1873,9 +1965,8 @@ export class Floor001TownWorld {
     ];
     Promise.all(
       benchSpots.map(([bx, bz, rot]) =>
-        loadEnvGlb('env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }).then((res) => {
+        near('env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }, group => thin(group, 130)).then((res) => {
           if (!res) return false;
-          thin(res.group, 130);
           res.group.position.set(bx, 0.04, bz);
           res.group.rotation.y = rot;
           this.scene.add(res.group);
@@ -1898,11 +1989,14 @@ export class Floor001TownWorld {
       { x: -4.9, y: getTerrainHeight(-4.9, 101.5), z: 101.5, hasLight: false },
       { x:  4.9, y: getTerrainHeight(4.9, 101.5), z: 101.5, hasLight: false }
     ];
-    const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6e1e });
+    const emberMat = this.sight.patch(new THREE.MeshBasicMaterial({ color: 0xff6e1e }));
     brazierSpots.forEach((spot, idx) => {
-      loadEnvGlb('env_gothic_brazier.glb', { targetHeight: 2.45, sinkY: 0.05, preset: 'iron' }).then((res) => {
+      near('env_gothic_brazier.glb', { targetHeight: 2.45, sinkY: 0.05, preset: 'iron' }, group => {
+        thin(group, 90);
+        // 六個火盆共用同一份材質。
+        if (idx === 0) group.traverse(({ isMesh, material }) => { if (isMesh) this.sight.patch(material); });
+      }).then((res) => {
         if (!res) return;
-        thin(res.group, 90);
         res.group.position.set(spot.x, spot.y, spot.z);
         res.group.rotation.y = idx * 0.8;
         // Mount glowing embers + animated 3-plane GLSL fire right inside the sculpted iron bowl!
@@ -1921,10 +2015,7 @@ export class Floor001TownWorld {
           });
         }
         if (spot.hasLight) {
-          const fl = new THREE.PointLight(0xff8e3a, 14, 22, 1.6);
-          fl.position.set(0, 2.95, 0);
-          res.group.add(fl);
-          this._brazierLights.push({ light: fl, phase: idx * 2.1 });
+          this._brazierLights[idx].lit = true;
         }
         this.scene.add(res.group);
       });
@@ -2008,6 +2099,8 @@ export class Floor001TownWorld {
     const t = map[spot];
     if (!t) return;
     this.arrivalCamTimer = 0;
+    this.view.reset();
+    this.viewSlip.set(0, 0, 0);
     this.zoom = this.camDist;
     this.player.vy = 0;
     this.player.x = t.x;
@@ -2112,13 +2205,18 @@ export class Floor001TownWorld {
     }
 
     try {
-      const { loadChristmasMvpProps } = await import('./christmas-mvp.js?v=3');
+      const { loadChristmasMvpProps } = await import('./christmas-mvp.js?v=5');
       this._christmasCtrl = await loadChristmasMvpProps({
         scene: this.scene,
         colliders: this.colliders,
         gltfLoader: this.gltfLoader,
         getTerrainHeight,
         mats: this.mats,
+        prepare: root => {
+          root.traverse(({ material }) => { if (material) this.sight.patch(material); });   // 擋住主角時變透
+          return this._warm(root);
+        },
+        treeLights: this._treeLights,
         onShadowDirty: () => {
           this.renderer.shadowMap.needsUpdate = true;
           this.menuDirty = true;
@@ -2389,9 +2487,6 @@ export class Floor001TownWorld {
     this.arrivalCamTimer=0;
     this.lightTrace.start(id,this.player,document.body.classList.contains('still'));
     this.audio.playSkillSlash?.(id);
-    if (this.zone === 'plains') {
-      this.audio.enterCombat?.(18000);
-    }
     this.hud.preview(id);
   }
 
@@ -2533,7 +2628,7 @@ export class Floor001TownWorld {
     const onRoad = p.z >= 25.5 && p.z <= 108.5 && Math.abs(p.x-getRoadCenterX(p.z)) <= 2.7;
     const onFootway = Math.abs(p.x) >= 15.85 && Math.abs(p.x) < 29.35 && p.z > -21.5 && p.z < 23.5;
     const plazaY = Math.hypot(p.x,p.z) < 6 ? .20 : (onFootway ? .105 : .04);
-    const baseGroundY = onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5 ? plazaY : getTerrainHeight(p.x,p.z);
+    const baseGroundY = footing(p.x, p.z, onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5 ? plazaY : getTerrainHeight(p.x,p.z), this.stonework);
     const groundY = (this.christmasMode && this._christmasCtrl?.floorHeightAt)
       ? this._christmasCtrl.floorHeightAt(p.x, p.z, baseGroundY)
       : baseGroundY;
@@ -2629,14 +2724,21 @@ export class Floor001TownWorld {
       this.camera.position.lerp(this.cameraTarget.set(sweepX, sweepY, sweepZ), -Math.expm1(-dt * 3.8));
       // Smoothly sweeps gaze DOWN from Overhead Floor 002 & Black Iron Palace Spire to Kirito's shoulder!
       this.camera.lookAt(p.x, p.y + 1.85 + (1 - ease) * 12.2, p.z - (1 - ease) * 26);
+      this.view.reset();
+      this.viewSlip.set(NaN, 0, 0);
     } else {
       this.arrivalCamTimer = 0;
-      const camX = p.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.zoom;
-      const camY = p.y + 1.9 + Math.sin(this.camPitch) * this.zoom;
-      const camZ = p.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.zoom;
-      const minCamY = (camZ < 26.5 ? 0.65 : getTerrainHeight(camX, camZ) + 0.7);
-      this.camera.position.lerp(this.cameraTarget.set(camX, Math.max(minCamY, camY), camZ), -Math.expm1(-dt * (this.isDragging ? 19 : 10)));
+      if (this.viewStale) {
+        this.view.setBlockers(blockersFrom(this.colliders, HALLS));
+        this.viewStale = false;
+      }
+      const { position, opacity } = this.view.update(p, this.camYaw, this.camPitch, this.zoom, dt);
+      // 開場運鏡停下的地方和這裡差一點，用半秒滑過去。
+      if (Number.isNaN(this.viewSlip.x)) this.viewSlip.copy(this.camera.position).sub(position);
+      this.viewSlip.multiplyScalar(Math.exp(-dt * 7));
+      this.camera.position.copy(position).add(this.viewSlip);
       this.camera.lookAt(p.x, p.y + 1.85, p.z);
+      this.playerRig.root.visible = opacity > .02;
     }
 
     this.hud.updateCoords(p.x, p.z, this.zone);
@@ -2687,7 +2789,7 @@ export class Floor001TownWorld {
     if (this._brazierLights && this._brazierLights.length) {
       const duskBoost = this.timeKey === 'warning' ? 1.5 : 1.0 + (this._currentNight || 0) * 0.9 + (this._currentMood === 'dusk' ? 0.8 : 0);
       for (const bl of this._brazierLights) {
-        bl.light.intensity = (12.0 + Math.sin(t * 7.2 + bl.phase) * 2.2 + Math.cos(t * 13.1 + bl.phase) * 1.1) * duskBoost;
+        bl.light.intensity = !bl.lit ? 0 : (12.0 + Math.sin(t * 7.2 + bl.phase) * 2.2 + Math.cos(t * 13.1 + bl.phase) * 1.1) * duskBoost;
       }
     }
 
@@ -2759,6 +2861,8 @@ export class Floor001TownWorld {
       this.nearWeather.update(dt);
     }
 
+    this.gapWalls.update(this.player, dt, this.mode === 'explore' && !this.arrivalCamTimer && this.view.through());
+    this.sight.update(this.player, dt, this.mode === 'explore' && !this.arrivalCamTimer);
     this.forest.update(this.camera);
     this.meadow.update(this.camera);
     if (this.cinemaPipeline) {

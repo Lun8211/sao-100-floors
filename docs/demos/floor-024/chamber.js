@@ -5,10 +5,13 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { depth, field, floor, waters, walls, sides, bells, logs, heap, torches, barriers } from './chamber-plan.js';
+import { basinBed, depth, field, floor, waters, walls, sides, bells, logs, heap, torches, barriers } from './chamber-plan.js';
 import { markThin, seeThrough } from './see-through.js';
+import { arch, door, inSight, placeOf, through } from './chamber-view.js';
+import { later } from './files.js';
 
-const [cx,cy] = field.center, loadAt = 300, dropAt = 350;
+const [cx,cy] = field.center, whole = [walls.chamber[0],basinBed,-walls.chamber[3],walls.chamber[2],walls.high+2,-walls.chamber[1]], loadAt = 300, dropAt = 350, bellFar = 14;
+const lake = ['Far shore','Ceiling','Pillars'], arched = [arch.x0,arch.y0,arch.z-.1,arch.x1,arch.y1,arch.z];
 const warm = new T.Color(1,.6,.28), cool = new T.Color(.55,.66,.8), moon = new T.Color(.26,.36,.60);
 // The shafts of light by day and by moonlight: colour and strength.
 const beam = {day:new T.Color(0x9db3cc),night:new T.Color(0x6484c4),strong:.55,weak:.24};
@@ -25,13 +28,23 @@ const noise = `
     vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+1.),f.x),f.y);
   }`;
+// A piece of the batch has a matrix of its own.
+const placed = `
+  #ifdef USE_BATCHING
+    vRoom=(modelMatrix*batchingMatrix*vec4(transformed,1.)).xyz;
+    mat3 turned=mat3(batchingMatrix);
+    vUp=normalize(mat3(modelMatrix)*(turned*(objectNormal/vec3(dot(turned[0],turned[0]),dot(turned[1],turned[1]),dot(turned[2],turned[2])))));
+  #else
+    vRoom=(modelMatrix*vec4(transformed,1.)).xyz;
+    vUp=normalize(mat3(modelMatrix)*objectNormal);
+  #endif`;
 function roomMaterial(source, uniforms, bell = false) {
   const material = source.clone();
   Object.assign(material,{vertexColors:true});
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader = shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRoom; varying vec3 vUp;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvRoom=(modelMatrix*vec4(transformed,1.)).xyz;\nvUp=normalize(mat3(modelMatrix)*objectNormal);');
+      .replace('#include <begin_vertex>','#include <begin_vertex>'+placed);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>',`#include <common>
       varying vec3 vRoom; varying vec3 vUp;
       uniform vec3 uTorch[${torches.length}];
@@ -201,7 +214,7 @@ function at(u, v, h = 0, turn = 0) {
 const low = {Bay:'WallLow',PlainBay:'WallLow',Bell:'BellLow',Rail:'RailLow'};
 
 // Where each copy of a piece stands. Bays follow the walls; the low gates are left out behind the platforms.
-function layout(simple) {
+export function layout(simple) {
   const [u0,v0,u1,v1] = walls.chamber, list = [];
   const put = (piece, ...where) => list.push({piece:simple ? low[piece] ?? piece : piece,matrix:at(...where)});
   for (const u of [-28.8,-20.8,-12.8,12.8,20.8,28.8]) put('Bay',u,v1,0,0);
@@ -238,6 +251,82 @@ function layout(simple) {
   return list;
 }
 
+// The triangles `faces` of a piece, as a geometry of their own with only the points they use.
+function part(g, faces) {
+  const to = new Map(), index = [];
+  for (const f of faces) for (let k=0;k<3;k++) { const i = g.index.getX(f*3+k); if (!to.has(i)) to.set(i,to.size); index.push(to.get(i)); }
+  const out = new T.BufferGeometry(), from = [...to.keys()];
+  for (const [name,a] of Object.entries(g.attributes)) {
+    const b = new T.BufferAttribute(new a.array.constructor(from.length*a.itemSize),a.itemSize,a.normalized);
+    from.forEach((i,j) => { for (let k=0;k<a.itemSize;k++) b.array[j*a.itemSize+k] = a.array[i*a.itemSize+k]; });
+    out.setAttribute(name,b);
+  }
+  return out.setIndex(index);
+}
+// A piece in blocks of at most `size` metres, so that of a large one only what is in the picture is drawn.
+function blocksOf(g, count, size = 8) {
+  const cells = new Map(), p = g.attributes.position;
+  for (let f=0;f<count;f++) {
+    const key = [0,2].map(axis => Math.floor([0,1,2].reduce((sum,k) => sum+p.getComponent(g.index.getX(f*3+k),axis),0)/3/size)).join();
+    if (!cells.has(key)) cells.set(key,[]);
+    cells.get(key).push(f);
+  }
+  return [...cells.values()].map(faces => part(g,faces));
+}
+// All that stands still in one draw. Before each picture every piece is asked whether the camera can see it (chamber-view.js).
+const large = new Set(['Ring','Hall','Ceiling','Bed','PlatformEW','PlatformNS','Gate']), thin = new Set(['Rail','RailLow','Pile','Torch','Tuft']);
+// From how many metres on a piece has its plain form: a railing without its curb, and the pieces of chamber_far.glb without worn edges.
+// A phone's picture is half as high, so there it is half as far.
+const railFrom = 15, plainFrom = 18;
+// The bays with windows keep their form: with sharp edges their pilasters show dark dashes across the room.
+const keeps = new Set(['Bay','PlainBay']);
+function stones(kit, far, list, material, simple) {
+  const made = new Map(), items = [];
+  // Each piece once: its blocks, and what shows from outside only (the last triangles of its list).
+  function geometries(piece, source = kit) {
+    const name = piece+(source === far ? ' far' : '');
+    if (made.has(name)) return made.get(name);
+    const model = source[piece], g = plain(model.geometry).applyMatrix4(model.matrixWorld), all = g.index.count/3, own = model.userData.shell ?? all;
+    markThin(g,thin.has(piece));
+    const rows = (large.has(piece) ? blocksOf(g,own) : [part(g,[...Array(own).keys()])]).map(geometry => ({geometry}));
+    if (own < all) rows.push({geometry:part(g,Array.from({length:all-own},(_,i) => own+i)),shell:true});
+    for (const {geometry} of rows) geometry.computeBoundingBox();
+    made.set(name,rows);
+    return rows;
+  }
+  for (const {piece,matrix} of list) {
+    const low = piece === 'Rail' ? geometries('RailLow') : far[piece] && !keeps.has(piece) ? geometries(piece,far) : null, from = piece === 'Rail' ? railFrom : simple ? plainFrom/2 : plainFrom;
+    const whole = new T.Box3();
+    for (const {geometry:g} of geometries(piece)) whole.union(g.boundingBox);
+    whole.applyMatrix4(matrix);
+    // Both forms are in the batch, and the distance to the whole piece says which of them is drawn.
+    for (const row of geometries(piece)) items.push({row,matrix,whole:low && whole,from,plain:false});
+    for (const row of low ?? []) items.push({row,matrix,whole,from,plain:true});
+  }
+  const rows = [...made.values()].flat(), sum = of => rows.reduce((n,{geometry}) => n+of(geometry),0);
+  const mesh = new T.BatchedMesh(items.length,sum(g => g.attributes.position.count),sum(g => g.index.count),material);
+  Object.assign(mesh,{name:'Chamber stone',perObjectFrustumCulled:false,sortObjects:false,frustumCulled:false});
+  for (const row of rows) { row.id = mesh.addGeometry(row.geometry); row.box = row.geometry.boundingBox; row.geometry.dispose(); }
+  for (const item of items) {
+    item.id = mesh.addInstance(item.row.id);
+    mesh.setMatrixAt(item.id,item.matrix);
+    item.box = item.row.box.clone().applyMatrix4(item.matrix);
+    item.edges = [...item.box.min.toArray(),...item.box.max.toArray()];
+  }
+  const frustum = new T.Frustum(), view = new T.Matrix4(), eye = new T.Vector3(), draw = mesh.onBeforeRender;
+  mesh.onBeforeRender = function (renderer, scene, camera, ...rest) {
+    frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld));
+    eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(view.copy(mesh.matrixWorld).invert());
+    const from = eye.toArray(), place = placeOf(from);
+    for (const {id,row,whole,from:swap,plain:less,box,edges} of items) {
+      const seen = (!whole || less === whole.distanceToPoint(eye) > swap) && frustum.intersectsBox(box) && inSight(from,place,edges,row.shell);
+      if (seen !== mesh.getVisibleAt(id)) mesh.setVisibleAt(id,seen);
+    }
+    draw.call(this,renderer,scene,camera,...rest);
+  };
+  return mesh;
+}
+
 export function createChamber(scene) {
   // The flames in the chamber's own frame; the shaders work in the world's.
   const flamesAt = torches.map(({at:[u,v],height,face}) => new T.Vector3(u+.5*Math.cos(face),height+.25,-(v+.5*Math.sin(face))));
@@ -250,30 +339,29 @@ export function createChamber(scene) {
   const blocks = barriers.map(({at:[x,y],half:[w,d],foot,top}) => new T.BoxGeometry(2*w,top-foot,2*d).translate(x,(top+foot)/2,-y));
   barrier.geometry = mergeGeometries(blocks);
   scene.add(barrier);
-  let room = null, loading = null, phone = false, outside = null, sun = null, sky = null;
+  let room = null, loading = null, phone = false, kept = false, outside = null, sun = null, sky = null;
   const fromWindows = new T.Vector3(1,1.1,.3).normalize();
   // Indoors nothing beyond the walls can be seen, so the camera stops at the far end of the hall.
   const indoors = ({x,z}) => [walls.chamber,walls.hall].some(([u0,v0,u1,v1]) => x-cx > u0 && x-cx < u1 && -z-cy > v0 && -z-cy < v1);
 
   async function load() {
-    const simple = phone, model = (await getSmartGltfLoader().loadAsync('./chamber.glb')).scene, kit = {};
+    const simple = phone, [model,distant] = (await Promise.all(['./chamber.glb','./chamber_far.glb'].map(url => getSmartGltfLoader().loadAsync(url)))).map(g => g.scene), kit = {}, far = {};
     model.traverse(o => { if (o.isMesh) { o.updateMatrixWorld(); kit[o.name] = o; } });
+    distant.traverse(o => { if (o.isMesh) { o.updateMatrixWorld(); far[o.name] = o; } });
     const material = roomMaterial(kit.Ring.material,uniforms), bronze = roomMaterial(kit.Ring.material,uniforms,true), group = Object.assign(new T.Group(),{name:'Bellback chamber'});
     group.position.set(cx,0,-cy);
     group.userData.chamber = api;
-    // All that stands still in one mesh; the thin things that may hide the hero marked for the see-through dither.
-    const thin = new Set(['Rail','RailLow','Pile','Torch','Tuft']), parts = [];
-    for (const {piece,matrix} of layout(simple)) {
-      const g = plain(kit[piece].geometry).applyMatrix4(kit[piece].matrixWorld).applyMatrix4(matrix);
-      markThin(g,thin.has(piece));
-      parts.push(g);
-    }
-    const stone = new T.Mesh(mergeGeometries(parts),material);
-    stone.name = 'Chamber stone';
+    const stone = stones(kit,far,layout(simple),material,simple);
     group.add(stone);
     // Sky behind the high windows.
     const glow = new T.Mesh(kit.Glow.geometry,paneMaterial(uniforms));
-    const glows = layout(simple).filter(p => /^(Bay|PlainBay|WallLow)$/.test(p.piece)).map(p => p.matrix.clone().multiply(kit.Glow.matrixWorld));
+    // It stands .9 m behind the wall. A round arch has a dark sheet behind it that stands for its inside, so there the pane is of the
+    // size of the opening. The plain square openings have none: there it is larger, so that nobody sees past its edge at a slant.
+    const middle = new T.Box3().setFromBufferAttribute(kit.Glow.geometry.attributes.position).applyMatrix4(kit.Glow.matrixWorld).getCenter(new T.Vector3()), {x,y,z} = middle;
+    const pane = new T.Matrix4();
+    if (simple) pane.makeTranslation(x,y,z).scale(new T.Vector3(1.6,1.25,1)).multiply(new T.Matrix4().makeTranslation(-x,-y,-z));
+    pane.multiply(kit.Glow.matrixWorld);
+    const glows = layout(simple).filter(p => /^(Bay|PlainBay|WallLow)$/.test(p.piece)).map(p => p.matrix.clone().multiply(pane));
     const windows = new T.InstancedMesh(glow.geometry,glow.material,glows.length);
     glows.forEach((m,i) => windows.setMatrixAt(i,m));
     group.add(windows);
@@ -290,10 +378,13 @@ export function createChamber(scene) {
       pivot.position.set(b.at[0],b.yoke,-b.at[1]);
       pivot.rotation.y = b.frame === 'beam' ? 0 : b.turn;
       // The bell is made 2.7 m long from pivot to lip; a longer drop lowers it and fills the gap with chain.
-      const bell = kit[simple ? 'BellLow' : 'Bell'], extra = b.drop-2.7, links = kit.Chain;
-      const body = new T.Mesh(mergeGeometries([
+      const extra = b.drop-2.7, cast = (bell,links) => mergeGeometries([
         plain(bell.geometry).applyMatrix4(bell.matrixWorld).translate(0,-extra,0),
-        plain(links.geometry).applyMatrix4(links.matrixWorld).scale(1,extra,1).translate(0,-1.2,0)]),bronze);
+        plain(links.geometry).applyMatrix4(links.matrixWorld).scale(1,extra,1).translate(0,-1.2,0)]);
+      // Across the room a bell has 16 sides instead of 30, as on the phone, and its chain is a rod.
+      const across = cast(far.BellLow,far.Chain), body = new T.Mesh(cast(simple ? kit.BellLow : kit.Bell,kit.Chain),bronze);
+      pivot.userData.forms = [body.geometry,across];
+      pivot.userData.body = body;
       pivot.add(body);
       group.add(pivot);
       return pivot;
@@ -327,17 +418,32 @@ export function createChamber(scene) {
     group.add(rays);
     const flames = new T.Points(new T.BufferGeometry().setFromPoints(flamesAt),new T.PointsMaterial({color:0xffb25a,size:.7,map:flameSprite(),transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
     group.add(flames);
-    return {group,simple,kit,water,swing,drift,shaft,resources:[material,bronze,water.material,glow.material,flames.material,flames.material.map,shaft,shaft.map],sticks};
+    for (const o of Object.values(far)) { o.geometry.dispose(); o.material.dispose(); }
+    return {group,simple,kit,inner:[water,windows,sticks,rays,...swing,...drift],water,swing,drift,shaft,resources:[material,bronze,water.material,glow.material,flames.material,flames.material.map,shaft,shaft.map],sticks};
+  }
+  // What is not drawn while the hero is indoors. The road counts only while the arch cannot be seen.
+  let hidden = [];
+  function shut(inside, road) {
+    for (const o of hidden) o.visible = true;
+    const names = [...lake,...road ? [] : ['causeway-kit']];
+    hidden = [];
+    if (inside) scene.traverse(o => { if (o.visible && names.includes(o.name)) hidden.push(o); });
+    for (const o of hidden) o.visible = false;
   }
   function drop() {
+    shut(false);
+    for (const {userData:{forms}} of room.swing) forms.forEach(g => g.dispose());
     scene.remove(room.group);
-    room.group.traverse(o => { if (o.isMesh || o.isPoints) o.geometry.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });
+    room.group.traverse(o => { if (o.isBatchedMesh) o.dispose(); else if (o.isMesh || o.isPoints) o.geometry.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });
     for (const r of room.resources) r.dispose();
     for (const o of Object.values(room.kit)) { o.geometry.dispose(); for (const t of Object.values(o.material)) if (t?.isTexture) t.dispose(); o.material.dispose(); }
     room = null;
   }
+  let resting = false; // after a failure the next try of its own accord waits half a minute; a trip tries at once
   function prepare(id = field.id) {
-    if (room || id !== field.id) return null;
+    if (id !== field.id) return null;
+    kept = true;
+    if (room) return null;
     loading ??= load().then(made => { room = made; scene.add(room.group); }).finally(() => { loading = null; });
     return loading;
   }
@@ -377,11 +483,21 @@ export function createChamber(scene) {
       }
       const away = Math.hypot(player.x-cx,player.z+cy);
       phone = level !== 'laptop';
-      if (!room && !loading && away < loadAt) prepare().catch(error => console.error('閘室載入失敗',error));
+      if (!room && !loading && !resting && away < loadAt) prepare().catch(error => { console.error('閘室載入失敗',error); resting = true; later(() => { resting = false; }); });
+      // A trip asks for the place while the player is still far away; it is kept until he has arrived.
+      if (away < loadAt) kept = false;
       if (!room) return;
       room.shaft.color.lerpColors(beam.day,beam.night,night);
       room.shaft.opacity = T.MathUtils.lerp(beam.strong,beam.weak,night);
-      if (away > dropAt || room.simple !== phone) return drop();
+      if (away > dropAt && !kept || room.simple !== phone) return drop();
+      if (camera) {
+        // What stands in the room for itself is out of sight with it; a bell or a log by its own place.
+        const eye = [camera.position.x-cx,camera.position.y,camera.position.z+cy], place = placeOf(eye), about = (x,z,m) => [x-m,basinBed,z-m,x+m,walls.high+2,z+m];
+        for (const o of room.inner) o.visible = inSight(eye,place,o.position.x || o.position.z ? about(o.position.x,o.position.z,4.5) : whole);
+        for (const {position:p,userData:{forms,body}} of room.swing) body.geometry = forms[Number(Math.hypot(p.x-eye[0],p.y-eye[1],p.z-eye[2]) > bellFar)];
+        // Indoors the camera sees 160 m, so what lies round the lake is out of its reach; the road only through the arch.
+        shut(inside,place === 'hall' || place === 'room' && through(eye,arched,door));
+      }
       uniforms.uTime.value = time;
       uniforms.uFlicker.value = .9+.1*Math.sin(time*13.1)*Math.sin(time*7.3);
       room.water.position.y = uniforms.uWater.value;

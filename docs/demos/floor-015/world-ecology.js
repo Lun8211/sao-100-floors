@@ -21,6 +21,8 @@ import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js'
 import { getFloor15Height, extractGlbInstancedAsset, extractFloor15InstancedModel } from './world-assets.js';
 import { dressAsGorgeRock } from './world-scene.js';
 import { coreSwapInstances } from './disc/core-swap.js';
+import { onWard } from './town-wards.js';
+import { inTown, onGateRoad, onFarm } from './town-plan.js';
 
 // Deterministic seeded PRNG (Mulberry32) so biome layouts are repeatable & stratified
 function createSeededRng(seed = 15015) {
@@ -100,7 +102,7 @@ function isExcludedPlacement(x, z, allowShore = false) {
   // 2. East Saltledge Village, Caravan Hall, Smokehouse & Salt Pans (+28m East)
   if (x > 50 && x < 96 && z > -24 && z < 36) return true;
   // 2b. Outer Circular Disc Towns, Markets, Windmills, Ruins & Roads (R<=320m)
-  if (Math.hypot(x + 198, z) < 42) return true;
+  if (inTown(x, z, 9) || onGateRoad(x, z) || onFarm(x, z) || onWard(x, z, 2)) return true;
   if (Math.hypot(x + 258, z + 36) < 22) return true;
   if (Math.hypot(x + 285, z - 34) < 16) return true;
   if (Math.hypot(x + 170, z + 135) < 30) return true;
@@ -336,6 +338,9 @@ function buildSeabirdGeo() {
  * MAIN FLOOR 015 ECOLOGY SYSTEM BUILDER
  * ============================================================================ */
 export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flora }) {
+  const root = new THREE.Group();
+  root.name = 'floor015_ecology';
+  scene.add(root);
   const rng = createSeededRng(15015);
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
@@ -373,7 +378,7 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
     im.userData.skipBloomOcclusion = skipBloomOcclusion;
     im.matrixAutoUpdate = false;
     im.updateMatrix();
-    scene.add(im);
+    root.add(im);
     return im;
   }
 
@@ -424,9 +429,9 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
     }
   }
 
-  // B. Brine-Mist Fen (Southwest Wetland: x < -50, z > 58, y < 12) — Saltwater Reeds & Driftwood
+  // B. Brine-Mist Fen (Southwest Wetland: x < -50, z > 114, y < 12) — Saltwater Reeds & Driftwood
   for (let gx = -168; gx <= -50; gx += 5.5) {
-    for (let gz = 58; gz <= 168; gz += 5.5) {
+    for (let gz = 114; gz <= 224; gz += 5.5) {
       const x = gx + (rng() - 0.5) * 4.6;
       const z = gz + (rng() - 0.5) * 4.6;
       if (isExcludedPlacement(x, z, true)) continue;
@@ -556,7 +561,10 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
   makeStaticInstanced(new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6), mats.wood, driftwoodList, null, false, true, true);
   if (reefMat?.color) reefMat.color.setHex(0x4c4740);
   const reefFallbackIm = makeStaticInstanced(buildColumnarReefGeo(), reefMat, reefList, [0x78828e, 0x646e7a, 0x86909c, 0x56606b], false, true, true);
-  if (reefList.length > 0) {
+  let _reefGlbStarted = false;
+  const startReefGlb = () => {
+    if (_reefGlbStarted || reefList.length === 0) return;
+    _reefGlbStarted = true;
     extractFloor15InstancedModel('basalt_reef_cluster.glb', {
       targetHeight: 2.0,
       sinkY: 0.14,
@@ -571,7 +579,7 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
         coreSwapInstances(reefIm, (i, s) => ({ n: i % 2 ? 'basalt_b' : 'basalt_a', s: s * 0.62, ry: i * 1.1 }));
       }
     }).catch(() => {});
-  }
+  };
   const seaweedIm = makeStaticInstanced(buildSeaweedGeo(), seaweedMat, seaweedList, [0x2c2b18, 0x37301a, 0x262a18, 0x403019], false, false, true);
   if (seaweedIm) reflectedDetails.push(seaweedIm);
 
@@ -620,10 +628,13 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
   crabIm.castShadow = false;
   crabIm.receiveShadow = true;
   crabIm.userData.skipBloomOcclusion = true;
-  scene.add(crabIm);
+  root.add(crabIm);
 
-  // Upgrade Intertidal Shore Crabs from procedural fallback to Cycles-baked tidal_shore_crab_baked.glb InstancedMesh (uv1 aoMap)
-  if (placedCrabs > 0) {
+  // Upgrade Intertidal Shore Crabs from procedural fallback to Cycles-baked tidal_shore_crab_baked.glb when visible or post-boot idle
+  let _crabGlbStarted = false;
+  const startCrabGlb = () => {
+    if (_crabGlbStarted || placedCrabs <= 0) return;
+    _crabGlbStarted = true;
     extractGlbInstancedAsset('tidal_shore_crab_baked.glb', {
       targetHeight: 0.45,
       sinkY: 0.02,
@@ -646,7 +657,7 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
       oldGeo.dispose();
       oldMat.dispose();
     }).catch(() => {});
-  }
+  };
 
   // --------------------------------------------------------------------------
   // 4. SOARING COASTAL SEABIRDS (22 BIRDS — 1 InstancedMesh + GPU Wing Flap!)
@@ -710,7 +721,7 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
   birdIm.castShadow = false;
   birdIm.receiveShadow = false;
   birdIm.userData.skipBloomOcclusion = true;
-  scene.add(birdIm);
+  root.add(birdIm);
 
   // --------------------------------------------------------------------------
   // 5. GPU-ADVECTED SEA-BREEZE SALT SPRAY & MIST PARTICLES (1 Points Draw Call!)
@@ -783,12 +794,14 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
   });
   const sprayPoints = new THREE.Points(sprayGeo, sprayMat);
   sprayPoints.frustumCulled = false;
-  scene.add(sprayPoints);
+  root.add(sprayPoints);
 
   // --------------------------------------------------------------------------
   // 6. ZERO-ALLOCATION PER-FRAME UPDATE (CRABS, SEABIRDS, WIND & SALT SPRAY)
   // --------------------------------------------------------------------------
   function update(dt, elapsed, waterY, windSpeed, playerPos, fenFactor = 0, surgeFactor = 0, camY = 0) {
+    if (!root.visible) return;
+    if (playerPos && (playerPos.x * playerPos.x + playerPos.z * playerPos.z) > 520 * 520) return;
     windUniforms.uTime.value = elapsed;
     windUniforms.uWindMult.value = Math.max(0.45, windSpeed / 8.1);
 
@@ -796,11 +809,16 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
     sprayUniforms.uCenter.value.copy(playerPos);
     sprayUniforms.uOpacity.value = Math.min(0.55, 0.22 + fenFactor * 0.22 + surgeFactor * 0.14 + Math.max(0, (windSpeed - 8) * 0.02));
 
+    // Defer off-spawn low-tide GLB upgrades until player/cam descends or post-boot idle
+    if (!_reefGlbStarted && (elapsed >= 2.5 || playerPos.y < 18 || camY < 22)) startReefGlb();
+
     // Hide 0.45m low-tide crabs while high up on town plateaus (saves ~108k tris & 1 DC!)
     if (playerPos.y > 16 && camY > 20) {
       crabIm.visible = false;
+      if (!_crabGlbStarted && elapsed >= 4.0) startCrabGlb();
     } else {
       crabIm.visible = true;
+      if (!_crabGlbStarted) startCrabGlb();
       // Update Intertidal Shore Crabs (sideways scuttling, gracefully submerged during High Tide!)
       for (let i = 0; i < placedCrabs; i++) {
         const cy = crabBaseY[i];
@@ -850,6 +868,7 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
   reflectedDetails.push(crabIm, birdIm, sprayPoints);
 
   return {
+    root,
     update,
     reflectedDetails,
     stats: {

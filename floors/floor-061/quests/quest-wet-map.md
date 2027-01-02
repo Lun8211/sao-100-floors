@@ -11,6 +11,13 @@ prerequisites:
 - "quest-f061-ferry-rules"
 world_flags_set:
 - "flag_f061_labyrinth_mapped"
+- "flag_f061_retreat_map_public"   # 分支 A 才寫入
+- "flag_f061_map_sold"   # 分支 C 才寫入
+flag_rules:
+  flag_f061_retreat_map_public:
+    excludes_flags: ["flag_f061_map_sold"]
+  flag_f061_map_sold:
+    excludes_flags: ["flag_f061_retreat_map_public"]
 ai_assisted: true
 ai_workflow: "AI 協助查證原作錨點後擴寫原創支線；原創內容已就地標註【本計畫原創】，非原作設定"
 ---

@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: true
+// MIT · ai_assisted: true · human_reviewed: false
 import {createFishing,eligibleFish} from '../../shared/minigames/fishing.js';
 import {grantToInventory} from '../../shared/minigames/core.js';
 import {creelTransaction} from './creel-store.js';
@@ -62,11 +62,12 @@ export function creel(practice){
       if(latest.rev<JSON.parse(write).rev)localStorage.setItem(book,write);
     }catch{/* An unavailable mirror cannot undo a committed IDB transaction. */}
   }
-  async function transaction(edit){
+  async function transaction(edit,readOnly=false){
     function change(text){
       const {data,skills}=read(text);
       if(!edit)return {value:skills.proficiency.xp('fishing')};
       const value=edit(data,skills);
+      if(readOnly)return {value};
       if(!value)return {value:false};
       if(!Number.isSafeInteger(++data.rev))throw Error('Invalid revision');
       data.skills=skills.toJSON();
@@ -87,6 +88,18 @@ export function creel(practice){
   return {
     total(){try{return read(raw()).skills.proficiency.xp('fishing')}catch{return '—'}},
     balance(){return transaction(null)},
+    // Read and commit the garden, market and inn with the same atomic
+    // transaction as the fish bag. A concurrent catch must not be lost.
+    basket(){
+      return transaction(({rev,life},skills)=>({rev,life,skills:skills.toJSON()}),true);
+    },
+    commitBasket(snapshot){
+      return transaction((data,skills)=>{
+        if(data.rev!==snapshot.rev||!skills.load(snapshot.skills))return false;
+        data.life=snapshot.life;
+        return true;
+      });
+    },
     issue(){
       return transaction(data=>{
         const id=tag+crypto.getRandomValues(new Uint32Array(4)).join('-');

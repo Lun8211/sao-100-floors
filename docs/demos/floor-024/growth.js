@@ -14,8 +14,24 @@ export function createGrowth(store) {
       exp = Math.min(exp,expToNext(level)-1);
     }
   } catch { warning = '成長紀錄無法讀取，從 Lv.'+start+' 重新開始'; }
+  const text = now => JSON.stringify({version:1,level:now.level,exp:now.exp,str:now.str,agi:now.agi});
+  // What `amount` makes of the present state, and the levels passed on the way.
+  function grown(amount) {
+    const now = {level,exp,str,agi}, levels = [];
+    if (level >= top || !(amount > 0)) return {now,levels};
+    now.exp += amount;
+    while (now.level < top && now.exp >= expToNext(now.level)) {
+      now.exp -= expToNext(now.level);
+      now.level++;
+      now.str += perLevel.str;
+      now.agi += perLevel.agi;
+      levels.push(now.level);
+    }
+    if (now.level >= top) now.exp = 0;
+    return {now,levels};
+  }
   function save() {
-    try { store?.setItem(keys.growth,JSON.stringify({version:1,level,exp,str,agi})); }
+    try { store?.setItem(keys.growth,text({level,exp,str,agi})); }
     catch { warning = '本次成長紀錄未保存'; }
   }
   return {
@@ -30,22 +46,11 @@ export function createGrowth(store) {
     worth:(foe, last = true) => killExp(level,foe,last),
     // Adds experience. Returns {gained, levels:[new levels], hp:[old max, new max]}; the surplus carries over into the next level.
     add(amount) {
-      const before = hpMax(level), levels = [];
-      let gained = 0;
-      if (level < top && amount > 0) {
-        gained = amount;
-        exp += amount;
-        while (level < top && exp >= expToNext(level)) {
-          exp -= expToNext(level);
-          level++;
-          str += perLevel.str;
-          agi += perLevel.agi;
-          levels.push(level);
-        }
-        if (level >= top) exp = 0;
-        save();
-      }
+      const before = hpMax(level), gained = level < top && amount > 0 ? amount : 0, {now,levels} = grown(amount);
+      if (gained) { ({level,exp,str,agi} = now); save(); }
       return {gained,levels,hp:[before,hpMax(level)]};
-    }
+    },
+    // The record as add(amount) would leave it, for a write that has to hold more than the experience.
+    after:amount => text(grown(amount).now)
   };
 }

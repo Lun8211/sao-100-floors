@@ -1,7 +1,7 @@
 // MIT · ai_assisted: true · human_reviewed: true
 // 054 outer deck, native metre scale. The short-range streets keep their own maps.
 import * as T from 'three';
-import {coast,portico,beacon,gallery} from './causeway.js';
+import {coast,portico,beacon,gallery,kerbMark,waymark,newel} from './causeway.js';
 import {makeWhale,skin,sail} from './ball-sky.js';
 import {links,places,radius,pose,clamp} from './country.js';
 const {abs,min,max,floor,sin,cos,PI,hypot,sqrt}=Math, tau=2*PI;
@@ -172,15 +172,20 @@ function farFromRoad(x,z,d,low=-1e3,high=1e3){
  return true;
 }
 // Gold compass mosaic at each fork. Keep a clear approach for all roads.
-function agora(put,colors){
- for(const [name,[x,y,z]] of Object.entries(places)){
+// The plinth and mosaic stay in the far batch. Troughs and lamps on the rim
+// are too small to read from the next plaza and stream with the road sections.
+function agora(put,colors,name,rim){
+ const [x,y,z]=places[name];
+ if(!rim){
   put('shaft',0xaa8464,x,y-24,z,22.5,47,22.5);
   for(let j=0;j<4;j++)put('shaft',[iron,gold,ivory,0x68838a][j],x,y-.82+.227*j,z,25-j*.74,.26,25-j*.74);
-  for(let i=0;i<32;i++){
-   const a=tau*i/32,s=sin(a),c=cos(a);
-   function add(k,color,r,h,w,b,d,yaw=0,lean=0){
-    put(k,color,x+s*r,y+h,z+c*r,w,b,d,a+yaw,0,lean);
-   }
+ }
+ for(let i=0;i<32;i++){
+  const a=tau*i/32,s=sin(a),c=cos(a);
+  function add(k,color,r,h,w,b,d,yaw=0,lean=0){
+   put(k,color,x+s*r,y+h,z+c*r,w,b,d,a+yaw,0,lean);
+  }
+  if(!rim){
    add('box',i%2?0x445e70:0x5e7882,8.22,-.038,1.36,.084,4.62);
    add('box',i%2?iron:navy,6.31,.006,1.11,.016,1.21);
    add('box',i%2?gold:ivory,6.31,.022,.36,.014,.36,.785);
@@ -194,30 +199,32 @@ function agora(put,colors){
    }
    add('box',i%4?0xffd485:0xf2bd72,4.38,.013,.29,.026,.29,.785);
    if(i%2===0)add('box',ivory,2,.018,.13,.028,i%8?1.86:2.61);
-   if(!farFromRoad(x+s*11,z+c*11,6.5,y,y+16)||name==='lake'&&i>5&&i<12)continue;
-   add('box',iron,11,.32,2.34,.8,.72);
-   add('box',gold,11,.77,2.34,.09,.81);
-   // Leave the sightline to the rose pavilion and crown plinth clear.
-   const approach=name==='shed'&&i===3||name==='press'&&i===24;
-   if(i%3||approach){
-    // A narrow laurel trough with blossom tips and a brass edging.
-    add('box',umber,11,.91,2.23,.32,.78);
-    for(const d of [10.61,11.39])add('box',gold,d,1.08,2.29,.072,.065);
-    for(let j=0;j<13;j++){
-     const q=10.97+sin(j*9.1)*.26,dx=.154*(j-6),h=y+1.21+.11*sin(j*1.6);
-     put('rock',colors[4],x+q*s+dx*c,h,z+q*c-dx*s,.42,.48,.38,j*1.54,.17*j);
-     put('rock',j%3?colors[2]:0xffc165,x+q*s+dx*c,h+.17,z+q*c-dx*s,.18,.18,.17);
-    }
-   }else{
-    beacon((k,c,u,h,v,...shape)=>put(k,c,x+s*11+u,y+h,z+11*cos(a)+v,...shape),0,0,.78);
+   continue;
+  }
+  if(!farFromRoad(x+s*11,z+c*11,6.5,y,y+16)||name==='lake'&&i>5&&i<12)continue;
+  add('box',iron,11,.32,2.34,.8,.72);
+  add('box',gold,11,.77,2.34,.09,.81);
+  // Leave the sightline to the rose pavilion and crown plinth clear.
+  const approach=name==='shed'&&i===3||name==='press'&&i===24;
+  if(i%3||approach){
+   // A narrow laurel trough with blossom tips and a brass edging.
+   add('box',umber,11,.91,2.23,.32,.78);
+   for(const d of [10.61,11.39])add('box',gold,d,1.08,2.29,.072,.065);
+   for(let j=0;j<13;j++){
+    const q=10.97+sin(j*9.1)*.26,dx=.154*(j-6),h=y+1.21+.11*sin(j*1.6);
+    put('rock',colors[4],x+q*s+dx*c,h,z+q*c-dx*s,.42,.48,.38,j*1.54,.17*j);
+    put('rock',j%3?colors[2]:0xffc165,x+q*s+dx*c,h+.17,z+q*c-dx*s,.18,.18,.17);
    }
+  }else{
+   beacon((k,c,u,h,v,...shape)=>put(k,c,x+s*11+u,y+h,z+11*cos(a)+v,...shape),0,0,.78);
   }
  }
 }
 function foundations(parent,forms,mat,colors,rand){
  const {put,flush}=batch(parent,forms,mat);
  terrain(parent,colors,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide}),put,rand);
- agora(put,colors);coast(put);
+ for(const name in places)agora(put,colors,name,false);
+ coast(put);
  for(let j=0;j<48;j++){
   const q=tau*j/48,x=-920+sin(q)*219,z=734+cos(q)*173;
   if(farFromRoad(x,z,26))keep(put,x,-8,z,rand()*65+25,14+rand()*17,j%5?navy:red);
@@ -322,8 +329,8 @@ function hedge(add,s,w,colors,rand,low){
   add('rock',j%2?0x55865e:0x28524f,x+s*.16,y-.03,z,.37,.51,.41,j,.2,j*.5);
  }
 }
-function ridge(group,r,from,to,forms,mat,colors,seed){
- const {put,flush}=batch(group,forms,mat),rand=rng(seed),w=r.spiral?3:4.15;
+function ridge(put,r,from,to,colors,seed,rims=[]){
+ const rand=rng(seed),w=r.spiral?3:4.15;
  function patch(d){
   const q=pose(r,d),nx=cos(q.yaw),nz=-sin(q.yaw);
   return function(k,c,x,y,z,a,b,h,yaw=0,tilt=0,lean=0){
@@ -348,6 +355,7 @@ function ridge(group,r,from,to,forms,mat,colors,seed){
     const a=pose(r,d,x),b=pose(r,d+4,x),dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
     for(let j=0;j<2;j++)put('box',j?gold:iron,(a.x+b.x)/2,(a.y+b.y)/2+.5+j*.36,(a.z+b.z)/2,
       .12,.081,hypot(dx,dy,dz)+.034,Math.atan2(dx,dz),-Math.atan2(dy,hypot(dx,dz)));
+    if(d+4>r.length-16)newel(patch(d+4),x,r.spiral?iron:ivory);
     if(d%16===0&&!r.spiral){
      add('box',0xa3877c,x,-32,0,1.64,63.9,1.8);
      for(let dir of [-1,1])add('box',0xa3877c,s*(w+.09),-3.32,4*dir,.79,.87,9.27,0,-.49*dir);
@@ -357,7 +365,10 @@ function ridge(group,r,from,to,forms,mat,colors,seed){
     shop(add,s,7+rand()*2,d,d%72?navy:red,colors);
    }else{
     const tx=(6.2+rand()*2)*s;
-    if(d%12===0&&d>28&&d<r.length-28&&(!field||d%36===0)&&(!town||s<0||d%24===0)&&(!shore||d>104&&d%24===0))grove(add,tx,colors,rand,field?1:0);
+    // Same random draws, but no crown in front of the south gate towers
+    // or between the north road and the two shop fronts.
+    const bare=r.a==='landing'&&d>r.length-52||r.a==='hall'&&d<52;
+    if(d%12===0&&d>28&&d<r.length-28&&(!field||d%36===0)&&(!town||s<0||d%24===0)&&(!shore||d>104&&d%24===0))grove(bare?()=>{}:add,tx,colors,rand,field?1:0);
     hedge(add,s,w,colors,rand,field);
     if(field){
      for(let j=0;j<8;j++)add('spire',j%3?colors[4]:colors[3],s*(5.5+rand()*2),.41,rand()*4-2,.21,1.7*rand(),.31,0,.24,-.18);
@@ -373,6 +384,7 @@ function ridge(group,r,from,to,forms,mat,colors,seed){
     }
    }
    if(shore){
+    if(kerbMark(d,r.length,s<0))waymark(add,x,s<0,!(bridge||cove&&s<0));
     if(d<=84&&d%24===16){
      for(let j=-4;j<=4;j++){
       add('box',j%2===0?0x0f7180:ivory,s*6.13,3.33,.53*j,3.45,.13,.535,0,0,s*.352);
@@ -392,7 +404,7 @@ function ridge(group,r,from,to,forms,mat,colors,seed){
   }
  }
  portico(put,r,from,to);
- flush();
+ for(const name of rims)agora(put,colors,name,true);
 }
 // A single NW gust moves banner cloth, leaf tips and airborne fragments.
 function currents(scene,forms,mat,season){
@@ -610,13 +622,40 @@ export function landscape(scene,climate,legOnly,lead){
  for(const r of routeSet){
   for(let d=0;d<r.length;d+=80)chunks.push({r,d,p:pose(r,min(d+40,r.length)),seed:chunks.length*7831+3981});
  }
+ // Each plaza rim rides in the section of one road that meets it.
+ for(const name in places){
+  const c=chunks.find(c=>!c.d&&c.r.a===name)||chunks.findLast(c=>c.r.b===name);
+  if(c)(c.rims??=[]).push(name);
+ }
+ // Keep 80 m streaming and its hysteresis independent of draw calls.
+ // Adjacent sections share one instance buffer per shape in a 160 m
+ // sector. Rebuild only a changed sector, preserving each section's seed.
+ const sectors=new Map();
+ for(const c of chunks){
+  const k=links.indexOf(c.r)+'/'+floor(c.d/160);
+  if(!sectors.has(k))sectors.set(k,{sections:[],group:null});
+  const sector=sectors.get(k);
+  sector.sections.push(c);
+  c.sector=sector;c.loaded=false;
+ }
  const maps=[skin(rand),sail(rand)];
  const adult=makeWhale(scene,...maps,false,false,rand);
  const calf=climate.season==='spring'||lead?makeWhale(scene,...maps,true,false,rand):null;
  const a=new T.Vector3();
  let lastX=1e5,lastZ=1e5,lastY=1e5;
- function clearChunk(v){
-  v.group.removeFromParent();v.group.traverse(o=>{if(o.isInstancedMesh)o.dispose()});v.group=null;
+ function rebuild(sector){
+  const old=sector.group;
+  if(old){
+   old.removeFromParent();
+   old.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
+   sector.group=null;
+  }
+  if(!sector.sections.some(v=>v.loaded))return;
+  const group=sector.group=new T.Group(),{put,flush}=batch(group,forms,mat);
+  for(const v of sector.sections)if(v.loaded){
+   ridge(put,v.r,v.d,min(v.r.length,v.d+80),colors,v.seed,v.rims);
+  }
+  flush();scene.add(group);
  }
  function update(t,p,env=climate){
   const wet=env.weather==='rain',over=env.weather==='overcast',shade=wet?1:over?.61:0;
@@ -630,13 +669,13 @@ export function landscape(scene,climate,legOnly,lead){
   sun.position.set(66*sin((h-12)*.24),53,22);
   if(hypot(lastX-p.x,lastY-p.y,lastZ-p.z)>12){
    lastX=p.x;lastY=p.y;lastZ=p.z;
+   const changed=new Set();
    for(const v of chunks){
     const dist=a.copy(v.p).distanceTo(p);
-    if(dist<195&&!v.group){
-     const g=v.group=new T.Group();scene.add(g);
-     ridge(g,v.r,v.d,min(v.r.length,v.d+80),forms,mat,colors,v.seed);
-    }else if(v.group&&dist>238)clearChunk(v);
+    const loaded=v.loaded?dist<=238:dist<195;
+    if(loaded!==v.loaded){v.loaded=loaded;changed.add(v.sector)}
    }
+   for(const sector of changed)rebuild(sector);
   }
   const angle=t*.075+.52,centerX=legOnly?-610:184;
   const pass=lead?-1:1;
@@ -647,7 +686,7 @@ export function landscape(scene,climate,legOnly,lead){
  shade.rotation.x=-PI/2;scene.add(shade);
  return {
   update(t,p,env){update(t,p,env);shade.position.copy(p);shade.position.y+=.033},
-  get loaded(){return chunks.filter(c=>c.group).length},
+  get loaded(){return chunks.filter(c=>c.loaded).length},
   dispose(){
    const used=new Set([...maps,...Object.values(forms),mat,roadMat,roadMat.map,sideMat]);
    scene.traverse(o=>{

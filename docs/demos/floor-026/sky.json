@@ -1,0 +1,20 @@
+{
+  "$schema": "../../shared/sky/sky-preset.schema.json",
+  "id": "floor-026-great-tree-hills",
+  "floor": 26,
+  "name": { "zh": "第 26 層・大樹之丘", "en": "Floor 26 · The Great Tree" },
+  "notes": "This floor keeps its own two-hour day, because its heart is sitting under the tree while the light goes through a whole day (README, section 2). js/day.js moves the hour of the dome; the lock here is only a starting point. The moon on the dome is always nearly full and up at dusk, so the hill can be walked at night. The sky beyond the rim still follows the tower clock.",
+  "dome": {
+    "heightM": 360,
+    "edgeFeatherM": 120,
+    "seams": 0,
+    "lightingFrom": "dome",
+    "areas": [{ "shape": "disk", "center": [0, 0], "radiusM": 3700, "show": "projection" }]
+  },
+  "time": { "lock": 13.6 },
+  "atmosphere": { "turbidity": 1.3, "rayleigh": 1.1, "exposure": 1.0 },
+  "fog": { "color": null, "density": 0.00021, "horizonHaze": 0.34 },
+  "clouds": { "coverage": 0.30, "density": 0.85, "speed": 0.7, "altitudeM": 1500, "windDeg": 300, "color": "#ffffff" },
+  "moon": { "forcePhase": 0.47 },
+  "weather": { "type": "clear", "intensity": 0 }
+}

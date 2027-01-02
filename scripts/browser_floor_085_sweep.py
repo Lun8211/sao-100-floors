@@ -1,9 +1,10 @@
 """第 85 層：站在九個區域與城裡兩處，鏡頭轉八個方向，每個方向的整幀繪製量都要在上限內。
 
-python scripts/browser_floor_085_sweep.py --view desktop|portrait|landscape|message|boss [--part 1|2] [--hero kirito|asuna|yuuki] [--shots DIR]
+python scripts/browser_floor_085_sweep.py --view desktop|portrait|landscape|message|boss|visits [--part 1|2] [--hero kirito|asuna|yuuki] [--shots DIR]
 一次只跑一種畫面與一位主角；desktop 與 message 較久，加 --part 1、--part 2 分兩次跑，每次約一分鐘。上限和 browser_floor_085.py 相同：桌機 110 次繪製、手機 50,000 三角面（陰影、場景、後製都算）。
 message：手機的提示訊息不可壓到小地圖、任務面板、Boss 血條等介面（直式與橫式、兩種介面外框）。
 boss：Boss 戰時血條、字幕、提示訊息不可互相重疊，也不可壓到任何按鈕與面板（四種手機尺寸加桌機、兩種介面外框）；每句台詞都試一次。part 1 直式與桌機、2 橫式。
+visits：來回流水閘門與尼德拉特六次，希爾文載入又放掉後，顯示卡上的貼圖與模型數不可越來越多（桌機與手機）。
 """
 import argparse
 from functools import partial
@@ -62,7 +63,7 @@ def sweep(b, url, view, shots, areas):
     w, h, unit, limit = VIEWS[view]
     phone = view != "desktop"
     page = b.new_context(viewport={"width": w, "height": h}, is_mobile=phone, has_touch=phone).new_page()
-    page.goto(url)
+    page.goto(url + ("&quality=phone" if phone else "&quality=laptop"))
     wait_ready(page)
     low = page.evaluate("globalThis.__f085LowSpec")
     assert low == phone, f"wrong quality level for {view}"
@@ -91,7 +92,7 @@ def message(b, url, sizes):
         for hud in ("", "&hud=shared"):
             ctx = b.new_context(viewport={"width": w, "height": h}, is_mobile=True, has_touch=True)
             page = ctx.new_page()
-            page.goto(url + hud)
+            page.goto(url + hud + "&quality=phone")
             wait_ready(page)
             for area in ("lake", "hall"):  # 石廳會出現 Boss 血條與開場字幕
                 page.evaluate(f"__f085.travel('{area}')")
@@ -114,7 +115,7 @@ def boss(b, url, sizes, shots):
         for hud in ("", "&hud=shared"):
             ctx = b.new_context(viewport={"width": w, "height": h}, is_mobile=phone, has_touch=phone)
             page = ctx.new_page()
-            page.goto(url + hud)
+            page.goto(url + hud + ("&quality=phone" if phone else "&quality=laptop"))
             wait_ready(page)
             page.evaluate("import('./potions.js').then(({ POTIONS }) => { for (const p of Object.values(POTIONS)) __f085.bag.add(p.id, 3); __f085.travel('hall'); })")
             page.wait_for_selector("#bossbar.on", timeout=60000)
@@ -137,6 +138,28 @@ def boss(b, url, sizes, shots):
     assert not bad, f"boss fight interface overlaps: {bad}"
 
 
+def visits(b, url):
+    count = "(({ textures, geometries }) => [textures, geometries])(__f085.renderer.info.memory)"
+    for level in ("laptop", "phone"):
+        page = b.new_context(viewport={"width": 500, "height": 500}, is_mobile=level == "phone", has_touch=level == "phone").new_page()
+        page.goto(url + "&quality=" + level)
+        wait_ready(page)
+        page.evaluate("__f085.quest.set('flag_f085_ridge_open'), __f085.quest.set('flag_f085_sylvern_seen'), __f085.fight.pc.hp = 1e9")
+        seen = []
+        for _ in range(6):
+            page.evaluate("__f085.travel('sluice')")
+            page.wait_for_function("!!__f085.sylvern.g", timeout=30000)
+            page.evaluate("__f085.sylvern.home(), __f085.sylvern.patrol()")
+            page.wait_for_timeout(2500)
+            page.evaluate("__f085.travel('nidrat')")
+            page.wait_for_function("!__f085.sylvern.g", timeout=30000)
+            page.wait_for_timeout(1500)
+            seen.append(page.evaluate(count))
+        print(f"visits {level}: textures, geometries {seen}", flush=True)
+        assert seen[-1] == seen[1], f"{level}: 每次來回都多留下東西 {seen}"
+        page.context.close()
+
+
 def half(items, part):
     mid = len(items) // 2
     return items if not part else items[:mid] if part == 1 else items[mid:]
@@ -144,7 +167,7 @@ def half(items, part):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--view", required=True, choices=[*VIEWS, "message", "boss"])
+    ap.add_argument("--view", required=True, choices=[*VIEWS, "message", "boss", "visits"])
     ap.add_argument("--hero", default="kirito", choices=["kirito", "asuna", "yuuki"])
     ap.add_argument("--part", type=int, choices=[1, 2], help="只跑前半或後半（message：1 直式、2 橫式；boss：1 直式與桌機、2 橫式）")
     ap.add_argument("--shots")
@@ -155,16 +178,19 @@ def main():
     srv = Server(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "docs")))
     Thread(target=srv.serve_forever, daemon=True).start()
     pick = "" if args.hero == "kirito" else f"hero={args.hero}&"
-    url = f"http://127.0.0.1:{srv.server_port}/demos/floor-085/index.html?{pick}nologin&all=1"
+    url = f"http://127.0.0.1:{srv.server_port}/demos/floor-085/index.html?{pick}nologin&all=1&dynres=0&weather=rain&elites=all"  # 固定畫質與解析度，機器忙時也量滿載；雨天多一層雨絲、每區都有一隻菁英（多一次描邊），量最重的
     with sync_playwright() as p:
         b = p.chromium.launch(channel="msedge", args=["--use-angle=d3d11", "--enable-gpu"])
         if args.view == "message":
             message(b, url, half(SIZES, args.part))
         elif args.view == "boss":
             boss(b, url, {None: [*SIZES, DESKTOP], 1: [*SIZES[:2], DESKTOP], 2: SIZES[2:]}[args.part], shots)
+        elif args.view == "visits":
+            visits(b, url)
         else:
             sweep(b, url, args.view, shots, half(AREAS, args.part))
         b.close()
+    srv.shutdown()
     print(f"browser_floor_085_sweep {args.view} {args.hero}: OK")
 
 

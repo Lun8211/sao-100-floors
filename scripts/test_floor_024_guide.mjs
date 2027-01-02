@@ -19,6 +19,18 @@ test('guide: five steps, each with keyboard and touch lines, and a clamped index
   assert.ok(hint.includes('教學'));
 });
 
+// Letters of keys, and words that only make sense with a keyboard or a mouse.
+const onKeys = /[A-Z]|鍵盤|方向鍵|滑鼠|左鍵|右鍵|←|→/;
+test('guide: under a finger the page names buttons on the screen and no key, with a keyboard the keys', () => {
+  for (let i = 0; i < steps.length; i++) {
+    const touch = stepAt(i,true), desk = stepAt(i,false);
+    assert.doesNotMatch((touch.how+touch.tip).replaceAll('HP',''),onKeys);
+    assert.equal(touch.how,steps[i].touch);
+    assert.match(desk.how,onKeys);
+    assert.equal(desk.how,steps[i].keys);
+  }
+});
+
 test('guide: the menu page opens, pages through the steps and marks the tutorial as seen', () => {
   const store = memory(), settings = createSettings(store), bag = createLocalBag({store}), vitals = createVitals({max:100});
   const items = createItems({bag,vitals,sfx:{play() {}},say() {},warp:() => '',slots:() => settings.get('quick')});

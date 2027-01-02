@@ -86,6 +86,14 @@ function dangle(t, wind) {
     shin = (k, f) => [k * 0.04, -1, -back - 0.34 - 0.1 * f];
   return { armL: arm(1), foreL: [-0.02, 0.99, 0.08 + 0.3 * wind], armR: arm(-1), foreR: [0.02, 0.99, 0.08 + 0.3 * wind], thighL: leg(1, s), calfL: shin(1, s), thighR: leg(-1, c - 0.9), calfR: shin(-1, c), lean: 0.05 + 0.24 * wind, roll: 0.07 * s, twist: 0, look: 0.1 + 0.2 * wind, rise: 0 };
 }
+// 爬梯子：手腳交替，每爬兩格換一次。y 是離地多高。
+function scale(y) {
+  const s = sin((y / 1.28) * 2 * PI),
+    arm = (k) => [k * 0.2, 0.42 + 0.5 * s * k, 0.62],
+    leg = (k) => [k * 0.12, -0.8 + 0.42 * max(0, -s * k), 0.32 + 0.5 * max(0, -s * k)],
+    shin = (k) => [k * 0.04, -1, -0.12 - 0.42 * max(0, -s * k)];
+  return { armL: arm(1), foreL: [-0.05, 0.72, 0.6], armR: arm(-1), foreR: [0.05, 0.72, 0.6], thighL: leg(1), calfL: shin(1), thighR: leg(-1), calfR: shin(-1), lean: 0.06, roll: 0, twist: 0, look: 0.22, rise: 0 };
+}
 const NUMS = ['lean', 'roll', 'twist', 'look', 'rise'];
 const mingle = (a, b, t) => (t <= 0 ? a : t >= 1 ? b : Object.fromEntries([...LIMBS.map((k) => [k, blend(a[k], b[k], t)]), ...NUMS.map((k) => [k, mix(a[k], b[k], t)])]));
 
@@ -240,7 +248,7 @@ export function createSwimmer(avatar) {
       }
       const p = stroke % 1;
       if (hung !== null) last = hung;
-      pose = hung !== null || held ? dangle(clock, last) : climb ? mount(climb.t / climb.sec) : mingle(tread(clock), mingle(breast(p), crawl(p), fast), go);
+      pose = hung !== null || held ? (last?.rung === undefined ? dangle(clock, last) : scale(last.rung)) : climb ? mount(climb.t / climb.sec) : mingle(tread(clock), mingle(breast(p), crawl(p), fast), go);
       lay(pose, weight);
     },
     reset() {

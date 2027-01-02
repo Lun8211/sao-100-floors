@@ -63,6 +63,11 @@ export class Post {
     const { calls, triangles } = this.r.info.render;
     this.stats = { calls, triangles };
   }
+  /** 在和 draw() 相同的輸出設定下做一件事：先編著色器時要用，設定不同會編成另一份 */
+  as(run) {
+    const r = this.r, tm = r.toneMapping; if (this.enabled) { r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.scene); }
+    try { run(); } finally { r.toneMapping = tm; r.setRenderTarget(null); }
+  }
   draw(scene, camera) {
     const r = this.r;
     if (!this.enabled) { r.setRenderTarget(null); r.render(scene, camera); return; }

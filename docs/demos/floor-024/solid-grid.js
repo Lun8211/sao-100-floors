@@ -31,6 +31,15 @@ export function createSolidGrid(meshes, cell = 4) {
       }
     }
   }
+  // The same squares as one flat list for `blocked`, with the height of the highest thing in each: a line that passes above asks nothing there.
+  const across = [...cells.keys()].map(k => [Math.floor(k/65536)-32768,k%65536-32768]);
+  const [x0,x1,z0,z1] = across.reduce((b,[x,z]) => [Math.min(b[0],x),Math.max(b[1],x),Math.min(b[2],z),Math.max(b[3],z)],[Infinity,-Infinity,Infinity,-Infinity]);
+  const wide = total ? x1-x0+1 : 0, deep = total ? z1-z0+1 : 0, flat = new Array(wide*deep).fill(null), top = new Float32Array(wide*deep);
+  for (const [x,z] of across) {
+    const list = cells.get(key(x,z)), i = (z-z0)*wide+x-x0;
+    flat[i] = Int32Array.from(list);
+    top[i] = list.reduce((h,t) => Math.max(h,v[t*9+1],v[t*9+4],v[t*9+7]),-Infinity)+.01;
+  }
   let query = 0;
 
   // `dx, dy, dz` is a unit direction. The nearest hit within `far`, or Infinity.
@@ -67,27 +76,42 @@ export function createSolidGrid(meshes, cell = 4) {
     return best;
   }
 
-  // Whether anything stands between two points. Walks the cells under the line and stops at the first triangle.
+  // Whether triangle `t` cuts the line from a over (dx, dy, dz).
+  function cuts(t, ax, ay, az, dx, dy, dz) {
+    const o = t*9, px = ax-v[o], py = ay-v[o+1], pz = az-v[o+2];
+    const e1x = v[o+3]-v[o], e1y = v[o+4]-v[o+1], e1z = v[o+5]-v[o+2], e2x = v[o+6]-v[o], e2y = v[o+7]-v[o+1], e2z = v[o+8]-v[o+2];
+    const hx = dy*e2z-dz*e2y, hy = dz*e2x-dx*e2z, hz = dx*e2y-dy*e2x, a = e1x*hx+e1y*hy+e1z*hz;
+    if (Math.abs(a) < 1e-9) return false;
+    const u = (px*hx+py*hy+pz*hz)/a;
+    if (u < 0 || u > 1) return false;
+    const qx = py*e1z-pz*e1y, qy = pz*e1x-px*e1z, qz = px*e1y-py*e1x, w = (dx*qx+dy*qy+dz*qz)/a;
+    if (w < 0 || u+w > 1) return false;
+    const d = (e2x*qx+e2y*qy+e2z*qz)/a;
+    return d > 0 && d < 1;
+  }
+
+  // Whether anything stands between two points. Walks the cells under the line and stops at the first triangle. Lines asked for one
+  // after another mostly run into the same wall, so the last one that stood in the way is tried first.
+  let wall = -1;
   function blocked(ax, ay, az, bx, by, bz) {
     query++;
     const dx = bx-ax, dy = by-ay, dz = bz-az, sx = Math.sign(dx), sz = Math.sign(dz), ex = Math.floor(bx/cell), ez = Math.floor(bz/cell);
+    if (wall >= 0 && cuts(wall,ax,ay,az,dx,dy,dz)) return true;
     let ix = Math.floor(ax/cell), iz = Math.floor(az/cell);
     let tx = sx ? ((ix+(sx > 0))*cell-ax)/dx : Infinity, tz = sz ? ((iz+(sz > 0))*cell-az)/dz : Infinity;
+    let into = 0;
     for (let left=Math.abs(ex-ix)+Math.abs(ez-iz);left>=0;left--) {
-      for (const t of cells.get(key(ix,iz)) ?? []) {
-        if (stamp[t] === query) continue;
-        stamp[t] = query;
-        const o = t*9, px = ax-v[o], py = ay-v[o+1], pz = az-v[o+2];
-        const e1x = v[o+3]-v[o], e1y = v[o+4]-v[o+1], e1z = v[o+5]-v[o+2], e2x = v[o+6]-v[o], e2y = v[o+7]-v[o+1], e2z = v[o+8]-v[o+2];
-        const hx = dy*e2z-dz*e2y, hy = dz*e2x-dx*e2z, hz = dx*e2y-dy*e2x, a = e1x*hx+e1y*hy+e1z*hz;
-        if (Math.abs(a) < 1e-9) continue;
-        const u = (px*hx+py*hy+pz*hz)/a;
-        if (u < 0 || u > 1) continue;
-        const qx = py*e1z-pz*e1y, qy = pz*e1x-px*e1z, qz = px*e1y-py*e1x, w = (dx*qx+dy*qy+dz*qz)/a;
-        if (w < 0 || u+w > 1) continue;
-        const d = (e2x*qx+e2y*qy+e2z*qz)/a;
-        if (d > 0 && d < 1) return true;
+      const out = Math.min(tx,tz,1), i = (iz-z0)*wide+ix-x0;
+      if (ix >= x0 && ix <= x1 && iz >= z0 && iz <= z1 && flat[i] && ay+dy*(dy > 0 ? into : out) <= top[i]) {
+        const list = flat[i];
+        for (let n=0;n<list.length;n++) {
+          const t = list[n];
+          if (stamp[t] === query) continue;
+          stamp[t] = query;
+          if (cuts(t,ax,ay,az,dx,dy,dz)) { wall = t; return true; }
+        }
       }
+      into = out;
       if (tx < tz) { ix += sx; tx += cell/Math.abs(dx); } else { iz += sz; tz += cell/Math.abs(dz); }
     }
     return false;

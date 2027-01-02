@@ -1,6 +1,7 @@
 // 火、蒸汽和刀光。火苗和汽團各是一池面向鏡頭的薄片，何時亮起、何時散去都在著色器裡算，用完的位置輪流再用。
 import { T } from './kit.js';
 import { onStage } from './foes.js';
+import { DUST, dustUniforms, ward } from './dust.js';
 
 const { sin, cos, min, max, hypot, PI, random } = Math;
 const grain = `float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.2)))*43758.5);}
@@ -29,22 +30,25 @@ vec3 rim=vec3(1.45,.2,.02),core=mix(vec3(1.8,.62,.08),vec3(2.2,1.1,.26),heat);f*
 gl_FragColor=vec4(mix(rim,core,smoothstep(.3,1.05,f*(1.25-p.y)*(.45+1.1*w)))*f,f*.8);}`,
 };
 const steam = {
-  vertexShader: `attribute vec4 seat,span,drift;uniform float now;varying vec2 at;varying float k,turn,ash,near,low;
+  vertexShader: `attribute vec4 seat,span,drift;uniform float now;uniform vec3 sun;varying vec2 at;varying vec3 eye,l;varying float k,turn,ash,near,low,since;
 void main(){k=(now-span.x)/span.y;turn=span.z;ash=span.w;at=uv*2.-1.;
 if(k<0.||k>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
-float age=k*span.y;vec3 p=seat.xyz+drift.xyz*age*(1.-.25*k);float s=seat.w*(.35+drift.w*sqrt(k));
+float age=k*span.y;since=age;vec3 p=seat.xyz+drift.xyz*age*(1.-.25*k);float s=seat.w*(.35+drift.w*sqrt(k));l=normalize((viewMatrix*vec4(sun,0.)).xyz);
 vec4 v=viewMatrix*vec4(p,1.);v.xy+=(uv-.5)*s;low=(uv.y-.5)*s*viewMatrix[1][1];
 // 沙塵貼著地面散開，團塊大，要照離地多高來淡，不然會切出一道平邊。
-low=ash<-.5?smoothstep(-.2,1.,low+drift.y*age*(1.-.25*k)):smoothstep(-1.15,.15,low);near=smoothstep(.7,3.4,-v.z);gl_Position=projectionMatrix*v;}`,
+low=ash<-.5?smoothstep(-.2,1.,low+drift.y*age*(1.-.25*k)):smoothstep(-1.15,.15,low);near=smoothstep(.7,3.4,-v.z);eye=v.xyz;gl_Position=projectionMatrix*v;}`,
   fragmentShader: `// 圓到邊上一定要淡完，貼地的那一側也先淡掉，不露出薄片的直邊。
-varying vec2 at;varying float k,turn,ash,near,low;uniform float now,thin;uniform vec3 air;
-${grain}
+varying vec2 at;varying vec3 eye,l;varying float k,turn,ash,near,low,since;uniform float now,thin;uniform vec3 air;
+${grain}${DUST}
 void main(){float a=turn+k*.8*(fract(turn)>.5?1.:-1.);vec2 p=mat2(cos(a),-sin(a),sin(a),cos(a))*at;float d=length(p);
 float w=n(p*1.7+turn*7.)*.6+n(p*4.1-turn*3.+k)*.4;float f=smoothstep(1.,.15,d+(w-.5)*.9)*smoothstep(1.,.6,d)*low;if(f<.01)discard;
-float o=f*smoothstep(0.,.12,k)*(1.-smoothstep(.45,1.,k))*near*thin*mix(.42,.6,clamp(ash,0.,1.));
+float o=f*smoothstep(0.,.12,k)*(1.-smoothstep(.45,1.,k))*near*thin*mix(.42,.6,clamp(ash,0.,1.))*clearing(eye,since);
 // 一點五以上是藥罐蟲的琥珀毒霧。
-vec3 tone=(ash>1.5?vec3(1.,.6,.16):ash<-.5?vec3(.8,.53,.33):mix(vec3(.93,.9,.86),vec3(.2,.17,.15),ash))*air*(.72+.45*w-.16*p.y);
-gl_FragColor=vec4(tone,o);}`,
+vec3 tone=(ash>1.5?vec3(1.,.6,.16):ash<-.5?vec3(.8,.53,.33):mix(vec3(.93,.9,.86),vec3(.2,.17,.15),ash));
+// 和招式的塵土一樣用雜訊的坡度當法線，看起來是一團，不是一片灰。
+vec2 e=vec2(.24,0.),g=p*1.7+turn*7.;vec2 b=vec2(w-n(g+e)*.6-n(p*4.1-turn*3.+k+e*2.4)*.4,w-n(g+e.yx)*.6-n(p*4.1-turn*3.+k+e.yx*2.4)*.4)*mat2(cos(a),sin(a),-sin(a),cos(a));
+vec3 m=normalize(vec3(at+b*2.6,.4+sqrt(max(0.,1.-d*d))));
+gl_FragColor=vec4(dusty(tone,air,eye,m,l,f,w)*.92,o);}`,
 };
 function pool(count, shader, blending, more = {}) {
   const quad = new T.PlaneGeometry(1, 1),
@@ -138,7 +142,7 @@ export function createEmbers({ scene, heightAt, admit }) {
   root.name = 'floor43_embers';
   scene.add(root);
   const flames = pool(520, fire, T.CustomBlending),
-    clouds = pool(460, steam, T.NormalBlending, { air: { value: new T.Color(1, 1, 1) }, thin: { value: 1 } });
+    clouds = pool(460, steam, T.NormalBlending, { air: { value: new T.Color(1, 1, 1) }, thin: { value: 1 }, sun: ward.sun, ...dustUniforms });
   clouds.m.renderOrder = 3;
   flames.m.renderOrder = 4;
   root.add(flames.m, clouds.m);

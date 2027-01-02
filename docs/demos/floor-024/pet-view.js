@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
+import { later } from './files.js';
 
 const near = 90; // metres; a pet farther away is neither loaded nor drawn
 
@@ -27,7 +28,7 @@ export function createPetView(scene, {pets, height}) {
         if (!item) {
           item = {ready:null};
           shown.set(p.id,item);
-          load(p).then(r => { item.ready = r; }).catch(error => { console.warn(error); });
+          load(p).then(r => { item.ready = r; }).catch(error => { console.warn(error); later(() => shown.delete(p.id)); });
         }
         const r = item.ready;
         if (!r) continue;

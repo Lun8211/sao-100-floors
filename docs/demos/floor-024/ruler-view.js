@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
+import { later } from './files.js';
 import { ruler } from './ruler-data.js';
 
 const near = 60; // metres
@@ -40,7 +41,7 @@ export function createRulerView(scene, {height, phase}) {
         ground ??= height(cx,-cy);
         if (ground !== null && ground !== undefined) { cab.position.set(cx,ground,-cy); cab.rotation.y = ruler.cabinet.yaw; } else cab.visible = false;
       }
-      if (!asked && dn < near) load().catch(error => { console.warn(error); });
+      if (!asked && dn < near) load().catch(error => { console.warn(error); later(() => { asked = false; }); });
       if (!npc) return;
       npc.visible = dn < near;
       if (!npc.visible) return;

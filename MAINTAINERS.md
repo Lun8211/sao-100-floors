@@ -30,11 +30,11 @@ status: "active"
 | GitHub 帳號 | 倉庫權限 | 狀態 | 備註 |
 | :--- | :---: | :---: | :--- |
 | `@waterdolphinkiller` | `admin` | `Active` | 專案發起人與總維護者 |
-| `@HentaiP` | `write` | `Active` | 核心維護者 |
-| `@Lun8211` | `write` | `Active` | 核心維護者 |
-| `@jeffery0103` | `write` | `Active` | 核心維護者 |
-| `@CyberNovaPixelPulse` | `write` | `Active` | 核心維護者 |
-| `@CdyTim630` | `write` | `Active` | 核心維護者 |
+| `@HentaiP` | `write` | `Active` | 核心維護者（Cardinal 架構、RFC 與協助 PR 審理） |
+| `@Lun8211` | `write` | `Active` | 核心維護者（全塔 PR 發布維護主力與 3D 標竿） |
+| `@jeffery0103` | `write` | `Active` | 核心維護者（共用天空、HUD、存檔與程式殼） |
+| `@CyberNovaPixelPulse` | `write` | `Active` | 核心維護者（2026-12-20 後暫無新提交；依 30 天規則於 2027-01-19 複核是否轉 `Emeritus`） |
+| `@CdyTim630` | `write` | `Active` | 核心維護者（PR 審理與維護支援） |
 
 *(目前無 `Emeritus` 成員。)*
 
@@ -52,11 +52,12 @@ status: "active"
 | :--- | :--- | :--- | :---: |
 | **全塔治理、站點與總覽** | `GOVERNANCE.md`、站點建置、排行榜與社群協調 | `@waterdolphinkiller` | 初始登記 |
 | **全塔主程式殼、共用天空、存檔與觸控 HUD** | `docs/shared/sky/`、`docs/shared/aincrad-hud/`、`#305`、`#355`、`#386`、`#421`、`#630`（RFC-0011） | `@jeffery0103` | 已確認 |
-| **共用系統索引、鍵鼠與生物／角色素材庫** | `systems/integration/`、`#286`（ACL）、`#424`、`#600`、`#603` | `@CyberNovaPixelPulse` | 待本人確認 |
-| **Cardinal 引擎轉換與 Online 銜接** | `systems/cardinal/`、`#405`（RFC-0007） | `@HentaiP` | 待本人確認 |
-| **3D 實機工程與全系統接入標竿** | 3D 渲染管線與共用系統實機驗收（如 F015） | `@Lun8211` | 待本人確認 |
-| **生活技能、鍛造與模型減面工具** | `#631`、`#635`、`#640`（`reduce_glb`） | `@YiShan8787` | 待本人確認 |
+| **共用系統索引、鍵鼠與生物／角色素材庫** | `systems/integration/`、`#286`（ACL）、`RFC-0004`、`#424`、`#600`、`#603` | `@CyberNovaPixelPulse` | 初始登記（依貢獻核定） |
+| **Cardinal 引擎轉換與 Online 銜接** | `systems/cardinal/`、`RFC-0002`、`RFC-0006`、`#405`（RFC-0007） | `@HentaiP` | 已確認 |
+| **3D 實機工程、全系統接入標竿與 PR 發布維護** | 3D 渲染管線、共用系統實機驗收（如 F015）與全塔 PR 合併維護 | `@Lun8211` | 初始登記（依貢獻核定） |
+| **生活技能、鍛造、共用模組與模型減面工具** | `docs/shared/`（30 模組）、`scripts/`、`#631`、`#635`、`#640`（`reduce_glb`） | `@YiShan8787` | 已確認 |
 | **人形角色客製化系統（HCS）** | `#334`、`#441`（RFC-0008）、第 060 層試作 | `@rg147258` | 已確認 |
+| **驗證守門與 CI 檢查** | validator 與 CI 檢查腳本（#32、#885、#898、#925）；warn 升 error 須公告並取得維護者同意；影響 docs/shared 先告知 | `@kttcat` | 已確認（#1075，Lun8211 支持、YiShan8787 同意分工） |
 | **各單一樓層設定與 Demo** | `floors/floor-NNN/`、`docs/demos/floor-NNN/` | 依 [`floors/INDEX.md`](./floors/INDEX.md) 登記之現任層主 | 自動對照 |
 
 ---

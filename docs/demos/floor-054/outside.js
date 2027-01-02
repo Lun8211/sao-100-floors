@@ -3,8 +3,20 @@
 import * as T from 'three';
 import {LAKE_TURN,lanternPavilion} from './lake-landmarks.js';
 import {innFront} from './inn-front.js';
+import {petalHeight,flowerSlope} from './petal-run.js';
+import {gardenVerge} from './garden-verge.js';
+import {cliffSigns,vergeRoot} from './cliff-signs.js';
 import {meadow,windAt} from './flowers.js';
+import {createLinen} from './linen-rail.js';
+import {laurelGarden} from './laurel-garden.js';
 import {flowerCart,flowerSign} from './flower-cart.js';
+import {floristHouse} from './florist-house.js';
+import {southGate} from './south-gate.js';
+import {southWings} from './south-wings.js';
+import {northGateDetails} from './north-gate.js';
+import {marketFront,stallDisplay} from './market-fronts.js';
+import {shutFront} from './shut-fronts.js';
+import {stallTimber} from './stall-frame.js';
 import {lakeApproach} from './signpost.js';
 import {createWaterMaterial} from '../../shared/water/water-material.js';
 import {fillDepth} from '../../shared/water/water-core.js';
@@ -239,7 +251,22 @@ function bake(group) {
     b.indices.push(first,first+1,first+2);
     if(vs.length===4) b.indices.push(first+2,first+3,first);
   }
-  function finish() {
+  function finish({joinCloth=false}={}) {
+    // In the town, paint and plain cloth share the same opaque shader,
+    // shadow flags and reflection path. Keep cloth at the tail so the
+    // wind animation never needs to upload the static shop vertices.
+    let clothOffset=0;
+    if(joinCloth&&buffers.paint&&buffers.linen){
+      const {paint,linen}=buffers;
+      clothOffset=paint.positions.length;
+      for(const key of ['positions','normals','colors','uvs'])paint[key]=paint[key].concat(linen[key]);
+      paint.indices=paint.indices.concat(linen.indices.map(i=>i+clothOffset/3));
+      animated.paint=animated.linen;
+      for(const row of animated.paint)row[0]+=clothOffset;
+      delete animated.linen;
+      delete buffers.linen;
+      mats.linen.dispose();
+    }
     for(const [name,b] of Object.entries(buffers)) {
       const geo=new T.BufferGeometry();
       for(const [k,values,size] of [['position',b.positions,3],['normal',b.normals,3],['color',b.colors,3],['uv',b.uvs,2]]) {
@@ -260,17 +287,21 @@ function bake(group) {
       pos.setUsage(T.DynamicDrawUsage);
       const wind=new Float32Array(rows.length*5);
       for(let i=0;i<rows.length;i++) wind.set(rows[i],5*i);
-      return {pos,wind};
+      return {pos,wind,from:type==='paint'?clothOffset:0};
     });
     return function update(t) {
 
-      for(const {pos,wind} of entries){
+      for(const {pos,wind,from} of entries){
         for(let j=0;j<wind.length;j+=5) {
           const i=wind[j],x=wind[j+1],y=wind[j+2],z=wind[j+3],k=wind[j+4];
           const a=k*windAt(t,x,z);
           pos.array[i]=x+a*.23;
           pos.array[i+1]=y+Math.abs(a)*.1;
           pos.array[i+2]=z+a;
+        }
+        if(from){
+          pos.clearUpdateRanges();
+          pos.addUpdateRange(from,pos.array.length-from);
         }
         pos.needsUpdate=true;
       }
@@ -475,7 +506,7 @@ function whaleShadow(group){
   };
 }
 
-export function createOutside(group) {
+export function createOutside(group,journal) {
   const {box,drum,strut,face,finish}=bake(group), colliders=[];
   let seed=5401;
   function rand() {
@@ -538,6 +569,7 @@ export function createOutside(group) {
     // Narrow strips of coloured tile inlay along the road.
     for(let row=0;row<66;row++) box('paint',row%2?0xa4805c:0x738582,s*3.39,.012,13.65-row*.52,.087,.018,.503);
   }
+  const garden=laurelGarden(face);
   const lights=[];
   function lamp(x,y,z) {
     lights.push([x,y,z,1.28]);
@@ -547,12 +579,13 @@ export function createOutside(group) {
     drum('iron',dark,x,y-.22,z,.32,.095);
     for(const s of [-1,1]) box('iron',iron,x+s*.115,y,z+.065,.032,.4,.032);
   }
-  function flowers(x,y,z,amount,spread) {
+  function flowers(x,y,z,amount,spread,close=false) {
     for(let k=0;k<amount;k++) {
       const a=x+(rand()-.5)*spread,b=z+(rand()-.5)*spread,h=.22+rand()*.18;
       const col=pick([0xe85541,0xe88c5d,0xfde0b3,0xf0aa32]);
       face('leaf',0x537243,[[a-.02,y,b],[a+.012,y,b],[a+.025,y+h,b+.05]]);
-      for(let j=0;j<5;j++) {
+      if(close)garden.floret([a+.025,y+h,b+.05],k*2.4+z,.08+.014*Math.sin(k),col);
+      else for(let j=0;j<5;j++) {
         const angle=j*TAU/5;
         const rx=Math.cos(angle)*.09,rz=Math.sin(angle)*.09;
         face('leaf',col,[[a,y+h,b],[a+rx-rz*.66,y+h+.052,b+rz+rx*.66],[a+rx+rz*.66,y+h+.04,b+rz-rx*.66]]);
@@ -634,13 +667,16 @@ export function createOutside(group) {
   }
   // 屋身退在門檻後方。兩翼都以沿街距離 u、離牆深度 d 定位，
   // 避免換邊時把二樓的支架、招牌或遮雨棚推進室內。
-  function house(side,z,line,h,stucco,dye,shop){
+  function house(side,z,line,h,stucco,dye){
     const pt=(u,y,d=0)=>[side*(line-d),y,z+u];
     const slab=(type,col,u,y,d,w,t,depth)=>box(type,col,...pt(u,y,d),depth,t,w);
     const beam=(a,b,w,col=dark)=>strut('wood',col,pt(...a),pt(...b),w);
     const g=h+2.94;
     slab('wall',stucco,0,h*.5,-2.94,7.22,h,5.88);
     solid(side*(line+2.94),z,5.88,7.22,h);
+    // Ground-floor shutters and bar project in front of the masonry. Keep
+    // their low box out of the camera list and leave the stall aisle open.
+    solid(side*(line-.25),z,.5,5.69,1.79);
     slab('stone',stone,0,.36,.07,7.24,.72,.26);
     slab('wood',dark,0,3.25,.13,7.28,.26,.32);
     slab('wall',stucco,0,(h+3.36)*.5,.14,7.2,h-3.36,.34);
@@ -676,19 +712,20 @@ export function createOutside(group) {
     // Recessed arched door, fanlight, bronze latch and a brass tread flush with the paving.
     slab('wood',0x342627,0,1.07,.21,1.97,2.14,.22);
     slab('stone',0xe0bc87,0,.028,.48,2.09,.056,1.12);
-    const door=shop==='flora'?[0x31815f,0x215343]:[0x815039,0x693f32];
+    const door=[0x815039,0x693f32];
     for(let j=-4;j<=4;j++)slab('wood',door[Math.abs(j%2)],j*.183,1.05,.32,.177,2.04,.13);
     for(const y of [.37,1.67,1.99])slab('iron',bronze,0,y,.415,1.67,.073,.048);
     slab('iron',gilt,-.56,1.06,.46,.12,.21,.13);
     const arch=(a,r,d)=>pt(Math.cos(a*Math.PI/12)*r,2.04+Math.sin(a*Math.PI/12)*r,d);
     for(let j=0;j<12;j++){
-      face('glow',j%2?0xe77834:0xffc467,[pt(0,2.04,.31),arch(j,.83,.31),arch(j+1,.83,.31)]);
+      // 鄰店歇業：門上扇窗只留屋內夜燈的暗琥珀色，和可進的花冠鋪、旅店的亮窗分開。
+      face('glow',j%2?0x6e4330:0x93603a,[pt(0,2.04,.31),arch(j,.83,.31),arch(j+1,.83,.31)]);
       strut('stone',j%2?cream:stone,arch(j,.94,.32),arch(j+1,.94,.32),.225,.29);
       if(j%2===0)strut('iron',dark,pt(0,2.04,.37),arch(j,.87,.37),.048);
     }
     for(const s of [-1,1]) {
       slab('stone',cream,s*.93,1,.33,.21,2.08,.28);
-      lamp(...pt(s*(shop==='flora'?2.96:1.2),2.12,.56));
+      lamp(...pt(s*1.2,2.12,.56));
     }
     for(const row of [0,1]){
       for(const i of (row?[-1,0,1]:[-1,1])){
@@ -699,8 +736,7 @@ export function createOutside(group) {
         for(let a=-1;a<=1;a++){
           for(let b=-1;b<=1;b++){
             const glass=row?pick([0x3c5560,0x516768,0x7f795c,0x384449]):pick([0xe9954e,0xeaa858,0xffcd8d]);
-            const col=shop==='inn'?[0xa74826,0xec8d42,0xffdb86][b+1]:shop==='flora'&&!row?[0xa0555c,0xf3bf8b,0xffe9b8][b+1]:glass;
-            slab('glow',col,u+a*.408,y+b*.5,d+.05,.368,.456,.055);
+            slab('glow',glass,u+a*.408,y+b*.5,d+.05,.368,.456,.055);
           }
         }
         if(row){
@@ -713,11 +749,13 @@ export function createOutside(group) {
         }
       }
     }
+    // 鄰店不能進：門閂、窗板與收捲的棚布見 shut-fronts.js。棚布收起時不畫展開的棚與撐桿。
+    const furled=shutFront({box,drum,strut},side,z,line,dye);
     // Stitched canopy with a scallop on each stripe. The centre of the fabric sags between fastenings.
-    const span=shop?2.57:1.47;
+    const span=1.47;
     const cloth=(i,t,f=0)=>pt((i-7)*.43,3.56-t*.86-Math.sin(t*Math.PI)*.192-f,.41+t*span);
-    for(let i=0;i<14;i++){
-      const col=shop==='inn'?(i%2?0x124168:0x1d6080):shop==='flora'?(i%2?0xffc3af:0xc13460):(i%2?0xf5d8a8:dye);
+    for(let i=0;!furled&&i<14;i++){
+      const col=i%2?0xf5d8a8:dye;
       for(let n=0;n<4;n++){
         const a=n/4,b=a+.25;
         face('linen',col,[cloth(i,a),cloth(i+1,a),cloth(i+1,b),cloth(i,b)],null,null,[1,1,.91,.91]);
@@ -725,60 +763,28 @@ export function createOutside(group) {
       face('linen',col,[cloth(i,1),cloth(i+1,1),cloth(i+1,1,.186),cloth(i,1,.186)],null,[0,0,.059,.059]);
       face('linen',col,[cloth(i,1,.186),cloth(i+1,1,.186),cloth(i+.5,1,.288)],null,[.059,.059,.14]);
     }
-    for(const k of [-1,1]){
-      beam([k*3.01,1.83,.26],[k*3.01,2.71,span+.42],.092);
-      if(shop==='flora'){
-        for(let i=0;i<3;i++) {
-          const u=k*(1.65+i*.509);
-          const [x,,v]=pt(u,0,.96);
-          drum('wood',oak,x,.43,v,.53,.84,'cap',Math.PI);
-          for(const y of [.19,.69])drum('iron',bronze,x,y,v,.514,.057);
-          flowers(x,.84,v,22,.56);
-        }
-        solid(side*(line-.96),z+k*2.15,.5,1.54,.91);
-      }
+    if(!furled){
+      for(const k of [-1,1])beam([k*3.01,1.83,.26],[k*3.01,2.71,span+.42],.092);
+      slab('iron',bronze,0,2.69,span+.415,6.22,.078,.091);
     }
-    slab('iron',bronze,0,2.69,span+.415,6.22,.078,.091);
     groundShadow(side*(line-.69),z,4.82,8.51);
-    if(shop==='inn')innFront({box,drum,face,strut,solid});
-    if(shop==='flora'){
-      const {x,y,z:v}=flowerSign,span=line-Math.abs(x);
-      const beamY=4.88;
-      box('wood',dark,x+side*span*.45,beamY,v,span+.43,.12,.12);
-      strut('iron',bronze,[x+side*(span-.4),beamY+.69,v],[x,beamY,v],.088);
-      // A double-sided floral shop sign clears the cloth awning and the walking lane.
-      for(const s of [-1,1])strut('iron',gilt,[x+s*.36,beamY,v],[x+s*.41,y+.74,v],.052);
-      drum('iron',gilt,x,y,v,1.83,.19,'round',Math.PI/2);
-      drum('paint',0x13483f,x,y,v,1.65,.211,'round',Math.PI/2);
-      wreath(x,y,v+.152,.915);
-      for(const side of [-1,1]){
-        const bloom=(a,r,l=.121)=>[x+r*Math.cos(a),y+r*Math.sin(a),v+l*side];
-        for(let j=0;j<8;j++){
-          const a=j*TAU/8;
-          const color=j%2?0xffd98a:0xfff4cd;
-          face('paint',color,[bloom(a,.111),bloom(a-.386,.433,.159),bloom(a,.676),bloom(a+.386,.433,.159)],null,null,[.62,1.07,1.43,1.08]);
-          strut('iron',gilt,bloom(a,.099,.179),bloom(a,.449,.18),.034);
-        }
-        drum('glow',0xffb63d,x,y,v+.192*side,.374,.066,'round',Math.PI/2);
-      }
-      // A matching garland over the green door stays visible from underneath the canopy.
-      for(let j=0;j<=20;j++){
-        const a=Math.PI*j/20;
-        const at=(d,r)=>pt(Math.cos(a+d)*r,2.04+Math.sin(a+d)*r,.531);
-        for(const s of [-1,1])face('leaf',j%2?0x43a467:0x469154,[at(0,.97),at(.07,.97+s*.154),at(.29,.97+s*.2),at(.13,.95+s*.06)]);
-        if(j%2===0)box('paint',j%4?0xffb735:0xfff3ce,...at(0,.965),.117,.126,.126,.79);
-      }
-    }
+    marketFront({box,drum,strut,face},side,z);
   }
   const wine=0x8e2d47,marine=0x105d70;
   house(-1,11.24,7.92,6.43,0xe7b07f,marine);
-  house(-1,4,7.36,6.22,0xf3d69d,wine,'flora');
+  floristHouse({box,drum,strut,face,solid,groundShadow,lights},flowerSign);
+  // Keep the original street seed for everything beyond the shop. Its old five
+  // windows drew 9 panes each and its 3 boxes and 6 pots drew 6 samples per flower.
+  for(let i=0;i<5*9+6*(3*3*9+6*22);i++)rand();
   house(-1,-3.24,7.92,7.22,0xdfa07d,marine);
   house(-1,-10.48,7.96,6.36,0xf3dcaf,wine);
   gallery(-1,-17.56,9.22);
   const east=9.1;
   house(1,14.24,7.95,6.22,0xe5c797,wine);
-  house(1,7,east,7.21,0xffe6b7,marine,'inn');
+  innFront({box,drum,face,strut,solid,groundShadow,lights});
+  // Preserve the following gardens and whales. The former inn drew five
+  // nine-pane windows plus nine bunches of nine flowers, six draws per flower.
+  for(let i=0;i<5*9+9*9*6;i++)rand();
   house(1,-.24,east,6.45,0xe7b98e,wine);
   gallery(1,-14.65,9.4);
   // East stair. Its first riser lies beyond the interaction radius at (7,-7).
@@ -848,9 +854,13 @@ export function createOutside(group) {
         jewel(x,y,v,.32,j===1);
       }else{
         drum('paint',0x9f5832,x,1.17,v,.42,.29,'cap',Math.PI);
-        flowers(x,1.29,v,17,.34);
+        flowers(x,1.29,v,17,.34,true);
       }
     }
+    if(!high)garden.trailingBed(x,1.037,z,.6,true);
+    stallDisplay({box,drum,strut,face},side,z);
+    // 棚架木構（橫擔、縱梁、格柵、山牆）見 stall-frame.js。
+    stallTimber({box},x,z);
     if(z===-.67){
       wreath(x,2.27,z+.93,.6);
       strut('iron',gilt,[x,2.87,z+.93],[x,3.17,z+.93],.033);
@@ -861,10 +871,12 @@ export function createOutside(group) {
   planter(-4.88,-10.37);
   const treePots=[[-5.21,8.94],[4.82,1.77],[-4.82,-4.78],[4.88,-12.84]];
   for(const [x,z] of treePots) {
+    garden.trailingBed(x,.532,z,.365);
+    for(const offset of [-.85,.55])garden.verge(Math.sign(x)*3.99,z+offset);
     box('stone',stone,x,.205,z,.75,.41,2.16);
     box('stone',cream,x,.44,z,.82,.106,2.2);
     box('paint',dark,x,.496,z,.688,.063,2.04);
-    for(let j=-2;j<=2;j++) flowers(x,.52,z+j*.39,9,.54);
+    for(let j=-2;j<=2;j++) flowers(x,.52,z+j*.39,9,.54,true);
     groundShadow(x,z,1.67,3.63);
     solid(x,z,.82,2.2,.67);
   }
@@ -963,37 +975,10 @@ export function createOutside(group) {
   drum('paint',teal,0,7.85,gate+1.67,1.23,.17,'round',Math.PI/2);
   box('iron',cream,0,7.85,gate+1.78,.59,.59,.094,0,0,Math.PI/4);
   box('iron',bronze,0,7.85,gate+1.86,.3,.3,.094,0,0,Math.PI/4);
-  // Southern buildings frame the court when returning from the ridge.
-  for(const s of [-1,1]) {
-    buttress(s*5.95,20.6,9.6,2.0,0x4d6e7a);
-    box('wall',cream,s*10,3.2,21,8,6.4,5.76);
-    box('roof',red,s*10,6.9,21,8.6,.38,7.26,-.39);
-  }
-  arch(20.5,4.08,3.64,1.03,1.75,'stone',stone);
-  box('iron',iron,0,3.18,21.07,9.03,6.36,.5);
-  for(let i=-5;i<=5;i++) box('wood',oak,i*.693,2.84,20.78,.63,5.68,.13);
-  box('iron',bronze,0,3.14,20.63,.12,6.26,.12);
-  // Reverse view from the arch. Afternoon light still reaches the lane through the fanlight.
-  for(const s of [-1,1]){
-    for(const y of [.56,2.09,4.47,5.41]){
-      box('iron',iron,1.97*s,y,20.62,3.78,.201,.133);
-      for(let j=0;j<7;j++)box('iron',gilt,(.33+j*.53)*s,y,20.54,.085,.085,.046,0,0,.785);
-    }
-    for(const y of [1.21,3.22]){
-      strut('wood',0x815541,[3.75*s,y+.65,20.64],[.21*s,y-.48,20.64],.175);
-    }
-    box('iron',iron,.46*s,3,20.49,.67,.67,.25,0,0,.785);
-    drum('iron',bronze,.46*s,3,20.27,.41,.25,'round',Math.PI/2);
-    for(let i=0;i<16;i++){
-      const at=a=>[.46*s+.281*Math.sin(a*TAU/16),2.78+.281*Math.cos(a*TAU/16),20.14];
-      strut('iron',gilt,at(i),at(i+1),.069);
-    }
-  }
-  for(let i=0;i<=16;i++){
-    const at=(j,r)=>[r*Math.cos(j*Math.PI/16),3.66+r*Math.sin(j*Math.PI/16),20.48];
-    strut('iron',bronze,at(i,1),at(i,4.14),.089);
-    if(i<16)strut('iron',bronze,at(i,3.5),at(i+1,3.5),.134);
-  }
+  // The gate and its amber wings reuse the same street batches.
+  northGateDetails({box,drum,strut,face,gate});
+  southWings({box,strut,face,groundShadow});
+  southGate({box,drum,strut,face,groundShadow,lights,rand});
   patch('street',0xd9ccb1,0,21,28,4,0);
 
   function rockySpur(x,z,h,r,flat){
@@ -1073,7 +1058,8 @@ export function createOutside(group) {
         strut('iron',bronze,[x,h,z],[x-side*1.54,h,z],.085);
         // 標示風向的金邊燕尾帶，從殘柱向谷側飄。
         for(const k of [0,1,2]){
-          const pt=(u,v)=>[x-side*(.43+k*.33+v*.48+u),h-v*Math.min(2,h-.3),z+.25*Math.sin(v*5)];
+          const lean=side<0&&origin===-34?-.38:.48;
+          const pt=(u,v)=>[x-side*(.43+k*.33+v*lean+u),h-v*Math.min(2,h-.3),z+.25*Math.sin(v*5)];
           for(let n=0;n<8;n++){
             const a=n/8,b=(n+1)/8;
             face('linen',k===1?teal:gilt,[pt(0,a),pt(.31,a),pt(.31,b),pt(0,b)],null,[a,a,b,b]);
@@ -1083,10 +1069,12 @@ export function createOutside(group) {
     }
   }
   for(let k=0;k<1640;k++) {
-    const x=(rand()-.5)*24.4, z=-21-rand()*39.9;
+    let x=(rand()-.5)*24.4, z=-21-rand()*39.9;
     if(Math.abs(x)<2.29 || (x>1.87&&Math.abs(z+33.5)<(x>8.23?2.65:1.27))) continue;
     if(x>0 && x<8 && Math.abs(z+38)<1.5) continue;
     if(x<0 && (Math.abs(z+26)<1.2 || Math.abs(z+55)<1.2)) continue;
+    // Keep the original inclusion tests and random stream for every clump.
+    [x,z]=vergeRoot(x,z);
     if(k%9===0) flowers(x,-.031,z,3,.51);
     if(k%5===0) groundShadow(x,z,1.01,.92);
     for(let j=0;j<7;j++) {
@@ -1268,9 +1256,12 @@ export function createOutside(group) {
     const d=-Math.sign(x);
     const at=(a,b,c)=>[x+a*d*s,y+b*s,z+c*s];
     const fork=at(.11,1.54,0), joint=at(.43,2.43,.12);
-    strut('wood',dark,at(0,-.16,0),fork,.31*s,.27*s);
-    strut('wood',0x683938,at(.09,1.44,0),joint,.24*s);
     const near=z>-20;
+    if(near)garden.trunk(at,z);
+    else{
+      strut('wood',dark,at(0,-.16,0),fork,.31*s,.27*s);
+      strut('wood',0x683938,at(.09,1.44,0),joint,.24*s);
+    }
     for(let k=0;k<14;k++){
       const a=2.4*k, r=k<9?1.04+rand()*.39:.46+rand()*.47;
       const u=(near&&z>8?-.17:.31)+Math.cos(a)*r, v=Math.sin(a)*r;
@@ -1283,17 +1274,31 @@ export function createOutside(group) {
       for(let j=0;j<9;j++){
         const a=j*2.4+.12*k, r=.21+rand()*.57;
         const cx=u+Math.cos(a)*r,cy=b+rand()*.64-r*.41,cz=v+Math.sin(a)*r;
-        if(near)strut('wood',0x8c5d43,tip,at(cx,cy,cz),.025*s);
+        if(near){
+          // Two tapered crossing faces instead of a square beam for each fine twig.
+          const end=at(cx,cy,cz);
+          for(const [dx,dz] of [[.022,0],[0,.022]])
+            face('wood',0x8c5d43,[at(u-dx,b,v-dz),at(u+dx,b,v+dz),end]);
+          garden.spray(at,cx,cy,cz,a,hue);
+          if(j%3===0)for(let i=0;i<5;i++){
+            const q=a+2.4*i;
+            garden.floret(at(cx+.32*Math.cos(a)+.093*Math.cos(q),cy+.024*i,cz+.32*Math.sin(a)+.093*Math.sin(q)),
+              q,s*(.048+i*.005),i%2?0xffc04d:0xffefc2);
+          }
+        }
         for(let n=0;n<(near?23:15);n++){
           const q=a+rand()*5.63-.6,g=rand()*.31;
           const ox=cx+Math.cos(q)*g,oy=cy+rand()*.34-.2,oz=cz+Math.sin(q)*g;
           const l=(.18+rand()*.19)*(near?1:1.22),w=l*(.21+rand()*.24);
           const dip=l*(rand()*1.47-.9),twist=(rand()-.5)*w*1.9;
-          const leaf=(t,k)=>at(ox+Math.cos(q)*l*t-Math.sin(q)*k*w,
-            oy+dip*t+twist*k+.05*Math.sin(Math.PI*t),oz+Math.sin(q)*l*t+Math.cos(q)*k*w);
+          const width=near?w*.73:w;
+          const leaf=(t,k)=>at(ox+Math.cos(q)*l*t-Math.sin(q)*k*width,
+            oy+dip*t+twist*k+(near?.079-.024*Math.abs(k):.05)*Math.sin(Math.PI*t),
+            oz+Math.sin(q)*l*t+Math.cos(q)*k*width);
           const sun=1+(oy-b)*.51;
           const color=rand()<.52?hue:pick([0xffc33b,0xf68e20,0xf5b530,0xee8938,0xffd872]);
-          face(near?'canopy':'leaf',color,[leaf(0,0),leaf(.44,1),leaf(1,0),leaf(.47,-1)],
+          if(near&&n%5===0)garden.blade('canopy',color,leaf,sun);
+          else face(near?'canopy':'leaf',color,[leaf(0,0),leaf(.44,1),leaf(1,0),leaf(.47,-1)],
             null,null,[.61*sun,1.16*sun,1.47*sun,.84*sun]);
         }
       }
@@ -1395,7 +1400,7 @@ export function createOutside(group) {
       const x=s*(2.94+rand()*1.85), z=-23.8-rand()*36;
       if((s===1&&(Math.abs(z+38)<2||Math.abs(z+33.5)<1.72))||(s===-1&&(Math.abs(z+55)<1.8||Math.abs(z+26)<1.8)))continue;
       for(let j=0;j<17;j++){
-        const u=x+rand()*1.12-.56, v=z+rand()*1.34-.67, h=.145+rand()*.255;
+        const [u,v]=vergeRoot(x+rand()*1.12-.56,z+rand()*1.34-.67), h=.145+rand()*.255;
         const c=pick([0x776dff,0xe2c2ff,0xd45e97,0xfaf0cb,0x86b3fe]);
         face('leaf',0x51864f,[[u-.026,0,v],[u+.026,0,v],[u+.06,h,v]]);
         for(let m=0;m<5;m++){
@@ -1485,32 +1490,12 @@ export function createOutside(group) {
     solid(8.33,z,.75,.75,3.38);
     flowers(7.76,.06,z,27,.87);
   }
-  for(const y of [1.39,2.12]){
-    box('wood',oak,8.33,y,-38,.19,.22,3.35);
-    for(let j=-2;j<=2;j++){
-      const z=-38+j*.55;
-      box('paint',j%2?teal:red,8.11,y-.15,z,.19,.4,.44,y<2?-.21:0);
-      box('iron',gilt,8.01,y-.12,z,.07,.24,.24,.79);
-      box('paint',cream,7.96,y-.12,z,.04,.15,.15,.79);
-      drum('iron',gilt,8.11,y+.09,z,.12,.16);
-    }
-  }
-  for(let j=-3;j<=3;j++)flowers(8.31,.96,-38+.41*j,13,.43);
   groundShadow(8.33,-38,2.07,5.18);
-  // 西側石凳上的旅店藤籃和雙摺邊。青銅風夾朝向山谷。
-  box('stone',stone,-5.26,.26,-32,.97,.52,2.37);
-  solid(-5.26,-32,1.01,2.37,1.13);
-  drum('wood',oak,-5.26,.68,-32,.94,.41,'cap',Math.PI);
-  for(let j=0;j<3;j++){
-    box('paint',cream,-5.26,.91+j*.082,-32,.68,.079,.72,0,.09*j);
-    box('paint',teal,-4.93,.91+j*.082,-32,.03,.031,.71,0,.09*j);
-  }
-  for(const d of [-1,1]){
-    flowers(-5.26,.52,-32+.84*d,19,.58);
-    box('iron',bronze,-5.16,1.18,-32+.24*d,.32,.067,.086,0,.11*d);
-  }
-  groundShadow(-5.26,-32,2.17,3.39);
-  const wind=finish(),blossoms=meadow(group);
+  const linen=createLinen(group,{box,strut,drum,face,groundShadow,solid},journal);
+  flowerSlope({face,box,drum,solid});
+  cliffSigns({face});
+  gardenVerge({face});
+  const wind=finish({joinCloth:true}),blossoms=meadow(group);
   const lake=new T.PlaneGeometry(91,129,91,4).rotateX(-Math.PI/2);
   lake.setAttribute('depth',new T.BufferAttribute(fillDepth(lake.attributes.position.array,0,x=>12.91-(x+45.5)),1));
   const water=createWaterMaterial(T,{preset:'harbor',deep:[.007,.077,.149],waveHeight:.048,
@@ -1538,7 +1523,7 @@ export function createOutside(group) {
   const evening={sun,sky:new T.Color(.79,.32,.27)};
   function update(t,dt=0,p,phase,led=false,rush,path){
     blossoms(t,rush,p?.z??10,path);
-    wind(t);
+    wind(t);linen.update(t);
     breeze(t,phase);
     water.update(dt,phase==='evening'?evening:day);
 
@@ -1570,7 +1555,7 @@ export function createOutside(group) {
     calf?.(t*1.65+.74,12.66+reach-1.18,1.35+.36*Math.cos(progress*4.93),
       mid+crossing-lead,.72,.13*Math.cos(progress*4.6),turn-.094,led?.06:.29);
   }
-  return {update,colliders,overlook};
+  return {update,colliders,overlook,linen,height:petalHeight};
 }
 
 export { bake, atmosphere };

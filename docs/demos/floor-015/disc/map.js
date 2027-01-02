@@ -153,8 +153,11 @@ export function bindMap(root, ctx) {
   };
   new ResizeObserver(paint).observe(svg); paint();
   requestAnimationFrame(() => { if (svg.isConnected) paint(); });
-  document.fonts?.ready?.then?.(() => { if (svg.isConnected) paint(); });
+  document.fonts?.ready?.then?.(() => { _labelBBoxCache.clear(); if (svg.isConnected) paint(); });
 }
+
+/** Cached SVG text metrics keyed by `lang|fontSize|text` to avoid ~70 forced reflows per pan/zoom frame. */
+const _labelBBoxCache = new Map();
 
 /** 圖釘旁邊放不下時，往外找位置：八圈、每圈十六個方向 */
 const FAR_SPOTS = [18, 26, 36, 48, 60, 74, 90, 110].flatMap((d) => Array.from({ length: 16 }, (_, i) => {
@@ -212,11 +215,20 @@ function layoutLabels(svg, c, near) {
 
   pins.sort((a, b) => b.prio - a.prio);
 
-  // Measure actual rendered text box via SVG getBBox() / getComputedTextLength()
-  const placedItems = [];
+  // Batch-read uncached SVG text boxes BEFORE any DOM writes (eliminates read-write layout thrashing)
+  const langKey = isEn() ? 'en' : 'zh';
+  const toMeasure = [];
   for (const it of pins) {
-    it.g.classList.remove('lbl-hide');
-    let tw = 0, th = it.fs + 3.5, rise = it.fs * 0.88 + 1.5; // rise: from the baseline to the top, taller with the lock sign
+    const txt = it.tx.textContent || '';
+    const key = `${langKey}|${it.fs}|${txt}`;
+    it._mKey = key;
+    if (!_labelBBoxCache.has(key)) {
+      it.g.classList.remove('lbl-hide');
+      toMeasure.push(it);
+    }
+  }
+  for (const it of toMeasure) {
+    let tw = 0, th = it.fs + 3.5, rise = it.fs * 0.88 + 1.5;
     try {
       const bb = it.tx.getBBox();
       tw = bb.width || it.tx.getComputedTextLength();
@@ -228,8 +240,16 @@ function layoutLabels(svg, c, near) {
       const txt = it.tx.textContent || '';
       tw = txt.length * (isEn() ? it.fs * 0.62 : it.fs);
     }
-    const w = tw + 4; // include 3px stroke halo
-    const h = th;
+    _labelBBoxCache.set(it._mKey, { tw, th, rise });
+  }
+
+  // Compute label placements in pure JS, then apply DOM attributes in one pass
+  const placedItems = [];
+  for (const it of pins) {
+    const met = _labelBBoxCache.get(it._mKey);
+    const w = met.tw + 4; // include 3px stroke halo
+    const h = met.th;
+    const rise = met.rise;
     const s = it.fs;
     const candidates = [
       [8, s * 0.36, 'start'],
@@ -262,6 +282,7 @@ function layoutLabels(svg, c, near) {
     };
     const placed = seek(overlaps) || (it.prio >= 10 ? seek(coversMajor) : null);
     if (placed) {
+      it.g.classList.remove('lbl-hide');
       it.tx.setAttribute('x', placed[0].toFixed(1));
       it.tx.setAttribute('y', placed[1].toFixed(1));
       it.tx.setAttribute('text-anchor', placed[2]);
@@ -275,16 +296,16 @@ function layoutLabels(svg, c, near) {
     }
   }
 
-  // Final screen-space getBoundingClientRect() guard so zero visible labels ever overlap
-  // (the padding above normally settles this; only odd font metrics get here)
+  // Final screen-space getBoundingClientRect() guard: batch ALL reads first (1 layout), then hide overlaps
+  const measuredRects = placedItems.map((it) => it.tx.getBoundingClientRect());
   const rects = [];
   const hitsRect = (r) => rects.some((o) => r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top);
-  for (const it of placedItems) {
-    let r = it.tx.getBoundingClientRect();
+  for (let i = 0; i < placedItems.length; i++) {
+    const r = measuredRects[i];
     if (!r.width || !r.height) continue;
     if (hitsRect(r)) {
-      it.g.classList.add('lbl-hide');
-      it.g.querySelector('.lead')?.setAttribute('d', '');
+      placedItems[i].g.classList.add('lbl-hide');
+      placedItems[i].g.querySelector('.lead')?.setAttribute('d', '');
       continue;
     }
     rects.push(r);

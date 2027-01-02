@@ -1,6 +1,5 @@
 // Yue fighting the player: the model of rival.js, the rules of duel-ai.js and the contract of a group of foes (see foe-group.js).
 // wilds.js holds it for the length of one duel and puts it away; `done(result)` is called once, when the piece is over.
-import * as T from 'three';
 import { loadYue } from './rival.js';
 import { light } from './rival-data.js';
 import { createDuel } from './duel-ai.js';
@@ -17,7 +16,7 @@ export async function createRivalGroup({scene, ring, stand, mode = 'first', rand
     && (matchMedia('(prefers-reduced-motion:reduce)').matches || matchMedia('(pointer: coarse)').matches);
   const figure = await loadYue({calm}), duel = createDuel({mode,ring,random,stand}), fx = createStrikeFx(scene,{calm});
   scene.add(figure.root);
-  const body = duel.motion.body, point = new T.Vector3();
+  const body = duel.motion.body;
   const capsule = {a:[0,0,0],b:[0,0,0],radius:.32}, foot = [0,0,0], sign = [0,0,0];
   const target = {
     id:'yue',kind:'rival',name:'岳',level:39,radius:.4,foot,tilt:[0,0],carry:0,flinch:0,fighting:true,alive:true,get capsules() { return duel.result ? none : [capsule]; },get x() { return body.x; },get z() { return body.z; },get y() { return body.y; },
@@ -90,14 +89,7 @@ export async function createRivalGroup({scene, ring, stand, mode = 'first', rand
     draw(dt, rest, camera) {
       effects(dt,camera);
     },
-    bars(camera) {
-      if (duel.result) return none;
-      point.set(body.x,body.y+2.05,body.z);
-      const far = point.distanceTo(camera.position);
-      point.project(camera);
-      if (far > 45 || point.z > 1) return none;
-      return [{id:target.id,name:target.name,level:target.level,share:duel.share,weak:false,named:true,x:point.x*.5+.5,y:Math.max(.1,.5-point.y*.5)}];
-    },
+    bars:() => duel.result ? none : [{id:target.id,name:target.name,level:target.level,share:duel.share,weak:false,chief:true}],
     dispose() {
       scene.remove(figure.root);
       fx.dispose?.();

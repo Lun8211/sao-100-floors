@@ -1,4 +1,4 @@
-// 第 61 层：沙滩和岸边（2026-12-24 第十二批，用户「我要电影的质感 每一个地方截图都可以做壁纸的级别」）
+// 第 61 层：沙滩和岸边（2026-12-24 第十二批）
 //   以前沙地十几米外就是一片平平的土黄，草是贴在沙上的绿色块。现在分四层：
 //   ① 沙子本身（地形着色器里的一段，SAND_GLSL）：四种大小的沙纹（11 公分、60 公分、3 米、7 米的缓包），哪一种在画面上看得清就画哪一种，所以远处也有形状；
 //      迎风面缓、背风面陡；水边一道道弧形的湿痕，湿沙照得到天空（吃场景的天空反射图）；沙粒会闪
@@ -109,6 +109,8 @@ function rockGeo(seed, det, flat) {
   }
   g.computeVertexNormals(); return g;
 }
+// 远看的小碎石：八面的一颗，大小照那颗石头量（rockGeo 切过几刀，比 1 小）
+function gem(seed) { const a = rockGeo(seed, 0, 0.8).attributes.position; let r = 0; for (let i = 0; i < a.count; i++) r += Math.hypot(a.getX(i), a.getY(i) / 0.8, a.getZ(i) / 0.86) / a.count; return new THREE.OctahedronGeometry(1, 0).applyMatrix4(new THREE.Matrix4().makeScale(r * 1.2, r * 0.96, r * 1.03)).toNonIndexed(); }
 // 一根弯弯的木头：path＝[[x, y, z, 粗], …]
 function logGeo(path, sides, seed) {
   const P = [], I = [], n = path.length, up = new THREE.Vector3(0, 1, 0), T = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3();
@@ -117,55 +119,59 @@ function logGeo(path, sides, seed) {
     for (let k = 0; k < sides; k++) { const t = (k / sides) * 6.2832, q = r * (1 + 0.28 * (vn(k * 1.3 + seed, i * 0.35, 8) - 0.5) + 0.12 * (vn(k * 3.1, i * 0.9 + seed, 9) - 0.5)); P.push(x + (A.x * Math.cos(t) + B.x * Math.sin(t)) * q, y + (A.y * Math.cos(t) + B.y * Math.sin(t)) * q, z + (A.z * Math.cos(t) + B.z * Math.sin(t)) * q); }
   }
   for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) { const a = i * sides + k, b = i * sides + ((k + 1) % sides); I.push(a, b, a + sides, b, b + sides, a + sides); }
-  for (const [e, s] of [[0, 1], [n - 1, -1]]) { const c = P.length / 3; P.push(path[e][0], path[e][1], path[e][2]); for (let k = 0; k < sides; k++) { const a = e * sides + k, b = e * sides + ((k + 1) % sides); if (s > 0) I.push(c, b, a); else I.push(c, a, b); } }
+  for (const [e, s] of [[0, 1], [n - 1, -1]]) {   // 断口：自己一圈点（跟树身分开打光，边才利），圈边参差、中间凹一点
+    const q = path[e], w = path[e + s], l = Math.hypot(w[0] - q[0], w[1] - q[1], w[2] - q[2]) || 1, dx = (w[0] - q[0]) / l, dy = (w[1] - q[1]) / l, dz = (w[2] - q[2]) / l, o = P.length / 3; for (let k = 0; k < sides; k++) { const a = (e * sides + k) * 3, j = -q[3] * 0.55 * vn(k * 2.3 + seed, e, 12); P[a] += dx * j; P[a + 1] += dy * j; P[a + 2] += dz * j; P.push(P[a], P[a + 1], P[a + 2]); } const c = P.length / 3; P.push(q[0] + dx * q[3] * 0.25, q[1] + dy * q[3] * 0.25, q[2] + dz * q[3] * 0.25); for (let k = 0; k < sides; k++) { const a = o + k, b = o + ((k + 1) % sides); if (s > 0) I.push(c, b, a); else I.push(c, a, b); }
+  }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 // 扇贝：一片有棱的扇子鼓起来
-function scallop(R0) {
-  const P = [], I = [], S = 10, L = 3; for (let j = 0; j <= L; j++) for (let k = 0; k <= S; k++) { const a = -1.15 + (2.3 * k) / S, r = R0 * (0.08 + 0.92 * (j / L)) * (1 + (j === L ? 0.05 * (k % 2) : 0)), dome = Math.sin((j / L) * 2.4) * 0.34 * R0 + (k % 2 ? 0.05 * R0 * (j / L) : 0); P.push(Math.sin(a) * r, dome * Math.cos(a * 0.8), Math.cos(a) * r - R0 * 0.45); }
+function scallop(R0, lv = 0) {
+  const P = [], I = [], S = lv > 1 ? 3 : lv ? 5 : 10, L = lv > 1 ? 1 : lv ? 2 : 3; for (let j = 0; j <= L; j++) for (let k = 0; k <= S; k++) { const a = -1.15 + (2.3 * k) / S, r = R0 * (0.08 + 0.92 * (j / L)) * (1 + (j === L ? 0.05 * (k % 2) : 0)), dome = Math.sin((j / L) * 2.4) * 0.34 * R0 + (k % 2 ? 0.05 * R0 * (j / L) : 0); P.push(Math.sin(a) * r, dome * Math.cos(a * 0.8), Math.cos(a) * r - R0 * 0.45); }
   for (let j = 0; j < L; j++) for (let k = 0; k < S; k++) { const a = j * (S + 1) + k; I.push(a, a + S + 1, a + 1, a + 1, a + S + 1, a + S + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 // 海螺：一圈圈往尖处缩的管子
-function whelk(R0) { const pts = []; for (let i = 0; i <= 9; i++) { const t = i / 9; pts.push(new THREE.Vector2(R0 * (t < 0.12 ? t / 0.12 * 0.62 : 0.62 * Math.pow(1 - (t - 0.12) / 0.88, 0.8)) * (1 + (i % 2 ? 0.16 : -0.06)), (t - 0.4) * R0 * 2.5)); } return new THREE.LatheGeometry(pts, 7); }
+function whelk(R0, lv = 0) { const pts = [], n = lv > 1 ? 3 : lv ? 5 : 9; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(new THREE.Vector2(R0 * (t < 0.12 ? t / 0.12 * 0.62 : 0.62 * Math.pow(1 - (t - 0.12) / 0.88, 0.8)) * (1 + (lv ? 0.05 : i % 2 ? 0.16 : -0.06)), (t - 0.4) * R0 * 2.5)); } return new THREE.LatheGeometry(pts, lv > 1 ? 4 : lv ? 5 : 7); }
 
-function shapes(half) {
+// lv＝第几级省面版（2026-12-28）：同一串随机数、同一个样子，只是面少；换过去的那一刻，差别不到画面上半个点（几米外换见 FARK）
+const FARK = { rock: [30, 75], rub: [20, 42], pebble: [12, 20], shell: [9, 16], kelp: [13, 27], log: [40, 1e9], drift: [22, 45], leaf: [12, 1e9], stick: [1e9, 1e9] };   // 大小 1 的时候，几米外换第 1、第 2 级（石头照自己的大小乘）
+function shapes(half, lv = 0) {
   const R = rng(77), out = {}, v3 = (a, k = 1) => a.map((v) => v * k), mixC = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   const STONE = [[0.44, 0.41, 0.37], [0.53, 0.47, 0.40], [0.36, 0.345, 0.33]], WOOD = [[0.40, 0.35, 0.29], [0.47, 0.42, 0.355], [0.33, 0.27, 0.21]];
   // 半埋的石头：大的带两三块小的
-  out.rock = [0, 1, 2, 3].map((k) => { const T = kit(), c = STONE[k % 3]; T.add(rockGeo(900 + k * 7, half ? 2 : 3, 0.72), c, 0, M4(0, 0.12, 0, k, 0.1, 0.08)); for (let i = 0; i < 2 + (k % 2); i++) { const a = R() * 6.28, d = 1.05 + 0.5 * R(), s = 0.16 + 0.24 * R(); T.add(rockGeo(950 + k * 11 + i, 1, 0.8), STONE[(k + i) % 3], 0, M4(Math.cos(a) * d, s * 0.1, Math.sin(a) * d, a, 0.2, 0, s)); } return T.done(150); });
+  out.rock = [0, 1, 2, 3].map((k) => { const T = kit(), c = STONE[k % 3]; T.add(rockGeo(900 + k * 7, lv > 1 ? 1 : lv || half ? 2 : 3, 0.72), c, 0, M4(0, 0.12, 0, k, 0.1, 0.08)); for (let i = 0; i < 2 + (k % 2); i++) { const a = R() * 6.28, d = 1.05 + 0.5 * R(), s = 0.16 + 0.24 * R(); T.add(rockGeo(950 + k * 11 + i, lv > 1 ? 0 : 1, 0.8), STONE[(k + i) % 3], 0, M4(Math.cos(a) * d, s * 0.1, Math.sin(a) * d, a, 0.2, 0, s)); } return T.done(150); });
   // 一小片圆石子
-  out.pebble = [0, 1, 2].map((k) => { const T = kit(); for (let i = 0; i < 13; i++) { const a = R() * 6.28, d = 0.75 * Math.sqrt(R()), s = 0.02 + 0.045 * R() * R() * R(); const g = weld(new THREE.IcosahedronGeometry(1, i < 3 && !half ? 1 : 0)); g.computeVertexNormals(); T.add(g, v3(STONE[i % 3], 0.95 + 0.6 * R()), 0, M4(Math.cos(a) * d, s * 0.18, Math.sin(a) * d, R() * 6, 0, 0, s * 1.25, s * 0.62, s * 0.9)); } return T.done(38); });
+  out.pebble = [0, 1, 2].map((k) => { const T = kit(); for (let i = 0; i < 13; i++) { const a = R() * 6.28, d = 0.75 * Math.sqrt(R()), s = 0.02 + 0.045 * R() * R() * R(); const g = weld(lv > 1 ? new THREE.OctahedronGeometry(1.13, 0) : new THREE.IcosahedronGeometry(1, i < 3 && !half && !lv ? 1 : 0)); g.computeVertexNormals(); T.add(g, v3(STONE[i % 3], 0.95 + 0.6 * R()), 0, M4(Math.cos(a) * d, s * 0.18, Math.sin(a) * d, R() * 6, 0, 0, s * 1.25, s * 0.62, s * 0.9)); } return T.done(38); });
   // 贝壳：扇贝、海螺、两片开着的蛤
-  out.shell = [0, 1, 2, 3].map((k) => { const T = kit(), pal = [[0.78, 0.70, 0.60], [0.76, 0.56, 0.46], [0.70, 0.64, 0.58], [0.62, 0.44, 0.38], [0.82, 0.78, 0.72]]; for (let i = 0; i < 6; i++) { const a = R() * 6.28, d = 0.6 * Math.sqrt(R()), s = 0.026 + 0.026 * R(), c = pal[Math.floor(R() * 5)], x = Math.cos(a) * d, z = Math.sin(a) * d; if (i % 3 === 2) T.add(whelk(s * 0.9), (v) => mixC(c, [0.45, 0.3, 0.24], 0.5 * vn(v.y * 90, 3, i)), 2, M4(x, s * 0.4, z, R() * 6, 1.35, 0)); else T.add(scallop(s * 1.25), (v) => v3(c, 0.82 + 0.3 * vn(v.x * 60, v.z * 60, i)), 2, M4(x, 0.002, z, R() * 6, (R() - 0.5) * 0.5, (R() - 0.5) * 0.5, 1, R() < 0.25 ? -1 : 1, 1)); } return T.done(26); });
+  out.shell = [0, 1, 2, 3].map((k) => { const T = kit(), pal = [[0.78, 0.70, 0.60], [0.76, 0.56, 0.46], [0.70, 0.64, 0.58], [0.62, 0.44, 0.38], [0.82, 0.78, 0.72]]; for (let i = 0; i < 6; i++) { const a = R() * 6.28, d = 0.6 * Math.sqrt(R()), s = 0.026 + 0.026 * R(), c = pal[Math.floor(R() * 5)], x = Math.cos(a) * d, z = Math.sin(a) * d; if (i % 3 === 2) T.add(whelk(s * 0.9, lv), (v) => mixC(c, [0.45, 0.3, 0.24], 0.5 * vn(v.y * 90, 3, i)), 2, M4(x, s * 0.4, z, R() * 6, 1.35, 0)); else T.add(scallop(s * 1.25, lv), (v) => v3(c, 0.82 + 0.3 * vn(v.x * 60, v.z * 60, i)), 2, M4(x, 0.002, z, R() * 6, (R() - 0.5) * 0.5, (R() - 0.5) * 0.5, 1, R() < 0.25 ? -1 : 1, 1)); } return T.done(26); });
   // 冲上来的海草：一条条扭着的带子叠成一长堆
   out.kelp = [0, 1, 2].map((k) => {
     const T = kit(), P = [], I = [], Cc = []; for (let i = 0; i < (half ? 14 : 30); i++) {
       let x = (R() + R() - 1) * 0.95, z = (R() + R() - 1) * 0.2, a = (R() < 0.7 ? 0 : 1.2) + (R() - 0.5) * 1.3 + (R() < 0.5 ? Math.PI : 0), w = 0.005 + 0.009 * R() * R(), y = 0.006 + 0.035 * R() * R(), n = 6; const L = 0.12 + 0.34 * R() * R() + 0.06, c = mixC([0.10, 0.072, 0.028], [0.25, 0.175, 0.068], R());
-      for (let j = 0; j <= n; j++) { const b = P.length / 3, q = 1 - 0.7 * Math.abs(j / n - 0.4), tw = Math.sin(j * 1.7 + i) * 0.7; P.push(x - Math.sin(a) * w * q, y + tw * w * 0.8, z + Math.cos(a) * w * q, x + Math.sin(a) * w * q, y - tw * w * 0.8 + 0.004, z - Math.cos(a) * w * q); Cc.push(c, c); if (j < n) I.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); a += (R() - 0.5) * 1.3; x += (Math.cos(a) * L) / n; z += (Math.sin(a) * L) / n; y = Math.max(0.004, y + (R() - 0.55) * 0.02); }
+      const step = lv > 1 ? 3 : lv ? 2 : 1; for (let j = 0; j <= n; j++) { const b = P.length / 3, q = 1 - 0.7 * Math.abs(j / n - 0.4), tw = Math.sin(j * 1.7 + i) * 0.7; if (j % step === 0) P.push(x - Math.sin(a) * w * q, y + tw * w * 0.8, z + Math.cos(a) * w * q, x + Math.sin(a) * w * q, y - tw * w * 0.8 + 0.004, z - Math.cos(a) * w * q); if (j % step === 0) Cc.push(c, c); if (j < n && j % step === 0) I.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); a += (R() - 0.5) * 1.3; x += (Math.cos(a) * L) / n; z += (Math.sin(a) * L) / n; y = Math.max(0.004, y + (R() - 0.55) * 0.02); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); T.add(g, (v, w, i) => Cc[i], 3); return T.done(60);
   });
   // 漂木：一根晒白的树干，几截断枝
   out.log = [0, 1, 2].map((k) => {
-    const T = kit(), L = 3.0 + 1.6 * R(), n = half ? 7 : 11, path = Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return [(t - 0.5) * L, 0.06 + 0.16 * Math.sin(t * 2.6 + k) * (k === 1 ? 1.5 : 0.7) * (t - 0.2), 0.24 * Math.sin(t * 3.4 + k * 2) * L * 0.2, (0.12 - 0.075 * t) * (1 + 0.38 * Math.exp(-t * 11))]; }), c = WOOD[k], col = (v) => v3(c, 0.8 + 0.4 * vn(v.x * 1.4, v.z * 6 + v.y * 6, k)), uvO = (i, v) => [v.y * 26 + v.z * 26, v.x * 2.2];
-    T.add(logGeo(path, half ? 6 : 9, k * 5 + 2), col, 1, null, null, uvO);
-    for (let b = 0; b < 3; b++) { const i = 3 + Math.floor(R() * (n - 4)), q = path[i], a = R() * 6.28, up = 0.1 + 0.3 * R(), l = 0.3 + 0.55 * R(), r = q[3] * 0.38; T.add(logGeo([[q[0], q[1], q[2], r], [q[0] + Math.cos(a) * l * 0.4 + 0.1, q[1] + up * l * 0.55, q[2] + Math.sin(a) * l * 0.45, r * 0.7], [q[0] + Math.cos(a) * l + 0.2, q[1] + up * l, q[2] + Math.sin(a) * l, r * 0.3]], 5, b + k * 3), col, 1, null, null, uvO); }
+    const T = kit(), L = 3.0 + 1.6 * R(), n = half ? 7 : 11, path = Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return [(t - 0.5) * L, 0.06 + 0.16 * Math.sin(t * 2.6 + k) * (k === 1 ? 1.5 : 0.7) * (t - 0.2), (0.20 * Math.sin(t * 3.4 + k * 2) + 0.07 * Math.sin(t * 9.1 + k)) * L * 0.2, (0.118 - 0.040 * t) * (1 + 0.30 * Math.exp(-t * 9) + 0.10 * Math.sin(t * 19 + k * 3) * (1 - t))]; }), c = WOOD[k], col = (v) => v3(c, 0.8 + 0.4 * vn(v.x * 1.4, v.z * 6 + v.y * 6, k)), uvO = (i, v) => [v.y * 26 + v.z * 26, v.x * 2.2];
+    T.add(logGeo(lv ? path.filter((_, i) => i % 2 === 0) : path, half ? 6 : lv ? 5 : 11, k * 5 + 2), col, 1, null, null, uvO);
+    for (let b = 0; b < 3; b++) { const i = 3 + Math.floor(R() * (n - 4)), q = path[i], a = R() * 6.28, up = 0.1 + 0.3 * R(), l = 0.3 + 0.55 * R(), r = q[3] * 0.38; T.add(logGeo([[q[0], q[1], q[2], r], [q[0] + Math.cos(a) * l * 0.4 + 0.1, q[1] + up * l * 0.55, q[2] + Math.sin(a) * l * 0.45, r * 0.7], [q[0] + Math.cos(a) * l + 0.2, q[1] + up * l, q[2] + Math.sin(a) * l, r * 0.3]], lv ? 3 : 5, b + k * 3), col, 1, null, null, uvO); }
     return T.done(150);
   });
   // 枯枝：几根小棍子
   out.stick = [0, 1].map((k) => { const T = kit(); for (let i = 0; i < 4; i++) { const a = R() * 3.14, d = R() * 0.4, l = 0.3 + 0.5 * R(), x = Math.cos(a * 3) * d, z = Math.sin(a * 3) * d, r = 0.006 + 0.009 * R(); T.add(logGeo([[x, 0.012, z, r], [x + Math.cos(a) * l * 0.5, 0.03 + 0.03 * R(), z + Math.sin(a) * l * 0.5 + 0.03, r * 0.8], [x + Math.cos(a + 0.3) * l, 0.012 + 0.07 * R(), z + Math.sin(a + 0.3) * l, r * 0.4]], 4, i + k), v3(WOOD[(i + k) % 3], 0.8), 1, null, null, (q, v) => [v.y * 60, v.x * 4]); } return T.done(42); });
   // 风吹到墙脚、岩石脚下的积沙：一条长长的矮沙堆，靠墙那边高，慢慢平到地里
   out.drift = [0, 1, 2].map((k) => {
-    const T = kit(), P = [], I = [], U = 16, V = 7; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const u = (i / U) * 2 - 1, v = j / V, e = Math.pow(Math.max(0, 1 - u * u), 0.75), w = 0.55 + 0.45 * vn(u * 2.6 + k * 7, 3, 61); P.push(u * 1.7, -0.02 + 0.34 * e * w * Math.pow(1 - v, 1.7), -0.15 + v * (0.45 + 0.75 * w) * (0.4 + 0.6 * e)); }
+    const T = kit(), P = [], I = [], U = lv > 1 ? 6 : lv ? 10 : 16, V = lv > 1 ? 3 : lv ? 4 : 7; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const u = (i / U) * 2 - 1, v = j / V, e = Math.pow(Math.max(0, 1 - u * u), 0.75), w = 0.55 + 0.45 * vn(u * 2.6 + k * 7, 3, 61); P.push(u * 1.7, -0.02 + 0.34 * e * w * Math.pow(1 - v, 1.7), -0.15 + v * (0.45 + 0.75 * w) * (0.4 + 0.6 * e)); }
     for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const a = j * (U + 1) + i; I.push(a, a + U + 1, a + 1, a + 1, a + U + 1, a + U + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); T.add(g, [0.6, 0.5, 0.38], 5); return T.done(110);
   });
   // 城墙脚的碎石：墙上掉下来的、坡上滚下来的，一小堆一小堆，长着苔（x＝沿着墙、z＝往外）
-  out.rub = [0, 1, 2, 3, 4].map((k) => { const T = kit(), R = rng(5100 + k), W = [[0.42, 0.355, 0.265], [0.30, 0.29, 0.275], [0.36, 0.32, 0.26], [0.25, 0.245, 0.235]]; for (let i = 0; i < 12; i++) { const s = i < 3 ? 0.13 + 0.2 * R() : 0.035 + 0.085 * R(), x = (R() - 0.5) * 2.3, z = 0.02 + 0.8 * R() * R() + (i < 3 ? 0 : 0.12), g0 = rockGeo(1300 + k * 13 + i, i < 3 ? 1 : 0, 0.8).toNonIndexed(); g0.computeVertexNormals(); T.add(g0, v3(W[(i + k) % 4], 0.85 + 0.3 * R()), 6, M4(x, s * 0.18, z, R() * 6.3, (R() - 0.5) * 0.6, (R() - 0.5) * 0.6, s * (1 + 0.4 * R()), s * (0.65 + 0.3 * R()), s)); } return T.done(105); });
+  out.rub = [0, 1, 2, 3, 4].map((k) => { const T = kit(), R = rng(5100 + k), W = [[0.42, 0.355, 0.265], [0.30, 0.29, 0.275], [0.36, 0.32, 0.26], [0.25, 0.245, 0.235]]; for (let i = 0; i < 12; i++) { const s = i < 3 ? 0.13 + 0.2 * R() : 0.035 + 0.085 * R(), x = (R() - 0.5) * 2.3, z = 0.02 + 0.8 * R() * R() + (i < 3 ? 0 : 0.12), g0 = i >= 3 && lv ? gem(1300 + k * 13 + i) : rockGeo(1300 + k * 13 + i, i < 3 && lv < 2 ? 1 : 0, 0.8).toNonIndexed(); g0.computeVertexNormals(); T.add(g0, v3(W[(i + k) % 4], 0.85 + 0.3 * R()), 6, M4(x, s * 0.18, z, R() * 6.3, (R() - 0.5) * 0.6, (R() - 0.5) * 0.6, s * (1 + 0.4 * R()), s * (0.65 + 0.3 * R()), s)); } return T.done(105); });
   // 树下的落叶：一片片卷着边的叶子
   out.leaf = [0, 1, 2].map((k) => {
-    const T = kit(), P = [], I = [], Cc = []; for (let i = 0; i < (half ? 16 : 34); i++) { const a = R() * 6.28, d = 0.95 * Math.sqrt(R()), t = R() * 6.28, l = 0.035 + 0.03 * R(), w = l * 0.42, x = Math.cos(a) * d, z = Math.sin(a) * d, cu = 0.3 + 0.9 * R(), c = mixC(mixC([0.20, 0.17, 0.05], [0.34, 0.19, 0.06], R()), [0.15, 0.20, 0.05], R() < 0.3 ? 0.8 : 0), b = P.length / 3, ct = Math.cos(t), st = Math.sin(t), y = 0.004 + 0.02 * R(); for (const [u, v, h] of [[-1, 0, 0.1], [0, -1, cu], [0, 1, cu * 0.7], [1, 0, 0.35], [0, 0, 0]]) P.push(x + ct * u * l - st * v * w, y + h * w, z + st * u * l + ct * v * w); I.push(b, b + 4, b + 1, b, b + 2, b + 4, b + 4, b + 3, b + 1, b + 4, b + 2, b + 3); for (let q = 0; q < 5; q++) Cc.push(c); }
+    const T = kit(), P = [], I = [], Cc = []; for (let i = 0; i < (half ? 16 : 34); i++) { const a = R() * 6.28, d = 0.95 * Math.sqrt(R()), t = R() * 6.28, l = 0.035 + 0.03 * R(), w = l * 0.42, x = Math.cos(a) * d, z = Math.sin(a) * d, cu = 0.3 + 0.9 * R(), c = mixC(mixC([0.20, 0.17, 0.05], [0.34, 0.19, 0.06], R()), [0.15, 0.20, 0.05], R() < 0.3 ? 0.8 : 0), b = P.length / 3, ct = Math.cos(t), st = Math.sin(t), y = 0.004 + 0.02 * R(); for (const [u, v, h] of [[-1, 0, 0.1], [0, -1, cu], [0, 1, cu * 0.7], [1, 0, 0.35], [0, 0, 0]]) P.push(x + ct * u * l - st * v * w, y + h * w, z + st * u * l + ct * v * w); if (lv) I.push(b, b + 3, b + 1, b, b + 2, b + 3); else I.push(b, b + 4, b + 1, b, b + 2, b + 4, b + 4, b + 3, b + 1, b + 4, b + 2, b + 3); for (let q = 0; q < 5; q++) Cc.push(c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); T.add(g, (v, w, i) => Cc[i], 4); return T.done(40);
   });
   return out;
@@ -243,7 +249,7 @@ export function buildShore({ scene, camera, lands, clock, half = false, params, 
 
   const G3 = new THREE.Group(); G3.name = 'shore'; scene.add(G3);
   // ---- ③ 小东西 ----
-  const SH = shapes(half), names = Object.keys(SH), all = names.flatMap((n) => SH[n]), nv = all.reduce((s, g) => s + g.attributes.position.count, 0), ni = all.reduce((s, g) => s + g.index.count, 0);
+  const SH = shapes(half), names = Object.keys(SH), LV = half ? [SH] : [SH, shapes(false, 1), shapes(false, 2)], all = LV.flatMap((S) => names.flatMap((n) => S[n])), nv = all.reduce((s, g) => s + g.attributes.position.count, 0), ni = all.reduce((s, g) => s + g.index.count, 0);
   const bmat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   bmat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, NZ_U, SAND_U);
@@ -263,8 +269,8 @@ export function buildShore({ scene, camera, lands, clock, half = false, params, 
   };
   bmat.customProgramCacheKey = () => 'shore-bits-2';
   const bm = new THREE.BatchedMesh(Math.max(1, items.length), nv, ni, bmat); bm.name = 'shore-bits'; bm.sortObjects = false; bm.receiveShadow = true; bm.layers.set(1); bm.renderOrder = -20; bm.frustumCulled = false; bm.raycast = () => {};
-  const gid = {}; for (const n of names) gid[n] = SH[n].map((g) => bm.addGeometry(g)); const mt = new THREE.Matrix4(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), nn = new THREE.Vector3(), ps = new THREE.Vector3(), sc = new THREE.Vector3();
-  for (const o of items) { o.R = SH[o.k][0].userData.R; o.id = bm.addInstance(gid[o.k][o.v % gid[o.k].length]); nn.set(o.nx, o.ny, o.nz).normalize(); qA.setFromUnitVectors(up, nn); qB.setFromAxisAngle(up, o.yaw); bm.setMatrixAt(o.id, mt.compose(ps.set(o.x, o.y, o.z), qA.multiply(qB), sc.set(o.s, o.sy, o.s))); bm.setVisibleAt(o.id, false); o.on = false; }
+  const gid = {}, gfar = {}; for (const n of names) { gid[n] = SH[n].map((g) => bm.addGeometry(g)); gfar[n] = SH[n].map((_, i) => LV.map((S, l) => (l ? bm.addGeometry(S[n][i]) : gid[n][i]))); } const mt = new THREE.Matrix4(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), nn = new THREE.Vector3(), ps = new THREE.Vector3(), sc = new THREE.Vector3();
+  for (const o of items) { o.R = SH[o.k][0].userData.R; o.id = bm.addInstance(gid[o.k][o.v % gid[o.k].length]); o.lv = 0; { const q = FARK[o.k], m = o.k === 'rock' ? Math.max(o.s, o.sy) / 0.42 : o.s; o.d1 = (q[0] * m) ** 2; o.d2 = (q[1] * m) ** 2; } nn.set(o.nx, o.ny, o.nz).normalize(); qA.setFromUnitVectors(up, nn); qB.setFromAxisAngle(up, o.yaw); bm.setMatrixAt(o.id, mt.compose(ps.set(o.x, o.y, o.z), qA.multiply(qB), sc.set(o.s, o.sy, o.s))); bm.setVisibleAt(o.id, false); o.on = false; }
   G3.add(bm);
 
   // ---- ② 沙丘草 ----
@@ -340,7 +346,7 @@ export function buildShore({ scene, camera, lands, clock, half = false, params, 
     update() {
       const cam = camera.position, t1 = performance.now(); camera.getWorldDirection(dir); TU.uTPx.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / 1080;
       const v = lands.map((l) => (!l.vis || l.vis() ? 1 : 0)).join('');
-      if (cam.distanceToSquared(bits0) > 2 || v !== vis0) { bits0.copy(cam); st.bits = 0; for (const o of items) { const dx = o.x - cam.x, dy = o.y - cam.y, dz = o.z - cam.z, on = dx * dx + dy * dy + dz * dz < o.R * o.R && (!o.land.vis || o.land.vis()); if (on) st.bits++; if (on !== o.on) { o.on = on; bm.setVisibleAt(o.id, on); } } bm.visible = st.bits > 0; }
+      if (cam.distanceToSquared(bits0) > 2 || v !== vis0) { bits0.copy(cam); st.bits = 0; for (const o of items) { const dx = o.x - cam.x, dy = o.y - cam.y, dz = o.z - cam.z, dd = dx * dx + dy * dy + dz * dz, on = dd < o.R * o.R && (!o.land.vis || o.land.vis()); if (on) { st.bits++; if (!half) { const h = o.lv ? 0.85 : 1, l = dd > o.d2 * (o.lv > 1 ? 0.85 : 1) ? 2 : dd > o.d1 * h ? 1 : 0; if (l !== o.lv) { o.lv = l; bm.setGeometryIdAt(o.id, gfar[o.k][o.v % gfar[o.k].length][l]); } } } if (on !== o.on) { o.on = on; bm.setVisibleAt(o.id, on); } } bm.visible = st.bits > 0; }
       if (v !== vis0 || cam.distanceToSquared(pc) > 1.5 || dir.dot(pd) < 0.9975) { const jump = cam.distanceToSquared(pc) > 400; fill(); if (jump) for (let q = 0; q < 2; q++) { TU.uTRA.value = wantA; TU.uTRB.value = wantB; fill(); } } vis0 = v; TU.uTRA.value += (wantA - TU.uTRA.value) * 0.06; TU.uTRB.value += (wantB - TU.uTRB.value) * 0.06; { const mv = Math.abs(wantA - TU.uTRA.value) + Math.abs(wantB - TU.uTRB.value) > 0.3; if (moving && !mv) fill(); moving = mv; }   // 草太密放不下：范围慢慢缩小，不会一片突然不见
       st.ms = Math.max(st.ms * 0.98, performance.now() - t1);
     },

@@ -1,9 +1,12 @@
 // 第二階段：載入第 85 層 glb（建築、野外魔物、Boss），擺放、碰撞與簡易遊走 AI。
 // 模型皆由 scripts/build_floor_085_*.py 以 Blender 產生；手機使用 _low 版本。
 import * as T from '../floor-041/three.module.min.js';
-import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
+import { glb } from './glb.js';
+import { shareTextures } from '../../shared/models/texture-budget.js';
 import { blobShadow } from './kit.js';
-import { NODES, heightAt, rng, routeDist, signedDist, LAKE, walkable , WATER_LEVEL } from './data.js';
+import { addShell, groundAt, layDeck, layTreads } from './ground.js';
+import { NODES, landing, heightAt, rng, routeDist, signedDist, LAKE, walkable , WATER_LEVEL } from './data.js';
+import { thinArch } from './sight.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 // 平面朝向 (fx,fy) → glb 正面（局部 +z）的 rotation.y
@@ -13,15 +16,14 @@ export const BUILDINGS = ['gate', 'stele', 'shop', 'inn', 'house-a', 'house-b', 
 export const FOES = ['treefolk', 'mushroom', 'crab'];
 export const FOE_MODEL = { freshcrab: 'crab' }; // R28：鮮蟹借毒蟹模型，另上色
 
-export async function loadModels(lowSpec, onProgress) {
-  const loader = new GLTFLoader(), suf = lowSpec ? '_low' : '';
-  const files = [...BUILDINGS.map((b) => `bld_${b}`), ...FOES.map((f) => `foe_${f}`), 'boss_trihead'];
+const FILES = [...BUILDINGS.map((b) => `bld_${b}`), ...FOES.map((f) => `foe_${f}`), 'boss_trihead'], pathOf = (f, lowSpec) => `./models/${f}${lowSpec ? '_low' : ''}.glb`;
+export const modelFiles = (lowSpec) => FILES.map((f) => pathOf(f, lowSpec));
+
+export async function loadModels(lowSpec) {
   const out = {};
-  let done = 0;
-  await Promise.all(files.map(async (f) => {
-    out[f] = await loader.loadAsync(`./models/${f}${suf}.glb`);
-    onProgress?.(++done, files.length);
-  }));
+  await Promise.all(FILES.map(async (f) => { out[f] = await glb.loadAsync(pathOf(f, lowSpec)); }));
+  shareTextures(BUILDINGS.map((b) => out[`bld_${b}`].scene), (m, slot) => slot); // 八種建築是同一張貼圖
+  shareTextures(FOES.map((f) => out[`foe_${f}`].scene), (m, slot) => slot); // 三種魔物也是
   return out;
 }
 
@@ -106,7 +108,7 @@ export function placeBuildings(scene, gl, collider) {
   // 石窟入口石門：在 7 號節點往迴廊方向 8 公尺，正面朝來路
   const g7 = node('grotto'), pa = node('passage');
   const L = Math.hypot(pa.x - g7.x, pa.y - g7.y), ux = (pa.x - g7.x) / L, uy = (pa.y - g7.y) / L;
-  put('grotto', g7.x + ux * 8, g7.y + uy * 8, yawTo(ux, uy));
+  { const g = put('grotto', g7.x + ux * 8, g7.y + uy * 8, yawTo(ux, uy)); g.updateMatrixWorld(true); g.traverse((o) => { if (o.isMesh && o.visible) layTreads(o.geometry, o.matrixWorld); }); g.traverse((o) => { if (o.isMesh && o.visible) addShell(collider, o.geometry, o.matrixWorld, 'grotto'); }); } // 門前石階與門檻
   // 目標卡 12-grotto-gate R5：拱門內改成深暗隧道，深處一點藍光（取代平板褐色內壁的觀感）
   {
     const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
@@ -115,7 +117,7 @@ export function placeBuildings(scene, gl, collider) {
     x.fillStyle = g; x.fillRect(0, 0, 64, 128);
     const gx = g7.x + ux * 8 - ux * 1.6, gy = g7.y + uy * 8 - uy * 1.6;
     const tun = new T.Mesh(new T.PlaneGeometry(7, 10), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c) }));
-    tun.position.set(gx, heightAt(gx, gy) + 5, -gy); tun.rotation.y = Math.atan2(ux, -uy) ; tun.name = 'grotto-tunnel'; scene.add(tun);
+    tun.position.set(gx, heightAt(gx, gy) + 5, -gy); tun.rotation.y = Math.atan2(ux, -uy) ; tun.name = 'grotto-tunnel'; tun.material.transparent = true; scene.add(tun); placed.dark = tun;
   }
   // grotto-gate-kit 以兩座 CrystalLamp 取代石門自帶晶燈
   placed[placed.length - 1].g.traverse((o) => { if (/Grotto_Main_Crystal/.test(o.name)) o.visible = false; });
@@ -124,7 +126,7 @@ export function placeBuildings(scene, gl, collider) {
   for (let y = pa.y - 76; y <= pa.y + 4; y += 8) {
     const x = lk.x + (pa.x - lk.x) * (y - lk.y) / (pa.y - lk.y);
     bridges.push({ x, y, h: heightAt(x, y) - 0.1 });
-    put('bridge', x, y, yawTo(pa.x - lk.x, pa.y - lk.y), { h: heightAt(x, y) - 0.1 });
+    const ry = yawTo(pa.x - lk.x, pa.y - lk.y); put('bridge', x, y, ry, { h: heightAt(x, y) - 0.1 }); layDeck(x, y, heightAt(x, y) + 0.8, 2.6, 4.05, ry);
   }
   // 目標卡 corridor P0：兩側水槽的亮青色壓到石沿以下（只改橋的水材質一份）
   // 目標卡 corridor P1：橋面疊拱形陰影帶（每節重複）、水槽靠牆暗帶；只改橋自己的材質副本
@@ -133,13 +135,13 @@ export function placeBuildings(scene, gl, collider) {
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; varying vec3 vLN;').replace('#include <map_fragment>', water
           ? '#include <map_fragment>\n{ float ax = abs(vL.x); diffuseColor.rgb *= (1.0 - 0.55 * (smoothstep(4.6, 5.6, ax) + 1.0 - smoothstep(2.9, 3.5, ax))) * (0.8 + 0.35 * smoothstep(0.55, 0.95, sin(vL.z * 2.3 + sin(vL.x * 3.1) * 1.5) * sin(vL.z * 0.9 - vL.x * 1.7))); }'
           : '#include <map_fragment>\n{ float top = smoothstep(0.85, 0.97, vLN.y) * (1.0 - smoothstep(2.3, 2.8, abs(vL.x))); float z = vL.z; float arch = smoothstep(0.15, 0.55, cos(z * 0.785398 + 0.6 * sin(vL.x * 1.2)));\n  diffuseColor.rgb *= 1.0 - 0.38 * top * arch; }'); };
-      c.customProgramCacheKey = () => 'bridge-r11' + (water ? 'w' : 'm'); cache.set(m, c); return c; };
+      c.customProgramCacheKey = () => 'bridge-r11' + (water ? 'w' : 'm'); if (!water) thinArch(c); cache.set(m, c); return c; };
     for (const b of placed) if (b.kind === 'bridge') b.g.traverse((o) => { if (o.isMesh && /bld85_(main|water)/.test(o.material?.name)) o.material = lp(o.material, o.material.name === 'bld85_water'); }); }
   { const done = new Set(); for (const b of placed) if (b.kind === 'bridge') b.g.traverse((o) => { if (o.isMesh && o.material?.name === 'bld85_water' && !done.has(o.material)) { done.add(o.material); o.material.color.multiplyScalar(0.55); o.material.color.offsetHSL(0, -0.25, 0); } }); }
   let portal = null;
   gate.traverse((o) => { if (o.isMesh && /Portal/.test(o.name)) portal = o; });
   if (portal) { portal.material = portal.material.clone(); portal.material.transparent = true; portal.material.depthWrite = false; portal.material.color.set('#7fd6ff'); } // 目標卡 plaza P0 R8：門心偏青、不刷白
-  return { placed, portal, bridges, houses: spots.length };
+  return { placed, portal, bridges, dark: placed.dark, houses: spots.length };
 }
 
 // ── 野外魔物 ──
@@ -168,6 +170,7 @@ export class Foes {
           // 迴廊分流槽：拱橋兩側濕槽（x ±4.5）
           const lk = node('lake');
           y = nd.y - 70 + r() * 70; x = lk.x + (nd.x - lk.x) * (y - lk.y) / (nd.y - lk.y) + (i % 2 ? 4.5 : -4.5);
+          const to = landing(nd); if (Math.hypot(x - to.x, y - to.y) < 14) continue; // 傳送過來時不會馬上被夾
         } else {
           const a = r() * 6.283, dd = 12 + r() * rad;
           x = nd.x + Math.cos(a) * dd; y = nd.y + Math.sin(a) * dd;
@@ -177,7 +180,7 @@ export class Foes {
         const mixer = new T.AnimationMixer(g), acts = {};
         for (const c of src.animations) acts[c.name] = mixer.clipAction(c);
         for (const k of ['Attack', 'Hit', 'Death']) if (acts[k]) { acts[k].setLoop(T.LoopOnce); acts[k].clampWhenFinished = false; }
-        const f = { kind, g, mixer, acts, cur: null, x, y, hx: x, hy: y, tx: x, ty: y, yaw: r() * 6.28, speed, wait: r() * 3, range: rad === 'trough' ? 0 : 10, trough: rad === 'trough', busy: 0 };
+        const f = { kind, zone: nid, size: 1, g, mixer, acts, cur: null, x, y, hx: x, hy: y, tx: x, ty: y, yaw: r() * 6.28, speed, wait: r() * 3, range: rad === 'trough' ? 0 : 10, trough: rad === 'trough', busy: 0 };
         g.name = `foe_${kind}`;
         if (kind === 'freshcrab') { const tint = new T.Color(1.3, 0.95, 0.78); g.traverse((o) => { if (o.isMesh && o.material?.color && o.material.type !== 'MeshBasicMaterial') { o.material = o.material.clone(); o.material.color.multiply(tint); } }); } // R28：鮮蟹偏暖沙橘，和石槽的青黑毒蟹分開
         g.add(blobShadow(kind === 'treefolk' ? 5.5 : (kind === 'crab' || kind === 'freshcrab') ? 3 : 5.2)); if (kind === 'mushroom') { const b2 = blobShadow(8.5); b2.material = b2.material.clone(); b2.material.opacity = 0.35; b2.position.set(-0.8, 0.2, -1.2); g.add(b2); } // R14 bounty：蘑菇傘下大片軟影（偏向背光側） // 核心深、外圈淡：腳下接觸影＋身後草色壓暗
@@ -226,7 +229,7 @@ export class Foes {
       }
       let dyaw = f.yaw - f.g.rotation.y; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       f.g.rotation.y += dyaw * Math.min(1, dt * 5);
-      f.g.position.set(f.x, f.trough ? heightAt(f.x, f.y) - 0.1 : Math.max(heightAt(f.x, f.y), WATER_LEVEL - 0.6), -f.y); // 淺灘涉水：不沉到湖底
+      f.g.position.set(f.x, f.trough ? heightAt(f.x, f.y) - 0.1 : groundAt(f.x, f.y), -f.y); // 淺灘涉水：不沉到湖底
       if (!(f.hs > 0)) f.mixer.update(dt); // R26：hit-stop 期間動畫也停
     }
     return active;
@@ -292,7 +295,7 @@ export class Boss {
     if (!this.head[k]) return;
     this.hidden[k] = !on;
     if (k === 'R' && this.horn) this.horn.visible = on; // 斷頭瞬間封印角一起折落（掉落物另由 fight 給）
-    if (on) { this.grow[k] = 0; const clip = k === 'R' ? 'RegrowRight' : k === 'L' ? 'RegrowLeft' : null; if (clip) this.play(clip, 0.1); }
+    if (on) { this.grow[k] = 0; this.head[k].scale.setScalar(1); const clip = k === 'R' ? 'RegrowRight' : k === 'L' ? 'RegrowLeft' : null; if (clip) this.play(clip, 0.1); }
   }
   get headRHidden() { return this.hidden.R; }
   // 除錯 H：切換右頭
@@ -305,7 +308,10 @@ export class Boss {
       if (d > 58) this.armed = true;
     }
     this.g.visible = this.g.userData.gone ? false : Math.hypot(this.x - camPos.x, -this.y - camPos.z) < 220;
-    if (this.g.visible) this.mixer.update(dt);
+    if (this.g.visible) {
+      for (const k in this.head) this.head[k].scale.setScalar(1); // 斷頭時縮成零的大小不能留給片段，不然長回來的頭看不見
+      this.mixer.update(dt);
+    }
     // 水脈慢速脈動：自發光 1.2–2.2，約 4.8 秒一輪
     this.pulseT = (this.pulseT || 0) + dt;
     if (this.vein) this.vein.emissiveIntensity = 1.7 + 0.5 * Math.sin(this.pulseT * 1.3);

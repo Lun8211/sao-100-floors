@@ -7,6 +7,13 @@ import { createEnvironment, createMaterials } from './environment.js';
 import { createCombat } from './combat-ai.js';
 import { createHud, createSave, createSound, element } from './hud-audio.js';
 import { animateRig, createRig, createWorld, marker, pointRig, updateRigBatches } from './kitbash-zones.js';
+import { createRingCity } from './ring-city.js';
+import { createCityLife } from './city-life.js';
+import { loadProps } from './props.js';
+import { createCrownHall } from './crown-hall.js';
+import { createSkyWeather } from './sky-weather.js';
+import { createGuidance, createMenu, loadSettings } from './guidance.js';
+import { createVfx } from './vfx.js';
 import { createPhysics, surfaceAt } from './topology.js';
 const sharedLogin = '../../../shared/link-start-login.js';
 const params = new URLSearchParams(location.search);
@@ -25,7 +32,8 @@ const resultTitle = element('result-title');
 const resultDetail = element('result-detail');
 const returnButton = element('return');
 const audioButton = element('audio');
-const camera = new THREE.PerspectiveCamera(58, 1, .15, 560);
+// Far plane reaches across the ring city to the far arc of the deck.
+const camera = new THREE.PerspectiveCamera(58, 1, .15, 1300);
 const life = new AbortController();
 const signal = life.signal;
 const ready = element('renderer-label');
@@ -45,12 +53,20 @@ async function mount() {
     const { scene, renderer } = graphics;
     const materials = createMaterials();
     const art = createWorld(scene, materials);
+    const ring = createRingCity(scene, materials, economical);
+    const cityLife = createCityLife(scene, materials, economical);
+    void loadProps(scene, materials);
+    const crownHall = createCrownHall(scene, materials);
+    const skyWeather = createSkyWeather({ sun: graphics.sun, hemisphere: graphics.hemisphere, scene, renderer }, economical);
+    // ?time=day|dusk|night and ?weather=clear|cloudy|rain|snow pin the sky for previews
+    const pinTime = params.get('time'), pinWeather = params.get('weather');
+    const skyStatus = element('sky-status');
     const physics = createPhysics();
     const mover = createMover(physics.world);
     const cameraRig = createCameraRig(camera);
     const player = createRig(scene, materials, 'player');
     const crew = [
-        createRig(scene, materials, 'npc'), createRig(scene, materials, 'npc'), createRig(scene, materials, 'npc'),
+        createRig(scene, materials, 'smith'), createRig(scene, materials, 'astronomer'), createRig(scene, materials, 'worker'),
     ];
     for (let i = 0; i < crew.length; i++) {
         const [x, z] = [SPOTS.artisan, SPOTS.mirror, SPOTS.worker][i];
@@ -68,6 +84,11 @@ async function mount() {
     ];
     const hud = createHud(), controls = createControls(canvas, game), sound = createSound(), save = createSave();
     const progress = save.progress;
+    const settings = loadSettings();
+    controls.state.look = settings.look;
+    const guidance = createGuidance(scene, camera, materials);
+    const travellerMenu = createMenu(settings, changed => { controls.state.look = changed.look; });
+    const crewNames = ['陸鉚', '岑曜', '吊籠工人'];
     let canLoad = false;
     let storageAvailable = true;
     try {
@@ -89,7 +110,9 @@ async function mount() {
     let backCollider;
     let exitCollider;
     let lastSave = Promise.resolve();
+    const vfx = createVfx(scene);
     const combat = createCombat(scene, materials, {
+        impact(heavy) { vfx.flash(settings.flash * (heavy ? .32 : .12)); },
         effect(kind, x, z) { sound.effect(kind, (z - mover.at.z) / 12 + (x - mover.at.x) / 42); },
         message: hud.message,
         damage: hud.damage,
@@ -102,7 +125,7 @@ async function mount() {
             sound.effect('chime', 0);
             persist();
         },
-    });
+    }, vfx);
     const party = combat.party;
     const near = (x, z, radius = 3.2) => (mover.at.x - x) ** 2 + (mover.at.z - z) ** 2 <= radius * radius;
     function persist() {
@@ -207,6 +230,35 @@ async function mount() {
         if (progress.story === 3)
             return combat.canAdvance() ? label(10) : '擊敗配重井東側的失控監工';
         return party.bossLive ? '擊敗守層者・星穹鋼鐵帝王' : '穿過配重井，進入鋼冠殿';
+    }
+    // Where the current objective is, for the floating marker and the menu map.
+    function objectiveTarget() {
+        const at = (spot, name, dz = 0) => ({ x: spot[0], z: spot[1] + dz, y: surfaceAt(spot[0], spot[1]) ?? 0, name });
+        if (progress.completed)
+            return null;
+        if (progress.bossCleared)
+            return at(SPOTS.exit, '第 085 層轉移門');
+        if (progress.story === 0)
+            return at(SPOTS.artisan, '陸鉚', 1.05);
+        if (progress.story === 1)
+            return at(SPOTS.mirror, '岑曜・子午巨鏡', 1.05);
+        if (progress.story === 2)
+            return at(SPOTS.worker, '吊籠工人', 1.05);
+        if (progress.story === 3)
+            return combat.canAdvance() ? at(SPOTS.brake, '配重井制動柄') : at(SPOTS.brake, '失控監工');
+        return party.bossLive ? null : at(SPOTS.arena, '鋼冠殿');
+    }
+    function menuState() {
+        return {
+            story: progress.story, records: progress.records, shortcut: progress.shortcut, forged: progress.forged,
+            coins: progress.coins, heals: party.heals, bossCleared: progress.bossCleared, completed: progress.completed,
+            objective: objectives(), player: mover.at, target: objectiveTarget(),
+        };
+    }
+    // Focus goes back to the game view, so Space dodges instead of pressing a button.
+    function refocus() {
+        document.activeElement?.blur?.();
+        canvas.focus({ preventScroll: true });
     }
     function interact(i) {
         if (!i)
@@ -335,6 +387,8 @@ async function mount() {
         if (gameState.mode === 'menu') {
             menu.close();
             gameState.mode = 'play';
+            controls.clear();
+            refocus();
         }
         else {
             document.exitPointerLock?.();
@@ -342,6 +396,9 @@ async function mount() {
             menu.showModal();
             gameState.mode = 'menu';
             element('journal').textContent = objectives();
+            travellerMenu.refresh(menuState());
+            travellerMenu.show('quests');
+            element('menu-resume').focus({ preventScroll: true });
         }
         sound.effect('chime', 0);
     }
@@ -358,7 +415,6 @@ async function mount() {
     function zoneAt(x) {
         return ZONES.find(zone => x < (zone.to + 1) * CELL) ?? ZONES[ZONES.length - 1];
     }
-
     function fixed(dt, input) {
         if (gameState.mode !== 'play')
             return;
@@ -368,8 +424,12 @@ async function mount() {
             member.root.visible = Math.hypot(at.x - member.root.position.x, at.z - member.root.position.z) < 53;
         }
         const interaction = selectInteraction();
-        if (input & Action.use)
-            interact(interaction);
+        if (input & Action.use) {
+            if (interaction)
+                interact(interaction);
+            else
+                hud.message('附近沒有可以互動的對象。跟著橙色菱形標記前往目標。', 1.8);
+        }
         hint = label(interaction);
         if (smithStart >= 0 && interaction !== 3) {
             smithStart = -1;
@@ -384,6 +444,9 @@ async function mount() {
         const speed = combat.update(at, controls.state.x, controls.state.z, controls.state.yaw, controls.state.sprint, controls.state.guard, input, dt);
         mover.drive(speed.x, speed.z + (windZone && !controls.state.guard ? wind * 1.8 : 0), dt);
         art.tick(gameState.elapsed, at.x, wind, progress.story >= 2);
+        ring.tick(gameState.elapsed);
+        cityLife.tick(gameState.elapsed, dt, at.x);
+        crownHall.tick(gameState.elapsed);
         if (windZone && Math.abs(wind) < .11 && gameState.elapsed - lastWarning > 2.3) {
             lastWarning = gameState.elapsed;
             sound.effect('warning', -.2);
@@ -427,6 +490,7 @@ async function mount() {
         const elapsed = timer.getDelta();
         const dt = Math.min(elapsed, .05);
         const before = performance.now();
+        skyWeather.update(dt, pinTime ?? settings.time, pinWeather ?? settings.weather);
         const pressed = controls.poll();
         if (pressed & Action.menu)
             flipMenu();
@@ -439,7 +503,10 @@ async function mount() {
         }
         const yaw = combat.getTarget() && gameState.mode === 'play' ?
             Math.atan2(combat.getTarget().z - mover.at.z, combat.getTarget().x - mover.at.x) : controls.state.yaw;
-        cameraRig.follow(mover.at, yaw, controls.state.pitch, dt, party.shake, combat.cinematic());
+        cameraRig.follow(mover.at, yaw, controls.state.pitch, dt, settings.shake ? party.shake : 0, combat.cinematic());
+        if (gameState.mode === 'play') {
+            guidance.update(objectiveTarget(), mover.at, gameState.elapsed, crew.map((member, i) => ({ x: member.root.position.x, y: member.root.position.y, z: member.root.position.z, name: crewNames[i] })));
+        }
         const elapsedMs = timestamp - lastHudAt;
         if (elapsedMs >= 95) {
             lastHudAt = timestamp;
@@ -447,13 +514,18 @@ async function mount() {
             const onWindBridge = zone.type === 'bridge';
             const zoneLabel = onWindBridge ? `${zone.name} · 格擋抗側風` : zone.name;
             hud.location(zoneLabel, objectives(), hint, Math.min(1, Math.max(0, mover.at.x / 239)));
+            const skyText = skyWeather.label();
+            if (skyStatus.textContent !== skyText)
+                skyStatus.textContent = skyText;
             hud.stats(party.hp, party.heals, progress.coins, party.combo, party.bossLive && !party.clear ? PHASES[party.phase].name : '', party.bossHp / BOSS_HP, party.stance, party.tell, party.hurt, Boolean(combat.getTarget()));
             sound.mix(onWindBridge, party.bossLive && !party.clear, party.hp < 20);
+            sound.rain(skyWeather.state.rain);
         }
         hud.smith(smithStart >= 0 && gameState.mode === 'play', smithNeedle(), hitsAtSmith);
         if (smithMiss && smithNeedle() <= .036)
             smithMiss = false;
         hud.tick(dt);
+        vfx.frame();
         updateRigBatches(scene);
         gameState.computeMs = gameState.computeMs * .94 + (performance.now() - before) * .06;
         if (!qaSoftware || gameState.frames % 6 === 0) {
@@ -533,6 +605,11 @@ async function mount() {
         audioButton.setAttribute('aria-pressed', String(muted));
     }, { signal });
     window.addEventListener('resize', graphics.resize, { signal });
+    // HUD buttons hand focus back to the game view after a click.
+    for (const button of element('hud').querySelectorAll('.unit-actions button, #prompt button')) {
+        button.addEventListener('click', () => { if (gameState.mode === 'play')
+            refocus(); }, { signal });
+    }
     function telemetry() {
         return {
             mode: gameState.mode, backend: economical ? 'WebGL2 compatibility' : 'WebGPU',
@@ -571,6 +648,19 @@ async function mount() {
                 controls.state.yaw = yaw;
                 controls.state.pitch = pitch;
                 combat.repositionAlly(x, z);
+            },
+            // QA-only: pause the simulation and hold an effect still for a screenshot.
+            previewVfx(kind, amount) {
+                gameState.mode = 'preview';
+                const at = mover.at;
+                if (kind === 'crescent')
+                    vfx.crescent(at.x, at.y, at.z, controls.state.yaw, amount);
+                if (kind === 'shockwave') {
+                    vfx.shockwave(at.x + 4, at.y, at.z);
+                    vfx.tick(amount * .7);
+                }
+                if (kind === 'flash')
+                    vfx.flash(amount);
             },
         } : {}),
     };

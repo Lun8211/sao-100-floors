@@ -18,11 +18,20 @@ const offsets = Array.from({ length: 16 }, (_, i) => [halton(i + 1, 2) - 0.5, ha
 // 花瓣、蝴蝶這類又小又快的東西，畫的時候把透明度寫成這個記號，疊合時就知道要用新的畫面。
 // 直接畫上螢幕時沒有這道工序，要寫回一。
 const MARK = 0.25;
+// 疊合的畫面已經調好色，每色十位元就夠，讀寫量是半精度浮點的一半。
+const TIGHT = { type: 'UNSIGNED_INT_2_10_10_10_REV', internalFormat: 'RGB10_A2' };
 export const swift = { value: 1 };
+
+// 沒有逐骨動態向量的實例，標出已換姿勢的像素。上一幀留下的輪廓也要排除。
+export function markMoving(shader) {
+  shader.uniforms.swift = swift;
+  shader.fragmentShader = 'uniform float swift;\n' +
+    shader.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a=swift;');
+}
 
 export function temporal(renderer) {
   const make = () =>
-    new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+    new T.WebGLRenderTarget(1, 1, { ...TIGHT, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
   let [past, next] = [make(), make()];
   const stage = new T.Scene(),
     lens = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
@@ -32,6 +41,10 @@ export function temporal(renderer) {
       history: { value: null },
       grain: { value: new T.Vector2() },
       cell: { value: new T.Vector2() },
+      taps: { value: 9 },
+      nativeGrid: { value: false },
+      filterX: { value: new T.Vector3() },
+      filterY: { value: new T.Vector3() },
       nudge: { value: new T.Vector2() },
       rewind: { value: new T.Matrix4() },
       still: { value: 0 },
@@ -52,7 +65,7 @@ export function temporal(renderer) {
     depthTest: false,
     depthWrite: false,
     vertexShader,
-    fragmentShader: `uniform highp sampler2D fresh,surface,history;uniform vec2 grain,cell,nudge;uniform mat4 rewind;uniform float still,blank,brisk;uniform vec4 movers[6],bodies[6];uniform float heights[6];uniform highp mat4 carry[6],locate;uniform int moving;
+    fragmentShader: `uniform highp sampler2D fresh,surface,history;uniform vec2 grain,cell,nudge;uniform int taps;uniform mat4 rewind;uniform float still,blank,brisk;uniform vec4 movers[6],bodies[6];uniform float heights[6];uniform highp mat4 carry[6],locate;uniform int moving;
  varying vec2 p;
  // 正在動的東西在舊畫面裡是殘影，這些範圍少沿用舊畫面。
  float lively(vec2 q){
@@ -75,51 +88,73 @@ export function temporal(renderer) {
      +vec4(texture2D(history,on).rgb,1.)*w.x*w.y+vec4(texture2D(history,vec2(hi.x,on.y)).rgb,1.)*d.x*w.y+vec4(texture2D(history,vec2(on.x,hi.y)).rgb,1.)*w.x*d.y;
    return max(s.rgb/s.a,vec3(0.));
  }
+ vec3 sum=vec3(0.),m1=vec3(0.),m2=vec3(0.);
+ float total=0.,near=1.,peak=0.,mass=0.,hot=0.;
+ ivec2 front,home,far;
+ uniform bool nativeGrid;
+ uniform vec3 filterX,filterY;
+ vec3 wx,wy,vx,vy;
+ void tap(int x,int y){
+   ivec2 q=clamp(home+ivec2(x-1,y-1),ivec2(0),far);
+   vec4 raw=texelFetch(fresh,q,0);vec3 c=toY(raw.rgb);
+   float w=wx[x]*wy[y];
+   sum+=c*w;total+=w;peak=max(peak,w);hot+=w*(1.-smoothstep(.01,.04,abs(raw.a-${MARK.toFixed(2)})));
+   // 低解析度時按距離加權，避免同一格內的裁色範圍完全相同。
+   float v=vx[x]*vy[y];
+   m1+=c*v;m2+=c*c*v;mass+=v;
+   // 輪廓跟著最靠前的表面移動，邊緣才不會拖尾。
+   float z=texelFetch(surface,q,0).r;
+   if(z<near){near=z;front=q;}
+ }
  void main(){
-   vec2 at=p/grain+nudge,base=floor(at);
-   ivec2 far=textureSize(fresh,0)-1,home=ivec2(base);
-   vec3 sum=vec3(0.),m1=vec3(0.),m2=vec3(0.);float total=0.,near=1.,peak=0.,mass=0.,hot=0.;ivec2 front=home;bool coarse=grain.x>cell.x*1.02;
-   // 高斯權重可拆成兩軸，九格共用六個指數值。原生解析度不需計算第二組。
-   vec2 delta=vec2(home)+.5-at;
-   vec3 dx=delta.x+vec3(-1.,0.,1.),dy=delta.y+vec3(-1.,0.,1.);
-   vec3 wx=exp(-2.3*dx*dx),wy=exp(-2.3*dy*dy);
-   vec3 vx=vec3(1.),vy=vec3(1.);
-   if(coarse){vx=exp(-.9*dx*dx);vy=exp(-.9*dy*dy);}
-   for(int i=0;i<9;i++){
-     ivec2 o=ivec2(i%3-1,i/3-1),q=clamp(home+o,ivec2(0),far);
-     vec4 raw=texelFetch(fresh,q,0);vec3 c=toY(raw.rgb);
-     float w=wx[i%3]*wy[i/3];
-     sum+=c*w;total+=w;peak=max(peak,w);hot+=w*(1.-smoothstep(.01,.04,abs(raw.a-${MARK.toFixed(2)})));
-     // 低解析度時按距離加權，否則同一格裡裁色的範圍都一樣，邊緣會變成一塊一塊。
-     float v=vx[i%3]*vy[i/3];
-     m1+=c*v;m2+=c*c*v;mass+=v;
-     // 輪廓跟著最靠前的表面移動，邊緣才不會拖尾。
-     float z=texelFetch(surface,q,0).r;
-     if(z<near){near=z;front=q;}
+   far=textureSize(fresh,0)-1;
+   vx=vec3(1.);vy=vec3(1.);
+   if(nativeGrid){
+     home=ivec2(gl_FragCoord.xy);
+     wx=filterX;wy=filterY;
+   }else{
+     vec2 at=p/grain+nudge;
+     home=ivec2(floor(at));
+     bool coarse=grain.x>cell.x*1.02;
+     vec2 delta=vec2(home)+.5-at;
+     vec3 dx=delta.x+vec3(-1.,0.,1.),dy=delta.y+vec3(-1.,0.,1.);
+     float sharp=coarse?3.6:mix(2.8,2.3,still);
+     wx=exp(-sharp*dx*dx);wy=exp(-sharp*dy*dy);
+     if(coarse){vx=exp(-.9*dx*dx);vy=exp(-.9*dy*dy);}
    }
+   front=home;
+   // 展開固定的十字取樣，避免逐個像素動態查索引。原生解析度再補四角。
+   tap(1,1);tap(1,0);tap(0,1);tap(2,1);tap(1,2);
+   if(taps>5){tap(0,0);tap(2,0);tap(0,2);tap(2,2);}
    vec3 now=sum/total;
    hot=smoothstep(.02,.4,hot/total);
    if(blank>.5){gl_FragColor=vec4(toRGB(now),hot);return;}
-   vec4 seen=vec4((vec2(front)+.5)*grain*2.-1.,near*2.-1.,1.),was=rewind*seen,spot=locate*seen;
+   float box=lively(p);
+   vec4 seen=vec4((vec2(front)+.5)*grain*2.-1.,near*2.-1.,1.),was=rewind*seen;
    // 落在某個人身上的點，跟著那個人退回上一幀，而不是當成不動的景物。
    float own=0.;
-   spot/=spot.w;
-   for(int i=0;i<6;i++){
-     if(i>=moving)break;
-     vec2 e=spot.xz-bodies[i].xy;float up=spot.y-bodies[i].w;
-     if(dot(e,e)<bodies[i].z&&up>.06&&up<heights[i]){was=carry[i]*spot;own=1.;break;}
+   if(box>0.){
+     vec4 spot=locate*seen;spot/=spot.w;
+     for(int i=0;i<6;i++){
+       if(i>=moving)break;
+       vec2 e=spot.xz-bodies[i].xy;float up=spot.y-bodies[i].w;
+       if(dot(e,e)<bodies[i].z&&up>.06&&up<heights[i]){was=carry[i]*spot;own=1.;break;}
+     }
    }
    vec4 here=vec4((vec2(front)+.5-nudge)*grain,0.,0.);
    vec2 shift=was.xy/was.w*.5+.5-here.xy,uv=p+shift;
    if(was.w<=0.||any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){gl_FragColor=vec4(toRGB(now),hot);return;}
    m1/=mass;
-   float box=lively(p),live=box*brisk*(1.-own),calm=still*(1.-max(live,own));
+   float live=box*brisk*(1.-own),calm=still*(1.-max(live,own));
    vec3 spread=sqrt(max(m2/mass-m1*m1,vec3(0.)))*mix(1.1,2.6,calm)*(1.-.25*live)+.002;
    vec3 old=toY(recall(uv)),off=old-m1;
    // 舊畫面偏離附近顏色太多，多半是被擋住或動過，拉回合理的範圍。
    vec3 unit=abs(off/spread);float over=max(unit.x,max(unit.y,unit.z));
    if(over>1.)old=m1+off/over;
    float rate=mix(.1,.065,calm)*clamp(peak*1.15,.25,1.);
+   // 快速轉向時減少沿用舊顏色，靜止時維持原有的累積精度。
+   vec2 travel=shift/cell;
+   rate=max(rate,.22*(1.-calm)*smoothstep(1.,36.,dot(travel,travel)));
    rate=mix(rate,.24,smoothstep(1.2,4.,over)*(1.-calm*.7));
    // 手腳的擺動沒有逐點追蹤，人身上多用一點新的畫面。
    rate=max(rate,max(.42*live,mix(.12,.32,brisk)*own));
@@ -129,22 +164,28 @@ export function temporal(renderer) {
    // 按亮度加權，細小的反光點不會一閃一閃。
    float wn=rate/(1.+now.x),wo=(1.-rate)/(1.+old.x);
    vec3 col=toRGB((now*wn+old*wo)/(wn+wo));
-   gl_FragColor=vec4(any(isnan(col))?toRGB(now):col,hot);
+   if(any(isnan(col)))col=toRGB(now);
+   // 十位元存檔前加半級雜點，疊久了才不會卡在差一兩級的顏色。
+   float dust=fract(52.9829189*fract(dot(gl_FragCoord.xy+nudge*97.,vec2(.06711056,.00583715))))-.5;
+   gl_FragColor=vec4(col+dust/1023.,hot);
  }`,
   });
   const show = new T.ShaderMaterial({
     name: 'present',
-    uniforms: { history: { value: null }, cell: uniforms.cell, crisp: { value: 0.16 } },
+    uniforms: { history: { value: null }, cell: uniforms.cell, crisp: { value: 0.16 }, lean: { value: 0 } },
     depthTest: false,
     depthWrite: false,
     vertexShader,
     // 疊過的畫面略軟，送上螢幕前補一點銳利度。
-    fragmentShader: `uniform sampler2D history;uniform vec2 cell;uniform float crisp;varying vec2 p;
+    fragmentShader: `uniform sampler2D history;uniform vec2 cell;uniform float crisp,lean;varying vec2 p;
+ // 走動時主畫面較小，補得重一些。本來就分明的地方少補，雜訊和黑邊才不會跟著變重。
  void main(){
    vec3 c=texture2D(history,p).rgb,a=texture2D(history,p+vec2(cell.x,0.)).rgb,b=texture2D(history,p-vec2(cell.x,0.)).rgb,
      d=texture2D(history,p+vec2(0.,cell.y)).rgb,e=texture2D(history,p-vec2(0.,cell.y)).rgb;
    vec3 lo=min(c,min(min(a,b),min(d,e))),hi=max(c,max(max(a,b),max(d,e)));
-   vec3 s=c+(4.*c-a-b-d-e)*crisp;
+   vec3 w=hi-lo;float busy=max(w.r,max(w.g,w.b));
+   vec3 s=c+(4.*c-a-b-d-e)*crisp*mix(1.,.45,lean*smoothstep(.12,.6,busy));
+   lo-=.12*lean*w;hi+=.12*lean*w;
    float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
    gl_FragColor=vec4(clamp(s,lo,hi)+n/255.,1.);
  }`,
@@ -199,7 +240,11 @@ export function temporal(renderer) {
       uniforms.brisk.value = brisk ? 1 : 0;
     },
     // 在 straighten 之前呼叫，這時鏡頭還帶著偏移。
-    blend(camera, picture, depth, w, h, W, H) {
+    // lean 表示正在走動，用較省的做法。
+    blend(camera, picture, depth, w, h, W, H, lean = false) {
+      uniforms.taps.value = lean ? 5 : 9;
+      show.uniforms.lean.value = +lean;
+      show.uniforms.crisp.value = lean ? 0.45 : 0.16;
       if (next.width !== W || next.height !== H) {
         past.setSize(W, H);
         next.setSize(W, H);
@@ -209,6 +254,15 @@ export function temporal(renderer) {
       steady.copy(now);
       // 花海一直在動，每幀都會重新起算，第一幀還不能當作靜止。
       uniforms.still.value = calm > 1 ? 1 : 0;
+      // 原生像素格的九點濾核只取決於這一幀的偏移，整幅畫面共用。
+      uniforms.nativeGrid.value = w === W && h === H;
+      if (uniforms.nativeGrid.value) {
+        const sharp = calm > 1 ? 2.3 : 2.8;
+        for (let i = 0; i < 3; i++) {
+          uniforms.filterX.value.setComponent(i, Math.exp(-sharp * (i-1-shift[0]) ** 2));
+          uniforms.filterY.value.setComponent(i, Math.exp(-sharp * (i-1-shift[1]) ** 2));
+        }
+      }
       uniforms.blank.value = known ? 0 : 1;
       uniforms.fresh.value = picture;
       uniforms.surface.value = depth;

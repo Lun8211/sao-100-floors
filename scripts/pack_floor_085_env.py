@@ -3,7 +3,8 @@
 blender -b --factory-startup --python-exit-code 1 -P scripts/pack_floor_085_env.py -- <kit dir> <demo models/env dir>
 <kit dir> is $FLOOR085_MODEL_DIR/env (output of build_floor_085_env.py). Each asset becomes one root node with its own name;
 materials keep their names (env85_main, env85_card, ...) and the demo puts the shared atlases on them by name, so the
-atlas pictures are downloaded once instead of once per asset.
+atlas pictures are downloaded once instead of once per asset. UNUSED pieces stay out: the floor draws no caves or willows
+from the kit, and its rocks come from models/props/field-props.glb.
 """
 import sys
 from pathlib import Path
@@ -12,7 +13,8 @@ import bpy
 
 src, dst = (Path(p) for p in sys.argv[sys.argv.index("--") + 1:][:2])
 stems = {p.stem for p in src.glob("*.glb")}
-names = sorted(s for s in stems if not s.endswith("_card") and not (s.endswith("_low") and s[:-4] in stems))
+UNUSED = {"rock_boulder", "rock_cluster", "rock_mossy", "rock_slab", "cave_corner", "cave_end", "cave_straight", "curb_curve", "tree_willow"}
+names = sorted(s for s in stems if s not in UNUSED and not s.endswith("_card") and not (s.endswith("_low") and s[:-4] in stems))
 for level in ("", "_low"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for n in names:

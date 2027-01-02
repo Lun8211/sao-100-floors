@@ -172,7 +172,7 @@ const near = (a, b) => assert(a.length === b.length && a.every((v, i) => abs(v -
   near(c.rel('smash'), [49, 60, 64, 68]);
   assert.equal(c.count('hurt'), 1, '站在劍下只挨巨劍那一下');
   // 站遠一點只會碰到地刺。
-  const far = trial('cleave', { x: 0, z: 8.4 });
+  const far = trial('cleave', { x: 0, z: 9.7 });
   assert.equal(far.count('hurt'), 1);
   near(far.rel('hurt'), [64]);
   const m = trial('maelstrom', { x: 0, z: 3 });

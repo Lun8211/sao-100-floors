@@ -10,12 +10,15 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadBlockout, landmark, landmarks } from './blockout-loader.js';
 import { WEATHER_PRESETS } from './world-data.js';
+import { createFloorSky } from './sky.js';
+import { createRain } from './rain.js';
 import { batchBuildings, clearBakedBox, clearBakedColumns, clearBakedHouses, createBuilder, createTownMaterials, onPlot } from './assets/architecture/building-kit.js';
 import { createGreystoneInn } from './assets/architecture/greystone-inn.js';
 import { createBlackIronSmithy } from './assets/architecture/black-iron-smithy.js';
 import { createTwinScales } from './assets/architecture/twin-scales.js';
 import { createTownHouses } from './assets/architecture/town-houses.js';
 import { createSlumHouses } from './assets/architecture/slum-houses.js';
+import { blow, washingMaterial } from './assets/architecture/washing.js';
 import { createTeleportGate } from './assets/architecture/teleport-gate.js';
 import { createForest } from './assets/vegetation/forest.js';
 import { createForestFloor } from './assets/vegetation/forest-floor.js';
@@ -31,15 +34,17 @@ import { createDrawbridge } from './assets/architecture/drawbridge.js';
 import { FORECOURT, meadowPines, openGround, outskirtWorks } from './assets/landscape/outskirts.js';
 import { RUIN_PEOPLE } from './assets/architecture/slum-ruin.js';
 import { BEHIND_WALL, createMist, kilnSmoke, OPEN_GRATE, waysideWorks } from './assets/landscape/waysides.js';
-import { createIslandRock, createLand, createWater, islandPines } from './assets/landscape/citadel-island.js';
+import { createIslandRock, createLand, createWater, islandPines, rimAt } from './assets/landscape/citadel-island.js';
+import { createSteelRim, rimRailings } from './assets/architecture/steel-rim.js';
 import { drawBridge, riverCourse } from './assets/landscape/forest-river.js';
+import { NIGHT_CAMP, nightCamp } from './assets/landscape/night-camp.js';
+import { GUARDS } from './quests/castle-gate.js';
 import { createMineGround, drawMine, inMine, MINE, minePines } from './assets/landscape/mithril-mine.js';
 
 const MODEL_URL = new URL('./models/greystone_village_twin_crest_citadel.glb', import.meta.url);
 const BLOCKOUT_URL = new URL('./blockout.json', import.meta.url);
-const SKY_RADIUS = 560;
-const ENVIRONMENT_INTENSITY = 0.3;
-const HEMI_SHARE = 0.8; // the sky reflections supply the rest of the ambient light
+const ROOM_SKY = { top: 0x162b3d, middle: 0x4b6a7c, bottom: 0x182530 };   // what shiny things indoors reflect
+const SHADE_LIFT = { sky: 2.5, reflections: 1.5, most: 5 }; // how much more ambient light there is under the trees and in the mine valley, where no sun gets in; `most` keeps the night a night
 const COLOR_TEXTURES = new Set(['map', 'emissiveMap']);
 
 function disposeObjectResources(root) {
@@ -77,7 +82,7 @@ const BUILDINGS = {
 };
 
 // Where each door leads: room of interiors.js and house-rooms.js, name. Houses without a sign are homes.
-const DOOR_NAMES = { 'greystone-inn': 0, 'black-iron-smithy': 0, 'twin-scales': 0, 'black-market': 0, 'garrison-hall': 0, 'boss-sanctum': 0, home: ['民宅', 'House'], 'fighters-room': ['鬥技者備戰室', "Fighters' Room"], shack: ['貧民窟小屋', 'Slum house'], barracks: ['守秩軍營房', 'Barracks'], 'iron-store': ['黑市外圍鐵料庫房', 'Iron Storeroom', '鑽進舊排水格柵', 'Climb down the old grate'] };
+const DOOR_NAMES = { 'greystone-inn': 0, 'black-iron-smithy': 0, 'twin-scales': 0, 'black-market': 0, 'garrison-hall': 0, 'boss-sanctum': 0, home: ['民宅', 'House'], 'fighters-room': ['鬥技者備戰室', "Fighters' Room"], shack: ['貧民窟小屋', 'Slum house'], barracks: ['守秩軍營房', 'Barracks'], 'slum-bunk': ['貧民窟通鋪', 'Slum Bunkhouse'], 'castle-view-room': ['要塞景觀上房', 'Castle View Room'], 'iron-store': ['黑市外圍鐵料庫房', 'Iron Storeroom', '鑽進舊排水格柵', 'Climb down the old grate'] };
 
 // Baked house parts end this far beyond the walls (roof edges, awnings, barrels).
 const HOUSE_PLOT = { side: 0.95, back: 1, front: 2.2 };
@@ -94,7 +99,7 @@ function placeBuildings(townRoot, scene, contract) {
   const landmarkSmoke = [];
   const placed = [];
   const doors = [];            // [position, outward direction, room, variant]
-  const material = createTownMaterials({ crestcloth: crestCloth });
+  const material = createTownMaterials({ crestcloth: crestCloth, clothwash: () => { material('cloth'); return washingMaterial(); } });   // `cloth` first: the surfaces draw their random numbers in turn
   const { houses } = contract.data.town;
   const taken = new Map();   // house index -> landmark id
   for (const id of Object.keys(BUILDINGS)) {
@@ -160,7 +165,7 @@ function placeBuildings(townRoot, scene, contract) {
   townRoot.traverse((mesh) => { if (mesh.isMesh && mesh.material.name === 'grass') { grass = mesh.material; mesh.visible = false; } });
   const river = riverCourse(contract.data.forest);
   const water = createWater(contract.data.citadel, river, contract.data.forest.river.y);
-  scene.add(createLand(grass, contract.data.citadel.lake, river), createIslandRock(contract.data.citadel, river), water.mesh);
+  scene.add(createLand(grass, contract.data.citadel.lake, river), createIslandRock(contract.data.citadel, river), water.mesh, createSteelRim());
   // The market takes the place of the white terrace; 0.13 m leaves the paving bands under it.
   const { market } = contract.data.town;
   clearBakedBox(townRoot, new THREE.Box3(new THREE.Vector3(-25.5, 0.13, 56.9), new THREE.Vector3(25.5, 7.5, 70.9)), ['limestone', 'iron', 'fabric']);
@@ -186,7 +191,8 @@ function placeBuildings(townRoot, scene, contract) {
   }
   // Round the town: roofs for its towers, the forecourt in the south instead of the white one of the model, slum edge, landing, camp.
   clearBakedBox(townRoot, new THREE.Box3(new THREE.Vector3(-16.5, -0.6, FORECOURT.z), new THREE.Vector3(16.5, 0.12, 97)), ['limestone']);
-  for (const [name, draw, matrix, centre, nearDistance, tint] of [...outskirtWorks(contract.data), ...waysideWorks(contract.data)]) addWork(name, 31105, draw, matrix, centre, nearDistance, { stone: { paving: new THREE.Color(0.6, 0.62, 0.66), dark: new THREE.Color(0.47, 0.52, 0.62) }[tint] ?? granite, plaster: { earth: new THREE.Color(0.27, 0.26, 0.235), field: new THREE.Color(0.3, 0.3, 0.285), burnt: new THREE.Color(0.105, 0.09, 0.075) }[tint] ?? boulder });
+  for (const [name, draw, matrix, centre, nearDistance, tint] of [...outskirtWorks(contract.data), ...waysideWorks(contract.data), ...rimRailings(rimAt)]) addWork(name, 31105, draw, matrix, centre, nearDistance, { stone: { paving: new THREE.Color(0.6, 0.62, 0.66), dark: new THREE.Color(0.47, 0.52, 0.62) }[tint] ?? granite, plaster: { earth: new THREE.Color(0.27, 0.26, 0.235), field: new THREE.Color(0.3, 0.3, 0.285), burnt: new THREE.Color(0.105, 0.09, 0.075) }[tint] ?? boulder });
+  addWork('night-camp', 31106, nightCamp, new THREE.Matrix4().makeRotationY(NIGHT_CAMP.yaw).setPosition(NIGHT_CAMP.x, -0.1, NIGHT_CAMP.z), new THREE.Vector3(NIGHT_CAMP.x, 1, NIGHT_CAMP.z), 40, { stone: granite });
   addWork('citadel-banners', 31100, drawCitadelBanners, new THREE.Matrix4().setPosition(0, -17.4, -12.2), new THREE.Vector3(0, 14, -122), 60);
   for (const door of citadelDoors(citadel)) doors.push(door);
   addWork('town-market', 31101, drawMarket, new THREE.Matrix4().setPosition(market.center[0], 0, market.center[1]), new THREE.Vector3(market.center[0], 1, market.center[1]), 44, { stone: granite });
@@ -217,6 +223,11 @@ function placeBuildings(townRoot, scene, contract) {
   const shacks = createSlumHouses(slum);
   for (const [spot, out, index] of homes.doors) doors.push([spot, out, 'home', index]);
   for (const [spot, out, index] of shacks.doors) doors.push([spot, out, 'shack', index]);
+  // Two of these houses let beds (quests/lodging.js): the one by the way into the black market, and one by the north gate, with the citadel in its upper windows.
+  for (const [room, kind, x, z] of [['slum-bunk', 'shack', -89.1, -56.3], ['castle-view-room', 'home', 21.5, -57.7]]) {
+    const far = ([spot]) => Math.hypot(spot.x - x, spot.z - z); const door = doors.filter((one) => one[2] === kind).sort((a, b) => far(a) - far(b))[0];
+    if (door && far(door) < 6) { door[2] = room; door[3] = 0; } else console.warn(`Floor 31: no door for ${room}.`);
+  }
   const buildings = batchBuildings(placed, {
     models: new Map([...homes.models, ...shacks.models, ...works.models]),
     placements: [...homes.placements, ...shacks.placements, ...works.placements],
@@ -280,13 +291,24 @@ export const LIN_MO = { x: 2.6, y: -1.4, z: 7.6, yaw: 0.35 };
 const GATE_GUARDS = [[-2.9, -72.6, 0.3], [2.9, -72.6, -0.3], [-2.9, 72.6, Math.PI - 0.3], [2.9, 72.6, Math.PI + 0.3],
   [72.6, -2.9, -Math.PI / 2 - 0.3], [72.6, 2.9, -Math.PI / 2 + 0.3], [-72.6, -2.9, Math.PI / 2 + 0.3], [-72.6, 2.9, Math.PI / 2 - 0.3]];
 
+/** Those who stand on the arena floor clear the ring for a duel and watch from behind the white line (radius 7): zone arena_line instead of arena_floor.
+ * Not the travellers: they have Zhou Yi's face, and nobody should wonder which of them is the opponent. */
+const RINGSIDE = 8.7;
+const ringside = (people) => people.filter(({ zone, kind }) => zone === 'arena_floor' && kind !== 'traveller').map((p, i, all) => {
+  // the north-east and north-west sides: Lin Mo, Zhou Yi and the player come from the south
+  const turn = (i < all.length / 2 ? 1 : -1) * (0.5 + 0.34 * (i % Math.ceil(all.length / 2)));
+  const x = Math.sin(turn) * RINGSIDE; const z = -Math.cos(turn) * RINGSIDE;
+  return { ...p, zone: 'arena_line', x, z, yaw: Math.atan2(-x, -z) };
+});
+
 // Everyone in town: the contract's people, minus those on a hand-built plot, plus shopkeepers and gate guards.
 function townPeople(contract) {
   const people = contract.data.town.people ?? [];
   const plots = [];
   const extra = GATE_GUARDS.map(([x, z, yaw]) => ({ kind: 'guard', zone: 'gate', x, y: 0, z, yaw }));
+  extra.push(...GUARDS.map((at) => ({ kind: 'guard', zone: 'citadel-gate', ...at })));
   extra.push(...marketPeople(contract.data.town.market.center));
-  extra.push({ kind: 'traveller', zone: 'linmo', ...LIN_MO }, ...RUIN_PEOPLE);
+  extra.push({ kind: 'traveller', zone: 'linmo', ...LIN_MO }, ...RUIN_PEOPLE, ...ringside(people));
   const point = new THREE.Vector3();
   for (const [id, { staff: [kind, x, y, z, yaw] }] of Object.entries(BUILDINGS)) {
     const house = contract.data.town.houses[landmark(contract, id)?.house];
@@ -362,6 +384,8 @@ function createPixelBudget(apply) {
   };
 }
 
+const TOWN_LAMPS = 4;       // point lights outdoors, see warmLight in building-kit.js and teleport-gate.js; a wrong number only makes the first start slower
+
 export function startFloor31Viewer(canvas, ui = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const budget = createPixelBudget(() => renderer.setPixelRatio(budget.ratio()));
@@ -376,10 +400,8 @@ export function startFloor31Viewer(canvas, ui = {}) {
   renderer.shadowMap.autoUpdate = false; // the town is static: redraw only when the light or the scene changes
 
   const scene = new THREE.Scene();
-  const fog = new THREE.FogExp2(WEATHER_PRESETS.canopy_gloom.fogColor, WEATHER_PRESETS.canopy_gloom.fogDensity);
+  const fog = new THREE.FogExp2(0x456070, 0.0024);   // both are set by the sky
   scene.fog = fog;
-  scene.background = new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyMid); // opaque, behind the sky dome
-  scene.environmentIntensity = ENVIRONMENT_INTENSITY;
 
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1200);
   const controls = new OrbitControls(camera, canvas);
@@ -387,64 +409,18 @@ export function startFloor31Viewer(canvas, ui = {}) {
   controls.dampingFactor = 0.07;
   controls.maxPolarAngle = Math.PI * 0.495; // stay above the ground
 
-  const skyUniforms = {
-    topColor: { value: new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyTop) },
-    midColor: { value: new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyMid) },
-    bottomColor: { value: new THREE.Color(WEATHER_PRESETS.canopy_gloom.skyBottom) },
-  };
-  const skyGeo = new THREE.SphereGeometry(SKY_RADIUS, 24, 16); // follows the camera, so zooming out never leaves it
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: skyUniforms,
-    vertexShader: /* glsl */ `
-      varying vec3 vWorldPos;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 topColor;
-      uniform vec3 midColor;
-      uniform vec3 bottomColor;
-      varying vec3 vWorldPos;
-      float puffSpot(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float puff(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(puffSpot(i), puffSpot(i + vec2(1.0, 0.0)), f.x), mix(puffSpot(i + vec2(0.0, 1.0)), puffSpot(i + 1.0), f.x), f.y); }
-      void main() {
-        vec3 way = normalize(vWorldPos - cameraPosition); float h = way.y;
-        vec3 col = h >= 0.0
-          ? mix(midColor, topColor, pow(clamp(h, 0.0, 1.0), 0.72))
-          : mix(midColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.65));
-        if (h < -0.004) { // the floor hangs above a sea of clouds
-          vec2 p = (cameraPosition.xz + way.xz * ((cameraPosition.y + 90.0) / -h)) * 0.009;
-          float cloud = puff(p) * 0.5 + puff(p * 2.3 + 5.0) * 0.3 + puff(p * 5.1) * 0.2;
-          col = mix(col, mix(midColor * 0.72, midColor * 1.12 + 0.03, smoothstep(0.35, 0.8, cloud)), smoothstep(0.004, 0.12, -h) * 0.9);
-        }
-        gl_FragColor = vec4(col, 1.0);
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  const sky = new THREE.Mesh(skyGeo, skyMat);
-  sky.frustumCulled = false;
-  scene.add(sky);
-
-  // Sky reflections (PMREM), rebuilt from the same sky shader whenever the weather changes.
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const environmentScene = new THREE.Scene();
-  environmentScene.add(new THREE.Mesh(skyGeo, skyMat));
-  let environmentTarget = null;
-  function updateEnvironment() {
-    const next = pmrem.fromScene(environmentScene, 0, 1, SKY_RADIUS * 2);
-    scene.environment = next.texture;
-    environmentTarget?.dispose();
-    environmentTarget = next;
+  // Rooms have the same soft reflections at any hour: they are lit by their own lamps.
+  function createRoomLight() {
+    const pmrem = new THREE.PMREMGenerator(renderer); const from = new THREE.Scene(); const g = new THREE.SphereGeometry(10, 24, 16);
+    const colour = (hex) => ({ value: new THREE.Color(hex) });
+    const m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { top: colour(ROOM_SKY.top), middle: colour(ROOM_SKY.middle), bottom: colour(ROOM_SKY.bottom) },
+      vertexShader: 'varying vec3 at; void main() { at = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 top; uniform vec3 middle; uniform vec3 bottom; varying vec3 at; void main() { float h = normalize(at).y; gl_FragColor = vec4(mix(middle, h > 0.0 ? top : bottom, pow(abs(h), h > 0.0 ? 0.72 : 0.65)), 1.0); }' });
+    from.add(new THREE.Mesh(g, m)); const target = pmrem.fromScene(from, 0, 1, 20); g.dispose(); m.dispose(); pmrem.dispose(); return target;
   }
+  const roomLight = createRoomLight();
 
-  const hemi = new THREE.HemisphereLight(0x9ac6e2, 0x3b433c, 0.92 * HEMI_SHARE);
+  const hemi = new THREE.HemisphereLight(0x9ac6e2, 0x3b433c, 0.92);
   scene.add(hemi);
 
   const sun = new THREE.DirectionalLight(0xf4e6d2, 2.05);
@@ -457,6 +433,10 @@ export function startFloor31Viewer(canvas, ui = {}) {
   rim.position.set(-130, 50, -110);
   scene.add(rim);
 
+  // The shaders depend on the number of lamps. The sky makes its own while the town still loads, so unlit ones stand here for those of the town.
+  const lampsToCome = Array.from({ length: TOWN_LAMPS }, () => new THREE.PointLight(0x000000, 0));
+  scene.add(...lampsToCome);
+
   const timer = new THREE.Timer();
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const placeTarget = new THREE.Vector3();
@@ -467,11 +447,12 @@ export function startFloor31Viewer(canvas, ui = {}) {
   let gate = null;
   let buildings = null;
   let villagers = null;
-  const away = new Set(['zhou-ruin']);   // zones whose people are not there now
+  const away = new Set(['zhou-ruin', 'arena_line']);   // zones whose people are not there now
   let forest = null;
   let forestFloor = null;
   let townMaterial = null;
   let interior = null;        // the room we are in, or null outdoors
+  let story = null;           // see setStoryTime
   let walking = false;        // a player walks about and owns the camera
   let doors = [];
   let trees = [];
@@ -482,10 +463,12 @@ export function startFloor31Viewer(canvas, ui = {}) {
   let slumCovered = null;     // set once the contract is loaded
   let slumShown = true;
   let place = null; // null = overview, otherwise a landmark id
-  let baseFogDensity = WEATHER_PRESETS.canopy_gloom.fogDensity;
   let userMoved = false;
   let mistMaterials = new Set();
   let activeWeather = 'canopy_gloom';
+  const floorSky = createFloorSky({ renderer, scene, camera, weather: activeWeather });
+  const rain = createRain({ scene, camera, renderer, sky: floorSky.sky, dryRoots: () => [villagers?.group, smoke?.mesh, forest?.group] });
+  let smokeDue = 0;
   let rafId = 0;
   let disposed = false;
   let resolveReady;
@@ -504,6 +487,12 @@ export function startFloor31Viewer(canvas, ui = {}) {
   let litter = null;        // the carpet of needles in the wood
   let mist = null;
   let walledIn = null;      // is the camera in the town and below the top of its wall?
+  // The eye gets used to the shade: more ambient light in the wood and the valley, fading in along the road from the east gate.
+  function lightShade() {
+    const { x, y } = camera.position; const deep = THREE.MathUtils.smoothstep(x, 104, 142) * (1 - THREE.MathUtils.smoothstep(y, 25, 70));
+    hemi.intensity = Math.max(hemi.intensity, Math.min(SHADE_LIFT.most, hemi.intensity * (1 + SHADE_LIFT.sky * deep)));   // the sky sets both anew in every frame
+    scene.environmentIntensity = floorSky.sky.envIntensity * (1 + SHADE_LIFT.reflections * deep);
+  }
   function aimSun() {
     const { x, y, z } = camera.position;
     if (mist) mist.visible = y > 60 || Math.hypot(x, z) > 230;
@@ -512,14 +501,14 @@ export function startFloor31Viewer(canvas, ui = {}) {
     if (buildings && within !== walledIn) { walledIn = within; buildings.setZoneVisible('outside', !within); renderer.shadowMap.needsUpdate = true; }
     const slack = (name) => (sunSpot === name ? 7 : 0);
     const spot = y > 74 - slack('all') ? 'all' : z < -101 + slack('citadel') && Math.abs(x) < 104 ? 'citadel' : x > 112 - slack('mine') && z < -86 + slack('mine') ? 'mine' : x > 128 - slack('forest') ? 'forest' : 'town';
+    if (villagers) villagers.group.visible = spot === 'town' || spot === 'all' || Math.hypot(camera.position.x, camera.position.z - GUARDS[0].z) < 45;   // too far away to be seen from the citadel and the wood, but for the guards at its gate
     if (spot === sunSpot) return;
     sunSpot = spot;
-    if (villagers) villagers.group.visible = spot === 'town' || spot === 'all';   // too far away to be seen from the citadel and the wood
     const { at, half, near, far } = SUN_SPOTS[spot]; const lens = sun.shadow.camera;
     for (const rock of [mineRock, islandRock]) if (rock) rock.castShadow = spot !== 'town';   // nothing of their shadows shows in the town
     sun.target.position.fromArray(at);
-    sun.position.fromArray(WEATHER_PRESETS[activeWeather].sunPos).setLength(far / 2).add(sun.target.position);
-    lens.left = lens.bottom = -half; lens.right = lens.top = half; lens.near = near; lens.far = far; lens.updateProjectionMatrix();
+    sun.position.copy(floorSky.light.way).setLength(far / 2).add(sun.target.position);
+    lens.left = lens.bottom = -half; lens.right = lens.top = half; lens.near = Math.min(near, floorSky.light.way.y < 0.5 ? 10 : near); lens.far = far; lens.updateProjectionMatrix();
     renderer.shadowMap.needsUpdate = true;
   }
 
@@ -540,10 +529,10 @@ export function startFloor31Viewer(canvas, ui = {}) {
   function openRoom(id, variant = 0) {
     if (!modelRoot || !hasInterior(id)) return null;
     leaveInterior();
-    interior = createInterior(id, townMaterial, blockout.data.combat, variant);
-    interior.scene.environment = scene.environment;
+    interior = createInterior(id, townMaterial, blockout.data.combat, variant); if (story === 'night') interior.setNight(1);
+    interior.scene.environment = roomLight.texture;
     renderer.shadowMap.needsUpdate = true;
-    warming = interior;
+    warming = interior; rain.leaveOutdoors();
     ui.onInterior?.(id);
     return interior;
   }
@@ -575,6 +564,29 @@ export function startFloor31Viewer(canvas, ui = {}) {
     renderer.shadowMap.needsUpdate = true;
     ui.onInterior?.(null);
     return true;
+  }
+
+  /**
+   * Make the shaders of `object` in the background, exactly as the town will use them, before it is drawn for the first time. Drawing it
+   * at once makes them one after the other, and the page stands still meanwhile.
+   */
+  function prepare(object) {
+    const own = scene.environment;
+    if (!own && floorSky.sky.quality.envSize) scene.environment = roomLight.texture;   // stands for the reflections of the sky, which come later: same size, same shaders
+    try { return renderer.compileAsync(object, camera, scene).catch(() => {}); } finally { scene.environment = own; }
+  }
+  // The town is drawn once its shaders and the sky with its reflections are there; without the reflections every surface would be made twice.
+  let preparing = false;
+  async function prepareTown() {
+    preparing = true;
+    try {
+      floorSky.sky.setEnvironment(true);
+      const parts = scene.children.filter((part) => part !== floorSky.sky.group && !part.isLight);   // the sky makes its own
+      await Promise.all([floorSky.sky.precompile(), ...parts.map(prepare)]);
+      for (const end = performance.now() + 4000; !disposed && !scene.environment && floorSky.sky.quality.envSize && performance.now() < end;) await new Promise((done) => setTimeout(done, 16));
+    } catch (error) { console.warn('Floor 31 shaders were not prepared; they are made when first drawn.', error); }
+    preparing = false;
+    budget.reset(); floorSky.watchSpeed();
   }
 
   // Overview frames the town and citadel, not the 460 m grass apron around them.
@@ -611,25 +623,24 @@ export function startFloor31Viewer(canvas, ui = {}) {
     if (!weather) return false;
 
     activeWeather = key;
-    skyUniforms.topColor.value.setHex(weather.skyTop);
-    skyUniforms.midColor.value.setHex(weather.skyMid);
-    skyUniforms.bottomColor.value.setHex(weather.skyBottom);
-    fog.color.setHex(weather.fogColor);
-    baseFogDensity = weather.fogDensity;
-    hemi.color.setHex(weather.hemiSky);
-    hemi.groundColor.setHex(weather.hemiGround);
-    hemi.intensity = weather.hemiIntensity * HEMI_SHARE;
-    sun.color.setHex(weather.sunColor);
-    sun.intensity = weather.sunIntensity;
-    sunSpot = null;
-    aimSun();
+    floorSky.setWeather(key);
+    rain.set(weather.rain ?? 0);
     for (const material of mistMaterials) material.opacity = weather.mistOpacity;
-    smoke?.setWeather(weather);
-    scene.background.setHex(weather.skyMid);
-    updateEnvironment();
-    if (interior) interior.scene.environment = scene.environment;
-    renderer.shadowMap.needsUpdate = true;
+    smokeDue = 0;
     return true;
+  }
+  // Sun, shadows and smoke after the shared sky has moved on. Weather fog is tuned for fogReferenceDistance; it is thinner when zoomed
+  // further out, so that the town never vanishes.
+  function updateSky(dt) {
+    const reach = blockout ? blockout.data.view3d.fogReferenceDistance / Math.max(controls.getDistance(), 1) : 1;
+    if (floorSky.update(dt, { hemi, fog }, Math.min(1, reach))) sunSpot = null;
+    const { light } = floorSky;
+    sun.color.copy(light.color); sun.intensity = light.intensity;
+    rim.intensity = 0.45 * (1 - 0.7 * light.night);
+    if (smoke && (smokeDue -= dt) <= 0) {
+      smokeDue = 1;
+      smoke.setWeather({ hemiSky: hemi.color, hemiIntensity: hemi.intensity + 0.3 * (1 - light.night), sunColor: light.color, sunIntensity: light.intensity, sunPos: light.way.toArray(), mistOpacity: WEATHER_PRESETS[activeWeather].mistOpacity });
+    }
   }
 
   // Swap the cone trees baked into the town model for real conifers.
@@ -652,12 +663,14 @@ export function startFloor31Viewer(canvas, ui = {}) {
   // The town works without its people, so a failed download only leaves a warning.
   function addVillagers(townRoot, contract) {
     const { baked, shown } = townPeople(contract);
-    return createVillagers(shown).then((crowd) => {
+    return createVillagers(shown).then(async (crowd) => {
       if (disposed) {
         disposeObjectResources(crowd.group);
         crowd.dispose();
         return;
       }
+      await prepare(crowd.group);
+      if (disposed) return;
       villagers = crowd; for (const zone of away) crowd.setZoneVisible(zone, false);
       clearBakedColumns(townRoot, 'fabric', baked.map(({ x, y, z }) => ({ x, y, z, radius: 0.24, height: 1.76 })));
       crowd.group.visible = sunSpot === 'town' || sunSpot === 'all';
@@ -701,11 +714,14 @@ export function startFloor31Viewer(canvas, ui = {}) {
       islandRock = scene.getObjectByName('island_rock');
       litter = scene.getObjectByName('forest_litter');
       mist = createMist(fog.color); scene.add(mist);
+      scene.remove(...lampsToCome);
       addVillagers(root, contract);
+      root.traverse((part) => { if (part.isMesh && part.geometry.index?.count === 0) part.visible = false; });   // built anew by placeBuildings; an empty mesh still costs draw calls
       if (!(ui.initialFocus && focusLandmark(ui.initialFocus))) frameModel();
+      rain.prepare(scene);
       setWeather(activeWeather);
       if (ui.onReady) ui.onReady({ landmarks: landmarks(contract), links: contract.data.links, place });
-      resolveReady({ contract: contract.data });
+      prepareTown().then(() => resolveReady({ contract: contract.data }));
     },
     (error) => {
       if (!disposed) reportLoadError(error);
@@ -735,12 +751,14 @@ export function startFloor31Viewer(canvas, ui = {}) {
     if (show) renderer.shadowMap.needsUpdate = true;   // its shadows may be missing from the last redraw
   }
 
+  let beforeFrame = null;
   function animate(timestamp) {
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
     timer.update(timestamp);
     const dt = Math.min(timer.getDelta(), 0.05);
-    if (!document.hidden) budget.sample(timestamp);
+    beforeFrame?.(timestamp);   // the player and the camera move first, so that the picture shows this moment and not the last one
+    if (!document.hidden && modelRoot && !preparing) budget.sample(timestamp);   // the pauses of loading say nothing about the speed of the computer
     if (controls.enabled) controls.update(dt);
     if (interior) {
       if (warming) return;
@@ -749,25 +767,26 @@ export function startFloor31Viewer(canvas, ui = {}) {
         interior.clamp(camera.position);
         camera.lookAt(controls.target);
       }
-      interior.update(camera, dt);
+      interior.update(camera, dt, walking ? controls.target : null);
       renderer.render(interior.scene, camera);
       reportStats();
       return;
     }
-    sky.position.copy(camera.position);
+    updateSky(dt);
+    if (preparing) return;   // the sky drawn last stays on the screen
+    rain.update(dt);
     gate?.update(dt);
     smoke?.update(camera, dt);
     water?.update(dt);
     aimSun();
+    lightShade();
     if (drawbridge?.update(dt, camera) && ((shadowDue -= dt) <= 0 || drawbridge.lift.passable || drawbridge.lift.state === 'up')) { shadowDue = 0.12; renderer.shadowMap.needsUpdate = true; }
     showSlum();
     buildings?.update(camera);
-    if (villagers?.update(camera, dt)) renderer.shadowMap.needsUpdate = true;
+    blow(dt);
+    if (villagers?.update(camera, dt, walking ? controls.target : null)) renderer.shadowMap.needsUpdate = true;
     forest?.update(camera, dt);
     forestFloor?.update(camera, dt);
-    // Weather fog is tuned for fogReferenceDistance; thin it when zoomed further out so the town never vanishes.
-    const reach = blockout ? blockout.data.view3d.fogReferenceDistance / Math.max(controls.getDistance(), 1) : 1;
-    fog.density = baseFogDensity * Math.min(1, reach);
     renderer.render(scene, camera);
     reportStats();
   }
@@ -787,21 +806,22 @@ export function startFloor31Viewer(canvas, ui = {}) {
     controls.dispose();
     interior?.dispose();
     interior = null;
+    rain.dispose();
+    floorSky.dispose();
     disposeObjectResources(scene);
     drawbridge?.mesh.dispose();
     villagers?.dispose();
     forest?.dispose();
     forestFloor?.dispose();
     sun.shadow.dispose();
-    environmentTarget?.dispose();
-    pmrem.dispose();
+    roomLight.dispose();
     renderer.renderLists.dispose();
     renderer.dispose();
   }
 
   window.addEventListener('pagehide', dispose);
   return {
-    ready,
+    ready, prepare,
     frameModel,
     focusLandmark,
     hasInterior,
@@ -809,16 +829,33 @@ export function startFloor31Viewer(canvas, ui = {}) {
     leaveInterior() { const id = place; return leaveInterior() && focusLandmark(id); },
     getInterior: () => interior,
     setWeather,
+    /** For the rain: where drops end around a player (createGround() of walk-ground.js), and whether the camera is under a roof. */
+    setRainGround(ground) { rain.setGround(ground); },
+    setCovered(on) { rain.setCovered(on); },
+    getRain: () => rain.state(),
+    /** For tests and pictures: how full the puddles are, 0 to 1. */
+    setPools(to) { rain.setPools(to); },
+    /** Another time of day for the view from above: a key of SKY_TIMES. */
+    setTime(time) { floorSky.preview(walking || time === 'live' ? null : time); },
+    /** The hour of the story for the sky over the floor: 'morning', 'night' or null = the tower clock, which itself never changes. */
+    setStoryTime(part) { if (part !== story) { story = part; floorSky.setStory(part); interior?.setNight(part === 'night' ? 1 : 0); } },
+    getStoryTime: () => story,
+    getClock: () => floorSky.clock,
+    getSky: () => floorSky.sky,
+    setQuality(choice) { floorSky.setQuality(choice); },
     dispose,
     getScene: () => scene,
     getCamera: () => camera,
+    /** `step(timestamp)` runs in every frame before it is drawn; null = none. */
+    setBeforeFrame(step) { beforeFrame = step; },
     getControls: () => controls,
     getRenderer: () => renderer,
     /** A player on foot takes over the camera (true) or hands it back (false). The town stays as it is, and so do its shadows. */
     setWalking(on) {
       walking = on;
       controls.enabled = !on;
-      if (!on) leaveInterior();
+      if (on) { floorSky.preview(null); floorSky.watchSpeed(); }
+      if (!on) { this.setStoryTime(null); leaveInterior(); rain.setGround(null); }
       camera.near = on ? 0.12 : 0.5;
       camera.updateProjectionMatrix();
     },
@@ -836,6 +873,8 @@ export function startFloor31Viewer(canvas, ui = {}) {
     getPeople: () => (villagers ? villagers.people : townPeople(blockout).shown).filter(({ zone }) => !away.has(zone)),
     /** Send the people of a zone away or bring them back. */
     showPeople(zone, there) { if (there) away.delete(zone); else away.add(zone); villagers?.setZoneVisible(zone, there); },
+    /** How much the people of the arena cheer, 0 to 1. */
+    cheer(v) { if (villagers) villagers.cheer = v; },
     /** Triangles of everything solid outdoors, for tools/build_walk_ground.html: each(add) as in walk-ground.js. */
     eachSolidTriangle(add) {
       const p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -849,7 +888,7 @@ export function startFloor31Viewer(canvas, ui = {}) {
       };
       scene.updateMatrixWorld(true);
       buildings.eachSolid(visit);
-      const skip = new Set([buildings.group, forest?.group, villagers?.group, smoke?.mesh, sky]);
+      const skip = new Set([buildings.group, forest?.group, villagers?.group, smoke?.mesh, floorSky.sky.group]);
       const walk = (object) => {
         if (skip.has(object) || (!object.visible && object.name !== 'forest_roots_logs_rocks')) return;
         const { geometry, material } = object;

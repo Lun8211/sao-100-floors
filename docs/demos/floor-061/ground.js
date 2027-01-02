@@ -1,4 +1,4 @@
-// 第 61 层 地面这一包（2026-12-20 用户拿第 41 层比：「路面像瓷砖、树是多面球、人是方块」）
+// 第 61 层 地面这一包（2026-12-20 层主拿第 41 层比：「路面像瓷砖、树是多面球、人是方块」）
 //   · 岛上原来的树：按格子分块（以前整岛合在一个 InstancedMesh 里，背后、画面外的树也一直画），远处的换成面数少的替身
 //   · 路面、铺石板的地面、广场：浅色花岗岩大石板 + 卵石（共用的 CC0 贴图 floor-001/textures/pbr/cobble_*，只引用、不复制）
 //   · 行人的模型（低面数的圆柱、圆球，不是方块）
@@ -11,7 +11,7 @@ import { NZ_U, NZ_GLSL } from './noise.js';
 // ================= 树 =================
 // 树旁边的墙（2026-12-23：以前墙外那棵树的叶子穿过矮墙，从墙顶、墙面、墙脚冒到路这边 → 现在碰到墙的叶片往树干那边收）
 //   w＝terrace.js 的石墙网格（挡土墙、矮墙）。far(x, z, r)＝树干在 (x, z)、r 米内「背对着树的墙面和墙顶」（叶子从这种面冒出来就是穿墙；从墙顶上面垂过去的不碰到它，不算）
-//   hit(F, p, q)＝从 p 到 q 这一段最先碰到哪里（0～1，没碰到＝2）；cut(F, Q)＝凸多边形 Q 有没有切到墙
+//   pick(F, 盒子)＝只留碰得到那一盒的墙面；hit(F, p, q)＝从 p 到 q 这一段最先碰到哪里（0～1，没碰到＝2）；cut(F, Q)＝凸多边形 Q 有没有切到墙
 export function treeWalls(w) {
   const P = w.pos, I = w.idx, C = 4, cell = new Map(), seen = new Int32Array(I.length / 3); let run = 0;
   for (let t = 0; t < I.length; t += 3) {
@@ -37,6 +37,11 @@ export function treeWalls(w) {
     }
     return T.length ? { T, near } : null;   // near＝最近的那面离树干几米：比它近的叶子不用查
   };
+  // F 里面碰得到 E 这一盒（[[x0, x1], [y0, y1], [z0, z1]]）的那几片；一片都没有＝null
+  const pick = ({ T, near }, [[x0, x1], [y0, y1], [z0, z1]]) => {
+    const R = []; for (let o = 0; o < T.length; o += 9) if ((T[o] <= x1 || T[o + 3] <= x1 || T[o + 6] <= x1) && (T[o] >= x0 || T[o + 3] >= x0 || T[o + 6] >= x0) && (T[o + 2] <= z1 || T[o + 5] <= z1 || T[o + 8] <= z1) && (T[o + 2] >= z0 || T[o + 5] >= z0 || T[o + 8] >= z0) && (T[o + 1] <= y1 || T[o + 4] <= y1 || T[o + 7] <= y1) && (T[o + 1] >= y0 || T[o + 4] >= y0 || T[o + 7] >= y0)) for (let i = 0; i < 9; i++) R.push(T[o + i]);
+    return R.length ? { T: R, near } : null;
+  };
   const hit = ({ T }, p, q) => { let m = 2; for (let o = 0; o < T.length; o += 9) { const t = seg(T, o, p[0], p[1], p[2], q[0], q[1], q[2]); if (t < m) m = t; } return m; };
   const cut = ({ T }, Q) => {
     const n = Q.length; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (const p of Q) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
@@ -57,7 +62,7 @@ export function treeWalls(w) {
     }
     return d;
   };
-  return { far, hit, cut, dist };
+  return { far, pick, hit, cut, dist };
 }
 
 // ================= 路面、铺石板的地面 =================

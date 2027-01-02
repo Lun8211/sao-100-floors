@@ -30,6 +30,8 @@ import { gate, step, point } from './layout.js';
 
 import { streets, shopLots, blocked, lot } from './lots.js';
 import { board } from './plaque.js';
+import { hollows } from './rooms-plan.js';
+import { openFront, opened } from './porch.js';
 export { streets, shopLots, blocked, lot };
 // 只在已選擇店面的巡街模式中追蹤鋪位，靠近街心時保留原側。
 export function closestShop(n, p) {
@@ -57,7 +59,7 @@ export function shopCamera(n) {
   return { eye: point(i * step, r - s * 6.7, s * 7.9, 1.91), target: point(i * step, r, s * 21, 4.61) };
 }
 // 共用凹凸底圖。沿街座標分區換向、錯縫、轉色，街心與人行道分格不同。
-const stoneTints = [0xe9c187, 0xb4c4c0, 0xd6b691, 0xd49a74, 0xbca488];
+const stoneTints = [0xf4dcab, 0xcfdfe2, 0xdde3c4, 0xf0c9b2, 0xecd0a6];
 const variants = new Map();
 export function streetStone(i) {
   if (variants.has(i)) return variants.get(i);
@@ -90,7 +92,7 @@ export function streetStone(i) {
  else if(h>.5)slab=slab.yx;
  slab+=vec2(h,h*.53);
  vec3 dust=texture2D(map,coord*.217).rgb;
- diffuseColor.rgb*=mix(vec3(.58,.51,.39),vec3(1.17,1.14,1.12),dust.r)*(.91+.11*h);
+ diffuseColor.rgb*=mix(vec3(.8,.75,.66),vec3(1.17,1.14,1.12),dust.r)*(.91+.11*h);
  if(abs(margin-2.25)<.067||abs(margin-15.45)<.14)diffuseColor.rgb*=vec3(.52,.42,.33);
  #include <map_fragment>`.replace('#include <map_fragment>', 'diffuseColor*=texture2D(map,slab);'),
       )
@@ -135,7 +137,7 @@ function banner(b, q) {
   b.add(ball, bronze, brass, off, 3.63, 3.4, 0.173, 0.134, 0.134);
 }
 // 五種地區構造和行業道具分開配置，同一街段也能有不同屋簷與窗台。
-function guild(b, q) {
+function guild(b, q, wide) {
   const rand = random(19 + q.i * 2167 + q.j * 313 + q.s);
   const timber = [0x462719, 0x603821, 0x743e21, 0x532d1c][q.kind % 4];
   const s = q.s,
@@ -143,7 +145,8 @@ function guild(b, q) {
   const ax = (k % 2 ? 1 : -1) * 5.21;
   for (let j = 0; j < 33; j++) {
     const x = (rand() - 0.5) * 19.87;
-    b.b(
+    // 敞開的門口不留牆腳的碎石。亂數照樣取，兩頭的擺設不變。
+    (wide && Math.abs(x) < 6.1 ? () => 0 : b.b)(
       limestone,
       j % 3 ? 0xb5a085 : 0x927d65,
       x,
@@ -466,7 +469,7 @@ export function retail(scene) {
   let active = '';
   // both 為真時兩側都換成近景店面，供沿街漫步使用。
   return (n, both = false) => {
-    const key = n + (both ? '*' : '');
+    const key = n + (both ? '*' + [...opened].join() : '');
     if (active === key) return;
     active = key;
     axis.visible = n >= 0;
@@ -495,19 +498,23 @@ export function retail(scene) {
         const dx = side * (r - lot.r),
           b = shift(row, dx);
         const house = parcels.find((v) => v.i === i && v.j === lot.j && v.side === side),
-          code = house.seed % 379;
+          code = house.seed % 379,
+          wide = both && opened.has(hollows.get(house.id)?.room);
         hall(b, 0, 0, house.width, house.h, code, lot === q, {
           color: lot.color,
           roof: house.roof,
           plaster: house.wall,
           building: house,
+          wide,
         });
+        if (wide) openFront(b, house);
         banner(b, lot);
         if (lot === q || Math.abs(lot.r - r) < 26) {
           sign(g, lot, dx);
           repairs(b, lot);
-          guild(b, lot);
-          display(b, lot);
+          guild(b, lot, wide);
+          // 敞開的店不在門口擺貨台，貨都在裡面。
+          if (!wide) display(b, lot);
           lamp(b, -9.64, 0, 3.94, 0.96);
           for (let k of [-1, 1]) {
             b.b(wood, 0x513223, k * 2.1, 5.5, 1.04, 0.19, 0.18, 2.15);

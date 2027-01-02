@@ -2,6 +2,10 @@
 import { T } from './kit.js';
 import { D5, after, forms, slots } from './crown-plan.js';
 import { lines } from './spire-words.js';
+import { facing, spireAt } from './spire-plan.js';
+import { cast as pit } from './crater-scene.js';
+import { arms, draw, glance, shed } from './seraph-plan.js';
+import { field, heightAt as pitAt } from './crater-plan.js';
 
 const { min, max } = Math;
 const UP = new T.Vector3(0, 1, 0);
@@ -19,7 +23,34 @@ export function createCrownCues({ duel, foes, gauge, feel, ring, halt, rumble, a
     // 只在牠還活著、人也站著的時候響。
     later = (ms, fn) => setTimeout(() => !duel.hero.dead && fn(), ms);
   let first = new Set(),
-    end = null;
+    end = null,
+    // 等鏡頭抬頭才斷的那一道箍。
+    hoop = null;
+  const STONE = [[0.09, 0.09, 0.1], [0.4, 0.41, 0.42], [0.16, 0.16, 0.18]],
+    GOLD = [[3, 1.9, 0.5], [2.4, 1, 0.2], [2.2, 2.4, 3.2]],
+    FROST = [[0.9, 1.05, 1.15], [0.6, 0.78, 0.9], [1.2, 1.3, 1.35]],
+    spread = () => (Math.random() - 0.5) * 2,
+    // 某一根柱子頂上的位置。
+    onCell = (k) => spireAt(field.u[k], field.v[k], 284 + pitAt(field.u[k], field.v[k])),
+    cellTop = (k, up) => {
+      const p = spireAt(field.u[k], field.v[k], 284 + field.base[k] + field.lift[k] + up);
+      return new T.Vector3(p.x, p.y, p.z);
+    };
+  // 巨劍脫落一層：銅箍先繃響，斷開，劍一把把扎進岩階。時間和 seraph-scene.js 的畫面對得上。
+  function unhoop(layer, run = later) {
+    ring('guard', { pitch: 0.5, gain: 1.2 });
+    run(shed.crack * 1000, () => (ring('broken', { pitch: 0.55, gain: 1.6 }), ring('bell', { pitch: 0.3, gain: 1.3 }), feel.emit('slam')));
+    for (const a of arms.filter((o) => o.layer === layer))
+      run((shed.crack + shed.gap * a.order + shed.air) * 1000, () => {
+        const p = spireAt(a.rest.u, a.rest.v, 284),
+          y = 284 + a.rest.y - a.long + 4.4;
+        ring('thud', { pitch: 0.42 + 0.04 * a.order, gain: 1.2 });
+        ring('draw', { pitch: 0.5 + 0.05 * a.i, gain: 0.6 });
+        feel.emit('hurt');
+        foes.shards.chips(new T.Vector3(p.x, y + 0.6, p.z), UP, 16, STONE, 5);
+        for (let k = 0; k < 5; k++) foes.embers.puff(p.x + spread() * 1.6, y + 0.3, p.z + spread() * 1.6, 1.3, 2, { vy: 1, grow: 2.6, tone: 0.3 });
+      });
+  }
   const once = (key) => !first.has(key) && !!first.add(key);
   const show = {
     // ---- 三座橋 ----
@@ -76,6 +107,9 @@ export function createCrownCues({ duel, foes, gauge, feel, ring, halt, rumble, a
       rumble.duck(0.5);
       later(520, () => (ring('shatter', { pitch: 0.7, gain: 1.2 }), ring('thud', { pitch: 0.6, gain: 1.4 })));
       later(1100, () => say(id === 'gorgon' ? 'egg1' : 'egg2'));
+      hoop = id === 'gorgon' ? 0 : 1;
+      // 瑟拉菲娜碎開時落下一片銀羽。
+      if (id === 'seraphina') deed('feather', id);
     },
     hatch() {},
     heartbeat({ n }) {
@@ -83,7 +117,7 @@ export function createCrownCues({ duel, foes, gauge, feel, ring, halt, rumble, a
       feel.emit('hurt');
     },
     chore({ kind, by }) {
-      ring(kind === 'shard' ? 'bell' : kind === 'slag' ? 'crack' : 'guard', { pitch: { slag: 1.3, shard: 1.3, scour: 1.1, preset: 0.8 }[kind], gain: 0.9 });
+      ring(kind === 'shard' ? 'bell' : kind === 'slag' ? 'crack' : 'guard', { pitch: { slag: 1.3, shard: 1.3, scour: 1.1, preset: 0.8, gilt: 1.8 }[kind], gain: 0.9 });
       if (kind === 'preset') gauge.word('half');
       if (!by) feel.emit('guard');
     },
@@ -95,8 +129,124 @@ export function createCrownCues({ duel, foes, gauge, feel, ring, halt, rumble, a
       act(kind === 'shard' ? 'UseCrystal' : 'GroundSlam', { duration: kind === 'drive' ? 0.8 : 0.9 });
       ring('pick', { pitch: 0.7 });
       // 刮渣和插翼片要好幾下。
-      if (kind !== 'slag') for (const ms of [700, 1400, 2100]) setTimeout(() => duel.hero.act?.kind === 'tend' && (act('GroundSlam', { duration: 0.7 }), ring('guard', { pitch: 1.3, gain: 0.6 })), ms);
+      if (kind !== 'slag' && kind !== 'gilt') for (const ms of [700, 1400, 2100]) setTimeout(() => duel.hero.act?.kind === 'tend' && (act('GroundSlam', { duration: 0.7 }), ring('guard', { pitch: 1.3, gain: 0.6 })), ms);
     },
+    // ---- 天坑 ----
+    // 柱子要動以前先抖出一線塵，低頻一路升上來。
+    stir({ down, up, time }) {
+      ring('charge', { pitch: 0.4, gain: 1.1 });
+      rumble.quake(time, 0.5);
+      if (once('stir')) gauge.hint('stir');
+      const list = [...down, ...up];
+      for (let k = 0; k < 40; k++) {
+        const c = list[(Math.random() * list.length) | 0],
+          p = onCell(c);
+        later(Math.random() * time * 1000, () => foes.embers.puff(p.x + spread(), p.y + 0.05, p.z + spread(), 0.35, 0.8, { vy: 0.7, grow: 2, tone: 0.2 }));
+      }
+    },
+    terrace({ x, z, r, time }) {
+      rumble.quake(time, 1);
+      ring('thud', { pitch: 0.42, gain: 1.7 });
+      later(time * 1000, () => (ring('thud', { pitch: 0.6, gain: 1.1 }), feel.emit('slam')));
+      feel.emit('last');
+      const y = at().y;
+      for (let k = 0; k < 26; k++) {
+        const a = Math.random() * 6.28,
+          q = r * (0.5 + 0.5 * Math.random());
+        foes.embers.puff(x + Math.sin(a) * q, y + 0.2, z + Math.cos(a) * q, 0.9, 1.5, { vy: 0.8, grow: 2.4, tone: 0.2 });
+      }
+    },
+    hewn({ list, way }) {
+      ring('crack', { pitch: 1.3, gain: 1.4 });
+      ring('shatter', { pitch: 0.8, gain: 1 });
+      halt({ heavy: true, base: 6 });
+      gauge.word('hewn');
+      if (once('hewn')) gauge.hint('hewn');
+      const out = new T.Vector3(Math.sin(facing(way)), 0.4, Math.cos(facing(way)));
+      for (const k of list) foes.shards.chips(cellTop(k, 1), out, 5, STONE, 3.4);
+    },
+    slide(e) {
+      pit('slide', e);
+      rumble.quake(1.2, 0.9);
+      later(520, () => (ring('thud', { pitch: 0.5, gain: 1.8 }), feel.emit('last')));
+      later(1100, () => ring('crack', { pitch: 0.5, gain: 1.1 }));
+      for (const [i, k] of e.list.entries())
+        later(500 + 60 * i, () => {
+          const p = cellTop(k, 0.3),
+            far = 1 + e.heights[i] * 0.7;
+          for (let q = 0; q < 4; q++) foes.embers.puff(p.x + spread() * 2, p.y, p.z + spread() * 2, 1.1, 1.8, { vy: 0.6, grow: 2.6, tone: 0.25 });
+          foes.shards.chips(p, UP, far > 3 ? 9 : 5, STONE, 3);
+        });
+    },
+    crushed_foe({ id, n }) {
+      ring('hit', { pitch: 0.55, gain: 1.6 });
+      foes.shards.chips(foes.heart(id), UP, 10 + 5 * n, STONE, 3);
+    },
+    scatter(p) {
+      ring('shatter', { pitch: 0.45, gain: 1.6 });
+      rumble.quake(1.6, 0.8);
+      for (let k = 0; k < 4; k++) foes.shards.chips(new T.Vector3(p.x, p.y + 1 + k * 1.3, p.z), UP, 26, STONE, 4.5);
+      for (let k = 0; k < 24; k++) foes.embers.puff(p.x + spread() * 3, p.y + 3 * Math.random(), p.z + spread() * 3, 1.3, 2.2, { vy: 0.7, grow: 2.4, tone: 0.3 });
+    },
+    strain_organ({ id, x, y, z }) {
+      ring(id === 'metal' ? 'bell' : 'shatter', { pitch: id === 'metal' ? 0.4 : 0.9, gain: 1.1 });
+      foes.shards.chips(new T.Vector3(x, y + 1.6, z), UP, 18, id === 'metal' ? GOLD : FROST, 3.4);
+    },
+    attract({ area, time }) {
+      gauge.hint('attract');
+      ring('charge', { pitch: 1.6, gain: 1.3 });
+      for (let k = 0; k < 7; k++) later(k * k * 48, () => ring('guard', { pitch: 1.6 + 0.12 * k, gain: 0.35 + 0.08 * k }));
+      foes.ward(area, time);
+    },
+    thunder(e) {
+      pit('thunder', e);
+      rumble.duck(0.25);
+      rumble.crackle();
+      gauge.blink();
+      gauge.word('thunderstruck');
+      halt({ heavy: true, base: 12 });
+      feel.emit('last');
+      ring('shatter', { pitch: 0.5, gain: 1.7 });
+      later(90, () => ring('thud', { pitch: 0.35, gain: 2 }));
+      foes.shards.chips(new T.Vector3(e.x, e.y + 0.6, e.z), UP, 60, GOLD, 6);
+      foes.embers.slam(e.x, e.z, e.area.radius, true, 0.7);
+      rumble.steam(0.35);
+      later(1500, () => gauge.hint('molten'));
+    },
+    gilded_slag: () => (rumble.steam(0), ring('bell', { pitch: 0.9, gain: 1 }), gauge.hint('gilt')),
+    gilt: () => (ring('crystal', { pitch: 1.2 }), gauge.word('gilded')),
+    cracked: () => (ring('shatter', { pitch: 0.55, gain: 1.5 }), rumble.steam(0.25), gauge.hint('cracked')),
+    timber({ line, time }) {
+      gauge.hint('timber');
+      ring('crack', { pitch: 0.4, gain: 1.8 });
+      rumble.quake(time, 0.8);
+      later(time * 1000 - 40, () => {
+        ring('thud', { pitch: 0.3, gain: 2 });
+        ring('shatter', { pitch: 0.4, gain: 1.6 });
+        halt({ heavy: true, base: 10 });
+        feel.emit('last');
+        for (const p of line) {
+          foes.shards.chips(new T.Vector3(p.x, p.y + 0.8, p.z), UP, 24, FROST, 4.5);
+          for (let k = 0; k < 5; k++) foes.embers.puff(p.x + spread() * 3, p.y + 0.5, p.z + spread() * 3, 1.4, 2, { vy: 0.9, grow: 2.6, tone: 0.5 });
+        }
+      });
+    },
+    flood({ x, y, z, r, time }) {
+      rumble.steam(0);
+      rumble.water('plunge', 2);
+      gauge.hint('flood');
+      for (let k = 0; k < 8; k++) later(k * time * 110, () => rumble.water('wade', 1.6));
+      for (let k = 0; k < 46; k++) later(Math.random() * time * 1000, () => foes.embers.puff(x + spread() * r * 1.3, y + 0.1, z + spread() * r * 1.3, 1.1, 1.8, { vy: 0.5, grow: 2.2, tone: 0.6 }));
+    },
+    lidded: () => (rumble.water('freeze', 3), ring('shatter', { pitch: 1.5, gain: 0.9 }), gauge.hint('lidded')),
+    icebreak({ cells }) {
+      ring('shatter', { pitch: 0.75, gain: 1.6 });
+      rumble.water('plunge', 1.4);
+      feel.emit('slam');
+      if (cells.length > 6) gauge.word('icebroken');
+      for (const k of cells.slice(0, 40)) foes.shards.chips(cellTop(k, 0.5), UP, 4, FROST, 3.2);
+    },
+    overstep: () => (ring('dodge', { pitch: 1.3, gain: 0.8 }), gauge.word('overstep')),
     // ---- 導流 ----
     warming: () => gauge.hint('warming'),
     heated() {
@@ -156,6 +306,8 @@ export function createCrownCues({ duel, foes, gauge, feel, ring, halt, rumble, a
     },
     tone({ hz, n }) {
       rumble.toll(hz);
+      pit('toll', { n });
+      rumble.quake(0.9, 0.3);
       feel.emit('hurt');
       gauge.chime(n);
       if (n === 0) gauge.hint('reversal');
@@ -297,6 +449,15 @@ export function createCrownCues({ duel, foes, gauge, feel, ring, halt, rumble, a
       const p = foes.heart(lost.id);
       for (const k of [0, 1, 2, 3]) setTimeout(() => foes.shards.chips(p.clone().add({ x: 0, y: k * 0.8 - 0.6, z: 0 }), UP, 60, [[2.4, 2.1, 1.4], [1.9, 0.2, 0.3], [1.6, 1.9, 2.3]], 5), 200 + k * 150);
       setTimeout(() => gauge.word('slain'), 700);
+      // 最後一道銅箍也斷了，門閂抽起來。人就算倒下，這一段照樣走完。
+      unhoop(2, (ms, fn) => setTimeout(fn, ms));
+      setTimeout(() => {
+        rumble.quake(draw.to - draw.from, 1);
+        rumble.creak(draw.to - draw.from);
+        ring('draw', { pitch: 0.35, gain: 1.6 });
+        const q = spireAt(0, -34, 284);
+        for (let k = 0; k < 30; k++) setTimeout(() => foes.embers.puff(q.x + spread() * 7, q.y + 0.4, q.z + spread() * 7, 1.6, 2.4, { vy: 1.1, grow: 2.8, tone: 0.3 }), k * 90);
+      }, draw.from * 1000);
     },
     get end() {
       return end;
@@ -309,6 +470,10 @@ export function createCrownCues({ duel, foes, gauge, feel, ring, halt, rumble, a
       return !!end && end.t > after.flute.at(-1) + SETTLE && end.t < farewell;
     },
     update(dt) {
+      if (hoop !== null && (raid.stage !== 'egg' || raid.egg.t >= glance.snap)) {
+        if (raid.stage === 'egg') unhoop(hoop);
+        hoop = null;
+      }
       if (!end || end.t > farewell + 14) return;
       const before = end.t;
       end.t += dt;

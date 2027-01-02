@@ -1,236 +1,236 @@
 <?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>SAO 100 Floors — Live Build &amp; Worldbuilding Feed</title>
-  <subtitle>61/100 floors illuminated, 30 browser-playable worlds (28 3D + 2 2D), 67 floor dossiers.</subtitle>
+  <subtitle>68/100 floors illuminated, 49 browser-playable worlds (48 3D + 1 2D), 75 floor dossiers.</subtitle>
   <id>https://waterdolphinkiller.github.io/sao-100-floors/feed.xml</id>
   <link href="https://waterdolphinkiller.github.io/sao-100-floors/" rel="alternate" type="text/html" />
   <link href="https://waterdolphinkiller.github.io/sao-100-floors/feed.xml" rel="self" type="application/atom+xml" />
-  <updated>2026-12-20T16:34:26+08:00</updated>
+  <updated>2026-12-30T22:44:06+08:00</updated>
   <author><name>SAO 100 Floors Community</name></author>
   <rights>Content CC BY-SA 4.0 / Code MIT — Unofficial non-commercial fan archive</rights>
   <entry>
-    <id>urn:sao-100-floors:commit:f596210c6353921defdc58584770aeadf2781187</id>
-    <title>fix(seo): preserve build_llms_files legacy signature and single integration link</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/f596210c6353921defdc58584770aeadf2781187" rel="alternate" />
-    <updated>2026-12-20T16:34:26+08:00</updated>
-    <author><name>waterdolphin</name></author>
-    <category term="update" />
-    <summary>fix(seo): preserve build_llms_files legacy signature and single integration link — committed by waterdolphin (category: update, commit: f596210c).</summary>
+    <id>urn:sao-100-floors:commit:004eacb1e569e7dd31b65c88076f49c9617d5762</id>
+    <title>perf(floor-007): HUD 提示與引導箭頭 DOM 髒門控 (#1107)</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/" rel="alternate" />
+    <updated>2026-12-30T22:44:06+08:00</updated>
+    <author><name>kttcat</name></author>
+    <category term="playable-floor" />
+    <summary>perf(floor-007): HUD 提示與引導箭頭 DOM 髒門控 (#1107) — committed by kttcat (category: playable-floor, commit: 004eacb1).</summary>
   </entry>
   <entry>
-    <id>urn:sao-100-floors:commit:b6125fd80e45ee293aacb19243f6df4069a45015</id>
-    <title>feat(seo,geo): frontier 2026 SEO/GEO, live feeds, WebMCP, IndexNow &amp; single-source sync</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/b6125fd80e45ee293aacb19243f6df4069a45015" rel="alternate" />
-    <updated>2026-12-20T16:27:38+08:00</updated>
-    <author><name>waterdolphin</name></author>
-    <category term="update" />
-    <summary>feat(seo,geo): frontier 2026 SEO/GEO, live feeds, WebMCP, IndexNow &amp; single-source sync — committed by waterdolphin (category: update, commit: b6125fd8).</summary>
+    <id>urn:sao-100-floors:commit:61c2ea7bf40f19da3e80f5524271a34363778c0f</id>
+    <title>docs(avatar): 說明手腕與腳踝的限制只在 FK 生效</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/61c2ea7bf40f19da3e80f5524271a34363778c0f" rel="alternate" />
+    <updated>2026-12-30T22:07:11+08:00</updated>
+    <author><name>tas287</name></author>
+    <category term="shared-lab" />
+    <summary>docs(avatar): 說明手腕與腳踝的限制只在 FK 生效 — committed by tas287 (category: shared-lab, commit: 61c2ea7b).</summary>
   </entry>
   <entry>
-    <id>urn:sao-100-floors:commit:08a239671daf5e18202f11382cf7b73dd92c65db</id>
-    <title>docs(S08): 對齊手冊 §9，維持現行預設並明列 RFC-0004 為選用試行</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/08a239671daf5e18202f11382cf7b73dd92c65db" rel="alternate" />
-    <updated>2026-12-20T16:16:33+08:00</updated>
-    <author><name>CyberNovaPixelPulse</name></author>
-    <category term="update" />
-    <summary>docs(S08): 對齊手冊 §9，維持現行預設並明列 RFC-0004 為選用試行 — committed by CyberNovaPixelPulse (category: update, commit: 08a23967).</summary>
+    <id>urn:sao-100-floors:commit:ce9e14ce40e34a9c2543567fa6aa687f173d4e30</id>
+    <title>feat(avatar): 標準 65 骨範本加上控制器與六組姿勢</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/ce9e14ce40e34a9c2543567fa6aa687f173d4e30" rel="alternate" />
+    <updated>2026-12-30T22:06:46+08:00</updated>
+    <author><name>tas287</name></author>
+    <category term="shared-lab" />
+    <summary>feat(avatar): 標準 65 骨範本加上控制器與六組姿勢 — committed by tas287 (category: shared-lab, commit: ce9e14ce).</summary>
   </entry>
   <entry>
-    <id>urn:sao-100-floors:commit:3226599b4be038198c291b7762246fdead689a22</id>
-    <title>Sync ACL source locations and version hashes for 15 procedural assets</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/3226599b4be038198c291b7762246fdead689a22" rel="alternate" />
-    <updated>2026-12-20T15:57:27+08:00</updated>
-    <author><name>CyberNovaPixelPulse</name></author>
+    <id>urn:sao-100-floors:commit:909022b1583a9d9976f1b9b364d98b639f1f6d6b</id>
+    <title>chore(creature-library): 重新產生第 15 層 5 筆生物的程式位置與版本雜湊</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/909022b1583a9d9976f1b9b364d98b639f1f6d6b" rel="alternate" />
+    <updated>2026-12-30T20:24:05+08:00</updated>
+    <author><name>Lun8211</name></author>
     <category term="update" />
-    <summary>Sync ACL source locations and version hashes for 15 procedural assets — committed by CyberNovaPixelPulse (category: update, commit: 3226599b).</summary>
+    <summary>chore(creature-library): 重新產生第 15 層 5 筆生物的程式位置與版本雜湊 — committed by Lun8211 (category: update, commit: 909022b1).</summary>
   </entry>
   <entry>
-    <id>urn:sao-100-floors:commit:d9f400997a40182da36afd8287435fa169b870e2</id>
-    <title>feat(floor-015): integrate 14/14 L2 shared systems, rigged Boss &amp; props, fix #510</title>
+    <id>urn:sao-100-floors:commit:29a7073a484f0d8981ed4a876d0727f60925ce87</id>
+    <title>perf(floor-015): 夜凜改用減面版模型，外觀維持不變</title>
     <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/" rel="alternate" />
-    <updated>2026-12-20T15:56:42+08:00</updated>
+    <updated>2026-12-30T20:18:27+08:00</updated>
     <author><name>Lun8211</name></author>
     <category term="playable-floor" />
-    <summary>feat(floor-015): integrate 14/14 L2 shared systems, rigged Boss &amp; props, fix #510 — committed by Lun8211 (category: playable-floor, commit: d9f40099).</summary>
+    <summary>perf(floor-015): 夜凜改用減面版模型，外觀維持不變 — committed by Lun8211 (category: playable-floor, commit: 29a7073a).</summary>
   </entry>
   <entry>
-    <id>urn:sao-100-floors:commit:4ecde059bc3dbd6550936974ce24e840134de6fa</id>
-    <title>docs(integration): list createLockpick and LOCK_TIERS under S18</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/4ecde059bc3dbd6550936974ce24e840134de6fa" rel="alternate" />
-    <updated>2026-12-20T15:51:18+08:00</updated>
-    <author><name>tas287</name></author>
-    <category term="update" />
-    <summary>docs(integration): list createLockpick and LOCK_TIERS under S18 — committed by tas287 (category: update, commit: 4ecde059).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:4c892cf759426aa17de887f7370a2c1afe517cd2</id>
-    <title>fix(shared): 修正共用解謎審查指出的問題</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/4c892cf759426aa17de887f7370a2c1afe517cd2" rel="alternate" />
-    <updated>2026-12-20T15:50:35+08:00</updated>
-    <author><name>tas287</name></author>
-    <category term="update" />
-    <summary>fix(shared): 修正共用解謎審查指出的問題 — committed by tas287 (category: update, commit: 4c892cf7).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:d1807348c0d7751f7f1280561a01b99ca22414b6</id>
-    <title>feat(shared): 共用解謎加入撬鎖小遊戲</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/d1807348c0d7751f7f1280561a01b99ca22414b6" rel="alternate" />
-    <updated>2026-12-20T15:50:35+08:00</updated>
-    <author><name>tas287</name></author>
-    <category term="update" />
-    <summary>feat(shared): 共用解謎加入撬鎖小遊戲 — committed by tas287 (category: update, commit: d1807348).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:27dbf3bf162d0df9eeae7a3871970dc6ee2cd4ad</id>
-    <title>feat(shared): 共用解謎小遊戲（#632）</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/27dbf3bf162d0df9eeae7a3871970dc6ee2cd4ad" rel="alternate" />
-    <updated>2026-12-20T15:50:34+08:00</updated>
-    <author><name>tas287</name></author>
-    <category term="update" />
-    <summary>feat(shared): 共用解謎小遊戲（#632） — committed by tas287 (category: update, commit: 27dbf3bf).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:b12fb15b2b5a48985123db80bd985576db63d777</id>
-    <title>docs(floor-093): 守層 Boss 與概念圖</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-093" rel="alternate" />
-    <updated>2026-12-20T15:42:36+08:00</updated>
-    <author><name>Natsusaka</name></author>
-    <category term="floor-spec" />
-    <summary>docs(floor-093): 守層 Boss 與概念圖 — committed by Natsusaka (category: floor-spec, commit: b12fb15b).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:220280752ee7756821f95d92f601eed4271efb87</id>
-    <title>docs(floor-093): 補上下層對齊座標</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-093" rel="alternate" />
-    <updated>2026-12-20T15:33:50+08:00</updated>
-    <author><name>Natsusaka</name></author>
-    <category term="floor-spec" />
-    <summary>docs(floor-093): 補上下層對齊座標 — committed by Natsusaka (category: floor-spec, commit: 22028075).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:b0db2430faa7460678624f9b2cdaba1d0515692d</id>
-    <title>docs(floor-080): 上下層對齊的判斷寫得更準確</title>
-    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/" rel="alternate" />
-    <updated>2026-12-20T15:17:26+08:00</updated>
-    <author><name>jeffery</name></author>
+    <id>urn:sao-100-floors:commit:24d1a7dffbd975db242e05b0cb3eff33bd2285fc</id>
+    <title>feat(floor-015): 重做瀑布、整修岩壁與鏡頭，預設畫質改為原生像素</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/" rel="alternate" />
+    <updated>2026-12-30T20:10:47+08:00</updated>
+    <author><name>Lun8211</name></author>
     <category term="playable-floor" />
-    <summary>docs(floor-080): 上下層對齊的判斷寫得更準確 — committed by jeffery (category: playable-floor, commit: b0db2430).</summary>
+    <summary>feat(floor-015): 重做瀑布、整修岩壁與鏡頭，預設畫質改為原生像素 — committed by Lun8211 (category: playable-floor, commit: 24d1a7df).</summary>
   </entry>
   <entry>
-    <id>urn:sao-100-floors:commit:4d19d3167c7ffbd855adbf41ee4d97af64e9f7e9</id>
-    <title>docs(floor-093): 補充封印代價與結局</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-093" rel="alternate" />
-    <updated>2026-12-20T15:16:10+08:00</updated>
-    <author><name>Natsusaka</name></author>
-    <category term="floor-spec" />
-    <summary>docs(floor-093): 補充封印代價與結局 — committed by Natsusaka (category: floor-spec, commit: 4d19d316).</summary>
+    <id>urn:sao-100-floors:commit:ea25a4c21195951d4c6b852a70d7f9363fb80aac</id>
+    <title>fix(floor-015): 兩個分頁存檔不再互相蓋掉，匯入沒存下來時不顯示成功</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/" rel="alternate" />
+    <updated>2026-12-30T19:11:36+08:00</updated>
+    <author><name>Lun8211</name></author>
+    <category term="playable-floor" />
+    <summary>fix(floor-015): 兩個分頁存檔不再互相蓋掉，匯入沒存下來時不顯示成功 — committed by Lun8211 (category: playable-floor, commit: ea25a4c2).</summary>
   </entry>
   <entry>
-    <id>urn:sao-100-floors:commit:9e41e08560ad623e5c7383f242ee85c0156cb730</id>
-    <title>[Floor 094] 補上下層對齊座標（迷宮塔、從第 93 層上來的樓梯出口）</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-094" rel="alternate" />
-    <updated>2026-12-20T15:11:16+08:00</updated>
+    <id>urn:sao-100-floors:commit:131213a8a83964b2543b12b49bce2fe5e5998c66</id>
+    <title>Add files via upload</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/131213a8a83964b2543b12b49bce2fe5e5998c66" rel="alternate" />
+    <updated>2026-12-30T18:08:45+08:00</updated>
+    <author><name>Complexcattt</name></author>
+    <category term="update" />
+    <summary>Add files via upload — committed by Complexcattt (category: update, commit: 131213a8).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:8cf72ccbf05d479ea62b9ae63facf20e5990d83b</id>
+    <title>docs(floor-026): 狀態改為 3D 實機演進中</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-026/" rel="alternate" />
+    <updated>2026-12-30T18:03:41+08:00</updated>
+    <author><name>sxuan_</name></author>
+    <category term="playable-floor" />
+    <summary>docs(floor-026): 狀態改為 3D 實機演進中 — committed by sxuan_ (category: playable-floor, commit: 8cf72ccb).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:e382c5ac4a4d0ff77ccd007cbe3afa2916d7bd87</id>
+    <title>Update html</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/e382c5ac4a4d0ff77ccd007cbe3afa2916d7bd87" rel="alternate" />
+    <updated>2026-12-30T17:57:48+08:00</updated>
+    <author><name>Complexcattt</name></author>
+    <category term="update" />
+    <summary>Update html — committed by Complexcattt (category: update, commit: e382c5ac).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:725480443ad2f223f279e570dcba75d6abff1f36</id>
+    <title>docs(shared/assets): 第 43 層的資產倉狀態改為自動產生 (#1101)</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/725480443ad2f223f279e570dcba75d6abff1f36" rel="alternate" />
+    <updated>2026-12-30T17:24:31+08:00</updated>
+    <author><name>Lun8211</name></author>
+    <category term="update" />
+    <summary>docs(shared/assets): 第 43 層的資產倉狀態改為自動產生 (#1101) — committed by Lun8211 (category: update, commit: 72548044).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:5dc011e24e758b2ebe9059f714d43f29b7abbfaf</id>
+    <title>fix(floor-015): route brine past stairs and guard close cameras, PBR uploads and hare placement</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/" rel="alternate" />
+    <updated>2026-12-30T17:09:21+08:00</updated>
+    <author><name>Lun8211</name></author>
+    <category term="playable-floor" />
+    <summary>fix(floor-015): route brine past stairs and guard close cameras, PBR uploads and hare placement — committed by Lun8211 (category: playable-floor, commit: 5dc011e2).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:340ff159e1381933ecbd96ed09e853057ac8bd4b</id>
+    <title>docs(shared/aincrad-save): 補清楚裝備編號、參數錯誤和舊分頁的說明</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/340ff159e1381933ecbd96ed09e853057ac8bd4b" rel="alternate" />
+    <updated>2026-12-30T16:55:42+08:00</updated>
     <author><name>jeffery0103</name></author>
-    <category term="floor-spec" />
-    <summary>[Floor 094] 補上下層對齊座標（迷宮塔、從第 93 層上來的樓梯出口） — committed by jeffery0103 (category: floor-spec, commit: 9e41e085).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:5027c0c22b05c9b2e0cab03754f4272c919752a9</id>
-    <title>docs(floor-080): 照新範本補上迷宮塔與樓梯出口座標</title>
-    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/" rel="alternate" />
-    <updated>2026-12-20T15:11:04+08:00</updated>
-    <author><name>jeffery</name></author>
-    <category term="playable-floor" />
-    <summary>docs(floor-080): 照新範本補上迷宮塔與樓梯出口座標 — committed by jeffery (category: playable-floor, commit: 5027c0c2).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:7e89df34a37bb431e31d66adab0974979b89653a</id>
-    <title>docs(floor-021): 補上迷宮塔與樓梯出口座標（上下層對齊）</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-021" rel="alternate" />
-    <updated>2026-12-20T15:10:45+08:00</updated>
-    <author><name>jeffery</name></author>
-    <category term="floor-spec" />
-    <summary>docs(floor-021): 補上迷宮塔與樓梯出口座標（上下層對齊） — committed by jeffery (category: floor-spec, commit: 7e89df34).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:c9673902821e9037ac49d19f88ade7369447ee5e</id>
-    <title>feat(leaderboard): static prerender, Top 10 GitHub links, SEO/GEO, slim data, and weekly snapshots</title>
-    <link href="https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/" rel="alternate" />
-    <updated>2026-12-20T14:49:24+08:00</updated>
-    <author><name>waterdolphin</name></author>
-    <category term="leaderboard" />
-    <summary>feat(leaderboard): static prerender, Top 10 GitHub links, SEO/GEO, slim data, and weekly snapshots — committed by waterdolphin (category: leaderboard, commit: c9673902).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:ce3a79cb542971aaaceb745a7bf2c02742340de9</id>
-    <title>feat(floor-015): add 8 Hunyuan3D Meshopt PBR GLBs, instanced cliffs &amp; Nordic optical polish</title>
-    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/" rel="alternate" />
-    <updated>2026-12-20T14:43:03+08:00</updated>
-    <author><name>Lun8211</name></author>
-    <category term="playable-floor" />
-    <summary>feat(floor-015): add 8 Hunyuan3D Meshopt PBR GLBs, instanced cliffs &amp; Nordic optical polish — committed by Lun8211 (category: playable-floor, commit: ce3a79cb).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:80e5b7477bb949dba48e7b909972dbaadfaeb827</id>
-    <title>docs(floor-093): 環境規格與旗標效果</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-093" rel="alternate" />
-    <updated>2026-12-20T14:16:07+08:00</updated>
-    <author><name>Natsusaka</name></author>
-    <category term="floor-spec" />
-    <summary>docs(floor-093): 環境規格與旗標效果 — committed by Natsusaka (category: floor-spec, commit: 80e5b747).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:20e1078e52c265a547fb1dd0d530b531918f4a5e</id>
-    <title>docs(floor-093): 音樂改為圓舞曲並重寫守層戰配樂</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-093" rel="alternate" />
-    <updated>2026-12-20T14:15:40+08:00</updated>
-    <author><name>Natsusaka</name></author>
-    <category term="floor-spec" />
-    <summary>docs(floor-093): 音樂改為圓舞曲並重寫守層戰配樂 — committed by Natsusaka (category: floor-spec, commit: 20e1078e).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:3b06aed12f91f2ebe0ad01acdad3e36c2e7826be</id>
-    <title>docs(floor-093): 重點怪物配合設定修訂更新</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-093" rel="alternate" />
-    <updated>2026-12-20T14:09:49+08:00</updated>
-    <author><name>Natsusaka</name></author>
-    <category term="floor-spec" />
-    <summary>docs(floor-093): 重點怪物配合設定修訂更新 — committed by Natsusaka (category: floor-spec, commit: 3b06aed1).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:30d11c4c380d1d5fa205fce8455a9e59e07bfe19</id>
-    <title>docs(floor-093): 地點改為條列並統一團長代名詞</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-093" rel="alternate" />
-    <updated>2026-12-20T14:06:53+08:00</updated>
-    <author><name>Natsusaka</name></author>
-    <category term="floor-spec" />
-    <summary>docs(floor-093): 地點改為條列並統一團長代名詞 — committed by Natsusaka (category: floor-spec, commit: 30d11c4c).</summary>
-  </entry>
-  <entry>
-    <id>urn:sao-100-floors:commit:c984eb21a9661045fb80380a5dc64823245d5973</id>
-    <title>docs(§9): 維持現行桌面鍵位，RFC-0004 僅供選用試行（#297）</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/c984eb21a9661045fb80380a5dc64823245d5973" rel="alternate" />
-    <updated>2026-12-20T13:58:05+08:00</updated>
-    <author><name>CyberNovaPixelPulse</name></author>
     <category term="update" />
-    <summary>docs(§9): 維持現行桌面鍵位，RFC-0004 僅供選用試行（#297） — committed by CyberNovaPixelPulse (category: update, commit: c984eb21).</summary>
+    <summary>docs(shared/aincrad-save): 補清楚裝備編號、參數錯誤和舊分頁的說明 — committed by jeffery0103 (category: update, commit: 340ff159).</summary>
   </entry>
   <entry>
-    <id>urn:sao-100-floors:commit:3892621ca3ddabd7fbc2d06eadc006d25ef4b08a</id>
-    <title>fix(input): 依事件時間判定長按，共用 HUD 來源並隔離焦點與冷卻</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/3892621ca3ddabd7fbc2d06eadc006d25ef4b08a" rel="alternate" />
-    <updated>2026-12-20T13:33:47+08:00</updated>
-    <author><name>CyberNovaPixelPulse</name></author>
-    <category term="shared-lab" />
-    <summary>fix(input): 依事件時間判定長按，共用 HUD 來源並隔離焦點與冷卻 — committed by CyberNovaPixelPulse (category: shared-lab, commit: 3892621c).</summary>
+    <id>urn:sao-100-floors:commit:654407322a44bb4887107ecba628723d2826c22d</id>
+    <title>[RFC-0011] 全塔主程式統一掛載：共用系統由主程式掛載，樓層成為被接入的模組（徵求意見） (#630)</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/654407322a44bb4887107ecba628723d2826c22d" rel="alternate" />
+    <updated>2026-12-30T16:55:17+08:00</updated>
+    <author><name>chun-yu,Hsieh</name></author>
+    <category term="update" />
+    <summary>[RFC-0011] 全塔主程式統一掛載：共用系統由主程式掛載，樓層成為被接入的模組（徵求意見） (#630) — committed by chun-yu,Hsieh (category: update, commit: 65440732).</summary>
   </entry>
   <entry>
-    <id>urn:sao-100-floors:commit:1ed6fb4bb6900f44ae69d19fc69af609dca3701b</id>
-    <title>feat(avatar): 統一角色素材查詢、3D 預覽與 AI 製作指南</title>
-    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/1ed6fb4bb6900f44ae69d19fc69af609dca3701b" rel="alternate" />
-    <updated>2026-12-20T13:31:31+08:00</updated>
-    <author><name>CyberNovaPixelPulse</name></author>
+    <id>urn:sao-100-floors:commit:f222d19bcfc0cbcf6d383c068f9a364d40240d98</id>
+    <title>fix(floor-024): 還沒發的委託報酬留到發完才拿掉，補發時說明原因</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-024/" rel="alternate" />
+    <updated>2026-12-30T16:33:08+08:00</updated>
+    <author><name>tas287</name></author>
+    <category term="playable-floor" />
+    <summary>fix(floor-024): 還沒發的委託報酬留到發完才拿掉，補發時說明原因 — committed by tas287 (category: playable-floor, commit: f222d19b).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:9534257657168cccb4cf76a26840fad7a14fa28a</id>
+    <title>fix(floor-024): 委託的「已領」和 Col、經驗同一次寫入，不會已領卻沒拿到錢</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-024/" rel="alternate" />
+    <updated>2026-12-30T16:24:25+08:00</updated>
+    <author><name>tas287</name></author>
+    <category term="playable-floor" />
+    <summary>fix(floor-024): 委託的「已領」和 Col、經驗同一次寫入，不會已領卻沒拿到錢 — committed by tas287 (category: playable-floor, commit: 95342576).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:60ba71d71da724142fb7113b161cd9a73168aab3</id>
+    <title>docs(floor-026): 總覽與音樂規格改成 3D 版第一版已上線</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-026/" rel="alternate" />
+    <updated>2026-12-30T15:41:04+08:00</updated>
+    <author><name>sxuan_</name></author>
+    <category term="playable-floor" />
+    <summary>docs(floor-026): 總覽與音樂規格改成 3D 版第一版已上線 — committed by sxuan_ (category: playable-floor, commit: 60ba71d7).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:22d3181e29d995bbf78a1785343fec7866526f32</id>
+    <title>第 29 層 v0.30.0：洛德倫王戰、滿閘廳與二十九盞引航燈</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/22d3181e29d995bbf78a1785343fec7866526f32" rel="alternate" />
+    <updated>2026-12-30T07:36:14Z</updated>
+    <author><name>Allen Yu</name></author>
+    <category term="update" />
+    <summary>第 29 層 v0.30.0：洛德倫王戰、滿閘廳與二十九盞引航燈 — committed by Allen Yu (category: update, commit: 22d3181e).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:d08bfb9d45b14871d7f4d85509bb2bc6407a0372</id>
+    <title>docs(floor-026): 3D 版英文說明把「減少閃爍」寫得更清楚</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-026/" rel="alternate" />
+    <updated>2026-12-30T15:05:04+08:00</updated>
+    <author><name>sxuan_</name></author>
+    <category term="playable-floor" />
+    <summary>docs(floor-026): 3D 版英文說明把「減少閃爍」寫得更清楚 — committed by sxuan_ (category: playable-floor, commit: d08bfb9d).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:c7e45ff0f60434766240c40c40173fcafd2c8166</id>
+    <title>fix(floor-026): 3D 版加上「減少閃爍」開關，載入失敗時一定看得到訊息</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-026/" rel="alternate" />
+    <updated>2026-12-30T14:41:10+08:00</updated>
+    <author><name>sxuan_</name></author>
+    <category term="playable-floor" />
+    <summary>fix(floor-026): 3D 版加上「減少閃爍」開關，載入失敗時一定看得到訊息 — committed by sxuan_ (category: playable-floor, commit: c7e45ff0).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:046be8618b7ea2b8165f21c052d36c2a45f97edb</id>
+    <title>[Floor 061] 補上素材清單（資產倉那一份已合併）</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-061/" rel="alternate" />
+    <updated>2026-12-30T14:04:43+08:00</updated>
+    <author><name>yijye</name></author>
+    <category term="playable-floor" />
+    <summary>[Floor 061] 補上素材清單（資產倉那一份已合併） — committed by yijye (category: playable-floor, commit: 046be861).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:294449511375995693a1e67324d29c17940af988</id>
+    <title>docs(shared/models): 優希模型與武器組的適用樓層補上第 61 層</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/294449511375995693a1e67324d29c17940af988" rel="alternate" />
+    <updated>2026-12-30T13:57:49+08:00</updated>
+    <author><name>Lun8211</name></author>
     <category term="shared-lab" />
-    <summary>feat(avatar): 統一角色素材查詢、3D 預覽與 AI 製作指南 — committed by CyberNovaPixelPulse (category: shared-lab, commit: 1ed6fb4b).</summary>
+    <summary>docs(shared/models): 優希模型與武器組的適用樓層補上第 61 層 — committed by Lun8211 (category: shared-lab, commit: 29444951).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:58ed6c56a427a70a16d85e46633fed0fba6e08e4</id>
+    <title>[Floor 061] 轉移門廣場、大木屋、八座小島重做；有紀精細版；修好 #1034 的四個邊界情況</title>
+    <link href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-061/" rel="alternate" />
+    <updated>2026-12-30T13:30:42+08:00</updated>
+    <author><name>yijye</name></author>
+    <category term="playable-floor" />
+    <summary>[Floor 061] 轉移門廣場、大木屋、八座小島重做；有紀精細版；修好 #1034 的四個邊界情況 — committed by yijye (category: playable-floor, commit: 58ed6c56).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:9d20cecc41ff41b825496a0dd08c601ad7978006</id>
+    <title>fix(roll): 沒有蒙皮的角色翻滾時不再算出 NaN，補清楚 release() 每幀的位置</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/9d20cecc41ff41b825496a0dd08c601ad7978006" rel="alternate" />
+    <updated>2026-12-30T12:49:15+08:00</updated>
+    <author><name>tas287</name></author>
+    <category term="update" />
+    <summary>fix(roll): 沒有蒙皮的角色翻滾時不再算出 NaN，補清楚 release() 每幀的位置 — committed by tas287 (category: update, commit: 9d20cecc).</summary>
+  </entry>
+  <entry>
+    <id>urn:sao-100-floors:commit:3b3692dae03e318ed45cfa4be2d155c280c6c3ce</id>
+    <title>fix(creature-library): 重新產生登記清單，第 34 層的試接步驟跟上現在的程式</title>
+    <link href="https://github.com/waterdolphinkiller/sao-100-floors/commit/3b3692dae03e318ed45cfa4be2d155c280c6c3ce" rel="alternate" />
+    <updated>2026-12-30T12:46:43+08:00</updated>
+    <author><name>tas287</name></author>
+    <category term="update" />
+    <summary>fix(creature-library): 重新產生登記清單，第 34 層的試接步驟跟上現在的程式 — committed by tas287 (category: update, commit: 3b3692da).</summary>
   </entry>
 </feed>

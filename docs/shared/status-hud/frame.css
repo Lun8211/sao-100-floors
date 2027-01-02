@@ -1,7 +1,8 @@
 /* Shared HUD frame (S36 frame.js): the look of floor 24. Every node frame.js builds has the class hf; :where(.hf) adds no
    specificity, so these rules weigh exactly what the element rules of floor 24 weighed. Load it after a floor's own
    base rules and before its menu styles. Every colour is a variable (--hf-box, --hf-accent …) set from config.colors,
-   with the colour of floor 24 behind it. */
+   with the colour of floor 24 behind it. frame-skin.css acts only while an interface skin (S54) is on. */
+@import url("frame-skin.css");
 :where(.hf){font:16px/1.6 system-ui;color:var(--hf-bright,#fff)}
 :root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 aside:where(.hf) {position:fixed;top:4%;left:4%;max-width:80vw;padding:1rem 1.4rem;

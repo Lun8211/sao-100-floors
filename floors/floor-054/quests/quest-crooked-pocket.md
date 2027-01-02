@@ -12,7 +12,7 @@ repeatable: false
 ai_assisted: true
 ai_role: "Codex 設計觸覺線索與找零支線"
 human_curator: "@jerry860416-del"
-human_reviewed: true
+human_reviewed: false
 world_flags_set: [flag_f054_lining, flag_f054_pocket]
 flag_rules:
   flag_f054_lining:
@@ -33,4 +33,4 @@ flag_rules:
 
 朔姨從櫃下拿出自己的手套，試著摸出一枚木片。她側過身把剛拆下的四條線收回抽屜。「明天要是有人問，你就說我少收了四個。工錢照付。」
 
-首次交件得 180 Col。花冠鋪此後改用一高一低兩個布兜，找零只放外翻的那個。無論是否參加舞會、選誰同行或接下長衣委託，都能到花庭試手套。
+首次交件得 180 Col。花冠鋪此後改用一高一低兩個布兜，正口收樣片，找零只放外翻的那個。站在朔姨面前，先看陶片露出袋口的那一側。無論是否參加舞會、選誰同行或接下長衣委託，都能到花庭試手套。

@@ -28,7 +28,7 @@ VIEWS = [(403.8, 689, -1.75), (400, 715, 1.57), (391.8, 695.6, -.6), (400, 706.5
 
 
 def place(page, x, y, level=.8):
-    page.evaluate(f"test24.player.set({x},{level},{-y})")
+    page.evaluate(f"test24.teleport({x},{-y},{level})")
 
 
 def count(page):

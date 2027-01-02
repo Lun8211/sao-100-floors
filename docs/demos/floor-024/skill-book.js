@@ -55,7 +55,7 @@ export function createBook({heroes, loadout, blocked, equip, room = () => 0, mas
       const reserve = loadout.reserve(hero,room()), stored = reserve.some(s => s.id === skill.id);
       return {slot,slots:slots.map(s => ({slot:s,kind:kinds[s],name:worn(hero,s).name})),
         reserve:{room:room(),list:Array.from({length:room()},(_,i) => reserve[i] ? {id:reserve[i].id,name:reserve[i].name,chosen:reserve[i].id === skill.id} : null)},
-        list:heroes[hero].skills.filter(s => s.slot === slot).map(({id,name}) => ({id,name,original:notes[id][0],worn:worn(hero).id === id,chosen:id === skill.id,locked:mastery ? !mastery.has(hero,id) : false})),
+        list:heroes[hero].skills.filter(s => s.slot === slot).map(({id,name}) => ({id,name,original:notes[id][0],worn:worn(hero).id === id,chosen:id === skill.id,locked:mastery ? !mastery.has(hero,id) : false,unlock:mastery?.brief(hero,id) ?? ''})),
         skill:{id:skill.id,name:skill.name,original,source:sources[source],text,worn:worn(hero).id === skill.id,facts:[
           ['類別',kinds[skill.slot]],
           ...(skill.guard ? [['減傷',Math.round((1-skill.factor)*100)+'%'],['彈刀',(skill.parry/60).toFixed(2)+' 秒']]

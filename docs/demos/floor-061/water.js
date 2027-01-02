@@ -1,4 +1,4 @@
-// 海（2026-12-24 整个重做；用户「海要重做 这个是抄41层的 现在我要做的比他好看」）
+// 海（2026-12-24 整个重做的第二版）
 //   做法（给以后的人）：
 //   ① 真的浪：三组浪（长浪 50～8 米、中浪 8～1.5 米、细浪 1.5～0.2 米），一共一百多道，每一道照自己的长短走自己的速度。
 //      显卡每一格画面把它们加起来，画成三对可以无缝拼接的贴图：一张是「水面往上、往旁边推多少」（tD），一张是「斜多少」（tS）。只算一次绘制。
@@ -125,7 +125,7 @@ void main() { vec4 w = vec4(position, 1.0);
 const TOP_FS = 'uniform float uSolid; varying float vY; void main() { gl_FragColor = uSolid > 0.5 ? vec4(0.0, gl_FrontFacing ? 1.0 : 0.0, 0.0, 1.0) : vec4(clamp(vY, -30.0, 30.0), 1.0, 0.0, 1.0); }';
 const COMMON = `uniform sampler2D tBed, tNoiseW, tRefl, tH0, tH1, tH2, tD0, tD1, tS0, tS1, tS2, tFoam;
 uniform vec4 uR0, uR1, uR2, uSurf; uniform float uT, uReflK, uBedK, uWhite, uGlint, uNightK; uniform mat4 uReflMat;
-uniform vec4 uWL[8]; uniform float uWLK; uniform vec3 uSea, uScat, uSkyH, uSkyZ, uSunC, uSunW, uFoamC, uBedSun, uBedSky, uSssC;
+uniform vec4 uWL[8]; uniform float uWLK, uWarm; uniform vec4 uWmD; uniform vec3 uWmC, uWmG; uniform vec3 uSea, uScat, uSkyH, uSkyZ, uSunC, uSunW, uFoamC, uBedSun, uBedSky, uSssC;
 const mat2 R1 = mat2(${RA[0]}, ${RA[1]}, -${RA[1]}, ${RA[0]}); const float S2 = ${S2};
 // 这里的地面多高（x）、离石头边多近（y）、离岸几米（z，陆地上是负的）、是不是平缓的沙滩（w）：广场、主岛用细的，其他地方用整层那张
 vec4 ground(vec2 a) {
@@ -242,7 +242,8 @@ void main() {
   // ---- 反光多强：越斜着看越像镜子；水面越皱越弱 ----
   float F = 0.03 + 0.97 * pow(1.0 - max(cN, cv * 0.5), 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5));
   // ---- 水里：看进去的光线折一下，走过多深就被吃掉多少 ----
-  vec3 col = uScat * (0.86 + 0.3 * n0.g + 0.1 * n1.r) * (1.0 + 1.3 * dot(s, uSunW.xz)); float alpha = 1.0;
+  float wmK = uWarm * (1.0 - smoothstep(0.10, 0.46, cv));   // 平着看才橘红（夕阳铺在水上）；从高处往下看是深水的颜色，不然像一片红土
+  vec3 col = mix(uScat, vec3(0.2384, 0.0513, 0.0137), wmK) * (0.86 + 0.3 * n0.g + 0.1 * n1.r) * (1.0 + 1.3 * dot(s, uSunW.xz)); float alpha = 1.0;
   if (dep < 18.0) {
     vec3 Td = refract(-V, normalize(vec3(-s.x * 0.6, 1.0, -s.y * 0.6)), 0.75); vec2 off = Td.xz / max(-Td.y, 0.3); float d2 = dep + max(hh, 0.0);
 #ifndef LITE
@@ -261,7 +262,7 @@ void main() {
   }
   // ---- 浪尖薄，光穿得过去：逆着光看最亮，平常也透一点点 ----
   float bk = pow(max(-dot(V, normalize(vec3(uSunW.x, uSunW.y * 0.4, uSunW.z))), 0.0), 3.0), cr = max(hh, 0.0) * (0.35 + 0.65 * clamp(length(s) * 5.0, 0.0, 1.0));
-  col += uSssC * cr * (0.22 + 2.6 * bk) * (1.0 - 0.7 * F);
+  col += mix(uSssC, vec3(0.4715, 0.0725, 0.0144), wmK) * cr * (0.22 + 2.6 * bk) * (1.0 - 0.7 * F);
   // ---- 倒影：照波纹的坡度拿天空、岛、灯火；皱的地方上下拉长 ----
   float fk = smoothstep(90.0, 800.0, d), sg = sig * mix(1.0, 0.14, fk); vec2 sr = s * mix(1.0, 0.28, fk);   // 远处收拢一点：远远看，还认得出岛的影子
   float lean = sg * 0.75 * (1.0 - smoothstep(0.05, 0.6, cv)); vec3 R0 = reflect(-V, normalize(vec3(-sr.x + vh.x * lean, 1.0, -sr.y + vh.y * lean))); R0.y = abs(R0.y) + 0.002;
@@ -274,17 +275,18 @@ void main() {
   }
 #endif
   vec3 body = col; col = mix(col, rc, F);
+  if (uWarm > 0.001) { float wd = uWarm * (1.0 - smoothstep(uWmD.x, uWmD.y, dot(-vh, uSunW.xz) / max(length(uSunW.xz), 1e-4))) * (1.0 - smoothstep(0.10, 0.46, cv)); col = mix(col, uWmC * dot(col, vec3(0.2126, 0.7152, 0.0722)), 0.86 * wd); }   // 广场的黄昏：离太阳的方向越远，水越沉成暗红
   // ---- 太阳（夜里月亮）的光路：有多少小波面刚好把太阳折到眼睛里；近处散成一颗颗闪光 ----
   vec3 H = normalize(V + uSunW); vec2 hs = -H.xz / H.y - s; float vv = var * 0.5 + 0.00022, h2 = dot(hs, hs), vw = var * 1.3 + 0.0016, gl = 0.75 * exp(-h2 / (2.0 * vv)) / (6.2831853 * vv) + 0.25 * exp(-h2 / (2.0 * vw)) / (6.2831853 * vw);   // 两层：中间一颗颗亮的、外面一圈淡淡的
   float FH = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0), sp = gl * FH / (4.0 * max(cv, 0.09) * H.y * H.y * H.y * H.y); sp = sp / (1.0 + sp / 1.5) * lit;
-  float wide = exp(-h2 / 0.075) * FH / (4.0 * max(cv, 0.12)) * lit, occ = 1.0;
+  vec2 hw = vec2(dot(hs, vh), dot(hs, vec2(-vh.y, vh.x)) * mix(1.0, uWmD.z, uWarm)); float wide = exp(-dot(hw, hw) / 0.075) * FH / (4.0 * max(cv, 0.12)) * lit, occ = 1.0;
   if (sp > 0.004 || wide > 0.004) {   // 山、岛、城墙、迷宫区大柱子挡住太阳（月亮）的地方不闪：往太阳那边走十二步，越远边缘越柔
-    float up = uSunW.y / max(length(uSunW.xz), 1e-3), t = 20.0; vec2 l2 = normalize(uSunW.xz + 1e-5), pq = vec2(2120.0, -560.0) - a;
+    float up = uSunW.y / max(length(uSunW.xz), 1e-3), t = 20.0; vec2 l2 = normalize(uSunW.xz + 1e-5), pq = vec2(1919.0, -560.0) - a;
     for (int i = 0; i < 12; i++) { if (up * t > 340.0) break; float g = ground(a + l2 * t).x; if (g > 0.5) occ *= 1.0 - smoothstep(-2.0, 12.0 + 0.05 * t, g + 12.0 * smoothstep(3.0, 7.0, g) - up * t); t *= 1.5; }
-    occ *= 1.0 - step(0.0, dot(pq, l2)) * (1.0 - smoothstep(44.0, 70.0, abs(pq.x * l2.y - pq.y * l2.x)));
+    occ *= 1.0 - step(0.0, dot(pq, l2)) * (1.0 - smoothstep(156.0, 186.0, abs(pq.x * l2.y - pq.y * l2.x)));
   }
   sp *= occ; wide *= occ; float sk = uGlint * spark(b0 + s * 0.6, px) * (1.0 - smoothstep(500.0, 1500.0, d));
-  col += uSunC * (sp * (1.0 + 2.4 * sk) + sk * min(wide * 34.0, 1.6));
+  col += mix(uSunC, uWmG, 0.75 * uWarm) * (sp * (1.0 + 2.4 * sk) * (1.0 - 0.52 * uWarm) + sk * min(wide * 34.0, 1.6) * (1.0 + uWmD.w * uWarm));
   // ---- 岸边的灯：每盏一条碎碎的金光，从灯脚一直拉到眼前 ----
   if (uWLK > 0.001) for (int i = 0; i < 8; i++) {
     if (uWL[i].w <= 0.001) continue; vec3 L = uWL[i].xyz - vP; float l2 = dot(L, L), dl = sqrt(l2); L /= dl; vec3 Hl = normalize(V + L); if (Hl.y < 0.2) continue;
@@ -339,7 +341,7 @@ void main() {
 }`;
 
 // 一次准备好全部：half＝手机（贴图减半、少取几次样、不画真倒影）
-//   rects＝[整层, 主岛, 广场]，每个 [左, 上, 宽, 长]（米）；terrain(v)＝迷宫区用哪一套时的地形网格；solids()＝站在水里的石头东西；disc＝整片湖的圆盘网格（从很高看、拍俯视照片时用）
+//   rects＝[整层, 主岛, 广场]，每个 [左, 上, 宽, 长]（米）；terrain()＝全部地形网格；solids()＝站在水里的石头东西；disc＝整片湖的圆盘网格（从很高看、拍俯视照片时用）
 // 提早编译的清单
 export const earlyWater = (renderer, half) => { const B = Math.min(3, Math.floor(renderer.getContext().getParameter(0x8824) / 2)); return [[FULL, simFS(makeWaves(half ? 0.7 : 1).slice(0, B).map((w) => w.length)), { glslVersion: THREE.GLSL3 }], ...[FOAM_FS, BED_FS, NOISE_FS, HAS_FS, FILL_FS, SEED_FS, JUMP_FS, DIST_FS].map((q) => [FULL, q]), [TOP_VS, TOP_FS, { side: THREE.DoubleSide }]]; };
 export function buildWater({ renderer, half = false, rects, terrain, solids, tRefl, disc }) {
@@ -358,7 +360,7 @@ export function buildWater({ renderer, half = false, rects, terrain, solids, tRe
     tBed: { value: bake(BED_FS, target(2 * N, 2 * N)) }, tNoiseW: { value: bake(NOISE_FS, target(N, N, { anisotropy: 2 })) },
     tRefl: { value: tRefl }, uReflMat: { value: new THREE.Matrix4() }, uReflK: { value: 0 }, uT: { value: 0 }, tH0: { value: null }, tH1: { value: null }, tH2: { value: null },
     uSea: { value: new THREE.Vector3(1, 1, 1) }, uSurf: { value: new THREE.Vector4(0.3, 6.4, 1, 2.6) }, uWhite: { value: 1 }, uGlint: { value: 1 }, uNightK: { value: 0 }, uWetR: { value: 0.42 }, uFan: { value: new THREE.Vector4() }, uFanC: { value: new THREE.Vector3() }, uEdge: { value: new THREE.Vector3(rects[0][0] + rects[0][2] / 2, rects[0][1] + rects[0][3] / 2, rects[0][2] / 2) },
-    uWL: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWLK: { value: 0 }, uBedK: { value: 1 }, uSssC: { value: new THREE.Color() }, uScat: { value: new THREE.Color() }, uSkyH: { value: new THREE.Color() }, uSkyZ: { value: new THREE.Color() }, uSunC: { value: new THREE.Color() }, uFoamC: { value: new THREE.Color() },
+    uWL: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWLK: { value: 0 }, uWarm: { value: 0 }, uWmD: { value: new THREE.Vector4(0.80, 0.985, 0.42, 1.6) }, uWmC: { value: new THREE.Vector3(1.0, 0.30, 0.22) }, uWmG: { value: new THREE.Vector3(1.9, 0.98, 0.26) }, uBedK: { value: 1 }, uSssC: { value: new THREE.Color() }, uScat: { value: new THREE.Color() }, uSkyH: { value: new THREE.Color() }, uSkyZ: { value: new THREE.Color() }, uSunC: { value: new THREE.Color() }, uFoamC: { value: new THREE.Color() },
     uBedSun: { value: new THREE.Color() }, uBedSky: { value: new THREE.Color() }, uSunW: { value: new THREE.Vector3(0, 1, 0) },
   };
   rects.forEach((r, i) => { U['uR' + i] = { value: new THREE.Vector4(r[0], r[1], 1 / r[2], 1 / r[3]) }; });
@@ -377,13 +379,13 @@ export function buildWater({ renderer, half = false, rects, terrain, solids, tRe
     bake(SEED_FS, a, { tH: v(h.texture), uPx: v(px) }); jump(); J.done();
     const o = HT(size, { format: THREE.RGBAFormat }); bake(DIST_FS, o, { tH: v(h.texture), tSol: v(s ? s.texture : h.texture), tS: v(a.texture), uPx: v(px), uTx: v(rect[2] / size[0]), uHasS: v(s ? 1 : 0) }); a.dispose(); b.dispose(); h.dispose(); if (s) s.dispose(); return o.texture;
   };
-  const wide = {}; let fineDone = false;
-  function shore(v) {   // 换到这一套迷宫区的水深图（第一次用到才拍）
-    if (!wide[v]) {
-      const L = terrain(v); wide[v] = distOf(stamp(L, rects[0], SZ[0], false), null, SZ[0], rects[0]);
-      if (!fineDone) { fineDone = true; const S = solids ? solids() : []; for (const i of [1, 2]) U['tH' + i].value = distOf(stamp(L, rects[i], SZ[i], false), stamp(S, rects[i], SZ[i], true), SZ[i], rects[i]); }
+  let wide = null;
+  function shore() {   // 水深图（第一次用到才拍）
+    if (!wide) {
+      const L = terrain(), S = solids ? solids() : []; wide = distOf(stamp(L, rects[0], SZ[0], false), null, SZ[0], rects[0]);
+      for (const i of [1, 2]) U['tH' + i].value = distOf(stamp(L, rects[i], SZ[i], false), stamp(S, rects[i], SZ[i], true), SZ[i], rects[i]);
     }
-    U.tH0.value = wide[v];
+    U.tH0.value = wide;
   }
   // ---- 水面的网格：以镜头为中心一圈圈往外、近密远疏；只画镜头看得到的那几条（转头时格子不跟着转，浪才不会抖）----
   const fan = (nc, nr) => {

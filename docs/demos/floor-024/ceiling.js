@@ -2,6 +2,7 @@
 // The shared sky is projected on this underside, so everything is laid over the sky half transparent
 // and fades into it. Nothing here writes depth.
 import * as T from 'three';
+import { onlyInView } from './in-view.js';
 
 // The true 380 m would put the rim 5.6 degrees up and show almost none of the underside. The height is
 // stretched instead of pulling the rim in, so walking shifts it exactly as a rim 3850 m away should.
@@ -107,6 +108,8 @@ void main() {
     color=color*(1.+.22*noon+.22*side-.07*collar)+.4*glow*max(side,0.);
     // The far pillars sink into the haze, and every foot into the mist over the lake.
     cover=.92*exp(-away*away/6.e7)*mix(.6,1.,smoothstep(0.,260.,at.y));
+    // Under a low sun they are shapes in the haze. Solid and red they looked like a fault of the picture.
+    cover*=mix(mix(.5,1.,noon),1.,night);
   }
   color+=glow*(.10*pow(toward,5.)+.5*pow(toward,90.));
   // The projected sun and moon shine through.
@@ -150,11 +153,11 @@ export function makeCeiling(scene) {
     geometry.setIndex(index);
     const mesh = new T.Mesh(geometry,material);
     mesh.name = i ? 'Pillars' : 'Ceiling';
-    mesh.frustumCulled = i > 0;
+    onlyInView(T,mesh,i ? {parts:PILLARS/6} : {ring:true}); // a group is four pillars, one after another
     mesh.renderOrder = i ? -49.9 : -50; // after the sky and its stars, before the lake
     scene.add(mesh);
   });
-  const day = new T.Color(.43,.515,.60), dusk = new T.Color(.19,.07,.042), dark = new T.Color(.42,.42,.46), mix = new T.Color();
+  const day = new T.Color(.43,.515,.60), dusk = new T.Color(.165,.105,.09), dark = new T.Color(.42,.42,.46), mix = new T.Color();
   // `lighting` is AincradSky.lighting: the underside is a fixed share of the sky's own horizon colour.
   return (lighting,density) => {
     const {sunDir,keyDir,keyColor,keyIntensity,fogColor} = lighting;

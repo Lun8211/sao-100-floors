@@ -22,7 +22,7 @@ function toggleScenic(){
 
 function tryJump(){
   if(kernel.cineLock)return; /* Boss 演出中 */
-  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return; /* 面板開啟禁跳 */
+  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.tradeOpen)return; /* 面板開啟禁跳 */
   if(kernel.player.sitting){kernel.player.sitting=null;return}
   if((kernel.player.rooted||0)>0)return; /* 束縛中跳躍改掙脫（boss.js 處理） */
   if(kernel.player.grounded){kernel.player.vy=7.6;kernel.player.grounded=false;kernel.player.jumps=1;kernel.Snd.noise(.01,.14,.07,500,200,.8)}
@@ -42,7 +42,7 @@ function tryJump(){
 
 function doInteract(){
   if(kernel.cineLock)return; /* Boss演出中暫停互動：跳過鍵只跳過，不同時觸發撤退等互動 */
-  if(!kernel.started||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return;
+  if(!kernel.started||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.tradeOpen)return;
   kernel.Snd.init();
   if(kernel.dlgState){kernel.advanceDialogue();return}
   const it=kernel.nearestInteract();
@@ -50,9 +50,10 @@ function doInteract(){
 }
 
 function tryAttack(n){
+  kernel.moveTarget=null;
   if(kernel.cineLock)return; /* Boss 演出中 */
   if((kernel.player.rooted||0)>0){if(kernel.bossSwordHit)kernel.bossSwordHit(1);return}
-  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.player.sitting||kernel.player.guarding)return;
+  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.tradeOpen||kernel.player.sitting||kernel.player.guarding)return;
   kernel.Snd.init();
   /* 技能分流 A：1/2/3 直接放對應段（揮劍中排入下一段），第3段冷卻5秒；
      一般攻擊（無編號）維持依序連段，下一段是第3段但冷卻中則回第1段不卡手 */
@@ -73,6 +74,69 @@ function tryAttack(n){
       if(bd2<6.5&&bd2<bd+2.5)best={pos:kernel.bossState.pos};}
     if(best)kernel.player.yaw=Math.atan2(best.pos.x-kernel.player.pos.x,best.pos.z-kernel.player.pos.z);
   }else kernel.player.atkQueue=seg; /* 佇列存段數，段末直接放該段 */
+}
+
+
+/* ---------- Tab 狀態面板（2026-12-29 修復 15） ---------- */
+let statusTimer=null;
+function refreshStatus(){
+  const el=kernel.$("status47");if(!el)return;
+  const p=kernel.player,q=kernel.quest||{};
+  const rows=[
+    ["等級","Lv.47"],["HP",Math.round(p.hp)+" / "+p.maxhp],
+    ["耐力",Math.round(p.stamina)+" / 100"],["Col",p.col.toLocaleString()],
+    ["花束",p.hasFlower?(p.hasFlower+(p.flowerHeld?"（手持中・可送給 NPC）":"（已收起・H 拿出）")):"—"],
+    ["祝福",p.buff>0?Math.ceil(p.buff)+" 秒":"—"],
+    ["任務",(kernel.$("questt")||{}).textContent||"—"],
+    ["位置",kernel.playerInside?(kernel.playerInside.name||"室內"):"弗洛莉亞（室外）"],
+  ];
+  el.querySelector(".rows").innerHTML=rows.map(([k,v])=>
+    "<div><span>"+k+"</span><b>"+v+"</b></div>").join("");
+}
+function toggleStatus(force){
+  const el=kernel.$("status47");if(!el)return;
+  kernel.statusOpen=force!==undefined?force:!kernel.statusOpen;
+  el.classList.toggle("on",!!kernel.statusOpen);
+  el.setAttribute("aria-hidden",kernel.statusOpen?"false":"true");
+  if(statusTimer){clearInterval(statusTimer);statusTimer=null}
+  if(kernel.statusOpen){refreshStatus();statusTimer=setInterval(refreshStatus,500)}
+  kernel.Snd.ui();
+}
+/* 點擊移動落點：螢幕射線與地形/樓板高度迭代求交（室內用 floorSupport） */
+function clickGroundPoint(cx,cy){
+  if(!kernel.camera||!kernel.THREE)return null;
+  const v=new kernel.THREE.Vector3((cx/innerWidth)*2-1,-(cy/innerHeight)*2+1,.5)
+    .unproject(kernel.camera);
+  const o=kernel.camera.position,d=v.sub(o).normalize();
+  if(d.y>-.04)return null; // 點到天空不移動
+  let t=(kernel.player.y+0.1-o.y)/d.y;
+  if(t<0)return null; // 鏡頭低於角色高度：交點在鏡頭背後不移動
+  for(let i=0;i<5;i++){
+    const x=o.x+d.x*t,z=o.z+d.z*t;
+    const gy=kernel.floorSupport?kernel.floorSupport(x,z,kernel.player.y):kernel.groundH(x,z);
+    const nt=(gy+0.05-o.y)/d.y;
+    if(nt<0)return null;
+    if(Math.abs(nt-t)<.02){t=nt;break}
+    t=nt;
+  }
+  const x=o.x+d.x*t,z=o.z+d.z*t;
+  if(Math.hypot(x-kernel.player.pos.x,z-kernel.player.pos.z)>42)return null; // 太遠不走
+  return {x,z};
+}
+function leftClick(cx,cy,ms,px){
+  let nd=Infinity;
+  for(const m of kernel.monsters||[]){if(m.dead>0)continue;
+    nd=Math.min(nd,Math.hypot(m.pos.x-kernel.player.pos.x,m.pos.z-kernel.player.pos.z))}
+  if(kernel.bossState&&kernel.bossState.active)
+    nd=Math.min(nd,Math.hypot(kernel.bossState.pos.x-kernel.player.pos.x,
+      kernel.bossState.pos.z-kernel.player.pos.z)-2.1);
+  const act=kernel.ExpansionLogic.leftClickAction(
+    {ms,px,nearestEnemyDist:nd,attacking:kernel.player.atk>0});
+  if(act==="attack"){kernel.moveTarget=null;kernel.tryAttack();return}
+  if(act!=="move")return;
+  const pt=clickGroundPoint(cx,cy);
+  if(pt){kernel.moveTarget={x:pt.x,z:pt.z,t:14};
+    kernel.burst(pt.x,kernel.player.y+.25,pt.z,10,0xffd98a,1.1,.7,-1.2,.7);}
 }
 
 function swordHit(combo){
@@ -110,7 +174,8 @@ function swordHit(combo){
       const col=140+((Math.random()*160)|0),exp=320+m.lv*4;
       kernel.player.col+=col;kernel.updateHUD();
       kernel.toast(m.name+" 討伐　EXP +"+exp+"　Col +"+col,"RESULT");
-      if(Math.random()<.65)setTimeout(()=>kernel.toast("獲得素材「"+kernel.pick(["花粉水晶","捕蠅草蜜腺","海葵觸手","非洲菊花瓣","晨露精華"])+"」","ITEM GET"),700);
+      if(kernel.trade)kernel.trade.dropFor(m); /* 素材真入庫，可到店家賣出 */
+      else if(Math.random()<.65)setTimeout(()=>kernel.toast("獲得素材「"+kernel.pick(["花粉水晶","捕蠅草蜜腺","海葵觸手","非洲菊花瓣","晨露精華"])+"」","ITEM GET"),700);
     }
   }
   if(hitAny&&!monsterHit&&kernel.skillVfx) /* Boss本體命中：斬痕落在身前（Boss自有shake/hitstop不重複） */
@@ -185,17 +250,24 @@ addEventListener("keydown",e=>{
   if(!kernel.started){ /* 開始前任意鍵開始（修飾鍵除外）；登入遮罩期間由 shared-modules 橋接先攔 */
     if(document.querySelector(".sao-ls-overlay.active"))return; /* 橋接失效時也不在遮罩後先開始 */
     if(!/^(Shift|Control|Alt|Meta)/.test(e.code)){e.preventDefault();kernel.startGame()}return}
+  if(kernel.tradeOpen&&e.code!=="Escape")return; /* 交易/武器面板開啟時鎖遊戲鍵（晝夜/花束/狀態/攻擊），Esc 交面板自身關閉 */
   if(e.code==="KeyL"&&kernel.toggleLore){kernel.toggleLore();return}
   if(kernel.loreOpen&&e.code!=="Escape")return; /* 考據面板開啟時鎖遊戲輸入 */
   if((e.code==="Space"||e.code==="Enter")&&_t&&_t.tagName==="BUTTON"&&
      !kernel.sharedMenuOpen&&!kernel.exploreOpen&&!kernel.loreOpen)
     e.preventDefault(); /* 殘留焦點按鈕不吃 Space/Enter，Space 專心跳躍 */
+  if(e.code==="Tab"){e.preventDefault();
+    /* 對話/選項/面板開啟時不疊開狀態面板（started 與可編輯元素已在上方攔截） */
+    if(kernel.dlgState||kernel.choiceEl||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return;
+    toggleStatus();return}
+  if(e.code==="KeyH"&&kernel.player.hasFlower&&kernel.setFlowerHeld)
+    kernel.setFlowerHeld(!kernel.player.flowerHeld,true);
   if(e.code==="KeyE")kernel.doInteract();
   if(e.code==="KeyJ")kernel.tryAttack();
   if(e.code==="KeyN")kernel.toggleNight();
   if(e.code==="KeyC")toggleScenic();
   if(e.code==="Space"){e.preventDefault();kernel.tryJump()}
-  if(e.code==="Escape"){kernel.closeChoices();if(kernel.loreOpen&&kernel.toggleLore)kernel.toggleLore(false);
+  if(e.code==="Escape"){if(kernel.statusOpen)toggleStatus(false);kernel.closeChoices();if(kernel.loreOpen&&kernel.toggleLore)kernel.toggleLore(false);
     if(kernel.dlgState)kernel.cancelDialogue()}
 });
 
@@ -204,20 +276,34 @@ addEventListener("keyup",e=>kernel.keys[e.code]=false);
 {
   const el=kernel.renderer.domElement;let drag=null;
   const cap=(n,id)=>{try{if(n.setPointerCapture)n.setPointerCapture(id)}catch(_){}};
-  function camDown(id,x,y){if(drag)return false; /* 已佔用直接 return，不搶指標/不 capture */
-    kernel.Snd.init();drag={x,y,t:performance.now(),moved:0,id};return true}
+  /* 操作（2026-12-29 修復 15）：左鍵短按=點擊移動（近敵/攻擊中=攻擊，見 leftClick）；
+   * 左/右鍵長按(>=260ms)或拖曳(>7px)=旋轉視角；右鍵短按(<340ms、位移<7px)=攻擊。
+   * 右鍵按下不直接 rotating，否則短按攻擊永遠進不去（PR #1111 P1）。觸控維持拖曳旋轉。 */
+  function camDown(id,x,y,button,type){if(drag)return false;
+    kernel.Snd.init();
+    drag={x,y,sx:x,sy:y,t:performance.now(),moved:0,id,button:button||0,type:type||"mouse",
+      rotating:(type!=="mouse")};return true}
   function camMove(id,x,y){
     if(!drag||id!==drag.id)return;
     const dx=x-drag.x,dy=y-drag.y;
     drag.moved+=Math.abs(dx)+Math.abs(dy);
-    kernel.cam.yaw-=dx*.0052;
-    kernel.cam.pitch=kernel.clamp(kernel.cam.pitch+dy*.0042,kernel.playerInside?.12:-.12,1.15); /* 室內俯仰下限 */
-    kernel.cam.scenic=0;
+    if(!drag.rotating&&(drag.moved>7||performance.now()-drag.t>=260))drag.rotating=true;
+    if(drag.rotating){
+      kernel.cam.yaw-=dx*.0052;
+      kernel.cam.pitch=kernel.clamp(kernel.cam.pitch+dy*.0042,kernel.playerInside?-.02:-.12,1.25);
+      kernel.cam.scenic=0;
+    }
     drag.x=x;drag.y=y;
   }
   function camUp(id,type){
-    if(!drag||id!==drag.id)return; /* 只結束自己那一指，不誤殺多點觸控 */
-    if(kernel.started&&drag.moved<7&&performance.now()-drag.t<340&&type==="mouse")kernel.tryAttack();
+    if(!drag||id!==drag.id)return;
+    const ms=performance.now()-drag.t;
+    if(kernel.started&&type==="mouse"){
+      /* 右鍵短按先判（不看 rotating：260–340ms 間微抖動已翻 rotating 也算短按攻擊，
+         位移<7px 視角幾乎沒轉）；左鍵維持未旋轉才點擊移動/攻擊 */
+      if(drag.button===2&&ms<340&&drag.moved<7){kernel.moveTarget=null;kernel.tryAttack()}
+      else if(drag.button===0&&!drag.rotating)leftClick(drag.sx,drag.sy,ms,drag.moved);
+    }
     drag=null;
   }
   el.addEventListener("wheel",e=>{kernel.cam.dist=kernel.clamp(kernel.cam.dist+e.deltaY*.01,4.2,15)},{passive:true});
@@ -240,7 +326,7 @@ addEventListener("keyup",e=>kernel.keys[e.code]=false);
   function joyUp(id){if(id!==joyId)return;joyId=null;kernel.joyVec={x:0,y:0,m:0};
     knob.style.transform="translate(-50%,-50%)";knob.style.boxShadow="0 4px 12px rgba(0,0,0,.45)"}
   if(window.PointerEvent){
-    el.addEventListener("pointerdown",e=>{if(!camDown(e.pointerId,e.clientX,e.clientY))return;cap(el,e.pointerId)});
+    el.addEventListener("pointerdown",e=>{if(!camDown(e.pointerId,e.clientX,e.clientY,e.button,e.pointerType))return;cap(el,e.pointerId)});
     el.addEventListener("pointermove",e=>camMove(e.pointerId,e.clientX,e.clientY));
     el.addEventListener("pointerup",e=>camUp(e.pointerId,e.pointerType));
     el.addEventListener("pointercancel",e=>camUp(e.pointerId,"cancel"));
@@ -286,6 +372,12 @@ addEventListener("keyup",e=>kernel.keys[e.code]=false);
 }
 
 bindBtn("btnAtk",()=>kernel.tryAttack());
+{const chip=kernel.$("flowerchip"),putBtn=kernel.$("flowerput");
+ const toggleFlower=()=>{if(kernel.player.hasFlower&&kernel.setFlowerHeld)
+   kernel.setFlowerHeld(!kernel.player.flowerHeld,true);};
+ if(chip){chip.style.cursor="pointer";chip.title="點擊收起/拿出花束（H）";
+   chip.addEventListener("click",e=>{e.stopPropagation();toggleFlower();});}
+ if(putBtn)putBtn.addEventListener("click",e=>{e.stopPropagation();toggleFlower();});}
 
 bindBtn("btnJump",()=>kernel.tryJump());
 

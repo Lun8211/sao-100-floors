@@ -58,6 +58,9 @@ function colliderNear(x,z){
 }
 
 function scatterOK(x,z,pad){
+  // 建築 footprint 內不生草/花（2026-12-30 HD 截圖：住家/教堂木地板長草叢；牆碰撞只擋牆段、室內中央原本會生）
+  if(kernel.buildings&&kernel.ExpansionLogic&&kernel.ExpansionLogic.insideBuildingFootprint(
+    kernel.buildings,x,z,0.25))return false;
   // 建築門前淨空：樹/花叢不擋門口進出（2026-12-15 逐棟探針發現）
   if(kernel.buildings&&kernel.localToWorld)for(const b of kernel.buildings){
     const dp=kernel.localToWorld(b,b.doorX||0,b.d/2+1.3);

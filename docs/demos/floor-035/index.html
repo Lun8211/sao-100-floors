@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>第 35 層・迷路森林（機制原型）</title>
+    <meta
+      name="description"
+      content="SAO 100 Floors 第 35 層迷路森林的機制原型：一分鐘換位、醉狂猿人、聖誕活動 Boss 背教者尼可拉斯。"
+    />
+    <link rel="icon" href="data:," />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #10150f;
+        color: #ecebe0;
+        font:
+          15px/1.6 'Noto Sans TC',
+          'Microsoft JhengHei',
+          sans-serif;
+      }
+      canvas#view {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+      .hud {
+        position: fixed;
+        pointer-events: none;
+        text-shadow: 0 1px 3px #000c;
+      }
+      #where {
+        left: 24px;
+        top: 20px;
+      }
+      #where b {
+        display: block;
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      #where span {
+        color: #c5c8b4;
+        font-size: 13px;
+      }
+      #dwell {
+        left: 50%;
+        top: 18px;
+        transform: translateX(-50%);
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+      #dwell b {
+        font-size: 30px;
+        font-weight: 500;
+        line-height: 1;
+      }
+      #dwell i {
+        display: block;
+        width: 180px;
+        height: 3px;
+        margin: 8px auto 0;
+        background: #fff3;
+      }
+      #dwell i::after {
+        content: '';
+        display: block;
+        height: 100%;
+        width: calc(var(--left) * 100%);
+        background: currentColor;
+      }
+      #dwell.warn {
+        color: #ffb25e;
+      }
+      #map {
+        right: 20px;
+        top: 18px;
+        width: 190px;
+      }
+      #map canvas {
+        width: 190px;
+        height: 190px;
+        display: block;
+        background: #11170fbf;
+        border-radius: 4px;
+      }
+      #exits {
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.55;
+        text-align: right;
+      }
+      #toast {
+        left: 50%;
+        bottom: 19%;
+        transform: translateX(-50%);
+        max-width: min(560px, 86vw);
+        text-align: center;
+        font-size: 17px;
+        opacity: 0;
+        transition: opacity 0.35s;
+      }
+      #toast.on {
+        opacity: 1;
+      }
+      #keys {
+        left: 24px;
+        bottom: 18px;
+        max-width: 25vw;
+        font-size: 13px;
+        color: #d3d4c4;
+      }
+      #keys b {
+        color: #fff;
+        font-weight: 600;
+      }
+      #fps {
+        right: 20px;
+        bottom: 18px;
+        font-size: 12px;
+        color: #c5c8b4;
+        font-variant-numeric: tabular-nums;
+      }
+      #ghost {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        pointer-events: none;
+      }
+      #dwell small {
+        display: block;
+        font-size: 12px;
+        line-height: 1.4;
+        margin-bottom: 2px;
+      }
+      #dwell small[hidden] {
+        display: none;
+      }
+      #compass {
+        left: 50%;
+        top: 92px;
+        width: 340px;
+        height: 46px;
+        transform: translateX(-50%);
+        border-top: 2px solid #fff6;
+        text-align: center;
+      }
+      #compass[hidden] {
+        display: none;
+      }
+      #compass::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: -2px;
+        border: 6px solid transparent;
+        border-top-color: #ffe2a8;
+        transform: translateX(-50%);
+      }
+      #compass div {
+        position: absolute;
+        left: 50%;
+        top: 7px;
+        white-space: nowrap;
+      }
+      #compass b {
+        display: block;
+        font-size: 17px;
+        line-height: 1.15;
+      }
+      #compass span {
+        font-size: 12px;
+        color: #ffe2a8;
+      }
+      #compass .shut {
+        color: #a5a899;
+      }
+      #compass .shut span {
+        color: inherit;
+      }
+      #plan {
+        position: relative;
+      }
+      #facing {
+        position: absolute;
+        width: 0;
+        height: 0;
+        border: 6px solid transparent;
+        border-top: 0;
+        border-bottom: 13px solid #1b1a12;
+      }
+      #facing[hidden] {
+        display: none;
+      }
+      #map #facing {
+        opacity: 0.85;
+      }
+      #step {
+        left: 50%;
+        top: 150px;
+        transform: translateX(-50%);
+        font-size: 18px;
+        font-weight: 600;
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+      #step.on {
+        opacity: 1;
+      }
+      #guide {
+        left: 24px;
+        top: 92px;
+        width: min(330px, 60vw);
+        padding: 14px 16px;
+        background: #11170fd9;
+        border-radius: 4px;
+        font-size: 16px;
+        line-height: 1.65;
+      }
+      #guide[hidden] {
+        display: none;
+      }
+      #guide small {
+        display: block;
+        margin-top: 8px;
+        color: #c5c8b4;
+        font-size: 12px;
+      }
+      #map.changed canvas {
+        outline: 3px solid #ffb25e;
+      }
+      #exits s {
+        color: #b9bca8;
+      }
+      #exits em {
+        font-style: normal;
+        font-weight: 700;
+        color: #ffb25e;
+      }
+      #vitals {
+        left: 50%;
+        bottom: 26px;
+        transform: translateX(-50%);
+        width: min(360px, 44vw);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      #vitals div {
+        display: flex;
+        justify-content: space-between;
+      }
+      #vitals i {
+        display: block;
+        height: 12px;
+        background: #11170fbf;
+        margin: 3px 0;
+        border-radius: 2px;
+        overflow: hidden;
+      }
+      #vitals i + i {
+        height: 6px;
+      }
+      #vitals i::after {
+        content: '';
+        display: block;
+        height: 100%;
+        width: calc(var(--v) * 100%);
+        background: var(--c);
+      }
+      #vitals i:nth-of-type(1) {
+        --v: var(--hp);
+        --c: #8fce5a;
+      }
+      #vitals i:nth-of-type(2) {
+        --v: var(--sp);
+        --c: #79b8dd;
+      }
+      #vitals.low i:nth-of-type(1) {
+        --c: #e2543f;
+      }
+      #vitals.tired i:nth-of-type(2) {
+        --c: #8b8b84;
+      }
+      #kit {
+        text-align: center;
+        color: #e6e6d8;
+      }
+      #foes {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        text-shadow: 0 1px 3px #000;
+      }
+      .foe,
+      .hitnum {
+        position: absolute;
+        left: 0;
+        top: 0;
+        white-space: nowrap;
+        text-align: center;
+      }
+      .foe {
+        font-size: 12px;
+        width: 150px;
+      }
+      .foe[hidden] {
+        display: none;
+      }
+      .foe span {
+        display: block;
+        margin: 0 -40px;
+      }
+      .foe i {
+        display: block;
+        height: 6px;
+        background: #1a0f0dcc;
+        border-radius: 2px;
+        overflow: hidden;
+      }
+      .foe i::after {
+        content: '';
+        display: block;
+        height: 100%;
+        width: calc(var(--hp) * 100%);
+        background: #d8553c;
+      }
+      .foe em {
+        display: block;
+        font-style: normal;
+        font-weight: 700;
+        font-size: 14px;
+        color: #ffc46b;
+        min-height: 1.6em;
+      }
+      .hitnum {
+        font-size: 19px;
+        font-weight: 700;
+        opacity: 0;
+      }
+      .hitnum.big {
+        font-size: 27px;
+        color: #ffe08a;
+      }
+      .hitnum.bad {
+        color: #ff8a74;
+        font-size: 24px;
+      }
+      .hitnum.good {
+        color: #bdf08c;
+      }
+      #hurt {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        box-shadow: inset 0 0 130px 30px #a3160c;
+      }
+      #name,
+      #prompt {
+        position: fixed;
+        pointer-events: none;
+        text-shadow: 0 1px 3px #000c;
+      }
+      #name {
+        left: 0;
+        top: 0;
+        text-align: center;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      #name small {
+        display: block;
+        font-weight: 400;
+        font-size: 12px;
+        color: #ffe2a8;
+      }
+      #prompt {
+        left: 50%;
+        bottom: 26%;
+        transform: translateX(-50%);
+        font-size: 17px;
+      }
+      #name[hidden],
+      #prompt[hidden],
+      #talk[hidden] {
+        display: none;
+      }
+      kbd {
+        font-family: inherit;
+        font-weight: 600;
+        font-size: 13px;
+        line-height: 1;
+        display: inline-block;
+        min-width: 24px;
+        padding: 5px 7px;
+        margin-right: 10px;
+        border: 1px solid #d9b36c;
+        border-radius: 4px;
+        color: #ffe2a8;
+        text-align: center;
+      }
+      #talk {
+        position: fixed;
+        left: 50%;
+        bottom: 28px;
+        transform: translateX(-50%);
+        width: min(640px, 94vw);
+        max-height: 80vh;
+        overflow: auto;
+        padding: 20px 22px;
+        background: #11170ff0;
+        border-radius: 4px;
+      }
+      #talk header {
+        display: flex;
+        justify-content: space-between;
+        color: #ffe2a8;
+        font-weight: 600;
+      }
+      #line {
+        font-size: 18px;
+        line-height: 1.55;
+        margin: 8px 0 14px;
+        min-height: 3.1em;
+      }
+      #choices {
+        display: grid;
+        gap: 6px;
+      }
+      #choices button {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        padding: 9px 12px;
+        font-weight: 500;
+        line-height: 1.35;
+        background: #ffffff12;
+        color: inherit;
+      }
+      #choices button:hover:not(:disabled) {
+        background: #ffffff26;
+      }
+      #choices button:disabled {
+        cursor: default;
+      }
+      #choices span {
+        flex: 1;
+      }
+      #choices small {
+        display: block;
+        font-size: 13px;
+        color: #c5c8b4;
+      }
+      #choices em {
+        font-style: normal;
+        color: #ffe2a8;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .talking #vitals,
+      .talking #keys,
+      .talking #toast {
+        visibility: hidden;
+      }
+      .hitnum.coin {
+        color: #ffd76a;
+      }
+      #boss {
+        left: 50%;
+        top: 16px;
+        transform: translateX(-50%);
+        width: min(560px, 46vw);
+        text-align: center;
+      }
+      #boss[hidden],
+      #ten[hidden] {
+        display: none;
+      }
+      #boss b {
+        font-size: 17px;
+        font-weight: 600;
+      }
+      #boss b small {
+        font-size: 12px;
+        font-weight: 400;
+        color: #ffc9b8;
+        margin-left: 8px;
+      }
+      #bars {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        margin: 5px 0 3px;
+      }
+      #bars i {
+        height: 11px;
+        background: #1a0f0dcc;
+        border-radius: 2px;
+        overflow: hidden;
+      }
+      #bars i::after {
+        content: '';
+        display: block;
+        height: 100%;
+        width: calc(var(--v) * 100%);
+        background: #d8553c;
+      }
+      #bossMove {
+        min-height: 1.5em;
+        font-weight: 700;
+        color: #ffc46b;
+      }
+      .boss #dwell {
+        display: none;
+      }
+      .boss #compass {
+        top: 104px;
+      }
+      #ten {
+        left: 50%;
+        top: 30%;
+        transform: translateX(-50%);
+        text-align: center;
+        font-size: 18px;
+        width: min(520px, 86vw);
+      }
+      #ten b {
+        display: block;
+        font-size: 84px;
+        line-height: 1.1;
+        font-weight: 300;
+        font-variant-numeric: tabular-nums;
+      }
+      #veil {
+        position: fixed;
+        inset: 0;
+        background: #1b211a;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s;
+      }
+      #veil.on {
+        opacity: 1;
+      }
+      #menu {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        background: linear-gradient(90deg, #0c110cf2 0 34%, #0c110c66 70%, #0c110c00);
+        overflow: auto;
+      }
+      #menu[hidden] {
+        display: none;
+      }
+      #menu form {
+        width: min(440px, 100%);
+        margin: auto 0;
+        padding: 28px 24px 28px clamp(24px, 6vw, 80px);
+        box-sizing: content-box;
+      }
+      h1 {
+        font-size: 34px;
+        line-height: 1.2;
+        margin: 0 0 4px;
+        font-weight: 650;
+      }
+      .tag {
+        color: #c9cbb7;
+        font-size: 13px;
+      }
+      p {
+        margin: 14px 0;
+      }
+      fieldset {
+        border: 0;
+        padding: 0;
+        margin: 18px 0;
+        display: grid;
+        gap: 10px;
+      }
+      label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+      }
+      label small {
+        display: block;
+        color: #b9bca8;
+        font-size: 12px;
+        line-height: 1.4;
+      }
+      select,
+      input[type='range'] {
+        font: inherit;
+        color: inherit;
+        background: #232b21;
+        border: 1px solid #56604c;
+        border-radius: 4px;
+        padding: 5px 8px;
+        min-width: 150px;
+      }
+      input[type='range'] {
+        padding: 0;
+        accent-color: #d9b36c;
+      }
+      input[type='checkbox'] {
+        width: 20px;
+        height: 20px;
+        accent-color: #d9b36c;
+        flex: none;
+      }
+      button {
+        font: 600 16px/1 inherit;
+        font-family: inherit;
+        padding: 13px 26px;
+        border: 0;
+        border-radius: 4px;
+        background: #d9b36c;
+        color: #1b1a12;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #e8c684;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      :focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+      #resume {
+        background: none;
+        color: inherit;
+        border: 1px solid #7d8870;
+      }
+      #resume:hover {
+        background: #ffffff14;
+      }
+      #result {
+        white-space: pre-line;
+        color: #f3dcae;
+      }
+      #result:empty {
+        display: none;
+      }
+      @media (max-width: 700px) {
+        #map {
+          width: 120px;
+        }
+        #map canvas {
+          width: 120px;
+          height: 120px;
+        }
+        #where b {
+          font-size: 17px;
+        }
+        #dwell {
+          top: 64px;
+        }
+        #keys {
+          display: none;
+        }
+      }
+      .go {
+        position: sticky;
+        bottom: 0;
+        padding: 12px 0 16px;
+        background: #0c110c;
+      }
+      .touch {
+        display: none;
+        color: #ffb25e;
+      }
+      @media (pointer: coarse) {
+        .touch {
+          display: block;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <canvas id="ghost"></canvas>
+    <div id="veil"></div>
+    <div id="hurt"></div>
+    <div id="hud" hidden>
+      <div id="foes"></div>
+      <div class="hud" id="where"><b></b><span></span></div>
+      <div class="hud" id="step"></div>
+      <div class="hud" id="guide" hidden><span></span><small>按 K 關掉說明</small></div>
+      <div class="hud" id="dwell"><small>待在這一區，再過幾秒換位</small><b></b><i></i></div>
+      <div class="hud" id="compass"></div>
+      <div class="hud" id="map">
+        <div id="plan"><canvas width="380" height="380"></canvas><i id="facing"></i></div>
+        <div id="exits"></div>
+      </div>
+      <div class="hud" id="toast" role="status"></div>
+      <div class="hud" id="vitals">
+        <div><span>HP</span><span id="hp"></span></div>
+        <i></i><i></i>
+        <div id="kit"></div>
+      </div>
+      <div class="hud" id="keys">
+        <b>WASD</b> 移動　<b>Shift</b> 快跑　<b>空白鍵</b> 跳躍　<b>左鍵</b> 砍　<b>右鍵</b> 閃避　<b>E</b> 突刺　<b
+          >Z</b
+        >
+        藥水　<b>滑鼠</b> 轉視角（沒鎖定時按住拖曳）　<b>F</b> 說話　<b>M</b> 收／拿地圖　<b>T</b> 轉移結晶　<b>P</b>
+        選單
+      </div>
+      <div id="name" hidden><span>老傑夫 Jeff</span><small>地圖商 Map Seller</small></div>
+      <div id="prompt" hidden><kbd>F</kbd><span></span></div>
+      <div id="talk" hidden role="dialog" aria-label="老傑夫">
+        <header><span>老傑夫 Jeff Mapkeeper</span><span id="purse"></span></header>
+        <p id="line" aria-live="polite"></p>
+        <div id="choices"></div>
+      </div>
+      <div class="hud" id="boss" hidden>
+        <b>背教者尼可拉斯 Nicholas The Renegade<small>Lv.65–72</small></b>
+        <div id="bars"><i></i><i></i><i></i><i></i></div>
+        <div id="bossMove"></div>
+      </div>
+      <div class="hud" id="ten" hidden><b>10</b>傳說這裡有能讓死者復活的石頭。<br />它只救得回十秒內倒下的人。</div>
+      <div class="hud" id="fps"></div>
+    </div>
+    <div id="menu">
+      <form>
+        <h1>迷路森林</h1>
+        <div class="tag">第 35 層　機制原型　Forest of Wandering, mechanic prototype</div>
+        <p>先在入口跟老傑夫買地圖，再走到森林最北邊的巨型樅樹。在同一區待滿一分鐘，這一區的路就會全部改接。</p>
+        <p class="touch">這個原型需要鍵盤和滑鼠，手機還不能操作。Keyboard and mouse required.</p>
+        <p id="result"></p>
+        <fieldset>
+          <label><span>減少閃爍與晃動</span><input type="checkbox" id="calm" /></label>
+          <label><span>音量</span><input type="range" id="volume" min="0" max="1" step="0.05" value="0.6" /></label>
+        </fieldset>
+        <div class="go">
+          <button id="start" disabled>載入森林中</button>
+          <button id="resume" type="button" hidden>回到這一趟</button>
+        </div>
+      </form>
+    </div>
+    <script>
+      // 素材或程式載入失敗時，讓玩家知道要重新整理，不要一直停在「載入森林中」
+      const loadFailed = () => {
+        const b = document.getElementById('start');
+        if (b.disabled) b.textContent = '載入失敗，請重新整理';
+      };
+      addEventListener('error', loadFailed, true);
+      addEventListener('unhandledrejection', loadFailed);
+    </script>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

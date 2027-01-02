@@ -73,6 +73,12 @@ export function createMastery({heroes, store}) {
       }
       return {state:walked ? 'waiting' : 'locked',way,name,gate,value,steps,action,learned:false,lent:Boolean(trial && trial.hero === hero && trial.id === skill)};
     },
+    // The same in a few words for the list of the book: what is still missing, or '' when it is learned.
+    brief(hero, skill) {
+      if (has(hero,skill)) return '';
+      const way = sourceOf(skill), gate = '熟練度 '+need[way];
+      return record.qualified.includes(id(hero,skill)) ? gate+' 解鎖' : ({book:'讀教材',quest:'守衛試課',boss:'擊敗撞鐘背甲'})[way]+'＋'+gate;
+    },
     // The button of the book for a skill that is not learned yet. Returns a text for the player, or '' when nothing happened.
     study(hero, skill) {
       const spec = skillOf(hero,skill), way = sourceOf(skill), key = id(hero,skill);

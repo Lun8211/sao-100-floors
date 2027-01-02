@@ -6,6 +6,8 @@ Pieces that the game places or moves on their own (rails, bells, frames, logs, p
 they are set down; a bell's origin is the pivot of its yoke. Vertex colour as in the sunken town: red baked shade, green a
 random number for each stone or board, blue moss. The textures are the sunken town's, made by our own code.
 Rebuild: blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_chamber.py
+With `-- far` it writes chamber_far.glb instead: the pieces of FAR without worn edges, for 18 m and more, no pictures. After either,
+scripts/floor_024_chamber_seen.py takes out what nobody can see.
 """
 import math
 import sys
@@ -285,12 +287,16 @@ def rail():
 
 # ---------- bells, frames, logs ----------
 
-def bell(around=30):
-    """Bronze bell 1.9 m across with a band of waves, hanging 1.2 m of chain below its yoke. Origin at the pivot."""
+def bell(around=30, spare=False):
+    """Bronze bell 1.9 m across with a band of waves, hanging 1.2 m of chain below its yoke. Origin at the pivot.
+    `around`: sides. 30 has everything, 20 and less has rods for chains, and `spare` also leaves out the beads of the profile."""
     out = Piece()
     size = 1.25
     outside = [(.75, 0), (.768, .04), (.745, .10), (.705, .16), (.712, .185), (.69, .21), (.62, .34), (.555, .58), (.52, .80), (.53, .82), (.53, .85), (.505, .87), (.50, .95), (.46, 1.06), (.36, 1.15), (.20, 1.19), (0, 1.20)]
     inside = [(0, 1.12), (.40, 1.0), (.46, .8), (.52, .5), (.60, .25), (.66, .06), (.75, 0)]
+    if spare:
+        outside = [outside[k] for k in (0, 3, 5, 6, 7, 9, 13, 15, 16)]
+        inside = [inside[k] for k in (0, 1, 3, 6)]
     x, y, w, h, _ = REGIONS["bronze"]
     drop = 1.2 + 1.2 * size
     for profile, shade in ((outside, 1), (inside, .45)):
@@ -317,7 +323,7 @@ def bell(around=30):
     top = 1.2 * size - drop
     for a in (0, math.pi / 2):
         c = V(math.cos(a), math.sin(a), 0)
-        out.tube([c * (.24 * math.cos(t)) + UP * (top - .04 + .34 * math.sin(t)) for t in np.linspace(0, math.pi, 8)], .07, "bronze", 8)
+        out.tube([c * (.24 * math.cos(t)) + UP * (top - .04 + .34 * math.sin(t)) for t in np.linspace(0, math.pi, 5 if spare else 8)], .07, "bronze", 4 if spare else 8)
     for s in (-1, 1):  # chains: links as small flattened tubes
         if around <= 20:
             out.tube([V(s * .14, 0, top + .2), V(s * .14, 0, -.2)], .03, "iron", 4)
@@ -340,6 +346,14 @@ def chain():
         for k in range(6):
             turn = V(0, 1, 0) if k % 2 else V(1, 0, 0)
             out.tube([V(s * .14, 0, 0) + turn * (.05 * math.cos(t)) + UP * (-.09 - k / 6 + .09 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 7)], .016, "iron", 4)
+    return out
+
+
+def chain_low():
+    """The same metre from across the room: two rods, as in the low bell."""
+    out = Piece()
+    for s in (-1, 1):
+        out.tube([V(s * .14, 0, 0), V(s * .14, 0, -1)], .03, "iron", 4)
     return out
 
 
@@ -642,13 +656,37 @@ def materials():
     return mat
 
 
+# Large or many, and with edges of one to six centimetres that are below a point across the room.
+FAR = ("Bay", "PlainBay", "DoorBay", "Gate", "Stairs12", "Stairs8", "Gallows", "GallowsLow", "Torch", "Chain", "BellLow")
+# These have a far form of their own instead of losing only their worn edges.
+OWN = {"Chain": chain_low, "BellLow": lambda: bell(16, True)}
+
+
+def plain_twin(make, before):
+    """The piece again from the same dice, with sharp edges."""
+    after, usual = rng.bit_generator.state, Piece.__init__.__defaults__
+    rng.bit_generator.state = before
+    Piece.__init__.__defaults__ = (True,)
+    piece = make()
+    Piece.__init__.__defaults__ = usual
+    rng.bit_generator.state = after
+    return piece
+
+
 if __name__ == "__main__":
+    far = sys.argv[-1] == "far"
+    if far:
+        TARGET = TARGET.with_name("chamber_far.glb")
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
-    solid = materials()
+    solid = bpy.data.materials.new("Chamber") if far else materials()
     total = 0
     for name, make in PIECES.items():
+        before = rng.bit_generator.state
         piece = make()
+        if far and name not in FAR:
+            continue
+        fine, piece = piece, plain_twin(OWN.get(name, make), before) if far else piece
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(piece.verts, [], piece.faces)
         loops = np.array([i for f in piece.faces for i in f])
@@ -661,7 +699,7 @@ if __name__ == "__main__":
         bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, mesh))
         count = sum(len(f) - 2 for f in piece.faces)
         total += count
-        print("PIECE", name, count, "triangles", len(piece.verts), "points", flush=True)
+        print("PIECE", name, count, "triangles", len(piece.verts), "points, fine", sum(len(f) - 2 for f in fine.faces), flush=True)
     print("TOTAL", total)
     bpy.ops.export_scene.gltf(filepath=str(TARGET), export_format="GLB", export_image_format="WEBP", export_image_quality=66,
                               export_yup=True, export_animations=False, export_vertex_color="ACTIVE", export_normals=True)

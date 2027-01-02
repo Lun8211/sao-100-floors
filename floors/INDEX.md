@@ -13,6 +13,8 @@
 - `🟢 攻略級完工 (Aincrad Gold)`：全塔最高殿堂級認證！須完整通過 [`AINCRAD_GOLD_STANDARD.md`](../AINCRAD_GOLD_STANDARD.md) 八大頂級遊戲工程鐵律並經**至少 2 位真人實機一鏡到底通關簽核**（當前全塔進度：`0 / 100`）。
 - `⭐ 原著錨點`：原著已確立核心主題或經典地標，擴寫時請尊重基調；未標記者為**完全自由原創空間**！
 
+> **📊 2026-12-30 實況同步摘要**：`docs/demos/` 目前已上線 **49 座可玩樓層 Demo**（**48 座 3D＋1 座純 2D 原型 F011**）——本表共 **47 層**標記為 `🟣 3D 實機演進中`（含原已完成 `🔵 規格完備` 並上線 3D 要塞地圖的第 025 層），另有 **F080**（3D）與 **F011**（純 2D）維持 `🤝 開放認領共創` 以保留共創接手資格；各單層 `floors/floor-XXX/README.md` 的 frontmatter `status:` 未在此批次代改，留待各層主自行確認同步。分布統計：`🟣 47`｜`🟡 15`｜`🔵 審核中 4`｜`🤝 9`｜`⬜ 待認領 25`｜`🟢 0`。
+
 ---
 
 ## 🗺️ 第 1 層 ～ 第 25 層（下層：新生與啟程）
@@ -42,38 +44,38 @@
 | 021 | 赤砂流海與聽振岩城（Crimson Dune Sea & Tremorhold） | ✨ 自由原創 | 8.0 km | 🤝 開放認領共創 | 開放認領（初稿：@jeffery0103） | [`floor-021/`](./floor-021/) |
 | 022 | 針葉林與碧湖木屋區（Coral） | ⭐ 原著錨點 | 7.9 km | 🟡 建設中 | @skmcarmen | [`floor-022/`](./floor-022/) |
 | 023 | 鍛冶橫丁與山茶花原（Forge Alley & Camellia Fields） | ✨ 自由原創 | 7.8 km | 🤝 開放認領共創 | 開放認領（初稿：@roblox01011） | [`floor-023/`](./floor-023/) |
-| 024 | 帕納雷澤與決鬥小島（Panareze） | ⭐ 原著錨點 | 7.7 km | 🟡 建設中 | @YiShan8787 | [`floor-024/`](./floor-024/) |
-| 025 | 最初的慘劇之層（重裝騎士與巨型守層 Boss） | ⭐ 原著錨點 | 7.6 km | 🔵 規格完備 | @Complexcattt-1105 | [`floor-025/`](./floor-025/) |
+| 024 | 帕納雷澤與決鬥小島（Panareze） | ⭐ 原著錨點 | 7.7 km | 🟣 3D 實機演進中 | @YiShan8787 | [`floor-024/`](./floor-024/) |
+| 025 | 最初的慘劇之層（重裝騎士與巨型守層 Boss） | ⭐ 原著錨點 | 7.6 km | 🟣 3D 實機演進中 | @Complexcattt-1105 | [`floor-025/`](./floor-025/) |
 ---
 
 ## 🗺️ 第 26 層 ～ 第 50 層（中下層：社會成形與商業繁榮）
 
 | 樓層 | 中文名稱 / 暫定主題 | 類型 | 預估直徑 | 狀態 | 層主 | 目錄 |
 | :---: | :--- | :---: | :---: | :---: | :---: | :--- |
-| 026 | 大樹之丘與領頭羊鎮（The Great Tree & Bellwether） | ✨ 自由原創 | 7.5 km | 🟡 建設中 | @justatipfromthedeadsequoiatree | [`floor-026/`](./floor-026/) |
+| 026 | 大樹之丘與領頭羊鎮（The Great Tree & Bellwether） | ✨ 自由原創 | 7.5 km | 🟣 3D 實機演進中 | @justatipfromthedeadsequoiatree | [`floor-026/`](./floor-026/) |
 | 027 | 隆貝爾（Ronbaru） | ⭐ 原著錨點 | 7.4 km | 🟣 3D 實機演進中 | @james941022 | [`floor-027/`](./floor-027/) |
 | 028 | 狼人森林與黑岩山道 | ✨ 自由原創  | 7.3 km | 🟣 3D 實機演進中 | @clktease | [`floor-028/`](./floor-028/) |
 | 029 | 薄冰湖與繫舟鎮（Moorwick） | ✨ 自由原創 | 7.2 km | 🟣 3D 實機演進中 | @dick12339-arch | [`floor-029/`](./floor-029/) |
 | 030 | 聽雨驛特里鐘與三十雨鐘（Tricampana） | ✨ 自由原創 | 7.1 km | 🟣 3D 實機演進中 | 優先保留：#61 @Weiqueren（初稿：@roblox01011） | [`floor-030/`](./floor-030/) |
-| 031 | 灰石鎮與雙徽要塞（Greystone Village and Twin-Crest Citadel） | ✨ 自由原創 | 7.0 km | 🔵 審核中 | @angbp833-dotcom（初稿：@james941022） | [`floor-031/`](./floor-031/) |
+| 031 | 灰石鎮與雙徽要塞（Greystone Village and Twin-Crest Citadel） | ✨ 自由原創 | 7.0 km | 🟣 3D 實機演進中 | @angbp833-dotcom（初稿：@james941022） | [`floor-031/`](./floor-031/) |
 | 032 | 虹瀑群峰與藏風谷 | ✨ 自由原創 | 6.9 km | 🟣 3D 實機演進中 | @CyberNovaPixelPulse | [`floor-032/`](./floor-032/) |
 | 033 | 自由創作區 | ✨ 自由原創 | 6.8 km | ⬜ 待認領 | — | — |
 | 034 | 競獵之森與獸道哨站 | ✨ 自由原創 | 6.7 km | 🟣 3D 實機演進中 | @jacky013579 | [`floor-034/`](./floor-034/) |
-| 035 | 密歇與迷路森林（Mishe） | ⭐ 原著錨點 | 6.6 km | 🟡 建設中 | @cccc4545（初稿：@roblox01011） | [`floor-035/`](./floor-035/) |
+| 035 | 密歇與迷路森林（Mishe） | ⭐ 原著錨點 | 6.6 km | 🟣 3D 實機演進中 | @cccc4545（初稿：@roblox01011） | [`floor-035/`](./floor-035/) |
 | 036 | 雙圖驛霧河測繪（Twin-Map Ford） | ✨ 自由原創 | 6.5 km | 🟡 建設中 | @roblox01011 | [`floor-036/`](./floor-036/) |
 | 037 | 自由創作區 | ✨ 自由原創 | 6.4 km | ⬜ 待認領 | — | — |
-| 038 | 巨構峽谷／機偶神殿 | ✨ 自由原創 | 6.3 km | 🟡 建設中 | @hozircon | [`floor-038/`](./floor-038/) |
+| 038 | 巨構峽谷／機偶神殿 | ✨ 自由原創 | 6.3 km | 🟣 3D 實機演進中 | @hozircon | [`floor-038/`](./floor-038/) |
 | 039 | 自由創作區 | ✨ 自由原創 | 6.2 km | ⬜ 待認領 | — | — |
 | 040 | 監獄都市傑伊雷烏姆（Jaileum） | ⭐ 原著錨點 | 6.1 km | 🟣 3D 實機演進中 | @chiaomao666 | [`floor-040/`](./floor-040/) |
 | 041 | 永夏海岸與白貓小鎮（Eversummer Coast） | ✨ 自由原創 | 6.0 km | 🟣 3D 實機演進中 | @michaelthwan | [`floor-041/`](./floor-041/) |
 | 042 | 自由創作區 | ✨ 自由原創 | 5.9 km | ⬜ 待認領 | — | — |
-| 043 | 星芒花海與孤塔 | ✨ 自由原創 | 5.8 km | 🟡 建設中 | @waterdolphinkiller | [`floor-043/`](./floor-043/) |
+| 043 | 星芒花海與孤塔 | ✨ 自由原創 | 5.8 km | 🟣 3D 實機演進中 | @waterdolphinkiller | [`floor-043/`](./floor-043/) |
 | 044 | 自由創作區 | ✨ 自由原創 | 5.7 km | ⬜ 待認領 | — | — |
 | 045 | 琉璃水都與千瀑花園 | ✨ 自由原創 | 5.6 km | 🟣 3D 實機演進中 | @KuoBoss | [`floor-045/`](./floor-045/) |
-| 046 | 藏春園城與天青水園（Hidden-Spring Town & the Celadon Water Garden） | ✨ 自由原創 | 5.5 km | 🟡 建設中 | @olivervvvv | [`floor-046/`](./floor-046/) |
+| 046 | 藏春園城與天青水園（Hidden-Spring Town & the Celadon Water Garden） | ✨ 自由原創 | 5.5 km | 🟣 3D 實機演進中 | @olivervvvv | [`floor-046/`](./floor-046/) |
 | 047 | 回憶之丘與繁花之城（Floria） | ⭐ 原著錨點 | 5.4 km | 🟣 3D 實機演進中 | @jimmy77733（初稿：@roblox01011） | [`floor-047/`](./floor-047/) |
 | 048 | 琳達斯水車與工匠之街（Lindarth） | ⭐ 原著錨點 | 5.3 km | 🤝 開放認領共創 | 開放認領（初稿：@roblox01011） | [`floor-048/`](./floor-048/) |
-| 049 | 邁延山丘與暗夜交易道（Myujen） | ⭐ 原著錨點 | 5.2 km | 🔵 審核中 | @dimon-kee | [`floor-049/`](./floor-049/) |
+| 049 | 邁延山丘與暗夜交易道（Myujen） | ⭐ 原著錨點 | 5.2 km | 🟣 3D 實機演進中 | @dimon-kee | [`floor-049/`](./floor-049/) |
 | 050 | 商業大都會阿爾格特（Algade） | ⭐ 原著錨點 | 5.1 km | ⬜ 待認領 | — | — |
 
 ---
@@ -85,27 +87,27 @@
 | 051 | 鐵幕鷹架（The Iron Scaffold） | ✨ 自由原創 | 5.0 km | 🟡 建設中 | @billcheng749 | [`floor-051/`](./floor-051/) |
 | 052 | 懸穀城與逆秤糧廊（Hanging Granaries） | ✨ 自由原創 | 4.9 km | 🟣 3D 實機演進中 | @dick12339-arch | [`floor-052/`](./floor-052/) |
 | 053 | 自由創作區 | ✨ 自由原創 | 4.8 km | ⬜ 待認領 | — | — |
-| 054 | 月桂城的候鯨夜（Starfin Night in Laurel City） | ✨ 自由原創 | 4.7 km | 🟡 建設中 | @jerry860416-del | [`floor-054/`](./floor-054/) |
+| 054 | 月桂城的候鯨夜（Starfin Night in Laurel City） | ✨ 自由原創 | 4.7 km | 🟣 3D 實機演進中 | @jerry860416-del | [`floor-054/`](./floor-054/) |
 | 055 | 鋼鐵要塞格朗札姆（Grandzam） | ⭐ 原著錨點 | 4.6 km | 🟣 3D 實機演進中 | @jimmy77733（初稿：@roblox01011） | [`floor-055/`](./floor-055/) |
 | 056 | 帕尼村與巨樹古道（Pani） | ⭐ 原著錨點 | 4.5 km | 🟣 3D 實機演進中 | @jimmy77733 | [`floor-056/`](./floor-056/) |
 | 057 | 瑪汀城與圈內事件（Marten） | ⭐ 原著錨點 | 4.4 km | 🔵 審核中 | @tony54812026 | [`floor-057/`](./floor-057/) |
 | 058 | 琉璃汐城・霧鎖鏡湖 | ✨ 自由原創 | 4.3 km | 🟣 3D 實機演進中 | @dominickwan1025 | [`floor-058/`](./floor-058/) |
 | 059 | 丹納克與風之高原（Danac） | ⭐ 原著錨點 | 4.2 km | 🟣 3D 實機演進中 | @andyy0216 | [`floor-059/`](./floor-059/) |
 | 060 | 築夢之城 | ✨ 自由原創 | 4.1 km | 🟣 3D 實機演進中 | @rg147258 | [`floor-060/`](./floor-060/) |
-| 061 | 湖心城堡賽爾姆堡與昆蟲之湖（Selmburg） | ⭐ 原著錨點 | 4.0 km | 🟡 建設中 | @yijye | [`floor-061/`](./floor-061/) |
+| 061 | 湖心城堡賽爾姆堡與昆蟲之湖（Selmburg） | ⭐ 原著錨點 | 4.0 km | 🟣 3D 實機演進中 | @yijye | [`floor-061/`](./floor-061/) |
 | 062 | 沉默船骸與霜凍港（Frosthaven） | ✨ 自由原創 | 3.9 km | 🟡 建設中 | @tabrislee-create | [`floor-062/`](./floor-062/) |
-| 063 | 自由創作區 | ✨ 自由原創 | 3.8 km | ⬜ 待認領 | — | — |
+| 063 | 霜脈溫室與銅閘堡（Frostvein Conservatory & Brassgate） | ✨ 自由原創 | 3.8 km | 🟡 建設中 | @GgQaQ2016 | [`floor-063/`](./floor-063/) |
 | 064 | 自由創作區 | ✨ 自由原創 | 3.7 km | ⬜ 待認領 | — | — |
 | 065 | 自由創作區 | ✨ 自由原創 | 3.6 km | ⬜ 待認領 | — | — |
 | 066 | 自由創作區 | ✨ 自由原創 | 3.5 km | ⬜ 待認領 | — | — |
 | 067 | 攻略會議 | ⭐ 原著錨點 | 3.4 km | ⬜ 待認領 | — | — |
 | 068 | 灰燼聖都・鐸瓦倫（Dolvarren） | ✨ 自由原創 | 3.3 km | 🟣 3D 實機演進中 | @5000user5000 | [`floor-068/`](./floor-068/) |
-| 069 | 敗兵殿（Hall of Fallen Arms） | ✨ 自由原創 | 3.2 km | 🟡 建設中 | @luckystar7810 | [`floor-069/`](./floor-069/) |
+| 069 | 敗兵殿（Hall of Fallen Arms） | ✨ 自由原創 | 3.2 km | 🟣 3D 實機演進中 | @luckystar7810 | [`floor-069/`](./floor-069/) |
 | 070 | 自由創作區 | ✨ 自由原創 | 3.1 km | ⬜ 待認領 | — | — |
 | 071 | 自由創作區 | ✨ 自由原創 | 3.0 km | ⬜ 待認領 | — | — |
 | 072 | 歐茲摩特與密碼之城 | ✨ 自由原創 | 2.9 km | 🟡 建設中 | @xela0227 | [`floor-072/`](./floor-072/) |
-| 073 | 回聲書塔（Spire of Echoes） | ✨ 自由原創 | 2.8 km | 🟡 建設中 | @Themaximum929 | [`floor-073/`](./floor-073/) |
-| 074 | 卡姆戴特與閃耀魔眼（Kamdet） | ⭐ 原著錨點 | 2.7 km | 🟡 建設中 | @waqas86812 | [`floor-074/`](./floor-074/) |
+| 073 | 回聲書塔（Spire of Echoes） | ✨ 自由原創 | 2.8 km | 🟣 3D 實機演進中 | @Themaximum929 | [`floor-073/`](./floor-073/) |
+| 074 | 卡姆戴特與閃耀魔眼（Kamdet） | ⭐ 原著錨點 | 2.7 km | 🟣 3D 實機演進中 | @waqas86812 | [`floor-074/`](./floor-074/) |
 | 075 | 哥林尼亞與骸骨獵殺者（Collinia） | ⭐ 原著錨點 | 2.6 km | 🤝 開放認領共創 | 開放認領（初稿：@roblox01011） | [`floor-075/`](./floor-075/) |
 
 ---
@@ -125,9 +127,9 @@
 | 082 | 雪見地獄與春湯之鄉（Yukimi Jigoku） | ✨ 自由原創 | 1.95 km | 🟡 建設中 | @KevinSinceVol1 | [`floor-082/`](./floor-082/) |
 | 083 | 密鑰之層與千鎖堡（Thousandlock Keep） | ✨ 自由原創 | 1.90 km | 🟡 建設中 | @sanxian-4348 | [`floor-083/`](./floor-083/) |
 | 084 | 星穹鋼鐵之城（Astral Steel Citadel） | ✨ 自由原創 | 1.85 km | 🟣 3D 實機演進中 | @Angus20030 | [`floor-084/`](./floor-084/) |
-| 085 | 尼德拉特與清流石窟（Nidrat） | ⭐ 原著錨點 | 1.80 km | 🟡 建設中 | @YiShan8787 | [`floor-085/`](./floor-085/) |
+| 085 | 尼德拉特與清流石窟（Nidrat） | ⭐ 原著錨點 | 1.80 km | 🟣 3D 實機演進中 | @YiShan8787 | [`floor-085/`](./floor-085/) |
 | 086 | 自由創作區 | ✨ 自由原創 | 1.75 km | ⬜ 待認領 | — | — |
-| 087 | 銀蝕大地與摺鋼聖殿 | ✨ 自由原創 | 1.70 km | 🟡 建設中 | @momo4091 | [`floor-087/`](./floor-087/) |
+| 087 | 銀蝕大地與摺鋼聖殿 | ✨ 自由原創 | 1.70 km | 🟣 3D 實機演進中 | @momo4091 | [`floor-087/`](./floor-087/) |
 | 088 | 自由創作區 | ✨ 自由原創 | 1.65 km | ⬜ 待認領 | — | — |
 | 089 | 自由創作區 | ✨ 自由原創 | 1.60 km | ⬜ 待認領 | — | — |
 | 090 | 蒼穹迴廊（最終十層前哨要塞） | ✨ 自由原創 | 1.55 km | 🟣 3D 實機演進中 | @tommykm | [`floor-090/`](./floor-090/) |
@@ -135,7 +137,7 @@
 | 092 | 自由創作區 | ✨ 自由原創 | 1.45 km | ⬜ 待認領 | — | — |
 | 093 | 未曉櫻庭與守誓騎士城（The Undawned Sakura Court & Oathkeep） | ✨ 自由原創 | 1.40 km | 🟣 3D 實機演進中 | @NatsusakaCalice | [`floor-093/`](./floor-093/) |
 | 094 | 熄爐階城與孤煙工坊 | ✨ 自由原創 | 1.35 km | 🤝 開放認領共創 | 開放認領（初稿：@jeffery0103） | [`floor-094/`](./floor-094/) |
-| 095 | 星海皓月之下 | ✨ 自由原創 | 1.30 km | 🟡 建設中 | @ABSDEATH | [`floor-095/`](./floor-095/) |
+| 095 | 星海皓月之下 | ✨ 自由原創 | 1.30 km | 🟣 3D 實機演進中 | @ABSDEATH | [`floor-095/`](./floor-095/) |
 | 096 | 自由創作區 | ✨ 自由原創 | 1.25 km | ⬜ 待認領 | — | — |
 | 097 | 自由創作區 | ✨ 自由原創 | 1.20 km | ⬜ 待認領 | — | — |
 | 098 | 自由創作區 | ✨ 自由原創 | 1.15 km | ⬜ 待認領 | — | — |

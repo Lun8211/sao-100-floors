@@ -10,6 +10,7 @@ cross_floor_thread: "雲帆商隊經濟史（補給航線節點，通往 F067 �
 prerequisites: []
 world_flags_set:
 - "flag_f061_ferry_route_learned"
+- "flag_f061_ferry_damaged"   # 分支 C 才寫入
 ai_assisted: true
 ai_workflow: "AI 協助查證原作錨點後擴寫原創支線；原創內容已就地標註【本計畫原創】，非原作設定"
 ---

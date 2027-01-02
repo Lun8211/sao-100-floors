@@ -8,6 +8,7 @@ export function createRumble(volume) {
     hiss = null,
     grain = null,
     roll = null,
+    drizzle = null,
     clack = 0,
     loud = 0;
   return {
@@ -91,6 +92,35 @@ export function createRumble(volume) {
     steam(k) {
       hiss?.gain.setTargetAtTime(k * k * volume() * 0.22, ctx.currentTime, k > 0.3 ? 0.08 : 0.4);
     },
+    // 雨聲：高的是雨點打在石板上，低的是遠處一片。k 是雨勢，inside 為真時隔著牆，只剩悶悶的一層。
+    rain(k, inside) {
+      if (!grain || (!drizzle && k < 0.01)) return;
+      if (!drizzle) {
+        const n = ctx.createBufferSource();
+        n.buffer = grain;
+        n.loop = true;
+        // 放慢一點，和蒸汽的雜音聽起來不是同一段。
+        n.playbackRate.value = 0.83;
+        const wall = ctx.createBiquadFilter(),
+          gain = ctx.createGain();
+        wall.type = 'lowpass';
+        gain.gain.value = 0;
+        for (const [type, hz, q, v] of [['bandpass', 5200, 0.4, 0.5], ['lowpass', 620, 0.3, 0.34]]) {
+          const f = ctx.createBiquadFilter(),
+            g = ctx.createGain();
+          f.type = type;
+          f.frequency.value = hz;
+          f.Q.value = q;
+          g.gain.value = v;
+          n.connect(f).connect(g).connect(wall);
+        }
+        wall.connect(gain).connect(ctx.destination);
+        n.start();
+        drizzle = { wall, gain };
+      }
+      drizzle.gain.gain.setTargetAtTime(k * volume() * (inside ? 0.1 : 0.13), ctx.currentTime, 0.6);
+      drizzle.wall.frequency.setTargetAtTime(inside ? 480 : 15000, ctx.currentTime, 0.25);
+    },
     // 礦車跑多快，s 是走到第幾公尺。每過一節鐵軌喀噔兩聲。
     rail(speed, s = 0) {
       if (!roll) return;
@@ -112,6 +142,51 @@ export function createRumble(volume) {
         o.connect(g).connect(ctx.destination);
         o.start(t);
         o.stop(t + 0.1);
+      }
+    },
+    // 地底的悶響：石柱互相磨擦，一路持續到停下來。
+    quake(time, k = 1) {
+      const v = volume();
+      if (!ctx || !v || !grain) return;
+      const n = ctx.createBufferSource(),
+        f = ctx.createBiquadFilter(),
+        g = ctx.createGain(),
+        t = ctx.currentTime;
+      n.buffer = grain;
+      n.loop = true;
+      f.type = 'lowpass';
+      f.Q.value = 3;
+      f.frequency.setValueAtTime(70, t);
+      f.frequency.linearRampToValueAtTime(190, t + time * 0.8);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(max(0.0002, 0.85 * k * v), t + time * 0.6);
+      // 每一下都是一根柱子卡住又滑開。
+      for (let q = 0.1; q < time; q += 0.13) g.gain.linearRampToValueAtTime(max(0.0002, (0.4 + 0.5 * Math.random()) * k * v), t + q + time * 0.1);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + time + 0.5);
+      n.connect(f).connect(g).connect(ctx.destination);
+      n.start(t, Math.random());
+      n.stop(t + time + 0.6);
+    },
+    // 落雷：先是一聲乾裂，接著悶雷滾過坑壁。
+    crackle() {
+      const v = volume();
+      if (!ctx || !v || !grain) return;
+      const t = ctx.currentTime;
+      for (const [type, a, b, len, loud, wait] of [['highpass', 1800, 500, 0.28, 0.9, 0], ['lowpass', 900, 60, 3.2, 1, 0.05], ['lowpass', 300, 50, 2.6, 0.6, 0.7]]) {
+        const n = ctx.createBufferSource(),
+          f = ctx.createBiquadFilter(),
+          g = ctx.createGain();
+        n.buffer = grain;
+        n.loop = true;
+        f.type = type;
+        f.frequency.setValueAtTime(a, t + wait);
+        f.frequency.exponentialRampToValueAtTime(b, t + wait + len);
+        g.gain.setValueAtTime(0.0001, t + wait);
+        g.gain.linearRampToValueAtTime(loud * v, t + wait + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + wait + len);
+        n.connect(f).connect(g).connect(ctx.destination);
+        n.start(t + wait, Math.random());
+        n.stop(t + wait + len + 0.05);
       }
     },
     // 水聲：落水、划手、涉水、結冰、冰裂。同一段雜音換濾波的走勢。
@@ -288,6 +363,7 @@ export function createRumble(volume) {
     },
     stop() {
       if (hiss) hiss.gain.value = roll.gain.value = 0;
+      if (drizzle) drizzle.gain.gain.value = 0;
       if (out) out.gain.value = 0;
     },
   };

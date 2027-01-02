@@ -25,7 +25,7 @@ human_reviewed: false
 > - **核心角色群**：[10 名五梭城核心 NPC 完整作息、反套路反應與 AI 人格卡（見下方第 5 節與 `./npcs/`）](#5-主線閉環敘事亮點與-10-名核心-npc-名錄)
 > - **3D 資產與場景**：[3D 角色與怪物資產清單（18 模型＋18 預覽圖）](../../docs/demos/floor-043/asset-manifest.json) · [3D 地圖瀏覽說明與機位](../../docs/demos/floor-043/README.md) · [瀏覽器入口原始碼](../../docs/demos/floor-043/index.html)
 
-環境瀏覽草稿收錄五梭城、五色花海、五行世界及孤塔。可切換日暮和自由鏡頭。步行模式已有第一幕任務和淺紫花海的第一場戰鬥，進度寫入共用存檔。首領戰還沒做。
+環境瀏覽草稿收錄五梭城、五色花海、五行世界及孤塔。可切換日暮和自由鏡頭。步行模式可以從第一幕玩到通關，五片花海、五位野外首領、登塔和三形態守層戰都有第一版，打贏後解鎖第 44 層，進度寫入共用存檔。八條支線、四把限定武器、八處室內、小屋、城裡的日常、路人和配樂也有第一版，簡化的地方寫在 [Demo 說明](../../docs/demos/floor-043/README.md#城裡的日常)。難度和手機效能還沒有真人試過。
 
 > 轉移門前的花磚還留著日曬的暖意。風把蜜餅攤的焦糖香送到你臉上，攤主正踮腳把遮棚捲高一格。順著整條街望去，湖對岸那座巨拱上，五枚暗紋一枚也沒被擋住。
 
@@ -78,7 +78,7 @@ human_reviewed: false
 
 三座過橋（85m / 170m / 255m）共用天井巨型配重，維持統一 8 秒循環並遞進演變為「單桿清盾教學 → 上下雙桿配重抽飛石像鬼 → 雙梯同步 Switch 共振超載震落黃金箱（配外牆窄簷防單人軟鎖）」；175m 設中繼安全壁龕，單機／網頁團本採「**4 人核心實體小隊 × 32 人外圍 Instanced 協戰＋`Q/E/R` 指令＋最後 1.5% HP 防 AI 搶 LA**」（詳見 [town-and-tower.md](./town-and-tower.md)）。
 
-頂層直徑 48 m 的塔頂圓廳由**六條血、三形態、兩次蛋殼孵化**守層 Boss 鎮守，依次為：
+塔頂圓廳是一座直徑 86 m 的結晶風暴天坑，黑岩與白晶互相消長，柱林、冰崖和金脈都打得壞，頭頂的風暴隨形態裂開，露出第 44 層的底盤（見 [boss.md §6.7](./boss.md#67-天坑的地形五行相生黑白相消)）。這裡由**六條血、三形態、兩次蛋殼孵化**守層 Boss 鎮守，依次為：
 1. **第一形態（HP 6 → 4｜惡魔形態）**：**重枷惡魔・戈爾貢**（*Gorgon, the Chained Juggernaut*｜可潑 80 Col 淨水皮囊＋踏潮靴急排造黑冰誘其滑倒）
 2. **過場一**：**黑蛋孵化**（10 秒，不可擊破、零傷害；戰術施工：1 鍵熱切配裝、踢散黑鐵碎渣干擾聽覺滑行、搶清銅線槽焦渣縮短釘楔時間並掃讀銅槽微字幕）
 3. **第二形態（HP 4 → 3｜天使形態）**：**折光雙刃・瑟拉菲娜**（*Seraphina, the Refracted Twin-Blades*｜四連完美招架破防）
@@ -135,7 +135,7 @@ human_reviewed: false
 | [npc-val-shieldguard.md](./npcs/npc-val-shieldguard.md) | **銀梭重盾先鋒・瓦爾**（Val） | 水門曬索亭（`#S02`） | 銀梭 12 人編制（8 先遣＋4 留守）、塔盾細劍物證、`SQ-03` 三態參戰與萊恩第三真相抉擇、水戰滑索與指點 | 複用共用庫 `npc_kob_shield_guard.glb` |
 | [npc-gareth-captain.md](./npcs/npc-gareth-captain.md) | **五門巡邏隊長・加雷斯**（Gareth） | 五座城門輪巡＆望塔街 | 安全圈導覽、棚布銅線法紀、土門 `D5` 五門銅簧線索、預簽廢棧搜查令與拒捕轉橘驅逐令 | 複用共用庫 `npc_town_gate_guard.glb` |
 | [npc-hazel-honeycake.md](./npcs/npc-hazel-honeycake.md) | **蜜餅攤主・榛婆**（Granny Hazel） | 廣場望塔街口蜜餅推車 | 料理 Buff、滋滋翻鍋挑戰、純淨焦糖蜂蜜、`SQ-01`《高一格》、五紋齊亮與通關 7.0s 敲鍋補 `D5` | 專屬訂製（`npc-hazel-honeycake.glb`） |
-| [npc-rowan-carter.md](./npcs/npc-rowan-carter.md) | **五路送貨人・洛安**（Rowan） | 金街口 ↔ 鳴鉚嶺礦軌 | `SQ-02`《空車下坡》與金境 90s 推車撞閘、平車擺渡調度、`HSQ-01`《雲帆商隊》對接 `F049` 琥珀燈籍 | 專屬訂製（過渡複用 `npc_assault_light_knight.glb`） |
+| [npc-rowan-carter.md](./npcs/npc-rowan-carter.md) | **五路送貨人・洛安**（Rowan） | 金街口 ↔ 鳴鉚嶺礦軌 | `SQ-02`《空車下坡》與金境 90s 推車撞閘、平車擺渡調度、`HSQ-01`《雲帆商隊》對接 `F049` 琥珀燈籍 | 專屬訂製（`npc-rowan-carter.glb`） |
 | [npc-selena-innkeeper.md](./npcs/npc-selena-innkeeper.md) | **星芒旅店掌櫃・賽琳娜**（Selena） | 廣場北側雙層拱廊主樓 | Act V 住宿（900–2,200 Col 含安眠 Buff）、東側望塔套房、`S31` 寄售、`SQ-06`、`HSQ-02`《五梭共鳴銅匣》 | 複用共用庫 `npc_female_blacksmith_classic.glb` |
 
 各區地面、氣候與氣味見 [environment.yaml](./environment.yaml)。五閂樂句、06:00 孤塔單程 7.0 秒巨鐘和鳴、塔內留白、破殼心跳與八大 Boss 互動配樂規格見 [audio.md](./audio.md)。

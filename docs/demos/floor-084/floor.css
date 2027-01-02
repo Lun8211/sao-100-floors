@@ -144,3 +144,38 @@ kbd { display: inline-block; font: 600 .70em/1.35 ui-monospace,monospace; color:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; }
 }
+
+/* Wayfinding: objective diamond label, edge arrow and townsfolk name plates */
+#waypoint { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center;
+  margin: -1.2rem 0 0 -4rem; width: 8rem; font-size: .78rem; color: #ffe3b8; pointer-events: none; }
+#waypoint b { font-weight: 700; background: #1a1712cc; padding: .1rem .45rem; border: 1px solid #efbc7b88; border-radius: 3px; }
+#waypoint span { font: 600 .74rem ui-monospace, monospace; color: var(--amber); }
+#waypoint i { display: none; width: 0; height: 0; border: 9px solid transparent; border-left: 14px solid var(--amber);
+  transform: rotate(var(--arrow, 0rad)); margin-bottom: .15rem; filter: drop-shadow(0 0 4px #000a); }
+#waypoint.edge i { display: block; }
+.nameplate { position: absolute; left: 0; top: 0; margin: 0 0 0 -4rem; width: 8rem; text-align: center;
+  font-size: .8rem; font-weight: 700; color: #f6ecd8; pointer-events: none; }
+/* Menu tabs and panels */
+.menu-tabs { display: flex; gap: .3rem; justify-content: center; margin: .2rem 0 .7rem; }
+.menu-tabs button { padding: .35rem .8rem; font-size: .85rem; }
+.menu-tabs button[aria-selected="true"] { background: #3a5468; border-color: var(--amber); }
+.menu-panel { width: min(82vw, 560px); margin: 0 auto .9rem; text-align: left; }
+.menu-list { list-style: none; margin: 0; padding: 0; }
+.menu-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .38rem .2rem; border-bottom: 1px solid #c8d8de26; font-size: .86rem; }
+.menu-list li b { color: var(--amber); font-weight: 600; white-space: nowrap; }
+.menu-list li[data-state="done"] span { color: #9fb2bd; text-decoration: line-through; }
+.menu-list li[data-state="current"] span::before { content: "▶ "; color: var(--amber); }
+.menu-list li[data-state="side"] span { color: #c9dbe3; }
+#menu-map { display: block; width: 100%; height: auto; border: 1px solid #c8d8de40; }
+.menu-note { font-size: .74rem; color: #a9bdc8; margin: .45rem 0 0; }
+.menu-setting { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .45rem .2rem; font-size: .88rem; }
+.menu-setting input[type="range"] { width: 55%; accent-color: var(--amber); }
+.menu-setting input[type="checkbox"] { accent-color: var(--amber); width: 1.1rem; height: 1.1rem; }
+@media (max-width: 760px) { .menu-panel { width: 92vw; } .menu-list li { font-size: .78rem; } }
+#ring-menu .ring-plate { width: min(94vw, 640px); min-height: 0; max-height: 92vh; overflow: auto;
+  border-radius: 22px; padding: 1.4rem 1.6rem; }
+/* one-frame impact flash; strength comes from the 衝擊閃光強度 setting */
+#impact-flash { position: absolute; inset: 0; background: #fff4e2; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+
+.menu-setting select { width: 55%; background: #142131; color: var(--cream); border: 1px solid #d0dfe34d; padding: .3rem .4rem; border-radius: 3px; font: inherit; }
+#sky-status { color: var(--amber); }

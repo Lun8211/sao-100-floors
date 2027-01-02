@@ -13,6 +13,7 @@
 // 每个零件 21 个数：16 个数的矩阵 + 3 个数的颜色 + aNL（夜里吃多少路灯光）+ aKind（哪种材料）。
 //   花纹全在着色器里照盒子每一面自己的贴图座标（uv × 这一面几米宽几米高）画，一个三角面都不多：
 //   石框的假倒角（边缘一道亮线、里面一道暗线）、檐口的齿饰和线脚、百叶片、木板和铁箍、铸铁卷花栏杆（镂空）、门的镶板、石板瓦、深蓝玻璃
+import { WIND_U } from './clock.js';
 import * as THREE from 'three';
 import { NZ_U, NZ_GLSL } from './noise.js';
 import { PART_NEAR } from './stone.js';
@@ -21,12 +22,12 @@ import { BAND_H, SHUT_CLOSED, SHUT_HALF, DOOR_KIND, DOOR_GLSL } from './wall.js'
 import { windowFlowers, winFloraMaterial } from './winflora.js';   // 花箱的花
 import { ivyPatch, ivyStem, growIvy, farIvy, ivyMaterial } from './vine.js';   // 爬墙的藤（2026-12-24 重做）
 
-// 淡入淡出（2026-12-23 用户「走路的时候细节还是一样跳出来 还没有淡进淡出」）：每一种零件属于哪一圈，每个像素照自己离镜头几米决定画不画（点阵，不排序、不半透明）
+// 淡入淡出（2026-12-23）：每一种零件属于哪一圈，每个像素照自己离镜头几米决定画不画（点阵，不排序、不半透明）
 //   [自己：完全显出来的距离, 完全看不到的距离, 更细的那一版：完全显出来, 完全看不到]；中间那段一点一点换。更细的那版显出来几成，自己就让掉几成 → 两版刚好互补
 //   这样跟「什么时候重搭」无关：重搭只要把「再走 MOVE 米也够用」的都放进去，换的那一下画面一点都不变
-export const PART_TIER = { always: 0, near: 1, band: 2, mid: 3, fine: 4, roof: 5, roofL: 6, vine: 7, vineM: 8, vineF: 9, flowerN: 10, flowerF: 11 };
+export const PART_TIER = { always: 0, near: 1, band: 2, mid: 3, fine: 4, roof: 5, roofL: 6, vine: 7, vineM: 8, vineF: 9, flowerN: 10, flowerF: 11, flowerM: 12, flowerK: 13, flowerC: 10, flowerD: 13 };
 const NO = [-2, -1];
-export const PART_DIST = [[1e7, 1e8, ...NO], [45, 55, ...NO], [156, 180, ...NO], [84, 96, ...NO], [24, 30, ...NO], [50, 58, ...NO], [147, 165, 50, 58], [27, 33, ...NO], [48, 56, 27, 33], [88, 102, 48, 56], [20, 24, ...NO], [45, 55, 20, 24]];   // 2026-12-23 每段收短四成：走路约 2 秒淡完，小点少一半，零件也少搭一点
+export const PART_DIST = [[1e7, 1e8, ...NO], [45, 55, ...NO], [156, 180, ...NO], [84, 96, ...NO], [24, 30, ...NO], [50, 58, ...NO], [147, 165, 50, 58], [27, 33, ...NO], [48, 56, 27, 33], [88, 102, 48, 56], [9, 12, ...NO], [24, 29, 17, 21], [45, 55, 24, 29], [17, 21, 9, 12]];   // 2026-12-23 每段收短四成：走路约 2 秒淡完，小点少一半，零件也少搭一点
 //   uPK＝点阵有多「硬」：走路时 1（一点一点慢慢换）；镜头停住 1 秒内升到几十（半透明的那圈收拢成一条清楚的分界，不会留一片小黑点），再走动又放开。用的地方自己声明：uniform float uPK，或 #define uPK 1.0（行人：镜头不动人会动，不能收）
 export const PART_COV_GLSL = 'float pCov(float d, vec2 r) { return clamp(((r.y - d) / (r.y - r.x) - 0.5) * uPK + 0.5, 0.0, 1.0); }\nfloat pIGN(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }';
 export const PART_N = 21;   // 一个零件几个数（map.js 亚丝娜家那段数零件时要用）
@@ -52,6 +53,11 @@ function box5Geo() {
 }
 // 半圆拱框：内半径 1、外半径 1.2（窗洞半宽 0.5 → 框宽 0.1），z 从 0（贴墙）到 1（往外）；没有背面（贴着墙看不到）
 //   uv：u＝沿着拱 0~1、v＝0 内圈 1 外圈（着色器照它画拱石的缝、边缘的亮线）
+// 把近看那束花拆成两份（点共用）：[花头、叶子、藤, 花球上一朵朵小花（aWf.x＝5）]
+function splitFlowers(g) {
+  const I = g.index.array, K = g.attributes.aWf, A = [], B = []; for (let t = 0; t < I.length; t += 3) (K.getX(I[t]) > 4.5 ? B : A).push(I[t], I[t + 1], I[t + 2]);
+  return [A, B].map((L) => { const o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(L); return o; });
+}
 function archGeo() {
   const N = 10, pos = [], uv = [], idx = [];
   for (let k = 0; k <= N; k++) {
@@ -330,13 +336,15 @@ function partMaterial(ctx, variant) {
 
 // ---- 搭零件 ----
 // ctx：map.js 传进来的（场景、房子资料、fHash、颜色和比例、夜灯、阴影…；名字跟 map.js 里的一样）
+export const earlyParts = (ctx) => partMaterial(ctx, 'box');   // 提早编译用：真零件（盒子那种）的材质
 export function buildParts(ctx) {
   const { scene, allHouses, houseFloors, roofH, MSM_HOUSES, ROOF_PL, HOUSE_FAC, HOUSE_COL, HOUSE_GC, HOUSE_ROOF, fHash, SHUTTER_HEX, FLOWER_HEX, SHUT_P, FBOX_P, PARTS_U, PARTS_SKIP, NIGHT, LAMP_WARM, SHADOW } = ctx;
   const chims = ctx.chims || [];
   const PD = PART_DIST, PT = PART_TIER, R_NEAR = PD[PT.near][1], R_MID = PD[PT.mid][1], R_BAND = PD[PT.band][1], R_ROOF = PD[PT.roofL][1], MOVE = 4, GS = 50;   // 各圈最远看得到几米（见 PART_DIST）；每走 MOVE 米重搭一次
-  const VINE_GEO = ivyPatch(), VINE_LITE = ivyPatch(true), FLOWER_GEO = windowFlowers(), FLOWER_FAR = windowFlowers(true);   // 见 winflora.js；20 米内用整束，再远用省面版
-  const CAP = { box: 70000, boxS: 14000, arch: 8000, flowerN: 3000, flowerF: 6000, vine: 3000, vineL: 6000 };
-  const TRIS = { box: 10, boxS: 12, arch: 60, flowerN: FLOWER_GEO.index.count / 3, flowerF: FLOWER_FAR.index.count / 3, vine: VINE_GEO.index.count / 3, vineL: VINE_LITE.index.count / 3 };
+  const VINE_GEO = ivyPatch(), VINE_LITE = ivyPatch(true), [FLOWER_GEO, FLOWER_CHIP] = splitFlowers(windowFlowers()), FLOWER_CHIP2 = splitFlowers(windowFlowers(0, 18, 0.46))[1], FLOWER_MID = windowFlowers(0.5), FLOWER_FAR = windowFlowers(1), FLOWER_MIN = windowFlowers(2);   // 见 winflora.js；10 米内用整束，17 米内同样每一片叶子但一片两面，再远叶子少一半，24 米外用更省的；花球上一朵朵小花（CHIP）另外一个网格：只有天竺葵、绣球那两种、`CHIP_FAR` 米内才送；10 米外换成少一半、大一点的（CHIP2）
+  const CHIP_FAR = 21, CHIP_KIND = new Set([0, 3]);   // 2026-12-28：一箱花两千多片是这些小花，矮牵牛、雏菊、万寿菊根本不长（着色器里缩成一点），二十米外一朵只剩一个像素
+  const CAP = { flowerC: 3000, flowerM: 6000, flowerK: 3000, flowerD: 3000, box: 70000, boxS: 14000, arch: 8000, flowerN: 3000, flowerF: 6000, vine: 3000, vineL: 6000 };
+  const TRIS = { box: 10, boxS: 12, arch: 60, flowerN: FLOWER_GEO.index.count / 3, flowerC: FLOWER_CHIP.index.count / 3, flowerM: FLOWER_MIN.index.count / 3, flowerK: FLOWER_MID.index.count / 3, flowerD: FLOWER_CHIP2.index.count / 3, flowerF: FLOWER_FAR.index.count / 3, vine: VINE_GEO.index.count / 3, vineL: VINE_LITE.index.count / 3 };
   const FLINK = { FL: null, time: { value: 0 }, self: { value: new THREE.Vector4(0.95, 0.95, 0.93, 0.06) } };   // 植物合图、风的时钟：街上的植物（dress.js）盖好才有，见 setFlora
   const mk = (geo, n, variant) => {
     const dyn = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); a.setUsage(THREE.DynamicDrawUsage); return a; };
@@ -347,12 +355,14 @@ export function buildParts(ctx) {
     im.layers.set(1);   // 倒影里不画（第 7 段）
     scene.add(im); return im;
   };
-  const MATS = { box: partMaterial(ctx, 'box'), flower: winFloraMaterial(ctx, FLINK, PART_DIST, PART_COV_GLSL, false), ivy: ivyMaterial(ctx, FLINK, PART_DIST, PART_COV_GLSL) };
+  const MATS = { box: partMaterial(ctx, 'box'), flower: winFloraMaterial(ctx, FLINK, PART_DIST, PART_COV_GLSL), ivy: ivyMaterial(ctx, FLINK, PART_DIST, PART_COV_GLSL) };
   const meshes = { box: mk(box5Geo(), CAP.box, 'box'), boxS: mk(new THREE.BoxGeometry(1, 1, 1), CAP.boxS, 'box'), arch: mk(archGeo(), CAP.arch, 'box'),
-    flowerN: mk(FLOWER_GEO, CAP.flowerN, 'flower'), flowerF: mk(FLOWER_FAR, CAP.flowerF, 'flower'), vine: mk(VINE_GEO, CAP.vine, 'ivy'), vineL: mk(VINE_LITE, CAP.vineL, 'ivy') };
+    flowerN: mk(FLOWER_GEO, CAP.flowerN, 'flower'), flowerC: mk(FLOWER_CHIP, CAP.flowerC, 'flower'), flowerM: mk(FLOWER_MIN, CAP.flowerM, 'flower'), flowerK: mk(FLOWER_MID, CAP.flowerK, 'flower'), flowerD: mk(FLOWER_CHIP2, CAP.flowerD, 'flower'), flowerF: mk(FLOWER_FAR, CAP.flowerF, 'flower'), vine: mk(VINE_GEO, CAP.vine, 'ivy'), vineL: mk(VINE_LITE, CAP.vineL, 'ivy') };
+  // 贴墙的盒子：一个有五面，可是站在哪里都最多看得到三面（正面、左右其中一面、上下其中一面），背对镜头的显卡照样要算 → 8 米外照镜头在哪边分成四种「只有三面」的（2026-12-28，画面一模一样）
+  const SIDES = [[0, 2], [0, 3], [1, 2], [1, 3]].map((f) => { const g = box5Geo(), I = [...g.index.array], m = mk(g, 16000, 'box'); g.setIndex([...f, 4].flatMap((k) => I.slice(k * 6, k * 6 + 6))); m.name = 'parts-box3'; m.visible = false; return m; });
   for (const k in meshes) meshes[k].name = 'parts-' + k;
   // 投影子：量过，开了也看不出来，所以关着。太阳的阴影图一格 0.15 m，而且查影子时先沿法线往外挪 0.8 m（sun.shadow.normalBias，防墙面起条纹）
-  //   → 贴墙 0.8 m 以内的零件在自己那面墙上投不出影子；同一个机位拍「投 / 不投」两张（_local/up1/parts/cast_check.cjs），不一样的像素只有会飘的旗子和藤。
+  //   → 贴墙 0.8 m 以内的零件在自己那面墙上投不出影子；同一个机位拍「投 / 不投」两张，不一样的像素只有会飘的旗子和藤。
   //   开着还要每次重搭都重画整张阴影图（走 15 m 一次）。墙上那些影子改用画的（map.js 的 FSHD_GLSL，照太阳方向、位置跟这里的零件一样）。
   //   要再比一次：window.__partsCast(true)
   meshes.boxS.castShadow = false;
@@ -694,7 +704,7 @@ export function buildParts(ctx) {
       for (const c of farIvy(list)) { const st = ivyStem(c.sh, 0, 0, 0, Math.min(1, c.k + 0.12)); put(out.vineF, c.u, c.v, off(c.v), c.s * 1.22, c.s * 1.22, 0.4 + 0.6 * c.k, st, st.kind, c.a); }
     }
     const f32 = pack;
-    const res = { fine: f32(out.fine), vine: f32(out.vine), vineF: f32(out.vineF), nOriel, box: f32(out.box), boxS: f32(out.boxS), arch: f32(out.arch), flower: f32(out.flower), band: f32(out.band), mid: f32(out.mid), nBalc, nStairs, nShut, nDoor, isArch: arch };
+    const res = { fine: f32(out.fine), vine: f32(out.vine), vineF: f32(out.vineF), nOriel, box: f32(out.box), boxS: f32(out.boxS), arch: f32(out.arch), flower: f32(out.flower), flowerC: f32(chipsOf(out.flower)), band: f32(out.band), mid: f32(out.mid), nBalc, nStairs, nShut, nDoor, isArch: arch };
     cache.set(key, res);
     return res;
   }
@@ -780,15 +790,65 @@ export function buildParts(ctx) {
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k).push(i);
   });
-  const ZERO = { walls: 0, bandWalls: 0, roofs: 0, balconies: 0, stairs: 0, doors: 0, chimneys: 0, box: 0, boxS: 0, arch: 0, flowerN: 0, flowerF: 0, vine: 0, vineL: 0, flower: 0, oriels: 0, over: 0, maxD: 0 };   // flower＝花一共几束（近的整束 flowerN + 远的省面版 flowerF）
+  function chipsOf(a) { const o = []; for (let k = 0; k < a.length; k += PART_N) if (CHIP_KIND.has(Math.round(a[k + 20]))) for (let i = 0; i < PART_N; i++) o.push(a[k + i]); return o; }
+  const ZERO = { flowerC: 0, flowerM: 0, flowerK: 0, flowerD: 0, walls: 0, bandWalls: 0, roofs: 0, balconies: 0, stairs: 0, doors: 0, chimneys: 0, box: 0, boxS: 0, arch: 0, flowerN: 0, flowerF: 0, vine: 0, vineL: 0, flower: 0, oriels: 0, over: 0, maxD: 0 };   // flower＝花一共几束（近的整束 flowerN + 远的省面版 flowerF）
   const stats = { ...ZERO, rebuilds: 0, doorLamps: nDoorLamps, tris: 0 };
   function append(name, arr, tier) {
     const im = meshes[name], pk = arr.pk, n = pk.n, at = stats[name];
     if (!n) return;
     if (at + n > CAP[name]) { stats.over += n; return; }
-    const M = im.instanceMatrix.array, C = im.instanceColor.array, NL = im.geometry.attributes.aNL.array, KD = im.geometry.attributes.aKind.array;
-    M.set(pk.M, at * 16); C.set(pk.C, at * 3); NL.set(pk.NL, at); KD.set(pk.KD, at); im.geometry.attributes.aTr.array.fill(tier, at, at + n);
+    const s = POOL[name].cap < at + n ? grow(name, at + n) : POOL[name]; if (!at) s.L.length = 0;
+    s.M.set(pk.M, at * 16); s.C.set(pk.C, at * 3); s.NL.set(pk.NL, at); s.KD.set(pk.KD, at); s.T.fill(tier, at, at + n); s.L.push(pk, at);   // 每个零件的球等 pick 才算，重搭这一下不多花时间
     stats[name] = at + n;
+  }
+  // 只送看得到的（2026-12-26）：上面搭好的先放在 POOL（记忆体里），画之前一个个挑：整个在画面外的、离得太远或太近而每个像素都会被点阵丢掉的（见 PART_DIST），不送显卡
+  //   以前一面墙只要有一角进了 24 米，整面墙的花箱都送最细的那版；镜头两旁、背后多搭的那一圈也照样送。一格白送二、三十万片，画面一模一样
+  //   照「再走 PMV 米、再转 PTA 弧度也够用」挑，超过才重挑；挑出来的跟上次一样就不用重传
+  const POOL = {}, POOL_W = [['M', 16], ['C', 3], ['NL', 1], ['KD', 1], ['T', 1], ['B', 4]], PMV = 0.6, PTA = 0.05;
+  function grow(name, need) { const o = POOL[name], cap = Math.min(CAP[name], Math.max(need, o ? o.cap * 2 : 0)), s = POOL[name] = { cap, on: new Uint8Array(cap), n: -1, L: o ? o.L : [] }; for (const [k, w] of POOL_W) { s[k] = new Float32Array(cap * w); if (o) s[k].set(o[k]); } return s; }
+  for (const [k, n] of Object.entries({ box: 16384, boxS: 2048, arch: 1024, flowerN: 256, flowerC: 256, flowerM: 512, flowerK: 256, flowerD: 256, flowerF: 512, vine: 1024, vineL: 4096 })) grow(k, n);   // 先开够平常用的，不够再加倍
+  const BOX3 = {}; for (const k in meshes) { const p = meshes[k].geometry.attributes.position, b = new THREE.Box3().setFromBufferAttribute(p), c = b.getCenter(new THREE.Vector3()), h = b.getSize(new THREE.Vector3()).multiplyScalar(0.5); BOX3[k] = [c.x, c.y, c.z, h.x, h.y, h.z]; }
+  // 每个零件的球（中心、半径）：花会摇、每箱高矮不同，藤的茎长在颜色那三个数里（见 vine.js）→ 都多留一点
+  function balls(name, pk) {
+    const g = name === 'boxS' ? 'box' : name === 'flowerF' || name === 'flowerC' || name === 'flowerM' || name === 'flowerK' || name === 'flowerD' ? 'flowerN' : name === 'vineL' ? 'vine' : name, key = 'B' + g; if (pk[key]) return pk[key];
+    const [cx, cy, cz, hx, hy, hz] = BOX3[g], M = pk.M, B = new Float32Array(pk.n * 4), pad = g === 'flowerN' ? 0.3 : g === 'vine' ? 0.8 : 0.02, mul = g === 'flowerN' || g === 'vine' ? 1.4 : 1;
+    for (let i = 0; i < pk.n; i++) {
+      const o = i * 16, s2 = (k) => M[k] * M[k] + M[k + 1] * M[k + 1] + M[k + 2] * M[k + 2], sx = s2(o); let R = Math.sqrt(sx * hx * hx + s2(o + 4) * hy * hy + s2(o + 8) * hz * hz) * mul;   // 不用 Math.hypot：慢好几倍
+      if (g === 'vine') R = Math.max(R, Math.sqrt(sx) * 1.1 * Math.hypot(pk.C[i * 3 + 1], pk.C[i * 3 + 2]));
+      B[i * 4] = M[o] * cx + M[o + 4] * cy + M[o + 8] * cz + M[o + 12]; B[i * 4 + 1] = M[o + 1] * cx + M[o + 5] * cy + M[o + 9] * cz + M[o + 13]; B[i * 4 + 2] = M[o + 2] * cx + M[o + 6] * cy + M[o + 10] * cz + M[o + 14]; B[i * 4 + 3] = R + pad;
+    }
+    let x0 = 1e9, y1 = -1e9, z0 = 1e9, x1 = -1e9, y0 = 1e9, z1 = -1e9; for (let i = 0; i < B.length; i += 4) { const r = B[i + 3]; x0 = Math.min(x0, B[i] - r); x1 = Math.max(x1, B[i] + r); y0 = Math.min(y0, B[i + 1] - r); y1 = Math.max(y1, B[i + 1] + r); z0 = Math.min(z0, B[i + 2] - r); z1 = Math.max(z1, B[i + 2] + r); } pk[key + 'b'] = [x0, y0, z0, x1, y1, z1];   // 这一串（一面墙的）整个占多大
+    return (pk[key] = B);
+  }
+  // 这一面墙的零件整个躲在别的房子（或山）后面吗（2026-12-28）：leaf.js 的房子盒子只算到屋檐，保守；照「镜头再走 PMV 米也还是看不到」留余地
+  const HC = ctx.CUT, gone = (cam, b, ex, ey, ez) => { if (!HC || !HC.on || !b) return false; const d = Math.hypot(Math.max(b[0] - ex, 0, ex - b[3]), Math.max(b[2] - ez, 0, ez - b[5])); if (d < 10) return false; const p = 0.3 + (d - 9) * 0.067; return HC.behind(cam, b[0] - p, b[4] + 0.3 + 0.4 * p, b[2] - p, b[3] + p, b[5] + p); };
+  const pVP = new THREE.Matrix4(), pPl = new Float32Array(20), pAt = new THREE.Vector3(1e9, 0, 0), pPr = new Float32Array(16), pQ = new THREE.Quaternion(), pQ1 = new THREE.Quaternion(), pickS = { ms: 0, n: 0 }; let pForce = true;
+  function pick(cam, all = false) {   // 画整座城之前叫（镜头已经摆好）。all＝全部都送（检查用：跟挑过的逐点比）
+    if (!stats.rebuilds) return; cam.updateMatrixWorld(); pQ1.setFromRotationMatrix(cam.matrixWorld); const W = cam.matrixWorld.elements, ex = W[12], ey = W[13], ez = W[14], pe = cam.projectionMatrix.elements;
+    let same = !pForce && !all && (ex - pAt.x) ** 2 + (ey - pAt.y) ** 2 + (ez - pAt.z) ** 2 < PMV * PMV && Math.abs(pQ1.dot(pQ)) > Math.cos(PTA / 2); for (let i = 0; same && i < 16; i++) if (Math.abs(pPr[i] - pe[i]) > 0.004) same = false; if (same) return;
+    const t0 = performance.now(), force = pForce; pForce = all; pAt.set(ex, ey, ez); pQ.copy(pQ1); pPr.set(pe);
+    const e = pVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements; for (let p = 0, k = 0; p < 5; p++) { const a = p >> 1, s = p & 1 ? -1 : 1; for (let i = 0; i < 4; i++) pPl[k++] = e[i * 4 + 3] + s * e[i * 4 + a]; const L = Math.hypot(pPl[k - 4], pPl[k - 3], pPl[k - 2]); for (let i = 1; i < 5; i++) pPl[k - i] /= L; }   // 左右、上下、近
+    for (const name in meshes) {
+      const s = POOL[name], n = stats[name], im = meshes[name], { on, B, T } = s, near = name === 'flowerD' ? CHIP_FAR * Math.max(1, pe[5] / 1.732) : 1e9; if (force) s.G = []; for (let i = 0; i < s.L.length; i += 2) { const pk = s.L[i], g = name === 'boxS' ? 'box' : name === 'flowerF' || name === 'flowerC' || name === 'flowerM' || name === 'flowerK' || name === 'flowerD' ? 'flowerN' : name === 'vineL' ? 'vine' : name; B.set(balls(name, pk), s.L[i + 1] * 4); s.G.push(s.L[i + 1] + pk.n, pk['B' + g + 'b']); } s.L.length = 0; let m = 0, diff = force || s.n !== n, gi = 0, ge = 0, hide = false;
+      for (let i = 0; i < n; i++) {
+        while (i >= ge && gi < s.G.length) { ge = s.G[gi]; if (i < ge) hide = !all && gone(cam, s.G[gi + 1], ex, ey, ez); gi += 2; } if (hide) { if (on[i]) { on[i] = 0; diff = true; } continue; }
+        const x = B[i * 4], y = B[i * 4 + 1], z = B[i * 4 + 2], R = B[i * 4 + 3], d = Math.sqrt((x - ex) * (x - ex) + (y - ey) * (y - ey) + (z - ez) * (z - ez)), q = PD[T[i]]; let v = d - R - PMV < q[1] && d + R + PMV > q[2] && d - PMV < near ? 1 : 0; if (all) v = 1;
+        else if (v) { const lim = -(R + PMV + (d + R) * PTA); for (let p = 0; p < 20; p += 4) if (pPl[p] * x + pPl[p + 1] * y + pPl[p + 2] * z + pPl[p + 3] < lim) { v = 0; break; } }
+        if (name === 'box' && v && on[i]) v = on[i]; if (on[i] !== v) { on[i] = v; diff = true; } m += v;
+      }
+      if (name === 'box' && !all) { const M = s.M; for (let i = 0; i < n; i++) if (on[i]) { const o = i * 16, x = ex - M[o + 12], y = ey - M[o + 13], z = ez - M[o + 14], v = x * x + y * y + z * z < 64 ? 1 : 2 + (x * M[o] + y * M[o + 1] + z * M[o + 2] > 0 ? 0 : 2) + (x * M[o + 4] + y * M[o + 5] + z * M[o + 6] > 0 ? 0 : 1); if (on[i] !== v) { on[i] = v; diff = true; } } }   // 1＝五面、2～5＝三面的那四种
+      s.n = n; if (!diff) continue;
+      if (name === 'box') { spread(s, n, im, all); continue; }
+      const A = [im.instanceMatrix, im.instanceColor, im.geometry.attributes.aNL, im.geometry.attributes.aKind, im.geometry.attributes.aTr], F = [s.M, s.C, s.NL, s.KD, s.T];
+      for (let k = 0; k < 5; k++) { const w = A[k].itemSize, to = A[k].array, from = F[k]; let o = 0; for (let i = 0; i < n;) { if (!on[i]) { i++; continue; } let j = i + 1; while (j < n && on[j]) j++; to.set(from.subarray(i * w, j * w), o); o += (j - i) * w; i = j; } A[k].clearUpdateRanges(); if (m) { A[k].addUpdateRange(0, m * w); A[k].needsUpdate = true; } }   // 一段一段拷，先后次序不变
+      im.count = m; im.visible = m > 0;
+    }
+    pickS.ms = +(performance.now() - t0).toFixed(2); pickS.n++;
+  }
+  function spread(s, n, im, all) {   // 盒子照 on 里的号码分到五个网格
+    const T = [im, ...SIDES], A = T.map((m) => [m.instanceMatrix, m.instanceColor, m.geometry.attributes.aNL, m.geometry.attributes.aKind, m.geometry.attributes.aTr]), a = A.map((q) => q.map((e) => e.array)), c = [0, 0, 0, 0, 0], { on, M, C, NL, KD, T: tr } = s;
+    for (let i = 0; i < n; i++) { let v = on[i]; if (!v) continue; v = all ? 0 : v - 1; if (v && c[v] >= 16000) v = 0; const q = a[v], k = c[v]++; let p = q[0], o = k * 16, f = i * 16; for (let e = 0; e < 16; e++) p[o + e] = M[f + e]; p = q[1]; o = k * 3; f = i * 3; p[o] = C[f]; p[o + 1] = C[f + 1]; p[o + 2] = C[f + 2]; q[2][k] = NL[i]; q[3][k] = KD[i]; q[4][k] = tr[i]; }
+    T.forEach((m, v) => { m.count = c[v]; m.visible = c[v] > 0; for (const e of A[v]) { e.clearUpdateRanges(); if (c[v]) { e.addUpdateRange(0, c[v] * e.itemSize); e.needsUpdate = true; } } });
   }
   let lastS = 0;
   window.__partsCast = (on) => { meshes.boxS.castShadow = on; SHADOW.markDirty(); };   // 检查用：零件投不投影子（拍开 / 关两张比）
@@ -857,8 +917,8 @@ export function buildParts(ctx) {
           if (need(PT.fine, d0, d1)) append('box', P.fine, PT.fine);
           if (need(PT.near, d0, d1)) {
             stats.oriels += P.nOriel; append('box', P.box, PT.near); append('boxS', P.boxS, PT.near); append('arch', P.arch, PT.near);
-            if (need(PT.flowerN, d0, d1)) append('flowerN', P.flower, PT.flowerN);
-            if (need(PT.flowerF, d0, d1)) append('flowerF', P.flower, PT.flowerF);
+            if (need(PT.flowerN, d0, d1)) append('flowerN', P.flower, PT.flowerN); if (need(PT.flowerK, d0, d1)) { append('flowerK', P.flower, PT.flowerK); append('flowerD', P.flowerC, PT.flowerD); } if (need(PT.flowerC, d0, d1)) append('flowerC', P.flowerC, PT.flowerC);
+            if (need(PT.flowerF, d0, d1)) append('flowerF', P.flower, PT.flowerF); if (need(PT.flowerM, d0, d1)) append('flowerM', P.flower, PT.flowerM);
             stats.walls++; stats.balconies += P.nBalc; stats.stairs += P.nStairs; stats.doors += P.nDoor;
           }
         }
@@ -870,11 +930,11 @@ export function buildParts(ctx) {
       if (!list) continue;
       for (const ci of list) { const cm = chims[ci], dx = pc.x - cm[0], dy = pc.y - cm[1], dz = pc.z - cm[2]; if (dx * dx + dy * dy + dz * dz <= RM2 && seen(dx, dy, dz, 2)) { append('boxS', chimParts(ci), PT.mid); stats.chimneys++; } }
     }
-    stats.tris = 0; stats.flower = stats.flowerN + stats.flowerF;
+    stats.tris = 0; stats.flower = stats.flowerN + stats.flowerF + stats.flowerM + stats.flowerK;
     for (const name in meshes) {
-      const im = meshes[name]; im.count = stats[name]; im.visible = im.count > 0; stats.tris += stats[name] * TRIS[name];
-      for (const a of [im.instanceMatrix, im.instanceColor, im.geometry.attributes.aNL, im.geometry.attributes.aKind, im.geometry.attributes.aTr]) { a.clearUpdateRanges(); a.addUpdateRange(0, stats[name] * a.itemSize); a.needsUpdate = true; }
+      const im = meshes[name]; im.visible = im.count > 0 && stats[name] > 0; stats.tris += stats[name] * TRIS[name];   // 送哪几个给显卡：画之前 pick 才挑
     }
+    pForce = true;
     if (meshes.boxS.castShadow && (stats.boxS || lastS)) SHADOW.markDirty();   // 会投影子的零件换了一批：影子下一帧重画一次（平常没开投影子，见上面）
     lastS = stats.boxS;
     stats.ms = +(performance.now() - t0).toFixed(1);   // 重搭一次花了几毫秒（第一次要算零件，比较久）
@@ -887,10 +947,10 @@ export function buildParts(ctx) {
     PARTS_U.uPK.value = kHold !== null ? kHold : 1 / Math.max(0.015, 1 - kS);
   }
   return {
-    R_NEAR, R_MID, R_BAND: R_BAND + MOVE + 1, N: PART_N, CAP, stats, meshes, rebuild, wallParts, roofParts,   // wallParts / roofParts：素材图鉴找墙用
+    R_NEAR, R_MID, R_BAND: R_BAND + MOVE + 1, N: PART_N, CAP, stats, meshes, rebuild, pick, pickS, wallParts, roofParts,   // wallParts / roofParts：素材图鉴找墙用
     forget(hi) { for (let wi = 0; wi < 4; wi++) cache.delete(hi * 4 + wi); },   // 那栋的墙零件重算（PARTS_SKIP 改了以后）
     settle,
-    setFlora(FL, U) { Object.assign(FLINK, { FL, time: U.uDTime, self: U.uDSelf }); for (const m of [MATS.flower, MATS.ivy]) { m.map = FL.A; m.needsUpdate = true; } },   // map.js：街上的植物盖好、合图拍好以后叫一次
+    setFlora(FL, U) { Object.assign(FLINK, { FL, time: WIND_U, self: U.uDSelf }); for (const m of [MATS.flower, MATS.ivy]) { m.map = FL.A; m.needsUpdate = true; } },   // map.js：街上的植物盖好、合图拍好以后叫一次
     update(cam) {   // cam＝镜头本身：走远了、转头了、画面变宽了都要重搭
       settle(cam.position);
       cam.getWorldDirection(camDir);

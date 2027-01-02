@@ -27,6 +27,9 @@ def run(session):
             camera = page.evaluate(RECT,".gp-phone")
             for selector in ("header","nav:not([aria-label])","#minimap","#stick","#hero",*(f"#combat [data-act={a}]" for a in ("attack","dodge","dash","main","guard","burst"))):
                 assert not touches(camera,page.evaluate(RECT,selector)), f"{width}x{height}: the photo button covers {selector}"
+            # The names of the monsters ahead of the hero stand in the middle, the longest 130px wide, from under the top row down to him.
+            names = [width/2-65,60,width/2+65,height*.7]
+            assert not touches(camera,names), f"{width}x{height}: the photo button {camera} stands among the names of the monsters"
             for name in HEROES:
                 hero, row = page.evaluate("""name => { const h = document.querySelector('#hero'), was = h.textContent; h.textContent = name;
                   const box = e => { const r = e.getBoundingClientRect(); return [r.left,r.top,r.right,r.bottom]; };

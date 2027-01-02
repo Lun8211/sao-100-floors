@@ -58,3 +58,18 @@ test('refreshing keeps one entry, clearing and a fall remove them, the view list
   status.step(.1);
   assert.equal(status.view().length,0);
 });
+
+test('poison and bleeding do not hold the player in a fight that is over: eight seconds after the last blow he is out of it', () => {
+  for (const [source,id] of [[null,null],['wolf','bleed'],['slime','poison']]) {
+    const {vitals,status} = make();
+    vitals.hurt(300);
+    if (source) { status.afflict(source); assert.ok(status.view().some(s => s.id === id),id); }
+    const after = vitals.now;
+    let steps = 0;
+    while (!vitals.calm && steps < 3000) { vitals.step(false); status.step(1/60); steps++; }
+    assert.equal(steps,480,String(id));
+    if (source) assert.ok(vitals.now < after,'it still wears his health down');
+    vitals.hurt(1);
+    assert.equal(vitals.calm,false,'a blow does begin the wait again');
+  }
+});

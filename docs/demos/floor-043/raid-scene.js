@@ -4,10 +4,15 @@ import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
 import { T, canvas } from './kit.js';
 import { bindBand, poseBand } from './band-rig.js';
 import { cordon, heaps, mounts, order, party, slots } from './crown-plan.js';
+import { glance } from './seraph-plan.js';
 import { createFigure } from './figure.js';
 import { onStage } from './foes.js';
 import { step } from './layout.js';
-import { TOP, camp, inHall } from './spire-plan.js';
+import { TOP, camp, inHall, inward } from './spire-plan.js';
+import { heightAt as pitAt } from './crater-plan.js';
+import { plain, rock } from './crater-rock.js';
+import { carpet } from './drape.js';
+import { grown } from './strikes-plan.js';
 import { thin } from './thin.js';
 
 const { sin, cos, min, max, abs, hypot, exp, PI, random } = Math;
@@ -79,8 +84,10 @@ float vein=pow(1.-abs(w-.5)*2.,7.)*heat*2.4;
 gl_FragColor=vec4(tint*(.32+.5*w)*(1.+heat)+vec3(2.4,.8,.14)*vein,o*power);}`,
 };
 // 地面被一個音振動時，細沙沿著節線排成的圖形。
+// 天坑裡每一處的地面高度。
+const ground = (p) => TOP + pitAt(...inward(p));
 const sand = {
-  vertexShader: flat,
+  vertexShader: flat.replace('at=uv', 'at=position.xz*.5+.5'),
   fragmentShader: `varying vec2 at;varying vec3 seen;uniform float now,power;
 ${grain}
 float mode(vec2 p,float a,float b){return cos(a*p.x)*cos(b*p.y)-cos(b*p.x)*cos(a*p.y);}
@@ -127,20 +134,25 @@ function swarm(root, count) {
   m.count = 0;
   m.renderOrder = 3;
   root.add(m);
-  let next = 0;
+  let next = 0, active = false;
   return {
     m,
     // step(b, t) 擺位置，傳回 false 就收掉。b 有 p、dir、size、glow。
     put(color, step, more = {}) {
+      active = true;
       const b = bits[next];
       next = (next + 1) % count;
       Object.assign(b, { live: true, t: 0, p: new T.Vector3(), dir: new T.Vector3(0, -1, 0), size: 1, wide: 0.075, glow: 1, color, step, spin: random() * 6 }, more);
       return b;
     },
     update(dt) {
+      if (!active) return false;
+      active = false;
       let n = 0;
       bits.forEach((b, k) => {
         if (b.live && b.step(b, (b.t += dt)) === false) b.live = false;
+        // 延時出場或暫時暗掉的刀片仍要計時。
+        if (b.live) active = true;
         const on = b.live && b.t >= 0 && b.glow > 0.01;
         if (on) {
           n = k + 1;
@@ -202,11 +214,13 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
   const y0 = (p) => heightAt(p),
     ahead = (p, a, d) => ({ x: p.x + sin(a) * d, z: p.z + cos(a) * d }),
     chips = (p, n, list, v, y = 0.4) => shards.chips(new T.Vector3(p.x, y0(p) + y, p.z), UP, n, list, v);
+  // 招式本身已經有煙，這一圈只補貼地散開的塵。
   function billow(p, size, speed, many, { tone = 0.2, big = 1.3 } = {}) {
+    many = Math.ceil(many * 0.55);
     for (let i = 0; i < many; i++) {
       const a = (i / many) * 2 * PI + random() * 0.25,
         q = ahead(p, a, size);
-      embers.puff(q.x, y0(p) + 0.25, q.z, big * (0.7 + 0.6 * random()), 0.7 + 0.6 * random(), { vx: sin(a) * speed, vz: cos(a) * speed, vy: 0.3 + 0.5 * random(), grow: 1.5, tone });
+      embers.puff(q.x, y0(p) + 0.25, q.z, big * (0.5 + 0.5 * random()), 0.55 + 0.5 * random(), { vx: sin(a) * speed, vz: cos(a) * speed, vy: 0.3 + 0.5 * random(), grow: 1.5, tone });
     }
   }
   const sheet = (area, up = 0.05) => {
@@ -288,7 +302,7 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
       if (key === 'lane') {
         const q = { x: area.x, z: area.z },
           s = tone % 2 ? 1 : -1;
-        if (id === 'seraphina') embers.fly(new T.Vector3(q.x, y0(q) + 1.7, q.z), new T.Vector3(q.x + sin(area.facing) * 3, y0(q) + 1.7, q.z + cos(area.facing) * 3), area.facing + 0.05 * s, { size: 0.9, time: 0.07, tilt: PI / 2 + 0.5 * s, tint: tint(SILVER[0]) });
+        if (id === 'seraphina') embers.fly(new T.Vector3(q.x, y0(q) + 1.7 * grown(id), q.z), new T.Vector3(q.x + sin(area.facing) * 3, y0(q) + 1.7 * grown(id), q.z + cos(area.facing) * 3), area.facing + 0.05 * s, { size: 0.9, time: 0.07, tilt: PI / 2 + 0.5 * s, tint: tint(SILVER[0]) });
         return;
       }
       if (key === 'four') return sweep(p, area, 4, tone % 2 ? ABYSS[0] : HOLY[0], { tilt: tone % 2 ? 0.55 : -0.55, up: 1.7 });
@@ -360,11 +374,12 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
     // 四十柄劍影在牠背後張成一輪，白的在左，黑的在右。
     // 背後展開三圈劍輪：一半白、一半暗紅。先往外張，再一起掉頭指著人。
     array({ id, time }) {
+      const big = grown(id);
       [[2.6, 10], [3.9, 15], [5.3, 21]].forEach(([wide, n], ring) => {
         for (let k = 0; k < n * 2; k++) {
           const s = k % 2 ? 1 : -1,
             row = (k >> 1) / (n - 1),
-            size = 0.95 + 0.25 * ring,
+            size = (0.95 + 0.25 * ring) * Math.sqrt(big),
             late = row * 0.42 + ring * 0.09;
           blades.put(s < 0 ? HOLY[1] : ABYSS[0], (b, t) => {
             if (!rigOf(id)) return false;
@@ -372,11 +387,11 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
               f = rigFace(id),
               a = s * (0.1 + row * 2.25) + 0.05 * sin(t * 0.9 + ring),
               open = smooth((t - late) / 0.28),
-              r = wide * (0.72 + 0.28 * open),
+              r = big * wide * (0.72 + 0.28 * open),
               turn = smooth((t - time + 0.3 - row * 0.12) / 0.3),
               side = r * sin(a),
-              back = 1.5 + ring * 0.35;
-            b.p.set(q.x + cos(f) * side - sin(f) * back, max(y0(q) + 0.5, y0(q) + 3.1 + r * cos(a)), q.z - sin(f) * side - cos(f) * back);
+              back = big * (1.5 + ring * 0.35);
+            b.p.set(q.x + cos(f) * side - sin(f) * back, max(y0(q) + 0.5, y0(q) + 3.1 * big + r * cos(a)), q.z - sin(f) * side - cos(f) * back);
             b.dir.set(cos(f) * sin(a) * (1 - turn) + sin(f) * turn, cos(a) * (1 - turn) - 0.3 * turn, -sin(f) * sin(a) * (1 - turn) + cos(f) * turn);
             b.glow = open * (1 - smooth((t - time - 0.5 - (1 - row) * 1.1 - (2 - ring) * 0.15) / 0.25));
             return t < time + 2.4;
@@ -471,7 +486,8 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
     fifth() {
       const m = glowing(new T.CircleGeometry(1, 80).rotateX(-PI / 2), sand, {});
       m.position.set(heartAt.x, TOP + 0.09, heartAt.z);
-      m.scale.setScalar(20);
+      m.scale.set(20, 1, 20);
+      carpet(m, 20);
       hold(m, (t) => ((m.material.uniforms.now.value = t), (m.material.uniforms.power.value = min(1, t * 12) * (1 - smooth((t - 3) / 1.2))), t < 4.2));
     },
     shield({ x, z, left }) {
@@ -646,11 +662,20 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
 
   // ---- 場地上的東西 ----
   const bronze = new T.MeshStandardMaterial({ color: 0xc08a45, metalness: 0.85, roughness: 0.34, emissive: 0x000000 }),
-    slag = new T.MeshStandardMaterial({ color: 0x241c1a, metalness: 0.35, roughness: 0.85, flatShading: true, emissive: 0x3a0c02 }),
+    // 熔渣外面結了黑殼，裂縫裡還紅著。
+    slag = rock({ color: 0x2a2624, rough: 0.82, bump: 1.6, scale: 1.3, wear: 0.3, wearC: 0x5a5552, crack: 0.7, bevel: 0, more: 'float hs=smoothstep(.76,.92,M.a*.7+A.a*.3);totalEmissiveRadiance+=vec3(1.5,.34,.05)*hs*.8;' }),
     porcelain = new T.MeshStandardMaterial({ color: 0xf3f5f8, metalness: 0.1, roughness: 0.18, side: T.DoubleSide });
   const lump = (n, r, tall) => {
     const g = new T.Group(),
-      one = new T.IcosahedronGeometry(1, 0);
+      one = plain(new T.IcosahedronGeometry(1, 2)),
+      at = one.attributes.position;
+    // 敲出稜角，不要像一顆球。
+    for (let i = 0; i < at.count; i++) {
+      const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)],
+        k = 0.86 + 0.16 * sin(x * 5.1 + y * 3.7) * cos(z * 4.3 - y * 2.9) + 0.07 * sin(x * 11 + z * 13);
+      at.setXYZ(i, x * k, y * k, z * k);
+    }
+    one.computeVertexNormals();
     for (let i = 0; i < n; i++) {
       const a = i * 2.4,
         d = r * (i / n) ** 0.6,
@@ -678,7 +703,7 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
       g.translate(0, 0.22, 0);
       return g;
     })();
-  const face = (o, p) => ((o.position.set(p.x, TOP, p.z), (o.rotation.y = Math.atan2(heartAt.x - p.x, heartAt.z - p.z)), props.add(o)), o);
+  const face = (o, p) => ((o.position.set(p.x, ground(p), p.z), (o.rotation.y = Math.atan2(heartAt.x - p.x, heartAt.z - p.z)), props.add(o)), o);
   const pins = slots.map((s) => {
       const g = new T.Group(),
         pin = new T.Mesh(wedgeGeo, bronze.clone()),
@@ -703,7 +728,7 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
   // 預熱時銅槽往外冒紅光。
   const heatRings = slots.map((s, i) => {
     const m = glowing(new T.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0), hoop, { tint: tint(hues[s.id]), five: 0, set: set5 });
-    m.position.set(s.x, TOP, s.z);
+    m.position.set(s.x, ground(s), s.z);
     m.scale.set(1.15, 1.1, 1.15);
     m.userData.i = i;
     props.add(m);
@@ -829,7 +854,7 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
           x = s.x + way * c * 1.5 * shy[s.rank],
           z = s.z + way * q * 1.5 * shy[s.rank],
           shut = hypot(x - camera.position.x, z - camera.position.z) < 1.5 && camera.position.y < TOP + 2.6;
-        pen.position.set(x, TOP + hop, z);
+        pen.position.set(x, ground({ x, z }) + hop, z);
         pen.rotation.set(0, s.turn - step + 0.05 * sin(now * 0.5 + w), 0);
         pen.scale.set(o.tall, o.tall * (1 + 0.006 * sin(now * 1.5 + w)), o.tall).multiplyScalar(shut ? 0.0001 : 1);
         pen.updateMatrix();
@@ -841,11 +866,14 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
   const posts = { corin: camp.corin, barton: camp.tank, wren: camp.wren };
   function people(dt, eye, raid, camera, guests) {
     const inside = raid.stage !== 'idle',
-      near = inside ? inHall(eye) : abs(eye.y - camp.center.y) < 40 && guests;
+      near = inside ? inHall(eye) : abs(eye.y - camp.center.y) < 40 && guests,
+      staged = raid.stage === 'egg' && raid.egg.t < glance.back && !raid.egg.busy;
     for (const b of band.values()) {
       const a = raid.allies.find((o) => o.id === b.id),
         post = posts[b.id];
       b.group.visible = b.ready && near;
+      // 抬頭看劍脫落的那幾秒，走到鏡頭前的隊友先不畫，免得擋住畫面。
+      if (staged && camera && hypot(a.x - camera.position.x, a.z - camera.position.z) < 4.5) b.group.visible = false;
       if (!b.group.visible) continue;
       b.age += dt;
       b.hurt += dt;
@@ -857,7 +885,7 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
         Object.assign(b.at, { x: post.x, y: post.y, z: post.z });
         state = { name: 'idle', t: 1, calm: true };
       } else {
-        Object.assign(b.at, { x: a.x, y: TOP, z: a.z });
+        Object.assign(b.at, { x: a.x, y: ground(a), z: a.z });
         b.yaw = a.facing;
         if (b.act && (b.actT += dt) > 1.1) b.act = null;
         state =

@@ -9,11 +9,11 @@
 let kernel;
 
 export const CHESTS = [
-  { id: "vault",    name: "兵營密室寶箱", x: 37.3,  y: 0.14,  z: -33.8, ry: 0,        col: 26000, heal: 2, ingot: 1 },
-  { id: "tower",    name: "瞭望塔寶箱",   x: -41.7, y: 10.34, z: 26.2,  ry: -0.6,     col: 14000, heal: 1 },
-  { id: "bath",     name: "浴場後巷寶箱", x: -36,   y: 0,     z: -17.9, ry: 0.3,      col: 9000,  heal: 1 },
-  { id: "snow",     name: "水晶柱群寶箱", x: -77.5, y: 0,     z: 4.5,   ry: 1.1,      col: 18000, heal: 2 },
-  { id: "canyon",   name: "峽谷路邊寶箱", x: 86,    y: 0,     z: 11.5,  ry: -1.2,     col: 22000, heal: 1 },
+  { id: "vault",    name: "兵營密室寶箱", x: 37.3,  y: 0.14,  z: -33.8, ry: 0,        col: 6400, heal: 2, ingot: 1 },
+  { id: "tower",    name: "瞭望塔寶箱",   x: -41.7, y: 10.34, z: 26.2,  ry: -0.6,     col: 3500, heal: 1 },
+  { id: "bath",     name: "浴場後巷寶箱", x: -36,   y: 0,     z: -17.9, ry: 0.3,      col: 2200,  heal: 1 },
+  { id: "snow",     name: "水晶柱群寶箱", x: -77.5, y: 0,     z: 4.5,   ry: 1.1,      col: 4400, heal: 2 },
+  { id: "canyon",   name: "峽谷路邊寶箱", x: 86,    y: 0,     z: 11.5,  ry: -1.2,     col: 5500, heal: 1 },
 ];
 
 export const VIEWPOINTS = [

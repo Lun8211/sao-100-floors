@@ -1,0 +1,31 @@
+name: Issue Arbiter
+
+on:
+  push:
+    branches: [main]
+    paths: [".decisions/**"]
+  pull_request:
+    branches: [main]
+    paths: [".decisions/**"]
+  issues:
+    types: [labeled]
+  schedule:
+    - cron: '0 2 * * 1'  # Weekly Monday 02:00 UTC (10:00 UTC+8)
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Leave empty for weekly audit summary, or provide an Issue number for archaeology dossier"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  arbiter:
+    uses: waterdolphinkiller/issue-arbiter-skill/.github/workflows/arbiter-reusable.yml@747633c2ee5abc2ae0e6db20ac67e564eb4a575b
+    with:
+      fetch_depth: 100
+      skill_ref: 747633c2ee5abc2ae0e6db20ac67e564eb4a575b
+      issue_number: ${{ inputs.issue_number || '' }}

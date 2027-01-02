@@ -29,9 +29,11 @@ void main(){
 }
 // 掛在原物件底下，矩陣、數量、外框和圖層都讀原物件的，不另存一份。
 export class Front extends T.InstancedMesh {
-  constructor(source) {
+  // always 給城裡的牆和地面用，走到哪裡都先寫深度。
+  constructor(source, always = false) {
     super(source.geometry, shell(source.material.side), 0);
     this.source = source;
+    this.always = always;
     this.instanceMatrix = source.instanceMatrix;
     this.layers = source.layers;
     this.renderOrder = -2;
@@ -39,7 +41,7 @@ export class Front extends T.InstancedMesh {
   }
   // 原材質還在背景編譯時也不可先寫深度，否則會留下空洞。
   get visible() {
-    return front.on && this.source.visible && this.source.material.visible;
+    return (front.on || this.always) && this.source.visible && this.source.material.visible;
   }
   set visible(v) {}
   get count() {

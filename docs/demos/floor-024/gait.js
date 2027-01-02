@@ -2,7 +2,7 @@
 // where the hip will need it. No DOM and no Three.js here.
 // Character space is [forward, up, right] in metres from the body's spot on the ground, angles are degrees.
 
-import { rollAt } from './roll.js';
+import { rollAt } from '../../shared/roll/roll.js';
 
 const rad = Math.PI/180;
 const clamp = (v,low,high) => Math.min(high,Math.max(low,v));

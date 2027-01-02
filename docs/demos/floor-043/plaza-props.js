@@ -685,7 +685,8 @@ export function buildPlazaProps(scene, sun) {
   aerial.name = 'floor43_plaza_aerial';
   const inlays = group(scene);
   inlays.name = 'floor43_plaza_inlays';
-  const animalGroup = group(root);
+  // 城門附近演小劇場時，動物要離開廣場，所以不放在廣場那一組裡。
+  const animalGroup = group(scene);
   animalGroup.name = 'floor43_plaza_animals';
 
   const spots = makePlacements();
@@ -810,7 +811,7 @@ export function buildPlazaProps(scene, sun) {
   }
 
   let previous = Infinity;
-  return (p, atlas, id, swift) => {
+  return (p, atlas, id, swift, touring = false) => {
     if (!assembled) piecemeal = swift;
     const isM02 = id === 'M02',
       distance = Math.hypot(p.x, p.z);
@@ -820,10 +821,12 @@ export function buildPlazaProps(scene, sun) {
     previous = distance;
     inlays.visible = isM02 || (!atlas && Math.hypot(p.x, p.z) < 420);
     aerial.visible = isM02;
+    const onTour = touring && !atlas && !nearCity;
     root.visible = nearCity;
+    animalGroup.visible = nearCity || onTour;
     garden.visible = nearCity || isM02;
     if (isM02) plant();
-    if (nearCity || approaching) assembled ??= assemble();
-    return nearCity ? assembled : null;
+    if (nearCity || approaching || onTour) assembled ??= assemble();
+    return nearCity || onTour ? assembled : null;
   };
 }

@@ -372,7 +372,7 @@ export function workshops(scene) {
   mirrorLayer(plaza);
   const streetGround = new Batch();
   streetGround.b(intarsia, 0xd9bfa5, 0, 0.079, -121, 40, 0.026, 10);
-  streetGround.b(pavement, 0xb79a84, 0, 0.055, -(gate + 126) / 2, 40, 0.049, gate - 126);
+  streetGround.b(pavement, 0xccdadd, 0, 0.055, -(gate + 126) / 2, 40, 0.049, gate - 126);
   for (const s of [-1, 1])
     for (const x of [3.32, 3.53]) {
       streetGround.b(bronze, brass, x * s, 0.09, -(gate + 126) / 2, 0.117, 0.035, gate - 126);

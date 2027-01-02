@@ -1,10 +1,10 @@
 // The main line, joined to the quest the way folk-talk.js and xi-place.js are: one current target, one dialogue box, one pause.
 // The box is the one the HUD draws for `view().dialog`; skip, continue and choices are fields of that dialog. No DOM and no Three.js here.
 import { createStory, createDirector } from './story.js';
-import { spots, scenes, texts, hints } from './story-data.js';
+import { ahead, spots, scenes, texts, hints } from './story-data.js';
 import { flags, setFlag, readFlags } from './flags.js';
 
-const harbor = [-425.6,2.2], isle = [400,700], hintSeconds = 12, epilogueRange = 40;
+const harbor = ahead.home.at, isle = [400,700], hintSeconds = 12, epilogueRange = 40;
 const near = (p, [x,y], reach) => Math.hypot(p.x-x,-p.z-y) <= reach;
 const duelScenes = ['duel-open','duel-begin','duel-again'];
 const names = {'dawn-harbor':'晨曦漁港','duel-island':'決鬥小島'};
@@ -55,6 +55,12 @@ export function talkStory(ctx, quest) {
     return clue && key in clues && !clues[key] ? clue : null;
   };
   const target = () => director.playing || owner() ? 'story' : unfound() ?? (here() ? 'story-'+here() : quest.target());
+  // The step of the main quest once both clues and the route map are in hand; before that `quest` knows it.
+  function step() {
+    if (!quest.done?.() || !quest.done2?.()) return null;
+    const live = on(), beaten = live.has(flags.bellbackDefeated);
+    return ahead[beaten ? !story.has('stairs') ? 'stairs' : !story.has('epilogue') ? 'home' : 'over' : live.has(flags.channelOpen) ? 'chamber' : 'console'];
+  }
   // The next tutorial step that fits where the player is and what is done, once each.
   function wanted() {
     const clues = quest.clues?.() ?? {}, any = clues.logbook || clues.buoy, both = clues.logbook && clues.buoy;
@@ -85,6 +91,11 @@ export function talkStory(ctx, quest) {
   }
   return {
     ...quest,target,update,
+    // `far`: it is pointed at from everywhere, also across a wild ground, which the way to it leads through.
+    goal() {
+      const next = step();
+      return next ? next.at && {x:next.at[0],z:-next.at[1],name:next.name,far:true} : quest.goal?.() ?? null;
+    },
     inspect() {
       const name = unfound() ? null : here();
       if (director.playing || owner()) return false;
@@ -133,7 +144,7 @@ export function talkStory(ctx, quest) {
     paused:() => director.playing || Boolean(owner()) || quest.paused(),
     view() {
       const view = quest.view(), name = unfound() ? null : here();
-      return {...view,prompt:view.prompt && !name ? view.prompt : name ? {target:'story',label:all()[name].label} : null,dialog:owner()?.view() ?? director.view() ?? view.dialog};
+      return {...view,objective:step()?.text ?? view.objective,prompt:view.prompt && !name ? view.prompt : name ? {target:'story',label:all()[name].label} : null,dialog:owner()?.view() ?? director.view() ?? view.dialog};
     }
   };
 }

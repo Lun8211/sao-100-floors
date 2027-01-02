@@ -16,12 +16,12 @@ export function createSway(root, solids, calm, own = kinds) {
     const bones = Array.from({length:kind.count},(_,i) => root.getObjectByName(name+(i+1)));
     return {...kind,...calm && kind.quiet,links:bones.map((bone,i) => {
       const axis = (bones[i+1] ?? bone).position.clone();
-      return {bone,rest:bone.quaternion.clone(),size:axis.length(),axis:axis.normalize(),own:new T.Vector3(),hung:new T.Vector3(),tail:new T.Vector3(),old:new T.Vector3()};
+      return {bone,rest:bone.quaternion.clone(),size:axis.length(),axis:axis.normalize(),own:new T.Vector3(),hung:new T.Vector3(),tail:new T.Vector3(),old:new T.Vector3(),side:new T.Vector3()};
     })};
   });
   const head = new T.Vector3(), way = new T.Vector3(), next = new T.Vector3(), parent = new T.Quaternion(), swing = new T.Quaternion();
   const shift = new T.Vector3(), pushed = new T.Vector3(), limb = new T.Line3(), near = new T.Vector3(), last = new T.Vector3();
-  const down = new T.Vector3(0,-1,0), still = new T.Quaternion(), aside = new T.Vector3(), chest = root.getObjectByName('Chest');
+  const down = new T.Vector3(0,-1,0), up = new T.Vector3(0,1,0), still = new T.Quaternion(), aside = new T.Vector3(), chest = root.getObjectByName('Chest');
   // Her left and her front, as the chest bone sees them in the built pose.
   root.updateWorldMatrix(true,true);
   const built = chest.getWorldQuaternion(new T.Quaternion()).invert().multiply(root.getWorldQuaternion(new T.Quaternion()));
@@ -36,16 +36,26 @@ export function createSway(root, solids, calm, own = kinds) {
     tumble(ground, slope = () => 0) {
       over = ground;
       rise = slope;
-      if (ground === null) return;
+      if (ground === null) { for (const {links} of chains) for (const {side} of links) side.set(0,0,0); return; }
       root.updateWorldMatrix(true,true);
-      for (const {links} of chains) for (const {bone,size,axis} of links) {
+      for (const {links} of chains) for (const {bone,size,axis,side} of links) {
         bone.parent.matrixWorld.decompose(next,parent,near);
         head.copy(bone.position).applyMatrix4(bone.parent.matrixWorld);
         way.copy(axis).applyQuaternion(swing.copy(parent).multiply(bone.quaternion));
-        const least = ground+rise(head.x+way.x*size,head.z+way.z*size)+.09-head.y-way.y*size;
-        if (least > 0) {
-          next.copy(way).multiplyScalar(size);
-          next.y += least;
+        // A strand that hangs straight down is laid over to one side, and goes round to another by 30 degrees a frame at most.
+        const free = Math.hypot(way.x,way.z), under = on => (ground+rise(head.x+on.x*size,head.z+on.z*size)+.09-head.y)/size;
+        if (under(way) > way.y || side.lengthSq()) {
+          next.set(way.x,0,way.z);
+          if (free < .1) next.copy(axis).applyQuaternion(parent).setY(0);
+          if (next.length() < 1e-3) next.set(1,0,0);
+          next.normalize();
+          const turn = side.lengthSq() ? Math.atan2(side.z*next.x-side.x*next.z,side.dot(next)) : 0, most = T.MathUtils.degToRad(30);
+          if (Math.abs(turn) > most) next.copy(side).applyAxisAngle(up,Math.sign(turn)*most);
+          side.copy(next);
+          next.multiplyScalar(free).setY(way.y);
+          const high = Math.min(1,under(next));
+          if (high > way.y) next.copy(side).multiplyScalar(Math.sqrt(1-high*high)).setY(high);
+          else if (Math.abs(turn) <= most) side.set(0,0,0);
           swing.setFromUnitVectors(way,next.normalize());
           bone.quaternion.premultiply(parent.clone().invert().multiply(swing).multiply(parent));
         }

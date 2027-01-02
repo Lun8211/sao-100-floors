@@ -11,6 +11,13 @@ prerequisites:
 - "quest-f061-ferry-rules"
 world_flags_set:
 - "flag_f061_waterway_cleared"
+- "flag_f061_slug_nest_destroyed"   # 分支 A 才寫入
+- "flag_f061_waterway_sealed"   # 分支 C 才寫入
+flag_rules:
+  flag_f061_slug_nest_destroyed:
+    excludes_flags: ["flag_f061_waterway_sealed"]
+  flag_f061_waterway_sealed:
+    excludes_flags: ["flag_f061_slug_nest_destroyed"]
 ai_assisted: true
 ai_workflow: "AI 協助查證原作錨點後擴寫原創支線；原創內容已就地標註【本計畫原創】，非原作設定"
 ---

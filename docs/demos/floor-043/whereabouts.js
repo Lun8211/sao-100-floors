@@ -12,9 +12,9 @@ const turnOf = (p) => (Math.atan2(p.x, -p.z) / step + 5) % 5;
 export const outward = (p, i) => p.x * Math.sin(i * step) - p.z * Math.cos(i * step);
 
 function region(p) {
-  // 孤塔裡面分兩處：樓梯和過橋，還有塔頂的圓廳。
+  // 孤塔裡面分兩處：樓梯和過橋，還有塔頂的天坑。
   const deep = Math.hypot(...inward(p));
-  if (deep < 60 && p.y > -3 && p.y < 380) return deep < 24.4 && p.y > 339.2 ? 'T02' : 'T04';
+  if (deep < 60 && p.y > -3 && p.y < 380) return deep < 47 && p.y > 282.6 ? 'T02' : 'T04';
   const d = Math.hypot(p.x, p.z);
   const turn = turnOf(p),
     i = Math.round(turn) % 5;

@@ -3,14 +3,20 @@ import { covers, resolveArea } from '../../shared/ground-warn/ground-warn-core.j
 import { deriveStats, skillTiming, spend, staminaTick } from '../../shared/stats/stats-core.js';
 import { createStatus } from '../../shared/status/status.js';
 import { ailments, buffs, decay, edge, expToNext, kit, leash, meal, mend, might, planOf, respawn, roam, salve, skillOf, skills, slashes } from './duel-plan.js';
-import { heat, homeward as downwind, inCanyon, inHeat, shelter, stash, vent } from './kiln-plan.js';
+import { heat, homeward as downwind, inCanyon, inHeat, sear, shelter, stash, vent } from './kiln-plan.js';
+import { lavaGap } from './lava-plan.js';
 import { boulder, carry, confine, createQuarry, crown, guarded, inSand, ledgeAt, pattens, sand, treads, trip } from './quarry-plan.js';
-import { bracers, drip, gravity, inRing, plugs, ring } from './rail-plan.js';
+import { bracers, drip, gravity, inRing, plugs, ring, shock } from './rail-plan.js';
 import { local, region } from './realm-plan.js';
 import { arena, coat, feed } from './root-plan.js';
-import { arc, createTide, orb, probe, rescue } from './tide-plan.js';
+import { armOf } from './arms-plan.js';
+import { nut, tea } from './carry-plan.js';
+import { createStride, pace as roads } from './way-plan.js';
+import { zoneOf } from './walk.js';
+import { arc, createTide, ice, orb, probe, rescue } from './tide-plan.js';
 import { createWarden } from './warden.js';
 import { createCrown } from './crown.js';
+import { storm } from './crater-plan.js';
 import { inKeep, onDeck } from './spire-plan.js';
 import { createSpire } from './spire-run.js';
 
@@ -18,7 +24,6 @@ const { sin, cos, hypot, atan2, min, max, round, floor, abs, PI } = Math;
 export const wrap = (a) => a - 2 * PI * floor((a + PI) / (2 * PI));
 const headingTo = (a, b) => atan2(b.x - a.x, b.z - a.z),
   apart = (a, b) => hypot(a.x - b.x, a.z - b.z);
-const SWORD = { slot: 'main_hand', weight_kg: 1.8 };
 // 精準彈反的時間窗、一般閃避的長度和距離。
 export const JUST = 0.2;
 const DODGE = { dur: 0.417, far: 3.3 };
@@ -32,10 +37,15 @@ export function reaches(p, facing, foe, body, reach, half) {
 }
 
 // level 是玩家等級，rules 是共用數值規則，camp 是營地，safe(p) 判斷是否在安全區，solid(p) 判斷那裡有沒有岩石或樹。
+// 第五聲・護手扣：格擋時武器少磨這麼多。
+const CLASP = 0.03;
 export function createDuel({ level, rules, camp, safe = () => false, solid = () => false, roll = Math.random }) {
   let events = [];
   const tell = (type, detail) => events.push({ type, ...detail });
   let stats, sp;
+  // 手上的武器，見 arms-plan.js。
+  let arm = armOf('');
+  const gear = () => [{ slot: 'main_hand', weight_kg: arm.weight, broken: arm.broken, modifiers: arm.traits.drain ? { sp_cost_mult: 1 + arm.traits.drain } : {} }];
   const at = { x: 0, y: 0, z: 0 };
   const hero = {
     level,
@@ -49,10 +59,13 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     held: Infinity,
     ghost: 0,
     heal: null,
-    // 刃上的油還能撐幾秒。
+    // 刃上的油還能撐幾秒，武器這一陣子磨掉多少耐久。
     oil: 0,
+    chipped: 0,
     // potion 和 crystal 是回城就補滿的。oil 是壺裡還能塗幾次。其餘三樣是買來或撿到的，用掉就少一個。
-    kit: { potion: 0, crystal: 0, oil: 0, high: 0, mid: 0, gem: 0, salve: 0, plugs: 0, salt: 0, straps: 0, pattens: 0, wedge: 0, water: 0 },
+    kit: { potion: 0, crystal: 0, oil: 0, high: 0, mid: 0, gem: 0, salve: 0, plugs: 0, salt: 0, straps: 0, pattens: 0, wedge: 0, water: 0, cure: 0, nut: 0 },
+    // 空心果還要幾秒才能再丟。
+    toss: 0,
     // 身上帶著替木傀上油的東西。
     tender: 0,
     cog: 0,
@@ -71,6 +84,9 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     treads: false,
     // 護目鏡戴上沒有，五聲校音叉帶著沒有。
     goggles: false,
+    clasp: false,
+    // 正順著舊運料道跑。
+    striding: false,
     fork: false,
     pattens: 0,
     mired: false,
@@ -103,13 +119,28 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
   function grow(lv) {
     const share = hero.max ? hero.hp / hero.max : 1;
     hero.level = lv;
-    stats = deriveStats({ level: lv, gear: [SWORD] }, rules);
+    stats = deriveStats({ level: lv, gear: gear() }, rules);
     fed = ill.power('meal');
     hero.max = round(stats.hp_max * (1 + fed));
     hero.hp = round(hero.max * share);
     sp = { sp: stats.sp_max, delay: 0, exhausted: false, exhausted_t: 0 };
   }
   grow(level);
+  // 換一把武器。血量和體力照舊，已經出手的那一招用原本的算完。
+  function wield(next) {
+    if (next.key === arm.key && next.power === arm.power && next.broken === arm.broken) return;
+    arm = next;
+    stats = deriveStats({ level: hero.level, gear: gear() }, rules);
+    sp = { ...sp, sp: min(sp.sp, stats.sp_max) };
+  }
+  // 磨掉耐久。沒有隔熱斗篷又站在熱浪裡，刀刃燒軟了，磨得快一倍半。扣著第五聲，格擋時少磨一點。
+  const chip = (n, guard) => arm.key && (hero.chipped += n * (inHeat(at) && !hero.cloak ? heat.wear : 1) * (guard && hero.clasp ? 1 - CLASP : 1));
+  const stride = createStride();
+  // 喝過花茶，每次中異常都有兩成機會沒事。
+  function afflict(id) {
+    if (roll() < ill.power('tea')) return tell('shrug', { ailment: id }), false;
+    return ill.apply(id);
+  }
   const pack = () => Object.assign(hero.kit, { potion: kit.potion.count, crystal: kit.crystal.count });
   pack();
 
@@ -124,6 +155,8 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     if (q.plan.boss) Object.assign(q, { state: 'bound', facing: q.look ?? 0 });
   }
   foes.forEach(raise);
+  // 逃出城的斷梭客，該出現的時候才現身。
+  for (const q of foes) if (q.plan.hunted) Object.assign(q, { state: 'dead', hp: 0, t: 99 });
   // 留在地上的東西：紅線網和替身。
   const traps = [];
   // 同一時間只有一隻出手，其他的在外圈等。
@@ -198,14 +231,14 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     return r.ok;
   }
   function swing(index, facing) {
-    if (!pay('attack', { weapon_kg: SWORD.weight_kg })) return false;
+    if (!pay('attack', { weapon_kg: arm.weight })) return false;
     // 砍樹瘤時旁邊沒有敵人，也不算收手。
     hero.calm = 0;
     const s = slashes[index],
       k = 1 / stats.attack_speed_mult,
       prey = aim(facing);
     if (prey) hero.facing = headingTo(at, prey);
-    begin('slash', { index, plan: s, dur: s.dur * k, hits: [{ at: s.at * k, power: s.power }], open: s.open * k, stride: s.step, prey });
+    begin('slash', { index, plan: s, dur: (s.dur - (index === 2 ? (arm.traits.brisk ?? 0) : 0)) * k, hits: [{ at: s.at * k, power: s.power }], open: s.open * k, stride: s.step, prey });
     tell('slash', { index, clip: s.clip, dur: s.dur * k });
     return true;
   }
@@ -293,7 +326,13 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     // 踏潮靴裝一包冷鹽，或在鞋底綁上一次性的綁帶。
     salt() {
       if (hero.dead || ill.stunned) return false;
-      if (tide.boots ? !hero.kit.salt : !hero.kit.straps) return false;
+      if (tide.boots && !hero.kit.salt) {
+        // 冷鹽用完了，還有鉤爪。
+        const to = tide.hook(at);
+        if (to) tell('hooked', { to });
+        return !!to;
+      }
+      if (!tide.boots && !hero.kit.straps) return false;
       const done = tide.boots ? tide.pack() : tide.strapOn() && 'strap';
       if (!done) return false;
       hero.kit[tide.boots ? 'salt' : 'straps']--;
@@ -305,6 +344,23 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
       // 塔裡沒有漩流，靴子的寒氣用來凍潑出去的水。
       if (inKeep(at)) return douse();
       if (hero.dead || ill.stunned || !tide.boots) return false;
+      // 庚鈞的甲片燒得通紅，貼身一口寒氣噴上去就脆了。鍋爐谷裡，火牆會被凍出一道缺口。
+      const dragon = foes.find((q) => q.kind === 'gengjun' && fighting(q) && apart(q, at) < shock.near + q.plan.body);
+      if (dragon) {
+        if (!free() || dragon.brittle > 0 || !tide.spill(shock.cost)) return tell('novent', { why: dragon.brittle > 0 ? 'none' : 'low' }), false;
+        hero.facing = headingTo(at, dragon);
+        begin('drink', { dur: shock.time });
+        dragon.brittle = shock.time + shock.last;
+        tell('shock', { id: dragon.id, x: dragon.x, z: dragon.z });
+        return true;
+      }
+      const wall = traps.filter((t) => t.look === 'wall' && !t.gone && apart(t, at) < 9).sort((a, b) => apart(a, at) - apart(b, at))[0];
+      if (wall) {
+        if (!tide.spill(ice.vent)) return tell('novent', { why: 'low' }), false;
+        wall.gone = true;
+        tell('gap', { x: wall.x, z: wall.z });
+        return true;
+      }
       const wheel = traps.find((t) => t.kind === 'chakram' && !t.gone && !t.frozen && apart(t, at) < 6.5);
       if (!wheel || !tide.vent()) return tell('novent', { why: wheel ? 'low' : 'none' }), false;
       wheel.frozen = true;
@@ -356,6 +412,28 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
       return true;
     },
     unlock: () => ((hero.lock = null), true),
+    // 全解毒結晶：身上的異常一次清掉，硬直中也能用。
+    cure() {
+      if (hero.dead || !hero.kit.cure || !ill.ailing(Object.keys(ailments))) return false;
+      hero.kit.cure--;
+      ill.clear();
+      tell('cured');
+      return true;
+    },
+    // 往前丟一顆空心果。附近最近的一隻小怪會過去看，巡邏和追人都會停下來。
+    nut() {
+      if (!free() || !hero.kit.nut || hero.toss > 0 || safe(at) || afloat()) return false;
+      hero.kit.nut--;
+      hero.toss = nut.wait;
+      const p = { x: at.x + sin(hero.facing) * nut.throw, z: at.z + cos(hero.facing) * nut.throw },
+        q = foes
+          .filter((o) => ['idle', 'chase', 'alert'].includes(o.state) && !o.plan.boss && !o.plan.named && !o.plan.inert && !o.mended && near(o) && apart(o, p) < nut.reach)
+          .sort((a, b) => apart(a, p) - apart(b, p))[0];
+      begin('drink', { dur: 0.45 });
+      if (q) Object.assign(q, { state: 'idle', t: 0, nap: false, goal: null, lure: { ...p, left: nut.hold } });
+      tell('nut', { ...p, id: q?.id ?? null });
+      return true;
+    },
   };
 
   function spread_oil() {
@@ -386,14 +464,28 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     const bite = q.plan.fiber && hero.oil > 0 ? coat.bite : 1,
       // 雙翼合成的盾，從正面砍只剩兩成。
       wall = m?.plan.bulwark ?? (q.plan.shield && !q.bare && q.state !== 'stagger' ? { share: q.plan.shield, from: -1, to: 1e9 } : null),
-      shut = !!wall && !behind && q.t > wall.from && q.t < wall.to;
-    let amount = round(might(hero.level) * power * edge(hero.level, q.level) * (open || (schemed(q) && warden.open(q)) ? weak : 1) * (schemed(q) && warden.open(q) ? (m.plan.weary ?? 1) : 1) * (ping ? 0.2 : 1) * (shut ? wall.share : 1) * (q.numb > 0 ? orb.brittle : 1) * (q.plan.crowned ? raid.share(q) : 1) * bite);
+      blocked = !!wall && !behind && q.t > wall.from && q.t < wall.to,
+      // 重鐵劍的縱劈劈得開盾勢。
+      cloven = blocked && !!skill && skill.id === arm.traits.sunder,
+      shut = blocked && !cloven,
+      plated = !!(q.plan.named && !q.plan.fiber && q.kind !== 'shears') || !!q.plan.steel;
+    let amount = round(might(hero.level) * power * arm.power * (plated ? 1 + (arm.traits.pierce ?? 0) : 1) * (hero.gilt > 0 && q.plan.crowned ? storm.gilt : 1) * edge(hero.level, q.level) * (open || (schemed(q) && warden.open(q)) ? weak : 1) * (schemed(q) && warden.open(q) ? (m.plan.weary ?? 1) : 1) * (ping ? 0.2 : 1) * (shut ? wall.share : 1) * (q.numb > 0 ? orb.brittle : 1) * (q.plan.crowned ? raid.share(q) : 1) * bite);
+    // 熱脹冷縮裂開的甲片，正面也砍得進去一些。
+    if (q.brittle > 0 && q.brittle < shock.last && !behind) amount = round(amount * (1 + shock.share));
     amount = max(1, amount);
     q.hp = max(0, q.hp - amount);
+    chip(1);
     q.seen = true;
     if (['idle', 'return'].includes(q.state)) wake(q);
-    tell('hit', { id: q.id, amount, share: q.hp / q.max, skill: skill?.id ?? null, last, open, ping, heavy: !!skill || power > 1.1, oiled: bite > 1, dull: !!q.plan.fiber && bite === 1, shut });
+    tell('hit', { id: q.id, amount, share: q.hp / q.max, skill: skill?.id ?? null, last, open, ping, heavy: !!skill || power > 1.1, oiled: bite > 1, dull: !!q.plan.fiber && bite === 1, shut, cloven });
     if (!q.hp) return fell(q);
+    // 倒鉤往回一帶，把個頭小的對手拉近。
+    if (last && skill?.id === arm.traits.hook && !q.plan.boss && !q.plan.inert && !q.plan.iron) {
+      const pull = min(1.2, max(0, apart(at, q) - q.plan.body - 0.9));
+      q.x -= sin(headingTo(at, q)) * pull;
+      q.z -= cos(headingTo(at, q)) * pull;
+      tell('hooked', { id: q.id, pull });
+    }
     // 報信報到一半挨了打，就叫不出聲。
     if (q.state === 'call') {
       q.state = 'chase';
@@ -428,7 +520,7 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     // 削韌。劍技一下抵三下。蓄力重擊只有劍技能削。
     if (((m?.plan.armour || (schemed(q) && m && !warden.open(q))) && !skill) || warden.solid(q)) return;
     // 大招之後力竭，多吃兩成。
-    q.poise -= (skill ? (q.plan.named ? 2 : 3) : 1) * (schemed(q) && warden.open(q) ? (q.plan.soft ?? 1) : 1) * (m?.plan.last ? 1.2 : 1) * (hero.bracers ? bracers.stagger : 1);
+    q.poise -= (skill ? (q.plan.named ? 2 : 3) : 1) * (schemed(q) && warden.open(q) ? (q.plan.soft ?? 1) : 1) * (m?.plan.last ? 1.2 : 1) * (hero.bracers ? bracers.stagger : 1) * (skill && plated ? 1 + (arm.traits.crush ?? 0) : 1);
     if (q.poise <= 0 && q.state !== 'stagger') stumble(q, q.plan.boss ? 2.6 : q.plan.named ? 1.5 : 0.95, 'broken');
   }
   function fell(q) {
@@ -509,8 +601,11 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     let amount = hero.max * dmg * edge(from.level, hero.level) * (ill.has('sundered') ? 1.15 : 1) * (1 + 0.05 * raid.marks) * (amber && hero.cloak ? 0.25 : 1) * (hot ? scorch() : flame && (hero.cloak || hero.salve > 0) ? 0.6 : 1);
     const front = abs(wrap(headingTo(at, from) - hero.facing)) < 1.4;
     if (hero.guard && front) {
-      if (hero.held <= just) {
+      if (hero.held <= (just > 0 ? just + (arm.traits.parry ?? 0) : just)) {
+        const had = sp.sp;
         sp = spend(sp, 'just_parry', stats, rules).state ?? sp;
+        // 抗震護腕吃掉瑟拉菲娜連刺的震動，彈反少花三成體力。
+        if (hero.bracers && q.kind === 'seraphina' && sp.sp < had) sp = { ...sp, sp: sp.sp + (had - sp.sp) * 0.3 };
         tell('parry', { id: q.id, big: !!big, final: !!final });
         if (firm) q.poise = max(1, q.poise - 6);
         else if (q.plan?.boss) stumble(q, stun ?? (final ? 3.4 : 1.6), 'parried');
@@ -530,10 +625,12 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
       if (r.ok) sp = r.state;
       if (r.ok && !sp.guard_break) {
         hero.hp = max(1, hero.hp - round(amount * 0.2));
+        chip(2, true);
         tell('guard', { id: q.id });
         return 'guard';
       }
       hero.guard = false;
+      chip(5, true);
       begin('stun', { dur: 1.1 });
       amount *= 0.6;
       tell('crushed', { id: q.id });
@@ -550,9 +647,10 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     // 劍技發動後由系統帶完，挨打也不中斷。
     if (!(low?.kind === 'skill' && low.t >= low.plan.pre) && !['stun', 'stiff', 'held'].includes(low?.kind)) begin('hurt', { dur: graze ? 0.16 : 0.42, graze });
     tell('hurt', { id: q.id, amount, graze: !!graze, hot: !!(hot || flame), from: { x: from.x, z: from.z }, heavy: dmg > 0.1, big: !!big, fling: !!fling });
-    if (fling && hero.hp) begin('hurt', { dur: 0.7, way: headingTo(from, at), toss: 3.4 });
+    // 踏沙靴的寬底咬得住地，戈爾貢的重劍掃過來只退一半。
+    if (fling && hero.hp) begin('hurt', { dur: 0.7, way: headingTo(from, at), toss: 3.4 * (hero.treads && q.kind === 'gorgon' ? 0.5 : 1) });
     // 斗篷的釉面抗腐蝕，藥液黏不住。
-    if (gives && hero.hp && !(gives === 'amber' && hero.cloak)) ill.apply(gives);
+    if (gives && hero.hp && !(gives === 'amber' && hero.cloak)) afflict(gives);
     if (quake && hero.hp) {
       ill.apply('quaked');
       begin('stun', { dur: quake });
@@ -589,19 +687,31 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     tell('gush', { id: q.id, x: q.x, z: q.z, wall: !!wall, lord: lord?.id ?? null });
     if (lord && lord.state !== 'stagger') stumble(lord, 1.2, 'blown');
   }
+  // 貼著熔岩站會燙傷，關了總閥也一樣。只會剩一口氣，不會燒死。
+  function scorchBank(dt) {
+    hero.singe = max(0, (hero.singe ?? 0) - dt);
+    if (hero.dead || safe(at) || !inHeat(at) || lavaGap(at) > sear.reach) return;
+    const share = sear.share * (hero.cloak ? sear.cloak : 1);
+    hero.scald += share;
+    hero.hp = max(1, hero.hp - hero.max * share * dt);
+    if (!hero.singe) tell('sear', {});
+    hero.singe = 9;
+  }
   // 熱浪和噴氣。總閥關上以後都停了。
   function stepKiln(dt) {
     hero.salve = max(0, hero.salve - dt);
+    hero.toss = max(0, hero.toss - dt);
     hero.mirror = max(0, hero.mirror - dt);
     hero.scald = 0;
+    scorchBank(dt);
     kiln.shelter = null;
     kiln.near = !kiln.shut && inCanyon(at, 34);
     if (kiln.shut || hero.dead) return;
     if (inHeat(at) && !safe(at)) {
       const share = hero.cloak ? 0 : hero.salve > 0 ? salve.share : 1;
-      hero.scald = heat.bare * share;
+      hero.scald += heat.bare * share;
       // 熱浪會把人逼到只剩一口氣，不會直接燒死。
-      if (share) hero.hp = max(1, hero.hp - hero.max * hero.scald * dt);
+      if (share) hero.hp = max(1, hero.hp - hero.max * heat.bare * share * dt);
     }
     // 走遠就從頭開始數，回來時總有一段完整的安靜時間。
     if (!kiln.near) return void Object.assign(kiln, { phase: 'calm', left: vent.calm });
@@ -640,6 +750,7 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     const deaf = hero.bracers || hero.plugs > 0;
     tell('resonate', { deaf });
     if (deaf) return;
+    if (roll() < ill.power('tea')) return void tell('shrug', { ailment: 'ringing' });
     hero.guard = false;
     begin('stun', { dur: ring.stun });
     ill.apply('ringing');
@@ -769,9 +880,9 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     begin('held', { dur: time });
   }
   // 塔裡的過橋機關，和塔頂的守層戰。
-  const raid = createCrown({ at, hero, foes, traps, tell, stumble, lookAt, headingTo, wrap, roll, might, edge, raise, drop, ill, tug });
+  const raid = createCrown({ at, hero, foes, traps, tell, stumble, lookAt, headingTo, wrap, roll, might, edge, raise, drop, ill, tug, suffer });
   const spire = createSpire({ at, hero, foes, tell, suffer, stumble, fell, lookAt, headingTo, begin: launch, roll });
-  const warden = createWarden({ at, hero, traps, tell, suffer, seize, drop, lookAt, headingTo, wrap, roll, tug, mirror, tide, rally, raid, stumble });
+  const warden = createWarden({ at, hero, traps, tell, suffer, seize, drop, lookAt, headingTo, wrap, roll, tug, mirror, tide, rally, raid, stumble, rail });
 
   function stepHero(dt, input, wish) {
     if (hero.oil > 0 && (hero.oil = max(0, hero.oil - dt)) === 0) tell('dry');
@@ -792,9 +903,13 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     }
     const close = foes.some(fighting);
     hero.calm = close ? 0 : hero.calm + dt;
+    // 舊運料道的路面壓得結實，連續跑上兩秒就順了，也不費力。
+    const smooth = stride.step(dt, { zone: zoneOf(at), at, speed: input.moving && !hero.act && !hero.armed && !quarry.held && tide.mode === 'dry' ? 4 : 0, busy: close });
+    if (smooth !== hero.striding) tell('stride', { on: (hero.striding = smooth) });
+    if (smooth) wish.pace *= roads.boost;
     const breath = sp.sp,
       dash = !!input.sprint && !!input.moving && !hero.act && !quarry.held;
-    sp = staminaTick(sp, dt, { sprinting: dash, guarding: hero.guard, in_combat: close }, stats, rules);
+    sp = staminaTick(sp, dt, { sprinting: dash && !(hero.merry && safe(at)) && !hero.striding, guarding: hero.guard, in_combat: close }, stats, rules);
     if (fed && sp.sp > breath) sp = { ...sp, sp: min(stats.sp_max, sp.sp + (sp.sp - breath) * meal.breath) };
     // 履帶靴重，跑起來多費一點力。
     if (dash && hero.treads && sp.sp < breath) sp = { ...sp, sp: max(0, sp.sp - (breath - sp.sp) * (treads.sprint - 1)) };
@@ -841,10 +956,11 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
           last = a.done === a.hits.length;
         // 多段劍技在兩擊之間可以重新對準。
         if (a.prey && alive(a.prey) && a.done > 1) hero.facing = headingTo(at, a.prey);
-        const struck = foes.filter((q) => alive(q) && solidFoe(q) && reaches(at, hero.facing, q, q.plan.body, a.plan.reach, a.plan.half));
+        const struck = foes.filter((q) => alive(q) && solidFoe(q) && reaches(at, hero.facing, q, q.plan.body, a.plan.reach + (arm.traits.reach ?? 0), a.plan.half));
         tell('cut', { skill: skill?.id ?? null, index: a.index ?? a.done - 1, landed: struck.length, last });
         for (const q of struck) strike(q, { power: h.power, weak: a.plan.weak ?? 1.15, skill, last });
         sweep(a, !!skill);
+        if (raid.stage === 'fight') raid.crater.slash(hero.facing, a.plan.reach + (arm.traits.reach ?? 0), a.plan.half, !!skill);
         // 普通攻擊被彈開。
         if (hero.act !== a) return;
       }
@@ -871,7 +987,8 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
 
   // 刀鋒掃過地上的東西。塗了油才斷得了紅線，也才拆得掉替身的引信。
   function sweep(a, skill) {
-    const { reach, half } = a.plan;
+    const { half } = a.plan,
+      reach = a.plan.reach + (arm.traits.reach ?? 0);
     if (hero.oil > 0 && ill.has('bound')) {
       ill.clear(['bound']);
       hero.oil = max(0.01, hero.oil - coat.thread);
@@ -1024,6 +1141,7 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
   const herald = (q) => q.plan.call && foes.some((o) => o.kind === 'stag' && o.state === 'idle' && apart(o, q) < q.plan.call.reach);
   function wake(q) {
     q.nap = false;
+    q.lure = null;
     q.state = 'alert';
     q.t = 0;
     tell('alert', { id: q.id });
@@ -1078,6 +1196,7 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     q.dim -= dt;
     q.numb -= dt;
     q.wary -= dt;
+    if (q.brittle > 0) q.brittle -= dt;
     q.rallied -= dt;
     // 洩壓口過一陣子又蓄滿氣。
     if (q.plan.renew && q.state === 'dead' && q.t > 20) {
@@ -1102,8 +1221,8 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
       d = apart(q, prey),
       way = headingTo(q, prey),
       rim = q.plan.arena ?? arena,
-      // 被叫來的鹿神追得比較遠。
-      far = apart(q, q.home) > (['stag', 'hornet', 'gallows', 'lancer'].includes(q.kind) ? leash + 24 : leash) || hero.dead || safe(at) || !near(q) || (q.plan.boss && apart(q.home, at) > rim + 14);
+      // 被叫來的鹿神追得比較遠。天坑裡沒有地方可退。
+      far = apart(q, q.home) > (q.plan.crowned ? Infinity : ['stag', 'hornet', 'gallows', 'lancer'].includes(q.kind) ? leash + 24 : leash) || hero.dead || safe(at) || !near(q) || (q.plan.boss && apart(q.home, at) > rim + 14);
     if (q.plan.vials) {
       q.rage -= dt;
       // 剛跌破半血，先等餵過蜂蜜的藥罐蟲趕到。
@@ -1132,6 +1251,16 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
       if (q.state === 'rise') {
         lookAt(q, way, 1.4, dt);
         if (q.t > (q.plan.entry ?? 2.8)) ((q.state = 'chase'), (q.t = 0), (q.wait = 0.5));
+        return;
+      }
+    }
+    if (q.state === 'idle' && q.lure) {
+      // 圍著空心果打轉。挨了打或時間到了才回神。
+      if ((q.lure.left -= dt) <= 0) q.lure = null;
+      else {
+        const a = headingTo(q, q.lure);
+        lookAt(q, a, 6, dt);
+        if (apart(q, q.lure) > 0.9 + q.plan.body) walkTo(q, a, 3, dt);
         return;
       }
     }
@@ -1297,7 +1426,8 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
         // 外圈的荊棘每十五格跳一次。
         const d = apart(t, at),
           within = d >= t.inner && d <= t.outer;
-        if (within && !hero.dead) ill.apply('thorned');
+        // 踏沙靴的鋼履帶把荊棘直接壓斷，纏不住腳。
+        if (within && !hero.dead && !hero.treads) ill.apply('thorned');
         if (t.t >= (t.ticks + 1) * t.every) {
           t.ticks++;
           if (within) suffer(t, { dmg: t.dmg, just: -1 });
@@ -1331,6 +1461,8 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
           t.done = true;
           // 貼地的沙浪從岩臺底下過去。
           if (t.low && ledgeAt(...local(4, at))) tell('spared', { trap: t });
+          // 站在隆起的白晶上，震波從腳下過去。
+          else if (foes.find((q) => q.id === t.from)?.plan.crowned && raid.crater.clears(t, 'wave')) tell('overstep', { trap: t });
           else suffer({ ...t, id: t.from }, { dmg: t.dmg, just: -1, quake: t.quake });
         }
         t.gone ||= t.t > t.life;
@@ -1490,6 +1622,10 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     get stats() {
       return stats;
     },
+    get arm() {
+      return arm;
+    },
+    wield,
     get stamina() {
       return { now: sp.sp, max: stats.sp_max, spent: sp.exhausted };
     },
@@ -1511,8 +1647,13 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
       tell('mending', { id });
       return true;
     },
-    eat() {
-      ill.boost('meal', meal.share, meal.seconds);
+    // 花茶。long 是木街那壺泡得久的，撐三十分鐘。
+    sip(long) {
+      ill.boost('tea', tea.share, tea.seconds * (long ? 2 : 1));
+    },
+    // big 是自己掌鍋五塊全對的那一塊特大號，撐二十五分鐘。
+    eat(big) {
+      ill.boost('meal', meal.share, big ? meal.big : meal.seconds);
       digest();
     },
     get rooted() {
@@ -1540,6 +1681,18 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
       begin('tend', { dur: o.time, task: o });
       tell('tend', { kind: o.kind, id: o.id, time: o.time });
       return true;
+    },
+    // 斷梭客現身。已經在場就不重來。
+    ambush() {
+      for (const q of foes)
+        if (q.plan.hunted && q.state === 'dead') {
+          raise(q);
+          q.state = 'pop';
+          tell('pop', { id: q.id });
+        }
+    },
+    get outlaws() {
+      return foes.filter((q) => q.plan.hunted && q.state !== 'dead').length;
     },
     order: (name) => raid.order(name),
     // 抱起一塊石頭。空著手、沒在打架才行。

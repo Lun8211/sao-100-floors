@@ -24,7 +24,7 @@ export function lampLit(material, { strength = 1, steady = false } = {}) {
         #if defined(USE_INSTANCING) && ${steady ? 0 : 1}
           vec3 sill=floor((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz/vec3(3.7,3.3,3.7));
           float home=fract(sin(dot(sill,vec3(12.9898,78.233,37.719)))*43758.5453);
-          hearth.xy=vec2(smoothstep(.36,.44,home)*(.5+.5*fract(home*31.)),fract(home*53.));
+          hearth.xy=vec2(smoothstep(.27,.34,home)*(.42+.58*fract(home*31.)),fract(home*53.));
         #endif`,
       );
     s.fragmentShader = s.fragmentShader
@@ -33,7 +33,8 @@ export function lampLit(material, { strength = 1, steady = false } = {}) {
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         if(nightfall>0.){
-          vec3 flame=mix(vec3(1.,.22,.018),vec3(1.,.36,.06),hearth.y);
+          // 有的人家點油燈，偏橙紅，有的點白蠟燭，偏淡金。
+          vec3 flame=mix(vec3(1.,.19,.022),vec3(.96,.38,.09),hearth.y);
           float room=(.72-.46*hearth.z)*(.5+1.15*dot(diffuseColor.rgb,vec3(.3,.5,.2)));
           totalEmissiveRadiance+=nightfall*lampPower*hearth.x*room*flame;
         }`,

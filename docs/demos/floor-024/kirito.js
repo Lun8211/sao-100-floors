@@ -30,7 +30,7 @@ export const chin = 1.450, lift = [1.45,1.22,1.20];
 // at every stride. The hidden part sits a little deeper; the coat itself stays as it is. In a roll he still lies on the
 // body as it was built, which poses.js finds in geometry.userData.built.
 export const seat = {from:.70,full:.80,ease:.93,to:.98,behind:.02,deep:.025};
-function tuckSeat(T,{geometry,skeleton}) {
+export function tuckSeat(T,{geometry,skeleton}) {
   const {position:p,skinIndex,skinWeight} = geometry.attributes, up = T.MathUtils.smoothstep;
   geometry.userData.built ??= p.clone();
   const cloth = skeleton.bones.map(b => /^(Back|Side|Front)/.test(b.name));
@@ -49,9 +49,9 @@ function tuckSeat(T,{geometry,skeleton}) {
 }
 
 export async function loadKirito() {
-  const T = await import('three'), {getSmartGltfLoader} = await import('../floor-001/glb-rig-loader.js');
+  const T = await import('three'), {heroFile} = await import('./files.js');
   const small = matchMedia('(pointer: coarse)').matches;
-  const model = await loadHero(T,file => getSmartGltfLoader().loadAsync(file),'kirito',small), group = new T.Group();
+  const model = await loadHero(T,heroFile,'kirito',small), group = new T.Group();
   let face;
   model.traverse(n => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.customDepthMaterial = clearFace(T,chin); face = n; } });
   group.add(model);

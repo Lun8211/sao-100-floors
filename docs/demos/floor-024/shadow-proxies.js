@@ -69,9 +69,14 @@ export function farShape(name) {
   return mesh;
 }
 
-// Seen only by the light. Hiding the mesh would hide its shadow too, so it draws without leaving a trace.
+// Seen only by the light. Hiding the mesh would hide its shadow too, so outside the shadow pass its range starts
+// behind its last triangle and three.js leaves the draw out.
 export function shadowProxy(name) {
   const mesh = new T.Mesh(mergeGeometries({gate,guard}[name]()),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
+  const {geometry} = mesh, rest = () => geometry.setDrawRange((geometry.index ?? geometry.attributes.position).count+3,0);
   mesh.castShadow = true;
+  mesh.onBeforeShadow = () => geometry.setDrawRange(0,Infinity);
+  mesh.onAfterShadow = rest;
+  rest();
   return mesh;
 }

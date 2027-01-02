@@ -1,9 +1,10 @@
-// 第 61 层：山的岩面（2026-12-23 用户「山也是（超精细、有电影质感）」）
-//   山形是 _local/abbey/mt_bake.py 让雨水冲 150 万次算出来的：岩沟、岩脊的朝向、影子、天光遮挡、草长在哪，都烤在三张贴图里；
-//   🔴 2026-12-24 整个重画（用户「每一个地方截图都可以做壁纸的级别」）：以前雨沟太细太密像揉皱的布 → _local/r14/keep10/rock_bake.py 再把山「劈」成岩板、大裂缝、岩架（mt2_*.jpg），石头的样子在 crag.js
+// 第 61 层：山的岩面（2026-12-23）
+//   山形是让雨水冲 150 万次算出来的：岩沟、岩脊的朝向、影子、天光遮挡、草长在哪，都烤在三张贴图里；
+//   🔴 2026-12-24 整个重画：以前雨沟太细太密像揉皱的布 →再把山「劈」成岩板、大裂缝、岩架（mt2_*.jpg），石头的样子在 crag.js
 //   这里把它们画出来：岩脊亮、岩沟暗，一层层岩层，远看近看都有石头纹，平的地方长草和矮树丛；影子跟着白天 / 黄昏的太阳换
 import { CASTLE } from './layout.js';
 import * as THREE from 'three';
+import { CON_FLOOR } from './confloor.js';
 import { MT } from './mountain.js';
 import { CRAG_GLSL } from './crag.js';
 
@@ -51,13 +52,14 @@ if (mtK > 0.01) {
     rk = mix(rk, vec3(0.1, 0.082, 0.056), 0.6 * smoothstep(0.02, 0.5, gr));   // 草根边一圈泥
     rk = mix(rk, gc, gr); dn = mix(dn, dn * 0.22 + tb, gr); mtDo = mix(mtDo, 0.86 + 0.14 * mtDo, gr);
   } else rk = mix(rk, vec3(0.165, 0.128, 0.082) * (0.7 + 0.6 * gn), 0.85 * (1.0 - smoothstep(0.1, 0.32, st)) * nearC * smoothstep(@CZ - 30.0, @CZ - 6.0, vTW.z) * mtLo);   // 城堡南半圈外面的缓坡：草中间露出来的是土
-  mtG = gr * mtK; diffuseColor.rgb = mix(diffuseColor.rgb, rk, mtK); mtDo = mix(1.0, mtDo, mtK);
+${CON_FLOOR.ROCK}  mtG = gr * mtK; diffuseColor.rgb = mix(diffuseColor.rgb, rk, mtK); mtDo = mix(1.0, mtDo, mtK);
   mtW = normalize(mtW + dn);
 }`.replace(/@CX/g, CASTLE.x.toFixed(1)).replace(/@CZ/g, CASTLE.z.toFixed(1));
   const NORMAL = `if (mtK > 0.01) normal = normalize(mix(normal, (viewMatrix * vec4(mtW, 0.0)).xyz, mtK));`;
   // 灯光算完之后：太阳照不到的地方（山挡住）只剩天光；岩沟深处天光也少
   // 远的地方隔着空气：淡一点、偏蓝一点（跟天空同色的光），山才显得又远又大
-  const LIGHT = `{ float ds = mix(1.0, mtSh, mtKs) * mix(1.0, smoothstep(0.12, 0.62, mtDo), 0.85); reflectedLight.directDiffuse *= ds; reflectedLight.directSpecular *= ds; } reflectedLight.indirectDiffuse *= mix(1.0, 0.3 + 0.86 * mtAo, mtKs) * mix(0.35, 1.08, mtDo) * mix(1.0, mix(mix(0.6, 0.42, smoothstep(150.0, 700.0, length(vViewPosition))), 0.82, uMtL.z) + 1.1 * max(0.0, dot(mtW, vec3(-0.61, 0.6, -0.51))), mtK);   // 背光那面：天光从西北边天空来得多，岩块的面才分得出来 reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.062, 0.09, 0.15) * (uMtL.z * mtKs * mtAo * (0.12 + 1.25 * pow(max(0.0, dot(mtW, vec3(-0.71, 0.62, -0.32))), 1.6)));`   // 夜里：一层淡淡的月色，山的岩脊才看得出来;
+  const LIGHT = `if (mtK > 0.01 && (vTW.x > 1150.0 || distance(vTW.xz, vec2(900.0, -240.0)) < 270.0)) { float q = mtK * (1.0 - 0.7 * mtG); vec3 nK = mix(vec3(1.0), vec3(0.48, 0.47, 0.45), uMtL.z * q); reflectedLight.directDiffuse *= nK; reflectedLight.indirectDiffuse *= nK * mix(vec3(1.0), vec3(1.0, 0.88, 0.62), uMtL.y * q); }   // 迷宮島的岩石：夜里压暗、黄昏的天光少一点蓝紫
+{ float ds = mix(1.0, mtSh, mtKs) * mix(1.0, smoothstep(0.12, 0.62, mtDo), 0.85); reflectedLight.directDiffuse *= ds; reflectedLight.directSpecular *= ds; } reflectedLight.indirectDiffuse *= mix(1.0, 0.3 + 0.86 * mtAo, mtKs) * mix(0.35, 1.08, mtDo) * mix(1.0, mix(mix(0.6, 0.42, smoothstep(150.0, 700.0, length(vViewPosition))), 0.82, uMtL.z) + 1.1 * max(0.0, dot(mtW, vec3(-0.61, 0.6, -0.51))), mtK);   // 背光那面：天光从西北边天空来得多，岩块的面才分得出来 reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.062, 0.09, 0.15) * (uMtL.z * mtKs * mtAo * (0.12 + 1.25 * pow(max(0.0, dot(mtW, vec3(-0.71, 0.62, -0.32))), 1.6)));`   // 夜里：一层淡淡的月色，山的岩脊才看得出来;
   // 空气：越远越淡、越接近天边的颜色（尖塔、城堡才会从山前面跳出来，山也显得更大更远）
   const HAZE = `#ifdef USE_FOG
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, mtHz * uHz * mix(1.12, 0.86, smoothstep(0.0, 230.0, vTW.y)) * step(fogFar, 5e7) * (1.0 - exp(-max(0.0, vFogDepth - 110.0) / 1250.0)));   // 2026-12-24：以前只有 82～100 米以上有雾气，山腰横着一条明显的分界；现在整座山一起、越低越浓一点点

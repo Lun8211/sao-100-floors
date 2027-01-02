@@ -126,12 +126,21 @@ def check(browser, origin):
     assert b.evaluate("bag.total()") == 104
     print("PASS lost focus during charging, short cast, cancel, long cast, double assist, reload")
 
-    # Confirm actual shared astronomical seasons and the rain mapping.
-    record = b.evaluate("""()=>[Date.UTC(2027,1,3,14,59,59,999),Date.UTC(2027,1,3,15),
-        Date.UTC(2027,1,9,8,10)].map(t=>forecast(t))""")
-    assert [c["season"] for c in record] == ["winter","spring","spring"]
-    assert record[-1]["kind"] == "storm" and record[-1]["weather"] == "rain"
-    print("PASS browser seasonal boundary and storm", record[-1])
+    # Verify the local cycle and the tower schedule separately at the same instant.
+    record, tower = b.evaluate("""async()=>{
+        const {composeSnapshot}=await import('/shared/almanac/compose.js');
+        const t=Date.UTC(2027,1,9,8,10);
+        const snapshot=composeSnapshot(t,54,{config:{mode:'tower'}});
+        const local=[Date.UTC(2027,1,3,14,59,59,999),Date.UTC(2027,1,3,15),
+            t,Date.UTC(2027,1,9,9,10),Date.UTC(2027,1,9,12,40)].map(ms=>forecast(ms));
+        return [local,forecast(t,{almanac:{now:()=>snapshot}})];
+    }""")
+    assert [c["season"] for c in record] == ["winter","spring","spring","spring","spring"]
+    assert [(c["kind"], c["weather"]) for c in record[2:]] == [
+        ("overcast", "overcast"), ("rain", "rain"), ("clear", "clear")
+    ]
+    assert tower["kind"] == "storm" and tower["weather"] == "rain"
+    print("PASS browser seasonal boundary, local cycle and tower storm", record[2:], tower)
     assert not errors, errors
     context.close()
 

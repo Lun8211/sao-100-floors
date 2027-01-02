@@ -11,10 +11,10 @@ export function createCine(renderer, camera, { tier = 'high', time = { value: 0 
   const type = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType; let maxS = 0; try { maxS = hdr ? (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.[0] ?? 0) : renderer.capabilities.maxSamples; } catch { }
   const surface = new THREE.WebGLRenderTarget(2, 2, { type, samples: Math.min(maxS, Q.aa) }); surface.depthTexture = new THREE.DepthTexture(2, 2, THREE.UnsignedIntType);
   let sure = false; // 第一格確認這台裝置畫得出來，不行就丟錯讓 game.js 退回一般畫面
-  const bright = new THREE.WebGLRenderTarget(2, 2, { type, depthBuffer: false }), glow = bright.clone();
+  const bright = new THREE.WebGLRenderTarget(2, 2, { type, depthBuffer: false }), glow = bright.clone(), veil = bright.clone();
   const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (r = 0, g = 0, b = 0) => new THREE.Color(r, g, b);
   const u = {
-    picture: { value: surface.texture }, depth: { value: surface.depthTexture }, bright: { value: bright.texture }, glow: { value: glow.texture }, texel: { value: new THREE.Vector2() }, stretch: { value: new THREE.Vector2() }, frustum: { value: new THREE.Vector2() }, eyeToWorld: { value: camera.matrixWorld }, worldToClip: { value: new THREE.Matrix4() },
+    stage:{value:0}, lens:{value:0}, veil:{value:veil.texture}, wake29:{value:new THREE.Vector4(0,0,9,0)}, beacon: { value: new THREE.Vector4(0,0,0,-1) }, picture: { value: surface.texture }, depth: { value: surface.depthTexture }, bright: { value: bright.texture }, glow: { value: glow.texture }, texel: { value: new THREE.Vector2() }, stretch: { value: new THREE.Vector2() }, frustum: { value: new THREE.Vector2() }, eyeToWorld: { value: camera.matrixWorld }, worldToClip: { value: new THREE.Matrix4() },
     sun: { value: V3(0, 1, 0) }, sunSpot: { value: V3() }, air: { value: C(.4, .5, .6) }, airGlow: { value: C(1, .9, .7) }, exposure: { value: 1 }, haze: { value: .0016 }, hazeH: { value: 62 }, clouds: { value: 0 }, shafts: { value: 0 }, bloom: { value: .1 }, split: { value: 1 }, danger: { value: 0 }, night: { value: 0 }, lampLevel: { value: 0 }, indoor: { value: 0 }, wet: { value: 1 }, time, noiseT: { value: noise },
     lamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, lampTint: { value: C(1, .56, .22) }, vol: { value: 0 }, grain: { value: .012 }, contactOn: { value: 1 } };
   const eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.PlaneGeometry(2, 2), mats = [];
@@ -34,7 +34,12 @@ export function createCine(renderer, camera, { tier = 'high', time = { value: 0 
       if(sunSpot.z*shafts>0.){ vec2 stride=(sunSpot.xy-coord)*.86/float(BEAM); vec2 at=coord+stride*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583)))); for(int j=0;j<BEAM;j++){ beam+=texture2D(bright,at).a*(1.-float(j)*.7/float(BEAM)); at+=stride; } beam/=float(BEAM); }
       #endif
       gl_FragColor=vec4(light/12.,beam*sunSpot.z); }`);
-  const develop = pass(`uniform sampler2D picture,depth,glow; uniform vec2 texel,stretch,frustum; uniform mat4 eyeToWorld,worldToClip; uniform vec3 sun,air,airGlow,lampTint; uniform float contactOn,vol,grain,exposure,haze,hazeH,clouds,shafts,bloom,split,danger,night,lampLevel,time,indoor,wet; uniform vec4 lamps[${LAMPS}];
+  // 觀賞用的鏡頭：把泛光再推遠一圈，亮點拉出橫向光痕。只有觀賞時才跑這一趟
+  const lensing = pass(`uniform sampler2D glow; uniform vec2 texel;
+    void main(){ vec3 wide=vec3(0.),line=vec3(0.); for(int j=0;j<18;j++){ float a=float(j)*2.39996,r=sqrt((float(j)+.5)/18.); wide+=texture2D(glow,coord+vec2(cos(a),sin(a))*texel*(24.+150.*r)).rgb; }
+      float span=.30*texel.x*1080.; for(int j=-12;j<=12;j++){ float k=float(j)/12.; vec3 s=texture2D(glow,coord+vec2(k*abs(k)*.34,0.)).rgb; line+=max(vec3(0.),s-.9)*exp(-abs(k)*2.6); }
+      gl_FragColor=vec4(wide/18.*.9+line/25.*vec3(.62,.86,1.25)*1.1,1.); }`);
+  const develop = pass(`uniform float stage,lens; uniform sampler2D veil; uniform vec4 beacon,wake29; uniform sampler2D picture,depth,glow; uniform vec2 texel,stretch,frustum; uniform mat4 eyeToWorld,worldToClip; uniform vec3 sun,air,airGlow,lampTint; uniform float contactOn,vol,grain,exposure,haze,hazeH,clouds,shafts,bloom,split,danger,night,lampLevel,time,indoor,wet; uniform vec4 lamps[${LAMPS}];
     float zAt(vec2 uv){ return frustum.x*frustum.y/(frustum.y+textureLod(depth,uv,0.).r*(frustum.x-frustum.y)); }
     vec3 eyeAt(vec2 uv){ return vec3((uv-.5)*stretch,-1.)*zAt(uv); }
     vec3 slope(vec3 p,vec2 d){ vec3 a=eyeAt(coord+d)-p,b=p-eyeAt(coord-d); return abs(a.z)<abs(b.z)?a:b; }
@@ -59,7 +64,7 @@ export function createCine(renderer, camera, { tier = 'high', time = { value: 0 
       float contrast=dot(abs(c-along),ycc)/(.09+dot(c+along,ycc));
       c=mix(c,clamp(along,c*.36,c*1.75+.09),.45*smoothstep(.045,.48,contrast));
       #endif
-      vec4 lens=texture2D(glow,coord); vec3 p=eyeAt(coord); vec3 camP=eyeToWorld[3].xyz;
+      vec4 flare=texture2D(glow,coord); vec3 p=eyeAt(coord); vec3 camP=eyeToWorld[3].xyz;
       if(-p.z<1260.){ float ao=contactOn>.5?contact(p):1.; c*=mix(vec3(.90,.94,1.),vec3(1.),ao)*ao; vec3 world=(eyeToWorld*vec4(p,1.)).xyz; vec3 path=world-camP;
         #if SSR > 0
         float mirror=(1.-pic.a)*wet;
@@ -70,30 +75,87 @@ export function createCine(renderer, camera, { tier = 'high', time = { value: 0 
         #endif
         if(clouds>0.){ vec2 uv=(world.xz-world.y*sun.xz/max(sun.y,.12))/74.+vec2(time*.016,time*.007); float cover=smoothstep(.50,.72,noise(uv)*.68+noise(uv*2.3+7.)*.32); float lit=smoothstep(.018,.23,dot(c,vec3(.2126,.7152,.0722))); c*=1.-cover*clouds*lit*vec3(1.,.93,.82); }
         if(lampLevel>0.){ float L=0.; for(int i=0;i<${LAMPS};i++){ vec3 d=world-lamps[i].xyz; L+=max(0.,-lamps[i].w)/(1.+dot(d,d)*.16)*(1.-smoothstep(5.,13.,length(d))); } c+=(c+.004)*lampTint*L*lampLevel; }
+        // 天窗斜光。把視線投到垂直光束的截面，只積分相機到深度緩衝之間的弦長。
+        if(beacon.w>=0.){
+          vec2 slopeSun=vec2(-.81,.46), uv=world.xz-world.y*slopeSun;
+          vec2 origin=camP.xz-camP.y*slopeSun, ray=uv-origin;
+          float len=max(.001,length(ray)), reach=length(path);
+          ray/=len;
+          float haze29=0., pool=0.;
+          for(int i=0;i<5;i++){
+            float k=float(i)-2.;
+            vec2 center=vec2(2.+k*3.2,-7.+k*2.65);
+            float radius=i==2?3.3:(i==1||i==4?1.48:.57);
+            vec2 delta=center-origin;
+            float along=dot(delta,ray);
+            vec2 off=delta-ray*along;
+            float chord=sqrt(max(0.,radius*radius-dot(off,off)));
+            float extent=clamp(along+chord,0.,len)-clamp(along-chord,0.,len);
+            float alt=camP.y+path.y*clamp(along/len,0.,1.);
+            haze29+=extent*min(4.,reach/len)*smoothstep(0.,14.,alt);
+            pool+=1.-smoothstep(.36*radius,1.54*radius,length(uv-center));
+          }
+          vec2 rel=world.xz-beacon.xy;
+          float focus=1.-smoothstep(4.,12.,length(rel));
+          float ice=1.-smoothstep(.12,.55,abs(world.y));
+          float shadow=exp(-dot(rel,rel)*.117)*ice*beacon.z;
+          vec3 shaft=mix(vec3(.38,.79,1.42),vec3(1.5,.75,.29),beacon.w);
+          float detail=.68+.32*sin(dot(uv,vec2(.71,-.94))*8.);
+          c*=mix(vec3(.5,.6,.74),vec3(1.07),focus)+pool*shaft*(.35+.42*detail);
+          c*=1.-shadow*.81;
+          // 由落蹄點向外推進的冰霧波前。依實際深度取樣，只折射冰面附近。
+          if(wake29.z<1.15 && wake29.w>0. && world.y<2.4){
+            vec2 delta=world.xz-wake29.xy;
+            float d=length(delta),t=wake29.z;
+            float edge=d-wake29.w*(.17+1.23*t);
+            float fade=smoothstep(0.,.09,t)*(1.-smoothstep(.4,1.15,t));
+            float plume=exp(-edge*edge*.56-max(world.y,0.)*1.85)*fade;
+            if(plume>.005){
+              vec2 axis=(worldToClip*vec4(delta.x,0.,delta.y,0.)).xy;
+              vec2 offset=axis/max(length(axis),.01)*plume*.008;
+              c=mix(c,texture2D(picture,clamp(coord+offset,.001,.999)).rgb,.46*plume);
+              c+=vec3(.28,.76,1.18)*plume*(.32+1.38*exp(-edge*edge*15.));
+            }
+          }
+          c+=shaft*(min(haze29*.026,.32)*(1.-.80*stage)+ice*pool*.068*detail*(1.-shadow));
+          // 觀賞時壓住冰面大片積雪的死白，留給特效去亮
+          if(stage>0.){ float white=smoothstep(.42,1.3,min(c.r,min(c.g,c.b)))*ice; c*=1.-.58*white*stage; }
+          // 觀賞打光：離王越遠越暗，本來就亮的（彩窗、火光、特效）不壓
+          if(stage>0.){
+            float far=smoothstep(4.5,17.,length(rel)+.35*max(0.,world.y-5.));
+            float keep=smoothstep(.34,1.25,max(c.r,max(c.g,c.b)));
+            c*=mix(vec3(1.),vec3(.13,.17,.29),far*stage*(1.-keep));
+          }
+        }
         c=atmosphere(c,path,camP.y); }
       // 燈光體積：每盞燈在視線上的光霧 ∫1/(h²+t²)dt，再用高度噪聲讓霧有濃淡
       if(vol>0.){ vec3 rd=(eyeToWorld*vec4(p,0.)).xyz; float D=min(length(rd),160.); rd=normalize(rd); float V=0.; for(int i=0;i<${LAMPS};i++){ float w=abs(lamps[i].w); if(w<.001) continue; vec3 o=lamps[i].xyz-camP; float b=dot(o,rd),h=sqrt(max(.02,dot(o,o)-b*b)); if(h>9.) continue; float a=(atan((D-b)/(h+.18))+atan(b/(h+.18)))/(h+.18); V+=w*max(0.,a-.16)*(1.-smoothstep(3.,9.,h))/(1.+.0016*dot(o,o)); } c+=lampTint*V*vol*(.7+.6*noise(coord*vec2(5.,3.)+time*.05)); }
-      c+=airGlow*lens.a*shafts; c*=exposure;
+      c+=airGlow*flare.a*shafts; c*=exposure;
+      if(stage+lens>0.){ vec3 far=texture2D(veil,coord).rgb; c+=far*.30*max(stage,lens); }
       #ifdef CINE_HDR
-      c=max(vec3(0.),c+lens.rgb*bloom)*.80;
+      c=max(vec3(0.),c+flare.rgb*bloom)*.80;
       #else
-      c=c*.90+lens.rgb*bloom*1.5;
+      c=c*.90+flare.rgb*bloom*1.5;
       #endif
       c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
       float luma=dot(c,vec3(.2126,.7152,.0722)); vec3 tint=mix(vec3(-.013,.002,.019),vec3(.024,.006,-.021),smoothstep(.08,.68,luma)); float mid=4.*luma*(1.-luma); c=clamp(c+split*mid*(.5*tint+.075*(c-vec3(luma))),0.,1.);
       c=pow(c,vec3(.45455)); c=mix(c,c*c*(3.-2.*c),.20); c+=mix(vec3(.010,.014,.024),vec3(.030,.004,.008),danger)*(1.-c);
       if(night>0.){ float seen=dot(c,vec3(.2126,.7152,.0722)); float warm=max(smoothstep(.24,.62,max(c.r,max(c.g,c.b))),smoothstep(.03,.13,c.r-c.b)); c=mix(c,seen*vec3(.72,1.,1.36),.52*night*(1.-warm)); }
-      vec2 r=coord-.5; c*=1.03-mix(.34,.60,danger)*dot(r,r); c+=(dith()-.5)/255.; c+=(fract(sin(dot(gl_FragCoord.xy+fract(time*7.3)*vec2(61.7,31.1),vec2(12.9898,78.233)))*43758.5453)-.5)*grain*(1.-.6*dot(c,vec3(.33))); gl_FragColor=vec4(c,1.); }`);
+      vec2 r=coord-.5; c*=1.03-mix(.34,.60,danger)*dot(r,r);
+      // 底片感：暗部壓深、彩度略升、四角收暗
+      if(stage>0.){ vec3 s=c*c*(3.-2.*c); c=mix(c,s,.38*stage); float y=dot(c,vec3(.2126,.7152,.0722)); c=clamp(mix(vec3(y),c,1.+.16*stage),0.,1.); c*=mix(1.,1.-smoothstep(.16,.62,dot(r,r)*1.25)*.62,stage); }
+      // 戶外的底片感：暗部沉一點、彩度提一點、四角微暗
+      if(lens>0.&&stage<=0.){ vec3 s=c*c*(3.-2.*c); c=mix(c,s,.30*lens); float y=dot(c,vec3(.2126,.7152,.0722)); c=clamp(mix(vec3(y),c,1.+.20*lens),0.,1.); /* 黃昏的暗部往上抬一點，地面才看得清 */ c=mix(c,pow(max(c,vec3(0.)),vec3(.85,.87,.89)),smoothstep(.72,.85,lens)); c*=1.-.30*lens*smoothstep(.18,.70,dot(r,r)*1.25); } c+=(dith()-.5)/255.; c+=(fract(sin(dot(gl_FragCoord.xy+fract(time*7.3)*vec2(61.7,31.1),vec2(12.9898,78.233)))*43758.5453)-.5)*grain*(1.-.6*dot(c,vec3(.33))); gl_FragColor=vec4(c,1.); }`);
   const size = new THREE.Vector2(), ahead = V3(); let vp = null;
   return {
     u, tier, surface, hdr, lamps: u.lamps.value,
     // 一次給一組參數：air、glow 是 THREE.Color（線性），其餘是數字
     set(o) { for (const k in o) { const t = u[k === 'glow' ? 'airGlow' : k]; if (!t) continue; if (t.value && t.value.copy) t.value.copy(o[k]); else t.value = o[k]; } return this; },
     render(scene) {
-      renderer.getDrawingBufferSize(size); const w = size.x, h = size.y; if (surface.width !== w || surface.height !== h) { surface.setSize(w, h); bright.setSize(Math.ceil(w / 4), Math.ceil(h / 4)); glow.setSize(bright.width, bright.height); u.texel.value.set(1 / w, 1 / h); }
+      renderer.getDrawingBufferSize(size); const w = size.x, h = size.y; if (surface.width !== w || surface.height !== h) { surface.setSize(w, h); bright.setSize(Math.ceil(w / 4), Math.ceil(h / 4)); glow.setSize(bright.width, bright.height); veil.setSize(Math.ceil(w / 10), Math.ceil(h / 10)); u.texel.value.set(1 / w, 1 / h); }
       camera.updateMatrixWorld(); u.frustum.value.set(camera.near, camera.far); const e = camera.projectionMatrix.elements; u.stretch.value.set(2 / e[0], 2 / e[5]); u.worldToClip.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       const facing = camera.getWorldDirection(ahead).dot(u.sun.value); ahead.copy(u.sun.value).multiplyScalar(400).add(camera.position).project(camera); const edge = Math.max(Math.abs(ahead.x), Math.abs(ahead.y)); u.sunSpot.value.set(ahead.x * .5 + .5, ahead.y * .5 + .5, facing > 0 ? 1 - THREE.MathUtils.smoothstep(edge, 1, 1.7) : 0);
-      const tone = renderer.toneMapping, info = renderer.info.autoReset; try { renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(surface); renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, camera); if (!sure) { sure = true; const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER); if (st && st !== gl.FRAMEBUFFER_COMPLETE) throw new Error('cine framebuffer ' + st); } renderer.setRenderTarget(bright); renderer.render(extract, eye); renderer.setRenderTarget(glow); renderer.render(blur, eye); renderer.setRenderTarget(null); renderer.render(develop, eye); } finally { renderer.setRenderTarget(null); renderer.toneMapping = tone; renderer.info.autoReset = info; }
+      const tone = renderer.toneMapping, info = renderer.info.autoReset; try { renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(surface); renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, camera); if (!sure) { sure = true; const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER); if (st && st !== gl.FRAMEBUFFER_COMPLETE) throw new Error('cine framebuffer ' + st); } renderer.setRenderTarget(bright); renderer.render(extract, eye); renderer.setRenderTarget(glow); renderer.render(blur, eye); if (u.stage.value + u.lens.value > 0) { renderer.setRenderTarget(veil); renderer.render(lensing, eye); } renderer.setRenderTarget(null); renderer.render(develop, eye); } finally { renderer.setRenderTarget(null); renderer.toneMapping = tone; renderer.info.autoReset = info; }
     },
-    dispose() { for (const t of [surface, bright, glow]) t.dispose(); mats.forEach(m => m.dispose()); quad.dispose(); } };
+    dispose() { for (const t of [surface, bright, glow, veil]) t.dispose(); mats.forEach(m => m.dispose()); quad.dispose(); } };
 }

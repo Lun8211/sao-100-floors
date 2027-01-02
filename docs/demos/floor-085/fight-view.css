@@ -1,0 +1,12 @@
+/* 圓廳首領戰的介面。血條的樣子與戰鬥時收起哪些東西在共用模組 docs/shared/status-hud（boss-bar.css、boss-bar.js），
+   開關與本層的清單在 fight-view.js，位置在 hud-layout.js；這裡只有本層自己的訊息與按鈕列。 */
+#bossbar{right:auto;margin:0;background:rgba(14,30,40,.62);border:1px solid rgba(220,240,255,.35);border-radius:10px}
+/* 按鍵說明在這時收起，字幕放在技能鍵上方 */
+.chief-fight:not([data-hud=shared]) output.hf{display:none!important}
+/* 出手的頭：提示字放大，壓在介面上面 */
+.chief-fight #headtags{z-index:4}.chief-fight .htag{padding:3px 10px;font-size:16px;line-height:1.2;white-space:nowrap;background:rgba(10,20,30,.88);box-shadow:0 0 0 1px #000a}
+@media(pointer:coarse),(max-width:640px){
+  .chief-fight:not([data-hud=shared]) nav.hf{flex-wrap:nowrap}
+  .chief-fight:not([data-hud=shared]) header.hf{top:7px}
+}
+@media(max-width:640px) and (min-height:521px){.chief-fight:not([data-hud=shared]) header.hf{top:7px;left:8px}.chief-fight:not([data-hud=shared]) nav.hf{top:7px;right:8px}}

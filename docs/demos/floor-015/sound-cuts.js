@@ -1,0 +1,38 @@
+// ai_assisted: true · human_reviewed: false
+// Seconds in the local 48 kHz effects bank, including decoder guard bands.
+export const CUTS = {
+  "draw": [0.088, 0.814],
+  "arc": [0.978, 0.474],
+  "jab": [1.528, 0.374],
+  "wide": [1.978, 0.644],
+  "cut": [2.698, 0.524],
+  "nick": [3.298, 0.664],
+  "hide": [4.038, 0.419],
+  "bite": [4.533, 0.419],
+  "dent": [5.028, 0.439],
+  "steel": [5.543, 0.744],
+  "chip": [6.363, 0.834],
+  "clop": [7.273, 0.484],
+  "snap": [7.833, 0.524],
+  "carapace": [8.433, 0.604],
+  "rattle": [9.113, 1.434],
+  "bellow": [10.623, 5.194],
+  "snarl": [15.893, 1.124],
+  "pull": [17.093, 1.684],
+  "rush": [18.853, 0.804],
+  "foam": [19.733, 2.104],
+  "spray": [21.913, 0.654],
+  "puddle": [22.643, 0.604],
+  "drip": [23.323, 0.814], // Reserved for isolated drops. The cavern bed already includes water.
+  "suck": [24.213, 1.304],
+  "grit": [25.593, 0.564],
+  "boom": [26.233, 0.934],
+  "thud": [27.243, 0.394],
+  "ring": [27.713, 1.474],
+  "chime": [29.263, 1.424],
+  "glass": [30.763, 0.984],
+  "chain": [31.823, 0.834],
+  "rock": [32.733, 1.184],
+  "lift": [33.993, 0.674],
+  "ping": [34.743, 0.344]
+};

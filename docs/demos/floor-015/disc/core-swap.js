@@ -21,8 +21,59 @@ export function coreSwapInstances(im, pick) {
   for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); m.premultiply(im.matrixWorld).decompose(P, Q, S); const y = 2 * Math.atan2(Q.y, Q.w), list = [pick(i, S.x)].flat(); for (const k of list) if (k) { const c = Math.cos(y), q = Math.sin(y), dx = k.dx || 0, dz = k.dz || 0; items.push({ n: k.n, x: P.x + dx * c + dz * q, y: P.y + (k.dy || 0), z: P.z + dz * c - dx * q, ry: y + (k.ry || 0), s: k.s ?? 1 }); } }
   coreSwap({ items, old: [im] });
 }
-/** 舊物件不只移出場景，也釋放顯示卡記憶體 */
-const drop = (o) => { o.removeFromParent(); o.traverse((c) => { if (c.isMesh) { c.geometry?.dispose(); c.dispose?.(); } }); };
+/** 舊物件移出場景後，比對仍留在場景與共用材質庫的引用，只釋放確定無共用的幾何、材質與貼圖 */
+const TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap', 'displacementMap', 'lightMap', 'clearcoatMap', 'specularMap'];
+const trackMat = (m, mats, texs) => {
+  if (!m || mats.has(m)) return;
+  mats.add(m);
+  for (let i = 0; i < TEX_SLOTS.length; i++) { const t = m[TEX_SLOTS[i]]; if (t?.isTexture) texs.add(t); }
+  if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture) texs.add(u.value);
+};
+const dropOld = (roots, engine, placer) => {
+  if (!roots.length) return;
+  for (const o of roots) o?.removeFromParent?.();
+  const liveGeos = new Set(), liveMats = new Set(), liveTexs = new Set();
+  if (engine?.scene) {
+    if (engine.scene.environment?.isTexture) liveTexs.add(engine.scene.environment);
+    if (engine.scene.background?.isTexture) liveTexs.add(engine.scene.background);
+    engine.scene.traverse((c) => {
+      if (c.geometry) liveGeos.add(c.geometry);
+      if (c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; for (const m of ms) trackMat(m, liveMats, liveTexs); }
+      if (c.customDepthMaterial) trackMat(c.customDepthMaterial, liveMats, liveTexs);
+      if (c.customDistanceMaterial) trackMat(c.customDistanceMaterial, liveMats, liveTexs);
+    });
+  }
+  for (const m of Object.values(engine?.mats || {})) if (m?.isMaterial) trackMat(m, liveMats, liveTexs);
+  if (placer) {
+    trackMat(placer.material, liveMats, liveTexs);
+    trackMat(placer.thin, liveMats, liveTexs);
+    for (const m of Object.values(placer.mats || {})) trackMat(m, liveMats, liveTexs);
+  }
+  for (const t of engine?.disc?.textures || []) if (t?.isTexture) liveTexs.add(t);
+
+  const deadGeos = new Set(), deadMats = new Set(), deadTexs = new Set();
+  for (const o of roots) {
+    o?.traverse?.((c) => {
+      if (!c.isMesh) return;
+      if (c.geometry && !liveGeos.has(c.geometry) && !c.geometry.userData?._sharedRigTemplate) deadGeos.add(c.geometry);
+      if (c.material) {
+        const ms = Array.isArray(c.material) ? c.material : [c.material];
+        for (const m of ms) {
+          if (m && !liveMats.has(m) && !m.userData?._sharedRigTemplate && !m.userData?.shared) deadMats.add(m);
+        }
+      }
+      c.dispose?.();
+    });
+  }
+  for (const m of deadMats) {
+    for (let i = 0; i < TEX_SLOTS.length; i++) {
+      const t = m[TEX_SLOTS[i]];
+      if (t?.isTexture && !liveTexs.has(t) && !t.userData?._sharedRigTemplate && !deadTexs.has(t)) { deadTexs.add(t); t.dispose(); }
+    }
+    m.dispose?.();
+  }
+  for (const g of deadGeos) g.dispose?.();
+};
 export class CoreSwap {
   constructor(placer, engine) { this.placer = placer; this.engine = engine; this.done = 0; this.lamps = placer.lights.length; this.static = []; this.live = []; this.batches = []; this.missing = new Set(); }
   /** 登記停下 0.4 秒後合併重建，避免模型陸續到齊時反覆重建 */
@@ -40,7 +91,9 @@ export class CoreSwap {
     for (const o of this.live) { o.parts = []; const list = []; placer._expand(o.n, new THREE.Matrix4(), 1, 0, list); for (const e of list) { o.parts.push({ id: dyn.length, m: new THREE.Matrix4().fromArray(e.m) }); dyn.push(e); } }
     if (out.length) this.batches.push(...placer._batch(placer.lib, out, true, 'core-kit', { cell: 40 })); this.dyn = null;
     if (dyn.length) { this.dyn = new KitBatch(placer.lib, placer.thin, dyn, { dynamic: true, name: 'core-kit-live', cell: 1e5 }); placer.batches.push(this.dyn); placer.group.add(this.dyn); this.batches.push(this.dyn); }
-    for (const j of fresh) if (!j.bad) { j.old.forEach(drop); j.done?.(); }
+    const oldRoots = [];
+    for (const j of fresh) if (!j.bad) { for (const o of j.old) if (o) oldRoots.push(o); j.done?.(); }
+    dropOld(oldRoots, this.engine, placer);
     this.engine.disc?.setQuality(this.engine.qualityMode); this.engine._shadowDirty = true;
   }
 }

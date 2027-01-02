@@ -1,0 +1,44 @@
+/* MIT · ai_assisted: true · human_reviewed: true */
+/* Experiment ?archreview=1. arch-review.js links this file only when the flag is on. */
+#archReview{display:flex;align-items:center;gap:10px;width:max-content;max-width:87vw;margin:0 auto 8px;padding:5px 13px;background:#122838eb;border:1px solid #a9dbe8;color:#eef8ff;font-size:13px;white-space:normal}
+#archReview:hover{background:#28566a}
+#archReview kbd{font-size:12px;line-height:19px;padding:0 6px;background:#d2edf5;color:#152633}
+#archBoard{display:block;width:100%;height:auto;max-width:440px;max-height:46dvh;margin:0 auto 6px;color:#f3f7fb}
+#archBoard text{fill:currentColor;stroke:none;font:500 9.5px var(--sans)}
+#archBoard .digit{font:700 9px Arial,sans-serif}
+#archBoard path,#archBoard .mark{fill:none;stroke:currentColor;stroke-width:1.2}
+#archBoard .mark{fill:#12283a}
+#archBoard .solid{fill:currentColor;stroke:#12283a;stroke-width:1}
+#archBoard .lane{fill:#fff;stroke:none;opacity:.09}
+#archBoard .dash{stroke-dasharray:4 3}
+#archBoard .dots{stroke-dasharray:1 3}
+#archBoard .gate{stroke-width:3}
+#archBoard+p{margin:0}
+/* Short landscapes need the message alongside the map. A tall SVG viewport
+   with a tight height cap otherwise shrinks every label, including the steps. */
+@media(min-width:520px) and (max-height:560px){
+  #dialog:has(#archBoard){width:min(684px,94vw);padding:12px 16px}
+  #dialog:has(#archBoard) h1{margin:1px 0 5px}
+  #dialog:has(#archBoard) #close{top:10px;right:14px}
+  #text:has(>#archBoard){display:grid;grid-template-columns:58% 1fr;gap:12px;align-items:center;line-height:1.55}
+  #archBoard{margin:0;max-height:clamp(198px,calc(91dvh - 132px),280px)}
+  #dialog:has(#archBoard) #answers{margin-top:8px}
+}
+@media(min-width:520px) and (max-height:355px){
+  #dialog:has(#archBoard){padding-block:7px}
+  #dialog:has(#archBoard) #eyebrow{display:none}
+  #dialog:has(#archBoard) h1{margin:0 0 4px;font-size:18px}
+  #dialog:has(#archBoard) #answers{margin-top:6px}
+}
+/* Use the bottom gap between the stick and the action row instead of placing
+   the entry across the player's torso. Leave the F prompt anchored as before. */
+@media(min-width:611px) and (max-width:740px) and (max-height:480px){
+  #controls:has(#archReview:not([hidden])):has(#use[hidden]){bottom:9px}
+  #archReview{position:relative;left:-46px;gap:6px;padding:4px 8px}
+}
+@media(min-width:611px) and (max-height:560px) and (pointer:coarse){
+  #archReview{position:relative;left:-94px;max-width:calc(100vw - 475px);gap:5px;padding:4px 6px}
+}
+@media(min-width:611px) and (max-height:480px) and (pointer:coarse){
+  #archReview{left:-72px;max-width:calc(100vw - 435px)}
+}

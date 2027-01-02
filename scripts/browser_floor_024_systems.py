@@ -67,7 +67,10 @@ def shared(session, width, height):
         fingers.press(1,width*.2,height*.75)
         fingers.move(1,0,-50)
         fingers.press(2,width*.6,height*.35)
+        page.evaluate("addEventListener('pointermove',e => { window.reached = Math.max(window.reached ?? 0,e.clientX); })")
         fingers.move(2,60,0)
+        # A busy page takes the last touch step late, so the angle is read only once that step is in.
+        page.wait_for_function("x => window.reached >= x-1",arg=width*.6+60,timeout=LONG)
         page.wait_for_function("b => Math.hypot(test24.player.x-b.x,test24.player.z-b.z) > 1",arg=before,timeout=LONG)
         assert abs(page.evaluate("test24.actions.yaw")-before["yaw"]+.48) < .02
         fingers.lift(2)

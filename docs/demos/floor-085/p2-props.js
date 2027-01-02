@@ -1,21 +1,25 @@
 // R18 加入薄層破岩（水閘谷岩壁）。
 // P2 近景道具（models/props/）：
-// 柱腳套環（石廳外圈 8 柱）、雙鈴燈花（湖畔岸邊）、板根（近路松樹基部）、
+// 柱腳套環（石廳外圈 8 柱）、板根（近路松樹基部）、
 // 廣場壓邊石（R 23.5 一圈）、紅果藤籃（攤位櫃台）、橡樹斷枝（豐饒林道路旁）。
 // 每件 glb 依子網格各建一個 InstancedMesh；桌機細模、手機 _low。
 import * as T from '../floor-041/three.module.min.js';
-import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
+import { glb } from './glb.js';
 import { meshH } from './set-pieces.js';
+import { thinProp } from './sight.js';
 import { SLUICE } from './quest.js';
-import { heightAt, NODES, rng, signedDist, routeDist, LAKE, ROUTE, WATER_LEVEL } from './data.js';
+import { addShell, groundAt } from './ground.js';
+import { heightAt, NODES, rng, routeDist, ROUTE, WATER_LEVEL } from './data.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
 
+const SOLID = /curb|ledge|jetty|collar/; // 腳下踩的與貼在牆柱上的不變透
 async function kitOf(loader, name, lowSpec) {
-  const g = await loader.loadAsync(`./models/props/${name}${lowSpec ? '_low' : ''}.glb`);
+  const g = await loader.loadAsync(propFile(name, lowSpec));
   g.scene.updateMatrixWorld(true);
   const parts = [];
+  if (!SOLID.test(name)) { const mats = new Set(); g.scene.traverse((o) => { if (o.isMesh) mats.add(o.material); }); mats.forEach(thinProp); }
   g.scene.traverse((o) => { if (o.isMesh && !/^COL_/.test(o.name)) parts.push({ geo: o.geometry, mat: o.material, m: o.matrixWorld.clone() }); });
   return parts;
 }
@@ -33,21 +37,17 @@ function instance(scene, parts, mats, tag) {
 
 const place = (x, y, h, ry, s = 1) => new T.Matrix4().compose(new T.Vector3(x, h, -y), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry), new T.Vector3(s, s, s));
 
+const PROPS = ['pillar-collar', 'buttress-root', 'plaza-curb', 'berry-basket', 'bounty-branch', 'thin-ledge', 'shroud-leaves', 'sluice-winch', 'hall-candle', 'street-lantern', 'maze-log', 'lake-jetty', 'corridor-lamp', 'bounty-sign'];
+const propFile = (name, lowSpec) => `./models/props/${name}${lowSpec ? '_low' : ''}.glb`;
+export const propFiles = (lowSpec) => PROPS.map((n) => propFile(n, lowSpec));
+
 export async function buildP2Props(scene, lowSpec, trees, terrain, collider = null) {
   const gy = (x, y) => meshH(terrain, x, y); // 貼地形網格（非解析高度），避免沉進粗格地表
-  const loader = new GLTFLoader();
-  const [collar, flower, root, curb, basket, branch, ledge, leaves, winch, candle, lantern, mlog, jetty, clamp, bsign] = await Promise.all(['pillar-collar', 'bell-lampflower', 'buttress-root', 'plaza-curb', 'berry-basket', 'bounty-branch', 'thin-ledge', 'shroud-leaves', 'sluice-winch', 'hall-candle', 'street-lantern', 'maze-log', 'lake-jetty', 'corridor-lamp', 'bounty-sign'].map((n) => kitOf(loader, n, lowSpec)));
+  const loader = glb;
+  const [collar, root, curb, basket, branch, ledge, leaves, winch, candle, lantern, mlog, jetty, clamp, bsign] = await Promise.all(PROPS.map((n) => kitOf(loader, n, lowSpec)));
   // 套環：與 cliff.js 外圈列柱同一公式（半徑 34.2、每 45°），坐在柱礎頂（hh+0.8）
   const h9 = node('hall'), hh = heightAt(h9.x, h9.y), cm = [];
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2; cm.push(place(h9.x + Math.cos(a) * 34.2, h9.y + Math.sin(a) * 34.2, hh + 0.8, a)); }
-  // 燈花：湖畔節點附近的岸邊（離水 1.5–5 m），避開路面
-  const lk = node('lake'), r = rng(8505), fm = [];
-  for (let k = 0; k < 9000 && fm.length < (lowSpec ? 10 : 26); k++) {
-    const c = k % 2 ? lk : { x: 150, y: 805 }; // R13：一半集中在湖畔夜景鏡頭前的岸線
-    const a = r() * 6.283, d = (k % 2 ? 8 + r() * 60 : 4 + r() * 30), x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d, sd = signedDist(x, y, LAKE), gh = heightAt(x, y);
-    if (sd < 2 || sd > 10 || gh < WATER_LEVEL + 0.8 || routeDist(x, y) < 3) continue; // 岸上、離水不遠
-    fm.push(place(x, y, gy(x, y) - 0.03, r() * 6.283, 0.8 + r() * 0.5));
-  }
   // 板根：流水迴廊與霧林路旁最近的松樹；P_trunk(0,0,-1.16) 對到樹心
   const pines = trees.kinds.find((k) => k.near[0]?.name.startsWith('tree_pine'))?.arr || [];
   const pick = (n, cnt) => pines.map((t) => ({ t, d: Math.hypot(t.x - n.x, t.y - n.y) + routeDist(t.x, t.y) * 3 })).sort((a, b) => a.d - b.d).slice(0, cnt).map((e) => e.t);
@@ -104,11 +104,12 @@ export async function buildP2Props(scene, lowSpec, trees, terrain, collider = nu
     [[-406, 484], instance(scene, branch, at([[-409, 483], [-400, 483.6], [-411.5, 487.2]], 1.3), 'fg-branch')],
     [[-231, 744], instance(scene, mlog, [place(-236, 741.6, gy(-236, 741.6) - 0.04, 0.79, 1.35)], 'maze-log')], // R27 P4：苔石倒木取代迷樹鏡頭前的 3 根碎枝
     [[-100, 1340], instance(scene, branch, at([[-101.7, 1335.6, 0.6, 2.8], [-106, 1336.5, 2.2, 2.5], [-95.4, 1340, 1.1, 2.7], [-93.4, 1347.2, 2.8, 2.4]]), 'fg-branch')],
-    [[140, 790], instance(scene, flower, at([[137.5, 788.5], [139.3, 787.4], [143.2, 789.1], [136.2, 792], [133, 795.2], [141, 791.6]], 1.1), 'fg-flower')],
     [[140, 790], instance(scene, jetty, [place(157.9, 805, WATER_LEVEL, 0, 1.3)], 'lake-jetty')], // R27 P4：東岸水線的系舟短棧（原點在水線）
     [[100, 1035], instance(scene, clamp, [place(105.2, 1038.8, heightAt(105.2, 1038.8), 0, 1.2)], 'corridor-lamp')], // R27 P4：第一節拱橋右側橋頭石燈
     [[-406, 484], instance(scene, bsign, [place(-412.3, 489.2, gy(-412.3, 489.2) - 0.03, 0, 1.25)], 'bounty-sign')], // R27 P4：林道左路肩舊路牌
   ];
+  const ledges = instance(scene, ledge, lm, 'ledge');
+  if (collider) for (const im of [...fg[2][1], ...ledges]) { im.updateMatrixWorld(); const M = new T.Matrix4(); for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, M); addShell(collider, im.geometry, M, 'branch'); } } // 機關房口的大斷枝與低處的薄岩
   // R23 P3 道具（擺放依 preview-p2-props/README.md 的 P3 章節）
   // 路肩落葉堆：霧林節點與 (-152,237) 一帶，離路 2.4–3.4 m，每格約 8 m 一堆
   const lvm = [], lr = rng(2301), cells = new Set();
@@ -118,9 +119,9 @@ export async function buildP2Props(scene, lowSpec, trees, terrain, collider = nu
   // 鐵鏈絞盤：水閘兩道閘板旁的側牆，鏈條朝水槽
   const wnm = [[-5, 10.5], [5, -10.5]].map(([a, b]) => { const q = sat(a, b), w = sat(a, 0), ry = yawTo(w.x - q.x, w.y - q.y);
     collider?.addBox(q.x, q.y, 0.66 * 1.25, 0.42 * 1.25, ry, 'winch'); // R24：COL_SluiceWinch_0（1.31×0.84，含石基與支架）
-    return place(q.x, q.y, gy(q.x, q.y), ry, 1.25); });
+    return place(q.x, q.y, groundAt(q.x, q.y), ry, 1.25); });
   // R24 潮石三燭台：外圈兩根柱腳內側（與套環同一組柱，取第 2、6 根），走近時看得到
-  const cdm = [1, 5].map((i) => { const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2, x = h9.x + Math.cos(a) * 32.6, y = h9.y + Math.sin(a) * 32.6; return place(x, y, hh + 0.44, yawTo(h9.x - x, h9.y - y), 1.6); });
+  const cdm = [1, 5].map((i) => { const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2, x = h9.x + Math.cos(a) * 32.6, y = h9.y + Math.sin(a) * 32.6; collider?.addCircle(x, y, 0.35, 'candle'); return place(x, y, hh + 0.44, yawTo(h9.x - x, h9.y - y), 1.6); });
   // R24 屋簷吊燈：街心水平射線打到的房屋立面，往街心推 0.35 m；原點在頂鉤，燈底離地 3.35 − 0.72×1.3 = 2.41 m
   const sd = { x: -200 / 297, y: 220 / 297 }, ltm = [];
   // R25：射線在載入時就打得到（建築此時尚未合併，先更新世界矩陣）。R24 失敗是因為每個取樣點只往一側打，剛好都打在沒有房子的那側；改成兩側都掃、每棟最多一盞，再隔棟取一盞
@@ -136,8 +137,8 @@ export async function buildP2Props(scene, lowSpec, trees, terrain, collider = nu
   return {
     p3: [[[h9.x, h9.y], instance(scene, candle, cdm, 'candle')], [[-20, 30], instance(scene, lantern, ltm, 'lantern')], [[-152, 237], instance(scene, leaves, lvm, 'leaves')], [[SLUICE.c.x, SLUICE.c.y], instance(scene, winch, wnm, 'winch')]],
     fg,
-    sluice: (() => { const l = instance(scene, ledge, lm, 'ledge'), c = new T.Color(0.42, 0.46, 0.5); for (const im of l) { for (let i = 0; i < im.count; i++) im.setColorAt(i, c); } return l; })(), // 洞內暗，壓低亮度貼合岩壁
-    hall: instance(scene, collar, cm, 'collar'), lake: instance(scene, flower, fm, 'lampflower'),
+    sluice: (() => { const l = ledges, c = new T.Color(0.42, 0.46, 0.5); for (const im of l) { for (let i = 0; i < im.count; i++) im.setColorAt(i, c); } return l; })(), // 洞內暗，壓低亮度貼合岩壁
+    hall: instance(scene, collar, cm, 'collar'),
     passage: instance(scene, root, rootAt([...new Set([...pick(node('passage'), lowSpec ? 3 : 6), ...pick({ x: 100, y: 1040 }, lowSpec ? 3 : 6)])]), 'root'), shroud: instance(scene, root, rootAt([...new Set([...pick(node('shroud'), lowSpec ? 3 : 6), ...pick({ x: -152, y: 237 }, lowSpec ? 2 : 5)])]), 'root').concat(instance(scene, branch, sfm, 'branch')),
     maze: [...instance(scene, root, rootAt(pick({ x: -231, y: 744 }, lowSpec ? 2 : 4)), 'root'), ...instance(scene, branch, mzBr, 'branch')],
     plaza: [...instance(scene, curb, km, 'curb'), ...instance(scene, basket, bm, 'basket')], bounty: instance(scene, branch, brm, 'branch'),

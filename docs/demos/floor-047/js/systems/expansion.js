@@ -133,11 +133,7 @@ const rareUsed = Math.min(3, state.rareFlowers || 0); // 稀有花材串花冠�
 const r = kernel.ExpansionLogic.scoreBouquet(main, accent, wrap, { rare: rareUsed });
 if (rareUsed) state.rareFlowers -= rareUsed;
 kernel.player.col = kernel.player.col - 80 + r.tip;
-kernel.player.hasFlower = r.name;
-if (kernel.bouquetMesh) kernel.bouquetMesh.visible = true;
-const chip = kernel.$('flowerchip'), nm = kernel.$('flowername');
-if (chip) chip.style.display = 'flex';
-if (nm) nm.textContent = r.name;
+if (kernel.giveFlower) kernel.giveFlower(r.name); else kernel.player.hasFlower = r.name;
 if (r.grade === 'S' || r.grade === 'A') kernel.player.buff = Math.max(kernel.player.buff, 120);
 state.bouquetBest = Math.max(state.bouquetBest, r.score);
 saveExpansion(); kernel.updateHUD(); kernel.Snd.coin();
@@ -160,11 +156,8 @@ function buyShopFlower() {
 const items = [['晨露波斯菊', 120], ['金盞花束', 90], ['風鈴草花束', 150]];
 kernel.openChoices('晨露花店', items.map(([name, price]) => [name, price + ' Col', () => {
 if (kernel.player.col < price) { kernel.toast('Col 不足', ''); return;}
-kernel.player.col -= price; kernel.player.hasFlower = name;
-if (kernel.bouquetMesh) kernel.bouquetMesh.visible = true;
-const chip = kernel.$('flowerchip'), nm = kernel.$('flowername');
-if (chip) chip.style.display = 'flex';
-if (nm) nm.textContent = name;
+kernel.player.col -= price;
+if (kernel.giveFlower) kernel.giveFlower(name); else kernel.player.hasFlower = name;
 kernel.updateHUD(); kernel.Snd.coin();
 kernel.toast('獲得「' + name + '」', 'ITEM GET');
 }]));
@@ -198,6 +191,7 @@ const inn = kernel.buildings.find(b => b.id === 'inn');
 const out = inn? kernel.doorWorld(inn).out: { x: kernel.player.pos.x, z: kernel.player.pos.z};
 state.innSave = { x: out.x, z: out.z, yaw: kernel.player.yaw, hp: kernel.player.maxhp,
 col: kernel.player.col, weapons: kernel.weaponShop?.snapshot?.() || null,
+trade: kernel.trade?.snapshot?.() || null, /* 交易狀態與 Col 一起存，讀檔不白拿防具/道具 */
 stage: kernel.quest.stage,
 at: new Date().toLocaleString('zh-TW')};
 saveExpansion(); kernel.updateHUD(); kernel.Snd.ui();
@@ -215,16 +209,17 @@ const s = state.innSave;
 kernel.player.pos.set(s.x, 0, s.z);
 kernel.player.y = kernel.groundH(s.x, s.z);
 kernel.player.hp = Math.max(1, s.hp || kernel.player.maxhp);
-// col 與武器必須一起還原，否則存檔後買武器再讀檔可白拿；舊存檔無武器快照時不還原 col
-if (s.weapons && kernel.weaponShop?.restore?.(s.weapons)) kernel.player.col = s.col;
+// col 與武器/交易必須一起還原，否則存檔後買裝備再讀檔可白拿；舊存檔缺任一快照時不還原 col
+if (s.weapons && s.trade && kernel.weaponShop?.restore?.(s.weapons) && kernel.trade?.restore?.(s.trade)) kernel.player.col = s.col;
 saveExpansion(); kernel.updateHUD(); kernel.Snd.warp();
 kernel.toast('已讀取存檔（' + (s.at || '') + '）', 'LOAD');
 }]);
 kernel.openChoices('庭園旅館櫃檯', items);
 }
 function chapelWish() {
+if (kernel.wishCd > 0) { kernel.toast('願望已經收下了，明天再來吧', 'CHAPEL WISH'); return;} /* 與噴泉/許願池共用冷卻，防無冷卻刷回復 */
 if (kernel.player.col < 10) { kernel.toast('Col 不足（許願 10 Col）', 'CHAPEL'); return;}
-kernel.player.col -= 10; state.wishes++;
+kernel.player.col -= 10; kernel.wishCd = 45; state.wishes++;
 kernel.player.hp = Math.min(kernel.player.maxhp, kernel.player.hp + 1200);
 kernel.player.buff = Math.max(kernel.player.buff, 90);
 saveExpansion(); kernel.updateHUD(); kernel.Snd.coin();
@@ -386,8 +381,9 @@ organ: ['管風琴的金色音管排成扇形，按鍵邊緣被歲月磨得發�
 function furnitureAction(s) {
 const p = kernel.player;
 const faceSpot = () => { p.yaw = Math.atan2(s.x - p.pos.x, s.z - p.pos.z); };
+const returnPos = { x: p.pos.x, z: p.pos.z, yaw: p.yaw }; // 起身還原站位（修復 1）
 if (s.kind === 'chair' || s.kind === 'sofa') {
-p.sitting = s; p.lying = null;
+p.sitting = { ...s, returnPos }; p.lying = null;
 p.pos.set(s.x, 0, s.z); p.y = s.y + (s.yOff || 0); p.yaw = s.ry; p.vel.set(0, 0, 0);
 kernel.cam.yaw = s.ry + Math.PI + .45; kernel.cam.pitch = .18; kernel.cam.dist = 3.4;
 kernel.Snd.ui();
@@ -399,7 +395,7 @@ if (s.restedAt && Date.now() - s.restedAt < 60000) {
 kernel.toast('剛休息過，還不睏（同一張床 60 秒後可再休息）', 'REST', 2400); return; }
 s.restedAt = Date.now();
 const dirX = Math.sin(s.ry), dirZ = Math.cos(s.ry);
-p.lying = { ...s, footX: s.x + dirX * .92, footZ: s.z + dirZ * .92, topY: s.y + .68 };
+p.lying = { ...s, returnPos, footX: s.x + dirX * .92, footZ: s.z + dirZ * .92, topY: s.y + .68 };
 p.sitting = null;
 p.pos.set(p.lying.footX, 0, p.lying.footZ); p.y = p.lying.topY; p.yaw = s.ry; p.vel.set(0, 0, 0);
 kernel.cam.yaw = s.ry + Math.PI + .6; kernel.cam.pitch = .32; kernel.cam.dist = 3.6;
@@ -625,6 +621,19 @@ state.visited.length + '/' + kernel.buildings.length + '）', 'INTERIOR', 2400);
 }
 }
 insideId = inside? inside.id: null;
+// 牆/屋頂透視 uniforms（修復 5）：只淡出所在建築，進出平滑過渡
+if (kernel.shellUniforms) {
+  const U = kernel.shellUniforms;
+  const targetAmt = inside ? 1 : 0;
+  U.uShellAmt.value += (targetAmt - U.uShellAmt.value) * Math.min(1, dt * 6);
+  if (inside) {
+    U.uShellCenter.value.set(inside.x, inside.z);
+    U.uShellAxis.value.set(Math.cos(inside.ry), Math.sin(inside.ry));
+    U.uShellHalf.value.set(inside.w / 2 + 0.95, inside.d / 2 + 0.95);
+  }
+  U.uShellPlayer.value.set(p.x, kernel.player.y, p.z);
+  if (kernel.camera) U.uShellCam.value.copy(kernel.camera.position);
+}
 if (A.interiorLight) {
 let target = inside, bd = 1e9;
 if (!target) for (const b of kernel.buildings) {

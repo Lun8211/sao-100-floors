@@ -29,9 +29,11 @@ export const NPCS = {
 // 城鎮與湖畔的路人（第 85 層專屬模型，不可互動）；path 為繞圈行走的圓心與半徑
 export const FOLK = [
   { id: 'vendor', name: '商販', model: 'vendor', x: -14, y: 20 },
-  { id: 'fisher', name: '漁夫', model: 'fisher', x: -28, y: 44 },
-  { id: 'child', name: '孩子', model: 'child', x: -6, y: 32, path: { r: 4, speed: 0.35 } },
+  { id: 'fisher', name: '漁夫', model: 'fisher', x: -28, y: 44, places: { noon: { x: -19, y: -1 }, night: { x: 18, y: 13 } } },
+  { id: 'child', name: '孩子', model: 'child', x: -6, y: 32, path: { r: 4, speed: 0.35 }, places: { night: { x: 2, y: -17.5, r: 2.2 } } },
 ];
+/** 街坊在這個鐘點站的地方；places 沒寫的時段就是平常的位置 */
+export const placeOf = (def, hour) => ({ x: def.x, y: def.y, r: def.path?.r, ...def.places?.[timeSlot(hour)] });
 
 // 街坊閒聊（原創）：每次一句，tone 為 smile／worry／none
 export const LOCALS = {
@@ -308,8 +310,8 @@ export const SPOTS = {
   stone: { x: lk.x + 30, y: lk.y + 4, label: '在扁石旁撥動淺水', r: 4.5 },
   slope: { x: lk.x + 20, y: lk.y + 46, label: '察看坡頂斜伸的花', r: 3.5 },
   shaoheng: { ...NPCS.shaoheng, label: '和邵衡說話', r: 3 },
-  studL: { x: pa.x - 4.5, y: pa.y - 30, label: '查看左槽石釘', r: 3 },
-  studR: { x: pa.x + 4.5, y: pa.y - 30, label: '查看右槽石釘', r: 3 },
+  studL: { x: pa.x - 4.5, y: pa.y - 30, label: '查看左槽石釘', r: 4.8 },
+  studR: { x: pa.x + 4.5, y: pa.y - 30, label: '查看右槽石釘', r: 4.8 },
   inlet: { x: g7.x + 6, y: g7.y - 4, label: '在上游導板處標記巡路圖', r: 4 },
   spyLever: { ...at(-5, -7), label: '從岸邊辨認對岸的回程拉桿', r: 3 },
   plate: { ...at(-5, 7), label: '轉動入口導板', r: 3 },
@@ -324,8 +326,8 @@ export const SPOTS = {
   prints: { x: lk.x + 10, y: lk.y - 4, label: '查看乾岸上的兩串鞋印', r: 3.5 },
   shoe: { x: lk.x + 26, y: lk.y + 30, label: '撥開草叢', r: 3.5 },
   cobbler: { x: -17, y: 14, label: '把左鞋交給整備鋪', r: 3.5 },
-  mark1: { x: pa.x - 4, y: pa.y - 20, label: '查看被水沖淡的標記', r: 3 },
-  mark2: { x: pa.x + 4, y: pa.y - 12, label: '查看被水沖淡的標記', r: 3 },
+  mark1: { x: pa.x - 4, y: pa.y - 20, label: '查看被水沖淡的標記', r: 4.4 },
+  mark2: { x: pa.x + 4, y: pa.y - 12, label: '查看被水沖淡的標記', r: 4.4 },
 };
 
 // 支線定義：交給共用任務日誌（docs/shared/quest-log）記錄進度與一次性獎勵

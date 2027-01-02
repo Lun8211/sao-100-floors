@@ -26,5 +26,6 @@ export const buffs = {
 // The timer and triggers come from the shared module (S26); this file keeps only floor 24's tables.
 // `ctx`: vitals, roll() -> 0..1, immune() -> true while a crystal guards against a stun.
 export function createStatus({vitals, roll = Math.random, immune = () => false}) {
-  return createShared({vitals,kinds,buffs,casts,grace,roll,immune});
+  const worn = {get now() { return vitals.now; },get max() { return vitals.max; },hurt:n => (vitals.wear ?? vitals.hurt)(n)};
+  return createShared({vitals:worn,kinds,buffs,casts,grace,roll,immune});
 }

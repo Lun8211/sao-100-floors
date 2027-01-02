@@ -1,10 +1,12 @@
-// MIT · ai_assisted: true · human_reviewed: true
+// MIT · ai_assisted: true · human_reviewed: false
+import {seamShift} from './seam-shift.js';
 import {createActor} from './actors.js';
 import {L,$} from './hud.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>(x=clamp(x),x*x*(3-2*x));
 
 export function homecoming(group,npcs,journal,audio){
+  const shift=seamShift(group,npcs,journal);
   const recruit=createActor('zhou',{trainee:true,palette:['#364e77','#172345','#d5bf76','#6c472c']});
   group.add(recruit.root);recruit.root.scale.setScalar(.85);recruit.root.visible=false;
   const rain=npcs.partner.root,zhou=npcs.zhou.root;
@@ -59,6 +61,6 @@ export function homecoming(group,npcs,journal,audio){
     camera.position.set(joint?-.36:-2.57,1.52+.24*clamp(time/4),joint?-12.12+.46*time:-12.05);
     camera.lookAt(joint?2.36:1.56,1.03,joint?-18.04+2.28*smooth(time/4):-15.51);
   }
-  return {show,end,stage,focus,get active(){return opening},get done(){return opening&&time>4.38},recruit,
-    dispose(){cue.remove();recruit.dispose()}};
+  return {show,end,stage,focus,shift,get active(){return opening},get done(){return opening&&time>4.38},recruit,
+    dispose(){shift.dispose();cue.remove();recruit.dispose()}};
 }

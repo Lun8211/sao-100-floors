@@ -38,6 +38,8 @@ import { cartBlockers, herbalist as herbalistData } from './herb-data.js';
 import { createHerbView } from './herb-view.js';
 import { shops as gearShops } from './gear-data.js';
 import { createSettings, levels as qualityLevels } from './settings.js';
+import { createFoeTurn, halfWidth } from './foe-turn.js';
+import { byDevice } from '../../shared/status-hud/keys.js';
 import { createMenu } from './menu.js';
 import { readRecord } from './boss.js';
 import { makeCeiling } from './ceiling.js';
@@ -59,7 +61,7 @@ import { systems } from './systems.js';
 import { createActions } from './actions.js';
 import { createMapState, mapData } from './map-state.js';
 import { createMapView } from './map-view.js';
-import { stairsMark, serviceMarks } from './map-marks.js';
+import { legend, stairsMark, serviceMarks } from './map-marks.js';
 import { createTravel } from './travel.js';
 import { stops as travelStops, allOpen } from './travel-stops.js';
 import { createStatus } from './status.js';
@@ -83,7 +85,8 @@ import { crab as crabSpec, coldZones, mast as winterMast, middleOf, snowfall } f
 import { investigation } from './quest.js';
 import { height, pose, ferryAt, sailPose } from './lake.js';
 import { createSail } from './sail.js';
-import { hint as guideHint, autoOpen } from './guide-data.js';
+import { lampLight, skyLift } from './dawn.js';
+import { hint as guideHint, autoOpen, setsOff } from './guide-data.js';
 import { createWater } from './water.js';
 import { harborSound } from './audio.js';
 import { createMusic, loadScores } from './music.js';
@@ -98,18 +101,20 @@ import { dressStall } from './harbor-stall.js';
 import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy, farShape } from './shadow-proxies.js';
-import { lightShadow } from './fewer.js';
-import { createFarView } from './far-view.js';
+import { distant, lightShadow } from './fewer.js';
+import { close, createFarView, fullest, talking as apart, talkingPhone } from './far-view.js';
 import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { createHeroes } from './heroes.js';
 import { meetXi } from './xi-place.js';
 import { talkToFolk } from './folk-talk.js';
-import { lightPeople, setPeopleLight } from './people-light.js';
+import { lightTownsfolk, setPeopleLight } from './people-light.js';
 import { heroes as fighters } from './combat-data.js';
 import { createFight } from './fight.js';
 import { createBurstOverlay } from './burst-overlay.js';
 import { fitCamera } from './camera-clip.js';
+import { viewOf } from './entrance.js';
+import { pickTurn } from './burst-cinema.js';
 import { feel } from './feel.js';
 import { dummyPieces } from './dummies.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
@@ -117,10 +122,13 @@ import { withPhotoLook } from './photo-look.js';
 import { AincradClock } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadStarData } from '../../shared/sky/sky-render.js';
 import { limitTextures } from './texture-budget.js';
+import { announce, install, must, mustJson, spare, spareBytes, started } from './files.js';
+import { createLoadPanel } from './load-panel.js';
+import { createPlaceGuard } from './place-guard.js';
 import { watchOrientation } from './orient.js';
 import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 
-limitTextures();
+install(getSmartGltfLoader(),limitTextures);
 
 function block(parent, dimensions, position, color) {
   const mesh = new T.Mesh(new T.BoxGeometry(...dimensions),
@@ -130,8 +138,8 @@ function block(parent, dimensions, position, color) {
   return mesh;
 }
 
-async function place(scene, path, height, x, z, yaw = 0) {
-  const { scene: model } = await getSmartGltfLoader().loadAsync('../../shared/models/' + path);
+async function place(scene, path, height, x, z, yaw = 0, load = spare) {
+  const { scene: model } = await load('./' + path);
   const bounds = new T.Box3().setFromObject(model);
   const size = bounds.getSize(new T.Vector3());
   if (!(size.y > 0)) throw Error('模型尺寸異常 ' + path);
@@ -145,11 +153,9 @@ async function place(scene, path, height, x, z, yaw = 0) {
 }
 
 export async function start() {
-  const [world,shapes,cityData] = await Promise.all(['data','shapes','city'].map(async name => {
-    const response = await fetch('./world/'+name+'.json');
-    if (!response.ok) throw Error('地圖資料讀取失敗 ' + response.status);
-    return response.json();
-  }));
+  const loadPanel = createLoadPanel();
+  announce(loadPanel);
+  const [world,shapes,cityData] = await Promise.all(['data','shapes','city'].map(name => mustJson('./world/'+name+'.json')));
   const renderer = new T.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true;
   document.body.append(renderer.domElement);
@@ -170,7 +176,7 @@ export async function start() {
   window.__f024dynres = { get scale(){ return dynres.scale; }, get ratio(){ return renderer.getPixelRatio(); }, on: dynres.on };
   // Test hook: ?dynres_test=slow, or window.__f024slow = ms, burns that long each frame.
   if (params.get('dynres_test') === 'slow') window.__f024slow = 25;
-  const fpsMeter = createFpsMeter({ getScale: () => dynres.on ? dynres.scale : null });
+  let fpsMeter = createFpsMeter({ getScale: () => dynres.on ? dynres.scale : null });
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -188,7 +194,8 @@ export async function start() {
   sun.shadow.mapSize.setScalar(level === 'laptop' ? 2048 : 1024);
   Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:200,far:360});
   sun.shadow.normalBias = .03;
-  await loadStarData();
+  // The sky takes the stars as they arrive, so a download that hangs does not hold up the start.
+  await Promise.race([loadStarData(),new Promise(go => setTimeout(go,8000))]);
   const sky = new AincradSky({ renderer, scene, camera, preset: { floor: 24 } });
   const clock = new AincradClock();
   const shoot = photo ? setupPhoto({renderer,scene,sun,clock,camera}) : null;
@@ -206,7 +213,8 @@ export async function start() {
   const isle = land.islands.find(i => i.ring), {table:desk,recorder:seat,bell} = isle.spots;
   const shores = [...city.islands,...land.decks].map(d => d.polygon);
   const {water,updateWater,swell,still} = createWater(T,scene,shoreField(shores,[-170,-185,600,916]),isle.center);
-  const updateGround = makeGround(T,scene,land), causeway = makeCauseway(T,scene,land), updateCeiling = makeCeiling(scene), updateShore = makeFarShore(scene), updateIsle = placeIsle(scene,land), updateMist = placeMist(scene,land), sunken = createSunken(scene), reed = makeReed(scene), chamber = createChamber(scene);
+  const updateGround = makeGround(T,scene,land), causeway = makeCauseway(T,scene,land), updateCeiling = makeCeiling(scene), updateShore = makeFarShore(scene), updateIsle = placeIsle(scene,land), updateMist = placeMist(scene,land), sunken = createSunken(scene,sun), reed = makeReed(scene), chamber = createChamber(scene);
+  if (review && params.has('ruins')) fpsMeter = (await import('./ruins-compare.js')).compareRuins({sunken,meter:fpsMeter,getScale:() => dynres.on ? dynres.scale : null});
   let groundWetness = 0;
   const player = new T.Group();
   const sound = harborSound(player.position);
@@ -224,21 +232,23 @@ export async function start() {
   glow.position.set(2.2,2.6,.8);
   player.add(glow);
   scene.add(recorder.model);
-  const updateFolk = createFolk(scene,() => level);
+  const updateFolk = createFolk(scene,() => level,(x,y,z) => inPicture(x,y,z));
   const lookDir = new T.Vector3();
   const farView = createFarView(T);
   farView.add(swell,{size:Infinity,stand:still,swap:70});
-  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:farView.person(camera),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
+  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,guards:[[3.7,3.1]],ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:(x,y,z) => inPicture(x,y,z),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
-  const lightPath = landmarks(scene,world,land,harbor,level,(object,stand) => farView.add(object,{stand,swap:350}));
-  const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
+  const lightPath = landmarks(scene,world,land,harbor,level,(object,stand,swap = 350) => farView.add(object,{stand,swap,wall:(...line) => behindHouses(...line)}));
+  const townKit = (await must('./town.glb')).scene;
   const town = buildCity(scene,city,townKit,[...land.props,...dummyPieces(yard.objects)]);
   const shopHouses = await placeShopHouses(scene,city);
   const solids = [...town.solids,sunken.barrier,chamber.barrier];
   // The town's shell is far too big to test triangle by triangle for every camera ray, so it sits in a grid; the small proxies go through a Raycaster.
   const grid = createSolidGrid(town.solids);
-  const {blocked} = createSolidGrid([town.screen]), behindHouses = (from,[x,y,z]) => blocked(from.x,from.y,from.z,x,y,z);
-  town.walls(blocked);
+  const {blocked} = createSolidGrid([town.screen,...shopHouses.screens()]), behindHouses = (from,[x,y,z]) => blocked(from.x,from.y,from.z,x,y,z);
+  const inPicture = farView.person(camera,behindHouses);
+  // A causeway reaches far from the town; from the streets most of it is behind houses.
+  town.walls(blocked,causeway.children.flatMap(road => road.userData.pieces ?? []));
   const loose = new T.Raycaster();
   function rayHit(from, dir, far) {
     let best = grid.cast(from.x,from.y,from.z,dir.x,dir.y,dir.z,far);
@@ -260,30 +270,56 @@ export async function start() {
   // Testing the gate's own 220,000 triangles every frame cost up to 12 ms.
   for (const x of [-1.8,1.8]) proxy([1.4,5.6,1.8],[x,3.6,-4.5]);
   proxy([.5,1.8,.5],[3.7,1.7,-3.1]);
-  farView.add(lightShadow(T,prop('Stall',scene,[-430,.8,-3.5]),.06),{wall:behindHouses});
-  const stallDress = farView.add(dressStall(T,scene),{wall:behindHouses});
-  const ledger = prop('Ledger',scene,[-430.05,1.81,-2.86],.08);
+  // A prop with a coarse stand of its own beyond `swap` metres, and the shadow of a coarse copy.
+  // With `far` the stand itself is coarser once more from `far.swap` metres.
+  function standing(object, cell, swap, shadow, far = null) {
+    const stand = new T.Group(), [near,plain] = [cell,far?.cell].map(size => size && new T.Mesh(distant(T,object.geometry,size),object.material));
+    stand.position.copy(object.position); stand.quaternion.copy(object.quaternion); stand.scale.copy(object.scale);
+    for (const mesh of [near,plain]) if (mesh) { mesh.userData.flat = true; stand.add(mesh); }
+    object.parent.add(stand);
+    if (plain) { stand.updateMatrixWorld(true); farView.add(near,{stand:plain,swap:far.swap}); }
+    lightShadow(T,object,shadow);
+    return [object,{stand,swap}];
+  }
+  const [stall,stallFar] = standing(prop('Stall',scene,[-430,.8,-3.5]),.2,90,.06,{cell:.5,swap:250});
+  farView.add(stall,{...stallFar,wall:behindHouses});
+  // Trays and fish of a few centimetres: nothing of them shows across the lake.
+  const stallDress = farView.add(dressStall(T,scene),{wall:behindHouses,detail:.5});
+  const ledger = farView.add(prop('Ledger',scene,[-430.05,1.81,-2.86],.08));
   farView.add(prop('Inkwell',scene,[-429.62,1.81,-2.92]));
   const [deskX,deskY] = desk.center;
-  const table = farView.add(prop('Table',scene,[deskX,.8,-deskY],-Math.PI/2));
+  const table = farView.add(lightShadow(T,prop('Table',scene,[deskX,.8,-deskY],-Math.PI/2),.05));
   const chart = farView.add(prop('Map',scene,[deskX,1.568,-deskY-.1],-Math.PI/2));
+  chart.userData.flat = true; // a sheet of paper on the table
   farView.add(prop('Inkwell',scene,[deskX+.16,1.568,-deskY+.46]));
   farView.add(recorder.model,{size:1.8});
-  farView.add(lightShadow(T,prop('Bell',scene,[bell.center[0],.8,-bell.center[1]],-Math.PI/2+.3),.05));
-  const boat = (await getSmartGltfLoader().loadAsync(lodFile('./skiff.glb',level))).scene;
+  farView.add(...standing(prop('Bell',scene,[bell.center[0],.8,-bell.center[1]],-Math.PI/2+.3),.15,70,.08));
+  const boat = (await must(lodFile('./skiff.glb',level))).scene;
   mergeFlat(T,boat);
   const buoy = new T.Group();
   scene.add(buoy);
-  prop('Buoy',buoy,[0,0,0]);
-  prop('Pennant',buoy,[0,1.68,0],Math.PI/2);
+  // Something small on the harbour, by points `cell` metres apart from `swap` metres on.
+  const coarseFrom = (object, cell, swap) => {
+    const plain = new T.Mesh(distant(T,object.geometry,cell),object.material);
+    plain.position.copy(object.position); plain.quaternion.copy(object.quaternion); plain.scale.copy(object.scale);
+    plain.userData.flat = true;
+    object.parent.add(plain);
+    object.updateWorldMatrix(true,false);
+    farView.add(object,{stand:plain,swap});
+  };
+  coarseFrom(prop('Buoy',buoy,[0,0,0]),.3,130);
+  coarseFrom(prop('Pennant',buoy,[0,1.68,0],Math.PI/2),.3,130);
+  buoy.position.set(-434,0,7.5); // where the waves lift it, below
+  farView.add(buoy,{wall:behindHouses});
   scene.add(boat);
   const ferry = boat.clone();
   scene.add(ferry);
   // The year-end tree is drawn from the plaza and the lanterns of the harbour boat hang on its gunwale.
   const winterScene = await placeWinter(scene,{height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open)});
   winterScene.hang(boat);
+  farView.add(winterScene.body,{wall:behindHouses,room:.2});
 const nearLayer = createNearLayer({scene,camera});
-  xmas = placeXmas(scene,{data:city,ground:{surface:city.surface,stand:stoodOn},height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open),hung:() => winter?.hung ?? '',lantern:winterScene.lantern});
+  xmas = placeXmas(scene,{data:city,ground:{surface:city.surface,stand:stoodOn},height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open),hung:() => winter?.hung ?? '',lantern:winterScene.lantern,wall:behindHouses,placed:body => farView.add(body,{wall:behindHouses,room:.2})});
   const snowCover = createSnowCover(scene);
   // Builds the shaders of what the scene holds, for the cinema pipeline's target (colour space and tone mapping differ from the screen's).
   // Things that stream in later (people, far houses, the fir) are picked up by `watchPrograms` as soon as they appear, so that the first
@@ -352,7 +388,7 @@ const nearLayer = createNearLayer({scene,camera});
   async function warmPrograms() { await watchPrograms(); }
   // The camera sees the tree as solid only while the event is on.
   // The modeled workshops with their keepers; an unseen box of the same body keeps the player and the camera out.
-  const gearHouses = await placeGearShops(scene,gearShops,{height:(x,z) => footing({city,land})(x,z)});
+  const gearHouses = await placeGearShops(scene,gearShops,{height:(x,z) => footing({city,land})(x,z),seen:inPicture});
   for (const s of Object.values(gearShops)) { const box = block(scene,s.box.size,[s.box.at[0],(s.box.size[1]/2)+(footing({city,land})(s.box.at[0],-s.box.at[1]) ?? .8),-s.box.at[1]],0); box.visible = false; solids.push(box); }
   const mastBlock = block(scene,[2.3,7.3,2.3],[winterMast.center[0],.8+3.65,-winterMast.center[1]],0);
   mastBlock.visible = false;
@@ -361,12 +397,32 @@ const nearLayer = createNearLayer({scene,camera});
   harbor.canopy(ferry);
   moorings.forEach((x,i)=>farView.add(prop('Bollard',scene,[x,.8,6.55],i*1.7)));
   const results = await Promise.allSettled([
-    place(scene, '../../demos/floor-024/'+lodFile('gate.glb',level), 6, 0, -4.5),
-    place(scene, 'npcs/npc_town_gate_guard.glb', 1.78, 3.7, -3.1),
-    place(scene, 'props/prop_guild_quest_board.glb', 2.8, -16.5, 18.5, 2.52)
+    place(scene, lodFile('gate.glb',level), 6, 0, -4.5, 0, must),
+    place(scene, lodFile('npc_gate_guard.glb',level), 1.78, 3.7, -3.1),
+    place(scene, 'prop_guild_quest_board_low.glb', 2.8, -16.5, 18.5, 2.52),
+    place(scene, 'npc_gate_guard_far.glb', 1.78, 3.7, -3.1),
+    ...level === 'laptop' ? [place(scene, 'npc_gate_guard_low.glb', 1.78, 3.7, -3.1)] : []
   ]);
-  if (results[1].value) lightPeople(results[1].value);
-  const questBoard = results[2].value;
+  for (const guard of [results[1].value,results[3].value]) if (guard) lightTownsfolk(guard);
+  // The body between lies on the same pictures as the full one, so it wears the same material.
+  if (results[4]?.value) results[1].value?.traverse(o => { if (o.isMesh) results[4].value.traverse(l => { if (l.isMesh) l.material = o.material; }); });
+  // Gate and board from 16 m on: no picture, the colours of the full model at the corners.
+  const afar = await Promise.all(['gate','prop_guild_quest_board'].map(async (name,i) => {
+    const model = results[[0,2][i]].value;
+    if (!model) return null;
+    const far = await spare(`./${name}_far.glb`).then(g => g.scene,error => { console.error(error); return null; });
+    if (!far) return null;
+    far.position.copy(model.position); far.quaternion.copy(model.quaternion); far.scale.copy(model.scale);
+    far.traverse(o => { o.userData.flat = true; o.receiveShadow = true; });
+    return far;
+  }));
+  const questBoard = results[2].value && new T.Group();
+  if (questBoard) {
+    questBoard.add(results[2].value);
+    if (afar[1]) questBoard.add(afar[1]);
+    farView.add(results[2].value,{stand:afar[1],swap:16});
+    scene.add(questBoard);
+  }
   const failures = results.filter(r => r.status === 'rejected');
   for (const failure of failures) console.error(failure.reason);
   const eye = new T.Vector3(), direction = new T.Vector3();
@@ -394,13 +450,13 @@ const nearLayer = createNearLayer({scene,camera});
   const miniCanvas = document.createElement('canvas'), fullCanvas = document.createElement('canvas');
   let fight, groupPhoto = null;
   const travel = createTravel({stops:travelStops,store,key:'floor-024:stops',all:allOpen(location.search),map,prepare:id => Promise.all([sunken.prepare(id) ?? reed.prepare(id) ?? chamber.prepare(id) ?? updateIsle.prepare(id) ?? updateMist.prepare(id),wilds?.prepare(id)]),move:arrive,at:() => [player.position.x,-player.position.z],busy:() => fight?.trouble ?? ''});
-  const updateTravel = createTravelView(scene,travel.points);
+  const updateTravel = createTravelView(scene,travel.points,stone => farView.add(stone,{wall:behindHouses}));
   // Which quest givers have something to offer now; filled in once the board and the pets exist.
   let questOffers = () => false;
   const charts = createMapView(map,miniCanvas,fullCanvas,city,travel.points,() => [...serviceMarks(id => questOffers(id),life.marks()),...stairsMark(name => readFlags(store,{review,listed:params.get('flag')}).has(name))]);
   hud.setMinimap(miniCanvas);
   hud.setMap(fullCanvas);
-  const sfxSpecs = await loadSfx(), sfx = createSfx(() => sound.line,sfxSpecs), loot = createLoot(scene,bag), wallet = createWallet(store), progress = createProgress({growth,vitals,bag,loot,sfx,wallet,cheer:() => hero.face.smile()});
+  const sfxSpecs = await loadSfx(undefined,async url => new Response(await spareBytes(url))), sfx = createSfx(() => sound.line,sfxSpecs), loot = createLoot(scene,bag), wallet = createWallet(store), progress = createProgress({growth,vitals,bag,loot,sfx,wallet,cheer:() => hero.face.smile()});
   const gear = createGear({store,bag,wallet,sfx,level:() => growth.level,fighting:() => Boolean(foes.engaged || fight?.trouble),claimed:() => (dayBoard?.claimed?.length ?? 0) > 0});
   const smithy = createSmithy({gear,bag,wallet,sfx,teach:who => (life.on ? (who ? life.teach(who) : true) : false),chat:() => (life.on ? life.chat('mining_smithy',clock.time.hours) : null)});
   const herbs = createHerbs({store,bag,wallet,sfx,hours:() => clock.time.hours,winter:() => Boolean(winter?.open),low:() => true,busy:() => paused(),hurt:() => vitals.now,say:text => progress.say(text),picked:(item,info) => dayBoard?.picked(item,info),
@@ -413,6 +469,8 @@ const nearLayer = createNearLayer({scene,camera});
   let mg = null;
   loadMinigames().then(m => { mg = m; if (m) { life.attach(m); folkLines.fisher.lines.push(...life.chatLines('fishing_fisher')); } dayBoard?.rearm(); });
   const herbalist = createHerbalist(scene,{height:(x,z) => footing({city,land})(x,z),quality:() => level}), herbView = createHerbView(scene,{herbs,height:(x,z) => footing({city,land})(x,z)});
+  farView.add(herbalist.stand,{wall:behindHouses});
+  farView.add(scene.getObjectByName('Isle ground'),{wall:behindHouses});
   // The awning of the stall keeps the third-person camera out of it, like the shop boxes do.
   { const {at:[cx,cy],size:[w,d]} = herbalistData.cart, box = block(scene,[w+.1,2.3,d+.1],[cx,(footing({city,land})(cx,-cy) ?? .8)+1.15,-cy],0); box.visible = false; solids.push(box); }
   const chests = createChests({store,bag,wallet,sfx,busy:() => paused(),say:text => progress.say(text)}), chestView = createChestView(scene,{chests,height:(x,z) => footing({city,land})(x,z)});
@@ -435,7 +493,7 @@ const nearLayer = createNearLayer({scene,camera});
   const menu = createMenu({gear,save:store.exportText ? store : null,reload:() => setTimeout(() => location.reload(),400),bag,items,settings,sfx,story:quest.story,get board() { return dayBoard; },objective:() => quest.view().objective ?? '',go:to => to === 'map' ? toggleMap() : book.toggle(active())});
   const ambient = createAmbient({line:() => sound.line,specs:sfxSpecs,voice,noise:() => sfx.noise()}), steps = createFootsteps({play:(id,options) => sfx.play(id,options)}), foeSound = createFoeSound({play:id => sfx.play(id),fell:() => sound.line && playCombat(sound.line,'kill')});
   const festival = () => Boolean(winter?.open);
-  dayBoard = createBoard({store,bag,sfx,festival,bossDown,games:() => life.on,grant:reward => progress.reward(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
+  dayBoard = createBoard({store,bag,sfx,festival,bossDown,games:() => life.on,grant:reward => progress.reward(reward),owed:reward => progress.owed(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
   questOffers = id => id === 'board' ? dayBoard.cards.some(c => c.state === 'open') : id.startsWith('pet:') ? pets.state(id.slice(4)) === 'idle' : false;
   const crabLead = createCrab();
   winter = createWinter({store,bag,wallet,sfx,mode:photo ? 'preview' : params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});
@@ -451,7 +509,7 @@ const nearLayer = createNearLayer({scene,camera});
   fight = await createFight({quality:() => level,learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,rolled:(gain,pitch) => steps.touch(gain,pitch),underfoot:() => steps.material,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
   const inYard = () => Math.abs(player.position.x-yard.x) < yard.width/2+4 && Math.abs(-player.position.z-yard.y) < yard.depth/2+4;
   skills.mastery?.bind({flags:name => live.has(name),inYard,tell:text => progress.say(text),lend:(who,id) => skills.rules(who).lend(id ? fighters[who].skills.find(s => s.id === id) : null)});
-  const burstOverlay = createBurstOverlay();
+  const burstOverlay = createBurstOverlay(document,on => fight.press(on));
   const book = skills.book(fight.since,() => reserveCount(growth.level));
   const active = () => hero.party().find(h => h.active).id;
   let shownSkill = '';
@@ -462,17 +520,46 @@ const nearLayer = createNearLayer({scene,camera});
     shownSkill = key;
     fight.rehearse(demo?.skill,demo?.asked);
   }
-  let coldLevel = 0, mapOpen = false, mapNote = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, notes = '', chosen = null;
-  const menuReady = () => menu.opened || !(quest.paused() || mapOpen || book.open || travel.moving || sail.active);
-  const paused = () => menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active || Boolean(groupPhoto?.busy);
-  function drawMap(full) {
-    const point = [player.position.x,-player.position.z];
-    const heading = Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));
+  let coldLevel = 0, mapOpen = false, mapNote = '', framed = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, chosen = null;
+  // The way back leads to the plaza; the town is always there.
+  const mistDecks = [land.islands.find(i => i.id === 'mist-isles').outline,...land.decks.filter(d => d.surface === 'mist').map(d => d.polygon)];
+  const guard = createPlaceGuard({panel:loadPanel,home:() => travel.home(),places:[[sunkenTown,sunken,() => sunken.loaded],[reedShore,reed,() => reed.loaded],[lockChamber,chamber,() => chamber.loaded],
+    [{id:'mist-isles',on:(x,y) => mistDecks.some(ring => inside([x,y],ring))},updateMist,updateMist.loaded]]
+    .map(([{id,on},owner,loaded]) => ({id,on,loaded,name:charted.places.find(p => p.id === id)?.name ?? travel.place(id)?.name ?? '',load:() => owner.prepare(id)}))});
+  const menuReady = () => menu.opened || !(guard.open || quest.paused() || mapOpen || book.open || travel.moving || sail.active);
+  const paused = () => guard.open || menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active || Boolean(groupPhoto?.busy);
+  const onMap = () => [player.position.x,-player.position.z];
+  // Where the player is sent now: the place chosen on the map, else the step of the quest. {at, name, place} or null.
+  function goalNow() {
     const goal = quest.goal();
-    const target = map.nav ? map.nav.arrive : zones.pointer(point,goal && [goal.x,-goal.z],zone?.id);
-    if (full) charts.full(point,heading,target,chosen);
-    else charts.mini(point,heading,target);
+    const at = map.nav ? map.nav.arrive : goal?.far ? [goal.x,-goal.z] : zones.pointer(onMap(),goal && [goal.x,-goal.z],zone?.id);
+    return at && {at,name:map.nav ? map.level(map.nav.id) === 'seen' ? '未知地點' : map.nav.name : goal.name ?? '目標',place:map.nav?.id ?? zones.at(at).id};
   }
+  // The goal in the picture: a mark over it, or at the edge on the side to turn to. The goal is looked up four times a second.
+  const goalAt = new T.Vector3(), heroAt = new T.Vector3();
+  let sought = null, soughtAge = 1;
+  function markGoal(dt) {
+    soughtAge += dt;
+    if (soughtAge > .25) {
+      soughtAge = 0;
+      sought = goalNow();
+      if (sought) sought.y = (footing({city,land})(sought.at[0],-sought.at[1]) ?? .8)+2.3;
+    }
+    const p = player.position, half = innerHeight/2, quiet = !ready || paused() || Boolean(shoot || arena || fight.fold || fight.engaged || foes.engaged || fight.focus);
+    if (!sought || quiet) { hud.mark?.(null,dt,{quiet:true}); return; }
+    goalAt.set(sought.at[0],sought.y,-sought.at[1]).applyMatrix4(camera.matrixWorldInverse);
+    const behind = goalAt.z > -camera.near;
+    goalAt.applyMatrix4(camera.projectionMatrix);
+    // The hero from the ground to the tips of his hair.
+    const foot = heroAt.set(p.x,p.y,p.z).project(camera), low = (1-foot.y)*half, mid = (foot.x+1)/2*innerWidth, high = (1-heroAt.set(p.x,p.y+1.95,p.z).project(camera).y)*half, wide = (low-high)*.42;
+    hud.mark?.({x:goalAt.x,y:goalAt.y,behind,distance:Math.hypot(sought.at[0]-p.x,sought.at[1]+p.z),name:sought.name},dt,{keep:[{x:mid-wide/2,y:high,w:wide,h:low-high}]});
+  }
+  function drawMap(full) {
+    const heading = Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y)), goal = goalNow();
+    if (full) charts.full(onMap(),heading,goal,chosen);
+    else charts.mini(onMap(),heading,goal?.at);
+  }
+  function showMap(to) { charts.show(to,onMap(),goalNow()?.at); drawMap(true); }
   // The small panel of a 320 px wide phone has no room for a tutorial line above the stick.
   const roomy = () => innerWidth >= 360;
   let talking = false;
@@ -480,16 +567,16 @@ const nearLayer = createNearLayer({scene,camera});
     const view = quest.view(), {notice,points,blocked} = travel.view();
     if (Boolean(view.dialog) && !talking) sfx.play('dialogue-start');
     talking = Boolean(view.dialog);
-    hud.render({...view,prompt:(sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : null) ?? view.prompt ?? progress.prompt(player.position) ?? travel.near(),party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && quest.hint(),...progress.lines].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
-      place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
-      travel:{points,chosen,blocked}});
+    hud.render({...view,prompt:sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : view.prompt ?? (fight.fold ? null : progress.prompt(player.position) ?? travel.near()),fold:fight.fold,party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && !fight.fold && quest.hint(),...progress.lines.filter(line => line !== guideHint || !fight.fold)].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
+      place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:'',
+      mapGoal:mapOpen ? goalNow() : null,mapLegend:legend,travel:{points,chosen,blocked}});
   }
   function toggleMap() {
-    if (quest.paused() || travel.moving || sail.active || book.open || menu.opened) return false;
+    if (guard.open || quest.paused() || travel.moving || sail.active || book.open || menu.opened) return false;
     mapOpen = !mapOpen;
     chosen = null;
     mapNote = review ? '審查模式：點地點可直接跳過去' : '點地點可設為導航目標　虛線為尚未開放';
-    if (mapOpen) drawMap(true);
+    if (mapOpen) showMap(framed = 'open');
   }
   // The only place that moves the player without walking.
   function arrive({arrive:[x,y],level:ground = .8,yaw = actions.yaw}) {
@@ -502,7 +589,7 @@ const nearLayer = createNearLayer({scene,camera});
   }
   if (shoot) { Object.assign(shoot.api,{stand:(x,y,yaw) => arrive({arrive:[x,y],level:footing({city,land})(x,-y) ?? .8,yaw}),select:slot => hero.select(slot),party:() => hero.party(),player}); Object.defineProperty(shoot.api,'ready',{get:() => ready}); }
   const actions = createActions({
-    'world.interact':() => sail.active ? sail.hurry() : quest.target() ? quest.inspect() : progress.prompt(player.position) ? progress.take(player.position) : travel.near() ? toggleMap() : false,
+    'world.interact':() => sail.active ? sail.hurry() : quest.target() ? quest.inspect() : fight.fold ? false : progress.prompt(player.position) ? progress.take(player.position) : travel.near() ? toggleMap() : false,
     ...fight.handlers,
     'party.select':e => hero.select(e.slot),
     'sound.toggle'() { sound.toggle(); music.mute(!sound.on); },
@@ -527,7 +614,7 @@ const nearLayer = createNearLayer({scene,camera});
     'menu.reset':e => menu.reset(e.cancel),
     'item.use':e => items.use(e.slot ? items.slotItem(e.slot) : e.item).ok,
     'ui.character'() {
-      if (quest.paused() || travel.moving || sail.active || mapOpen || menu.opened) return false;
+      if (guard.open || quest.paused() || travel.moving || sail.active || mapOpen || menu.opened) return false;
       book.toggle(active());
     },
     'book.hero':e => book.open && hero.select(e.slot),
@@ -554,8 +641,11 @@ const nearLayer = createNearLayer({scene,camera});
       if (!mapOpen) return quest.close();
       mapOpen = false;
     },
-    'map.pan'(e) { if (!mapOpen) return false; charts.pan(e.dx,e.dy); drawMap(true); },
-    'map.zoom'(e) { if (!mapOpen) return false; charts.zoom(e.factor,e.x,e.y); drawMap(true); },
+    'map.pan'(e) { if (!mapOpen) return false; framed = ''; charts.pan(e.dx,e.dy); drawMap(true); },
+    'map.zoom'(e) { if (!mapOpen) return false; framed = ''; charts.zoom(e.factor,e.x,e.y); drawMap(true); },
+    'map.show'(e) { if (!mapOpen) return false; showMap(framed = e.to); },
+    // The picture got its box, or the phone was turned: the same view again, for the new shape.
+    'map.size'() { if (!mapOpen) return false; if (framed) showMap(framed); else drawMap(true); },
     'map.pick'(e) {
       const id = mapOpen && charts.pick(e.x,e.y);
       if (!id) return false;
@@ -576,7 +666,17 @@ const nearLayer = createNearLayer({scene,camera});
     if (result === 'accepted' && !event.id.startsWith('move.') && event.id !== 'camera.look') present();
   },1.31,() => settings.get('sensitivity')); // Arrivals face the canal and the fish market.
   player.rotation.y = actions.yaw;
-  hud.connect(actions);
+  // The tutorial offers itself before the first input. Whoever walks or strikes instead plays on, and the page closes.
+  let offered = false, played = false;
+  hud.connect({reset:actions.reset,dispatch(event) {
+    if (offered && event.id !== 'camera.look') {
+      if (setsOff(event) && menu.opened) menu.close();
+      offered = event.id === 'audio.unlock';
+    }
+    const result = actions.dispatch(event);
+    played ||= setsOff(event) && result === 'accepted';
+    return result;
+  }});
   // The group photo (S37): P or the camera button, never in a fight. The fir is put behind the party when it stands.
   // A spot is free when it has ground at about the same height and nothing solid stands between it and the hero, at the knee or the chest.
   const sight = new T.Raycaster(), from = new T.Vector3(), way = new T.Vector3();
@@ -638,6 +738,9 @@ const nearLayer = createNearLayer({scene,camera});
   const clerkPosition = new T.Vector3(-430,.8,-3);
   const turnBoard = await makeClerk(scene,notice,prop,level);
   farView.add(turnBoard.model,{size:1.8});
+  farView.add(notice,{wall:behindHouses});
+  for (const part of notice.children.filter(o => o.isMesh && (o.geometry.index?.count ?? 0) > 300)) coarseFrom(part,.2,130);
+  farView.add(turnBoard.rope,{wall:behindHouses});
   const board = new T.Group();
   board.position.set(-10,3.75,-8);
   board.rotation.y = -.67;
@@ -724,7 +827,7 @@ const nearLayer = createNearLayer({scene,camera});
     const back = (camera.position.x-p.x)*Math.cos(yaw)-(camera.position.z-p.z)*Math.sin(yaw), high = camera.position.y-p.y;
     // Head and upper body as they are in a roll, nearer to the wall than he stands. The feet too while there is room for them.
     const body = Math.atan2(high-.4,back-.45)+2*deg, feet = rolling && back > 1.5 ? Math.atan2(high,back-.8)+2*deg : 0;
-    const edge = rolling || fight.engaged ? Math.max(body,feet) : 0;
+    const edge = rolling || fight.engaged || sunken.around(p) ? Math.max(body,feet) : 0;
     // The upper edge stays within 12 degrees of level, where an enemy a sword's length away still shows.
     const span = T.MathUtils.clamp((edge-12*deg)/2,half,widest);
     const aim = Math.max(still,Math.min(edge-span,lowest)), more = T.MathUtils.clamp(edge-aim,span,widest)-half;
@@ -741,9 +844,15 @@ const nearLayer = createNearLayer({scene,camera});
     ahead.normalize().multiplyScalar(Math.cos(look)).setY(-Math.sin(look));
     camera.lookAt(ahead.add(camera.position));
   }
+  const foeTurn = createFoeTurn();
   function follow(dt) {
-    const p = player.position, {yaw} = actions;
-    if (dt) fight.step(actions);
+    const p = player.position;
+    if (dt) {
+      fight.step(actions);
+      const on = settings.get('foeTurn') && !fight.cinema && fight.fold !== null && !wilds?.duelling;
+      actions.turn(foeTurn.step(dt,{yaw:actions.yaw,eye:camera.position,hero:p,foes:foes.foes?.all,half:halfWidth(camera.fov,camera.aspect),on,holding:actions.holding,walking:Boolean(actions.forward || actions.right)}));
+    }
+    const {yaw} = actions;
     // Just under three metres above the ground, looking down 6 degrees, so buildings fill the view.
     target.set(p.x,p.y+2.15,p.z);
     lookAtHero(p);
@@ -755,7 +864,7 @@ const nearLayer = createNearLayer({scene,camera});
     camera.lookAt(target);
     // In a fight every hand's breadth counts, so with its back to a wall the camera stands closer to it.
     const near = Math.hypot(camera.position.x-p.x,camera.position.z-p.z);
-    if (near < 1.2 && (fight.rolling || fight.engaged)) {
+    if (near < 1.2 && (fight.rolling || fight.engaged || sunken.around(p))) {
       ahead.set(Math.cos(yaw),0,-Math.sin(yaw));
       camera.position.addScaledVector(ahead,Math.max(0,Math.min(.2,rayHit(camera.position,ahead,.5)-.13))*Math.min(1,(1.2-near)*2));
     }
@@ -765,7 +874,9 @@ const nearLayer = createNearLayer({scene,camera});
     const held = fight.cinema?.phase === 'cut' || book.open, shook = feel.shake.step(dt,held), fov = baseFov+(held ? 0 : wide*2/deg-feel.punch.step(dt));
     if (!held && feel.shake.trauma > 0) { camera.position.x += shook.x; camera.position.y += shook.y; camera.position.z += shook.z; camera.rotateZ(shook.roll); }
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    if (fight.cinema?.phase === 'cut' && !book.open) closeUp(fight.cinema.share);
+    const cut = fight.cinema?.phase === 'cut' ? fight.cinema : null;
+    if (!cut) side = null;
+    if (cut && !book.open) cut.foe ? showChief(cut) : closeUp(cut.share);
     if (book.open) besideBook();
     const point = [p.x,-p.z];
     zone = zones.at(point,zone?.id);
@@ -774,13 +885,39 @@ const nearLayer = createNearLayer({scene,camera});
     placeLabel = (road ? [road.name,road.stop ?? (road.to && '距'+road.to+' '+Math.round(road.left)+' m')]
       : [zone.name || '帕納雷澤',city.islands.find(i => inside(point,i.polygon))?.name]).filter(Boolean).join(' · ');
   }
-  // The cut-in of a burst: the camera stands before the hero, a little to his right, and creeps closer to the face.
+  // The cut-in of a burst: the camera stands before the hero, a little to one side where no wall and no foe hides the face, and creeps closer.
+  let side = null;
   function closeUp(share) {
-    const p = player.position, a = player.rotation.y+.6, far = 1.75-.35*Math.min(1,share);
+    const p = player.position, all = foes.foes?.all ?? [];
     target.set(p.x,p.y+1.5,p.z);
+    side ??= pickTurn(turn => {
+      const a = player.rotation.y+turn, x = -Math.cos(a), z = Math.sin(a);
+      return rayHit(target,direction.set(x,0,z),2.05) >= 1.9 && !all.some(f => !f.gone && [.7,1.2,1.9].some(d => Math.hypot(f.x-p.x-x*d,f.z-p.z-z*d) < (f.radius ?? .5)+.5));
+    });
+    const a = player.rotation.y+side, far = 1.75-.35*Math.min(1,share);
     offset.set(-far*Math.cos(a),.05,far*Math.sin(a));
     camera.position.copy(target).add(offset.setLength(Math.max(.6,Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.15))));
     camera.lookAt(target);
+  }
+  // The close-up of a chief as he wakes. Behind it the hero already faces him, with the usual camera at his back.
+  function showChief({foe,share,brief}) {
+    const p = player.position, {eye,look} = viewOf(foe.kind,share,foe,{aspect:camera.aspect,brief});
+    actions.face(player.rotation.y = Math.atan2(foe.z-p.z,p.x-foe.x));
+    target.copy(look);
+    offset.copy(eye).sub(target);
+    const far = offset.length();
+    camera.position.copy(target).add(offset.setLength(Math.max(1.2,Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.3))));
+    camera.lookAt(target);
+  }
+  // In that close-up only the room (without what is `bare`) and the chief are drawn, with the shadows as they were a moment ago. Lights stay, or every
+  // material would be made anew. Returns the way back.
+  function closedSet({room,bare = []}) {
+    const away = [], kept = renderer.shadowMap.autoUpdate, lit = o => o.isLight || o.children.some(lit), hide = o => { if (o.visible && !o.isLight) if (lit(o)) o.children.forEach(hide); else away.push(o); };
+    for (const o of scene.children) if (!room.includes(o.name)) hide(o);
+    for (const name of bare) { const o = scene.getObjectByName(name); if (o?.visible) away.push(o); }
+    for (const o of away) o.visible = false;
+    renderer.shadowMap.autoUpdate = false;
+    return () => { for (const o of away) o.visible = true; renderer.shadowMap.autoUpdate = kept; };
   }
   // The hero stands in the part of the picture the page leaves free, seen from the side that has the most room.
   function besideBook() {
@@ -809,9 +946,53 @@ const nearLayer = createNearLayer({scene,camera});
     if (!model) return;
     model.traverse(o => { o.castShadow = false; });
     scene.add(shadowProxy(name));
-    const stand = farShape(name);
+    let stand = farShape(name), swap = 260;
+    if (name === 'gate' && afar[0]) {
+      const middle = new T.Group(), light = new T.Group(), plain = afar[0].clone(true);
+      // From 75 m its carving is under two pixels.
+      plain.updateMatrixWorld(true);
+      plain.traverse(o => { if (o.isMesh) o.geometry = distant(T,o.geometry,(level === 'laptop' ? .2 : .35)/o.matrixWorld.getMaxScaleOnAxis()); });
+      light.add(afar[0],plain);
+      middle.add(light,stand);
+      farView.add(afar[0],{stand:plain,swap:75});
+      farView.add(light,{stand,swap});
+      stand = middle;
+      swap = level === 'laptop' ? 18.5 : 16; // as many points a metre on both screens
+    }
+    if (name === 'guard') {
+      // Three bodies: the full one near, the one for afar beyond talking distance, and the plain shape across the plaza.
+      const twin = results[3].value, afar = new T.Group();
+      afar.add(stand);
+      swap = 80;
+      if (twin) {
+        twin.traverse(o => { o.castShadow = false; });
+        afar.add(twin);
+        if (level !== 'laptop') {
+          // On a phone from 18 m on, 40 lines high, by points 6 cm apart: from the mast he stands behind the crowd of the plaza.
+          const plain = twin.clone(true), pair = new T.Group();
+          plain.updateMatrixWorld(true);
+          plain.traverse(o => { if (o.isMesh) o.geometry = distant(T,o.geometry,.06/o.matrixWorld.getMaxScaleOnAxis()); });
+          pair.add(twin,plain);
+          afar.add(pair);
+          farView.add(twin,{stand:plain,swap:18});
+          farView.add(pair,{stand,swap});
+        } else farView.add(twin,{stand,swap});
+        swap = level === 'laptop' ? apart : talkingPhone+7; // from the camera again
+      }
+      stand = afar;
+      const between = results[4]?.value;
+      if (between) {
+        // Measured from the camera, which follows almost 6 m behind the player.
+        between.traverse(o => { o.castShadow = false; });
+        const middle = new T.Group();
+        middle.add(afar,between);
+        farView.add(between,{stand:afar,swap});
+        stand = middle;
+        swap = close+5;
+      }
+    }
     scene.add(stand);
-    farView.add(model,{stand,swap:name === 'gate' ? 260 : 80,wall:behindHouses});
+    farView.add(model,{stand,swap,wall:behindHouses});
   });
   const quayLight = new T.PointLight(0xffc386,0,20,1.5);
   quayLight.position.set(-432,4.4,6);
@@ -852,7 +1033,7 @@ const nearLayer = createNearLayer({scene,camera});
   const timer = new T.Timer();
   timer.connect(document);
   const step = 1/60;
-  let carried = 0, toldGuide = false;
+  let carried = 0, toldGuide = false, shownBook = false;
   const boardFrom = new T.Vector3(), deckAt = new T.Vector3();
   let face = false;
   // The crossing: the player steps from the dock to the deck, stands on it while it sails, and is put ashore at the far dock.
@@ -871,6 +1052,9 @@ const nearLayer = createNearLayer({scene,camera});
     if (travel.board(id)) arrive(travel.place(id));
   }
   let animation;
+  // Rays meet the gate and the walls only where their matrices put them, and nothing has been drawn yet: without this the camera
+  // starts inside a pillar of the gate, and a panel opened at once keeps it there.
+  scene.updateMatrixWorld(true);
   follow(0);
   let elapsed = 0;
   let wind;
@@ -891,6 +1075,7 @@ const nearLayer = createNearLayer({scene,camera});
     sky.applyLighting({ sun, hemi, fog: scene.fog });
     // Pale paving and plaster throw daylight back into the shaded side of the streets.
     hemi.intensity *= 1.7;
+    hemi.intensity *= skyLift(clock.time.hours,sky.lighting.sunDir.y);
     if (status.held('night')) hemi.intensity *= 1+.6*sky.lighting.night;
     const grey = hemi.color.r*.3+hemi.color.g*.5+hemi.color.b*.2;
     hemi.color.lerp(shade.setRGB(grey*1.05,grey,grey*.93),.4);
@@ -906,11 +1091,18 @@ const nearLayer = createNearLayer({scene,camera});
     hemi.intensity *= 1-.45*fight.focus;
     const x = -430 + .65 * Math.sin(elapsed * .23);
     hud.tick(dt);
-    if (!toldGuide && elapsed > 5 && !paused()) { toldGuide = true; if (autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')})) { if (menuReady()) menu.open('guide'); } else if (!settings.get('guided') && !review) progress.say(guideHint); }
+    // Shown with the first picture, never on top of a player who has already set off: he gets the line instead.
+    if (!toldGuide && !paused() && !fight.chief) {
+      const open = !played && menuReady() && autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')});
+      if (open) offered = menu.open('guide') !== false;
+      else if (elapsed > 5 && !settings.get('guided') && !review) progress.say(guideHint);
+      toldGuide = open || elapsed > 5;
+    }
     travel.step(dt);
     sail.step(dt);
     ride(dt);
-    if (!paused()) status.step(dt);
+    guard.update(dt,player.position.x,-player.position.z,!travel.moving && !sail.active);
+    if (!paused() && !fight.entering) status.step(dt);
     carried = paused() ? 0 : carried+dt;
     while (carried >= step) {
       follow(step);
@@ -919,7 +1111,9 @@ const nearLayer = createNearLayer({scene,camera});
     // The sword is drawn where the last rules step left it, so the pose comes after the steps.
     rehearse();
     if (paused()) fight.settle(dt);
-    if (book.open || sail.active) follow(0);
+    // Once more as the book closes: with another page open the camera would stay where it showed the skill, at the height of the passers-by.
+    if (book.open || shownBook || sail.active) follow(0);
+    shownBook = book.open;
     hero.updatePose({speed:0,time:elapsed,walkPhase:0,turnBank:0});
     skills.mastery?.check();
     if (!groupPhoto?.busy) fight.update(paused() && !book.open ? 0 : dt,carried/step,camera);
@@ -945,8 +1139,8 @@ const nearLayer = createNearLayer({scene,camera});
     nearLayer.update({type:snowing ? 'snow' : raining ? 'rain' : 'clear',intensity:snowing ? winterScene.snow : raining ? .5 : 0,hours:here.hours,level:settings.get('quality') === 'low' ? 'low' : trimOf(trim).near ? 'phone' : level,dt});
     xmas.update({player:player.position,camera,hours:here.hours,level:trimOf(trim).near ? 'phone' : level,dt,time:elapsed});
     xmas.chime(player.position,elapsed,(gain,pitch) => sfx.play('winter-chime',{pitch,gain:.5*gain}));
-    if (winter.open !== maststand) {
-      maststand = winter.open;
+    if ((winter.open && !winterScene.missing) !== maststand) {
+      maststand = !maststand;
       const at = solids.indexOf(mastBlock);
       if (maststand && at < 0) solids.push(mastBlock,firBlock);
       if (!maststand && at >= 0) solids.splice(at,1);
@@ -975,13 +1169,12 @@ const nearLayer = createNearLayer({scene,camera});
     // The boats are six or seven pieces each; past this far they are fog and are not drawn.
     boat.visible = Math.hypot(boat.position.x-player.position.x,boat.position.z-player.position.z) < 280;
     ferry.visible = Math.hypot(ferry.position.x-player.position.x,ferry.position.z-player.position.z) < 280;
-    crossing = sail.active ? (sail.phase === 'sailing' ? '渡船航行中・約 '+sail.left+' 秒　Esc 或輕點加快' : sail.phase === 'boarding' ? '登船中' : '靠岸') : player.position.x < -423 ? '渡船 · '+route.status+' ｜ 船班牌可登船' : '';
+    crossing = sail.active ? (sail.phase === 'sailing' ? '渡船航行中・約 '+sail.left+' 秒　'+byDevice('按 Esc 加快','輕點加快') : sail.phase === 'boarding' ? '登船中' : '靠岸') : player.position.x < -423 ? '渡船 · '+route.status+' ｜ 船班牌可登船' : '';
     updateWater(elapsed,wind,sun,clock.time.hours);
     updateHarbor(trip,dt,elapsed);
     updateCeiling(sky.lighting,scene.fog.density);
     updateShore(sky.lighting,scene.fog.density);
     causeway.userData.refresh();
-    causeway.userData.update(player.position,level);
     harbor.place(player.position.x,player.position.z,level);
     if (ready && shaderTick++ % 20 === 0) watchPrograms();
     loot.update(dt);
@@ -1004,18 +1197,18 @@ const nearLayer = createNearLayer({scene,camera});
     wilds?.update(player.position,level !== 'laptop');
     sunken.update(player.position,level,{time:elapsed,wind,wet:groundWetness,day:1-sky.lighting.night});
     chamber.update(player.position,level,{time:elapsed,camera,night:sky.lighting.night});
-    glow.intensity = Math.max(clock.time.hours < 6 || clock.time.hours >= 18 ? 7 : 0,9*fight.focus);
+    glow.intensity = Math.max(clock.time.hours >= 18 ? 7 : 7*lampLight(clock.time.hours,sky.lighting.sunDir.y),9*fight.focus);
     lightPath(clock.time.hours, trip.weather === 'lake_fog');
     const {hours} = clock.time;
     updateFolk(player.position,hours,dt);
     townLife?.update(player.position,hours,dt);
-    const evening = T.MathUtils.smoothstep(hours,17.2,18.6)+1-T.MathUtils.smoothstep(hours,5.2,6.4);
+    const evening = lampLight(hours,sky.lighting.sunDir.y);
     setPeopleLight(evening);
     stallDress.userData.light(evening);
     updateTravel(elapsed,evening,travel.view().dark);
     const lampNear = town.update(player.position,level,evening,groundWetness,quayLight);
     shopHouses.update(player.position,level);
-  gearHouses.update(player.position,level,dt,id => smithy.at === id);
+  gearHouses.update(player.position,level,dt,id => smithy.at === id,camera.position);
     if (!lampNear) quayLight.position.set(-432,4.4,6);
     quayLight.intensity = evening*(lampNear ? 26 : 12);
     reed.update(player.position,camera.position,{level,time:elapsed,hours,evening,wind,wet:groundWetness,fog:scene.fog.color,sun,lamp:quayLight});
@@ -1028,11 +1221,15 @@ const nearLayer = createNearLayer({scene,camera});
     present();
     shoot?.aim();
     groupPhoto?.update(dt);
-    lightBodies.update(player.position);
+    lightBodies.update(player.position,{phone:level !== 'laptop',hold:talking,most:townLife?.guarded ? 0 : fullest});
     farView.update(camera,renderer.domElement.height);
-    harbor.cull(camera);
-    town.hide(camera.position);
+    harbor.cull(camera,behindHouses);
+    causeway.userData.update(player.position,level,photo || groupPhoto?.busy ? null : camera);
+    town.hide(camera);
+    markGoal(dt);
+    const back = fight.entering && foes.entrance ? closedSet(foes.entrance) : null;
     pipeline.render(scene, camera);
+    back?.();
   }
   function resetTime() {
     carried = 0;
@@ -1074,10 +1271,11 @@ const nearLayer = createNearLayer({scene,camera});
   snowCover.prepare();
   await warmPrograms();
   ready = true;
+  started();
   // Something added straight to the scene later (a shop keeper streamed in as the quay comes near) starts its build at once,
   // not up to twenty pictures later, so the picture that first shows it does not build it.
   scene.addEventListener('childadded',({child}) => { watchPrograms(child); });
-  notes = failures.map(f => '模型載入失敗｜' + f.reason.message).join('\n');
+  if (failures.length || winterScene.missing) progress.say('有些佈置沒有下載完，重新整理頁面可以再試一次');
   fight.warm(camera);
   frame(performance.now());
   fight.clear();

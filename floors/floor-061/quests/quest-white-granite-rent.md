@@ -10,6 +10,16 @@ cross_floor_thread: ""
 prerequisites: []
 world_flags_set:
 - "flag_f061_housing_registry_helped"
+- "flag_f061_house_sitting"   # 分支 A 才寫入
+- "flag_f061_owner_truth_told"   # 分支 C 依選擇寫入
+- "flag_f061_owner_truth_kept"   # 分支 C 依選擇寫入
+flag_rules:
+  flag_f061_house_sitting:
+    excludes_flags: ["flag_f061_owner_truth_told", "flag_f061_owner_truth_kept"]
+  flag_f061_owner_truth_told:
+    excludes_flags: ["flag_f061_house_sitting", "flag_f061_owner_truth_kept"]
+  flag_f061_owner_truth_kept:
+    excludes_flags: ["flag_f061_house_sitting", "flag_f061_owner_truth_told"]
 ai_assisted: true
 ai_workflow: "AI 協助查證原作錨點後擴寫原創支線；原創內容已就地標註【本計畫原創】，非原作設定"
 ---

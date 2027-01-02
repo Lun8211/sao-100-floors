@@ -259,35 +259,71 @@ export function materials({ env }) {
   };
   // 泥土與岩面：遠近兩種大小疊起來，看不出重複；大塊的明暗由雜訊給
   // first：最前面先跑的一段，挖洞用（要另外給 tag）
-  const soil = (skin, { color = '#141a30', size = 7, light = 0.22, first = '', tag = '', ...o } = {}) => {
+  // glow：Blender 算好的燈光照在地上的樣子 { map, box: [x0, z0, 寬, 長], k: 天光・冷光・花燈各乘多少, cold: 冷光的顏色 }。只有北大街那一段有，路面和路邊的地都用
+  const LAMPS = ({ cold }, shift = '') =>
+    `{ vec2 q = (vW.xz ${shift} - uRoadBox.xy) / uRoadBox.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) { vec3 li = textureLod(uRoadLit, q, 0.).rgb; li *= li; vec3 c = diffuseColor.rgb; diffuseColor.rgb *= mix(1., li.r * uRoad.x, smoothstep(0., .04, min(q.y, 1. - q.y))); totalEmissiveRadiance += c * (${cold} * li.g * 2. * uRoad.y + vec3(1.25, .36, .66) * li.b * uRoad.z); } }`;
+  const lamplit = (m, { map, box, k }) => {
+    const old = m.onBeforeCompile;
+    m.onBeforeCompile = (q, r) => {
+      old.call(m, q, r);
+      Object.assign(q.uniforms, { uRoadLit: { value: map }, uRoadBox: { value: new THREE.Vector4(...box) }, uRoad: k });
+      q.fragmentShader = q.fragmentShader.replace(
+        '#include <common>',
+        '#include <common>\nuniform sampler2D uRoadLit; uniform vec4 uRoadBox, uRoad;',
+      );
+    };
+    return m;
+  };
+  // 街上的擺設：顏色在頂點上（或給 map），和腳下的地面吃同一份光圖
+  // snow：藍色 2 的頂點是地上的雪、3 是架高的雪（scene/street-props.mjs 的 heap），顏色照地上的霜，邊緣散開
+  // 椅子這類東西會擋住自己腳下的光，連同上面的雪都往街心挪半公尺去取；燈在上面，朝上的面亮、側面暗
+  const prop = ({ glow = null, map = null, snow = false, code = '', tag = '', ...o } = {}) => {
+    const m = emit(
+      std('#ffffff', { vertexColors: !map, map, ...o }),
+      `${
+        snow
+          ? `if (vColor.b > 1.5) { vec2 p = vW.xz * 5. + vW.y * 3., e = vec2(.1, 0.); float h0 = n2(p) + .5 * n2(p * 2.7), grain = n2(vW.xz * 11.) * .6 + n2(vW.xz * 31.) * .4;
+if (vColor.r < .05 + .3 * grain + .7 * max(0., n2(vW.xz * 2.9) - .4)) discard;
+vec2 g = vec2(n2(p + e) + .5 * n2((p + e) * 2.7), n2(p + e.yx) + .5 * n2((p + e.yx) * 2.7)) - h0; normal = normalize(normal - mat3(viewMatrix) * vec3(g.x, 0., g.y) * 1.6);
+diffuseColor.rgb = ${GL.frost} * mix(.2, .5, smoothstep(.1, .8, vColor.r)) * mix(.78, 1.12, grain); }`
+          : ''
+      } ${code} ${glow ? LAMPS(glow, snow ? '- vec2(sign(vW.x) * .55 * step(.6, abs(vColor.b - 2.)), 0.)' : '') : ''} ${snow ? 'if (vColor.b < 1.5) totalEmissiveRadiance *= mix(.16, .62, clamp(inverseTransformDirection(normal, viewMatrix).y, 0., 1.));' : ''}`,
+      'w-prop' + (snow ? 'S' : '') + tag + (glow ? 'G' + glow.cold : ''),
+    );
+    return glow ? lamplit(m, glow) : m;
+  };
+  const soil = (skin, { color = '#141a30', size = 7, light = 0.22, first = '', tag = '', glow = null, ...o } = {}) => {
     const map = tile(skin);
     if (!map) return emit(std(color, { roughness: 1, ...o }), first, 'w-soil' + tag);
-    return emit(
+    const m = emit(
       std('#ffffff', { roughness: 1, ...o }),
       `${first} { vec3 wn = inverseTransformDirection(normal, viewMatrix), a = skin(vW / ${size.toFixed(1)}, wn), b = skin(vW / ${(size * 4.3).toFixed(1)} + .37, wn); float far = smoothstep(18., 80., length(cameraPosition - vW)), lay = n2(vW.xz * .045) * .6 + n2(vW.xz * .19 + 7.) * .4;
-      diffuseColor.rgb = mix(a, b, .25 + .6 * far) * mix(.42, 1.25, smoothstep(.28, .72, lay)) * ${light.toFixed(3)}; normal = dent(normal, dot(a, vec3(.4)) * (1. - far), .05); }`,
-      'w-soil' + skin + size + light + tag,
+      diffuseColor.rgb = mix(a, b, .25 + .6 * far) * mix(.42, 1.25, smoothstep(.28, .72, lay)) * ${light.toFixed(3)}; normal = dent(normal, dot(a, vec3(.4)) * (1. - far), .05); } ${glow ? LAMPS(glow) : ''}`,
+      'w-soil' + skin + size + light + tag + (glow ? 'G' + glow.cold : ''),
       map,
     );
+    return glow ? lamplit(m, glow) : m;
   };
   // 路面的薄冰映出往北流的極光。細的亮線（1.1）與整體（.42）是層主 2026-12-25 選的：原本 2.6 與 .55，有人實玩說眩光、看不清路
   // 霜：大片大片的由雜訊決定，邊緣照霜花的圖散成羽毛（沒有載到圖就是原本模糊的一片）
-  const ice = (map, o = {}) => {
+  const ice = (map, { glow = null, ...o } = {}) => {
     const rime = tile('rime');
-    return emit(
+    const m = emit(
       std('#ffffff', { map, roughness: 0.82, metalness: 0.15, envMap: env, envMapIntensity: 0.3, ...o }),
       `{ diffuseColor.rgb *= mix(.66, 1.2, n2(vW.xz * .13)); ${
         rime
           ? `float lay = smoothstep(.4, .82, n2(vW.xz * .42) * .6 + n2(vW.xz * 1.7) * .4), fern = texture2D(uSkin, vW.xz / .82).r, fr = smoothstep(.2, .86, lay + (fern - .5) * .62 * lay); diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost} * mix(.3, .52, fern), fr * .62);`
           : `diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost} * .5, smoothstep(.56, .78, n2(vW.xz * .42) * .6 + n2(vW.xz * 1.7) * .4) * .55);`
       } }
+    ${glow ? LAMPS(glow) : ''}
     { float a = smoothstep(.4, .62, n2(vW.xz * vec2(.5, .3)) * .55 + n2(vW.xz * 1.9) * .3 + n2(vW.xz * 6.) * .15), q0 = vW.x + sin(vW.z * .08 + uT * .12) * .7, s = pow(n2(vec2(q0 * 1.3, vW.z * .045 - uT * .05)), 2.) * .9 + pow(n2(vec2(q0 * 7., vW.z * .06 + uT * .07)), 4.) * 1.1;
     vec3 v = normalize(cameraPosition - vW); float f = pow(1. - clamp(v.y, 0., 1.), 2.2); totalEmissiveRadiance += mix(${GL.cool}, ${GL.deep}, n2(vW.xz * vec2(.2, .03) + uT * .03)) * a * s * (.12 + f * .8) * .42 * uDim; }`,
-      'w-ice' + (rime ? 'R' : ''),
+      'w-ice' + (rime ? 'R' : '') + (glow ? 'G' + glow.cold : ''),
       rime,
     );
+    return glow ? lamplit(m, glow) : m;
   };
-  return { uT, uDim, uFocus, std, world, emit, seeThrough, black, soil, ice };
+  return { uT, uDim, uFocus, std, world, emit, seeThrough, black, soil, ice, prop };
 }
 
 // 街石：用圖的話一塊大約半公尺；沒有載到就用下面程式畫的黑鋼石板。UV 一格寬 11、長 14 公尺（各場景的 quad 照這個算）
@@ -811,6 +847,11 @@ export function shrubs({ mats, rnd, list }) {
     for (let i = 0; i < (w > 3 ? 3 : 2); i++) grow(X, Y, a + rr(-0.62, 0.62), l * rr(0.68, 0.86), w * 0.66);
   };
   for (let i = 0; i < 6; i++) grow(128 + rr(-26, 26), 250, PI / 2 + (i / 5 - 0.5) * 1.9 + rr(-0.12, 0.12), rr(44, 60), 4.6);
+  // 長到圖外面的整叢縮回來，不然枝子會被切成一條直線
+  const kx = Math.min(1, 119 / Math.max(...twigs.map(t => Math.abs(t[2] - 128)))),
+    ky = Math.min(1, 241 / Math.max(...twigs.map(t => 250 - t[3])));
+  for (const t of [...twigs, ...dots])
+    for (let i = 0; i < (t.length > 2 ? 4 : 2); i++) t[i] = i % 2 ? 250 - (250 - t[i]) * ky : 128 + (t[i] - 128) * kx;
   const draw = lit =>
       canvas(256, 256, g => {
         g.lineCap = 'round';
@@ -854,9 +895,20 @@ export function shrubs({ mats, rnd, list }) {
 }
 
 /* ---------- 可走的範圍：形狀的聯集。在裡面就不動，走出去就推回最近的邊 ---------- */
-// 形狀：{ x0, x1, z0, z1, y?(x,z) } 或 { x, z, r, y? }；障礙：[x, z, r]
+// 形狀：{ x0, x1, z0, z1, y?(x,z) }、{ x, z, r, y? }，或一段弧 { x, z, r0, r1, half }（half：從正南往兩側各張開幾弧度）；障礙：[x, z, r]
 export function walkable(shapes, blocks = [], pad = 0.35) {
   const near = (s, x, z, k) => {
+    if (s.r1) {
+      const dx = x - s.x,
+        dz = z - s.z,
+        r = clamp(hypot(dx, dz), s.r0 + k, s.r1 - k),
+        a0 = s.half - k / s.r1,
+        a = clamp(Math.atan2(dx, dz), -a0, a0),
+        X = s.x + Math.sin(a) * r,
+        Z = s.z + Math.cos(a) * r,
+        d = hypot(X - x, Z - z);
+      return d < 1e-9 ? [x, z, 0] : [X, Z, d];
+    }
     if (s.r) {
       const dx = x - s.x,
         dz = z - s.z,

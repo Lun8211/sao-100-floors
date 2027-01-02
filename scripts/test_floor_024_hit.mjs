@@ -12,11 +12,16 @@ const slack = .12, limit = .32+slack, sweep = (blade,targets,struck) => judge(bl
 
 // The attacker stands at the origin facing +x; the step of the move carries the body along.
 const facing = Math.PI, by = (raw,i) => [raw.by].flat()[i] ?? [raw.by].flat()[0];
+// Many targets meet the same swing, so every place of a blade is worked out once per move.
+const blades = new WeakMap();
 function worldBlade(hero,move,t,by) {
-  return limbAt(hero,move,t,by).map(p => place([poseAt(move,t).step,0,0],facing,p));
+  if (!blades.has(move)) blades.set(move,new Map());
+  const known = blades.get(move), key = `${hero.id} ${by} ${t}`;
+  if (!known.has(key)) known.set(key,limbAt(hero,move,t,by).map(p => place([poseAt(move,t).step,0,0],facing,p)));
+  return known.get(key);
 }
-function attack(hero,raw,targets,window = 0,around = slack) {
-  const move = begin(raw,hero.ready), [from,to] = raw.hits[window], struck = new Set(), hits = [];
+function attack(hero,raw,targets,window = 0,around = slack,move = begin(raw,hero.ready)) {
+  const [from,to] = raw.hits[window], struck = new Set(), hits = [];
   for (let t = from; t < to; t++) hits.push(...judge(k => worldBlade(hero,move,t+k,by(raw,window)),targets,struck,around).map(h => ({...h,step:t})));
   return hits;
 }
@@ -119,7 +124,7 @@ test('hits match a fine sampling of the same curve over a grid of angles and dis
       const [{a,b}] = target.capsules;
       const least = Math.min(...fine.map(blade => segmentGap(...blade,a,b).gap));
       if (Math.abs(least-limit) < .004) { close++; continue; }
-      const found = attack(hero,raw,[target]).length;
+      const found = attack(hero,raw,[target],0,slack,move).length;
       assert.equal(found,least < limit ? 1 : 0,`${hero.id} ${raw.windup} angle ${angle} range ${range.toFixed(1)} gap ${least}`);
       if (found) hit++; else missed++;
     }

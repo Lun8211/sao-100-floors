@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGait, gaits, roll } from '../docs/demos/floor-024/gait.js';
-import { rollWay } from '../docs/demos/floor-024/roll.js';
+import { rollWay } from '../docs/shared/roll/roll.js';
 import { createMover, dodge, dodgeStep, fencingSpeed, near, speeds } from '../docs/demos/floor-024/mover.js';
 import { heroes } from '../docs/demos/floor-024/combat-data.js';
 
@@ -196,6 +196,7 @@ test('a roll takes as long as the caller says and ends in the stance', () => {
     for (let i = 1; i <= steps; i++) {
       gait.step({...b,mode:'roll',share:i/steps,...way},dt);
       const now = gait.roll();
+      assert.ok([now,gait.pose()].every(p => Object.values(p).flat().every(v => typeof v !== 'number' || Number.isFinite(v))),name+' has a value that is not a number');
       if (last) assert.ok(Math.abs(now.flip-last.flip) < 40 && Math.abs(now.turn-last.turn) < 40,name+' jumps');
       over = Math.max(over,now.over);
       last = now;

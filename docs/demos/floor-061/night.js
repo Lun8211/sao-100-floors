@@ -1,17 +1,15 @@
-// 第 61 层的夜空（2026-12-24 第十一批；用户「夜晚的天空不够好看」「我要电影的质感 每一个地方截图都可以做壁纸的级别」）。sky.js 会来拿：
+// 第 61 层的夜空（2026-12-24 第十一批）。sky.js 会来拿：
 //   ① 真的星星：全塔共用的真实星表（docs/shared/sky/data/bsc5.bin，9096 颗；来源和授权见 docs/shared/sky/CREDITS.md：Yale Bright Star Catalogue 第 5 版，公有领域），
 //      照 docs/shared/sky/sky-core.js 的 SKY_TRANSFORM「旋转＋镜像」，所以跟其他楼层是同一片天空（正北 35 度高、不会动的红星＝红玉星）；
 //      再加两万颗程式产生的更暗的星，密密地集中在银河里。星星是「点」：永远一两个像素大、边缘柔和，不会糊、转头也不会抖
 //   ② 银河：开网页时用显卡算成一张图（横＝银经、竖＝银纬 ±36 度），平常只查这张图
 //   ③ 月亮的脸：月海、环形山、辐射纹，也是开网页时算一张小图
 //   ④ 流星：20～40 秒一颗
-//   ⑤ 圣诞雪橇：每年 12/24 00:00～12/26 24:00（UTC+9）才出现；排班的算法跟全塔共用的雪橇一样，同一刻每一层看到的是同一趟
 // 全部用固定的数字算，每次打开都一样。
 import * as THREE from 'three';
-import { santaFly } from './santafly.js';   // 圣诞老人怎么飞：一抬头就从你头顶飞过去
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-// 照抄 docs/shared/sky/sky-core.js 的 mulberry32（雪橇的排班要跟别层一模一样）
+// 照抄 docs/shared/sky/sky-core.js 的 mulberry32
 export function mulberry32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // ---------- 天怎么转 ----------
@@ -103,6 +101,7 @@ void main() {
   v *= mix(0.30, 1.0, smoothstep(-0.02, 0.36, dot(n, normalize(vec3(-0.62, 0.20, 0.76)))));   // 右下边开始缺一点（还差两天满月）
   gl_FragColor = vec4(v * mix(vec3(1.0, 0.985, 0.95), vec3(0.94, 0.97, 1.0), sea), 1.0);
 }`;
+export const earlyNight = () => [MW_FS, MOON_FS].map((f) => [VSQ, f, { toneMapped: false }]);   // 提早编译用
 export function bakeNight({ draw, tN, half }) {
   const mk = (w, h, o) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, magFilter: THREE.LinearFilter, ...o }), pm = (fs) => new THREE.ShaderMaterial({ vertexShader: VSQ, fragmentShader: fs, uniforms: { tN: { value: tN } }, depthTest: false, depthWrite: false, toneMapped: false });
   const a = mk(half ? 1024 : 2048, half ? 256 : 512, { minFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping }), b = mk(half ? 256 : 512, half ? 256 : 512, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4 });
@@ -110,7 +109,7 @@ export function bakeNight({ draw, tN, half }) {
 }
 
 // ---------- 星星 ----------
-export const STAR_Z = '0.999994', SLEIGH_Z = '0.999991', CEIL_Z = '0.999998';   // 深度：天花板最远、星星贴在它前面一点点、雪橇再前面一点；山和城都在更前面，会挡住它们
+export const STAR_Z = '0.999994', CEIL_Z = '0.999998';   // 深度：天花板最远、星星贴在它前面一点点；山和城都在更前面，会挡住它们
 export function buildStars(U, half) {
   const NF = half ? 9000 : 24000, NC = 9096, N = NF + NC, R = mulberry32(0x61a11), g = new THREE.BufferGeometry();
   const pos = new Float32Array(N * 3), col = new Uint8Array(N * 4), mg = new Float32Array(N * 2), gauss = () => Math.sqrt(-2 * Math.log(R() + 1e-9)) * Math.cos(TAU * R());
@@ -137,7 +136,7 @@ export function buildStars(U, half) {
   }).catch(() => { fake(); st.src = 'fake'; });
   const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     vertexShader: /* glsl */`
-attribute vec4 aC; attribute vec2 aM; uniform sampler2D tA; uniform vec4 uDrift, uCuP, uCiP, uStar, uStP, uDisc; uniform vec3 uSunD; uniform float uCloud, uT; varying vec3 vC; varying vec4 vS;
+attribute vec4 aC; attribute vec2 aM; uniform sampler2D tKa, tKb; uniform vec4 uDrift, uKm, uStar, uStP, uDisc; uniform vec3 uSunD; uniform float uCloud, uT; varying vec3 vC; varying vec4 vS;
 ${MILKY_GLSL}
 float s2v(float e) { float t = clamp((e + 2.0) / 92.0, 0.0, 1.0); return (-0.45 + sqrt(0.2025 + 2.2 * t)) / 1.1; }   // 跟 sky.js 的 el2v 同一条
 void main() {
@@ -148,8 +147,8 @@ void main() {
   L *= 1.0 - 0.55 * exp(-e / 9.0);                                                                      // 贴地平线：空气厚，暗一点
   if (aM.y > 0.5) { float w = dot(milky(d), vec3(0.3, 0.5, 0.2)); L *= aM.y < 1.5 ? 0.3 + 4.2 * w : 0.8; }
   float ms = degrees(acos(clamp(dot(d, uSunD), -1.0, 1.0))); L *= (1.0 - 0.8 * exp(-ms / 8.0) * smoothstep(1.0, 4.0, m)) * smoothstep(uDisc.x * 1.1, uDisc.x * 1.6, ms);   // 月亮旁边的暗星被月光盖掉
-  vec2 uv = vec2(atan(d.z, d.x) / 6.2831853 + 0.5, s2v(e)); vec4 A = textureLod(tA, uv + vec2(uDrift.x, 0.0), 1.0); float ci = textureLod(tA, uv + vec2(uDrift.y, 0.0), 1.5).b;
-  float a = smoothstep(uCuP.y * 0.5, 0.6, A.r) * step(0.001, uCuP.x), c = smoothstep(uCiP.y, 1.0, ci) * uCiP.x; L *= pow(1.0 - a * uCloud, 3.0) * (1.0 - 0.75 * c * uCloud);   // 云前面没有星星
+  vec2 uv = vec2(atan(d.z, d.x) / 6.2831853 + 0.5, s2v(e)); float a = textureLod(tKa, uv + vec2(uDrift.x, 0.0), 1.0).a; if (uKm.x > 0.001) a = mix(a, textureLod(tKb, uv + vec2(uDrift.x, 0.0), 1.0).a, uKm.x);
+  L *= pow(max(0.0, 1.0 - 1.12 * a * uCloud), 2.4);   // 云前面没有星星
   if (L < 0.0025) return;
   float ph = aC.a * 40.0, tk = uStP.z * 0.42 * exp(-e / 13.0) * (0.6 + 0.4 * smoothstep(5.0, 1.0, m)), tw = sin(uT * (4.1 + aC.a * 5.0) + ph) * 0.6 + sin(uT * (9.7 - aC.a * 4.0) + ph * 1.7) * 0.4;   // 越靠地平线闪得越明显，天顶几乎不闪
   L *= 1.0 + tk * tw; vec3 col = aC.rgb * 1.2; col *= 1.0 + tk * 0.5 * vec3(sin(uT * 5.3 + ph), 0.0, sin(uT * 6.1 + ph * 2.0)) * smoothstep(4.0, 1.0, m);
@@ -192,139 +191,3 @@ vec3 meteor(vec3 d, float px) {   // 细细一条：头亮尾淡，尾巴带一�
   float w = mix(0.45, 0.95, t), hd = length(vec2(off, (1.0 - t) * ln / px)), v = exp(-off * off / (w * w)) * pow(t, 2.6) * step(t, 1.0) * 1.5 + 2.6 * exp(-hd * hd / 1.6) + 0.10 * exp(-hd / 2.6);
   return mix(vec3(0.42, 0.95, 0.80), vec3(1.0, 0.97, 0.90), smoothstep(0.35, 0.95, t)) * v * uMeA.w;
 }`;
-
-// ---------- 圣诞雪橇 ----------
-//   排班照全塔共用的规则（线上的 docs/shared/sky/sky-sleigh.js；同一刻每一层看到的是同一趟），样子是自己画的：六只鹿两只两只并排、缰绳、圣诞老人、礼物袋、提灯，
-//   每一片先画一份往月亮那边偏一点点的银色（＝月光勾的边），再画本体；全部在同一个网格里，只多一次绘制，平常日子不存在。
-//   ?sleigh=1 强制出现（?sleight=0.5 停在途中）、?sleigh=0 关掉；拍照检查（?nolabels=1）预设不出现
-export function sleighAt(ms) {   // 这一刻雪橇在哪：回 { t, az, el, k（淡入淡出）, dir, s }；还没来 / 走了回 null
-  const slot = Math.floor(ms / 180000), r = mulberry32(slot), dur = (26 + 12 * r()) * 1000, start = slot * 180000 + r() * 0.6 * (180000 - dur), az0 = 360 * r(), sweep = (50 + 15 * r()) * (r() < 0.5 ? -1 : 1), el0 = 9.72 + 9 * r();
-  const at = (t) => { const s = (t * dur) / 1000; return { t, s, az: az0 + sweep * (t - 0.5), el: el0 + 1.2 * Math.sin(Math.PI * t) + 0.18 * Math.sin(s * 0.95), k: clamp(Math.min(t, 1 - t) * 8, 0, 1), dir: Math.sign(sweep), sweep }; }, t = (ms - start) / dur;
-  return { now: t >= 0 && t <= 1 ? at(t) : null, at };
-}
-const xmas = (ms, pad = 0) => { const d = (x) => { const t = new Date(x + 9 * 3600e3); return t.getUTCMonth() === 11 && t.getUTCDate() >= 24 && t.getUTCDate() <= 26; }; return d(ms) || (pad > 0 && d(ms + pad)); };
-
-function sleighGeo() {
-  const P = [], C = [], H = [], G = [], I = [];   // P＝x, y, 种类（0 本体、1 银边、2 以上光点）；C＝颜色；H＝大腿根、膝盖（光点是四个角）；G＝相位、哪一段（光点是多大）、膝盖往哪弯、身体起伏
-  let col = [0, 0, 0], hinge = [0, 0, 0, 0], leg = [0, 0, 0, 0], ox = 0, oy = 0, sc = 1;
-  const v = (x, y, kind) => { P.push(x * sc + ox, y * sc + oy, kind); C.push(...col); H.push(hinge[0] * sc + ox, hinge[1] * sc + oy, hinge[2] * sc + ox, hinge[3] * sc + oy); G.push(...leg); return P.length / 3 - 1; };
-  const twice = (f, rim) => { if (rim) f(1); f(0); };
-  const smooth = (pts, closed, n = 5) => { const o = [], N = pts.length, g = (i) => (closed ? pts[(i + N) % N] : pts[clamp(i, 0, N - 1)]); for (let i = 0; i < (closed ? N : N - 1); i++) { const a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2); for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t2 + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t3))); } } if (!closed) o.push(pts[N - 1]); return o; };
-  const poly = (pts, { sm = 5, rim = true } = {}) => { const q = (sm ? smooth(pts, true, sm) : pts).map((p) => new THREE.Vector2(p[0], p[1])), T = THREE.ShapeUtils.triangulateShape(q, []); twice((k) => { const b = P.length / 3; for (const p of q) v(p.x, p.y, k); for (const t of T) I.push(b + t[0], b + t[1], b + t[2]); }, rim); };
-  // 一条线：r＝头尾多粗（可以给一串），两头圆的
-  const line = (pts, r, { sm = 4, rim = true } = {}) => { const q = sm ? smooth(pts, false, sm) : pts, n = q.length, R = (i) => { if (!Array.isArray(r)) return r; const u = (i / (n - 1)) * (r.length - 1), k = Math.min(r.length - 2, Math.floor(u)); return r[k] + (r[k + 1] - r[k]) * (u - k); };
-    twice((k) => { const b = P.length / 3; for (let i = 0; i < n; i++) { const a = q[Math.max(0, i - 1)], c = q[Math.min(n - 1, i + 1)], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1, w = R(i); v(q[i][0] - (dy / l) * w, q[i][1] + (dx / l) * w, k); v(q[i][0] + (dy / l) * w, q[i][1] - (dx / l) * w, k); if (i) { const j = b + i * 2; I.push(j - 2, j - 1, j, j - 1, j + 1, j); } }
-      for (const [i, s] of [[0, -1], [n - 1, 1]]) { const w = R(i), a = q[Math.max(0, i - 1)], c = q[Math.min(n - 1, i + 1)], an = Math.atan2(c[1] - a[1], c[0] - a[0]) + (s < 0 ? Math.PI : 0), m = v(q[i][0], q[i][1], k); let pr = -1; for (let j = 0; j <= 6; j++) { const t = an - Math.PI / 2 + (Math.PI * j) / 6, e = v(q[i][0] + Math.cos(t) * w, q[i][1] + Math.sin(t) * w, k); if (pr >= 0) I.push(m, pr, e); pr = e; } } }, rim); };
-  const disc = (x, y, r, o) => poly(Array.from({ length: 14 }, (_, i) => [x + Math.cos((i / 14) * TAU) * r, y + Math.sin((i / 14) * TAU) * r]), { sm: 0, ...o });
-  const spot = (x, y, r, c, ph = 0, kind = 2) => { const b = P.length / 3; for (const [a, d] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x, y, kind); C.push(...c); H.push(a, d, 0, 0); G.push(ph, r, 0, leg[3]); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
-  const rgb = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-
-  const deer = (x, y, far, ph, lead) => {
-    ox = x; oy = y; sc = far ? 0.95 : 1; const k = far ? 0.55 : 1, body = rgb('#6B4A30').map((c) => c * k), dark = rgb('#3A2A1E').map((c) => c * k), horn = rgb('#B59A74').map((c) => c * k), bl = 6 + ph;
-    const legs = (nearSide) => { for (const [hx, hy, kx, ky, fx, fy, p, bend, w] of [[0.52, 0.02, 0.60, -0.40, 0.56, -0.84, 0, -1, 0.105], [-0.56, 0.06, -0.70, -0.38, -0.62, -0.86, Math.PI * 0.92, 1, 0.135]]) {
-      const pp = ph + p + (nearSide ? 0 : 0.75); hinge = [hx, hy, kx, ky]; col = nearSide ? body : body.map((c) => c * 0.55); leg = [pp, 1, bend, bl]; line([[hx, hy], [(hx + kx) / 2 + 0.01, (hy + ky) / 2], [kx, ky]], [w, w * 0.62, 0.052], { rim: nearSide }); leg = [pp, 2, bend, bl]; line([[kx, ky], [(kx + fx) / 2, (ky + fy) / 2 + 0.02], [fx, fy]], [0.05, 0.034, 0.038], { rim: nearSide }); col = dark; line([[fx, fy], [fx + 0.05, fy - 0.07]], [0.042, 0.05], { sm: 0, rim: false }); }
-      hinge = [0, 0, 0, 0]; leg = [ph, 0, 0, bl]; };
-    leg = [ph, 0, 0, bl]; legs(false);
-    col = horn.map((c) => c * 0.6); const ant = (dx, dy, rim) => { const q = (a) => a.map(([u, w]) => [u + dx, w + dy]); line(q([[0.92, 0.98], [0.82, 1.14], [0.76, 1.34], [0.84, 1.58]]), [0.036, 0.028, 0.012], { rim }); line(q([[0.89, 1.04], [1.02, 1.09], [1.10, 1.20]]), [0.026, 0.01], { rim }); line(q([[0.80, 1.20], [0.93, 1.31], [0.99, 1.45]]), [0.024, 0.01], { rim }); line(q([[0.765, 1.32], [0.66, 1.42], [0.62, 1.56]]), [0.022, 0.009], { rim }); line(q([[0.77, 1.40], [0.72, 1.50], [0.72, 1.62]]), [0.018, 0.008], { rim }); }; ant(0.09, 0.0, false);
-    col = body; line([[-0.74, 0.16], [-0.86, 0.24], [-0.93, 0.20]], [0.06, 0.05, 0.02]);
-    poly([[-0.80, 0.10], [-0.70, 0.27], [-0.42, 0.33], [-0.05, 0.27], [0.28, 0.31], [0.52, 0.42], [0.68, 0.62], [0.80, 0.86], [0.92, 0.99], [1.04, 0.96], [1.17, 0.85], [1.29, 0.77], [1.31, 0.70], [1.24, 0.66], [1.08, 0.69], [0.98, 0.70], [0.93, 0.54], [0.85, 0.30], [0.74, 0.06], [0.52, -0.12], [0.18, -0.15], [-0.22, -0.07], [-0.50, -0.12], [-0.72, -0.08]]);
-    col = rgb('#C9B79A').map((c) => c * k * 0.75); poly([[0.66, 0.44], [0.78, 0.62], [0.92, 0.66], [0.90, 0.46], [0.80, 0.18], [0.70, 0.12]], { rim: false });   // 胸口的浅毛
-    col = body; poly([[0.88, 0.96], [0.78, 1.08], [0.76, 1.00], [0.84, 0.90]], { sm: 3 }); legs(true); col = horn; ant(0, 0, true);
-    col = rgb('#B23A2C').map((c) => c * k); line([[0.30, 0.31], [0.37, 0.10], [0.34, -0.15]], 0.035, { rim: false }); line([[0.62, 0.52], [0.74, 0.36], [0.82, 0.22]], 0.04, { rim: false });   // 红色的鞍带、项圈
-    col = rgb('#E8C065').map((c) => c * k * 1.4); for (const [a, b] of [[0.365, 0.16], [0.36, 0.0], [0.74, 0.36], [0.80, 0.25]]) disc(a, b, 0.032, { rim: false });   // 铃铛
-    if (lead && !far) { col = rgb('#FF5A3A').map((c) => c * 3); disc(1.31, 0.735, 0.045, { rim: false }); spot(x + 1.31, y + 0.735, 0.34, [0.75, 0.13, 0.06], ph, 3); }   // 带头那只的红鼻子
-    ox = oy = 0; sc = 1;
-  };
-  // 淡淡的一团光垫在后面，剪影才读得出来
-  leg = [0, 0, 0, 0]; spot(-4.1, 0.3, 4.2, [0.017, 0.014, 0.010], 0, 3); spot(0.8, 0.7, 5.6, [0.009, 0.010, 0.012], 0, 3);
-  const XS = [-1.05, 1.75, 4.55], yy = (x) => 0.055 * (x + 4) + 0.004 * (x + 4) ** 2, SX = -4.45;
-  XS.forEach((x, i) => deer(x + 0.34, yy(x) + 0.17, true, i * 1.35 + 0.8, i === 2));
-  // 拉车的带子（两只鹿中间）
-  leg = [0, 0, 0, 0]; col = rgb('#7A5A38'); line([[SX + 1.45, -0.32], [-2.0, yy(-2) - 0.02], [0.2, yy(0.2) + 0.06], [2.9, yy(2.9) + 0.06], [XS[2] + 0.6, yy(XS[2]) + 0.12]], 0.026, { rim: true });
-  XS.forEach((x, i) => deer(x, yy(x), false, i * 1.35, i === 2));
-  // 雪橇
-  ox = SX; const red = rgb('#8E1F1C'), gold = rgb('#D9A94A'), fur = rgb('#EFE9DC'), sack = rgb('#6E5236');
-  col = rgb('#A8742E'); line([[-1.62, -0.70], [-1.2, -0.84], [0.5, -0.86], [1.22, -0.76], [1.62, -0.44], [1.66, -0.10], [1.44, 0.06], [1.27, -0.06], [1.36, -0.20]], [0.03, 0.045, 0.045, 0.04, 0.022]);
-  for (const [a, b] of [[-0.95, -0.72], [-0.1, -0.06], [0.72, 0.58]]) line([[a, -0.84], [(a + b) / 2 + 0.05, -0.62], [b, -0.36]], 0.032);
-  // 礼物袋、露出来的礼物
-  col = rgb('#2F5D46'); poly([[-0.98, 1.10], [-0.66, 1.22], [-0.58, 1.48], [-0.90, 1.38]], { sm: 0 }); col = gold; line([[-0.82, 1.16], [-0.74, 1.43]], 0.022, { sm: 0, rim: false }); col = rgb('#7D2A44'); poly([[-0.60, 1.18], [-0.32, 1.10], [-0.26, 1.36], [-0.54, 1.44]], { sm: 0 }); col = fur; line([[-0.46, 1.14], [-0.40, 1.40]], 0.02, { sm: 0, rim: false });
-  col = sack; poly([[-1.22, 0.30], [-1.34, 0.66], [-1.22, 1.02], [-0.94, 1.20], [-0.60, 1.24], [-0.32, 1.12], [-0.14, 0.82], [-0.10, 0.44], [-0.24, 0.12], [-0.70, 0.02]]); col = sack.map((c) => c * 0.55); line([[-0.98, 1.10], [-0.82, 0.78], [-0.86, 0.44]], [0.02, 0.012], { rim: false }); line([[-0.52, 1.14], [-0.50, 0.84], [-0.38, 0.52]], [0.02, 0.012], { rim: false });
-  // 圣诞老人
-  col = rgb('#B02420'); poly([[-0.10, 0.02], [-0.16, 0.42], [-0.06, 0.78], [0.10, 0.96], [0.28, 0.94], [0.42, 0.72], [0.50, 0.40], [0.46, 0.02]]); col = rgb('#1C1714'); line([[-0.15, 0.40], [0.18, 0.33], [0.50, 0.40]], 0.05, { rim: false }); col = gold.map((c) => c * 1.4); disc(0.40, 0.36, 0.055, { rim: false });
-  col = rgb('#C98E6C'); disc(0.24, 1.11, 0.155); col = fur; poly([[0.10, 1.08], [0.12, 0.90], [0.26, 0.76], [0.42, 0.84], [0.45, 1.00], [0.38, 1.07], [0.28, 1.04], [0.20, 1.10]]); disc(0.395, 1.115, 0.035, { rim: false });
-  col = rgb('#B02420'); poly([[0.07, 1.19], [0.08, 1.36], [-0.06, 1.47], [-0.24, 1.44], [-0.36, 1.30], [-0.26, 1.36], [-0.10, 1.34], [-0.02, 1.22]], { sm: 3 }); poly([[0.06, 1.18], [0.06, 1.36], [0.20, 1.40], [0.36, 1.32], [0.41, 1.21]], { sm: 3 }); col = fur; line([[0.06, 1.19], [0.24, 1.235], [0.415, 1.215]], 0.047); disc(-0.37, 1.28, 0.065);
-  col = rgb('#8E1C1A'); line([[0.06, 0.80], [0.30, 0.56], [0.62, 0.68]], [0.12, 0.10, 0.075]); col = fur; line([[0.60, 0.66], [0.65, 0.70]], 0.085, { sm: 0, rim: false }); col = rgb('#231C18'); disc(0.75, 0.735, 0.07);
-  // 车身：两头翘起来的弧线，金边、花纹
-  col = red; poly([[-1.56, 0.92], [-1.66, 0.82], [-1.62, 0.70], [-1.50, 0.66], [-1.40, 0.20], [-1.18, -0.22], [-0.80, -0.42], [0.20, -0.44], [0.72, -0.34], [1.04, 0.02], [1.18, 0.44], [1.36, 0.62], [1.32, 0.76], [1.14, 0.78], [0.96, 0.58], [0.74, 0.26], [0.46, 0.12], [-0.10, 0.10], [-0.70, 0.12], [-1.02, 0.30], [-1.24, 0.66], [-1.38, 0.88]]);
-  col = gold; line([[-1.60, 0.78], [-1.50, 0.88], [-1.36, 0.80], [-1.20, 0.54], [-0.98, 0.24], [-0.68, 0.08], [-0.10, 0.05], [0.46, 0.07], [0.78, 0.22], [1.00, 0.54], [1.18, 0.72], [1.31, 0.70]], 0.03); line([[-1.28, 0.02], [-1.02, -0.22], [-0.70, -0.32], [0.20, -0.34], [0.62, -0.26], [0.92, 0.04]], 0.018, { rim: false });
-  for (const s of [-1, 1]) line([[-0.24, -0.14], [-0.24 + s * 0.22, -0.02], [-0.24 + s * 0.42, -0.14], [-0.24 + s * 0.34, -0.23], [-0.24 + s * 0.25, -0.15]], [0.018, 0.012], { rim: false });
-  col = rgb('#5A3A1C'); line([[1.10, 0.74], [1.14, 1.02], [1.30, 1.06]], 0.02); col = [2.6, 1.55, 0.55]; poly([[1.24, 0.82], [1.36, 0.82], [1.38, 0.98], [1.22, 0.98]], { sm: 0, rim: false }); ox = 0;
-  spot(SX + 1.30, 0.90, 0.95, [0.42, 0.22, 0.07], 0, 3);   // 车头的提灯
-  // 缰绳
-  col = rgb('#8A6A44'); XS.forEach((x) => line([[SX + 0.78, 0.74], [(SX + x) / 2 + 0.6, yy(x) * 0.5 + 0.52], [x + 0.55, yy(x) + 0.62], [x + 1.10, yy(x) + 0.80]], 0.013, { rim: true, sm: 6 }));
-  // 星尘尾巴、蹄子边的闪粉（位置在着色器里往后流）
-  const r = mulberry32(1224); for (let i = 0; i < 420; i++) { const w = r(); spot(-5.7, (r() + r() - 1) * 0.9 - 0.2, 0.030 + 0.085 * w * w * w, w > 0.85 ? [0.9, 0.82, 0.66] : [1.0, 0.62, 0.20], r() + i, 4); } for (let i = 0; i < 90; i++) { const x = XS[i % 3]; spot(x - 0.6 + 1.3 * r(), yy(x) - 0.86 + 0.1 * r(), 0.022 + 0.03 * r(), [1.0, 0.78, 0.42], r() + i, 5); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(H, 4)); g.setAttribute('aG', new THREE.Float32BufferAttribute(G, 4)); g.setIndex(I); return g;
-}
-export function buildSleigh(U) {
-  const q = new URLSearchParams(location.search), f = q.get('sleigh'), force = f === '1', fix = q.get('sleight');
-  if (f === '0' || (!force && q.get('nolabels') === '1') || (!force && !xmas(Date.now(), 86400e3))) return null;
-  const W = { uSC: { value: new THREE.Vector3(0, 0.3, -1) }, uSR: { value: new THREE.Vector3(1, 0, 0) }, uSU: { value: new THREE.Vector3(0, 1, 0) }, uSl: { value: new THREE.Vector4(0, 0, 0, 0) }, uRimD: { value: new THREE.Vector2(0, 1) } };
-  const mat = new THREE.ShaderMaterial({ uniforms: { ...U, ...W }, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
-    vertexShader: /* glsl */`
-attribute vec3 aC; attribute vec4 aH, aG; uniform vec3 uSC, uSR, uSU; uniform vec4 uSl; uniform vec2 uRimD; varying vec3 vC, vD; varying vec2 vQ; varying vec2 vK;
-vec2 ro(vec2 p, vec2 c, float a) { float s = sin(a), k = cos(a); p -= c; return c + vec2(p.x * k - p.y * s, p.x * s + p.y * k); }
-void main() {
-  vec2 p = position.xy; float kind = position.z, T = uSl.x; vC = aC; vQ = vec2(0.0); vK = vec2(kind, 1.0);
-  if (kind < 1.5) {
-    if (aG.y > 0.5) {   // 腿：大腿绕着根部摆，小腿绕着膝盖弯
-      float a = T * 7.6 + aG.x, th = 0.62 * sin(a) + (aG.z < 0.0 ? 0.12 : -0.05), kn = aG.z * (0.18 + 1.05 * pow(0.5 + 0.5 * cos(a + (aG.z < 0.0 ? 0.3 : 0.1)), 1.6));
-      if (aG.y > 1.5) p = ro(p, aH.zw, kn); p = ro(p, aH.xy, th);
-    }
-    if (aG.w > 5.0) p.y += 0.07 * sin(T * 7.6 + aG.w - 5.2); else p.y += 0.018 * sin(T * 2.1 + p.x * 0.3);
-    vQ = p; if (kind > 0.5) p += uRimD * max(0.024, uSl.w * 0.8);                                                   // 往月亮那边偏一点＝银边
-  } else {
-    float sz = aG.y; vQ = aH.xy;
-    if (kind > 3.5) {
-      float w = fract(aG.x * 7.31), sp = kind > 4.5 ? 0.75 : 0.10 + 0.05 * w, t = fract(T * sp + aG.x); float back = kind > 4.5 ? 1.3 * t : 11.5 * pow(t, 1.25);
-      p.x -= back; p.y = (kind > 4.5 ? p.y - 0.35 * t * t : p.y * (0.35 + 2.0 * t) - 0.055 * back - 0.25 * t * t) + 0.12 * sin(back * 1.7 + aG.x * 3.0);
-      vK.y = smoothstep(0.0, 0.05, t) * pow(1.0 - t, kind > 4.5 ? 1.5 : 2.3) * (0.45 + 0.55 * sin(T * (5.0 + 6.0 * w) + aG.x * 9.0)); sz *= 1.0 + 0.6 * t;
-    }
-    p += aH.xy * sz;
-  }
-  vec3 d = normalize(uSC + (uSR * p.x + uSU * p.y) * uSl.z); vD = d; vec4 c = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.0); gl_Position = vec4(c.xy, c.w * ${SLEIGH_Z}, c.w);
-}`,
-    fragmentShader: /* glsl */`
-varying vec3 vC, vD; varying vec2 vQ, vK; uniform vec4 uSl, uDrift, uCuP; uniform float uCloud; uniform sampler2D tA; uniform vec3 uLitA, uAmbC;
-float s2v(float e) { float t = clamp((e + 2.0) / 92.0, 0.0, 1.0); return (-0.45 + sqrt(0.2025 + 2.2 * t)) / 1.1; }
-void main() {
-  vec3 d = normalize(vD); float a = uSl.y, o = textureLod(tA, vec2(atan(d.z, d.x) / 6.2831853 + 0.5 + uDrift.x, s2v(degrees(asin(d.y)))), 0.0).r;   // 飞在云下面（离你不到一百米）
-  vec3 c; float al = 1.0;
-  if (vK.x < 0.5) { vec2 lq = vQ - vec2(-3.15, 0.9); float nk = 1.0 / (1.0 + 14.0 * dot(uAmbC, vec3(0.333))); c = vC * (uAmbC * 1.9 + uLitA * 0.2 + vec3(1.0, 0.54, 0.22) * (0.2 + 1.1 * exp(-dot(lq, lq) * 0.05)) * nk) + max(vC - 1.0, 0.0) * 0.5; }   // 提灯照亮圣诞老人、车身、后面几只鹿
-  else if (vK.x < 1.5) c = uLitA * 0.62;
-  else { float r = dot(vQ, vQ); c = vC * (vK.x < 3.5 ? pow(max(0.0, 1.0 - r), 2.0) * exp(-r * 2.2) : exp(-r * 5.0) * 0.8 * max(vK.y, 0.0)); al = 0.0; }
-  gl_FragColor = vec4(c * a, al * a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}` });
-  const mesh = new THREE.Mesh(sleighGeo(), mat); mesh.name = 'sleigh'; mesh.frustumCulled = false; mesh.renderOrder = 62; mesh.layers.set(1); mesh.visible = false; let T = 0, last = 0, cur = null; const fly = santaFly({ solid: true }), eV = new THREE.Vector3(), zV = new THREE.Vector3(), yV = new THREE.Vector3(), m4 = new THREE.Matrix4(); let body = null;   // body＝立体的那份（载好了才有）
-  if (typeof window !== "undefined") window.__santa = fly;
-  return {
-    mesh,
-    update(calm, camera, H) {
-      const ms = Date.now(); if (!force && !xmas(ms)) { mesh.visible = false; if (body) body.obj.visible = false; cur = null; return; }
-      const dt = last ? Math.min(0.1, (ms - last) / 1000) : 0; if (!calm) T += dt; last = ms;
-      if (fix !== null && fix !== '') { if (!fly.probe().on) fly.go(camera); fly.seek(clamp(+fix, 0, 1)); } const o = fly.update(fix !== null && fix !== '' ? 0 : dt, camera, true); mesh.visible = o.k > 0.004; cur = mesh.visible ? o : null;
-      if (body) {   // 立体的：真的在空中飞，头朝前、背朝上，转弯处微微侧一点；far＝离镜头几米（决定用细的还是省面的）
-        mesh.visible = false; if (!cur) { if (body.obj.visible) body.update({ t: T, k: 0 }); return; }
-        zV.crossVectors(o.dir, o.up).normalize(); yV.crossVectors(zV, o.dir).normalize(); m4.makeBasis(o.dir, yV, zV); body.obj.position.copy(o.pos); body.obj.quaternion.setFromRotationMatrix(m4); body.obj.scale.setScalar(o.scale); body.update({ t: T, k: o.k, far: o.dist }); return;
-      }
-      if (!cur) return;
-      // 平的剪影永远侧身对着你：横的方向＝飞的方向、直的方向＝往上
-      const C = W.uSC.value.copy(o.pos).sub(camera.position).normalize(), E = eV.copy(o.dir).addScaledVector(C, -o.dir.dot(C)).normalize(); W.uSR.value.copy(E); const N = W.uSU.value.set(0, 1, 0); N.addScaledVector(C, -C.y).addScaledVector(E, -N.dot(E)).normalize(); const Z = o.scale / o.dist;   // Z＝雪橇一米画成几个弧度
-      const m = U.uSunD.value, rx = m.dot(W.uSR.value), ry = m.dot(W.uSU.value) + 0.55, l = Math.hypot(rx, ry) || 1; W.uRimD.value.set(rx / l, Math.max(0.35, ry / l));   // 银边朝月亮那边（最少也有一点从上面来）
-      W.uSl.value.set(T, cur.k, Z, 2 / (camera.projectionMatrix.elements[5] * H * Z));   // 0.0162＝一米画成 0.93 度：整队连雪橇大约 11 度宽；第 4 格＝画面上一个像素等于雪橇的几米（银边最少要有大半个像素，不然远看变虚线）
-    },
-    fly, want: () => force || xmas(Date.now()), solid: (b) => { body = b; b.obj.visible = false; }, probe: () => ({ ...fly.probe(), solid: !!body, lv: body && body.lv ? body.lv() : null, tri: mesh.geometry.index.count / 3 }),
-  };
-}

@@ -66,7 +66,7 @@ test('wolves of a pack end up going round the player from both sides, and crabs 
 });
 
 test('the first-play tutorial opens once, never in review or automation, and the stairs lead to the ending', async () => {
-  const { autoOpen } = await import('../docs/demos/floor-024/guide-data.js');
+  const { autoOpen, setsOff } = await import('../docs/demos/floor-024/guide-data.js');
   const { scenes } = await import('../docs/demos/floor-024/story-data.js');
   const { readFileSync } = await import('node:fs');
   assert.equal(autoOpen({guided:false}),true);
@@ -74,6 +74,9 @@ test('the first-play tutorial opens once, never in review or automation, and the
   assert.equal(autoOpen({guided:false,review:true}),false);
   assert.equal(autoOpen({guided:false,automated:true}),false);
   assert.equal(autoOpen({guided:true,automated:true,forced:true}),true);
+  // A step or a blow is the player setting off: it closes the tutorial and is not lost. Looking round and sound are not.
+  assert.ok(setsOff({id:'move.forward',phase:'start'}) && setsOff({id:'combat.skill'}) && setsOff({id:'combat.attack',phase:'fire'}));
+  assert.ok(!setsOff({id:'move.forward',phase:'stop'}) && !setsOff({id:'camera.look',dx:3}) && !setsOff({id:'audio.unlock'}) && !setsOff({id:'ui.menu'}));
   assert.equal(scenes['stairs-up'].then,'ending');
   assert.ok(scenes.ending.steps.length && scenes.ending.effects.some(e => e.beat === 'ending'));
   const dir = new URL('../docs/demos/floor-024/',import.meta.url);

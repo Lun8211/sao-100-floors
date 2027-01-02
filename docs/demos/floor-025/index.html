@@ -3,13 +3,16 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="SAO 100 Floors 第 25 層《最初的慘劇之層》免安裝瀏覽器 3D 要塞地圖（黑磐鎮、斷風峽谷、黑鐵鐘塔）。" />
+<meta name="description" content="SAO 100 Floors 第 25 層《最初的慘劇之層》免安裝瀏覽器 3D 要塞地圖（黑磐鎮、斷風峽谷、黑鐵鐘塔、動態 NPC 巡邏與 Boss 戰演示）。" />
 <title>第 25 層：最初的慘劇之層 — 3D 要塞地圖</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%230f172a%22/><text x=%2216%22 y=%2222%22 text-anchor=%22middle%22 font-size=%2216%22 fill=%22%2334d399%22 font-family=%22sans-serif%22>25</text></svg>">
 <style>
   :root {
-    --bg-panel: rgba(10, 14, 20, 0.78);
+    --bg-panel: rgba(10, 14, 20, 0.80);
     --border-steel: rgba(148, 163, 184, 0.28);
     --accent-amber: #f59e0b;
+    --accent-cyan: #38bdf8;
+    --accent-emerald: #34d399;
     --accent-alert: #ef4444;
     --accent-ok: #22c55e;
     --text-main: #e2e8f0;
@@ -43,9 +46,8 @@
     background: linear-gradient(90deg, #b45309, #f59e0b, #fde68a);
     transition: width 0.2s ease;
   }
-  .loader-sub { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; max-width: 440px; line-height: 1.5; }
+  .loader-sub { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; max-width: 460px; line-height: 1.5; }
 
-  /* WebGL Fallback Error Box */
   .webgl-error {
     position: fixed; inset: 0; z-index: 60;
     display: none; flex-direction: column; align-items: center; justify-content: center;
@@ -93,14 +95,22 @@
   .btn:hover { border-color: rgba(245, 158, 11, 0.65); background: rgba(51, 65, 85, 0.85); }
   .btn.active { background: rgba(245, 158, 11, 0.22); border-color: var(--accent-amber); color: #fde68a; }
   .btn.alert.active { background: rgba(239, 68, 68, 0.25); border-color: var(--accent-alert); color: #fecaca; }
+  .btn.small { font-size: 10px; padding: 3px 7px; }
 
-  .hud-left { position: fixed; left: 16px; bottom: 16px; width: 242px; max-height: 58vh; overflow-y: auto; z-index: 10; }
-  .section-label { font-size: 10px; letter-spacing: 0.12em; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; font-weight: 700; }
+  .hud-left {
+    position: fixed; left: 16px; bottom: 16px; width: 252px; max-height: 64vh;
+    overflow-y: auto; z-index: 10; display: flex; flex-direction: column; gap: 10px;
+  }
+  .section-label { font-size: 10px; letter-spacing: 0.12em; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
   .node-list { display: grid; grid-template-columns: 1fr; gap: 4px; }
   .node-btn { display: flex; justify-content: space-between; align-items: center; text-align: left; width: 100%; }
   .node-tag { font-size: 9px; color: var(--text-muted); }
 
-  .hud-right { position: fixed; right: 16px; bottom: 16px; width: 274px; z-index: 10; display: flex; flex-direction: column; gap: 8px; }
+  .char-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .char-btn { display: flex; align-items: center; gap: 6px; text-align: left; padding: 5px 8px; }
+  .char-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+  .hud-right { position: fixed; right: 16px; bottom: 16px; width: 292px; z-index: 10; display: flex; flex-direction: column; gap: 8px; }
   .card-title { font-size: 13px; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
   .card-body { font-size: 11px; line-height: 1.5; color: #cbd5e1; }
   .chip-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
@@ -112,10 +122,16 @@
   .chip.ok { border-color: rgba(34, 197, 94, 0.5); color: #bbf7d0; }
   .chip.warn { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
 
-  .boss-controls { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
-  .audio-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .boss-controls, .char-actions { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .audio-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #64748b; margin-right: 5px; }
   .status-dot.on { background: var(--accent-ok); box-shadow: 0 0 8px var(--accent-ok); }
+
+  .live-state {
+    margin-top: 6px; padding: 5px 8px; border-radius: 6px;
+    background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.22);
+    font-size: 10px; color: #fde68a; font-variant-numeric: tabular-nums;
+  }
 
   .flash-overlay { position: fixed; inset: 0; pointer-events: none; background: rgba(226, 232, 240, 0); transition: background 0.08s ease; z-index: 5; }
   .hint-bar {
@@ -129,7 +145,7 @@
     .panel { padding: 7px 10px; }
     .title-main { font-size: 14px; }
     .title-sub { display: none; }
-    .hud-left { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 22vh; }
+    .hud-left { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 26vh; }
     .node-list { grid-template-columns: repeat(2, 1fr); }
     .hud-right { display: none; }
     .hint-bar { display: none; }
@@ -139,9 +155,9 @@
 <body>
 <div class="loader" id="loader">
   <div class="loader-kicker">AINCRAD · ACT III · FLOOR 025</div>
-  <div class="loader-title">黑石要塞地圖載入中</div>
+  <div class="loader-title">黑石要塞與駐守角色載入中</div>
   <div class="loader-bar"><div class="loader-fill" id="loaderFill"></div></div>
-  <div class="loader-sub" id="loaderSub">準備漸進式載入 9 組 3D 模型與 PBR 材質…</div>
+  <div class="loader-sub" id="loaderSub">準備漸進式載入 9 組建築地貌、4 組動態角色與 PBR 材質…</div>
 </div>
 
 <div class="webgl-error" id="webglError">
@@ -173,22 +189,37 @@
       <div class="metric"><span class="metric-label">鋼鐵結構可見度</span><span class="metric-val">25%</span></div>
     </div>
     <div class="audio-row" style="margin-top:8px;">
-      <span style="font-size:10px;color:#cbd5e1;"><span class="status-dot" id="audioDot"></span><span id="audioLabel">聲景待機（點擊啟用）</span></span>
-      <button class="btn" id="audioToggle">啟用雨風與鐵砧聲景</button>
+      <span style="font-size:10px;color:#cbd5e1;"><span class="status-dot" id="audioDot"></span><span id="audioLabel">聲景待機</span></span>
+      <div style="display:flex;gap:5px;">
+        <button class="btn active" id="routeToggle">巡邏軌跡：開</button>
+        <button class="btn" id="audioToggle">啟用雨風聲景</button>
+      </div>
     </div>
   </div>
 </div>
 
 <div class="panel hud-left">
-  <div class="section-label">空間節點跳轉（items.yaml）</div>
-  <div class="node-list" id="nodeList"></div>
+  <div>
+    <div class="section-label"><span>角色近距觀測（巡邏 / 待機）</span></div>
+    <div class="char-grid" id="charList"></div>
+  </div>
+  <div>
+    <div class="section-label">空間節點跳轉（items.yaml）</div>
+    <div class="node-list" id="nodeList"></div>
+  </div>
 </div>
 
 <div class="hud-right">
   <div class="panel" id="detailCard">
     <div class="section-label" id="detailKicker">目前觀測區域</div>
     <div class="card-title" id="detailTitle">全境俯瞰：黑石要塞</div>
-    <div class="card-body" id="detailBody">烏雲裂縫間懸著第 26 層的巨型鉚接鋼樑桁架。左側可平滑飛往 8 個空間節點，上方可即時切換 environment.yaml 四種氣候狀態。</div>
+    <div class="card-body" id="detailBody">烏雲裂縫間懸著第 26 層的巨型鉚接鋼樑桁架。左側可追蹤 4 位動態角色或跳轉 9 個空間節點，點擊 3D 角色即可近距互動。</div>
+    <div class="live-state" id="charLiveState" style="display:none;"></div>
+    <div class="char-actions" id="charActions" style="display:none;">
+      <button class="btn small" id="btnCharFollow">跟隨視角：關</button>
+      <button class="btn small" id="btnCharTalk">觸發對話互動</button>
+      <button class="btn small" id="btnCharNext">下一個待機動作</button>
+    </div>
     <div class="chip-row" id="detailChips">
       <span class="chip">無魔法鐵律</span>
       <span class="chip">黑岩鋼 / 銀紋合金</span>
@@ -198,16 +229,17 @@
 
   <div class="panel">
     <div class="section-label">守層 Boss：鐵壁暴君・阿爾卡斯（6 HP）</div>
-    <div class="card-body" id="bossStatus">待機狀態：6.5m 蒸汽機關巨像鎮守黑鐵鐘塔頂層。</div>
+    <div class="card-body" id="bossStatus">P1 重裝陣地：6.5m 蒸汽機關巨像鎮守黑鐵鐘塔前陣地，所有重擊前搖 ≥ 0.8s。</div>
     <div class="boss-controls">
       <button class="btn active" data-boss="1">P1 重裝陣地</button>
       <button class="btn" data-boss="2">P2 棄盾狂飆</button>
       <button class="btn alert" data-boss="3">P3 過載處決</button>
     </div>
+    <div class="boss-controls" id="bossSkillBar"></div>
   </div>
 </div>
 
-<div class="hint-bar">拖曳旋轉 · 滾輪縮放 · 右鍵平移 · 點擊左側節點平滑飛行觀測</div>
+<div class="hint-bar">拖曳旋轉 · 滾輪縮放 · 點擊 3D 角色近距互動 · 左側可追蹤巡邏 NPC 與 Boss</div>
 
 <script type="importmap">
 {
@@ -256,39 +288,90 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+// =========================================================
+// Unified Terrain Height Query (keeps NPC feet flush on ground)
+// =========================================================
+// Blacksmith house (at x=-9.8, z=23.5, rot=0.42*PI) raised plinth & right-arch stair elevation
+const FORGE_STAIR_BASE_Y = 0.10;
+const FORGE_PORCH_TOP_Y = 0.48;
+function getForgePorchY(x, z) {
+  const dx = x - (-9.8), dz = z - 23.5;
+  const r = Math.PI * 0.42;
+  const c = Math.cos(r), s = Math.sin(r);
+  // local forward (+Z in house local space) points toward plaza (+X, slightly +Z)
+  const lx =  dx * c - dz * s;
+  const lz =  dx * s + dz * c;
+  if (lx > -4.6 && lx < 4.5 && lz > -3.6 && lz < 3.65) {
+    return FORGE_PORCH_TOP_Y;
+  }
+  // Right-side (+X_local) stone stairs facing North into the Right Door archway
+  if (lx >= 4.3 && lx <= 5.7 && lz > -1.2 && lz < 1.4) {
+    const t = 1.0 - (lx - 4.3) / (5.7 - 4.3); // 0 at bottom (lx=5.9), 1 at top (lx=4.5)
+    return FORGE_STAIR_BASE_Y + t * (FORGE_PORCH_TOP_Y - FORGE_STAIR_BASE_Y);
+  }
+  return null;
+}
+
+function getTerrainY(x, z) {
+  const porchY = getForgePorchY(x, z);
+  if (porchY !== null) return porchY;
+  // Boss circular plinth top (y = 0.12 + 0.50 = 0.62)
+  if (Math.hypot(x, z + 34) < 18.8) return 0.62;
+  // Town cobblestone plaza top (y = -0.02 + 0.12 = 0.10)
+  if (Math.abs(x) < 17.8 && z > 11.1 && z < 36.9) return 0.10;
+  // Ashwedge Outpost stone terrace top (y = -0.02 + 0.11 = 0.09)
+  if (x > 4.9 && x < 15.6 && z > -0.2 && z < 13.2) return 0.09;
+  // Cragside Quarry stone courtyard top (y = -0.03 + 0.10 = 0.07)
+  if (x > -29.2 && x < -15.2 && z > 8.5 && z < 21.1) return 0.07;
+  // Main cobblestone road top (y = -0.03 + 0.10 = 0.07)
+  if (Math.abs(x) < 4.9 && z > -25.8 && z <= 17.8) return 0.07;
+
+  const inTown = Math.abs(x) < 20.5 && z > 10 && z < 39;
+  const inRoad = Math.abs(x) < 8.5 && z > -25 && z <= 13;
+  const inBoss = Math.hypot(x, z + 34) < 21.5;
+  const inAshwedge = x > 3.0 && x < 17.5 && z > -1.0 && z < 14.5;
+  const inQuarry = x > -33.0 && x < -14.0 && z > 7.0 && z < 23.0;
+  if (inTown || inRoad || inBoss || inAshwedge || inQuarry) return 0.0;
+
+  const dist = Math.hypot(x, z);
+  const ridge = Math.sin(x * 0.065) * Math.cos(z * 0.06) * 2.4 + Math.sin((x + z) * 0.11) * 0.9;
+  const bowl = Math.max(0, (dist - 42) * 0.22);
+  return Math.max(-0.2, ridge + bowl);
+}
+
 const SPATIAL_NODES = [
   { id: 'overview', name: '全境俯瞰', tag: 'OVERVIEW', pos: [48, 32, 58], target: [0, 4.5, -4], kicker: '第 25 層全境觀測', desc: '直徑 7.6 km 的第三幕轉折核心。下方為黑磐鎮火盆暖光與轉移門拱門，中央是斷風峽谷機械風標，遠景 22m 黑鐵鐘塔與貫穿頂層的巨型鉚接鋼樑桁架直抵第 26 層底盤。', chips: ['Ø 7.6 km', '鋼鐵可見度 25%', 'Act 3'] },
-  { id: 'bastion', name: '黑磐鎮（主城）', tag: '加爾文', pos: [11, 8.8, 41], target: [-1, 3.0, 24], kicker: '安全區主城 · NPC：鐵匠・加爾文', desc: '粗鑿玄武岩條石與鑄鐵防風火盆構築的要塞主城。鍛造工坊持續處理黑岩鋼與銀紋合金，轉移門拱門鎮守廣場南端。', chips: ['旅店 520 Col', '鍛造工坊', '84 BPM C小調'] },
-  { id: 'ashwedge', name: '灰楔哨站', tag: '瑪麗娜', pos: [19, 8.2, 16], target: [9, 2.8, 7], kicker: '前哨補給 · NPC：哨站長・瑪麗娜', desc: '配備純機械風標與石造瞭望屋的最後前哨。瑪麗娜持有黃銅懷錶與真實巡邏紀錄簿，觸發支線《沉默的風向旗》。', chips: ['機械風標', '紀錄簿證據', 'bgm-guild-hall'] },
-  { id: 'quarry', name: '斷崖礦營', tag: '托比亞斯', pos: [-36, 13.0, 22], target: [-24, 3.2, 14], kicker: '西側採石聚落 · NPC：礦營工頭・托比亞斯', desc: '被巨大玄武岩山塊環抱的採石營地。暴雨夜會觸發《雨夜的轉移結晶》救援事件與臨時避難石屋。', chips: ['玄武岩山塊', '黑岩重鐵', '避風石屋'] },
+  { id: 'bastion', name: '黑磐鎮（主城）', tag: '加爾文', pos: [4.2, 4.3, 25.0], target: [-7.5, 1.6, 22.8], kicker: '安全區主城 · NPC：鐵匠・加爾文', desc: '粗鑿玄武岩條石與鑄鐵防風火盆構築的要塞主城。加爾文會在鍛造工坊前廣場自主巡迴打鐵、檢驗黑岩原礦、試盾與抹汗休息。', chips: ['旅店 520 Col', '鍛造工坊', '84 BPM C小調'] },
+  { id: 'ashwedge', name: '灰楔哨站', tag: '瑪麗娜', pos: [1.8, 5.4, 15.2], target: [8.4, 1.5, 6.5], kicker: '前哨補給 · NPC：哨站長・瑪麗娜', desc: '配備純機械風標與石造瞭望屋的最後前哨。瑪麗娜沿哨站露台巡邏，隨時檢視懷錶、地圖與望遠鏡，遇雨自動抬手擋雨。', chips: ['機械風標', '紀錄簿證據', 'bgm-guild-hall'] },
+  { id: 'quarry', name: '斷崖礦營', tag: '托比亞斯', pos: [-15.8, 4.4, 15.2], target: [-23.81, 0.9, 13.64], kicker: '西側採石聚落 · NPC：礦營工頭・托比亞斯', desc: '被巨大玄武岩山塊環抱的採石營地。托比亞斯待機時會盤坐在火盆旁後傾仰望風暴雲層，偶爾坐著扶護目鏡觀測天象；只有在玩家點擊交談或觸發任務時才會起身應對。', chips: ['玄武岩山塊', '黑岩重鐵', '避風石屋'] },
   { id: 'moor', name: '鐵雨荒原', tag: 'FIELD', pos: [-28, 10.2, -2], target: [-16, 2.0, -6], kicker: '野外生態區 · Lv.39–42', desc: '散落碎石、苔岩與玄武岩柱群的泥濘荒原，棲息黑岩甲蟲與會借暴雨聲包抄的鐵鬃荒原狼群。', chips: ['泥濘濕岩', 'Lv.39–42', '野生怪物區'] },
   { id: 'gorge', name: '斷風峽谷', tag: 'CHOKE', pos: [12, 10.5, -2], target: [0, 3.2, -10], kicker: '主幹道隘口 · NW 強風帶', desc: '兩側高聳玄武岩壁夾出狹窄通道，機械風標持續測報陣風強度。突發暴雨時風速可飆升至 NW 14.0 m/s。', chips: ['風速 4.5–14 m/s', '濕滑岩石', '隘口戰場'] },
   { id: 'spire', name: '黑鐵鐘塔迷宮', tag: 'DUNGEON', pos: [24, 17.5, -22], target: [0, 10.0, -34], kicker: '攻略迷宮 · 地標高度 22 m', desc: '高聳的玄武岩與黑鐵鉚接鐘塔，內部結構嚴密，是第 25 層最遠距離的視覺錨點。', chips: ['迷宮地標', '鉚接黑鐵', 'bgm-requiem'] },
-  { id: 'boss', name: '鐵壁暴君大廳', tag: 'BOSS 6 HP', pos: [-26, 17.5, -16], target: [0, 7.0, -34], kicker: '守層 Boss 區 · Ø 80 m 圓形競技場', desc: '建議 48 人聯軍攻略。從競技場側前方俯瞰整圈石板陣地與聳立的黑鐵鐘塔。', chips: ['48 人聯軍', 'LA 大徽章盾', '≥ 0.8s 前搖'] },
+  { id: 'boss', name: '鐵壁暴君大廳', tag: 'BOSS 6 HP', pos: [-14.5, 9.8, -10.5], target: [0, 3.8, -24.5], kicker: '守層 Boss 區 · 鐵壁暴君・阿爾卡斯', desc: '建議 48 人聯軍攻略。6.5m 蒸汽機關巨像鎮守黑鐵鐘塔正前方，右下角可切換 P1–P3 階段並即時預演全部 9 式重擊與前搖警示。', chips: ['48 人聯軍', 'LA 大徽章盾', '≥ 0.8s 前搖'] },
   { id: 'catwalk', name: '外緣鐵橋夾層', tag: 'SECRET', pos: [-44, 23.0, -30], target: [-18, 11.0, -22], kicker: '高空隱藏觀測點', desc: '懸掛在斷崖外側的檢修通道，仰望可直視貫穿天際的第 26 層鋼鐵支撐桁架與暴風雲層。', chips: ['隱藏路徑', '高空視角', '鋼樑陰影'] }
 ];
 
 const WEATHER_PRESETS = {
-  overcast: { label: 'NW 7.5 m/s', env: '78% · 13.5°C', fogColor: 0x1b232e, fogDensity: 0.0102, hemiSky: 0x8ea4be, hemiGround: 0x201d1b, hemiInt: 1.08, sunColor: 0xcbd5e1, sunInt: 1.55, rainOpacity: 0.0, rainSpeed: 0, windX: -0.05, skyBright: 0.72, cobRough: 0.52 },
-  sudden_squall: { label: 'NW 14.0 m/s', env: '94% · 10.2°C', fogColor: 0x111720, fogDensity: 0.0155, hemiSky: 0x627387, hemiGround: 0x14171c, hemiInt: 0.85, sunColor: 0x94a3b8, sunInt: 1.08, rainOpacity: 0.58, rainSpeed: 1.75, windX: -0.45, skyBright: 0.42, cobRough: 0.30 },
-  light_rain: { label: 'NW 5.5 m/s', env: '86% · 12.0°C', fogColor: 0x18202b, fogDensity: 0.0122, hemiSky: 0x7b90a8, hemiGround: 0x1a1a1d, hemiInt: 0.96, sunColor: 0xb6c4d4, sunInt: 1.32, rainOpacity: 0.30, rainSpeed: 1.0, windX: -0.18, skyBright: 0.58, cobRough: 0.38 },
-  clear_cold: { label: 'NW 4.5 m/s', env: '58% · 6.0°C', fogColor: 0x283546, fogDensity: 0.0068, hemiSky: 0xb4cbe3, hemiGround: 0x2d2926, hemiInt: 1.2, sunColor: 0xf8fafc, sunInt: 2.1, rainOpacity: 0.0, rainSpeed: 0, windX: -0.02, skyBright: 0.94, cobRough: 0.68 }
+  overcast: { id: 'overcast', label: 'NW 7.5 m/s', env: '78% · 13.5°C', fogColor: 0x1b232e, fogDensity: 0.0102, hemiSky: 0x8ea4be, hemiGround: 0x201d1b, hemiInt: 1.08, sunColor: 0xcbd5e1, sunInt: 1.55, rainOpacity: 0.0, rainSpeed: 0, windX: -0.05, windStrength: 0.35, skyBright: 0.72, cobRough: 0.52 },
+  sudden_squall: { id: 'sudden_squall', label: 'NW 14.0 m/s', env: '94% · 10.2°C', fogColor: 0x111720, fogDensity: 0.0155, hemiSky: 0x627387, hemiGround: 0x14171c, hemiInt: 0.85, sunColor: 0x94a3b8, sunInt: 1.08, rainOpacity: 0.58, rainSpeed: 1.75, windX: -0.45, windStrength: 1.0, skyBright: 0.42, cobRough: 0.30 },
+  light_rain: { id: 'light_rain', label: 'NW 5.5 m/s', env: '86% · 12.0°C', fogColor: 0x18202b, fogDensity: 0.0122, hemiSky: 0x7b90a8, hemiGround: 0x1a1a1d, hemiInt: 0.96, sunColor: 0xb6c4d4, sunInt: 1.32, rainOpacity: 0.30, rainSpeed: 1.0, windX: -0.18, windStrength: 0.55, skyBright: 0.58, cobRough: 0.38 },
+  clear_cold: { id: 'clear_cold', label: 'NW 4.5 m/s', env: '58% · 6.0°C', fogColor: 0x283546, fogDensity: 0.0068, hemiSky: 0xb4cbe3, hemiGround: 0x2d2926, hemiInt: 1.2, sunColor: 0xf8fafc, sunInt: 2.1, rainOpacity: 0.0, rainSpeed: 0, windX: -0.02, windStrength: 0.18, skyBright: 0.94, cobRough: 0.68 }
 };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b232e);
 scene.fog = new THREE.FogExp2(0x1b232e, 0.0102);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.4, 400);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.3, 400);
 camera.position.set(48, 32, 58);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.target.set(0, 4.5, -4);
-controls.minDistance = 5;
+controls.minDistance = 2.6;
 controls.maxDistance = 122;
-controls.maxPolarAngle = Math.PI * 0.485;
+controls.maxPolarAngle = Math.PI * 0.49;
 
 const hemiLight = new THREE.HemisphereLight(0x8ea4be, 0x201d1b, 1.08);
 scene.add(hemiLight);
@@ -311,21 +394,24 @@ const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.48);
 rimLight.position.set(32, 26, -68);
 scene.add(rimLight);
 
-const totalAssets = 9 + 13;
-let loadedCount = 0, modelsLoaded = 0, texturesLoaded = 0;
+// 9 environment GLBs + 4 character GLBs + 13 textures
+const totalEnvModels = 9;
+const totalCharModels = 4;
+const totalTextures = 13;
+const totalAssets = totalEnvModels + totalCharModels + totalTextures;
+let loadedCount = 0, envLoaded = 0, charLoaded = 0, texturesLoaded = 0;
 
 function tickProgress(label) {
   loadedCount++;
   const pct = Math.min(100, Math.round((loadedCount / totalAssets) * 100));
   loaderFill.style.width = `${pct}%`;
-  loaderSub.textContent = `${label}（模型 ${modelsLoaded}/9 · 貼圖 ${texturesLoaded}/13）`;
-  assetStatusEl.textContent = `模型 ${modelsLoaded}/9 · 貼圖 ${texturesLoaded}/13`;
-  if (modelsLoaded === 9 && texturesLoaded >= 1) {
+  loaderSub.textContent = `${label}（場景 ${envLoaded}/${totalEnvModels} · 角色 ${charLoaded}/${totalCharModels} · 貼圖 ${texturesLoaded}/${totalTextures}）`;
+  assetStatusEl.textContent = `場景 ${envLoaded}/${totalEnvModels} · 角色 ${charLoaded}/${totalCharModels}`;
+  if (envLoaded === totalEnvModels && charLoaded === totalCharModels) {
     assetStatusEl.classList.add('ok');
     assetStatusEl.classList.remove('warn');
   }
-  // Progressive reveal: hide overlay as soon as the first model or textures arrive
-  if (modelsLoaded >= 1 || loadedCount >= 14) {
+  if (envLoaded >= 1 || charLoaded >= 1 || loadedCount >= 14) {
     loaderEl.classList.add('done');
   }
 }
@@ -390,16 +476,18 @@ async function setupEnvironmentAndTerrain() {
     loadTex('rock_wall_16_rough.webp', false, 10, 1.5),
   ]);
 
-  const groundGeo = new THREE.PlaneGeometry(290, 290, 72, 72);
+  const groundGeo = new THREE.PlaneGeometry(290, 290, 120, 120);
   groundGeo.rotateX(-Math.PI / 2);
   const posAttr = groundGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i), z = posAttr.getZ(i);
-    const inTown = Math.abs(x) < 20 && z > 10 && z < 39;
-    const inRoad = Math.abs(x) < 7.5 && z > -24 && z <= 12;
-    const inBoss = Math.hypot(x, z + 34) < 20.5;
+    const inTown = Math.abs(x) < 20.5 && z > 10 && z < 39;
+    const inRoad = Math.abs(x) < 8.5 && z > -25 && z <= 13;
+    const inBoss = Math.hypot(x, z + 34) < 21.5;
+    const inAshwedge = x > 3.0 && x < 17.5 && z > -1.0 && z < 14.5;
+    const inQuarry = x > -33.0 && x < -14.0 && z > 7.0 && z < 23.0;
     let h = 0;
-    if (!inTown && !inRoad && !inBoss) {
+    if (!inTown && !inRoad && !inBoss && !inAshwedge && !inQuarry) {
       const dist = Math.hypot(x, z);
       const ridge = Math.sin(x * 0.065) * Math.cos(z * 0.06) * 2.4 + Math.sin((x + z) * 0.11) * 0.9;
       const bowl = Math.max(0, (dist - 42) * 0.22);
@@ -427,7 +515,6 @@ async function setupEnvironmentAndTerrain() {
   skirt.position.y = -0.35;
   scene.add(skirt);
 
-  // Lightweight procedural distant mountain silhouettes (replaces 16x 30k-tri clones!)
   const peakGeo = new THREE.ConeGeometry(16, 26, 6);
   const peakMat = new THREE.MeshStandardMaterial({ color: 0x1c232d, roughness: 0.95, metalness: 0.05 });
   const peaks = new THREE.InstancedMesh(peakGeo, peakMat, 18);
@@ -463,9 +550,85 @@ async function setupEnvironmentAndTerrain() {
   for (const side of [-1, 1]) {
     const curb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.36, 44), wallMat);
     curb.position.set(side * 5.2, 0.06, -4); curb.receiveShadow = true; scene.add(curb);
-    const rw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4.2, 26), wallMat);
-    rw.position.set(side * 18.8, 2.0, 24); rw.castShadow = true; rw.receiveShadow = true; scene.add(rw);
+    if (side === 1) {
+      const rw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4.2, 26), wallMat);
+      rw.position.set(18.8, 2.0, 24); rw.castShadow = true; rw.receiveShadow = true; scene.add(rw);
+    } else {
+      // Shorten west retaining wall (z=21..37) to open a wide visible gateway to Cragside Quarry
+      const rwShort = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4.2, 16), wallMat);
+      rwShort.position.set(-18.8, 2.0, 29); rwShort.castShadow = true; rwShort.receiveShadow = true; scene.add(rwShort);
+    }
   }
+
+  // Flat cobblestone terrace for Ashwedge Outpost (Marina)
+  const ashPad = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.22, 13.4), cobMat);
+  ashPad.position.set(10.2, -0.02, 6.5); ashPad.receiveShadow = true; scene.add(ashPad);
+
+  // Flat stone courtyard for Cragside Quarry (Tobias)
+  const quarryPad = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.20, 12.6), cobMat);
+  quarryPad.position.set(-22.2, -0.03, 14.8); quarryPad.receiveShadow = true; scene.add(quarryPad);
+
+  // Add stone entrance steps (2 treads matching building plinth height) to EVERY house in Floor 25
+  function addPlinthStairs(hx, hy, hz, rotY, localX, localZ, width = 2.0, rise = 0.38, treadCount = 2) {
+    const stepGroup = new THREE.Group();
+    const stepH = rise / treadCount;
+    const stepD = 0.56;
+    for (let i = 0; i < treadCount; i++) {
+      const h = stepH * (i + 1);
+      const d = stepD * (treadCount - i);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, h, d), cobMat);
+      mesh.position.set(0, h * 0.5, (treadCount - i) * stepD * 0.5 - stepD * 0.5);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      stepGroup.add(mesh);
+    }
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, 0.06, 0.16), wallMat);
+    trim.position.set(0, rise - 0.02, 0.0);
+    stepGroup.add(trim);
+
+    const cos = Math.cos(rotY), sin = Math.sin(rotY);
+    const wx = hx + localX * cos + localZ * sin;
+    const wz = hz - localX * sin + localZ * cos;
+    stepGroup.position.set(wx, hy, wz);
+    stepGroup.rotation.y = rotY;
+    scene.add(stepGroup);
+  }
+
+  // 1. Blacksmith House RIGHT-SIDE (+X_local) entrance facing the Right Door archway
+  function addSidePlinthStairs(hx, hy, hz, houseRotY, localX, localZ, extraRotY, width = 2.4, rise = 0.38, treadCount = 2) {
+    const stepGroup = new THREE.Group();
+    const stepH = rise / treadCount;
+    const stepD = 0.56;
+    for (let i = 0; i < treadCount; i++) {
+      const h = stepH * (i + 1);
+      const d = stepD * (treadCount - i);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, h, d), cobMat);
+      mesh.position.set(0, h * 0.5, (treadCount - i) * stepD * 0.5 - stepD * 0.5);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      stepGroup.add(mesh);
+    }
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, 0.06, 0.16), wallMat);
+    trim.position.set(0, rise - 0.02, 0.0);
+    stepGroup.add(trim);
+
+    const cos = Math.cos(houseRotY), sin = Math.sin(houseRotY);
+    const wx = hx + localX * cos + localZ * sin;
+    const wz = hz - localX * sin + localZ * cos;
+    stepGroup.position.set(wx, hy, wz);
+    stepGroup.rotation.y = houseRotY + extraRotY;
+    scene.add(stepGroup);
+  }
+  addSidePlinthStairs(-9.8, 0.10, 23.5, Math.PI * 0.42, 4.55, 0.10, Math.PI * 0.5, 2.4, 0.38, 2);
+  // 2. Townhouses (east side of plaza, facing -X)
+  addPlinthStairs(10.8, 0.10, 26.5, -Math.PI * 0.5, 0.0, 3.55, 2.1, 0.36, 2);
+  addPlinthStairs(11.0, 0.10, 17.0, -Math.PI * 0.5, 0.0, 3.55, 2.1, 0.36, 2);
+  // 3. Stone Houses (Town NW, Town SW, Ashwedge Outpost, Quarry 1 & 2)
+  addPlinthStairs(-11.5, 0.10, 16.0, Math.PI * 0.48, 0.0, 2.75, 1.9, 0.34, 2);
+  addPlinthStairs(-12.0, 0.10, 31.2, Math.PI * 0.35, 0.0, 2.65, 1.9, 0.34, 2);
+  addPlinthStairs(11.8,  0.08,  6.2, -Math.PI * 0.55, 0.0, 2.70, 1.9, 0.34, 2);
+  addPlinthStairs(-27.5, 0.06, 13.5, Math.PI * 0.35, 0.0, 2.75, 1.9, 0.34, 2);
+  addPlinthStairs(-23.5, 0.06, 20.2, Math.PI * 0.92, 0.0, 2.60, 1.9, 0.34, 2);
 
   bossTopMat = new THREE.MeshStandardMaterial({
     color: cobDiff ? 0xbcc5cf : 0x2f353f,
@@ -476,10 +639,9 @@ async function setupEnvironmentAndTerrain() {
   bossPlinth.position.set(0, 0.12, -34); bossPlinth.receiveShadow = true; scene.add(bossPlinth);
 }
 
-// Upgraded Steel Lattice Truss Pillars (Instanced geometry for minimal draw calls)
+// Steel Lattice Truss Pillars
 const steelMat = new THREE.MeshStandardMaterial({ color: 0x27303c, roughness: 0.56, metalness: 0.76 });
 const pillarCoords = [[-64, -58, 0.35], [66, -54, -0.4], [-74, 34, 0.6], [72, 36, -0.55]];
-const beamParts = [];
 for (const [px, pz, rotY] of pillarCoords) {
   const half = 2.8, h = 115;
   const g = new THREE.Group();
@@ -500,7 +662,7 @@ const overheadBeam = new THREE.Mesh(new THREE.BoxGeometry(190, 3.8, 5.6), steelM
 overheadBeam.position.set(0, 76, -24); overheadBeam.rotation.y = 0.22; scene.add(overheadBeam);
 
 // =========================================================
-// Progressive InstancedMesh Loader (places each GLB ASAP!)
+// Progressive InstancedMesh Loader (Environment GLBs)
 // =========================================================
 const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
@@ -516,7 +678,6 @@ function addBrazierFire(x, y, z) {
   fireLights.push({ light: pt, base: 9.2, phase: Math.random() * Math.PI * 2 });
 }
 
-// Convert any multi-mesh GLTF scene into batched InstancedMeshes (massive draw call drop!)
 function placeInstanced(root, transforms, castShadow = true) {
   const meshList = [];
   root.updateMatrixWorld(true);
@@ -546,22 +707,17 @@ function placeInstanced(root, transforms, castShadow = true) {
 }
 
 const PLACEMENT_SPEC = [
-  {
-    file: 'medieval_bell_tower.glb', castShadow: true,
-    items: [{ x: 0, y: 0.52, z: -34, r: 0, s: 1.0 }]
-  },
-  {
-    file: 'medieval_fortress_gate.glb', castShadow: true,
-    items: [{ x: 0, y: 0.08, z: 35.5, r: 0, s: 1.02 }]
-  },
+  { file: 'medieval_bell_tower.glb', castShadow: true, items: [{ x: 0, y: 0.52, z: -34, r: 0, s: 1.0 }] },
+  { file: 'medieval_fortress_gate.glb', castShadow: true, items: [{ x: 0, y: 0.08, z: 35.5, r: 0, s: 1.02 }] },
   {
     file: 'medieval_blacksmith_house.glb', castShadow: true,
     items: [{ x: -9.8, y: 0.1, z: 23.5, r: Math.PI * 0.42, s: 1.0 }],
     onReady: () => {
       const forgeLight = new THREE.PointLight(0xff6b1a, 18, 24, 1.55);
-      forgeLight.position.set(-5.6, 2.2, 23.5);
+      forgeLight.position.set(-7.6, 2.1, 23.5);
       scene.add(forgeLight);
       fireLights.push({ light: forgeLight, base: 18, phase: 0.7 });
+
     }
   },
   {
@@ -576,15 +732,15 @@ const PLACEMENT_SPEC = [
     items: [
       { x: -11.5, y: 0.1, z: 16.0, r: Math.PI * 0.48, s: 1.0 },
       { x: -12.0, y: 0.1, z: 31.2, r: Math.PI * 0.35, s: 0.92 },
-      { x: 10.5, y: 0.0, z: 6.2, r: -Math.PI * 0.72, s: 0.95 },
-      { x: -25.0, y: 0.0, z: 14.5, r: Math.PI * 0.2, s: 1.05 },
-      { x: -21.5, y: 0.0, z: 18.8, r: Math.PI * 0.85, s: 0.85 }
+      { x: 11.8, y: 0.08, z: 6.2, r: -Math.PI * 0.55, s: 0.95 },
+      { x: -27.5, y: 0.06, z: 13.5, r: Math.PI * 0.35, s: 1.02 },
+      { x: -23.5, y: 0.06, z: 20.2, r: Math.PI * 0.92, s: 0.88 }
     ]
   },
   {
     file: 'steampunk_weathervane.glb', castShadow: true,
     items: [
-      { x: 7.2, y: 0.0, z: 9.2, r: 0.35, s: 1.05 },
+      { x: 7.8, y: 0.08, z: 9.6, r: 0.35, s: 1.05 },
       { x: -6.8, y: 0.0, z: -6.5, r: -0.4, s: 1.0 },
       { x: 6.8, y: 0.0, z: -13.5, r: 0.2, s: 1.0 }
     ]
@@ -598,12 +754,11 @@ const PLACEMENT_SPEC = [
       { x: -5.0, y: 0.05, z: -2.5, r: 0.2 }, { x: 5.0, y: 0.05, z: -2.5, r: 1.5 },
       { x: -5.6, y: 0.05, z: -17.5, r: 2.5 }, { x: 5.6, y: 0.05, z: -17.5, r: 0.6 },
       { x: -12.5, y: 0.62, z: -24.5, r: 1.1 }, { x: 12.5, y: 0.62, z: -24.5, r: 2.2 },
-      { x: -20.5, y: 0.0, z: 12.5, r: 0.8 }
+      { x: -17.8, y: 0.07, z: 12.2, r: 0.8 }
     ],
     onReady: (items) => items.forEach(({ x, y, z }) => addBrazierFire(x, y, z))
   },
   {
-    // Distant rock massifs do NOT cast shadows -> huge perf boost!
     file: 'basalt_rock_massif.glb', castShadow: false,
     items: [
       { x: -12.8, y: -0.8, z: 37.2, r: 0.65, sx: 1.25, sy: 1.08, sz: 1.05 },
@@ -642,22 +797,581 @@ const PLACEMENT_SPEC = [
 function startProgressiveModelLoading() {
   PLACEMENT_SPEC.forEach((spec) => {
     gltfLoader.load(
-      `./assets/models/${spec.file}`,
+      `./assets/models/${spec.file}?v=${Date.now()}`,
       (gltf) => {
         placeInstanced(gltf.scene, spec.items, spec.castShadow);
         if (spec.onReady) spec.onReady(spec.items);
-        modelsLoaded++;
+        envLoaded++;
         tickProgress(`已放上場景：${spec.file}`);
       },
       undefined,
-      () => {
-        tickProgress(`略過失敗模型：${spec.file}`);
-      }
+      () => tickProgress(`略過失敗模型：${spec.file}`)
     );
   });
 }
 
-// Rain streaks & Boss ring & Forge steam
+// =========================================================
+// Animated Characters: Patrol Zones, State Machine & Physics
+// =========================================================
+const CLIP_LABELS = {
+  // Garvin
+  Idle_ForgeStand: '工坊待機沉思',
+  Walk_Heavy: '重步巡行',
+  Hammer_Anvil: '鐵砧打鐵',
+  Inspect_Ore: '雙手檢驗黑岩原礦',
+  Wipe_Sweat_Rest: '抹汗小憩',
+  Talk_Gruff: '粗獷交談',
+  Knock_ShieldTest: '敲盾測音',
+  Quench_Blade: '水槽淬火',
+  HandOver_Weapon: '雙手交付武器',
+  // Marina
+  Walk_Patrol: '哨站巡邏',
+  Think_CrossArms: '抱臂思索',
+  Talk: '前線簡報交談',
+  Check_PocketWatch: '核對黃銅懷錶',
+  Inspect_Map: '審視戰區地圖',
+  Use_Telescope: '望遠鏡偵察峽谷',
+  HandOver_Logbook: '交付巡邏紀錄簿',
+  Point_Distance: '指向峽谷異常',
+  ShieldEyes_Rain: '抬手擋雨觀測',
+  // Tobias
+  Walk_Agile: '敏捷巡營',
+  Talk_Alert: '急促通報交談',
+  Check_RopeRig: '檢修岩壁索具',
+  Check_Goggles_LookUp: '扶護目鏡觀天象',
+  Wave_Signal_Storm: '暴風揮臂警示',
+  Kneel_HandCrystal: '蹲身遞交轉移結晶',
+  Sit_LeanBack_Sky: '盤坐後傾望天',
+  Sit_CheckGoggles_LookUp: '坐姿扶護目鏡觀天象',
+  Sit_To_Stand: '從地面起身',
+  Stand_To_Sit: '坐回地面',
+  // Arcas Boss
+  Idle_Guard: '重裝警戒待機',
+  P1_IronSweep: 'P1 鐵盾橫掃（前搖 0.9s）',
+  P1_MaceThrust: 'P1 戰錘直刺（前搖 0.85s）',
+  P1_ShieldSlam: 'P1 巨盾重砸（前搖 1.0s）',
+  P2_QuakeSmash: 'P2 震地粉碎（前搖 1.0s）',
+  P2_SteamCharge: 'P2 蒸汽狂飆（前搖 1.1s）',
+  P2_WhirlwindDouble: 'P2 雙旋風斬（前搖 0.95s）',
+  P3_BellTollCombo: 'P3 喪鐘連擊（前搖 1.15s）',
+  P3_OverloadExecute: 'P3 過載處決（前搖 1.4s）',
+  P3_SteamBurst: 'P3 高壓蒸汽爆（前搖 0.9s）',
+};
+
+const BOSS_PHASE_SKILLS = {
+  1: ['P1_IronSweep', 'P1_MaceThrust', 'P1_ShieldSlam'],
+  2: ['P2_QuakeSmash', 'P2_SteamCharge', 'P2_WhirlwindDouble'],
+  3: ['P3_BellTollCombo', 'P3_OverloadExecute', 'P3_SteamBurst'],
+};
+
+const CHARACTER_SPECS = [
+  {
+    id: 'garvin',
+    name: '鐵匠・加爾文',
+    role: '黑磐鎮鍛造工坊',
+    file: 'garvin_v2.glb',
+    color: 0xf59e0b,
+    colorHex: '#f59e0b',
+    scale: 1.05,
+    isBoss: false,
+    walkClip: 'Walk_Heavy',
+    talkClip: 'Talk_Gruff',
+    walkSpeed: 1.05,
+    camOffset: new THREE.Vector3(3.4, 2.1, 3.6),
+    lookHeight: 1.35,
+    kicker: '安全區主城 · 鐵匠・加爾文',
+    pingPong: true,
+    desc: '從鍛造工坊右側拱門踏上兩級石階進入室內打鐵、淬火與檢驗原礦；完成後會 180° 轉身沿右門石階走回廣場透氣、抹汗或交談。',
+    chips: ['全房屋石階底盤', '右門進出 / 180° 折返', '6 組匠人指節'],
+    waypoints: [
+      { label: '廣場待機點（面朝鏡頭）', x: -2.8, z: 25.4, faceX: 3.50, faceZ: 25.40, dwell: [4.2, 6.5], clips: ['Idle_ForgeStand', 'Wipe_Sweat_Rest'] },
+      { label: '廣場右側轉角',           x: -2.88, z: 19.08, faceX: -8.26, faceZ: 17.91, dwell: [0.0, 0.0], clips: ['Idle_ForgeStand'] },
+      { label: '右門石階下方',           x: -8.26, z: 17.91, faceX: -8.71, faceZ: 19.65, dwell: [0.0, 0.0], clips: ['Idle_ForgeStand'] },
+      { label: '右門石階平台',           x: -8.71, z: 19.65, faceX: -8.92, faceZ: 21.66, dwell: [0.0, 0.0], clips: ['Idle_ForgeStand'] },
+      { label: '工坊內砧台區',           x: -8.92, z: 21.66, faceX: -8.59, faceZ: 23.6, dwell: [7.5, 11.0], clips: ['Hammer_Anvil', 'Quench_Blade', 'Inspect_Ore'] },
+    ],
+  },
+  {
+    id: 'marina',
+    name: '哨站長・瑪麗娜',
+    role: '灰楔哨站露台',
+    file: 'marina_v2.glb',
+    color: 0x38bdf8,
+    colorHex: '#38bdf8',
+    scale: 1.0,
+    isBoss: false,
+    walkClip: 'Walk_Patrol',
+    talkClip: 'Talk',
+    rainClip: 'ShieldEyes_Rain',
+    walkSpeed: 1.32,
+    camOffset: new THREE.Vector3(3.2, 1.9, 3.4),
+    lookHeight: 1.25,
+    kicker: '前哨補給 · 哨站長・瑪麗娜',
+    desc: '沿灰楔哨站東側石造露台穩定巡邏，於機械風標前測報陣風並用望遠鏡警戒斷風峽谷；遇雨時會優先抬手遮雨觀測。',
+    chips: ['黃銅懷錶', '巡邏紀錄簿', '雨天自動擋雨'],
+    waypoints: [
+      { label: '機械風標測風點', x: 6.2, z: 7.6, faceX: 0.0, faceZ: -4.0, dwell: [5.0, 7.2], clips: ['Use_Telescope', 'Check_PocketWatch', 'ShieldEyes_Rain'] },
+      { label: '哨站石屋門口', x: 8.0, z: 4.8, faceX: 2.0, faceZ: 5.0, dwell: [4.8, 6.8], clips: ['Inspect_Map', 'Think_CrossArms', 'HandOver_Logbook'] },
+      { label: '峽谷北望哨點', x: 6.4, z: 3.0, faceX: 0.0, faceZ: -12.0, dwell: [4.5, 6.5], clips: ['Point_Distance', 'Use_Telescope', 'Check_PocketWatch'] },
+      { label: '南側露台巡點', x: 6.4, z: 10.4, faceX: 1.0, faceZ: 12.0, dwell: [4.2, 6.0], clips: ['Think_CrossArms', 'Inspect_Map'] },
+    ],
+  },
+  {
+    id: 'tobias',
+    name: '工頭・托比亞斯',
+    role: '斷崖礦營空地',
+    file: 'tobias_v2.glb',
+    color: 0x34d399,
+    colorHex: '#34d399',
+    scale: 1.0,
+    isBoss: false,
+    seatedIdle: true,
+    sitIdleClip: 'Sit_LeanBack_Sky',
+    sitAltClip: 'Sit_CheckGoggles_LookUp',
+    sitToStandClip: 'Sit_To_Stand',
+    standToSitClip: 'Stand_To_Sit',
+    walkClip: 'Walk_Agile',
+    talkClip: 'Talk_Alert',
+    rainClip: 'Sit_CheckGoggles_LookUp',
+    walkSpeed: 1.52,
+    camOffset: new THREE.Vector3(3.8, 1.8, 1.2),
+    lookHeight: 0.72,
+    kicker: '西側採石聚落 · 礦營工頭・托比亞斯',
+    desc: '待機時盤坐在礦營火盆旁，雙手後撐抬頭凝望風暴天空，偶爾坐著扶護目鏡觀測雲層；唯有玩家點擊互動或觸發任務時才會起身站立對話。',
+    chips: ['盤坐望天待機', '坐姿觀測護目鏡', '互動時起身應對'],
+    fallbackIdleClips: ['Check_Goggles_LookUp'],
+    waypoints: [
+      { label: '石屋階梯右側觀天點', x: -23.81, z: 13.64, faceX: -17.5, faceZ: 15.5, dwell: [6.0, 9.5], clips: ['Sit_LeanBack_Sky', 'Sit_CheckGoggles_LookUp'] },
+    ],
+  },
+  {
+    id: 'arcas',
+    name: '鐵壁暴君・阿爾卡斯',
+    role: '黑鐵鐘塔前陣地',
+    file: 'arcas_boss_animated.glb',
+    color: 0xef4444,
+    colorHex: '#ef4444',
+    scale: 1.0,
+    isBoss: true,
+    walkClip: null,
+    talkClip: 'P1_ShieldSlam',
+    walkSpeed: 0,
+    camOffset: new THREE.Vector3(-9.5, 6.2, 11.5),
+    lookHeight: 3.3,
+    kicker: '守層 Boss · 6.5m 蒸汽機關巨像（6 HP）',
+    desc: '鎮守黑鐵鐘塔正前方的 6.5m 巨型裝甲機關體。自動依目前階段輪演 P1–P3 共 9 式重擊，也可在右下角手動指定招式預演。',
+    chips: ['6.5 m 巨像', '10 組原生動作', '≥ 0.8s 致命前搖'],
+    waypoints: [
+      { label: '鐘塔前鎮守點', x: 0.0, z: -23.2, faceX: 0.0, faceZ: -10.0, dwell: [3.2, 4.5], clips: ['Idle_Guard'] },
+    ],
+  },
+];
+
+const routeOverlayGroup = new THREE.Group();
+scene.add(routeOverlayGroup);
+let routesVisible = true;
+
+function buildPatrolOverlay(spec) {
+  const g = new THREE.Group();
+  const wps = spec.waypoints;
+  const matRing = new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false });
+  wps.forEach((wp) => {
+    if (wp.dwell && wp.dwell[1] <= 0.01) return;
+    const y = getTerrainY(wp.x, wp.z) + 0.05;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.40, 24), matRing);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(wp.x, y, wp.z);
+    g.add(ring);
+  });
+  if (wps.length >= 2) {
+    const pts = [];
+    const segCount = spec.pingPong ? (wps.length - 1) : wps.length;
+    for (let i = 0; i < segCount; i++) {
+      const a = wps[i], b = wps[(i + 1) % wps.length];
+      const steps = 12;
+      for (let s = 0; s < steps; s++) {
+        const u = s / steps;
+        const x = a.x + (b.x - a.x) * u;
+        const z = a.z + (b.z - a.z) * u;
+        pts.push(new THREE.Vector3(x, getTerrainY(x, z) + 0.06, z));
+      }
+    }
+    const endWp = spec.pingPong ? wps[wps.length - 1] : wps[0];
+    pts.push(new THREE.Vector3(endWp.x, getTerrainY(endWp.x, endWp.z) + 0.06, endWp.z));
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    const lineMat = new THREE.LineDashedMaterial({ color: spec.color, dashSize: 0.45, gapSize: 0.28, transparent: true, opacity: 0.65 });
+    const line = new THREE.Line(lineGeo, lineMat);
+    line.computeLineDistances();
+    g.add(line);
+  }
+  routeOverlayGroup.add(g);
+}
+
+// Create a faceted Blackrock Ore chunk for Garvin's Inspect_Ore animation
+function createBlackrockOreMesh() {
+  const geo = new THREE.DodecahedronGeometry(0.085, 0);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+    const n = 1.0 + 0.18 * Math.sin(vx * 35 + vy * 22) * Math.cos(vz * 29);
+    pos.setXYZ(i, vx * n * 1.15, vy * n * 0.88, vz * n * 1.05);
+  }
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x262c36,
+    emissive: 0x451a03,
+    emissiveIntensity: 0.35,
+    roughness: 0.42,
+    metalness: 0.72,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.visible = false;
+  return mesh;
+}
+
+const actors = [];
+const actorMap = new Map();
+const clickableMeshes = [];
+let selectedActorId = null;
+let followActorId = null;
+
+function angleLerp(cur, target, alpha) {
+  let diff = target - cur;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return cur + diff * alpha;
+}
+
+function collectSecondaryBones(root) {
+  const sec = [];
+  root.traverse((obj) => {
+    if (obj.isBone && obj.name && obj.name.startsWith('J_Sec_')) {
+      const n = obj.name;
+      let kind = 'other';
+      let amp = 0.08;
+      let phase = 0;
+      if (n.includes('Cape')) { kind = 'cape'; amp = 0.22; }
+      else if (n.includes('CoatSkirt')) { kind = 'skirt'; amp = 0.16; }
+      else if (n.includes('Hair3')) { kind = 'hair'; amp = 0.16; }
+      else if (n.includes('Hair2')) { kind = 'hair'; amp = 0.11; }
+      else if (n.includes('Hair1')) { kind = 'hair'; amp = 0.06; }
+      else if (n.includes('Sleeve')) { kind = 'sleeve'; amp = 0.08; }
+      else return; // skip bust/unused
+      for (let i = 0; i < n.length; i++) phase += n.charCodeAt(i) * 0.37;
+      sec.push({ bone: obj, restQuat: obj.quaternion.clone(), kind, amp, phase });
+    }
+  });
+  return sec;
+}
+
+function playClip(actor, clipName, loopMode = THREE.LoopRepeat, fadeDur = 0.35) {
+  const next = actor.actions[clipName];
+  if (!next) return;
+  if (actor.currentClip === clipName && loopMode === THREE.LoopRepeat) return;
+  next.reset();
+  next.setLoop(loopMode, loopMode === THREE.LoopOnce ? 1 : Infinity);
+  next.clampWhenFinished = (loopMode === THREE.LoopOnce);
+  if (actor.currentAction && actor.currentAction !== next) {
+    actor.currentAction.crossFadeTo(next, fadeDur, false);
+  }
+  next.play();
+  actor.currentAction = next;
+  actor.currentClip = clipName;
+  if (selectedActorId === actor.spec.id) updateSelectedActorHUD(actor);
+}
+
+function pickDwellClip(actor, wp) {
+  const isRain = activeWeather.id === 'sudden_squall' || activeWeather.id === 'light_rain';
+  if (isRain && actor.spec.rainClip && actor.actions[actor.spec.rainClip] && Math.random() < 0.55) {
+    return actor.spec.rainClip;
+  }
+  const pool = wp.clips.filter((c) => actor.actions[c]);
+  if (pool.length) {
+    const idx = (actor.clipCursor++) % pool.length;
+    return pool[idx];
+  }
+  if (actor.spec.fallbackIdleClips) {
+    const fb = actor.spec.fallbackIdleClips.filter((c) => actor.actions[c]);
+    if (fb.length) return fb[(actor.clipCursor++) % fb.length];
+  }
+  const nonWalk = Object.keys(actor.actions).filter((c) => c !== actor.spec.walkClip);
+  return nonWalk[0] || Object.keys(actor.actions)[0];
+}
+
+function loadCharacters() {
+  CHARACTER_SPECS.forEach((spec) => {
+    buildPatrolOverlay(spec);
+    gltfLoader.load(
+      `./assets/models/${spec.file}`,
+      (gltf) => {
+        const root = gltf.scene;
+        root.scale.setScalar(spec.scale);
+        const startWp = spec.waypoints[0];
+        const startY = getTerrainY(startWp.x, startWp.z);
+        root.position.set(startWp.x, startY, startWp.z);
+        root.rotation.y = Math.atan2(startWp.faceX - startWp.x, startWp.faceZ - startWp.z);
+
+        let leftHand = null, rightHand = null;
+        root.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            obj.frustumCulled = false; // prevent skinned mesh popping at close angles
+            obj.userData.actorId = spec.id;
+            clickableMeshes.push(obj);
+            if (obj.material) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => { if ('envMapIntensity' in m) m.envMapIntensity = 0.85; });
+            }
+          }
+          if (obj.isBone) {
+            if (obj.name === 'J_Bip_L_Hand') leftHand = obj;
+            if (obj.name === 'J_Bip_R_Hand') rightHand = obj;
+          }
+        });
+
+        scene.add(root);
+        const mixer = new THREE.AnimationMixer(root);
+        const actions = {};
+        gltf.animations.forEach((clip) => {
+          actions[clip.name] = mixer.clipAction(clip);
+        });
+
+        const actor = {
+          spec,
+          root,
+          mixer,
+          actions,
+          currentAction: null,
+          currentClip: '',
+          secBones: collectSecondaryBones(root),
+          leftHand,
+          rightHand,
+          oreMesh: null,
+          // State machine
+          mode: spec.isBoss ? 'boss_idle' : (spec.seatedIdle && actions[spec.sitIdleClip] ? 'sit_idle' : 'dwell'),
+          wpIndex: 0,
+          wpDir: 1,
+          timer: spec.isBoss ? 2.5 : (2.0 + Math.random() * 2.5),
+          clipCursor: 0,
+          targetYaw: root.rotation.y,
+          interactTimer: 0,
+          bossAttackIndex: 0,
+        };
+
+        if (spec.id === 'garvin') {
+          actor.oreMesh = createBlackrockOreMesh();
+          scene.add(actor.oreMesh);
+        }
+
+        mixer.addEventListener('finished', () => {
+          if (actor.spec.isBoss) {
+            actor.mode = 'boss_idle';
+            actor.timer = bossPhase === 3 ? 2.0 : bossPhase === 2 ? 2.6 : 3.4;
+            playClip(actor, 'Idle_Guard', THREE.LoopRepeat, 0.3);
+          } else if (actor.mode === 'sit_goggles') {
+            actor.mode = 'sit_idle';
+            actor.timer = 6.0 + Math.random() * 4.0;
+            playClip(actor, actor.spec.sitIdleClip, THREE.LoopRepeat, 0.35);
+          } else if (actor.mode === 'rising') {
+            actor.mode = 'interact';
+            actor.interactTimer = 5.0;
+            playClip(actor, actor.spec.talkClip, THREE.LoopRepeat, 0.25);
+          } else if (actor.mode === 'sitting_down') {
+            actor.mode = 'sit_idle';
+            actor.timer = 6.5 + Math.random() * 4.0;
+            playClip(actor, actor.spec.sitIdleClip, THREE.LoopRepeat, 0.35);
+          } else if (actor.mode === 'interact') {
+            if (actor.spec.seatedIdle && actor.actions[actor.spec.standToSitClip]) {
+              actor.mode = 'sitting_down';
+              playClip(actor, actor.spec.standToSitClip, THREE.LoopOnce, 0.32);
+            } else {
+              actor.mode = 'dwell';
+              actor.timer = 2.5;
+              const wp = actor.spec.waypoints[actor.wpIndex];
+              playClip(actor, pickDwellClip(actor, wp), THREE.LoopRepeat, 0.35);
+            }
+          }
+        });
+
+        if (spec.seatedIdle && !actions[spec.sitIdleClip]) {
+          console.warn(`[${spec.id}] 尚未在 ${spec.file} 找到坐姿動畫 ${spec.sitIdleClip}，暫用待機動作：`, Object.keys(actions));
+        }
+        const initClip = spec.isBoss
+          ? 'Idle_Guard'
+          : (spec.seatedIdle && actions[spec.sitIdleClip] ? spec.sitIdleClip : pickDwellClip(actor, startWp));
+        playClip(actor, initClip, THREE.LoopRepeat, 0.01);
+
+        actors.push(actor);
+        actorMap.set(spec.id, actor);
+        charLoaded++;
+        tickProgress(`已部署角色：${spec.name}`);
+      },
+      undefined,
+      () => tickProgress(`略過角色：${spec.file}`)
+    );
+  });
+}
+
+// Temp objects for zero-GC animation loop
+const _qWind = new THREE.Quaternion();
+const _eWind = new THREE.Euler();
+const _vL = new THREE.Vector3();
+const _vR = new THREE.Vector3();
+const _camGoal = new THREE.Vector3();
+const _lookGoal = new THREE.Vector3();
+
+function updateActors(dt, t) {
+  const wind = activeWeather.windStrength;
+  const gust = Math.sin(t * 2.8) * 0.55 + Math.cos(t * 6.3) * 0.30 + 0.65;
+
+  for (let i = 0; i < actors.length; i++) {
+    const a = actors[i];
+    a.mixer.update(dt);
+
+    // 1. State machine
+    if (a.spec.isBoss) {
+      if (a.mode === 'boss_idle') {
+        a.timer -= dt;
+        if (a.timer <= 0) {
+          const skills = BOSS_PHASE_SKILLS[bossPhase];
+          const nextSkill = skills[(a.bossAttackIndex++) % skills.length];
+          triggerBossSkill(nextSkill);
+        }
+      }
+    } else if (a.mode === 'sit_idle') {
+      const wp = a.spec.waypoints[a.wpIndex];
+      a.targetYaw = Math.atan2(wp.faceX - wp.x, wp.faceZ - wp.z);
+      a.root.rotation.y = angleLerp(a.root.rotation.y, a.targetYaw, Math.min(1, dt * 3.5));
+      a.timer -= dt;
+      if (a.timer <= 0 && a.actions[a.spec.sitAltClip]) {
+        a.mode = 'sit_goggles';
+        playClip(a, a.spec.sitAltClip, THREE.LoopOnce, 0.35);
+      } else if (a.timer <= 0) {
+        a.timer = 6.0;
+      }
+    } else if (a.mode === 'sit_goggles') {
+      const wp = a.spec.waypoints[a.wpIndex];
+      a.targetYaw = Math.atan2(wp.faceX - wp.x, wp.faceZ - wp.z);
+      a.root.rotation.y = angleLerp(a.root.rotation.y, a.targetYaw, Math.min(1, dt * 3.5));
+    } else if (a.mode === 'rising') {
+      a.targetYaw = Math.atan2(camera.position.x - a.root.position.x, camera.position.z - a.root.position.z);
+      a.root.rotation.y = angleLerp(a.root.rotation.y, a.targetYaw, Math.min(1, dt * 5.0));
+    } else if (a.mode === 'sitting_down') {
+      const wp = a.spec.waypoints[a.wpIndex];
+      a.targetYaw = Math.atan2(wp.faceX - wp.x, wp.faceZ - wp.z);
+      a.root.rotation.y = angleLerp(a.root.rotation.y, a.targetYaw, Math.min(1, dt * 4.0));
+    } else if (a.mode === 'interact') {
+      a.targetYaw = Math.atan2(camera.position.x - a.root.position.x, camera.position.z - a.root.position.z);
+      a.root.rotation.y = angleLerp(a.root.rotation.y, a.targetYaw, Math.min(1, dt * 6));
+      a.interactTimer -= dt;
+      if (a.interactTimer <= 0) {
+        if (a.spec.seatedIdle && a.actions[a.spec.standToSitClip]) {
+          a.mode = 'sitting_down';
+          playClip(a, a.spec.standToSitClip, THREE.LoopOnce, 0.32);
+        } else {
+          a.mode = 'dwell';
+          a.timer = 2.2;
+          const wp = a.spec.waypoints[a.wpIndex];
+          playClip(a, pickDwellClip(a, wp), THREE.LoopRepeat, 0.35);
+        }
+      }
+    } else if (a.mode === 'dwell') {
+      const wp = a.spec.waypoints[a.wpIndex];
+      a.targetYaw = Math.atan2(wp.faceX - wp.x, wp.faceZ - wp.z);
+      a.root.rotation.y = angleLerp(a.root.rotation.y, a.targetYaw, Math.min(1, dt * 4.5));
+      a.timer -= dt;
+      if (a.timer <= 0) {
+        if (a.spec.waypoints.length > 1) {
+          if (a.spec.pingPong) {
+            if (a.wpIndex >= a.spec.waypoints.length - 1) a.wpDir = -1;
+            else if (a.wpIndex <= 0) a.wpDir = 1;
+            a.wpIndex += a.wpDir;
+          } else {
+            a.wpIndex = (a.wpIndex + 1) % a.spec.waypoints.length;
+          }
+          a.mode = 'walk';
+          playClip(a, a.spec.walkClip, THREE.LoopRepeat, 0.35);
+        } else {
+          a.timer = wp.dwell[0] + Math.random() * (wp.dwell[1] - wp.dwell[0]);
+          playClip(a, pickDwellClip(a, wp), THREE.LoopRepeat, 0.35);
+        }
+      }
+    } else if (a.mode === 'walk') {
+      const wp = a.spec.waypoints[a.wpIndex];
+      const dx = wp.x - a.root.position.x;
+      const dz = wp.z - a.root.position.z;
+      const dist = Math.hypot(dx, dz);
+      const step = a.spec.walkSpeed * dt;
+      if (dist <= step + 0.06) {
+        a.root.position.x = wp.x;
+        a.root.position.z = wp.z;
+        a.root.position.y = getTerrainY(wp.x, wp.z);
+        if (wp.dwell[1] <= 0.01 && a.spec.waypoints.length > 1) {
+          if (a.spec.pingPong) {
+            if (a.wpIndex >= a.spec.waypoints.length - 1) a.wpDir = -1;
+            else if (a.wpIndex <= 0) a.wpDir = 1;
+            a.wpIndex += a.wpDir;
+          } else {
+            a.wpIndex = (a.wpIndex + 1) % a.spec.waypoints.length;
+          }
+        } else {
+          a.mode = 'dwell';
+          a.timer = wp.dwell[0] + Math.random() * (wp.dwell[1] - wp.dwell[0]);
+          playClip(a, pickDwellClip(a, wp), THREE.LoopRepeat, 0.35);
+        }
+      } else {
+        a.root.position.x += (dx / dist) * step;
+        a.root.position.z += (dz / dist) * step;
+        a.root.position.y = getTerrainY(a.root.position.x, a.root.position.z);
+        a.targetYaw = Math.atan2(dx, dz);
+        a.root.rotation.y = angleLerp(a.root.rotation.y, a.targetYaw, Math.min(1, dt * 6.5));
+      }
+    }
+
+    // 2. Real-time J_Sec_* Gravity + NW Storm Wind Solver
+    if (a.secBones.length > 0 && !prefersReducedMotion) {
+      const walkBounce = a.mode === 'walk' ? 0.08 * Math.sin(t * 9.5) : 0.0;
+      for (let j = 0; j < a.secBones.length; j++) {
+        const sb = a.secBones[j];
+        const wave = Math.sin(t * (3.2 + wind * 4.2) + sb.phase) * sb.amp * (0.28 + wind * 0.95);
+        const swayZ = Math.cos(t * (2.4 + wind * 3.1) + sb.phase * 1.3) * sb.amp * 0.55 * (0.25 + wind * 0.85);
+        const windBias = sb.kind === 'cape' ? (0.14 * wind * gust) : (sb.kind === 'skirt' ? 0.08 * wind * gust : 0.04 * wind * gust);
+        _eWind.set(wave + windBias + walkBounce, 0, swayZ);
+        _qWind.setFromEuler(_eWind);
+        sb.bone.quaternion.copy(sb.restQuat).multiply(_qWind);
+      }
+    }
+
+    // 3. Garvin's 3D Blackrock Ore prop held cleanly between his palms during Inspect_Ore
+    if (a.oreMesh && a.leftHand && a.rightHand) {
+      const showOre = a.currentClip === 'Inspect_Ore';
+      a.oreMesh.visible = showOre;
+      if (showOre) {
+        a.leftHand.getWorldPosition(_vL);
+        a.rightHand.getWorldPosition(_vR);
+        a.oreMesh.position.lerpVectors(_vL, _vR, 0.5);
+        a.oreMesh.position.y += 0.03;
+        a.oreMesh.rotation.y = t * 0.85;
+        a.oreMesh.rotation.x = Math.sin(t * 1.3) * 0.35;
+      }
+    }
+  }
+
+  // Smooth follow camera if enabled
+  if (followActorId && actorMap.has(followActorId)) {
+    const a = actorMap.get(followActorId);
+    _lookGoal.set(a.root.position.x, a.root.position.y + a.spec.lookHeight, a.root.position.z);
+    _camGoal.copy(a.root.position).add(a.spec.camOffset);
+    controls.target.lerp(_lookGoal, 0.08);
+    camera.position.lerp(_camGoal, 0.05);
+  }
+}
+
+// =========================================================
+// Rain, Boss Telegraph Ring & Forge Steam
+// =========================================================
 const RAIN_COUNT = 2200;
 const rainGeo = new THREE.BufferGeometry();
 const rainPos = new Float32Array(RAIN_COUNT * 6);
@@ -675,6 +1389,13 @@ const bossRingMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: 
 const bossRing = new THREE.Mesh(new THREE.RingGeometry(15.5, 16.4, 56), bossRingMat);
 bossRing.rotation.x = -Math.PI / 2; bossRing.position.set(0, 0.65, -34); scene.add(bossRing);
 
+// Inner telegraph ring directly beneath Arcas Boss for >=0.8s attack telegraphs
+const bossTelegraphMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false });
+const bossTelegraphRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 5.2, 40), bossTelegraphMat);
+bossTelegraphRing.rotation.x = -Math.PI / 2;
+bossTelegraphRing.position.set(0, 0.66, -23.2);
+scene.add(bossTelegraphRing);
+
 const steamSprites = [];
 const steamGeo = new THREE.SphereGeometry(0.42, 6, 6);
 for (let i = 0; i < 24; i++) {
@@ -684,32 +1405,200 @@ for (let i = 0; i < 24; i++) {
   scene.add(m); steamSprites.push(m);
 }
 
+// =========================================================
+// HUD Wiring: Nodes, Characters, Boss Phases & Raycasting
+// =========================================================
 let activeWeather = WEATHER_PRESETS.overcast;
 let flyTargetPos = null, flyTargetLook = null, bossPhase = 1;
 const nodeListEl = document.getElementById('nodeList');
+const charListEl = document.getElementById('charList');
 const detailKicker = document.getElementById('detailKicker');
 const detailTitle = document.getElementById('detailTitle');
 const detailBody = document.getElementById('detailBody');
 const detailChips = document.getElementById('detailChips');
+const charLiveStateEl = document.getElementById('charLiveState');
+const charActionsEl = document.getElementById('charActions');
+const btnCharFollow = document.getElementById('btnCharFollow');
+const btnCharTalk = document.getElementById('btnCharTalk');
+const btnCharNext = document.getElementById('btnCharNext');
+const bossStatusEl = document.getElementById('bossStatus');
+const bossSkillBar = document.getElementById('bossSkillBar');
+
+function updateSelectedActorHUD(actor) {
+  if (!actor) return;
+  const wp = actor.spec.waypoints[actor.wpIndex];
+  const stateLabel = actor.mode === 'walk'
+    ? `巡邏移動中 → ${wp.label}`
+    : actor.mode === 'sit_idle'
+      ? '盤坐觀天待機中'
+      : actor.mode === 'sit_goggles'
+        ? '坐姿觀測天象中'
+        : actor.mode === 'rising'
+          ? '正在起身應對'
+          : actor.mode === 'sitting_down'
+            ? '正在坐回地面'
+            : actor.mode === 'interact'
+              ? '與觀測者互動中'
+              : actor.spec.isBoss
+                ? (actor.mode === 'boss_attack' ? '釋放重擊中（前搖警示）' : '鐘塔陣地警戒中')
+                : `駐足於 ${wp.label}`;
+  const clipZh = CLIP_LABELS[actor.currentClip] || actor.currentClip || '載入中';
+  charLiveStateEl.style.display = 'block';
+  if (actor.spec.seatedIdle && !actor.actions[actor.spec.sitIdleClip]) {
+    const names = Object.keys(actor.actions).join(', ') || '無';
+    charLiveStateEl.textContent = `⚠️ 模型未含 ${actor.spec.sitIdleClip}（現有：${names}）`;
+  } else {
+    charLiveStateEl.textContent = `狀態：${stateLabel} ｜ 動作：${clipZh}`;
+  }
+}
+
+function focusCharacter(id, triggerInteract = false) {
+  selectedActorId = id;
+  document.querySelectorAll('.node-btn, .char-btn').forEach(b => b.classList.remove('active'));
+  const cBtn = document.querySelector(`.char-btn[data-char="${id}"]`);
+  if (cBtn) cBtn.classList.add('active');
+
+  const spec = CHARACTER_SPECS.find(s => s.id === id);
+  const actor = actorMap.get(id);
+  const pos = actor ? actor.root.position : new THREE.Vector3(spec.waypoints[0].x, getTerrainY(spec.waypoints[0].x, spec.waypoints[0].z), spec.waypoints[0].z);
+
+  followActorId = null;
+  btnCharFollow.classList.remove('active');
+  btnCharFollow.textContent = '跟隨視角：關';
+
+  flyTargetPos = pos.clone().add(spec.camOffset);
+  flyTargetLook = new THREE.Vector3(pos.x, pos.y + spec.lookHeight, pos.z);
+
+  detailKicker.textContent = spec.kicker;
+  detailTitle.textContent = spec.name;
+  detailBody.textContent = spec.desc;
+  detailChips.innerHTML = '';
+  spec.chips.forEach(c => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = c; detailChips.appendChild(s); });
+  detailChips.appendChild(assetStatusEl);
+  charActionsEl.style.display = 'flex';
+  btnCharTalk.textContent = spec.isBoss ? '觸發威嚇重砸' : '觸發對話互動';
+  btnCharNext.textContent = spec.isBoss ? '下一個 Boss 招式' : '下一個待機動作';
+
+  if (actor) {
+    if (triggerInteract && !spec.isBoss) {
+      if (spec.seatedIdle && actor.actions[spec.sitToStandClip] && (actor.mode === 'sit_idle' || actor.mode === 'sit_goggles' || actor.mode === 'sitting_down')) {
+        actor.mode = 'rising';
+        playClip(actor, spec.sitToStandClip, THREE.LoopOnce, 0.28);
+      } else {
+        actor.mode = 'interact';
+        actor.interactTimer = 4.8;
+        playClip(actor, spec.talkClip, THREE.LoopRepeat, 0.3);
+      }
+    }
+    updateSelectedActorHUD(actor);
+  } else {
+    charLiveStateEl.style.display = 'block';
+    charLiveStateEl.textContent = '模型載入中…';
+  }
+}
+
+CHARACTER_SPECS.forEach((spec) => {
+  const btn = document.createElement('button');
+  btn.className = 'btn char-btn';
+  btn.dataset.char = spec.id;
+  btn.innerHTML = `<span class="char-dot" style="background:${spec.colorHex};box-shadow:0 0 6px ${spec.colorHex};"></span><span>${spec.name.split('・')[1] || spec.name}</span>`;
+  btn.addEventListener('click', () => focusCharacter(spec.id, false));
+  charListEl.appendChild(btn);
+});
+
+btnCharFollow.addEventListener('click', () => {
+  if (!selectedActorId) return;
+  followActorId = (followActorId === selectedActorId) ? null : selectedActorId;
+  const on = !!followActorId;
+  btnCharFollow.classList.toggle('active', on);
+  btnCharFollow.textContent = on ? '跟隨視角：開' : '跟隨視角：關';
+  if (on) { flyTargetPos = null; flyTargetLook = null; }
+});
+
+btnCharTalk.addEventListener('click', () => {
+  const actor = actorMap.get(selectedActorId);
+  if (!actor) return;
+  if (actor.spec.isBoss) {
+    triggerBossSkill(BOSS_PHASE_SKILLS[bossPhase][0]);
+  } else if (actor.spec.seatedIdle && actor.actions[actor.spec.sitToStandClip] && (actor.mode === 'sit_idle' || actor.mode === 'sit_goggles' || actor.mode === 'sitting_down')) {
+    actor.mode = 'rising';
+    playClip(actor, actor.spec.sitToStandClip, THREE.LoopOnce, 0.28);
+  } else {
+    actor.mode = 'interact';
+    actor.interactTimer = 4.8;
+    playClip(actor, actor.spec.talkClip, THREE.LoopRepeat, 0.28);
+  }
+});
+
+btnCharNext.addEventListener('click', () => {
+  const actor = actorMap.get(selectedActorId);
+  if (!actor) return;
+  if (actor.spec.isBoss) {
+    const skills = BOSS_PHASE_SKILLS[bossPhase];
+    triggerBossSkill(skills[(actor.bossAttackIndex++) % skills.length]);
+  } else if (actor.spec.seatedIdle && actor.actions[actor.spec.sitAltClip]) {
+    if (actor.mode === 'sit_idle') {
+      actor.mode = 'sit_goggles';
+      playClip(actor, actor.spec.sitAltClip, THREE.LoopOnce, 0.35);
+    } else {
+      actor.mode = 'sit_idle';
+      actor.timer = 6.5;
+      playClip(actor, actor.spec.sitIdleClip, THREE.LoopRepeat, 0.35);
+    }
+  } else {
+    actor.mode = 'dwell';
+    actor.timer = 6.0;
+    const wp = actor.spec.waypoints[actor.wpIndex];
+    playClip(actor, pickDwellClip(actor, wp), THREE.LoopRepeat, 0.3);
+  }
+});
 
 SPATIAL_NODES.forEach((n, idx) => {
   const btn = document.createElement('button');
   btn.className = 'btn node-btn' + (idx === 0 ? ' active' : '');
   btn.innerHTML = `<span>${n.name}</span><span class="node-tag">${n.tag}</span>`;
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.node-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.node-btn, .char-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
+    selectedActorId = null;
+    followActorId = null;
+    charLiveStateEl.style.display = 'none';
+    charActionsEl.style.display = 'none';
     flyTargetPos = new THREE.Vector3(...n.pos);
     flyTargetLook = new THREE.Vector3(...n.target);
     detailKicker.textContent = n.kicker;
     detailTitle.textContent = n.name;
     detailBody.textContent = n.desc;
-    const statusChip = assetStatusEl;
     detailChips.innerHTML = '';
     n.chips.forEach(c => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = c; detailChips.appendChild(s); });
-    detailChips.appendChild(statusChip);
+    detailChips.appendChild(assetStatusEl);
   });
   nodeListEl.appendChild(btn);
+});
+
+// Raycast click on 3D characters
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let pointerDownPos = { x: 0, y: 0 };
+canvas.addEventListener('pointerdown', (e) => { pointerDownPos = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', (e) => {
+  if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(clickableMeshes, false);
+  if (hits.length > 0 && hits[0].object.userData.actorId) {
+    focusCharacter(hits[0].object.userData.actorId, true);
+  }
+});
+
+// Patrol route toggle
+const routeToggleBtn = document.getElementById('routeToggle');
+routeToggleBtn.addEventListener('click', () => {
+  routesVisible = !routesVisible;
+  routeOverlayGroup.visible = routesVisible;
+  routeToggleBtn.classList.toggle('active', routesVisible);
+  routeToggleBtn.textContent = routesVisible ? '巡邏軌跡：開' : '巡邏軌跡：關';
 });
 
 document.querySelectorAll('[data-weather]').forEach(btn => {
@@ -734,21 +1623,45 @@ document.querySelectorAll('[data-weather]').forEach(btn => {
   });
 });
 
-const bossStatusEl = document.getElementById('bossStatus');
 const bossTexts = {
-  1: 'P1 重裝陣地：持巨盾緩步壓制，所有重擊前搖 ≥ 0.8s，適合多人 Switch 輪轉。',
+  1: 'P1 重裝陣地：持巨盾緩步壓制，所有重擊前搖 ≥ 0.85s，適合多人 Switch 輪轉。',
   2: 'P2 棄盾狂飆：蒸汽哨響起 1.1s 後高速衝鋒，地面橘紅警示環急速脈動。',
-  3: 'P3 過載處決：核心過熱進入 1.4s 處決前搖，請留意蒸汽尖鳴與紅光擴散！'
+  3: 'P3 過載處決：核心過熱進入 1.4s 處決前搖，請留意喪鐘連擊與紅光擴散！'
 };
+
+function triggerBossSkill(clipName) {
+  const boss = actorMap.get('arcas');
+  if (!boss || !boss.actions[clipName]) return;
+  boss.mode = 'boss_attack';
+  playClip(boss, clipName, THREE.LoopOnce, 0.25);
+  bossStatusEl.textContent = `施放中：${CLIP_LABELS[clipName] || clipName}`;
+}
+
+function renderBossSkillButtons() {
+  bossSkillBar.innerHTML = '';
+  BOSS_PHASE_SKILLS[bossPhase].forEach((clipName) => {
+    const b = document.createElement('button');
+    b.className = 'btn small';
+    b.textContent = (CLIP_LABELS[clipName] || clipName).split('（')[0].replace(/^P\d\s*/, '');
+    b.addEventListener('click', () => triggerBossSkill(clipName));
+    bossSkillBar.appendChild(b);
+  });
+}
+
 document.querySelectorAll('[data-boss]').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('[data-boss]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     bossPhase = Number(btn.dataset.boss);
     bossStatusEl.textContent = bossTexts[bossPhase];
-    bossRingMat.color.setHex(bossPhase === 3 ? 0xef4444 : bossPhase === 2 ? 0xf97316 : 0xf59e0b);
+    const hex = bossPhase === 3 ? 0xef4444 : bossPhase === 2 ? 0xf97316 : 0xf59e0b;
+    bossRingMat.color.setHex(hex);
+    bossTelegraphMat.color.setHex(hex);
+    renderBossSkillButtons();
+    triggerBossSkill(BOSS_PHASE_SKILLS[bossPhase][0]);
   });
 });
+renderBossSkillButtons();
 
 let audioCtx = null, audioOn = false, rainGain = null;
 const audioBtn = document.getElementById('audioToggle');
@@ -772,7 +1685,7 @@ audioBtn.addEventListener('click', () => {
   rainGain.gain.setTargetAtTime(audioOn ? 0.09 : 0.0, audioCtx.currentTime, 0.25);
   audioDot.classList.toggle('on', audioOn);
   audioLabel.textContent = audioOn ? '雨風聲景播放中' : '聲景已靜音';
-  audioBtn.textContent = audioOn ? '靜音' : '啟用雨風與鐵砧聲景';
+  audioBtn.textContent = audioOn ? '靜音' : '啟用雨風聲景';
 });
 
 const clock = new THREE.Clock();
@@ -783,11 +1696,13 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
+
   if (flyTargetPos && flyTargetLook) {
-    camera.position.lerp(flyTargetPos, 0.065);
-    controls.target.lerp(flyTargetLook, 0.065);
-    if (camera.position.distanceTo(flyTargetPos) < 0.25) { flyTargetPos = null; flyTargetLook = null; }
+    camera.position.lerp(flyTargetPos, 0.075);
+    controls.target.lerp(flyTargetLook, 0.075);
+    if (camera.position.distanceTo(flyTargetPos) < 0.22) { flyTargetPos = null; flyTargetLook = null; }
   }
+  updateActors(dt, t);
   controls.update();
 
   for (let i = 0; i < fireLights.length; i++) {
@@ -826,9 +1741,16 @@ function animate() {
       setTimeout(() => { flashEl.style.background = 'rgba(226, 232, 240, 0)'; }, 95);
     }
   }
+
+  const bossActor = actorMap.get('arcas');
+  const isBossAtk = bossActor && bossActor.mode === 'boss_attack';
   const pulseSpeed = bossPhase === 3 ? 6.5 : bossPhase === 2 ? 4.2 : 2.1;
   bossRingMat.opacity = (bossPhase === 3 ? 0.34 : 0.2) + Math.sin(t * pulseSpeed) * 0.14;
   bossRing.scale.setScalar(1.0 + Math.sin(t * pulseSpeed) * 0.025);
+
+  bossTelegraphMat.opacity = isBossAtk ? (0.48 + Math.sin(t * 14) * 0.22) : (0.14 + Math.sin(t * pulseSpeed) * 0.06);
+  bossTelegraphRing.scale.setScalar(isBossAtk ? (1.05 + Math.sin(t * 10) * 0.12) : 0.92);
+
   renderer.render(scene, camera);
 }
 
@@ -837,11 +1759,20 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
-controls.addEventListener('start', () => { flyTargetPos = null; flyTargetLook = null; });
+controls.addEventListener('start', () => {
+  flyTargetPos = null;
+  flyTargetLook = null;
+  if (followActorId) {
+    followActorId = null;
+    btnCharFollow.classList.remove('active');
+    btnCharFollow.textContent = '跟隨視角：關';
+  }
+});
 
-// Run environment + progressive per-model loading in parallel
+// Progressive load: terrain + 9 architecture GLBs + 4 animated character GLBs
 setupEnvironmentAndTerrain();
 startProgressiveModelLoading();
+loadCharacters();
 setTimeout(() => loaderEl.classList.add('done'), 4500);
 animate();
 </script>

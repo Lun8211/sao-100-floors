@@ -1,41 +1,18 @@
-// 第 61 层：草坡和山坡（2026-12-24 第十三批，用户「每一个地方截图都可以做壁纸的级别」）
+// 第 61 层：草坡和山坡（2026-12-24 第十三批）
 //   以前真的草只长到脚边十几米，再远就只剩一张贴图：过一条线突然变成糊的绿板子。现在分三层，都在同一次绘制里：
 //     近（0～16 米）一丛丛矮草，密到看不见底下的平地；中（9～75 米）一米宽的草丛；远（50～260 米）三米宽的大草丛。
+//     2026-12-25：一丛从「一张草的照片」换成好几根真的叶片，样子和受光在 blades.js；这里只管哪里长、长多高
 //     每一层都是「由密到稀、慢慢变矮」，下一层在上一层变稀的时候先长出来，所以没有一条线
 //   草根的颜色＝脚下那块地的颜色（同一条公式），往草尖慢慢变亮；黄昏只有草尖一点点金边，影子里的草跟着地面一起暗
 //   另外：小岛的山脊磨圆（smoothDisc）、山脊和坡上半埋的石头（buildKnolls）、灌木种在哪（bushSpots）
 import * as THREE from 'three';
-import { UVR } from './flora.js';
-import { NZ_U, NZ_GLSL, dropMSAA } from './noise.js';
-import { ZONE, HILL_N } from './grass.js';
+import { buildBlades, MORPH, THIN } from './blades.js';
+import { HILL_N } from './grass.js';
 import { NG } from './lamp.js';
 
 const NL = '\n';
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rng = (s) => { let a = s >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-
-// ================= 草丛贴图 =================
-// 开网页时用显卡画一长条草（从侧面看）：下半张＝草坪（矮、密），上半张＝野草（高、带穗子）；左右接得起来，所以多宽的草丛都能从中间切一段
-//   R＝亮暗（后面的叶子暗、前面的亮、叶脉）、G＝几成枯黄、A＝有没有叶子
-function bakeTuft(renderer, half) {
-  if (!renderer || !renderer.isWebGLRenderer) return new THREE.Texture();
-  const R = rng(9107), S = 6, D = [], put = (x, row, h, w, lean, z, dry, ear) => { for (const o of [-1, 0, 1]) if (x + o > -0.35 && x + o < 1.35) D.push(x + o, row, h, w, lean, z, dry, ear); };
-  for (let i = 0; i < 520; i++) { const q = R(), z = R(); put(R(), 0, 0.3 + 0.62 * Math.pow(R(), 1.5) * (0.55 + 0.45 * z), 0.0019 + 0.0021 * R(), (R() - 0.5) * 0.17, z, q < 0.1 ? 0.6 + 0.4 * R() : 0.22 * R(), 0); }
-  for (let i = 0; i < 400; i++) { const q = R(), z = R(); put(R(), 1, 0.34 + 0.56 * Math.pow(R(), 1.2), 0.0018 + 0.002 * R(), (R() - 0.5) * 0.24, z, q < 0.2 ? 0.55 + 0.4 * R() : 0.3 * R(), 0); }
-  for (let i = 0; i < 30; i++) put(R(), 1, 0.72 + 0.26 * R(), 0.0011, (R() - 0.5) * 0.16, R(), 0.7 + 0.3 * R(), 1);   // 草穗
-  const g = new THREE.InstancedBufferGeometry(), p = [], ix = []; for (let k = 0; k <= S; k++) p.push(-1, k / S, 0, 1, k / S, 0); for (let k = 0; k < S; k++) ix.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
-  const ib = new THREE.InstancedInterleavedBuffer(new Float32Array(D), 8); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.setAttribute('a0', new THREE.InterleavedBufferAttribute(ib, 4, 0)); g.setAttribute('a1', new THREE.InterleavedBufferAttribute(ib, 4, 4)); g.instanceCount = D.length / 8;
-  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
-    vertexShader: ['attribute vec4 a0, a1; varying vec4 v; varying float vX;',   // a0＝x, 哪一排, 多高, 半宽；a1＝往哪边倒, 前后, 几成枯, 是不是穗
-      'void main() { float t = position.y, w = a0.w * mix(1.0 - t * t * 0.94, 0.7 + 4.2 * smoothstep(0.66, 0.78, t) * (1.0 - smoothstep(0.9, 1.0, t)), a1.w);',
-      '  float x = a0.x + a1.x * t * (0.35 + 0.65 * t) + position.x * w, y = a0.z * t * (1.0 - 0.8 * abs(a1.x) * t);',
-      '  v = vec4(t, a1.y, a1.z, a1.w); vX = position.x; gl_Position = vec4(x * 2.0 - 1.0, a0.y + 0.008 + y * 0.95 - 1.0, 0.9 - 1.6 * a1.y, 1.0); }'].join(NL),
-    fragmentShader: ['varying vec4 v; varying float vX;', 'void main() { float l = mix(0.3, 0.86, v.y) * mix(0.62, 1.12, smoothstep(0.0, 0.7, v.x)) * (1.0 + 0.14 * vX) * (1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.3, abs(vX)))); gl_FragColor = vec4(l, v.z, v.w, 1.0); }'].join(NL) });
-  const W = half ? 512 : 1024, rt = new THREE.WebGLRenderTarget(W, W / 2, { samples: 4, depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: 4, colorSpace: THREE.NoColorSpace });
-  const m = new THREE.Mesh(g, mat), sc = new THREE.Scene(), cam = new THREE.Camera(); m.frustumCulled = false; sc.add(m);
-  const old = [renderer.getRenderTarget(), renderer.getClearColor(new THREE.Color()), renderer.getClearAlpha(), renderer.autoClear]; renderer.setRenderTarget(rt); renderer.setClearColor(new THREE.Color().setRGB(0.55, 0.2, 0, THREE.LinearSRGBColorSpace), 0); renderer.autoClear = true; renderer.clear(); renderer.render(sc, cam);
-  renderer.setRenderTarget(old[0]); renderer.setClearColor(old[1], old[2]); renderer.autoClear = old[3]; g.dispose(); mat.dispose(); dropMSAA(renderer, rt); return rt.texture;
-}
 
 // ================= 真的草 =================
 const C = 4, VS_EDGE = [   // 石板边：跟地形着色器同一条公式（map.js 的 vqE），草才会刚好长到石板边上
@@ -55,69 +32,13 @@ const inst = (g) => (g.index ? g.index.array : Uint32Array.from({ length: g.attr
 
 // lands＝长草的地面 [{ mesh（看得见才算）, geo, isle?: { x, z, R } }]；solid(x, z)＝墙、房子、塔里面；deck(x, z)＝上面盖着平台；
 //   feet＝花盆长椅树干的脚 [x, z, 转角, 半宽, 半深]；doors＝门口 [x, z]；avoid(x, z, 地面)＝别的不能长的地方
-export function buildGrass({ scene, camera, renderer, flora, clock, lands, terr, solid, deck, feet, doors, avoid, half, small = half, params, night }) {
+export function buildGrass({ scene, camera, renderer, flora, clock, lands, terr, solid, deck, feet, doors, avoid, half, small = half, params, night, cut = null }) {
   const off = { update() {}, probe: () => ({ off: true }) }; if (!flora || params.get('nograss')) return off;
-  // 三层：R 长到多远、CAP 最多几丛（一丛 2 个三角面）、S 一格几个 4 米、N 每 4 × 4 米最多几丛、WS 最宽几米、IN 从几米到几米慢慢长出来、TW 贴图一条几米
-  const LY = half ? [{ R: 13, CAP: 4500, S: 1, N: 420, WS: 0.8, IN: [-2, -1], TW: 1.15 }, { R: 46, CAP: 3500, S: 3, N: 50, WS: 1.8, IN: [6, 11], TW: 1.3 }, { R: 150, CAP: 2500, S: 12, N: 4, WS: 5, IN: [28, 42], TW: 2.4 }]
-    : [{ R: 17, CAP: 12500, S: 1, N: 760, WS: 0.8, IN: [-2, -1], TW: 1.15 }, { R: 78, CAP: 10500, S: 3, N: 84, WS: 1.8, IN: [7.5, 14], TW: 1.3 }, { R: 270, CAP: 8000, S: 12, N: 7, WS: 5, IN: [44, 66], TW: 2.4 }];
-  const CAP = LY.reduce((s, l) => s + l.CAP, 0), FAR = LY[2].R; for (const l of LY) l.want = l.R;
-  // ---- 网格：一丛＝一张卡片，资料全在每丛自己的数字里 ----
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 1, 3, 2]);
-  const mkA = (T, norm) => { const a = new THREE.InstancedBufferAttribute(new T(CAP * 4), 4, norm); a.setUsage(THREE.DynamicDrawUsage); return a; };
-  const A = [mkA(Float32Array, false), mkA(Uint8Array, true), mkA(Uint8Array, true), mkA(Uint8Array, true)]; ['iA', 'iB', 'iC', 'iD'].forEach((n, k) => g.setAttribute(n, A[k])); g.instanceCount = 0;
-  const T2 = ['meadow', 'daisy'].map((k) => new THREE.Vector4(...UVR[k])), TUFT = bakeTuft(renderer, small);
-  const U = { ...NZ_U, ...HILL_N, uDTime: clock, uGT: { value: T2 }, uGL: { value: LY.map((l) => new THREE.Vector4(l.R, l.IN[0], l.IN[1], l.WS)) }, uGW: { value: new THREE.Vector3(...LY.map((l) => 1 / l.TW)) }, uGE: { value: new THREE.Vector3() }, tTuft: { value: TUFT }, uFs: { value: 0.1 }, uGA: { value: new THREE.Vector2(1, 1) } }, AMB = [1, 1.3, 4.8];   // AMB＝白天、黄昏、夜里天光补几倍：地面那种材质还吃一份天空的反光，草这种没有，不补的话夜里草比地黑一截
-  const mat = new THREE.MeshLambertMaterial({ map: flora.A, alphaTest: 0.42, side: THREE.DoubleSide }); mat.alphaToCoverage = true;
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + NL + 'attribute vec4 iA, iB, iC, iD; uniform float uDTime, uFs; uniform vec4 uGT[2], uGL[3]; uniform vec3 uGE, uGW; varying vec3 vGW, vGTone; varying vec4 vG, vTU; vec3 gUp, gPos;' + NL + ZONE + NL + VS_EDGE)
-      .replace('#include <uv_vertex>', '#include <uv_vertex>' + NL + '{ vec4 r = uGT[mod(floor(iB.w * 255.0 + 0.5), 4.0) > 1.5 ? 1 : 0]; vMapUv = mix(r.xy, r.zw, vec2(iC.x > 0.5 ? 1.0 - uv.x : uv.x, uv.y)); }')
-      .replace('#include <beginnormal_vertex>', [
-        '{ vec3 P = iA.xyz; vec2 p = P.xz; vec4 z = grZone(p); float tl = floor(iB.w * 255.0 + 0.5), ly = floor(tl / 4.0), typ = tl - ly * 4.0, weed = step(0.9, iD.z), rr = iD.z * 1.275 * (1.0 - weed), y = position.y; vec4 gl = uGL[int(ly + 0.5)];',
-        '  vec3 V0 = uGE - P; float d = length(V0), f = (1.0 - smoothstep(0.68, 1.0, d / (gl.x * iC.w))) * smoothstep(gl.y, gl.z, d); if (ly < 0.5) f *= smoothstep(0.35, 0.8, d);',   // 远了慢慢变矮；中、远两层在前一层变稀的地方慢慢长出来
-        '  float nE = eN(p * 0.55 + 17.0) * 0.6 + eN(p * 2.3 + 5.0) * 0.4, vq = iC.y * 1.25 + (nE - 0.5) * 0.3 + (eN(p * 8.0 + 3.0) - 0.5) * 0.06;',
-        '  float e = mix(1.0 - smoothstep(0.5, 0.56, vq), iC.x < 0.1 ? 0.5 * (1.0 - smoothstep(0.62, 0.78, vq)) : 0.0, step(0.52, vq)); e = mix(e, 1.0, weed);',   // 石板上不长；只有边上少少几丛从缝里冒出来
-        '  if (rr > 0.02) { float rq = rr + (gN(p * 0.055 + 3.0) * 0.5 + gN(p * 0.21 + 7.0) * 0.27 + gN(p * 0.9) * 0.14 + gN(p * 3.3 + 1.0) * 0.09 - 0.5) * 0.6; e *= 1.0 - smoothstep(0.31, 0.4, rq); }',   // 露出来的岩石上不长（跟地形着色器的 rkQ 同一条）
-        '  float bare = smoothstep(0.34, 0.66, z.z) * (1.0 - weed); float h = iA.w * f * e * (1.0 - (0.5 + 0.4 * step(0.3, iC.x)) * bare) * (0.76 + 0.44 * z.y + 0.12 * z.x);',
-        '  h *= 1.0 - 0.08 * z.w * (1.0 - weed); if (h < 0.016) h = 0.0; float w0 = iB.z * gl.w, w = w0 * (0.45 + 0.55 * smoothstep(0.0, 0.14, h)) * step(0.001, h);',
-        '  float a = iB.x * 6.28318; vec3 R3 = vec3(cos(a), 0.0, sin(a)); if (ly > 0.5) { vec2 q = normalize(V0.xz + 1e-4); R3 = normalize(vec3(q.y, 0.0, -q.x) + vec3(q.x, 0.0, q.y) * (iB.x - 0.5) * 1.1); }',   // 中、远两层大致面向镜头（各歪一点），不会侧成一条线
-        '  vec3 Q = vec3(-R3.z, 0.0, R3.x), N = vec3(iD.x * 2.0 - 1.0, 0.0, iD.y * 2.0 - 1.0); N.y = sqrt(max(0.05, 1.0 - dot(N.xz, N.xz)));',
-        '  vec3 up = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.6)); R3 = normalize(R3 - N * dot(R3, N)); float ln = (iB.y - 0.5) * (ly > 0.5 ? 1.0 : 2.4);',
-        // 风：从西边来，一阵一阵扫过草地（一道道波，走得比人快一点），草尖伏下去再弹回来；另外每丛自己细细地抖
-        '  float t = uDTime, wv = sin(dot(p, vec2(0.42, 0.13)) - t * 1.25 + 2.6 * gN(p * 0.09 + 5.0)) * 0.5 + 0.5, slow = 0.35 + 0.65 * smoothstep(0.25, 0.8, gN(p * 0.018 - vec2(t * 0.09, 0.0)));',
-        '  float gu = wv * wv * slow, bd = 0.08 + 0.52 * gu + 0.05 * sin(t * 4.3 + iC.x * 40.0) * (0.4 + gu); if (ly > 0.5) bd *= 0.75;',
-        '  gPos = P - up * 0.012 + R3 * position.x * w * (0.84 + 0.36 * y) + (up + Q * ln) * h * y; gPos += (vec3(1.0, 0.0, 0.28) * bd - up * bd * bd * 0.42) * h * y;',
-        '  gUp = normalize(mix(N, up, 0.3) + Q * ln * 0.12 + R3 * position.x * 0.34 * (1.0 - 0.5 * min(ly, 1.0)) + vec3(0.18 * gu * y, 0.0, 0.0)); vG = vec4(y, gu, typ > 0.5 && typ < 2.5 ? 1.0 : 0.0, iD.w);',
-        '  vTU = vec4(iC.x * 7.31 + iD.w * 3.7 + position.x * w0 * uGW[int(ly + 0.5)], typ > 2.5 ? 0.5 : 0.0, position.x * 2.0, ly);',
-        // 颜色＝脚下那块地：同一条公式，连地面一丛丛的明暗也跟着
-        '  float cl = gN(p * 1.45 + 60.0) * 0.6 + gN(p * 4.3 + 14.0) * 0.4; vGTone = grTone(p, z, iC.z) * (0.76 + 0.48 * smoothstep(0.2, 0.8, cl)) * (0.86 + 0.28 * iD.w); if (iD.w > 0.93) vGTone = mix(vGTone, vec3(0.2, 0.175, 0.08), 0.5);',
-        '  vGTone = grNight(vGTone); vGW = gPos; }',
-        'vec3 objectNormal = gUp;'].join(NL))
-      .replace('#include <begin_vertex>', 'vec3 transformed = gPos;')
-      .replace('#include <shadowmap_vertex>', '#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0' + NL + 'worldPosition.xyz += gUp * uFs;' + NL + '#endif' + NL + '#include <shadowmap_vertex>');
-    const TW = TUFT.image ? TUFT.image.width : 1024;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + NL + '#define FROST_GROUND mix(0.66, 1.0, gTip)' + NL + '#define FROST_DIM (1.0 / (0.74 + 0.26 * uGA.x))' + NL + 'uniform sampler2D tTuft; varying vec3 vGW, vGTone; varying vec4 vG, vTU; vec3 gBase; float gTip; uniform vec2 uGA;')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + NL + 'reflectedLight.indirectDiffuse *= uGA.x; reflectedLight.directDiffuse *= uGA.y;')
-      .replace('#include <map_fragment>', [
-        '{ float y = vG.x, ex = 1.0 - 0.5 * pow(abs(vTU.z), 3.0) * (0.6 + 0.8 * fract(vG.w * 7.7)), yy = y / ex; vec2 uv = vec2(vTU.x, vTU.y + 0.004 + min(yy, 1.0) * 0.472), s = vec2(' + TW + '.0, ' + TW / 2 + '.0), dx = dFdx(uv) * s, dy = dFdy(uv) * s;',
-        '  vec4 t = texture2D(tTuft, uv), c4 = texture2D(map, vMapUv); float ml = max(0.0, 0.5 * log2(max(min(dot(dx, dx), dot(dy, dy)) * 4.0, max(dot(dx, dx), dot(dy, dy)) * 0.25) + 1e-8));',
-        '  gTip = smoothstep(0.1, 0.95, yy); float al = t.a * (1.0 + 0.42 * ml) * step(yy, 1.0);',   // 远了缩小的图越来越透明，补回来
-        '  vec3 k = vGTone * (0.78 + 1.5 * t.r) * mix(0.62, 1.26, gTip); k = mix(k, dot(k, vec3(0.3, 0.6, 0.1)) * vec3(1.5, 1.1, 0.5), 0.75 * t.g * (0.4 + 0.6 * gTip));',   // 草根暗、草尖亮；几根枯的
-        '  vec3 c = c4.rgb * c4.rgb; float lu = dot(c, vec3(0.3, 0.6, 0.1)), gr = smoothstep(0.02, 0.3, (c.g - max(c.r, c.b)) / max(c.g, 0.001)); vec3 kf = mix(c * 0.5, vGTone * clamp(lu / 0.115, 0.35, 2.0), gr) * mix(0.5, 1.1, smoothstep(0.0, 0.75, y));',
-        '  gBase = mix(k * (1.0 + 0.16 * vG.y * gTip), kf, vG.z); diffuseColor = vec4(gBase, mix(al, min(1.0, c4.a * 1.15), vG.z));',
-        '  if (vTU.w < 0.5) { vec3 gn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); diffuseColor.a *= smoothstep(0.05, 0.3, abs(dot(gn, normalize(vViewPosition)))); } }'].join(NL))   // 快要侧着看的卡片淡掉，不会变成一条线
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + NL + 'normal = normalize(vNormal);')
-      // 灯光：跟地面一样照「地的朝向」受光，所以草和地一起亮、一起暗；草尖才多吃一点斜照的光（黄昏薄薄一层金边）
-      .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace(/void RE_Direct_Lambert\([\s\S]*?\n}/, `
-void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight) {
-  vec3 L = directLight.direction; float nl = dot(geometryNormal, L), lo = 1.0 - smoothstep(0.12, 0.5, dot(L, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), t2 = gTip * gTip;
-  float w = max(nl, 0.0) * mix(0.82, 1.12, gTip) + t2 * mix(0.05, 0.085, lo) * smoothstep(-0.5, 0.4, nl), bk = pow(saturate(dot(geometryViewDir, -L)), 4.0);
-  reflectedLight.directDiffuse += directLight.color * (w + t2 * bk * mix(0.16, 0.075, lo) * vec3(1.1, 1.05, 0.6)) * BRDF_Lambert(material.diffuseColor);
-}`));
-    night(sh, 'vGW', '0.8', 'diffuseColor.rgb', 0.5);
-  };
-  mat.customProgramCacheKey = () => 'grass-3';
-  const mesh = new THREE.Mesh(g, mat); mesh.name = 'grass'; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.layers.set(1); mesh.renderOrder = -20; mesh.visible = false; scene.add(mesh);   // 第 1 层：湖面倒影里不画；-20：先画草，被草盖住的地面就不用算颜色
+  // 三层：R 长到多远、CAP 最多几丛（一丛 2 个三角面）、S 一格几个 4 米、N 每 4 × 4 米最多几丛、WS 最宽几米、IN 从几米到几米慢慢长出来、一丛有几根在 blades.js
+  const LY = half ? [{ R: 13, CAP: 4500, S: 1, N: 420, WS: 0.8, IN: [-2, -1] }, { R: 46, CAP: 3500, S: 3, N: 50, WS: 1.8, IN: [6, 11] }, { R: 150, CAP: 2500, S: 12, N: 4, WS: 5, IN: [28, 42] }]
+    : [{ R: 17, CAP: 12500, S: 1, N: 760, WS: 0.8, IN: [-2, -1] }, { R: 78, CAP: 10500, S: 3, N: 84, WS: 1.8, IN: [7.5, 14] }, { R: 270, CAP: 8000, S: 12, N: 7, WS: 5, IN: [44, 66] }];
+  for (const l of LY) l.want = l.R;
+  const BL = buildBlades({ scene, camera, renderer, LY, EDGE: VS_EDGE, clock, half: small || half, night }), U = BL.U, AMB = [1, 1.3, 4.8];   // AMB＝白天、黄昏、夜里天光补几倍：地面那种材质还吃一份天空的反光，草这种没有，不补的话夜里草比地黑一截
 
   // ---- 地面、挡着的东西 ----
   const srcs = lands.map((l) => ({ ...l, hash: null, block: null }));
@@ -125,11 +46,11 @@ void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometr
     if (s.hash) return s; const P = s.geo.attributes.position.array, I = s.idx || inst(s.geo), at = s.geo.attributes, pv = at.aPave && at.aPave.array, rk = at.aRock && at.aRock.array;
     s.P = P; s.N = at.normal.array; s.pv = pv; s.rk = rk; s.cl = at.color.array; s.box = boxOf(P, I);
     s.hash = triHash([{ P, I, ok: (a, b, c) => Math.max(P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1]) > 0.6 && Math.min(P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1]) < 200 && !(rk && Math.min(rk[a], rk[b], rk[c]) > 0.8) && !(pv && Math.min(pv[a], pv[b], pv[c]) > 1.5) }], s.box);
-    if (!s.isle) s.block = triHash([terr.wl, terr.wk, terr.pv].map((t) => ({ P: t.pos, I: t.idx })), s.box);
+    if (s.free) s.block = null; else if (!s.isle) s.block = triHash([terr.wl, terr.wk, terr.pv].map((t) => ({ P: t.pos, I: t.idx })), s.box);
     else {   // 小岛：把岛上所有看得见的东西（木屋、石板路、平台、大石头）的三角面都登记成「挡着」
       const list = [], bs = new THREE.Sphere(), v = new THREE.Vector3(), mine = new Set(lands.map((l) => l.geo));
       scene.traverseVisible((o) => {
-        if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o === mesh || mine.has(o.geometry) || o.material.transparent || Array.isArray(o.material) || o.material.isShaderMaterial || o.geometry.isInstancedBufferGeometry || o.userData.knoll) return;
+        if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || mine.has(o.geometry) || o.material.transparent || Array.isArray(o.material) || o.material.isShaderMaterial || o.geometry.isInstancedBufferGeometry || o.userData.knoll) return;
         const q = o.geometry; if (!q.attributes.position || q.attributes.aPave || q.attributes.position.isInterleavedBufferAttribute) return; if (!q.boundingSphere) q.computeBoundingSphere(); bs.copy(q.boundingSphere).applyMatrix4(o.matrixWorld);
         if (!(bs.radius < 420) || Math.hypot(bs.center.x - s.isle.x, bs.center.z - s.isle.z) > bs.radius + s.isle.R) return;
         const p = q.attributes.position, W = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); W[i * 3] = v.x; W[i * 3 + 1] = v.y; W[i * 3 + 2] = v.z; }
@@ -160,7 +81,7 @@ void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometr
     for (let q = L[0]; q < L[1]; q++) {
       const t = s.hash.T[q], a = I[t], b = I[t + 1], c = I[t + 2], ax = P[a * 3], az = P[a * 3 + 2], bx = P[b * 3] - ax, bz = P[b * 3 + 2] - az, cx = P[c * 3] - ax, cz = P[c * 3 + 2] - az, px = x - ax, pz = z - az, D = bx * cz - cx * bz, u = (px * cz - cx * pz) / D; if (u < 0) continue; const v = (bx * pz - px * bz) / D; if (v < 0 || u + v > 1) continue;
       if ((pv && pv[a] + (pv[b] - pv[a]) * u + (pv[c] - pv[a]) * v > 0.5) || (rk && rk[a] + (rk[b] - rk[a]) * u + (rk[c] - rk[a]) * v > 0.75)) return null; const y = P[a * 3 + 1] + (P[b * 3 + 1] - P[a * 3 + 1]) * u + (P[c * 3 + 1] - P[a * 3 + 1]) * v, B = s.block && s.block.list(i, j);
-      return solid(x, z) || deck(x, z, y) || avoid(x, z, y) || (B && triAt(s.block, B, x, z, y)) ? null : y;
+      return !s.free && (solid(x, z) || deck(x, z, y) || avoid(x, z, y) || (B && triAt(s.block, B, x, z, y))) ? null : y;
     }
     return null;
   };
@@ -171,7 +92,7 @@ void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometr
       const i = ci * Y.S + si, j = cj * Y.S + sj, L = s.hash.list(i, j); if (!L) continue; const B = s.block && s.block.list(i, j), R = rng(i * 7919 + j * 104729 + 61 + ly * 15485863), F = FG.get(fk(i, j)), o1 = R(), o2 = R(), o4 = Y.S > 1 ? R() : 0.5;
       const m = L[1] - L[0], q = grow.q.length < m * 9 ? (grow.q = new Float64Array(m * 9 + 90)) : grow.q;
       for (let t = 0; t < m; t++) { const k = s.hash.T[L[0] + t], a = I[k], b = I[k + 1], c = I[k + 2], ax = P[a * 3], az = P[a * 3 + 2], bx = P[b * 3] - ax, bz = P[b * 3 + 2] - az, cx = P[c * 3] - ax, cz = P[c * 3 + 2] - az, D = 1 / (bx * cz - cx * bz), o = t * 9; q[o] = ax; q[o + 1] = az; q[o + 2] = cz * D; q[o + 3] = -cx * D; q[o + 4] = -bz * D; q[o + 5] = bx * D; q[o + 6] = a; q[o + 7] = b; q[o + 8] = c; }
-      const hit = (x, z) => solid(x, z) || (B && triAt(s.block, B, x, z, hit.y));
+      const hit = s.free ? () => false : (x, z) => solid(x, z) || (B && triAt(s.block, B, x, z, hit.y));
       for (let k = 0; k < N0 && n < NM; k++) {
         const r1 = R(), r2 = R(), r3 = R(), r4 = R(), r5 = R(), r6 = R(), jit = ly ? 0.9 : 0.14, x = (i + ((o1 + k * 0.7548776662) % 1)) * C + (r1 - 0.5) * jit, z = (j + ((o2 + k * 0.569840291) % 1)) * C + (r2 - 0.5) * jit; let t = 0, u = 0, v = 0;
         for (; t < m; t++) { const o = t * 9, px = x - q[o], pz = z - q[o + 1]; u = px * q[o + 2] + pz * q[o + 3]; if (u < 0) continue; v = px * q[o + 4] + pz * q[o + 5]; if (v >= 0 && u + v <= 1) break; } if (t === m) continue;
@@ -183,7 +104,7 @@ void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometr
         let nx = N[a * 3] * w + N[b * 3] * u + N[c * 3] * v, ny = N[a * 3 + 1] * w + N[b * 3 + 1] * u + N[c * 3 + 1] * v, nz = N[a * 3 + 2] * w + N[b * 3 + 2] * u + N[c * 3 + 2] * v; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl; if (ny < (y < 11 ? 0.66 : 0.44)) continue;
         let weed = 0; const stone = pk > 0.72; hit.y = y; if (stone && k % 2) continue;
         if (F) { let bad = false; for (const f of F) { if (Math.abs((f[5] ?? y) - y) > 1.2) continue; const dx = x - f[0], dz = z - f[1], cs = Math.cos(f[2]), sn = Math.sin(f[2]); if (Math.abs(dx * cs + dz * sn) < f[3] + 0.05 && Math.abs(-dx * sn + dz * cs) < f[4] + 0.05) { bad = true; break; } } if (bad) continue; }
-        if (hit(x, z) || deck(x, z, y) || avoid(x, z, y)) continue;
+        if (!s.free && (hit(x, z) || deck(x, z, y) || avoid(x, z, y))) continue;
         if (stone) {   // 石板上：只有墙脚一小丛一小丛，还有缝里很少几根
           const foot = hit(x + 0.17, z) || hit(x - 0.17, z) || hit(x, z + 0.17) || hit(x, z - 0.17); if (!(foot ? r3 < 0.55 && vn(x * 0.9, z * 0.9, 31) > 0.45 : r3 < 0.02 && vn(x * 0.35, z * 0.35, 33) > 0.5)) continue; weed = 1;
         }
@@ -206,7 +127,7 @@ void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometr
     if (!n) return null; const W = C * Y.S, e = { x: ci * W, z: cj * W, w: W, lo, hi, n, k: new Float32Array(n), a: new Float32Array(n * 4), b: new Uint8Array(n * 4), c: new Uint8Array(n * 4), d: new Uint8Array(n * 4) };
     const od2 = Y.S > 1 ? Array.from({ length: n }, (_, i) => i).sort((p, r) => ok[p] - ok[r]) : null;   // 越前面的越晚消失
     for (let i = 0; i < n; i++) { const p = od2 ? od2[i] : i; e.k[i] = ok[p]; for (let m = 0; m < 4; m++) { e.a[i * 4 + m] = oa[p * 4 + m]; e.b[i * 4 + m] = ob[p * 4 + m]; e.c[i * 4 + m] = oc[p * 4 + m]; e.d[i * 4 + m] = od[p * 4 + m]; } }
-    return e;
+    e.B = new Uint32Array(e.b.buffer); e.C = new Uint32Array(e.c.buffer); e.D = new Uint32Array(e.d.buffer); return e;   // 四个小数当一个大数抄，快
   }
   grow.q = new Float64Array(900);
   // ---- 每一帧：近的先长；镜头走动、转头才重排要画哪几丛 ----
@@ -230,38 +151,58 @@ void RE_Direct_Lambert(const in IncidentLight directLight, const in vec3 geometr
     todo.sort((a, b) => a[0] - b[0]); dirty = true;
   }
   srcs.forEach((s, k) => { s.id = k; });
+  const fr = new THREE.Frustum(), fm = new THREE.Matrix4(), pt = new THREE.Vector3(); let p0 = 0, p5 = 0, whole = false;
+  const out = (x, y, z, R) => { pt.set(x, y, z); const lim = -(R + 0.6 + (pt.distanceTo(camera.position) + R) * 0.13); for (let k = 0; k < 4; k++) if (fr.planes[k].distanceToPoint(pt) < lim) return true; return false; };
+  const pd9 = (d) => Math.max(0, d - 9) * 0.067;   // 躲在 9 米外的房子后面：镜头再走 0.6 米，那里会露出多少（近的墙角后面露得快）
+  const zoomed = () => { const e = camera.projectionMatrix.elements; return Math.abs(e[0] - p0) > 0.03 * p0 || Math.abs(e[5] - p5) > 0.03 * p5; };   // 镜头拉近拉远、画面变宽：也要重排
+  // 2026-12-28：以前一格一格整格送，量出来四成到六成的草是「已经矮到看不见」的（近的那层一过 5～17 米就一丛一丛收掉）、两成多在画面外 → 现在一丛一丛挑：
+  //   画面外的、着色器里高度一定是 0 的（太远收掉了、还在前一层范围里没长出来）不送。照「再走 0.6 米、再转 GT 弧度也够用」留余地，超过就重排，所以画面一模一样
+  //   节数也一丛一丛挑：过了 MORPH 那一段（样子已经慢慢变成少一节的）才换网格
+  const GT = 0.035, GM = 0.38, pl = new Float32Array(16);
+  function sow(e, c, ly, Rn, zm, m0, mA, sA, mB, sB) {   // 这一格的前 c 丛：离镜头 sA 米内用 m0，sB 米内用 mA，再远用 mB
+    const cam = camera.position, cx = cam.x, cy = cam.y, cz = cam.z, a = e.a, w4 = e.c, wd = e.b, Y = LY[ly], gh = [1.35, 1.2, 0.8][ly], in0 = Y.IN[0] - GM;
+    for (let i = 0; i < c; i++) {
+      const o = i * 4, x = a[o] - cx, h = a[o + 3] * gh, y = a[o + 1] - cy, z = a[o + 2] - cz, d = Math.sqrt(x * x + y * y + z * z);
+      if (d < in0 || d - GM > Rn * (w4[o + 3] / 255) * (0.997 - 0.32 * Math.sqrt(0.0045 / Math.max(h, 0.0045)))) continue;   // 着色器：高度不到 1.4 公分＝0
+      const X = a[o], Yy = a[o + 1] + h * 0.5, Z = a[o + 2], lim = -((wd[o + 2] / 255) * Y.WS * 0.6 + h * 0.9 + GM + d * (GT + 0.012)); if (pl[0] * X + pl[1] * Yy + pl[2] * Z + pl[3] < lim || pl[4] * X + pl[5] * Yy + pl[6] * Z + pl[7] < lim || pl[8] * X + pl[9] * Yy + pl[10] * Z + pl[11] < lim || pl[12] * X + pl[13] * Yy + pl[14] * Z + pl[15] < lim) continue;
+      BL.put(d < sA ? m0 : d < sB ? mA : mB, e, i);
+    }
+  }
   function fill() {
-    const cam = camera.position, hf = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + 0.24, fx = dir.x, fz = dir.z, fl = Math.hypot(fx, fz), all = fl < 0.55; let n = 0, nc = 0;
+    const cam = camera.position, hf = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + 0.24, fx = dir.x, fz = dir.z, fl = Math.hypot(fx, fz), all = fl < 0.55; let n = 0, nc = 0; for (const m of BL.M) m.n = 0; camera.updateMatrixWorld(); fr.setFromProjectionMatrix(fm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); p0 = camera.projectionMatrix.elements[0]; p5 = camera.projectionMatrix.elements[5]; const zm = U.uGZm.value = Math.max(1, p5 / 1.732);
+    for (let k = 0; k < 4; k++) { const q = fr.planes[k]; pl[k * 4] = q.normal.x; pl[k * 4 + 1] = q.normal.y; pl[k * 4 + 2] = q.normal.z; pl[k * 4 + 3] = q.constant; }
     LY.forEach((Y, ly) => {
-      const L = [], hw = (C * Y.S) / 2, W = hw * 2, n0 = n;
+      const L = [], hw = (C * Y.S) / 2, W = hw * 2, n0 = n;   // 下面 out＝整格在画面外（照「再走 0.6 米、再转 0.13 弧度也够用」算，转到那么多以前早就重排了）；cut.behind＝整格躲在山后面（多留 0.022 × 距离：重排以前镜头最多再升高半米）
       for (const e of cur[ly]) {
         const dx = Math.max(e.x - cam.x, 0, cam.x - e.x - W), dy = Math.max(e.lo - cam.y, 0, cam.y - e.hi), dz = Math.max(e.z - cam.z, 0, cam.z - e.z - W), d = Math.hypot(dx, dy, dz) - 0.7; if (d > Y.R) continue;
         if (ly) { const fx2 = Math.max(Math.abs(e.x + hw - cam.x) + hw, 0), fz2 = Math.abs(e.z + hw - cam.z) + hw, fy2 = Math.max(Math.abs(e.lo - cam.y), Math.abs(e.hi - cam.y)); if (Math.hypot(fx2, fy2, fz2) < Y.IN[0]) continue; }   // 整格都还在前一层的范围里
         if (!all) { const mx = e.x + hw - cam.x, mz = e.z + hw - cam.z, l = Math.hypot(mx, mz), rr = hw * 1.45; if (l > rr * 1.2) { const a = Math.acos(Math.max(-1, Math.min(1, (mx * fx + mz * fz) / (l * fl)))); if (a > hf + Math.asin(Math.min(1, rr / l))) continue; } }
+        if (!whole && (out(e.x + hw, (e.lo + e.hi) / 2 + 0.4, e.z + hw, Math.hypot(hw, hw, (e.hi - e.lo) / 2) + 1.2) || (cut && d > 9 && cut.behind(camera, e.x - 1 - pd9(d), e.hi + 1 + 0.022 * d + 0.4 * pd9(d), e.z - 1 - pd9(d), e.x + W + 1 + pd9(d), e.z + W + 1 + pd9(d))))) continue;
         L.push([d, e]);
       }
       L.sort((a, b) => a[0] - b[0]); nc += L.length;
       const cnt = (d, e, R) => { const kM = need(d, R); let lo = 0, hi = e.n; while (lo < hi) { const m = (lo + hi) >> 1; if (e.k[m] <= kM) lo = m + 1; else hi = m; } return lo; };
-      const most = Y.CAP * (srcs.some((s) => s.thin && Math.hypot(cam.x - s.isle.x, cam.z - s.isle.z) < s.isle.R) ? 0.68 : 0.97);   // 树很多的岛：草少长几成，三角面让给树
+      const most = Y.CAP * srcs.reduce((m, s) => (s.thin && Math.hypot(cam.x - s.isle.x, cam.z - s.isle.z) < s.isle.R ? Math.min(m, s.thin) : m), 0.97);   // 树很多的岛：草少长几成（thin＝留几成），三角面让给树
       let want = Y.R; for (let q = 0; q < 16; q++) { let t = 0; for (const [d, e] of L) t += cnt(d, e, want); if (t <= most) break; want *= 0.94; } Y.want = want;   // 开阔的大草地：圈子缩小到放得下
-      const Rn = Math.max(want, U.uGL.value[ly].x), end = n0 + Y.CAP; for (const [d, e] of L) { const c = Math.min(cnt(d, e, Rn), end - n); if (!c) { if (n >= end) break; continue; } A[0].array.set(c === e.n ? e.a : e.a.subarray(0, c * 4), n * 4); A[1].array.set(e.b.subarray(0, c * 4), n * 4); A[2].array.set(e.c.subarray(0, c * 4), n * 4); A[3].array.set(e.d.subarray(0, c * 4), n * 4); n += c; }
+      const Rn = Math.max(want, U.uGL.value[ly].x), end = n0 + Y.CAP, M = BL.M, few = M.length > 4, far = (k) => MORPH[k][1] * zm + GM, [m0, mA, sA, mB, sB] = ly === 2 ? [M[3], M[3], few ? THIN[1][1] * zm + GM : 0, few ? M[7] : M[3], 0] : ly ? (few ? [M[2], M[4], far(2), M[6], THIN[0][1] * zm + GM] : [M[2], M[2], 0, M[2], 0]) : [M[0], M[1], few ? far(0) : 5, few ? M[5] : M[1], far(1)];
+      for (const [d, e] of L) { const c = Math.min(cnt(d, e, Rn), end - n); if (c <= 0) { if (n >= end) break; continue; } n += c; if (whole) for (let i = 0; i < c; i++) BL.put(d < sA ? m0 : d < sB ? mA : mB, e, i); else sow(e, c, ly, Rn, zm, m0, mA, sA, mB, sB); }
       st.by[ly] = n - n0;
     });
-    for (const a of A) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
-    g.instanceCount = n; mesh.visible = n > 0; st.n = n; st.cells = nc; st.fills++; pc.copy(cam); pd.copy(dir); dirty = false;
+    BL.flush(); st.n = n; st.cells = nc; st.fills++; pc.copy(cam); pd.copy(dir); dirty = false;
   }
   return {
-    mesh, mat, U, AMB,
-    probe: () => ({ ...st, tris: st.n * 2, todo: todo.length, kept: cells.map((m) => m.size), R: LY.map((l, k) => +U.uGL.value[k].x.toFixed(1)) }),
+    meshes: BL.M.map((m) => m.mesh), U, AMB,
+    refill(all) { whole = !!all; fill(); whole = false; if (all) dirty = true; return st.n; },   // 检查用：refill(1)＝画面外、山后面的也排进去
+    probe: () => ({ ...st, tris: BL.tris, by4: BL.M.map((m) => m.n), todo: todo.length, kept: cells.map((m) => m.size), R: LY.map((l, k) => +U.uGL.value[k].x.toFixed(1)) }),
     spots: () => cur[0].flatMap((e) => Array.from({ length: e.n }, (_, k) => [e.a[k * 4], e.a[k * 4 + 1], e.a[k * 4 + 2], e.a[k * 4 + 3], e.c[k * 4 + 1] / 204, e.d[k * 4 + 2] === 255 ? 1 : 0])),   // 检查用：附近每一丛 [x, y, z, 高, 几成石板, 是不是墙脚小草]
     update() {
-      const cam = camera.position, t0 = performance.now(); U.uGE.value.copy(cam); camera.getWorldDirection(dir); { const o = NG.uNGOn.value, k = (HILL_N.uGrN.value = smooth(0.4, 0.95, o)), e = smooth(0, 0.3, o); U.uGA.value.set((AMB[0] + (AMB[1] - AMB[0]) * e) * (1 - k) + AMB[2] * k, 1 + 1.3 * k); }
+      const cam = camera.position, t0 = performance.now(); U.uGE.value.copy(cam); BL.tick(); camera.getWorldDirection(dir); { const o = NG.uNGOn.value, k = (HILL_N.uGrN.value = smooth(0.4, 0.95, o)), e = smooth(0, 0.3, o); U.uGA.value.set((AMB[0] + (AMB[1] - AMB[0]) * e) * (1 - k) + AMB[2] * k, 1 + 1.3 * k); }
       const v = srcs.map((s) => (s.mesh && s.mesh.visible ? 1 : 0)).join(''); if (v !== vis) { const lab = srcs.filter((s) => s.lab).some((s) => (s.mesh.visible ? 1 : 0) !== s.was); for (const s of srcs) if (s.lab) { s.was = s.mesh.visible ? 1 : 0; if (lab) s.block = s.hash = null; } if (lab) for (const m of cells) m.clear(); vis = v; ci = 1e9; }
       const jump = Math.abs(cam.x - pc.x) + Math.abs(cam.z - pc.z) > 25; if (Math.floor(cam.x / C) !== ci || Math.floor(cam.z / C) !== cj) scan(cam);
       if (todo.length) {   // 一帧长几格（近的先；刚跳到新地方时每帧最多 12 毫秒，平常 2 毫秒）
         const lim = todo.length > 60 ? 12 : 2; let k = 0; while (k < todo.length && (k === 0 || performance.now() - t0 < lim)) { const [, key, s, ly, i, j] = todo[k++]; if (cells[ly].has(key)) continue; const e = grow(s, ly, i, j); cells[ly].set(key, e); if (e) { cur[ly].push(e); dirty = true; } } todo.splice(0, k); st.growMs += performance.now() - t0;
       }
-      if (dirty || cam.distanceToSquared(pc) > 0.3 || dir.dot(pd) < 0.9945) { fill(); if (jump) { LY.forEach((l, k) => { U.uGL.value[k].x = l.want; }); fill(); } }
+      if (dirty || zoomed() || cam.distanceToSquared(pc) > 0.12 || dir.dot(pd) < Math.cos(GT)) { fill(); if (jump) { LY.forEach((l, k) => { U.uGL.value[k].x = l.want; }); fill(); } }
       LY.forEach((l, k) => { const u = U.uGL.value[k]; if (u.x !== l.want) { u.x += (l.want - u.x) * 0.06; if (Math.abs(u.x - l.want) < 0.05) { u.x = l.want; dirty = true; } } });
       st.ms = Math.max(st.ms * 0.98, performance.now() - t0);
     },
@@ -323,7 +264,7 @@ function stone(seed) {
 }
 // 半埋在草里的石头：一座岛合成一个网格，用地形的材质（aRock＝2 就画成岩石），不多编一支着色器。list＝spotsOn 的结果，size(乱数)＝半径
 let SHAPES = null;
-export function buildKnolls({ scene, mat, list, key, cast = true }) {
+export function knollGeo(list) {   // 只算形状：{ g, o 摆在哪 }（另外一条线可以先算好）
   if (!list.length) return null; SHAPES = SHAPES || Array.from({ length: 14 }, (_, k) => stone(k * 11 + 5)); const p = [], nn = [], ix = [], v = new THREE.Vector3(), n = new THREE.Vector3(), up = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), o = [list[0][0], list[0][2], list[0][1]];
   list.forEach(([x, z, y, gx, gz, q], i) => {
     for (let c = 0, m = q > 0.55 ? 3 : 1; c < m; c++) {   // 一大颗旁边常带一两颗小的
@@ -332,6 +273,8 @@ export function buildKnolls({ scene, mat, list, key, cast = true }) {
       for (const [fn, poly] of SHAPES[Math.floor(h1(i, 40 + c) * 14)]) { const b = p.length / 3; n.set(...fn).applyMatrix3(N).normalize(); for (const w of poly) { const T = new THREE.Vector3(...w), s = 1 / T.length(); T.applyMatrix4(M); p.push(T.x, T.y, T.z); const m2 = new THREE.Vector3(...w).multiplyScalar(s).applyMatrix3(N).normalize().lerp(n, 0.6).normalize(); nn.push(m2.x, m2.y, m2.z); } for (let j = 2; j < poly.length; j++) ix.push(b, b + j - 1, b + j); }
     }
   });
-  const g = new THREE.BufferGeometry(), c = p.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c * 3).fill(0.27), 3)); g.setAttribute('aPave', new THREE.BufferAttribute(new Float32Array(c), 1)); g.setAttribute('aRock', new THREE.BufferAttribute(new Float32Array(c).fill(2), 1)); g.setIndex(ix); g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, mat); m.position.set(...o); m.name = 'knolls-' + key; m.receiveShadow = true; m.castShadow = cast; m.renderOrder = -20; m.userData.knoll = 1; scene.add(m); return { m, tris: ix.length / 3 };
+  const g = new THREE.BufferGeometry(), c = p.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c * 3).fill(0.27), 3)); g.setAttribute('aPave', new THREE.BufferAttribute(new Float32Array(c), 1)); g.setAttribute('aRock', new THREE.BufferAttribute(new Float32Array(c).fill(2), 1)); g.setIndex(ix); g.computeBoundingSphere(); return { g, o };
+}
+export function buildKnolls({ scene, mat, geo, key, cast = true }) {   // geo＝knollGeo 的结果
+  if (!geo) return null; const m = new THREE.Mesh(geo.g, mat); m.position.set(...geo.o); m.name = 'knolls-' + key; m.receiveShadow = true; m.castShadow = cast; m.renderOrder = -20; m.userData.knoll = 1; scene.add(m); return { m, tris: geo.g.index.count / 3 };
 }

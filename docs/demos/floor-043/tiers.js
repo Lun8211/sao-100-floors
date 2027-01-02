@@ -17,6 +17,8 @@ export function tiers({ position, normal, stride = 3, sort = null, sortStride = 
   }
   return out.reverse();
 }
+// 只要一級，併的距離由呼叫的人指定，單位和頂點相同。影子只看輪廓，用這個就夠。
+export const coarser = (mesh, cell, radius, center) => snap({ stride: 3, sort: null, sortStride: 1, ...mesh }, cell, center, radius);
 function snap({ position: p, normal: n, stride, sort, sortStride, index }, cell, center, radius) {
   const count = p.length / 3,
     home = new Int32Array(count).fill(-1),

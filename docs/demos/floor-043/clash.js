@@ -1,5 +1,6 @@
 // 戰鬥的畫面和聲音。規則一格一格算在 duel.js，這裡把每件事變成動作、劍光、頓幀和音效，血條交給 gauge.js。
-import { heart } from './crown-plan.js';
+import { after, heart } from './crown-plan.js';
+import { gazeAt, glance } from './seraph-plan.js';
 import { createSharedSfx } from '../../shared/audio/sfx-player.js';
 import { browserVibrate, createFeel, hitStop } from '../../shared/feel/feel.js';
 import { createSwordTrail } from '../../shared/sword-trail/sword-trail.js';
@@ -9,8 +10,9 @@ import { mend, skillOf, wilds } from './duel-plan.js';
 import { createRumble } from './rumble.js';
 import { createFoes, onStage } from './foes.js';
 import { createCrownCues } from './crown-cues.js';
-import { golden, inCamp, inHall, indoors } from './spire-plan.js';
+import { golden, inCamp, inHall, indoors, spireAt } from './spire-plan.js';
 import { zoneOf } from './walk.js';
+import { nut, slots } from './carry-plan.js';
 import { contact } from './interaction.js';
 import { hush } from './bloom.js';
 import { plate } from './rail-plan.js';
@@ -68,7 +70,7 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
     // 塔裡一百七十五公尺的營地也是安全區。
     safe = (p) => zoneOf(p) === 'city' || inCamp(p),
     duel = createDuel({ level: host.level(), rules, camp: wilds, safe, solid: (p) => !trek.ground.free(p.x, p.z, 0.3) }),
-    foes = createFoes({ scene, sun, ground: trek.ground, admit, calm: host.quiet(), noise: (kind, k) => rumble.water(kind, k) }),
+    foes = createFoes({ scene, sun, ground: trek.ground, admit, calm: host.quiet(), noise: (kind, k) => rumble.water(kind, k), tread: (q, away) => stomp(q, away) }),
     before = new Set(scene.children),
     trail = createSwordTrail({ THREE: T, scene, camera, colors: looks, level: matchMedia('(pointer: coarse)').matches ? 'phone' : 'full' }),
     feel = createFeel({ vibrate: browserVibrate(), reducedMotion: host.quiet() });
@@ -142,6 +144,13 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
     return s && avatar.getState().rightInHand;
   }
   const here = () => new T.Vector3(at.x, at.y + 1.1, at.z);
+  // 大個子的腳步：越近、越高，震得越重。
+  function stomp(q, away) {
+    const k = max(0, 1 - away / 26) * (q.plan.tall / 7);
+    if (k < 0.08) return;
+    feel.shake.add(0.34 * k);
+    ring('thud', { pitch: 0.62, gain: 0.9 * k });
+  }
   function halt(o) {
     const sec = hitStop(o) / 60;
     pause = max(pause, sec);
@@ -727,6 +736,11 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
       gauge.hint('washed');
       api.wash?.(to);
     },
+    hooked({ to }) {
+      ring('swing', { pitch: 0.6, gain: 0.8 });
+      gauge.word('hooked');
+      api.wash?.(to);
+    },
     salted({ how }) {
       host.spend(how === 'strap' ? 'straps' : 'salt');
       ring('shatter', { pitch: 1.7, gain: 0.7 });
@@ -858,6 +872,7 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
       gauge.word('shod');
     },
     // ---- 古窯 ----
+    sear: () => (ring('denied'), gauge.hint('sear')),
     hiss: () => (ring('tell', { pitch: 0.6, gain: 1.1 }), duel.kiln.shelter || gauge.hint('hiss')),
     vent: () => (ring('thud', { pitch: 1.2, gain: 0.9 }), feel.emit('hurt')),
     sealed: () => (ring('thud', { pitch: 0.7, gain: 1.4 }), feel.emit('last'), gauge.hint('sealed')),
@@ -927,6 +942,41 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
       host.spend(id);
     },
     // 結晶：喊出「Heal」，晶體碎在手裡，血條一口氣補上。
+    cured() {
+      host.spend('cure');
+      if (!duel.hero.act) act('UseCrystal', { duration: 0.75 });
+      foes.shards.chips(here().add({ x: 0, y: 0.4, z: 0 }), up, 40, [[0.5, 1.6, 0.8], [1.2, 2.4, 1.4], [0.3, 1.1, 0.6]], 1.8);
+      ring('crystal', { pitch: 1.25 });
+      gauge.word('cured');
+    },
+    shrug: () => (ring('confirm', { pitch: 1.6, gain: 0.5 }), gauge.word('shrugged')),
+    // 空心果落地，裡頭的鐵砂嘩啦響一陣。
+    nut({ x, z, id }) {
+      host.spend('nut');
+      act('UseCrystal', { duration: 0.45 });
+      for (let k = 0; k < nut.hold * 2; k++) setTimeout(() => ring('pick', { pitch: 1.5 + 0.25 * (k % 3), gain: 0.35 }), 420 + k * 480);
+      foes.shards.chips(here().set(x, at.y + 0.15, z), up, 10, brass, 0.9);
+      gauge.hint(id ? 'nutHeard' : 'nutLost');
+    },
+    // 寒氣噴上燒紅的甲片，一片一片裂開。
+    shock({ id }) {
+      act('GroundSlam', { duration: 1 });
+      ring('shatter', { pitch: 0.8, gain: 1.3 });
+      ring('thud', { gain: 1.2 });
+      rumble.water('freeze', 2.4);
+      foes.shards.chips(source(id), up, 60, [[1.1, 1.7, 2.1], [2.4, 1.6, 0.5], [1.8, 2.1, 2.3]], 4);
+      halt({ heavy: true, base: 5 });
+      feel.emit('slam');
+      gauge.word('brittle');
+    },
+    gap({ x, z }) {
+      act('GroundSlam', { duration: 0.5 });
+      ring('shatter', { pitch: 1.2, gain: 1.1 });
+      rumble.water('freeze', 2);
+      foes.shards.chips(here().set(x, at.y + 0.4, z), up, 40, foam, 3);
+      gauge.word('gapped');
+    },
+    stride: ({ on }) => on && gauge.hint('stride'),
     crystal({ id }) {
       host.spend(id);
       if (!duel.hero.act) act('UseCrystal', { duration: 0.75 });
@@ -981,6 +1031,8 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
     },
   };
 
+  // 通往下一層的門。
+  const beyond = spireAt(0, -40);
   const crownCues = createCrownCues({ duel, foes, gauge, feel, ring, halt, rumble, act, at: () => at, deed: (kind, id) => host.deed(kind, id) });
   const fighter = (id) => !['bound', 'dead'].includes(foe(id).state);
 
@@ -1016,6 +1068,12 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
     zone = null,
     fought = 0;
   const api = {
+    // 這一陣子磨掉的耐久，取走就歸零。
+    chipped() {
+      const n = duel.hero.chipped;
+      duel.hero.chipped = 0;
+      return n;
+    },
     duel,
     foes,
     feel,
@@ -1031,6 +1089,9 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
     get hot() {
       return duel.hero.armed || duel.engaged || (!safe(at) && duel.foes.some((q) => q.state !== 'dead' && hypot(q.x - at.x, q.z - at.z) < 18));
     },
+    get audio() {
+      return context;
+    },
     get engaged() {
       return duel.engaged;
     },
@@ -1040,10 +1101,23 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
     },
     // 鎖定的目標，鏡頭跟著它。
     get focus() {
-      // 縮進黑蛋的頭兩秒，鏡頭轉過去看著蛋合起來，之後交還給玩家。
-      if (duel.raid.stage === 'egg' && duel.raid.egg.t < 2.2) return { x: heart.x, z: heart.z, wide: true };
+      // 首領縮進蛋裡：鏡頭先看蛋合起來，再抬頭看巨劍的銅箍斷開、劍飛出去，最後低頭回到蛋上，交還給玩家。
+      // 玩家已經動手處理蛋旁邊的東西，就不再佔著鏡頭。
+      const { stage, egg } = duel.raid;
+      if (stage === 'egg' && egg.t < glance.back) {
+        if (egg.t > glance.from && ['tend', 'drink'].includes(duel.hero.act?.kind)) egg.busy = true;
+        if (!egg.busy) {
+          const up = !host.quiet() && egg.t > glance.from && egg.t < glance.to;
+          return { ...(up ? beyond : { x: heart.x, z: heart.z }), wide: true, tall: 6.35, gaze: up ? gazeAt(hypot(beyond.x - at.x, beyond.z - at.z)) : 0, loft: true };
+        }
+      }
+      // 打贏以後門一開，鏡頭轉過去看那道光落在門前，看完就交還給玩家。
+      const { end } = crownCues;
+      if (duel.raid.stage === 'over' && end && end.t > after.door && end.t < after.door + 5.6) return { ...beyond, wide: true, tall: 6.35, gaze: 0.13, loft: true };
       const q = duel.hero.lock && duel.foes.find((f) => f.id === duel.hero.lock);
-      return q ? { x: q.x, z: q.z, wide: !!q.plan.boss } : null;
+      // 雙翼破殼的前兩秒打不到牠，牠也不會出手。鏡頭趁這時抬起來，看風暴撕開、底盤露出來。
+      const gaze = duel.raid.form === 2 && q?.state === 'rise' && q.t > 0.25 && q.t < 2.5 ? 0.34 : 0;
+      return q ? { x: q.x, z: q.z, wide: !!q.plan.boss, tall: q.plan.tall, gaze, loft: !!q.plan.crowned } : null;
     },
     wake,
     ring,
@@ -1075,7 +1149,14 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
       if (['switch', 'wedge', 'rush', 'fifth'].includes(name)) return inHall(at) && duel.raid.stage !== 'idle' ? duel.order(name) : false;
       // 潑水結冰只在圓廳裡用得上。
       if (name === 'vent' && inHall(at)) return duel.do('vent');
-      if (name === 'vent') return inSea(at) && !indoors(at) && duel.tide.boots ? (duel.do('vent'), true) : false;
+      if (name === 'vent') return (inSea(at) || (['W01', 'W04'].includes(zoneOf(at)) && duel.engaged)) && !indoors(at) && duel.tide.boots ? (duel.do('vent'), true) : false;
+      if (name === 'cure' || name === 'nut') {
+        if (duel.do(name)) return true;
+        const { kit, toss } = duel.hero;
+        gauge.hint(name === 'cure' ? (kit.cure ? 'cureIdle' : 'cureNone') : !kit.nut ? 'nutNone' : toss > 0 ? 'nutWait' : 'nutHere');
+        ring('denied');
+        return false;
+      }
       // 在鳴鉚嶺，同一個鍵是塞耳栓。
       if (name === 'salve' && inRing(at) ? !duel.hero.kit.plugs && !duel.hero.bracers : name === 'salve' && !duel.hero.kit.salve) return gauge.hint(inRing(at) ? 'plugs' : 'salve'), ring('denied'), false;
       if (safe(at) && !['potion', 'crystal'].includes(name)) {
@@ -1139,7 +1220,7 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
         camera.position.add({ x: v.x, y: v.y, z: v.z });
         camera.rotateZ(v.roll);
         const f = (camera.fov * PI) / 360,
-          z = Math.tan(f) / Math.tan(f - (v.fov * PI) / 360);
+          z = (Math.tan(f) / Math.tan(f - (v.fov * PI) / 360)) * (camera.userData.breadth ?? 1);
         if (Math.abs(z - camera.zoom) > 1e-5) {
           camera.zoom = z;
           camera.updateProjectionMatrix();
@@ -1230,11 +1311,20 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
       duel.do('guard', false);
     },
     // 壺裡的油、買來的藥和上油用的東西，由存檔決定。
+    // 傳回腳上和飾品換成了什麼，沒變就是 null。
     stock(bag) {
-      Object.assign(duel.hero.kit, { oil: bag.oil, high: bag.high, mid: bag.mid, gem: bag.gem, salve: bag.salve, plugs: bag.plugs, salt: bag.salt, straps: bag.straps, pattens: bag.pattens });
+      const { hero, tide } = duel,
+        look = () => [tide.boots ? 'cryo' : hero.treads ? 'treads' : null, hero.goggles ? 'goggles' : hero.bracers ? 'bracers' : hero.clasp ? 'clasp' : null],
+        old = look();
+      Object.assign(duel.hero.kit, { oil: bag.oil, high: bag.high, mid: bag.mid, gem: bag.gem, salve: bag.salve, plugs: bag.plugs, salt: bag.salt, straps: bag.straps, pattens: bag.pattens, cure: bag.cure, nut: bag.nut });
+      hero.clasp = bag.clasp;
       Object.assign(duel.hero, { tender: bag.tender, cog: bag.cog, cloak: bag.cloak, honey: bag.honey, bracers: bag.bracers, bell: bag.bell, glaze: bag.glaze, treads: bag.treads, fork: bag.fork, goggles: bag.goggles });
       if (duel.raid.stage === 'idle') Object.assign(duel.hero.kit, { wedge: bag.wedge, water: bag.water });
       duel.tide.boots = !!bag.boots;
+      if (bag.arm) duel.wield(bag.arm);
+      const now = look(),
+        names = now.map((k, i) => k !== old[i] && k && slots[i ? 'trinket' : 'feet'][k]).filter(Boolean);
+      return names.length ? [names.map((n) => n[0]).join('、'), names.map((n) => n[1]).join(', ')] : null;
     },
     supply,
     // 彎腰採一束花，腳邊的花叢跟著少一塊。
@@ -1294,6 +1384,7 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
       surge(1.2);
       feel.emit('slam');
     },
+    drizzle: (k, inside) => rumble.rain(k, inside),
     patches: (view) => foes.patches(view),
     dispose() {
       rumble.stop();

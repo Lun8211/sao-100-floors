@@ -5,6 +5,7 @@ import { coat } from './root-plan.js';
 import { FILLED, giveGear, stocked } from './purse.js';
 import { bills } from './story.js';
 import { bridges } from './spire-plan.js';
+import { CURE, GROUP, HOMEWARD, NUT, WATCH } from './carry-plan.js';
 import { spoils } from './crown-plan.js';
 
 export const FORK = 'key_f043_fifth_note_fork';
@@ -42,14 +43,25 @@ export const shelves = {
   dyer: { name: ['水街染坊', 'Tower Avenue Dye Shop'], list: { [SILK]: 250, [CANVAS]: 180 } },
   marla: { name: ['瑪拉鍛造鋪', 'Marla’s Forge'], list: { refill: 150 } },
   alden: { name: ['木門製輪院', 'Wheelwright Yard'], list: { [COG]: 250 } },
-  luna: { name: ['露娜香藥鋪', 'Luna’s Herb Shop'], list: { [MID]: 220, [HIGH]: 450, [GEM]: 2800, [SALVE]: 1400, [PLUGS]: 1300, [SALT]: 650, [STRAPS]: 1800, [PATTENS]: 1200, [WATERSKIN]: 80 } },
+  // beside 是同一間店的另一個櫃子，在視窗裡切過去。
+  luna: { name: ['露娜香藥鋪', 'Luna’s Herb Shop'], beside: 'crystal', list: { [MID]: 220, [HIGH]: 450, [GEM]: 2800, [SALVE]: 1400, [PLUGS]: 1300, [SALT]: 650, [STRAPS]: 1800, [PATTENS]: 1200, [WATERSKIN]: 80 } },
   silver: { name: ['金街銀器店', 'Rivet Street Silver Shop'], list: { [GLAZE]: 250 } },
   tackle: { name: ['水街漁具鋪', 'Tower Avenue Tackle Shop'], list: { [BELL]: 250, [WATERSKIN]: 80 } },
-  // 前線營地的公用急救箱，照原價。
-  aidbox: { name: ['攻略組公用急救箱', 'Vanguard Aid Box'], list: { [MID]: 220, [HIGH]: 450, [WATERSKIN]: 80 } },
+  // 露娜鎖在櫃子裡的結晶。
+  crystal: { name: ['露娜的結晶櫃', 'Luna’s Crystal Cabinet'], beside: 'luna', list: { [GEM]: 2800, [CURE]: 1600, [HOMEWARD]: 4500 } },
+  clock: { name: ['金街鐘錶鋪', 'Rivet Street Watch Shop'], list: { [WATCH]: 1400, [COG]: 250 } },
+  // 製輪院的收發木箱。
+  box: { name: ['製輪院收發木箱', 'Wheelwright Drop Box'], list: { refill: 150, [COG]: 250 } },
+  // 前線營地的公用急救箱，照原價。only 是只賣不收。
+  aidbox: { name: ['攻略組公用急救箱', 'Vanguard Aid Box'], list: { [MID]: 220, [HIGH]: 450, [WATERSKIN]: 80 }, only: true },
 };
 // 金境打通以後鋼坯進城，瑪拉的東西便宜兩成。realms 是已經亮起的刻紋。
-export const priceOf = (who, id, realms = []) => Math.round(shelves[who].list[id] * (who === 'marla' && realms.includes('metal') ? 0.8 : 1));
+// 露娜替銀梭討回公道的人讓利一成，物價壓下來以後結晶再便宜一成五。加起來最多折兩成五。side 是支線的進度。
+export function priceOf(who, id, realms = [], side = null) {
+  let off = who === 'marla' && realms.includes('metal') ? 0.2 : 0;
+  if (['luna', 'crystal'].includes(who) && [MID, HIGH, GEM, CURE, HOMEWARD].includes(id)) off += (side?.choice === 'exposed' ? 0.1 : 0) + (side?.prosper && ![MID, HIGH].includes(id) ? 0.15 : 0);
+  return Math.round(shelves[who].list[id] * (1 - Math.min(0.25, off)));
+}
 export const about = {
   meal: { name: ['焦糖蜜餅', 'Caramel Honey Cake'], note: ['當場吃。十五分鐘內生命上限 +15%，體力回復 +20%。', 'Eaten here. Max HP +15% and faster stamina for 15 minutes.'] },
   refill: { name: ['補滿鋸刃油壺', 'Refill the Oil Flask'], note: ['一壺塗三次，每次一百八十秒。', 'Three coats, 180 seconds each.'] },
@@ -67,21 +79,57 @@ export const about = {
   [GLAZE]: { note: ['收著劍替白瓷獵犬補裂縫，一罐一隻。', 'Mends one porcelain hound. Approach with your sword sheathed.'] },
   [MID]: { note: ['三秒內回復生命 35%。隨身補給喝完後使用。', 'Restores 35% HP over 3 s. Used after your own potions.'] },
   [HIGH]: { note: ['三秒內回復生命 55%。按 Z 時優先使用。', 'Restores 55% HP over 3 s. Z uses these first.'] },
+  [WATCH]: { note: ['孤塔的吊橋一落，錶面就開始倒數八秒。雙梯對拍時，表蓋會提醒你哪一下踩得齊。', 'Counts down the eight seconds when a tower bridge starts to move, and marks the beat at the twin stairs.'] },
+  [CURE]: { note: ['身上的異常立刻全部解掉，動不了的時候也能用。按 Y 使用。', 'Clears every ailment at once, even while you can’t move. Press Y to use.'] },
+  [HOMEWARD]: { note: ['從野外傳回轉移門廣場。有敵人追著，或在圓廳裡，都用不了。在隨身包裡使用。', 'Takes you from the field back to the teleport plaza. It won’t work with enemies on you or in the Crown Hall. Use it from your satchel.'] },
   [GEM]: { note: ['立即回復生命 65%，硬直中也能用。', 'Restores 65% HP at once, even while you can’t move.'] },
 };
 for (const id in about) about[id].name ??= [loot[id].name_zh, loot[id].name_en];
 
 // 成交一件。book 有 col()、add(n)、count(id)、give(id, n)。full(id) 為真時不必買。傳回 { ok } 或 { ok: false, reason }。
-export function trade(book, who, id, full = () => false, realms = []) {
+export function trade(book, who, id, full = () => false, realms = [], side = null) {
   const { list } = shelves[who],
     shop = createShop({
       id: 'f043-' + who,
-      shelf: Object.fromEntries(Object.keys(list).map((k) => [k, { price: priceOf(who, k, realms) }])),
+      shelf: Object.fromEntries(Object.keys(list).map((k) => [k, { price: priceOf(who, k, realms, side) }])),
       now: () => Date.now(),
       wallet: { col: book.col, add: book.add },
       inventory: { count: book.count, canAdd: (k) => !full(k), add: (k, n) => (book.give(k, n), true), remove: () => false },
     });
   return shop.buy(id, 1);
+}
+
+// ---- 店家回收 ----
+// 店裡賣什麼就收什麼，另一個櫃子的也算。一律照原價的四成，補給箱的配給品只給一成（systems-and-gear.md 第五節）。
+export const back = { share: 0.4, ration: 0.1 };
+const spent = ['meal', 'refill'];
+export function accepts(who) {
+  const { only, beside, list } = shelves[who];
+  return only ? [] : Object.keys({ ...list, ...shelves[beside]?.list }).filter((id) => !spent.includes(id));
+}
+const basis = (who, id) => shelves[who].list[id] ?? shelves[shelves[who].beside]?.list[id];
+// 同一種東西先賣自己買的，剩下的才是配給品。have 是手上幾個，rations 是其中幾個是配給的。
+const dole = (have, rations) => rations > 0 && have <= rations;
+const buyer = (who, id, book, given) =>
+  createShop({
+    id: 'f043-' + who + '-back',
+    sellRatio: given ? back.ration : back.share,
+    basePrice: (k) => (accepts(who).includes(k) ? basis(who, k) : undefined),
+    isKey: (k) => /^(key|gear|acc)_/.test(k),
+    now: () => Date.now(),
+    wallet: { col: book.col, add: book.add },
+    inventory: { count: book.count, add: () => false, remove: book.take },
+  });
+const idle = { col: () => 0, add() {}, count: () => 0, take: () => false };
+// 現在賣掉一個可以拿多少。
+export function offerFor(who, id, have = 1, rations = 0) {
+  const given = dole(have, rations);
+  return { col: buyer(who, id, idle, given).quote(id).sell, given };
+}
+// 賣掉一個。book 有 col()、add(n)、count(id)、take(id, n)，take 拿得走才傳回 true。傳回 { ok, gain, given } 或 { ok: false, reason }。
+export function resell(book, who, id, rations = 0) {
+  const given = dole(book.count(id), rations);
+  return { ...buyer(who, id, book, given).sell(id, 1), given };
 }
 
 // ---- 軸木林的進度 ----

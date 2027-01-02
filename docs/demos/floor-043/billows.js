@@ -1,6 +1,7 @@
 // 招式的塵土、火團、水花、氣浪和水冠。每一種都是一池用完再輪的實例，飛行全在著色器裡算。
 import { T } from './kit.js';
 import { onStage } from './foes.js';
+import { DUST, dustUniforms } from './dust.js';
 
 const { min, max, random, PI } = Math;
 const grain = `float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.2)))*43758.5);}
@@ -11,29 +12,29 @@ const over = { transparent: true, depthWrite: false, side: T.DoubleSide, toneMap
 
 // seat 位置和半徑，span 起點、長短、花紋、濃度，drift 初速和漲多大，tone 顏色和地面高度，heat 是火團的溫度。
 const cloud = {
-  vertexShader: `attribute vec4 seat,span,drift,tone;attribute float heat;uniform float now;uniform vec3 sun;varying vec2 at;varying vec3 c,l;varying vec2 rise;varying float k,seed,hot,a;
-void main(){float t=now-span.x;k=t/span.y;at=uv*2.-1.;seed=span.z;hot=heat;c=tone.rgb;
+  vertexShader: `attribute vec4 seat,span,drift,tone;attribute float heat;uniform float now;uniform vec3 sun;varying vec2 at;varying vec3 c,l;varying vec2 rise;varying vec3 eye;varying float k,seed,hot,a,age;
+void main(){float t=now-span.x;k=t/span.y;at=uv*2.-1.;seed=span.z;hot=heat;c=tone.rgb;age=t;
 if(t<0.||k>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
 float e=(1.-exp(-2.2*t))/2.2,r=min(2.6,seat.w+drift.w*(1.-exp(-2.2*t)));
 vec3 p=seat.xyz+drift.xyz*e+vec3(0.,(heat>0.?1.7:.22)*t*t/(1.+t),0.);p.y=max(p.y,tone.w+r*.32);
 vec4 v=viewMatrix*vec4(p,1.);v.xy+=at*r*(heat>0.?vec2(1.45,2.1):vec2(1.3));l=normalize((viewMatrix*vec4(sun,0.)).xyz);
 // 碰到地面的那一側先淡掉，貼近鏡頭也淡掉，不擋住預警。
-rise=vec2(p.y-tone.w+at.y*r*1.3*viewMatrix[1][1],.55*r+.12);a=span.w*smoothstep(1.4,4.6,-v.z);gl_Position=projectionMatrix*v;}`,
-  fragmentShader: `varying vec2 at;varying vec3 c,l;varying vec2 rise;varying float k,seed,hot,a;uniform vec3 air;
-${grain}
+rise=vec2(p.y-tone.w+at.y*r*1.3*viewMatrix[1][1],.55*r+.12);a=span.w*smoothstep(1.4,4.6,-v.z);eye=v.xyz;gl_Position=projectionMatrix*v;}`,
+  fragmentShader: `varying vec2 at;varying vec3 c,l;varying vec2 rise;varying vec3 eye;varying float k,seed,hot,a,age;uniform vec3 air;
+${grain}${DUST}
 void main(){float s=seed+k*.7*(fract(seed)>.5?1.:-1.);vec2 p=mat2(cos(s),-sin(s),sin(s),cos(s))*at;float d=length(at);if(d>1.)discard;
 vec2 q=p*1.6+seed*7.;float w=fbm(q+vec2(0.,-k*.8)),u=fbm(q+vec2(.22,.0)),v=fbm(q+vec2(0.,.22));
 // 火撕得比塵土碎。
-float f=smoothstep(.98,.2,d+(w-.5)*(hot>0.?2.3:1.15))*smoothstep(1.,.72,d);f*=smoothstep(k*.75-.12,k*.75+.3,w+.28);if(f<.012)discard;
+float f=smoothstep(.98,.2,d+(w-.5)*(hot>0.?2.3:1.75))*smoothstep(1.,.72,d);f*=smoothstep(k*.8-.12,k*.8+.2,w+.28);if(f<.012)discard;
 // 用雜訊的坡度當作鼓起來的法線，受光面亮、背光面暗，看起來是一團而不是一片。
 vec3 m=normalize(vec3(at+(vec2(w-u,w-v)*mat2(cos(s),sin(s),-sin(s),cos(s)))*3.4,.35+sqrt(max(0.,1.-d*d))));
-float lit=.42+.75*max(0.,dot(m,l))+.16*m.y;vec3 o=c*air*lit;
-float z=f*a*smoothstep(.03,rise.y,rise.x)*smoothstep(0.,.07,k)*(1.-smoothstep(.55,1.,k));
+vec3 o=dusty(c,air,eye,m,l,f,w);
+float z=f*a*smoothstep(.03,rise.y,rise.x)*smoothstep(0.,.07,k)*(1.-smoothstep(.55,1.,k))*clearing(eye,age);
 if(hot<=0.){gl_FragColor=vec4(o*z,z);return;}
 // 火：中心黃白，外圍橙紅，燒完剩黑煙。
 float g=hot*(1.15-1.25*k)*(.35+.95*w)*(1.2-.7*d);
 vec3 glow=vec3(1.9,.34,.04)*smoothstep(.16,.62,g)+vec3(.8,.85,.2)*smoothstep(.55,1.05,g);
-vec3 ash=vec3(.07,.055,.05)*air*lit;float b=smoothstep(.1,.5,g);gl_FragColor=vec4(mix(ash,glow,b)*z,z*mix(.8,.5,b));}`,
+vec3 ash=dusty(vec3(.07,.055,.05),air,eye,m,l,f,w);float b=smoothstep(.1,.5,g);gl_FragColor=vec4(mix(ash,glow,b)*z,z*mix(.8,.5,b));}`,
 };
 // 一圈被擠開的空氣。用雜訊扯斷，不是完整的圓圈。
 const gust = {
@@ -99,7 +100,7 @@ export function createBillows({ root, sun, amount }) {
   const now = { value: 0 },
     air = { value: new T.Color(1, 1, 1) },
     beam = { value: new T.Vector3(0.3, 0.9, 0.2) },
-    clouds = pool(Math.ceil(760 * amount), cloud, { now, air, sun: beam }, true),
+    clouds = pool(Math.ceil(760 * amount), cloud, { now, air, sun: beam, ...dustUniforms }, true),
     gusts = pool(48, gust, { now, air }),
     crowns = Array.from({ length: 5 }, () => {
       const m = onStage(new T.Mesh(new T.PlaneGeometry(1, 1, 96, 8), new T.ShaderMaterial({ ...crown, ...over, uniforms: { k: { value: 1 }, wide: { value: 1 }, tall: { value: 1 }, seed: { value: 0 }, air } })));

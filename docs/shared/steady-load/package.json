@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Downloads that never leave the player waiting for nothing: one automatic second try, then a question. Tests (from the repository root): node --test \"docs/shared/steady-load/tests/*.test.mjs\""
+}

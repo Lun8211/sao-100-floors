@@ -7,13 +7,16 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../assets/architecture/building-kit.js';
 import { chest, move, weaponRack } from '../assets/architecture/stonework.js';
+import { drawBoard, startBoard } from './notice-board.js';
+import { startGuests } from './inn-guests.js';
+import { DOORWAY, STOOL, TABLES } from '../quests/seats.js';
 
 const between = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // ---------- shell ----------
 
 // Draw on the inner face of one wall: x along the wall, y up, +z into the room. Has the calls that casement() needs.
-function inside(kit, { w, d }, side, draw) {
+export function inside(kit, { w, d }, side, draw) {
   const place = { back: move(0, 0, -d / 2, 0), front: move(0, 0, d / 2, Math.PI), left: move(-w / 2, 0, 0, Math.PI / 2), right: move(w / 2, 0, 0, -Math.PI / 2) }[side];
   const length = side === 'back' || side === 'front' ? w : d;
   kit.within(place, () => draw({
@@ -23,22 +26,37 @@ function inside(kit, { w, d }, side, draw) {
   }, length));
 }
 
-function shell(kit, room, { wall = 'plaster', frame = true, floor = 'plank', beams = 1.5, doorX = 0 } = {}) {
+/** `holes`: { front, back } openings right through a wall, { x, w, y0, y1 }; with one in front the room hangs its own door there. */
+export function shell(kit, room, { wall = 'plaster', frame = true, floor = 'plank', beams = 1.5, doorX = 0, holes = {} } = {}) {
   const { w, d, h } = room;
   if (floor === 'plank') { const n = Math.round(w / 0.32); for (let i = 0; i < n; i++) kit.box('plank', [w / n - 0.012, 0.08, d], [-w / 2 + ((i + 0.5) * w) / n, -0.04 - kit.rng() * 0.006, 0]); kit.box('soot', [w, 0.04, d], [0, -0.09, 0]); }
   else kit.box(floor, [w, 0.1, d], [0, -0.05, 0]);
-  for (const s of [-1, 1]) { kit.box(wall, [w + 0.6, h, 0.3], [0, h / 2, s * (d / 2 + 0.15)]); kit.box(wall, [0.3, h, d], [s * (w / 2 + 0.15), h / 2, 0]); }
+  for (const s of [-1, 1]) {
+    const hole = s < 0 ? holes.back : holes.front; const z = s * (d / 2 + 0.15); const long = w + 0.6;
+    if (!hole) kit.box(wall, [long, h, 0.3], [0, h / 2, z]);
+    else {
+      const from = hole.x - hole.w / 2; const to = hole.x + hole.w / 2;
+      for (const [a, b] of [[-long / 2, from], [to, long / 2]]) kit.box(wall, [b - a, h, 0.3], [(a + b) / 2, h / 2, z]);
+      for (const [a, b] of [[0, hole.y0], [hole.y1, h]]) if (b > a) kit.box(wall, [hole.w, b - a, 0.3], [hole.x, (a + b) / 2, z]);
+    }
+    kit.box(wall, [0.3, h, d], [s * (w / 2 + 0.15), h / 2, 0]);
+  }
   kit.box('plank', [w + 0.4, 0.08, d + 0.4], [0, h + 0.04, 0]);
   for (let z = -d / 2 + beams / 2; z < d / 2; z += beams) kit.box('timber', [w, 0.24, 0.2], [0, h - 0.12, z]);
   if (frame) kit.box('timber', [0.24, 0.28, d], [0, h - 0.36, 0]);
   for (const side of ['back', 'front', 'left', 'right']) inside(kit, room, side, (on, length) => {
-    on.box('timber', [length, 0.18, 0.06], 0, 0.09, 0.03);
+    const gap = side === 'front' ? holes.front : null;   // no skirting across a doorway; seen from inside, x runs the other way
+    for (const [a, b] of gap ? [[-length / 2, -gap.x - gap.w / 2], [-gap.x + gap.w / 2, length / 2]] : [[-length / 2, length / 2]]) on.box('timber', [b - a, 0.18, 0.06], (a + b) / 2, 0.09, 0.03);
     if (!frame) return;
     on.box('timber', [length, 0.22, 0.12], 0, h - 0.11, 0.06);
-    const n = Math.max(2, Math.round(length / 2.4)); for (let i = 0; i <= n; i++) on.box('timber', [0.2, h, 0.12], between(-length / 2 + (i * length) / n, -length / 2 + 0.1, length / 2 - 0.1), h / 2, 0.06);
+    const n = Math.max(2, Math.round(length / 2.4)); for (let i = 0; i <= n; i++) {
+      const x = between(-length / 2 + (i * length) / n, -length / 2 + 0.1, length / 2 - 0.1); const way = side !== 'front' ? null : gap ? { x: -gap.x, half: gap.w / 2 + 0.25, top: gap.y1 + 0.2 } : { x: -doorX, half: 0.92, top: 2.42 };
+      const low = way && Math.abs(x - way.x) < way.half ? way.top : 0; if (low < h) on.box('timber', [0.2, h - low, 0.12], x, (h + low) / 2, 0.06);   // no post before a door, only over it
+    }
   });
-  inside(kit, room, 'front', (on) => { // the way out; the wall is seen from inside, so x runs the other way
+  if (!holes.front) inside(kit, room, 'front', (on) => { // the way out; the wall is seen from inside, so x runs the other way
     const x = -doorX;
+    on.box('soot', [1.3, 2.15, 0.05], x, 1.08, 0.035);   // dark behind the gaps between the boards
     for (let i = 0; i < 5; i++) on.box('plank', [0.235, 2.15, 0.07], x + (i - 2) * 0.245, 1.08, 0.1);
     for (const s of [-1, 1]) on.box('timber', [0.18, 2.3, 0.2], x + s * 0.72, 1.15, 0.1);
     on.box('timber', [1.7, 0.22, 0.22], x, 2.32, 0.11);
@@ -52,28 +70,31 @@ function shell(kit, room, { wall = 'plaster', frame = true, floor = 'plank', bea
 const lathe = (kit, material, points, at, n = 12) => kit.push(material, new THREE.LatheGeometry(points.map((p) => new THREE.Vector2(...p)), n), at);
 
 /** Cloth from one swatch (0 to 15): at(u, v) -> [x, y, z]. */
-function drape(kit, swatch, at, nu = 8, nv = 8) {
+export function drape(kit, swatch, at, nu = 8, nv = 8) {
   const position = []; const uv = []; const index = [];
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const [u, v] = [i / nu, j / nv]; position.push(...at(u, v)); uv.push(((swatch % 4) + 0.1 + u * 0.8) / 4, 1 - (Math.floor(swatch / 4) + 0.1 + v * 0.8) / 4); }
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j; const b = a + nv + 1; index.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index); g.computeVertexNormals();
   kit.push('cloth', g);
 }
-const rug = (kit, swatch, x, z, w, l) => drape(kit, swatch, (u, v) => [x + (u - 0.5) * w, 0.012 + Math.sin(u * 9 + v * 5) * 0.004, z + (v - 0.5) * l], 6, 6);
+export const rug = (kit, swatch, x, z, w, l) => drape(kit, swatch, (u, v) => [x + (u - 0.5) * w, 0.012 + Math.sin(u * 9 + v * 5) * 0.004, z + (v - 0.5) * l], 6, 6);
 
-function table(kit, w, l, h = 0.76) {
+export function table(kit, w, l, h = 0.76) {
   const n = Math.max(2, Math.round(w / 0.24)); for (let i = 0; i < n; i++) kit.box('crate', [w / n - 0.01, 0.06, l], [-w / 2 + ((i + 0.5) * w) / n, h - 0.03, 0]);
   for (const x of [-1, 1]) for (const z of [-1, 1]) kit.box('timber', [0.1, h - 0.06, 0.1], [x * (w / 2 - 0.1), (h - 0.06) / 2, z * (l / 2 - 0.12)]);
   for (const x of [-1, 1]) kit.box('timber', [0.06, 0.1, l - 0.24], [x * (w / 2 - 0.1), h - 0.14, 0]);
 }
 function bench(kit, l) { kit.box('crate', [0.3, 0.05, l], [0, 0.45, 0]); for (const z of [-1, 1]) kit.box('timber', [0.26, 0.43, 0.07], [0, 0.215, z * (l / 2 - 0.18)]); kit.box('timber', [0.05, 0.07, l - 0.4], [0, 0.2, 0]); }
-function stool(kit, x, z) { kit.push('crate', new THREE.CylinderGeometry(0.18, 0.17, 0.05, 12), [x, 0.46, z]); for (let i = 0; i < 3; i++) { const a = i * 2.094 + x; kit.beam([x + Math.cos(a) * 0.1, 0.44, z + Math.sin(a) * 0.1], [x + Math.cos(a) * 0.18, 0, z + Math.sin(a) * 0.18], 0.04, 0.04); } }
-function candle(kit, x, y, z) { kit.push('brass', new THREE.CylinderGeometry(0.07, 0.08, 0.02, 10), [x, y + 0.01, z]); kit.push('canvas', new THREE.CylinderGeometry(0.022, 0.026, 0.15, 7), [x, y + 0.09, z]); kit.push('flame', new THREE.ConeGeometry(0.02, 0.08, 6), [x, y + 0.2, z]); }
-function mug(kit, x, y, z) { lathe(kit, 'barrel', [[0, 0], [0.05, 0], [0.055, 0.06], [0.05, 0.13], [0.04, 0.12], [0, 0.11]], [x, y, z], 9); kit.push('iron', new THREE.TorusGeometry(0.035, 0.008, 4, 8), [x + 0.065, y + 0.065, z]); }
+export function stool(kit, x, z, high = 0.485, rung = 0) {
+  kit.push('crate', new THREE.CylinderGeometry(0.18, 0.17, 0.05, 12), [x, high - 0.025, z]); for (let i = 0; i < 3; i++) { const a = i * 2.094 + x; kit.beam([x + Math.cos(a) * 0.1, high - 0.045, z + Math.sin(a) * 0.1], [x + Math.cos(a) * 0.18, 0, z + Math.sin(a) * 0.18], 0.04, 0.04); }
+  if (rung) kit.push('iron', new THREE.TorusGeometry(0.17, 0.012, 5, 18).rotateX(Math.PI / 2), [x, rung - 0.015, z]);
+}
+export function candle(kit, x, y, z) { kit.push('brass', new THREE.CylinderGeometry(0.07, 0.08, 0.02, 10), [x, y + 0.01, z]); kit.push('canvas', new THREE.CylinderGeometry(0.022, 0.026, 0.15, 7), [x, y + 0.09, z]); kit.push('flame', new THREE.ConeGeometry(0.02, 0.08, 6), [x, y + 0.2, z]); }
+export function mug(kit, x, y, z) { lathe(kit, 'barrel', [[0, 0], [0.05, 0], [0.055, 0.06], [0.05, 0.13], [0.04, 0.12], [0, 0.11]], [x, y, z], 9); kit.push('iron', new THREE.TorusGeometry(0.035, 0.008, 4, 8), [x + 0.065, y + 0.065, z]); }
 function plate(kit, x, y, z) { lathe(kit, 'crate', [[0, 0.005], [0.07, 0.005], [0.12, 0.03], [0.125, 0.025], [0.07, 0]], [x, y, z], 12); if (kit.rng() < 0.7) { const g = new THREE.SphereGeometry(0.07, 8, 5); g.scale(1.25, 0.7, 0.8); kit.push('canvas', g, [x, y + 0.045, z], [0, kit.rng() * 3, 0]); } }
 function pot(kit, x, y, z, size = 1) { lathe(kit, 'iron', [[0, 0], [0.11, 0.01], [0.17, 0.1], [0.16, 0.2], [0.12, 0.25], [0.14, 0.28], [0.12, 0.27], [0, 0.22]].map(([r, h]) => [r * size, h * size]), [x, y, z], 12); }
 function sack(kit, x, y, z, size = 0.4) { lathe(kit, 'canvas', [[0, 0], [0.8, 0.02], [1, 0.4], [0.85, 0.95], [0.3, 1.3], [0.22, 1.42], [0.4, 1.62], [0, 1.6]].map(([a, b]) => [a * size, b * size]), [x, y, z], 9); }
-function books(kit, x0, x1, y, z) { for (let x = x0; x < x1 - 0.05;) { const t = 0.035 + kit.rng() * 0.035; const h = 0.2 + kit.rng() * 0.1; kit.box(['plank', 'timber', 'canvas', 'barrel'][Math.floor(kit.rng() * 4)], [t, h, 0.17], [x + t / 2, y + h / 2, z], [0, 0, kit.rng() < 0.12 ? 0.18 : 0]); x += t + 0.006; } }
+export function books(kit, x0, x1, y, z) { for (let x = x0; x < x1 - 0.05;) { const t = 0.035 + kit.rng() * 0.035; const h = 0.2 + kit.rng() * 0.1; kit.box(['plank', 'timber', 'canvas', 'barrel'][Math.floor(kit.rng() * 4)], [t, h, 0.17], [x + t / 2, y + h / 2, z], [0, 0, kit.rng() < 0.12 ? 0.18 : 0]); x += t + 0.006; } }
 function basket(kit, x, z, fill = 'plaster') { lathe(kit, 'rope', [[0, 0], [0.18, 0], [0.24, 0.24], [0.22, 0.24], [0, 0.18]], [x, 0, z], 12); for (let i = 0; i < 7; i++) kit.push(fill, new THREE.IcosahedronGeometry(0.07, 0), [x + (kit.rng() - 0.5) * 0.24, 0.21, z + (kit.rng() - 0.5) * 0.24]); }
 
 /** Shelves on a wall frame, centred at x: `fill(x0, x1, y, z)` stocks each board. */
@@ -84,7 +105,7 @@ function shelves(kit, on, x, w, heights, fill, depth = 0.28) {
 const jars = (kit) => (x0, x1, y, z) => { for (let x = x0 + 0.06; x < x1; x += 0.17 + kit.rng() * 0.1) { if (kit.rng() < 0.65) kit.bottle(x, y, z, 0.8 + kit.rng() * 0.45, Math.floor(kit.rng() * 5)); else lathe(kit, 'barrel', [[0, 0], [0.06, 0], [0.075, 0.08], [0.05, 0.16], [0.055, 0.18], [0, 0.18]], [x, y, z], 9); } };
 
 /** Bed along z, head at -z. */
-function bed(kit, swatch, w = 1.05, l = 2) {
+export function bed(kit, swatch, w = 1.05, l = 2) {
   for (const [z, h] of [[-l / 2, 1.0], [l / 2, 0.62]]) { for (const s of [-1, 1]) kit.box('timber', [0.09, h, 0.09], [(s * w) / 2, h / 2, z]); kit.box('crate', [w - 0.06, h * 0.5, 0.05], [0, h * 0.66, z]); }
   for (const s of [-1, 1]) kit.box('timber', [0.06, 0.2, l], [(s * w) / 2, 0.34, 0]);
   kit.box('canvas', [w - 0.08, 0.2, l - 0.1], [0, 0.45, 0]); const pillow = new THREE.SphereGeometry(0.2, 10, 6); pillow.scale(1.6, 0.5, 0.9); kit.push('canvas', pillow, [0, 0.6, -l / 2 + 0.3]);
@@ -103,7 +124,7 @@ function hearth(kit, on, x, h, { w = 1.7, brick = false } = {}) {
   kit.beam([x, 1.2, 0.32], [x, 0.78, 0.32], 0.02, 0.02, 'iron'); pot(kit, x, 0.55, 0.32, 0.95);
 }
 function window(kit, on, x, y = 1.65, w = 1, h = 1.1) { kit.casement(on, x, y, w, h, 2, 3, 'daylight'); on.box('timber', [w + 0.5, 0.06, 0.3], x, y - h / 2 - 0.12, 0.15); }
-function pegs(kit, on, x, swatches) {
+export function pegs(kit, on, x, swatches) {
   on.box('timber', [swatches.length * 0.36 + 0.2, 0.1, 0.05], x, 1.78, 0.09);
   swatches.forEach((s, i) => { const px = x + (i - (swatches.length - 1) / 2) * 0.36; on.box('timber', [0.03, 0.03, 0.12], px, 1.77, 0.15); drape(kit, s, (u, v) => [px + (u - 0.5) * (0.16 + v * 0.24), 1.76 - v * 0.95, 0.17 + Math.sin(u * 12 + i) * 0.045 * v], 8, 5); });
 }
@@ -114,12 +135,15 @@ function ladder(kit, x, z, h) { for (const s of [-1, 1]) kit.beam([x + s * 0.22,
 
 const INN = { w: 10.4, d: 9, h: 3.5 };
 function drawInn(kit) {
-  const { w, d, h } = INN; shell(kit, INN);
+  const { w, d, h } = INN; shell(kit, INN, { holes: { front: DOORWAY } });
+  // the front door hangs in inn-guests.js; its frame, the step before it and a piece of the wall outside
+  for (const z of [d / 2 - 0.06, d / 2 + 0.34]) { for (const s of [-1, 1]) kit.box('timber', [0.18, 2.3, 0.14], [s * (DOORWAY.w / 2 + 0.08), 1.15, z]); kit.box('timber', [DOORWAY.w + 0.5, 0.2, 0.16], [0, 2.25, z]); }
+  kit.box('stone', [5, 0.1, 3.4], [0, -0.05, d / 2 + 1.9]);
   // bar on the left
   kit.within(move(-w / 2 + 1.7, 0, -1.2), () => {
     for (let i = 0; i < 13; i++) kit.box('plank', [0.07, 0.98, 0.33], [0.3, 0.5, -2.05 + i * 0.342]); kit.box('crate', [0.72, 0.08, 4.7], [0.08, 1.03, 0]); kit.box('timber', [0.07, 0.1, 4.6], [0.36, 0.12, 0]);
     for (const z of [-1.7, -1.35, 0.5, 1.5]) mug(kit, 0.1 + kit.rng() * 0.15, 1.07, z); candle(kit, 0, 1.07, 0.95); for (const z of [-0.6, -0.45, -0.3]) kit.bottle(0.05, 1.07, z, 1.1, Math.round(z * -5) % 5);
-    for (const z of [-1.6, -0.5, 0.7, 1.7]) stool(kit, 0.85, z);
+    for (const z of [-1.6, -0.5, 0.7, 1.7]) stool(kit, 0.85, z, STOOL.high, STOOL.rung);   // the bar is 1.07 m high
   });
   inside(kit, INN, 'left', (on) => {
     shelves(kit, on, 1.2, 2.9, [1.45, 1.9, 2.35], jars(kit));
@@ -134,12 +158,12 @@ function drawInn(kit) {
   const n = 13; for (let i = 0; i < n; i++) kit.box('plank', [1.15, 0.06, 0.34], [w / 2 - 0.62, ((i + 1) * h) / n - 0.03, 2.6 - i * 0.3]);
   kit.beam([w / 2 - 1.2, 0.0, 2.85], [w / 2 - 1.2, h - 0.1, 2.85 - n * 0.3], 0.07, 0.3); for (let i = 0; i < n; i += 2) kit.box('timber', [0.06, 0.95, 0.06], [w / 2 - 1.2, ((i + 1) * h) / n + 0.45, 2.6 - i * 0.3]); kit.beam([w / 2 - 1.2, 1.2, 2.7], [w / 2 - 1.2, h - 0.15, 0.55], 0.08, 0.08);
   kit.box('soot', [1.2, 0.03, 2], [w / 2 - 0.62, h - 0.01, -0.5]);
-  for (const [x, z, l] of [[0.3, -1.4, 1.8], [2.7, -1.7, 1.8], [1.4, 1.6, 2]]) kit.within(move(x, 0, z, 0.04 * x), () => {
+  for (const { x, z, long: l, turn } of TABLES) kit.within(move(x, 0, z, turn), () => {
     table(kit, 0.95, l); for (const s of [-1, 1]) kit.within(move(s * 0.78, 0, 0), () => bench(kit, l - 0.1));
     candle(kit, 0, 0.76, 0); for (const s of [-1, 1]) for (const e of [-0.5, 0.45]) { plate(kit, s * 0.24, 0.76, e); if (kit.rng() < 0.75) mug(kit, s * 0.3, 0.76, e + 0.2); }
   });
   rug(kit, 9, 0, 3, 1.6, 2.2);
-  inside(kit, INN, 'right', (on) => { on.box('plank', [1.5, 1.05, 0.05], 3.3, 1.65, 0.1); for (let i = 0; i < 7; i++) on.box('canvas', [0.24, 0.32, 0.01], 2.8 + (i % 4) * 0.33, 1.9 - Math.floor(i / 4) * 0.45, 0.13, (kit.rng() - 0.5) * 0.2); });
+  drawBoard(kit);
   inside(kit, INN, 'front', (on) => { window(kit, on, 3, 1.75, 1.2, 1.2); window(kit, on, -3, 1.75, 1.2, 1.2); pegs(kit, on, 1.5, [4, 11]); });
   lamp(kit, 0.6, 0.4, h); lamp(kit, -2.6, -1.2, h); kit.barrel(-4.6, 2.6, 1); kit.barrel(-4.7, 3.5, 0.9); kit.crate(-3.8, 0, 3.8, 0.6, 0.2);
 }
@@ -278,9 +302,19 @@ const lampLight = (x, y, z, k = 14) => ({ at: [x, y, z], intensity: k, distance:
 const day = (x, z, y = 1.8, k = 8) => ({ at: [x, y, z], intensity: k, distance: 6, colour: 0xcfe0ee });
 const person = (kind, x, z, yaw) => ({ kind, x, y: 0, z, yaw, zone: 'room' });
 
+/** What lives in the hall: the notice board and the people. */
+function startInn(scene) {
+  const board = startBoard(scene); const guests = startGuests(scene, mug);
+  return { ...board, guests, ready: guests.ready, visit: guests.visit, blockers: guests.blockers, update(dt, camera, focus) { board.update(dt); guests.update(dt, camera, focus); }, keepIn: (p) => { p.z = Math.min(p.z, INN.d / 2 - 0.25); }, dispose() { board.dispose(); guests.dispose(); } };
+}
+
+// For lodgings.js, which furnishes two more rooms with the same things.
+export { chest, day, fire, hearth, lamp, lampLight, lathe, move, person, plate, pot, room, sack, window };
+
 export const HOUSE_ROOMS = {
-  'greystone-inn': room(INN, drawInn, { seed: 31141, lamps: () => [fire(1.2, -3.5, 34), lampLight(0.6, 2.3, 0.4, 18), lampLight(-2.6, 2.3, -1.2, 16), day(-3, 3.8), day(3, 3.8), day(-1.6, -3.9)],
-    people: () => [person('townswoman', -4.35, -0.9, Math.PI / 2), person('ranger', 3.55, -1.5, -Math.PI / 2 - 0.2), person('traveller', -0.6, 0.2, 2.6)] }),
+  // night-visit.js: the bar and the notices beside the stairs. Whoever walks up the stairs gets to inn-landing.js.
+  'greystone-inn': room(INN, drawInn, { seed: 31141, ways: [{ x: 3.9, y: 0, z: 3.5, yaw: -Math.PI / 2, to: 'inn-upstairs', hidden: true }], autos: [{ x: 4.6, z: 1.35, r: 0.55, to: 'inn-upstairs' }], start: startInn, steps: [{ step: 'bar', x: -2.2, z: -0.9, face: { x: -4.35, z: -0.9 } }, { step: 'board', x: 4.3, z: 3.5, face: { x: 5.2, z: 3.4 } }], lamps: () => [fire(1.2, -3.5, 34), lampLight(0.6, 2.3, 0.4, 18), lampLight(-2.6, 2.3, -1.2, 16), day(-3, 3.8), day(3, 3.8), day(-1.6, -3.9), day(0.6, INN.d / 2 + 1.2, 2.1, 14)],
+  }),
   'black-iron-smithy': room(SMITHY, drawSmithy, { seed: 31142, stone: 0xa39f98, lamps: () => [fire(-0.8, -2.9, 44, 1.5), lampLight(0, 2.7, 1.4, 20), day(2.9, 3.2), day(-2.9, 3.2), day(3, -3.2)], people: () => [person('smith', -1.35, -1.35, 0.9)] }),
   'twin-scales': room(STORE, drawStore, { seed: 31143, lamps: () => [lampLight(0.4, 2.1, 0.5, 26), lampLight(0.1, 1.6, -1, 8), day(2.6, 2.9), day(-2.6, 2.9), day(-3.1, -2.9), day(-3.6, -2.2)], people: () => [person('merchant', 0.5, -1.9, 0)] }),
   home: room(HOME, drawHome, { seed: 31144, lamps: (v) => { const { m, warm } = homeStyle(v); return [fire(m * 0.9, -2, 24 + warm * 8), lampLight(m * 0.6, 1.6, 0.4, 11), day(2.1, 2.3), day(-2.1, 2.3), day(-m * 1.5, -2.3)]; },

@@ -1,27 +1,31 @@
-# Floor 007 賭場經濟數值閉環（M2 方案 a 修訂）
-# 修訂點：籌碼不可兌回 Col（刪 chip_redeem_fee_rate）；數字拆件對齊；目錄補抗火裝與確定收入。
+# Floor 007 委託與情報經濟數值閉環
+# 修訂點：移除下注、購籌、抽成與勝方金庫；預測只登記判讀，前搖提示不改勝率。
 # 標示：canon_anchor = 正史錨點；provisional = 推論可調；unverified = 未查證
 floor: 7
-version: "0.4-draft-m2a"
+version: "0.5-draft-mechanism"
 currency:
   base_unit: "Col"
   chip_unit: "VoluptaChip"
-  chip_to_col_rate: 100          # canon_anchor 購籌匯率
   chip_redeemable_for_col: false # M2 方案 a：籌碼不可兌回 Col，只換商品目錄
   redeem_notice:
     zh: "籌碼不可兌回 Col，只能在兌換櫃換取商品與通行證。"
     en: "Chips cannot be exchanged back into Col. Redeem them for goods and passes at the counter."
-  daily_chip_purchase_cap_col: 20000  # provisional 防破產閘一：單日購籌上限（=200 枚）
-pool_rules:
-  betting_mode: "parimutuel"      # 玩家互賭彩池制，莊家不對賭（M17）
-  house_rake_rate: 0.10          # canon_anchor 抽成歸勝方陣營金庫，面板公開
-  rake_beneficiary: "winning_faction_treasury"
-  daily_schedule:                # canon_anchor
+  chip_purchase: false  # 不販售遊戲幣
+prediction_rules:
+  mode: "judgement_only"       # 登記預測，不下注、不扣資源、不派彩
+  stake_chips: 0
+  payout_chips: 0
+  daily_reward_chips: 0
+  arena_quest_trigger: "預測三籤首次完成"
+  tell_hint: {cost_chips: 10, daily_cap: 10, win_rate_bonus: 0}
+  daily_schedule:
     sessions: ["day", "night"]
     matches_per_session: 5
-  seed_pool_chips_per_side: 500  # provisional NPC 賭客基礎底池
-  odds_formula: "O_A = ((B_A+seed) + (B_B+seed)) * (1 - rake) / (B_A+seed)"
   ticket_price_col: { day: 30, night: 80 }
+faction_ruling_flag:
+  state: "保留舊狀態"
+  replacement_trigger: null
+  status: "待定"
 monster_ranks:
   range: [1, 12]
   mapping_provisional:
@@ -33,15 +37,16 @@ monster_ranks:
   quota_overrun_effect: "越界捕捉觸發 flag_f007_elf_patrol_alerted"
 # 確定收入（不賭的籌碼來源，I5）：與 Demo casino.js DETERMINISTIC 同源
 deterministic_income:
-  total_chips: 1700
+  total_chips: 1900
   entries:
-    - { id: "tutorial",    amount: 100, unlock_flag: "tutorial_bet_done" }
+    - { id: "tutorial",    amount: 100, unlock_flag: "tutorial_commission_done" }
     - { id: "chamber",     amount: 300, unlock_flag: "chamber_seizure_done" }
     - { id: "life",        amount: 300, unlock_flag: "life_cooking_done" }
-    - { id: "arena_quest", amount: 400, unlock_flag: null }  # 無委託旗標，維持鎖定
-    - { id: "explore",     amount: 300, unlock_flag: null }  # 無委託旗標，維持鎖定
-    - { id: "broker",      amount: 300, unlock_flag: null }  # 情報換勞務票補旗標
-  reachable_now_chips: 700   # 旗標未補齊前可達值；74% 打底宣稱待旗標落地
+    - { id: "arena_quest", amount: 400, unlock_flag: "prediction_lots_first_complete" }
+    - { id: "explore",     amount: 300, unlock_flag: "waystation_discovery_complete" }  # 山路驛站＋骸骨草原探索 6/6
+    - { id: "broker",      amount: 300, unlock_flag: "grey_hat_intel_interaction_complete" }
+    - { id: "tribula",     amount: 200, unlock_flag: "tribula_rumours_5_of_5" }  # 五處各 40，只領一次
+  reachable_when_all_triggers_complete_chips: 1900  # 起始 500 合計 2400，抗火套裝 2300 覆蓋後餘 100
 redemption_catalog:
   # 主線必需（I1）：價格與 Demo casino.js GEAR 同源
   - item_id: "gear_firecloak"
@@ -80,29 +85,19 @@ redemption_catalog:
     type: "display_only"
     cost_chips: 100000
     power: "none"       # 只給外觀／紀錄碑稱號，不給戰力
-    notice_zh: "展示品，非主線需求。只靠每日購籌需 500 天。"
+    notice_zh: "展示品，非主線需求。只靠每日勞務 300 需約 334 天。"
 sink_telemetry:
-  rake_split: { burn_rate: 0.04, circulation_rate: 0.06 }
-  # 雙帳本：Col 於購籌沉澱；籌碼於抽成銷毀與目錄兌換銷毀。不重複計算。
-  formula_chip_sink: "daily_chip_sink = daily_total_bet_chips * 0.04 + catalog_chips_redeemed"
-  worked_example_provisional:
-    assumption: "日均下注 2,000 枚、目錄日兌換 50 枚"
-    rake_burn_chips: 80            # 2000*0.04
-    rake_burn_col_equiv: 8000      # 80*100（舊公式含兌回為 9,000，差額即已刪兌回手續費）
-    catalog_sink_chips: 50
-    daily_chip_sink: 130
-    daily_sink_col_equiv: 13000
-    rake_circulation_col_equiv: 12000  # 流通非回收
-    note: "無兌回路徑；目錄商品不可轉售 NPC，通行證綁定，套利後門全堵"
+  formula_chip_sink: "daily_chip_sink = catalog_chips_redeemed + tell_hint_chips_spent"
+  note: "無購籌、無抽成、無勝方金庫；目錄商品不可轉售 NPC，通行證綁定"
 anti_bankruptcy:
-  - "閘一：單日購籌上限（見 currency）"
-  - "閘二：輸光玩家觸發離場引導事件，滯留者 NPC 主動搭話給零工線"
-  - "閘三：借貸只許旅店小額（上限 500 Col，provisional），不許賭場放貸"
+  - "不販售遊戲幣，不提供下注或派彩"
+  - "餘額見底時引導零工與確定收入委託"
+  - "不提供放貸"
 price_anchors_col:
   inn_per_night: [90, 140]
   coconut_drink: 15
   prairie_guide_per_day: 200
 cross_layer_logistics:
   inflow: ["耐熱香料（下層商隊經順風之路）", "飼料原料"]
-  outflow: ["抽成採購款（封蠟帳本，物件伏筆）", "甲殼／皮革素材"]
+  outflow: ["封蠟帳本（物件伏筆）", "甲殼／皮革素材"]
   note: "只寫物流與物件，不寫上下層劇情；錨點未查證處不命名"

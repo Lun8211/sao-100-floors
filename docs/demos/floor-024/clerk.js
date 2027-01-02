@@ -48,5 +48,5 @@ export async function makeClerk(scene, board, prop, level = 'laptop') {
     point(lower, a, b.fromArray(bend.end), hold);
     hand.getWorldPosition(a);
     point(hand, a, b.fromArray(grip), hold);
-  }, {model: npc.model});
+  }, {model: npc.model, rope});
 }

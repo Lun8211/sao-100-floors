@@ -1,5 +1,6 @@
 // 孤塔裡面走得到的地方、三座配重過橋、駐守的怪物、營地和寶箱。不碰畫面，Node 可以直接測。
 // 座標以塔心為原點：u 向右，v 朝塔門（也就是朝城），y 是高度。畫面的群組也是同一套，見 tower.js。
+import { LEVEL, WALK, clear, heightAt } from './crater-plan.js';
 import { apron, center, step } from './layout.js';
 
 const { sin, cos, hypot, atan2, abs, min, max, floor, round: near, PI } = Math;
@@ -16,15 +17,19 @@ export function inward(p) {
 export const spireAt = (u, v, y = 0) => ({ x: center[0] + u * cos(step) - v * sin(step), y, z: center[2] + u * sin(step) + v * cos(step) });
 // 塔內的朝向換成世界的朝向。零是朝塔門。
 export const facing = (a) => a - step;
-const put = (o) => ({ ...o, ...spireAt(o.u, o.v, o.y) });
+export const put = (o) => ({ ...o, ...spireAt(o.u, o.v, o.y) });
 
 // ---- 樓梯 ----
-// 兩道樓梯各轉四圈，每圈四百級，相隔半圈，半徑四十公尺。橋頭和營地各有一段平的。
-export const TOP = 339,
+// 兩道樓梯一圈四百級，相隔半圈，半徑四十公尺。過了第三座橋再轉四分之一圈就到頂。橋頭和營地各有一段平的。
+// TOP 是塔頂天坑的坑底，GATE 是大門外的平台，中間那十四公尺是塔壁裡的折返石階。LIFT 是一座橋的高度。
+export const TOP = LEVEL,
+  GATE = 270,
+  LIFT = 84.75,
+  END = 1300,
   COUNT = 1600,
   RADIUS = 40,
   HALF = 4.75;
-const knots = [[0, 0], [391, TOP / 4], [409, TOP / 4], [791, TOP / 2], [809, TOP / 2], [833, 175], [877, 175], [1191, (TOP * 3) / 4], [1209, (TOP * 3) / 4], [1591, TOP], [1600, TOP]];
+const knots = [[0, 0], [391, LIFT], [409, LIFT], [791, LIFT * 2], [809, LIFT * 2], [833, 175], [877, 175], [1191, LIFT * 3], [1209, LIFT * 3], [1290, GATE], [END, GATE]];
 // 第 j 級踏面的高度，j 可以帶小數。
 export function riseAt(j) {
   let i = 0;
@@ -45,9 +50,9 @@ export const breaks = [
   { side: -1, from: 26, to: 382 },
   { side: 1, from: 416, to: 784 },
   { side: -1, from: 816, to: 1184 },
-  { side: 1, from: 1216, to: 1600 },
+  { side: 1, from: 1216, to: END },
 ];
-const runs = [[1, 0, 415], [-1, 0, 25], [-1, 383, 815], [1, 785, 1215], [-1, 1185, 1600]];
+const runs = [[1, 0, 415], [-1, 0, 25], [-1, 383, 815], [1, 785, 1215], [-1, 1185, END]];
 
 // ---- 三座橋 ----
 // 橋全長七十公尺，配重機關只管中央那一段。run 是這一段的長度，heads 是從哪一頭上橋（正一是右手邊）。
@@ -57,9 +62,9 @@ export const SPAN = 35.4,
   NOOK = 5.05;
 export const beat = { drop: 2, sweep: 3.5, reset: 8 };
 export const bridges = [
-  { id: 'bridge1', y: TOP / 4, run: 18, head: 1, bars: [{ low: 1.1, from: 2, to: 3.5, way: 1 }], nooks: [{ u: 3.6, side: 1 }, { u: -3.6, side: -1 }] },
-  { id: 'bridge2', y: TOP / 2, run: 20, head: -1, bars: [{ low: 1.1, from: 2, to: 2.8, way: 1 }, { low: 2.6, from: 2.8, to: 3.5, way: -1 }], nooks: [{ u: -5, side: 1 }, { u: 5, side: 1 }], ledge: { u: 0, half: 2.7, side: -1, out: 2.5 } },
-  { id: 'bridge3', y: (TOP * 3) / 4, run: 24, head: 1, bars: [{ low: 1.1, from: 2, to: 3.5, way: 1 }], nooks: [{ u: 8, side: 1 }], gate: 0, plank: { side: -1, from: 1, to: 12.4 } },
+  { id: 'bridge1', y: LIFT, run: 18, head: 1, bars: [{ low: 1.1, from: 2, to: 3.5, way: 1 }], nooks: [{ u: 3.6, side: 1 }, { u: -3.6, side: -1 }] },
+  { id: 'bridge2', y: LIFT * 2, run: 20, head: -1, bars: [{ low: 1.1, from: 2, to: 2.8, way: 1 }, { low: 2.6, from: 2.8, to: 3.5, way: -1 }], nooks: [{ u: -5, side: 1 }, { u: 5, side: 1 }], ledge: { u: 0, half: 2.7, side: -1, out: 2.5 } },
+  { id: 'bridge3', y: LIFT * 3, run: 24, head: 1, bars: [{ low: 1.1, from: 2, to: 3.5, way: 1 }], nooks: [{ u: 8, side: 1 }], gate: 0, plank: { side: -1, from: 1, to: 12.4 } },
 ];
 export const bridgeOf = (id) => bridges.find((b) => b.id === id);
 // 踏板橫在機關段的兩頭。
@@ -103,7 +108,7 @@ function flight([side, j0, j1]) {
     return { u: s.u, v: s.v, y: best.h, j: best.j };
   };
 }
-// 圓盤：塔底的石地、圓廳。
+// 圓盤：塔底的石地。
 const disc = (r, y) => (u, v) => {
   const d = hypot(u, v),
     k = d > r ? r / d : 1;
@@ -153,9 +158,10 @@ const campAt = (x, r, more) => {
     s = sin(NICHE.turn);
   return put({ ...more, u: x * c + r * s, v: -x * s + r * c, y: 175 });
 };
-export const HALL = { radius: 22.6, y: TOP };
-// 圓廳門外的平台。門在離塔心二十四公尺半的地方。
-export const landing = { from: 25.6, to: 45, half: 4.2 };
+// 塔頂的天坑。radius 是走得到的範圍。
+export const HALL = { radius: WALK, y: TOP };
+// 大門外的平台：樓梯盡頭往外接到南面的塔壁，門就開在壁上。
+export const landing = { from: 35.6, to: 54.6, half: 4.2 };
 let kept = null,
   mark = -1;
 function regions() {
@@ -163,7 +169,7 @@ function regions() {
   const now = +state.open + 2 * +state.gate;
   if (mark === now) return kept;
   mark = now;
-  const list = (kept = [court, quayside, hallway, camping, box(-landing.to, -landing.from, -landing.half, landing.half, TOP), ...runs.map(flight)]);
+  const list = (kept = [court, quayside, hallway, camping, box(-landing.half, landing.half, landing.from, landing.to, GATE), ...runs.map(flight)]);
   if (state.open) list.push(box(-DOOR.half, DOOR.half, DOOR.from - 2, DOOR.to, 0));
   for (const b of bridges) {
     if (b.gate !== undefined && !state.gate) list.push(box(-SPAN, b.gate - 0.75, -WIDE, WIDE, b.y), box(b.gate + 0.75, SPAN, -WIDE, WIDE, b.y));
@@ -198,15 +204,16 @@ function aside(o) {
   }
 }
 // 離 p 最近、站得住的一點。p.y 是現在的高度，差太多的樓層不算。塔門沒開以前，裡面和外面不相通。
-const RISE = 1.1;
+const RISE = 1.1,
+  BOWL = WALK + 4;
 export function tread(p, reach = 1.4) {
   const [u, v] = inward(p),
     y = p.y ?? 0;
-  if (y > TOP - 3 && hypot(u, v) < 24.2) {
-    const o = disc(HALL.radius, TOP)(u, v),
+  if (y > TOP - 3 && hypot(u, v) < BOWL) {
+    const o = clear(u, v, 0.34, y - TOP),
       r = hypot(o.u, o.v);
     if (r < state.shell) Object.assign(o, r > 0.01 ? { u: (o.u / r) * state.shell, v: (o.v / r) * state.shell } : { u: 0, v: state.shell });
-    return { ...o, far: hypot(o.u - u, o.v - v) };
+    return { ...o, y: TOP + heightAt(o.u, o.v, y - TOP), far: hypot(o.u - u, o.v - v) };
   }
   let best = null;
   for (const at of regions()) {
@@ -235,7 +242,9 @@ export function lane(p) {
   return abs(u) < apron.stair + 0.6 && v > 60 && v < 112;
 }
 export const indoors = (p) => hypot(...inward(p)) < 62;
-export const inHall = (p) => p.y > TOP - 3 && hypot(...inward(p)) < 24.2;
+// 塔裡一層疊一層，高度差太多的不算在旁邊。沒標高度的東西就在地面上，山上也一樣。
+export const apart = (o, at) => state.room && (at.y ?? 0) > 20 ? (Math.abs((o.y ?? 0) - at.y) < 2.5 ? hypot(o.x - at.x, o.z - at.z) : Infinity) : (o.y === undefined && !indoors(at)) || ((o.y ?? 0) < 20 && (at.y ?? 0) < 20) || Math.abs((o.y ?? 0) - (at.y ?? 0)) < 2.5 ? hypot(o.x - at.x, o.z - at.z) : Infinity;
+export const inHall = (p) => p.y > TOP - 3 && hypot(...inward(p)) < BOWL;
 // 走到哪一層：塔底、哪座橋、營地，或樓梯上。
 export function storey(p) {
   if (!indoors(p)) return 'court';
@@ -254,10 +263,10 @@ export function inCamp(p) {
 
 // ---- 地標 ----
 export const door = { id: 'door', ...spireAt(0, 57) };
-export const gateway = put({ id: 'hallgate', u: -25.4, v: 0, y: TOP });
-// 推門進圓廳以後站的地方，面向廳心。
-export const threshold = { ...spireAt(0, 18.6, TOP), look: facing(PI) + PI };
-export const doorstep = { ...spireAt(-31, 0, TOP), look: facing(PI / 2) + PI };
+export const gateway = put({ id: 'hallgate', u: 0, v: 54.8, y: GATE });
+// 推門、爬完牆裡的石階以後站的地方：坑沿的南面，面向坑心。
+export const threshold = { ...spireAt(0, 40.4, TOP), look: facing(PI) + PI };
+export const doorstep = { ...spireAt(0, 50, GATE), look: facing(0) + PI };
 export const foot = { ...spireAt(6, 50, 0), look: facing(PI) + PI };
 export const niches = NICHE;
 export const camp = {
@@ -281,7 +290,7 @@ export const caches = [
   put({ id: 'spire1', u: -21, v: 2.3, y: bridges[0].y, gift: [{ id: 'cons_f043_potion_high', qty: 2 }] }),
   put({ id: 'spire2', u: -1.2, v: -5, y: bridges[1].y, gift: [{ id: 'mat_f043_damascus_ingot', qty: 1 }] }),
   put({ id: 'spire3', u: 1.2, v: -5, y: bridges[1].y, gift: [{ id: 'cons_f043_heal_crystal', qty: 1 }] }),
-  put({ id: 'spire4', ...stairAt(-1, 1420, 44.1), gift: [{ id: 'cons_f043_potion_high', qty: 1 }, { id: 'mat_f043_ball_joint', qty: 2 }] }),
+  put({ id: 'spire4', ...stairAt(-1, 1252, 44.1), gift: [{ id: 'cons_f043_potion_high', qty: 1 }, { id: 'mat_f043_ball_joint', qty: 2 }] }),
 ];
 // 每個箱子另有柯爾。
 export const purse = 3500;
@@ -415,7 +424,7 @@ function rung(u, v, y) {
     }
   return best;
 }
-const PACE = (4 * TAU * RADIUS) / TOP;
+const PACE = TAU * RADIUS / LIFT;
 // 要去塔裡的 goal，下一步往哪裡走。left 是大概還要走幾公尺。
 export function wayTo(at, goal) {
   const [u, v] = inward(at),
@@ -435,7 +444,7 @@ export function wayTo(at, goal) {
   if (up ? s.j > s.to - 14 : s.j < s.from + 14) {
     const o = bridges.find((k) => abs(k.y - riseAt(s.j)) < 3);
     if (o) return to((up ? 1 : -1) * o.head * (SPAN - 6), 0, o.y);
-    return to(...(up ? [-(landing.to - 4), 0, TOP] : [0, 50, 0]));
+    return to(...(up ? [0, landing.to - 4, GATE] : [0, 50, 0]));
   }
   const n = stairAt(s.side, clamp(s.j + (up ? 14 : -14), s.from, s.to));
   return to(n.u, n.v, n.y);

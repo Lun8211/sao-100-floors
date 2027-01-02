@@ -1,3 +1,4 @@
+# MIT · ai_assisted: true · human_reviewed: true
 """F054 local WebGL smoke test. Requires Playwright and Chromium, not used in production.
 Reads only the diagnostics published by the renderer. Every in-game action is a keyboard or pointer event.
 """
@@ -132,7 +133,10 @@ def play(page, origin, branch, output, route, exploit, offline, timing, options)
         use("florist")
         page.wait_for_selector("#dialog[open]")
         shot("shuo")
-        choose(1)
+        # The new crown activity occupies the old second slot. Follow the
+        # visible dismissal action and verify focus before walking again.
+        page.locator("#dialog[open] #answers button", has_text="再逛逛").click()
+        page.wait_for_function("()=>!document.querySelector('dialog[open]') && document.activeElement.id==='world'")
         walk("a", "d.x<=-1.28")
         use("wreath")
         page.wait_for_selector("#dialog[open]")
@@ -487,6 +491,8 @@ def play(page, origin, branch, output, route, exploit, offline, timing, options)
         assert state()["boss"]["phase"] == phase
         assert state()["boss"]["passes"] == phase
         assert "破甲" in page.locator("#boss em").inner_text()
+        if phase == 3 and getattr(options, "before_final_strike", None):
+            options.before_final_strike()
         # A software GPU can spend much of the opening taking a still.
         # Start the attack promptly even when --shots is enabled.
         down("l")

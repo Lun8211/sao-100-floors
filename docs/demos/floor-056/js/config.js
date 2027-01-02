@@ -42,7 +42,7 @@ kernel.BOSS56 = {
   arena: {x:0, z:-320, floorY:60, radius:34},   // 2026-12-23 擴大（原 30）：機關/邊界全依 radius 相對定位
   gate: {x:-30, z:-123.5},              // 迷宮塔南門封印門互動點
   village: {x:-15.5, z:3.2},            // 死亡/離開重生點（帕尼村廣場）
-  maxHp: 4200, bars: 7,                 // 7 血條概念縮放：UI 分段顯示
+  maxHp: 6300, hpBase: 4200, hpMul: 1.5, bars: 7, // 2026-12-29 血量加強：4200×1.5=6300（UI 明示倍率）；7 血條分段顯示
   phase2At: .60, phase3At: .25,         // 階段門檻（剩餘血量比例）
   height: 7.8, bodyRadius: 1.9,
   walkSpeed: [1.55, 1.95, 2.5],         // 各階段追擊速度 m/s
@@ -87,16 +87,20 @@ kernel.EXP56 = {
     {id:"mason-shop",     name:"石匠鋪",       kind:"mason"},
     {id:"gatekeeper-cottage", name:"守門人小屋", kind:"gatekeeper"},
   ],
-  stationHall: {x:43, z:19.5, ry:Math.PI, w:10.6, d:8.2, h:4.9, /* 2026-12-27 室內擴大：9.6x6.4→10.6x8.2 */ name:"雲帆商隊驛站大廳"},
-  startCoins: 120,
+  stationHall: {x:43, z:19.5, ry:Math.PI, w:16.4, d:14.6, h:4.9, /* 2026-12-29b 再擴大：12.4x10.6→16.4x14.6（面積+82%，Jimmy 回報看不出變寬敞） */ name:"雲帆商隊驛站大廳"},
+  /* 2026-12-30 交易擴充：價格表驅動（trade-data.js PRICE_TABLE_56，
+     Act VI 旅館帶 1800–3600 為錨、待 Cardinal 定案）；此處為舊介面鏡像，
+     改價請先改 trade-data.js 再同步本表。 */
+  startCoins: 1200,
   shop: [
-    {id:"whetstone", name:"上等磨石", price:35, desc:"劍刃保養，攻擊手感更俐落（收藏）"},
-    {id:"ration",    name:"松脂乾糧", price:18, desc:"立刻回復 35 HP"},
-    {id:"lamp-oil",  name:"燈油一壺", price:22, desc:"夜裡的路燈更亮（收藏）"},
-    {id:"wool",      name:"山羊毛毯", price:48, desc:"帕尼村手工毯（收藏）"},
-    {id:"well-water",name:"夜井甜水", price:12, desc:"立刻回復全部耐力"},
+    {id:"whetstone", name:"上等磨石", price:180, desc:"使用：攻擊 +12%（180 秒）"},
+    {id:"ration",    name:"松脂乾糧", price:90, desc:"使用：回復 35 HP"},
+    {id:"lamp-oil",  name:"燈油一壺", price:120, desc:"使用：夜間燈火提升 300 秒"},
+    {id:"wool",      name:"山羊毛毯", price:240, desc:"使用：休息回復 HP +25、耐力全滿"},
+    {id:"well-water",name:"夜井甜水", price:60, desc:"使用：耐力全滿"},
   ],
-  sellPrices: {"岩蜥鱗片":14,"山羊絨毛":10,"野犬獠牙":16,"鐵甲碎片":26,"Geocrawler 鐵甲核":220},
+  sellPrices: {"岩蜥鱗片":85,"山羊絨毛":65,"野犬獠牙":95,"鐵甲碎片":160,"Geocrawler 鐵甲核":1400,
+    "溪谷苔晶":110,"梯田藥草":70,"遺跡銅片":130,"獸穴骨片":90,"夜行蝠翼":105,"鐵甲蛇母鱗":520,"水車木齒":75},
   chisel: {notes:12, period:1.05, perfect:.09, good:.2, rewards:{S:90,A:60,B:38,C:18}},
   wellDraw: {notes:8, period:1.25, perfect:.11, good:.24, reward:24},
   crateJob: {goal:5, reward:70},

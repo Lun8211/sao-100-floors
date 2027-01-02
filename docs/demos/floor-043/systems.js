@@ -7,9 +7,13 @@ import { errand } from './errand.js';
 import { expToNext, loot } from './duel-plan.js';
 import { FILLED, payBill, shortOf, takeLoot, toTake, worthOf } from './purse.js';
 import { ASCENT, QUEST, SUMMIT, bill, bills, bounty, gifts, goals, prize, quests, titles } from './story.js';
+import { CURE, GROUP, HOMEWARD, NUT, WATCH } from './carry-plan.js';
 import { GLAZE, JOINT, PATTENS, WATERSKIN, WEDGE, hushed, owesSpire, recordSpire, rise, lay, owesEarth, recordEarth, rough } from './wares.js';
-import { AMBER, BELL, BLOSSOM, CANVAS, COG, GEAR, GEM, GLASS, HIGH, HONEY, MID, PLUGS, POWDER, SALT, SALVE, SILK, STRAPS, TUNG, achieved, blend, calm, cold, fresh, join, lit, merge, mix, oilIn, owesGrove, owesKiln, owesRail, owesTide, recordGrove, recordKiln, recordRail, recordTide, still, trade } from './wares.js';
+import { AMBER, BELL, BLOSSOM, CANVAS, COG, GEAR, GEM, GLASS, HIGH, HONEY, MID, PLUGS, POWDER, SALT, SALVE, SILK, STRAPS, TUNG, achieved, blend, calm, cold, fresh, join, lit, merge, mix, oilIn, owesGrove, owesKiln, owesRail, owesTide, recordGrove, recordKiln, recordRail, recordTide, still, resell, trade } from './wares.js';
 import { coat } from './root-plan.js';
+import { FEATHER, armOf, arms, bankArms, holdArm, noteArms, putArm, readArms, tokens, unarmed, work } from './arms-plan.js';
+import { blankLife, ration, readLife } from './life-plan.js';
+import { LOG, RISE, SLOPE, gather, owesSide, recordSide, sideGoals, sideQuests, sideTitles, untouched } from './side-plan.js';
 import { FLOOR, actionAdapter, afterOil, grades, lastWalk, owesAct, record, recordAct, recordWalk, visited, writePrefs } from './passage.js';
 
 const by = (id) => document.getElementById(id);
@@ -57,6 +61,8 @@ export function connect(host) {
       rows = [[say('名稱', 'Name'), p?.handle ?? (arrival.playerId || say('訪客', 'Guest'))]];
     if (doc)
       rows.push(
+        ...(side.badge ? [[say('稱號', 'Title'), say('星芒校準師', 'Starbloom Calibrator')]] : []),
+        [say('武器', 'Weapon'), (() => { const { worn, owned } = rack(); return worn ? say(...arms[worn].name) + (owned[worn].level ? ' +' + owned[worn].level : '') + say('　耐久 ', '  Durability ') + owned[worn].left + ' / ' + arms[worn].wear : say('隨身佩劍', 'Your own sword'); })()],
         [say('等級', 'Level'), p.level],
         [say('柯爾', 'Col'), p.col ?? 0],
         [say('所在樓層', 'Current floor'), doc.progression.current_floor],
@@ -88,6 +94,13 @@ export function connect(host) {
     if (state.status === 'empty' && arrival.formal) offer('begin', say('從第 43 層建立存檔', 'Create a save on floor 43'));
     if (last && last !== host.current && host.views.some((v) => v.id === last)) offer('go:' + last, say('回到上次的 ', 'Return to ') + last);
     if (lastWalk(doc)) offer('walk', say('從上次步行的位置繼續', 'Continue the last walk'));
+    // 打好的武器在這裡換。
+    if (writable()) {
+      const { worn, owned } = rack();
+      for (const key of Object.keys(owned)) if (key !== worn) offer('hold:' + key, say('換上 ', 'Equip ') + say(...arms[key].name));
+      if (worn) offer('hold:', say('換回隨身佩劍', 'Go back to your own sword'));
+    }
+    if (host.afoot) offer('bag', say('打開隨身小包', 'Open the satchel'));
     if (doc) offer('export', say('匯出存檔', 'Export save'));
     links.hidden = !links.childElementCount;
   }
@@ -106,10 +119,17 @@ export function connect(host) {
     prefs.quiet = !host.motion;
     menu.render({ id: 'settings', html: settingsPanel(prefs), info: say('本層設定', 'FLOOR SETTINGS'), animate: !prefs.quiet });
     for (const q of absent) sheet.querySelector(q).hidden = true;
-    sheet.querySelector('[data-level=ambient]').closest('label, .ac-line, div').hidden = true;
-    const level = sheet.querySelector('[data-level=effects]');
-    level.value = prefs.effects;
-    paintVolume(level);
+    // 共用面板的「環境音量」在本層管配樂。
+    const band = sheet.querySelector('[data-level=ambient]'),
+      title = say('音樂', 'Music');
+    band.dataset.level = 'music';
+    band.setAttribute('aria-label', title);
+    [...band.parentNode.childNodes].find((n) => n.nodeType === 3 && n.data.trim()).data = title;
+    for (const k of ['effects', 'music']) {
+      const level = sheet.querySelector(`[data-level=${k}]`);
+      level.value = prefs[k];
+      paintVolume(level);
+    }
     const trial = document.createElement('button');
     trial.type = 'button';
     trial.className = 'ac-line';
@@ -125,16 +145,16 @@ export function connect(host) {
   // 任務頁。進度來自共用任務日誌，與存檔分開。
   function journal() {
     const { stage, taken, kept, warning } = errand,
-      list = taken.map((t) => ({ ...t, ...[...quests.values()].find((q) => q.id === t.id) })).reverse();
+      list = taken.map((t) => ({ ...t, ...[...quests.values(), ...sideQuests.values()].find((q) => q.id === t.id) })).reverse();
     menu.render({
       id: 'journal',
       html: `${list.map((q) => `<h3 class="f43-quest"></h3><ol class="f43-steps">${q.steps.map((_, i) => `<li${i < q.done ? ' class="past"' : i === q.done ? ' aria-current="step"' : ''}></li>`).join('')}</ol>`).join('') || '<h3 class="f43-quest"></h3>'}<p class="f43-note"></p>`,
-      info: taken.some((q) => q.id === SUMMIT) ? say('第四幕', 'ACT IV') : taken.some((q) => q.id === ASCENT) ? say('第三幕', 'ACT III') : taken.some((q) => q.id !== QUEST) ? say('第二幕', 'ACT II') : say('第一幕', 'ACT I'),
+      info: taken.some((q) => q.id === SUMMIT) ? say('第四幕', 'ACT IV') : taken.some((q) => q.id === ASCENT) ? say('第三幕', 'ACT III') : taken.some((q) => ![QUEST, RISE, SLOPE, LOG].includes(q.id)) ? say('第二幕', 'ACT II') : say('第一幕', 'ACT I'),
       animate: !prefs.quiet,
     });
-    sheet.querySelectorAll('.f43-quest').forEach((el, i) => (el.textContent = list[i] ? say(...titles[list[i].id]) + (list[i].over ? say('　完成', '　Complete') : '') : say('還沒有接到任務', 'No quests yet')));
+    sheet.querySelectorAll('.f43-quest').forEach((el, i) => (el.textContent = list[i] ? (list[i].id in sideTitles ? say('支線　', 'Side quest: ') : '') + say(...(titles[list[i].id] ?? sideTitles[list[i].id])) + (list[i].over ? say('　完成', '　Complete') : '') : say('還沒有接到任務', 'No quests yet')));
     const steps = list.flatMap((q) => q.steps);
-    sheet.querySelectorAll('.f43-steps li').forEach((el, i) => (el.textContent = say(...goals[steps[i].id].text)));
+    sheet.querySelectorAll('.f43-steps li').forEach((el, i) => (el.textContent = say(...(goals[steps[i].id] ?? sideGoals[steps[i].id]).text)));
     sheet.querySelector('.f43-note').textContent = [
       stage === 'new' && say('按 V 開始步行，到望塔街口的蜜餅攤找榛婆。', 'Press V to walk, then find Granny Hazel at the honey-cake stall.'),
       stage === 'done' && say('第一幕已完成，取得 ', 'Act I complete. Received: ') + say(...prize),
@@ -184,6 +204,7 @@ export function connect(host) {
     syncSettings(sheet, prefs);
   };
   const deeds = {
+    bag: () => (sheet.close(), host.bag()),
     close: () => sheet.close(),
     help: () => {
       sheet.close();
@@ -210,6 +231,9 @@ export function connect(host) {
     else if (act.startsWith('go:')) {
       sheet.close();
       host.go(act.slice(3));
+    } else if (act.startsWith('hold:')) {
+      if (host.fighting?.()) return void ((message = say('戰鬥中不能換武器', 'You can’t change weapons in a fight')), refresh());
+      smith('hold', act.slice(5));
     } else if (act.startsWith('quality-')) {
       prefs.quality = act.slice(8);
       host.quality = grades[prefs.quality];
@@ -224,11 +248,12 @@ export function connect(host) {
     } else deeds[act]?.();
   });
   sheet.addEventListener('input', (e) => {
-    if (e.target.dataset.level !== 'effects') return;
-    prefs.effects = +e.target.value;
+    const k = e.target.dataset.level;
+    if (!['effects', 'music'].includes(k)) return;
+    prefs[k] = +e.target.value;
     paintVolume(e.target);
   });
-  sheet.addEventListener('change', (e) => e.target.dataset.level === 'effects' && keep());
+  sheet.addEventListener('change', (e) => ['effects', 'music'].includes(e.target.dataset.level) && keep());
   sheet.addEventListener('close', () => {
     quit();
     host.focus();
@@ -302,6 +327,16 @@ export function connect(host) {
     bank();
     await keep2();
     host.lit?.(realms());
+    // 沒有存檔時先打好的武器。
+    if (writable() && (Object.keys(mine.owned).length || mine.given.length)) {
+      const r = await reforge((w) => bankArms(w, mine), () => {});
+      if (r.ok) mine = unarmed();
+    }
+    if (writable() && lived) {
+      const r = await reforge((w) => w.setWorld({ ...(w.world() ?? {}), ...ownLife }), () => {});
+      if (r.ok) lived = false;
+    }
+    await tithe();
     // 上次可能在記下材料之後、推進任務之前就關了頁面。
     if (arrival.formal && state.status === 'ok') await check();
   }
@@ -356,6 +391,7 @@ export function connect(host) {
     tide = calm(),
     quarry = rough(),
     high = hushed(),
+    side = untouched(),
     // 已經用掉、還沒寫進存檔的消耗品。
     owed = {},
     syncing = null;
@@ -367,27 +403,31 @@ export function connect(host) {
     tide = merge(arrival.formal ? state.doc?.floor043_world?.tide : null, tide);
     quarry = lay(arrival.formal ? state.doc?.floor043_world?.quarry : null, quarry);
     high = rise(arrival.formal ? state.doc?.floor043_world?.spire : null, high);
+    side = gather(arrival.formal ? state.doc?.floor043_world?.side : null, side);
     if (!syncing) host.packed?.();
   }
   function keep2() {
     host.packed?.();
-    if (syncing || !writable() || (!owesGrove(state.doc, act2) && !owesKiln(state.doc, kiln) && !owesRail(state.doc, rail) && !owesTide(state.doc, tide) && !owesEarth(state.doc, quarry) && !owesSpire(state.doc, high) && !Object.values(owed).some(Boolean))) return syncing ?? Promise.resolve();
+    if (syncing || !writable() || (!owesGrove(state.doc, act2) && !owesKiln(state.doc, kiln) && !owesRail(state.doc, rail) && !owesTide(state.doc, tide) && !owesEarth(state.doc, quarry) && !owesSpire(state.doc, high) && !owesSide(state.doc, side) && !Object.values(owed).some(Boolean))) return syncing ?? Promise.resolve();
     const used = { ...owed },
       now = structuredClone(act2),
       fire = structuredClone(kiln),
       ore = structuredClone(rail),
       sea = structuredClone(tide),
       land = structuredClone(quarry),
-      peak = structuredClone(high);
+      peak = structuredClone(high),
+      extra = structuredClone(side);
     return (syncing = save
       .patch((w) => {
         for (const [id, n] of Object.entries(used)) if (n) w.removeItem(id, min(n, w.count(id)) || 1);
+        unload(w, (l) => Object.entries(used).forEach(([id, n]) => l.rations[id] && ration(l, id, -n)));
         recordGrove(w, now);
         if (owesKiln(w.get(), fire)) recordKiln(w, fire);
         if (owesRail(w.get(), ore)) recordRail(w, ore);
         if (owesTide(w.get(), sea)) recordTide(w, sea);
         if (owesEarth(w.get(), land)) recordEarth(w, land);
         if (owesSpire(w.get(), peak)) recordSpire(w, peak);
+        if (owesSide(w.get(), extra)) recordSide(w, extra);
       })
       .then((r) => {
         if (r.ok) {
@@ -408,10 +448,20 @@ export function connect(host) {
         if (ok) return keep2();
       }));
   }
+  // 用掉或賣掉以後，把配給品的數目寫回存檔。沒有變就不動。
+  function unload(w, change) {
+    const world = w.world();
+    if (!world?.rations) return;
+    const { rations } = readLife(world),
+      was = JSON.stringify(rations);
+    change({ rations });
+    if (JSON.stringify(rations) !== was) w.setWorld({ ...world, rations });
+  }
   const left = (id) => max(0, holding().have(id) - (owed[id] ?? 0));
   // 用掉一個。這一頁暫存的先扣。
   function use(id) {
     const mine = purse.items.get(id) ?? 0;
+    if (!writable()) ration(ownLife, id, -1);
     if (mine) mine > 1 ? purse.items.set(id, mine - 1) : purse.items.delete(id);
     else owed[id] = (owed[id] ?? 0) + 1;
     return keep2();
@@ -499,15 +549,188 @@ export function connect(host) {
     notice(why === 'save' ? say('這次沒有存成功，東西和錢都沒有扣', 'Not saved. Nothing was taken') : say('還差 ', 'Still short of ') + say(...lacking));
     return false;
   }
+  // ---- 瑪拉的限定武器 ----
+  // 有存檔時以存檔為準；沒有時留在這一頁，建立以後補進去。blunt 是磨掉、還沒寫進存檔的耐久。
+  let mine = unarmed(),
+    blunt = {},
+    forging = null;
+  const rack = () => {
+    const now = writable() ? readArms(state.doc) : structuredClone(mine);
+    for (const key in now.owned) now.owned[key].left = max(0, now.owned[key].left - (blunt[key] ?? 0));
+    return now;
+  };
+  // 一次只做一件，前一件寫完才輪到下一件。change(w) 改存檔，aside() 改這一頁。
+  function reforge(change, aside) {
+    const run = async () => {
+      await flushing;
+      await deposit();
+      if (!writable()) return aside(), { ok: true };
+      const r = await save.patch(change).catch((e) => ({ ok: false, reason: e.message }));
+      if (r.ok) state = { status: 'ok', doc: r.doc, notice: r.notice };
+      else if (r.reason !== 'refused' && r.reason !== 'col') console.warn('[floor-043] save', r.status, r.reason);
+      return r;
+    };
+    forging = (forging ?? Promise.resolve()).then(run);
+    return forging.finally(() => (refresh(), host.packed?.()));
+  }
+  // 把磨掉的耐久寫回去。
+  function hone() {
+    const lost = { ...blunt };
+    if (!Object.values(lost).some(Boolean)) return Promise.resolve({ ok: true });
+    const wear = (owned, key) => ({ ...owned[key], left: max(0, owned[key].left - lost[key]) });
+    return reforge(
+      (w) => {
+        const { owned } = readArms(w.get());
+        for (const key in lost) if (owned[key]) putArm(w, key, wear(owned, key));
+      },
+      () => {
+        for (const key in lost) if (mine.owned[key]) mine.owned[key] = wear(mine.owned, key);
+      },
+    ).then((r) => {
+      if (r.ok) for (const key in lost) blunt[key] -= lost[key];
+      host.packed?.();
+      return r;
+    });
+  }
+  const spare = { missing: ['還差 ', 'Still short of '], locked: ['境域還沒打通，這把打不了', 'That realm is still closed, so she can’t forge this yet'], owned: ['已經有一把了', 'You already have one'], cool: ['爐溫不夠。關掉鳴汽谷的減壓閥，才能強化到 +7 以上', 'The furnace is too cool. Shut the valve in Steam Valley to go past +6'], max: ['已經是 +10', 'It is already at +10'], 'not-damaged': ['刀刃還好好的', 'The edge is still sound'] };
+  // verb：craft 打造、enhance 強化、repair 修理、hold 拿起。
+  async function smith(verb, key) {
+    const first = await hone();
+    if (!first.ok) return { ok: false, why: say(...refusal.save) };
+    if (verb === 'hold') {
+      const r = await reforge((w) => holdArm(w, key), () => (mine.worn = key));
+      return r.ok ? { ok: true } : { ok: false, why: say(...refusal.save) };
+    }
+    let result = null;
+    const lit = realms(),
+      deal = (book, now) => work(book, verb, key, { gear: now.owned[key] ?? null, realms: lit, eased: now.eased }),
+      r = await reforge(
+        (w) => {
+          const now = readArms(w.get());
+          result = deal({ col: () => w.get().player.col ?? 0, add: (n) => { if (!w.addCol(n)) throw Error('col'); }, count: (id) => w.count(id), take: (id, n) => { if (!w.removeItem(id, n)) throw Error(id); } }, now);
+          if (!result.ok) throw Error(result.reason);
+          putArm(w, key, result.gear);
+          if (result.free) noteArms(w, { eased: true });
+        },
+        () => {
+          const { have, col } = holding();
+          result = deal({ col: () => col, add: (n) => (purse.col += n), count: have, take: (id, n) => purse.items.set(id, purse.items.get(id) - n) }, mine);
+          if (!result.ok) return;
+          mine.owned[key] = result.gear;
+          if (result.free) mine.eased = true;
+        },
+      );
+    if (result && !result.ok) {
+      const lack = result.lack === 'col' ? ['柯爾', 'Col'] : loot[result.lack] && [loot[result.lack].name_zh, loot[result.lack].name_en];
+      return { ok: false, why: say(...(spare[result.reason] ?? refusal.save)) + (result.reason === 'missing' && lack ? say(...lack) : '') };
+    }
+    if (!r.ok) return { ok: false, why: say(...refusal.save) };
+    return { ok: true, success: result.success, gear: result.gear };
+  }
+  // 不收錢的整修：旅店睡一晚，或五大行會替你修。share 是補回幾成。
+  async function restore(share) {
+    if (!(await hone()).ok) return false;
+    const fill = (owned) => Object.entries(owned).map(([key, gear]) => [key, { ...gear, left: min(arms[key].wear, Math.round(gear.left + share * arms[key].wear)) }]);
+    if (!Object.keys(rack().owned).length) return true;
+    return (
+      await reforge(
+        (w) => {
+          for (const [key, gear] of fill(readArms(w.get()).owned)) putArm(w, key, gear);
+        },
+        () => {
+          for (const [key, gear] of fill(mine.owned)) mine.owned[key] = gear;
+        },
+      )
+    ).ok;
+  }
+  // 付一筆錢，不夠就傳回 false。
+  async function spendCol(n) {
+    await flushing;
+    await deposit();
+    if (holding().col < n) return notice(say('柯爾不夠', 'Not enough Col')), false;
+    const r = await reforge(
+      (w) => {
+        if (!w.addCol(-n)) throw Error('col');
+      },
+      () => (purse.col -= n),
+    );
+    if (!r.ok) notice(say('這次沒有存成功，錢沒有扣', 'Not saved. Nothing was charged'));
+    return r.ok;
+  }
+  // ---- 城鎮日常 ----
+  // 有存檔時以存檔為準；沒有時留在這一頁，建立以後補進去。
+  let ownLife = blankLife(),
+    lived = false,
+    seenDoc = null,
+    seenLife = null;
+  function lifeNow() {
+    if (!writable()) return ownLife;
+    if (seenDoc !== state.doc) ((seenDoc = state.doc), (seenLife = readLife(state.doc.floor043_world)));
+    return seenLife;
+  }
+  // deal(life, count) 改這份紀錄，傳回要進出的 { col, items, take }；傳回空的就什麼都不做。錢和東西一次寫完。
+  async function live(deal) {
+    let gain = null,
+      poor = false;
+    const strike = (now, col, count) => {
+        gain = deal(now, count);
+        poor = !!gain && (gain.col ?? 0) < 0 && col + gain.col < 0;
+        if (gain?.take?.some((o) => count(o.id) < o.qty)) gain = null;
+        return !!gain && !poor;
+      },
+      r = await reforge(
+        (w) => {
+          const world = w.world() ?? {},
+            now = readLife(world);
+          if (!strike(now, w.get().player.col ?? 0, (id) => w.count(id))) throw Error(poor ? 'col' : 'refused');
+          w.setWorld({ ...world, ...now });
+          for (const { id, qty } of gain.take ?? []) if (!w.removeItem(id, qty)) throw Error(id);
+          takeLoot(w, { col: gain.col ?? 0, items: gain.items ?? [] });
+        },
+        () => {
+          const now = structuredClone(ownLife);
+          if (!strike(now, holding().col, left)) return;
+          ownLife = now;
+          lived = true;
+          pocket({ exp: 0, col: gain.col ?? 0, items: gain.items ?? [] });
+          for (const { id, qty } of gain.take ?? []) for (let k = 0; k < qty; k++) use(id);
+        },
+      );
+    if (poor) notice(say('柯爾不夠', 'Not enough Col'));
+    else if (!r.ok && gain) notice(say('這次沒有存成功，請再試一次', 'Not saved. Please try again'));
+    return r.ok && gain && !poor ? gain : null;
+  }
+  // 打通境域時到手的材料，補給還沒拿過的人。
+  let handing = false;
+  async function tithe() {
+    if (handing || !save) return;
+    const due = realms().filter((k) => k in tokens && !rack().given.includes(k));
+    if (!due.length || (arrival.formal && ['waiting', 'unavailable'].includes(state.status))) return;
+    handing = true;
+    const give = (now) => due.filter((k) => !now.given.includes(k)),
+      r = await reforge(
+        (w) => {
+          const now = readArms(w.get()),
+            fresh = give(now);
+          for (const k of fresh) w.addItem(tokens[k], 1, { category: 'material', ...loot[tokens[k]] });
+          noteArms(w, { given: [...now.given, ...fresh] });
+        },
+        () => {
+          for (const k of give(mine)) (pocket({ exp: 0, col: 0, items: [{ id: tokens[k], qty: 1 }] }), mine.given.push(k));
+        },
+      ).finally(() => (handing = false));
+    if (r.ok) notice(say('取得 ', 'Received: ') + due.map((k) => say(loot[tokens[k]].name_zh, loot[tokens[k]].name_en)).join(say('、', ', ')));
+  }
   // 在店裡買一件。傳回買到沒有，meal 和 refill 當場生效。
-  const refusal = { not_enough_col: ['柯爾不夠', 'Not enough Col'], bag_full: ['油壺還是滿的', 'The flask is already full'], save: ['這次沒有存成功，錢沒有扣', 'Not saved. Nothing was charged'] };
+  const refusal = { owned: ['你已經有一只了', 'You already have one'], not_enough_col: ['柯爾不夠', 'Not enough Col'], bag_full: ['油壺還是滿的', 'The flask is already full'], save: ['這次沒有存成功，錢沒有扣', 'Not saved. Nothing was charged'] };
   async function buy(who, id) {
     await flushing;
     await deposit();
+    if (id === WATCH && left(WATCH)) return { ok: false, why: say(...refusal.owned) };
     const full = (k) => k === 'refill' && act2.oil >= coat.charges,
       done = [];
     let r;
-    const deal = (book) => trade(book, who, id, full, realms());
+    const deal = (book) => trade(book, who, id, full, realms(), side);
     if (writable()) {
       let result = null;
       const wrote = await save.patch((w) => {
@@ -533,8 +756,57 @@ export function connect(host) {
     if (r.ok) await check();
     return { ok: r.ok, why: r.ok ? null : say(...(refusal[r.reason] ?? refusal.save)) };
   }
+  // 賣一件給店家。傳回賣了多少。
+  const refused = { not_enough_items: ['這一樣已經沒有了', 'You have none left'], save: ['這次沒有存成功，東西還在', 'Not saved. You still have it'] };
+  async function sell(who, id) {
+    // 用掉還沒寫進去的先寫，免得同一個賣兩次。
+    await keep2();
+    if (left(id) < 1) return { ok: false, why: say(...refused.not_enough_items) };
+    let result = null;
+    const r = await reforge(
+      (w) => {
+        const given = readLife(w.world() ?? {}).rations[id] ?? 0;
+        result = resell(
+          {
+            col: () => w.get().player.col ?? 0,
+            add: (n) => {
+              if (!w.addCol(n)) throw Error('col');
+            },
+            count: (k) => w.count(k) - (owed[k] ?? 0),
+            take: (k, n) => w.removeItem(k, n),
+          },
+          who,
+          id,
+          given,
+        );
+        if (!result.ok) throw Error(result.reason);
+        if (result.given) unload(w, (l) => ration(l, id, -1));
+      },
+      () => {
+        result = resell(
+          {
+            col: () => holding().col,
+            add: (n) => (purse.col += n),
+            count: left,
+            take(k, n) {
+              const rest = (purse.items.get(k) ?? 0) - n;
+              if (rest < 0) return false;
+              rest ? purse.items.set(k, rest) : purse.items.delete(k);
+              return true;
+            },
+          },
+          who,
+          id,
+          ownLife.rations[id],
+        );
+        if (result.ok && result.given) ration(ownLife, id, -1);
+      },
+    );
+    if (r.ok && result.ok) return { ok: true, gain: result.gain };
+    return { ok: false, why: say(...(refused[result?.reason] ?? refused.save)) };
+  }
   // 戰鬥裡用掉的東西是哪一樣。
-  const goods = { high: HIGH, mid: MID, gem: GEM, tender: SILK, salve: SALVE, cog: COG, plugs: PLUGS, honey: HONEY, bell: BELL, salt: SALT, straps: STRAPS, glaze: GLAZE, pattens: PATTENS, wedge: WEDGE, water: WATERSKIN };
+  const goods = { high: HIGH, mid: MID, gem: GEM, tender: SILK, salve: SALVE, cog: COG, plugs: PLUGS, honey: HONEY, bell: BELL, salt: SALT, straps: STRAPS, glaze: GLAZE, pattens: PATTENS, wedge: WEDGE, water: WATERSKIN, cure: CURE, home: HOMEWARD, group: GROUP, nut: NUT };
   let settling = 0;
   arrival.done.then(async () => {
     save = openSave({
@@ -564,9 +836,11 @@ export function connect(host) {
   return {
     open,
     buy,
+    sell,
     // 身上有什麼。戰鬥時的快捷欄照這份填。
     get pack() {
-      return { oil: act2.oil, high: left(HIGH), mid: left(MID), gem: left(GEM), tender: left(SILK), tung: left(TUNG), salve: left(SALVE), cog: left(COG), canvas: left(CANVAS), blossom: left(BLOSSOM), gear: left(GEAR), glass: left(GLASS), plugs: left(PLUGS), honey: left(HONEY), amber: left(AMBER), bell: left(BELL), salt: left(SALT), straps: left(STRAPS), powder: worthOf(left, POWDER, bills['forge-boots']), boots: tide.boots, joint: left(JOINT), glaze: left(GLAZE), pattens: left(PATTENS), treads: quarry.treads, wedge: left(WEDGE), water: left(WATERSKIN), fork: high.fork, bracers: rail.bracers, cloak: kiln.cloak, goggles: kiln.goggles, col: holding().col };
+      const { worn, owned } = rack();
+      return { arm: armOf(worn, owned[worn]), oil: act2.oil, high: left(HIGH), mid: left(MID), gem: left(GEM), tender: left(SILK), tung: left(TUNG), salve: left(SALVE), cog: left(COG), canvas: left(CANVAS), blossom: left(BLOSSOM), gear: left(GEAR), glass: left(GLASS), plugs: left(PLUGS), honey: left(HONEY), amber: left(AMBER), bell: left(BELL), salt: left(SALT), straps: left(STRAPS), powder: worthOf(left, POWDER, bills['forge-boots']), boots: tide.boots, joint: left(JOINT), glaze: left(GLAZE), pattens: left(PATTENS), treads: quarry.treads, wedge: left(WEDGE), water: left(WATERSKIN), fork: high.fork, watch: left(WATCH), cure: left(CURE), home: left(HOMEWARD), group: left(GROUP), nut: left(NUT), clasp: high.cleared, bracers: rail.bracers, cloak: kiln.cloak, goggles: kiln.goggles, col: holding().col };
     },
     // 油壺灌過油沒有。
     get flask() {
@@ -590,6 +864,9 @@ export function connect(host) {
     get spire() {
       return high;
     },
+    get side() {
+      return side;
+    },
     // 存檔裡的旗標。
     flag: (id) => state.doc?.world_flags?.[id],
     // 身上有幾個。
@@ -612,10 +889,36 @@ export function connect(host) {
     },
     // 境域裡做成了一件事。
     async note(change) {
-      change(act2, kiln, rail, tide, quarry, high);
+      change(act2, kiln, rail, tide, quarry, high, side);
       host.lit?.(realms());
       await keep2();
+      await tithe();
       await check();
+    },
+    // 圓廳第二形態倒下時落的羽毛。只留一片。
+    feather: () => (left(FEATHER) || rack().owned.rapier ? null : earn({ exp: 0, col: 0, items: [{ id: FEATHER, qty: 1 }] })),
+    get rack() {
+      return rack();
+    },
+    smith,
+    live,
+    get life() {
+      return lifeNow();
+    },
+    restore,
+    spendCol,
+    // 戰鬥裡磨掉的耐久。打完一場或磨了一陣才寫一次。
+    blunt(n, settle) {
+      const { worn, owned } = rack();
+      if (n && worn) {
+        const { left: was } = owned[worn],
+          now = max(0, was - n),
+          low = arms[worn].wear / 5;
+        blunt[worn] = (blunt[worn] ?? 0) + n;
+        if (was > low && now <= low) notice(say('武器快崩口了。回火街找瑪拉修理', 'Your weapon is badly worn. Have Marla repair it'));
+        if (was > 0 && !now) (host.packed?.(), notice(say('刃口全崩了，攻擊剩一半。回火街找瑪拉修理', 'The edge is gone and your attack is halved. Have Marla repair it')));
+      }
+      if (settle && Object.values(blunt).some(Boolean)) hone();
     },
     bounty: () => earn({ exp: 0, col: bounty, items: [] }),
     earn,

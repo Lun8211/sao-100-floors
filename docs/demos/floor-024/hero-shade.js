@@ -30,6 +30,7 @@ export function castBy(T, body, shade) {
   geometry.setIndex(new T.BufferAttribute(list,1));
   geometry.setDrawRange(0,own);
   ends.set(geometry,own);
+  body.userData.ownShadow = true; // no light twin to wait for
   split(body);
 }
 

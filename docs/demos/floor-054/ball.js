@@ -1,4 +1,8 @@
 // ai_assisted: true · human_reviewed: true · MIT
+import {prepareSwordsman} from './swordsman.js';
+import {prepareZhou} from './zhou.js';
+import {selectRain} from './rain.js';
+import {createPortrait} from './photo.js';
 import {stageLight} from './ball-light.js';
 import {waltz} from './ball-music.js';
 import {guests} from './ball-guests.js';
@@ -20,6 +24,11 @@ const initial=()=>({x:0,z:7.28,yaw:0,pitch:.028});
 const makeButton=(key,name)=>'<button id="'+key+'">'+name+'</button>';
 
 export async function start(visit=null){
+  if(!visit){
+    selectRain(params.get('rain'));
+    await Promise.all([prepareSwordsman(params.get('hero')),
+    await prepareZhou(params.get('zhou')||'knight').catch(() => console.warn('054: using fallback shield bearer'))]);
+  }
   // A second dance belongs only to an already-cleared replay. Never
   // return a first-dance choice or issue a reward from this performance.
   const encore=visit?.replay && ['raid','teach'].includes(visit.encore)?visit.encore:null;
@@ -74,7 +83,7 @@ export async function start(visit=null){
       <path d="M16 31 Q32 51 48 31 A16 16 0 0 1 16 31" fill="currentColor"/>
       <path fill="currentColor" d="M32 12 34 23 42 26 34 28 32 36 30 28 22 26 30 23Z"/>
     </svg><div><small id="floor"></small><h1 id="title"></h1></div></div>
-    <nav><button id="music"></button><button id="table"></button><button id="sky"></button><button id="recenter"></button>
+    <nav><button id="music"></button><button id="table"></button><button id="sky"></button><button id="portrait"></button><button id="recenter"></button>
     <button id="menu"></button><button id="lang"></button></nav></header>
     <div id="stick"><i></i></div><div id="help"></div>
     <section id="caption"><div id="tag"></div><p id="line" aria-live="polite"></p>
@@ -85,12 +94,27 @@ export async function start(visit=null){
     if(navigator.userActivation?.hasBeenActive)music.onEntry();
   }
   const leave=partner=>visit.leave({lang,muted:music.inspect().muted,partner});
-  const input=controls(canvas,music,action,()=>paused);
+  const photo=createPortrait({scene,camera,renderer,ball:true,onKeep:visit?.onKeep,
+    english:()=>lang==='en',
+    onMetrics(data){if(diagnostic)canvas.dataset.photo=JSON.stringify({...data,error:renderer.getContext().getError()})},
+    renderStill(){lighting.resize();lighting.render(camera,beats,phase,mode)},
+    afterStill:()=>lighting.resize()
+  });
+  const input=controls(canvas,music,action,()=>paused||photo.busy);
+  function portrait(){
+    if(mode!=='idle'||paused||photo.busy)return;
+    input.reset();targets.clear();
+    photo.open({x:0,z:-4,hide:[stage],title:txt('候鯨舞會','Starfin Ball'),
+      free:(x,z)=>hall.obstacles.every(d=>Math.hypot(x-d.x,z-d.z)>=d.radius+.26),
+      victory:!!visit?.replay,crown:visit?.crown,cuffs:visit?.cuffs});
+  }
+  on($('portrait'),'click',portrait);
   function action(id,e){
     if(encore){
       if(id==='menu'||id==='use') leave(null);
       return;
     }
+    if(id==='portrait')return portrait();
     if(id==='menu') back();
     if(id==='north') home();
     if(id==='use') {
@@ -142,6 +166,8 @@ export async function start(visit=null){
     $('menu').textContent=idle&&visit?(visit.replay?txt('回城','City'):txt('回北門','Gate')):txt('回舞廳','Hall');
     $('help').textContent=txt('WASD 移動　拖曳環顧　F 互動','WASD move    Drag to look    F interact');
     $('menu').hidden=idle&&!visit;$('recenter').hidden=!idle||!moved;
+    $('portrait').hidden=!idle;
+    $('portrait').textContent=txt('合照　V','Photo  V');
     $('table').hidden=!idle;$('sky').hidden=!idle;
     $('use').hidden=true;
     let tag='',line='',act='';
@@ -207,7 +233,9 @@ export async function start(visit=null){
   on($('choices'),'click',e=>{if(e.target.tagName==='BUTTON')choose(e.target.id)});
   on($('lang'),'click',()=>{lang=txt('en','zh-Hant');ui();refocus()});
   on($('table'),'click',()=>choose('table'));on($('sky'),'click',()=>choose('sky'));
+  let redraw=true;
   function resize(){
+    redraw=true;
     renderer.setPixelRatio(low?Math.min(.85,680/innerWidth):Math.min(devicePixelRatio,innerWidth<=720?1.25:1.55));
     renderer.setSize(innerWidth,innerHeight,false);
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();lighting.resize();
@@ -266,6 +294,11 @@ export async function start(visit=null){
   function frame(now){
     const dt=last?clamp((now-last)*.001,0,.45):0;last=now;
     if(!active||paused||input.inactive||document.hidden)return;
+    if(photo.busy){
+      beats=music.update(dt);photo.update(dt);
+      if(redraw||!photo.staticView){lighting.render(camera,beats,phase,mode);redraw=false}
+      return;
+    }
     time+=dt;age+=dt;input.tick();
     beats=music.update(dt);
     if(mode==='idle')walk(Math.min(dt,.085));
@@ -275,8 +308,8 @@ export async function start(visit=null){
       mode==='end'?clamp(age/3.2,0,1):Math.max(0,phase-dt*.72);
     sky.update(time,phase);hall.update(time,beats,phase);
     company.update(time,beats);
-    dance.update(time,encore??(story()?mode:'idle'),age,beats-atEntry);
-    aim();lighting.render(camera,beats,phase,mode);
+    dance.update(time,encore??(story()?mode:'idle'),age,beats-atEntry,reduced.matches);
+    aim();lighting.render(camera,beats,phase,mode);redraw=false;
     if(diagnostic)canvas.dataset.metrics=JSON.stringify({time,age,mode,page,phase,player,encore,step:beats-atEntry,
       music:music.inspect(),guests:company.discs.length*2,target:targets.current?.id,dims:Object.values(props.data.assets).map(a=>a.dimensions),instances:props.boxes.size,
       memory:renderer.info.memory,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
@@ -285,7 +318,7 @@ export async function start(visit=null){
   function dispose(){
     if(!active)return;
     active=false;renderer.setAnimationLoop(null);abort.abort();targets.clear();input.dispose();
-    music.destroy();lighting.dispose();company.dispose();
+    photo.dispose();music.destroy();lighting.dispose();company.dispose();
     props.dispose();dance.dispose();sky.dispose();hall.dispose();renderer.renderLists.dispose();renderer.dispose();
     if(visit)renderer.forceContextLoss();
     if(diagnostic)console.info('Ball disposed',JSON.stringify(renderer.info.memory));

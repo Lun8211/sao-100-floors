@@ -10,6 +10,7 @@ import { toned, onShell, ringPlate, cusp, cape, folds, leaf, rosette, hands, hil
 import { refineFace, neck } from './head.mjs';
 import { retire } from '../core/retire.mjs';
 import { twin } from '../core/twin.mjs';
+import { inSteps } from '../core/steps.mjs';
 import { strands, sway, onHead, SKULL } from './hair.mjs';
 
 const { sin, cos, PI, max, min, abs, pow, sqrt } = Math;
@@ -951,7 +952,7 @@ export function newHead(f, env, L, { low = false, eyes = [0.5], seed = 5, wide =
   return { hair: m, face: refineFace(f, env, { low: true, look: L.face, eyes, name: 'folk.face', share: share?.face }) };
 }
 // kind：'guard'（which 是第幾種長相）或 'smith'。share：同一種長相、已經做好的人，形狀與貼圖直接共用
-export function buildFolk({ env, kind = 'guard', which = 0, low = false, share = null }) {
+export const buildFolk = inSteps(function* ({ env, kind = 'guard', which = 0, low = false, share = null }) {
   const L = kind === 'smith' ? SMITH_LOOK : GUARD_LOOKS[which % GUARD_LOOKS.length],
     man = (L.face.jaw || 1) > 1.03,
     f = buildCaptain({ env, plain: true, short: true, hair: L.tones[0], hairDark: L.tones[1], skirt: 0.5 }),
@@ -963,6 +964,7 @@ export function buildFolk({ env, kind = 'guard', which = 0, low = false, share =
       uRim: { value: 0.3 }, uFlat: { value: 0 }, uHue: { value: 0 }, uCool: { value: 0.35 },
     },
     A = new Soup();
+  yield;
   reseed(311 + which * 17);
   if (!share)
     withDetail(low ? 0.62 : 1, () =>
@@ -979,6 +981,7 @@ export function buildFolk({ env, kind = 'guard', which = 0, low = false, share =
   body.bind(sk, old[0].bindMatrix);
   body.frustumCulled = false;
   f.root.add(body);
+  yield;
   const top = newHead(f, env, L, {
     low,
     share: share?.top,
@@ -988,6 +991,7 @@ export function buildFolk({ env, kind = 'guard', which = 0, low = false, share =
   });
   old.forEach(retire);
   f.meshes = [body];
+  yield;
   if (kind === 'guard') {
     const g = f.sword.group;
     g.traverse(o => {
@@ -1024,5 +1028,5 @@ export function buildFolk({ env, kind = 'guard', which = 0, low = false, share =
   f.look = L;
   f.parts = { ...f.parts, body, top };
   return f;
-}
-export { CHEST, STEEL, trousers, boots, hemW, frontHem };
+});
+export { CHEST, STEEL, HAIR, trousers, boots, hemW, frontHem, cowl, spaulder, limbPlates, shirt, sleeves, tails, belt, worn };

@@ -232,6 +232,7 @@ export function createTownLight(renderer, camera, time) {
       ratio.key = mix('key'); ratio.fill = mix('fill'); ratio.env = mix('env');
       return ratio;
     },
+    surface,
     render(scene) {
       renderer.getDrawingBufferSize(size);
       const { x: w, y: h } = size;

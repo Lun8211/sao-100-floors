@@ -36,7 +36,7 @@ lighting:
   sky_dome_ceiling_height_m: 340
   sunlight_kelvin_noon: 5700
   sunset_kelvin: 2800
-  night_ambient_source: "人工星幕的冷白微光、賽爾姆堡城牆燈的暖光與湖面反射；野外島嶼刻意不設常亮燈火，靜燈島全夜無燈"
+  night_ambient_source: "人工星幕的冷白微光、賽爾姆堡城牆燈的暖光與湖面反射；野外島嶼刻意不設常亮燈火（針葉島的大木屋是例外，夜裡有門廊燈和爐火），靜燈島全夜無燈"
   steel_visibility_percent: 65
   steel_castle_visibility: "約 65%（Act VII 基準）。賽爾姆堡本身保留白花崗岩城堡城市的原作外觀；鋼鐵骨架顯現在迷宮島山體的鉚接鋼肋、地下水道的排水鋼管，以及湖霧散開時壓在湖面上的上一層底盤陰影邊界"
 
@@ -73,7 +73,7 @@ zones:
     zone_tag: "labyrinth"
     spawn: false
   - id: "ripplewing-boss-room"
-    name_zh: "漣漪蜻王 Boss 房（半淹水石窟）"
+    name_zh: "漣漪蜻王 Boss 房（半淹水的森林大教堂）"
     name_en: "Ripplewing Boss Room"
     zone_tag: "boss_room"
     spawn: false

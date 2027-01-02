@@ -19,23 +19,24 @@ export function journalHTML(list) {
 }
 
 export class Journal {
-  constructor(quest, sfx, bag = null) {
-    this.quest = quest; this.sfx = sfx; this.bag = bag;
+  constructor(quest, sfx, bag = null, save = null) {
+    this.save = save; this.quest = quest; this.sfx = sfx; this.bag = bag;
     this.el = document.getElementById('journal'); this.list = document.getElementById('jlist'); this.btn = document.getElementById('journalbtn');
     this.btn.addEventListener('click', () => this.toggle());
     document.getElementById('closejournal').addEventListener('click', () => this.toggle(false));
   }
   paint() {
-    const tabs = `<div class="jtabs"><button data-tab="quests" aria-pressed="${this.tab !== 'codex'}">任務・背包</button><button data-tab="codex" aria-pressed="${this.tab === 'codex'}">圖鑑</button></div>`;
-    this.list.innerHTML = tabs + (this.tab === 'codex' ? codexHTML((k, id) => this.quest.unlocked(k, id), iconAttrs)
+    const tabs = `<div class="jtabs"><button data-tab="quests" aria-pressed="${!this.tab || this.tab === 'quests'}">任務・背包</button><button data-tab="codex" aria-pressed="${this.tab === 'codex'}">圖鑑</button>${this.save ? `<button data-tab="save" aria-pressed="${this.tab === 'save'}">存檔</button>` : ''}</div>`;
+    this.list.innerHTML = tabs + (this.tab === 'save' ? this.save.html() : this.tab === 'codex' ? codexHTML((k, id) => this.quest.unlocked(k, id), iconAttrs, this.kind)
       : journalHTML(this.quest.journal()) + (this.bag ? bagHTML(this.bag.list(), itemIcon, this.extra || (() => '')) : ''));
-    for (const b of this.list.querySelectorAll('.cxchips button')) b.onclick = () => { this.list.querySelector(`#cx-${b.dataset.jump}`)?.scrollIntoView({ block: 'start' }); };
+    for (const b of this.list.querySelectorAll('.cxchips button')) b.onclick = () => { this.kind = b.dataset.jump; this.sfx?.play('click'); this.paint(); this.el.scrollTop = 0; };
+    for (const b of this.list.querySelectorAll('[data-save]')) b.onclick = () => { this.save.act(b.dataset.save, this.list.querySelector('.save textarea').value); this.paint(); };
     for (const b of this.list.querySelectorAll('[data-use]')) b.onclick = () => { this.onUse?.(b.dataset.use); this.paint(); };
     for (const b of this.list.querySelectorAll('.jtabs button')) b.onclick = () => { this.tab = b.dataset.tab; this.sfx?.play('click'); this.paint(); };
   }
   get open() { return this.el.classList.contains('on'); }
   toggle(on = !this.open) {
-    if (on) this.paint();
+    if (on) { this.save?.reset(); this.paint(); }
     this.el.classList.toggle('on', on); this.btn.setAttribute('aria-pressed', String(on));
     this.sfx?.play('click');
   }

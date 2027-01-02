@@ -104,7 +104,7 @@ export function progress2(storage) {
 export function investigation(player, world, {name,spots}, clock, visible, chime, store) {
   const state = progress(store);
   const state2 = progress2(store);
-  let open = null, board = '';
+  let open = null, board = '', boardShort = '';
   function focus() {
     const id = nearby(player,spots);
     return id && visible(id) ? id : null;
@@ -115,13 +115,13 @@ export function investigation(player, world, {name,spots}, clock, visible, chime
     const [x,y] = spots.recorder.center;
     if (state.done) return state2.obtained ? '舊水閘 → 蘆葦淺灘北端 → 水閘石階'
       : Math.hypot(player.x-x,player.z+y) < 40 ? '附近查看禾恩或裁判桌取得路線圖' : '出北橋門 → 東北步橋 → '+name+' · 找禾恩';
-    return [!state.has('logbook') && '條紋棚下的航簿',
-      !state.has('buoy') && '南岸紅色浮標'].filter(Boolean).join(' ／ ');
+    // One thing at a time, the one `goal` points at.
+    return state.has('logbook') ? '在晨曦漁港拉近南岸的紅色浮標' : '到晨曦漁港翻看條紋棚下的航簿';
   }
-  // Where the current objective is, for the minimap arrow.
+  // Where the current objective is and what stands there, for the maps and the marker in the picture.
   function goal() {
-    if (state.done) return state2.obtained ? null : {x:spots.recorder.center[0],z:-spots.recorder.center[1]};
-    return state.has('logbook') ? {x:-434,z:7.5} : {x:-430,z:-2.5};
+    if (state.done) return state2.obtained ? null : {x:spots.recorder.center[0],z:-spots.recorder.center[1],name:'禾恩'};
+    return state.has('logbook') ? {x:-434,z:7.5,name:'紅色浮標'} : {x:-430,z:-2.5,name:'條紋棚'};
   }
   function update() {
     target = focus();
@@ -131,6 +131,7 @@ export function investigation(player, world, {name,spots}, clock, visible, chime
     const info = trip.time + ' JST · ' + (trip.reasons.length
       ? trip.reasons.join('、') + '停航' : '正常發船') + ' · 西岸石道可步行';
     board = sky + ' · ' + trip.wind + ' m/s ｜ ' + info;
+    boardShort = sky + (trip.reasons.length ? ' · 渡船停航' : ' · 渡船正常'); // for a phone: the hour and the reasons are on the board at the harbour
     return trip;
   }
   function inspect() {
@@ -163,7 +164,7 @@ export function investigation(player, world, {name,spots}, clock, visible, chime
     update, inspect, goal,
     close() { if (!open) return false; open = null; },
     resetDamaged:() => state.resetDamaged(),
-    view:() => ({board,objective:objective(),warning:state.warning || state2.warning,canReset:state.damaged,
+    view:() => ({board,boardShort,objective:objective(),warning:state.warning || state2.warning,canReset:state.damaged,
       prompt:target ? {target,label:labels[target]} : null,dialog:open}),
     target:() => target, paused:() => Boolean(open), done:() => state.done, done2:() => state2.obtained,
     clues:() => ({logbook:state.has('logbook'),buoy:state.has('buoy'),route:state2.obtained}),

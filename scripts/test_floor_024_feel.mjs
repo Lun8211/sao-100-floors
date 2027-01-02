@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hitStop, stops, createShake, createBuzz, createFeel, pulses, trauma, shakeLimits } from '../docs/demos/floor-024/feel.js';
+import { readFileSync } from 'node:fs';
+import { feel, hitStop } from '../docs/demos/floor-024/feel.js';
+import { STOPS as stops, createShake, createBuzz, createFeel, PULSES as pulses, EVENTS, SHAKE_LIMITS as shakeLimits, BUZZ_GAPS } from '../docs/shared/feel/feel.js';
+
+const trauma = Object.fromEntries(Object.entries(EVENTS).map(([name,e]) => [name,e.trauma]));
 
 test('hit-stop: none on a miss, 50 ms floor for a hit, 100 ms for heavy, weak spot or a skill\'s last blow, capped', () => {
   assert.equal(hitStop({miss:true,base:6}),0);
@@ -58,8 +62,39 @@ test('feel: a landed blow shakes and buzzes by strength; a strong one punches th
   assert.equal(f.punch.value,0);
   t = 1000; f.landed({crit:true});
   assert.ok(f.punch.value > 0);
-  t = 2000; f.hurt();
+  t = 2000; f.emit('hurt');
   t = 3000; f.landed({burst:true});
   assert.deepEqual(got,[pulses.hit,pulses.crit,pulses.hurt,pulses.burst]);
   assert.equal(f.shake.trauma,1);
+});
+
+// The floor had these numbers in a module of its own until it took the shared one. A change there must not change the fights here unseen.
+test('feel: the shared module gives this floor the numbers it always had', () => {
+  assert.deepEqual({...stops},{hit:3,strong:6,most:7});
+  assert.deepEqual({...shakeLimits},{move:.09,roll:.022,decay:1.5});
+  assert.deepEqual({...BUZZ_GAPS},{gap:110,strongGap:60});
+  assert.deepEqual({...pulses,burst:[...pulses.burst]},{hit:18,crit:45,hurt:55,slam:60,burst:[30,40,70]});
+  let t = 0;
+  // What each event adds to the shake and to the FOV punch, and how the phone buzzes.
+  const table = [[f => f.landed(),.18,0,18],[f => f.landed({last:true}),.18,0,45],[f => f.landed({heavy:true}),.34,1.5,45],[f => f.landed({crit:true,heavy:true}),.4,1.5,45],
+    [f => f.landed({burst:true,crit:true}),.7,2.5,[30,40,70]],[f => f.emit('guard'),.22,0,18],[f => f.emit('hurt'),.55,0,55],[f => f.emit('slam'),.6,0,60]];
+  for (const [event,shake,punch,buzz] of table) {
+    const got = [], f = createFeel({vibrate:p => got.push(p),now:() => t += 1000});
+    event(f);
+    assert.deepEqual([f.shake.trauma,f.punch.value,...got],[shake,punch,buzz]);
+  }
+  const f = createFeel();
+  f.emit('hurt');
+  const {x,y,z,roll} = f.shake.step(1/60);
+  assert.deepEqual([x,y,z,roll].map(v => v.toFixed(7)),['0.0141070','-0.0032846','0.0069299','-0.0053871']);
+  f.punch.add(2);
+  assert.equal(f.punch.step(.05).toFixed(6),'1.100000');
+});
+
+test('feel: every event the floor names is one the shared module knows', () => {
+  for (const file of ['fight.js','boss-group.js']) {
+    const names = [...readFileSync(new URL('../docs/demos/floor-024/'+file,import.meta.url),'utf8').matchAll(/feel\.emit\('(\w+)'\)/g)].map(m => m[1]);
+    assert.ok(names.length);
+    for (const name of names) assert.ok(feel.events[name],name);
+  }
 });

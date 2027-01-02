@@ -1,14 +1,39 @@
 // 走動時才出現的人和小物件。它們放在自己的圖層，停下來時只重畫身邊一小塊。
+import { coarser } from './tiers.js';
 import { T } from './kit.js';
 import { LAYER } from './critters.js';
 
 const { min, max } = Math;
+// 影子壓在地上只看得出輪廓，用不著本體那幾萬個三角形。併掉一公分半左右以內的頂點，沿用原來那份頂點。
+const thin = new WeakMap();
+const plain = (a) => {
+  const out = new Float32Array(a.count * 3);
+  for (let i = 0; i < a.count; i++) (out[i * 3] = a.getX(i)), (out[i * 3 + 1] = a.getY(i)), (out[i * 3 + 2] = a.getZ(i));
+  return out;
+};
+function outline(geo) {
+  const count = geo.index?.count ?? 0,
+    { position, normal } = geo.attributes;
+  if (count < 24000 || !normal || geo.morphAttributes.position) return geo;
+  if (thin.has(geo)) return thin.get(geo);
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  const { center, radius } = geo.boundingSphere,
+    list = coarser({ position: plain(position), normal: plain(normal), index: geo.index.array }, radius / 65, radius, center.toArray());
+  const less = list.length && list.length < count * 0.72 ? new T.BufferGeometry() : geo;
+  if (less !== geo) {
+    Object.assign(less.attributes, geo.attributes);
+    less.setIndex(new T.BufferAttribute(list instanceof Array ? new Uint32Array(list) : list, 1));
+    less.boundingSphere = geo.boundingSphere;
+  }
+  thin.set(geo, less);
+  return less;
+}
 const viewport = new T.Vector4();
 
 // 影子。城裡的陰影圖不必為了一個人每幀重畫，做法和廣場的小動物相同：把同一個姿勢沿陽光壓到地面。
 // 腳下是斜坡時壓到斜面上。原本就在陰影裡的地方不再加深。
 function silhouette(shared) {
-  const m = new T.ShadowMaterial({ color: 0x17161f, opacity: 0.62, transparent: true, depthWrite: true, depthFunc: T.LessDepth, side: T.DoubleSide });
+  const m = new T.ShadowMaterial({ color: 0x17161f, opacity: 0.62, transparent: true, depthWrite: true, depthFunc: T.LessDepth, side: T.DoubleSide, forceSinglePass: true });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader
@@ -64,12 +89,12 @@ export function createFigure(root, { wide = 0.8, tall = 2 } = {}) {
       for (const o of fresh) {
         let shade;
         if (o.isSkinnedMesh) {
-          shade = new T.SkinnedMesh(o.geometry, dark);
+          shade = new T.SkinnedMesh(outline(o.geometry), dark);
           shade.bind(o.skeleton, o.bindMatrix);
         } else if (o.isInstancedMesh) {
           shade = new T.InstancedMesh(o.geometry, dark, o.count);
           shade.instanceMatrix = o.instanceMatrix;
-        } else shade = new T.Mesh(o.geometry, dark);
+        } else shade = new T.Mesh(outline(o.geometry), dark);
         shade.position.copy(o.position);
         shade.quaternion.copy(o.quaternion);
         shade.scale.copy(o.scale);

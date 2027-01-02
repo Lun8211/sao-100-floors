@@ -31,12 +31,12 @@
   <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@jacky013579</text>
 
   <rect x="24" y="83" width="64" height="20" rx="4" fill="#0E233A" stroke="#60A5FA" stroke-width="0.9"/>
-  <text x="56" y="97" text-anchor="middle" fill="#93C5FD" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 09</text>
+  <text x="56" y="97" text-anchor="middle" fill="#93C5FD" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 15</text>
 
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#0F2942" stroke="#38BDF8" stroke-width="0.9"/>
   <text x="164" y="96.5" text-anchor="middle" fill="#BAE6FD" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">F034 KEEPER</text>
 
-  <text x="24" y="118" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Beater  ·  Bard of Aincrad</text><text x="24" y="131" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Interactive Prototype Crafter  ·  Floor 034 Keeper</text>
+  <text x="24" y="118" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Beater  ·  Bard of Aincrad</text><text x="24" y="131" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Interactive Prototype Crafter  ·  Floor 034 Keeper…</text>
 
   <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F034</tspan></text>
 
@@ -71,8 +71,8 @@
   <text x="516" y="148" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">76</text>
   <text x="278" y="170" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">CODE</text>
   <rect x="346" y="162" width="162" height="7" rx="2" fill="#122136" stroke="#284B70" stroke-width="0.8"/>
-  <rect x="346" y="162" width="110" height="7" rx="2" fill="url(#barGrad)"/>
-  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">68</text>
+  <rect x="346" y="162" width="154" height="7" rx="2" fill="url(#barGrad)"/>
+  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">95</text>
 
   <text x="536" y="200" text-anchor="end" fill="#6F7480" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.6">FLOOR KEEPER · SILVER-CYAN</text>
 </svg>

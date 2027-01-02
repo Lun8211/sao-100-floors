@@ -1,5 +1,5 @@
 import { basins } from './relief.js';
-import { stand } from './realm-plan.js';
+import { occupy } from './footprint.js';
 import { limb, spreadRoots, fern } from './understory.js';
 import { spray, green } from './grove.js';
 import {
@@ -22,6 +22,7 @@ import { tower, step, point } from './layout.js';
 
 import { clock } from './field-events.js';
 import { strata } from './frontier.js';
+import { cobble } from './crag.js';
 import { apart } from './apart.js';
 import { noise, time, underMoon } from './sky.js';
 
@@ -119,7 +120,10 @@ function weathered(detail, terrace) {
 }
 const bedrock = weathered(2, false),
   butte = weathered(6, true),
-  scree = weathered(1, false);
+  scree = weathered(1, false),
+  // 火境的石頭：玄武岩塊，大的當底，小的散在旁邊。
+  boulder = cobble(71, 4),
+  chip = cobble(83, 2);
 const golds = [0xdd9321, 0xe0af4f, 0xffce68, 0xbf7e29];
 const greens = [0x729530, 0x467432, 0x35551a, 0x839a32, 0x23512b];
 const blades = new T.SphereGeometry(1, 6, 4);
@@ -179,7 +183,14 @@ function tree(b, h, width, rand) {
   }
 }
 // 主景以塔的距離為中心，換成該境的位置再登記。
-const block = (i, x, z, r, top) => stand(i, x, tower - z, r, biomes[i][4] + top);
+// 打碎、折斷以後 gone 為真，那裡就走得過去。
+function block(i, geo, at, part = -1) {
+  const [x, y, z, ...rest] = at,
+    o = occupy(i, geo, biomes[i][4], x, y + biomes[i][4], z - tower, ...rest);
+  if (o && part >= 0) o.gone = () => state[i].damage.has(part);
+}
+// 轉過 a、擺在 (x, z) 的群組裡的一塊。
+const inside = (a, x, z, [u, y, v, w, h, d, ry = 0, ...rest]) => [x + u * cos(a) + v * sin(a), y, z - u * sin(a) + v * cos(a), w, h, d, ry + a, ...rest];
 function livingGround(root, rand, callbacks) {
   const b = new Batch(),
     staticTrees = new Batch();
@@ -192,7 +203,7 @@ function livingGround(root, rand, callbacks) {
     const tall = 17 + rand() * 22,
       wide = 1.43 + rand() * 1.9;
     tree(b, tall, wide, rand);
-    block(2, x, z, wide * 1.45, tall);
+    block(2, bole, inside(a, x, z, [0, tall * 0.49 - 0.36, 0, wide, tall, wide]));
     for (const { geo, mat, items } of b.data.values()) {
       const list = staticTrees.rows(geo, mat);
       for (const item of items) {
@@ -212,8 +223,9 @@ function livingGround(root, rand, callbacks) {
       hinge = group(foot, 0, 0, 0.78, 0),
       grass = group(foot);
     const width = 0.52 + 0.49 * rand();
-    block(2, x, z, width * 1.4, 4);
-    b.add(bole, bark, 0x6e482d, 0, 0.33, 0, width * 1.3, 1.04, width * 1.3);
+    const stump = [0, 0.33, 0, width * 1.3, 1.04, width * 1.3];
+    b.add(bole, bark, 0x6e482d, ...stump);
+    block(2, bole, inside(a, x, z, stump));
     b.add(round, matte, 0xc09460, 0, 0.862, 0, width * 0.78, 0.061, width * 0.78);
     spreadRoots(b, bark, 0, 0, 0, width * 0.56, j);
     b.finish(foot);
@@ -256,8 +268,9 @@ function livingGround(root, rand, callbacks) {
     const x = rand() * 49 - 25,
       z = -19 - rand() * 14;
     const width = 0.32 + 1.42 * rand();
-    b.add(bole, bark, 0x8c6245, x, 10.8, z, width, 25, width, j, 0.093 * sin(j), 0.064 * cos(j));
-    block(2, x, z, width * 1.4 + 0.6, 24);
+    const trunk = [x, 10.8, z, width, 25, width, j, 0.093 * sin(j), 0.064 * cos(j)];
+    b.add(bole, bark, 0x8c6245, ...trunk);
+    block(2, bole, trunk);
     for (let k = 0; k < 17; k++) {
       const t = rand() * tau,
         r = rand() * 2.4;
@@ -427,8 +440,9 @@ function mineral(root, i, rand, callbacks) {
         cz = z + rand() * 3,
         rx = rand() * 0.24,
         sz = rand() * 0.23;
-      b.add(butte, material, color(), cx, h * 0.12 - 1, cz, w, h, w * 0.85, a, rx, sz);
-      if (h * 1.1 > 1.5) block(i, cx, cz, w * 0.95, h * 1.1 - 1);
+      const at = [cx, h * 0.12 - 1, cz, w, h, w * 0.85, a, rx, sz];
+      b.add(hot ? boulder : butte, material, color(), ...at);
+      block(i, hot ? boulder : butte, at);
     }
   }
   const talus = random(195 + i);
@@ -437,10 +451,7 @@ function mineral(root, i, rand, callbacks) {
       side = j % 2 ? 1 : -1;
     const x = side * (6 + talus() ** 0.64 * 14) + sin(z * 0.31) * 2.5;
     const w = 0.045 + talus() ** 3 * 0.73;
-    b.add(
-      scree,
-      material,
-      hot ? 0x423938 : isOre ? 0xb78852 : 0xa75f36,
+    const at = [
       x,
       w * 0.18,
       z,
@@ -450,7 +461,9 @@ function mineral(root, i, rand, callbacks) {
       talus() * 6,
       0.14,
       0.2,
-    );
+    ];
+    b.add(hot ? chip : scree, material, hot ? 0x4b4040 : isOre ? 0xb78852 : 0xa75f36, ...at);
+    if (w > 0.4) block(i, hot ? chip : scree, at);
   }
   b.finish(root);
   for (let n = 0; n < (hot ? 38 : 12); n++) {
@@ -464,7 +477,12 @@ function mineral(root, i, rand, callbacks) {
           : s * (rand() * 3 + 5.51) + z * 0.18 + 2.2 * cos(0.39 * z)
         : s * (5.4 + rand() * 3.71) + 3.81 * sin(z * 0.17);
     const a = hot ? 0.37 + rand() * 0.5 : 1.26 + 0.31 * rand();
-    block(i, x, z, hot ? 2.6 : isOre ? 2.2 : 2.7, hot ? 1.2 : 4);
+    // 還沒打碎的那一塊擋路，碎了就不擋。
+    const part = callbacks.length,
+      whole = (geo, mat, tint, ...at) => {
+        b.add(geo, mat, tint, ...at);
+        block(i, geo, inside(a, x, z, at), part);
+      };
     const g = group(root, a, x, 0, z),
       fallen = group(g),
       upright = group(g);
@@ -472,7 +490,7 @@ function mineral(root, i, rand, callbacks) {
     if (isOre) {
       for (let j = 0; j < 12; j++) {
         const h = 1 + rand() ** 2 * 7;
-        b.add(
+        whole(
           shard,
           ore,
           color(),
@@ -488,15 +506,15 @@ function mineral(root, i, rand, callbacks) {
         );
       }
     } else if (hot) {
-      b.add(bedrock, basalt, 0x382f30, 0, 0.48, 0, 2.77, 0.73, 2.46, a, 0.03);
+      whole(boulder, basalt, 0x5a4c4b, 0, 0.42, 0, 2.77, 1.02, 2.46, a, 0.03);
       for (let j = 0; j < 9; j++)
-        b.add(bedrock, basalt, 0x524038, rand() * 3 - 1.5, 1.13, rand() * 2 - 1, 0.59, 0.17, 0.56, j);
+        whole(boulder, basalt, 0x6b5a56, rand() * 3 - 1.5, 1.04, rand() * 2 - 1, 0.62, 0.36, 0.56, j);
     } else {
       const layers = 3 + ((n * 7) % 5),
         thickness = 0.55 + 0.27 * sin(n * 3.78);
       for (let j = 0; j < layers; j++) {
         const w = 2.46 - 0.13 * j + 0.68 * sin(n * 8.41);
-        b.add(
+        whole(
           j % 3 ? bedrock : butte,
           clay,
           color(),
@@ -516,7 +534,7 @@ function mineral(root, i, rand, callbacks) {
     for (let j = 0; j < 35; j++) {
       const w = 0.09 + rand() ** 3 * 0.91;
       b.add(
-        scree,
+        hot ? chip : scree,
         material,
         color(),
         rand() * 5.6 - 2.8,

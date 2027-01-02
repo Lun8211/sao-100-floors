@@ -7,7 +7,7 @@ import { scenery } from './cull.js';
 import { onStage } from './foes.js';
 import { step, tower } from './layout.js';
 import { underMoon } from './sky.js';
-import { COUNT, NOOK, RADIUS, SPAN, TOP, bridges, breaks, caches, camp, golden, inward, landing, niches, plateAt, relic, riseAt, stairAt, state as progress, twins, crank, waystone, barAt, beat } from './spire-plan.js';
+import { COUNT, END, GATE, TOP, inHall, NOOK, RADIUS, SPAN, bridges, breaks, caches, camp, golden, inward, landing, niches, plateAt, relic, riseAt, stairAt, state as progress, twins, crank, waystone, barAt, beat } from './spire-plan.js';
 
 const { sin, cos, min, max, abs, hypot, atan2, exp } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)),
@@ -19,7 +19,9 @@ const Y = new T.Vector3(0, 1, 0),
   BRASS = 0xecaf62,
   WARM = 0xffc887;
 const WALL = 57.4,
-  CEIL = 376;
+  CEIL = 281;
+const SLATE = [0x4d4b4c, 0x575355, 0x434245, 0x605a59],
+  hexagon = new T.CylinderGeometry(1, 1, 1, 6);
 const cut = (side, j) => breaks.some((b) => b.side === side && j > b.from && j < b.to);
 
 function walls(b, root) {
@@ -68,7 +70,7 @@ function walls(b, root) {
     }
   }
   // 每一層的線腳。
-  for (const y of [42.4, 84.75, 127.1, 169.5, 211.9, 254.25, 296.6, 336])
+  for (const y of [42.4, 84.75, 127.1, 169.5, 211.9, 254.25])
     for (const [h, r, tall, m, c] of [[0, 56.9, 1.5, limestone, HEWN[2]], [0.95, 56.5, 0.3, bronze, GOLD]]) b.add(hoop, m, c, 0, y + h, 0, r, tall, r);
 }
 function ground(b, root) {
@@ -111,13 +113,13 @@ function stairs(b) {
   const rand = random(4301),
     pitch = (4 * tau * RADIUS) / COUNT;
   for (const side of [1, -1])
-    for (let j = 0; j <= COUNT; j++) {
+    for (let j = 0; j <= END; j++) {
       if (cut(side, j)) continue;
       const s = stairAt(side, j),
         a = s.turn,
         flat = abs(riseAt(j + 1) - riseAt(j - 1)) < 1e-4,
         // 斷口的幾級缺了角。
-        torn = breaks.some((o) => o.side === side && min(abs(j - o.from), abs(j - o.to)) < 6 && min(j, COUNT - j) > 8),
+        torn = breaks.some((o) => o.side === side && min(abs(j - o.from), abs(j - o.to)) < 6 && min(j, END - j) > 8),
         wide = torn ? 6 + 4 * rand() : 10.6,
         off = torn ? (rand() - 0.5) * 2 : 0,
         at = (r, y) => [sin(a) * r, y, cos(a) * r];
@@ -129,11 +131,11 @@ function stairs(b) {
       }
       if (torn || s.y < 0.3) continue;
       const next = stairAt(side, j + 4),
-        head = (r) => bridges.some((o) => abs(j - Math.round((o.y / TOP) * COUNT)) < 7) && r < 40;
-      if (j % 4 === 0 && j + 4 <= COUNT && !cut(side, j + 4))
+        head = (r) => bridges.some((o, k) => abs(j - (k + 1) * 400) < 7) && r < 40;
+      if (j % 4 === 0 && j + 4 <= END && !cut(side, j + 4))
         for (const r of [34.75, 45.25]) {
           // 橋頭和營地的扶手讓開。
-          if (head(r) || (side > 0 && r > 40 && j > 832 && j < 878) || (side < 0 && j > 1588)) continue;
+          if (head(r) || (side > 0 && r > 40 && j > 832 && j < 878) || (r > 40 && side < 0 && j > END - 12)) continue;
           const p = at(r, s.y),
             q = [sin(next.turn) * r, next.y, cos(next.turn) * r];
           b.add(post, metal, 0x5b4030, p[0], s.y + 0.6, p[2], 0.055, 1.2, 0.055);
@@ -153,7 +155,7 @@ function stairs(b) {
   for (const o of breaks)
     for (const [j, way] of [[o.from, 1], [o.to, -1]]) {
       if (j <= 26 && o.side < 0) continue;
-      if (j >= COUNT) continue;
+      if (j >= END) continue;
       for (let k = 0; k < 7; k++) {
         const s = stairAt(o.side, j + way * (0.5 + k * 0.6 * rand()), 36 + 8 * rand());
         b.b(limestone, HEWN[k % 5], s.u, s.y - 0.5 + 0.2 * rand(), s.v, 0.5 + rand(), 0.4 + 0.5 * rand(), 0.6 + rand(), rand() * 6, rand() * 0.6, rand() * 0.6);
@@ -261,40 +263,40 @@ function encampment(b) {
   for (let i = 0; i < 6; i++) b.add(post, wood, 0x3d2a20, ...at(0.3 * sin(i), 0.62, 50.4 + 0.3 * cos(i)), 0.08, 0.9, 0.08, i, 1.1);
   for (let i = 0; i < 3; i++) b.beam(metal, iron, at(0.8 * sin(i * 2.1), 0, 50.4 + 0.8 * cos(i * 2.1)), at(0.5 * sin(i * 2.1), 0.5, 50.4 + 0.5 * cos(i * 2.1)), 0.08);
 }
-function summit(b, root) {
-  // 圓廳是一座架在塔頂的石鼓，樓梯口接著一段平台。
-  const drum = new T.Mesh(new T.CylinderGeometry(25.3, 25.3, CEIL - TOP + 3.4, 96, 1, true), limestone);
-  drum.position.y = (CEIL + TOP - 3.4) / 2;
-  drum.receiveShadow = drum.castShadow = true;
-  root.add(drum);
-  b.add(disk, limestone, HEWN[1], 0, TOP - 2.6, 0, 25.6, 2.4, 25.6);
-  for (const r of [25.7, 25.9]) b.add(hoop, bronze, GOLD, 0, TOP - (r > 25.8 ? 1.4 : 3.6), 0, r, 0.4, r);
-  for (let i = 0; i < 20; i++) {
-    const a = ((i + 0.5) / 20) * tau;
-    b.b(limestone, HEWN[i % 5], sin(a) * 25.9, TOP + 17, cos(a) * 25.9, 1.6, 38, 1.6, a);
-    b.beam(limestone, HEWN[1], [sin(a) * 25, TOP - 3.4, cos(a) * 25], [sin(a) * 17, TOP - 9, cos(a) * 17], 1.3);
-    if (i !== 14 && i !== 15) sconce(b, sin(a) * 27.1, TOP + 3.6, cos(a) * 27.1, 1.8);
-  }
-  const mid = -(landing.from + landing.to) / 2;
-  b.b(pavement, HEWN[0], mid, TOP - 0.3, 0, landing.to - landing.from + 1, 0.6, 9.4);
-  b.b(limestone, HEWN[1], mid, TOP - 1.2, 0, landing.to - landing.from, 1.3, 7.6);
+function summit(b) {
+  // 樓梯盡頭往外接一段平台，大門開在南面的塔壁上。門後是牆裡的折返石階，通到天坑的坑沿。
+  const face = 56,
+    mid = (landing.from + face) / 2;
+  b.b(pavement, HEWN[0], 0, GATE - 0.3, mid, 9.4, 0.6, face - landing.from + 1.6);
+  b.b(limestone, HEWN[1], 0, GATE - 1.2, mid, 7.6, 1.3, face - landing.from);
+  for (const s of [-1, 1]) b.beam(limestone, HEWN[1], [s * 3, GATE - 9, 57], [s * 3, GATE - 1.6, 42], 1.3);
+  const rail = (p, q) => {
+    b.beam(bronze, BRASS, [p[0], GATE + 1.16, p[1]], [q[0], GATE + 1.16, q[1]], 0.14, 0.18);
+    const n = Math.round(hypot(q[0] - p[0], q[1] - p[1]) / 1.55);
+    for (let i = 0; i <= n; i++) b.add(post, metal, 0x5b4030, p[0] + ((q[0] - p[0]) * i) / n, GATE + 0.58, p[1] + ((q[1] - p[1]) * i) / n, 0.055, 1.16, 0.055);
+  };
+  rail([4.6, 34.9], [4.6, face - 1]);
+  rail([-4.6, 46.2], [-4.6, face - 1]);
+  rail([0.4, 34.9], [4.6, 34.9]);
   for (const s of [-1, 1]) {
-    b.b(bronze, BRASS, mid, TOP + 1.16, s * 4.6, 18, 0.14, 0.18);
-    for (let x = -26.4; x > -45; x -= 1.55) b.add(post, metal, 0x5b4030, x, TOP + 0.58, s * 4.6, 0.055, 1.16, 0.055);
     // 門框。
-    b.b(limestone, HEWN[2], -25.7, TOP + 4, s * 3.1, 1.7, 8, 1.2);
-    sconce(b, -27.2, TOP + 3.4, s * 3.7, 2);
+    b.b(limestone, HEWN[2], s * 3.1, GATE + 4, face, 1.2, 8, 2.8);
+    b.b(bronze, GOLD, s * 2.56, GATE + 3.9, face - 1.3, 0.16, 7.8, 0.3);
+    sconce(b, s * 3.7, GATE + 3.4, face - 1.7, 2);
   }
-  b.b(limestone, HEWN[2], -25.7, TOP + 8.3, 0, 1.9, 1.2, 7.8);
-  b.add(ring, bronze, BRASS, -26.7, TOP + 8.4, 0, 0.7, 0.7, 1.6, pi / 2);
-  // 塔頂的銅肋。
-  const roof = new T.Mesh(new T.CircleGeometry(WALL, 96).rotateX(pi / 2), new T.MeshStandardMaterial({ color: 0x59483c, roughness: 0.9 }));
-  roof.position.y = CEIL;
-  root.add(roof);
-  for (let i = 0; i < 24; i++) {
-    const a = ((i + 0.5) / 24) * tau;
-    b.beam(bronze, 0x8a6236, [sin(a) * 56, CEIL - 6, cos(a) * 56], [sin(a) * 25, CEIL - 0.6, cos(a) * 25], 0.7);
-  }
+  b.b(limestone, HEWN[2], 0, GATE + 8.3, face, 7.8, 1.2, 3);
+  b.add(ring, bronze, BRASS, 0, GATE + 8.4, face - 1.55, 0.7, 0.7, 1.6);
+  // 頭頂就是坑底的背面：一根根六角岩柱往下垂，正中垂得最低。樓梯上方讓出淨空。
+  const rand = random(284);
+  for (let j = -22; j <= 22; j++)
+    for (let i = -18; i <= 18; i++) {
+      const x = (i + (j & 1) * 0.5) * 3.3,
+        z = j * 2.858,
+        r = hypot(x, z);
+      if (r > WALL + 1) continue;
+      const long = 1.2 + 3 * rand() + (r < 31 ? 8 * (1 - (r / 31) ** 2) * (0.5 + 0.5 * rand()) : 0);
+      b.add(hexagon, limestone, SLATE[(rand() * 4) | 0], x, CEIL + 1 - long / 2, z, 1.88, long, 1.88);
+    }
 }
 const hoop = new T.CylinderGeometry(1, 1, 1, 96, 1, true),
   cloth = new T.MeshStandardMaterial({ roughness: 0.95, side: T.DoubleSide }),
@@ -453,40 +455,46 @@ export function createSpireScene({ scene, admit, shards, embers }) {
     stage.add(gold.at);
     const line = part(new T.CylinderGeometry(0.035, 0.035, 1, 6), steel);
     Object.assign(gold, { line, k: 0, open: false, lift: 0 });
-    // 門洞：裡面是暗的，地面的火光照出一片暖紅。
+    // 門洞：往上的石階，天坑裡的光從頂上漏下來。
     maw = new T.Mesh(
       new T.PlaneGeometry(5, 7.8),
       new T.MeshBasicMaterial({
         toneMapped: false,
         map: canvas(256, (c) => {
-          const g = c.createLinearGradient(0, 0, 0, 256);
-          for (const [k, tone] of [[0, '#0b0b0b'], [0.45, '#1a1a1a'], [0.72, '#565656'], [0.8, '#c4c4c4'], [0.84, '#6a6a6a'], [1, '#333333']]) g.addColorStop(k, tone);
+          c.fillStyle = '#060606';
+          c.fillRect(0, 0, 256, 256);
+          for (let k = 0; k < 17; k++) {
+            const y = 252 - k * 9.4 * (1 - k * 0.011),
+              w = 118 - k * 3.4,
+              t = Math.round(14 + 150 * (k / 16) ** 2.2);
+            c.fillStyle = `rgb(${t},${t},${t})`;
+            c.fillRect(128 - w, y - 3, 2 * w, 3.2);
+            c.fillStyle = `rgb(${t >> 2},${t >> 2},${t >> 2})`;
+            c.fillRect(128 - w, y, 2 * w, 6.4);
+          }
+          const g = c.createRadialGradient(128, 72, 4, 128, 78, 92);
+          for (const [k, tone] of [[0, '#ffffffee'], [0.3, '#ffffff88'], [1, '#ffffff00']]) g.addColorStop(k, tone);
           c.fillStyle = g;
           c.fillRect(0, 0, 256, 256);
-          // 對面牆上的高窗。
-          for (const x of [48, 100, 156, 208]) {
-            const w = c.createLinearGradient(0, 70, 0, 170);
-            w.addColorStop(0, '#0000');
-            w.addColorStop(0.5, '#ffffff66');
-            w.addColorStop(1, '#0000');
-            c.fillStyle = w;
-            c.fillRect(x - 5, 70, 10, 100);
-          }
         }),
       }),
     );
-    maw.rotation.y = -pi / 2;
-    maw.position.set(-25.42, TOP + 3.9, 0);
+    maw.rotation.y = pi;
+    maw.position.set(0, GATE + 3.9, 56.6);
     stage.add(maw);
-    // 圓廳的兩扇大門。
+    // 圓廳的兩扇大門，開在南面。
+    const leafage = new T.Group();
+    leafage.position.set(0, GATE, 55.9);
+    leafage.rotation.y = -pi / 2;
+    stage.add(leafage);
     leaves = [-1, 1].map((s) => {
       const hinge = new T.Group(),
         door = part(new T.BoxGeometry(0.4, 7.6, 2.5), new T.MeshStandardMaterial({ color: 0x5f4030, roughness: 0.7 }), hinge);
       door.position.set(0, 3.8, -s * 1.25);
       for (const h of [0.7, 2.6, 4.6, 6.8]) part(new T.BoxGeometry(0.5, 0.26, 2.52), copper, hinge).position.set(0, h, -s * 1.25);
       part(new T.TorusGeometry(0.3, 0.05, 8, 20).rotateY(pi / 2), copper, hinge).position.set(-0.32, 2.9, -s * 2.1);
-      hinge.position.set(-25.9, TOP, s * 2.5);
-      stage.add(hinge);
+      hinge.position.set(-0.1, 0, s * 2.5);
+      leafage.add(hinge);
       return { hinge, s };
     });
     // 兩塊路石，一塊在塔底，一塊在營地。
@@ -563,7 +571,7 @@ export function createSpireScene({ scene, admit, shards, embers }) {
     for (const s of [-1, 1]) (b.b(limestone, HEWN[2], 0, y + 4.4, s * 3.7, 1.5, 9, 1.1), b.b(bronze, GOLD, 0, y + 8.9, s * 3.7, 1.8, 0.3, 1.4));
     b.b(limestone, HEWN[0], 0, y + 9.6, 0, 1.6, 1.2, 8.6);
     encampment(b);
-    summit(b, root);
+    summit(b);
     b.finish(root);
     beams(root);
     live();
@@ -629,10 +637,13 @@ export function createSpireScene({ scene, admit, shards, embers }) {
       shards.chips(new T.Vector3(p.x, y + 1.1, p.z), Y, 26, tan, 4);
     },
     wound: 0,
-    visible(on) {
-      if (state !== 'here' || root.visible === on) return;
-      root.visible = stage.visible = on;
+    // 進了塔頂的天坑，底下的樓梯和光束都收起來。
+    visible(on, eye) {
+      if (state !== 'here') return;
       near = on;
+      const out = on && !(eye && inHall(eye) && eye.y > TOP - 1.4);
+      if (root.visible === out) return;
+      root.visible = stage.visible = out;
       scenery.revision++;
     },
     update(dt, eye) {
@@ -692,8 +703,8 @@ export function createSpireScene({ scene, admit, shards, embers }) {
         b.lid.rotation.x = -1.75 * (1 - (1 - b.k) ** 3);
       }
       swing += (parted - swing) * (1 - exp(-1.8 * dt));
-      // 打鬥時裡面是火光，打贏以後是日光。
-      maw.material.color.setRGB(...(past.cleared ? [0.98, 0.74, 0.44] : [0.86, 0.25, 0.13]));
+      // 打鬥時漏下來的是風暴的冷光，打贏以後是日光。
+      maw.material.color.setRGB(...(past.cleared ? [0.98, 0.74, 0.44] : [0.5, 0.57, 0.72]));
       for (const { hinge, s } of leaves) hinge.rotation.y = -s * 1.35 * swing;
       // 沒點亮的路石暗暗地落在石座上，點亮以後浮起來轉。
       for (const [i, c] of crystals.entries()) {
@@ -704,7 +715,7 @@ export function createSpireScene({ scene, admit, shards, embers }) {
         c.material.opacity = 0.62 + 0.26 * k;
       }
       fire.material.uniforms.now.value = clock;
-      return high < 6 || abs(high - 176) < 24 || engines.some((e) => abs(high - e.o.y) < 12) || abs(high - TOP) < 12;
+      return high < 6 || abs(high - 176) < 24 || engines.some((e) => abs(high - e.o.y) < 12) || abs(high - GATE) < 12;
     },
     get shake() {
       return shake;

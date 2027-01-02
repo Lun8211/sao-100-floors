@@ -42,7 +42,10 @@ export const relief = { id: 'relief', ...worldPoint(3, mid.x + 16.5, mid.r + 7) 
 
 // ---- 熱浪和噴氣 ----
 // 沒有隔熱斗篷，走進斷層每秒少 2.5% 生命。噴氣每輪平息十二秒，之前先揚起白灰。
-export const heat = { from: gate + 34, bare: 0.025, cloak: 0.15 };
+// wear 是沒穿斗篷時刀刃磨損的倍數。
+export const heat = { from: gate + 34, bare: 0.025, cloak: 0.15, wear: 2.5 };
+// 貼著熔岩站：再快也只是兩倍的熱浪，斗篷擋掉八成半，和貼身火牆同一個比例。
+export const sear = { reach: 0.75, share: 0.05, cloak: 0.15 };
 export const vent = { calm: 12, warn: 2.4, blow: 4, eased: 2.6, dmg: 0.12, easedDmg: 0.075, every: 0.5, shove: 2.6 };
 // 躲在哪一座掩體後面。越往後遮得越窄。
 export function shelter(p) {
@@ -125,7 +128,7 @@ const strip = (length, width, more) => ({ length, width, ...more }),
   fan = (radius, halfAngle) => ({ radius, halfAngle });
 // 七連斬：前六刀每十二格一刀，第七刀在一百格前後。
 const flurry = Array.from({ length: 7 }, (_, k) => [
-  { at: f(12 + 12 * k), do: 'warn', key: 'c' + k, area: fan(4.3, 1.25), time: f(11) },
+  { at: f(12 + 12 * k), do: 'warn', key: 'c' + k, area: fan(4.8, 1.25), time: f(11) },
   { at: f(23 + 12 * k), do: 'blow', key: 'c' + k, dmg: 0.04, blade: true, just: -1, graze: true, tone: k },
 ]).flat();
 // 八條殘焰：離圓心多遠、朝哪個方向。中間和線與線之間都站得住人。
@@ -180,7 +183,7 @@ export const kilns = {
     exp: 11,
     col: [900, 1200],
     just: 0.13,
-    drops: [{ id: 'mat_f043_pressure_gear', odds: 1, qty: 2 }, { id: 'mat_f043_gauge_glass', odds: 1, qty: 1 }],
+    drops: [{ id: 'mat_f043_pressure_gear', odds: 1, qty: 2 }, { id: 'mat_f043_gauge_glass', odds: 1, qty: 1 }, { id: 'mat_f043_star_axle', odds: 1 }],
     moves: [
       {
         id: 'moon', name: ['弦月橫掃・極星貫刺', 'Crescent Sweep & Polar Thrust'], turn: f(34), total: f(128), open: [f(88), f(126)], from: 0, to: 4, odds: 5,
@@ -228,8 +231,8 @@ export const kilns = {
     name: ['熾骸骨翼・凱爾薩斯', 'Kael’thas, the Cinder Adjudicator'],
     model: 'models/boss/realm-fire-kaelthas.glb',
     rig: 'kael',
-    tall: 2.85,
-    body: 0.62,
+    tall: 3.5,
+    body: 0.74,
     bars: 4,
     named: true,
     boss: true,
@@ -242,7 +245,7 @@ export const kilns = {
     poise: 20,
     pace: 5,
     sight: 0,
-    near: 3.6,
+    near: 3.7,
     exp: 2.8,
     col: [2900, 3500],
     drops: [{ id: 'mat_f043_kiln_bearing', odds: 1 }, { id: 'mat_f043_condenser_core', odds: 1 }],
@@ -266,7 +269,7 @@ export const kilns = {
         pull: { from: f(21), to: f(108), speed: 2.3, reach: 8 },
         beats: [
           ...flurry,
-          { at: f(97), do: 'warn', key: 'rise', area: strip(8.4, 2.3), time: f(24), crush: true },
+          { at: f(97), do: 'warn', key: 'rise', area: strip(8.6, 2.5), time: f(24), crush: true },
           { at: f(111), do: 'flare' },
           { at: f(121), do: 'blow', key: 'rise', dmg: 0.16, blade: true, crush: true, just: f(10), stun: f(90) },
           { at: f(122), do: 'blaze', area: strip(8.4, 1.5), look: 'fissure', life: f(120), every: 0.5, dmg: 0.13, hot: true },

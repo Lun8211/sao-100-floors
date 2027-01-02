@@ -79,8 +79,8 @@ const stacks = [[0,-2.7,-.9,5.15],[2,2.9,.7,4.8],[3,.9,1.9,3.3],[5,-.8,1.2,3.4],
 const wall = 1.2;
 // Boxes nobody walks through: middle, half sizes, turn, and how high they reach for the camera.
 const boxes = [
-  {at:[-4+wall/2,0],half:[wall/2,4],top:4},{at:[0,-4+wall/2],half:[4,wall/2],top:5.5},{at:[0,4-wall/2],half:[4,wall/2],top:4},
-  {at:[4-wall/2,-1.875],half:[wall/2,2.125],top:10},{at:[4-wall/2,2.975],half:[wall/2,1.025],top:4.2},
+  {at:[-4+wall/2,0],half:[wall/2,4],top:4.6},{at:[0,-4+wall/2],half:[4,wall/2],top:6.6},{at:[0,4-wall/2],half:[4,wall/2],top:4.6},
+  {at:[4-wall/2,-1.875],half:[wall/2,2.125],top:10},{at:[4-wall/2,2.975],half:[wall/2,1.025],top:5},
   {at:[18.4,12.15],half:[5.25,3.25],top:4.1},{at:[15.9,-8.8],half:[3.2,3.6],turn:2.68,top:1.6}
 ].map(b => ({turn:0,...b}));
 // Street lamps of the town beside the ways. Their arm points along `rot`, the light hangs .55 m out and 2.5 m up.
@@ -379,14 +379,15 @@ export const slabs = [...quarters,...[...surfaces.slice(1+streets.length)].map((
   deep:i < all.length-1 ? .12 : 2}))];
 
 // What the camera must not pass through: walls as upright boxes, roofs as ridged ones. Map places.
-const shells = {HouseA:[[[3.2,3.6],0,1.6],[[3.95,3.5],Math.PI/2,5.2,1.1]],HouseB:[[[5.25,3.25],0,4.1],[[5.6,4.09],0,6.8,3.3]],HouseC:[[[4.7,3.4],Math.PI/2,3.3,-.6]]};
+const shells = {HouseA:[[[3.2,3.6],0,1.6],[[3.95,3.5],Math.PI/2,5.2,1.1]],HouseB:[[[5.25,3.6],0,4.1],[[5.6,4.09],0,6.8,3.3]],HouseC:[[[4.7,3.4],Math.PI/2,3.3,-.6]]};
 const shell = ({piece,at:[u,v,h],turn}) => shells[piece].map(([half,more,top,foot]) => ({at:toMap([u,v]),half,turn:turn+more,foot:foot === undefined ? -1 : foot+h,top:top+h,ridge:foot !== undefined}));
 const framing = [houses[0],houses[1]].flatMap(shell).filter(b => b.ridge);
 export const barriers = [
   ...boxes.map(b => ({...b,at:toMap(b.at),foot:-1})),
-  {at:toMap([4-wall/2,1.1]),half:[wall/2,.85],turn:0,foot:2.15,top:5.5}, // over the door
+  {at:toMap([4-wall/2,1.1]),half:[wall/2,.85],turn:0,foot:2.15,top:6.2}, // over the door
+  {at:toMap([6.8,-.4]),half:[.8,.8],turn:0,foot:-1,top:1.4}, // the fallen bell
   ...framing,
-  ...[2,6,8,9,10].flatMap(i => shell(houses[i])) // the houses in the lake next to the streets
+  ...[2,3,4,5,6,8,9,10,11,13,18].flatMap(i => shell(houses[i])) // the houses in the lake next to the streets and the ways
 ];
 // What the water mirrors: the tower with its arch and steps, the platform, both houses at the square and the near plank way.
 const seen = (u0, u1, v0, v1, foot, top) => ({at:toMap([(u0+u1)/2,(v0+v1)/2]),half:[(u1-u0)/2,(v1-v0)/2],turn:0,foot,top});

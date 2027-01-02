@@ -1,4 +1,4 @@
-// 採集工具耐久與修理（life-gaps-spec 三）。耐久存 localStorage；0＝損壞，工具仍在背包。
+// 採集工具耐久與修理（life-gaps-spec 三）。耐久存在本層存檔；0＝損壞，工具仍在背包。
 export const TOOLS = {
   shears: { id: 'f085_vendor_shears', name: '彎口草剪', max: 40, rate: 9, method: 'cut', required: false, handMul: 0.75 },
   spade: { id: 'f085_vendor_spade', name: '分根窄鏟', max: 40, rate: 11, method: 'dig', required: false, handMul: 0.5 },

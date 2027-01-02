@@ -302,11 +302,11 @@ export const verdure = new T.MeshLambertMaterial({
   alphaTest: 0.42,
   alphaToCoverage: true,
   vertexColors: true,
-  // 覆蓋率只決定多重取樣，不改畫布的透明度。
+  // 已經不透明的地方，覆蓋率不改畫布的透明度。俯瞰圖沒有天空墊底，樹冠要自己把透明度補上，不然會透出網頁的深色底。
   blending: T.CustomBlending,
   blendSrc: T.OneFactor,
   blendDst: T.ZeroFactor,
-  blendSrcAlpha: T.ZeroFactor,
+  blendSrcAlpha: T.OneMinusDstAlphaFactor,
   blendDstAlpha: T.OneFactor,
 });
 verdure.onBeforeCompile = (s) => {

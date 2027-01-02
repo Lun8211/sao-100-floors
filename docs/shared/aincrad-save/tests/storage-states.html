@@ -15,11 +15,17 @@ const idbKeys = (name) => new Promise((res, rej) => {
   q.onsuccess = () => { const db = q.result; const r = db.transaction(STORE).objectStore(STORE).getAllKeys(); r.onsuccess = () => { db.close(); res(r.result.map(String)); }; r.onerror = () => rej(r.error); };
   q.onerror = () => rej(q.error);
 });
-const abortNextPut = () => {
+const abortNextPut = (times = 1) => {
+  let left = times;
   const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (v, k) {
     const r = put.call(this, v, k);
-    if (k === SLOT) { IDBObjectStore.prototype.put = put; const tx = this.transaction; queueMicrotask(() => tx.abort()); }
+    if (k === SLOT && left > 0) {
+      left--;
+      if (left === 0) IDBObjectStore.prototype.put = put;
+      const tx = this.transaction;
+      queueMicrotask(() => tx.abort());
+    }
     return r;
   };
 };
@@ -64,24 +70,34 @@ try {
       l.status === 'ok' && p.ok && p.persistent === false && hasKeyItem(p.doc, 'flute') && notes === 1 && reopened === 'ORIGINAL' && handle(legacy.m.get('sao_save_state')) === 'STALE' && q.length === 0);
     indexedDB.deleteDatabase(name);
   }
-  // 3 提交中止：真實交易在 put 之後 abort；patch 結果只在記憶體、回呼一次；replace 回報失敗；正式主檔和舊鍵不變
-  for (const action of ['patch', 'replace']) {
-    const name = base + '-abort-' + action;
+  // 3 提交中止：真實交易在 put 之後 abort；patch 單次中止立刻重試成功（回呼一次）、連續兩次中止才改存記憶體（回呼一次）；replace 回報失敗不降級且之後仍可正常存檔
+  for (const [label, action, aborts] of [['commit aborted once', 'patch', 1], ['commit aborted twice', 'patch', 2], ['commit aborted', 'replace', 1]]) {
+    const name = base + '-abort-' + action + '-' + aborts;
     const a = idbAdapter({ name });
     await a.update(() => ({ puts: [[SLOT, seedDoc('ORIGINAL')]] }));
     const legacy = fakeLegacy(seedDoc('STALE'));
     let calls = 0;
     const s = openSave({ floor: 24, adapter: a, legacy, channel: null, dev: false });
     await s.load();
-    abortNextPut();
+    abortNextPut(aborts);
     const r = action === 'patch'
       ? await s.patch((w) => { calls++; w.setFlag('flag_f024_n', calls); })
       : await s.replace(seedDoc('NEW'), { confirmed: true });
-    const reopened = handle(await idbAdapter({ name }).read());
+    const reopenedRaw = await idbAdapter({ name }).read();
+    const reopened = handle(reopenedRaw);
+    const legacyAfter = handle(legacy.m.get('sao_save_state'));
     const q = (await idbKeys(name)).filter((k) => k.startsWith('quarantine-'));
-    const okCase = action === 'patch' ? (r.ok && r.persistent === false && calls === 1) : (!r.ok && r.status === 'unavailable');
-    record('commit aborted', action, r, reopened, handle(legacy.m.get('sao_save_state')), q.length || 'none',
-      okCase && reopened === 'ORIGINAL' && handle(legacy.m.get('sao_save_state')) === 'STALE' && q.length === 0);
+    let pass;
+    if (action === 'patch' && aborts === 1) {
+      pass = r.ok && r.persistent === true && calls === 1 && reopened === 'ORIGINAL' && JSON.parse(reopenedRaw).world_flags.flag_f024_n === 1 && legacyAfter === 'STALE' && q.length === 0;
+    } else if (action === 'patch') {
+      pass = r.ok && r.persistent === false && calls === 1 && reopened === 'ORIGINAL' && JSON.parse(reopenedRaw).world_flags.flag_f024_n === undefined && legacyAfter === 'STALE' && q.length === 0;
+    } else {
+      const after = await s.patch((w) => w.setFlag('flag_f024_after_replace', true));
+      const afterRaw = await idbAdapter({ name }).read();
+      pass = !r.ok && r.status === 'unavailable' && reopened === 'ORIGINAL' && legacyAfter === 'STALE' && q.length === 0 && after.ok && after.persistent === true && handle(afterRaw) === 'ORIGINAL' && JSON.parse(afterRaw).world_flags.flag_f024_after_replace === true;
+    }
+    record(label, action, r, reopened, legacyAfter, q.length || 'none', pass);
     indexedDB.deleteDatabase(name);
   }
   // 4 localStorage 額度用盡：兩份各約 310 萬字元的存檔放不下主檔加隔離副本；替換失敗時主檔不變，重開仍是原檔

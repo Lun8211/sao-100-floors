@@ -111,6 +111,9 @@ export function createSound() {
   let ambience: GainNode | null = null;
   let wind: AudioBufferSourceNode | null = null;
   let drone: OscillatorNode | null = null;
+  let rainBed: GainNode | null = null, rainDrops: GainNode | null = null;
+  const rainSources: AudioBufferSourceNode[] = [];
+  let rainLevel = 0;
   let muted = false;
   const random = seedRandom(845);
   const palette: Record<Sfx, [number, number, OscillatorType, number]> = {
@@ -141,7 +144,62 @@ export function createSound() {
     drone = ac.createOscillator(); drone.type = 'sine'; drone.frequency.value = 54;
     const bass = ac.createGain(); bass.gain.value = .026;
     drone.connect(bass).connect(lowPass); drone.start();
+    startRain(ac, lowPass);
     void ac.resume();
+  }
+
+  // Rain, synthesised like the rest of the floor's sound: a filtered noise bed,
+  // a loop of scattered drop ticks, and now and then a drop pinging off steel.
+  // Silent until the weather sets a level; stereo so it surrounds the player.
+  function startRain(ac: AudioContext, into: AudioNode) {
+    const seconds = 4, rate = ac.sampleRate, length = rate * seconds;
+    const bed = ac.createBuffer(2, length, rate);
+    const drops = ac.createBuffer(2, length, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const noise = bed.getChannelData(ch);
+      for (let i = 0; i < length; i++) noise[i] = random() * 2 - 1;
+      const tick = drops.getChannelData(ch);
+      // ~70 small drops a second, each a few-millisecond decaying click
+      for (let n = 0; n < seconds * 70; n++) {
+        const at = Math.floor(random() * (length - 800));
+        const size = .15 + random() ** 3 * .85, decay = 120 + random() * 260;
+        for (let k = 0; k < 600; k++) tick[at + k] += (random() * 2 - 1) * size * Math.exp(-k / decay);
+      }
+      // a handful of drops on metal: short damped high tones
+      for (let n = 0; n < seconds * 2.5; n++) {
+        const at = Math.floor(random() * (length - rate * .2));
+        const hz = 1900 + random() * 2600, size = .12 + random() * .22;
+        for (let k = 0; k < rate * .18; k++) tick[at + k] += Math.sin(2 * Math.PI * hz * k / rate) * size * Math.exp(-k / (rate * .03));
+      }
+    }
+    const loop = (buffer: AudioBuffer) => {
+      const source = ac.createBufferSource(); source.buffer = buffer; source.loop = true;
+      rainSources.push(source);
+      return source;
+    };
+    const hiss = ac.createBiquadFilter(); hiss.type = 'bandpass'; hiss.frequency.value = 3800; hiss.Q.value = .55;
+    const body = ac.createBiquadFilter(); body.type = 'lowpass'; body.frequency.value = 900;
+    rainBed = ac.createGain(); rainBed.gain.value = 0;
+    const bedSource = loop(bed);
+    bedSource.connect(hiss).connect(rainBed);
+    const rumble = ac.createGain(); rumble.gain.value = .5;
+    bedSource.connect(body).connect(rumble).connect(rainBed);
+    rainBed.connect(into);
+    const crisp = ac.createBiquadFilter(); crisp.type = 'highpass'; crisp.frequency.value = 900;
+    rainDrops = ac.createGain(); rainDrops.gain.value = 0;
+    const dropSource = loop(drops);
+    dropSource.connect(crisp).connect(rainDrops).connect(into);
+    bedSource.start(); dropSource.start(ac.currentTime + 1.37);   // offset so the loops do not line up
+  }
+  /** 0 dry … 1 heavy rain; eases so weather changes fade in and out. */
+  function rain(level: number) {
+    if (!context || !rainBed || !rainDrops) return;
+    const clamped = Math.min(1, Math.max(0, level));
+    if (Math.abs(clamped - rainLevel) < .01) return;
+    rainLevel = clamped;
+    const now = context.currentTime;
+    rainBed.gain.setTargetAtTime(clamped * .22, now, 1.2);
+    rainDrops.gain.setTargetAtTime(clamped * clamped * .34, now, 1.2);
   }
 
   function effect(kind: Sfx, pan: number) {
@@ -163,7 +221,8 @@ export function createSound() {
   function mix(inWind: boolean, atBoss: boolean, critical: boolean) {
     if (!context || !ambience || !lowPass || !drone) return;
     const now = context.currentTime;
-    ambience.gain.setTargetAtTime(inWind ? .61 : atBoss ? .22 : .15, now, .23);
+    // the wind bed steps back a little under heavy rain
+    ambience.gain.setTargetAtTime((inWind ? .61 : atBoss ? .22 : .15) * (1 - rainLevel * .35), now, .23);
     lowPass.frequency.setTargetAtTime(critical ? 420 : 14500, now, .18);
     drone.frequency.setTargetAtTime(atBoss ? 47 : 54, now, .30);
   }
@@ -172,7 +231,7 @@ export function createSound() {
     if (context && output) output.gain.setTargetAtTime(muted ? 0 : .54, context.currentTime, .06);
     return muted;
   }
-  return { start, effect, mix, toggle, dispose() { wind?.stop(); drone?.stop(); void context?.close(); } };
+  return { start, effect, mix, rain, toggle, dispose() { wind?.stop(); drone?.stop(); for (const s of rainSources) s.stop(); void context?.close(); } };
 }
 
 interface Progress {

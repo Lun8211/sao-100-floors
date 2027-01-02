@@ -75,6 +75,13 @@ export function createChart(parent) {
       c.globalAlpha = 1;
       for (const o of list.ground.within(at.x, at.z, reach * 1.05)) {
         // 屋頂底下走得過去的不算牆，矮小的擺設不畫。
+        if (o.hull) {
+          c.fillStyle = '#c9ddcf66';
+          c.beginPath();
+          for (const [x, z] of o.hull) c.lineTo(x, z);
+          c.fill();
+          continue;
+        }
         if (o.r !== undefined) {
           if (o.r < 0.5) continue;
           c.fillStyle = '#c9ddcf66';
@@ -117,8 +124,11 @@ export function createChart(parent) {
         c.stroke();
         c.fill();
       };
+      for (const p of list.pins ?? []) dot(p, { trade: '#ffd27a', door: '#e7a3d0', cache: '#7fc4ff', home: '#c7e58b', play: '#ffe9a8' }[p.kind], 2.4, p.kind === 'cache');
       for (const p of list.folk) dot(p, '#6fe08a', 2.8);
       for (const p of list.foes) dot(p, p.mended ? '#6fe08a' : '#ff5a4a', p.big ? 4.4 : 3, true);
+      for (const p of list.stashes ?? []) dot(p, '#ffd34d', 3.4, true);
+      if (list.errand) dot(list.errand, '#6fc3ff', 4.4, true);
       if (list.aim) {
         // 太遠時貼在邊上指方向。
         const [u, v] = spot(list.aim),

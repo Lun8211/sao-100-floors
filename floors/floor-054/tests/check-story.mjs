@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Dialogue regression tests. Resolve the same Three.js file as the browser import map.
 // Only scene geometry, dialog buttons and the transaction callback are test doubles.
 import {test} from 'node:test';
@@ -114,3 +114,27 @@ test('通關再做長衣，北門旁的教學不搶柏岑的試袖互動',async(
     assert.equal(pick.update(script.points()).id,'rain');
   }
 });
+
+test('南窗只在木栓寫入後答覆。重讀進店不自動播放，重聽不再收錢',()=>{
+  const a=setup('folded'),events=[];
+  a.g.south=where=>events.push(where);
+  a.g.zone='inn';a.talk('shutters');
+  assert.match(a.dialog.text,/木框/);
+  assert.deepEqual(events,[]);
+  a.g.zone='outside';a.talk('hemo');
+  assert.doesNotMatch(a.dialog.text,/敲|碗|收工了/);
+  assert.deepEqual(events,[]);
+  a.talk('hemo');a.select(/交還木栓/);
+  a.g.zone='inn';a.script.points();
+  assert.deepEqual(events,['outside']);
+  a.talk('shutters');a.select(/再聽/);a.select(/離開/);
+  assert.deepEqual(events,['outside','inn','inn']);
+  assert.deepEqual(a.writes,['sheet']);
+});
+
+for(const ending of ['shared','split']){
+  for(const flags of [[],['folded'],['folded','sheet']])test('南窗 '+flags.join('+')+' 不改變 '+ending+' 房價',()=>{
+    const a=setup(ending,...flags);a.g.zone='inn';a.talk('rest');
+    assert.match(a.dialog.text,ending==='split'?/2100 Col/:/2400 Col/);
+  });
+}

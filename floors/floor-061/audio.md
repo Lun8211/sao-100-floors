@@ -15,6 +15,8 @@ human_curator: "@roblox01011"
 > 整層聲音設計的底層是**反差**：湖心城堡城市的安靜日常，與湖面之外細密不斷的振翅聲。玩家不用看地圖，聽人聲與振翅聲的比例，就知道自己離「家」多遠。
 >
 > **湖光動機（全層統一）**：三個音——中、高、低，如漣漪擴散後沉回水面。主城、野外、迷宮、Boss 四段配樂共用此動機：主城是它被鍋鏟與人聲包住的樣子，野外是它被振翅聲切碎的樣子，Boss 戰是它被嗡鳴音高追著跑的樣子。
+>
+> **3D 試玩版目前放的音樂**：先用現成、授權允許的曲子（CC0、CC BY、CC BY-SA）頂著，曲名、作者、授權見 [`docs/demos/floor-061/audio/CREDITS.json`](../../docs/demos/floor-061/audio/CREDITS.json)；等照本檔寫的原創配樂做出來再換。
 
 ## 1. 主城主題曲《湖心的晚餐》（Selmburg）
 
@@ -56,7 +58,7 @@ human_curator: "@roblox01011"
 ## 4. 守層 Boss 戰《漣漪蜻王》（Ripplewing）
 
 - **Phase 1（掠水試探）**：132 BPM · G 小調。弦樂切分如振翅頻率，湖光動機改由銅管短促齊奏；每次俯衝前嗡鳴音高陡升，動機完整響一次作為聽覺前搖——玩家可以背對 Boss，靠耳朵與漣漪判斷俯衝軸線。
-- **Phase 2（黏液水面）**：升至 142 BPM，加入黏滯的低音滑奏對應黏液水面；卵囊脈動聲成為背景節拍，掠翅蟲群的振翅聲在聲場外圍繞行，補給組使用藥水時蟲群聲會明顯向該方位收攏——氣味紀律的聽覺回饋。
-- **Phase 3（斷翅狂掠）**：148 BPM 並轉 A 小調，嗡鳴變得斷續，湖光動機的音序倒置（低、高、中）對應弧線俯衝；最終掠影的懸停期間全曲抽空，只剩膜翅展開的風聲與水滴聲；撞擊停轉的 5 秒，以完整動機的銅管齊奏宣告總輸出窗口開啟。
-- **結尾**：Boss 倒下後不接勝利號角，只回到主城主題的鋼琴單音與一聲渡船鈴——船還在等，晚餐還熱著。
-- **AI / 編曲參考 Prompt**：`Epic boss battle against a colossal dragonfly over a flooded stone cavern, driving string ostinato like wingbeats, brass stabbing a three-note ripple motif as warning before diving attacks, rising insect hum as audio telegraph, sticky low glissandi for mucus-covered water, sudden silence before the final dive, no choir, no magic sparkle, 132 BPM, G minor`
+- **Phase 2（花落滿湖）**：升至 142 BPM，加入低音滑奏與細碎的撥弦對應落花；花苞的脈動聲成為背景節拍，掠翅蟲群的振翅聲在聲場外圍繞行，補給組使用藥水時蟲群聲會明顯向該方位收攏——氣味紀律的聽覺回饋。
+- **Phase 3（彩翼狂舞）**：148 BPM 並轉 A 小調，嗡鳴變得斷續，湖光動機的音序倒置（低、高、中）對應弧線俯衝；最終掠影的懸停期間全曲抽空，只剩彩色翅膀展開的風聲與水滴聲；撞擊停轉的 5 秒，以完整動機的銅管齊奏宣告總輸出窗口開啟。
+- **結尾**：Boss 倒下後不接勝利號角，只回到主城主題的鋼琴單音與一聲渡船鈴——船還在等，晚餐還熱著。（3D 試玩版先用全塔共用的 `bgm-boss-cleared`，等本層配樂做好再照這裡換。）
+- **AI / 編曲參考 Prompt**：`Epic boss battle against a colossal dragonfly inside a flooded gothic cathedral overgrown by a forest, driving string ostinato like wingbeats, brass stabbing a three-note ripple motif as warning before diving attacks, rising insect hum as audio telegraph, soft low glissandi and light plucked strings for falling petals on the water, sudden silence before the final dive, no choir, no magic sparkle, 132 BPM, G minor`

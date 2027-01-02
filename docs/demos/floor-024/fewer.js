@@ -1,12 +1,12 @@
 // Fewer triangles made in the browser, for things whose exact shape nobody can see: shadows, and houses and lamps on the horizon.
 
-/** Joins all points of one cell of `cell` metres (and of one bone) at the first of them. Gives the triangles that are left, as numbers. */
-export function gathered(geometry, cell) {
+/** Joins all points of one cell of `cell` metres (and of one bone) at the first of them. The cells lie round `middle`. Gives the triangles that are left, as numbers. */
+export function gathered(geometry, cell, middle = [0,0,0]) {
   const {position:p, skinIndex:bone, skinWeight:weight} = geometry.attributes, first = new Map(), to = new Uint32Array(p.count);
   for (let i=0;i<p.count;i++) {
     let own = 0;
     if (bone) for (let k=0,most=-1;k<4;k++) if (weight.getComponent(i,k) > most) { most = weight.getComponent(i,k); own = bone.getComponent(i,k); }
-    const key = [own,...[p.getX(i),p.getY(i),p.getZ(i)].map(v => Math.round(v/cell))].join();
+    const key = [own,...[p.getX(i),p.getY(i),p.getZ(i)].map((v,k) => Math.round((v-middle[k])/cell))].join();
     if (!first.has(key)) first.set(key,i);
     to[i] = first.get(key);
   }
@@ -56,21 +56,75 @@ function partsOf(geometry) {
   return point.map(find);
 }
 
-/** What of a house is worth a shadow: every part but bars, frames and brackets, none of whose shadows is wider than `least` metres. */
-export function caster(T, geometry, least = .3, long = 1.6) {
+// The parts of a model, each with its box and its corners.
+function pieces(T, geometry) {
+  const p = geometry.attributes.position, part = partsOf(geometry), parts = new Map(), at = new T.Vector3();
+  for (const i of geometry.index.array) {
+    if (!parts.has(part[i])) parts.set(part[i],{box:new T.Box3(),corners:[]});
+    const one = parts.get(part[i]);
+    one.box.expandByPoint(at.fromBufferAttribute(p,i));
+    one.corners.push(i);
+  }
+  return [...parts.values()];
+}
+
+/** A model whose straight bars (rails cut into many pieces along their length) are one piece each. The shape stays the same. */
+export function wholeBars(T, geometry) {
+  const p = geometry.attributes.position, size = new T.Vector3(), corners = [], mm = v => Math.round(v*1e3);
+  for (const {box,corners:own} of pieces(T,geometry)) {
+    const sides = box.getSize(size).toArray(), long = sides.indexOf(Math.max(...sides)), at = i => [p.getX(i),p.getY(i),p.getZ(i)];
+    const edge = i => at(i).filter((_,k) => k !== long).map(mm).join(), start = new Map(), low = mm(box.min.getComponent(long)), high = mm(box.max.getComponent(long));
+    for (const i of own) if (mm(at(i)[long]) === low) start.set(edge(i),i);
+    // Straight: four edges, and every point lies on one of them.
+    const bar = start.size === 4 && own.every(i => start.has(edge(i)));
+    for (let t=0;t<own.length;t+=3) {
+      const tri = own.slice(t,t+3), to = bar ? tri.map(i => mm(at(i)[long]) === high ? i : start.get(edge(i))) : tri;
+      if (new Set(to.map(i => at(i).map(mm).join())).size === 3) tri.forEach((i,k) => corners.push([i,to[k]]));
+    }
+  }
+  return corners.length < geometry.index.count ? made(T,geometry,corners) : null;
+}
+
+/** Only the parts of a model whose box `keep` wants. */
+export const partsWhere = (T, geometry, keep) => made(T,geometry,pieces(T,geometry).filter(({box}) => keep(box)).flatMap(({corners}) => corners.map(i => [i,i])));
+
+/**
+ * A house or a stall from some metres away: only its small many-sided things (fish, fruit, flowers, rolls of cloth) get coarser, each for
+ * itself, by points of `cell` metres. Null when that saves next to nothing.
+ */
+export function smallCoarse(T, geometry, {cell = .1, size = .8, least = 20} = {}) {
+  const p = geometry.attributes.position, index = geometry.index.array, at = new T.Vector3(), corners = [];
+  for (const {box,corners:own} of pieces(T,geometry)) {
+    if (own.length < 3*least || Math.max(...box.getSize(at).toArray()) > size) for (const i of own) corners.push([i,i]);
+    // Its cells lie evenly round its own middle, so that a round thing stays even.
+    else for (const [t,...places] of gathered({attributes:{position:p},index:{array:own}},cell,box.getCenter(new T.Vector3()).toArray())) places.forEach((place,k) => corners.push([own[t+k],place]));
+  }
+  return corners.length < index.length*.95 ? made(T,geometry,corners) : null;
+}
+
+// The corners of the parts of a house that are worth a shadow: all but bars, frames and brackets, none of whose shadows is wider than `least` metres.
+function worthShadow(T, geometry, least = .3, long = 1.6) {
   const p = geometry.attributes.position, index = geometry.index.array, part = partsOf(geometry), boxes = new Map(), at = new T.Vector3();
   for (const i of index) {
     if (!boxes.has(part[i])) boxes.set(part[i],new T.Box3());
     boxes.get(part[i]).expandByPoint(at.fromBufferAttribute(p,i));
   }
   const worth = new Map([...boxes].map(([key,box]) => { const s = box.getSize(at).toArray().sort((a,b) => a-b); return [key,s[1] >= .6 || s[1] >= least && s[2] >= long]; }));
-  return made(T,geometry,Array.from(index).filter(i => worth.get(part[i])).map(i => [i,i]));
+  return Array.from(index).filter(i => worth.get(part[i]));
 }
 
-/** A mesh that throws the shadow of its coarse copy: the copy's triangles stand behind its own in the same list, and each pass draws its part. */
-export function lightShadow(T, mesh, cell) {
+/** A house without the parts that are not worth a shadow. */
+export const caster = (T, geometry) => made(T,geometry,worthShadow(T,geometry).map(i => [i,i]));
+/** A house of its own (not one of the town's batch) that throws the shadow of those parts only. */
+export const houseShadow = (T, mesh) => shadowOf(mesh,worthShadow(T,mesh.geometry));
+
+/** A mesh that throws the shadow of its coarse copy. */
+export const lightShadow = (T, mesh, cell) => shadowOf(mesh,gathered(mesh.geometry,cell).flatMap(([,...corners]) => corners));
+
+// The triangles for the shadow stand behind the mesh's own in the same list, and each pass draws its part.
+function shadowOf(mesh, corners) {
   const {geometry} = mesh, own = Array.from(geometry.index.array), show = () => geometry.setDrawRange(0,own.length);
-  geometry.setIndex(own.concat(gathered(geometry,cell).flatMap(([,...corners]) => corners)));
+  geometry.setIndex(own.concat(corners));
   mesh.onBeforeShadow = () => geometry.setDrawRange(own.length,Infinity);
   mesh.onAfterShadow = show;
   show();

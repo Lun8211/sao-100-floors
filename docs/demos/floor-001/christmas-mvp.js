@@ -218,16 +218,13 @@ function createHeroTreeDecorations(height, seed = 0) {
   starGroup.add(starCore, starCross);
 
   // Soft warm fairy-light point illumination (2 hero pines + 2 north braziers = 4 total dynamic point lights)
-  const treeLight = new THREE.PointLight(0xffcb80, 9.5, 17, 1.7);
-  treeLight.position.set(0, height * 0.48, 0);
-
-  decor.add(bulbs, baubles, starGroup, treeLight);
+  decor.add(bulbs, baubles, starGroup);
   return {
     group: decor,
     bulbMat,
     starMat,
     starGroup,
-    treeLight,
+    treeLight: null,
     geometries: [bulbGeo, baubleGeo, starCore.geometry, starCross.geometry],
     materials: [bulbMat, baubleMat, starMat],
     phase: seed * 1.7,
@@ -303,6 +300,8 @@ export async function loadChristmasMvpProps({
   getTerrainHeight,
   mats,
   onShadowDirty,
+  prepare = () => {},   // 模型載入後、放進場景前要做的事
+  treeLights = [],      // 樹上的光由外面先建好，光源數量不變就不必重編 shader
   layout = CHRISTMAS_MARKET_LAYOUT,
 }) {
   const rootGroup = new THREE.Group();
@@ -348,7 +347,8 @@ export async function loadChristmasMvpProps({
         filename,
         gltfLoader
           .loadAsync(url)
-          .then((gltf) => {
+          .then(async (gltf) => {
+            await prepare(gltf.scene);
             const box = new THREE.Box3().setFromObject(gltf.scene);
             const size = box.getSize(new THREE.Vector3());
             const center = box.getCenter(new THREE.Vector3());
@@ -404,6 +404,9 @@ export async function loadChristmasMvpProps({
         holder.rotation.y = item.rotY || 0;
         const decor = createHeroTreeDecorations(item.targetHeight, idx * 2.1 + 0.5);
         holder.add(decor.group);
+        decor.treeLight = treeLights[idx] ?? new THREE.PointLight(0xffcb80, 0, 17, 1.7);
+        decor.treeLight.position.set(item.x, placeY(item) + item.targetHeight * 0.48, item.z);
+        if (!decor.treeLight.parent) rootGroup.add(decor.treeLight);
         treeDecors.push(decor);
         rootGroup.add(holder);
         pushCollider({ x: item.x, z: item.z, r: item.colliderR });
@@ -415,8 +418,9 @@ export async function loadChristmasMvpProps({
         const holder = makePropInstance(tpl, { targetHeight: item.targetHeight, sinkY: item.sinkY, castShadow: true, isSmall: false });
         holder.position.set(item.x, placeY(item), item.z);
         holder.rotation.y = item.rotY || 0;
+        // top 是擋鏡頭的高度，見 town-camera.js。
+        pushCollider({ x: item.x, z: item.z, halfX: item.halfX, halfZ: item.halfZ, top: item.targetHeight });
         rootGroup.add(holder);
-        pushCollider({ x: item.x, z: item.z, halfX: item.halfX, halfZ: item.halfZ });
       })
     ),
     ...layout.garlandPillars.map((item) =>

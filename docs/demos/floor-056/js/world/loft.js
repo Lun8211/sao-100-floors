@@ -20,10 +20,10 @@ function localToWorld(b, lx, lz){
 function buildLoft(b){
   const hw = b.w/2, hd = b.d;
   const side = b.stairSide || 1;
-  const loftY = 2.72, platD = 1.95;                 // 平台深度（後段）
+  const loftY = 2.72, platD = 4.4;                  // 平台深度（2026-12-29b 擴大 2.6→4.4，後段整區閣樓）
   const stairX = side*(hw-1.02), z0 = -.55, z1 = -hd+platD;
-  for(let i=0;i<5;i++)
-    kernel.put("wood", kernel.RB(b.w-1.0,.1,.4,.015), 0,loftY-.05,-hd+.22+i*.42,{uvx:3,uv:1});
+  for(let i=0;i<10;i++)
+    kernel.put("wood", kernel.RB(b.w-1.0,.1,.44,.015), 0,loftY-.05,-hd+.24+i*.44,{uvx:3,uv:1});
   kernel.put("log", kernel.RB(b.w-1.0,.2,.16,.02), 0,loftY-.16,z1);
   [-hw+.75,0,hw-.75].forEach(px=>{
     if(Math.abs(px-stairX)<.8) return;
@@ -39,12 +39,14 @@ function buildLoft(b){
       kernel.put("log", kernel.CYL(.035,.045,.92,7), x,loftY+.46,z1);
   });
   const ox = -side*(hw-1.25);
-  kernel.put("fabric", kernel.RB(.9,.16,1.9,.05), ox,loftY+.1,-hd+.95,{col:ROLE_TINT[b.kind]||0x7a4a3a});
-  kernel.put("fabric", kernel.RB(.6,.12,.42,.04), ox,loftY+.24,-hd+.35,{col:0xe8dcc2});
-  kernel.put("wood", kernel.RB(.62,.5,.62,.02), -side*(hw-2.35),loftY+.25,-hd+.55,{uv:1});
-  kernel.lanternHead(0,loftY+1.15,-hd+.9,.85);
-  kernel.put("iron", kernel.CYL(.016,.016,.7,6), 0,loftY+1.55,-hd+.9);
-  const steps = 12, run = z0-z1;
+  kernel.put("fabric", kernel.RB(.9,.16,1.9,.05), ox,loftY+.1,-hd+1.15,{col:ROLE_TINT[b.kind]||0x7a4a3a});
+  kernel.put("fabric", kernel.RB(.6,.12,.42,.04), ox,loftY+.24,-hd+.55,{col:0xe8dcc2});
+  kernel.put("fabric", kernel.RB(2.2,.05,1.5,.02), side*.4,loftY+.03,-hd+3.1,{col:ROLE_TINT[b.kind]||0x7a4a3a});
+  kernel.put("wood", kernel.RB(.62,.5,.62,.02), -side*(hw-2.5),loftY+.25,-hd+.75,{uv:1});
+  kernel.put("wood", kernel.RB(.9,.62,.5,.02), side*(hw-1.5),loftY+.31,-hd+.6,{uv:1});
+  kernel.lanternHead(0,loftY+1.15,-hd+1.6,.85);
+  kernel.put("iron", kernel.CYL(.016,.016,.7,6), 0,loftY+1.55,-hd+1.6);
+  const steps = 18, run = z0-z1;
   for(let i=0;i<steps;i++){
     const t = (i+.5)/steps;
     kernel.put("wood", kernel.RB(.95,.09,run/steps+.09,.015),
@@ -73,12 +75,12 @@ function buildLoft(b){
   kernel.collideSeg(eA.x, eA.z, eB.x, eB.z, .06,
     {y0:b.floorY, y1:b.floorY+loftY-.15, kind:"stairside", los:false});
   if(kernel.addFurniture){ // 閣樓床卷可躺（y=閣樓面，提示高度門檻隔離地面）
-    const p = localToWorld(b, ox, -hd+.95);
+    const p = localToWorld(b, ox, -hd+1.15);
     kernel.addFurniture("bed", p.x, b.floorY+loftY, p.z, b.ry,
       b.name+"閣樓床卷", {topY:b.floorY+loftY+.22});
   }
   b.loftY = loftY;
-  b.stair = {side:side, base:sa, top:sb, loft:localToWorld(b, -side*(hw-1.6), -hd+.95)};
+  b.stair = {side:side, base:sa, top:sb, loft:localToWorld(b, -side*(hw-1.6), -hd+1.15)};
   if(b.spots) b.spots.loft = b.stair.loft;
 }
 

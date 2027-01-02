@@ -1,3 +1,4 @@
+// MIT · ai_assisted: true · human_reviewed: false
 import {createActionBridge} from '../../shared/aincrad-hud/action-bridge.js';
 
 export function controls(canvas,audio,action,blocked,onSuspend=()=>{}){
@@ -27,7 +28,7 @@ export function controls(canvas,audio,action,blocked,onSuspend=()=>{}){
   },{scheme:'a'});
   const send=bridge.send, fire=id=>send({type:'fire',id});
   const reset=()=>send({type:'reset',reason:'focus'});
-  const bindings={KeyM:'map',KeyP:'photo',KeyE:'use',KeyF:'use',KeyH:'heal',KeyQ:'switch',KeyR:'north',Escape:'menu',
+  const bindings={KeyV:'portrait',KeyB:'pastime',KeyG:'greet',KeyM:'map',KeyP:'photo',KeyE:'use',KeyF:'use',KeyH:'heal',KeyQ:'switch',KeyR:'north',Escape:'menu',
     KeyJ:'attack',KeyL:'heavy',KeyK:'guard',Space:'dodge',ArrowLeft:'turnL',ArrowRight:'turnR',KeyC:'lock',Tab:'lock'};
   const isHeld=k=>['attack','heavy','guard','turnL','turnR'].includes(k);
   const refocus=()=>canvas.focus({preventScroll:true});

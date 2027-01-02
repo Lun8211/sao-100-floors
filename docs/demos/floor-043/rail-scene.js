@@ -1,11 +1,12 @@
 // 鳴鉚嶺的高架礦軌：碼頭、絞盤、軌道和支架、道岔燈、礦車、疊鋼巨閘和裡面的熔爐。
 // 位置和規則在 rail-plan.js，這裡只負責畫面。軌道分成幾段，遠的那幾段不畫。
-import { T, Batch, ball, canvas, iron, matte, metal, pi, post, random, ring, round, stone, tau, wood } from './kit.js';
+import { T, Batch, ball, box, canvas, iron, matte, metal, pi, post, random, ring, round, stone, tau, wood } from './kit.js';
 import { coffer } from './coffer.js';
 import { scenery } from './cull.js';
 import { onStage } from './foes.js';
 import { strata } from './frontier.js';
 import { BRINK, CREST, DOCK, HOIST, LENGTH, bents, caches, crags, doorway, STOP, events, fallen, hoard, plate, post as dock, railAt, railSolids, rests, spotOf } from './rail-plan.js';
+import { occupy, strut } from './footprint.js';
 
 const { sin, cos, min, max, abs, hypot, exp } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)),
@@ -100,6 +101,11 @@ export function createRail({ scene, ground, admit, shards, embers }) {
   }
   // 支架：兩條往外撐的腿，一層一層的橫木和斜撐，腳踩在石墩上。
   function trestle(b, list) {
+    // 低處的斜撐和橫木也擋人。
+    const bar = (mat, tint, p, q, w, h) => {
+      b.beam(mat, tint, p, q, w, h);
+      strut(0, p, q, w, high);
+    };
     for (const o of list) {
       const n = max(1, Math.round(o.drop / 7.5)),
         top = [-1, 1].map((k) => beside(o, k * 1, -0.5)),
@@ -108,17 +114,17 @@ export function createRail({ scene, ground, admit, shards, embers }) {
           return [p.x, heightAt(p) - 0.35, p.z];
         }),
         rung = (k, t) => top[k].map((v, i) => v + (foot[k][i] - v) * t);
-      b.beam(matte, 0x4a3a2a, beside(o, -1.35, -0.5), beside(o, 1.35, -0.5), 0.3, 0.3);
+      bar(matte, 0x4a3a2a, beside(o, -1.35, -0.5), beside(o, 1.35, -0.5), 0.3, 0.3);
       for (const k of [0, 1]) {
-        b.beam(matte, TIMBER[k], top[k], foot[k], 0.29, 0.29);
+        bar(matte, TIMBER[k], top[k], foot[k], 0.29, 0.29);
         b.b(stone, 0x8c8478, foot[k][0], foot[k][1] + 0.3, foot[k][2], 0.95, 0.8, 0.95, o.yaw);
         b.b(metal, iron, foot[k][0], foot[k][1] + 0.78, foot[k][2], 0.46, 0.3, 0.46, o.yaw);
       }
       for (let i = 1; i <= n; i++) {
         const t = i / (n + 0.35),
           s = (i - 1) / (n + 0.35);
-        b.beam(matte, 0x5f4a34, rung(0, t), rung(1, t), 0.2, 0.2);
-        i % 2 ? b.beam(metal, SLATE, rung(0, s), rung(1, t), 0.075) : b.beam(metal, SLATE, rung(1, s), rung(0, t), 0.075);
+        bar(matte, 0x5f4a34, rung(0, t), rung(1, t), 0.2, 0.2);
+        i % 2 ? bar(metal, SLATE, rung(0, s), rung(1, t), 0.075) : bar(metal, SLATE, rung(1, s), rung(0, t), 0.075);
       }
     }
     // 相鄰支架之間的長斜撐，一高一低。
@@ -128,7 +134,7 @@ export function createRail({ scene, ground, admit, shards, embers }) {
       for (const k of [-1, 1]) {
         const p = beside(u, k * 1.1, -0.6),
           q = beside(v, k * (1.1 + 0.085 * 6), -min(8, v.drop * 0.7));
-        b.beam(matte, 0x57432f, p, q, 0.14, 0.14);
+        bar(matte, 0x57432f, p, q, 0.14, 0.14);
       }
     }
   }
@@ -171,6 +177,7 @@ export function createRail({ scene, ground, admit, shards, embers }) {
       p = beside(w, 3.1);
     const gy = heightAt({ x: p[0], z: p[2] });
     b.b(stone, 0x8f877a, p[0], gy + 0.7, p[2], 2.4, 1.8, 3);
+    occupy(0, box, gy, p[0], gy + 0.7, p[2], 2.4, 1.8, 3);
     b.b(metal, 0x5a5550, p[0], gy + 3.3, p[2], 2.9, 0.08, 3.5, 0, 0, 0.12);
     for (const u of [-1.05, 1.05]) for (const v of [-1.3, 1.3]) b.b(matte, 0x4d3d2c, p[0] + u, gy + 2.4, p[2] + v, 0.14, 1.8, 0.14);
     // 上坡段中間的牽引鏈和導輪。
@@ -252,7 +259,10 @@ export function createRail({ scene, ground, admit, shards, embers }) {
           pr = c.r + cos(a) * d,
           h = c.tall * (1.05 - 0.6 * (d / c.size) ** 1.5) * (0.7 + 0.4 * rand()),
           v = 0.9 + 0.7 * rand() + c.size * 0.09;
-        b.add(shard, crag, [0xa87432, 0x8a5d2a, 0xc08a42][k % 3], px, high(px, pr) + h * 0.42 - 0.6, -pr, v, h, v * 0.86, a, 0.12 * sin(a), 0.14 * cos(a));
+        const at = [px, high(px, pr) + h * 0.42 - 0.6, -pr, v, h, v * 0.86, a, 0.12 * sin(a), 0.14 * cos(a)];
+        b.add(shard, crag, [0xa87432, 0x8a5d2a, 0xc08a42][k % 3], ...at);
+        // 只補圓盤沒蓋到的外圈。
+        if (d + v > c.size * 0.8) occupy(0, shard, high(px, pr), ...at);
         if (k % 3 === 1) b.add(shard, metal, 0xd9a441, px + sin(a) * v * 0.7, high(px, pr) + 0.7 * h * rand() + 0.3, -pr - cos(a) * v * 0.7, 0.2 + 0.2 * rand(), 1 + rand(), 0.24, a, 0.7 * rand(), 0.6 * rand());
       }
     }

@@ -1,0 +1,28 @@
+// 電影級升級接線與純函式：風化明暗、泡沫距離、倒影只給桌機、手繪貼圖尺寸、常夏太陽。
+import { readFileSync } from 'node:fs';
+import { FACE_SHADE, faceShade, PATINA } from '../world-patina.js';
+import { SEA_PIERS, boxDistance } from '../sea-optics.js';
+import { PAINT_SIZE } from '../hand-painted.js';
+import { FOREST_MIST } from '../ground-mist.js';
+import { detectPerfTier } from '../perf-tier.js';
+let bad = 0; const check = (name, ok) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) bad++; };
+const near = (a, b) => Math.abs(a - b) < 1e-6, read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), html = read('index.html');
+check('明暗倍率 0.64／0.84／1.06／0.97', FACE_SHADE.join() === '0.64,0.84,1.06,0.97');
+check('北面最暗、南面最亮', near(faceShade(0, -1), .64) && near(faceShade(0, 1), 1.06) && near(faceShade(1, 0), .84) && near(faceShade(-1, 0), .97));
+check('明暗倍率繞一圈連續', Array.from({ length: 360 }, (_, i) => [i, i + 1].map((d) => faceShade(Math.sin(d * Math.PI / 180), -Math.cos(d * Math.PI / 180)))).every(([a, b]) => Math.abs(a - b) < .01));
+check('泡沫距離：內負外正', SEA_PIERS.every((b) => boxDistance(b[0], b[1], b) < 0 && near(boxDistance(b[0] + b[2] + 2, b[1], b), 2)));
+check('手繪貼圖 1536／2048', PAINT_SIZE.mobile === 1536 && PAINT_SIZE.desktop === 2048);
+check('資料貼圖用 NoColorSpace', (read('world-patina.js').match(/NoColorSpace/g) || []).length >= 2);
+check('風化材質各有獨立快取鍵', /customProgramCacheKey/.test(read('world-patina.js')) && /customProgramCacheKey/.test(read('sea-optics.js')));
+check('平面倒影只給桌機幾何檔', html.includes("wantMirror = !liteGeo && perfFlags.get('mirror') !== '0'"));
+const phone = { width: 844, height: 390, coarsePointer: true };
+check('手機預設 8 點、?cinema=1 為 4x 與 14 點', detectPerfTier(phone).aoTaps === 8 && detectPerfTier({ ...phone, search: '?cinema=1' }).aoTaps === 14 && detectPerfTier({ ...phone, search: '?cinema=1' }).coastSamples === 4);
+check('桌機 4x MSAA 與 14 點', detectPerfTier({ width: 1280, height: 720 }).coastSamples === 4 && detectPerfTier({ width: 1280, height: 720 }).aoTaps === 14);
+check('靜態陰影、登入模組、dt 上限', html.includes('shadowMap.autoUpdate = false') && html.includes('../../shared/link-start-login.js') && html.includes('Math.min(clock.getDelta(), .05)'));
+check('人眼 1.62 公尺開場', html.includes('surfaceAt(x, z) + 1.62'));
+check('白天時段取夏至太陽', html.includes('getUTCFullYear(), 6, 21') && html.includes('golden: 18.35'));
+check('一鍵白晝／黃昏：按鈕與 T 鍵', html.includes('id="capDusk"') && html.includes("e.code === 'KeyT'"));
+check('暖光圖涵蓋主城、鹽田、Lectio 與山城', [[0, 0], [-60, 104], [255, -150], [300, 60]].every(([x, z]) => x > PATINA.x0 && x < PATINA.x0 + PATINA.w && z > PATINA.z0 && z < PATINA.z0 + PATINA.d));
+check('林間霧不蓋主城', Math.hypot(FOREST_MIST.x, FOREST_MIST.z) > FOREST_MIST.r);
+check('步行前補齊附近城區、固定機位補齊全部', html.includes('state.staged?.flushNear()') && html.includes('state.staged?.flush()'));
+process.exit(bad ? 1 : 0);

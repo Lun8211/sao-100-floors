@@ -44,12 +44,12 @@
   <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@rg147258</text>
 
   <rect x="24" y="83" width="64" height="20" rx="4" fill="#152030" stroke="#93C5FD" stroke-width="0.9"/>
-  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 08</text>
+  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 16</text>
 
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#162436" stroke="#E6D5A8" stroke-width="0.9"/>
   <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">DOMAIN STEWARD</text>
 
-  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Floor 060 Keeper</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Domain Steward</text>
+  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Domain Steward</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Floor 060 Keeper  ·  3D World Architect</text>
 
   <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F060</tspan></text>
 
@@ -84,8 +84,8 @@
   <text x="516" y="148" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">20</text>
   <text x="278" y="170" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">CODE</text>
   <rect x="346" y="162" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="162" width="57" height="7" rx="2" fill="url(#barGrad)"/>
-  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">35</text>
+  <rect x="346" y="162" width="154" height="7" rx="2" fill="url(#barGrad)"/>
+  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">95</text>
 
   <text x="536" y="200" text-anchor="end" fill="#6F7480" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.6">DOMAIN STEWARD · TITANIUM</text>
 </svg>

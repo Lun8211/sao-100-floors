@@ -325,10 +325,13 @@ test('water shader radius follows ground around the island', () => {
 import { createActions } from '../docs/demos/floor-024/actions.js';
 import { createMapState, mapData, rim } from '../docs/demos/floor-024/map-state.js';
 import { readdirSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const demo = new URL('../docs/demos/floor-024/',import.meta.url);
 test('only the interface providers touch interface elements or listen for input', () => {
-  for (const file of readdirSync(demo).filter(f => f.endsWith('.js') && !['hud.js','hud-shared.js','life-panel.js','burst-overlay.js'].includes(f))) {
+  for (const file of readdirSync(demo).filter(f => f.endsWith('.js') && !['hud.js','hud-shared.js','life-panel.js','burst-overlay.js','load-panel.js'].includes(f))) {
     const code = readFileSync(new URL(file,demo),'utf8');
     assert.doesNotMatch(code,/querySelector|getElementById|textContent|innerHTML|\.onclick|\.onpointer|'(key|pointer|touch|mouse|wheel|click)\w*'\s*,/,file);
   }
@@ -464,9 +467,32 @@ test('right goes to the right of the screen at every heading', () => {
 });
 
 // Each combat module keeps its tests in its own test_floor_024_<module>.mjs.
-for (const file of readdirSync(new URL('.',import.meta.url)).sort()) {
-  if (/^test_floor_024_\w+\.mjs$/.test(file)) await import(`./${file}`);
+// Every module has its own file and its own process; as many run at once as leave the computer usable. The two that take
+// longest go first, or the others would wait for them at the end.
+const slow = ['test_floor_024_sunken.mjs','test_floor_024_wild.mjs'];
+const files = readdirSync(new URL('.',import.meta.url)).filter(f => /^test_floor_024_\w+\.mjs$/.test(f))
+  .sort((a,b) => slow.includes(b)-slow.includes(a) || (a < b ? -1 : 1));
+const lanes = Math.max(1,Math.min(8,Number(process.env.F024_TEST_JOBS) || Math.ceil(availableParallelism()/2)));
+function alone(file) {
+  const {NODE_TEST_CONTEXT, ...env} = process.env; // or the file would report to this process instead of printing
+  return new Promise(done => {
+    const child = spawn(process.execPath,['--test-reporter=tap',fileURLToPath(new URL(file,import.meta.url))],{env});
+    let text = '';
+    for (const out of [child.stdout,child.stderr]) out.setEncoding('utf8').on('data',more => { text += more; });
+    child.on('error',error => { text += error; });
+    child.on('close',code => done({code,text}));
+  });
 }
+test('modules',{concurrency:lanes}, async t => {
+  let sum = 0, skipped = [];
+  await Promise.all(files.map(file => t.test(file, async () => {
+    const {code,text} = await alone(file), count = name => Number(text.match(new RegExp(`^# ${name} (\\d+)$`,'m'))?.[1] ?? NaN);
+    assert.ok(code === 0 && count('pass') > 0 && count('pass')+count('skipped') === count('tests'),`${file} ended with ${code}\n${text}`);
+    sum += count('pass');
+    if (count('skipped')) skipped.push(file);
+  })));
+  t.diagnostic(`${sum} tests in ${files.length} files, ${lanes} at once; skipped tests in: ${skipped.join(', ') || 'none'}`);
+});
 
 import { stores } from '../docs/demos/floor-024/shop-data.js';
 

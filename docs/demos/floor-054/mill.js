@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// MIT · ai_assisted: true · human_reviewed: true
 // 月桂王街、月桂宮正殿、花庭甲。座標為公尺，生物面向 +Z。
 import * as T from 'three'
 
@@ -20,6 +20,8 @@ function joint(parent, x=0, y=0, z=0) {
 const cube = new T.BoxGeometry()
 const round = new T.SphereGeometry(1,16,10)
 const peg = new T.CylinderGeometry(1,1,1,8)
+// A 64-triangle bead for studs a few centimetres wide.
+const stud = new T.SphereGeometry(1,8,5)
 const up = vec(0,1,0)
 class Part {
   positions = []
@@ -67,15 +69,16 @@ class Part {
   // Folded fabric and leaded panes are shallow quads, without boxed side walls.
   panel(color,a,b,c,d,tones=[1,1,1,1]){
     const base=this.positions.length/3, tint=new T.Color(color)
-    const points=[a,b,c,d].map(v=>vec(...v).applyMatrix4(this.pose))
+    const points=(d?[a,b,c,d]:[a,b,c]).map(v=>vec(...v).applyMatrix4(this.pose))
     const normal=vec().subVectors(points[1],points[0])
       .cross(vec().subVectors(points[2],points[0])).normalize()
-    for(let i=0;i<4;i++){
+    for(let i=0;i<points.length;i++){
       this.positions.push(...points[i].toArray())
       this.normals.push(normal.x,normal.y,normal.z)
       this.colors.push(tint.r*tones[i],tint.g*tones[i],tint.b*tones[i])
     }
-    this.indices.push(base,base+1,base+2,base,base+2,base+3)
+    this.indices.push(base,base+1,base+2)
+    if(d)this.indices.push(base,base+2,base+3)
   }
   // Cut plates in the local XY plane with a small highlight on the rim.
   plate(color,points,z,depth,edge=.025) {
@@ -168,13 +171,209 @@ function footprint(parent,w,d) {
   return m
 }
 
-export function createBeetle() {
+// A folded elytron, from its dark hinge to its ivory tip. Both silhouettes
+// reuse one indexed shape and one instanced draw, hidden between attacks.
+function petalMesh(root,count){
+  const g=new T.BufferGeometry(),points=[],colors=[],index=[]
+  const rim=new T.Color(0xffecad),rose=new T.Color(0xe73d79),tip=new T.Color(0xffcedb)
+  const ribs=[-1,-.87,-.08,0,.08,.87,1]
+  for(let j=0;j<=10;j++){
+    const v=j/10,w=.028+.285*sin(PI*v)**.7
+    for(const [i,u] of ribs.entries()){
+      const k=points.length/3
+      points.push(u*w,.145*sin(PI*v)+.075*v**3-.27*w*Math.abs(u),v)
+      const c=Math.abs(u)===1||!u?rim:rose.clone().lerp(tip,v*v)
+      const light=(.45+.64*v)*(u<0?.85:1)
+      colors.push(c.r*light,c.g*light,c.b*light)
+      if(i&&j)index.push(k-8,k-1,k,k-8,k,k-7)
+    }
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  g.setIndex(index);g.computeVertexNormals()
+  const mat=enamel(.43,.16);mat.side=T.DoubleSide
+  const petals=new T.InstancedMesh(g,mat,count)
+  petals.frustumCulled=false;root.add(petals)
+  return petals
+}
+function shellFan(root){
+  const petals=petalMesh(root,8),arm=new T.Object3D()
+  petals.visible=false
+  return (bloom,impact,fold,lunge)=>{
+    petals.visible=bloom>0||impact>0||fold>0
+    if(!petals.visible)return
+    petals.count=fold?4:8
+    for(let i=0;i<petals.count;i++){
+      const s=i%2?1:-1
+      if(fold){
+        const high=i<2
+        arm.position.set(s*(high?.235:.34),high?.59:.45,-.51-.07*fold)
+        arm.rotation.set(high?.045:-.028,s*(high?-.14:-.19),s*(high?.48:1.24),'YXZ')
+        arm.scale.set(.91*fold,1,(high?1.56:1.38)*Math.sqrt(fold))
+      }else{
+        // Through the wind-up the eight petals gather into two wings that swing
+        // out from the back, so the opening angle reads from the front without
+        // colour. They spread back to the even ring while pressing down.
+        const ring=i*TAU/8+PI/8,out=impact?1-impact:0
+        const side=i<4?PI/2:3*PI/2,wing=PI+(side+(ring-side)*.55-PI)*bloom
+        const a=wing+(ring-wing)*(impact?1:lunge)
+        const radius=.19+(impact?out*1.61:0)
+        // Odd petals form a longer, lower skirt. The inner tips dip first and
+        // the skirt follows, so both rings are flat on the landing tick.
+        const skirt=i%2*bloom,dip=impact?lunge:T.MathUtils.smoothstep(lunge,.36*(i%2),.64+.36*(i%2))
+        arm.position.set(radius*sin(a),.6+(.13*bloom-.08*skirt)*(1-dip)+.44*sin(PI*out)-.39*out,radius*cos(a)-.10)
+        arm.rotation.set((-.2-.39*bloom+.24*skirt)*(1-dip)*(1-out),a,s*(.13+out*.72),'YXZ')
+        const size=impact?impact**1.55:Math.sqrt(bloom)
+        arm.scale.set(1.13*size,size,(1.21+.16*dip+.13*skirt*(1-dip))*size)
+      }
+      arm.updateMatrix();petals.setMatrixAt(i,arm.matrix)
+    }
+    petals.instanceMatrix.needsUpdate=true
+  }
+}
+
+// The same ribbed petals tile the bundle. Their centres spin one radian
+// per radius travelled, then scatter from the point of contact.
+export function createPetalBall(){
+  const root=new T.Group(),core=new Part(),count=34
+  core.oval(0xb42758,0,0,0,.51,.51,.51)
+  const seed=core.bake(root,enamel(.71,.12)),petals=petalMesh(root,count)
+  const arm=new T.Object3D(),axis=vec(1,0,0),turn=new T.Quaternion()
+  const tiles=Array.from({length:count},(_,i)=>{
+    const az=i*2.399963,lat=Math.acos(1-2*(i+.5)/count)
+    const n=vec(sin(az)*sin(lat),cos(lat),cos(az)*sin(lat))
+    arm.quaternion.setFromUnitVectors(up,n)
+    arm.rotateY(az+.72);arm.rotateX(.31)
+    const base=vec(0,0,-.27).applyQuaternion(arm.quaternion).addScaledVector(n,.53)
+    return {az,base,q:arm.quaternion.clone()}
+  })
+  return {root,update(roll,scatter,size){
+    root.visible=size>.01&&scatter<1
+    if(!root.visible)return
+    turn.setFromAxisAngle(axis,roll)
+    root.scale.setScalar(size)
+    seed.visible=scatter<.3
+    seed.scale.setScalar(Math.max(.01,1-3*scatter))
+    for(let i=0;i<count;i++){
+      const {az,base,q}=tiles[i],d=scatter*(.73+.33*(i%4))
+      arm.position.copy(base).applyQuaternion(turn)
+      arm.quaternion.multiplyQuaternions(turn,q)
+      if(scatter){
+        arm.position.x+=sin(az)*d
+        arm.position.y+=sin(scatter*PI)*(.53+.25*(i%4))-.65*scatter
+        arm.position.z+=cos(az)*d
+        arm.rotateZ(scatter*az*.22)
+      }
+      arm.scale.set(.92,.74,.62).multiplyScalar(1-scatter)
+      arm.updateMatrix();petals.setMatrixAt(i,arm.matrix)
+    }
+    petals.instanceMatrix.needsUpdate=true
+  }}
+}
+
+// The rushing beetle sets both front tarsi together. A pale lower blade
+// traces the grass line even against the much darker body.
+function diggingLegs(root,material){
+  const pair=new Part()
+  for(const s of [-1,1]){
+    const hip=[s*.21,.31,.21],knee=[s*.59,.49,.55],ankle=[s*.74,.067,.86]
+    pair.bar(black,...hip,...knee,.089,.067)
+    pair.bar(blue,...knee,...ankle,.084,.047)
+    pair.bar(gold,s*.59,.51,.607,s*.75,.083,.894,.054,.032)
+    pair.bar(cream,...ankle,s*.62,.024,1.13,.066,.022)
+    const tip=[s*.84,.28,.81],rim=[s*.66,.36,.754]
+    pair.panel(0x328f85,knee,tip,ankle,rim)
+    pair.panel(0x328f85,rim,ankle,tip,knee)
+    pair.bar(gold,...knee,...tip,.032,.008)
+  }
+  const limbs=pair.bake(root,material)
+  limbs.name='花庭甲 · 前足'
+  return (charge,fold,speed,t)=>{
+    const spread=T.MathUtils.smoothstep(charge,0,.31)
+    const reach=spread*(1-.36*fold)
+    limbs.scale.set(1+.35*reach,1+.34*spread-.64*fold,1+.15*reach-.31*fold)
+    limbs.position.y=.125*sin(PI*spread)+speed*.06*max(0,sin(19*t))
+    limbs.position.z=.081*reach-.11*fold+speed*.09*cos(19*t)
+  }
+}
+
+// The gilded scoops are hinged at the thorax. They rise above the bundle
+// before it rolls, then open outward and recoil when the claws let go.
+function rollerShell(carapace,material){
+  const shield=new Part(),belly=new Part()
+  for(const s of [-1,1]){
+    const a=[s*.27,0,0],b=[s*.69,.12,.54],c=[s*.87,.91,.62],d=[s*.38,.56,.13]
+    const ridge=[s*.64,.42,.5]
+    for(const [u,v,col] of [[a,b,0x195462],[b,c,0x379087],[c,d,0x87c7a3],[d,a,0x296878]]){
+      shield.panel(col,u,v,ridge)
+      shield.panel(col,v,u,ridge)
+      shield.bar(gold,...u,...v,.033,.019)
+    }
+    shield.bar(cream,...a,...ridge,.022,.033)
+    shield.bar(cream,...ridge,...c,.033,.011)
+    shield.bar(jade,s*.34,.3,.07,s*.53,.92,.28,.084,.011)
+    shield.bar(gold,s*.37,.3,.09,s*.53,.92,.28,.031,.014)
+  }
+  const scoops=shield.bake(carapace,material)
+  scoops.name='捲瓣甲 · 抱爪'
+  scoops.position.set(0,.31,.37)
+  // Segmented pale ventral plates, only uncovered by a stone impact.
+  for(let j=0;j<5;j++){
+    const z=.27-.18*j,width=.385-.041*(j-2)**2
+    belly.oval(j%2?0xffc76c:0xffeabc,0,.104,z,width,.148,.123)
+    for(const s of [-1,1])belly.bar(bronze,0,-.032,z+.048,s*width,.08,z+.088,.013,.025)
+  }
+  const flank=belly.bake(carapace,enamel(.67,.04),false)
+  flank.name='捲瓣甲 · 側腹'
+  flank.visible=false
+  // Two dark lips ride 2 cm proud of the three widest ventral plates, clear of
+  // the ribs. They draw back to a rim at the flank with the roll and shut over
+  // the pale plates before it rights itself.
+  const sag=(x,width=.385)=>.104-.166*Math.sqrt(1-(x/width)**2)
+  const lips=[-1,1].map(s=>{
+    const lip=new Part()
+    // Each half runs from the middle plate to the narrower one beside it.
+    for(const end of [-1,1]) for(let i=0;i<5;i++){
+      const x=.3-.055*i,z=-.09+.2*end
+      const a=[-s*.055*i,sag(x),-.09],b=[a[0]-s*.055,sag(x-.055),-.09]
+      const c=[b[0],sag(x-.055,.344),z],d=[a[0],sag(x,.344),z]
+      lip.panel(0x195462,...(end*s<0?[a,b,c,d]:[d,c,b,a]))
+    }
+    lip.tube(gold,-s*.275,sag(.025)-.006,-.09,.016,.4,AZ,.016,4)
+    const m=lip.bake(joint(carapace,s*.3,0,0),material,false)
+    m.name='捲瓣甲 · 腹緣'
+    return m
+  })
+  return (push,release,lean,gape)=>{
+    scoops.rotation.x=.33-.46*push+.16*release
+    scoops.scale.set(1+.41*release,1+.36*push-.42*lean,1+.29*push)
+    scoops.position.z=.37+.19*release
+    flank.visible=lean>0
+    flank.scale.y=lean
+    flank.material.emissive.setHex(0xffab34).multiplyScalar(.28*lean)
+    for(const m of lips){
+      m.visible=lean>0
+      // Narrowing alone would stand the lip on edge. Lower it as well so the
+      // gold edge stays on the curve, and flatten it together with the plates.
+      m.parent.scale.set(1-.82*gape,lean*sag(.025+.2255*gape)/sag(.025),1)
+    }
+  }
+}
+
+export function createBeetle(pusher=false,charger=false) {
   const root=new T.Group(), carapace=joint(root), shell=new Part(), eyes=new Part()
-  const coat=enamel(.3,.28), legMat=enamel(.45,.15), legs=[]
+  const coat=enamel(.3,.28), legMat=enamel(.45,.15), legs=[],fan=pusher?null:shellFan(root)
+  const dig=charger?diggingLegs(root,legMat):null,feelers=[]
+  const roll=pusher?rollerShell(carapace,coat):null
   footprint(root,1.85,1.96)
   shell.oval(black,0,.34,-.09,.45,.34,.59)
   shell.oval(blue,0,.38,.34,.37,.28,.3)
   for(const s of [-1,1]){
+    if(pusher){
+      shell.oval(0xffb547,s*.36,.51,-.2,.181,.286,.51,[.24,0,-s*.46])
+      shell.oval(0x2f5657,s*.434,.61,-.24,.109,.158,.39,[.24,0,-s*.46])
+      shell.bar(gold,s*.38,.67,-.16,s*.51,1.04,-.81,.082,.01)
+    }
     shell.oval(0x218a84,.2*s,.43,-.16,.253,.31,.5,[0,0,-s*.12])
     for(let i=0;i<3;i++){
       shell.oval(i===1?cream:gold,.33*s,.662-.03*i,.06-i*.22,.055,.025,.07)
@@ -186,8 +385,35 @@ export function createBeetle() {
     }
     shell.bar(jade,.16*s,.39,.54,.24*s,.39,.73,.063,.047)
     shell.bar(gold,.24*s,.39,.73,.08*s,.47,.84,.048,.008)
-    shell.bar(black,.2*s,.49,.45,.42*s,.84,.67,.016,.009)
-    shell.oval(ember,.42*s,.84,.67,.038,.038,.038)
+    // The rushing beetle hinges both feelers at the brow. The other two
+    // variants keep them fused to the shell.
+    const stalk=charger?new Part():shell
+    if(charger){
+      stalk.pose.makeTranslation(-.2*s,-.49,-.45)
+      stalk.bar(bronze,.2*s,.49,.45,.223*s,.527,.473,.056)
+    }
+    if(charger){
+      // Each feeler is a tapering horn with a pale leading edge, so the open
+      // pair and the closed arch read at a distance. The bead keeps its centre.
+      const beam=[[.2,.49,.45],[.33,.6,.53],[.41,.73,.62],[.42,.84,.67]].map(([x,y,z])=>[x*s,y,z])
+      const tone=[black,0x1a4355,bronze],girth=[.054,.043,.033,.021]
+      for(let k=0;k<3;k++){
+        stalk.bar(tone[k],...beam[k],...beam[k+1],girth[k],girth[k+1])
+        const [a,b]=[beam[k],beam[k+1]].map(([x,y,z],j)=>[x+.01*s,y+.012,z+girth[k+j]*.82])
+        stalk.bar(cream,...a,...b,.019,.015)
+      }
+      stalk.bar(gold,...beam[1],.42*s,.6,.43,.024,.004)
+      stalk.bar(gold,.414*s,.79,.647,.419*s,.828,.665,.033)
+      stalk.add(stud,ember,.42*s,.84,.67,.06,.06,.06)
+    }else{
+      stalk.bar(black,.2*s,.49,.45,.42*s,.84,.67,.016,.009)
+      stalk.oval(ember,.42*s,.84,.67,.038,.038,.038)
+    }
+    if(charger){
+      const feeler=stalk.bake(joint(carapace,.2*s,.49,.45),coat,false)
+      feeler.name='花庭甲 · 觸鬚'
+      feelers.push(feeler)
+    }
     // A pale cutting edge on each mandible makes the direction of the wind-up visible.
     shell.bar(0x2a474d,.28*s,.35,.52,.34*s,.24,.74,.064,.044)
     shell.bar(gold,.34*s,.24,.74,.18*s,.24,.978,.044,.013)
@@ -212,33 +438,66 @@ export function createBeetle() {
   for(const group of [-1,1]){
     const limbs=new Part()
     for(let i=-1;i<=1;i++){
+      if(charger&&i===1)continue
       const s=i===0?-group:group, z=i*.31-.05
       limbs.bar(black,.26*s,.29,z,.56*s,.38,z*1.35,.073,.049)
       limbs.bar(jade,.56*s,.38,z*1.35,.69*s,.05,z*1.6,.052,.023)
-      limbs.bar(black,.69*s,.05,z*1.6,.75*s,.022,z*1.76,.04,.012)
+      // The roller braces on pale cleats: each planted foot, and the turn of
+      // its stance behind the bundle, shows against the slope.
+      if(pusher)limbs.bar(cream,.69*s,.05,z*1.6,.79*s,.024,z*1.8,.058,.032)
+      else limbs.bar(black,.69*s,.05,z*1.6,.75*s,.022,z*1.76,.04,.012)
     }
     legs.push(limbs.bake(root,legMat))
   }
-  return {root,update(t,dt,{speed=0,attack=0,hit=0,charge=0,stun=0}={}){
-    const lunge=sin(PI*attack),fold=charge*charge*(3-2*charge)
+  return {root,update(t,dt,{speed=0,attack=0,impact=0,hit=0,charge=0,stun=0,push=0,release=0,tilt=0,gape=0}={}){
+    const fold=T.MathUtils.smoothstep(charge,.14,.88)
+    const bloom=T.MathUtils.smoothstep(attack,0,.61)
+    const lunge=impact||T.MathUtils.smoothstep(attack,.72,1)
+    fan?.(bloom,impact,fold,lunge)
+    dig?.(charge,fold,speed,t)
     const stagger=Math.min(1,stun*3)
-    carapace.scale.y=1-.32*fold-.09*stagger
-    carapace.rotation.x=.22*lunge-.28*hit+.24*fold-.12*stagger
-    carapace.rotation.z=.215*stagger*sin(t*17)
-    carapace.position.x=.06*stagger*cos(t*17)
-    carapace.position.y=.02*sin(5*t)+.08*lunge+.028*speed+.027*stagger+.18*fold
-    carapace.position.z=.2*lunge-.17*fold-.055*stagger
+    // Only the rush can end against the column. Its two tripods buckle, then
+    // push the shell up one after the other while the daze runs out.
+    const slump=legs.map((_,i)=>dig?T.MathUtils.smoothstep(stun,.6-.3*i,.9-.3*i):0)
+    const sunk=(slump[0]+slump[1])/2,sway=stagger*(dig?.35+.65*sunk:1)
+    carapace.scale.y=1-.36*fold-.09*stagger-.15*lunge-.1*sunk
+    carapace.rotation.x=.19*lunge-.28*hit+.18*fold-.12*stagger-.075*bloom*(1-lunge)
+    carapace.rotation.z=.215*sway*sin(t*17)+.26*(slump[1]-slump[0])
+    carapace.position.x=.06*sway*cos(t*17)
+    carapace.position.y=.02*sin(5*t)+.05*lunge+.028*speed+.027*stagger+.073*fold+.084*bloom*(1-lunge)-.06*sunk
+    carapace.position.z=.22*lunge-.17*fold-.055*stagger
+    if(pusher){
+      const lean=Math.abs(tilt)
+      roll(push,release,lean,gape)
+      carapace.rotation.x+=.32*push-.26*lean-.17*release
+      carapace.rotation.z+=tilt*1.43
+      carapace.position.x+=tilt*.38
+      carapace.position.y+=.096*push+.52*lean+.093*release
+      carapace.position.z+=push*(.088+.034*sin(t*18))
+    }
     for(const [i,leg] of legs.entries()){
       // Pull the knees in first, then lock both tripods against the ground.
       const tuck=1-(1-charge)**3
-      leg.scale.set(1-.39*tuck+.16*stagger,1-.35*fold-.16*stagger,1-.39*tuck)
+      const down=slump[i],heave=sin(PI*down)
+      leg.scale.set(1-.39*tuck+.16*stagger+.21*bloom+.15*down,1-.35*fold-.16*stagger-.28*down+.14*heave,1-.39*tuck)
       leg.rotation.y=.09*stagger*sin(t*13+i*PI)
       leg.position.z=speed*.12*cos(19*t+i*PI)-.092*fold
       leg.position.y=speed*.088*max(0,sin(19*t+i*PI))
     }
+    // The edge of awareness never passes .268. The rush enters at .27 on
+    // the tick that paints the red line, so the feelers snap shut only then.
+    const perk=T.MathUtils.smoothstep(charge,0,.12)
+    const lock=charge>.269?.25+.75*T.MathUtils.smoothstep(charge,.27,.4):0
+    for(const [i,f] of feelers.entries()){
+      const s=i?1:-1
+      // Grow against the flattening shell so the closed tips stay above the brow.
+      f.parent.scale.setScalar(1+.6*perk+.55*fold)
+      f.parent.rotation.set(-.55*perk*(1-lock)-.1*lock+.5*stagger,0,
+        s*(.56*perk*(1-lock)+(.87-.07*fold)*lock-.35*stagger)+.1*sway*sin(t*17+i*PI))
+    }
     gaze.material.color.set(stun>0?0x87d9ff:charge>.5?0xff5624:0xffffff)
     coat.emissive.set(stun>0?0x49c4af:0xff8726)
-      .multiplyScalar(.81*hit+.28*lunge+(.18+.1*sin(t*26))*fold+.13*stagger)
+      .multiplyScalar(.81*hit+.22*bloom+.28*lunge+(.18+.1*sin(t*26))*fold+.13*stagger)
   }}
 }
 
@@ -398,6 +657,7 @@ function palaceFloor(group,w,d,z,isBoss) {
   const plane=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({
     map,bumpMap:map,bumpScale:.045,roughness:.71,metalness:.115
   }))
+  plane.name="王冠・石地"
   plane.receiveShadow=true
   plane.rotation.x=-PI/2
   plane.position.z=z

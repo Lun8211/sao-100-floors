@@ -11,6 +11,8 @@ export function createVitals({max = 6494} = {}) {
       now = Math.max(0,now-amount);
       quiet = 0;
     },
+    // Harm that lingers from an earlier blow (poison, bleeding): it is no fight, so the quiet goes on.
+    wear(amount) { now = Math.max(0,now-amount); },
     // Eight seconds without a fight.
     get calm() { return quiet >= patience; },
     // Once a step of 1/60 s. `fighting` holds the filling back, on safe ground it starts at once.

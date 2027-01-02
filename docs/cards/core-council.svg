@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1182" height="1016" viewBox="0 0 1182 1016" role="img" aria-label="SAO 100 Floors Cardinal Council (7 members)">
+<svg xmlns="http://www.w3.org/2000/svg" width="1182" height="1016" viewBox="0 0 1182 1016" role="img" aria-label="SAO 100 Floors Cardinal Council (8 members)">
   <rect x="0" y="0" width="1182" height="1016" rx="14" fill="#070A0F" stroke="#334155" stroke-width="1"/>
   <rect x="1" y="1" width="1180" height="3" rx="2" fill="#E6D5A8" opacity="0.75"/>
   <text x="22" y="30" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="2.2">CARDINAL COUNCIL  //  FOUNDER &amp; CORE MAINTAINERS</text>
-  <text x="1160" y="30" text-anchor="end" fill="#94A3B8" font-family="Consolas, monospace" font-size="11">7 MEMBERS · AUTO-SYNCED</text>
+  <text x="1160" y="30" text-anchor="end" fill="#94A3B8" font-family="Consolas, monospace" font-size="11">8 MEMBERS · AUTO-SYNCED</text>
   <line x1="22" y1="44" x2="1160" y2="44" stroke="#334155" stroke-width="1"/>
   <g transform="translate(22, 62)">
   <defs>
@@ -56,9 +56,9 @@
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#2B1016" stroke="#D94B5F" stroke-width="0.9"/>
   <text x="164" y="96.5" text-anchor="middle" fill="#F8B4BE" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">SOVEREIGN FOUNDER</text>
 
-  <text x="24" y="118" fill="#D5C5A3" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  World Architect  ·  Master Smith</text>
+  <text x="24" y="118" fill="#D5C5A3" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  World Architect  ·  Master Smith</text><text x="24" y="131" fill="#D5C5A3" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">3D World Architect</text>
 
-  <text x="24" y="140" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F043</tspan></text>
+  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F043</tspan></text>
 
   <!-- EXP Bar -->
   <text x="24" y="166" fill="#E8CE96" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.8">NEXT LV EXP</text>
@@ -140,7 +140,7 @@
   <line x1="24" y1="42" x2="516" y2="42" stroke="#CBD5E1" stroke-opacity="0.28" stroke-width="1"/>
 
   <!-- Left Identity Column -->
-  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@jeffery0103</text>
+  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="17.9" font-weight="700">@CyberNovaPixelPulse</text>
 
   <rect x="24" y="83" width="64" height="20" rx="4" fill="#152030" stroke="#93C5FD" stroke-width="0.9"/>
   <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 20</text>
@@ -148,9 +148,9 @@
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#162436" stroke="#E6D5A8" stroke-width="0.9"/>
   <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">CORE MAINTAINER</text>
 
-  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Beater  ·  Bard of Aincrad  ·  3D World Architect</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Floor Pioneer  ·  Core Maintainer  ·  Domain Stewar…</text>
+  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Beater  ·  Bard of Aincrad  ·  Core Maintainer</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">RFC Author  ·  Floor 032 Keeper  ·  Domain Steward…</text>
 
-  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">PIONEER: <tspan fill="#F3EFE6" font-weight="600">F021, F080, F094 · RFC×1</tspan></text>
+  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F032 · RFC×1</tspan></text>
 
   <!-- EXP Bar -->
   <text x="24" y="166" fill="#E6D5A8" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.8">NEXT LV EXP</text>
@@ -158,7 +158,7 @@
   <rect x="24" y="172" width="131" height="6" rx="3" fill="url(#cc1_expGrad)"/>
 
   <!-- Quote -->
-  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“領域代表：全塔主程式殼、共用天空、存檔與觸控 HUD”</text>
+  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“第 32 層開拓層主 — 共同築起鋼鐵之城。”</text>
 
   <!-- Divider -->
   <line x1="256" y1="56" x2="256" y2="196" stroke="#CBD5E1" stroke-opacity="0.22" stroke-width="1"/>
@@ -232,17 +232,17 @@
   <line x1="24" y1="42" x2="516" y2="42" stroke="#CBD5E1" stroke-opacity="0.28" stroke-width="1"/>
 
   <!-- Left Identity Column -->
-  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@Lun8211</text>
+  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@jeffery0103</text>
 
   <rect x="24" y="83" width="64" height="20" rx="4" fill="#152030" stroke="#93C5FD" stroke-width="0.9"/>
-  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 18</text>
+  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 20</text>
 
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#162436" stroke="#E6D5A8" stroke-width="0.9"/>
   <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">CORE MAINTAINER</text>
 
-  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.0" font-weight="600">Beater  ·  Bard of Aincrad  ·  3D World Architect</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.0" font-weight="600">Floor 015 Keeper  ·  Core Maintainer</text>
+  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Beater  ·  Bard of Aincrad  ·  3D World Architect</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Core Maintainer  ·  Domain Steward  ·  RFC Author…</text>
 
-  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F015</tspan></text>
+  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">PIONEER: <tspan fill="#F3EFE6" font-weight="600">F021, F080, F094 · RFC×1</tspan></text>
 
   <!-- EXP Bar -->
   <text x="24" y="166" fill="#E6D5A8" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.8">NEXT LV EXP</text>
@@ -250,7 +250,7 @@
   <rect x="24" y="172" width="131" height="6" rx="3" fill="url(#cc2_expGrad)"/>
 
   <!-- Quote -->
-  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“第 15 層開拓層主 — 共同築起鋼鐵之城。”</text>
+  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“領域代表：全塔主程式殼、共用天空、存檔與觸控 HUD”</text>
 
   <!-- Divider -->
   <line x1="256" y1="56" x2="256" y2="196" stroke="#CBD5E1" stroke-opacity="0.22" stroke-width="1"/>
@@ -259,8 +259,8 @@
   <text x="278" y="61" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.2">BUILDER SKILL PROFICIENCY</text>
   <text x="278" y="82" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">LORE</text>
   <rect x="346" y="74" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="74" width="126" height="7" rx="2" fill="url(#cc2_barGrad)"/>
-  <text x="516" y="82" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">78</text>
+  <rect x="346" y="74" width="136" height="7" rx="2" fill="url(#cc2_barGrad)"/>
+  <text x="516" y="82" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">84</text>
   <text x="278" y="104" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">BOSS</text>
   <rect x="346" y="96" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
   <rect x="346" y="96" width="133" height="7" rx="2" fill="url(#cc2_barGrad)"/>
@@ -320,21 +320,21 @@
   </g>
 
   <!-- Header -->
-  <text x="24" y="31" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.7">CARDINAL COUNCIL  //  CORE MAINTAINER</text>
+  <text x="24" y="31" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.7">CARDINAL COUNCIL  //  DOMAIN STEWARD</text>
   <line x1="24" y1="42" x2="516" y2="42" stroke="#CBD5E1" stroke-opacity="0.28" stroke-width="1"/>
 
   <!-- Left Identity Column -->
-  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="17.9" font-weight="700">@CyberNovaPixelPulse</text>
+  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@YiShan8787</text>
 
   <rect x="24" y="83" width="64" height="20" rx="4" fill="#152030" stroke="#93C5FD" stroke-width="0.9"/>
-  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 12</text>
+  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 19</text>
 
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#162436" stroke="#E6D5A8" stroke-width="0.9"/>
-  <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">CORE MAINTAINER</text>
+  <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">DOMAIN STEWARD</text>
 
-  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="600">Beater  ·  Bard of Aincrad  ·  Floor 032 Keeper</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="600">Core Maintainer  ·  RFC Author</text>
+  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="600">Beater  ·  Bard of Aincrad  ·  Floor 024 Keeper</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="600">Domain Steward  ·  3D World Architect</text>
 
-  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F032 · RFC×1</tspan></text>
+  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F024, F085</tspan></text>
 
   <!-- EXP Bar -->
   <text x="24" y="166" fill="#E6D5A8" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.8">NEXT LV EXP</text>
@@ -342,7 +342,7 @@
   <rect x="24" y="172" width="131" height="6" rx="3" fill="url(#cc3_expGrad)"/>
 
   <!-- Quote -->
-  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“第 32 層開拓層主 — 共同築起鋼鐵之城。”</text>
+  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“第 24 層開拓層主 — 共同築起鋼鐵之城。”</text>
 
   <!-- Divider -->
   <line x1="256" y1="56" x2="256" y2="196" stroke="#CBD5E1" stroke-opacity="0.22" stroke-width="1"/>
@@ -351,26 +351,26 @@
   <text x="278" y="61" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.2">BUILDER SKILL PROFICIENCY</text>
   <text x="278" y="82" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">LORE</text>
   <rect x="346" y="74" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="74" width="136" height="7" rx="2" fill="url(#cc3_barGrad)"/>
-  <text x="516" y="82" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">84</text>
+  <rect x="346" y="74" width="126" height="7" rx="2" fill="url(#cc3_barGrad)"/>
+  <text x="516" y="82" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">78</text>
   <text x="278" y="104" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">BOSS</text>
   <rect x="346" y="96" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="96" width="133" height="7" rx="2" fill="url(#cc3_barGrad)"/>
-  <text x="516" y="104" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">82</text>
+  <rect x="346" y="96" width="40" height="7" rx="2" fill="url(#cc3_barGrad)"/>
+  <text x="516" y="104" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">25</text>
   <text x="278" y="126" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">MAP/ENV</text>
   <rect x="346" y="118" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
   <rect x="346" y="118" width="143" height="7" rx="2" fill="url(#cc3_barGrad)"/>
   <text x="516" y="126" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">88</text>
   <text x="278" y="148" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">AUDIO</text>
   <rect x="346" y="140" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="140" width="123" height="7" rx="2" fill="url(#cc3_barGrad)"/>
-  <text x="516" y="148" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">76</text>
+  <rect x="346" y="140" width="32" height="7" rx="2" fill="url(#cc3_barGrad)"/>
+  <text x="516" y="148" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">20</text>
   <text x="278" y="170" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">CODE</text>
   <rect x="346" y="162" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="162" width="130" height="7" rx="2" fill="url(#cc3_barGrad)"/>
-  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">80</text>
+  <rect x="346" y="162" width="154" height="7" rx="2" fill="url(#cc3_barGrad)"/>
+  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">95</text>
 
-  <text x="536" y="200" text-anchor="end" fill="#6F7480" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.6">CARDINAL COUNCIL · TITANIUM</text>
+  <text x="536" y="200" text-anchor="end" fill="#6F7480" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.6">DOMAIN STEWARD · TITANIUM</text>
 
   </g>
   <g transform="translate(22, 534)">
@@ -416,26 +416,25 @@
   <line x1="24" y1="42" x2="516" y2="42" stroke="#CBD5E1" stroke-opacity="0.28" stroke-width="1"/>
 
   <!-- Left Identity Column -->
-  <text x="24" y="63" fill="#F6F2EA" font-family="Segoe UI, Arial, 'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="19" font-weight="700">へんたい</text>
-  <text x="24" y="77" fill="#8E939E" font-family="Consolas, monospace" font-size="9.8">@HentaiP</text>
+  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@Lun8211</text>
 
   <rect x="24" y="83" width="64" height="20" rx="4" fill="#152030" stroke="#93C5FD" stroke-width="0.9"/>
-  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 11</text>
+  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 18</text>
 
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#162436" stroke="#E6D5A8" stroke-width="0.9"/>
   <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">CORE MAINTAINER</text>
 
-  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Core Maintainer</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">RFC Architect</text>
+  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Beater  ·  Bard of Aincrad  ·  3D World Architect</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="600">Core Maintainer  ·  Floor 015 Keeper  ·  Domain Stew…</text>
 
-  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">SCOPE: <tspan fill="#F3EFE6" font-weight="600">Global · RFC×3</tspan></text>
+  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F015</tspan></text>
 
   <!-- EXP Bar -->
   <text x="24" y="166" fill="#E6D5A8" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.8">NEXT LV EXP</text>
   <rect x="24" y="172" width="202" height="6" rx="3" fill="#121A24" stroke="#3C526B" stroke-width="0.6"/>
-  <rect x="24" y="172" width="101" height="6" rx="3" fill="url(#cc4_expGrad)"/>
+  <rect x="24" y="172" width="131" height="6" rx="3" fill="url(#cc4_expGrad)"/>
 
   <!-- Quote -->
-  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“メタモルフォーゼ”</text>
+  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“第 15 層開拓層主 — 共同築起鋼鐵之城。”</text>
 
   <!-- Divider -->
   <line x1="256" y1="56" x2="256" y2="196" stroke="#CBD5E1" stroke-opacity="0.22" stroke-width="1"/>
@@ -444,24 +443,24 @@
   <text x="278" y="61" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.2">BUILDER SKILL PROFICIENCY</text>
   <text x="278" y="82" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">LORE</text>
   <rect x="346" y="74" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="74" width="149" height="7" rx="2" fill="url(#cc4_barGrad)"/>
-  <text x="516" y="82" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">92</text>
+  <rect x="346" y="74" width="126" height="7" rx="2" fill="url(#cc4_barGrad)"/>
+  <text x="516" y="82" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">78</text>
   <text x="278" y="104" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">BOSS</text>
   <rect x="346" y="96" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="96" width="73" height="7" rx="2" fill="url(#cc4_barGrad)"/>
-  <text x="516" y="104" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">45</text>
+  <rect x="346" y="96" width="133" height="7" rx="2" fill="url(#cc4_barGrad)"/>
+  <text x="516" y="104" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">82</text>
   <text x="278" y="126" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">MAP/ENV</text>
   <rect x="346" y="118" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="118" width="89" height="7" rx="2" fill="url(#cc4_barGrad)"/>
-  <text x="516" y="126" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">55</text>
+  <rect x="346" y="118" width="143" height="7" rx="2" fill="url(#cc4_barGrad)"/>
+  <text x="516" y="126" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">88</text>
   <text x="278" y="148" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">AUDIO</text>
   <rect x="346" y="140" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="140" width="65" height="7" rx="2" fill="url(#cc4_barGrad)"/>
-  <text x="516" y="148" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">40</text>
+  <rect x="346" y="140" width="123" height="7" rx="2" fill="url(#cc4_barGrad)"/>
+  <text x="516" y="148" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">76</text>
   <text x="278" y="170" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">CODE</text>
   <rect x="346" y="162" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="162" width="130" height="7" rx="2" fill="url(#cc4_barGrad)"/>
-  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">80</text>
+  <rect x="346" y="162" width="154" height="7" rx="2" fill="url(#cc4_barGrad)"/>
+  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">95</text>
 
   <text x="536" y="200" text-anchor="end" fill="#6F7480" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.6">CARDINAL COUNCIL · TITANIUM</text>
 
@@ -512,12 +511,12 @@
   <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@rg147258</text>
 
   <rect x="24" y="83" width="64" height="20" rx="4" fill="#152030" stroke="#93C5FD" stroke-width="0.9"/>
-  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 08</text>
+  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 16</text>
 
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#162436" stroke="#E6D5A8" stroke-width="0.9"/>
   <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">DOMAIN STEWARD</text>
 
-  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Floor 060 Keeper</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Domain Steward</text>
+  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Domain Steward</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Floor 060 Keeper  ·  3D World Architect</text>
 
   <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F060</tspan></text>
 
@@ -552,8 +551,8 @@
   <text x="516" y="148" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">20</text>
   <text x="278" y="170" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">CODE</text>
   <rect x="346" y="162" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="162" width="57" height="7" rx="2" fill="url(#cc5_barGrad)"/>
-  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">35</text>
+  <rect x="346" y="162" width="154" height="7" rx="2" fill="url(#cc5_barGrad)"/>
+  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">95</text>
 
   <text x="536" y="200" text-anchor="end" fill="#6F7480" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.6">DOMAIN STEWARD · TITANIUM</text>
 
@@ -601,17 +600,18 @@
   <line x1="24" y1="42" x2="516" y2="42" stroke="#CBD5E1" stroke-opacity="0.28" stroke-width="1"/>
 
   <!-- Left Identity Column -->
-  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@CdyTim630</text>
+  <text x="24" y="63" fill="#F6F2EA" font-family="Segoe UI, Arial, 'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="19" font-weight="700">へんたい</text>
+  <text x="24" y="77" fill="#8E939E" font-family="Consolas, monospace" font-size="9.8">@HentaiP</text>
 
   <rect x="24" y="83" width="64" height="20" rx="4" fill="#152030" stroke="#93C5FD" stroke-width="0.9"/>
-  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 05</text>
+  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 11</text>
 
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#162436" stroke="#E6D5A8" stroke-width="0.9"/>
   <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">CORE MAINTAINER</text>
 
-  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Core Maintainer</text>
+  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Core Maintainer</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">RFC Architect  ·  Domain Steward</text>
 
-  <text x="24" y="140" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">Global</tspan></text>
+  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">SCOPE: <tspan fill="#F3EFE6" font-weight="600">Global · RFC×3</tspan></text>
 
   <!-- EXP Bar -->
   <text x="24" y="166" fill="#E6D5A8" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.8">NEXT LV EXP</text>
@@ -619,7 +619,7 @@
   <rect x="24" y="172" width="101" height="6" rx="3" fill="url(#cc6_expGrad)"/>
 
   <!-- Quote -->
-  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“卡迪納爾議會核心維護者 — 守護鋼鐵之城。”</text>
+  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“メタモルフォーゼ”</text>
 
   <!-- Divider -->
   <line x1="256" y1="56" x2="256" y2="196" stroke="#CBD5E1" stroke-opacity="0.22" stroke-width="1"/>
@@ -628,8 +628,8 @@
   <text x="278" y="61" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.2">BUILDER SKILL PROFICIENCY</text>
   <text x="278" y="82" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">LORE</text>
   <rect x="346" y="74" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
-  <rect x="346" y="74" width="126" height="7" rx="2" fill="url(#cc6_barGrad)"/>
-  <text x="516" y="82" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">78</text>
+  <rect x="346" y="74" width="149" height="7" rx="2" fill="url(#cc6_barGrad)"/>
+  <text x="516" y="82" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">92</text>
   <text x="278" y="104" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">BOSS</text>
   <rect x="346" y="96" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
   <rect x="346" y="96" width="73" height="7" rx="2" fill="url(#cc6_barGrad)"/>
@@ -645,6 +645,98 @@
   <text x="278" y="170" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">CODE</text>
   <rect x="346" y="162" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
   <rect x="346" y="162" width="130" height="7" rx="2" fill="url(#cc6_barGrad)"/>
+  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">80</text>
+
+  <text x="536" y="200" text-anchor="end" fill="#6F7480" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.6">CARDINAL COUNCIL · TITANIUM</text>
+
+  </g>
+  <g transform="translate(600, 770)">
+  <defs>
+    <linearGradient id="cc7_bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1017"/>
+      <stop offset="55%" stop-color="#131C28"/>
+      <stop offset="100%" stop-color="#1C2838"/>
+    </linearGradient>
+    <linearGradient id="cc7_barGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#E6D5A8"/>
+    </linearGradient>
+    <linearGradient id="cc7_expGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="70%" stop-color="#E6D5A8"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1.5" y="1.5" width="557" height="217" rx="10" fill="url(#cc7_bgGrad)" stroke="#CBD5E1" stroke-opacity="0.86" stroke-width="1.5"/>
+  <rect x="1.5" y="1.5" width="6" height="217" rx="3" fill="url(#cc7_barGrad)"/>
+  <!-- Subtle Cardinal Lattice Ring Watermark -->
+  <g opacity="0.085" stroke="#BAE6FD" fill="none" stroke-width="0.9">
+    <circle cx="436" cy="110" r="74"/>
+    <circle cx="436" cy="110" r="54" stroke="#E6D5A8" stroke-dasharray="4 3"/>
+    <polygon points="436,42 484,62 504,110 484,158 436,178 388,158 368,110 388,62"/>
+    <line x1="436" y1="30" x2="436" y2="190"/>
+    <line x1="356" y1="110" x2="516" y2="110"/>
+  </g>
+  <!-- Ice-Gold Inner Frame & Titanium-Cyan Corner Brackets -->
+  <rect x="6" y="6" width="548" height="208" rx="8" fill="none" stroke="#E6D5A8" stroke-opacity="0.40" stroke-width="0.9"/>
+  <path d="M12 26 L12 12 L26 12 M534 12 L548 12 L548 26 M12 194 L12 208 L26 208 M534 208 L548 208 L548 194" fill="none" stroke="#E6D5A8" stroke-width="1.3"/>
+  <path d="M18 12 L34 12 M526 12 L542 12 M18 208 L34 208 M526 208 L542 208" fill="none" stroke="#7DD3FC" stroke-opacity="0.8" stroke-width="1.2"/>
+  <!-- Octagonal Cardinal Crest -->
+  <g transform="translate(534, 27)">
+    <polygon points="0,-8 5.7,-5.7 8,0 5.7,5.7 0,8 -5.7,5.7 -8,0 -5.7,-5.7" fill="#142233" stroke="#E6D5A8" stroke-width="1"/>
+    <rect x="-3.2" y="-3.2" width="6.4" height="6.4" transform="rotate(45)" fill="#7DD3FC"/>
+  </g>
+
+  <!-- Header -->
+  <text x="24" y="31" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.7">CARDINAL COUNCIL  //  CORE MAINTAINER</text>
+  <line x1="24" y1="42" x2="516" y2="42" stroke="#CBD5E1" stroke-opacity="0.28" stroke-width="1"/>
+
+  <!-- Left Identity Column -->
+  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@CdyTim630</text>
+
+  <rect x="24" y="83" width="64" height="20" rx="4" fill="#152030" stroke="#93C5FD" stroke-width="0.9"/>
+  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 05</text>
+
+  <rect x="96" y="83" width="136" height="20" rx="4" fill="#162436" stroke="#E6D5A8" stroke-width="0.9"/>
+  <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">CORE MAINTAINER</text>
+
+  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Core Maintainer</text>
+
+  <text x="24" y="140" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">Global</tspan></text>
+
+  <!-- EXP Bar -->
+  <text x="24" y="166" fill="#E6D5A8" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.8">NEXT LV EXP</text>
+  <rect x="24" y="172" width="202" height="6" rx="3" fill="#121A24" stroke="#3C526B" stroke-width="0.6"/>
+  <rect x="24" y="172" width="101" height="6" rx="3" fill="url(#cc7_expGrad)"/>
+
+  <!-- Quote -->
+  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“卡迪納爾議會核心維護者 — 守護鋼鐵之城。”</text>
+
+  <!-- Divider -->
+  <line x1="256" y1="56" x2="256" y2="196" stroke="#CBD5E1" stroke-opacity="0.22" stroke-width="1"/>
+
+  <!-- Right Skill Matrix -->
+  <text x="278" y="61" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.2">BUILDER SKILL PROFICIENCY</text>
+  <text x="278" y="82" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">LORE</text>
+  <rect x="346" y="74" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
+  <rect x="346" y="74" width="126" height="7" rx="2" fill="url(#cc7_barGrad)"/>
+  <text x="516" y="82" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">78</text>
+  <text x="278" y="104" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">BOSS</text>
+  <rect x="346" y="96" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
+  <rect x="346" y="96" width="73" height="7" rx="2" fill="url(#cc7_barGrad)"/>
+  <text x="516" y="104" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">45</text>
+  <text x="278" y="126" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">MAP/ENV</text>
+  <rect x="346" y="118" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
+  <rect x="346" y="118" width="89" height="7" rx="2" fill="url(#cc7_barGrad)"/>
+  <text x="516" y="126" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">55</text>
+  <text x="278" y="148" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">AUDIO</text>
+  <rect x="346" y="140" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
+  <rect x="346" y="140" width="65" height="7" rx="2" fill="url(#cc7_barGrad)"/>
+  <text x="516" y="148" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">40</text>
+  <text x="278" y="170" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">CODE</text>
+  <rect x="346" y="162" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
+  <rect x="346" y="162" width="130" height="7" rx="2" fill="url(#cc7_barGrad)"/>
   <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">80</text>
 
   <text x="536" y="200" text-anchor="end" fill="#6F7480" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.6">CARDINAL COUNCIL · TITANIUM</text>

@@ -76,10 +76,10 @@ export function warmSkin(material, lift = [2.70,1.92,1.96], shorts = null) {
 }
 
 export async function loadYuuki() {
-  const T = await import('three'), {getSmartGltfLoader} = await import('../floor-001/glb-rig-loader.js'), {createSway} = await import('./xi-sway.js'), {looks} = await import('./strike-fx.js');
+  const T = await import('three'), {heroFile} = await import('./files.js'), {createSway} = await import('./xi-sway.js'), {looks} = await import('./strike-fx.js');
   looks.yuuki = {color:'#b48cff', inner:.35};
   const small = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const model = await loadHero(T,file => getSmartGltfLoader().loadAsync(file),'yuuki',small), group = new T.Group();
+  const model = await loadHero(T,heroFile,'yuuki',small), group = new T.Group();
   let face;
   model.traverse(n => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.customDepthMaterial = clearFace(T); face = n; } });
   group.add(model);

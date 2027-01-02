@@ -79,7 +79,7 @@ test('fight.js plays them where they happen, and main.js the fall of a monster',
   const fight = read('docs/demos/floor-024/fight.js'), main = read('docs/demos/floor-024/main.js');
   assert.match(fight,/sound\.hit\(heavy,foes\.targets\.includes\(target\) \? target\.kind : null,crit\)/);
   assert.match(fight,/if \(kind === 'parry'\) sound\.parry\(\); else sound\.block\(\);/);
-  assert.match(fight,/sound\.hurt\(\);\s*feel\.hurt\(\);/);
+  assert.match(fight,/sound\.hurt\(\);\s*feel\.emit\('hurt'\);/);
   assert.match(fight,/sound\.swing\(spec\.id,each\(heavy,i\),each\(thrust,i\)\)/);
   assert.match(fight,/if \(raw\.name && raw\.windup >= 12\) sound\.charge\(spec\.id\);/);
   assert.match(fight,/sound\.shout\(spec\.id\)/);

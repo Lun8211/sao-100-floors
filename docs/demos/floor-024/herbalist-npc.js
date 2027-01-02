@@ -1,9 +1,11 @@
 import * as T from 'three';
+import { later } from './files.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { lightPeople } from './people-light.js';
+import { lightTownsfolk } from './people-light.js';
 import { joined } from './joined.js';
 import { lighten, lodFile } from './npcs.js';
+import { smallCoarse } from './fewer.js';
 import { needed, shaded } from './folk-places.js';
 import { herbalist } from './herb-data.js';
 
@@ -26,16 +28,25 @@ export function createHerbalist(scene, {height = () => .8, quality = () => 'lapt
   root.add(group);
   scene.add(root);
   const at = new T.Vector3(kx,.8,-ky);
-  let model = null, mixer = null, body = null, asked = false, time = 0, open = false, cart = null, seen = 1;
-  async function load() {
-    asked = true;
-    const loader = getSmartGltfLoader();
+  // Bunches and pots of the cart get coarser from some metres on.
+  const coarse = [], coarser = {laptop:23,phone:10};
+  let away = false;
+  let model = null, mixer = null, body = null, asked = false, cartAsked = false, time = 0, open = false, cart = null, seen = 1;
+  const loader = getSmartGltfLoader();
+  function fetchCart() {
+    cartAsked = true;
     loader.loadAsync(herbalist.cart.file).then(({scene:source}) => {
       cart = clone(source);
       cart.position.x = herbalist.cart.shift;
       group.add(cart);
+      cart.traverse(o => { const plain = o.isMesh && smallCoarse(T,o.geometry); if (plain) coarse.push([o,o.geometry,plain]); });
+      away = false;
       group.remove(boxes);
-    }).catch(error => { console.warn(error); });
+    }).catch(error => { console.warn(error); later(fetchCart); });
+  }
+  async function load() {
+    asked = true;
+    if (!cartAsked) fetchCart();
     const {scene:source,animations} = await loader.loadAsync(lodFile(herbalist.keeper.file,quality()));
     const clip = animations.find(a => a.name === 'Idle');
     if (!clip) throw Error(herbalist.keeper.file+' 缺少動作 Idle');
@@ -45,13 +56,14 @@ export function createHerbalist(scene, {height = () => .8, quality = () => 'lapt
     body = joined(model);
     mixer = new T.AnimationMixer(model);
     mixer.clipAction(clip).play();
-    lightPeople(model);
+    lightTownsfolk(model);
     root.add(model);
     lighten(body,lodFile(herbalist.keeper.file,quality()));
   }
   return {
     get model() { return model; },
     get cart() { return cart; },
+    stand:group,
     get visible() { return open; },
     // The camera near the cart (over its awning, or behind it) sees through it: the awning fades instead of filling the view.
     update(player, hours, dt, camera = null) {
@@ -63,9 +75,11 @@ export function createHerbalist(scene, {height = () => .8, quality = () => 'lapt
       }
       const distance = at.distanceTo(player), [from,to] = herbalist.hours;
       root.visible = distance < 70;
+      const now = distance > coarser[quality() === 'laptop' ? 'laptop' : 'phone']-(away ? 2 : 0);
+      if (coarse.length && now !== away) { away = now; for (const [mesh,full,plain] of coarse) mesh.geometry = away ? plain : full; }
       open = root.visible && hours >= from && hours < to;
       if (model) model.visible = open;
-      if (!asked && root.visible && needed(distance)) load().catch(error => { console.warn(error); });
+      if (!asked && root.visible && needed(distance)) load().catch(error => { console.warn(error); later(() => { asked = false; }); });
       if (!model || !open) return;
       body.castShadow = shaded(distance);
       mixer.update(dt);

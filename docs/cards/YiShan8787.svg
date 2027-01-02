@@ -1,78 +1,91 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="560" height="220" viewBox="0 0 560 220" role="img" aria-label="SAO 100 Floors KEEPER Player Card for YiShan8787">
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="220" viewBox="0 0 560 220" role="img" aria-label="SAO 100 Floors COUNCIL Player Card for YiShan8787">
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#08101C"/>
-      <stop offset="55%" stop-color="#0D1A2E"/>
-      <stop offset="100%" stop-color="#132742"/>
+      <stop offset="0%" stop-color="#0B1017"/>
+      <stop offset="55%" stop-color="#131C28"/>
+      <stop offset="100%" stop-color="#1C2838"/>
     </linearGradient>
     <linearGradient id="barGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="100%" stop-color="#BAE6FD"/>
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#E6D5A8"/>
     </linearGradient>
     <linearGradient id="expGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="70%" stop-color="#BAE6FD"/>
-      <stop offset="100%" stop-color="#7DD3FC"/>
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="70%" stop-color="#E6D5A8"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
     </linearGradient>
   </defs>
 
-  <rect x="1.5" y="1.5" width="557" height="217" rx="10" fill="url(#bgGrad)" stroke="#60A5FA" stroke-opacity="0.62" stroke-width="1.5"/>
+  <rect x="1.5" y="1.5" width="557" height="217" rx="10" fill="url(#bgGrad)" stroke="#CBD5E1" stroke-opacity="0.86" stroke-width="1.5"/>
   <rect x="1.5" y="1.5" width="6" height="217" rx="3" fill="url(#barGrad)"/>
-  <path d="M10 22 L10 10 L22 10 M538 10 L550 10 L550 22 M10 198 L10 210 L22 210 M538 210 L550 210 L550 198" fill="none" stroke="#BAE6FD" stroke-opacity="0.5" stroke-width="1.2"/>
+  <!-- Subtle Cardinal Lattice Ring Watermark -->
+  <g opacity="0.085" stroke="#BAE6FD" fill="none" stroke-width="0.9">
+    <circle cx="436" cy="110" r="74"/>
+    <circle cx="436" cy="110" r="54" stroke="#E6D5A8" stroke-dasharray="4 3"/>
+    <polygon points="436,42 484,62 504,110 484,158 436,178 388,158 368,110 388,62"/>
+    <line x1="436" y1="30" x2="436" y2="190"/>
+    <line x1="356" y1="110" x2="516" y2="110"/>
+  </g>
+  <!-- Ice-Gold Inner Frame & Titanium-Cyan Corner Brackets -->
+  <rect x="6" y="6" width="548" height="208" rx="8" fill="none" stroke="#E6D5A8" stroke-opacity="0.40" stroke-width="0.9"/>
+  <path d="M12 26 L12 12 L26 12 M534 12 L548 12 L548 26 M12 194 L12 208 L26 208 M534 208 L548 208 L548 194" fill="none" stroke="#E6D5A8" stroke-width="1.3"/>
+  <path d="M18 12 L34 12 M526 12 L542 12 M18 208 L34 208 M526 208 L542 208" fill="none" stroke="#7DD3FC" stroke-opacity="0.8" stroke-width="1.2"/>
+  <!-- Octagonal Cardinal Crest -->
   <g transform="translate(534, 27)">
-    <rect x="-5.5" y="-5.5" width="11" height="11" transform="rotate(45)" fill="#0F2942" stroke="#7DD3FC" stroke-width="1"/>
+    <polygon points="0,-8 5.7,-5.7 8,0 5.7,5.7 0,8 -5.7,5.7 -8,0 -5.7,-5.7" fill="#142233" stroke="#E6D5A8" stroke-width="1"/>
+    <rect x="-3.2" y="-3.2" width="6.4" height="6.4" transform="rotate(45)" fill="#7DD3FC"/>
   </g>
 
   <!-- Header -->
-  <text x="24" y="31" fill="#7DD3FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.7">AINCRAD FLOOR KEEPER  //  TERRITORY CUSTODIAN</text>
-  <line x1="24" y1="42" x2="516" y2="42" stroke="#60A5FA" stroke-opacity="0.28" stroke-width="1"/>
+  <text x="24" y="31" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.7">CARDINAL COUNCIL  //  DOMAIN STEWARD</text>
+  <line x1="24" y1="42" x2="516" y2="42" stroke="#CBD5E1" stroke-opacity="0.28" stroke-width="1"/>
 
   <!-- Left Identity Column -->
   <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@YiShan8787</text>
 
-  <rect x="24" y="83" width="64" height="20" rx="4" fill="#0E233A" stroke="#60A5FA" stroke-width="0.9"/>
-  <text x="56" y="97" text-anchor="middle" fill="#93C5FD" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 09</text>
+  <rect x="24" y="83" width="64" height="20" rx="4" fill="#152030" stroke="#93C5FD" stroke-width="0.9"/>
+  <text x="56" y="97" text-anchor="middle" fill="#E6F4FE" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 19</text>
 
-  <rect x="96" y="83" width="136" height="20" rx="4" fill="#0F2942" stroke="#38BDF8" stroke-width="0.9"/>
-  <text x="164" y="96.5" text-anchor="middle" fill="#BAE6FD" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">F024·F085 KEEPER</text>
+  <rect x="96" y="83" width="136" height="20" rx="4" fill="#162436" stroke="#E6D5A8" stroke-width="0.9"/>
+  <text x="164" y="96.5" text-anchor="middle" fill="#F0F6FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">DOMAIN STEWARD</text>
 
-  <text x="24" y="118" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Floor 024 Keeper</text><text x="24" y="131" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Bard of Aincrad</text>
+  <text x="24" y="118" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="600">Beater  ·  Bard of Aincrad  ·  Floor 024 Keeper</text><text x="24" y="131" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="600">Domain Steward  ·  3D World Architect</text>
 
   <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F024, F085</tspan></text>
 
   <!-- EXP Bar -->
-  <text x="24" y="166" fill="#7DD3FC" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.8">NEXT LV EXP</text>
-  <rect x="24" y="172" width="202" height="6" rx="3" fill="#122136" stroke="#284B70" stroke-width="0.6"/>
+  <text x="24" y="166" fill="#E6D5A8" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.8">NEXT LV EXP</text>
+  <rect x="24" y="172" width="202" height="6" rx="3" fill="#121A24" stroke="#3C526B" stroke-width="0.6"/>
   <rect x="24" y="172" width="131" height="6" rx="3" fill="url(#expGrad)"/>
 
   <!-- Quote -->
   <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“第 24 層開拓層主 — 共同築起鋼鐵之城。”</text>
 
   <!-- Divider -->
-  <line x1="256" y1="56" x2="256" y2="196" stroke="#60A5FA" stroke-opacity="0.22" stroke-width="1"/>
+  <line x1="256" y1="56" x2="256" y2="196" stroke="#CBD5E1" stroke-opacity="0.22" stroke-width="1"/>
 
   <!-- Right Skill Matrix -->
-  <text x="278" y="61" fill="#7DD3FC" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.2">BUILDER SKILL PROFICIENCY</text>
-  <text x="278" y="82" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">LORE</text>
-  <rect x="346" y="74" width="162" height="7" rx="2" fill="#122136" stroke="#284B70" stroke-width="0.8"/>
+  <text x="278" y="61" fill="#E6D5A8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="700" letter-spacing="1.2">BUILDER SKILL PROFICIENCY</text>
+  <text x="278" y="82" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">LORE</text>
+  <rect x="346" y="74" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
   <rect x="346" y="74" width="126" height="7" rx="2" fill="url(#barGrad)"/>
   <text x="516" y="82" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">78</text>
-  <text x="278" y="104" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">BOSS</text>
-  <rect x="346" y="96" width="162" height="7" rx="2" fill="#122136" stroke="#284B70" stroke-width="0.8"/>
+  <text x="278" y="104" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">BOSS</text>
+  <rect x="346" y="96" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
   <rect x="346" y="96" width="40" height="7" rx="2" fill="url(#barGrad)"/>
   <text x="516" y="104" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">25</text>
-  <text x="278" y="126" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">MAP/ENV</text>
-  <rect x="346" y="118" width="162" height="7" rx="2" fill="#122136" stroke="#284B70" stroke-width="0.8"/>
+  <text x="278" y="126" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">MAP/ENV</text>
+  <rect x="346" y="118" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
   <rect x="346" y="118" width="143" height="7" rx="2" fill="url(#barGrad)"/>
   <text x="516" y="126" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">88</text>
-  <text x="278" y="148" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">AUDIO</text>
-  <rect x="346" y="140" width="162" height="7" rx="2" fill="#122136" stroke="#284B70" stroke-width="0.8"/>
+  <text x="278" y="148" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">AUDIO</text>
+  <rect x="346" y="140" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
   <rect x="346" y="140" width="32" height="7" rx="2" fill="url(#barGrad)"/>
   <text x="516" y="148" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">20</text>
-  <text x="278" y="170" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">CODE</text>
-  <rect x="346" y="162" width="162" height="7" rx="2" fill="#122136" stroke="#284B70" stroke-width="0.8"/>
-  <rect x="346" y="162" width="57" height="7" rx="2" fill="url(#barGrad)"/>
-  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">35</text>
+  <text x="278" y="170" fill="#C6D8E8" font-family="Segoe UI, Arial, sans-serif" font-size="9.8" font-weight="600" letter-spacing="0.6">CODE</text>
+  <rect x="346" y="162" width="162" height="7" rx="2" fill="#121A24" stroke="#3C526B" stroke-width="0.8"/>
+  <rect x="346" y="162" width="154" height="7" rx="2" fill="url(#barGrad)"/>
+  <text x="516" y="170" fill="#F3EFE6" font-family="Consolas, monospace" font-size="10">95</text>
 
-  <text x="536" y="200" text-anchor="end" fill="#6F7480" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.6">FLOOR KEEPER · SILVER-CYAN</text>
+  <text x="536" y="200" text-anchor="end" fill="#6F7480" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.6">DOMAIN STEWARD · TITANIUM</text>
 </svg>

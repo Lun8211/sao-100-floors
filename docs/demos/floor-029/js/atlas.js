@@ -1,3 +1,4 @@
+import { survey, tilt } from './survey.js';
 import { PATHS, STAKES } from './world.js';
 import { ICE } from './ice.js';
 import { pins } from './journal.js';
@@ -38,11 +39,59 @@ export function atlas(ui,h){
   const filter=h('div',{cls:'filters'});
   const target=G.place==='field'?G.target():null;
   const hero=G.place==='field'?G.p.p:W.towerGate;
-  const state={x:0,z:-82,s:692};
+  const state=Math.abs(hero.x)<68 && Math.abs(hero.z-127)<80?{x:0,z:127,s:160}:{x:0,z:-82,s:692};
+  state.side=1;
+  let scenic=false, bird=true, last=null, timer, fresh=true;
+  const cos=Math.cos(tilt), sin=Math.sin(tilt);
+  const views=h('div',{cls:'views'});
+  const display=btn('冰況圖',()=>{bird=!bird;redraw();});
+  views.append(display,btn('繫舟鎮',()=>change(0,127,160)),btn('升船塔',()=>change(0,-173,152)));
+  const focus=btn('賞景',()=>{
+    last=null;scenic=true;bird=true;
+    sheet.classList.add('scenic');
+    change(state.x,state.z,Math.min(state.s,128));
+  });
+  const exit=btn('返回地圖',()=>{
+    state.side=1;last=null;scenic=false;sheet.classList.remove('scenic');redraw();
+  });
+  const tour=h('select',{'aria-label':'賞景地點'},[
+    ['更多景點'],['西坡風車',-113,149,104],['東岸船村',132,133,112],['霜針林',-268,-44,106],
+    ['沉舟灣',219,-25,125],['北岸八拱橋',-88,-326,151],['繫船柱',70,-382,127]
+  ].map(([t,...point])=>h('option',{value:point.join(',')},t)));
+  tour.onchange=()=>{
+    if(tour.value){
+      state.side=tour.selectedIndex<=2?-1:1;
+      last=null;change(...tour.value.split(',').map(Number));
+    }
+    tour.selectedIndex=0;
+  };
+  const flip=btn('反向看',()=>{state.side*=-1;last=null;redraw();});
+  flip.className='flip';
+  function townView(x,z,s){
+    state.side=1;last=null;change(x,z,s);
+  }
+  const sheet=h('div',{cls:'sheet'},c,tour,flip,h('div',{cls:'lookout'},
+    exit,btn('鐘樓',()=>townView(0,108,74)),btn('渡口',()=>townView(0,85,64)),
+    btn('升船塔',()=>townView(0,-171,190)),
+    btn('－',()=>change(state.x,state.z,state.s*1.45)),btn('＋',()=>change(state.x,state.z,state.s/1.45))));
+  views.append(focus);
   const base=(ui.land ||= terrain(ui))();
   let mode='quest',hit=[],picked=null;
   function redraw(){
-    const {s}=state, k=N/s, P=(a,b)=>[500+(a-state.x)*k,500+(b-state.z)*k];
+    const {s}=state, k=N/s;
+    if(bird && (!last || last.s!==s || last.x!==state.x || last.z!==state.z)){
+      if(touches.size && last){
+        clearTimeout(timer);
+        timer=setTimeout(()=>{if(c.isConnected){last=null;redraw();}},110);
+      }else{
+        try{
+          const image=(ui.survey ||= survey(G,base))(state,fresh,scenic);
+          last={...state,image};fresh=false;
+        }catch(e){console.warn('鳥瞰圖暫時無法使用',e);bird=false;}
+      }
+    }
+    display.textContent=bird?'看冰況':'3D 鳥瞰';
+    const P=(a,b)=>[500+(a-state.x)*k,500+(bird?(b-state.z)*cos-W.floorY(a,b)*sin:b-state.z)*k];
     const line=(l,col,w,dash=[])=>{
       x.beginPath(); x.strokeStyle=col; x.lineWidth=w; x.setLineDash(dash);
       for(const p of l)x.lineTo(...P(...p));
@@ -58,39 +107,47 @@ export function atlas(ui,h){
       x.fillStyle='#f5fafb';x.fillText(t,u,v);
     };
     x.fillStyle='#19364a';x.fillRect(0,0,N,N);x.lineJoin=x.lineCap='round';
-    x.drawImage(base,...P(-360,-420),720*k,720*k);
-    for(const path of PATHS){line(path,'#887361',6*k);line(path,'#f1dfb4',3.9*k);}
-    x.fillStyle='#35635dc2';
-    for(const [a,b] of W.trees) {
-      const [u,v]=P(a,b); if(u<0||v<0||u>N||v>N)continue;
-      x.beginPath();x.moveTo(u,v-2*k);x.lineTo(u-1.45*k,v+1.6*k);x.lineTo(u+1.45*k,v+1.6*k);x.fill();
-    }
-    for(const [a,b,r,w,d] of W.lots){
-      x.save();x.translate(...P(a,b));x.rotate(-r);
-      x.fillStyle='#82504a';x.fillRect(-w*k/2,-d*k/2,w*k,d*k);
-      x.fillStyle='#bc7561';x.fillRect(-w*k/2,-d*k/2,w*k,d*k*.45);x.restore();
-    }
-    if(s<340) {
-      for(const deck of W.decks) {
-        if(!Number.isFinite(deck.w+deck.d))continue;
-        x.save();x.translate(...P(deck.x,deck.z));x.rotate(-Math.atan2(deck.s,deck.c));
-        x.fillStyle='#85634b';x.fillRect(-deck.w*k,-deck.d*k,deck.w*k*2,deck.d*k*2);
-        x.fillStyle='#c29969';x.fillRect(-deck.w*k+1,-deck.d*k+1,deck.w*k*2-2,deck.d*k*2-2);x.restore();
+    if(bird){
+      const size=last.s*k;
+      x.save();x.translate(500+(last.x-state.x)*state.side*k,500+(last.z-state.z)*state.side*cos*k);
+      x.scale(1,-1);x.drawImage(last.image,-size/2,-size/2,size,size);x.restore();
+    }else{
+      x.drawImage(base,...P(-360,-420),720*k,720*k);
+      for(const path of PATHS){line(path,'#887361',6*k);line(path,'#f1dfb4',3.9*k);}
+      x.fillStyle='#35635dc2';
+      for(const [a,b] of W.trees) {
+        const [u,v]=P(a,b); if(u<0||v<0||u>N||v>N)continue;
+        x.beginPath();x.moveTo(u,v-2*k);x.lineTo(u-1.45*k,v+1.6*k);x.lineTo(u+1.45*k,v+1.6*k);x.fill();
       }
-      for(const [a,b] of [[20,132],[-19,134],[-7,145],[10,124],[-119,126],[127,112]]) {
-        const [u,v]=P(a,b);x.fillStyle='#264959';x.fillRect(u-2*k,v-k,4*k,2*k);
-        x.fillStyle='#de9952';x.fillRect(u-2*k,v-1,4*k,2);
+      for(const [a,b,r,w,d] of W.lots){
+        x.save();x.translate(...P(a,b));x.rotate(-r);
+        x.fillStyle='#82504a';x.fillRect(-w*k/2,-d*k/2,w*k,d*k);
+        x.fillStyle='#bc7561';x.fillRect(-w*k/2,-d*k/2,w*k,d*k*.45);x.restore();
+      }
+      if(s<340) {
+        for(const deck of W.decks) {
+          if(!Number.isFinite(deck.w+deck.d))continue;
+          x.save();x.translate(...P(deck.x,deck.z));x.rotate(-Math.atan2(deck.s,deck.c));
+          x.fillStyle='#85634b';x.fillRect(-deck.w*k,-deck.d*k,deck.w*k*2,deck.d*k*2);
+          x.fillStyle='#c29969';x.fillRect(-deck.w*k+1,-deck.d*k+1,deck.w*k*2-2,deck.d*k*2-2);x.restore();
+        }
+        for(const [a,b] of [[20,132],[-19,134],[-7,145],[10,124],[-119,126],[127,112]]) {
+          const [u,v]=P(a,b);x.fillStyle='#264959';x.fillRect(u-2*k,v-k,4*k,2*k);
+          x.fillStyle='#de9952';x.fillRect(u-2*k,v-1,4*k,2);
+        }
+      }
+      for(const [a,b,r] of [[0,-150,33],[70,-372,17],[0,140,5]]) {
+        dot(...P(a,b),r*k,'#465565','#233b49',3);
+        dot(...P(a,b),r*k*.72,'#71838a','#e4c98e',3);
       }
     }
-    for(const [a,b,r] of [[0,-150,33],[70,-372,17],[0,140,5]]) {
-      dot(...P(a,b),r*k,'#465565','#233b49',3);
-      dot(...P(a,b),r*k*.72,'#71838a','#e4c98e',3);
-    }
+    if(scenic)return;
     if(G.Q.i>=4) {
       line([[0,72],...STAKES,[0,-116]],'#c74832',4,[9,8]);
       STAKES.forEach(([a,b],i)=>dot(...P(a,b),8,G.Q.i>5||i<G.Q.n?'#ffbe58':'#152531','white'));
     }
-    for(const [t,a,b] of ui.marks(G)){
+    const landmarks=[['八拱橋',-88,-310],['西坡風車',-108,149],['東岸船村',132,132]];
+    for(const [t,a,b] of [...ui.marks(G),...landmarks]){
       if(s>470 && (t==='渡線堂'||t==='霧燈塔'))continue;
       if(s<210 && t==='繫舟鎮')continue;
       const [u,v]=P(a,b);
@@ -122,7 +179,7 @@ export function atlas(ui,h){
     dot(944,61,34,'#102638dd','#ffdfaa');label('北',944,72,30);
   }
   function change(a,b,s){
-    state.s=bound(s,72,720);state.x=bound(a,-354,354);state.z=bound(b,-415,290);redraw();
+    state.s=bound(s,scenic?32:56,scenic?220:720);state.x=bound(a,-354,354);state.z=bound(b,-415,290);redraw();
   }
   function info(p){
     picked=p;
@@ -143,18 +200,22 @@ export function atlas(ui,h){
     if(!moved && Math.hypot(a-start[0],b-start[1])<12)return;
     moved=true; touches.set(e.pointerId,[a,b]);
     if(two)change(state.x,state.z,state.s*d/gap());
-    else change(state.x+(q[0]-a)*state.s/N,state.z+(q[1]-b)*state.s/N,state.s);
+    else change(state.x+(q[0]-a)*state.side*state.s/N,state.z+(q[1]-b)*state.side*state.s/N/(bird?cos:1),state.s);
   };
-  c.onpointercancel=e=>touches.delete(e.pointerId);
+  function release(e){
+    touches.delete(e.pointerId);
+    if(!touches.size && moved){clearTimeout(timer);redraw();}
+  }
+  c.onpointercancel=release;
   c.onpointerup=e=>{
-    touches.delete(e.pointerId);if(moved)return;
+    release(e);if(moved||scenic)return;
     const [a,b]=pos(e),dist=t=>Math.hypot(a-t.u,b-t.v),closest=hit.sort((x,y)=>dist(x)-dist(y))[0];
     const p=closest && dist(closest)<54?closest.p:null;
     info(p); if(p&&state.s>250)change(p.x,p.z,168);else redraw();
   };
   c.onwheel=e=>{e.preventDefault();change(state.x,state.z,state.s*(e.deltaY>0?1.2:.8));};
   info(null);redraw();
-  return [h('div',{cls:'atlas'},h('div',{cls:'sheet'},c),h('div',{cls:'maptools'},filter,
+  return [h('div',{cls:'atlas'},sheet,h('div',{cls:'maptools'},views,filter,
     h('div',{cls:'zooms'},btn('－',()=>change(state.x,state.z,state.s*1.6)),btn('＋',()=>change(state.x,state.z,state.s/1.6)),btn('定位',()=>change(hero.x,hero.z,112)),btn('全景',()=>change(0,-82,692))),desc,
     h('div',{cls:'lg'},[['#4f9dbb','藍冰'],['#dbe6ec','白冰'],['#2c3a45','灰冰'],['#e0402f','目標']].map(([k,n])=>h('span',{},h('i',{style:'background:'+k}),n))),
     h('p',{},G.place==='field'?'目前追蹤　'+V.guide()[1]:'塔內請看小地圖，出塔後繼續追蹤。')))];

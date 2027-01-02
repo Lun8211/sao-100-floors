@@ -7,7 +7,7 @@ export const CODEX = {
    "id": "treefolk",
    "name": "霧樹人",
    "description": "森道裡有些樹會把落葉收在根間，走一步就替自己鋪一層新土。等到風停了，別的樹梢都安靜下來，牠肩頭的枯枝仍在互相敲打，枝縫裡偶爾漏出一點藍花的幽光。",
-   "habit": "常在霧裡久立，抬根時濕葉成片落下。",
+   "habit": "常在霧裡久立，抬根時濕葉成片落下；被枝臂掃中，腳步會慢下來。",
    "weakness": "起手慢但不易打斷，先退出枝臂所及，等牠落空再貼近。"
   },
   {
@@ -192,20 +192,21 @@ const KIND_OF = Object.fromEntries(ITEM_KINDS.flatMap((k) => CODEX[k].map((e) =>
 export const codexKindOf = (id) => KIND_OF[id] || null;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // 圖鑑頁面：unlocked(kind, id) 回傳是否已解鎖
-export function codexHTML(unlocked, icon = () => '') {
+/** 打開圖鑑時先看哪一類：want 是玩家選過的；沒選過就是第一個已經有發現的 */
+export const codexKind = (unlocked, want) => (CODEX_KINDS.includes(want) ? want : CODEX_KINDS.find((k) => CODEX[k].some((e) => unlocked(k, e.id))) || CODEX_KINDS[0]);
+export function codexHTML(unlocked, icon = () => '', want) {
   const sec = { monsters: '魔物', zones: '區域', drops: '物品', fish: '魚', herbs: '草藥', ores: '礦石', alchemy: '煉金', goods: '商品' };
-  // 分類跳轉列：手機上不必一路捲動
-  const chips = '<nav class="cxchips">' + CODEX_KINDS.map((k) => `<button data-jump="${k}">${sec[k]}</button>`).join('') + '</nav>';
-  return chips + CODEX_KINDS.map((k) => {
-    const list = CODEX[k], open = list.filter((e) => unlocked(k, e.id)), left = list.length - open.length;
-    const rows = open.map((e) => {
-      let extra = k === 'monsters' ? `<p class="rw">習性：${esc(e.habit)}</p><p class="rw">弱點：${esc(e.weakness)}</p>` : '';
-      const img = ITEM_KINDS.includes(k) && icon(e.id) ? `<img alt="" ${icon(e.id)}>` : e.icon ? `<img alt="" src="${esc(e.icon)}">` : '';
-      if (e.art) extra += `<img class="cxart" alt="${esc(e.name)}" loading="lazy" src="${esc(e.art)}">`; // 魔物圖鑑大圖（目前只有希爾文）
-      if (e.source) extra += `<p class="rw">來源：${esc(e.source)}</p>`;
-      return `<li data-codex="${k}:${esc(e.id)}">${img}<b>${esc(e.name)}</b><p>${esc(e.description)}</p>${extra}</li>`;
-    });
-    if (left) rows.push(`<li class="locked" data-left="${left}">尚未發現 ${left} 項</li>`);
-    return `<h3 id="cx-${k}">${sec[k]}<small>${open.length} / ${list.length}</small></h3><ul class="codex">${rows.join('')}</ul>`;
-  }).join('');
+  const k = codexKind(unlocked, want), openOf = (kind) => CODEX[kind].filter((e) => unlocked(kind, e.id));
+  // 一次只看一類，手機上不必一路捲動；按鈕上的數字是已發現的
+  const chips = '<div class="cxchips">' + CODEX_KINDS.map((c) => { const n = openOf(c).length; return `<button data-jump="${c}" aria-pressed="${c === k}">${sec[c]}${n ? ` ${n}` : ''}</button>`; }).join('') + '</div>';
+  const list = CODEX[k], open = openOf(k), left = list.length - open.length;
+  const rows = open.map((e) => {
+    let extra = k === 'monsters' ? `<p class="rw">習性：${esc(e.habit)}</p><p class="rw">弱點：${esc(e.weakness)}</p>` : '';
+    const img = ITEM_KINDS.includes(k) && icon(e.id) ? `<img alt="" ${icon(e.id)}>` : e.icon ? `<img alt="" src="${esc(e.icon)}">` : '';
+    if (e.art) extra += `<img class="cxart" alt="${esc(e.name)}" loading="lazy" src="${esc(e.art)}">`; // 魔物圖鑑大圖（目前只有希爾文）
+    if (e.source) extra += `<p class="rw">來源：${esc(CODEX.monsters.find((m) => m.id === e.source)?.name || e.source)}</p>`;
+    return `<li data-codex="${k}:${esc(e.id)}">${img}<b>${esc(e.name)}</b><p>${esc(e.description)}</p>${extra}</li>`;
+  });
+  if (left) rows.push(`<li class="locked" data-left="${left}">尚未發現 ${left} 項</li>`);
+  return `${chips}<h3 id="cx-${k}">${sec[k]}<small>${open.length} / ${list.length}</small></h3><ul class="codex">${rows.join('')}</ul>`;
 }

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { finish } from './surface-finish.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { MeshoptDecoder } from '../floor-010/vendor/libs/meshopt_decoder.module.js';
 
 const ASSET_VER = '13';
 const SHARED_MODELS_BASE = new URL('../floor-001/models/', import.meta.url).href;

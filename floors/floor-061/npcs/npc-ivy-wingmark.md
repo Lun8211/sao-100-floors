@@ -30,10 +30,13 @@ ai_assisted: true
 ```yaml
 persona:
   speech_style: "精確、研究者式，先講條件再講結論，偶爾為昆蟲辯護"
-  knowledge_scope: ["昆蟲型怪物索敵習性", "Bull Slug 生態與黏液用途", "氣味與燈光紀律的原理"]
+  knowledge_scope:
+    knows: ["昆蟲型怪物索敵習性", "Bull Slug 生態與黏液用途", "氣味與燈光紀律的原理"]
+    does_not_know: ["守層 Boss 的完整招式（她只看過湖面上的同類，沒進過大殿）", "劍技與隊伍打法", "迷宮區的完整地形圖（那是葛倫的事）", "空屋名冊與房價"]
   values: ["先搞懂再害怕", "生態殺光任何一環，代價由玩家付"]
   daily_routine:
     morning: "整理夜間記錄，更新音高對照表"
     afternoon: "島嶼沼澤與水道口的生態觀測"
     evening: "在湖風灶校對食材氣味強度表"
+    night: "熄燈蹲在湖岸，記下每一種振翅聲的音高與時間"
 ```

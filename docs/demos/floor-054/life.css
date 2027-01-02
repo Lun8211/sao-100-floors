@@ -1,0 +1,42 @@
+/* MIT · ai_assisted: true · human_reviewed: false */
+#laurel-life {
+  width:min(706px,92vw); max-height:94vh; padding:24px 28px 17px;
+  background:linear-gradient(145deg,#214754f7,#102b3cfb 56%,#112537fa);
+  border:1px solid #a9c1b9; border-top:3px solid #eac884;
+  box-shadow:0 20px 65px #030d1c9e,inset 0 0 0 4px #173a48,inset 0 0 0 5px #8fc8cb42;
+  border-radius:4px; color:#fff9ec; text-align:center;
+}
+#laurel-life::backdrop{background:#02152559;backdrop-filter:blur(2px)}
+#laurel-life header{position:relative;text-align:left}
+#laurel-life small{font:600 11px Arial,sans-serif;letter-spacing:2.4px;color:#ffdc95}
+#laurel-life h2,#laurel-life h3{font:600 26px/1.4 Georgia,"Noto Serif TC",serif;letter-spacing:1px;margin:3px 0}
+#laurel-life h3{font-size:20px}
+#laurel-life output{display:block;text-align:left;padding:8px 0 16px;color:#c9edf0;line-height:1.5;font-size:15px}
+#laurel-life svg.life-plate{width:100%;height:clamp(85px,19vh,152px);margin:auto;background:radial-gradient(ellipse closest-side,var(--glow),transparent 98%)}
+#laurel-life .life-row{display:flex;gap:12px}
+#laurel-life article{flex:1;min-width:0;border:1px solid #afd3d044;padding:10px 6px 15px;background:linear-gradient(#11253666,#6ac0b415)}
+#laurel-life p{margin:2px 0 14px;font-size:15px;line-height:30px;color:#b2ebe0;min-height:30px}
+#laurel-life select{color:inherit;border:1px solid #7fb9b0;background:#183d43;padding:3px 6px;font:inherit;max-width:96%}
+#laurel-life button{background:linear-gradient(#ffdf9b,#ecc37e);box-shadow:0 2px 4px #020e1930;
+  padding:8px 16px;margin:3px 4px;min-width:76px;color:#172839;border:1px solid #ffe6b2;
+  border-radius:3px;font-weight:600;font-size:15px;transition:filter .15s}
+#laurel-life button.quiet{background:#274856;border-color:#8eb9bf;color:white}
+#laurel-life button:hover:enabled{filter:brightness(1.2)}
+#laurel-life button:disabled{cursor:default;background:#294350;color:#98afb6;border-color:#55747a}
+#laurel-life button[data-job=exit]{position:absolute;top:0;right:0;font-size:14px}
+#laurel-life .life-count{margin-top:13px;color:#ffdc95;font-size:14px;letter-spacing:.6px}
+#laurel-life footer{margin-top:14px;padding-top:12px;border-top:1px solid #8db9c15e;color:#c9e0e3;font-size:13px;line-height:1.6}
+#laurel-life progress,#laurel-life .life-meter{position:relative;display:block;
+  width:66%;height:10px;margin:20px auto;background:#081821;accent-color:#77e6cd}
+#laurel-life .life-meter i{position:absolute;inset:0 35% 0 40%;background:#67d4bc}
+#laurel-life .life-meter b{position:absolute;top:-4px;bottom:-4px;width:4px;background:#fff3c4;box-shadow:0 0 9px #fdc56b}
+#laurel-life{inset:0;margin:auto;overflow:auto}
+#laurel-life[data-place=market] article button{padding-inline:10px;margin-inline:2px;min-width:72px}
+#laurel-life .life-stove button[data-job=fire]{min-width:148px;user-select:none}
+@media(max-height:600px){
+ #laurel-life{padding-block:12px}
+ #laurel-life output{padding:4px 0 10px}
+ #laurel-life footer{margin-top:9px;padding-top:8px}
+ #laurel-life article{padding-block:5px 10px}
+ #laurel-life p{margin-bottom:7px}
+}

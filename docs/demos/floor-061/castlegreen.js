@@ -7,7 +7,7 @@
 // 料号：15＝灰白的叶子（颜色照 t、ao 染：t 0 深绿、0.5 橄榄绿、大过 0.9 秋叶），16＝自己有颜色的（常春藤、草、树皮）
 // 每个顶点的 aAV：转向镜头的板子记「离中心往右、往上几米」，不转的记 0；seed 大过 127＝只绕着直轴转（尖树、草、远处树干：站着，不会躺下）
 import * as THREE from 'three';
-import { TILES as FT, AW, AH, growTree } from './flora.js';
+import { TILES as FT, AW, AH, growTree, lifted } from './flora.js';
 
 const { cos, sin, sqrt, abs, min, max, hypot, PI } = Math;
 const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -21,13 +21,21 @@ const h2 = (a, b) => { const x = sin(a * 127.1 + b * 311.7) * 43758.5453; return
 const GS = 2048;   // 手机（half）整张缩一半
 const T = {
   holm: [0, 0, 512, 512], leaf: [512, 0, 512, 512], needle: [1024, 0, 512, 512], ivy: [1536, 0, 512, 512],
-  trail: [0, 512, 512, 512], grass: [512, 512, 512, 512], bark: [1024, 512, 512, 512], puffA: [1536, 512, 512, 512],
+  trail: [0, 512, 512, 512], oneH: [512, 512, 256, 256], oneO: [768, 512, 256, 256], oneI: [512, 768, 256, 256], bark: [1024, 512, 512, 512], puffA: [1536, 512, 512, 512],
   puffB: [0, 1024, 512, 512], puffL: [512, 1024, 512, 512], pine: [1024, 1024, 512, 1024], pine2: [1536, 1024, 512, 1024],
   puffC: [0, 1536, 512, 512], scrub: [512, 1536, 512, 512],
 };
-const COPY = ['holm', 'leaf', 'needle', 'ivy', 'trail', 'grass', 'bark'];   // 直接从 flora 的大合图缩小搬过来的
-const UV = {}; for (const k in T) { const [x, y, w, h] = T[k], p = k === 'bark' ? 36 : 5; UV[k] = [(x + p) / GS, 1 - (y + h - p) / GS, (x + w - p) / GS, 1 - (y + p) / GS]; }
+const COPY = ['holm', 'leaf', 'needle', 'ivy', 'trail', 'oneH', 'oneO', 'oneI', 'bark'];   // 直接从 flora 的大合图缩小搬过来的
+const UV = {}; for (const k in T) { const [x, y, w, h] = T[k], p = k === 'bark' ? 36 : k.startsWith('one') ? 2 : 5; UV[k] = [(x + p) / GS, 1 - (y + h - p) / GS, (x + w - p) / GS, 1 - (y + p) / GS]; }
 
+export const ONE_UV = UV;
+// 近处的真叶子、真草要用的资料（castleleaf.js 拿去用）。d＝每张枝条照片一笔：中心 3、往右半边 3、往上半边 3、正面 3、假法线 3、下面 ao、上面 ao、颜色 t、随机数、哪种、左右反；tri＝草地的三角面：三个点 9、几成是草 3、疏密 3
+export const LV = { on: true, d: [], tri: [] }, LV_N = 21, KIND = { holm: 0, leaf: 1, leaf2: 2, ivy: 3, trail: 4 };
+function note(K, tile, p, f, n, ao, sd, fl) {
+  const k = KIND[tile]; if (K.FAR || !LV.on || k === undefined) return; const d = LV.d, a = Array.isArray(ao) ? ao : [ao, ao, ao, ao];
+  for (let j = 0; j < 3; j++) d.push((p[0][j] + p[1][j] + p[2][j] + p[3][j]) / 4); for (let j = 0; j < 3; j++) d.push((p[1][j] - p[0][j]) / 2); for (let j = 0; j < 3; j++) d.push((p[3][j] - p[0][j]) / 2);
+  d.push(f[0], f[1], f[2], n[0], n[1], n[2], (a[0] + a[1]) / 2, (a[2] + a[3]) / 2, K.st.t, Math.floor(sd % 127), k, fl ? -1 : 1);
+}
 // ---- 拍照用的小模型：一张张叶子枝条（flora 合图里的贴图座标）----
 function snap() {
   const P = [], N = [], U = [], C = [], I = [], fu = (k) => { const [x, y, w, h] = FT[k], p = 6; return [(x + p) / AW, 1 - (y + h - p) / AH, (x + w - p) / AW, 1 - (y + p) / AH]; };
@@ -80,28 +88,33 @@ void main() {
   if (s.a <= 0.0) { float w = 1.0; for (int r = 1; r < 7; r++) { float R = exp2(float(r)) * 1.4; for (int k = 0; k < 8; k++) { float an = float(k) * 0.7854 + float(r) * 0.4; vec2 q = clamp(p + vec2(cos(an), sin(an)) * R * uPx, vec2(0.0), uUse); vec4 c = texture2D(tC, q); s += vec4(c.rgb * c.rgb, 1.0) * c.a * w; n += texture2D(tN, q) * c.a * w; } w *= 0.05; } }
   vec3 col = s.a > 0.0 ? s.rgb / s.a : vec3(0.4, 0.4, 0.35); vec4 m = s.a > 0.0 ? n / s.a : vec4(0.5, 0.5, 0.3, 0.6);
   gl_FragColor = uOut < 0.5 ? vec4(sqrt(col), a) : m; }`;
-const COPY_FS = 'varying vec2 v; uniform sampler2D tC; uniform vec4 uR; void main() { gl_FragColor = texture2D(tC, mix(uR.xy, uR.zw, v)); }';
+const COPY_FS = 'varying vec2 v; uniform sampler2D tC; uniform vec4 uR, uK; void main() { gl_FragColor = texture2D(tC, mix(uR.xy, uR.zw, v)) * uK; }';
 
 export const GU = { tGA: { value: null }, uGT: { value: 0 }, uGK: { value: new THREE.Vector4(1, 1, 1, 1) } };   // uGK：透光、油光、天光、整体亮度（各时间微调）
 export const greenInfo = { ms: 0, tris: 0 };
 // 拍照、拼图。FL＝flora.js 的 bakeFlora 回传的东西（只在 dress.js 拍一次）
 export const earlyGreen = () => [[SHOT_VS, SHOT_FS, { side: THREE.DoubleSide }], [VS2, FIT_FS], [VS2, COPY_FS]];   // 提早编译的清单
-export function bakeCastleGreen(renderer, FL, { half = false } = {}) {
+// 拍照要用的叶球、尖树（只算形状；另外一条线可以先算好，见 geow.js）→ { 哪一格: 形状 }
+const shotGeo = (k) => {
+  const o = snap(); SHOT[k](o, rng(k.length * 7919 + k.charCodeAt(k.length - 1) * 31));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.U, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(o.C, 1)); g.setIndex(o.I); return g;
+};
+export const greenGeo = () => Object.fromEntries(Object.keys(SHOT).map((k) => [k, shotGeo(k)]));
+export function bakeCastleGreen(renderer, FL, { half = false, geo = null } = {}) {   // geo＝先算好的 greenGeo()
   if (!renderer || !renderer.isWebGLRenderer || renderer.stub || !FL || !FL.rtA) return null;   // node 里跑的检查没有显卡
   const t0 = performance.now(), S = half ? 0.5 : 1, W = GS * S, big = 1024 * S * 2;
   const rt = (w, h, o = {}) => { const r = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: false, stencilBuffer: false, ...o }); r.texture.colorSpace = THREE.NoColorSpace; return r; };
   const A = rt(W, W * 2, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }), nC = rt(big / 2, big, { depthBuffer: true }), nN = rt(big / 2, big, { depthBuffer: true });
   A.texture.minFilter = THREE.LinearMipmapLinearFilter; A.texture.anisotropy = min(4, renderer.capabilities?.getMaxAnisotropy?.() || 1);
-  const uS = { tA: { value: FL.A }, tB: { value: FL.B }, uMode: { value: 0 } }, uF = { tC: { value: null }, tN: { value: nN.texture }, uUse: { value: new THREE.Vector2() }, uPx: { value: new THREE.Vector2(2 / big, 1 / big) }, uOut: { value: 0 }, uR: { value: new THREE.Vector4() } };
+  const uS = { tA: { value: FL.A }, tB: { value: FL.B }, uMode: { value: 0 } }, uF = { tC: { value: null }, tN: { value: nN.texture }, uUse: { value: new THREE.Vector2() }, uPx: { value: new THREE.Vector2(2 / big, 1 / big) }, uOut: { value: 0 }, uR: { value: new THREE.Vector4() }, uK: { value: new THREE.Vector4(1, 1, 1, 1) } }, ivyC = [0, 1, 2].map((j) => { const L = lifted('ivy').f; return sqrt(L.reduce((s, q) => s + q.c[j], 0) / L.length / 0.62); });   // 单片藤叶是灰白的：染成跟那张藤照片平均一样的绿
   const shotM = new THREE.ShaderMaterial({ uniforms: uS, vertexShader: SHOT_VS, fragmentShader: SHOT_FS, side: THREE.DoubleSide }), full = (fs) => new THREE.ShaderMaterial({ uniforms: uF, vertexShader: VS2, fragmentShader: fs, depthTest: false, depthWrite: false }), fitM = full(FIT_FS), copyM = full(COPY_FS);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyM), qs = new THREE.Scene(), ls = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 12); quad.frustumCulled = false; qs.add(quad); cam.position.z = 5; cam.updateMatrixWorld();
   const old = { t: renderer.getRenderTarget(), ac: renderer.autoClear, cc: renderer.getClearColor(new THREE.Color()), ca: renderer.getClearAlpha(), sh: renderer.shadowMap.autoUpdate }; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
   const draw = (to, x, y, w, h, sc) => { to.viewport.set(x, y, w, h); to.scissor.set(x, y, w, h); to.scissorTest = true; renderer.setRenderTarget(to); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false); renderer.render(sc, cam); };
-  const both = (k, m, last) => { const [x, y, w, h] = T[k]; quad.material = m; for (const o of [0, 1]) { uF.uOut.value = o; if (m === copyM) uF.tC.value = o ? FL.B : FL.A; else uF.tC.value = nC.texture; A.texture.generateMipmaps = last && o === 1; draw(A, x * S, W - (y + h) * S + o * W, w * S, h * S, qs); } };
+  const both = (k, m, last) => { const [x, y, w, h] = T[k]; quad.material = m; for (const o of [0, 1]) { uF.uOut.value = o; if (o === 0 && k === 'oneI') uF.uK.value.set(...ivyC, 1); else uF.uK.value.set(1, 1, 1, 1); if (m === copyM) uF.tC.value = o ? FL.B : FL.A; else uF.tC.value = nC.texture; A.texture.generateMipmaps = last && o === 1; draw(A, x * S, W - (y + h) * S + o * W, w * S, h * S, qs); } };
   let tris = 0;
   for (const k in SHOT) {
-    const [, , w, h] = T[k], a = w / h, o = snap(); SHOT[k](o, rng(k.length * 7919 + k.charCodeAt(k.length - 1) * 31));
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.U, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(o.C, 1)); g.setIndex(o.I); tris += o.I.length / 3;
+    const [, , w, h] = T[k], a = w / h, g = (geo && geo[k]) || shotGeo(k); tris += g.index.count / 3;
     const m = new THREE.Mesh(g, shotM), z = a < 1 ? 2 : 1; m.frustumCulled = false; ls.add(m); Object.assign(cam, { left: -a * z, right: a * z, top: z, bottom: -z }); cam.updateProjectionMatrix();
     uS.uMode.value = 0; draw(nC, 0, 0, w * S * 2, h * S * 2, ls); uS.uMode.value = 1; draw(nN, 0, 0, w * S * 2, h * S * 2, ls); uF.uUse.value.set((w * S * 2) / (big / 2), (h * S * 2) / big); both(k, fitM, false); ls.remove(m); g.dispose();
   }
@@ -119,7 +132,7 @@ function board(K, tile, c, w, h, n, ao, sd, fl, up = false) {
 }
 // 不转的叶片卡
 function card(K, tile, c, up, fc, hs, ws, nr, ao, sd, fl) {
-  const s = unit(cross(up, fc)), p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [0, 1, 2].map((j) => c[j] + s[j] * x * ws + up[j] * y * hs)); K.withSt({ seed: sd % 127 }, () => K.face(p, { ns: p.map(nr), uv: uvOf(tile, fl), ao: p.map(ao), off: [[0, 0], [0, 0], [0, 0], [0, 0]] }));
+  const s = unit(cross(up, fc)), p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [0, 1, 2].map((j) => c[j] + s[j] * x * ws + up[j] * y * hs)), N4 = p.map(nr), A4 = p.map(ao); note(K, tile, p, fc, unit([0, 1, 2].map((j) => N4[0][j] + N4[1][j] + N4[2][j] + N4[3][j])), A4, sd, fl); K.withSt({ seed: sd % 127 }, () => K.face(p, { ns: N4, uv: uvOf(tile, fl), ao: A4, off: [[0, 0], [0, 0], [0, 0], [0, 0]] }));
 }
 const NO4 = [[0, 0], [0, 0], [0, 0], [0, 0]];
 // 树干：脚下慢慢张开；树皮从合图取
@@ -165,11 +178,17 @@ export function growCastle(K, { c, h, R, L, kind, t, seed, far, S, tall = 1 }) {
   trunk(K, c, h, q[1], tr, R * 0.04 + 0.03, 6, seed);
   const [u0, v0, u1, v1] = UV.bark, um = u0 + (u1 - u0) * 0.4; K.withSt({ m: TRUE, t: 0, seed: 0 }, () => { for (let i = 1; i < L.length; i++) { const e = L[i]; if (e[4] < 0.8) continue; const a0 = [c[0], h + (e[1] - h) * 0.45, c[1]], a1 = [e[0], e[1], e[2]], sd = unit(cross(K.sub(a1, a0), [0, 1, 0])), w = R * 0.04 + 0.03; for (const g of [sd, [0, 1, 0]]) K.face([[-w, a0], [w, a0], [w * 0.45, a1], [-w * 0.45, a1]].map(([k, p]) => p.map((v, j) => v + g[j] * k)), { n: unit([sd[2], 0.4, -sd[0]]), uv: [[u0, v0], [um, v0], [um, v1], [u0, v1]], ao: [0.6, 0.6, 0.3, 0.3], off: NO4 }); } });
 }
-export function scrub(K, p, r, t, seed) { K.withSt({ m: LEAF, t, foot: -1e4, top: 1e4 }, () => board(K, ['scrub', 'puffC', 'puffB', 'puffA'][Math.floor(h2(seed, 3) * 3.99)], [p[0], p[1] + r * 0.42, p[2]], r * 1.3, r * (0.95 + 0.4 * h2(seed, 6)), [0, 1, 0], [0.3, 0.3, 0.85, 0.85], seed, h2(seed, 8) > 0.5)); }
+export function scrub(K, p, r, t, seed) {
+  if (!K.FAR && LV.on) K.withSt({ m: LEAF, t }, () => { for (let i = 0; i < 11; i++) {
+    const rn = (k) => h2(seed * 1.7 + i * 3.1, k + seed * 0.31), y = 1 - 1.35 * ((i + 0.5) / 11), w = sqrt(max(0, 1 - y * y)), a = i * 2.39996 + rn(1), d = [cos(a) * w, y, sin(a) * w], g = unit([rn(2) - 0.5, 0.4 + rn(3) * 0.6, rn(4) - 0.5]), e = dot(d, g), up = unit([0, 1, 2].map((j) => g[j] - d[j] * e * 0.7 + (j === 1 ? 0.01 : 0))), s = unit(cross(up, d)), hs = r * (0.42 + 0.14 * rn(5)), c = [p[0] + d[0] * r * 0.86, p[1] + r * 0.3 + d[1] * r * 0.72, p[2] + d[2] * r * 0.86], a0 = cl(0.34 + 0.4 * y + 0.12 * rn(6));
+    note(K, i % 3 ? 'leaf2' : 'holm', [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => [0, 1, 2].map((j) => c[j] + s[j] * x * hs + up[j] * z * hs)), d, unit([d[0], d[1] + 0.4, d[2]]), [a0, a0, a0 + 0.14, a0 + 0.14], seed + i * 3, rn(7) > 0.5);
+  } });
+  K.withSt({ m: LEAF, t, foot: -1e4, top: 1e4 }, () => board(K, ['scrub', 'puffC', 'puffB', 'puffA'][Math.floor(h2(seed, 3) * 3.99)], [p[0], p[1] + r * 0.42, p[2]], r * 1.3, r * (0.95 + 0.4 * h2(seed, 6)), [0, 1, 0], [0.3, 0.3, 0.85, 0.85], seed, h2(seed, 8) > 0.5));
+}
 // 贴着墙的一片卡：墙 F、中间在 (u, y)、转 tw、离墙 o（上边 o、下边 o2）
 function onWall(K, F, tile, u, y, hs, ws, tw, o, o2, ao, sd, fl) {
   const nn = K.norm(K.sub(F.at(0, 0, 1), F.at(0, 0, 0))), p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => F.at(u + a * ws * cos(tw) - b * hs * sin(tw), y + a * ws * sin(tw) + b * hs * cos(tw), b > 0 ? o : o2));
-  K.withSt({ seed: sd % 127 }, () => K.face(p, { n: unit([nn[0], nn[1] + 0.35, nn[2]]), uv: uvOf(tile, fl), ao, off: NO4 }));
+  const n = unit([nn[0], nn[1] + 0.35, nn[2]]); note(K, tile, p, nn, n, ao, sd, fl); K.withSt({ seed: sd % 127 }, () => K.face(p, { n, uv: uvOf(tile, fl), ao, off: NO4 }));
 }
 // 爬墙的常春藤：一层层叶子贴着墙往上铺，越高越窄，边缘照杂讯缺一块多一块
 export function climb(K, F, u, y0, w, hh, seed, t, vn) {
@@ -182,13 +201,8 @@ export function hang(K, F, u, top, w, len, seed) {
   const far = !!K.FAR, rn = (k) => h2(seed * 2.7 + k * 0.91, k * 1.7 + seed), hw = far ? 0.95 : 0.66, n = max(1, Math.round(w / (hw * 1.25)));
   K.withSt({ m: TRUE, t: 0.45 * rn(3), foot: -1e4, top: 1e4 }, () => { for (let i = 0; i < n; i++) { const uu = u + ((i + 0.5) / n - 0.5) * w + (rn(i) - 0.5) * 0.4, l = len * (1 - 1.5 * ((i + 0.5) / n - 0.5) ** 2) * (0.55 + 0.6 * rn(i + 9)); if (uu < hw || uu > F.L - hw) continue; const y = top(uu) + 0.1; onWall(K, F, 'trail', uu, y - l / 2, l / 2, hw * (0.85 + 0.3 * rn(i + 4)), 0, 0.2, 0.16, [0.75, 0.75, 1, 1], i + seed, rn(i + 13) > 0.5); if (i % 2 === 0 || !far) onWall(K, F, 'ivy', uu + 0.2, y - 0.05, 0.42, 0.62, (rn(i + 5) - 0.5) * 0.6, 0.2, 0.24, 0.95, i + seed + 50, rn(i + 15) > 0.5); } });
 }
-// 一丛草：站着的板子
-export function tuft(K, p, s, t, sd, n = [0, 1, 0]) { K.withSt({ m: TRUE, t, foot: -1e4, top: 1e4 }, () => board(K, 'grass', [p[0], p[1] - 0.05, p[2]], s * (0.85 + 0.4 * h2(sd, 5)), s * 0.5, unit([n[0] * 0.6, n[1], n[2] * 0.6]), [0.42, 0.42, 1, 1], sd, h2(sd, 9) > 0.5, true)); }
-// 在一片草地的三角面上撒草：dens＝每平方米几丛、gr＝那三个角几成是草、patch(x, z)＝疏密
-export function sowFace(K, V, gr, dens, id, patch, s0 = 0.36) {
-  if (K.FAR) return; const e1 = K.sub(V[1], V[0]), e2 = K.sub(V[2], V[0]), cr = cross(e1, e2), ar = hypot(...cr) / 2, g = (gr[0] + gr[1] + gr[2]) / 3; if (g < 0.4 || ar < 1e-4) return; const n = unit(cr[1] < 0 ? cr.map((v) => -v) : cr), pk = patch(V[0][0], V[0][2]), want = ar * dens * cl((g - 0.36) * 2.6) * pk, q0 = id * 0.317 + V[0][0] * 3.713 + V[0][2] * 5.131, m = Math.floor(want + h2(q0, 1));   // q0：照位置挑的随机数（只照编号挑会排成一行行）
-  for (let i = 0; i < m; i++) { let a = h2(q0, i * 3 + 2), b = h2(q0, i * 3 + 3); if (a + b > 1) { a = 1 - a; b = 1 - b; } tuft(K, [0, 1, 2].map((k) => V[0][k] + e1[k] * a + e2[k] * b), s0 * (0.6 + 0.8 * h2(q0, i * 3 + 4)) * (0.75 + 0.4 * pk), 0.15 + 0.6 * h2(q0, i + 71) * h2(q0, i + 72) + 0.25 * (1 - min(1, pk)), Math.floor(h2(q0, i + 80) * 125), n); }
-}
+// 草地的三角面：只记下来，真的草由 hill.js 长（gr＝那三个角几成是草、patch(x, z)＝疏密）
+export function sowFace(K, V, gr, dens, id, patch) { if (K.FAR || gr[0] + gr[1] + gr[2] < 0.9) return; for (const v of V) LV.tri.push(v[0], v[1], v[2]); LV.tri.push(gr[0], gr[1], gr[2]); for (const v of V) LV.tri.push(patch(v[0], v[2]) * min(1, dens)); }
 
 // ================= 着色器 =================
 // 顶点：板子转向镜头。look＝'eye' 朝镜头那一点、'view' 朝镜头的方向（影子用：太阳是平行光）
@@ -202,7 +216,7 @@ if (aAM.x > 14.5 && (aAV.x != 0.0 || aAV.y != 0.0)) {
 // 片段：上色（接在 abbeymat.js 的 abShade 里，code 15、16）。算出 abLA（形状）、abLb（B 图那四个数）
 export const leafGLSL = `
     vec2 u = q / AB_K, gx = dx / AB_K, gy = dy / AB_K; const vec2 HF = vec2(1.0, 0.5); vec4 a = textureGrad(tGA, u * HF, gx * HF, gy * HF); abLb = textureGrad(tGA, u * HF + vec2(0.0, 0.5), gx * HF, gy * HF);
-    float ml = max(0.0, 0.5 * log2(max(dot(gx, gx), dot(gy, gy)) * ${GS * GS}.0 + 1e-8)), al = a.a * (1.0 + ml * 0.26); abLA = smoothstep(0.4, 0.4 + max(fwidth(al), 0.02), al); if (code < 15.5 && vAV.y < 0.5) { vec3 gN = normalize(cross(dFdx(vAP), dFdy(vAP)) + 1e-9); al *= smoothstep(0.1, 0.42, abs(dot(gN, normalize(cameraPosition - vAP)))); abLA = smoothstep(0.4, 0.4 + max(fwidth(al), 0.02), al); } if (abLA < 0.02) discard;   // 远了缩小的图会越来越透明，补回来
+    float ml = max(0.0, 0.5 * log2(max(dot(gx, gx), dot(gy, gy)) * ${GS * GS}.0 + 1e-8)), al = a.a * (1.0 + ml * 0.26); abLA = smoothstep(0.4, 0.4 + max(fwidth(al), 0.02), al); if (code < 15.5 && vAV.y < 0.5 && sd < 127.5) { vec3 gN = normalize(cross(dFdx(vAP), dFdy(vAP)) + 1e-9); al *= smoothstep(0.1, 0.42, abs(dot(gN, normalize(cameraPosition - vAP)))); abLA = smoothstep(0.4, 0.4 + max(fwidth(al), 0.02), al); } if (abLA < 0.02) discard;   // 远了缩小的图会越来越透明，补回来
     abHz = smoothstep(75.0, 120.0, length(vAP.xz - vec2(AB_CX, AB_CZ))); abRo = 0.8; vec3 c = a.rgb * a.rgb; float rn = abH(vec2(mod(sd, 128.0), 5.0)), bp = step(0.5, vAV.y);
     if (code < 15.5) {
       float s = clamp(ao * mix(1.0, 0.3 + 0.85 * abLb.a, bp), 0.0, 1.0), k = smoothstep(0.12, 0.72, ti);

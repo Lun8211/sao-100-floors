@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { outlineOnly } from './hero-shade.js';
+import { later, must } from './files.js';
 
 export const guardAt = .072; // where the blade leaves the hilt, and the mouth of a scabbard
 
@@ -35,14 +36,14 @@ function forge(code) {
     forged.set(code,getSmartGltfLoader().loadAsync(`./weapon_${code}.glb`).then(({scene}) => {
       const pick = name => scene.getObjectByName(name+'_'+code.toUpperCase())?.geometry;
       return {sword:pick('Sword'),scabbard:pick('Scabbard')};
-    }).catch(() => null));
+    }).catch(() => { later(() => forged.delete(code)); return null; }));
   }
   return forged.get(code);
 }
 
 export async function loadWeapons(heroes) {
   const kits = {}, files = new Set(Object.values(heroes).map(h => h.arms?.file ?? './arms.glb'));
-  await Promise.all([...files].map(async file => { kits[file] = (await getSmartGltfLoader().loadAsync(file)).scene; }));
+  await Promise.all([...files].map(async file => { kits[file] = (await must(file)).scene; }));
   return Object.fromEntries(Object.entries(heroes).map(([id,{letter,glow,second,arms = {}}]) => {
     const kit = kits[arms.file ?? './arms.glb'];
     const {material,uniforms} = steel(kit.getObjectByName('Sword_'+letter).material,glow,arms.guard);

@@ -2,11 +2,13 @@
 // A gray box (deck, skirt and low parapet) is drawn at once; once causeway-kit.glb has loaded, the modules of the kit take its place:
 // stone and timber 8 m pieces with rails on both sides, a mooring platform half way, drawn as instances by distance.
 import { ribbon } from './land.js';
+import { onlyInView } from './in-view.js';
+import { later } from './files.js';
 
-const every = 10, parapet = .9, skirt = 1.6, lift = .015, bare = 8; // metres; `bare` keeps the ends free of parapet
+const step = 10, plainStep = 30, parapet = .9, skirt = 1.6, lift = .015, bare = 8; // metres; `plainStep` is for the gray box, seen from over 400 m; `bare` keeps the ends free of parapet
 
 // The polyline again with a point at least every `every` metres, and the metres run from the start at each point.
-export function resample(points) {
+export function resample(points, every = step) {
   const out = [{at:points[0],run:0}];
   let run = 0;
   for (let i=1;i<points.length;i++) {
@@ -46,6 +48,18 @@ export function detail(piece, distance, near) {
   return piece+'_Low';
 }
 export const reach = {laptop:40,phone:25};
+// From so far one stretched module stands for `run` of them: a railing is under three pixels high there.
+export const farOff = {laptop:350,phone:200};
+const run = 4;
+// The modules that can share one: `run` in a row, all of stone and all with rails.
+export function strings(list) {
+  const out = [];
+  for (let i=1;i+run<list.length;i+=run) {
+    const some = list.slice(i,i+run);
+    if (some.every(m => m.kind === 'stone' && m.rails && !m.platform)) out.push(some);
+  }
+  return out;
+}
 // Pieces of every module: [name, local matrix parts]. Rail_2 bays are used where the platform opens the left rail.
 export function pieces(m) {
   const out = [[m.kind === 'timber' ? 'Timber_8' : 'Stone_8',0,0,false]];
@@ -60,7 +74,7 @@ export function pieces(m) {
 export function makeCauseway(T, scene, land) {
   const group = new T.Group(); group.name = 'causeway'; const material = new T.MeshStandardMaterial({color:0x8d908a,roughness:.92,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   for (const road of land.grades) {
-    const list = resample(road.points), ring = ribbon(list.map(p => p.at),road.width), n = list.length, total = list.at(-1).run;
+    const list = resample(road.points,plainStep), ring = ribbon(list.map(p => p.at),road.width), n = list.length, total = list.at(-1).run;
     const right = i => ring[i], left = i => ring[2*n-1-i], high = i => road.heightAt(...list[i].at)+lift;
     const position = [], index = [];
     const vertex = ([x,y],h) => { position.push(x,h,-y); return position.length/3-1; };
@@ -85,30 +99,41 @@ export function makeCauseway(T, scene, land) {
     mesh.receiveShadow = true;
     mesh.userData.flat = true;
     mesh.userData.gray = true;
-    mesh.frustumCulled = false;
+    onlyInView(T,mesh);
     group.add(mesh);
   }
   scene.add(group);
   // Called each frame: a road drawn for a route that is still closed stays hidden.
   const roads = new Map(land.grades.map(g => ['causeway:'+g.id,g]));
-  let kit = null;
-  group.userData.refresh = () => group.children.forEach(m => { if (m.userData.gray) m.visible = !kit && Boolean(roads.get(m.name)?.open); });
+  let kit = null, away = false;
+  group.userData.refresh = () => group.children.forEach(m => { if (m.userData.gray) m.visible = (!kit || away) && Boolean(roads.get(m.name)?.open); });
   group.userData.refresh();
   // The kit is fetched when the player comes within 400 m of a road and stays; it is half a megabyte.
-  let asked = false, last = null, level = null, signature = '';
+  // From 450 m on the gray box stands in for it again: from the market, across the lake, the kit still cost 5,900 triangles.
+  let asked = false, last = null, level = null, signature = '', placedBefore = '';
+  const sight = new T.Frustum(), view = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(),9);
   const rails = land.grades.map(g => modules(g));
-  const near = (x,y) => land.grades.some(g => g.points.some((p,i) => Math.hypot(p[0]-x,p[1]-y) < 400 || (i > 0 && Math.hypot((p[0]+g.points[i-1][0])/2-x,(p[1]+g.points[i-1][1])/2-y) < 400)));
-  group.userData.update = (player, quality) => {
+  const near = (x,y,room = 400) => land.grades.some(g => g.points.some((p,i) => Math.hypot(p[0]-x,p[1]-y) < room || (i > 0 && Math.hypot((p[0]+g.points[i-1][0])/2-x,(p[1]+g.points[i-1][1])/2-y) < room)));
+  // With `camera` only the modules in its picture are drawn; without one all of them.
+  group.userData.update = (player, quality, camera = null) => {
     const x = player.x, y = -player.z;
     if (!asked && near(x,y)) {
       asked = true;
-      buildKit(T,scene,rails).then(made => { kit = made; group.userData.refresh(); }).catch(error => console.error('堤道模組載入失敗',error));
+      buildKit(T,scene,rails).then(made => { kit = made; group.userData.refresh(); }).catch(error => { console.error('堤道模組載入失敗',error); later(() => { asked = false; }); });
     }
     if (!kit) return;
+    if (away === near(x,y,away ? 400 : 450)) { away = !away; kit.group.visible = !away; group.userData.refresh(); }
+    if (away) return;
     const phone = quality !== 'laptop', now = land.grades.map(g => g.open ? 1 : 0).join('');
-    if (last && level === phone && signature === now && Math.hypot(x-last[0],y-last[1]) < 2) return;
-    last = [x,y]; level = phone; signature = now;
-    kit.place(x,y,reach[phone ? 'phone' : 'laptop']);
+    if (camera) { camera.updateMatrixWorld(); sight.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)); }
+    const seen = rails.flat().map(m => {
+      ball.center.set((m.from[0]+m.to[0])/2,(m.h0+m.h1)/2,-(m.from[1]+m.to[1])/2);
+      return !camera || sight.intersectsSphere(ball) ? 1 : 0;
+    }), shown = seen.join('');
+    if (last && level === phone && signature === now && placedBefore === shown && Math.hypot(x-last[0],y-last[1]) < 2) return;
+    if (!last || level !== phone || Math.hypot(x-last[0],y-last[1]) >= 2) last = [x,y];
+    level = phone; signature = now; placedBefore = shown;
+    kit.place(...last,reach[phone ? 'phone' : 'laptop'],seen,farOff[phone ? 'phone' : 'laptop']);
   };
   group.userData.kitReady = () => Boolean(kit);
   return group;
@@ -124,7 +149,7 @@ async function buildKit(T, scene, perRoad) {
     const meshes = o.isMesh ? [o] : o.children.filter(c => c.isMesh);
     if (meshes.length) parts.set(o.name,meshes);
   });
-  const all = perRoad.flat();
+  const all = perRoad.flat(), order = new Map(all.map((m,i) => [m,i]));
   const matrix = (m,x,flip,stretch) => {
     const place = new T.Matrix4().makeTranslation(m.from[0],m.h0+lift,-m.from[1])
       .multiply(new T.Matrix4().makeRotationY(Math.atan2(m.to[1]-m.from[1],m.to[0]-m.from[0])))
@@ -168,14 +193,26 @@ async function buildKit(T, scene, perRoad) {
     meshes.set(name,list);
   }
   scene.add(group);
-  const place = (x,y,near) => {
+  const long = new Map(), strung = perRoad.flatMap(strings).map(some => {
+    const m = {...some[0],to:some.at(-1).to,h1:some.at(-1).h1}, first = some[0].from, last = m.to, string = {some,at:[(first[0]+last[0])/2,(first[1]+last[1])/2]};
+    m.chord = Math.hypot(last[0]-first[0],last[1]-first[1]);
+    string.matrix = matrix(m,0,false,true);
+    for (const one of some) long.set(one,string);
+    return string;
+  });
+  const place = (x,y,near,seen = null,far = Infinity) => {
+    for (const s of strung) s.on = Math.hypot(s.at[0]-x,s.at[1]-y) > far;
     for (const list of meshes.values()) list.forEach(mesh => { mesh.count = 0; });
     for (const p of placed) {
-      if (!p.m.road.open) continue;
+      if (!p.m.road.open || seen && !seen[order.get(p.m)]) continue;
+      const string = long.get(p.m);
+      if (string?.on) continue;
       const name = detail(p.name,Math.hypot(p.at[0]-x,p.at[1]-y),near), list = meshes.get(name);
       if (!list) continue;
       list.forEach(mesh => { mesh.setMatrixAt(mesh.count++,p.matrix); });
     }
+    for (const s of strung) if (s.on && s.some[0].road.open && (!seen || s.some.some(m => seen[order.get(m)]))) for (const name of ['Stone_8_Low','Rail_8_Far'])
+      meshes.get(name)?.forEach(mesh => { mesh.setMatrixAt(mesh.count++,s.matrix); });
     for (const list of meshes.values()) list.forEach(mesh => { mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true; });
   };
   return {group,meshes,place,placed};

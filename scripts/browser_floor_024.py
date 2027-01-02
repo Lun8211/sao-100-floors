@@ -1,9 +1,11 @@
 """Playwright smoke tests. Run with --walk for real-time keyboard and touch round trips.
 
 Each scripts/browser_floor_024_<module>.py adds its own checks in run(session), where
-session(**context options) opens a ready page with window.test24 and fails on page errors."""
+session(**context options) opens a ready page with window.test24 and fails on page errors.
+scripts/parts_floor_024.py runs each of them on its own, with a new browser."""
 import argparse
 import os
+import sys
 from base64 import b64decode
 from contextlib import contextmanager
 from functools import partial
@@ -23,6 +25,11 @@ MAIN = ROOT / "docs/demos/floor-024/main.js"
 
 class Server(ThreadingHTTPServer):
     request_queue_size = 128  # the default of 5 refuses some of the modules a page asks for at once
+
+    def handle_error(self, request, client_address):
+        # A page that is left drops its open downloads; that is no error, and it would bury the real one.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -66,7 +73,9 @@ def instrument(route):
         get groupPhoto(){ return groupPhoto; },
         hours(){ return clock.time.hours; },
         get fight(){ return typeof fight === 'undefined' ? null : fight; },
-        teleport(x,z){ player.position.set(x,.8,z); },
+        // The camera goes along at once, as in the game's own travel. Left to the next step, it could draw one frame from the old
+        // place with what is near the new one, and whatever that shows is uploaded and stays.
+        teleport(x,z,y=.8){ player.position.set(x,y,z); follow(0); },
         face(yaw){ actions.dispatch({id:'camera.look',dx:(actions.yaw-yaw)/.008}); },
         read(){return {rain:sky.rain.visible, fog:scene.fog.density,
           flip, hand:notice.rotation.x, lights:scene.children.filter(
@@ -79,13 +88,18 @@ def instrument(route):
     assert code.count(draw) == 1, "main.js must render the frame once through pipeline.render(scene, camera);"
     # Count every pass of a frame and allow a fixed review camera.
     # The review camera is set before the scene decides what is too far or hidden, or it would decide for the player's own camera.
-    far = "lightBodies.update(player.position);"
-    assert code.count(far) == 1, "main.js must call lightBodies.update(player.position) once, before it draws"
-    code = code.replace(far, """
+    far = "lightBodies.update(player.position,"
+    assert code.count(far) == 1, "main.js must call lightBodies.update(player.position, ...) once, before it draws"
+    # The townspeople ask first whether they are in the picture. Without the review camera there, they answered for the game's own camera
+    # in every frame with a step of the game and for this one in the others: 83,400 and 87,800 triangles in turn at one place.
+    folk = "updateFolk(player.position,hours,dt);"
+    assert code.count(folk) == 1, "main.js must call updateFolk(player.position,hours,dt); once a frame, before the other people"
+    for first in (folk, far):
+        code = code.replace(first, """
       if (window.shotCamera) {
         camera.position.set(...shotCamera[0]); camera.lookAt(...shotCamera[1]); camera.updateMatrixWorld();
       }
-      """+far)
+      """+first)
     code = code.replace(draw, """
       renderer.info.autoReset = false; renderer.info.reset();
       pipeline.render(scene, camera);
@@ -95,8 +109,27 @@ def instrument(route):
 
 
 def ready(page, url):
-    page.goto(url)
-    page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')",timeout=90000)
+    """Opens the page and waits until it can be played. If it never can, the message says what was missing."""
+    waiting, broken, errors = [], [], []
+
+    def lost(r):
+        # Leaving the page before cancels its downloads; only what this load asked for counts.
+        if r.url in waiting:
+            waiting.remove(r.url)
+            broken.append(f"{r.url} {r.failure}")
+
+    seen = dict(request=lambda r: waiting.append(r.url), requestfinished=lambda r: waiting.remove(r.url) if r.url in waiting else None,
+                requestfailed=lost, crash=lambda _: broken.append("page crashed"), pageerror=lambda error: errors.append(str(error)),
+                console=lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    for event, note in seen.items():
+        page.on(event,note)
+    try:
+        page.goto(url)
+        page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')",timeout=90000)
+    except Exception as error:
+        raise AssertionError(f"page not ready, waiting for {waiting}, failed {broken}, errors {errors}") from error
+    for event, note in seen.items():
+        page.remove_listener(event,note)
 
 
 @contextmanager
@@ -109,16 +142,7 @@ def opened(browser, url, **options):
     page.route("**/floor-024/main.js", instrument)
     if MG_DIR:
         page.route("**/floor-024/minigame-flag.js", lambda route: route.fulfill(status=200, content_type="text/javascript", body="export const minigames = true;"))
-    waiting, broken = [], []  # for the message only: leaving a page cancels requests too
-    page.on("request", lambda r: waiting.append(r.url))
-    for done in ("requestfinished", "requestfailed"):
-        page.on(done, lambda r: waiting.remove(r.url) if r.url in waiting else None)
-    page.on("requestfailed", lambda r: broken.append(f"{r.url} {r.failure}"))
-    page.on("crash", lambda _: broken.append("page crashed"))
-    try:
-        ready(page,url)
-    except Exception as error:
-        raise AssertionError(f"page not ready, waiting for {waiting}, failed {broken}, errors {errors}") from error
+    ready(page,url)
     yield page
     assert not errors, errors
     ctx.close()
@@ -149,7 +173,8 @@ def check(browser, url, mobile, long_walk):
     page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
     page.route("**/floor-024/main.js", instrument)
     ready(page,url)
-    expect(page.locator("#board")).to_contain_text("強風、湖霧")
+    # A phone gets the short line; the reasons stand on the board at the harbour.
+    expect(page.locator("#board")).to_contain_text("湖霧 · 渡船停航" if mobile else "強風、湖霧")
     assert page.evaluate("test24.read().lights > 0")
     page.evaluate("window.slot=1")
     page.wait_for_function("test24.read().rain")
@@ -248,7 +273,11 @@ def failures(browser,url):
     expect(page.locator("#summary")).to_contain_text("東北步橋")
     page.route("**/world/data.json", lambda route: route.fulfill(status=503,body="unavailable"))
     page.goto(url)
-    expect(page.locator("output")).to_contain_text("地圖資料讀取失敗 503")
+    # A server error is a file that did not arrive: the player is asked and can try again (more in browser_floor_024_load.py).
+    expect(page.locator("#loadAsk")).to_contain_text("有 1 個檔案沒有下載完",timeout=90000)  # a whole page load, as in ready()
+    page.unroute("**/world/data.json")
+    page.locator("#loadAsk [data-load=again]").click()
+    page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')",timeout=90000)
     page.close()
     print("PASS quota and HTTP 503",flush=True)
 
@@ -329,7 +358,11 @@ SHOTS = [
     ("ring", 400, -709, [[391,6.5,-721],[401,2.4,-705]]),
     ("hero", -165, 0, [[-167.6,2.1,1.5],[-165,1.75,0]]),
 ]
-LIMITS = dict(p95=16.7, calls=120, triangles=1_200_000, textures=180)
+# The budget of the whole frame, the same as in browser_floor_024_frame.py. The frame time is the laptop's.
+LIMITS = {"laptop": dict(p95=16.7, calls=120, triangles=120_000, textures=170), "phone": dict(calls=120, triangles=50_000, textures=170)}
+SCREENS = {"laptop": dict(viewport=dict(width=1920,height=1080)),
+           "phone": dict(viewport=dict(width=844,height=390),device_scale_factor=2,has_touch=True,is_mobile=True)}
+HEADINGS = [k*.785 for k in range(8)]
 # Includes the hero standing by, and textures that only a compiled shader refers to.
 TEXTURES = """() => {
   const {renderer,scene,heroes} = review24, seen = new Set();
@@ -353,6 +386,9 @@ def load_both_heroes(page):
         expect(page.locator("#hero")).to_have_text(name,timeout=60000)
 
 
+GAPS = "()=>samples.slice(1).map((s,i)=>s[0]-samples[i][0])"
+
+
 def review(browser, url, folder):
     """Day and night stills from fixed cameras, then the frame budget at each place."""
     folder.mkdir(parents=True,exist_ok=True)
@@ -370,25 +406,35 @@ def review(browser, url, folder):
             page.evaluate("([x,z,c])=>{test24.teleport(x,z);window.shotCamera=c}",[x,z,camera])
             page.wait_for_timeout(2500)
             page.screenshot(path=folder/f"{name}-{light}.jpg",type="jpeg",quality=88)
-    page.evaluate("window.slot=0; window.shotCamera=null")
-    load_both_heroes(page)
-    for name, x, z, _ in SHOTS[:-1]:
-        page.evaluate("([x,z])=>test24.teleport(x,z)",[x,z])
-        page.wait_for_timeout(2500)
-        page.evaluate("window.samples=[]")
-        for yaw in (0,1.57,3.14,-1.57):  # look every way: the view decides how much is drawn
-            page.evaluate("yaw=>test24.face(yaw)",yaw)
-            page.wait_for_timeout(1500)
-        got = page.evaluate("""() => {
-          const gaps = samples.slice(1).map((s,i)=>s[0]-samples[i][0]).sort((a,b)=>a-b);
-          return {p95:gaps[Math.floor(gaps.length*.95)], calls:Math.max(...samples.map(s=>s[1])),
-            triangles:Math.max(...samples.map(s=>s[2]))};
-        }""")
-        got["textures"] = page.evaluate(TEXTURES)
-        bad = [key for key, limit in LIMITS.items() if got[key] > limit]
-        over += [f"{name} {key} {got[key]:.0f} > {LIMITS[key]}" for key in bad]
-        print(f"BUDGET {name}: p95={got['p95']:.1f}ms calls={got['calls']} triangles={got['triangles']:,} textures={got['textures']:.0f}MB",flush=True)
     page.close()
+    for level, screen in SCREENS.items():
+        page = browser.new_page(**screen)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/floor-024/main.js", instrument)
+        page.add_init_script("window.slot = 0")
+        ready(page,url + f"?winter=preview&quality={level}")
+        load_both_heroes(page)
+        for name, x, z, _ in SHOTS[:-1]:
+            page.evaluate("([x,z])=>test24.teleport(x,z)",[x,z])
+            page.wait_for_timeout(4000)  # the place's own scenery arrives
+            worst, turned, gaps = None, 0, []
+            for yaw in HEADINGS:  # look every way: the view decides how much is drawn
+                page.evaluate("yaw=>{window.samples=[];test24.face(yaw)}",yaw)
+                page.wait_for_timeout(2000)
+                # Just after a turn, what the houses hide is still drawn for a moment. The budget is for the camera that stands still.
+                gaps += page.evaluate(GAPS)
+                turned = max(turned,page.evaluate("()=>{const most=Math.max(...samples.map(s=>s[2]));window.samples=[];return most}"))
+                page.wait_for_timeout(1000)
+                gaps += page.evaluate(GAPS)
+                got = page.evaluate("()=>({calls:Math.max(...samples.map(s=>s[1])),triangles:Math.max(...samples.map(s=>s[2]))})")
+                worst = {key:max(got[key],worst[key]) for key in got} if worst else got
+            # Of all headings together, turns included: in one second of one heading three slow frames decide, and any program can cause those.
+            worst["p95"] = sorted(gaps)[int(len(gaps)*.95)]
+            worst["textures"] = page.evaluate(TEXTURES)
+            limits = LIMITS[level]
+            over += [f"{level} {name} {key} {worst[key]:.0f} > {limits[key]}" for key in limits if worst[key] > limits[key]]
+            print(f"BUDGET {level} {name}: p95={worst['p95']:.1f}ms calls={worst['calls']} triangles={worst['triangles']:,} (turning {turned:,}) textures={worst['textures']:.0f}MB",flush=True)
+        page.close()
     assert not errors, errors
     assert not over, over
     print("PASS budget",flush=True)
@@ -488,7 +534,7 @@ if __name__ == "__main__":
     parser.add_argument("--walk",action="store_true")
     parser.add_argument("--perf",action="store_true")
     parser.add_argument("--review",type=Path,metavar="DIR",help="write fixed day and night stills to DIR and check the frame budget")
-    parser.add_argument("--only",metavar="MODULE",help="run just scripts/browser_floor_024_MODULE.py")
+    parser.add_argument("--only",metavar="MODULE",help="run just scripts/browser_floor_024_MODULE.py, or core for the checks before the modules")
     parser.add_argument("--clip",type=Path,metavar="FILE",help="record a short WebM in a visible window and report its frame rate")
     parser.add_argument("--channel",default="msedge")
     parser.add_argument("--headed",action="store_true",help="run with visible browser window (vsync on)")
@@ -514,11 +560,14 @@ if __name__ == "__main__":
                     browser.close()
                     server.shutdown()
                     raise SystemExit(0)
-                if not args.only:
+                if args.only in (None,"core"):
                     for mobile in [False,True]:
                         check(browser,url,mobile,args.walk)
                     failures(browser,url)
-                run_modules(browser,url,args.only)
+                if args.only == "core":
+                    print("PASS core",flush=True)
+                else:
+                    run_modules(browser,url,args.only)
                 browser.close()
         finally:
             server.shutdown()

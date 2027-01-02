@@ -61,6 +61,47 @@ test('save: a reset clears the run and keeps the settings', async () => {
   assert.equal(save.getItem('floor-024:hero'),null);
   assert.equal(save.getItem('floor-024:settings'),'{"music":0}');
 });
+test('menu: progress that could not be read is told on the save page, and nothing is written or asked', async () => {
+  for (const [stuck, told] of [['floor-024:wallet',/舊存檔.*沒有建立新存檔.*重新整理/],[saveKey,/無法保存進度.*重新整理/]]) {
+    const old = {[stuck]:stuck === saveKey ? JSON.stringify({format:'floor-024-save',version:1,data:{'floor-024:wallet':'900'}}) : '900'};
+    const s = storage(old), read = s.getItem;
+    s.getItem = k => { if (k === stuck) throw new Error('denied'); return read(k); };
+    const save = await openSave({storage:s}), store = {getItem:() => null,setItem:(k,v) => save.setItem(k,v)};
+    let reloads = 0;
+    const menu = createMenu({save,reload:() => reloads++,bag:createLocalBag({store}),items:{},settings:createSettings(store),sfx:{play() {}},story:{journal:() => []},board:null,objective:() => '',go() {}});
+    menu.open('save');
+    assert.ok(save.info().lost);
+    assert.match(menu.view().save.warning,told);
+    assert.match(menu.view().save.warning,/不會保存|會消失/);
+    menu.export();
+    assert.match(menu.view().note,/可能不完整.*重新整理/);
+    assert.equal(menu.reset(),false);
+    assert.equal(menu.view().save.confirm,false,'there is nothing to confirm');
+    assert.match(menu.view().note,/沒有重置.*重新整理/);
+    assert.equal(menu.import(JSON.stringify({format:'floor-024-save',version:1,data:{'floor-024:wallet':'1'}})),false);
+    assert.match(menu.view().note,/匯入失敗.*重新整理/);
+    assert.equal(reloads,0);
+    assert.deepEqual(Object.fromEntries(s.map),old,'the old progress is still there, untouched');
+  }
+});
+test('menu: a save from a newer version asks for a reload, never for an import or a new start; a broken one still offers both', async () => {
+  const page = async text => {
+    const s = storage({[saveKey]:text}), save = await openSave({storage:s}), store = {getItem:() => null,setItem:(k,v) => save.setItem(k,v)};
+    const menu = createMenu({save,reload() {},bag:createLocalBag({store}),items:{},settings:createSettings(store),sfx:{play() {}},story:{journal:() => []},board:null,objective:() => '',go() {}});
+    menu.open('save');
+    const {warning} = menu.view().save;
+    menu.reset();
+    return {warning,asked:menu.view().note,kept:s.getItem(saveKey) === text};
+  };
+  const newer = await page(JSON.stringify({format:'floor-024-save',version:9,savedAt:null,data:{}}));
+  assert.match(newer.warning,/較新的版本.*重新整理.*不會保存/);
+  assert.doesNotMatch(newer.warning,/匯入|重置|重新開始|毀損/);
+  assert.match(newer.asked,/較新的版本.*重新整理/,'the question before a reset says what it would throw away');
+  assert.ok(newer.kept);
+  const broken = await page('{not json');
+  assert.match(broken.warning,/毀損.*匯入備份或重置/);
+  assert.doesNotMatch(broken.asked,/較新/);
+});
 test('menu: the save page shows the time, asks twice before a reset, and reloads after an import', async () => {
   const save = await openSave({storage:storage(),now:at});
   save.setItem('floor-024:hero','asuna');

@@ -10,6 +10,7 @@ import { bridges, camp as aloft, door, gateway, relic, waystone } from './spire-
 import { heart } from './crown-plan.js';
 import { boarding, claws, court as terrace, plate, swarm } from './rail-plan.js';
 import { brood, buoys, court as pool } from './tide-plan.js';
+import { keepers } from './rooms-plan.js';
 import { court as scaffold, cuts, marks, patrol, pins, wedge, wedges } from './quarry-plan.js';
 
 const { sin, cos, atan2 } = Math;
@@ -27,30 +28,33 @@ const spire = along(1, tower);
 // 人站的地方。range 是能交談的距離。
 const hazel = along(1, 119, -3.7),
   corin = along(1, 113.6, -4.6),
+  // 望塔街口靠街心的另一側，看得到整排棚布。
+  gareth = along(1, 104, 5),
   // 曬索亭靠街心的一側，望得到湖。
   val = along(1, gate - 12.4, -5.7),
   alden = along(2, gate - 38.3, 7.4),
-  marla = along(3, 150.6, 16.2),
-  luna = along(1, 374.4, 15.4),
+  // 兩位都在自己朝街敞開的店裡。
+  { marla, luna } = keepers,
   selena = inn(4.7, 3.1),
   // 金門內側的貨車停靠坪。
   rowan = along(0, gate - 17, 8.6);
 export const people = [
-  { id: 'hazel', name: ['榛婆', 'Granny Hazel'], role: ['蜜餅攤主', 'Honey-Cake Seller'], model: './models/npc-hazel-honeycake.glb', height: 1.53, tune: 'npc_female', ...hazel, yaw: facing(hazel, along(1, 108, 0)) },
+  { id: 'hazel', name: ['榛婆', 'Granny Hazel'], role: ['蜜餅攤主', 'Honey-Cake Seller'], model: 'models/npc-hazel-honeycake.glb', height: 1.53, tune: 'npc_female', ...hazel, yaw: facing(hazel, along(1, 108, 0)) },
   { id: 'corin', name: ['柯林', 'Corin'], role: ['攻略組副指揮', 'Vanguard Deputy'], model: models + 'npc_swordsman_corin.glb', height: 1.68, tune: 'npc_male', ...corin, yaw: facing(corin, along(1, 104, 2)) },
   // 平時背對大街望著湖，走近就看得到背上的盾。
   { id: 'val', name: ['瓦爾', 'Val'], role: ['銀梭旅團重盾先鋒', 'Silver Shuttle Shieldguard'], model: models + 'npc_kob_shield_guard.glb', height: 1.8, tune: 'npc_male', shield: true, ...val, yaw: facing(val, spire) },
-  { id: 'alden', name: ['阿爾登', 'Alden'], role: ['製輪院老工匠長', 'Master Wheelwright'], model: './models/npc-alden-wheelwright.glb', height: 1.72, tune: 'npc_male', ...alden, yaw: facing(alden, along(2, gate - 42, 2)) },
-  { id: 'marla', name: ['瑪拉', 'Marla'], role: ['火街鍛造師', 'Forge Street Smith'], model: models + 'npc_blacksmith_marla.glb', height: 1.59, tune: 'npc_female', ...marla, yaw: facing(marla, along(3, 148, 0)) },
-  { id: 'luna', name: ['露娜', 'Luna'], role: ['香藥與結晶商', 'Herb and Crystal Seller'], model: models + 'npc_potion_crystal_merchant.glb', height: 1.7, tune: 'npc_female', ...luna, yaw: facing(luna, along(1, 370, 0)) },
+  { id: 'alden', name: ['阿爾登', 'Alden'], role: ['製輪院老工匠長', 'Master Wheelwright'], model: 'models/npc-alden-wheelwright.glb', height: 1.72, tune: 'npc_male', ...alden, yaw: facing(alden, along(2, gate - 42, 2)) },
+  { id: 'marla', name: ['瑪拉', 'Marla'], role: ['火街鍛造師', 'Forge Street Smith'], model: models + 'npc_blacksmith_marla.glb', height: 1.59, tune: 'npc_female', x: marla.x, z: marla.z, yaw: marla.yaw },
+  { id: 'luna', name: ['露娜', 'Luna'], role: ['香藥與結晶商', 'Herb and Crystal Seller'], model: models + 'npc_potion_crystal_merchant.glb', height: 1.7, tune: 'npc_female', x: luna.x, z: luna.z, yaw: luna.yaw },
   { id: 'selena', name: ['賽琳娜', 'Selena'], role: ['星芒旅店掌櫃', 'Starbloom Innkeeper'], model: models + 'npc_female_blacksmith_classic.glb', height: 1.64, tune: 'npc_female', ...selena, yaw: 0.68 },
+  { id: 'gareth', name: ['加雷斯', 'Gareth'], role: ['五門巡邏隊長', 'Captain of the Five Gates'], model: models + 'npc_town_gate_guard.glb', height: 1.78, tune: 'npc_male', ...gareth, yaw: facing(gareth, along(1, 112, 0)) },
   // 訂製模型還沒做，照人物檔案先用攻略組的輕甲騎士。出了城站在哪裡見 rail-plan.js 的 stands。
   // 五境打通以後才在塔裡。y 是壁龕的高度。
   ...[
     { id: 'wren', name: ['灰雀', 'Wren'], role: ['情報游俠', 'Information Broker'], model: models + 'npc_intel_ranger.glb', height: 1.7, tune: 'npc_male', spot: aloft.wren },
     { id: 'barton', name: ['巴頓', 'Barton'], role: ['攻略組二隊盾手', 'Vanguard Shieldman'], model: models + 'npc_kob_shield_guard.glb', height: 1.84, tune: 'npc_male', spot: aloft.tank },
   ].map(({ spot, ...o }) => ({ ...o, x: spot.x, y: spot.y, z: spot.z, yaw: facing(spot, aloft.spot) })),
-  { id: 'rowan', name: ['洛安', 'Rowan'], role: ['五路送貨人', 'Five-Road Carter'], model: models + 'npc_assault_light_knight.glb', height: 1.74, tune: 'npc_male', ...rowan, yaw: facing(rowan, along(0, gate - 24, 2)) },
+  { id: 'rowan', name: ['洛安', 'Rowan'], role: ['五路送貨人', 'Five-Road Carter'], model: 'models/npc-rowan-carter.glb', height: 1.74, tune: 'npc_male', ...rowan, yaw: facing(rowan, along(0, gate - 24, 2)) },
 ];
 const scope = along(1, gate - 9, 6.2),
   desk = along(2, gate - 41, 8.6),
@@ -798,7 +802,7 @@ const scenes = {
       bridge: grille,
       ...council,
     },
-    'open-hall': { start: { lines: [['橋通了，剩下的都是樓梯。大門在三百三十九公尺，等人到齊了再推。', 'The bridge is open. It’s only stairs from here. The doors are at 339 metres, and we push them once everyone is in place.']], choices: resupply }, ...council },
+    'open-hall': { start: { lines: [['橋通了，剩下的都是樓梯。大門在兩百七十公尺，等人到齊了再推。', 'The bridge is open. It’s only stairs from here. The doors are at 270 metres, and we push them once everyone is in place.']], choices: resupply }, ...council },
     'slay-azrael': { start: { lines: [['還站得起來就好。零陣亡，這句話還算數。', 'You’re still on your feet. That’s what matters. Zero casualties still stands.'], ['缺什麼先補齊，想清楚哪一下是怎麼挨的，再上去。', 'Restock, work out how each hit landed, and then go back up.']], choices: resupply }, ...council },
     'hear-market': {
       start: {
@@ -1295,6 +1299,37 @@ const scenes = {
     },
     rekindled: { start: { lines: [['六枚青銅楔靜靜躺在碎石間，編號還看得清楚。', 'The six bronze wedges lie quietly in the rubble, their numbers still clear.']] } },
   },
+  gareth: {
+    any: {
+      start: {
+        lines: [
+          ['（銅尺啪地收回去。）五門守備隊，加雷斯。往前走到底是水門，四百五十公尺，一路都在城內。', '(A brass ruler snaps shut.) Gareth, Five Gates Watch. Straight ahead is the Water Gate, four hundred and fifty metres, all of it inside the city.'],
+          ['出了城門那條磚線就不算安全區。把裝備扣緊再跨步。', 'Past the line of bricks at the gate you’re out of the safe zone. Buckle everything down before you step over it.'],
+        ],
+        choices: [{ text: ['五座城門外面是什麼？', 'What lies outside the five gates?'], to: 'gates' }, { text: ['你拿尺在量什麼？', 'What are you measuring?'], to: 'rule' }, bye],
+      },
+      gates: {
+        lines: [
+          ['金門通鳴鉚嶺，水門出去是鏡湖，木門走軸木林，火門是鳴汽谷，土門是階硯臺。', 'The Metal Gate leads to Rivet Ridge, the Water Gate to the Mirror Lake, the Wood Gate to the Axle Woods, the Fire Gate to Steam Valley and the Earth Gate to Stair-Ink Terrace.'],
+          ['花海裡的機偶三個月前開始傷人。帶隻身手好的同伴，或者帶對修牠們的東西。', 'The automata in the meadows started hurting people three months ago. Take a partner who can fight, or take whatever mends them.'],
+        ],
+      },
+      rule: {
+        lines: [
+          ['棚布。沿街的棚布不得高過窗框那條銅線，四十年前定的規矩。', 'Awnings. No awning on this street may rise above the copper line on the window frames. That rule is forty years old.'],
+          ['過了線，從廣場就看不見孤塔還缺哪枚刻紋。城裡的人每天抬頭看的就是那個。', 'Past the line, nobody in the plaza can see which marks the tower is still missing. It’s what this city looks up at every morning.'],
+        ],
+      },
+    },
+    dawned: {
+      start: {
+        lines: [
+          ['（他摘下羽毛帽，朝湖的方向站得筆直。）守了這麼多年，第五聲終於回來了。', '(He takes off his feathered hat and stands to attention, facing the lake.) All these years on the gates, and the fifth note is finally back.'],
+          ['今天棚布全拉到最高，我一家都沒罰。', 'Every awning on the street is rolled to the top today. I haven’t fined a single one.'],
+        ],
+      },
+    },
+  },
   // ---- 孤塔 ----
   wren: {
     any: {
@@ -1318,7 +1353,7 @@ const scenes = {
     any: { start: { lines: [['一具穿著舊甲的骨架靠在橋頭，齊腰斷成兩截。斷口離橋面一公尺出頭，切得又平又直。', 'A skeleton in old armour lies against the bridgehead, cut in two at the waist. The cut is a little over a metre off the deck, flat and straight.'], ['另外半截滾在護欄的壁龕旁邊。那個人差一步就躲進去了。', 'The other half lies by the alcove in the railing. One more step and they would have made it.']] } },
   },
   aidbox: {
-    any: { start: { lines: [['箱蓋上用粉筆寫著：「攻略組公用。照原價投幣，零頭免了。」', 'Chalked on the lid: “Vanguard supplies. Pay the usual price. Never mind the small change.”']], choices: [{ text: ['看看有什麼。', 'See what’s inside.'], do: ['shop:aidbox'] }, bye] } },
+    any: { start: { lines: [['箱蓋上用粉筆寫著：「攻略組公用。照原價投幣，零頭免了。」', 'Chalked on the lid: “Vanguard supplies. Pay the usual price. Never mind the small change.”']], choices: [{ text: ['看看有什麼。', 'See what’s inside.'], do: ['shop:aidbox'] }, { text: ['用公用磨刀石修一下武器。', 'Use the shared whetstone on my weapon.'], do: ['life:patch'] }, bye] } },
   },
   chimes: {
     any: { start: { lines: [['噴泉旁立著一座木架，五根長短不一的銅管沒有人敲。架子邊上掛著一支音叉。', 'A wooden stand by the fountain holds five copper tubes of different lengths. Nobody is playing them. A tuning fork hangs from one side.'], ['旁邊釘著一塊木牌：「五門齊響之日，照順序敲完，音叉請帶走。」', 'A board is nailed beside it: “On the day all five gates sound, play them in order and take the fork.”']] } },
@@ -1359,8 +1394,9 @@ export function skyline(lit) {
 }
 // lit 是已經亮起的刻紋。土境可能比金境、水境晚走，同一句話要看誰先誰後。
 export function sceneOf(id, stage, lit = []) {
-  const own = scenes[id],
-    step = { ready: 'done', filled: 'fill-flask', rooted: 'report-corin', cooled: 'report-fire', raised: 'report-earth', struck: 'report-metal', crossed: 'report-water', climbed: 'take-wedges', sounded: 'hear-market' }[stage] ?? stage;
+  const own = scenes[id];
+  if (!own) return null;
+  const step = { ready: 'done', filled: 'fill-flask', rooted: 'report-corin', cooled: 'report-fire', raised: 'report-earth', struck: 'report-metal', crossed: 'report-water', climbed: 'take-wedges', sounded: 'hear-market' }[stage] ?? stage;
   if (id === 'telescope' && step !== 'see-five-marks') return skyline(lit);
   // 最後才走土境的人，回報的時候五枚已經到齊。
   if (own[step + '-last'] && lit.includes('metal') && lit.includes('water')) return own[step + '-last'];

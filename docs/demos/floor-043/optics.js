@@ -8,7 +8,7 @@ export function mirrorLayer(root) {
     if (o.isMesh) o.layers.enable(2);
   });
 }
-export function optics(renderer, scene) {
+export function optics(renderer, scene, project, draw) {
   // 把近裁面斜貼在反射面上。使用全域裁切面會讓每種材質多編一份著色器。
   function clipBelow(camera) {
     cut.copy(surface).applyMatrix4(camera.matrixWorldInverse);
@@ -28,23 +28,41 @@ export function optics(renderer, scene) {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
   // 廣場只有圓台會反光。只畫圓台佔的那一塊，解析度和取樣位置都不變。
-  const rim = new T.Vector3();
+  const rim = new T.Vector3(), previous = new T.Vector3(), edge = new T.Vector3();
+  const portal = Array.from({ length: 4 }, () => new T.Plane());
+  const uncropped = new T.Matrix4();
   function trimTo(o, radius) {
+    let lowSum = Infinity, highSum = -Infinity, lowDiff = Infinity, highDiff = -Infinity;
     let x0 = 1,
       x1 = -1,
       y0 = 1,
       y1 = -1;
-    for (let i = 0; i < 32; i++) {
+    const project = (point) => {
+      edge.copy(point).applyMatrix4(mirror.projectionMatrix);
+      lowSum = Math.min(lowSum, edge.x + edge.y);
+      highSum = Math.max(highSum, edge.x + edge.y);
+      lowDiff = Math.min(lowDiff, edge.x - edge.y);
+      highDiff = Math.max(highDiff, edge.x - edge.y);
+      x0 = Math.min(x0, edge.x);
+      x1 = Math.max(x1, edge.x);
+      y0 = Math.min(y0, edge.y);
+      y1 = Math.max(y1, edge.y);
+    };
+    // 近裁面穿過圓台時裁掉鏡頭後面的弧，保留交點。外接多邊形包住整個圓台。
+    const near = -mirror.near;
+    radius /= Math.cos(Math.PI / 32);
+    for (let i = 0; i <= 32; i++) {
       const a = (i * Math.PI) / 16;
       rim.set(o.x + Math.cos(a) * radius, o.y, o.z + Math.sin(a) * radius);
       rim.applyMatrix4(mirror.matrixWorldInverse);
-      if (rim.z > -mirror.near) return true;
-      rim.applyMatrix4(mirror.projectionMatrix);
-      x0 = Math.min(x0, rim.x);
-      x1 = Math.max(x1, rim.x);
-      y0 = Math.min(y0, rim.y);
-      y1 = Math.max(y1, rim.y);
+      if (i && (previous.z <= near) !== (rim.z <= near)) {
+        previous.lerp(rim, (near - previous.z) / (rim.z - previous.z));
+        project(previous);
+      }
+      if (rim.z <= near) project(rim);
+      previous.copy(rim);
     }
+    if (x0 > x1 || y0 > y1) return false;
     // 水紋會讓取樣偏移約百分之二，邊緣多留一些。
     const { width: w, height: h } = pass;
     const px = (v, n) => T.MathUtils.clamp(((v + 1) / 2) * n, 0, n);
@@ -53,6 +71,16 @@ export function optics(renderer, scene) {
       low = Math.floor(px(y0 - 0.05, h)),
       high = Math.ceil(px(y1 + 0.05, h));
     if (right - left < 1 || high - low < 1) return false;
+    // 裁掉反射矩形四角。半平面使用裁切前的投影，水紋兩軸各留 0.05。
+    const v = uncropped.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse).elements;
+    const plane = (i, a, b, c) => {
+      const dot = (k) => a*v[k] + b*v[k+1] + c*v[k+3];
+      portal[i].setComponents(dot(0), dot(4), dot(8), dot(12)).normalize();
+    };
+    plane(0, 1, 1, 0.1-lowSum);
+    plane(1, -1, -1, 0.1+highSum);
+    plane(2, 1, -1, 0.1-lowDiff);
+    plane(3, -1, 1, 0.1+highDiff);
     pass.viewport.set(left, low, right - left, high - low);
     pass.scissor.copy(pass.viewport);
     pass.scissorTest = true;
@@ -78,7 +106,6 @@ export function optics(renderer, scene) {
   const pass = new T.WebGLRenderTarget(640, 360, { depthBuffer: true });
   const uniforms = {
     reflected: { value: null },
-    invVP: { value: new T.Matrix4() },
     mode: { value: 0 },
     planeLevel: { value: 0 },
     origin: { value: new T.Vector3() },
@@ -103,7 +130,6 @@ export function optics(renderer, scene) {
         uniforms.mode.value = 0;
         return;
       }
-      uniforms.invVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
       eye.copy(camera.position);
       mirror.copy(camera, false);
       mirror.position.y = 2 * height - eye.y;
@@ -115,6 +141,7 @@ export function optics(renderer, scene) {
       mirror.layers.set(2);
       mirror.updateMatrixWorld();
       pass.setSize(Math.min(size.x, 832), Math.min(size.y, 648));
+      pass.viewport.set(0, 0, pass.width, pass.height);
       pass.scissorTest = false;
       if (plaza && !trimTo(o, 4.6)) {
         uniforms.mode.value = 0;
@@ -122,12 +149,13 @@ export function optics(renderer, scene) {
       }
       surface.constant = -height - 0.008;
       clipBelow(mirror);
+      project(mirror, true, plaza ? portal : null);
       const previous = renderer.getRenderTarget(),
         auto = renderer.shadowMap.autoUpdate;
       try {
         renderer.shadowMap.autoUpdate = false;
         renderer.setRenderTarget(pass);
-        renderer.render(scene, mirror);
+        draw(mirror, true);
         uniforms.reflected.value = pass.texture;
       } finally {
         renderer.setRenderTarget(previous);
@@ -137,15 +165,13 @@ export function optics(renderer, scene) {
   };
 }
 export const glaze = `
-uniform mat4 invVP;
+
 uniform float mode,planeLevel;
 uniform vec3 eye,origin;
 uniform sampler2D reflected;
 ${noise}
-vec3 reflectFloor(vec3 rgb,vec2 st,float z){
+vec3 reflectFloor(vec3 rgb,vec2 st,vec3 pt){
  if(mode<.5)return rgb;
- vec4 w=invVP*vec4(st*2.-1.,z*2.-1.,1.);
- vec3 pt=w.xyz/w.w;
  vec3 d=pt-origin;
  bool sea=mode>1.5;
  float mask=sea?length(vec2(dot(d.xz,vec2(.309017,.951057))/${apron.radius.toFixed(2)},dot(d.xz,vec2(.951057,-.309017))/${(apron.depth + 0.67).toFixed(2)})):length(d.xz)/4.52;

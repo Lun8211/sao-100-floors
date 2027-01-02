@@ -56,6 +56,7 @@ export function createLightSlots(scene, count = 3) {
     emitters: list,
     slots,
     update(dt, viewer, instant = false) {
+      if (!slots.length) return;
       for (let i = 0; i < list.length; i++) {
         const e = list[i];
         e.d = Math.max(0, e.pos.distanceTo(viewer) - e.distance);
@@ -243,7 +244,6 @@ const MIN_MESH_RADIUS_PX = 4.5;
 export function createSmallMeshCuller(scene, maxRadius = 6) {
   const entries = [];
   const seen = new WeakSet();
-  const c = new THREE.Vector3();
   return {
     entries,
     scan() {
@@ -254,20 +254,33 @@ export function createSmallMeshCuller(scene, maxRadius = 6) {
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         const s = o.geometry.boundingSphere;
         if (!(s.radius * o.matrixWorld.getMaxScaleOnAxis() < maxRadius)) return;
-        entries.push({ o, s, mask: 0 });
+        const m = o.matrixWorld.elements;
+        const sc = s.center;
+        const wx = m[0] * sc.x + m[4] * sc.y + m[8] * sc.z + m[12];
+        const wy = m[1] * sc.x + m[5] * sc.y + m[9] * sc.z + m[13];
+        const wz = m[2] * sc.x + m[6] * sc.y + m[10] * sc.z + m[14];
+        const r2 = s.radius * s.radius * Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6]);
+        entries.push({ o, s, mask: 0, wx, wy, wz, r2, m0: m[0], m12: m[12], m13: m[13], m14: m[14] });
       });
     },
     cull(camera, viewportHeight) {
       const e = camera.matrixWorld.elements;
+      const cx = e[12], cy = e[13], cz = e[14];
       const focal = camera.projectionMatrix.elements[5] * viewportHeight * 0.5;
       const limit = (MIN_MESH_RADIUS_PX * MIN_MESH_RADIUS_PX) / (focal * focal);
       for (let i = 0; i < entries.length; i++) {
         const t = entries[i], { o } = t;
         const m = o.matrixWorld.elements;
-        c.copy(t.s.center).applyMatrix4(o.matrixWorld);
-        const dx = c.x - e[12], dy = c.y - e[13], dz = c.z - e[14];
-        const r2 = t.s.radius * t.s.radius * Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6]);
-        const small = r2 < (dx * dx + dy * dy + dz * dz) * limit;
+        if (m[12] !== t.m12 || m[13] !== t.m13 || m[14] !== t.m14 || m[0] !== t.m0) {
+          const sc = t.s.center;
+          t.wx = m[0] * sc.x + m[4] * sc.y + m[8] * sc.z + m[12];
+          t.wy = m[1] * sc.x + m[5] * sc.y + m[9] * sc.z + m[13];
+          t.wz = m[2] * sc.x + m[6] * sc.y + m[10] * sc.z + m[14];
+          t.r2 = t.s.radius * t.s.radius * Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6]);
+          t.m0 = m[0]; t.m12 = m[12]; t.m13 = m[13]; t.m14 = m[14];
+        }
+        const dx = t.wx - cx, dy = t.wy - cy, dz = t.wz - cz;
+        const small = t.r2 < (dx * dx + dy * dy + dz * dz) * limit;
         if (small) {
           if (o.layers.mask) { t.mask = o.layers.mask; o.layers.mask = 0; }
         } else if (t.mask) {
@@ -321,8 +334,7 @@ function walk(o, force) {
     return;
   }
   if (o.matrixAutoUpdate) o.updateMatrix();
-  // A fixed-matrix node may have missed a parent move while it was hidden, so it is always refreshed.
-  if (o.matrixWorldNeedsUpdate || force || !o.matrixAutoUpdate) {
+  if (o.matrixWorldNeedsUpdate || force) {
     if (o.matrixWorldAutoUpdate) {
       if (o.parent === null) o.matrixWorld.copy(o.matrix);
       else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);

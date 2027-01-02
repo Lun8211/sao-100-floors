@@ -3,8 +3,8 @@
 // hit() flashes on every blow, larger on the last one.
 
 // length/calmLength: cut-in steps (normal / reduced motion). stop: hit-stop multiplier during a burst.
-// flash/final: flash steps after a blow / after the last blow.
-export const DEFAULTS = Object.freeze({ length: 72, calmLength: 30, stop: 1.6, flash: 10, final: 30 });
+// flash/final: flash steps after a blow / after the last blow. peak/finalPeak: how strong those flashes start (0 to 1).
+export const DEFAULTS = Object.freeze({ length: 72, calmLength: 30, stop: 1.6, flash: 10, final: 30, peak: .45, finalPeak: 1 });
 
 // calm: reduced motion (short cut-in, no flash, no extra hit-stop).
 // reading(skill): optional subtitle under the name (e.g. a pronunciation); '' hides it.
@@ -18,8 +18,7 @@ export function createCinema({ calm = false, reading = () => '', name = s => s?.
     // color: CSS colour of the burst light.
     start(skill, color) {
       cut = { skill, color, age: 0, length: calm ? cfg.calmLength : cfg.length };
-      play = null;
-      flash = null;
+      play = flash = null;
     },
     // One step. Returns the skill once its cut-in is over (cast it now), otherwise null.
     step() {
@@ -33,16 +32,16 @@ export function createCinema({ calm = false, reading = () => '', name = s => s?.
     },
     hit(last) {
       if (!play) return;
-      flash = { age: 0, length: last ? cfg.final : cfg.flash, last, color: play.color };
+      flash = { age: 0, length: last ? cfg.final : cfg.flash, last, peak: last ? cfg.finalPeak : cfg.peak, color: play.color };
       if (last) play = null;
     },
     end() { play = null; },
     stop: value => calm ? value : Math.round(value * cfg.stop),
     clear() { cut = play = flash = null; },
-    // For the overlay: {phase:'cut', name, reading, color, share, calm} | {phase:'burst', color, flash, last, calm} | null.
+    // For the overlay: {phase:'cut', name, reading, color, share, calm} | {phase:'burst', color, flash, peak, last, calm} | null.
     view() {
       if (cut) return { phase: 'cut', name: name(cut.skill), reading: reading(cut.skill) || '', color: cut.color, share: cut.age / cut.length, calm };
-      if (play || flash) return { phase: 'burst', color: (flash ?? play).color, flash: flash && !calm ? 1 - flash.age / flash.length : 0, last: Boolean(flash?.last), calm };
+      if (play || flash) return { phase: 'burst', color: (flash ?? play).color, flash: flash && !calm ? 1 - flash.age / flash.length : 0, peak: flash?.peak ?? 0, last: Boolean(flash?.last), calm };
       return null;
     },
   };

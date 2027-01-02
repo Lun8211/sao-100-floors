@@ -58,7 +58,7 @@
     </section>
     <section id="hud" aria-label="遊戲狀態" hidden>
       <div class="top">
-        <div class="location-chip"><span>084</span><div><small>目前位置</small><strong id="location">星穹王城</strong></div></div>
+        <div class="location-chip"><span>084</span><div><small>目前位置 · <span id="sky-status"></span></small><strong id="location">星穹王城</strong></div></div>
         <div class="unit-actions">
           <button type="button" id="audio" aria-pressed="false">聲音</button>
           <button type="button" data-control="menu">選單</button>
@@ -72,6 +72,9 @@
         <p id="boss-warning" role="status"></p>
       </div>
       <div id="duel" aria-label="目標鎖定" hidden>◇</div>
+      <div id="impact-flash" aria-hidden="true"></div>
+      <div id="waypoint" aria-hidden="true" hidden><i></i><b id="waypoint-name"></b><span id="waypoint-distance"></span></div>
+      <p class="nameplate" aria-hidden="true" hidden></p><p class="nameplate" aria-hidden="true" hidden></p><p class="nameplate" aria-hidden="true" hidden></p>
       <p id="toast" role="status" hidden></p>
       <p id="combo"></p>
       <div class="hit-stack" aria-hidden="true">
@@ -94,7 +97,7 @@
           <div class="health"><i id="health-fill"></i></div>
           <div class="inventory"><span><kbd>R</kbd> 回復結晶 <b id="crystals">4</b></span><span>Col <b id="col">120</b></span></div>
         </div>
-        <div class="draw-help"><span><kbd>WASD</kbd> 移動</span><span>拖曳視角</span><span><kbd>J</kbd> 斬擊</span><span><kbd>K</kbd> 重擊</span><span><kbd>L</kbd> 格擋</span><span><kbd>Space</kbd> 閃避</span><span><kbd>Q</kbd> Switch</span><span><kbd>F</kbd> 鎖定</span></div>
+        <div class="draw-help"><span><kbd>WASD</kbd> 移動</span><span><kbd>E</kbd> 交談／互動</span><span>拖曳視角</span><span><kbd>J</kbd> 斬擊</span><span><kbd>K</kbd> 重擊</span><span><kbd>L</kbd> 格擋</span><span><kbd>Space</kbd> 閃避</span><span><kbd>Q</kbd> Switch</span><span><kbd>F</kbd> 鎖定</span><span><kbd>R</kbd> 回復</span><span><kbd>Esc</kbd> 選單</span></div>
       </div>
       <div class="touch-controls" aria-label="觸控操作">
         <div id="move-stick" role="group" aria-label="移動搖桿"><i></i></div>
@@ -114,6 +117,26 @@
         <p class="title-eyebrow">FLOOR 084</p>
         <h2 id="menu-title">旅人選單</h2>
         <p id="journal"></p>
+        <div class="menu-tabs" role="tablist">
+          <button type="button" role="tab" data-tab="quests" aria-selected="true">任務</button>
+          <button type="button" role="tab" data-tab="map" aria-selected="false">地圖</button>
+          <button type="button" role="tab" data-tab="bag" aria-selected="false">背包</button>
+          <button type="button" role="tab" data-tab="settings" aria-selected="false">設定</button>
+        </div>
+        <section class="menu-panel" data-panel="quests" role="tabpanel"><ul id="quest-list" class="menu-list"></ul></section>
+        <section class="menu-panel" data-panel="map" role="tabpanel" hidden>
+          <canvas id="menu-map" width="560" height="230" aria-label="第 084 層路線圖"></canvas>
+          <p class="menu-note">白點是你，橙色菱形是目前目標，黃點是 NPC，青點是尚未拾取的觀測記錄。</p>
+        </section>
+        <section class="menu-panel" data-panel="bag" role="tabpanel" hidden><ul id="bag-list" class="menu-list"></ul></section>
+        <section class="menu-panel" data-panel="settings" role="tabpanel" hidden>
+          <label class="menu-setting">衝擊閃光強度<input id="set-flash" type="range" min="0" max="100" step="5"></label>
+          <label class="menu-setting">畫面震動<input id="set-shake" type="checkbox"></label>
+          <label class="menu-setting">鏡頭靈敏度<input id="set-look" type="range" min="40" max="200" step="10"></label>
+          <label class="menu-setting">時間<select id="set-time"><option value="real">跟隨現實時間</option><option value="day">固定白天</option><option value="dusk">固定黃昏</option><option value="night">固定夜晚</option></select></label>
+          <label class="menu-setting">天氣<select id="set-weather"><option value="auto">自動變化</option><option value="clear">晴天</option><option value="cloudy">陰天</option><option value="rain">下雨</option><option value="snow">下雪</option></select></label>
+          <p class="menu-note">設定只存在這台裝置的瀏覽器裡。</p>
+        </section>
         <div class="menu-buttons"><button id="menu-resume" type="button">返回遊戲</button><button id="menu-save" type="button">儲存進度</button></div>
       </div>
     </dialog>
@@ -142,6 +165,11 @@
         }
       }
       await import('./runtime/index.js');
+      // Hand the loaded module URLs to the offline worker so the first visit is enough.
+      navigator.serviceWorker?.ready.then(registration => registration.active?.postMessage({
+        type: 'floor-084-warm-cache',
+        urls: performance.getEntriesByType('resource').map(entry => entry.name),
+      })).catch(() => {});
     }
     boot().catch(error => {
       const status = document.getElementById('boot-status');

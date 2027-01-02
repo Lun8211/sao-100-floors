@@ -6,6 +6,7 @@ import { surfaceAt } from './topology.js';
 import { animateRig, createRig, pointRig } from './kitbash-zones.js';
 import type { Rig } from './kitbash-zones.js';
 import type { Materials } from './environment.js';
+import type { Vfx } from './vfx.js';
 
 interface Hostile {
   rig: Rig;
@@ -29,13 +30,15 @@ interface Events {
   message(text: string): void;
   defeated(boss: boolean): void;
   damage(amount: number, big: boolean): void;
+  /** a landed player strike, for the screen flash */
+  impact?(heavy: boolean): void;
 }
 const LIGHT = { windup: .14, strike: .13, recover: .23, damage: 24, motion: 4.1 };
 const HEAVY = { windup: .32, strike: .17, recover: .43, damage: 47, motion: 5.9 };
 const MAX_SPARKS = 160;
 const ARMOR_BONUS = .08;
 
-export function createCombat(scene: THREE.Scene, material: Materials, events: Events) {
+export function createCombat(scene: THREE.Scene, material: Materials, events: Events, vfx?: Vfx) {
   function createHostile(x: number, z: number, hp: number, kind: 'beast' | 'guard' | 'boss'): Hostile {
     const rig = createRig(scene, material, kind);
     rig.root.position.set(x, surfaceAt(x, z) ?? 0, z);
@@ -54,7 +57,9 @@ export function createCombat(scene: THREE.Scene, material: Materials, events: Ev
     bossLive: false, clear: false, guarding: false, shake: 0, hurt: 0, levelBonus: 0, combo: 0,
     tell: '', activeTokens: 0, parries: 0, assists: 0, landed: 0, kills: 0 };
   const sparkGeo = new THREE.BoxGeometry(.068, .068, .21);
-  const sparks = new THREE.InstancedMesh(sparkGeo, new THREE.MeshBasicMaterial({ color: PALETTE.gold }), MAX_SPARKS);
+  // additive hot-copper streaks, stretched along their velocity in playParticles
+  const sparkMaterial = new THREE.MeshBasicNodeMaterial({ color: 0xffc98a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const sparks = new THREE.InstancedMesh(sparkGeo, sparkMaterial, MAX_SPARKS);
   sparks.frustumCulled = false;
   sparks.count = 0;
   scene.add(sparks);
@@ -103,10 +108,11 @@ export function createCombat(scene: THREE.Scene, material: Materials, events: Ev
   let lockTarget: Hostile | undefined;
   const velocity = { x: 0, z: 0 };
 
-  function burst(x: number, y: number, z: number, amount: number) {
+  // `toward` biases the spray along the cut (away from the swordsman); NaN sprays all round
+  function burst(x: number, y: number, z: number, amount: number, toward = NaN) {
     for (let i = 0; i < amount; i++) {
       const index = sparkNext++ % MAX_SPARKS;
-      const angle = random() * Math.PI * 2;
+      const angle = Number.isNaN(toward) || i % 3 === 0 ? random() * Math.PI * 2 : toward + (random() - .5) * 1.5;
       const magnitude = 1 + random() * 8;
       px[index] = x; py[index] = y; pz[index] = z;
       dx[index] = Math.cos(angle) * magnitude; dz[index] = Math.sin(angle) * magnitude;
@@ -123,7 +129,8 @@ export function createCombat(scene: THREE.Scene, material: Materials, events: Ev
       if (floor !== null && py[i] < floor) { py[i] = floor + .01; dy[i] *= -.27; }
       frame.position.set(px[i], py[i], pz[i]);
       frame.rotation.set(dy[i] * .13, Math.atan2(dx[i], dz[i]), 0);
-      frame.scale.setScalar(Math.min(1, life[i] * 7));
+      const fade = Math.min(1, life[i] * 7);
+      frame.scale.set(fade, fade, fade * (1 + Math.hypot(dx[i], dy[i], dz[i]) * .28));
       frame.updateMatrix();
       sparks.setMatrixAt(written++, frame.matrix);
     }
@@ -231,6 +238,8 @@ export function createCombat(scene: THREE.Scene, material: Materials, events: Ev
       if (mob.boss && (party.phase === 2 || party.phase === 4)) hit = horizontal > 0 && horizontal < config.reach && lateral < 1.75;
       mob.stage = 'recovery'; mob.time = mob.boss ? config.recovery : .95;
       if (hit) damagePlayer(mob.boss ? config.damage : 11, mob, p);
+      // 歸零: the charge lands with a ground shockwave (visual only, the hit test above is unchanged)
+      if (mob.boss && party.phase === PHASES.length - 1) vfx?.shockwave(mob.x, surfaceAt(mob.x, mob.z) ?? p.y, mob.z);
       if (mob.boss) { party.tell = '破綻 · 可用 Q 切入'; party.shake = Math.max(party.shake, .07); }
     } else if (mob.stage === 'recovery' && mob.time <= 0) {
       mob.stage = 'idle'; mob.time = mob.boss ? .52 : .42;
@@ -322,13 +331,15 @@ export function createCombat(scene: THREE.Scene, material: Materials, events: Ev
           const diffX = target.x - p.x, diffZ = target.z - p.z;
           const range = 1.15 + target.radius + .9;
           if (Math.hypot(diffX, diffZ) < range && diffX * Math.cos(party.heading) + diffZ * Math.sin(party.heading) > -.15) {
-            didHit = true; hitstop = strike === Action.heavy ? .058 : .031;
+            // a slightly longer freeze on contact than before (.058/.031 s), so hits read
+            didHit = true; hitstop = strike === Action.heavy ? .08 : .038;
+            events.impact?.(strike === Action.heavy);
             party.shake = strike === Action.heavy ? .105 : .055;
             const exposed = target.stage === 'recovery' ? 1.28 : 1;
             const damage = Math.round(style.damage * (1 + party.levelBonus * ARMOR_BONUS) * exposed * (boost > 0 ? 1.35 : 1));
             hurtHostile(target, damage, strike === Action.heavy);
             party.combo++; party.landed++; chainExpiry = 3;
-            burst(target.x, p.y + 1.06, target.z, strike === Action.heavy ? 65 : 27);
+            burst(target.x, p.y + 1.06, target.z, strike === Action.heavy ? 65 : 27, party.heading);
             events.effect('hit', target.x, target.z);
             events.damage(damage, true);
           }
@@ -380,16 +391,25 @@ export function createCombat(scene: THREE.Scene, material: Materials, events: Ev
       warn.position.set(boss.x, boss.rig.root.position.y + .035, boss.z);
       warn.scale.setScalar(PHASES[party.phase].reach);
     }
-    const allyX = p.x - Math.cos(yaw) * 1.9 + Math.sin(yaw) * 1.85;
-    const allyZ = p.z - Math.sin(yaw) * 1.9 - Math.cos(yaw) * 1.85;
+    // Two and a half metres to the side and behind, so the two swords never cross.
+    const allyX = p.x - Math.cos(yaw) * 2.3 + Math.sin(yaw) * 2.5;
+    const allyZ = p.z - Math.sin(yaw) * 2.3 - Math.cos(yaw) * 2.5;
     allyNearX += (allyX - allyNearX) * dt * (boost > 1.6 ? 1 : 5);
     allyNearZ += (allyZ - allyNearZ) * dt * (boost > 1.6 ? 1 : 5);
     const allyFloor = surfaceAt(allyNearX, allyNearZ);
     ally.root.visible = allyFloor !== null;
     ally.root.position.set(allyNearX, allyFloor ?? p.y, allyNearZ);
     pointRig(ally, party.heading);
-    animateRig(ally, elapsed, inputLength, boost > 1.65 ? .55 : 0);
-    slash.visible = swing && !party.guarding && p.x >= 41;
+    // The companion mirrors the player's guard and swings (heavy ones with a
+    // visible wind-up); this is animation only, hits and timing are unchanged.
+    const allyAction = boost > 1.65 ? .55 : strike ? Math.min(.999, swingTime / (strike === Action.heavy ? .92 : .5)) : 0;
+    animateRig(ally, elapsed, inputLength, allyAction, 0, { guard: party.guarding, heavy: strike === Action.heavy && boost <= 1.65 });
+    const heavyActive = strike === Action.heavy && !party.guarding && p.x >= 41 &&
+      swingTime >= HEAVY.windup - .03 && swingTime <= HEAVY.windup + HEAVY.strike + .16;
+    vfx?.crescent(p.x, p.y, p.z, party.heading,
+      heavyActive ? (swingTime - HEAVY.windup + .03) / (HEAVY.strike + .19) : null);
+    vfx?.tick(dt);
+    slash.visible = swing && !party.guarding && p.x >= 41 && strike !== Action.heavy;
     if (slash.visible) {
       slash.position.set(p.x + Math.cos(party.heading) * 1.05, p.y + 1.04, p.z + Math.sin(party.heading) * 1.05);
       slash.rotation.z = party.heading + swingTime * 6;

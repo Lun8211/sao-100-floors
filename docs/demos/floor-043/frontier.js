@@ -1,5 +1,5 @@
 import { limb, spreadRoots, fern } from './understory.js';
-import { stand } from './realm-plan.js';
+import { occupy } from './footprint.js';
 import {
   T,
   pi,
@@ -20,10 +20,13 @@ import {
 } from './kit.js';
 import { bronze, brass } from './artisan.js';
 import { step, gate, R } from './layout.js';
-import { swiftNoise } from './sky.js';
-import { crown, green, spray, barkMap } from './grove.js';
+import { swiftNoise, gloom, dusk, moonlit } from './sky.js';
+import { crown, green, spray } from './grove.js';
+import { craggy } from './crag.js';
+import { barky, mossy } from './bark.js';
+import { magma } from './magma.js';
 
-// 石層由世界座標取樣，陡坡不依賴展平 UV。
+// 石層由世界座標取樣，陡坡不依賴展平 UV。金、土、火三境共用一張岩面圖，木境的樹皮和林地另有一套，火境再疊上熔岩。
 export function strata(i, instanced = false) {
   const m = new T.MeshStandardMaterial({
     vertexColors: !instanced,
@@ -31,71 +34,31 @@ export function strata(i, instanced = false) {
     metalness: i === 0 ? 0.4 : 0,
     side: T.DoubleSide,
   });
-  m.userData.layered = instanced;
-  m.userData.local = instanced;
-  if (i === 2 && instanced) {
-    m.bumpMap = barkMap;
-    m.bumpScale = 0.23;
-  }
+  // 樹皮的紋路跟著枝幹自己走，不看它在哪一批裡，可以併批，遠處也能換簡化的樹幹。
+  m.userData.layered = m.userData.local = instanced && i !== 2;
   m.customProgramCacheKey = () => 'strata' + i + instanced;
   m.onBeforeCompile = (s) => {
-    if (i === 2 && instanced) {
-      s.uniforms.grain = { value: barkMap };
-      s.fragmentShader = 'uniform sampler2D grain;\n' + s.fragmentShader;
-    }
-    s.vertexShader =
-      'varying vec3 strataPos;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
- #include <begin_vertex>
- vec4 rockCoord=vec4(position,1.);
- #ifdef USE_INSTANCING
- rockCoord=instanceMatrix*rockCoord;
- #endif
- strataPos=rockCoord.xyz;`,
-      );
+    if (i === 2) (instanced ? barky : mossy)(s);
+    else craggy(s, i === 1 ? 3 : i, instanced);
+    if (i === 3) magma(s, instanced);
+    // 幾公里外的山原本整片被霧色蓋平，看起來像剪紙。高處留一點山色，山腳照樣沒入霧裡。
+    // 林霧和沙暴那麼濃的霧不留。
+    Object.assign(s.uniforms, { gloom, dusk, moonlit });
     s.fragmentShader =
-      'varying vec3 strataPos;\n' +
-      swiftNoise +
-      s.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          `
- #include <color_fragment>
- vec2 axis=strataPos.xz+strataPos.y*vec2(.39,1.8);
- float depthLayer=strataPos.y+strataPos.x*.087+strataPos.z*.033+fbm(axis*.039)*3.2;
- float bedding=sin(depthLayer*1.36+fbm(axis*.16)*1.2);
- axis+=vec2(.116,.086)*bedding;
- ${instanced && i === 2 ? 'axis=vec2(3.2*strataPos.x+1.62*strataPos.z,.67*strataPos.y);' : ''}
-
- float flake=fbm(axis*.29+vec2(fbm(axis*.027),fbm(axis.yx*.12))*1.03);
- float vein=fbm(axis*2.7+flake*1.21);
- float grit=noise(axis*14.);
- float fault=abs(fract(.19*strataPos.y+flake*2.49+vein*.34)-.5);
- float cliff=smoothstep(.43,.89,flake+.28*vein);
- diffuseColor.rgb*=.83+.10*bedding;
- ${
-   i === 0 || i === 4
-     ? `float drain=fbm(vec2(strataPos.x*.43+strataPos.z*.31+flake*.8,strataPos.y*.086));
- float joint=smoothstep(.39,.487,abs(fract(.38*depthLayer+.086*vein)-.5))*(1.-smoothstep(.31,1.,fwidth(depthLayer)));
- float rubble=noise(axis*4.8+grit*.15);
- diffuseColor.rgb*=mix(vec3(.59,.46,.39),vec3(1.19,1.12,1.07),smoothstep(.19,.79,drain))*(1.-.43*joint);
- diffuseColor.rgb+=vec3(.18,.13,.086)*smoothstep(.54,.82,abs(normalize(cross(dFdx(strataPos),dFdy(strataPos))).y))*rubble;
- `
-     : ''
- }
- ${i === 4 ? 'diffuseColor.rgb*=.78+.32*smoothstep(-.19,.47,sin(strataPos.y*1.26+vein));' : ''}
- diffuseColor.rgb*=(.22+.68*cliff+.3*vein+.23*grit)*(.55+.57*smoothstep(.01,.116,fault));
- ${i === 0 ? 'diffuseColor.rgb+=vec3(.63,.32,.018)*pow(vein,4.)+vec3(.127,.062,.012)*cliff*cliff;' : i === 2 ? (instanced ? 'float knot=texture2D(grain,vBumpMapUv*vec2(4.,2.6)).r;float moss=smoothstep(.44,.69,flake*.69+grit*.17+vein*.19);diffuseColor.rgb*=mix(vec3(.52,.47,.39),vec3(.45,1.03,.22),moss)*(.35+2.09*knot);float furrow=fbm(axis*vec2(1.91,.41)+.47*flake);diffuseColor.rgb*=.51+.74*smoothstep(.31,.63,furrow);' : 'diffuseColor.rgb*=vec3(.56,.57,.47)*(.5+.65*grit+vein*.33);') : 'diffuseColor.rgb*=vec3(.96,.74,.57);'}
- `,
-        )
-        .replace(
-          '#include <normal_fragment_maps>',
-          `
- #include <normal_fragment_maps>
- normal=normalize(normal+vec3(dFdx(vein),dFdy(vein),0.)*.94);`,
-        );
+      'uniform float gloom,dusk,moonlit;\n' +
+      s.fragmentShader.replace(
+        '#include <fog_fragment>',
+        `
+ #ifdef USE_FOG
+ float murk=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
+ float peak=smoothstep(4.,120.,strataPos.y)*(1.-smoothstep(.0045,.009,fogDensity));
+ float afar=peak*murk*murk*murk;
+ // 山要比背後的天暗：陰天跟著雲變灰，黃昏和夜裡再深一些。遠處的反光會縮成亮點，也壓下去。
+ vec3 ridge=fogColor*(1.-max(.3*gloom,mix(.1+.2*dusk,.6,moonlit)));
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,min(gl_FragColor.rgb,ridge*.66),afar);
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,ridge,afar),murk*(1.-.34*afar));
+ #endif`,
+      );
     // 金屬反光只留在陡壁上。平地也反光的話，走在上面對著低垂的太陽會白成一片。
     if (i === 0 && !instanced)
       s.fragmentShader = s.fragmentShader
@@ -190,9 +153,10 @@ export function ancient(g, height) {
     const x = (j % 2 ? 1 : -1) * (j === 1 ? 6 : 8 + rng() * 12) + 32 * sin(0.012 * (r - gate));
     const y = height(2, false, x, r) - 1.4;
     const h = 22 + rng() * 28;
-    b.add(bough, bark, 0x825733, x, y + h * 0.46, -r, 2.48, h, 2.8, rng(), 0.077, rng() * 0.18 - 0.09);
-    stand(2, x, r, 2.9, y + h);
-    spreadRoots(b, bark, x, y + 1.33, -r, 1.1, j);
+    const trunk = [x, y + h * 0.46, -r, 2.48, h, 2.8, rng(), 0.077, rng() * 0.18 - 0.09];
+    b.add(bough, bark, 0x825733, ...trunk);
+    occupy(2, bough, y + 1.4, ...trunk);
+    spreadRoots(b, bark, x, y + 1.33, -r, 1.1, j, (geo, ...at) => occupy(2, geo, y + 1.4, ...at));
     for (let k = 0; k < 13; k++) {
       const a = (k * tau) / 13;
       b.add(
@@ -220,11 +184,7 @@ export function ancient(g, height) {
     const r = 975 + rng() * 27,
       x = 32 * sin(0.012 * (r - gate)) + rng() * 36 - 18,
       y = height(2, false, x, r);
-    stand(2, x, r, 1.5, y + 18);
-    b.add(
-      bough,
-      bark,
-      0x71492e,
+    const at = [
       x,
       y + 8.41,
       -r,
@@ -234,7 +194,9 @@ export function ancient(g, height) {
       j,
       0.061 * cos(j),
       0.13 * sin(j),
-    );
+    ];
+    b.add(bough, bark, 0x71492e, ...at);
+    occupy(2, bough, y, ...at);
     for (let k = 0; k < 11; k++)
       b.add(
         spray,

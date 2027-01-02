@@ -46,7 +46,7 @@ export function wear(b, q, w, slot, bay, near) {
         x = left + width * 0.5;
       left += width;
       if (slot !== -1 && Math.abs(x - ((slot + 0.5) * bay - w * 0.5)) < 1.7 + width / 2) continue;
-      const color = new T.Color(row ? 0xcbb18c : 0xa19074).multiplyScalar(1 - age * R() * 0.41);
+      const color = new T.Color(row ? 0xe0d2b6 : 0xcabb9f).multiplyScalar(1 - age * R() * 0.41);
       b.b(
         limestone,
         color,
@@ -84,7 +84,7 @@ export function wear(b, q, w, slot, bay, near) {
     for (let j = 0; j < 4; j++) {
       b.b(
         stone,
-        j % 2 ? 0xa08d73 : 0xb39d80,
+        j % 2 ? 0xd2c4a8 : 0xe0d2b6,
         edge,
         0.94 + j * 0.29,
         0.062,
@@ -95,7 +95,7 @@ export function wear(b, q, w, slot, bay, near) {
       if (R() < age)
         b.b(
           limestone,
-          0x887862,
+          0xb3a486,
           edge + sign * (R() - 0.5) * 0.22,
           0.87 + j * 0.29,
           0.174,
@@ -113,7 +113,7 @@ export function wear(b, q, w, slot, bay, near) {
 export function oriel(b, q, x, y, w, near) {
   const c = q.wood;
   b.b(wood, c, x, y, 0.57, w, 2.34, 1.16);
-  b.b(wood, 0x845333, x, y - 1.23, 0.64, w + 0.26, 0.21, 1.41);
+  b.b(wood, 0xb98a5a, x, y - 1.23, 0.64, w + 0.26, 0.21, 1.41);
   for (const s of [-1, 1]) {
     b.b(glass, 0xc3d4ca, x + s * w * 0.5, y, 0.59, 0.083, 1.94, 0.81);
     b.beam(wood, c, [x + s * w * 0.38, y - 1.95, 0.1], [x + s * w * 0.38, y - 1.23, 1.02], 0.177);

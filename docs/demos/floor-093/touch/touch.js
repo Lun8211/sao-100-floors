@@ -18,8 +18,9 @@ const SOLO = 30,
   SOLO_MS = 220;
 // 橫式轉鏡頭：右半邊拖曳，每 px 幾弧度；180 毫秒內滑一下就放開仍算閃避
 const LOOK = 0.0065,
+  NOD = 0.0052, // 上下拖曳每 px 幾弧度：抬頭、低頭
   LOOK_MS = 180;
-// 直式轉鏡頭：搖桿往左右推時每秒最多轉幾弧度；偏不到 .38（人還是直走）就不轉
+// 直式轉鏡頭：搖桿往左右推時每秒最多轉幾弧度；偏不到 .38（人還是直走）就不轉。站著不動時用第二根手指拖，或按住「視角」鍵拖
 const TURN = 1.3,
   LEAN = 0.38;
 
@@ -59,6 +60,7 @@ const HOLD = {
 // 手勢版要的規則：格擋可以隨時放下、馬上再舉（hold、rearm）；只有往上滑才算彈反，滑了之後落下的那一擊就是（parry）。只改這一頁記憶體裡的數值，規則檔沒動
 // ring()：彈反圈的網格。圈的半徑和「離命中幾秒」是固定的比例（zones/court.mjs），所以讀圈就知道還有幾秒
 // more()：金色圈以外也能彈反的一擊（整合版的殘影），回傳 { id, left 還有幾秒 }，沒有就回傳 null。from() 是現在最快落下的是哪一個（'ring' 或它的 id）
+//   id 以 shut 開頭：這一擊彈不開（櫻滅打到空中之後的最後一刀）。往上滑只算舉劍擋著，不提示往上滑
 // turn()：金色圈現在是第幾擊的。十三劍的圈一劍接一劍、中間不消失，要靠它分開，每一劍才會重新要求往上滑
 export function swipeParry(CFG, ring, more = () => null, turn = () => 0) {
   const g = CFG.guard,
@@ -88,6 +90,7 @@ export function swipeParry(CFG, ring, more = () => null, turn = () => 0) {
     arm,
     turn,
     from: () => from,
+    shut: () => from.startsWith('shut'),
     wait(press) {
       const P = CFG.player,
         b = P.buffer;
@@ -157,8 +160,8 @@ export async function words(demo, more = {}, moreEn = {}) {
 }
 
 // ally：有沒有隊友，沒有就不放 Switch。給函式時每格問一次（整合版換地圖時會變）
-// look()：現在可不可以轉鏡頭（沒有鎖定對手時）。有給才會多出轉鏡頭：直式跟著搖桿左右轉，橫式在右半邊拖曳
-// extra：這張地圖多出來的按鍵 { cls, text, wide: [x, y, 大小], tall: [x, y, 大小], press(), show(), can() }；show 決定要不要出現，can 決定亮或暗
+// look()：現在可不可以轉鏡頭（沒有鎖定對手時）。有給才會多出轉鏡頭：橫式在右半邊拖曳；直式跟著搖桿左右轉，或用第二根手指拖曳
+// extra：這張地圖多出來的按鍵 { cls, text, wide: [x, y, 大小], tall: [x, y, 大小], press(), show(), can(), look }；show 決定要不要出現，can 決定亮或暗；look 為真時，按住拖曳是轉鏡頭，點一下放開才算按
 // words()：按鍵上的字（語言會變時才要給），回傳 { lang, attack, …, tip }；沒給就用中文
 // parry：手勢版（試做）。{ ...swipeParry(CFG, ring), fight() }；fight() 是現在有沒有在打，沒在打時停住不會格擋。有給才會啟用，並拿掉格擋鍵
 // danger()：眼前的攻擊再幾秒落下，沒有就回傳 null；stuck()：現在不能閃的原因（例如劍技收招中），可以閃就回傳空字串
@@ -304,6 +307,14 @@ export function mountTouch({
   };
   zone.addEventListener('pointerdown', e => {
     if (sid !== null) {
+      // 直式、沒在打：第二根手指轉鏡頭。開打時這根手指改成打鬥用（guardTick）
+      if (solo() && look?.()) {
+        e.preventDefault();
+        grab(zone, e.pointerId);
+        if (parry) meet(e, true);
+        if (!eye) eye = gaze(e, true);
+        return;
+      }
       if (parry && solo()) {
         e.preventDefault();
         grab(zone, e.pointerId);
@@ -329,7 +340,8 @@ export function mountTouch({
   });
   zone.addEventListener('pointermove', e => {
     if (e.pointerId !== sid) {
-      if (parry && solo()) slide(e);
+      if (eye?.id === e.pointerId) watch(e);
+      else if (parry && solo()) slide(e);
       return;
     }
     if (hypot(e.clientX - dx0, e.clientY - dy0) > SLOP) moved = true;
@@ -337,6 +349,7 @@ export function mountTouch({
     steer(e.clientX - ox, e.clientY - oy);
   });
   zone.addEventListener('pointerup', e => {
+    if (eye?.id === e.pointerId) return;
     if (parry && solo()) return lift(e);
     if (e.pointerId !== sid || !solo() || e.timeStamp - t0 >= SOLO_MS) return;
     const x = e.clientX - dx0,
@@ -352,6 +365,7 @@ export function mountTouch({
     zone.addEventListener(t, e => {
       if (e.pointerId === sid) drop();
       else lose(e.pointerId);
+      if (eye?.id === e.pointerId) eye = null;
     });
 
   /* ---------- 滑動閃避：右半邊快速滑一下，朝滑的方向閃；一次觸碰只閃一次 ---------- */
@@ -509,13 +523,15 @@ export function mountTouch({
     lastUp = performance.now();
     ups++;
     if (f) f.used = true;
-    if (left <= HOLD.sure && !armed) {
+    const shut = !!parry.shut?.();
+    if (left <= HOLD.sure && !armed && !shut) {
       armed = true;
       parry.arm(true);
     }
     guard('swipe', true);
     parked();
     stick.classList.remove('walk');
+    if (shut) return;
     if (armed) flash('↑', true);
     else say(SAY.early);
     cur.up.push([armed ? 'ok' : 'early', left]);
@@ -605,7 +621,7 @@ export function mountTouch({
       next = seen && see && (from !== whose || (from === 'ring' && turn !== count));
     if (seen && (!see || next)) {
       gone = t;
-      book.push(cur);
+      if (!whose.startsWith('shut')) book.push(cur);
     }
     if (see && (!seen || next)) {
       cur = { up: [], rose: 0, from };
@@ -616,7 +632,7 @@ export function mountTouch({
     count = turn;
     whose = from; // 新的圈要重新滑，上一次的不能沿用；下一擊緊接著來時，劍先不放下
     if (!see && t - gone > 150) disarm();
-    if ((!see || !cur.up.length) && t - max(gone, lastUp) > HOLD.after) guard('swipe', false);
+    if ((!see || (!cur.up.length && !parry.shut?.())) && t - max(gone, lastUp) > HOLD.after) guard('swipe', false);
     // 走近敵人時，正在轉鏡頭的手指改成打鬥用。open()：對手不鎖定鏡頭，手指要留著轉鏡頭
     if (fight && eye && !parry.open?.()) {
       const f = fingers.get(eye.id);
@@ -634,7 +650,7 @@ export function mountTouch({
         parked();
       }
     }
-    pad.classList.toggle('chance', near(HOLD.hint) && !armed);
+    pad.classList.toggle('chance', near(HOLD.hint) && !armed && !parry.shut?.());
     pad.classList.toggle('brace', why.size > 0);
     if (!ring.matches('.hit') && label.textContent !== idle()) label.textContent = idle();
   }
@@ -682,18 +698,26 @@ export function mountTouch({
     if (!up || !upward(fingers.get(e.pointerId))) dodge(k);
   }
   // 沒有鎖定對手時，右半邊改成「拖曳轉鏡頭」：手指還按著一律是轉鏡頭，滑一下就放開才是閃避
+  // eye：正在轉鏡頭的手指；drag、nod：還沒轉完的左右與上下。gaze 的 now：一動就轉，不用等 LOOK_MS（不會和閃避混在一起的地方）
   let eye = null,
-    drag = 0;
-  const area = $('.flick'); // eye：正在轉鏡頭的手指；drag：還沒轉完的角度
+    drag = 0,
+    nod = 0;
+  const area = $('.flick'),
+    gaze = (e, now = false) => ({
+      id: e.pointerId, t: e.timeStamp,
+      from: now ? -9e9 : performance.now(),
+      x0: e.clientX, y0: e.clientY, x: e.clientX, to: e.clientX, y: e.clientY, down: e.clientY,
+    }),
+    watch = e => {
+      eye.to = e.clientX;
+      eye.down = e.clientY;
+    };
   area.addEventListener('pointerdown', e => {
     e.preventDefault();
     grab(area, e.pointerId);
     if (parry) meet(e, true);
     if (!look?.()) return begin(e);
-    if (!eye)
-      eye = {
-        id: e.pointerId, t: e.timeStamp, from: performance.now(), x0: e.clientX, y0: e.clientY, x: e.clientX, to: e.clientX,
-      };
+    if (!eye) eye = gaze(e);
   });
   area.addEventListener('pointermove', e => {
     if (eye?.id === e.pointerId) {
@@ -702,7 +726,7 @@ export function mountTouch({
       let done = false;
       if (f && parry.fight() && (f.grip || parry.left() !== null)) done = slide(e);
       else if (parry) track(f, e);
-      if (!done) eye.to = e.clientX;
+      if (!done) watch(e);
     } else if (!parry || !slide(e)) flick(e, FLICK);
   });
   area.addEventListener('pointerup', e => {
@@ -721,12 +745,21 @@ export function mountTouch({
     // 這一格鏡頭要轉多少（往左為正）；每格都要呼叫，鎖定時丟掉結果就好
     if (eye && performance.now() - eye.from >= LOOK_MS) {
       drag -= (eye.to - eye.x) * LOOK;
+      nod += (eye.down - eye.y) * NOD;
       eye.x = eye.to;
+      eye.y = eye.down;
     }
     const d = drag * (1 - exp(-dt * 25)),
       lean = sid !== null && solo() ? last[0] / R : 0;
     drag -= d;
     return d - sign(lean) * min(1, max(0, (abs(lean) - LEAN) / (1 - LEAN))) * TURN * dt;
+  }
+
+  // 這一格要低頭多少（負的是抬頭）。在 yaw 之後叫
+  function tilt(dt) {
+    const d = nod * (1 - exp(-dt * 25));
+    nod -= d;
+    return d;
   }
 
   /* ---------- 按鍵：按下就送出；滑出 12 px 或放開就結束 ---------- */
@@ -773,20 +806,38 @@ export function mountTouch({
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, e => end(e.pointerId));
   }
   plus.forEach((b, i) => {
+    // 按住拖曳是轉鏡頭的那一顆：放開時沒有拖過，才算按了一下
+    let held = null;
     b.addEventListener('pointerdown', e => {
       e.preventDefault();
       grab(b, e.pointerId);
       b.classList.add('down');
-      extra[i].press();
+      if (extra[i].look && look?.()) held = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+      else extra[i].press();
     });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => b.classList.remove('down'));
+    b.addEventListener('pointermove', e => {
+      if (held?.id !== e.pointerId) return;
+      if (!held.moved && !eye && hypot(e.clientX - held.x, e.clientY - held.y) > SLOP * 0.5) {
+        held.moved = true;
+        eye = gaze(e, true);
+      }
+      if (held.moved && eye?.id === e.pointerId) watch(e);
+    });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      b.addEventListener(t, e => {
+        b.classList.remove('down');
+        if (held?.id !== e.pointerId) return;
+        if (!held.moved && t === 'pointerup') extra[i].press();
+        held = null;
+        if (eye?.id === e.pointerId) eye = null;
+      });
   });
   const letGo = () => {
     for (const id of [...fingers.keys()]) lose(id);
     lower();
     trail.clear();
     eye = null;
-    drag = 0;
+    drag = nod = 0;
     for (const id of [...down.keys()]) end(id);
     drop();
   };
@@ -896,7 +947,10 @@ export function mountTouch({
     [...document.querySelectorAll('#skills > div')].forEach((s, i) => {
       const b = skills[i];
       if (!b) return;
-      for (const c of ['on', 'lock', 'copied']) b.classList.toggle(c, s.classList.contains(c));
+      for (const c of ['on', 'lock', 'copied', 'again']) b.classList.toggle(c, s.classList.contains(c));
+      // Switch 接棒：只點 Switch 會沿用這一招，把名字寫在 Switch 下面
+      if (swap && s.classList.contains('again') && b.textContent !== swap._again)
+        swap.style.setProperty('--again', JSON.stringify((swap._again = b.textContent)));
       const p = /scaleX\(([\d.]+)/.exec(s.firstElementChild.style.transform)?.[1] || 0;
       if (b._p !== p) {
         b._p = p;
@@ -906,6 +960,7 @@ export function mountTouch({
   }
   return {
     yaw,
+    tilt,
     get ups() {
       return ups;
     },

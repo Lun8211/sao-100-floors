@@ -3,7 +3,7 @@ import * as T from 'three';
 import { loadXi } from './xi.js';
 import { ownDepth } from './fewer.js';
 import { release } from './heroes.js';
-import { lightPeople } from './people-light.js';
+import { lightTownsfolk } from './people-light.js';
 import { createOutline } from './outline.js';
 import { level } from './land.js';
 import { spot, meeting, mainLineDone, nextState, notices, hears } from './xi-evening.js';
@@ -72,7 +72,7 @@ async function arrive(scene) {
     part.add(veil);
     return veil;
   });
-  lightPeople(root);
+  lightTownsfolk(root);
   root.visible = false;
   scene.add(root);
   return {...figure,parts,veils,depth,mist:createMist(scene),outline:createOutline({xi:[figure.sword]})};

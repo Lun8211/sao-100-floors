@@ -161,7 +161,7 @@ function page() {
       selector === 'nav' && {children:Array.from({length:8},element)}));
     return found.get(selector);
   };
-  const document = {...deaf,documentElement:element(),head:element(),createElement:element,querySelector:find};
+  const document = {...deaf,documentElement:element(),head:element(),body:element(),createElement:element,querySelector:find};
   return {find,canvas:element(),globals:{document,addEventListener(type,run) { (listeners[type] ??= []).push(run); },innerWidth:1280,innerHeight:720,setTimeout,clearTimeout},
     fire:(type,event = {}) => listeners[type].forEach(run => run({type,preventDefault() {},...event}))};
 }

@@ -12,6 +12,12 @@ export const towerWords = {
   slipped: ['從桿下閃過', 'SLIPPED UNDER'],
   shieldoff: ['盾被挑飛', 'SHIELD LOST'],
   clipped: ['掃落', 'SWATTED DOWN'],
+  overstep: ['站得高，躲過了', 'HIGH GROUND'],
+  thunderstruck: ['引雷', 'LIGHTNING STRUCK'],
+  hewn: ['斬斷柱林', 'COLUMNS CUT'],
+  icebroken: ['冰面碎裂', 'ICE BROKEN'],
+  gilded: ['劍刃鍍金', 'BLADE GILDED'],
+  overturned: ['黑白翻轉', 'GROUND TURNED'],
   sheltered: ['翼片擋下', 'SHELTERED'],
   aid: ['補給齊全', 'RESUPPLIED'],
   camp: ['抵達前線營地', 'FORWARD CAMP'],
@@ -32,6 +38,15 @@ export const towerHints = {
   caked: ['熔渣封住了銅槽。蛋殼期間可以清掉', 'Slag has sealed a slot. You can scrape it out while the shell holds'],
   unwedged: ['有一枚銅楔熱脹鬆開了', 'One of the wedges has worked loose'],
   scourfull: ['這一輪只來得及清兩條', 'There is only time to clear two lines'],
+  stir: ['腳下的柱子在響，要動了。黑的會沉，白的會升', 'The columns are groaning. Black ones will sink and white ones will rise'],
+  hewn: ['一整排柱子被削斷了，別站在牠們倒下的方向', 'The columns have been cut through. Don’t stand where they will fall'],
+  attract: ['金脈在引雷。兩秒半後打下來，把牠留在那裡，人先走', 'The ore is drawing lightning. It strikes in two and a half seconds. Leave the boss there and get out'],
+  molten: ['礦脈熔開了，八秒內別踩進去', 'The ore has melted. Stay off it for eight seconds'],
+  gilt: ['熔金冷下來了。抹在劍上，三十秒內砍得更深', 'The gold has cooled. Rub it on the blade to cut deeper for thirty seconds'],
+  cracked: ['冰崖裂了，水從縫裡噴出來。再挨一記就會垮', 'The ice cliff has cracked and water is spraying out. One more heavy blow will bring it down'],
+  timber: ['神木要倒了，快離開它前面', 'The great tree is coming down. Get out from under it'],
+  flood: ['水灌進窪地了，等它結冰。倒下的樹幹可以走過去', 'Water is filling the hollow. Wait for it to freeze. You can cross on the fallen trunk'],
+  lidded: ['水面結冰了。引牠上去，一記重擊就會踩破', 'The water has frozen over. Lure it onto the ice, where one heavy blow will break through'],
   siphon: ['牠在吸血', 'It is draining life'],
   nofork_none: ['身上沒有五聲校音叉', 'You don’t have the fifth-note fork'],
   nofork_done: ['音叉已經敲過了，餘音還沒散', 'The fork has already sounded'],
@@ -57,7 +72,7 @@ export const towerHints = {
   fivefold: ['五道劍氣輪著來。金線的那一道擋不住，要閃', 'Five waves in turn. The Metal one can’t be blocked, so dodge it'],
   reversal: ['編鐘響了。四聲之後，空著一拍', 'The chimes have begun. After four notes there is an empty beat'],
 };
-const who = { corin: ['柯林', 'Corin'], barton: ['巴頓', 'Barton'], wren: ['灰雀', 'Wren'], azrael: ['阿茲拉爾', 'Azrael'], hazel: ['鏡湖對岸', 'Across the lake'] };
+export const who = { corin: ['柯林', 'Corin'], barton: ['巴頓', 'Barton'], wren: ['灰雀', 'Wren'], azrael: ['阿茲拉爾', 'Azrael'], hazel: ['鏡湖對岸', 'Across the lake'] };
 export const lines = {
   muster: [who.corin, ['三十六個人都到齊了。它叫戈爾貢，六條血，慢，可是別想硬擋。上！', 'All thirty-six of us are here. That’s Gorgon. Six bars. It’s slow, but don’t try to hold it head-on. Go!'], 5.6],
   egg1: [who.corin, ['牠縮進殼裡了，十秒！把黑鐵碎渣踢進場中央，清掉銅槽裡的熔渣！', 'It’s sealed itself in. Ten seconds! Kick the iron slag into the middle and clear the slots!'], 5.4],

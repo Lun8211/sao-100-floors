@@ -1,6 +1,7 @@
 import { T, pi, sin, cos, group, Batch, metal, iron, ball, round, matte, wood } from './kit.js';
 import { step, gate } from './layout.js';
 import { bronze, brass, intarsia, limestone, pavement, azur } from './artisan.js';
+import { stucco } from './stucco.js';
 import { hall, lamp, canopy } from './market.js';
 import { spill, shine } from './glow.js';
 import { crown } from './grove.js';
@@ -110,8 +111,8 @@ export function duskStreet(scene) {
       if (Math.abs(z - 549) < 17) continue;
       const x = z * side;
       const h = 10.6 + (j % 4) * 1.17;
-      face.b(limestone, 0xc8a278, x, h * 0.5, -3.29, 17.76, h, 6.72);
-      face.b(wood, 0x924621, x, h + 0.68, -2.52, 17.84, 0.48, 9.17, 0, 0.37);
+      face.b(stucco, [0xf6d4a4, 0xf8ecd5, 0xecba86, 0xf5dfa9][j % 4], x, h * 0.5, -3.29, 17.76, h, 6.72);
+      face.b(wood, 0xc27a4c, x, h + 0.68, -2.52, 17.84, 0.48, 9.17, 0, 0.37);
       for (let a = -1; a < 2; a++) {
         face.b(wood, 0x582d1e, x + a * 5.84, 6, 0.22, 0.283, 12, 0.44);
         face.b(matte, 0x493929, x + a * 5.84 + 2, 2, 0.22, 2.9, 4, 0.38);

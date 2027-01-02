@@ -27,12 +27,12 @@ assert(!needsLogin(front, { skip: true }, 'ASUNA'));
 // 偏好：壞資料用預設值，封鎖儲存時不丟例外。
 const box = new Map(),
   store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) };
-assert.deepEqual(readPrefs(store, true), { quality: 'auto', quiet: true, skip: false, desk: false, muted: false, radar: true, effects: 70 });
-assert(writePrefs(store, { quality: 'smooth', quiet: false, skip: true, desk: true, muted: true, radar: false, effects: 35, extra: 1 }));
-assert.deepEqual(readPrefs(store, true), { quality: 'smooth', quiet: false, skip: true, desk: true, muted: true, radar: false, effects: 35 });
+assert.deepEqual(readPrefs(store, true), { quality: 'auto', quiet: true, skip: false, desk: false, muted: false, radar: true, effects: 70, music: 45 });
+assert(writePrefs(store, { quality: 'smooth', quiet: false, skip: true, desk: true, muted: true, radar: false, effects: 35, music: 20, extra: 1 }));
+assert.deepEqual(readPrefs(store, true), { quality: 'smooth', quiet: false, skip: true, desk: true, muted: true, radar: false, effects: 35, music: 20 });
 for (const bad of ['{', 'null', '7', '{"quality":"max","quiet":"yes"}']) {
   box.set(PREFS, bad);
-  assert.deepEqual(readPrefs(store), { quality: 'auto', quiet: false, skip: false, desk: false, muted: false, radar: true, effects: 70 });
+  assert.deepEqual(readPrefs(store), { quality: 'auto', quiet: false, skip: false, desk: false, muted: false, radar: true, effects: 70, music: 45 });
 }
 assert.equal(readPrefs(null).quality, 'auto');
 assert.equal(writePrefs(null, {}), false);

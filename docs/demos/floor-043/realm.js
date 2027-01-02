@@ -17,6 +17,7 @@ import { breeze } from './field-wind.js';
 import { climateBand } from './realm-air.js';
 import { bridgeAt, sparse } from './quarry-plan.js';
 import { realmFloor } from './wild.js';
+import { shore } from './lava-plan.js';
 export function floorAt(id, p) {
   const i = worlds.indexOf(id);
   if (i < 0) return footing(id, p);
@@ -66,6 +67,8 @@ export function realmScenes(scene, landforms) {
         if (!plant(i, a, d, p)) continue;
         // 石台和運石道上只剩縫裡長得出花。
         if (i === 4 && sparse(p.x, p.r, ((p.gene >>> 18) & 255) / 255)) continue;
+        // 花不長在熔岩裡，岸邊太燙的地方也沒有。
+        if (i === 3 && shore(p.x, p.r) < 1.1) continue;
         const h = realmFloor(i, p.x, p.r);
         p.h = h;
         const axis = (n) => T.MathUtils.clamp(Math.round(n * 96 + 128), 0, 255);
@@ -234,6 +237,7 @@ export function realmScenes(scene, landforms) {
     update,
     understudies: () => worlds.map((_, i) => understudy(profiles[i][6], wardrobe(i), i * step, i === 1)),
     hit,
+    piles: clusters.piles,
     stats,
     reset(i) {
       clearField(5 + i);

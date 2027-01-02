@@ -209,6 +209,40 @@ kbd {
   border-radius: 4px;
   padding: 2px 7px;
 }
+/* 小劇場的字幕，浮在畫面上方。點一下跳到下一句。 */
+#reel {
+  position: fixed;
+  left: 50%;
+  top: calc(84px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 41;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 32px));
+  height: auto;
+  padding: 12px 22px 14px;
+  color: #fff;
+  background: #1b2430c7;
+  border: 0;
+  border-radius: 4px;
+  font-size: 17px;
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: pretty;
+  white-space: normal;
+}
+#reel[hidden] {
+  display: none;
+}
+#reel b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffc46b;
+}
+#reel span {
+  display: block;
+}
 #prompt {
   position: fixed;
   left: calc(50% + 64px);

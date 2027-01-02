@@ -20,13 +20,13 @@ export function createControls(canvas: HTMLCanvasElement, game: HTMLElement) {
   let buttons = 0, guardTouch = false, stickId = -1, cameraFinger = -1;
   let touchStartX = 0, touchStartY = 0, cameraX = 0, cameraY = 0;
   let stickX = 0, stickY = 0;
-  const state = { yaw: 0, pitch: .32, x: 0, z: 0, guard: false, sprint: false };
+  const state = { yaw: 0, pitch: .32, x: 0, z: 0, guard: false, sprint: false, look: 1 };
   const joystick = game.querySelector<HTMLElement>('#move-stick')!;
   const nub = joystick.firstElementChild as HTMLElement;
 
   function turn(x: number, y: number) {
-    state.yaw -= x * .004;
-    state.pitch = THREE.MathUtils.clamp(state.pitch + y * .004, -.03, 1.08);
+    state.yaw -= x * .004 * state.look;
+    state.pitch = THREE.MathUtils.clamp(state.pitch + y * .004 * state.look, -.03, 1.08);
   }
   window.addEventListener('keydown', event => {
     if (document.activeElement?.closest('input, textarea, select')) return;

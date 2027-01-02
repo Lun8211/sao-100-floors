@@ -1,4 +1,4 @@
-// 第 61 层：植物的「叶子照相馆」（2026-12-24 用户「有没有植物的模组？我要精细的 渲染要电影质感的」）
+// 第 61 层：植物的「叶子照相馆」（2026-12-24）
 // 以前：所有树、花、藤共用一张 1024 的手画叶片图（一笔一笔的色块），近看像剪纸。
 // 现在：网页打开时，先用显卡把一片片真的 3D 叶子（有叶脉、锯齿边、会卷、有正反面）排成枝条，正面拍下来，存成两张大图：
 //   A＝颜色（开根号存，用的时候平方）+ 形状（透明度）
@@ -28,10 +28,11 @@ export const TILES = {
   bloom: [0, 1024, 1024, 1024],      // 开满小花的枝（樱花、紫花树）：灰白的
   ivy: [1024, 1024, 512, 512],       // 爬墙藤：贴着墙一层一层的五裂叶
   trail: [1024, 1536, 512, 512],     // 往下垂的藤
-  red: [1536, 1024, 512, 512],       // 天竺葵
-  pink: [1536, 1536, 512, 512],      // 矮牵牛（粉、白）
-  blue: [2048, 1024, 512, 512],      // 绣球花
-  sun: [2048, 1536, 512, 512],       // 万寿菊（黄、橙）
+  // 单片叶子、单朵花的近照（bloom.js 的真花真叶用；灰白的，颜色靠顶点色）
+  oneH: [1536, 1024, 256, 256], oneR: [1792, 1024, 256, 256], oneI: [2048, 1024, 256, 256], oneO: [2304, 1024, 256, 256],   // 叶子：心形锯齿、天竺葵圆叶、常春藤、椭圆
+  hRed: [1536, 1280, 256, 256], hPink: [1792, 1280, 256, 256], hBlue: [2048, 1280, 256, 256], hSun: [2304, 1280, 256, 256], hDaisy: [1536, 1536, 256, 256],   // 一球天竺葵、一朵矮牵牛、一球绣球、一朵万寿菊、一朵雏菊
+  carL: [1792, 1536, 256, 256],      // 叶子毯：密密一片叶子，没有空隙（花丛、树冠里面垫底）
+  fRed: [2048, 1536, 128, 128], fBlue: [2176, 1536, 128, 128], fWist: [2048, 1664, 128, 128], fBlos: [2176, 1664, 128, 128],   // 一小朵：天竺葵、绣球、紫藤、樱花
   wist: [2560, 1024, 512, 1024],     // 紫藤
   daisy: [3072, 1024, 512, 512],     // 白雏菊
   grass: [3072, 1536, 512, 512],     // 一丛草
@@ -39,10 +40,11 @@ export const TILES = {
   meadow: [3584, 1536, 256, 512],    // 草地上的小野花
   banner: [3840, 1536, 128, 384],    // 蓝底金徽长旗（从原来那张画布搬过来）
   white: [3968, 1536, 64, 64],       // 白布
+  tuft: [1536, 1792, 512, 256], tuft2: [2048, 1792, 512, 256],   // 老松的一团针叶（針葉島）
 };
 // 每块的贴图座标 [u 左, v 下, u 右, v 上]，四边往里收一点免得吃到隔壁
 export const UVR = {};
-for (const k in TILES) { const [x, y, w, h] = TILES[k], p = k === 'white' ? 20 : k === 'bark' ? 0 : 4; UVR[k] = [(x + p) / AW, 1 - (y + h - p) / AH, (x + w - p) / AW, 1 - (y + p) / AH]; }
+for (const k in TILES) { const [x, y, w, h] = TILES[k], p = k === 'white' ? 20 : k === 'bark' ? 0 : /^(one|h[A-Z]|car|f[A-Z])/.test(k) ? 2 : 4; UVR[k] = [(x + p) / AW, 1 - (y + h - p) / AH, (x + w - p) / AW, 1 - (y + p) / AH]; }
 
 // ================= 搭叶子的小工具 =================
 // 叶子形状的号码（着色器里照号码切出形状、画叶脉）：
@@ -165,6 +167,16 @@ function needles(o, R) {   // 一枝云杉（第四版，2026-12-24：第三版�
     const m = Math.round(L * 6); for (let j = 0; j < m; j++) { const g = 0.18 + (0.66 * (j + 0.6 * R())) / max(1, m), s2 = j % 2 ? 1 : -1, d2 = rot2(tan(t, g), s2 * (0.66 + (R() - 0.5) * 0.3)); d2[2] += (R() - 0.5) * 0.9; bough(curve(at(t, g), d2, L * 0.3 * (1.15 - g) * (0.6 + 0.6 * R()), [0, -1, 0], 0.35, 4), 0.55, 0.0032); }
   }
 }
+function tuft(o, R) {   // 老松的一团针叶（2026-12-29 重画）：细枝从底下中间分出去，每根枝的末端炸开一簇针（像小刺猬），一簇叠一簇，中间露出空隙和枝；轮廓毛毛的（画面 x -2～2、y -1～1）
+  const mix = (a, b, k) => a + (b - a) * k, nd = (p, d, L, t, y = 0) => o.needle(p, d, L, 0.0070 + 0.0022 * R(), NEU(t * (0.80 + 0.42 * clamp(p[2] + 0.45, 0, 1)), (R() - 0.5) * 0.8 + 1.1 * y), R());
+  const burst = (p, dir, L, tone, m) => { for (let k = 0; k < m; k++) { const a = (R() + R() - 1) * 1.95, d = rot2(dir, a), b = 0.16 * R(), e = Math.cos(a * 0.62); d[2] += (R() - 0.42) * 1.5; nd([p[0] - dir[0] * b, p[1] - dir[1] * b, p[2] + 0.004], d, L * (0.66 + 0.5 * R()) * (0.72 + 0.28 * e), tone * (0.46 + 0.52 * e) * (0.82 + 0.36 * R()), 0.75 * e * R()); } };
+  const S = []; for (const [n, r0, r1, L, m] of [[9, 1.20, 1.54, 0.40, 58], [6, 0.78, 1.02, 0.38, 58], [3, 0.42, 0.62, 0.31, 46]]) for (let i = 0; i < n; i++) S.push([((i + 0.5 + (R() - 0.5) * 0.55) / n - 0.5) * (r0 > 1 ? 2.92 : 2.7), mix(r0, r1, R()), L * (0.86 + 0.3 * R()), m]);
+  for (const [a, r, L, m] of S) {
+    const z = (R() - 0.5) * 0.8, tone = (0.66 + 0.46 * R()) * mix(0.74, 1.06, r / 1.5), c = curve([(R() - 0.5) * 0.12, -0.97, z * 0.2], [sin(a * 0.72), cos(a * 0.72), z], r, [sin(a), cos(a) * 0.4 + 0.5, 0], 0.34, 8), e = c[c.length - 1], td = tan(c, 1); o.stem(c, 0.012, 0.0055, [0.30, 0.2, 0.125], R());
+    burst(e, td, L, tone, m); for (let k = 0; k < 20; k++) { const f = 0.70 + 0.28 * R(), p = at(c, f), d = rot2(tan(c, f), (R() < 0.5 ? 1 : -1) * (0.45 + 0.5 * R())); d[2] += (R() - 0.42) * 0.9; nd(p, d, L * 0.62, tone * 0.62); }   // 枝上靠近末端的那一截也有针
+    if (r > 0.8 && R() < 0.6) { const g = 0.66 + 0.12 * R(), d = rot2(tan(c, g), (R() < 0.5 ? 1 : -1) * (0.7 + 0.35 * R())), q = curve(at(c, g), d, 0.26 + 0.12 * R(), [0, 1, 0], 0.4, 4); o.stem(q, 0.006, 0.004, [0.30, 0.2, 0.125], R()); burst(q[q.length - 1], tan(q, 1), L * 0.74, tone * (0.8 + 0.3 * R()), 34); }   // 旁边再分一小簇
+  }
+}
 function blossom(o, R) {   // 开满花的枝（第二版：第一版左右对称、一格一格，树看起来像羽毛）：枝条歪歪扭扭，花一球一球地开，大小不一，球和球中间看得到枝
   const main = curve([0, -0.97, -0.1], [(R() - 0.5) * 0.5, 1, 0.1], 1.6, [R() - 0.5, 0.1, 0], 0.7, 12), tw = [[main, 0.5]], W0 = [0.2, 0.15, 0.13]; o.stem(main, 0.018, 0.006, W0, 1);
   for (let i = 0; i < 9; i++) {
@@ -208,35 +220,6 @@ const SCENES = {
     }
     for (let k = 0; k < 46; k++) { const s = 0.15 + 0.06 * R(); o.leaf({ p: [-0.88 + 1.76 * R(), 0.97 - 0.16 * R(), 0.1 * R()], d: [(R() - 0.5) * 1.4, -0.9, 0.3], n: [(R() - 0.5) * 0.7, 0.5, 1], L: s, W: s * 0.5, curl: 0.5, kind: K_IVY, seed: R(), c: green(R, 0.3, 0.2), bump: 0.004 }); }
   },
-  red(o, R) {   // 天竺葵：圆叶子有一圈深色，花是一颗颗球
-    mound(o, R, 90, { L: 0.32, ratio: 0.5, kind: K_ROUND, cy: -0.3, rx: 0.78, ry: 0.55 });
-    const H = [[-0.52, 0.3], [0.02, 0.62], [0.52, 0.34], [-0.24, 0.02], [0.28, 0.08], [-0.76, -0.06], [0.76, -0.1], [-0.36, 0.62], [0.36, 0.72], [0.02, 0.28], [-0.05, -0.3], [0.5, -0.36], [-0.55, -0.38]];
-    H.forEach(([x, y], h) => {
-      const c0 = [x + (R() - 0.5) * 0.08, y + (R() - 0.5) * 0.08, 0.28 + 0.2 * R()], hue = h % 5 === 3 ? hex('#e2465a') : mixA(hex('#a80f16'), hex('#e02a20'), R()), rad = 0.15 + 0.05 * R(); o.stem(curve([x * 0.4, -0.5, 0], [x * 0.7, 1, 0.3], hypot(x * 0.6, y + 0.5) + 0.04, [0, 1, 0], 0.4, 6), 0.012, 0.009, GR[2], R());
-      for (let i = 0; i < 30; i++) { const a = i * 2.4 + h, z = 1 - 1.25 * ((i + 0.5) / 30), q = sqrt(max(0, 1 - z * z)), v = [cos(a) * q, sin(a) * q, z]; o.flower([0, 1, 2].map((k) => c0[k] + v[k] * rad), v, { pet: 5, L: 0.066 + 0.014 * R(), W: 0.034, cup: 0.12 + 0.3 * R(), curl: 0.35, c: mixA(hue, [hue[0] * 1.15, hue[1] * 1.9 + 0.02, hue[2] * 1.9 + 0.02], R() * 0.6), cc: [0.5, 0.06, 0.06], cr: 0.12, seed: R(), spin: R() * 6, k2: 0.2 }, R); }
-    });
-  },
-  pink(o, R) {   // 矮牵牛：喇叭形、花瓣连着、花心深色，粉的多、白的几朵
-    mound(o, R, 150, { L: 0.21, ratio: 0.33, kind: K_OVAL, cy: -0.12, rx: 0.86, ry: 0.72, k: 0.2 });
-    for (let i = 0; i < 40; i++) {
-      const a = i * 2.4 + 0.5, r = sqrt((i + 0.5) / 40), p = [cos(a) * r * 0.8, -0.04 + sin(a) * r * 0.74, 0.34 - 0.24 * r * r + 0.06 * R()], w = R() < 0.24, c = w ? [0.82, 0.8, 0.76] : i % 7 === 3 ? hex('#c22a78') : mixA(hex('#d9568f'), hex('#f095b9'), R()), s = 0.135 + 0.03 * R();
-      o.flower(p, [p[0] * 0.7 + (R() - 0.5) * 0.5, p[1] * 0.6 + 0.25, 1], { pet: 5, L: s, W: s * 0.62, cup: 0.42, curl: 0.95, ruf: 0.22, c, cc: w ? [0.55, 0.52, 0.16] : [0.32, 0.03, 0.14], cr: 0.2, seed: R(), spin: R() * 6, nu: 4, nv: 5, k2: w ? 0.25 : 1 }, R);
-    }
-  },
-  blue(o, R) {   // 绣球花：一颗颗大花球，蓝到紫，边上带点粉
-    mound(o, R, 70, { L: 0.42, ratio: 0.33, kind: K_HEART, cy: -0.2, rx: 0.8, ry: 0.66 });
-    [[-0.42, 0.32, 0.3], [0.32, 0.46, 0.31], [0.0, -0.02, 0.33], [-0.62, -0.26, 0.26], [0.62, -0.1, 0.28], [0.16, -0.52, 0.25], [-0.1, 0.72, 0.22]].forEach(([x, y, rad], h) => {
-      const A = hex(['#3f5fc4', '#6d6fd0', '#4a78d0', '#8a6cc8', '#5c86d8', '#7a62c0', '#6f97e0'][h]), B = hex(['#9fb6ee', '#c3a9ea', '#b9d2f6', '#e0b6e0', '#c9dcf8', '#d9b0e6', '#dbe6fa'][h]), n = Math.round(150 * (rad / 0.3) ** 2);
-      for (let i = 0; i < n; i++) { const a = i * 2.39996, z = 1 - 1.3 * ((i + 0.5) / n), q = sqrt(max(0, 1 - z * z)), v = [cos(a) * q, sin(a) * q, z], rr = rad * (0.94 + 0.1 * R()); o.flower([x + v[0] * rr, y + v[1] * rr * 0.92, 0.12 + v[2] * rr * 0.8], [v[0] + (R() - 0.5) * 0.35, v[1] + (R() - 0.5) * 0.35, v[2] + 0.1], { pet: 4, L: 0.05 + 0.012 * R(), W: 0.031, cup: 0.12, curl: 0.35, c: mixA(A, B, clamp(0.15 + 0.6 * R() + 0.25 * v[1], 0, 1)), cc: [0.62, 0.66, 0.5], cr: 0.11, seed: R(), spin: R() * 6, k2: 0.12 }, R); }
-    });
-  },
-  sun(o, R) {   // 万寿菊：一层层皱皱的花瓣
-    mound(o, R, 220, { L: 0.2, ratio: 0.16, kind: K_OVAL, cy: -0.16, rx: 0.84, ry: 0.7, curl: 0.9 });
-    for (let i = 0; i < 24; i++) {
-      const a = i * 2.4 + 0.9, r = sqrt((i + 0.4) / 24), p = [cos(a) * r * 0.78, 0.0 + sin(a) * r * 0.72, 0.32 - 0.2 * r * r], n = [p[0] * 0.7 + (R() - 0.5) * 0.4, p[1] * 0.5 + 0.35, 1], c = mixA(hex(i % 3 ? '#f0a014' : '#e8720c'), hex('#f8c63a'), R() * 0.7), s = 0.125 + 0.03 * R();
-      [[14, 1, 0.08, 0.5], [12, 0.78, 0.4, 0.62], [10, 0.56, 0.85, 0.75], [7, 0.36, 1.6, 0.9]].forEach(([pet, f, cup, k], q) => o.flower([p[0], p[1], p[2] + 0.012 * q], n, { pet, L: s * f, W: s * 0.27, cup, curl: 0.5, ruf: 0.35, c: [c[0] * (0.82 + 0.2 * k), c[1] * (0.62 + 0.45 * k), c[2]], seed: R(), spin: R() * 6, nu: 3, k2: 0.3 }, R));
-    }
-  },
   daisy(o, R) {   // 白雏菊：白花瓣、黄花心
     mound(o, R, 230, { L: 0.22, ratio: 0.13, kind: K_OVAL, cy: -0.2, rx: 0.84, ry: 0.68, curl: 0.8 });
     for (let i = 0; i < 34; i++) {
@@ -274,8 +257,34 @@ const SCENES = {
     }
   },
 };
-const SEED = { leaf: 11, leaf2: 29, holm: 5, needle: 3, bloom: 8, ivy: 17, trail: 23, red: 41, pink: 43, blue: 47, sun: 53, daisy: 59, wist: 61, grass: 67, meadow: 71 };
-const BG = { leaf: [0.6, 0.6, 0.52], leaf2: [0.6, 0.6, 0.52], holm: [0.55, 0.55, 0.5], needle: [0.55, 0.55, 0.5], bloom: [0.5, 0.45, 0.46] };
+// ---- 单片叶子、单朵花的近照 ----
+for (const [k, kind] of [['oneH', K_HEART], ['oneR', K_ROUND], ['oneI', K_IVY], ['oneO', K_OVAL]]) SCENES[k] = (o) => o.leaf({ p: [0, -0.985, 0], d: [0, 1, 0], n: [0, 0, 1], L: 1.97, W: 0.985, curl: 0, fold: 0, kind, seed: 0.31, c: [0.62, 0.62, 0.6], nu: 2, nv: 2, bump: 0.034 });
+// 一球花摊平了拍（贴到真的半球上）：小花一朵挨一朵、高高低低，缝里是暗的
+const posy = (o, R, n, f) => { o.disc([0, 0, -0.55], [0, 0, 1], 0.9, [0.12, 0.12, 0.12], 0.3); for (let i = 0; i < n; i++) { const a = i * 2.39996, q = sqrt((i + 0.5) / n) * 0.8, w = 0.6 + 0.4 * R(), p = [cos(a) * q + (R() - 0.5) * 0.05, sin(a) * q + (R() - 0.5) * 0.05, (R() - 0.5) * 0.3]; o.flower(p, [(R() - 0.5) * 0.8 + p[0] * 0.3, (R() - 0.5) * 0.8 + p[1] * 0.3, 1], { ...f, L: f.L * (0.9 + 0.2 * R()), c: [w, w * (0.95 + 0.05 * R()), w * (0.95 + 0.05 * R())], seed: R(), spin: R() * 6 }, R); } };
+Object.assign(SCENES, {
+  hRed: (o, R) => posy(o, R, 44, { pet: 5, L: 0.25, W: 0.13, cup: 0.2, curl: 0.35, cc: [0.42, 0.36, 0.3], cr: 0.13, k2: 0.25 }),
+  hBlue: (o, R) => posy(o, R, 62, { pet: 4, L: 0.2, W: 0.128, cup: 0.12, curl: 0.35, cc: [0.7, 0.72, 0.55], cr: 0.13, k2: 0.12 }),
+  hPink: (o, R) => o.flower([0, 0, 0], [0, 0, 1], { pet: 5, L: 0.88, W: 0.5, cup: 0.1, curl: 0.4, ruf: 0.14, c: [0.92, 0.92, 0.92], cc: [0.42, 0.38, 0.12], cr: 0.13, seed: 0.2, spin: 0.3, nu: 6, nv: 9, k2: 0.95, jit: 0.04 }, R),
+  hSun(o, R) { [[15, 1, 0.05, 0.62], [13, 0.8, 0.3, 0.74], [11, 0.6, 0.6, 0.88], [9, 0.42, 1.0, 1], [6, 0.26, 1.7, 1.06]].forEach(([pet, f, cup, k], q) => o.flower([0, 0, 0.05 * q], [0, 0, 1], { pet, L: 0.89 * f, W: 0.2, cup, curl: 0.45, ruf: 0.3, c: [0.95 * (0.7 + 0.3 * k), 0.95 * (0.42 + 0.56 * k), 0.95 * (0.3 + 0.6 * k)], seed: R(), spin: R() * 6, nu: 4, nv: 5, k2: 0.3 }, R)); },
+  hDaisy: (o, R) => { for (let q = 0; q < 2; q++) o.flower([0, 0, -0.05 * q], [0, 0, 1], { pet: 14, L: 0.9 - 0.05 * q, W: 0.1, cup: 0.03, curl: 0.2, c: [0.96 - 0.12 * q, 0.95 - 0.12 * q, 0.92 - 0.12 * q], cc: q ? null : [0.86, 0.52, 0.04], cr: 0.3, seed: R(), spin: 0.24 * q, nu: 4, nv: 5, k2: 0.05, jit: 0.1 }, R); },
+  carL(o, R) {
+    o.leaf({ p: [0, -1.3, -0.95], d: [0, 1, 0], n: [0, 0, 1], L: 2.6, W: 1.3, curl: 0, fold: 0, kind: K_STEM, c: [0.06, 0.065, 0.05], nu: 2, nv: 2, bump: 0 });
+    for (let i = 0; i < 190; i++) { const f = i / 190, a = R() * 6.28, s = 0.44 * (0.75 + 0.5 * R()), x = (R() - 0.5) * 2.3, y = (R() - 0.5) * 2.3, heart = R() < 0.5; o.leaf({ p: [x - cos(a) * s * 0.5, y - sin(a) * s * 0.5, -0.85 + 1.2 * f], d: [cos(a), sin(a) - 0.3, 0.1], n: [(R() - 0.5) * 1.2, 0.3 + (R() - 0.5) * 0.8, 1], L: s, W: s * (heart ? 0.42 : 0.3), curl: 0.7 * R(), fold: 0.3 * R(), kind: heart ? K_HEART : K_OVAL, seed: R(), c: NEU(0.34 + 0.36 * f + 0.14 * R(), (R() - 0.4) * 0.8), bump: 0.012 }); }
+  },
+  fRed: (o, R) => o.flower([0, 0, 0], [0, 0, 1], { pet: 5, L: 0.95, W: 0.5, cup: 0.12, curl: 0.3, ruf: 0.08, c: [0.94, 0.94, 0.94], cc: [0.5, 0.42, 0.34], cr: 0.14, seed: 0.4, spin: 0.3, nu: 4, nv: 6, k2: 0.25 }, R),
+  fBlue(o, R) {   // 绣球的一小朵：四片宽宽的花瓣，两片在下、两片压在上面，中间一颗小珠子
+    for (const q of [0, 1]) for (const s of [0, 1]) { const a = PI / 4 + (q * PI) / 2 + s * PI; o.leaf({ p: [cos(a) * 0.03, sin(a) * 0.03, 0.05 * q], d: [cos(a), sin(a), 0.05 + 0.1 * q], n: [-cos(a) * 0.12, -sin(a) * 0.12, 1], L: 1.06 - 0.03 * s, W: 0.6 - 0.05 * q, curl: 0.35, fold: 0.16, ruf: 0.07, kind: K_PETAL, seed: 0.7 + 0.3 * q + 0.13 * s, c: q ? [0.97, 0.97, 0.98] : [0.79, 0.8, 0.88], nu: 6, nv: 8, bump: 0.004, k2: 0.3 }); }
+    o.disc([0, 0, 0.17], [0, 0, 1], 0.085, [0.82, 0.86, 0.62], 0.7);
+  },
+  fWist(o, R) {   // 紫藤的一小朵：上面一片翻开的大花瓣，下面两片深一点的合在一起
+    o.leaf({ p: [0, -0.2, 0], d: [0, 1, 0.1], n: [0, -0.1, 1], L: 1.14, W: 0.86, curl: -0.3, fold: 0.12, kind: K_PETAL, seed: 0.3, c: [0.96, 0.95, 0.97], nu: 4, nv: 6, bump: 0.002, k2: 0.25 }); o.disc([0, 0.08, 0.16], [0, 0, 1], 0.13, [0.92, 0.86, 0.5], 0.5);
+    for (const s of [-1, 1]) o.leaf({ p: [0.1 * s, 0.02, 0.2], d: [0.22 * s, -1, 0.1], n: [0.35 * s, 0, 1], L: 0.96, W: 0.36, curl: 0.3, fold: 0.3, kind: K_PETAL, seed: 0.5 + 0.1 * s, c: [0.64, 0.56, 0.8], nu: 3, nv: 5, bump: 0.002, k2: 0.2 });
+  },
+  fBlos: (o, R) => { o.flower([0, 0, 0], [0, 0, 1], { pet: 5, L: 0.95, W: 0.52, cup: 0.18, curl: 0.2, ruf: 0.1, c: [0.97, 0.92, 0.94], cc: null, seed: 0.6, spin: 0.2, nu: 4, nv: 6, k2: 0.5 }, R); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.1 + 0.02 * i; o.disc([cos(a) * r, sin(a) * r, 0.3], [0, 0, 1], 0.035, [0.86, 0.62, 0.3], R()); } },
+});
+Object.assign(SCENES, { tuft, tuft2: tuft });
+const SEED = { tuft: 37, tuft2: 43, leaf: 11, leaf2: 29, holm: 5, needle: 3, bloom: 8, ivy: 17, trail: 23, daisy: 59, wist: 61, grass: 67, meadow: 71 };
+const BG = { leaf: [0.6, 0.6, 0.52], leaf2: [0.6, 0.6, 0.52], holm: [0.55, 0.55, 0.5], needle: [0.55, 0.55, 0.5], tuft: [0.5, 0.5, 0.44], tuft2: [0.5, 0.5, 0.44], bloom: [0.5, 0.45, 0.46] };
 
 // ================= 拍照用的着色器 =================
 const NOISE = `
@@ -374,7 +383,13 @@ const BLIT_FS = `varying vec2 vUv; uniform sampler2D tS; uniform float uOut; voi
 // 回 { A, B, tiles, ms }；canvas＝{ 名字: 画布 }，直接搬进合图的几块（长旗、白布）
 // 提早编译的清单（map.js 第一秒就送去编）：[顶点, 片段, 其他设定]；设定要跟下面真的材质一样
 export const earlyFlora = () => [[LEAF_VS, LEAF_FS, { side: THREE.DoubleSide }], [LEAF_VS, LEAF_FS, { side: THREE.DoubleSide, blending: THREE.CustomBlending }], [QUAD_VS, MIX_FS], [QUAD_VS, BARK_FS], [QUAD_VS, BLIT_FS]];
-export function bakeFlora(renderer, { half = false, canvas = {}, only = null } = {}) {
+// 拍照要用的叶子、枝条（只算形状；另外一条线可以先算好，见 geow.js）→ { 哪一格: 形状 }
+const sceneGeo = (k) => {
+  const o = pen(); SCENES[k](o, rng((SEED[k] || 100 + Object.keys(SCENES).indexOf(k)) * 7919 + 13));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.U, 2)); g.setAttribute('aC', new THREE.Float32BufferAttribute(o.C, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(o.K, 4)); g.setIndex(o.I); return g;
+};
+export const floraGeo = () => Object.fromEntries(Object.keys(SCENES).map((k) => [k, sceneGeo(k)]));
+export function bakeFlora(renderer, { half = false, canvas = {}, only = null, geo = null } = {}) {   // geo＝先算好的 floraGeo()
   if (!renderer || !renderer.isWebGLRenderer || renderer.stub) { const t = new THREE.Texture(); return { A: t, B: t, W: AW, H: AH, tris: 0, ms: 0 }; }   // node 里跑的检查没有显卡
   const t0 = performance.now(), S = half ? 0.5 : 1, W = AW * S, H = AH * S, SS = 2, big = 1024 * S * SS;
   const rt = (w, h, opt = {}) => { const r = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false, stencilBuffer: false, ...opt }); r.texture.colorSpace = THREE.NoColorSpace; return r; };
@@ -392,18 +407,17 @@ export function bakeFlora(renderer, { half = false, canvas = {}, only = null } =
   const both = (k, m, last) => { quad.material = m; for (const [r, o] of [[A, 0], [B, 1]]) { uM.uOut.value = o; r.texture.generateMipmaps = last; draw(r, ...dst(k), qs, true); } };
   let tris = 0; const list = Object.keys(SCENES).filter((k) => !only || only.includes(k));
   for (const k of list) {
-    const [, , w, h] = TILES[k], a = w / h, o = pen(); SCENES[k](o, rng(SEED[k] * 7919 + 13));
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.U, 2)); g.setAttribute('aC', new THREE.Float32BufferAttribute(o.C, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(o.K, 4)); g.setIndex(o.I); tris += o.I.length / 3;
+    const [, , w, h] = TILES[k], a = w / h, g = (geo && geo[k]) || sceneGeo(k); tris += g.index.count / 3;
     const mesh = new THREE.Mesh(g, leafM); mesh.frustumCulled = false; ls.add(mesh); cam.left = -a; cam.right = a; cam.updateProjectionMatrix();
     const pw = w * S * SS, ph = h * S * SS; uL.uPix.value = ph / 2;
     uL.uMode.value = 0; draw(nC, 0, 0, pw, ph, ls, true); uL.uMode.value = 1; draw(nN, 0, 0, pw, ph, ls, true); mesh.material = addM; uL.uMode.value = 2; draw(nT, 0, 0, pw, ph, ls, true);
-    uM.uUse.value.set(pw / big, ph / big); uM.uAsp.value = a; uM.uBg.value.set(...(BG[k] || [0.1, 0.2, 0.06])); both(k, mixM, false); ls.remove(mesh); g.dispose();
+    uM.uUse.value.set(pw / big, ph / big); uM.uAsp.value = a; uM.uBg.value.set(...(BG[k] || (/^(one|car)/.test(k) ? [0.6, 0.6, 0.55] : /^[hf][A-Z]/.test(k) ? [0.8, 0.8, 0.8] : [0.1, 0.2, 0.06]))); both(k, mixM, false); ls.remove(mesh); g.dispose();
   }
   for (const k in canvas) { const t = new THREE.CanvasTexture(canvas[k]); t.colorSpace = THREE.NoColorSpace; uM.tS.value = t; both(k, blitM, false); t.dispose(); }
   uM.uPx.value.set(1 / (448 * S), 1 / (448 * S)); both('bark', barkM, true);   // 最后一格画完才算缩小版（每画一格都算一次太浪费）
   renderer.setRenderTarget(old.t); renderer.autoClear = old.ac; renderer.setClearColor(old.cc, old.ca); renderer.shadowMap.autoUpdate = old.sh;
   for (const r of [nC, nN, nT]) r.dispose(); for (const m of [leafM, addM, mixM, barkM, blitM]) m.dispose(); quad.geometry.dispose();
-  return { A: A.texture, B: B.texture, rtA: A, rtB: B, W, H, tris, ms: performance.now() - t0 };
+  return { A: A.texture, B: B.texture, UVR, rtA: A, rtB: B, W, H, tris, ms: performance.now() - t0 };   // UVR＝每一格在合图的哪里：家里的盆栽要用（dress.js 交出去的那份 flora 写了三次、后面的把前面带 UVR 的盖掉，家里的植物一直没画出来）
 }
 
 // ================= 植物的光（电影感主要靠这里）=================
@@ -481,6 +495,21 @@ ${TR(`{ vec3 fU = viewMatrix[1].xyz, tC = fTrC(diffuseColor.rgb); float un = smo
 #include <opaque_fragment>`);
 }
 
+// ================= 照片上那几片真的叶子 =================
+// 把「拍照用的那一枝」抄下来：最靠前面的几片、最靠后面的几片（从树底下往上看，看到的是背面）。每片存四个角、朝向、颜色（座标跟照片一样：横直 -1～1、z 朝镜头）
+//   one＝贴哪一张单片近照；f、b＝前后各挑几片备用；gap＝两片至少隔多远；base＝那张近照本来多亮
+const LIFT = { leaf: ['oneH', 20, 12, 0.17, 0.62], leaf2: ['oneH', 20, 12, 0.16, 0.62], holm: ['oneO', 34, 20, 0.11, 0.62], bloom: ['fBlos', 30, 18, 0.1, 0.85], ivy: ['oneI', 44, 0, 0.12, 1], trail: ['oneI', 60, 0, 0.075, 1] }, LFT = {};
+export function lifted(tile) {
+  if (LFT[tile] !== undefined) return LFT[tile]; const Z = LIFT[tile]; if (!Z) return (LFT[tile] = null);
+  const [one, nf, nb, gap, base] = Z, o = pen(), lf = o.leaf, fw = o.flower, L = []; let inF = false;
+  const add = (p, d, n, l, W, cu, c, mid) => { const t = unit(d), q = dot(n, t), m = unit([n[0] - t[0] * q, n[1] - t[1] * q, n[2] - t[2] * q]), b = cross(t, m), a0 = mid ? -l : 0, P = [[-1, a0], [1, a0], [1, l], [-1, l]].map(([s, a], i) => [0, 1, 2].map((k) => p[k] + b[k] * s * W + t[k] * a - (i > 1 ? m[k] * cu : 0))); L.push({ P, m, b, c: c.map((v) => v / base), mid: [0, 1, 2].map((k) => p[k] + (mid ? 0 : t[k] * l * 0.5)) }); };
+  o.leaf = (q) => { if (!inF && tile !== 'bloom') add(q.p, q.d, q.n, q.L * 0.98, q.W, q.L * 0.32 * (q.curl || 0), q.c, false); return lf(q); };   // 花枝里夹的嫩叶不抄
+  o.flower = (p, n, q, R) => { const u = unit(n), t = unit(cross(abs(u[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], u)); add([0, 1, 2].map((k) => p[k] + u[k] * q.L * 0.25), t, u, q.L * 1.08, q.L * 1.08, 0, q.c, true); inF = true; fw.call(o, p, n, q, R); inF = false; };
+  SCENES[tile](o, rng(SEED[tile] * 7919 + 13));
+  const pick = (S, n) => { const out = []; for (const g of [gap, gap * 0.6, 0]) for (const q of S) { if (out.length >= n) break; if (max(abs(q.mid[0]), abs(q.mid[1])) > 0.9 || out.includes(q) || out.some((e) => hypot(e.mid[0] - q.mid[0], e.mid[1] - q.mid[1]) < g)) continue; out.push(q); } return out; }, by = L.slice().sort((p, q) => q.mid[2] - p.mid[2]);
+  return (LFT[tile] = { one, f: pick(by, nf), b: pick(by.slice().reverse(), nb) });
+}
+
 // ================= 长一棵树 =================
 // k＝dress.js 的 kit()（k.sv 放一个点、k.S.i 编号、k.sk 圆管和曲面、k.CD 记每张叶片卡、k.RD 记每根枝）
 // 真的一级一级分枝：树干（脚下慢慢张开成树根）→ 大枝 → 每个「叶团」一根枝；叶团大小不一、互相咬进去，叶片卡有的贴着球面、有的往外戳
@@ -495,14 +524,17 @@ export const FTREE = {
   oldR: { form: 'round', cy: 1.6, rx: 1.06, ry: 0.98, tr: 0.07, tiles: ['leaf', 'leaf2'], lobes: 17, card: 0.4, pal: LEAFG },                                              // 岛上原来的圆树（样板半径＝1，摆的时候乘那棵树的大小）
   oldRd: { form: 'round', cy: 1.55, rx: 1.06, ry: 0.92, tr: 0.075, tiles: ['holm'], lobes: 17, card: 0.4, pal: HOLM },
   oldRh: { form: 'round', cy: 2.12, rx: 1.02, ry: 0.76, tr: 0.068, tiles: ['leaf', 'leaf2'], lobes: 15, card: 0.4, pal: LEAFG },                                          // 树冠修高的圆树：靠路的几棵，底下看得穿（2026-12-24）
+  pine: { form: 'pine', cy: 2.66, rx: 0.64, ry: 1.0, tr: 0.056, tiles: ['tuft', 'tuft2'], pal: ['#1a2f24', '#3a5c3f', '#748c55'] },   // 高松：針葉島（一棵 24～33 米；样板半径照云杉那样乘树的大小）
   oldC: { form: 'fir', cy: 1.92, rx: 0.86, ry: 1.75, tr: 0.052, tiles: ['needle'], pal: FIR },                                                                  // 岛上原来的针叶树：云杉，一层一层往下垂的枝
   small: { form: 'round', cy: 2.5, rx: 0.92, ry: 0.86, tr: 0.045, y0: 0.7, tiles: ['holm'], lobes: 11, card: 0.42, pal: ['#294a26', '#527a36', '#8fae52'] },               // 花箱里的小树
   ball: { form: 'ball', cy: 2.18, rx: 0.6, ry: 0.6, tr: 0.04, y0: 0.7, tiles: ['holm'], n: 74, card: 0.36, pal: ['#1b3a20', '#3a6331', '#789a4b'] },                        // 修剪过的灌木球
 };
 const tubeCurve = (a, b, sag, n = 5) => Array.from({ length: n + 1 }, (_, i) => { const f = i / n, m = mixA(a, b, f); m[1] += 4 * sag * f * (1 - f); return m; });
 const ramp3 = (pal, sh) => (sh < 0.5 ? pal[0].clone().lerp(pal[1], sh * 2) : pal[1].clone().lerp(pal[2], sh * 2 - 1));
-// lod：0 近看（两段弯的叶片卡、树皮有凹凸、树根）、1 中（平的卡、树枝剩大的）、2 远（几张大卡）
+// lod：0 近看（两段弯的叶片卡、树皮有凹凸、树根）、0.5＝同一棵省面版（同样的随机数、同样每一张叶片，只是不弯；树干树枝边数少一半）、1 中（平的卡、树枝剩大的）、2 远（几张大卡）
+//   2026-12-25：1、2 是另外长的一棵，换过去形状整个变→ 城里现在只用 0 和 0.5，再远是照片板
 export function growTree(k, kind, seed, lod, bark, barkD = bark) {
+  const lean = lod === 0.5; if (lean) lod = 0;
   const Sp = FTREE[kind], R = rng(seed * 977 + 5), y0 = Sp.y0 ?? 0, pot = Sp.y0 !== undefined, P = Sp.pal.map((h) => new THREE.Color(h)), P2 = Sp.pal2 && Sp.pal2.map((h) => new THREE.Color(h)), near = lod === 0, r0 = Sp.tr;
   const cen = [(R() - 0.5) * Sp.rx * 0.18, Sp.cy, (R() - 0.5) * Sp.rx * 0.18], yb = Sp.cy - Sp.ry, top = Sp.cy + Sp.ry, V3 = (f) => [f(0), f(1), f(2)];
   // 头顶五个方向各穿过几米叶子（叶团当成球）→ 看得到几成天空：树顶、每一团的上半边亮，团和团中间、树冠底下暗（2026-12-24：以前只看离树心多远，整棵一个绿）
@@ -510,22 +542,32 @@ export function growTree(k, kind, seed, lod, bark, barkD = bark) {
   const occ = (p) => { let s = 0; for (const [x, y, z, w] of D45) { let L = 0; for (const b of LBS) { const ax = p[0] - b.c[0], ay = p[1] - b.c[1], az = p[2] - b.c[2], h = ax * x + ay * y + az * z, q = b.r * b.r * 0.92 - (ax * ax + ay * ay + az * az - h * h); if (q <= 0) continue; const e = sqrt(q), t1 = e - h; if (t1 > 0) L += t1 - max(0, -e - h); } s += w * Math.exp((-1.9 * L) / Sp.rx); } return s; };
   // 一张叶片卡：中心 c、朝上的方向 up、正面 fc、半高 hs、半宽 ws；lc＝所在叶团的中心（算法线用）、v＝整团深浅
   const card = (tiles, pal, c, up, fc, hs, ws, lc, v, ph, bend = 0.34, amp = 1, dark = 0, flat = false) => {
-    const bent = near && !flat;
+    const bent = near && !flat && !(lean && !pot), in0 = lean && !pot && !flat ? -bend * hs * 0.42 : 0;   // 省面版不弯：整片往里收「弯的平均凹多少」，剪影才不会变胖
     const sd = unit(cross(up, fc)), f2 = cross(sd, up), tile = tiles[floor(R() * tiles.length)], [u0, v0, u1, v1] = UVR[tile], fl = R() < 0.5, ids = [], ao = LBS ? [-0.62, 0.62].map((w) => occ(V3((j) => c[j] + up[j] * w * hs))) : null; if (k.CD) k.CD.push(k.S.p.length / 3, bent ? 6 : 4);
-    const put = (x, w) => {
-      const dz = bent ? -bend * hs * (w * w * 0.75 + x * x * 0.35) : 0, p = V3((j) => c[j] + sd[j] * x * ws + up[j] * w * hs + f2[j] * dz), nl = unit(V3((j) => p[j] - lc[j])), nc = unit([p[0] - cen[0], (p[1] - cen[1]) * (Sp.form === 'round' || Sp.form === 'ball' ? 1 : 0.25), p[2] - cen[2]]);
+    const cal = (x, w) => {
+      const dz = bent ? -bend * hs * (w * w * 0.75 + x * x * 0.35) : in0, p = V3((j) => c[j] + sd[j] * x * ws + up[j] * w * hs + f2[j] * dz), nl = unit(V3((j) => p[j] - lc[j])), nc = unit([p[0] - cen[0], (p[1] - cen[1]) * (Sp.form === 'round' || Sp.form === 'ball' ? 1 : 0.25), p[2] - cen[2]]);
       const N = unit([nl[0] * 0.62 + nc[0] * 0.55, nl[1] * 0.62 + nc[1] * 0.55 + 0.14, nl[2] * 0.62 + nc[2] * 0.55]), hgt = clamp((p[1] - yb) / (top - yb), 0, 1);
       const dep = clamp(hypot((p[0] - cen[0]) / Sp.rx, Sp.form === 'round' || Sp.form === 'ball' ? (p[1] - cen[1]) / Sp.ry : 0, (p[2] - cen[2]) / Sp.rx) / (Sp.form === 'fir' ? 0.25 + 0.85 * (1 - hgt) : 1), 0, 1.1), sh = clamp(0.22 + 0.44 * dep * dep + 0.22 * hgt + 0.16 * nl[1] - dark, 0, 1) * v;
       let col; if (ao) { const a = ao[0] + (ao[1] - ao[0]) * (w * 0.5 + 0.5); col = ramp3(pal, clamp(0.14 + 0.6 * a + 0.22 * dep * dep + 0.12 * nl[1] - (P2 ? 0.12 : 0.3) * dark, 0, 1) * v).multiplyScalar(P2 ? 0.8 + 0.28 * a : 0.78 + 0.36 * a); } else col = ramp3(pal, sh);
-      return k.sv(p[0], p[1], p[2], N[0], N[1], N[2], col, (x < 0) !== fl ? u0 : u1, v0 + (v1 - v0) * (w * 0.5 + 0.5), (0.012 + 0.035 * hgt) * min(1, Sp.rx / 2) * (0.6 + 0.4 * w) * amp, ph, 0.004);
-    };
+      return [p, N, col, (0.012 + 0.035 * hgt) * min(1, Sp.rx / 2) * (0.6 + 0.4 * w) * amp];
+    }, put = (x, w) => { const [p, N, col, am] = cal(x, w); return k.sv(p[0], p[1], p[2], N[0], N[1], N[2], col, (x < 0) !== fl ? u0 : u1, v0 + (v1 - v0) * (w * 0.5 + 0.5), am, ph, 0.004); };
     ids.push(put(-1, -1), put(1, -1), put(-1, 1), put(1, 1)); if (bent) ids.push(put(-1, 0), put(1, 0));
     if (bent) k.S.i.push(ids[0], ids[1], ids[5], ids[0], ids[5], ids[4], ids[4], ids[5], ids[3], ids[4], ids[3], ids[2]); else k.S.i.push(ids[0], ids[1], ids[3], ids[0], ids[3], ids[2]);
+    if (!k.CX) return; const e0 = k.S.p.length / 3, LV = k.leafy && near && !lean && dark < 0.15 ? lifted(tile) : null;
+    if (LV) {   // 真的叶子：前面几片、后面几片（每枝挑的不一样）；跟着照片一起弯、一起摇、一起让开
+      const mx = fl ? -1 : 1, [a0, b0, a1, b1] = UVR[LV.one], q0 = k.CX.length, [nf, nb] = k.leafy;
+      for (let i = 0; i < nf + nb; i++) {
+        const S = i < nf ? LV.f : LV.b, q = S[(q0 * 5 + (i < nf ? i : i - nf) * (i < nf ? 3 : 5)) % S.length], sg = i < nf ? 1 : -1, [, N, col, am] = cal(clamp(q.mid[0] * mx, -1, 1), clamp(q.mid[1], -1, 1)), W3 = (v) => V3((j) => sd[j] * v[0] * mx + up[j] * v[1] + f2[j] * v[2]), m = W3(q.m), b = W3(q.b), g = sg > 0 ? 1.06 : 0.84, cc = { r: col.r * q.c[0] * g, g: col.g * q.c[1] * g, b: col.b * q.c[2] * g }, v9 = k.S.p.length / 3;
+        q.P.forEach(([x, y, z], e) => { const X = x * mx, dz = (bent ? -bend * hs * (y * y * 0.75 + X * X * 0.35) : in0) + z * hs * 0.85 + sg * 0.012 * hs, s = e === 1 || e === 2 ? 0.34 : -0.34; k.sv(c[0] + sd[0] * X * ws + up[0] * y * hs + f2[0] * dz, c[1] + sd[1] * X * ws + up[1] * y * hs + f2[1] * dz, c[2] + sd[2] * X * ws + up[2] * y * hs + f2[2] * dz, N[0] * 0.62 + m[0] * 0.5 + b[0] * s, N[1] * 0.62 + m[1] * 0.5 + b[1] * s, N[2] * 0.62 + m[2] * 0.5 + b[2] * s, cc, e === 1 || e === 2 ? a1 : a0, e > 1 ? b1 : b0, am, ph, -0.004); });   // 最后一个数是负的＝着色器认得「这是树上的真叶子」
+        k.S.i.push(v9, v9 + 1, v9 + 2, v9, v9 + 2, v9 + 3);
+      }
+    }
+    k.CX.push(k.S.p.length / 3 - e0);   // 这张卡后面跟着几个点
   };
   // ---- 树干：一整张皮，脚下慢慢张开成五六条树根，尾巴钻进土里 ----
   const trunkTo = (e, rTop, bow, join = 0, nr = near ? 11 : lod === 1 ? 5 : 3, ns = near ? 13 : lod === 1 ? 6 : 4) => {
     const H0 = e[1] - y0, NR = 5 + (seed % 2), ph = seed * 1.7, low = -0.3 * (pot ? 0.1 : 1) * (Sp.rx < 1.2 && !pot ? 0.35 : 1), ax = (f) => [e[0] * f + bow[0] * sin(f * PI), y0 + H0 * f, e[2] * f + bow[1] * sin(f * PI)];
-    const rows = near ? [low, -0.02 * H0, 0.02 * H0, 0.05 * H0, 0.095 * H0, 0.16 * H0, 0.26 * H0, 0.42 * H0, 0.6 * H0, 0.8 * H0, 0.92 * H0, H0] : lod === 1 ? [low, 0.02 * H0, 0.1 * H0, 0.3 * H0, 0.7 * H0, H0] : [low, 0.1 * H0, 0.5 * H0, H0], at0 = (i) => { const y = rows[min(rows.length - 1, i)], f = max(0, y / H0), c = ax(f); c[1] = y0 + y; return [c, f, y]; };
+    if (lean) ns = min(ns, 7); const rows = near ? [low, -0.02 * H0, 0.02 * H0, 0.05 * H0, 0.095 * H0, 0.16 * H0, 0.26 * H0, 0.42 * H0, 0.6 * H0, 0.8 * H0, 0.92 * H0, H0] : lod === 1 ? [low, 0.02 * H0, 0.1 * H0, 0.3 * H0, 0.7 * H0, H0] : [low, 0.1 * H0, 0.5 * H0, H0]; if (lean) for (let i = rows.length - 2; i > 0; i--) if (i % 2) rows.splice(i, 1); const at0 = (i) => { const y = rows[min(rows.length - 1, i)], f = max(0, y / H0), c = ax(f); c[1] = y0 + y; return [c, f, y]; };
     const rad = (f, y, a) => { const base = r0 * (1 + (rTop / r0 - 1) * f), fl = pot ? 0 : Math.exp(-max(0, y) / (r0 * 1.05)), lob = pow(max(0, cos(((((a + ph) / (2 * PI)) * NR) % 1 + 1) % 1 * 2 * PI - PI)), 2); return base * (1 - join * pow(clamp((f - 0.8) / 0.2, 0, 1), 1.5)) * (1 + 0.35 * fl + (near ? 1.5 : 0.7) * fl * fl * lob + (near ? 0.045 * sin(a * 3 + f * 1.2 + ph) + 0.03 * sin(a * 5 - f * 1.6) : 0)); };
     const C = near || !bark.lerp ? () => bark : () => bark;
     k.sk.surf(C(), rows.length - 1, ns, (i, j) => { const [c, f, y] = at0(i), a = (j / ns) * 2 * PI, r = rad(f, y, a); return [c[0] + cos(a) * r, c[1], c[2] + sin(a) * r]; }, (p, i) => { const [c] = at0(i); return [p[0] - c[0], 0.05, p[2] - c[2]]; }, { uv: (i, j) => [rows[min(rows.length - 1, i)] + 5, (j / ns) * Math.max(2, Math.round((2 * PI * r0) / 0.62 * 2) / 2) * 0.62] });
@@ -536,14 +578,14 @@ export function growTree(k, kind, seed, lod, bark, barkD = bark) {
   const shape = seed % 4;
   const trunk2 = (Hf, yE, rTop, bow, cx, cz) => {
     const HE = yE - y0, NR = 5 + (seed % 2), ph = seed * 1.7, low = -0.3 * (Sp.rx < 1.2 && !pot ? 0.35 : 1) * (pot ? 0.1 : 1), at2 = (y) => { const t = clamp((y - y0) / HE, 0, 1), w = shape === 2 ? sin(t * PI * 1.8) : sin(t * PI); return [cx * pow(t, shape === 1 ? 0.95 : 1.5) + bow[0] * w, y, cz * pow(t, shape === 1 ? 0.95 : 1.5) + bow[1] * w]; };
-    const r1 = 0.74, rows = (near ? [low, -0.02, 0.018, 0.045, 0.085, 0.14, 0.22, 0.34, 0.5, 0.68, 0.86, 1] : lod === 1 ? [low, 0.02, 0.1, 0.3, 0.7, 1] : [low, 0.1, 0.55, 1]).map((v, i) => (i ? v * Hf : low)), G = near ? [0.12, 0.3, 0.55, 1] : lod === 1 ? [0.4, 1] : [1]; for (const g of G) rows.push(Hf + (HE - Hf) * g); const ns = near ? 14 : lod === 1 ? 6 : 4, NT = max(2, Math.round((2 * PI * r0 * (Sp.rx < 1.2 && !pot ? 4 : 1)) / 0.62));
+    const r1 = 0.74, rows = (near ? [low, -0.02, 0.018, 0.045, 0.085, 0.14, 0.22, 0.34, 0.5, 0.68, 0.86, 1] : lod === 1 ? [low, 0.02, 0.1, 0.3, 0.7, 1] : [low, 0.1, 0.55, 1]).filter((_, i, a) => !lean || i % 2 === 0 || i === a.length - 1).map((v, i) => (i ? v * Hf : low)), G = lean ? [0.3, 1] : near ? [0.12, 0.3, 0.55, 1] : lod === 1 ? [0.4, 1] : [1]; for (const g of G) rows.push(Hf + (HE - Hf) * g); const ns = lean ? 8 : near ? 14 : lod === 1 ? 6 : 4, NT = max(2, Math.round((2 * PI * r0 * (Sp.rx < 1.2 && !pot ? 4 : 1)) / 0.62));
     const rad = (y, a) => { const f = max(0, y) / Hf, g = clamp((y - Hf) / (HE - Hf), 0, 1), b = f < 1 ? r0 * (1 + (r1 - 1) * pow(f, 0.8)) : r0 * r1 + (rTop - r0 * r1) * pow(g, 0.8), fl = pot ? 0 : Math.exp(-max(0, y) / (r0 * 1.15)), lob = pow(max(0, cos(((((a + ph) / (2 * PI)) * NR) % 1 + 1) % 1 * 2 * PI - PI)), 2), j = near ? 0.09 * Math.exp(-(((y - Hf * 0.96) / (r0 * 1.6)) ** 2)) : 0; return b * (1 + j + 0.3 * fl + (near ? 1.35 : 0.7) * fl * fl * lob + (near ? (0.05 * sin(a * 3 + ph + f * 0.7) + 0.035 * sin(a * 7 + ph * 2 - f * 0.5) + 0.03 * sin(f * 9 + a)) * (1 - 0.6 * g) : 0)); };
     const cols = rows.map((y) => { if (!bark || !bark.clone) return bark; const f = max(0, y) / Hf, m = Math.exp(-f * 3.4), u = clamp((f - 0.8) / 0.7, 0, 1), c = bark.clone(); c.setRGB(c.r * (1 - 0.3 * m - 0.42 * u), c.g * (1 - 0.13 * m - 0.42 * u), c.b * (1 - 0.42 * m - 0.42 * u)); c.tk = bark.tk; return c; });   // 树脚偏青苔绿、往上变褐、伸进树冠里的暗
     k.sk.surf((i) => cols[min(cols.length - 1, i)], rows.length - 1, ns, (i, j) => { const y = rows[min(rows.length - 1, i)], c = at2(y0 + y), a = (j / ns) * 2 * PI, r = rad(y, a); return [c[0] + cos(a) * r, y0 + y, c[2] + sin(a) * r]; }, (p, i) => { const c = at2(y0 + rows[min(rows.length - 1, i)]); return [p[0] - c[0], 0.02, p[2] - c[2]]; }, { uv: (i, j) => [rows[min(rows.length - 1, i)] + 5, (j / ns) * NT * 0.62] });
     return (y) => at2(clamp(y, y0, yE));
   };
   // 树枝：接在树干上的那一头张开一点（像真的枝领），不是一根管子插进去
-  const limb = (pts, ra, rb, ns, col = barkD, collar = 0) => { const v0 = k.H.p.length / 3; k.sk.tube(col, pts, (t) => (ra + (rb - ra) * pow(t, 0.8)) * (1 + collar * Math.exp(-9 * t)), ns, { caps: false }); if (k.RD) k.RD.push(v0, k.H.p.length / 3 - v0); };
+  const limb = (pts, ra, rb, ns, col = barkD, collar = 0) => { if (lean) { if (pts.length > 3) pts = pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1); ns = min(ns, 4); } const v0 = k.H.p.length / 3; k.sk.tube(col, pts, (t) => (ra + (rb - ra) * pow(t, 0.8)) * (1 + collar * Math.exp(-9 * t)), ns, { caps: false }); if (k.RD) k.RD.push(v0, k.H.p.length / 3 - v0); };
 
   if (Sp.form === 'round') {
     // 叶团：大的窝在里面、小的往外突，轮廓才不会圆滚滚
@@ -595,6 +637,25 @@ export function growTree(k, kind, seed, lod, bark, barkD = bark) {
     }
     for (let j = 0, m = [10, 6, 4][lod]; j < m; j++) { const f = (j + 0.4) / m, a = j * 2.4 + seed, r = Sp.rx * 0.16 * (1.1 - f), hs = H * [0.085, 0.13, 0.2][lod] * (1.15 - 0.5 * f); add([tx + cos(a) * r, y0 + H * (0.1 + 0.72 * f), tz + sin(a) * r], unit([cos(a) * 0.35, -1, sin(a) * 0.35]), [cos(a), 0.2, sin(a)], hs, hs * 0.9, [tx, 0, tz], 0.7, j, 0, 0.22, true); }   // 贴着树干的暗枝：看不穿
     for (let j = 0; j < 2; j++) { const a = j * 1.57 + seed; add([tx, top - Sp.ry * 0.035, tz], [0, 1, 0], [cos(a), 0, sin(a)], Sp.ry * 0.075, Sp.rx * 0.055, [tx, top - Sp.ry * 0.3, tz], 1.1, j, 0, 0, true); }   // 顶上一小枝新芽
+  } else if (Sp.form === 'pine') {   // 高松（2026-12-27 針葉島）：下面一大段光树干（树脚长青苔、灰褐，往上变橙红），四成半以上才有枝；枝先平着伸、尖端翘起来，针叶一团一团像云，团和团中间看得到天
+    const H = top - y0, b0 = (R() - 0.5) * 0.07 * H, b1 = (R() - 0.5) * 0.07 * H, ph = seed * 1.7, NR = 5 + (seed % 3), ax = (f) => [b0 * sin(f * 2.6 + 0.4) * f, y0 + H * f, b1 * sin(f * 2.1 + 1.0) * f];
+    const rad = (f, a) => { const fl = Math.exp(-max(0, f * H) / (r0 * 1.5)), lob = pow(max(0, cos(((((a + ph) / (2 * PI)) * NR) % 1 + 1) % 1 * 2 * PI - PI)), 2); return r0 * (1 - 0.62 * pow(clamp(f, 0, 1), 0.9)) * (f > 0.9 ? 1 - 7.5 * (f - 0.9) : 1) * (1 + 0.3 * fl + 1.15 * fl * fl * lob + 0.035 * sin(a * 3 + f * 5 + ph)); };
+    const F = lean ? [-0.014, 0.01, 0.045, 0.14, 0.34, 0.6, 0.82, 1] : [-0.014, 0, 0.006, 0.014, 0.026, 0.045, 0.075, 0.12, 0.19, 0.28, 0.4, 0.54, 0.68, 0.82, 0.92, 1], ns = lean ? 8 : 16, NT = max(2, Math.round((2 * PI * r0 * 8) / (0.62 * 1.7))), at = (i) => F[min(F.length - 1, i)];
+    const cols = F.map((f) => { if (!bark || !bark.clone) return bark; const c = bark.clone(), m = Math.exp(-max(0, f) * 30), o = clamp((f - 0.2) / 0.42, 0, 1); c.setRGB(c.r * (0.8 - 0.36 * m + 0.7 * o), c.g * (0.78 - 0.08 * m + 0.2 * o), c.b * (0.78 - 0.4 * m - 0.12 * o)); c.tk = bark.tk; return c; });
+    k.sk.surf((i) => cols[min(cols.length - 1, i)], F.length - 1, ns, (i, j) => { const f = at(i), a = (j / ns) * 2 * PI, r = rad(f, a), c = ax(f); return [c[0] + cos(a) * r, c[1], c[2] + sin(a) * r]; }, (p, i) => { const c = ax(at(i)); return [p[0] - c[0], 0.02, p[2] - c[2]]; }, { uv: (i, j) => [at(i) * H / 1.7 + 5, (j / ns) * NT * 0.62] });
+    const a00 = seed * 2.1, NB = 27; for (let i = 0; i < 7; i++) { const f = 0.16 + 0.042 * i + 0.03 * R(), a = a00 + i * 2.4 + R(), c = ax(f), r = rad(f, a) * 0.9, L = Sp.rx * (0.08 + 0.2 * R()); limb([[c[0] + cos(a) * r, c[1], c[2] + sin(a) * r], [c[0] + cos(a) * (r + L), c[1] + L * (0.25 * R() - 0.2), c[2] + sin(a) * (r + L)]], r0 * 0.11, r0 * 0.045, 4); }   // 早就断掉的枯枝
+    for (let i = 0; i < NB; i++) {
+      const q = (i + 0.4 * R()) / NB, f = 0.44 + 0.53 * pow(q, 0.94), a = a00 + i * 2.39996 + (R() - 0.5) * 0.6, c = ax(f), L = Sp.rx * pow(sin(PI * clamp(0.17 + 0.79 * q, 0, 1)), 0.7) * (0.74 + 0.46 * R()), rise = -0.12 + 0.6 * q + 0.2 * (R() - 0.5), d = [cos(a), 0, sin(a)], sd = [-sin(a), 0, cos(a)], lc = [c[0], c[1] - 0.3 * L, c[2]], v = (0.82 + 0.32 * R()) * (0.84 + 0.32 * q);
+      const Pt = (t, s = 0) => [c[0] + d[0] * L * t + sd[0] * s * L, c[1] + L * (rise * t + 0.24 * t * t), c[2] + d[2] * L * t + sd[2] * s * L]; limb([Pt(0.02), Pt(0.35), Pt(0.68), Pt(0.95)], r0 * (0.27 - 0.15 * q), r0 * 0.04, 5, barkD, 0.2);
+      for (const [t, s, m] of [[0.97, 0, 1], [0.74, 0.25, 0.9], [0.68, -0.27, 0.86], [0.42, i % 4 < 2 ? 0.17 : -0.17, 0.7]]) {
+        if (t < 0.5 && i % 2) continue; const w = Sp.rx * (0.275 + 0.075 * R()) * m * (0.82 + 0.3 * sin(PI * q)), p = Pt(t, s), pc = [p[0], p[1] - 0.3 * w, p[2]], sp = R() * 6.28, pp = i * 1.7 + t * 5;   // 一团针叶：半径 w，扁扁的一朵；两张半圆平着铺成一圈（人在树下抬头看到的）、三张立着交叉（从旁边看到的）
+        if (s && !lean) limb([Pt(t - 0.22), p], r0 * 0.06, r0 * 0.02, 3);
+        for (let e = 0; e < 2; e++) { const b = sp + e * PI + (R() - 0.5) * 0.3, o = unit([cos(b), 0.14 + 0.24 * R(), sin(b)]); card(Sp.tiles, P, [p[0] + o[0] * w * 0.5, p[1] + (0.1 * e - 0.02) * w + o[1] * w * 0.5, p[2] + o[2] * w * 0.5], o, unit([-o[0] * o[1], 1, -o[2] * o[1]]), w * 0.52, w * 1.04, pc, v * (0.84 + 0.12 * R()), pp + e, 0.3, 0.9, 0, false); }
+        for (let e = 0; e < 3; e++) { const b = sp + 0.4 + e * 1.047 + (R() - 0.5) * 0.3, u = unit([(R() - 0.5) * 0.5, 1, (R() - 0.5) * 0.5]); card(Sp.tiles, P, [p[0] + u[0] * w * 0.36, p[1] - 0.06 * w + u[1] * w * 0.36, p[2] + u[2] * w * 0.36], u, unit([cos(b), 0.1, sin(b)]), w * 0.4, w * 0.92, pc, v * (0.95 + 0.14 * R()), pp + 3 + e, 0.12, 1, 0, true); }
+      }
+    }
+    for (let j = 0; j < 5; j++) { const a = j * 1.2566 + seed, c = ax(0.965), hs = Sp.rx * 0.15; card(Sp.tiles, P, [c[0] + cos(a) * hs * 0.6, c[1] + hs * 0.5, c[2] + sin(a) * hs * 0.6], unit([cos(a) * 0.75, 0.85, sin(a) * 0.75]), unit([cos(a) * 0.6, 0.6, sin(a) * 0.6]), hs, hs * 1.9, [c[0], c[1] - 0.3 * Sp.rx, c[2]], 1.06, j, 0, 1, 0, true); }   // 树顶一小丛
+    for (let j = 0; j < 8; j++) { const f = 0.52 + 0.05 * j, a = j * 2.4 + seed, c = ax(f), hs = Sp.rx * 0.3; card(['needle'], P, [c[0] + cos(a) * hs * 0.55, c[1], c[2] + sin(a) * hs * 0.55], unit([cos(a) * 0.8, 0.35, sin(a) * 0.8]), unit([sin(a) * 0.5, 1, -cos(a) * 0.5]), hs, hs * 0.9, [c[0], c[1] + 0.4, c[2]], 0.66, j, 0, 0.6, 0.26, true); }   // 树冠里面几片暗的
   } else if (Sp.form === 'column') {   // 柏树：枝条全往上贴着长
     trunkTo([0, y0 + Sp.ry * 1.2, 0], r0 * 0.4, [0, 0]); const n = Math.round(Sp.n * [1, 0.42, 0.16][lod]), gr = [1, 1.5, 2.3][lod];
     for (let i = 0; i < n; i++) {   // 一小束一小束，全部往上长、尖端往外翘一点；里面垫几束暗的

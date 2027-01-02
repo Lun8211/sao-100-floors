@@ -1,0 +1,59 @@
+/* The name of a place, on arrival (#place-title in index.html, shown by onPlaceTitle in world-ui.js).
+ * After floor 68: wide-set serif, a thin gold rule, one quiet line below. */
+#place-title {
+  position: absolute;
+  top: 20vh; left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  padding: 34px 96px 38px;
+  text-align: center;
+  color: #fffaf0;
+  background: radial-gradient(closest-side, rgba(6, 10, 16, 0.68), rgba(6, 10, 16, 0.42) 55%, transparent);
+  text-shadow: 0 1px 3px rgba(4, 8, 14, 0.95), 0 0 16px rgba(4, 8, 14, 0.85);
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  pointer-events: none;
+}
+#place-title.show { opacity: 1; transition-duration: 1.1s; }
+#pt-name {
+  display: inline-block;
+  padding: 0 34px 8px;
+  border-bottom: 1px solid rgba(226, 196, 136, 0.7);
+  font-family: var(--font-serif);
+  font-size: clamp(26px, 3.6vw, 50px);
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+#pt-line {
+  display: block;
+  margin-top: 12px;
+  font-family: var(--font-serif);
+  font-size: clamp(13px, 1.3vw, 17px);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  line-height: 1.7;
+  color: #f6e0ae;
+}
+#pt-line:empty { display: none; }
+html[lang="en"] #pt-name { letter-spacing: 0.12em; text-indent: 0.12em; }
+html[lang="en"] #pt-line { letter-spacing: 0.06em; text-indent: 0.06em; }
+body:has(dialog[open]) #place-title, body.talking #place-title { opacity: 0; }
+
+/* A phone held upright: below the status and the map */
+@media (max-width: 600px) and (orientation: portrait) {
+  #place-title { top: calc(max(10px, env(safe-area-inset-top)) + 276px); width: 100vw; max-width: none; padding: 22px 18px 26px; }
+  #pt-name { padding-inline: 14px; letter-spacing: 0.18em; text-indent: 0.18em; }
+  #pt-line { letter-spacing: 0.08em; text-indent: 0.08em; }
+}
+/* Sideways: below the tide bar, between the map and the buttons */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 1000px) {
+  #place-title { top: 102px; left: 53%; max-width: 50vw; padding: 10px 14px 16px; }
+  #pt-name { padding-inline: 12px; font-size: 24px; letter-spacing: 0.18em; text-indent: 0.18em; }
+  #pt-line { margin-top: 6px; font-size: 12.5px; letter-spacing: 0.06em; text-indent: 0.06em; }
+  html[lang="en"] #pt-name { font-size: 20px; letter-spacing: 0.06em; text-indent: 0.06em; }
+  html[lang="en"] #pt-line { letter-spacing: 0.02em; text-indent: 0.02em; }
+}

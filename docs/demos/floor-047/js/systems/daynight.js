@@ -21,9 +21,9 @@ function applyDayNight(){
   // 本函數只保留本層夜間氛圍物件（窗光、路燈、螢火蟲、花粉）。
   if(kernel.SkySystem)kernel.SkySystem.frame();
   const n=kernel.sstep(.35,.85,kernel.nightT);
-  kernel.MAT.win.emissiveIntensity=n*1.25;
+  kernel.MAT.win.emissiveIntensity=n*1.25; if(kernel.MAT.winShell)kernel.MAT.winShell.emissiveIntensity=n*1.25;
   kernel.MAT.lamp.emissiveIntensity=kernel.lampOverride===0?0.02:(.12+n*2.4); /* 路燈開關 */
-  kernel.MAT.stain.emissiveIntensity=.34+n*.9;
+  kernel.MAT.stain.emissiveIntensity=.34+n*.9; if(kernel.MAT.stainShell)kernel.MAT.stainShell.emissiveIntensity=.34+n*.9;
   if(kernel.anim.rose)kernel.anim.rose.material.emissiveIntensity=.4+n*1.1;
   if(kernel.anim.fireflies)kernel.anim.fireflies.pts.material.opacity=n*.95;
   if(kernel.anim.pollen)kernel.anim.pollen.pts.material.opacity=(1-n)*.75;

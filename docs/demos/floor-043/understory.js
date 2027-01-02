@@ -1,4 +1,5 @@
 import { T, sin, cos, matte, random } from './kit.js';
+import { alongGrain } from './bark.js';
 // 板根沿地表外伸，基部隆起，末梢分叉。幹枝共用帶凹槽的漸細圓截面。
 function buttress(seed) {
   const g = new T.CylinderGeometry(0.074, 0.47, 1, 10, 15, true),
@@ -16,7 +17,7 @@ function buttress(seed) {
     );
   }
   g.computeVertexNormals();
-  return g;
+  return alongGrain(g, 1, 0.45);
 }
 const roots = [0, 1, 2, 3].map(buttress),
   // 直線漸縮的枝幹只需首尾兩圈，保留八邊輪廓、端蓋與 UV。
@@ -31,14 +32,19 @@ export function limb(b, m, color, p, q, r) {
   );
   b.add(shaft, m, color, ...a.addScaledVector(v, h * 0.5).toArray(), r, h * 1.033, r, y, x, z);
 }
-export function spreadRoots(b, m, x, y, z, size, seed) {
+// block 收到每一條根的形狀和位置，用來擋人。
+export function spreadRoots(b, m, x, y, z, size, seed, block = null) {
+  const add = (geo, mat, color, ...at) => {
+    b.add(geo, mat, color, ...at);
+    block?.(geo, ...at);
+  };
   const rng = random(71 + seed);
   for (let j = 0; j < 11; j++) {
     const a = j * 2.4 + rng() * 0.38,
       d = size * (0.76 + 0.53 * rng());
     const px = x + sin(a) * size * 0.83,
       pz = z + cos(a) * size * 0.83;
-    b.add(
+    add(
       roots[j % 4],
       m,
       j % 3 ? 0x896345 : 0x706034,
@@ -52,7 +58,7 @@ export function spreadRoots(b, m, x, y, z, size, seed) {
       0.026 * rng(),
     );
     if (j % 2)
-      b.add(
+      add(
         roots[(j + 2) % 4],
         m,
         0x726639,

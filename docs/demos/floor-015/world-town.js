@@ -59,7 +59,7 @@ function dressMaterial(material, mats) {
   material.vertexColors = true;
   material.color.setScalar(1.35); // vertex shading is stored divided by 1.35
   material.side = THREE.DoubleSide;
-  material.shadowSide = THREE.DoubleSide;
+  material.shadowSide = THREE.FrontSide;
   material.envMapIntensity = 0.85;
   for (const t of [material.map, material.normalMap, material.roughnessMap]) if (t) t.anisotropy = 8;
   injectWorldWeathering(material, mats.noiseField, mats.duskUniform, mats.waterLevelUniform,
@@ -107,7 +107,7 @@ export function createTownKit(scene, mats, { prepare = null, onUpdate = null } =
       item,
       setMatrix(m) {
         item.matrix.copy(m);
-        if (batch) batch.setMatrixAt(item.id, m);
+        if (item.batch && item.id >= 0) item.batch.setMatrixAt(item.id, m);
       }
     };
   }
@@ -129,33 +129,54 @@ export function createTownKit(scene, mats, { prepare = null, onUpdate = null } =
       material ??= o.material;
       geometries.set(o.name.replace(/^town_/, ''), bake(o));
     });
-    sight.patch(dressMaterial(material, mats), true);
-    for (const [name, g] of geometries) markThin(g, THIN_TOWN.has(name), THREE.BufferAttribute);
-    let verts = 0, idx = 0;
-    for (const g of geometries.values()) { verts += g.attributes.position.count; idx += g.index.count; }
-    const b = new THREE.BatchedMesh(items.length, verts, idx, material);
-    b.name = 'f015_town_batch';
-    const ids = new Map();
-    for (const [name, g] of geometries) { ids.set(name, b.addGeometry(g)); g.dispose(); }
-    const col = new THREE.Color();
-    for (const it of items) {
-      if (!ids.has(it.kind)) { it.id = -1; continue; }
-      it.id = b.addInstance(ids.get(it.kind));
-      b.setMatrixAt(it.id, it.matrix);
-      b.setColorAt(it.id, col.setHex(it.tint));
+    // Split solid buildings (no fragment discard -> full Early-Z) from THIN_TOWN props (see-through sight.patch).
+    const thinMat = sight.patch(dressMaterial(material.clone(), mats), true);
+    const solidMat = dressMaterial(material, mats);
+    const solidGeos = new Map(), thinGeos = new Map();
+    for (const [name, g] of geometries) {
+      if (THIN_TOWN.has(name)) {
+        markThin(g, true, THREE.BufferAttribute);
+        thinGeos.set(name, g);
+      } else {
+        solidGeos.set(name, g);
+      }
     }
-    b.computeBoundingBox();
-    b.computeBoundingSphere();
-    b.castShadow = true;
-    b.receiveShadow = true;
-    try { await prepare?.(b); } catch { /* shown anyway */ }
-    scene.add(b);
-    batch = b;
+    const buildSubBatch = (batchName, subGeos, subItems, mat) => {
+      if (!subItems.length || !subGeos.size) return null;
+      let verts = 0, idx = 0;
+      for (const g of subGeos.values()) { verts += g.attributes.position.count; idx += g.index.count; }
+      const b = new THREE.BatchedMesh(subItems.length, verts, idx, mat);
+      b.name = batchName;
+      const ids = new Map();
+      for (const [name, g] of subGeos) { ids.set(name, b.addGeometry(g)); g.dispose(); }
+      const col = new THREE.Color();
+      for (const it of subItems) {
+        if (!ids.has(it.kind)) { it.id = -1; continue; }
+        it.id = b.addInstance(ids.get(it.kind));
+        it.batch = b;
+        b.setMatrixAt(it.id, it.matrix);
+        b.setColorAt(it.id, col.setHex(it.tint));
+      }
+      b.computeBoundingBox();
+      b.computeBoundingSphere();
+      b.castShadow = true;
+      b.receiveShadow = true;
+      return b;
+    };
+    const solidItems = items.filter((it) => !THIN_TOWN.has(it.kind));
+    const thinItems = items.filter((it) => THIN_TOWN.has(it.kind));
+    const b = buildSubBatch('f015_town_batch', solidGeos, solidItems, solidMat);
+    const tb = buildSubBatch('f015_town_thin', thinGeos, thinItems, thinMat);
+    for (const g of solidGeos.values()) g.dispose();
+    for (const g of thinGeos.values()) g.dispose();
+    if (b) { try { await prepare?.(b); } catch { /* shown anyway */ } scene.add(b); }
+    if (tb) { try { await prepare?.(tb); } catch { /* shown anyway */ } scene.add(tb); }
+    batch = b || tb;
     // Market stalls come from the parts library, each with its own wares.
     const stalls = items.filter((it) => it.kind === 'stall' && it.id >= 0);
     coreSwap({
       items: stalls.map((it, i) => ({ n: STALLS[(i * 5) % STALLS.length], x: it.x, y: it.y, z: it.z, ry: it.ry, s: 1.32 * it.scale })),
-      done: () => stalls.forEach((it) => { b.setVisibleAt(it.id, false); it.id = -1; })
+      done: () => stalls.forEach((it) => { it.batch?.setVisibleAt(it.id, false); it.id = -1; })
     });
     for (const cb of readyCallbacks) cb();
     readyCallbacks.length = 0;
@@ -173,10 +194,10 @@ export function createTownKit(scene, mats, { prepare = null, onUpdate = null } =
       const p = camera.position, k = p.y > 110 ? 2.6 : 1;
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
-        if (it.id < 0) continue;
+        if (it.id < 0 || !it.batch) continue;
         const dx = it.x - p.x, dz = it.z - p.z;
         const show = dx * dx + dz * dz < it.far2 * k;
-        if (show !== it.shown) { it.shown = show; batch.setVisibleAt(it.id, show); }
+        if (show !== it.shown) { it.shown = show; it.batch.setVisibleAt(it.id, show); }
       }
     }
   };

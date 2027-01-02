@@ -300,17 +300,19 @@ def build():
     low = [props.light(models["Nest"], .4), props.light(models["Shells"], .5), props.thin(extra["Sticks"])]
     props.join(low, "Nest-low")
     props.join([models["Nest"], extra["Sticks"], models["Shells"]], "Nest")
-    for name, share in (("Steps", .36), ("Boat", .40), ("Driftwood", .34), ("Post", .42)):
-        props.light(models[name], share)
+    for name, share in (("Steps", .36), ("Boat", .40), ("Driftwood", .34), ("Post", .42), ("Rock_A", .40), ("Rock_B", .40), ("Rope", .35), ("Iron", .40)):
+        props.light((models | extra)[name], share)
+    for name, share in (("Nest", .17), ("Driftwood", .15), ("Post", .17), ("Steps", .15), ("Rock_A", .11), ("Rock_B", .11)):
+        props.light(models[name], share, "-far")
     pebble = props.light(models["Rock_B"], .09)
     pebble.name = pebble.data.name = "Pebble"
     leafy = material("Reed", image("reed", atlas))
     for k, (seed, high) in enumerate([(1, 1.0), (2, .88), (8, 1.08)]):
-        reed("Reed_" + "ABC"[k], seed, high, leafy)
+        props.light(reed("Reed_" + "ABC"[k], seed, high, leafy)[0], .45)
     for k in (0, 1):
         grass("Tuft_" + "AB"[k], k, leafy)
         litter("Straw_" + "AB"[k], k, leafy)
-    fallen(leafy)
+    props.light(fallen(leafy), .35)
     bpy.ops.mesh.primitive_plane_add(size=1)
     sample = bpy.context.object
     sample.name = sample.data.name = "Mud"

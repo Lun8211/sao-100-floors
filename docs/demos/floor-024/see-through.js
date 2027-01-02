@@ -11,5 +11,11 @@ export const lookAtHero = hero => sight.update(hero, 0, true);
 // With `marked`, only the parts whose attribute `thin` is set dissolve.
 export const seeThrough = (material, marked = false) => sight.patch(material, marked);
 
+// Everything of a model, each material once.
+export function seeThroughAll(root) {
+  const done = new Set();
+  root.traverse(o => { for (const m of o.isMesh ? [o.material].flat() : []) if (!done.has(m)) { done.add(m); seeThrough(m); } });
+}
+
 // For batches, where every part needs the same attributes.
 export const markThin = (geometry, thin) => sharedMarkThin(geometry, thin, T.BufferAttribute);

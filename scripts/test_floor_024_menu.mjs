@@ -34,7 +34,9 @@ test('settings: defaults, clean values, steps and the record that survives a rel
   const again = createSettings(m.store);
   assert.equal(again.get('skipStory'),true);
   assert.equal(again.get('music'),m.settings.get('music'));
-  assert.deepEqual(Object.keys(defaults).sort(),['buzz','guided','music','quality','quick','sensitivity','shake','skipStory','sfx','sort'].sort());
+  assert.deepEqual(Object.keys(defaults).sort(),['buzz','foeTurn','guided','music','quality','quick','sensitivity','shake','skipStory','sfx','sort'].sort());
+  assert.equal(defaults.foeTurn,true);
+  assert.ok(rows.some(row => row.key === 'foeTurn' && row.kind === 'toggle'));
   assert.ok(rows.length >= 5);
   assert.deepEqual(levels,{high:'laptop',mid:'phone',low:'low'});
   assert.equal(quickSlots,3);

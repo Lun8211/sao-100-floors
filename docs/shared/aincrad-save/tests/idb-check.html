@@ -26,16 +26,23 @@ try {
   const st = await def.storageStatus();
   ok(st.backend === 'indexeddb' && st.persistent === true, 'default backend is IndexedDB');
 
-  // 真實 IndexedDB 交易在 put 之後被中止：回呼只跑一次，正式主檔不變，改存在記憶體
-  const abortNextPut = () => {
+  // 真實 IndexedDB 交易在 put 之後被中止：
+  // patch 單次中止會立刻重試一次成功；連續兩次中止才改存在記憶體；replace 中止不降級且之後仍可正常存檔
+  const abortNextPut = (times = 1) => {
+    let left = times;
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (v, k) {
       const r = put.call(this, v, k);
-      if (k === SLOT) { IDBObjectStore.prototype.put = put; const tx = this.transaction; queueMicrotask(() => tx.abort()); }
+      if (k === SLOT && left > 0) {
+        left--;
+        if (left === 0) IDBObjectStore.prototype.put = put;
+        const tx = this.transaction;
+        queueMicrotask(() => tx.abort());
+      }
       return r;
     };
   };
-  for (const action of ['patch', 'replace']) {
+  for (const [action, aborts] of [['patch-once', 1], ['patch-twice', 2], ['replace', 1]]) {
     const n2 = name + '-' + action;
     const b = idbAdapter({ name: n2 });
     const seed = createDefault(24, 'PROTECTED'); seed.key_items = [{ item_id: 'flute', qty: 1 }];
@@ -43,13 +50,22 @@ try {
     let calls = 0, notes = 0;
     const s = openSave({ floor: 24, adapter: b, legacy: null, channel: null, dev: false, onStorageIssue: () => notes++ });
     await s.load();
-    abortNextPut();
-    const r = action === 'patch'
-      ? await s.patch(w => { calls++; w.setFlag('flag_f024_count', calls); return calls; })
-      : await s.replace(JSON.stringify(createDefault(24, 'OTHER')), { confirmed: true });
-    const kept = JSON.parse(await b.read()).player.handle;
-    if (action === 'patch') ok(r.ok && r.persistent === false && calls === 1 && notes === 1 && kept === 'PROTECTED' && hasKeyItem((await s.load()).doc, 'flute'), 'aborted patch: callback ran once, stored save untouched, kept in memory');
-    else ok(!r.ok && r.status === 'unavailable' && notes === 1 && kept === 'PROTECTED' && (await s.load()).doc.player.handle === 'PROTECTED', 'aborted replace: reports failure, stored save untouched');
+    abortNextPut(aborts);
+    const r = action === 'replace'
+      ? await s.replace(JSON.stringify(createDefault(24, 'OTHER')), { confirmed: true })
+      : await s.patch(w => { calls++; w.setFlag('flag_f024_count', calls); return calls; });
+    const saved = JSON.parse(await b.read());
+    const kept = saved.player.handle;
+    if (action === 'patch-once') {
+      ok(r.ok && r.persistent === true && calls === 1 && notes === 0 && kept === 'PROTECTED' && saved.world_flags.flag_f024_count === 1 && hasKeyItem((await s.load()).doc, 'flute'), 'aborted patch once: retried formally, callback ran once, no storage issue');
+    } else if (action === 'patch-twice') {
+      ok(r.ok && r.persistent === false && calls === 1 && notes === 1 && kept === 'PROTECTED' && saved.world_flags.flag_f024_count === undefined && hasKeyItem((await s.load()).doc, 'flute'), 'aborted patch twice: callback ran once, stored save untouched, kept in memory');
+    } else {
+      const keptPersistent = (await s.storageStatus()).persistent;
+      const after = await s.patch(w => w.setFlag('flag_f024_after_replace', true));
+      const next = JSON.parse(await b.read());
+      ok(!r.ok && r.status === 'unavailable' && notes === 0 && keptPersistent === true && kept === 'PROTECTED' && after.ok && after.persistent === true && next.player.handle === 'PROTECTED' && next.world_flags.flag_f024_after_replace === true, 'aborted replace: reports failure, stored save untouched, session stays persistent and can still patch');
+    }
     indexedDB.deleteDatabase(n2);
   }
 

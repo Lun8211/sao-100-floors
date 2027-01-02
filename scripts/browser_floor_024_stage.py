@@ -55,6 +55,42 @@ def run(opened):
         page.wait_for_function("!test24.sail.active", timeout=30000)
         assert not errors, errors
 
+    # The first visit: the tutorial is there with the first picture, the camera behind the hero and not in a pillar of the gate.
+    # The first step closes it and is walked, not lost; nothing opens on top of the player afterwards.
+    with opened(viewport={"width": 1280, "height": 720}) as page:
+        load(page, "?tutorial", 3)
+        assert "1 / 5" in page.locator("#guideTitle").inner_text(), "the tutorial is not there from the start"
+        away = page.evaluate("Math.hypot(test24.camera.position.x-test24.player.x,test24.camera.position.z-test24.player.z)")
+        assert 2 < away < 4.6, f"the camera starts {away:.2f} m from the hero, the gate stands at 4.5"
+        page.keyboard.down("w")
+        page.wait_for_function("!test24.menu.opened && Math.hypot(test24.player.x,test24.player.z) > .5", timeout=10000)
+        page.keyboard.up("w")
+        page.wait_for_timeout(6000)
+        assert not page.evaluate("test24.menu.opened"), "the tutorial opened over a player who had set off"
+
+    # The goal in the picture: named, with the way left, clear of the hero and the buttons; gone in a panel and beside the goal.
+    mark = "document.querySelector('.goal-mark')"
+    for look in (PHONE, dict(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True), dict(viewport={"width": 1280, "height": 720})):
+        with opened(**look) as page:
+            load(page, "", 3)
+            sides = set()
+            for yaw in (0, 1.57, 3.14, 4.71):
+                page.evaluate(f"test24.face({yaw})")
+                page.wait_for_function(f"{mark} && !{mark}.hidden && +{mark}.style.opacity > .9", timeout=8000)
+                page.wait_for_timeout(700)
+                assert "條紋棚" in page.evaluate(f"{mark}.textContent")
+                sides.add(page.evaluate(f"{mark}.dataset.side"))
+                hit = page.evaluate(f"""() => {{ const a = {mark}.getBoundingClientRect();
+                  return [...document.querySelectorAll('header button,nav button,aside,#minimap,#stick,#inspect,#combat button')].filter(n => {{ const b = n.getBoundingClientRect();
+                    return b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; }}).map(n => n.id || n.tagName); }}""")
+                assert not hit, f"the goal mark covers {hit}"
+            assert sides == {"", "left", "right"}, sides
+            page.evaluate("test24.menu.open('log')")
+            page.wait_for_function(f"{mark}.hidden", timeout=3000)
+            page.evaluate("test24.menu.close(); test24.teleport(-429,-3)")
+            page.wait_for_timeout(1500)
+            assert page.evaluate(f"{mark}.hidden"), "the mark stays beside the goal"
+
     # A slow machine loses snow and the sun shadow before it loses a whole level.
     with opened(**PHONE) as page:
         load(page, "?winter=preview&quality=laptop", 22)

@@ -1,5 +1,5 @@
 // 第 61 层城堡：照圣米歇尔山修道院的样子自己做（2026-12-20）
-// 用户：「现在城堡做精细 看看人家怎么做 还是有素材直接可以用」，看了外面网站的城堡模型对照图以后：
+// 城堡这一版的做法：
 //   「你刚刚发的中间城堡的模型了自己复制画一份啊」（正中间＝圣米歇尔山，塞尔姆堡的原型）→ 自己用程序做，不拿别人的模型档
 // 做法学第 1 层黑铁宫正面、第 58 层城塞：程序拼零件、同一种材质合并成一份（绘制次数少）；
 //   窗户、石缝、线脚用着色器画（远处也看得到、夜里会亮）；石头凹凸借项目共用的 CC0 贴图（../floor-001/textures/pbr/，Poly Haven）
@@ -10,6 +10,7 @@
 //     右边一座尖锥顶小圆塔；两边两栋侧楼；前庭城墙加垛口、四角圆塔；正前方大门楼两边挂两座小圆塔
 //   2026-12-20 地盘加宽（layout.js 的 CASTLE_FP：前庭 124 → 170 m 宽、上层 92 → 140 m 宽）：
 //     上层教堂两边各添一栋高楼（右边修道院长住所、左边客房楼），墓室台基跟着加宽，平台四角的圆塔挪到新的角上
+import { worldNow } from './clock.js';
 import * as THREE from 'three';
 import { addNight } from './lamp.js';
 import { TK_GLSL } from './texkit.js';
@@ -35,11 +36,11 @@ export function buildCastle(o) {
   })));
 
   // ---------- 材质 ----------
-  // 石头颜色：2026-12-20 用户发圣米歇尔山的照片「我的主岛就要像圣米歇尔山修道院这样的风格」→ 从灰米色改成暖暖的蜂蜜色花岗岩
+  // 石头颜色：2026-12-20 层主发圣米歇尔山的照片「我的主岛就要像圣米歇尔山修道院这样的风格」→ 从灰米色改成暖暖的蜂蜜色花岗岩
   // uCLit：几成窗户亮灯（白天 0、黄昏 1、夜晚 1）；uCLitFar：远处窗户看不清时整面墙平均亮多少（跟民房一样的算法）
-  // uCFar：远处的窗要不要画（检查用：网址加 ?castlefar=0 关掉；_local/far_check.py 拍开 / 关两张比，确定一公里外真的看得到）
+  // uCFar：远处的窗要不要画（检查用：网址加 ?castlefar=0 关掉；拍开 / 关两张比，确定一公里外真的看得到）
   const U = { uCLit: { value: 0 }, uCLitFar: { value: 0 }, uCFlood: { value: 0 }, uGLamp: o.uGLamp || { value: 0 }, uCFar: { value: typeof location !== 'undefined' && new URLSearchParams(location.search).get('castlefar') === '0' ? 0 : 1 } };
-  const LIT_NIGHT = 1.0, LIT_DUSK = 1.0;   // 2026-12-21 用户给的表：城堡夜晚、黄昏窗户全亮（以前 0.25 / 0.1）
+  const LIT_NIGHT = 1.0, LIT_DUSK = 1.0;   // 2026-12-21 层主给的表：城堡夜晚、黄昏窗户全亮（以前 0.25 / 0.1）
   const CASTLE_GLSL = [
     // 等边尖拱窗的距离（米，<0＝里面）：x 离窗中线、y 离窗底、w 宽、hs 直的那段多高
     'float cLancet(float x, float y, float w, float hs) { float hw = 0.5 * w; if (y < hs) return max(abs(x) - hw, -y);',
@@ -51,10 +52,10 @@ export function buildCastle(o) {
     '  return mix(mix(cHash(i), cHash(i + vec2(1.0, 0.0)), f.x), mix(cHash(i + vec2(0.0, 1.0)), cHash(i + vec2(1.0, 1.0)), f.x), f.y); }',
     '// castle-weather-2',
     'vec3 cVt = vec3(0.0, 0.0, 1.0);',   // 看过来的方向（墙面座标：x、y 沿墙面，z 朝外），castlePattern 一开头算好
-    // 画一扇窗（2026-12-20 做细，用户「城堡要精细 像41层这样的等级」；学第 41 层窗框画好几道亮边暗边的做法）：
+    // 画一扇窗（2026-12-20 做细；学第 41 层窗框画好几道亮边暗边的做法）：
     //   dO＝离整个窗洞多远、d＝扣掉竖棂 / 横档 / 窗花以后的玻璃（<0＝里面）；wx、wy＝离窗中线、窗底多远；ww、wh＝窗宽、窗高；kind 1＝钟楼开口；lan 1＝尖拱
     //   外面：一道亮的线脚 + 贴着窗洞一道暗缝；窗底下：亮的窗台 + 一道影子
-    //   2026-12-20 用户「城堡要真实啊 现在看还是方方块块」：窗洞有深度（视差）——玻璃在墙面后 D 米，照看过来的方向 cVt 往里推一点；
+    //   2026-12-20：窗洞有深度（视差）——玻璃在墙面后 D 米，照看过来的方向 cVt 往里推一点；
     //     斜着看就看得到窗洞侧边、窗楣底（暗）、窗台面（亮），走动时跟着变，不再像画在墙上的黑框；竖棂、窗花在墙面那层（厚石条）
     //   玻璃：深蓝灰、上面反一点天光，近处一格格菱形铅条；亮的窗近处画、远了交给光点（nearL，跟民房一样 0.12~0.3 米/像素交接）
     'float cInW = 0.0;',
@@ -106,7 +107,7 @@ export function buildCastle(o) {
     '  tkU = cTop ? (cBox ? vCWP.xz : q + vec2(0.0, 0.17)) : q; vec2 tdx = cTop && cBox ? dpx.xz : dqx, tdy = cTop && cBox ? dpy.xz : dqy;',
     '  float nearW = 1.0 - smoothstep(0.5, 0.95, px * uPxK);',
     '  float nearL = 1.0 - smoothstep(0.3, 0.7, min(px, 2.2 * pw.y) * uPxK);',
-    '  float farA = 1.0 - smoothstep(1.6, 2.6, px * uPxK);',   // 远处窗（按像素盖住多少算深浅）画到哪：约 2 km（用户「全部细节的距离大概要城堡到针叶岛的距离」≈1.06 km）
+    '  float farA = 1.0 - smoothstep(1.6, 2.6, px * uPxK);',   // 远处窗（按像素盖住多少算深浅）画到哪：约 2 km（≈1.06 km）
     // 6：玫瑰窗（q＝离圆心多少米；vCW.w＝玻璃半径）：外圈、中圈、圆心石头，12 根辐条，红蓝彩色玻璃；夜里透出灯光
     '  if (sty > 5.5 && sty < 6.5) {',
     '    float R = vCW.w, r = length(q), a = atan(q.y, q.x);',
@@ -122,7 +123,7 @@ export function buildCastle(o) {
     '  float pid = floor(vCF.y + 0.5), fk = floor(vCF.z + 0.5);',   // 整数（插值会有一点误差，要跟 JS 的随机数对得上）
     // 石块：一排 0.62 m（q.y 是绝对高度，所以上下几栋楼的石缝对得齐）；2026-12-20 做细：每排石块 1.05~1.95 m 长、错缝随便错开，
     //   每块深浅 ±9%、少数偏灰偏暖（圣米歇尔山的花岗岩）；每块上缘亮一点、下缘暗一点，石缝深一点（一块块凸出来）
-    // 2026-12-22 用户「城墙 船这些看起来像乐高 我要精细然后有质感」：以前石块是用算式画的（一样高、边笔直、面是平的），
+    // 2026-12-22：以前石块是用算式画的（一样高、边笔直、面是平的），
     //   换成真的凿面砂岩照片（texkit.js；一张铺 4.2 m，一层石头约 0.6 m）；颜色只拿「比平均亮多少」，墙还是原来的蜂蜜色
     '  float nearA = 1.0 - smoothstep(0.05, 0.14, px);',
     '  float rowI = floor(q.y / 0.62);',
@@ -134,7 +135,7 @@ export function buildCastle(o) {
     "  float wn = 0.6 * cNoise(q * vec2(0.045, 0.03)) + 0.4 * cNoise(q * vec2(0.22, 0.1) + 17.0);",
     '  col *= 0.84 + 0.2 * wn;',
     '  col = mix(col * vec3(0.9, 0.9, 0.9), col, smoothstep(0.3, 0.7, wn));',
-    // 风化 2（2026-12-20 用户「城堡要真实啊 现在看还是方方块块」）：花纹都是几米大，一公里外也看得到
+    // 风化 2（2026-12-20）：花纹都是几米大，一公里外也看得到
     //   墙脚（vCG＝这面墙的墙脚高；小零件、山墙三角没有墙脚）：溅水发黑、带一点青苔绿，墙越矮这段越短
     '  float hG = vCLY - vCG, zone = clamp(0.3 * (H - vCG), 0.3, 3.5);',
     '  float foot = 1.0 - smoothstep(0.0, zone, hG);',
@@ -181,7 +182,7 @@ export function buildCastle(o) {
     '    float zt = H - 14.0;',
     '    bool bay = inFace && mod(bi, 3.0) > 0.5;',
     '    if (q.y < zt) {',
-    // 2026-12-20 用户「我说的真实是要像41层的真实 而不是用乐高屋子」：以前每层每间一扇小方窗，像公寓。现在每间只有上面 kT 层（2~4 层）开小尖拱窗；
+    // 2026-12-20：以前每层每间一扇小方窗，像公寓。现在每间只有上面 kT 层（2~4 层）开小尖拱窗；
     //   再下面是厚城墙（不分层、没有线脚），偶尔一道射箭的窄缝（不亮灯）。JS 夜里亮窗的光点用同一套 fHash（见下面「夜晚」那段）
     '      float nF = ceil((zt - 4.7 - y0) / fh), kT = 2.0 + floor(fHash(bi + 700.0, 0.0, pid / 64.0, 31.0) * 3.0);',
     '      col *= 1.0 + nearW * step(y0 - 0.3, q.y) * step(nF - 4.0, fl) * (0.05 * fBox(yl, -0.12, 0.12, pw.y) + 0.05 * fBox(yl - fh, -0.12, 0.12, pw.y) - 0.1 * fBox(yl, fh - 0.3, fh - 0.12, pw.y));',
@@ -233,7 +234,7 @@ export function buildCastle(o) {
     // 窗台底下雨水往下流的痕（每扇窗底下一两条，2026-12-20 真实感）
     '    if (kind < 0.5) col *= 1.0 - 0.2 * smoothstep(0.5 * ww + 0.25, 0.5 * ww - 0.1, abs(wx)) * (1.0 - smoothstep(0.1, 3.0, -wy)) * step(wy, -0.12) * (0.45 + 0.55 * cNoise(vec2(wx * 2.5 + bi * 7.0, wy * 0.35)));',
     '    cWin(col, lit, d, dO, px, nearW, nearL, kind, isLit, wx, wy, ww, wh, lan);',
-    // 远处的窗（2026-12-20 用户「全部细节的距离大概要城堡到针叶岛的距离」）：一扇窗缩成按像素盖住多少算深浅的暗格（不闪），一直画到约 2 km
+    // 远处的窗（2026-12-20）：一扇窗缩成按像素盖住多少算深浅的暗格（不闪），一直画到约 2 km
     '    float ex = 0.45 * px * smoothstep(0.8, 1.6, px);',   // 远了把窗画大一点点（连窗洞的影子），一公里外还认得出一个个窗
     '    float cvx = clamp((min(wx + 0.5 * px, 0.5 * ww + ex) - max(wx - 0.5 * px, -0.5 * ww - ex)) / px, 0.0, 1.0);',
     '    float cvy = clamp((min(wy + 0.5 * px, wh + ex) - max(wy - 0.5 * px, -ex)) / px, 0.0, 1.0);',
@@ -258,7 +259,7 @@ export function buildCastle(o) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = tkBump(-vViewPosition, normal, tkU, tkN * (1.0 - cInW));')
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat cLit = 0.0;\ncastlePattern(diffuseColor.rgb, cLit);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += cLit * uLitC;'
-        // 夜晚墙面打灯（2026-12-21 用户「晚上城堡的墙也打灯 要壮观」）：每面墙从自己的墙脚往上打暖金色的光，墙脚最亮、越高越淡；
+        // 夜晚墙面打灯（2026-12-21）：每面墙从自己的墙脚往上打暖金色的光，墙脚最亮、越高越淡；
         //   沿墙每 9 m 一盏灯，墙脚看得出一团一团、往上散开连成一片；没有墙脚的小零件（vCG 很小）给一点平均的光。uCFlood：夜晚 1、其他 0（换时间时 map.js 照比例慢慢调）
         + '\n{ float fH = vCLY - vCG;'
         + '\n  float fy = max(fH, 0.0), fU = fH > 5000.0 ? 0.24 : 0.045 + 0.1 * exp(-fy / 9.0);'
@@ -267,7 +268,7 @@ export function buildCastle(o) {
         + '\n  if (uCFlood > 0.0) for (int i = 0; i < 2; i++) { vec2 gd = vCWP.xz - uGtP[i].xy; float gx = abs(gd.x * uGtP[i].z - gd.y * uGtP[i].w), gz = uGtS[i].y - abs(gd.x * uGtP[i].w + gd.y * uGtP[i].z), gy = vCWP.y - uGtS[i].z; if (gx < uGtS[i].x && gz > 0.05 && gy > -1.0 && gy < 16.0) fU *= mix(0.85, 0.12, smoothstep(0.0, 3.0, gz)); }   // 门洞里面：洗墙的灯照不进去'
         + '\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.56, 0.2) * (mix(0.4, 2.2, smoothstep(60.0, 420.0, length(cameraPosition - vCWP))) * uCFlood * fU); }');
     addNight(sh, 'vCWP');
-    wallMat.userData.real = sh.fragmentShader.includes('castle-weather-2') && sh.vertexShader.includes('vCG = aCG');   // 检查用（_local/castle_check.cjs ⑧）
+    wallMat.userData.real = sh.fragmentShader.includes('castle-weather-2') && sh.vertexShader.includes('vCG = aCG');   // 检查用
   };
   wallMat.customProgramCacheKey = () => 'castle-wall-8';
   const baseMat = new THREE.MeshStandardMaterial({ color: '#C2B59F', roughness: 1, roughnessMap: T.castle_stone_rough, normalMap: T.castle_stone_nor, normalScale: new THREE.Vector2(0.9, 0.9) });
@@ -276,7 +277,7 @@ export function buildCastle(o) {
   const leadMat = new THREE.MeshStandardMaterial({ color: '#4C5560', roughness: 0.45, metalness: 0.35, flatShading: true });
   const goldMat = new THREE.MeshStandardMaterial({ color: '#E2B85A', roughness: 0.3, metalness: 0.7, emissive: '#6A4A14', emissiveIntensity: 0.6 });
   const woodMat = new THREE.MeshStandardMaterial({ color: '#5B3E28', roughness: 0.85 });   // 大门门板（2026-12-20 做细）
-  // 生活感（2026-12-20 用户「我说的真实是要像41层的真实 而不是用乐高屋子」）：顶点色一份（爬藤、树、百叶窗、花箱）、布一份（挂旗、三角旗）
+  // 生活感（2026-12-20）：顶点色一份（爬藤、树、百叶窗、花箱）、布一份（挂旗、三角旗）
   const decoMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   // 布的花样（canvas 画）：一张 512×512 分四直条——蓝底金十字、红底白圆徽、白底红十字（血盟骑士团那种）三种长挂旗 + 三角旗（上红下金）；细横纹 + 杂点当布纹
   function paintCloth() {
@@ -316,7 +317,7 @@ export function buildCastle(o) {
         '  transformed += objectNormal * wv;',
         '}',
       ].join('\n'));
-    clothMat.userData.wave = sh.vertexShader.includes('castle-cloth-wave');   // 检查用（_local/castle_check.cjs ⑨）
+    clothMat.userData.wave = sh.vertexShader.includes('castle-cloth-wave');   // 检查用
   };
   clothMat.customProgramCacheKey = () => 'castle-cloth-1';
   // 屋顶、铅皮的花纹（2026-12-20 做细）：
@@ -373,7 +374,7 @@ export function buildCastle(o) {
           '}',
         ]).join('\n'));
       if (!lead) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * rpJ * (gl_FrontFacing ? 1.0 : -1.0));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, rpM);');
-      // 检查用：花纹真的编进去了（_local/castle_check.cjs ⑦）
+      // 检查用：花纹真的编进去了
       mat.userData.pattern = sh.fragmentShader.includes('castle-roof-pattern') && sh.vertexShader.includes('vRUv = uv;');
       mat.userData.weather = sh.fragmentShader.includes('castle-roof-weather');
     };
@@ -381,7 +382,7 @@ export function buildCastle(o) {
   };
   roofPattern(roofMat, false, 'castle-roof-4');
   roofPattern(leadMat, true, 'castle-lead-2');
-  // 各种小零件数一下（检查用：_local/castle_check.cjs ⑦）
+  // 各种小零件数一下（检查用）
   const CNT = { corbel: 0, band: 0, setoff: 0, crocket: 0, turretRing: 0, gargoyle: 0, cap: 0, gate: 0, parapet: 0, spireCrocket: 0, ridge: 0, talus: 0, batter: 0, coping: 0, chimney: 0, dormer: 0, ivy: 0, shutter: 0, flowerBox: 0, tree: 0, lantern: 0, banner: 0, flag: 0 };
   const nT = () => (AD.p.length + AL.p.length + AK.p.length + AG.p.length) / 9;   // 这几份现在一共几个三角形
 
@@ -473,7 +474,7 @@ export function buildCastle(o) {
     for (const [ae, on, fk] of [[a0, ends[0], 3], [a1, ends[1], 2]]) if (on) {
       tri(AW, P(ae, yb, b0), P(ae, yb, b1), P(ae, yb + rh, bc), [b0 - bc, yb], [b1 - bc, yb], [0, yb + rh], [3, 4, 0, yb + rh], [0, pid, fk, 0], O(ae === a0 ? -1 : 1, 0, 0));
     }
-    // 2026-12-20 真实感（用户「城堡要真实啊 现在看还是方方块块」）：有山墙那头，两条斜边上一排压顶石（高出屋面、盖住石板瓦那 0.3 m 的薄边）、
+    // 2026-12-20 真实感：有山墙那头，两条斜边上一排压顶石（高出屋面、盖住石板瓦那 0.3 m 的薄边）、
     //   屋檐那头各一块肩石、屋脊那头一个小石墩 + 石球（照圣米歇尔山修道院的山墙）
     const pbox = (pa0, pa1, py0, py1, pb0, pb1) => { const u = P(pa0, py0, pb0), v = P(pa1, py1, pb1); dbox(Math.min(u[0], v[0]), Math.max(u[0], v[0]), py0, py1, Math.min(u[2], v[2]), Math.max(u[2], v[2])); };
     for (const [ae, on] of [[a0, ends[0]], [a1, ends[1]]]) if (on) {
@@ -604,7 +605,7 @@ export function buildCastle(o) {
     FOOT = F0;
   }
 
-  // ---------- 小零件（2026-12-20 用户「城堡要精细 像41层这样的等级」：学第 41 层，檐口、线脚、托石一块块真的做出来）----------
+  // ---------- 小零件（2026-12-20：学第 41 层，檐口、线脚、托石一块块真的做出来）----------
   //   小零件不占 PID（PID 决定夜里哪几扇窗亮；插进来的零件不占号，别的楼面照旧）
   const stoneD = () => [[3, 4, 0, 0], [0, 0, 5, 0]];
   // 小方块（六面）：A＝哪一份（AD 石头、AK 木头、AL 铅 / 铁）
@@ -659,7 +660,7 @@ export function buildCastle(o) {
     CNT.gargoyle += nT() - t0;
   }
 
-  // ---------- 真实感的零件（2026-12-20 用户「城堡要真实啊 现在看还是方方块块」）----------
+  // ---------- 真实感的零件（2026-12-20）----------
   // 一条斜放的压顶石：从 p0 到 p1（城堡座标），宽 0.8（沿 aAx）、厚 0.42，坐在那条斜线上面
   const cpX = new THREE.Vector3(), cpY = new THREE.Vector3(), cpZ = new THREE.Vector3(), cpM = new THREE.Matrix4();
   function copingStone(p0, p1, aAx) {
@@ -739,7 +740,7 @@ export function buildCastle(o) {
     CNT.dormer += nT2() - t0;
   }
 
-  // ---------- 生活感（2026-12-20 用户「我说的真实是要像41层的真实 而不是用乐高屋子」：学第 41 层，到处有花、树、旗子、灯）----------
+  // ---------- 生活感（2026-12-20：学第 41 层，到处有花、树、旗子、灯）----------
   const DC = { p: [], n: [], c: [] }, CL = { p: [], n: [], uv: [] };   // 顶点色那份、布那份
   const FLAGS = [], BANNERS = [], LANTERNS = [];   // 盖完主体以后才做（尖顶圆塔顶、奇迹楼正面、前庭城墙）
   const tmpC = new THREE.Color(), dq = new THREE.Quaternion(), dvp = new THREE.Vector3(), dvs = new THREE.Vector3(), dmx = new THREE.Matrix4();
@@ -855,6 +856,7 @@ export function buildCastle(o) {
   const rose = null, SPIRE_B = 0, SPIRE_H = 0, footFrac = 1;
 
   // ---------- 合并成几份（一份一次绘制）----------
+  let WN = 0;   // 城墙第几段（很远版认名字，lowidx.js）
   function finish(A, mat, extra, parent = G, shadow = true) {
     if (!A.p.length) return 0;
     const g = new THREE.BufferGeometry();
@@ -868,7 +870,7 @@ export function buildCastle(o) {
       g.setAttribute('aCG', new THREE.Float32BufferAttribute(A.cg, 1));
     }
     g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; parent.add(m);
+    const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); if (o.cut && parent !== G && mat === wallMat) { m.name = 'castle-w' + (WN += 1); o.cut(m); }   // 城墙：座标就是世界座标，可以照小格挑
     const nt = A.p.length / 9; for (const k of ['p', 'n', 'uv', 'cw', 'cf', 'cg']) if (A[k]) A[k] = []; return nt;
   }
   const tris = finish(AW, wallMat, true) + finish(AB, o.flat ? o.flat(baseMat) : baseMat) + finish(AR, roofMat) + finish(AL, leadMat) + finish(AG, goldMat);
@@ -890,12 +892,12 @@ export function buildCastle(o) {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(CL.uv, 2));
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, clothMat); m.receiveShadow = true;
-    m.onBeforeRender = () => { UC.uCTime.value = performance.now() / 1000; };   // 旗子飘
+    m.onBeforeRender = () => { UC.uCTime.value = worldNow() / 1000; };   // 旗子飘
     G.add(m);
     decoTris += CL.p.length / 9;
   }
 
-  // ---------- 湖边城墙、塔楼、城门、水门（2026-12-20 用户「我的主岛就要像圣米歇尔山修道院这样的风格」）----------
+  // ---------- 湖边城墙、塔楼、城门、水门（2026-12-20）----------
   //   照圣米歇尔山的城墙：高石墙 + 顶上突堞（挑出的矮墙 + 托石，朝湖那边）、湖边的塔矮胖平顶同样突堞；城门、水门两边的塔照旧尖顶；
   //   跟城堡同一种石头（石缝、风化）；世界座标（不跟城堡那组转），另外合并成一份
   let rampTris = 0;
@@ -926,7 +928,7 @@ export function buildCastle(o) {
     for (const [wi, w] of WL.entries()) {
       use(Math.floor((wi / RP.wall.length) * NS)); const J = [miterExt(wi, 0), miterExt(wi, 1)];
       wallSeg(w.a, w.b, w.y0, w.y1, 3.2, w.out, run, J); run += w.L;
-      machicolation(w.a, w.b, w.y1, w.out, 3.2, run - w.L, J);   // 照影片里的城墙近景：一圈挑出的矮墙 + 托石（不是一齿一齿的垛口）
+      machicolation(w.a, w.b, w.y1, w.out, 3.2, run - w.L, J);   // 城墙近景：一圈挑出的矮墙 + 托石（不是一齿一齿的垛口）
     }
     for (const t of RP.towers) {
       use(secAt(t.x, t.z));
@@ -997,7 +999,7 @@ export function buildCastle(o) {
       real: !!wallMat.userData.real, roofW: !!roofMat.userData.weather, footFrac, dormers: DORM.length, decoTris, clothWave: !!clothMat.userData.wave,
       mervNF: FACES.filter((F) => F.sty === 8).map((F) => (F.H - 14 - 4.7 - F.y0) / F.fh), merv: MERV, ivyAlign: IVYAL.c ? IVYAL.s / IVYAL.c : 0,
       decoInScene: G.children.filter((o) => o.material === decoMat || o.material === clothMat).length,   // 顶点色 / 布那两份真的加进场景（要 2）
-      winsPos: wins.map((w) => [w[0], w[1], w[2]]),   // 亮窗位置（_local/winmatch_check：跟着色器画的亮窗对不对得上）
+      winsPos: wins.map((w) => [w[0], w[1], w[2]]),   // 亮窗位置（跟着色器画的亮窗对不对得上）
       decoMin: (() => { let mn = 9; for (let i = 0; i < DC.c.length; i += 3) mn = Math.min(mn, DC.c[i] + DC.c[i + 1] + DC.c[i + 2]); return DC.c.length ? mn : 0; })(),   // 最暗的顶点色（全黑＝深浅随机算坏了）
       cgOk: G.children.every((m) => !m.geometry || !m.geometry.attributes.aCF || (m.geometry.attributes.aCG && m.geometry.attributes.aCG.count === m.geometry.attributes.position.count)), faces: FACES.length, wins: wins.length, parts: PID, meshes: G.children.length, spireTop: SPIRE_B + SPIRE_H + 3.8,
       tex: Object.fromEntries(Object.entries(T).map(([k, t]) => [k, !!(t.image && t.image.width)])) }),

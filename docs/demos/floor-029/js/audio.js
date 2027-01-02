@@ -1,4 +1,4 @@
-// 全部聲音即時合成：環境、腳步、劍、冰鳴、三段配樂。沒有使用任何外部音檔
+import {Score} from './score.js';
 import { clamp, lerp } from './util.js';
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 export class Sound {
@@ -7,7 +7,7 @@ export class Sound {
     if (this.ok) { this.ac.state !== 'running' && this.ac.resume?.(); return; } const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { }
     try { const ac = this.ac = new AC(); this.master = ac.createGain(); const cp = ac.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 4; this.master.connect(cp).connect(ac.destination); this.sfx = ac.createGain(); this.mus = ac.createGain(); this.amb = ac.createGain(); [this.sfx, this.mus, this.amb].forEach(g => g.connect(this.master)); this.setVol();
       const n = ac.sampleRate * 2, nb = this.nb = ac.createBuffer(1, n, ac.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const L = ac.sampleRate * 2.4, ir = ac.createBuffer(2, L, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < L; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 2.6); } this.rv = ac.createConvolver(); this.rv.buffer = ir; const rg = ac.createGain(); rg.gain.value = .32; this.rv.connect(rg).connect(this.master); this.send = ac.createGain(); this.send.gain.value = .5; this.send.connect(this.rv); this.mus.connect(this.send);
-      const w = ac.createBufferSource(); w.buffer = nb; w.loop = true; const f = this.wf = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = .7; const g = this.wg = ac.createGain(); g.gain.value = .05; w.connect(f).connect(g).connect(this.amb); w.start(); this.ok = true; this.next = ac.currentTime + .2; this.step = 0; ac.resume?.(); } catch (e) { this.ok = false; }
+      const w = ac.createBufferSource(); w.buffer = nb; w.loop = true; const f = this.wf = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = .7; const g = this.wg = ac.createGain(); g.gain.value = .05; w.connect(f).connect(g).connect(this.amb); w.start(); this.score=new Score(ac,this.mus); this.ok = true; this.next = ac.currentTime + .2; this.step = 0; ac.resume?.(); } catch (e) { this.ok = false; }
   }
   setVol(v) { if (v) Object.assign(this.vol, v); if (!this.master) return; this.master.gain.value = this.vol.on ? .9 : 0; this.sfx.gain.value = this.vol.sfx; this.mus.gain.value = this.vol.mus * .55; this.amb.gain.value = this.vol.sfx; }
   pause(p) { if (!this.ok) return; p ? this.ac.suspend?.() : this.ac.resume?.(); }
@@ -58,16 +58,20 @@ export class Sound {
       case 'level': [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => this.tn(t + i * .08, .9, f, f, .10 * v, 'triangle', 0, this.sfx, .006, .9)); break;
       case 'heal': [660, 880, 1100].forEach((f, i) => this.tn(t + i * .09, .5, f, f * 1.02, .08 * v, 'sine', 0, this.sfx, .02, .7)); break;
       case 'shatter': for (let i = 0; i < 22; i++) this.tn(t + r() * .5, .3 + r() * .5, 1800 + r() * 5200, 1500 + r() * 3000, .05 * k, 'sine', pan + r() - .5, this.sfx, .002, .8); this.nz(t, .5, 7000, 2600, .7, .3 * k, 'highpass', pan); break;
-      case 'win': [[0, 60], [0, 67], [.0, 72], [.45, 64], [.45, 71], [.45, 76], [.9, 65], [.9, 72], [.9, 77], [1.5, 67], [1.5, 74], [1.5, 79], [1.5, 84]].forEach(([d, m]) => { this.tn(t + d, 2.6, mtof(m), mtof(m), .10, 'triangle', 0, this.sfx, .02, .9); this.tn(t + d, 2.2, mtof(m - 12), mtof(m - 12), .06, 'sawtooth', 0, this.sfx, .06, .5); }); break;
+      case 'win': if(this.score?.track?.mode==='harbour')break; [[0, 60], [0, 67], [.0, 72], [.45, 64], [.45, 71], [.45, 76], [.9, 65], [.9, 72], [.9, 77], [1.5, 67], [1.5, 74], [1.5, 79], [1.5, 84]].forEach(([d, m]) => { this.tn(t + d, 2.6, mtof(m), mtof(m), .10, 'triangle', 0, this.sfx, .02, .9); this.tn(t + d, 2.2, mtof(m - 12), mtof(m - 12), .06, 'sawtooth', 0, this.sfx, .06, .5); }); break;
       case 'dead': [[0, 57], [.5, 53], [1.0, 50], [1.6, 45]].forEach(([d, m]) => this.tn(t + d, 1.8, mtof(m), mtof(m) * .99, .15, 'triangle', 0, this.sfx, .03, .9)); break;
     }
   }
   boom(t, k, pan) { const f = 1500 + Math.random() * 900; this.tn(t, 1.1, f, 70, .11 * k, 'sine', pan, this.sfx, .002, 1); this.tn(t + .05, 1.3, f * .7, 48, .10 * k, 'sine', -pan, this.sfx, .002, 1); } // 冰面頻散鳴響：高音先到、低音後到
   // 配樂：每拍排一次
-  update(dt, mode, wind = .5) {
+  update(dt, mode, wind = .5, reelTime) {
     if (!this.ok || this.ac.state !== 'running') return; const ac = this.ac, now = ac.currentTime; this.wg.gain.setTargetAtTime(.02 + .07 * wind, now, .8); this.wf.frequency.setTargetAtTime(300 + 380 * wind + 160 * Math.sin(now * .37), now, .6);
+    if(mode?.startsWith('boss')||mode==='harbour')this.score.load();
+    if(this.score.play(mode,reelTime))mode='orchestra';
+    else if(mode==='boss3')mode='boss2';
+    else if(mode==='harbour')mode='tower';
     if (mode !== this.mode) {
-      const fight = /boss|fight/.test(mode + this.mode), out = fight ? 1.1 : 2.4, into = fight ? .7 : 2.0; this.mode = mode; for (const v of this.voices ??= []) if (!v.end) { v.end = now + out; v.bus.gain.cancelScheduledValues(now); v.bus.gain.setTargetAtTime(0, now, out / 4); }
+      const fight = /boss|fight|orchestra/.test(mode + this.mode), out = fight ? 1.1 : 2.4, into = fight ? .7 : 2.0; this.mode = mode; for (const v of this.voices ??= []) if (!v.end) { v.end = now + out; v.bus.gain.cancelScheduledValues(now); v.bus.gain.setTargetAtTime(0, now, out / 4); }
       if (SONG[mode]) { const bus = ac.createGain(); bus.gain.setValueAtTime(0, now); bus.gain.setTargetAtTime(1, now + .05, into / 4); bus.connect(this.mus); this.voices.push({ M: SONG[mode], step: 0, next: now + .15, bus, end: 0 }); }
     }
     for (const v of this.voices ??= []) { if (v.end && now > v.end) { if (now > v.end + 5) { v.bus.disconnect(); v.gone = true; } continue; } const sp = 60 / v.M.bpm / 2; if (v.next < now - .5) v.next = now + .05; this.song = v.bus; while (v.next < now + .22) { this.bar(v.M, v.step, v.next, sp); v.next += sp; v.step++; } } this.voices = this.voices.filter(v => !v.gone); this.song = null;

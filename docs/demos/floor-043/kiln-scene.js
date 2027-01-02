@@ -8,6 +8,7 @@ import { flame } from './root-scene.js';
 import { onStage } from './foes.js';
 import { step } from './layout.js';
 import { bed, local, worldPoint } from './realm-plan.js';
+import { occupy } from './footprint.js';
 import { caches, canyon, court, covers, crags, homeward, inCanyon, kilnSolids, lane, mains, nozzles, oven, pipe, relief, rests, stash, vale, valve } from './kiln-plan.js';
 
 const { sin, cos, min, max, abs, hypot, atan2, sqrt } = Math;
@@ -78,7 +79,11 @@ export function createKiln({ scene, ground, admit, shards, embers }) {
           w = 0.52 + 0.4 * rand() + c.size * 0.035,
           h = c.tall * (1.05 - 0.62 * (d / c.size) ** 1.6) * (0.66 + 0.42 * rand()),
           y = high(x, r);
-        b.add(column, basalt, rand() < 0.16 ? 0x7d6862 : 0x5b4a4c, x, y + h / 2 - 0.8, -r, w, h + 1.6, w, c.turn + 0.2 * rand(), 0.05 * sin(c.turn), 0.06 * cos(c.turn));
+        const tint = rand() < 0.16 ? 0x7d6862 : 0x5b4a4c,
+          at = [x, y + h / 2 - 0.8, -r, w, h + 1.6, w, c.turn + 0.2 * rand(), 0.05 * sin(c.turn), 0.06 * cos(c.turn)];
+        b.add(column, basalt, tint, ...at);
+        // 只補圓盤沒蓋到的外圈。
+        if (d + w > c.size * 0.86) occupy(3, column, y, ...at);
       }
       // 崩落的短柱橫在腳邊。
       for (let k = 0; k < 3; k++) {
@@ -87,7 +92,9 @@ export function createKiln({ scene, ground, admit, shards, embers }) {
           x = c.x + sin(a) * d,
           r = c.r + cos(a) * d,
           w = 0.24 + 0.3 * rand();
-        b.add(column, basalt, 0x4d4043, x, high(x, r) + w * 0.5, -r, w, 0.7 + 1.5 * rand(), w, rand() * 6, 1.5 + 0.2 * rand(), rand());
+        const at = [x, high(x, r) + w * 0.5, -r, w, 0.7 + 1.5 * rand(), w, rand() * 6, 1.5 + 0.2 * rand(), rand()];
+        b.add(column, basalt, 0x4d4043, ...at);
+        occupy(3, column, high(x, r), ...at);
       }
     }
   }
@@ -208,6 +215,9 @@ export function createKiln({ scene, ground, admit, shards, embers }) {
       b.add(post, matte, [0x6b4a33, 0x584031, 0x7a5a40][k % 3], x + s * (5.4 + (k % 6) * 0.24), y + 0.55 + row * 0.24, front + 1.8 + 0.1 * rand(), 0.12, 1.3, 0.12, 0, pi / 2);
     }
     for (let k = 0; k < 9; k++) b.add(round, matte, [0xb98d6b, 0xa87a5b][k % 2], x - 9.6 + (k % 3) * 0.78, y + 0.55 + ((k / 3) | 0) * 0.44, front + 0.5 + 0.2 * (k % 2), 0.36, 0.42, 0.36);
+    // 柴堆和匣缽擋路。
+    for (const s of [-1, 1]) occupy(3, box, y, x + s * 6, y + 0.9, front + 1.85, 1.45, 1.8, 1.4);
+    occupy(3, box, y, x - 8.82, y + 0.9, front + 0.6, 2.3, 1.8, 0.95);
     return { x, y, front };
   }
   function valveBody(b) {

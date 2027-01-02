@@ -3,7 +3,11 @@
 import { T } from './kit.js';
 import { onStage } from './foes.js';
 import { createBillows } from './billows.js';
-import { arms, recipeOf, scenes, stuffs } from './strikes-plan.js';
+import { TONES, boulder, flag, rock, stump } from './crater-rock.js';
+import { arm as vein } from './crater-plan.js';
+import { crackShape, gash, grain, scrape, wipe } from './scars.js';
+import { inward } from './spire-plan.js';
+import { arms, enlarge, grown, outward, recipeOf, scenes, stuffs } from './strikes-plan.js';
 import { palette, score } from './strikes-score.js';
 
 const { sin, cos, abs, min, max, hypot, exp, PI, random } = Math;
@@ -11,9 +15,6 @@ const clamp = (v) => min(1, max(0, v)),
   spread = () => random() - 0.5,
   pick = (list) => list[(random() * list.length) | 0],
   G = 9.8;
-const grain = `float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.2)))*43758.5);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-`;
 const layered = { transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor };
 
 // ---- 帶子：劍光和刮痕 ----
@@ -139,16 +140,6 @@ function createSparks(root, count) {
 }
 
 // ---- 碎片 ----
-const rough = (g, k) => {
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)],
-      s = 1 + k * sin(x * 7.1 + y * 11.3 + z * 5.7);
-    p.setXYZ(i, x * s, y * s, z * s);
-  }
-  g.computeVertexNormals();
-  return g;
-};
 // 沿 y 軸的一片，outline 是半邊的 [寬, 高]，中間鼓起來一點。
 const leaf = (outline, thick) => {
   const at = [];
@@ -163,8 +154,9 @@ const leaf = (outline, thick) => {
   return g;
 };
 const moulds = {
-  rock: () => rough(new T.IcosahedronGeometry(0.5, 0), 0.24).scale(1, 0.78, 1.1),
-  slab: () => rough(new T.BoxGeometry(1, 0.28, 0.86, 2, 1, 2), 0.2),
+  rock: boulder,
+  slab: flag,
+  stub: stump,
   plate: () => leaf([[0.12, -0.5], [0.46, -0.16], [0.3, 0.3], [0.04, 0.52]], 0.05),
   feather: () => leaf([[0.01, -0.9], [0.12, -0.45], [0.15, 0.2], [0.02, 0.8]], 0.015),
   splinter: () => leaf([[0.05, -0.8], [0.13, -0.3], [0.09, 0.4], [0.005, 0.95]], 0.09),
@@ -179,6 +171,8 @@ const moulds = {
 const nature = {
   rock: [340, 1, 1, 0.15, 0.32],
   slab: [120, 1, 1.1, 0.12, 0.2],
+  // 塔頂天坑斷掉的柱子。
+  stub: [110, 1, 1.1, 0.1, 0.26],
   plate: [150, 0.32, 1, 0.5, 0.3],
   feather: [150, 0.3, 0.22, 2.4, 0],
   splinter: [150, 0.42, 1, 0.4, 0.2],
@@ -189,21 +183,30 @@ const nature = {
   thread: [70, 0.42, 0.3, 2, 0],
   needle: [40, 0.34, 0.5, 0.05, 0],
 };
-const metal = { sword: 0.75, gear: 0.7, link: 0.75, needle: 0.8 },
+// 三種石頭用天坑的岩石材質：有顆粒、裂紋和磨白的稜邊。剛從熔光裡崩出來的，裂縫裡還紅著，飛一陣就暗下去。
+const stony = new Set(['rock', 'slab', 'stub']),
+  gravel = () =>
+    rock({ loose: true, rough: 0.86, bump: 1.3, scale: 3.4, wear: 0.5, wearC: 0x8d8a86, wearR: 0.05, crack: 0.75, bevel: 0, sheen: 0.7, more: 'if(vCook>.01){float cl=smoothstep(.70,.95,M.a*.6+A.a*.4);totalEmissiveRadiance+=(vec3(1.7,.26,.02)*(cl*1.5+.10*smoothstep(.5,.85,A.b))+vec3(1.2,.62,.1)*cl*cl*cl*vCook)*vCook*vCook;}' }),
+  metal = { sword: 0.75, gear: 0.7, link: 0.75, needle: 0.8 },
   UP = new T.Vector3(0, 1, 0);
 function createDebris(root, kind, amount, heightAt, landed) {
   const [most, base, weight, drag, bounce] = nature[kind],
     count = Math.ceil(most * amount),
-    film = new T.MeshStandardMaterial({ flatShading: true, side: T.DoubleSide, roughness: kind === 'plate' || kind === 'ice' ? 0.25 : metal[kind] ? 0.38 : 0.9, metalness: metal[kind] ?? 0 });
+    stone = stony.has(kind),
+    film = stone ? gravel() : new T.MeshStandardMaterial({ flatShading: true, side: T.DoubleSide, roughness: kind === 'plate' || kind === 'ice' ? 0.25 : metal[kind] ? 0.38 : 0.9, metalness: metal[kind] ?? 0 });
   // 飛到鏡頭前的縮掉，不擋視線。
-  film.onBeforeCompile = (s) => (s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed*=smoothstep(.9,3.4,-(modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z);'));
-  film.customProgramCacheKey = () => 'f043-debris';
-  const mesh = onStage(new T.InstancedMesh(moulds[kind](), film, count)),
+  if (!stone) film.onBeforeCompile = (s) => (s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed*=smoothstep(.9,3.4,-(modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z);'));
+  if (!stone) film.customProgramCacheKey = () => 'f043-debris';
+  const mould = moulds[kind](),
+    cook = stone && new T.InstancedBufferAttribute(new Float32Array(count), 1).setUsage(T.DynamicDrawUsage);
+  if (cook) mould.setAttribute('cook', cook);
+  const mesh = onStage(new T.InstancedMesh(mould, film, count)),
     bits = Array.from({ length: count }, () => ({ age: 9, life: 0, p: new T.Vector3(), v: new T.Vector3(), q: new T.Quaternion(), axis: new T.Vector3(1, 0, 0), spin: 0, size: 1, floor: 0, mode: 'fly' })),
     pen = new T.Object3D(),
     turn = new T.Quaternion(),
     hue = new T.Color();
   mesh.name = 'floor43_debris_' + kind;
+  mesh.receiveShadow = stone;
   mesh.setColorAt(0, hue.set(0xffffff));
   mesh.count = 0;
   root.add(mesh);
@@ -220,7 +223,7 @@ function createDebris(root, kind, amount, heightAt, landed) {
       b.v.copy(v);
       b.axis.set(spread(), spread(), spread()).normalize();
       b.q.setFromAxisAngle(b.axis, random() * 6);
-      Object.assign(b, { age: 0, life: 1.9 + 1.3 * random(), spin: 5 + 13 * random(), size: base * size * (0.55 + 0.9 * random() ** 2), floor: heightAt(p), mode: 'fly', tag: null, ...more });
+      Object.assign(b, { age: 0, life: 1.9 + 1.3 * random(), spin: 5 + 13 * random(), size: base * size * (stone ? 0.34 + 1.35 * random() ** 3 : 0.55 + 0.9 * random() ** 2), floor: heightAt(p), mode: 'fly', tag: null, hot: 0, ...more });
       // 針、劍和落下的羽毛尖端朝前。
       if (b.mode === 'dart' || kind === 'needle') (b.q.setFromUnitVectors(UP, b.v.clone().normalize()), (b.spin = 0));
       if (q) b.q.copy(q);
@@ -257,7 +260,7 @@ function createDebris(root, kind, amount, heightAt, landed) {
         if (b.mode !== 'rest') {
           b.p.addScaledVector(b.v, dt);
           if (b.spin) b.q.premultiply(turn.setFromAxisAngle(b.axis, (b.mode === 'hover' ? 0.15 : 1) * b.spin * dt));
-          const low = b.floor + (b.mode === 'dart' ? 0.45 : kind === 'rock' ? 0.26 : 0.06) * b.size;
+          const low = b.floor + (b.mode === 'dart' ? 0.45 : kind === 'rock' || kind === 'stub' ? 0.26 : 0.06) * b.size;
           if (b.mode !== 'hover' && b.p.y < low && b.v.y < 0) {
             // 飛遠以後地面高低不同，碰到時再查一次。
             b.floor = heightAt(b.p);
@@ -280,7 +283,9 @@ function createDebris(root, kind, amount, heightAt, landed) {
         pen.scale.setScalar(b.size * clamp((b.life - b.age) / 0.45) * clamp(b.age * 20));
         pen.updateMatrix();
         mesh.setMatrixAt(k, pen.matrix);
+        if (cook) cook.array[k] = max(0, b.hot - b.age * 0.75);
       }
+      if (cook) cook.needsUpdate = true;
       mesh.count = n;
       mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
@@ -299,13 +304,8 @@ const rift = {
   vertexShader: 'varying vec2 at;varying float deep;void main(){at=uv*2.-1.;vec4 p=modelViewMatrix*vec4(position,1.);deep=-p.z;gl_Position=projectionMatrix*p;}',
   fragmentShader: `varying vec2 at;varying float deep;uniform float t,life,heat,seed,line;uniform vec3 hot;
 ${grain}
-void main(){float o=0.,g=0.,grow=smoothstep(0.,.13,t);
-if(line>.5){float y=at.y*.5+.5,x=abs(at.x+(n(vec2(y*14.,seed))-.5)*.7+(n(vec2(y*46.,seed))-.5)*.25),on=smoothstep(grow*1.05,grow*1.05-.06,y)*smoothstep(0.,.04,y);
-o=smoothstep(.17,.06,x)*on;g=smoothstep(.4,0.,x)*on;
-}else{float d=length(at),a=atan(at.x,at.y);if(d>1.)discard;
-for(int i=0;i<3;i++){float k=float(i),c=7.+k*4.,b=a+(n(vec2(d*5.+k*3.,seed+k))-.5)*(.5+d*.7)+k*.7,s=b/(6.28318/c),q=abs(fract(s)-.5)*6.28318/c*d;
-float r=grow*(.95-.22*k),on=step(.3,h(vec2(floor(s),seed+k)))*smoothstep(r,r-.35,d),w=.03*(1.-d)+.004;o=max(o,on*smoothstep(w*1.8,w*.7,q));g=max(g,on*smoothstep(w*4.,0.,q));}
-o=max(o,smoothstep(.3,.08,d+.12*n(at*9.+seed))*.5);}
+void main(){float o=0.,g=0.,thin=1.,fine=0.,grow=smoothstep(0.,.13,t);
+${crackShape}
 float f=1.-smoothstep(life*.65,life,t),e=heat*g*exp(-t*1.1);
 gl_FragColor=vec4((vec3(.045,.035,.03)*o*.85+hot*e)*f,o*.85*f)*smoothstep(.4,1.6,deep);}`,
 };
@@ -320,7 +320,7 @@ function createRift(root, heightAt) {
   return {
     m,
     u,
-    open({ x, z, facing = 0, wide, long, line, heat }) {
+    open({ x, z, facing = 0, wide, long, line, heat, keep }) {
       const p = g.attributes.position,
         [s, c] = [sin(facing), cos(facing)],
         near = heightAt({ x, z });
@@ -339,6 +339,8 @@ function createRift(root, heightAt) {
       u.line.value = +!!line;
       u.seed.value = random() * 40;
       u.life.value = 4.5 + random();
+      // 天坑裡的裂紋不會癒合，火光退了以後留在岩面上。
+      if (keep) gash({ x, z, facing, wide, long, line, heat, seed: u.seed.value });
       m.visible = true;
     },
   };
@@ -379,16 +381,30 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
     cueOf = ([k, f, x, y, z, s, vx, vy, vz, vs, many, size, life, c, a, b]) => ({ k: kinds[k], f, x: x / 10, y: y / 10, z: z / 10, s: s / 10, vx: vx / 10, vy: vy / 10, vz: vz / 10, vs: vs / 10, many, size: size / 100, life: life / 20, c: palette[c].map((v) => 1.2 * (v / 24) ** 2), a: a / 20, b: b / 10 }),
     sheets = new Map(),
     sheetOf = (name) => {
-      if (!sheets.has(name)) sheets.set(name, score[name]?.map(cueOf) ?? null);
+      if (!sheets.has(name)) {
+        const k = grown(name.split('.')[0]),
+          root = Math.sqrt(k);
+        sheets.set(name, score[name]?.map(cueOf).map((o) => {
+          if (k === 1) return o;
+          const m = outward(hypot(o.x, o.z), k);
+          return { ...o, x: o.x * m, y: o.y * k, z: o.z * m, ...(o.k === 'spark' || o.k === 'drop' ? {} : { size: o.size * root }) };
+        }) ?? null);
+      }
       return sheets.get(name);
     },
     // 影片裡的碎塊編號對到這裡的形狀。
+    // 天坑的地面一半黑岩一半白晶，崩起來的石頭跟著那一塊的顏色。
+    native = (p, arm) => (arm.pit ? tone.setHex(pick(TONES[vein(...inward(p)) > 0 ? 'white' : 'black'])).toArray().map((v) => v * 1.25) : pick(arm.grit)),
+    // 天坑裡有些碎石是一整截柱子。
+    piece = (arm) => (arm.pit && random() < 0.4 ? 'stub' : 'rock'),
+    heat = (arm) => (arm.pit ? arm.heat * (0.3 + 0.9 * random()) : 0),
+    tone = new T.Color(),
     shapes = ['rock', 'slab', 'plate', 'splinter', 'needle', 'feather', 'sword', 'rock', 'rock', 'gear', 'gear', 'sword'],
     acting = new Map(),
     lean = new T.Quaternion(),
     ball = (k) => ({ x: k * 2 * spread(), y: k * 2 * spread(), z: k * 2 * spread() }),
     // 石頭用這裡的地面色，影片的場景光線不同。
-    solid = (kind, arm, c) => (kind === 'rock' || kind === 'slab' ? pick(arm.grit).map((v) => v * 0.6) : c.map((v) => v * 0.8)),
+    solid = (kind, arm, c, p) => (['rock', 'slab', 'stub'].includes(kind) ? native(p, arm).map((v) => v * (arm.pit ? 1 : 0.6)) : c.map((v) => v * 0.8)),
     // 塵土一半是影片的顏色，一半是腳下的土。場景比影片亮，跟著提亮，不然像黑煙。
     bright = (c, arm) => (c[0] < 0.12 ? c : c.map((v, i) => min(0.85, 0.55 * v + 0.8 * arm.grit[0][i] + 0.12)));
   function play(o, seat, share, arm) {
@@ -407,7 +423,9 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
     if (o.k === 'smoke' || o.k === 'fire') {
       const hot = o.k === 'fire',
         tint = hot ? o.c : bright(o.c, arm),
-        many = some(o.many),
+        // 天坑裡的首領招招都大，煙照原樣放會糊成一片灰，少放一些、散快一點。
+        thin = arm.pit && !hot ? 0.45 : 1,
+        many = some(o.many * thin),
         // 片數減了就放大一點，份量才不會變薄。
         big = max(0.12, o.size) * (o.many / many) ** 0.3;
       for (let i = 0; i < many; i++) {
@@ -418,7 +436,7 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
           p = round ? { x: at.x + sin(g) * r, y: y + big * 0.3, z: at.z + cos(g) * r } : { x: at.x + b.x * o.s, y: y + b.y * o.s * 0.6, z: at.z + b.z * o.s },
           v = round ? o.vs * (0.6 + 0.6 * random()) : 0,
           u = ball(o.vs);
-        billows.cloud(p, big * (0.7 + 0.5 * random()), max(0.25, o.life * (0.8 + 0.5 * random())), hot ? 0.95 : min(0.8, o.a * 1.7), round ? { x: sin(g) * v, y: v * (0.02 + 0.2 * random()), z: cos(g) * v } : { x: ax + u.x, y: o.vy + u.y * 0.6, z: az + u.z }, hot ? big * 0.8 : 0.35 + big * 0.8, tint, floor, hot ? min(1.5, o.a) : 0);
+        billows.cloud(p, big * (0.7 + 0.5 * random()), max(0.25, o.life * (0.8 + 0.5 * random()) * (0.4 + 0.6 * thin)), hot ? 0.95 : min(0.8, o.a * 1.7) * (0.45 + 0.55 * thin), round ? { x: sin(g) * v, y: v * (0.02 + 0.2 * random()), z: cos(g) * v } : { x: ax + u.x, y: o.vy + u.y * 0.6, z: az + u.z }, hot ? big * 0.8 : 0.35 + big * 0.8, tint, floor, hot ? min(1.5, o.a) : 0);
       }
     } else if (o.k === 'spark' || o.k === 'drop') {
       const wet = o.k === 'drop',
@@ -428,18 +446,19 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
         sparks.put(now, { x: at.x + b.x, y: y + 0.04 + abs(b.y) * 0.5, z: at.z + b.z }, tilt(o.size * (0.25 + 0.95 * random()), o.a), c, floor, max(0.5, o.life * 1.3), wet);
       }
     } else if (o.k === 'chunk') {
-      const kind = shapes[Math.round(o.b)] ?? 'rock',
-        big = (o.size * 1.55) / nature[kind][1];
+      const plain = shapes[Math.round(o.b)] ?? 'rock',
+        big = (o.size * 1.55) / nature[plain][1];
       for (let i = 0, m = some(o.many); i < m; i++) {
-        const b = ball(max(0.06, o.s));
-        debris[kind].put({ x: at.x + b.x, y: y + 0.08 + abs(b.y), z: at.z + b.z }, tilt(o.a * (0.4 + 0.8 * random()), max(0.25, o.vs)), solid(kind, arm, o.c), big);
+        const b = ball(max(0.06, o.s)),
+          kind = plain === 'rock' ? piece(arm) : plain;
+        debris[kind].put({ x: at.x + b.x, y: y + 0.08 + abs(b.y), z: at.z + b.z }, tilt(o.a * (0.4 + 0.8 * random()), max(0.25, o.vs)), solid(kind, arm, o.c, at), big, { hot: heat(arm) });
       }
     } else if (o.k === 'ring') {
       const up = abs(o.vy) > 0.9;
       way.set(ax, o.vy, az);
       billows.gust({ x: at.x, y: up ? y + 0.15 : y, z: at.z }, way, o.size, max(0.2, o.life), min(0.4, 0.16 + 0.15 * o.a), o.c);
-    } else if (o.k === 'crack') crack({ ...at, facing: random() * 6, wide: o.size * 2, long: o.size * 2, heat: min(1, o.b) });
-    else if (o.k === 'fissure') crack({ ...at, facing: Math.atan2(ax, az), wide: 0.7 + o.a * 5, long: o.size, line: true, heat: min(1, o.b) });
+    } else if (o.k === 'crack') crack({ ...at, facing: random() * 6, wide: o.size * 2, long: o.size * 2, heat: min(1, o.b), keep: arm.pit });
+    else if (o.k === 'fissure') crack({ ...at, facing: Math.atan2(ax, az), wide: 0.7 + o.a * 5, long: o.size, line: true, heat: min(1, o.b), keep: arm.pit });
     else if (o.k === 'crater')
       // 落點四周的地殼一塊塊翻起來，往外斜。
       for (let ring = 0; ring < 2; ring++)
@@ -449,7 +468,7 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
             p = { x: at.x + sin(g) * r, y: 0, z: at.z + cos(g) * r };
           p.y = heightAt(p) + 0.03;
           lean.setFromUnitVectors(UP, way.set(sin(g) * -0.6, 1, cos(g) * -0.6).normalize());
-          debris.slab.put(p, { x: 0, y: 0, z: 0 }, solid('slab', arm), o.size * 0.48, { mode: 'rest', life: 3 + random(), spin: 0, q: lean });
+          debris.slab.put(p, { x: 0, y: 0, z: 0 }, solid('slab', arm, null, p), o.size * 0.48, { hot: heat(arm), mode: 'rest', life: 3 + random(), spin: 0, q: lean });
         }
     else if (o.k === 'leaf') for (let i = 0, m = some(o.many); i < m; i++) debris.feather.put({ x: at.x + ball(0.3).x, y: y + 0.1, z: at.z + ball(0.3).z }, tilt(o.a * (0.3 + 0.8 * random()), 0.9), o.c, max(0.3, o.size * 5));
     else if (o.k === 'crown') billows.crown({ x: at.x, y: floor, z: at.z }, o.size, o.a, max(0.4, o.life));
@@ -492,7 +511,7 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
         return way.set(sin(a) * v * (r.way === 'up' ? 0.55 : 1), v * tall, cos(a) * v * (r.way === 'up' ? 0.55 : 1));
       },
       near = (k) => ({ x: from.x + spread() * k, y: from.y + random() * k * 0.4, z: from.z + spread() * k });
-    if (r.rock) for (let k = 0; k < n(r.rock[0]); k++) debris.rock.put(near(0.9), throwAt(r.rock[1], 0.8, 1.7), pick(arm.grit), r.rock[2]);
+    if (r.rock) for (let k = 0; k < n(r.rock[0]); k++) debris[piece(arm)].put(near(0.9), throwAt(r.rock[1], 0.8, 1.7), native(p, arm), r.rock[2], { hot: heat(arm) });
     if (r.bits) {
       const [kind, many, speed] = r.bits,
         high = r.way === 'up' ? 0.3 : 0.9;
@@ -505,7 +524,7 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
           v = r.dust[1] * (1.4 + 1.6 * random());
         embers.puff(from.x + sin(a) * 0.4, y + 0.2, from.z + cos(a) * 0.4, r.dust[1] * (0.7 + 0.5 * random()), 0.7 + 0.7 * random(), { vx: sin(a) * v, vz: cos(a) * v, vy: 0.4 + (r.way === 'up' ? 1.6 : 0.5) * random(), grow: 1.4, tone: arm.wet ? 0 : 0.3 });
       }
-    if (r.crack && !arm.wet) crack({ ...p, facing: random() * 6, wide: r.crack[0] * 2, long: r.crack[0] * 2, heat: r.crack[1] });
+    if (r.crack && !arm.wet) crack({ ...p, facing: random() * 6, wide: r.crack[0] * 2, long: r.crack[0] * 2, heat: r.crack[1], keep: arm.pit });
   }
   const ahead = (p, a, d) => ({ x: p.x + sin(a) * d, z: p.z + cos(a) * d });
   function perform(id, r, arm, area) {
@@ -517,7 +536,7 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
       for (let k = 0; k < n(many); k++) {
         const p = ahead(area, random() * 2 * PI, 0.9 + random() * (1.4 + high * 0.7)),
           y = heightAt(p);
-        debris.rock.put({ ...p, y: y + 0.05 }, { x: 0, y: 0.6 + random(), z: 0 }, pick(arm.grit), 0.12 + 0.18 * random(), { mode: 'hover', tag: id, high: high * (0.25 + 0.8 * random()), hold: hold * (0.9 + 0.2 * random()), life: hold + 9 });
+        debris.rock.put({ ...p, y: y + 0.05 }, { x: 0, y: 0.6 + random(), z: 0 }, native(p, arm), 0.12 + 0.18 * random(), { mode: 'hover', tag: id, high: high * (0.25 + 0.8 * random()), hold: hold * (0.9 + 0.2 * random()), life: hold + 9 });
       }
     } else {
       const heart = body(id);
@@ -528,13 +547,13 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
       for (let k = 0; k < n(many); k++) {
         const p = ahead(area, random() * 2 * PI, far * (0.45 + 0.55 * random())),
           high = 6 + 6 * random();
-        debris[kind].put({ x: p.x + 1.2 * spread(), y: heightAt(p) + high, z: p.z + 1.2 * spread() }, { x: spread(), y: kind === 'rock' ? -2 : -15, z: spread() }, pick(kind === 'rock' ? arm.grit : arm.shell), kind === 'rock' ? 0.32 : 1.1, kind === 'rock' ? { floor: heightAt(p) } : { mode: 'dart', floor: heightAt(p), life: 2.6 + random() });
+        debris[kind].put({ x: p.x + 1.2 * spread(), y: heightAt(p) + high, z: p.z + 1.2 * spread() }, { x: spread(), y: kind === 'rock' ? -2 : -15, z: spread() }, kind === 'rock' ? native(p, arm) : pick(arm.shell), kind === 'rock' ? 0.32 : 1.1, kind === 'rock' ? { floor: heightAt(p) } : { mode: 'dart', floor: heightAt(p), life: 2.6 + random() });
       }
     }
     const slim = { ...r, crack: null, rain: null, lift: null };
     if (r.run) {
       const [steps, over] = r.run;
-      if (r.line !== undefined && !arm.wet) crack({ x: area.x, z: area.z, facing, wide: 1.5, long, line: true, heat: r.line });
+      if (r.line !== undefined && !arm.wet) crack({ x: area.x, z: area.z, facing, wide: 1.5, long, line: true, heat: r.line, keep: arm.pit });
       for (let k = 0; k < steps; k++) later.push({ t: now + (over * k) / steps, go: () => burst(ahead(area, facing, ((k + 0.7) / steps) * long), slim, arm, facing) });
       return;
     }
@@ -579,7 +598,7 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
         area = e.type === 'ore' ? { ...ahead(e.area, e.area.facing ?? 0, 0), facing: e.area.facing ?? 0, length: (e.near + e.far) / 2 / 0.6 } : e.type === 'crest' && t ? { x: t.x, z: t.z, facing: t.facing, length: t.far } : e.type === 'slip' ? { ...seat, length: 2 } : e.area ?? (t?.x !== undefined ? { x: t.x, z: t.z, facing: t.facing ?? q.facing } : e.type === 'blow' && q.move ? q.move.area : e.x !== undefined ? { x: e.x, z: e.z, facing: q.facing } : seat);
       // 影片裡編好的招式照格子放，這裡只留浮石和從天上落下的東西。
       const sheet = q.state === 'attack' && q.move && sheetOf(`${q.kind}.${q.move.plan.id}`);
-      perform(q.id, sheet && covered(sheet, q, area) ? { rain: r.rain, lift: r.lift, crack: null } : r, arms[q.kind], area);
+      perform(q.id, sheet && covered(sheet, q, area) ? { rain: r.rain, lift: r.lift, crack: null } : enlarge(r, grown(q.kind)), arms[q.kind], area);
     },
     act,
     // 擺好姿勢以後呼叫：沿著刀刃拉出劍光，刀尖碰地就刮出火星。
@@ -616,6 +635,7 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
           o.scar = scars.find((t) => !t.m.visible && !taken.some((v) => v.scar === t));
           o.scar?.dress([2.1 * arm.heat, 0.62 * arm.heat, 0.1 * arm.heat], [0, 0, 0]);
         }
+        if (arm.pit) scrape(tip.clone().sub(way), tip, 0.02 * rig.tall + 0.05);
         const wide = 0.035 * rig.tall + 0.04,
           [sx, sz] = [(-way.z / flat) * wide, (way.x / flat) * wide];
         o.scar?.add(new T.Vector3(tip.x - sx, floor + 0.08, tip.z - sz), new T.Vector3(tip.x + sx, floor + 0.08, tip.z + sz), 1, now);
@@ -644,6 +664,7 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
       return astir;
     },
     reset() {
+      wipe();
       later = [];
       free.length = 0;
       held.clear();

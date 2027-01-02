@@ -3,7 +3,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { createGroupPhoto } from '../../shared/group-photo/group-photo.js';
 import { paintExpression } from '../../shared/avatar/expression.js';
-import { groupPoses, poseFor } from './group-poses.js';
+import { groupPoses, poseFor } from '../floor-024/group-poses.js';
 
 const lerp = T.MathUtils.lerp;
 // 朝向換算：合照模組的 heading h 面向 (sin h, cos h)；本層角色容器 rotation.y = h + π；第 24 層步態的 yaw = rotation.y − π/2。

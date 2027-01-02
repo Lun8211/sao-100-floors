@@ -6,19 +6,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>第 061 層｜湖心城堡賽爾姆堡（未完成）| SAO 100 Floors</title>
 <style>
-/* ───────── 颜色：旗子的深蓝珐琅、金线、烛光、银夜（2026-12-24 界面重做，不再是第 41 层那套胶囊条）───────── */
+/* ───────── 颜色：旗子的深蓝珐琅、金线、烛光、银夜（2026-12-24 界面重做；2026-12-25 改成网游的排版）───────── */
 :root {
   --navy: #0B1836; --navy2: #14295A; --deep: #060D20; --gold: #D8B566; --pale: #F5E3B0; --candle: #FFC870;
   --ink: #F7F1E2; --ink2: #C6CFE2; --green: #7FDDB4; --isle: #9CC4F2; --paper: #EFE4C8;
   --num: "Goudy Old Style", "Palatino Linotype", "Book Antiqua", Constantia, Georgia, serif;
   --zh: "Palatino Linotype", "Book Antiqua", "Noto Serif TC", "Source Han Serif TC", "Songti TC", "Noto Serif SC", "PMingLiU", "Microsoft JhengHei", serif;
   --halo: 0 0 .18em rgba(4, 9, 24, .95), 0 0 .5em rgba(4, 9, 24, .75), 0 .06em .9em rgba(4, 9, 24, .6);
-  --ease: cubic-bezier(.22, .8, .24, 1); --sb: env(safe-area-inset-bottom, 0px);
+  --ease: cubic-bezier(.22, .8, .24, 1); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px);
 }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #05091A; color: var(--ink); }
-body { font-family: var(--zh); font-weight: 500; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
-canvas#view { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
-canvas#view.drag { cursor: grabbing; }
+body { font-family: var(--zh); font-weight: 500; -webkit-font-smoothing: antialiased; }
+html, body, body * { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; } ::selection { background: transparent; } #galSearch::selection { background: rgba(216, 181, 102, .5); }   /* 整页的字都不能选，只有搜寻框能打字（2026-12-25） */
+canvas#view { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: grab; }
+body.walking canvas#view { cursor: default; } canvas#view.drag, body.walking canvas#view.drag { cursor: grabbing; }
 #ui, #ui *, #mapDlg, #mapDlg *, #homeBtn, #homeBtn *, #toast, #labels, #labels *, #boot, #boot * { box-sizing: border-box; }
 :where(#ui, #mapDlg) button, :where(#ui) input, :where(#homeBtn) { font: inherit; color: inherit; appearance: none; -webkit-appearance: none; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 :where(#ui) input { cursor: text; } #ui svg, #mapDlg svg, #heroBar svg { display: block; overflow: visible; } #ui i, #ui em, #mapDlg i { font-style: normal; }
@@ -28,97 +29,90 @@ canvas#view.drag { cursor: grabbing; }
 #ui :focus, #mapDlg:focus, #mapDlg :focus, #homeBtn:focus { outline: none; }
 #ui :focus-visible, #mapDlg :focus-visible, #homeBtn:focus-visible, body #heroBar button:focus-visible { outline: 2px solid var(--candle); outline-offset: 4px; }
 
-/* 底下压一点暗：静止的渐变，让字在白天和黄昏也清楚 */
+/* 四个角压一点点暗：静止的渐变，让字在白天和黄昏也清楚 */
 #scrim { position: fixed; inset: 0; pointer-events: none; transition: opacity .9s; background:
-  radial-gradient(30rem 19rem at 0 100%, rgba(5, 11, 28, .66), rgba(5, 11, 28, .34) 45%, rgba(5, 11, 28, 0) 74%),
-  radial-gradient(34rem 17rem at 100% 100%, rgba(5, 11, 28, .74), rgba(5, 11, 28, .42) 45%, rgba(5, 11, 28, 0) 74%); }
-#scrim::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 7.5rem; opacity: 0; transition: opacity .6s;
-  background: linear-gradient(0deg, rgba(5, 11, 28, .72), rgba(5, 11, 28, .4) 45%, rgba(5, 11, 28, 0)); }
-body.help #scrim::after { opacity: 1; }
+  radial-gradient(25rem 17rem at 100% 0, rgba(5, 11, 28, .4), rgba(5, 11, 28, .2) 48%, rgba(5, 11, 28, 0) 76%), radial-gradient(29rem 12rem at 0 0, rgba(5, 11, 28, .46), rgba(5, 11, 28, .2) 48%, rgba(5, 11, 28, 0) 76%),
+  radial-gradient(44rem 9.5rem at 50% 100%, rgba(5, 11, 28, .56), rgba(5, 11, 28, .28) 45%, rgba(5, 11, 28, 0) 76%), radial-gradient(25rem 11rem at 100% 100%, rgba(5, 11, 28, .56), rgba(5, 11, 28, .26) 45%, rgba(5, 11, 28, 0) 76%); }
+#scrim::after { content: ""; position: absolute; left: 0; bottom: 0; width: 46rem; height: 22rem; opacity: 0; transition: opacity .8s; background: radial-gradient(farthest-side at 0 100%, rgba(5, 11, 28, .66), rgba(5, 11, 28, .34) 45%, rgba(5, 11, 28, 0)); }
+body.naming #scrim::after { opacity: 1; }
 
-/* ───────── 平常画面上的四样东西：旗、钟、窗、门 ───────── */
-.obj { position: fixed; z-index: 3; transition: opacity .7s ease, transform .7s var(--ease), visibility 0s; }
-.gone { opacity: 0 !important; visibility: hidden; pointer-events: none !important; transition: opacity .35s ease, transform .5s ease, visibility 0s .35s !important; }
-/* 开了大窗、净景、图鉴时，这四样都收起来 */
-body.clean #ui > .obj:not(.stay), body.gallery #ui > .obj, body[data-open] #ui > .obj, body.booting #ui > .obj { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .35s ease, visibility 0s .35s; }
-body.clean #scrim, body[data-open=menu] #scrim, body.booting #scrim { opacity: 0; }
-body[data-open=places] #ui > #clock, body[data-open=places] #ui > #sill, body[data-open=about] #ui > #clock, body[data-open=time] #ui > #sill, body[data-open=time] #ui > #flag { opacity: 1; visibility: inherit; pointer-events: auto; }
+/* ───────── 平常画面上的东西（网游的排版）：左上人物、右上小地图、下面技能栏、右下三颗常用的。金属框是雕好的图 hud_*.webp ───────── */
+.obj { position: fixed; z-index: 3; transition: opacity .6s ease, visibility 0s; }
+.gone { opacity: 0 !important; visibility: hidden; pointer-events: none !important; transition: opacity .25s ease, transform .4s ease, visibility 0s .25s !important; }
+/* 淨景、图鉴、开场时都收起来；长窗只收起被它盖住的那一角 */
+body.clean #ui > .obj:not(.stay), body.gallery #ui > .obj, body.booting #ui > .obj, body[data-open=about] #mini, body[data-open=about] #dock, body[data-open] #help { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s ease, visibility 0s .3s; }
+body.clean #scrim, body.booting #scrim { opacity: 0; }
 
-/* 旗：标题。点它＝關於 */
-#flag { top: 0; right: 3.4rem; width: 4.5rem; height: 29.5rem; transform-origin: 50% 1.6rem; }
-#flag > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-#flag .rod { left: auto; right: -3.4rem; width: 10rem; height: 5rem; z-index: 2; }
-#flag .crest { position: absolute; left: .85rem; top: 3.35rem; width: 2.8rem; height: 3.7rem; }
-#flag .tt { position: absolute; left: 0; right: 0; top: 7.7rem; bottom: 3.4rem; display: flex; align-items: center; writing-mode: vertical-rl; white-space: nowrap; }
-#flag .no { font-size: .92rem; letter-spacing: .14em; color: var(--pale); } #flag .no b { text-combine-upright: all; font-family: var(--num); font-weight: 600; font-size: 1.18em; }
-#flag .sub { font-size: .92rem; letter-spacing: .2em; color: var(--ink2); }
-#flag .nm { font-size: 1.62rem; font-weight: 700; letter-spacing: .16em; color: #FFF6DF; }
-#flag .wp { position: absolute; left: 50%; top: calc(100% + .35rem); transform: translateX(-50%); padding: .1rem .5rem .16rem .6rem; font-size: .92rem; line-height: 1.35; font-weight: 600; letter-spacing: .1em; white-space: nowrap; color: var(--pale); background: rgba(11, 24, 54, .84); box-shadow: inset 0 0 0 1px rgba(216, 181, 102, .75); }
-html[lang=en] body.m #flag .wp { left: auto; right: -.55rem; transform: none; letter-spacing: .03em; padding: .1rem .5rem .16rem; }   /* 手机英文版：字比旗子宽，靠右边对齐才不会切到屏幕外 */
+/* 右上：小地图。洞＝整张图的 70.5%；左边三颗宝石＝白天、黃昏、夜晚，右边两颗＝看近、看远 */
+#mini { --w: 15.8rem; right: 1.3rem; top: .6rem; width: var(--w); height: var(--w); }
+#mini .ring { position: absolute; inset: 0; background: var(--p-hud_ring) center / 100% 100% no-repeat; pointer-events: none; }
+#miniMap { position: absolute; inset: 14.3%; border-radius: 50%; overflow: hidden; background: #163A6B; } #miniMap canvas { display: block; width: 100%; height: 100%; transition: filter .8s; }
+#miniMap::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(75% 52% at 36% 12%, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 72%), radial-gradient(circle, rgba(4, 10, 28, 0) 60%, rgba(4, 10, 28, .52) 100%); transition: background-color .25s; } #miniMap:hover::after { background-color: rgba(255, 238, 190, .16); }
+html[data-time=dusk] #miniMap canvas { filter: brightness(.94) sepia(.12); } html[data-time=night] #miniMap canvas { filter: brightness(.8) saturate(.92); }
+#ui #miniMap:focus-visible { outline-offset: -5px; }
+#miniMap .n { position: absolute; z-index: 1; left: 50%; top: .28rem; transform: translateX(-50%); font-size: .98rem; line-height: 1.3; font-weight: 700; color: #FFF3D0; text-shadow: 0 0 3px #0A1734, 0 0 6px #0A1734, 0 1px 2px #0A1734; }
+#clock { position: absolute; inset: 0; pointer-events: none; }
+.gem { position: absolute; width: 3rem; height: 3rem; transform: translate(-50%, -50%); display: grid; place-items: center; pointer-events: auto; color: #E9EFFB; background: var(--p-hud_gem) 0 0 / 200% 100% no-repeat; border-radius: 50%; transition: filter .2s; }
+.gem svg { width: 1.42rem; height: 1.42rem; filter: drop-shadow(0 1px 1px rgba(3, 8, 24, .8)); } .gem:hover { filter: brightness(1.2); } .gem[aria-pressed=true] { background-position: 100% 0; color: #2A1704; } .gem[aria-pressed=true] svg { filter: drop-shadow(0 1px 0 rgba(255, 236, 180, .55)); }
+#clock .lobe:nth-child(1) { left: 3.4%; top: 36.8%; } #clock .lobe:nth-child(2) { left: 2.2%; top: 56.8%; } #clock .lobe:nth-child(3) { left: 8.8%; top: 75.8%; }
+#clock .z { width: 2.2rem; height: 2.2rem; } #clock .z svg { width: .98rem; height: .98rem; } #clock .z[data-mz="1"] { left: 97%; top: 60.5%; } #clock .z[data-mz="-1"] { left: 90.6%; top: 75.6%; } #clock .one { display: none; }
+/* 地名牌：现在在哪一区；底下小字＝座标（截图回报时一看就知道在哪） */
+.under { position: absolute; left: 50%; top: 88.5%; transform: translateX(-50%); width: max-content; max-width: calc(var(--w) + 2.4rem); display: flex; flex-direction: column; align-items: center; gap: .3rem; pointer-events: none; }
+#where { min-width: 6rem; padding: .02rem .75rem .1rem; border: .56rem solid transparent; border-image: var(--bd) 14 fill / .62rem stretch; text-align: center; text-wrap: balance; } #where:empty { visibility: hidden; }
+#where b { display: block; font-size: 1.28rem; line-height: 1.3; font-weight: 700; letter-spacing: .12em; margin-right: -.12em; color: #FFF6DF; } #where.new { border-image-source: var(--bdN); } html[lang=en] #where b { font-size: 1.1rem; letter-spacing: .02em; margin: 0; }
+#mini .tag { display: flex; align-items: center; gap: .7rem; white-space: nowrap; font-size: .95rem; font-weight: 600; text-shadow: var(--halo); pointer-events: none; } #xy { font-family: var(--num); font-size: 1.05rem; color: #E9EFFB; min-width: 5.2rem; }
 #boot .wp { font-size: 1.02rem; font-weight: 600; letter-spacing: .3em; margin: -.35rem -.3em .75rem 0; color: #CFE0F5; }
-#flag .dia { width: .34rem; height: .34rem; background: var(--gold); transform: rotate(45deg); margin: .62rem 0; flex: none; }
-#flag:hover { transform: translateY(.35rem); }
-html[lang=en] body:not(.m) #flag { height: 33rem; } html[lang=en] #flag .nm { font-size: 1.5rem; letter-spacing: .06em; } html[lang=en] #flag .sub, html[lang=en] #flag .no { letter-spacing: .06em; } html[lang=en] #flag .dia { margin: .45rem 0; }
-body.walking #flag { opacity: 0; visibility: hidden; pointer-events: none; }
 
-/* 钟：白天、黃昏、夜晚三瓣直接点；外圈一支小金箭头永远指着北边 */
-#clock { left: 1.9rem; bottom: 1.6rem; width: 13.4rem; height: 13.4rem; }
-.dial { position: absolute; inset: 0; } .dial > svg { width: 100%; height: 100%; }
-.dial .hand { transition: transform 1.3s cubic-bezier(.5, 0, .2, 1); }
-.dial .hs, .dial .hm, .dial .lit circle { transition: opacity .7s ease; }
-.lobe { position: absolute; width: 24.5%; height: 24.5%; border-radius: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .08rem; color: #E3E9F6; }
-#ui .lobe:focus-visible { outline-offset: 1px; }
-.lobe .ic { width: 1.45rem; height: 1.45rem; transition: transform .3s; } .lobe .wd { font-size: .9rem; line-height: 1.1; font-weight: 700; letter-spacing: .04em; }
-.lobe:hover .ic { transform: scale(1.12); } .lobe[aria-pressed=true] { color: #1B1404; }
-#mid { position: absolute; left: 50%; top: 50%; width: 24%; height: 24%; border-radius: 50%; transform: translate(-50%, -50%); }
-#clock .one { display: none; }
-/* 比例尺：一把细细的金尺，只有鸟瞰和总览时出现（长短由 map.js 写） */
-#scale { left: 15.8rem; bottom: 2.3rem; display: flex; flex-direction: column; gap: .3rem; font-size: 1rem; font-weight: 600; white-space: nowrap; text-shadow: var(--halo); }
+/* 左上：人物（按钮是 hero.js 的 #heroBar）。大的＝现在这一位；下面两位点一下就换人（1～3 键） */
+body #heroBar { position: fixed; left: 1.2rem; right: auto; top: .9rem; transform: none; z-index: 3; display: none; width: 23rem; height: 8rem; font-family: var(--zh); transition: opacity .6s ease; } body.walking #heroBar { display: block !important; }
+body #heroBar button, body #heroBar button.on { all: unset; box-sizing: border-box; position: absolute; cursor: pointer; opacity: 1; transform: none; text-shadow: var(--halo); }
+body #heroBar button .pic, body #heroBar button.on .pic { position: absolute; left: 0; top: 0; width: 100%; height: auto; aspect-ratio: 224 / 292; border: 0; border-radius: 0; background: none; box-shadow: none; } body #heroBar .pic svg { width: 100%; height: 100%; } body #heroBar .pic::after { content: ""; position: absolute; inset: 0; background: var(--p-hud_face) center / 100% 100% no-repeat; }
+body #heroBar button.on { left: 0; top: 0; width: 100%; height: 100%; cursor: default; } body #heroBar button.on .pic { width: 5.9rem; } body #heroBar .nm { position: absolute; font-weight: 700; white-space: nowrap; color: #FFF6DF; } body #heroBar .on .nm { left: 6.45rem; top: .15rem; font-size: 1.55rem; line-height: 1.4; letter-spacing: .1em; }
+body #heroBar .hp { display: none; } body #heroBar .on .hp { display: block; position: absolute; left: 5.95rem; top: 2.5rem; width: 16.4rem; aspect-ratio: 720 / 74; background: var(--p-hud_hp) center / 100% 100% no-repeat; } body #heroBar .hp i { position: absolute; z-index: -1; inset: 0; clip-path: polygon(2.6% 19%, 97.6% 19%, 95.4% 60.5%, 65.4% 60.5%, 63.7% 81%, 2.6% 81%); background: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 46%), linear-gradient(180deg, #B9EF7C 18%, #6CC63B 46%, #3E9A25 82%); }
+body #heroBar kbd { display: none; }
+body #heroBar button:not(.on) { z-index: 1; left: 6.3rem; top: 4.6rem; width: 7.4rem; height: 3.3rem; } body #heroBar button:not(.on) ~ button:not(.on) { left: 14rem; } body #heroBar button:not(.on) .pic { width: 2.5rem; filter: brightness(.82); transition: filter .2s; } body #heroBar button:not(.on):hover .pic { filter: brightness(1.12); }
+body #heroBar button:not(.on) .nm { left: 3rem; top: .12rem; font-size: 1.05rem; line-height: 1.4; } body #heroBar button:not(.on) kbd { display: inline-grid; position: absolute; left: 3rem; top: 1.72rem; font-size: .8rem; }
+body #heroBar button:focus-visible { outline: 2px solid var(--candle); outline-offset: 2px; }
+body.clean #heroBar, body.gallery #heroBar, body.booting #heroBar, body[data-open=places] #heroBar { visibility: hidden; opacity: 0; pointer-events: none; }
+
+/* 下面中间：技能栏；右下：三颗常用的。每一格＝雕好的方牌，左上角一颗键帽，底下写名字 */
+#bar { left: 50%; bottom: calc(2.15rem + var(--sb)); transform: translateX(-50%); display: flex; gap: .5rem; } #dock { right: 1.35rem; bottom: calc(2.15rem + var(--sb)); display: flex; gap: .35rem; }
+.slot { position: relative; width: 5rem; height: 5rem; display: grid; place-items: center; color: #FFF0CB; background: var(--p-hud_slot) 0 0 / 200% 100% no-repeat; transition: transform .25s var(--ease), filter .2s; } #dock .slot { width: 4.4rem; height: 4.4rem; }
+.slot .art svg { width: 2.3rem; height: 2.3rem; filter: drop-shadow(0 2px 2px rgba(3, 8, 24, .85)); } #dock .slot .art svg { width: 2.05rem; height: 2.05rem; }
+#ui .slot kbd { position: absolute; left: -.1rem; top: -.1rem; font-size: .84rem; } #dock .slot kbd { left: -.3rem; top: -.3rem; }
+.slot .cap { position: absolute; left: 50%; top: calc(100% - .22rem); transform: translateX(-50%); font-size: 1rem; line-height: 1.4; font-weight: 600; letter-spacing: .06em; white-space: nowrap; text-shadow: var(--halo); color: var(--ink); }
+.slot:hover { filter: brightness(1.16); transform: translateY(-.2rem); } .slot:active { transform: none; filter: brightness(.95); } body[data-open=menu] #dock [data-open=menu], body[data-open=places] #dock [data-open=places] { background-position: 100% 0; color: #2A1704; } body[data-open=menu] #dock [data-open=menu] svg, body[data-open=places] #dock [data-open=places] svg { filter: drop-shadow(0 1px 0 rgba(255, 236, 180, .5)); }
+/* 比例尺：只有 ?view= 指定的鸟瞰画面才有（长短由 map.js 写） */
+#scale { left: 1.6rem; bottom: 2.3rem; display: flex; flex-direction: column; gap: .3rem; font-size: 1rem; font-weight: 600; white-space: nowrap; text-shadow: var(--halo); }
 #scale i { display: block; height: .7rem; border: solid var(--pale); border-width: 0 2px 2px; background: linear-gradient(90deg, transparent calc(50% - 1px), var(--pale) 0 calc(50% + 1px), transparent 0) bottom / 100% 60% no-repeat; filter: drop-shadow(0 0 2px #050B1D); }
-
-/* 窗和门：站在一条窄窄的石台上 */
-#sill { right: 2.4rem; bottom: 1.5rem; display: flex; align-items: flex-end; gap: 1.5rem; }
-#sill::before { content: ""; position: absolute; left: -3.5rem; right: -2.4rem; bottom: 2.35rem; height: 1px; background: linear-gradient(90deg, rgba(216, 181, 102, 0), var(--gold) 22%, var(--gold)); }
-.thing { display: flex; flex-direction: column; align-items: center; min-width: 5.4rem; }
-.thing .art { position: relative; height: 7.2rem; display: flex; align-items: flex-end; }
-.thing svg { height: 5.9rem; width: auto; transition: transform .5s var(--ease); transform-origin: 50% 100%; }
-.thing.big svg { height: 7.6rem; }
-.thing .cap { height: 2.35rem; padding-top: .62rem; font-size: 1.06rem; font-weight: 600; letter-spacing: .1em; white-space: nowrap; text-shadow: var(--halo); display: flex; gap: .5rem; align-items: center; }
-.thing:hover svg { transform: scale(1.05); }
-.thing .leafL, .thing .leafR { transition: transform .8s var(--ease); } .thing:hover .leafL, .thing:hover .leafR { transform: scaleX(.34); }
-body.walking .thing svg { height: 4.2rem; } body.walking .thing .art { height: 4.8rem; } body.walking #sill { gap: .7rem; }
-body.walking .thing { min-width: 4.9rem; } body.walking .thing .cap { font-size: 1rem; letter-spacing: .06em; }
-.mlk { display: none !important; } body.mouselock .mlk { display: flex !important; } body.mouselock .mfr { display: none !important; }
 
 #ui kbd, #mapDlg kbd, #homeBtn kbd, #heroBar kbd { font-family: var(--num); font-style: normal; font-weight: 600; font-size: .86em; line-height: 1; letter-spacing: .02em; min-width: 1.75em; height: 1.75em; padding: .06em .45em 0; display: inline-grid; place-items: center;
   color: var(--pale); background: linear-gradient(180deg, #1B3166, #0B1836); box-shadow: inset 0 0 0 1px rgba(216, 181, 102, .8); text-shadow: none; white-space: nowrap; box-sizing: border-box;
   clip-path: polygon(.28em 0, calc(100% - .28em) 0, 100% .28em, 100% calc(100% - .28em), calc(100% - .28em) 100%, .28em 100%, 0 calc(100% - .28em), 0 .28em); }
 
-/* 走路 / 飞行的说明：一排五组，像电影字幕，6 秒后自己淡掉；右下角留一个「怎麼操作 ?」 */
-#help { left: 50%; bottom: 1.9rem; transform: translateX(-50%); display: none; gap: 1.7rem; align-items: center; white-space: nowrap; text-shadow: var(--halo); font-size: 1.06rem; font-weight: 600; letter-spacing: .05em; pointer-events: none; }
-body.walking #help { display: flex; } #help.off { opacity: 0; transition: opacity 1.2s ease; }
+/* 走路 / 飞行的说明：技能栏上面一排，像电影字幕，6 秒后自己淡掉；想再看＝选单里的「怎麼操作」 */
+#help { left: 50%; bottom: calc(9.3rem + var(--sb)); transform: translateX(-50%); display: none; gap: 1.6rem; align-items: center; white-space: nowrap; text-shadow: var(--halo); font-size: 1.06rem; font-weight: 600; letter-spacing: .05em; pointer-events: none; }
+body.walking #help { display: flex; } #help.off { opacity: 0; transition: opacity 1.2s ease; } body.naming #ui > #help, body:not(.m):not(.touch):has(#homeBtn.show) #ui > #help { opacity: 0; } body:not(.m):not(.touch):has(#homeBtn.show) #toast { bottom: calc(15.6rem + var(--sb)); }
 .hk { display: inline-flex; align-items: center; gap: .48rem; white-space: nowrap; }
-#helpBtn { right: 2.4rem; bottom: 9.3rem; display: none; align-items: center; gap: .5rem; min-height: 2.75rem; min-width: 2.75rem; font-size: 1rem; font-weight: 600; letter-spacing: .06em; text-shadow: var(--halo); }
-#ui #helpBtn { color: var(--ink2); } #ui #helpBtn:hover { color: var(--pale); } body.walking #helpBtn { display: flex; }
-#helpAll { position: fixed; z-index: 12; left: 50%; bottom: 3rem; transform: translateX(-50%); width: max-content; max-width: 94vw; padding: 4.6rem 3rem 1.6rem; transition: opacity .4s, transform .6s var(--ease), visibility 0s; }
+#helpAll { position: fixed; z-index: 12; left: 50%; bottom: calc(8.8rem + var(--sb)); transform: translateX(-50%); width: max-content; max-width: 94vw; padding: 4.6rem 3rem 1.6rem; transition: opacity .4s, transform .6s var(--ease), visibility 0s; }
 #helpAll.gone { transform: translate(-50%, 1.4rem); } #helpAll > .frame { position: absolute; inset: 0; } #helpAll .frame svg { width: 100%; height: 100%; }
 #helpAll > :not(.frame) { position: relative; } #helpAll h2 { margin: 0 0 1rem; text-align: center; font-size: 1.5rem; letter-spacing: .2em; margin-right: -.2em; }
 #helpAll .ks { display: grid; grid-template-columns: repeat(3, auto); gap: .8rem 2.4rem; font-size: 1.06rem; font-weight: 600; } #helpAll p { margin: 1.1rem 0 .3rem; text-align: center; color: var(--ink2); font-size: 1rem; line-height: 1.6; }
+/* 聲音：跟「怎麼操作」同一种拱窗，三条音量 */
+#soundBox { position: fixed; z-index: 12; left: 50%; bottom: calc(8.8rem + var(--sb)); transform: translateX(-50%); width: 34rem; max-width: 94vw; padding: 5.3rem 2.8rem 1.2rem; transition: opacity .4s, transform .6s var(--ease), visibility 0s; }
+#soundBox.gone { transform: translate(-50%, 1.4rem); } #soundBox > .frame { position: absolute; inset: 0; } #soundBox .frame svg { width: 100%; height: 100%; } #soundBox > :not(.frame) { position: relative; }
+#soundBox h2 { margin: 0 0 .5rem; text-align: center; font-size: 1.5rem; letter-spacing: .2em; margin-right: -.2em; } #soundBox p { margin: .5rem 0 0; text-align: center; color: var(--ink2); font-size: 1rem; line-height: 1.6; }
+#soundBox .vols { transition: opacity .3s; } #soundBox.off .vols { opacity: .42; } #soundBox .ft { display: flex; justify-content: space-between; margin-top: .5rem; }
+#soundBox .vol { display: grid; grid-template-columns: 1.6rem 7.4rem 1fr 2.3rem; gap: .8rem; align-items: center; min-height: max(3rem, 44px); font-size: 1.08rem; font-weight: 600; letter-spacing: .04em; white-space: nowrap; cursor: pointer; }
+#soundBox .vol > svg { width: 1.5rem; height: 1.5rem; color: var(--gold); } #soundBox output { text-align: right; font-family: var(--num); font-size: 1.12rem; color: var(--pale); }
+#soundBox input { display: block; width: 100%; height: max(2.75rem, 44px); cursor: pointer; touch-action: pan-y; --tr: linear-gradient(90deg, #A97C33, #F0D08A var(--v, 70%), rgba(216, 181, 102, .22) var(--v, 70%)); }
+#soundBox input::-webkit-slider-runnable-track { height: .3rem; border-radius: .15rem; background: var(--tr); box-shadow: 0 0 0 1px rgba(5, 11, 29, .8); } #soundBox input::-moz-range-track { height: .3rem; border-radius: .15rem; background: var(--tr); box-shadow: 0 0 0 1px rgba(5, 11, 29, .8); }
+#soundBox input::-webkit-slider-thumb { -webkit-appearance: none; width: 1.35rem; height: 1.35rem; margin-top: -.525rem; border-radius: 50%; background: radial-gradient(circle at 50% 38%, #FFF6DC 0 20%, #F0C877 48%, #A97C33); box-shadow: 0 0 0 2px #0A1630, 0 0 .9rem rgba(255, 200, 110, .45); } #soundBox input::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border: 0; border-radius: 50%; background: radial-gradient(circle at 50% 38%, #FFF6DC 0 20%, #F0C877 48%, #A97C33); box-shadow: 0 0 0 2px #0A1630, 0 0 .9rem rgba(255, 200, 110, .45); }
 #ui .x { display: flex; flex: none; white-space: nowrap; align-items: center; gap: .6rem; height: max(2.8rem, 44px); min-width: 44px; font-size: 1.06rem; font-weight: 600; letter-spacing: .1em; text-shadow: var(--halo); }
 #ui .x:hover { color: var(--pale); } #ui .x svg { width: 1.5rem; height: 1.5rem; }
 
-/* 走路时右边换人（hero.js 的 #heroBar）：尖拱窗里一张脸，底下一块名牌 */
-body #heroBar { right: 2rem; top: 47%; gap: .7rem; align-items: flex-end; transition: opacity .7s ease; font-family: var(--zh); }
-body #heroBar button { gap: .7rem; opacity: 1; transform: none; }
-body #heroBar button svg { width: 3.9rem; height: 6.55rem; transition: transform .35s var(--ease); transform-origin: 100% 50%; }
-body #heroBar button.on { transform: none; margin: .65rem 0; } body #heroBar button.on svg { transform: scale(1.22); } body #heroBar button.on kbd { margin-right: .9rem; }
-#heroBar .hl { opacity: 0; transition: opacity .3s; } #heroBar .on .hl { opacity: 1; } #heroBar .dim { opacity: .3; transition: opacity .3s; } #heroBar .on .dim, #heroBar button:hover .dim { opacity: 0; } #heroBar .ht { fill: #F7F1E2; } #heroBar .on .ht { fill: #2A1B05; }
-body[data-open] #heroBar, body.clean #heroBar, body.gallery #heroBar { visibility: hidden; opacity: 0; pointer-events: none; }
-
-/* 一阵子没动：走路时只剩一点点影子；第一眼时钟和旗淡到三成，窗和门留着 */
-body.dim #flag, body.dim #clock { opacity: .3; transition: opacity 2.2s ease; }
-body.walking.idle #ui > .obj:not(.stay), body.walking.idle #heroBar { opacity: .1; transition: opacity 1.8s ease; }
-body.walking.idle #ui > #help { opacity: 0; } body.walking.idle #scrim { opacity: 0; transition: opacity 1.8s ease; }
+/* 一阵子没动：下面和右下淡一点，小地图、人物照留（跟网游一样） */
+body.walking.idle #bar, body.walking.idle #dock { opacity: .42; transition: opacity 1.8s ease; } body.walking.idle #heroBar { opacity: .8; transition: opacity 1.8s ease; } body.walking.idle #ui > #help { opacity: 0; } body.walking.idle #scrim { opacity: .6; transition: opacity 1.8s ease; }
 
 /* ───────── 画面上的地名牌：一根细针 + 一小块蓝牌；金＝本城、蓝＝別的島、绿＝補充提案（位置由 map.js 写） ───────── */
 #labels { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
@@ -128,31 +122,16 @@ body.walking.idle #ui > #help { opacity: 0; } body.walking.idle #scrim { opacity
 .lb::before { content: ""; position: absolute; left: calc(50% - var(--dx, 0px)); top: calc(100% + .3rem + var(--h, 0px)); width: .42rem; height: .42rem; background: var(--c); transform: translateX(-50%) rotate(45deg); box-shadow: 0 0 0 1.5px rgba(5, 11, 28, .75); }
 .lb.small { font-size: .96rem; }
 .lb.route { border-width: 0; border-image: none; padding: 0; font-size: 1rem; color: #FFE9B8; text-shadow: var(--halo); } .lb.route::after, .lb.route::before { display: none; }
-body.walking #labels, body.indoor #labels, body.gallery #labels, body.clean #labels, body[data-open] #labels, body.walking #scale { display: none; }
+body.walking #labels, body.indoor #labels, body.gallery #labels, body.clean #labels, body.walking #scale { display: none; }
 
-/* ───────── 大窗（选单）───────── */
-.ov { position: fixed; inset: 0; z-index: 10; transition: opacity .55s ease, transform .9s var(--ease), visibility 0s; }
-.wall { position: absolute; inset: 0; pointer-events: none; } .wall svg { width: 100%; height: 100%; }
-.ov.gone.zoom { transform: scale(1.14); }
-.ov > .x { position: absolute; z-index: 5; right: 2.4rem; top: 1.7rem; }
-.light { position: absolute; } .light > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.light .hot { opacity: 0; transition: opacity .4s; } .light.on .hot { opacity: 1; } .light:hover .hot { opacity: .6; }
-.light .ph { transition: opacity .5s ease; } #ui .light:focus-visible { outline: none; } .light .ring { opacity: 0; transition: opacity .2s; } .light:focus-visible .ring { opacity: 1; }
-.light.on .ph { opacity: 0; }
-.light .cap { position: absolute; left: 0; right: 0; bottom: 2.15rem; text-align: center; text-shadow: var(--halo); }
-.light .med { display: block; width: 4rem; height: 4rem; margin: 0 auto .65rem; } .light .med svg { width: 100%; height: 100%; transition: transform .5s var(--ease); } .light:hover .med svg { transform: scale(1.1); }
-.light b { display: block; font-size: 1.42rem; letter-spacing: .12em; font-weight: 700; margin-right: -.12em; white-space: nowrap; }
-.light small { display: block; font-size: .98rem; color: #E6ECF7; margin-top: .32rem; letter-spacing: .04em; white-space: nowrap; }
-.light .here { display: none; font-size: .96rem; color: var(--candle); letter-spacing: .12em; white-space: nowrap; margin-bottom: .55rem; font-weight: 600; } .light.on .here { display: block; }
-.light .pane { transform-origin: 0 50%; transition: transform 1.1s cubic-bezier(.3, .1, .2, 1), opacity 1.1s ease; } .light .pane.r { transform-origin: 100% 50%; }
-#menu:not(.gone) .light .pane { transform: scaleX(0); opacity: 0; }
-#menu .ask { position: absolute; left: 0; right: 0; text-align: center; color: var(--pale); font-size: 1.12rem; letter-spacing: .32em; margin-right: -.32em; font-weight: 600; pointer-events: none; text-shadow: var(--halo); }
-.niche { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: .75rem; text-shadow: var(--halo); }
-.niche > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.niche .fr { transition: fill .3s, stroke .3s; fill: rgba(6, 13, 32, .86); stroke: rgba(216, 181, 102, .75); }
-.niche:hover .fr, .niche:focus-visible .fr, .niche.on .fr { fill: rgba(96, 62, 18, .9); stroke: var(--pale); }
-.niche .ic { position: relative; width: 2.5rem; height: 2.5rem; margin-bottom: .42rem; }
-.niche .cap { position: relative; font-size: 1.08rem; font-weight: 600; letter-spacing: .08em; white-space: nowrap; display: flex; gap: .45rem; align-items: center; }
+/* ───────── 选单：右下角一块小面板，不占整个画面 ───────── */
+#menu { position: fixed; z-index: 12; right: 1.35rem; bottom: calc(9rem + var(--sb)); width: 25rem; padding: 5.35rem 1.75rem 1.5rem; transform-origin: 88% 100%; transition: opacity .2s, transform .35s var(--ease), visibility 0s; } #menu.gone { transform: translateY(1.2rem) scale(.95); }
+#menu > .frame { position: absolute; inset: 0; } #menu .frame svg { width: 100%; height: 100%; filter: drop-shadow(0 .5rem 1.1rem rgba(3, 8, 24, .55)); } #menu > :not(.frame) { position: relative; } #menu h2 { margin: 0 -.3em .6rem 0; text-align: center; font-size: 1.4rem; line-height: 1.3; letter-spacing: .3em; }
+#ui #menu .cx { position: absolute; right: 1rem; top: 4.2rem; width: 44px; justify-content: center; height: 44px; } #menu .cx svg { width: 1.3rem; height: 1.3rem; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; margin-bottom: .55rem; } .seg button { display: flex; align-items: center; justify-content: center; gap: .45rem; height: max(2.8rem, 44px); font-size: 1.05rem; font-weight: 600; letter-spacing: .06em; background: rgba(6, 13, 32, .5); box-shadow: inset 0 0 0 1px rgba(216, 181, 102, .5); transition: background .2s, box-shadow .2s; } .seg .ic { width: 1.3rem; height: 1.3rem; } .seg button:hover { box-shadow: inset 0 0 0 1px var(--pale); } .seg button[aria-pressed=true] { color: #2A1704; background: linear-gradient(180deg, #F6D690, #CE9640); box-shadow: inset 0 1px 0 rgba(255, 246, 214, .8), inset 0 0 0 1px #FBE9B8; }
+#ui #menu .niche.wide { display: flex; flex-direction: row; gap: .7rem; width: 100%; height: 3.4rem; padding: 0; margin: 0 0 .45rem; } #menu .wide .ic { width: 1.7rem; height: 1.7rem; } #ui #menu .wide kbd { top: 50%; transform: translateY(-50%); right: .7rem; }
+#niches { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; } .niche { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; height: 5.7rem; padding-top: .35rem; background: linear-gradient(180deg, rgba(20, 41, 90, .55), rgba(6, 13, 32, .5)); box-shadow: inset 0 0 0 1px rgba(216, 181, 102, .42); transition: background .2s, box-shadow .2s; }
+.niche .ic { width: 2.05rem; height: 2.05rem; color: #FFE7AE; } .niche .cap { font-size: 1.05rem; font-weight: 600; letter-spacing: .06em; white-space: nowrap; } #ui .niche kbd { position: absolute; right: .3rem; top: .3rem; font-size: .78rem; } .niche:hover, .niche:focus-visible { background: linear-gradient(180deg, rgba(128, 88, 30, .8), rgba(70, 42, 12, .72)); box-shadow: inset 0 0 0 1px var(--pale); }
 
 /* ───────── 侧边的长窗（地点、图鉴）：宽度不超过画面 26% ───────── */
 .side { position: fixed; z-index: 10; width: min(31rem, 26vw); min-width: 27rem; transition: opacity .5s ease, transform .8s var(--ease), visibility 0s; }
@@ -163,10 +142,9 @@ body.walking #labels, body.indoor #labels, body.gallery #labels, body.clean #lab
 .scr { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold) transparent; margin-right: -.9rem; padding-right: .9rem; }
 .ft { flex: none; display: flex; align-items: center; justify-content: space-between; padding-top: .5rem; }
 .grp { display: flex; align-items: center; gap: .8rem; color: var(--pale); font-size: 1rem; letter-spacing: .14em; margin: .5rem 0 .3rem; font-weight: 600; white-space: nowrap; } .grp::before, .grp::after { content: ""; flex: 1; height: 1px; background: rgba(216, 181, 102, .5); } .grp > span { display: flex; align-items: center; gap: .4rem; }
-body.walking .nw, body:not(.walking) .ww { display: none !important; }
-#ui #places button { position: relative; display: grid; grid-template-columns: 2.5rem 1fr auto; column-gap: .55rem; align-items: center; width: 100%; min-height: 2.82rem; padding: .1rem .7rem .1rem .3rem; text-align: left; }
+#ui #places button { position: relative; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; column-gap: .55rem; align-items: center; width: 100%; min-height: 2.82rem; padding: .1rem .7rem .1rem .3rem; text-align: left; }
 #places button > i { grid-row: 1 / 3; width: 2.3rem; height: 2.3rem; } #places button > i svg { width: 100%; height: 100%; }
-#places button > span { font-size: 1.08rem; font-weight: 700; letter-spacing: .04em; line-height: 1.25; white-space: nowrap; align-self: end; } #places button > small { grid-column: 2; font-size: .9rem; color: var(--ink2); line-height: 1.25; white-space: nowrap; align-self: start; }
+#places button > span { font-size: 1.08rem; font-weight: 700; letter-spacing: .04em; line-height: 1.25; white-space: nowrap; align-self: end; } #places button > small { grid-column: 2; font-size: .9rem; color: var(--ink2); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: start; }
 #places button > em { grid-column: 3; grid-row: 1 / 3; font-size: .95rem; color: var(--ink2); display: flex; align-items: center; gap: .4rem; white-space: nowrap; font-weight: 600; } #places button > em svg { width: .95rem; height: .95rem; color: var(--gold); }
 /* 选中的：一圈金色细线，左边是尖拱头 */
 #places button > .sel { position: absolute; inset: 1px 0; width: 100%; height: calc(100% - 2px); opacity: 0; transition: opacity .25s; pointer-events: none; } #places button:hover > .sel { opacity: .5; } #places button.on > .sel { opacity: 1; } #places button.on > span { color: #FFF1CC; }
@@ -196,58 +174,57 @@ body.walking .nw, body:not(.walking) .ww { display: none !important; }
 #about .crest { width: 3.7rem; height: 4.9rem; flex: none; } #about .no { color: var(--pale); font-size: 1.05rem; letter-spacing: .3em; margin: .6rem -.3em 0 0; } #about h2 { font-size: 2.3rem; letter-spacing: .24em; margin: .1rem -.24em 0 0; font-weight: 700; line-height: 1.3; }
 #about .txt { font-size: 1.1rem; line-height: 1.75; margin: .7rem 0 0; } #about .gr { color: var(--green); font-weight: 700; } #about .grp { align-self: stretch; margin: 1rem 0 .5rem; }
 #about dl { display: grid; grid-template-columns: repeat(5, 1fr); align-self: stretch; margin: 0; } #about dt { font-size: .98rem; color: var(--ink2); white-space: nowrap; } #about dd { margin: 0; font-family: var(--num); font-size: 1.75rem; font-weight: 600; color: #FFF1CC; line-height: 1.25; } #about dl div { display: flex; flex-direction: column-reverse; } #about dl div + div { border-left: 1px solid rgba(216, 181, 102, .35); }
-#about .keys { display: grid; grid-template-columns: repeat(4, auto); gap: .55rem 1.35rem; justify-content: center; font-size: 1rem; font-weight: 600; }
+#about .keys { display: grid; grid-template-columns: repeat(5, auto); gap: .55rem .85rem; justify-content: center; font-size: 1rem; font-weight: 600; }
 #about .cr { margin: 0; font-size: .95rem; line-height: 1.7; color: #DCE3F0; } #about .cr a { color: var(--pale); text-decoration: underline; text-underline-offset: .2em; } #about details { font-size: .92rem; color: var(--ink2); margin-top: .35rem; line-height: 1.6; } #about summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; list-style: none; text-decoration: underline; text-underline-offset: .3em; }
 #about .row { margin-top: .5rem; display: flex; gap: 2.4rem; align-items: center; } #about .row button { height: 2.8rem; display: flex; align-items: center; gap: .55rem; font-size: 1.08rem; font-weight: 600; letter-spacing: .06em; } #about .row svg { width: 1.45rem; height: 1.45rem; } #ui #about .row button:hover { color: var(--pale); }
 
-/* ───────── 时间：钟放大 ───────── */
-#time { position: fixed; z-index: 10; left: 2.6rem; bottom: 2.2rem; width: 30rem; height: 30rem; transform-origin: 6% 94%; transition: transform .8s var(--ease), opacity .4s, visibility 0s; } #time.gone { transform: scale(.42); }
-#time .lobe { gap: .15rem; } #time .lobe .ic { width: 3rem; height: 3rem; } #time .lobe .wd { font-size: 1.3rem; letter-spacing: .08em; }
-#time .say { position: absolute; left: 32rem; bottom: 7rem; white-space: nowrap; text-shadow: var(--halo); } #time .say small { font-size: 1.08rem; letter-spacing: .14em; } #time .say h2 { font-size: 3.4rem; margin: .1rem 0 .5rem; letter-spacing: .16em; font-weight: 700; line-height: 1.15; } #time .say p { margin: 0; font-size: 1.16rem; line-height: 1.7; } #time .say .x { margin-top: .7rem; }
-body[data-open=time] #scrim { background: radial-gradient(82rem 50rem at 0 100%, rgba(5, 11, 28, .88), rgba(5, 11, 28, .7) 48%, rgba(5, 11, 28, 0) 78%), radial-gradient(34rem 17rem at 100% 100%, rgba(5, 11, 28, .74), rgba(5, 11, 28, 0) 74%); }
-
 /* ───────── 小提示 ───────── */
-/* 到了一个地方：左下角地名先大大地打出来，2.6 秒后缩回去，钟再出现 */
-#bigname { position: fixed; z-index: 4; left: 3.2rem; bottom: 4.4rem; text-shadow: var(--halo); transform-origin: 0 100%; pointer-events: none; opacity: 0; visibility: hidden; }
+/* 到了一个地方：左下角地名大大地打出来，2.6 秒后淡掉 */
+#bigname { position: fixed; z-index: 4; left: 3.2rem; bottom: 3.4rem; text-shadow: var(--halo); transform-origin: 0 100%; pointer-events: none; opacity: 0; visibility: hidden; }
 #bigname.in { opacity: 1; visibility: inherit; animation: tin 1.1s var(--ease) both; } #bigname.out { visibility: inherit; animation: tout .85s cubic-bezier(.6, 0, .3, 1) both; }
-@keyframes tin { from { opacity: 0; transform: translateX(-1.6rem); } to { opacity: 1; transform: none; } } @keyframes tout { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(1.6rem, 1.5rem) scale(.4); } }
-#bigname .k { font-size: 1.12rem; letter-spacing: .3em; color: var(--pale); font-weight: 600; } #bigname h2 { margin: 0 0 .1rem -.03em; font-size: 6.6rem; font-weight: 700; line-height: 1.18; letter-spacing: .12em; white-space: nowrap; } #bigname p { margin: 0; font-size: 1.4rem; letter-spacing: .1em; font-weight: 600; }
-body.naming #ui > #clock, body.naming #ui > #help, body.naming #ui > #scale { opacity: 0; pointer-events: none; transition: opacity .4s; }
+@keyframes tin { from { opacity: 0; transform: translateX(-1.6rem); } to { opacity: 1; transform: none; } } @keyframes tout { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(1.4rem); } }
+#bigname[data-kind=new] .k { color: var(--green); } #bigname .k { font-size: 1.12rem; letter-spacing: .3em; color: var(--pale); font-weight: 600; } #bigname h2 { margin: 0 0 .1rem -.03em; font-size: 6.6rem; font-weight: 700; line-height: 1.18; letter-spacing: .12em; white-space: nowrap; } #bigname p { margin: 0; font-size: 1.4rem; letter-spacing: .1em; font-weight: 600; }
 /* map.js 的小提示（例如「城堡裡面沒有開放」）；地名那种改用上面的大标题 */
-#toast { position: fixed; left: 50%; bottom: 5.4rem; transform: translateX(-50%); z-index: 11; pointer-events: none; opacity: 0; transition: opacity .3s; font-size: 1.25rem; font-weight: 600; letter-spacing: .06em; white-space: nowrap; text-shadow: var(--halo); color: #FFF1CC; } #toast.show { opacity: 1; } #toast.big { opacity: 0 !important; }
+#toast { position: fixed; left: 50%; bottom: calc(12.4rem + var(--sb)); transform: translateX(-50%); z-index: 11; pointer-events: none; opacity: 0; transition: opacity .3s; font-size: 1.25rem; font-weight: 600; letter-spacing: .06em; white-space: nowrap; text-shadow: var(--halo); color: #FFF1CC; } #toast.show { opacity: 1; } #toast.big { opacity: 0 !important; }
 #hint { left: 50%; bottom: 3.4rem; transform: translateX(-50%); text-shadow: var(--halo); font-size: 1.2rem; font-weight: 600; letter-spacing: .1em; white-space: nowrap; pointer-events: none; opacity: 0; } body.clean #hint.on { opacity: 1; transition: opacity .5s; } body:not(.clean) #hint { display: none; }
 /* 走近家門口的「進入」、屋裡的「離開」 */
-#homeBtn { position: fixed; left: 50%; bottom: 7.4rem; transform: translateX(-50%); z-index: 5; display: none; align-items: center; gap: .9rem; min-height: 5.2rem; padding: 0 .9rem; border: .7rem solid transparent !important; border-image: var(--bd) 14 fill / .8rem stretch !important; font-size: 1.32rem !important; font-weight: 700 !important; letter-spacing: .08em; white-space: nowrap; font-family: var(--zh) !important; }
+#homeBtn { position: fixed; left: 50%; bottom: calc(9.4rem + var(--sb)); transform: translateX(-50%); z-index: 5; display: none; align-items: center; gap: .9rem; min-height: 5.2rem; padding: 0 .9rem; border: .7rem solid transparent !important; border-image: var(--bd) 14 fill / .8rem stretch !important; font-size: 1.32rem !important; font-weight: 700 !important; letter-spacing: .08em; white-space: nowrap; font-family: var(--zh) !important; }
 #homeBtn.show { display: flex; } #homeBtn:hover { color: var(--pale) !important; } #homeBtn svg { height: 3.7rem; width: auto; display: block; } #homeBtn .pr { font-size: 0; } #homeBtn .pr::after { content: "E"; font: 600 1.1rem/2rem var(--num); min-width: 2rem; display: inline-block; text-align: center; color: var(--pale); box-shadow: inset 0 0 0 1px var(--gold); background: #0B1836; }
-body.touch #homeBtn .pr, body.clean #homeBtn, body[data-open] #homeBtn { display: none !important; }
+body.touch #homeBtn .pr, body.clean #homeBtn { display: none !important; }
 
 /* ───────── 手机：摇杆（一圈小花瓣，跟开场的玫瑰窗一套，中间透明）、升降 ───────── */
-#joy { left: 1rem; bottom: calc(1.4rem + var(--sb)); width: 8rem; height: 8rem; display: none; touch-action: none; opacity: .62; border-radius: 50%; } #joy.act { opacity: 1; transition: opacity .1s; }
+#joy { left: calc(1rem + var(--sl)); bottom: calc(1.4rem + var(--sb)); width: 8rem; height: 8rem; display: none; touch-action: none; opacity: .62; border-radius: 50%; } #joy.act { opacity: 1; transition: opacity .1s; }
 #joy svg { width: 100%; height: 100%; } #joy i { position: absolute; left: 50%; top: 50%; width: 3.1rem; height: 3.1rem; margin: -1.55rem; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #FFE9BD, #E2B25F); pointer-events: none; }
-#vert { right: 1rem; bottom: calc(8.6rem + var(--sb)); display: none; flex-direction: column; gap: .6rem; } #vert button { width: 3.3rem; height: 3.3rem; touch-action: none; } #vert svg { width: 100%; height: 100%; }
+#vert { right: calc(1rem + var(--sr)); bottom: calc(8.6rem + var(--sb)); display: none; flex-direction: column; gap: .6rem; } #vert button { width: 3.6rem; height: 3.6rem; touch-action: none; display: grid; place-items: center; color: #FFF0CB; background: var(--p-hud_gem) 0 0 / 200% 100% no-repeat; } #vert svg { width: 1.6rem; height: 1.6rem; }
 body.walking.touch #joy { display: block; } body.flying.touch #vert { display: flex; } body.touch #ui kbd { display: none; }
 body.walking.idle #ui > .stay { opacity: .35; }
 
-/* ───────── 地图（map.js 的 #mapDlg）：石窗框里的一张航海图 ───────── */
-#mapDlg { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #05091A; color: var(--ink); overflow: hidden; font-weight: 500; }
-#mapDlg::backdrop { background: #05091A; } #mapDlg:not([open]) { display: none; }
-#mapView { position: absolute; left: 1.7vw; right: 1.7vw; top: 2.6vh; bottom: 2.8vh; overflow: hidden; background: #12305A; touch-action: none; cursor: crosshair; }
-#mapInner { position: absolute; left: 0; top: 0; transform-origin: 0 0; } #mapCv { display: block; opacity: 0; } #mapDlg.photo #mapCv { opacity: 1; } #mapDlg.photo #mapChart { display: none; } #mapDlg.photo #mapView { background: #0E2A4A; }
-#mapChart { position: absolute; pointer-events: none; } #mapChart svg { width: 100%; height: 100%; }
+/* ───────── 地图（map.js 的 #mapDlg）：石窗框里看得到后面真的 3D 画面（从天上往下看） ───────── */
+#mapDlg { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--ink); overflow: hidden; font-weight: 500; }
+#mapDlg::backdrop { background: transparent; } #mapRim { position: absolute; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; } #mapRim path { fill: none; stroke: #D8B566; } #mapRim path:nth-child(1) { fill: #070F26; fill-opacity: .955; fill-rule: evenodd; stroke: none; } #mapRim path:nth-child(2) { stroke: #050B1C; stroke-width: 16; stroke-opacity: .34; } #mapRim path:nth-child(3) { stroke-width: 2.6; } #mapRim path:nth-child(4) { stroke-width: 7; stroke-dasharray: 1.3 10.7; stroke-opacity: .72; } #mapRim path:nth-child(5) { stroke-width: 1; stroke-opacity: .6; }
+#mapDlg > .wall { position: absolute; inset: 0; pointer-events: none; } #mapDlg > .wall svg { width: 100%; height: 100%; } #mapDlg:not([open]) { display: none; }
+#mapView { position: absolute; left: 1.7vw; right: 1.7vw; top: 2.6vh; bottom: 2.8vh; overflow: hidden; touch-action: none; cursor: crosshair; box-shadow: inset 0 0 9rem 1rem rgba(4, 9, 26, .55); }
 #mapMarks { position: absolute; left: 0; top: 0; }
-#mapDlg .mk { position: absolute; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; cursor: pointer; font-size: 1.03rem; font-weight: 700; letter-spacing: .05em; color: #1B2A42; }
-.mk svg { width: 2.15rem; height: 2.15rem; position: relative; z-index: 1; } .mk span { position: absolute; left: 1.6rem; top: 50%; transform: translateY(-50%); background: #F7EFD9; border: 1px solid #1B2A42; padding: .14rem .7rem .18rem 1.1rem; white-space: nowrap; box-shadow: 0 2px 4px rgba(6, 13, 26, .4); } .mk.L span { left: auto; right: 1.6rem; padding: .14rem 1.1rem .18rem .7rem; }
-#mapDlg .mk.none { display: none; } .mk.only span { display: none; } .mk:hover, .mk:focus-visible { z-index: 6; } .mk:hover span, .mk:focus-visible span { display: block; background: #FFF8E4; color: #7E2024; }
-#mapMe { position: absolute; width: 5rem; height: 5rem; pointer-events: none; z-index: 3; background: var(--meA) center / contain no-repeat; } #mapMe.dir { background-image: var(--meB); }
+/* 刚打开：先一片深蓝，再慢慢看清楚（底下正在换镜头） */
+#mapView::after { content: ""; position: absolute; inset: 0; z-index: 9; background: #0A1734; opacity: 0; pointer-events: none; } #mapDlg.sw #mapView::after { animation: mapsw .7s ease both; } @keyframes mapsw { 0%, 12% { opacity: 1; } 100% { opacity: 0; } }
+body.mapping #ui, body.mapping #heroBar, body.mapping #labels, body.mapping #homeBtn, body.mapping #toast { visibility: hidden !important; } body.mapping #ui * { visibility: hidden !important; }
+#mapDlg .mk { position: absolute; left: 0; top: 0; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; cursor: pointer; font-size: 1.03rem; font-weight: 700; letter-spacing: .05em; color: #1B2A42; }
+.mk svg { width: 2.15rem; height: 2.15rem; position: relative; z-index: 1; } .mk span { position: absolute; left: 1.6rem; top: 50%; transform: translateY(-50%); background: rgba(11, 24, 54, .93); color: var(--ink); border: 1px solid var(--gold); padding: .14rem .7rem .18rem 1.1rem; white-space: nowrap; box-shadow: 0 2px 4px rgba(6, 13, 26, .4); } .mk.L span { left: auto; right: 1.6rem; padding: .14rem 1.1rem .18rem .7rem; }
+#mapDlg .mk.none { display: none; } #mapMarks .mi { position: absolute; left: 0; top: 0; cursor: pointer; white-space: nowrap; font-size: 1.03rem; font-weight: 700; line-height: 1.3; letter-spacing: .05em; background: rgba(11, 24, 54, .93); color: var(--ink); border: 1px solid var(--gold); padding: .12rem .65rem .16rem; box-shadow: 0 2px 4px rgba(6, 13, 26, .4); } #mapMarks .mi::after { content: ""; position: absolute; inset: -.5rem 0; } #mapMarks .mi:hover, #mapMarks .mi:focus-visible { z-index: 6; background: #6B4715; color: #FFF6DF; } #mapMarks .mi.none { visibility: hidden; } body.m #mapMarks .mi { font-size: .86rem; letter-spacing: .03em; padding: .08rem .45rem .12rem; } html[lang=en] body.m #mapMarks .mi { font-size: .72rem; letter-spacing: 0; padding: .08rem .32rem .12rem; } .mk.only span { display: none; } .mk:hover, .mk:focus-visible { z-index: 6; } .mk:hover span, .mk:focus-visible span { display: block; background: #6B4715; color: #FFF6DF; }
+#mapMe { position: absolute; left: 0; top: 0; width: 5rem; height: 5rem; pointer-events: none; z-index: 3; background: var(--meA) center / contain no-repeat; } #mapMe.dir { background-image: var(--meB); }
 #mapMeTx { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font-size: .96rem; font-weight: 700; color: #fff; background: #B22A22; padding: .08rem .55rem .12rem; }
 #mapHead { position: absolute; left: calc(1.7vw + 1.8rem); top: calc(2.6vh + 3.6rem); padding: .75rem 1.3rem .85rem 1.2rem; background: rgba(9, 20, 46, .94); box-shadow: inset 0 0 0 1px rgba(216, 181, 102, .7), inset 0 0 0 4px rgba(9, 20, 46, .9), inset 0 0 0 5px rgba(216, 181, 102, .3); pointer-events: none; } #mapHead small { font-size: 1rem; color: var(--pale); letter-spacing: .2em; font-weight: 600; } #mapHead h2 { margin: 0; font-size: 2.6rem; letter-spacing: .2em; line-height: 1.25; } #mapHead p { margin: .35rem 0 0; padding-top: .45rem; border-top: 1px solid var(--gold); font-size: 1.08rem; font-weight: 600; }
 #mapBar { position: absolute; right: calc(1.7vw + 1.6rem); top: calc(2.6vh + 4.2rem); display: flex; gap: .4rem; }
 .tool { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; width: 4.3rem; height: 4.3rem; font-size: 1rem; font-weight: 600; letter-spacing: .04em; } .tool > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .tool .fr { fill: rgba(9, 20, 46, .92); stroke: rgba(216, 181, 102, .75); transition: fill .3s; }
-.tool:hover .fr, .tool[aria-pressed=true] .fr { fill: rgba(122, 82, 26, .95); stroke: var(--pale); } .tool .ic { position: relative; width: 1.6rem; height: 1.6rem; margin-top: .35rem; } .tool > span { position: relative; white-space: nowrap; }
-#mapInset { position: absolute; right: calc(1.7vw + 1.8rem); top: calc(2.6vh + 9.6rem); width: 14.5rem; height: 14.5rem; } #mapInset svg { width: 100%; height: 100%; } #mapDlg.photo #mapInset { display: none; }
+.tool:hover .fr { fill: rgba(122, 82, 26, .95); stroke: var(--pale); } .tool .ic { position: relative; width: 1.6rem; height: 1.6rem; margin-top: .35rem; } .tool > span { position: relative; white-space: nowrap; }
 #mapKey { position: absolute; left: calc(1.7vw + 1.8rem); bottom: calc(2.8vh + 1.6rem); padding: .9rem 1.1rem .8rem; background: rgba(9, 20, 46, .94); box-shadow: inset 0 0 0 1px rgba(216, 181, 102, .7), inset 0 0 0 4px rgba(9, 20, 46, .9), inset 0 0 0 5px rgba(216, 181, 102, .3); pointer-events: none; font-size: 1rem; font-weight: 600; } #mapKey .bar { display: block; height: .5rem; border: 1px solid var(--ink); margin-bottom: .3rem; background: linear-gradient(90deg, var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0); } #mapKey .nn { display: flex; justify-content: space-between; margin-bottom: .6rem; }
 
 /* ───────── 开场：玫瑰窗，玻璃一格一格亮起来，最后镜头穿窗进城（动画交给浏览器跑，主程式再忙也会动） ───────── */
+/* 3D 画不出来时的牌子（__sos，2026-12-26） */
+#sos { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1.2rem; box-sizing: border-box; overflow: auto; background: radial-gradient(60rem 40rem at 50% 40%, rgba(20, 41, 90, .96), rgba(5, 9, 26, .97)); color: var(--ink); font-family: var(--zh); text-align: center; }
+#sos > div { max-width: 38rem; } #sos h2 { margin: 0 0 .7rem; font-size: 2rem; line-height: 1.35; color: var(--pale); } #sos p { margin: 0 0 .7rem; font-size: 1.15rem; line-height: 1.75; font-weight: 600; } #sos .two { font-size: .98rem; color: var(--ink2); font-weight: 500; }
+#sos .row { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; margin-top: 1.4rem; } #sos a { min-height: 48px; padding: .55rem 1.5rem; box-sizing: border-box; display: grid; place-content: center; text-decoration: none; cursor: pointer; line-height: 1.35; } #sos a b { font-size: 1.15rem; } #sos a small { font-size: .85rem; opacity: .85; }
+#sos .go { color: #1B1404; background: linear-gradient(180deg, #FFE7AE, #D8A94C); } #sos .no { color: var(--ink); box-shadow: inset 0 0 0 1px rgba(216, 181, 102, .7); } #sos a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 #boot { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #060D20; color: var(--ink); transition: opacity 1s ease .3s; font-family: var(--zh); }
 #boot.go { opacity: 0; pointer-events: none; }
 #boot .bg { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 1.2s ease, transform 1.3s cubic-bezier(.35, .05, .25, 1); animation: bootZoom 40s linear both; will-change: transform; } #boot .bg.on { opacity: 1; }
@@ -259,38 +236,43 @@ body.walking.idle #ui > .stay { opacity: .35; }
 #boot .ln b { position: absolute; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85), transparent); animation: bootGlint 2.2s ease-in-out infinite; will-change: transform; }
 #boot .tx { display: flex; justify-content: space-between; font-size: 1.1rem; margin-top: .6rem; letter-spacing: .06em; font-weight: 600; } #bootPct { font-family: var(--num); font-size: 1.2rem; color: var(--pale); }
 #boot .er { display: none; margin-top: .7rem; font-size: 1.1rem; line-height: 1.7; color: #FFD9A8; font-weight: 600; } #boot .again { display: none; margin: .5rem auto 0; min-height: 44px; padding: 0 1.4rem; font: 700 1.1rem var(--zh); color: #1B1404; background: linear-gradient(180deg, #FFE7AE, #D8A94C); border: 0; cursor: pointer; } #boot .again:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#boot.bad .in { top: auto; bottom: calc(1.2rem + var(--sb)); padding: .9rem 1.2rem 1.1rem; box-sizing: border-box; background: rgba(6, 13, 32, .84); box-shadow: 0 0 2.4rem 1rem rgba(6, 13, 32, .84); } #boot .anyway { display: none; margin: .5rem 0 0 .7rem; min-height: 44px; padding: 0 1.2rem; font: 600 1.05rem var(--zh); color: #FFE9BD; background: none; border: 1px solid rgba(255, 233, 189, .55); cursor: pointer; } #boot .anyway:focus-visible { outline: 2px solid #fff; outline-offset: 3px; } #boot.lost .anyway { display: inline-block; }
 #boot.bad .er { display: block; } #boot.bad .again { display: inline-block; } #boot.bad .ln b, #boot.bad .tx { display: none; }
 @keyframes bootZoom { from { transform: scale(1.07); } to { transform: scale(1.015); } } @keyframes bootGlint { from { transform: translateX(-110%); } to { transform: translateX(440%); } }
 
-/* ───────── 手机 ───────── */
-body.m #scrim { background: linear-gradient(0deg, rgba(5, 11, 28, .6), rgba(5, 11, 28, 0) 12rem); } body.m #scrim::after { display: none; }
-body.m #flag { right: 1rem; width: 2.9rem; height: 9.8rem; } html[lang=en] body.m #flag { height: 10.9rem; } html[lang=en] body.m:not(.walking) #sill { gap: 1rem; } body.m #flag .no, body.m #flag .sub, body.m #flag .dia { display: none; } body.m #flag .rod { right: -1rem; width: 6.3rem; height: 3.2rem; } body.m #flag .crest { left: .72rem; top: 1.75rem; width: 1.46rem; height: 1.95rem; } body.m #flag .tt { top: 3.95rem; bottom: 1rem; } body.m #flag .nm { font-size: .96rem; letter-spacing: .08em; }
-/* 钟收成一颗小圆：现在是月亮就画月亮，点了才变大 */
-body.m #clock, body.touch.walking #clock { left: .9rem; bottom: calc(1.2rem + var(--sb)); width: 3.3rem; height: 3.3rem; } body.m #clock .dial, body.m #clock .lobe, body.m #clock #mid, body.touch.walking #clock .dial, body.touch.walking #clock .lobe, body.touch.walking #clock #mid { display: none; }
-body.m #clock .one, body.touch.walking #clock .one { display: block; width: 100%; height: 100%; } #clock .one svg { width: 100%; height: 100%; }
-body.touch.walking #clock { bottom: auto; top: .9rem; } body.m #scale { left: 5.2rem; bottom: calc(1.6rem + var(--sb)); }
-body.m #sill { right: .8rem; bottom: calc(1rem + var(--sb)); gap: .3rem; } body.m #sill::before { left: -1rem; right: -.8rem; bottom: 1.7rem; } body.m .thing { min-width: 3.9rem; } body.m .thing svg { height: 3.75rem; } body.m .thing.big svg { height: 4.8rem; } body.m .thing .art { height: 4.8rem; } body.m .thing .cap { letter-spacing: .02em; height: 1.7rem; padding-top: .35rem; font-size: 1rem; }
-body.m kbd { display: none !important; }
-body.m.walking #sill { right: .4rem; gap: 0; } body.m.walking .thing { min-width: 3.5rem; } body.m.walking .thing svg { height: 2.9rem; } body.m.walking .thing .art { height: 3rem; }
-body.m.walking #scrim { background: linear-gradient(0deg, rgba(5, 11, 28, .5), rgba(5, 11, 28, 0) 11rem); }
-body.m #help, body.touch #help { left: 5rem; right: 4.4rem; top: 1.15rem; bottom: auto; transform: none; flex-wrap: wrap; white-space: normal; gap: .1rem .9rem; font-size: 1rem; } body.m #helpBtn, body.touch #helpBtn { right: .9rem; top: .9rem; bottom: auto; width: 2.9rem; height: 2.9rem; justify-content: center; border-radius: 50%; } body.m #helpBtn .t, body.touch #helpBtn .t { display: none; } #helpBtn .qm { display: none; } body.m #helpBtn .qm, body.touch #helpBtn .qm { display: block; width: 2.6rem; height: 2.6rem; }
-html body.m #heroBar, html body.touch #heroBar { right: .7rem; top: 37%; } body.m #heroBar:not(.open) button:not(.on) { display: none; } body.m #heroBar button svg { width: 3.1rem; height: 5.2rem; } body.m #heroBar button.on svg { transform: none; } body.m #heroBar button.on { margin: 0; }
-body.m .light b { font-size: 1rem; letter-spacing: 0; margin: 0; white-space: normal; line-height: 1.25; } body.m .light small { display: none; } body.m .light .med { width: 2.3rem; height: 2.3rem; margin-bottom: .4rem; } body.m .light .cap { bottom: .95rem; } body.m .light .here { font-size: .9rem; letter-spacing: 0; white-space: normal; line-height: 1.2; }
-body.m .ov > .x { right: 1.1rem; top: .5rem; } body.m .niche { padding-bottom: .5rem; } body.m .niche .ic { width: 2.1rem; height: 2.1rem; } body.m .niche .cap { font-size: 1rem; letter-spacing: .02em; }
-body.m .side { min-width: 0; width: auto; } body.m .grp > span + span { display: none !important; } body.m #placesBox { left: .5rem; right: .5rem; top: .5rem; bottom: .5rem; } body.m .side .in { padding: 4.9rem 1.1rem .7rem; } body.m .hd h2 { font-size: 1.5rem; } body.m .hd { margin-bottom: .3rem; } body.m #places button { min-height: 3.1rem; } body.m .key { flex-direction: row; gap: .1rem .7rem; font-size: .9rem; }
-body.m #galPane { left: .5rem; right: .5rem; bottom: .5rem; top: 46%; } body.m #galPane .in { padding: 4.3rem 1rem .4rem; } body.m #galPane .hd { display: none; } body.m #galPane .find { margin-bottom: .3rem; } body.m #cats { display: flex; overflow-x: auto; margin: 0 0 .5rem; scrollbar-width: none; } body.m #cats button { min-width: 3.1rem; }
-body.m #galInfo { left: 1.1rem; right: 1.1rem; width: auto; bottom: auto; top: 1rem; } body.m #galInfo::before { inset: -1rem -1.1rem -1.5rem; width: auto; height: auto; background: linear-gradient(180deg, rgba(5, 11, 28, .85), rgba(5, 11, 28, .5) 65%, rgba(5, 11, 28, 0)); } body.m #galInfo b { font-size: 1.5rem; margin: .1rem 0 .2rem; } body.m #galInfo p { font-size: 1rem; line-height: 1.6; } body.m .pn { margin-top: .2rem; }
+/* ───────── 手机：小地图小一点（一颗宝石轮流换时间）、人物只留现在这一位（点了才摊开）、右下只留飛行、選單 ───────── */
+body.m kbd { display: none !important; } body.m #ui button, body.m #heroBar button { min-width: 44px; }
+body.m #scrim { background: linear-gradient(0deg, rgba(5, 11, 28, .5), rgba(5, 11, 28, 0) 10rem), radial-gradient(14rem 11rem at 100% 0, rgba(5, 11, 28, .42), rgba(5, 11, 28, 0) 76%), radial-gradient(16rem 8rem at 0 0, rgba(5, 11, 28, .46), rgba(5, 11, 28, 0) 76%); }
+body.m #mini { --w: 9rem; right: calc(.5rem + var(--sr)); top: .3rem; } body.m #clock .lobe, body.m #clock .z { display: none; } body.m #clock .one { display: grid; left: 5%; top: 78%; width: 3rem; height: 3rem; }
+body.m #where { min-width: 4rem; padding: 0 .3rem .04rem; } body.m #where b { font-size: 1.02rem; letter-spacing: .04em; margin: 0; } html[lang=en] body.m #where b { font-size: .92rem; } body.m #mini .tag { display: none; } body.m #miniMap .n { font-size: .86rem; top: .1rem; }
+body.m .under { max-width: calc(var(--w) + .9rem); gap: .2rem; } body.m:has(#heroBar.open) #help { opacity: 0; }
+html body.m #heroBar { left: calc(.5rem + var(--sl)); right: auto; top: .5rem; width: 13.4rem; height: 5.2rem; } body.m #heroBar button.on .pic { width: 3.9rem; } body.m #heroBar .on .nm { left: 4.3rem; top: .1rem; font-size: 1.2rem; } body.m #heroBar .on .hp { left: 3.95rem; top: 1.95rem; width: min(9.2rem, calc(100vw - 13.3rem)); }
+body.m #heroBar:not(.open) button:not(.on) { display: none; } body.m #heroBar button:not(.on) { left: .2rem; top: 5.7rem; width: 7rem; height: 3.6rem; } body.m #heroBar button:not(.on) ~ button:not(.on) { left: 7.6rem; } body.m #heroBar button:not(.on) .nm { top: .7rem; }
+body.m #dock { right: calc(.6rem + var(--sr)); bottom: calc(1.75rem + var(--sb)); } body.m #dock .slot:not([data-open=menu]) { display: none; } body.m #dock .slot, body.m #bar .slot { width: 4.3rem; height: 4.3rem; } body.m #bar { left: auto; right: calc(5.2rem + var(--sr)); bottom: calc(1.75rem + var(--sb)); transform: none; } body.m #bar .slot[data-do]:not([data-do=photo]) { display: none; } body.m .slot .cap { font-size: .95rem; letter-spacing: .02em; }
+body.m #vert { right: calc(.95rem + var(--sr)); bottom: calc(7.6rem + var(--sb)); } body.touch #ui kbd, body.touch #heroBar kbd { display: none; }
+body.m #help, body.touch #help { left: calc(1rem + var(--sl)); right: calc(10.4rem + var(--sr)); top: 6.3rem; bottom: auto; transform: none; flex-wrap: wrap; white-space: normal; gap: .1rem .9rem; font-size: 1rem; } body.touch:not(.m) #help { top: 10.4rem; right: 22rem; } body.touch:not(.m) #bigname { bottom: 12.6rem; }
+body.m #menu { right: calc(.5rem + var(--sr)); bottom: calc(7.1rem + var(--sb)); width: min(22.4rem, calc(100vw - 1rem)); padding: 4.4rem 1.2rem 1.1rem; } body.m #menu h2 { margin-bottom: .4rem; font-size: 1.25rem; } body.m #menu .cx { top: 3.1rem; right: .7rem; } body.m .niche { height: 4.9rem; } body.m .niche .cap, body.m .seg button { font-size: 1rem; letter-spacing: .02em; }
+body.m[data-open]:not([data-open=menu]) #ui > .obj, body.m[data-open]:not([data-open=menu]) #heroBar { opacity: 0 !important; visibility: hidden !important; } body.m[data-open=menu] #joy, body.m[data-open=menu] #vert, body.m[data-open=menu] #help { opacity: 0; visibility: hidden; }
+body.m .side { min-width: 0; width: auto; } body.m .grp > span + span { display: none !important; } body.m #placesBox { left: calc(.5rem + var(--sl)); right: calc(.5rem + var(--sr)); top: .5rem; bottom: .5rem; } body.m .side .in { padding: 4.9rem 1.1rem .7rem; } body.m .hd h2 { font-size: 1.5rem; } body.m .hd { margin-bottom: .3rem; } body.m #places button { min-height: 3.1rem; } body.m .key { flex-direction: row; gap: .1rem .7rem; font-size: .9rem; }
+body.m #galPane { left: calc(.5rem + var(--sl)); right: calc(.5rem + var(--sr)); bottom: .5rem; top: 46%; } body.m #galPane .in { padding: 4.3rem 1rem .4rem; } body.m #galPane .hd { display: none; } body.m #galPane .find { margin-bottom: .3rem; } body.m #cats { display: flex; overflow-x: auto; margin: 0 0 .5rem; scrollbar-width: none; } body.m #cats button { min-width: 3.1rem; }
+body.m #galInfo { left: calc(1.1rem + var(--sl)); right: calc(1.1rem + var(--sr)); width: auto; bottom: auto; top: calc(1rem + var(--st)); } body.m #galInfo::before { inset: calc(-1rem - var(--st)) -1.1rem -1.5rem calc(-1.1rem - var(--sl)); width: auto; height: auto; background: linear-gradient(180deg, rgba(5, 11, 28, .85), rgba(5, 11, 28, .5) 65%, rgba(5, 11, 28, 0)); } body.m #galInfo b { font-size: 1.5rem; margin: .1rem 0 .2rem; } body.m #galInfo p { font-size: 1rem; line-height: 1.6; } body.m .pn { margin-top: .2rem; }
 body.m #about { right: .5rem; left: .5rem; width: auto; } body.m #about .in { padding: 2.6rem 1.5rem 4.4rem; -webkit-mask-image: linear-gradient(#000 calc(100% - 3.4rem), transparent calc(100% - 2.2rem)); mask-image: linear-gradient(#000 calc(100% - 3.4rem), transparent calc(100% - 2.2rem)); } body.m #about .cr { font-size: .87rem; line-height: 1.62; } body.m #about h2 { font-size: 1.9rem; } body.m #about .txt { font-size: 1.02rem; line-height: 1.56; margin-top: .5rem; } body.m #about .crest { width: 3rem; height: 4rem; } body.m #about .grp { margin: .7rem 0 .4rem; } body.m #about dl { grid-template-columns: repeat(3, 1fr); row-gap: .4rem; } body.m #about dl div:nth-child(4) { border: 0; } body.m #about .keys, body.m #about .kh { display: none; }
-body.m #time { left: 50%; margin-left: -10.5rem; bottom: 12.5rem; width: 21rem; height: 21rem; } body.m #time .say { left: 0; right: 0; bottom: -10.6rem; text-align: center; white-space: normal; } body.m #time .say h2 { font-size: 1.9rem; margin: 0; } body.m #time .say small, body.m #time .say .sy { display: none; } body.m #time .say .x { margin: 0 auto; } body.m #time .lobe .ic { width: 2.2rem; height: 2.2rem; } body.m #time .lobe .wd { font-size: 1.05rem; letter-spacing: 0; }
-body.m[data-open=time] #scrim { background: linear-gradient(0deg, rgba(5, 11, 28, .88) 45%, rgba(5, 11, 28, 0)); } body.m[data-open] #ui > .obj { opacity: 0 !important; visibility: hidden !important; }
-body.m #bigname { left: 1.2rem; bottom: calc(13.5rem + var(--sb)); } body.m #bigname h2 { font-size: 2.9rem; letter-spacing: .06em; } html[lang=en] body.m #bigname h2 { font-size: 2.1rem; } body.m #bigname p { font-size: 1.1rem; letter-spacing: .04em; } body.m.naming #ui > #clock { opacity: 1; pointer-events: auto; }
+body.m.naming #toast { bottom: calc(20.5rem + var(--sb)); } body.m #bigname { left: calc(1.2rem + var(--sl)); bottom: calc(11.5rem + var(--sb)); } body.m #bigname h2 { font-size: 2.9rem; letter-spacing: .06em; } html[lang=en] body.m #bigname h2 { font-size: 2.1rem; } body.m #bigname p { font-size: 1.1rem; letter-spacing: .04em; }
 body.m #homeBtn, body.touch #homeBtn { bottom: calc(12.4rem + var(--sb)); min-height: 4.4rem; font-size: 1.1rem !important; } body.m #hint { font-size: 1rem; letter-spacing: .02em; } body.m #toast { bottom: 13rem; font-size: 1.05rem; white-space: normal; width: 86vw; text-align: center; }
-body.m #helpAll { bottom: 1rem; padding: 4.2rem 1.6rem .8rem; } body.m #helpAll .ks { grid-template-columns: 1fr; gap: .6rem; }
-body.m #mapView { left: .6rem; right: .6rem; top: .6rem; bottom: 9rem; } body.m #mapHead { left: 1.4rem; top: 4.1rem; padding: 0; background: none; box-shadow: none; } body.m #mapHead small, body.m #mapHead h2 { display: none; } body.m #mapHead p { border: 0; font-size: 1rem; padding: 0; margin: 0; } body.m #mapBar { left: .6rem; right: .6rem; top: auto; bottom: 1rem; justify-content: space-between; gap: 0; } body.m .tool { width: 3.05rem; height: 3.7rem; font-size: .9rem; letter-spacing: 0; } body.m .tool .ic { width: 1.4rem; height: 1.4rem; }
-body.m #mapInset { right: 1.2rem; top: auto; bottom: 9.7rem; width: 6.2rem; height: 6.2rem; } body.m #mapKey { left: .6rem; right: .6rem; bottom: 5.2rem; padding: 0 .3rem; background: none; box-shadow: none; display: flex; align-items: flex-end; justify-content: space-between; gap: .6rem; font-size: .9rem; } body.m #mapHead p { background: rgba(8, 16, 40, .86); padding: .3rem .7rem; } body.m #mapKey .nn { margin: 0; } body.m #mapKey .nn > span:first-child:not(:last-child) { display: none; } body.m .mk { font-size: 1rem; letter-spacing: 0; }
-/* 横拿的手机：矮，石台和旗子再小一点 */
-body.m #ui button, body.m #heroBar button { min-width: 44px; } body.m #helpBtn, body.touch #helpBtn { min-height: 44px; }
-@media (max-height: 500px) { body.m #help { top: .8rem; } body.m #heroBar { top: 40%; } body.m #galPane { left: auto; width: 21rem; top: .4rem; } body.m #galInfo { right: 22.5rem; } body.m #vert { bottom: 7rem; right: 5rem; } body.m #time { width: 15rem; height: 15rem; margin-left: 0; left: 1rem; bottom: 1rem; } body.m #time .say { left: 16.5rem; right: auto; bottom: 3rem; text-align: left; } body.m #boot .in { top: 70%; } }
+body.m #helpAll { bottom: 1rem; padding: 4.2rem 1.6rem .8rem; } body.m #helpAll .ks { grid-template-columns: 1fr; gap: .6rem; } body.m #soundBox { width: 26rem; bottom: 1rem; padding: 4.7rem 1.4rem .7rem; } body.m #soundBox .vol { grid-template-columns: 1.5rem 6.9rem 1fr 2rem; gap: .6rem; }
+body.m #mapView { left: calc(.6rem + var(--sl)); right: calc(.6rem + var(--sr)); top: .6rem; bottom: 9rem; } body.m #mapHead { left: calc(1.4rem + var(--sl)); top: 4.1rem; padding: 0; background: none; box-shadow: none; } body.m #mapHead small, body.m #mapHead h2 { display: none; } body.m #mapHead p { border: 0; font-size: 1rem; padding: 0; margin: 0; } body.m #mapBar { left: calc(.6rem + var(--sl)); right: calc(.6rem + var(--sr)); max-width: 27rem; margin: 0 auto; top: auto; bottom: 1rem; justify-content: space-between; gap: 0; } body.m .tool { width: 3.4rem; height: 3.7rem; font-size: .9rem; letter-spacing: 0; } body.m .tool .ic { width: 1.4rem; height: 1.4rem; }
+body.m #mapKey { left: calc(.6rem + var(--sl)); right: calc(.6rem + var(--sr)); bottom: 5.2rem; padding: 0 .3rem; background: none; box-shadow: none; display: flex; align-items: flex-end; justify-content: space-between; gap: .6rem; font-size: .9rem; } body.m #mapHead p { background: rgba(8, 16, 40, .86); padding: .3rem .7rem; } body.m #mapKey .nn { margin: 0; } body.m #mapKey .nn > span:first-child:not(:last-child) { display: none; } body.m .mk { font-size: 1rem; letter-spacing: 0; }
+/* 手指按的（平板、手机）：按得到的范围至少 44 点 */
+body.touch #ui #places button { min-height: 44px; } html[lang=en] body.m #places button > span { font-size: 1rem; letter-spacing: .01em; } body.touch #clock .z::after, body.touch #mapView .mk::after { content: ''; position: absolute; inset: -.55rem; border-radius: 50%; }
+/* 很窄的手机：左下圆盘往上让开技能按钮，说明排到地名牌下面 */
+@media (max-width: 370px) { body.m #heroBar button:not(.on) ~ button:not(.on) { left: .2rem; top: 9.5rem; } body.m #joy { bottom: calc(7.9rem + var(--sb)); } body.m #help { top: 12.6rem; right: 1rem; } body.m #vert { bottom: calc(7.9rem + var(--sb)); } body.m #bigname, body.m #homeBtn { bottom: calc(16.6rem + var(--sb)); } body.m #toast { bottom: calc(17.2rem + var(--sb)); } body.m #heroBar .on .hp { width: calc(100vw - 14.6rem); } }
+/* 横拿的手机：矮 */
+@media (max-height: 500px) { body.m #mini { --w: 8.4rem; } body.m #help { top: 6.2rem; right: calc(11rem + var(--sr)); } body.m #galPane { left: auto; width: 21rem; top: .4rem; } body.m #galInfo { right: calc(22.5rem + var(--sr)); } body.m #vert { bottom: 7.2rem; } body.m #menu { bottom: .4rem; right: calc(5.6rem + var(--sr)); width: 26rem; padding: 3.6rem 1.2rem .8rem; } body.m #menu h2, body.m #menu .cx { display: none; } body.m .niche { height: 3.7rem; gap: .15rem; padding-top: 0; } body.m .niche .ic { width: 1.6rem; height: 1.6rem; } body.m #bigname { bottom: 6.6rem; left: calc(10.5rem + var(--sl)); } body.m #boot .in { top: 70%; } }
+/* 网站部署时会在最底下中间加一颗「SAO 100 Floors 觀測塔」：手机直向时让开它；满版画面、淨景时它先收起来 */
+@media (max-width: 760px) and (orientation: portrait) { body:has(> #sao-seo-backlink) { --sb: max(env(safe-area-inset-bottom, 0px), 22px); } }
+@media (min-width: 761px) and (min-height: 501px) { body:has(> #sao-seo-backlink) { --sb: max(env(safe-area-inset-bottom, 0px), 28px); } }   /* 电脑、平板：技能格在底下中间，整排往上让 */
+body.m[data-open] > #sao-seo-backlink, body.touch[data-open] > #sao-seo-backlink, body.m.gallery > #sao-seo-backlink, body.touch.gallery > #sao-seo-backlink, body.clean > #sao-seo-backlink { visibility: hidden; }
+@media (max-height: 350px) { body.m #vert { right: 10.6rem; } }
 @media (max-width: 760px) { #boot .in { top: 68%; } #boot .nm { font-size: 2.2rem; } }
 
 @media (prefers-reduced-motion: reduce) { #ui *, #ui *::before, #ui *::after, #mapDlg *, #boot, #boot *, #heroBar *, #homeBtn, #toast { transition: none !important; animation: none !important; } #bigname.in { opacity: 1; } #bigname.out { opacity: 0; } }
@@ -300,11 +282,17 @@ body.m #ui button, body.m #heroBar button { min-width: 44px; } body.m #helpBtn, 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }
 </script>
 <link rel="modulepreload" href="./map.js">
+<link rel="modulepreload" href="./files.js">
+<link rel="modulepreload" href="../../shared/assets/assets.js">
 <link rel="modulepreload" href="./abbey.js">
 <link rel="modulepreload" href="./abbeybase.js">
 <link rel="modulepreload" href="./abbeykit.js">
 <link rel="modulepreload" href="./abbeymat.js">
 <link rel="modulepreload" href="./abbeyparts.js">
+<link rel="modulepreload" href="./area.js">
+<link rel="modulepreload" href="./clickgo.js">
+<link rel="modulepreload" href="./mark.js">
+<link rel="modulepreload" href="./heroshade.js">
 <link rel="modulepreload" href="./asuna_home.js">
 <link rel="modulepreload" href="./boats.js">
 <link rel="modulepreload" href="./castle.js">
@@ -325,6 +313,7 @@ body.m #ui button, body.m #heroBar button { min-width: 44px; } body.m #helpBtn, 
 <link rel="modulepreload" href="./home_light.js">
 <link rel="modulepreload" href="./islet.js">
 <link rel="modulepreload" href="./lamp.js">
+<link rel="modulepreload" href="./later.js">
 <link rel="modulepreload" href="./layout.js">
 <link rel="modulepreload" href="./mountain.js">
 <link rel="modulepreload" href="./mtmat.js">
@@ -340,18 +329,101 @@ body.m #ui button, body.m #heroBar button { min-width: 44px; } body.m #helpBtn, 
 <link rel="modulepreload" href="./terrace.js">
 <link rel="modulepreload" href="./texkit.js">
 <link rel="modulepreload" href="./wall.js">
+<link rel="modulepreload" href="./warp.js">
 <link rel="modulepreload" href="./water.js">
 <link rel="modulepreload" href="./winflora.js">
+<link rel="modulepreload" href="./bake.js">
+<link rel="modulepreload" href="./blades.js">
+<link rel="modulepreload" href="./bloom.js">
+<link rel="modulepreload" href="./castleleaf.js">
+<link rel="modulepreload" href="./clock.js">
+<link rel="modulepreload" href="./crag.js">
+<link rel="modulepreload" href="./crags.js">
+<link rel="modulepreload" href="./geow.js">
+<link rel="modulepreload" href="./groundbin.js">
+<link rel="modulepreload" href="./hill.js">
+<link rel="modulepreload" href="./isletgeo.js">
+<link rel="modulepreload" href="./leaf.js">
+<link rel="modulepreload" href="./lite.js">
+<link rel="modulepreload" href="./noise.js">
+<link rel="modulepreload" href="./pave.js">
+<link rel="modulepreload" href="./sand.js">
+<link rel="modulepreload" href="./shore.js">
+<link rel="modulepreload" href="./stone.js">
+<link rel="modulepreload" href="./stonebin.js">
+<link rel="modulepreload" href="./vine.js">
+<link rel="modulepreload" href="./cityfar.js">
+<link rel="modulepreload" href="./clump.js">
+<link rel="modulepreload" href="./clumpgeo.js">
+<link rel="modulepreload" href="./conair.js">
+<link rel="modulepreload" href="./concarve.js">
+<link rel="modulepreload" href="./concliff.js">
+<link rel="modulepreload" href="./confall.js">
+<link rel="modulepreload" href="./confloor.js">
+<link rel="modulepreload" href="./conland.js">
+<link rel="modulepreload" href="./conlodge.js">
+<link rel="modulepreload" href="./conpath.js">
+<link rel="modulepreload" href="./conplan.js">
+<link rel="modulepreload" href="./conrock.js">
+<link rel="modulepreload" href="./conroom.js">
+<link rel="modulepreload" href="./conthru.js">
+<link rel="modulepreload" href="./conunder.js">
+<link rel="modulepreload" href="./dmath.js">
+<link rel="modulepreload" href="./labcloud.js">
+<link rel="modulepreload" href="./labcourt.js">
+<link rel="modulepreload" href="./labcrag.js">
+<link rel="modulepreload" href="./labfalls.js">
+<link rel="modulepreload" href="./labguard.js">
+<link rel="modulepreload" href="./labhall.js">
+<link rel="modulepreload" href="./labkit.js">
+<link rel="modulepreload" href="./labland.js">
+<link rel="modulepreload" href="./labmason.js">
+<link rel="modulepreload" href="./labplan.js">
+<link rel="modulepreload" href="./labroad.js">
+<link rel="modulepreload" href="./labthru.js">
+<link rel="modulepreload" href="./labtower.js">
+<link rel="modulepreload" href="./lodfade.js">
+<link rel="modulepreload" href="./lowidx.js">
+<link rel="modulepreload" href="./passes.js">
+<link rel="modulepreload" href="./plaza.js">
+<link rel="modulepreload" href="./plazakit.js">
+<link rel="modulepreload" href="./plazaplan.js">
+<link rel="modulepreload" href="./pzair.js">
+<link rel="modulepreload" href="./pzarc.js">
+<link rel="modulepreload" href="./pzfloor.js">
+<link rel="modulepreload" href="./pzfly.js">
+<link rel="modulepreload" href="./pzgate.js">
+<link rel="modulepreload" href="./pzgrand.js">
+<link rel="modulepreload" href="./pzkit.js">
+<link rel="modulepreload" href="./pzmon.js">
+<link rel="modulepreload" href="./pzquay.js">
+<link rel="modulepreload" href="./pzstone.js">
+<link rel="modulepreload" href="./pztp.js">
+<link rel="modulepreload" href="./pzwater.js">
+<link rel="modulepreload" href="./rockcarve.js">
+<link rel="modulepreload" href="./rockisle.js">
+<link rel="modulepreload" href="./rockland.js">
+<link rel="modulepreload" href="./rockpile.js">
+<link rel="modulepreload" href="./rockplan.js">
+<link rel="modulepreload" href="./rockthin.js">
+<link rel="modulepreload" href="./rocktree.js">
+<link rel="modulepreload" href="./surf.js">
 </head>
 <body>
 <div id="boot" role="status">
   <div class="bg"></div><div class="rose"></div>
   <div class="in"><div class="no" data-en="FLOOR 061 · THE LAKE CASTLE">第 061 層・湖心城堡</div><div class="nm" data-en="Selmburg">賽爾姆堡</div><div class="wp" data-en="Work in progress">未完成・還在蓋</div>
-    <div class="ln"><i></i><b></b></div><div class="tx"><span id="bootTxt" aria-live="polite" data-en="Opening the gates…">正在打開城門…</span><span id="bootPct"></span></div><div class="er"></div><button class="again" type="button" data-en="Try again" onclick="location.reload()">再試一次</button></div>
+    <div class="ln"><i></i><b></b></div><div class="tx"><span id="bootTxt" aria-live="polite" data-en="Opening the gates…">正在打開城門…</span><span id="bootPct"></span></div><div class="er"></div><button class="again" type="button" data-en="Try again" onclick="location.reload()">再試一次</button><button class="anyway" type="button" data-en="Enter anyway">先進去看看</button></div>
 </div>
 <script>
-// 防崩（2026-12-24 用户「手机加载到一半一直崩」）：iPhone 的 Safari 内存不够时会把整页关掉重开，又从头载、又崩。
-//   载入走到哪一步记在手机里（localStorage）；下次打开发现上次没走完、也不是自己离开的，就换省内存的画法：__lite＝1（少画市集、特效降一级）、2（最省）
+// 字不能选、图不能拖走：按住要开始选就挡掉；万一还是选到了，马上清掉。可以打字的框照旧（2026-12-25）
+(() => {
+  const typing = (n) => { const e = n && (n.nodeType === 1 ? n : n.parentElement); return !!(e && e.closest && e.closest('input, textarea')); };
+  for (const t of ['selectstart', 'dragstart']) document.addEventListener(t, (e) => { if (!typing(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('selectionchange', () => { const s = getSelection(); if (s && s.rangeCount && !s.isCollapsed && !typing(document.activeElement)) s.removeAllRanges(); });
+})();
+// 防崩（2026-12-24）：iPhone 的 Safari 内存不够时会把整页关掉重开，又从头载、又崩。
+//   载入走到哪一步记在手机里（localStorage）；下次打开发现上次没走完、也不是自己离开的，就换省内存的画法：__lite＝1（特效降一级）、2（最省）
 //   只管手指操作的（手机、平板）；同一版记一天。网址加 lite=0 / 1 / 2 可以硬指定
 (() => {
   const K = 'sao61boot', q = new URLSearchParams(location.search), ver = window.__VER || 'dev', touch = matchMedia('(pointer: coarse)').matches, now = Date.now();
@@ -367,13 +439,40 @@ body.m #ui button, body.m #heroBar button { min-width: 44px; } body.m #helpBtn, 
 })();
 </script>
 <script>
+// 3D 画不出来的时候（2026-12-26 玩家回报「进城后一片纯白，左上角还有一个小破图」：显卡断线以后，浏览器会自己把画布涂成纯白、在左上角放一个小图示）
+//   → 把画布收起来，盖一块说得清楚的牌子，给「省電模式再試一次」（?lite=1，已经是 1 就换 2）
+//   lost＝画到一半显卡断线；none＝一开始就建不起来；blank＝开好了却整张同一个颜色（map.js 的 PEEK 会看）
+(() => {
+  const D = document, lv = () => Math.max(0, +window.__lite || 0), en = new URLSearchParams(location.search).get('lang') === 'en';
+  const go = (lite) => { const p = new URLSearchParams(location.search); if (lite) p.set('lite', lite); return location.pathname + '?' + p + location.hash; };
+  const SAY = {
+    lost: [['3D 畫面斷線了', '顯示卡畫到一半停了，常見的原因是記憶體不夠，或瀏覽器沒有開「硬體加速」。可以先用省電模式試試。'], ['The 3D picture stopped', 'The graphics chip gave up part-way. Common causes: not enough memory, or hardware acceleration is off. Try light mode first.']],
+    none: [['這裡開不了 3D', '瀏覽器沒有給 3D 畫面（WebGL 2）。請在瀏覽器設定裡打開「硬體加速」，或換新版的 Chrome、Edge、Firefox。'], ['3D cannot start here', 'This browser gave us no WebGL 2. Turn on hardware acceleration in its settings, or use a recent Chrome, Edge or Firefox.']],
+    blank: [['3D 畫面是空的', '這張顯示卡看不懂其中一段畫法，所以什麼都沒畫出來。可以先用省電模式試試。'], ['The 3D picture is empty', 'This graphics chip could not run part of the drawing code, so nothing shows. Try light mode first.']],
+  };
+  let up = '';
+  window.__sos = (why) => {
+    if (up || !SAY[why]) return false; up = why; const n = lv(), a = SAY[why][en ? 1 : 0], b = SAY[why][en ? 0 : 1], btn = (href, zh, e, cls) => { const x = D.createElement('a'); x.href = href; x.className = cls; x.innerHTML = '<b></b><small></small>'; x.firstChild.textContent = en ? e : zh; x.lastChild.textContent = en ? zh : e; return x; };
+    const box = D.createElement('div'), inn = D.createElement('div'), row = D.createElement('div'), put = (tag, t, lang) => { const x = D.createElement(tag); x.textContent = t; x.lang = lang; inn.appendChild(x); return x; }, L = ['zh-Hant', 'en'];
+    box.id = 'sos'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-labelledby', 'sosT'); row.className = 'row';
+    put('h2', a[0], L[+en]).id = 'sosT'; put('p', a[1], L[+en]); put('p', b[0] + (en ? '。' : '. ') + b[1], L[+!en]).className = 'two';
+    const first = n < 2 ? btn(go(2), '省電模式再試一次', 'Try again in light mode', 'go') : btn(go(0), '再試一次', 'Try again', 'go'); row.appendChild(first); if (n < 2) row.appendChild(btn(go(0), '照原來的再試一次', 'Try again as before', 'no'));
+    if (why === 'blank') { const x = btn('#', '先關掉這塊牌子', 'Hide this', 'no'); x.addEventListener('click', (e) => { e.preventDefault(); box.remove(); up = ''; }); row.appendChild(x); }
+    inn.appendChild(row); box.appendChild(inn); const v = D.getElementById('view'), m = D.getElementById('mapDlg'); if (v && why !== 'blank') v.style.visibility = 'hidden'; if (m && m.open) m.close(); if (D.pointerLockElement) D.exitPointerLock();
+    D.body.appendChild(box); first.focus({ preventScroll: true }); return true;
+  };
+  D.addEventListener('webglcontextlost', (e) => { if (e.target && e.target.id === 'view') __sos('lost'); }, true);
+  D.addEventListener('webglcontextcreationerror', (e) => { if (e.target && e.target.id === 'view') __sos('none'); }, true);
+})();
+</script>
+<script>
 // 开启画面：map.js 每盖好一段就叫 __boot.step('下一段在做什么', 大约几秒)；全部好了叫 __boot.done()
 (() => {
-  const $ = (q) => document.querySelector('#boot ' + q), box = document.getElementById('boot'), q = new URLSearchParams(location.search), en = q.get('lang') === 'en', bar = $('.ln i'), T0 = performance.now(), TOTAL = 11.9;
+  const $ = (q) => document.querySelector('#boot ' + q), box = document.getElementById('boot'), q = new URLSearchParams(location.search), en = q.get('lang') === 'en', bar = $('.ln i'), T0 = performance.now(), TOTAL = 10.2;
   let spent = 0, cur = 0, t1 = T0, k = 1, over = false; const log = [];
   // 背景图：照要去的时间挑（夜里开就给夜景）；没指定＝开场预设的夜晚
-  const night = q.get('time') === 'night' || (!q.get('time') && !q.get('view')), dusk = q.get('time') === 'dusk', day = q.get('time') === 'day' || (q.get('view') && !/^(oblique|plaza|gate)$/.test(q.get('view'))), pic = night ? 'boot_night' : !dusk && day ? 'boot_day' : 'boot_dusk', im = new Image(), bg = $('.bg');   // 跟开场第一眼同一个时间、同一个取景（tools/bootshot.cjs 拍的；直的手机用 _p 那份）
-  im.onload = () => { bg.style.backgroundImage = 'url(' + im.src + ')'; bg.classList.add('on'); }; im.src = 'textures/' + pic + (window.innerHeight > window.innerWidth ? '_p' : '') + '.webp';
+  const night = q.get('time') === 'night' || (!q.get('time') && !q.get('view')), dusk = q.get('time') === 'dusk', day = q.get('time') === 'day' || (q.get('view') && !/^(oblique|plaza|gate)$/.test(q.get('view'))), pic = night ? 'boot_night' : !dusk && day ? 'boot_day' : 'boot_dusk', im = new Image(), bg = $('.bg'); window.__time1 = pic.slice(5);   // 跟开场第一眼同一个时间、同一个取景（tools/bootshot.cjs 拍的；直的手机用 _p 那份）
+  im.onload = () => { bg.style.backgroundImage = 'url(' + im.src + ')'; bg.classList.add('on'); }; import('./files.js').then((F) => F.floorKeep('./textures/' + pic + (window.innerHeight > window.innerWidth ? '_p' : '') + '.webp')).then((u) => { im.src = u; }).catch(() => {});
   // 玫瑰窗（2026-12-24 界面重做）：石墙挖一扇大圆窗，进度走多少，玻璃就一格一格亮起来看到外面；最后镜头穿窗进城。
   //   每一格是一块小小的 div，只动透明度、排好先后 → 交给浏览器跑，主程式忙着盖城时也照样一格一格亮
   const ROSE = $('.rose'); let lit = 0, panes = [];
@@ -387,15 +486,25 @@ body.m #ui button, body.m #heroBar button { min-width: 44px; } body.m #helpBtn, 
     for (let i = 0; i < 12; i++) { const [x, y] = at(R * 0.905, i * 30 + 15), r = R * 0.062; holes.push(circ(cx + x, cy + y, r)); el.push(`<div class="pne" style="left:${F(cx + x - r)}px;top:${F(cy + y - r)}px;width:${F(2 * r)}px;height:${F(2 * r)}px;border-radius:50%"></div>`); }
     const all = holes.join(''), ring = circ(cx, cy, R * 1.05), st = (d, w, c, o) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${F(w * q)}"${o ? ` opacity="${o}"` : ''}/>`;
     ROSE.innerHTML = el.join('') + `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="bgold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBE9B8"/><stop offset=".45" stop-color="#D8B566"/><stop offset=".75" stop-color="#A97C33"/><stop offset="1" stop-color="#EBCB82"/></linearGradient><linearGradient id="brim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8697B8"/><stop offset=".4" stop-color="#56658A"/><stop offset="1" stop-color="#34415F"/></linearGradient><linearGradient id="bfoot" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#040817" stop-opacity="0"/><stop offset=".8" stop-color="#040817" stop-opacity=".72"/><stop offset="1" stop-color="#040817" stop-opacity=".85"/></linearGradient><clipPath id="broc"><path clip-rule="evenodd" d="M0 0H${W}V${H}H0Z${all}"/></clipPath></defs>
-    <g clip-path="url(#broc)"><path d="M0 0H${W}V${H}H0Z" fill="#18203A"/><image href="textures/ui_wall_dark.webp" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/><path d="M0 0H${W}V${H}H0Z" fill="url(#bfoot)"/><circle cx="${F(cx)}" cy="${F(cy)}" r="${F(R)}" fill="#26324F"/></g>${st(ring, 74, '#02050F', 0.2)}${st(ring, 58, '#02050F', 0.25)}${st(ring, 44, '#0A1020')}${st(ring, 40, 'url(#brim)')}${st(ring, 26, '#0B1224')}${st(ring, 21, 'url(#brim)')}${st(ring, 7, '#0A1020')}${st(circ(cx, cy, R * 1.05 + 6 * q), 2.4, 'url(#bgold)')}${st(circ(cx, cy, R * 0.985), 2, 'url(#bgold)')}${st(all, 11, '#0A1020')}${st(all, 7, 'url(#brim)')}${st(all, 1.8, 'url(#bgold)')}</svg>`;
+    <g clip-path="url(#broc)"><path d="M0 0H${W}V${H}H0Z" fill="#18203A"/><image ${window.__art ? window.__art('ui_wall_dark') : 'data-pic="ui_wall_dark"'} width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/><path d="M0 0H${W}V${H}H0Z" fill="url(#bfoot)"/><circle cx="${F(cx)}" cy="${F(cy)}" r="${F(R)}" fill="#26324F"/></g>${st(ring, 74, '#02050F', 0.2)}${st(ring, 58, '#02050F', 0.25)}${st(ring, 44, '#0A1020')}${st(ring, 40, 'url(#brim)')}${st(ring, 26, '#0B1224')}${st(ring, 21, 'url(#brim)')}${st(ring, 7, '#0A1020')}${st(circ(cx, cy, R * 1.05 + 6 * q), 2.4, 'url(#bgold)')}${st(circ(cx, cy, R * 0.985), 2, 'url(#bgold)')}${st(all, 11, '#0A1020')}${st(all, 7, 'url(#brim)')}${st(all, 1.8, 'url(#bgold)')}</svg>`;
     panes = [...ROSE.querySelectorAll('.pne')]; for (let i = 0; i < lit; i++) panes[i].style.opacity = 0;
   }
+  let air = 0;   // 上一次让浏览器喘气是什么时候
   roseBuild(); window.addEventListener('resize', () => { if (!over) roseBuild(); }, true);
   // 开启中不理按键和点击（东西还没盖好；「再試一次」除外）
-  const stop = (e) => { if (!over && !(e.target && e.target.closest && e.target.closest('#boot .again'))) { e.stopImmediatePropagation(); if (e.type === 'wheel' || e.type === 'touchmove') e.preventDefault(); } };
+  const stop = (e) => { if (!over && !(e.target && e.target.closest && e.target.closest('#boot .again, #boot .anyway'))) { e.stopImmediatePropagation(); if (e.type === 'wheel' || e.type === 'touchmove') e.preventDefault(); } };
   for (const t of ['keydown', 'keyup', 'keypress', 'pointerdown', 'pointerup', 'pointermove', 'click', 'dblclick', 'wheel', 'touchstart', 'touchmove', 'contextmenu', 'resize', 'blur', 'visibilitychange', 'pointerlockchange']) window.addEventListener(t, stop, { capture: true, passive: false });
   const bad = (msg) => { if (over) return; box.classList.add('bad'); $('.er').textContent = msg; };
   const pct = () => Math.min(99, Math.round((spent / TOTAL) * 100));
+  // 素材沒載到（files.js 通知）：開門以前看一次，有缺就先說明、請他再試；也可以按「先進去看看」。先算好的地形、存檔、王房間的光不算：沒有會當場重算
+  const gone = new Map(); let anyway = false, told = -1e9;
+  const sorry = () => { const m = Math.ceil(Math.max(0, ...gone.values()) / 60); return m ? (en ? `Too many people are downloading. Please try again in about ${m} min.` : `下載的人太多了，大約 ${m} 分鐘後再試一次。`) : en ? `Some files did not load (${gone.size}). Please check your connection and try again.` : `有 ${gone.size} 個檔案沒有載到，請檢查網路再試一次。`; };
+  const lack = () => { if (anyway || !gone.size) return false; box.classList.add('lost'); bad(sorry()); return true; };
+  $('.anyway').addEventListener('click', () => { anyway = true; box.classList.remove('bad', 'lost'); window.__boot.done(); });
+  window.addEventListener('f61lost', (e) => {
+    const { path, wait } = e.detail; if (/(ground|bake|lair)_\w+\.bin$/.test(path)) return; gone.set(path, wait); if (!over || performance.now() - told < 60e3) return; told = performance.now(); const el = document.getElementById('toast'); if (!el) return;
+    el.textContent = sorry() + (en ? ' (Refresh with F5.)' : '（按 F5 重新整理）'); el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 6000);
+  });
   window.__boot = {
     log, bad,
     // 下一段：文字换掉、进度条用「大约几秒」慢慢走到下一段的终点（动画交给浏览器，这一段再忙它也会走），然后让浏览器喘一口气
@@ -407,54 +516,50 @@ body.m #ui button, body.m #heroBar button { min-width: 44px; } body.m #helpBtn, 
       return this.tick();
     },
     // 只喘一口气（同一段里太长的地方用）
-    tick: () => new Promise((r) => { let ok = 0; const go = () => { if (!ok) { ok = 1; r(); } }; if (document.hidden) return void setTimeout(go, 0); requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 150); }),
-    done() { if (over) return; over = true; if (window.__guard) __guard.step('開好以後'); rose(1, 0.3); log.push([Math.round(performance.now()), '好了']); bar.style.transition = 'transform .35s ease-out'; bar.style.transform = 'scaleX(1)'; document.getElementById('bootPct').textContent = '100%'; const end = () => box.remove(); { const m = getComputedStyle(bg).transform; bg.style.animation = 'none'; bg.style.transform = m; void bg.offsetWidth; bg.style.transform = 'none'; }   /* 慢慢对准真的画面 */ if (q.get('nolabels')) end(); else { setTimeout(() => box.classList.add('go'), 260); setTimeout(end, 1600); } window.dispatchEvent(new Event('resize')); window.dispatchEvent(new Event('f61ready')); },   // f61ready：城盖好了，ui.js 把按钮换上新样子
+    //   刚喘过不到 70 毫秒就先不等：一格一格等加起来也要大半秒，短的几步并在一起
+    tick: () => performance.now() - air < 70 ? Promise.resolve() : new Promise((r) => { let ok = 0; const go = () => { if (!ok) { ok = 1; air = performance.now(); r(); } }; if (document.hidden) return void setTimeout(go, 0); requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 150); }),
+    done() { if (over || lack()) return; over = true; if (window.__guard) __guard.step('開好以後'); rose(1, 0.3); log.push([Math.round(performance.now()), '好了']); bar.style.transition = 'transform .35s ease-out'; bar.style.transform = 'scaleX(1)'; document.getElementById('bootPct').textContent = '100%'; const end = () => box.remove(); { const m = getComputedStyle(bg).transform; bg.style.animation = 'none'; bg.style.transform = m; void bg.offsetWidth; bg.style.transform = 'none'; }   /* 慢慢对准真的画面 */ if (q.get('nolabels')) end(); else { setTimeout(() => box.classList.add('go'), 260); setTimeout(end, 1600); } window.dispatchEvent(new Event('resize')); window.dispatchEvent(new Event('f61ready')); },   // f61ready：城盖好了，ui.js 把按钮换上新样子
   };
   if (en) for (const el of box.querySelectorAll('[data-en]')) el.textContent = el.dataset.en;
   window.addEventListener('error', (e) => { const m = String((e.error && e.error.stack) || e.message || ''); if (m) bad((en ? 'Something went wrong while loading. Please refresh.' : '開啟時出了點問題，請重新整理一次（F5）。') + ' ' + String(e.message || '').slice(0, 160)); });
-  window.addEventListener('unhandledrejection', (e) => bad((en ? 'Something went wrong while loading. Please refresh.' : '開啟時出了點問題，請重新整理一次（F5）。') + ' ' + String((e.reason && e.reason.message) || e.reason || '').slice(0, 160)));
-  try { const g = document.createElement('canvas').getContext('webgl2'); if (!g) bad(en ? 'This browser cannot show 3D (WebGL 2).' : '這個瀏覽器不能顯示 3D（沒有 WebGL 2），請換新版的 Chrome 或 Edge。'); else { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) { }
+  // 素材放在主倉外（#684）：下載的人太多要排隊時寫出來，不要讓人以為當機
+  window.addEventListener('f61wait', (e) => { if (!over) document.getElementById('bootTxt').textContent = en ? `Many people are downloading, waiting ${e.detail}s…` : `下載的人比較多，等 ${e.detail} 秒…`; });
+  window.addEventListener('unhandledrejection', (e) => bad(e.reason && e.reason.retryAfterSeconds ? (en ? `Too many people are downloading. Please try again in about ${Math.ceil(e.reason.retryAfterSeconds / 60)} min.` : `下載的人太多了，大約 ${Math.ceil(e.reason.retryAfterSeconds / 60)} 分鐘後再試一次。`) : (en ? 'Something went wrong while loading. Please refresh.' : '開啟時出了點問題，請重新整理一次（F5）。') + ' ' + String((e.reason && e.reason.message) || e.reason || '').slice(0, 160)));
+  try { const g = document.createElement('canvas').getContext('webgl2'); if (!g) __sos('none'); if (!g) bad(en ? 'This browser cannot show 3D (WebGL 2).' : '這個瀏覽器不能顯示 3D（沒有 WebGL 2），請換新版的 Chrome 或 Edge。'); else { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) { }
 })();
 </script>
-<canvas id="view"></canvas>
+<canvas id="view" role="img" aria-label="第 61 層 賽爾姆堡，3D 場景"></canvas>
 <div id="labels"></div>
-<!-- 界面（2026-12-24 重做）：平常只有城里的四样东西——旗（標題・關於）、钟（時間・北邊）、窗（選單）、门（走進城裡）。样子和图案由 ui.js 画，功能照旧是 map.js -->
+<!-- 界面（2026-12-25 网游的排版）：左上人物、右上小地图（点一下打开大地图）、下面技能栏、右下選單；选单是一块小面板。样子和图案由 ui.js 画，功能照旧是 map.js -->
 <div id="ui">
   <div id="scrim"></div>
-  <button id="flag" class="obj" type="button"></button>
-  <div id="clock" class="obj" role="group"></div>
+  <div id="mini" class="obj"><button type="button" id="miniMap" data-do="map"><canvas></canvas><span class="n"></span></button><i class="ring"></i><div id="clock" role="group"></div><div class="under"><div id="where" role="status"></div><div class="tag"><span id="xy"></span></div></div></div>
+  <div id="bar" class="obj" role="group"></div>
+  <div id="dock" class="obj"></div>
   <div id="scale" class="obj"><i></i><span></span></div>
-  <div id="sill" class="obj"></div>
   <div id="help" class="obj"></div>
-  <button id="helpBtn" class="obj" type="button"></button>
   <div id="joy" class="obj stay"><i></i></div>
   <div id="vert" class="obj stay"><button type="button" value="1" aria-label="上升" data-en-label="Up"></button><button type="button" value="-1" aria-label="下降" data-en-label="Down"></button></div>
   <div id="hint" class="obj stay"></div>
   <div id="bigname" aria-hidden="true"></div>
-  <button id="timeBtn" type="button" tabindex="-1" aria-hidden="true">黃昏</button>
+  <button id="timeBtn" type="button" tabindex="-1" aria-hidden="true">黃昏</button><button id="walkBtn" type="button" tabindex="-1" hidden></button>
   <section id="helpAll" class="gone" role="dialog"></section>
-  <section id="menu" class="ov gone zoom" role="dialog">
-    <div class="wall"></div>
-    <div id="views"><button type="button" class="light" data-view="island"></button><button type="button" class="light" data-view="floor"></button><button type="button" class="light" data-view="oblique"></button><button type="button" class="light" data-view="plaza"></button><button type="button" class="light" data-view="gate"></button></div>
-    <div class="ask"></div>
-    <div id="niches"><button type="button" class="niche" id="walkBtn"></button><button type="button" class="niche" id="flyBtn"></button><button type="button" class="niche" id="mapBtn"></button><button type="button" class="niche" id="placesBtn"></button><button type="button" class="niche" id="galBtn"></button><button type="button" class="niche" id="cleanBtn"></button><button type="button" class="niche" id="aboutBtn"></button></div>
-  </section>
+  <section id="soundBox" class="gone" role="dialog"></section>
+  <section id="menu" class="gone" role="dialog"></section>
   <section id="placesBox" class="side gone" role="dialog"><div class="frame"></div><div class="in"><div class="hd"></div><div class="scr"><div class="grp g1"></div><div id="places"></div><div class="grp g2"></div><div id="vistas"></div></div><div class="ft"></div></div></section>
   <aside id="gallery" hidden aria-label="圖鑑" data-en-label="Gallery">
     <div id="galInfo" class="idle"><div class="no"></div><b data-en="Pick one: the camera flies to it">點一件，鏡頭就飛過去</b><p></p><div class="pn"></div></div>
     <div id="galPane" class="side"><div class="frame"></div><div class="in"><div class="hd"></div><label class="find"><input id="galSearch" type="search"></label><div id="cats"></div><div id="galList"></div><div class="ft"><span class="cnt"><span id="galCount"></span></span><button id="galClose" class="x" type="button"></button></div></div></div>
   </aside>
   <section id="about" class="gone" role="dialog"><div class="frame"></div><div class="in"><div class="top"></div><details><summary></summary><p class="cr" id="crMore"></p><div id="stats"></div></details><div class="row"></div></div></section>
-  <section id="time" class="gone" role="dialog"></section>
 </div>
 <button id="homeBtn" type="button"></button>
 <div id="toast" aria-live="polite"></div>
 <dialog id="mapDlg" aria-label="地圖" data-en-label="Map" autofocus tabindex="-1">
-  <div id="mapView"><div id="mapInner"><canvas id="mapCv"></canvas><div id="mapChart"></div><div id="mapMarks"></div><i id="mapMe"></i></div><span id="mapMeTx"></span></div>
+  <div id="mapView"><svg id="mapRim" aria-hidden="true"><path/><path/><path/><path/><path/></svg><div id="mapMarks"></div><i id="mapMe"></i><span id="mapMeTx"></span></div>
   <div class="wall"></div>
   <div id="mapHead"></div><div id="mapKey"></div>
-  <div id="mapBar"><button type="button" class="tool" id="mapChartBtn" aria-pressed="true"></button><button type="button" class="tool" id="mapPhotoBtn" aria-pressed="false"></button><button type="button" class="tool" id="mapLocate"></button><button type="button" class="tool" id="mapFit"></button><button type="button" class="tool" data-z="1.5"></button><button type="button" class="tool" data-z="0.67"></button><button type="button" class="tool" id="mapClose"></button></div>
-  <button type="button" id="mapInset"></button>
+  <div id="mapBar"><button type="button" class="tool" id="mapLocate"></button><button type="button" class="tool" id="mapFit"></button><button type="button" class="tool" data-z="1.5"></button><button type="button" class="tool" data-z="0.67"></button><button type="button" class="tool" id="mapClose"></button></div>
 </dialog>
 <script src="./ui_geo.js" defer></script>
 <script src="./ui.js"></script>

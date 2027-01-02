@@ -2,6 +2,8 @@
 // tarred wood and bark (a few percent of white to begin with) end up black and lose their boards and edges.
 // Here brown paint takes more of the sky light the darker it is. Sunlight, lamp light and shadows stay as they are, and so do pale
 // surfaces and cool ones (slate, shutters, window glass).
+import { patchMaterial } from '../../shared/anime/patch-material.js';
+
 export const lift = {day:2.6,night:3.4,bark:5.5}, pale = .22;
 
 const code = strength => `#include <lights_fragment_end>
@@ -39,12 +41,6 @@ export const leafPaint = (gap, gain = 0) => `
   }`;
 
 // For a material of its own, by day and night alike. Keeps what already hooks into its shader.
-export function brightenShade(material, amount = lift.day) {
-  const before = material.onBeforeCompile, key = material.customProgramCacheKey.bind(material);
-  material.onBeforeCompile = function (shader, renderer) {
-    before.call(this,shader,renderer);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',code(amount.toFixed(2)));
-  };
-  material.customProgramCacheKey = () => key()+'|shade-lift '+amount;
-  return material;
-}
+export const brightenShade = (material, amount = lift.day) => patchMaterial(material,'shade-lift '+amount,shader => {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',code(amount.toFixed(2)));
+});

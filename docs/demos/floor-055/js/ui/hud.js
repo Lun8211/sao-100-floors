@@ -22,9 +22,10 @@ function toast(big,small,secs){
 function refreshHUD(){
   var k=kernel.clamp(kernel.player.hp/kernel.player.maxHp,0,1);
   kernel.$("hpfill").style.width=(k*100)+"%";
-  kernel.$("hpfill").style.background=k>0.5?"linear-gradient(180deg,#b8f59a,#58c94e 45%,#2f9e3e)":
-    k>0.22?"linear-gradient(180deg,#ffe29a,#e8b23e 45%,#c78a1e)":
-    "linear-gradient(180deg,#ffb09a,#e84b3c 45%,#a41f18)";
+  /* S54：血條色吃 --us-life/warn/danger，white/holo 兩款自動換裝（fallback 原色） */
+  kernel.$("hpfill").style.background=k>0.5?"linear-gradient(180deg,color-mix(in srgb,var(--us-life,#58c94e) 55%,#fff),var(--us-life,#58c94e) 45%,color-mix(in srgb,var(--us-life,#58c94e) 72%,#000))":
+    k>0.22?"linear-gradient(180deg,color-mix(in srgb,var(--us-warn,#e8b23e) 55%,#fff),var(--us-warn,#e8b23e) 45%,color-mix(in srgb,var(--us-warn,#e8b23e) 72%,#000))":
+    "linear-gradient(180deg,color-mix(in srgb,var(--us-danger,#e84b3c) 55%,#fff),var(--us-danger,#e84b3c) 45%,color-mix(in srgb,var(--us-danger,#e84b3c) 72%,#000))";
   kernel.$("hpnum").textContent=Math.max(0,Math.round(kernel.player.hp)).toLocaleString("en-US")+" / "+kernel.player.maxHp.toLocaleString("en-US");
   kernel.$("invHeal").textContent=kernel.player.heal;kernel.$("invIngot").textContent=kernel.player.ingot;
   kernel.$("invCol").textContent=kernel.player.col.toLocaleString("en-US");
@@ -95,7 +96,7 @@ function startAttack(n,queued){
 
 function applyHit(){
   var range=3.1*(kernel.weaponStats?.rangeMul||1),arc=1.25,hitAny=false; /* 武器距離 */
-  var base=[1500,1650,2400][kernel.player.combo]*(kernel.player.atkMul||1)*(kernel.weaponStats?.dmgMul||1); /* Buff × 武器單發 */
+  var base=[1500,1650,2400][kernel.player.combo]*(kernel.player.atkMul||1)*(kernel.weaponStats?.dmgMul||1)*(kernel.atkBuffMul55?kernel.atkBuffMul55():1); /* Buff × 武器單發 */
   var seg=kernel.player.combo+1,segCol=kernel.skillVfx?kernel.skillVfx.segColors[kernel.player.combo]:0xbfe4f6;
   function inArc(x,z,r){
     var dx=x-kernel.player.pos.x,dz=z-kernel.player.pos.z,d=Math.hypot(dx,dz);
@@ -116,8 +117,9 @@ function applyHit(){
     if(m.hp<=0){
       m.dead=26;m.rig.g.visible=false;kernel.sfx("shatter");
       kernel.burst(m.x,1.3,m.z,64,0x9fd4f0,6,3.5);
-      var col=Math.round(kernel.rr(1800,3400));kernel.player.col+=col;
-      kernel.toast("擊破　"+m.def.name,"獲得 "+m.def.xp+"　·　"+col.toLocaleString("en-US")+" 柯爾",2.4);
+      var col=kernel.addCol?kernel.addCol(Math.round(kernel.rr(330,550)),{repeat:true}):0;
+      if(kernel.addMaterial)kernel.addMaterial(m.def.xp,1);
+      kernel.toast("擊破　"+m.def.name,"素材 "+m.def.xp+" 入庫　·　"+col.toLocaleString("en-US")+" 柯爾"+(col?"":"（今日上限，素材照掉）"),2.4);
       kernel.refreshHUD();
     }
   });
@@ -134,8 +136,10 @@ function applyHit(){
     if(kernel.dragon.hp<=0){
       kernel.dragon.dead=90;kernel.dragon.rig.g.visible=false;kernel.dragon.col.off=true;kernel.sfx("shatter");kernel.sfx("dragon");
       kernel.burst(kernel.dragon.x,3.4,kernel.dragon.z,160,0xbfe6fa,9,5);
-      kernel.player.ingot+=2;kernel.player.col+=48000;
-      kernel.toast("白龍 X'rphan　討伐完成","水晶錠 ×2　·　48,000 柯爾　·　拿去 48 層琳達斯吧。",5);
+      kernel.player.ingot+=2;
+      var dragonFirst=kernel.claimDragonFirst?kernel.claimDragonFirst():true;
+      var dragonCol=kernel.addCol?kernel.addCol(dragonFirst?8800:2200,{repeat:!dragonFirst}):0;
+      kernel.toast("白龍 X'rphan　討伐完成","水晶錠 ×2　·　"+dragonCol.toLocaleString("en-US")+" 柯爾"+(dragonFirst?"（首次）":"（再打，計入每日上限）")+"　·　拿去 48 層琳達斯吧。",5);
       kernel.gainRep(3,1);
       kernel.setObjective("白龍已退。帶著水晶錠回城，或從轉移門前往 56 層帕尼村完成護衛委託。");
       kernel.refreshHUD();

@@ -4,6 +4,8 @@ import { createInventory } from '../../shared/life-skills/life-skills.js';
 import { SHOP_DATA } from './shop-data.js';
 import { LIFE_DATA } from './life-data.js';
 
+/** 擊敗三頭漩渦得到的 Col，每次通關只付一次（world.js 的 onBossDrop） */
+export const BOSS_COL = 8500;
 export const RARITY = {
   common: { name: '普通', color: '#d8d4c8' },
   uncommon: { name: '精良', color: '#6fd06a' },
@@ -42,19 +44,21 @@ export const itemInfo = (id) => ITEMS[id] || GOODS[id] || LIFE_ITEMS[id] || TUTO
 // 每列：物品、機率、數量範圍；同一隻魔物各列獨立擲骰
 export const DROPS = {
   treefolk: [['wet_leaf', 0.7, 1, 2], ['moss_core', 0.25, 1, 1], ['bluebell_knot', 0.06, 1, 1]],
-  mushroom: [['frenzy_spore', 0.75, 1, 3], ['cap_shard', 0.25, 1, 1], ['glade_gold', 0.05, 1, 1]],
-  crab: [['trough_shell', 0.6, 1, 1], ['crab_pincer', 0.2, 1, 1], ['reflection_pearl', 0.02, 1, 1]], // R28：毒蟹在石槽，掉濕槽甲殼為主
-  freshcrab: [['crab_pincer', 0.7, 1, 2], ['trough_shell', 0.1, 1, 1], ['reflection_pearl', 0.05, 1, 1]], // 鮮蟹在湖岸：細鉗為主，倒影珍珠較常見
+  mushroom: [['frenzy_spore', 0.93, 2, 5], ['cap_shard', 0.55, 1, 1], ['glade_gold', 0.11, 1, 1]],
+  crab: [['trough_shell', 0.98, 1, 1], ['crab_pincer', 0.33, 1, 1], ['reflection_pearl', 0.033, 1, 1]], // R28：毒蟹在石槽，掉濕槽甲殼為主
+  freshcrab: [['crab_pincer', 0.96, 1, 3], ['trough_shell', 0.18, 1, 1], ['reflection_pearl', 0.09, 1, 1]], // 鮮蟹在湖岸：細鉗為主，倒影珍珠較常見
   boss: [['trihead_scale', 1, 3, 3], ['clearflow_crystal', 1, 1, 1], ['seal_horn', 0.3, 1, 1]],
 };
 
-export function rollDrops(kind, rnd = Math.random) {
+// elite（共用 ELITE.drops）：表上第一列（最常見的那樣）至少 sure 份，稀有掉落的機率乘上 rare
+export function rollDrops(kind, rnd = Math.random, elite = null) {
   const out = [];
-  for (const [item, p, lo, hi] of DROPS[kind] || []) if (rnd() < p) out.push({ item, n: lo + Math.floor(rnd() * (hi - lo + 1)) });
+  for (const [i, [item, p, lo, hi]] of (DROPS[kind] || []).entries()) if (elite && !i) out.push({ item, n: Math.max(elite.sure, lo + Math.floor(rnd() * (hi - lo + 1))) });
+  else if (rnd() < p * (elite && ITEMS[item].rarity === 'rare' ? elite.rare : 1)) out.push({ item, n: lo + Math.floor(rnd() * (hi - lo + 1)) });
   return out;
 }
 
-// 背包：共用 createInventory，存在 localStorage（損壞時從空背包開始）
+// 背包：共用 createInventory，存在本層存檔（損壞時從空背包開始）
 export const BAG_KEY = 'f085.bag';
 export function createBag(store = null) {
   const inv = createInventory();

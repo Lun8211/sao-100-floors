@@ -5,6 +5,7 @@
 
 Writes into docs/demos/floor-024/ (near file / _low file, triangle limits laptop / phone):
     xmas_fir             snowy fir in an iron-hooped barrel, 8.11 m with the star ring  31,088 / 9,204
+    xmas_fir_mid         the same fir from 15 m on, laptop only                    14,000
     xmas_wreath          holly-and-reed wreath for a door                         250 / 150
     xmas_rail_ribbon     red ribbon, rope and three lamps for one railing bay     400 / 240
     xmas_window_candle   glass candle lamp for a window sill                      150 / 80
@@ -396,6 +397,9 @@ RING_R = .43            # star ring: centre line radius; tube radius below, so t
 RING_T = .045
 BASE_R = 2.55
 BARREL_H = .92
+# The laptop's fir from some metres on: the tiers, ornaments and lights of the near fir in their places, with fewer rows and simpler
+# ornaments. It counts as true, so what only asks for `low` builds the simple form.
+MID = 2
 # The quest hook keeps the point it had on the first fir (the quest and its tests read these).
 HOOK = {False: [-2.1, .85, 0.0], True: [-2.057, .992, 0.0]}
 
@@ -406,7 +410,7 @@ def smooth01(x):
 
 
 def tiers(low):
-    count = 7 if low else 9
+    count = 7 if low is True else 9
     out = []
     for k in range(count):
         t = k / (count - 1)
@@ -429,10 +433,11 @@ def lobe(u, sharp=.7):
 
 
 def tier(g, z, R, droop, phase, low, rng, lights, balls, fringe=True):
-    lobes = max(5, int(round(R * (4.2 if low else 5.2))))
-    sub = 4 if low else 6
+    lobes = max(5, int(round(R * (4.2 if low is True else 5.2))))
+    sub = 4 if low is True else 6
     cols = lobes * sub
-    rows = 3 if low else 5
+    rows = 3 if low is True else 5
+    keep = (0, 2, 5) if low == MID else range(rows + 1)
     jitter = [rng.uniform(.93, 1.05) for _ in range(lobes)]
     m = []
     for j in range(cols):
@@ -454,11 +459,17 @@ def tier(g, z, R, droop, phase, low, rng, lights, balls, fringe=True):
             j2 = (j + 1) % cols
             q = [grid[i][j], grid[i][j2], grid[i + 1][j2], grid[i + 1][j]]
             level = min(3, int((i + .5) / rows * 3.4 + rng.uniform(-.3, .5)))
-            sh = [.42 + .5 * i / rows] * 2 + [.42 + .5 * (i + 1) / rows] * 2
+            if i not in keep:
+                continue
+            i1 = min(k for k in keep if k > i)
+            if low == MID:
+                level = min(3, int((i + i1) / 2 / rows * 3.4 + (j % 3 - 1) * .3))
+            q = [grid[i][j], grid[i][j2], grid[i1][j2], grid[i1][j]]
+            sh = [.42 + .5 * i / rows] * 2 + [.42 + .5 * (min(k for k in keep if k > i) if i in keep else i) / rows] * 2
             face(g, q, greens[max(0, level)], "XmasNeedles", sh, up=(0, 0, 1))
     # the drooping needle fringe under the tier, darker
     if fringe:
-        frows = 2
+        frows = 1 if low == MID else 2
         fg = []
         for i in range(frows + 1):
             t = .45 + .55 * i / frows
@@ -474,7 +485,7 @@ def tier(g, z, R, droop, phase, low, rng, lights, balls, fringe=True):
                 q = [fg[i][j], fg[i][j2], fg[i + 1][j2], fg[i + 1][j]]
                 face(g, q, "fir" if i == 0 else "fir_light", "XmasNeedles", [.45, .45, .62, .62], up=(0, 0, 1))
     # snow: a rounded blanket on each lobe that follows the branch and rolls over its edge
-    srows = 2 if low else 3
+    srows = 2 if low else 3  # so that the blanket bends over the branch
     lip = [(72, .97), (40, .92), (8, .85), (-28, .76), (-62, .66), (-100, .55)] if not low else [(45, .92), (-10, .8), (-70, .6)]
     thick = .07 + .035 * R
     edge = []
@@ -523,7 +534,7 @@ def tier(g, z, R, droop, phase, low, rng, lights, balls, fringe=True):
         tb = rng.uniform(.84, .94)
         r2, z2 = tier_point(z, R, droop, tb, .95)
         balls.append((a2, r2 + .02, z2 - .03))
-        if R > 2.0 and not low:
+        if R > 2.0 and low is not True:
             a3 = phase + TAU * (L * sub + rng.uniform(.55, .9) * sub) / cols
             tb = rng.uniform(.4, .62)
             r3, z3 = tier_point(z, R, droop, tb, .9)
@@ -563,7 +574,7 @@ def ball(P, at, r, col, low, rng):
 
 def ribbon(g, P, low, lights):
     """A narrow red ribbon spiralling 3.25 turns down the tree, its edges a little wavy, with a row of tiny lights."""
-    turns, n = 3.25, (150 if low else 360)
+    turns, n = 3.25, (150 if low is True else 180 if low else 360)
     z0, z1 = 6.45, 1.15
     zs = np.linspace(z1 - .3, z0 + .4, 160)
     env = np.array([envelope(z, low) for z in zs])
@@ -737,13 +748,13 @@ def fir(low):
     # the halo sprites sit on a dozen of the tip lights, spread round and up the tree
     pick = sorted(tip_lights, key=lambda p: p[2])
     spots = [gl(pick[int(i * (len(pick) - 1) / 11)]) for i in range(12)]
-    tag = "_Low" if low else ""
+    tag = "_Mid" if low == MID else "_Low" if low else ""
     root = bpy.data.objects.new("XmasFir" + tag, None)
     bpy.context.scene.collection.objects.link(root)
     a, b = mesh(g, "Fir_Needles" + tag, 75), mesh(d, "Fir_Decor" + tag)
     outward_needles(a.data)
     a.parent = b.parent = root
-    hook = HOOK[low]
+    hook = HOOK[low is True]
     hk = bpy.data.objects.new("Hook_West" + tag, None)
     bpy.context.scene.collection.objects.link(hk)
     hk.location = (hook[0], -hook[2], hook[1])
@@ -755,7 +766,7 @@ def fir(low):
                 "lights: glTF points of a dozen tip lights for the halo sprites. Paint, needles and brass share one palette; "
                 "the baubles are XmasGlass, the lights and the star ring XmasGlow.",
     }
-    return export("xmas_fir_low" if low else "xmas_fir", g.triangles() + d.triangles(), 9204 if low else 31088)
+    return export("xmas_fir" + tag.lower(), g.triangles() + d.triangles(), 14000 if low == MID else 9204 if low else 31088)
 
 
 def quantize(path):
@@ -982,6 +993,6 @@ if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [k + s for k in BUILD for s in ("", "_low")]
     done = {}
     for a in args:
-        low = a.endswith("_low")
+        low = MID if a.endswith("_mid") else a.endswith("_low")
         done[a] = BUILD[a[:-4] if low else a](low)
     print("XMAS DONE", done)

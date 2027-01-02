@@ -107,7 +107,9 @@ export function shaderWarmup(renderer) {
   function gather(scene, camera, composed, root, mirrorY, all = false) {
     const whole = root === scene;
     dress(scene);
-    scene.updateMatrixWorld();
+    // 分批到場時只更新這一組和祖先，避免每加入一個人就重算整座城。
+    if (whole) scene.updateMatrixWorld();
+    else root.updateWorldMatrix(true, true);
     const first = [],
       later = [],
       seen = new Set(),

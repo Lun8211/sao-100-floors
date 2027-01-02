@@ -1,6 +1,6 @@
 // 人物、對話和第一個任務的檢查。無需瀏覽器，任務紀錄用記憶體裡的替身。
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { memoryAdapter, openSave } from '../../shared/aincrad-save/save.js';
 import { createQuestLog } from '../../shared/quest-log/quest-log.js';
 import { createInteractTargets } from '../../shared/interact/target.js';
@@ -11,7 +11,7 @@ import { payBill, shortOf, stocked, takeLoot, worthOf } from './purse.js';
 import { expToNext, loot } from './duel-plan.js';
 import { ASCENT, EARTH, FIRE, FLOOR, GROVE, METAL, OIL, QUEST, SUMMIT, WATER, bearing, bill, bills, everyScene, gifts, goals, people, quests, sceneOf, sites, skyline, spots, stageOf } from './story.js';
 import { FORK, GLAZE, PATTENS, RESUME, WATERSKIN, WEDGE, hushed, lay, owesEarth, owesSpire, recordEarth, recordSpire, rise, rough } from './wares.js';
-import { AMBER, BELL, BLOSSOM, CANVAS, COG, GEM, HIGH, HONEY, MID, PLUGS, POWDER, PURE, SALT, SALVE, SILK, STRAPS, about, achieved, blend, calm, cold, fresh, join, lit, merge, mix, oilIn, owesGrove, owesKiln, owesRail, owesTide, priceOf, recordGrove, recordKiln, recordRail, recordTide, shelves, still, trade } from './wares.js';
+import { AMBER, BELL, BLOSSOM, CANVAS, COG, GEM, HIGH, HONEY, MID, PLUGS, POWDER, PURE, SALT, SALVE, SILK, STRAPS, about, achieved, blend, calm, cold, fresh, join, lit, merge, mix, oilIn, owesGrove, owesKiln, owesRail, owesTide, priceOf, recordGrove, recordKiln, recordRail, recordTide, shelves, still, trade, accepts, offerFor, resell } from './wares.js';
 import { arena, altar, blooming, chests, coat, thicket } from './root-plan.js';
 import { valve } from './kiln-plan.js';
 import { boarding, caches, court, hoard, landing, plate, rests, stands, upper } from './rail-plan.js';
@@ -35,7 +35,9 @@ for (const p of ashore) {
   if (p.id === 'telescope') continue;
   assert(ground.free(p.x + 1.8 * sin(p.yaw), p.z + 1.8 * cos(p.yaw)), p.id + ' 面前站不下人');
 }
-for (const p of people) assert(existsSync(new URL(p.model, import.meta.url)), p.model);
+// 共用模型在站上，本層專屬的登記在資產清單。
+const stored = JSON.parse(readFileSync(new URL('./asset-manifest.json', import.meta.url), 'utf8')).files;
+for (const p of people) assert(p.model.startsWith('../') ? existsSync(new URL(p.model, import.meta.url)) : stored[p.model], p.model);
 
 // 不用傳送，從廣場沿街走得到每一處互動距離以內。
 function travel(p, to, stop) {
@@ -55,6 +57,7 @@ const street = (i, r, x = 0) => {
 const routes = {
   hazel: [street(1, 100)],
   corin: [street(1, 100)],
+  gareth: [street(1, 96, 3)],
   selena: [{ x: -4, z: -22 }],
   marla: [street(3, 60, 8), street(3, 150, 7)],
   luna: [street(1, 100), street(1, 360, 7)],
@@ -106,7 +109,7 @@ assert(zoneOf(sites.get('lid')) === 'W04' && sites.get('lid').x === valve.x);
 
 // 對話：每一段都有中英文，選項指得到，做得到的事只有接任務和各步驟，也都走得出來。
 const steps = [...quests.values()].flatMap((q) => q.steps),
-  deeds = ['accept', 'accept-oil', 'accept-grove', 'accept-fire', 'accept-earth', 'accept-metal', 'accept-water', 'accept-ascent', 'accept-summit', 'wedges', 'chimes', 'board', ...Object.keys(shelves).map((id) => 'shop:' + id), ...steps.map((s) => s.id)],
+  deeds = ['accept', 'accept-oil', 'accept-grove', 'accept-fire', 'accept-earth', 'accept-metal', 'accept-water', 'accept-ascent', 'accept-summit', 'life:patch', 'wedges', 'chimes', 'board', ...Object.keys(shelves).map((id) => 'shop:' + id), ...steps.map((s) => s.id)],
   stages = [...Object.keys(goals), 'ready', 'filled', 'rooted', 'cooled', 'raised', 'struck', 'crossed', 'climbed', 'sounded', 'dawned'],
   everyone = new Map([...spots, ...sites]);
 const pair = (t, where) => assert(t.length === 2 && t.every((s) => typeof s === 'string' && s.trim()), where);
@@ -429,6 +432,46 @@ assert(!(await save.load()).doc.inventory.items.some((i) => i.item_id === 'gear_
   assert(trade(book, 'marla', 'refill', () => false, ['wood', 'metal']).ok);
   assert.equal(money, 0);
   for (const who in shelves) for (const id in shelves[who].list) if (who !== 'marla') assert.equal(priceOf(who, id, ['metal']), shelves[who].list[id], id);
+  // 回收：原價四成，不受折扣影響，店裡不賣的不收，配給品最後才賣而且只給一成。
+  const pocket = { [HIGH]: 1, [MID]: 3, [CANVAS]: 1 },
+    till = { col: () => money, add: (n) => (money += n), count: (id) => pocket[id] ?? 0, take: (id, n) => (pocket[id] >= n ? ((pocket[id] -= n), true) : false) };
+  money = 0;
+  assert.deepEqual(resell(till, 'luna', HIGH), { ok: true, item: HIGH, n: 1, gain: 180, given: false });
+  assert.deepEqual([money, pocket[HIGH]], [180, 0]);
+  assert.equal(resell(till, 'luna', HIGH).reason, 'not_enough_items');
+  assert.equal(resell(till, 'luna', CANVAS).reason, 'no_price');
+  assert.equal(resell({ ...till, take: () => false }, 'luna', MID).reason, 'remove_failed');
+  assert.deepEqual([1, 2, 3].map(() => resell(till, 'luna', MID, 2).gain), [88, 22, 22]);
+  assert.deepEqual([money, pocket[MID]], [312, 0]);
+  assert.deepEqual([accepts('marla'), accepts('aidbox')], [[], []]);
+  assert(accepts('luna').includes(GEM) && accepts('crystal').includes(MID));
+  // 真的寫進共用存檔：扣貨和加錢同進退，讀回來還在。
+  const vault = openSave({ floor: FLOOR, adapter: memoryAdapter(), legacy: null });
+  await vault.patch((w) => w.addItem(MID, 2, { category: 'consumable' }));
+  const sale = (n, fail) =>
+    vault.patch((w) => {
+      const r = resell({ col: () => w.get().player.col ?? 0, add: (k) => { if (fail || !w.addCol(k)) throw Error('col'); }, count: (id) => w.count(id), take: (id, k) => w.removeItem(id, k) }, 'luna', MID, n);
+      if (!r.ok) throw Error(r.reason);
+    }).catch((e) => ({ ok: false, reason: e.message }));
+  const held = async () => {
+    const { doc } = await vault.load();
+    return [doc.player.col ?? 0, doc.inventory.items.find((i) => i.item_id === MID)?.qty ?? 0];
+  };
+  const [purse0] = await held();
+  assert((await sale(1)).ok);
+  assert.deepEqual(await held(), [purse0 + 88, 1]);
+  assert(!(await sale(1, true)).ok);
+  assert.deepEqual(await held(), [purse0 + 88, 1]);
+  assert((await sale(1)).ok && !(await sale(0)).ok);
+  assert.deepEqual(await held(), [purse0 + 110, 0]);
+  vault.close();
+  // 折到最低也沒有賺頭。
+  for (const who in shelves)
+    for (const id of accepts(who)) {
+      const { col, given } = offerFor(who, id);
+      assert(Number.isInteger(col) && col > 0 && !given && pair(about[id].name, id) === undefined);
+      if (id in shelves[who].list) assert(col < priceOf(who, id, ['metal', 'water', 'wood', 'fire', 'earth'], { choice: 'exposed', prosper: true }), id);
+    }
 }
 // 護目鏡和斗篷：材料齊了才付得了，一人一件，賣不掉。先齊了材料，任務那一步就算到了。
 {

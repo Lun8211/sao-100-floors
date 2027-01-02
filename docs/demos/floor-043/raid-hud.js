@@ -14,6 +14,10 @@ const glyphs = {
   rush: '<path d="M4 20 15 9m-3-4 7 7M20 20 9 9m3-4L5 12"/>',
   fifth: '<path d="M8 3v7a4 4 0 0 0 8 0V3M12 14v7"/><path d="M4 6v4m16-4v4" opacity=".6"/>',
 };
+// 內容沒變就不寫。每寫一次，瀏覽器都要重排再重畫。
+export const put = (node, text) => {
+  if (node.textContent !== String(text)) node.textContent = text;
+};
 const icon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true">${glyphs[id]}</svg>`;
 const texts = {
   switch: ['Switch', 'Switch'],
@@ -55,8 +59,8 @@ export function createRaidHud({ host, say, root }) {
     tongue = host.en;
     for (const o of party) {
       const p = q(crew, `[data-id=${o.id}]`);
-      q(p, 'b').textContent = say(o.name);
-      q(p, 'small').textContent = say(roles[o.role]);
+      put(q(p, 'b'), say(o.name));
+      put(q(p, 'small'), say(roles[o.role]));
     }
   }
   return {
@@ -72,7 +76,7 @@ export function createRaidHud({ host, say, root }) {
     },
     // 齊踩踏板的倒數。
     count(n) {
-      tick.textContent = n === null ? '' : n || 'F';
+      put(tick, n === null ? '' : n || 'F');
       if (n === null) return tick.classList.remove('on');
       again(tick, 'on');
     },
@@ -112,8 +116,8 @@ export function createRaidHud({ host, say, root }) {
       for (const id of ['switch', 'wedge', 'rush']) {
         const b = chips[id],
           left = id === 'rush' && fifth ? 0 : raid.wait[id];
-        q(b, 'span').textContent = say(texts[id === 'rush' && fifth ? 'fifth' : id]);
-        q(b, 'small').textContent = left > 0 ? ceil(left) : id === 'wedge' ? '×' + hero.kit.wedge : '';
+        put(q(b, 'span'), say(texts[id === 'rush' && fifth ? 'fifth' : id]));
+        put(q(b, 'small'), left > 0 ? ceil(left) : id === 'wedge' ? '×' + hero.kit.wedge : '');
         b.style.setProperty('--wait', left / orders[id].every);
         b.classList.toggle('ready', raid.stage === 'fight' && left <= 0 && !!(fifth && id === 'rush' ? true : ready[id]));
         b.hidden = raid.stage === 'egg' || (id === 'wedge' && raid.form < 2);
@@ -125,21 +129,21 @@ export function createRaidHud({ host, say, root }) {
         g.dataset.state = l.left > 0 ? 'cut' : l.half ? 'half' : l.caked ? 'caked' : 'live';
         q(g, '.hold').style.strokeDashoffset = 100 * (1 - l.left / heat.hold);
       });
-      q(lines, 'b').textContent = raid.form < 2 ? '' : ceil(raid.window > 0 ? raid.window : max(0, raid.clock));
-      q(lines, 'small').textContent = raid.form < 2 ? say(['銅槽', 'Slots']) : raid.window > 0 ? say(['釘楔', 'Drive now']) : say(['下次預熱', 'Next heat']);
+      put(q(lines, 'b'), raid.form < 2 ? '' : ceil(raid.window > 0 ? raid.window : max(0, raid.clock)));
+      put(q(lines, 'small'), raid.form < 2 ? say(['銅槽', 'Slots']) : raid.window > 0 ? say(['釘楔', 'Drive now']) : say(['下次預熱', 'Next heat']));
       if (raid.stage !== 'egg') return;
       const e = raid.egg,
         left = e.total - e.t,
         n = raid.lines.filter((l) => l.caked).length;
       shell.classList.toggle('late', left <= 3);
       q(shell, '.run').style.strokeDashoffset = 100 * (e.t / e.total);
-      q(shell, 'b').textContent = ceil(left);
-      q(shell, 'span').textContent = say(raid.form ? ['黑白蛋', 'Two-tone shell'] : ['黑蛋', 'Black shell']);
+      put(q(shell, 'b'), ceil(left));
+      put(q(shell, 'span'), say(raid.form ? ['黑白蛋', 'Two-tone shell'] : ['黑蛋', 'Black shell']));
       const jobs = raid.form
         ? [[`翼片 ${raid.shards.filter((s) => s.wear).length}/3`, `Feathers ${raid.shards.filter((s) => s.wear).length}/3`], [`半楔 ${+raid.lines.some((l) => l.half)}/1`, `Half wedge ${+raid.lines.some((l) => l.half)}/1`]]
         : [[`碎渣 ${raid.kicked.size}/3`, `Slag ${raid.kicked.size}/3`]];
       if (n || e.scoured) jobs.push([`清槽 ${e.scoured}/${min(limit.scour, n + e.scoured)}`, `Slots ${e.scoured}/${min(limit.scour, n + e.scoured)}`]);
-      q(shell, 'small').textContent = jobs.map(say).join(host.en ? '  ·  ' : '　');
+      put(q(shell, 'small'), jobs.map(say).join(host.en ? '  ·  ' : '　'));
     },
     reset() {
       rung = 0;
@@ -152,6 +156,7 @@ export function createRaidHud({ host, say, root }) {
 // 走近能動手的地方時，按鍵提示上寫什麼。
 export const chore = ({ kind, id, time }) =>
   ({
+    gilt: ['把熔金渣抹上劍', 'Rub the molten gold along the blade'],
     slag: ['把碎渣踢進場中央', 'Kick the slag into the middle'],
     shard: ['插上白瓷翼片', 'Stand the feather in the crack'],
     scour: [`清掉${names[id]?.[0]}的熔渣`, `Scrape the slag from the ${names[id]?.[1]}`],

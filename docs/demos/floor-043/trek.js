@@ -12,6 +12,7 @@ import { floorAt } from './realm.js';
 import { gate } from './layout.js';
 import { createSwimmer } from './swimmer.js';
 import { LEVEL } from './tide-plan.js';
+import * as roofs from './roof-plan.js';
 import { PACE, createGround, gaitOf, heading, townSolids } from './walk.js';
 
 const { min, max, hypot, atan2, PI } = Math;
@@ -65,6 +66,18 @@ export async function createTrek({ scene, camera, sun, admit }) {
     body.dress(avatar.group);
   }
   dress();
+  // 換武器：外形在 arms.js，掛法照共用骨架。同時只換一把，換到一半又改主意時以最後一次為準。
+  let held = '',
+    swapping = Promise.resolve();
+  function wield(key) {
+    if (key === held) return swapping;
+    held = key;
+    return (swapping = swapping.then(async () => {
+      if (key !== held) return;
+      const { equip } = await import('./arms.js');
+      await equip(avatar, key);
+    }).catch((e) => console.warn('[floor-043] weapon', e)));
+  }
 
   const arm = createFollowCamera({ distance: 4.4, height: 1.52, minDistance: 0.5, follow: 16, cast: world.cast });
   const at = { x: 0, y: 0, z: 0 },
@@ -90,11 +103,17 @@ export async function createTrek({ scene, camera, sun, admit }) {
     // 戰鬥（clash.js）。沒有接上時照常走路。
     fight = null,
     vanished = false,
+    // 喝多了，方向鍵往兩邊飄多少。
+    tipsy = 0,
     // 坐在礦車上時，位置由 journey.js 決定。
     carried = null,
+    // 在屋頂的木板道上。跳起來時腳下可能是空的。
+    high = false,
     drawnBack = 0,
     // 背後貼著牆時鏡頭抬高多少。
     raised = 0,
+    // 塔頂的守層戰：畫面往上移、視野放寬多少，頭上的風暴才留在畫面裡。
+    loft = 0,
     // 這一幀有沒有人在打鬥。
     brisk = false,
     // 跳起來離地多高、往上的速度。
@@ -112,6 +131,7 @@ export async function createTrek({ scene, camera, sun, admit }) {
     yaw = look;
     facing = look + PI;
     speed = lift = rising = sink = fall = 0;
+    high = false;
     mount = null;
     swimmer.reset();
     pitch = 0.16;
@@ -124,7 +144,8 @@ export async function createTrek({ scene, camera, sun, admit }) {
     if (lens) {
       camera.position.copy(lens.eye);
       camera.lookAt(lens.target.x, lens.target.y, lens.target.z);
-      root.visible = false;
+      // 合照要連自己一起拍進去。
+      root.visible = !!lens.both && !vanished;
       camera.updateMatrixWorld();
       return;
     }
@@ -137,10 +158,25 @@ export async function createTrek({ scene, camera, sun, admit }) {
         room = tight ? clearDistance(arm.state.pivot, { x: Math.sin(yaw) * flat, y: Math.sin(pitch), z: Math.cos(yaw) * flat }, 3.4, arm.options) : 3.4;
       // 對手離得遠就少抬一點，免得把牠抬出畫面。
       const far = tight ? min(1, max(0, (hypot(tight.x - at.x, tight.z - at.z) - 4) / 7)) : 0;
-      raised += (max(0, 0.98 - 0.7 * far - pitch) * min(1, max(0, (3.2 - room) / 1.9)) - raised) * ease(room < 3 ? 7 : 2.5, dt);
+      raised += (max(0, 0.98 - 0.7 * far - pitch) * min(1, max(0, (3.2 - room) / 1.9)) * (tight?.gaze ? 0 : 1) - raised) * ease(room < 3 ? 7 : 2.5, dt);
     } else raised = 0;
-    arm.update(lift || dip ? { x: at.x, y: at.y + lift * 0.3 + dip, z: at.z } : at, yaw, pitch + raised, dt);
+    // 在屋頂上腳下忽高忽低，鏡頭跟著人走，不跟著板子跳。
+    arm.update(lift || dip ? { x: at.x, y: at.y + lift * (high ? 1 : 0.3) + dip, z: at.z } : at, yaw, pitch + raised, dt);
     arm.apply(camera);
+    if (!lens) {
+      loft += ((tight?.loft ? 1 : 0) - loft) * ease(1.6, dt);
+      if (loft < 0.002) loft = 0;
+      // 放寬多少交給 clash.js，和重擊時的鏡頭推拉一起算。
+      const zoom = (camera.userData.breadth = 1 - 0.115 * loft);
+      if (loft) {
+        // 鏡頭的位置不動，只把畫面往上移。主角的腳一定留在畫面裡，貼牆時自然不移。
+        const tip = pitch + raised,
+          reach = arm.state.arm,
+          half = Math.atan(Math.tan((camera.fov * PI) / 360) / zoom),
+          feet = atan2(arm.options.height + reach * Math.sin(tip), reach * Math.cos(tip)) - tip;
+        camera.rotation.x += loft * min(0.27, max(0, half - feet - 0.13));
+      }
+    }
     root.visible = on && shown && !vanished && arm.state.opacity > 0.02;
     camera.updateMatrixWorld();
   }
@@ -184,7 +220,46 @@ export async function createTrek({ scene, camera, sun, admit }) {
     }
   }
   let shift = { x: 0, z: 0 };
-  return {
+  // 屋頂上：踩著板子時沿著板子走，跳起來就不管邊緣。
+  const roam = (dx, dz) => (!high ? world.move(at, dx, dz) : lift || rising ? { x: at.x + dx, y: at.y, z: at.z + dz } : roofs.tread(at, dx, dz));
+  // 騰空時腳下換成別的板子，或什麼都沒有。
+  function soar(dt) {
+    const y = at.y + lift,
+      // 掉得快時一幀會越過板面，往下多找一點。
+      deck = roofs.under(at, y + max(0.12, -rising * dt * 1.1), 0.12);
+    if (deck !== null) {
+      at.y = deck;
+      lift = max(0, y - deck);
+      if (!lift && rising < 0) rising = 0;
+      return;
+    }
+    const tile = roofs.tiles(at);
+    if (tile !== null && y < tile + 0.05) return slip(y);
+    at.y = world.heightAt({ x: at.x, y: 0, z: at.z }) ?? 0.05;
+    lift = max(0, y - at.y);
+    if (lift) return;
+    // 直接落在街上。
+    high = false;
+    rising = 0;
+    Object.assign(at, world.settle(at) ?? at);
+    missed?.('street');
+  }
+  let missed = null;
+  // 踩空了：順著瓦坡滑出屋簷，落在門前的街上。
+  function slip(y) {
+    const from = { x: at.x, y, z: at.z },
+      to = roofs.landing(at),
+      end = world.settle(to) ?? to;
+    let t = 0;
+    lift = rising = 0;
+    api.carry((dt) => {
+      t = min(1, t + dt / 1.15);
+      const k = t * t * (3 - 2 * t) * 0.5 + t * 0.5;
+      if (t >= 1) queueMicrotask(() => (api.carry(null), api.to(end), missed?.('slip')));
+      return { x: from.x + (end.x - from.x) * k, y: from.y + (end.y - from.y) * t * t * t, z: from.z + (end.z - from.z) * k, up: 0, facing: to.way, calm: true, hang: null };
+    });
+  }
+  const api = {
     avatar,
     root,
     ground: world,
@@ -194,7 +269,7 @@ export async function createTrek({ scene, camera, sun, admit }) {
       return on;
     },
     get at() {
-      return { ...at, yaw };
+      return { ...at, yaw, high };
     },
     get speed() {
       return speed;
@@ -212,7 +287,7 @@ export async function createTrek({ scene, camera, sun, admit }) {
     },
     // 原地或跑動中跳一下。騰空時不能再跳。
     hop() {
-      if (mode === 'swim' || mount) return false;
+      if (mode === 'swim' || mount || carried) return false;
       if (lift || rising || regard || lens || !shown) return false;
       rising = 5.9;
       return true;
@@ -238,6 +313,15 @@ export async function createTrek({ scene, camera, sun, admit }) {
     },
     get lens() {
       return lens;
+    },
+    set drift(v) {
+      tipsy = v;
+    },
+    // 轉身面向某個方向，合照時看鏡頭。
+    faceTo(way) {
+      facing = way;
+      plant();
+      touched = true;
     },
     // 方向鍵現在指的方向。沒有按時為 null。
     wayOf(keys) {
@@ -309,14 +393,49 @@ export async function createTrek({ scene, camera, sun, admit }) {
     get carried() {
       return !!carried;
     },
+    // 踏上屋頂的木板道。
+    perch(p, look = yaw) {
+      put({ x: p.x, y: p.y, z: p.z }, look);
+      high = true;
+      plant();
+    },
+    // 爬梯子。往上爬到頂就站在板子上，往下爬到底就站在街上。
+    rung(o, up, done) {
+      const span = roofs.climbTime(o),
+        [low, top] = [o.foot, o.top];
+      let t = 0;
+      this.carry((dt) => {
+        t = min(1, t + dt / span);
+        const k = up ? t : 1 - t,
+          // 先貼著梯子直上，最後一小段才踏上屋簷。
+          rise = min(1, k / 0.88),
+          over = max(0, (k - 0.88) / 0.12),
+          near = 0.13;
+        if (t >= 1)
+          queueMicrotask(() => {
+            this.carry(null);
+            if (up) this.perch(top, o.way + PI);
+            else this.to(low, o.side);
+            done?.();
+          });
+        const x = low.x + (top.x - low.x) * near,
+          z = low.z + (top.z - low.z) * near;
+        return { x: x + (top.x - x) * over, y: low.y + (top.y - low.y) * rise, z: z + (top.z - z) * over, up: 0, facing: o.way, veer: wrap(o.side - o.way - PI), calm: true, rung: rise * (top.y - low.y) };
+      });
+    },
+    // 踩空或跳回街上時叫一聲。
+    set missed(fn) {
+      missed = fn;
+    },
     // 直接換到另一個地方。
-    to(p, look) {
+    to(p, look = yaw) {
       put(world.settle(p) ?? start[0], look);
       plant();
     },
     home() {
       if (start) put(...start);
     },
+    wield,
     turn(dx, dy) {
       yaw = wrap(yaw - dx * 0.004);
       pitch = min(1.25, max(-0.5, pitch + dy * 0.004));
@@ -330,7 +449,7 @@ export async function createTrek({ scene, camera, sun, admit }) {
     advance(dt, keys, lively) {
       // 剛搭好的景物可能正好壓在腳下，讓到旁邊。
       world.stand(at.y);
-      if (world.refresh() && !world.free(at.x, at.z)) Object.assign(at, world.settle(at) ?? at);
+      if (world.refresh() && !high && !carried && !world.free(at.x, at.z)) Object.assign(at, world.settle(at) ?? at);
       dress();
       if (carried) {
         const o = carried(dt);
@@ -340,13 +459,13 @@ export async function createTrek({ scene, camera, sun, admit }) {
         // 鏡頭跟在車後，速度越快退得越遠。玩家轉開以後慢慢回正。
         yaw = wrap(yaw + wrap(o.facing + PI + (o.veer ?? 0) - yaw) * ease(o.calm ? 6 : 2.6, dt));
         pitch += ((o.calm ? 0.12 : 0.24 - (o.pitch ?? 0) * 0.35) - pitch) * ease(2, dt);
-        const far = o.calm ? 4.6 : 4.9 + 0.09 * (o.speed ?? 0);
+        const far = o.rung !== undefined ? 3.3 : o.calm ? 4.6 : 4.9 + 0.09 * (o.speed ?? 0);
         arm.setOptions({ distance: arm.options.distance + (far - arm.options.distance) * ease(2, dt) });
         mode = 'dry';
         sink = fall = 0;
         fight?.step(dt, at, { moving: false, sprint: false, facing: null, carried: true });
         avatar.update(dt, { speed: 0, walkPhase: 0, grounded: !lift });
-        swimmer.hang(o.hang ?? null);
+        swimmer.hang(o.rung === undefined ? (o.hang ?? null) : { rung: o.rung });
         swimmer.update(dt, { swimming: false, speed: 0 });
         plant();
         body.slope.set(0, 1, 0);
@@ -357,7 +476,7 @@ export async function createTrek({ scene, camera, sun, admit }) {
         touched = false;
         return true;
       }
-      const press = heading(keys, yaw),
+      const press = heading(keys, yaw + tipsy),
         sprint = keys.has('shift'),
         way = press && atan2(press.x, press.z);
       fight?.aimed(way);
@@ -373,12 +492,12 @@ export async function createTrek({ scene, camera, sun, admit }) {
       const before = { x: at.x, y: at.y, z: at.z };
       if (mount) hoist(dt);
       else if (speed) {
-        const next = world.move(at, shift.x * speed * dt, shift.z * speed * dt),
+        const next = roam(shift.x * speed * dt, shift.z * speed * dt),
           gone = hypot(next.x - at.x, next.z - at.z);
         at.x = next.x;
         at.z = next.z;
         // 踏上台階時身體平順地升高。
-        at.y += (next.y - at.y) * ease(16, dt);
+        at.y += (next.y - at.y) * (high ? 1 : ease(16, dt));
         if (hypot(at.x, at.z) > gate) at.y = next.y;
         // 頂著岸游，搆得到就撐上去。
         leaning = (mode === 'swim' || mode === 'ice') && go && gone < speed * dt * 0.45 ? leaning + dt : 0;
@@ -394,7 +513,7 @@ export async function createTrek({ scene, camera, sun, admit }) {
         // 頂著牆走時腳步慢下來，不原地狂奔。
         if (dt > 0) speed = min(speed, max(gone / dt, go ? 0.9 : 0));
         stride += gone;
-      } else {
+      } else if (!high) {
         const y = world.heightAt(at);
         if (y !== null && Math.abs(y - at.y) > 1e-4) at.y += (y - at.y) * ease(16, dt);
       }
@@ -405,7 +524,7 @@ export async function createTrek({ scene, camera, sun, admit }) {
       }
       if (regard && !go) facing = wrap(facing + wrap(atan2(regard.x - at.x, regard.z - at.z) - facing) * ease(9, dt));
       if (wish?.push && !mount) {
-        const next = world.move(at, wish.push.x, wish.push.z);
+        const next = roam(wish.push.x, wish.push.z);
         Object.assign(at, next);
       }
       // 從岸上踏進海裡，或從深水踩到階梯，地面高度會跳一段。差額先記在身子上，再慢慢落下去。
@@ -417,13 +536,17 @@ export async function createTrek({ scene, camera, sun, admit }) {
         // 鏡頭偏在肩後，貼身時偏得多一些，主角才不會擋住對手。
         const aside = 0.2 + 0.34 * max(0, 1 - hypot(mark.x - at.x, mark.z - at.z) / 9);
         yaw = wrap(yaw + wrap(atan2(mark.x - at.x, mark.z - at.z) + PI + aside - yaw) * ease(5, dt));
-        pitch += (0.26 - pitch) * ease(3, dt);
+        // 對手越高，鏡頭壓得越低，才有抬頭看牠的感覺。貼近時再低一點，頭頂才留在畫面裡。
+        // 最低也留一點俯角，地上的預警圈還看得出範圍。
+        const away = hypot(mark.x - at.x, mark.z - at.z) + arm.options.distance,
+          low = mark.gaze ? -mark.gaze : mark.wide ? min(0.2, max(0.09, 0.47 - atan2(mark.tall * 1.03 - 2.3, away))) : 0.26;
+        pitch += (low - pitch) * ease(3, dt);
       }
-      // 首領比人高一倍，鏡頭退遠一些才看得到牠整個人。
+      // 首領比人高得多，鏡頭跟著身高退遠一些才看得到牠整個人。
       const far = mark?.wide && !regard && !lens;
       if (far && !roomy) roomy = arm.options.distance;
       if (roomy && !regard) {
-        const to = far ? max(roomy, 6.6) : roomy;
+        const to = far ? max(roomy, 4.7 + 0.46 * mark.tall) : roomy;
         arm.setOptions({ distance: arm.options.distance + (to - arm.options.distance) * ease(2.4, dt) });
         if (!far && Math.abs(arm.options.distance - roomy) < 0.03) roomy = 0;
       }
@@ -435,7 +558,8 @@ export async function createTrek({ scene, camera, sun, admit }) {
         // 上升時輕一些，落下時重一些，起跳俐落、落地不飄。
         rising -= (rising > 0 ? 17 : 23) * dt;
         lift = max(0, lift + rising * dt);
-        if (!lift) rising = 0;
+        if (!lift && !high) rising = 0;
+        if (high) soar(dt);
         touched = true;
       }
       const moved = speed > 0 || hypot(at.x - before.x, at.y - before.y, at.z - before.z) > 1e-4,
@@ -469,6 +593,7 @@ export async function createTrek({ scene, camera, sun, admit }) {
       body.dispose();
     },
   };
+  return api;
 }
 
 // 觸控：沿用共用 HUD 的搖桿、疾跑鍵和右半邊轉鏡頭。戰鬥用的按鍵本層還沒有，由 systems.css 收起。

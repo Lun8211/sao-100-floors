@@ -1,6 +1,11 @@
 import { guardian as spec } from './combat-data.js';
 import { floor, toMap } from './chamber-plan.js';
 
+// How far ahead of the middle of its body the charge can strike a hero `gap` metres away: the run, the last step of it, and the front of the body.
+export function chargeLength(gap, m = spec.moves.charge) {
+  return Math.min(m.most,gap+m.past)+m.speed/60+m.body[1][2]+m.reach;
+}
+
 const [cx,cy] = toMap([0,0]), cz = -cy;
 
 export function drawBossEffects({boss,rules,strikers,areas,fx,time}) {
@@ -11,8 +16,8 @@ export function drawBossEffects({boss,rules,strikers,areas,fx,time}) {
     areas.lane?.(x,floor,z,yaw,2*mDrift.span,mDrift.width,boss.t/mDrift.warn,time);
   } else if (boss.state === 'charge') {
     const m = moves.charge;
-    const length = Math.min(m.most,Math.hypot(rules.player.x-boss.x,rules.player.z-boss.z)+m.past);
-    areas.lane?.(boss.x,floor,boss.z,boss.yaw,length,2.6,boss.t/m.warn,time);
+    const length = chargeLength(Math.hypot(rules.player.x-boss.x,rules.player.z-boss.z));
+    areas.lane?.(boss.x,floor,boss.z,boss.yaw,length,2*m.reach,boss.t/m.warn,time);
   } else areas.lane?.(0,0,0,0,0,0,0,time);
 
   if (boss.state === 'strike' || boss.state === 'sweep') {

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // S09 shared sound files for both entry pages. `play` answers false while a file is missing, still loading or switched
 // off (?sfx=local); the caller then keeps its own synthesised sound, so nothing ever goes silent.
 import { createSharedSfx } from '../../shared/audio/sfx-player.js';
@@ -28,9 +28,27 @@ const MAP = {
 
 /** `engine` is a floor audio engine with `ctx` and `sfxBus`; its bus already carries volume and mute. `more`: a page's own entries. */
 export function connectSharedSfx(engine, more = {}) {
-  const sfx = createSharedSfx({ map: { ...MAP, ...more }, getContext: () => engine.ctx, getDestination: () => engine.sfxBus });
+  // Footsteps have their own preload and must not be decoded again on fallback.
+  const settings = { getContext: () => engine.ctx, getDestination: () => engine.sfxBus };
+  const steps = createSharedSfx({...settings, map: Object.fromEntries(Object.entries(MAP).filter(([k])=>k.startsWith('step_')))});
+  const fallback = Object.fromEntries(Object.entries({...MAP,...more}).filter(([k])=>!k.startsWith('step_')));
+  const sfx = createSharedSfx({ ...settings, map: fallback });
+  const {disabled} = sfx.stats();
+  const canPlay = () => !disabled && !engine.closed && engine.ctx?.state === 'running';
   let asked = false;
-  const load = () => { if (engine.ctx && !asked) { asked = true; sfx.preload(); } };
-  const play = (name, options) => { load(); return !!engine.ctx && sfx.play(name, options); };
-  return Object.assign(play, { load, stats: sfx.stats });
+  const load = () => { if (!disabled && !engine.closed && engine.ctx && !asked) { asked = true; sfx.preload(); } };
+  const play = (name, options) => {
+    if (!canPlay()) return false;
+    if (name.startsWith('step_')) {
+      if (engine.ctx.currentTime < engine.mix?.nextFoot) return true;
+      const played = steps.play(name, options);
+      engine.mix?.foot(name, options?.pitch, played);
+      return played || !!engine.mix?.bank;
+    }
+    if (engine.mix?.cue(name, options)) return true;
+    // While decoding, return control to the synthesizer. Only a failed bank
+    // decode should request the shared combat recordings.
+    return asked && sfx.play(name, options);
+  };
+  return Object.assign(play, { disabled, load, contact: (name,options) => canPlay() && steps.play(name,options), steps: steps.preload, stats: sfx.stats });
 }

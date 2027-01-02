@@ -1,0 +1,322 @@
+[
+  {
+    "id": "common.menu.label",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "系統選單",
+      "en": "System menu",
+      "ja": "システムメニュー"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.menu.profile",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "角色",
+      "en": "Character",
+      "ja": "キャラクター"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.menu.storage",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "物品",
+      "en": "Items",
+      "ja": "アイテム"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.menu.journal",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "任務",
+      "en": "Quests",
+      "ja": "クエスト"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.menu.map",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "地圖",
+      "en": "Map",
+      "ja": "マップ"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.menu.settings",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "設定",
+      "en": "Settings",
+      "ja": "設定"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.menu.dev",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "開發",
+      "en": "Developer",
+      "ja": "開発"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.action.back",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "返回",
+      "en": "Back",
+      "ja": "戻る"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.action.close",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "關閉",
+      "en": "Close",
+      "ja": "閉じる"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.language",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "介面語言",
+      "en": "Interface language",
+      "ja": "表示言語"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.dictionary",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "遊戲詞典",
+      "en": "Game dictionary",
+      "ja": "ゲーム辞典"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.item.healing",
+    "kind": "item",
+    "text": {
+      "zh-Hant": "回復結晶",
+      "en": "Healing Crystal",
+      "ja": "回復結晶"
+    },
+    "description": {
+      "zh-Hant": "瞬間完全回復 HP 的粉紅色結晶道具。",
+      "en": "A pink crystal that restores HP instantly.",
+      "ja": "瞬時にHPを回復するピンク色の結晶アイテム。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.item.antidote",
+    "kind": "item",
+    "text": {
+      "zh-Hant": "解毒結晶",
+      "en": "Antidote Crystal",
+      "ja": "解毒結晶"
+    },
+    "description": {
+      "zh-Hant": "解除中毒等異常狀態的綠色結晶道具。",
+      "en": "A green crystal that cures poison and status ailments.",
+      "ja": "毒などの状態異常を解除する緑色の結晶アイテム。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.item.teleport",
+    "kind": "item",
+    "text": {
+      "zh-Hant": "轉移結晶",
+      "en": "Teleport Crystal",
+      "ja": "転移結晶"
+    },
+    "description": {
+      "zh-Hant": "詠唱城鎮名後立即轉移至已解鎖主城的水藍色結晶。",
+      "en": "A light-blue crystal that teleports you to an unlocked town when invoked.",
+      "ja": "街の名前を唱えて解放済みの主城へ瞬時に転移できる水色の結晶。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.item.corridor",
+    "kind": "item",
+    "text": {
+      "zh-Hant": "迴廊結晶",
+      "en": "Corridor Crystal",
+      "ja": "回廊結晶"
+    },
+    "description": {
+      "zh-Hant": "開啟空間通道、供隊伍集體往返指定地點的深藍色結晶。",
+      "en": "A deep-blue crystal that opens a passage for a party to travel to a linked point.",
+      "ja": "空間の通路を開き、仲間とともに指定地点へ移動できる濃青色の結晶。"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.preferences",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "偏好設定",
+      "en": "Preferences",
+      "ja": "環境設定"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.quality",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "畫質",
+      "en": "Graphics quality",
+      "ja": "画質"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.auto",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "自動",
+      "en": "Auto",
+      "ja": "自動"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.detail",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "精細",
+      "en": "High",
+      "ja": "高画質"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.smooth",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "流暢",
+      "en": "Smooth",
+      "ja": "軽量"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.observe",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "觀測模式",
+      "en": "Observation mode",
+      "ja": "観測モード"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.tools",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "觀測工具 ›",
+      "en": "Observation tools ›",
+      "ja": "観測ツール ›"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.skip",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "略過登入動畫",
+      "en": "Skip login animation",
+      "ja": "ログイン演出をスキップ"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.motion",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "減少動態效果",
+      "en": "Reduce motion",
+      "ja": "アニメーションを減らす"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.minimap",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "顯示小地圖",
+      "en": "Show minimap",
+      "ja": "ミニマップを表示"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.mute",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "靜音",
+      "en": "Mute",
+      "ja": "ミュート"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.effects",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "系統音效",
+      "en": "Sound effects",
+      "ja": "効果音"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.ambient",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "環境音量",
+      "en": "Ambient volume",
+      "ja": "環境音"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.help",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "操作手冊",
+      "en": "Controls",
+      "ja": "操作ガイド"
+    },
+    "status": "active"
+  },
+  {
+    "id": "common.settings.home",
+    "kind": "ui",
+    "text": {
+      "zh-Hant": "返回百層觀測塔",
+      "en": "Return to the Observatory",
+      "ja": "百層観測所へ戻る"
+    },
+    "status": "active"
+  }
+]

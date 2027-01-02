@@ -6,7 +6,7 @@ spec_id: "design-spec-floor-093"
 version: "1.0"
 status: "beta3d"
 ai_assisted: true
-ai_role: "招式的數字由程式從試玩版匯出；等級、獎勵、價格、掉落與席格的招式由 AI 提案，層主 2026-12-28 同意；已由層主逐字審校"
+ai_role: "招式的數字由程式從試玩版匯出；等級、獎勵、價格、掉落與席格的招式由 AI 提案，層主 2026-12-28 同意；四個階段的傷害倍率照層主 2026-12-30 定案的試玩版更新；已由層主逐字審校"
 human_curator: "@NatsusakaCalice"
 human_reviewed: true
 units: {length: "m", time: "s", angle: "deg", currency: "Col", damage: "玩家 HP 上限的百分比，沒有格擋時"}
@@ -110,7 +110,7 @@ combat:
       - {id: "horizontal_square", name_zh: "水平四方斬", duration_s: 1.6, hits: [[0.35, 1.49], [0.53, 1.49], [0.72, 1.71], [0.94, 3.31]]}
   boss:  # 三人小隊的試玩版。四個階段依序是血條 10–8、7–5、4–2、1
     hp_by_phase: [2000, 2800, 2800, 1100]
-    damage_mult_by_phase: [1, 1.1, 1.16, 1.15]
+    damage_mult_by_phase: [1.02, 1.12, 1.18, 1.02]
     main_root: {opening_s: 12, again_s: 20, hp_by_phase: [240, 300, 360]}
     halo_dim_s: 2.5
     flower_sleep: {rescue_s: 20, root_hp: 50, power_pct_per_stake: 3}

@@ -12,7 +12,7 @@ repeatable: false
 ai_assisted: true
 ai_role: "Codex 設計無戰鬥導覽、感官線索與旅店回訪"
 human_curator: "@jerry860416-del"
-human_reviewed: true
+human_reviewed: false
 world_flags_set: [flag_f054_folded, flag_f054_sheet]
 flag_rules:
   flag_f054_folded:
@@ -34,6 +34,6 @@ flag_rules:
 
 她掀起布角。「那她叫我的時候呢？」
 
-照她的意思，把床單摺成窗台軟墊，只墊住會震響的木框。她把木栓交給你。傍晚把它遞給禾沫，請她替母親留一掌寬的縫。禾沫走到窗下，往上喊「收工了」。樓上敲了兩下碗。
+照她的意思，把床單摺成窗台軟墊，只墊住會震響的木框。她把木栓交給你。傍晚把它遞給禾沫，請她替母親留一掌寬的縫。禾沫走到窗下，往上喊「收工了」。樓上敲了兩下碗。窗簾被風吹得輕輕一偏，碗沿的光跟著閃了兩下。
 
 首次完成得 160 Col。再走過南窗，能看見那一掌寬的縫。房價只受[長衣委託](./quest-one-coat.md)的交衣選擇影響。這趟不用先去花冠門試劍。

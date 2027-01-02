@@ -1,3 +1,4 @@
+import {buildFreight} from './freight.js';
 // 懸穀城、風篩場、斷橋、北崖、司秤塔、廢倉與舊秤場
 import * as THREE from 'three';
 import { Kit, mat4, heapGeo, sackGeo, LOD } from './build.js';
@@ -106,7 +107,7 @@ export function buildCity(W) {
     W.g.add(region.build(W.mats, { still: true }));
   }
   W.keep = null; const pave = k.b.pave; delete k.b.pave; const g = k.build(W.mats, { still: true }); W.g.add(g); if (pave) { const m = new THREE.Mesh(pave[0], pbr(W.tex.cobble_d, W.tex.cobble_n, { mean: [.36, .33, .29], sat: 1, color: new THREE.Color(.36, .33, .28), k: 1.4 })); m.receiveShadow = m.userData.still = true; W.g.add(m); }
-  standards(W, BRIDGE); halos(W); smoke(W, k.smoke); return g;
+  buildFreight(W,g,k.smoke,lantern); standards(W, BRIDGE); halos(W); smoke(W, k.smoke); return g;
 }
 export function cage(k, down) { for (const a of [-1.9, 1.9]) for (const b of [-1.9, 1.9]) k.box('iron', .3, 5.6, .3, mat4(a, 2.8, b), IR2); for (const y of [5.5]) for (const s of [-1.9, 1.9]) { k.box('iron', 4.1, .26, .3, mat4(0, y, s), IR); k.box('iron', .3, .26, 4.1, mat4(s, y, 0), IR); } k.cyl('iron', .8, .8, .3, mat4(0, 5.9, 0, Math.PI / 2), IR, 16); chainTo(k, [.75, 5.9, 0], [.75, .4, 0], .22); chainTo(k, [-.75, 5.9, 0], [-.75, 2.4, 0], .22); k.box('iron', 3.4, .16, 3.4, mat4(0, .12, 0), '#777a83'); for (let i = -3; i <= 3; i++) k.box('iron', .10, .05, 3.3, mat4(i * .46, .22, 0), IR2); for (const s of [-1.6, 1.6]) for (const y of [.7, 1.15]) k.box('iron', .07, .07, 3.3, mat4(s, y, 0), IR); lantern(k, 0, 4.7, 1.6, 1.3); k.box('brass', .16, .9, .16, mat4(1.2, .7, 1.1, .3), '#c9a35c'); }
 function cableStation(k, W, x, z, y, s) { k.at(mat4(x, y, z, 0, s > 0 ? 0 : Math.PI, 0), k => { for (const a of [-3.6, 3.6]) { k.box('stone', 1.7, 2.6, 1.9, mat4(a, 1.2, 0), ST); k.box('iron', .8, 9.6, .8, mat4(a, 5.4, 0), IR2); k.beam('iron', [a, 9.8, 0], [a * .2, 11.8, 0], .5, .6, IR); k.beam('iron', [a, 5.5, 0], [a, 1, 4.2], .34, .4, IR2); } k.box('iron', 7.6, .6, .8, mat4(0, 9.9, 0), IR); k.cyl('iron', 1.5, 1.5, .5, mat4(0, 10.9, 0, 0, 0, Math.PI / 2), IR, 20); k.cyl('brass', .3, .3, .7, mat4(0, 10.9, 0, 0, 0, Math.PI / 2), '#c9a35c', 10); for (const a of [-3.6, 3.6]) lantern(k, a * .82, 4.4, .8, 1.5); }); for (const a of [-3.6, 3.6]) { W.col.box(x + a, z, 1.7, 1.9, 0, 9); W.halo.push([x + a * .82, y + 4.4, z + s * .9, 1.4]); } W.lamps.push({ x, y: y + 4.6, z: z + s * 1.5, i: 14 }); }

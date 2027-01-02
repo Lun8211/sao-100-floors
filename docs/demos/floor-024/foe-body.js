@@ -40,14 +40,14 @@ export function embody(foe, player) {
       const turned = Math.abs(Math.cos(near(Math.atan2(player.x-foe.x,player.z-foe.z),foe.yaw)));
       foe.radius = wide+(long-wide)*turned;
     },
-    // Where the weapon is at share k of this step.
-    blade(k) {
+    // Where the weapon is at share k of this step. One with two `arms` has a row of both, one after the other.
+    blade(k, arm = 0) {
       const rows = paths[foe.plan.id], [first] = foe.plan.strike ?? [1];
       const x = foe.px+(foe.x-foe.px)*k, y = foe.py+(foe.y-foe.py)*k, z = foe.pz+(foe.z-foe.pz)*k, a = foe.pyaw+near(foe.yaw,foe.pyaw)*k, s = Math.sin(a), c = Math.cos(a);
       if (!rows) { const up = y+lifted(); return [[x,up+.1,z],[x,up+.5,z]]; }
-      const n = clamp(foe.t-first+1,0,rows.length/6-1), m = Math.max(0,n-1);
-      const at = e => { const v = j => rows[m*6+e+j]+(rows[n*6+e+j]-rows[m*6+e+j])*k, l = v(0), f = v(2); return [x+l*c+f*s,y+v(1),z-l*s+f*c]; };
-      return [at(0),at(3)];
+      const w = 6*(foe.plan.arms ?? 1), n = clamp(foe.t-first+1,0,rows.length/w-1), m = Math.max(0,n-1);
+      const at = e => { const v = j => rows[m*w+e+j]+(rows[n*w+e+j]-rows[m*w+e+j])*k, l = v(0), f = v(2); return [x+l*c+f*s,y+v(1),z-l*s+f*c]; };
+      return [at(arm*6),at(arm*6+3)];
     }
   };
 }

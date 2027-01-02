@@ -548,7 +548,7 @@ def shrink(path, extras, ledges):
         node.update(translation=middle.tolist(), scale=[half] * 3)
         if node["name"] in ledges:
             node["extras"] = {"ledges": ledges[node["name"]]}
-    for img in doc["images"]:
+    for img in doc.get("images", []):
         view = doc["bufferViews"][img["bufferView"]]
         start = view.get("byteOffset", 0)
         img["bufferView"] = store(blob[start:start + view["byteLength"]])

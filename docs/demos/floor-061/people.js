@@ -1,7 +1,7 @@
-// 第 61 层「行人」第二版（2026-12-24 第十二批：用户「我要电影的质感 每一个地方截图都可以做壁纸的级别」）——街上走的人、广场和码头上站着的人
+// 第 61 层「行人」第二版（2026-12-24 第十二批）——街上走的人、广场和码头上站着的人
 //
 // 怎么做的（写给以后的人看）：
-//   ① 形状不是网页算的，是事先在电脑上做好的（_local/r14/keep10/ppl_bake/）：
+//   ① 形状不是网页算的，是事先在电脑上做好的：
 //        衣服＝真的跑一次布料模拟（布有重量、被腰带勒住、在手肘和袖口堆起来）；十二张脸＝一张一张雕的（眼窝、鼻翼、嘴唇、下颌、脖子的筋、耳朵）；头发＝一绺一绺的发片。
 //        存成 textures/ppl_geo.bin（形状）、ppl_c.webp（脸和发丝的颜色）、ppl_fn.webp（脸和发丝的凹凸）、ppl_cn.webp（衣服的皱褶），合起来约 1.3 MB，网页只要读。
 //   ② 一个人＝身体（一整套衣服）＋头（脸、头发、胡子、耳朵）＋两只手＋可能有帽子、斗篷、手里拿的东西；每样四级：特写、近、中、远，慢慢淡过去。
@@ -220,7 +220,10 @@ function weave() {
     }
     const st = [2.2, 1.7, 1.5, 1.2, 1.1, 2.4][l]; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const q = (l * S * S + y * S + x) * 4, a = H[y * S + ((x + 1) & 255)] - H[y * S + ((x + 255) & 255)], b = H[((y + 1) & 255) * S + x] - H[((y + 255) & 255) * S + x]; d[q] = clamp(0.5 - a * st * 0.5) * 255; d[q + 1] = clamp(0.5 - b * st * 0.5) * 255; d[q + 2] = clamp(H[y * S + x]) * 255; d[q + 3] = 255; }
   }
-  const t = new THREE.DataArrayTexture(d, S, S, L); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
+  return d;
+}
+function weaveTex(d) {
+  const S = 256, L = 6, t = new THREE.DataArrayTexture(d, S, S, L); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
 }
 
 // ---------- 着色器 ----------
@@ -369,13 +372,15 @@ const FRAG_L = /* glsl */`
 `;
 const PMAX = 150, IMAX = 840;
 
+// 只算形状和料子的小图（另外一条线可以先算好，见 geow.js）→ { G: { 名字: [四级的形状] }, W: 料子图 }
+export function peopleGeo() { if (!GEO) return null; const UK = unpack(), G = {}; for (const n in MAKE) G[n] = [0, 1, 2, 3].map((q) => assemble(UK, MAKE[n], q)); return { G, W: weave() }; }
 // 造一整套：scene＝场景、night(sh, 位置变量, 权重, 颜色)＝照夜灯（map.js 的 addNightGround）、shadeK()＝现在的影子该多深
-export function buildPeople({ half = false, night = null, sunDir, layer = 1 }) {
+export function buildPeople({ geo = null, half = false, night = null, sunDir, layer = 1 }) {
   if (!GEO) return { mesh: new THREE.Object3D(), shadow: new THREE.Object3D(), tris: {}, ms: [0, 0, 0], verts: 0, atlas: null, mat: null, fine: 0, count: 0, begin() {}, shade() {}, full: () => true, put() {}, end() {} };
-  const names = Object.keys(MAKE), G = {}, tris = {}; let nv = 0, ni = 0; const all = [], t0 = performance.now(), UK = unpack();
-  for (const n of names) G[n] = [0, 1, 2, 3].map((q) => { const g = assemble(UK, MAKE[n], q); (tris[n] = tris[n] || []).push(g ? g.index.count / 3 : 0); if (g) { nv += g.attributes.position.count; ni += g.index.count; all.push(g); } return g; });
+  const names = Object.keys(MAKE), G = {}, tris = {}; let nv = 0, ni = 0; const all = [], t0 = performance.now(), PG = geo || peopleGeo();
+  for (const n of names) G[n] = [0, 1, 2, 3].map((q) => { const g = PG.G[n][q]; (tris[n] = tris[n] || []).push(g ? g.index.count / 3 : 0); if (g) { nv += g.attributes.position.count; ni += g.index.count; all.push(g); } return g; });
   const t1 = performance.now(), data = new Float32Array(NTX * 4 * (PMAX + Math.ceil(IMAX / NTX))), tex = new THREE.DataTexture(data, NTX, data.length / (NTX * 4), THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
-  const U = { uPD: { value: tex }, uPT: { value: null }, uFN: { value: null }, uCN: { value: null }, uDt: { value: weave() }, uOK: { value: 0 }, uLan: { value: 0 }, uSunP: { value: new THREE.Vector3(0, 1, 0) } }, t2 = performance.now();
+  const U = { uPD: { value: tex }, uPT: { value: null }, uFN: { value: null }, uCN: { value: null }, uDt: { value: weaveTex(PG.W) }, uOK: { value: 0 }, uLan: { value: 0 }, uSunP: { value: new THREE.Vector3(0, 1, 0) } }, t2 = performance.now();
   // 三张图在背景解开，好了才接上（之前先用平的；手机用一半大小）
   { const L = new THREE.ImageBitmapLoader(); L.setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(half ? { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'medium' } : {}) }); let k = 0;
     for (const [n, u, c] of [['ppl_c', 'uPT', 1], ['ppl_fn', 'uFN', 0], ['ppl_cn', 'uCN', 0]]) L.load(TEX + n + '.webp', (b) => { const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = c ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; U[u].value = t; if (++k === 3) U.uOK.value = 1; }, undefined, () => console.warn('行人贴图载不到：' + n)); }
@@ -438,6 +443,8 @@ export function buildPeople({ half = false, night = null, sunDir, layer = 1 }) {
     put(p, x, y, z, yaw, ph, k, T, c0, c1, c2, gx = 0, gz = 0, sh = 0) {
       if (np >= PMAX) return; const r = np++, o = r * NTX * 4, C = p.cols, J = p.J, lan = U.uLan.value > 0.3; for (let i = 0; i < 8; i++) { data[o + i * 4] = C[i * 3]; data[o + i * 4 + 1] = C[i * 3 + 1]; data[o + i * 4 + 2] = C[i * 3 + 2]; data[o + i * 4 + 3] = data[o + 96 + i] = J[i]; }
       const hold = lan && p.lan ? 'lantern' : p.item; p.hold = hold; poseOf(p, ph, k, T, data, o + 32); m4.compose(pv.set(x, y, z), q4.setFromEuler(e4.set(0, yaw, 0)), sv.set(p.hs * p.wide, p.hs, p.hs * p.wide));
+      // 近、中、远三级也是跨过去以后 0.35 秒内淡完（2026-12-28）：以前照距离淡，人站在交界那一段不动，衣服边上就一直是一格格的点（站在广场出生的地方看到的那两个人刚好就是）
+      { const dt = T - (p.fT ?? -9), go = (n, c) => { const on = c > (p[n + 'n'] ? 0.2 : 0.6); p[n + 'n'] = on; return (p[n] = dt > 0.5 || dt < 0 ? (on ? 1 : 0) : clamp((p[n] || 0) + (on ? dt : -dt) / 0.35)); }, a = go('f0', c0), b = go('f1', c1); p.fT = T; c1 = Math.min(c2, b); c0 = Math.min(c1, a); }
       let hr = 0; { const d = p.d ?? 2, on = c0 > 0.004 && hero < HMAX && d < (p.hon ? HD[1] : HD[0]), dt = T - (p.hT ?? -9); p.hk = dt > 0.5 || dt < 0 ? (on ? 1 : 0) : clamp((p.hk || 0) + (on ? dt : -dt) / 0.35); p.hon = on; p.hT = T; hr = Math.min(c0, p.hk); if (on || hr > 0.004) hero++; } if (c0 > 0.004) fine++; cL[1] = hr; cL[2] = c0; cL[3] = c1; cL[4] = c2; const list = p.list || (p.list = {}), key = hold || '-', parts = list[key] || (list[key] = [...p.parts, ...(hold ? [hold] : []), 'hand' + (hold && CARRY[hold][0] && hold !== 'book' ? 'G' : '') + 'A' + p.jt, 'hand' + (hold && CARRY[hold][1] && hold !== 'loaf' ? 'G' : '') + 'B' + p.jt]);
       for (let q = 0; q < 4; q++) { const lo = cL[q], hi = cL[q + 1]; if (hi - lo < 0.004) continue;
         for (const n of parts) { const gi = id[n][q]; if (gi < 0) continue; if (nI >= IMAX) return; const i = nI++, w = PMAX * NTX * 4 + i * 4; data[w] = r; data[w + 1] = lo; data[w + 2] = hi; data[w + 3] = q * 4 + (p.hat || 0) + p.sd * 0.98; if (cur[i] !== gi) { mesh.setGeometryIdAt(i, gi); cur[i] = gi; } mesh.setMatrixAt(i, m4); if (!shown[i]) { mesh.setVisibleAt(i, true); shown[i] = 1; } } }

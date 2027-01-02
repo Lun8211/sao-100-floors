@@ -16,12 +16,32 @@ function addFurniture(kind, x, y, z, yaw, name, opts) {
   return it;
 }
 
+/* fix29 鐵律：互動物件取消後位置必須安全——不在碰撞內、地面高度合理 */
+function safeStandPos(x, y, z) {
+  const inside = (px, pz) => (kernel.colliders || []).some(c => !c.off &&
+    px > c.x1 + 0.05 && px < c.x2 - 0.05 && pz > c.z1 + 0.05 && pz < c.z2 - 0.05 &&
+    y + 0.4 > c.y0 && y + 0.4 < c.y1);
+  let pt = { x, z };
+  if (kernel.collide) kernel.collide(pt, 0.46, y);
+  if (!inside(pt.x, pt.z)) return { x: pt.x, y, z: pt.z };
+  for (let r = 0.6; r <= 3.2; r += 0.45)
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      const q = { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r };
+      if (kernel.collide) kernel.collide(q, 0.46, y);
+      const gy = kernel.groundAt ? kernel.groundAt(q.x, q.z, y) : y;
+      if (!inside(q.x, q.z) && Math.abs(gy - y) < 1.6) return { x: q.x, y: gy, z: q.z };
+    }
+  return { x: pt.x, y, z: pt.z };
+}
+
 function endPose() {
   const pose = kernel.furniturePose;
   if (!pose) return;
   kernel.furniturePose = null;
   const p = kernel.player;
-  p.pos.set(pose.returnPos.x, pose.returnPos.y, pose.returnPos.z);
+  const safe = safeStandPos(pose.returnPos.x, pose.returnPos.y, pose.returnPos.z);
+  p.pos.set(safe.x, safe.y, safe.z);
   p.vel.set(0, 0, 0); p.yaw = pose.returnYaw;
   if (kernel.pc) { kernel.pc.mode = "idle"; kernel.pc.g.rotation.x = 0; }
 }
@@ -108,6 +128,7 @@ export function register(context) {
   kernel.furnitureInteractables = furnitureInteractables;
   kernel.updateFurniture = updateFurniture;
   kernel.endFurniturePose = endPose;
+  kernel.safeStandPos = safeStandPos;
 }
 
 export async function init(context) {

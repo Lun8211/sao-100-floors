@@ -1,14 +1,15 @@
 // 圓廳守層戰的進程：換形態、蛋殼、導流、翼片、攻略組和五聲校音叉。招式在 crown-plan.js，出招在 warden.js。
 // 不碰畫面，Node 可以直接測。
 import { covers } from '../../shared/ground-warn/ground-warn-core.js';
-import { chores, drive, eggs, fork, forms, heaps, heart, heat, keepIn, limit, mercy, mounts, orders, party, reversal, shell, slots } from './crown-plan.js';
+import { createCrater } from './crater.js';
+import { chores, drive, eggs, fork, forms, heaps, heart, heat, limit, mercy, mounts, orders, party, reversal, shell, slots } from './crown-plan.js';
 import { inHall, state as spire } from './spire-plan.js';
 
 const { sin, cos, hypot, abs, min, max, PI, round } = Math;
 const apart = (a, b) => hypot(a.x - b.x, a.z - b.z);
 
 // tools 由 duel.js 提供。might、edge 換算隊友的傷害，raise 讓下一個形態回到滿血。
-export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, headingTo, wrap, roll, might, edge, raise, drop, ill, tug }) {
+export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, headingTo, wrap, roll, might, edge, raise, drop, ill, tug, suffer }) {
   const lord = (k) => foes.find((q) => q.id === forms[k]);
   const s = {
     // idle 還沒進門，fight 打鬥，egg 蛋殼，over 打完了。
@@ -78,10 +79,15 @@ export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, head
         if (o.caked && s.egg.scoured < limit.scour) out.push({ kind: 'scour', id: o.id, x: o.x, z: o.z, time: chores.scour });
         else if (s.form === 1 && !o.caked && !o.half && hero.kit.wedge > 0 && !s.lines.some((l) => l.half)) out.push({ kind: 'preset', id: o.id, x: o.x, z: o.z, time: chores.preset });
       }
-    } else if (s.stage === 'fight' && s.window > 0) for (const o of s.lines) if (o.left <= 0 && (hero.kit.wedge > 0 || o.half)) out.push({ kind: 'drive', id: o.id, x: o.x, z: o.z, time: o.half ? drive.half : o.caked ? drive.caked : drive.clean });
+      return out;
+    }
+    if (s.stage !== 'fight') return out;
+    out.push(...s.crater.tasks());
+    if (s.window > 0) for (const o of s.lines) if (o.left <= 0 && (hero.kit.wedge > 0 || o.half)) out.push({ kind: 'drive', id: o.id, x: o.x, z: o.z, time: o.half ? drive.half : o.caked ? drive.caked : drive.clean });
     return out;
   }
   function finish({ kind, id }) {
+    if (kind === 'gilt') return s.crater.take(id);
     const line = s.lines.find((o) => o.id === id);
     if (kind === 'slag') {
       if (s.kicked.has(id)) return;
@@ -242,6 +248,7 @@ export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, head
       v = m?.plan.shroud;
     let k = s.rush > 0 ? orders.rush.gain : 1;
     if (s.lucid > 0) k *= fork.soft;
+    k *= s.crater.soft(q);
     // 兩條線一起斷，蓄力的護體劍氣就散了。
     if (v && q.t >= v.from && q.t <= v.to && !(v.line && wedged().length >= limit.wedged)) k *= v.share;
     return k;
@@ -276,10 +283,13 @@ export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, head
     s.rush = 0;
     if (q.id === forms[2]) {
       s.stage = 'over';
+      s.crater.unbar();
       for (const a of s.allies) a.job = null;
       return false;
     }
     s.stage = 'egg';
+    // 蛋殼要佔住坑心。
+    s.crater.scatter();
     s.egg = { t: 0, total: eggs[q.id], beat: 0, scoured: 0 };
     tell('molt', { id: q.id, next: forms[s.form + 1], time: s.egg.total });
     return true;
@@ -292,6 +302,7 @@ export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, head
     s.clock = heat.every - 12;
     // 沒用掉的翼片一直立到第三形態。
     raise(lord(s.form));
+    if (s.form === 2) s.crater.overturn();
     tell('hatch', { id: forms[s.form] });
   }
   // 重擊濺出熔渣，封住附近的銅槽。
@@ -315,6 +326,7 @@ export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, head
     return true;
   }
 
+  s.crater = createCrater({ at, hero, foes, tell, suffer, stumble, ill, floor: mercy, smite });
   return Object.assign(s, {
     lord: boss,
     share,
@@ -331,7 +343,7 @@ export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, head
     tasks,
     finish,
     ring,
-    keep: keepIn,
+    keep: (q) => s.crater.keep(q),
     wedged,
     // 這條線斷著沒有。
     cut: (id) => s.lines.some((o) => o.id === id && o.left > 0),
@@ -379,7 +391,9 @@ export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, head
     },
     step(dt) {
       spire.shell = s.stage === 'egg' ? shell.radius * min(1, s.egg.t / shell.close) : 0;
-      if (s.stage === 'idle' || s.stage === 'over') return;
+      if (s.stage === 'idle') return;
+      s.crater.step(dt);
+      if (s.stage === 'over') return;
       // 一點點就夠，走路那一段會把人放到殼外。
       if (spire.shell && apart(at, heart) < spire.shell) tug(headingTo(heart, at), 0.02);
       const q = boss();
@@ -394,10 +408,10 @@ export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, head
       if (!hero.dead) for (const a of s.allies) stepAlly(a, q, dt);
       for (const a of s.allies) {
         const p = { x: a.x, z: a.z, plan: { body: 0.4 } };
-        keepIn(p);
         const d = apart(p, heart);
         if (d < spire.shell) Object.assign(p, { x: heart.x + ((p.x - heart.x) / (d || 1)) * spire.shell, z: heart.z + ((p.z - heart.z) / (d || 1)) * spire.shell });
-        Object.assign(a, { x: p.x, z: p.z });
+        s.crater.keep(p);
+        Object.assign(a, { x: p.x, y: p.y, z: p.z });
       }
       if (s.stage !== 'egg') return;
       const e = s.egg,
@@ -409,10 +423,12 @@ export function createCrown({ at, hero, foes, traps, tell, stumble, lookAt, head
     },
     // 全隊倒下，從第一形態重來。帶進來的楔子補回去。
     reset(done = false) {
-      if (done) return void (s.stage = 'over');
+      // 打過的那一趟，劍塚早就碎了，大門前也空著。
+      if (done) return s.crater.reset(), s.crater.scatter(), s.crater.unbar(true), void (s.stage = 'over');
       if (s.stage !== 'idle') hero.kit.wedge = max(hero.kit.wedge, s.brought);
       Object.assign(s, { stage: 'idle', form: 0, egg: null, clock: heat.every - 6, window: 0, grit: 0, marks: 0, lucid: 0, fifth: false, cools: {}, lure: null, rush: 0, wait: { switch: 0, wedge: 0, rush: 0 } });
       s.kicked.clear();
+      s.crater.reset();
       spire.shell = 0;
       for (const o of s.lines) Object.assign(o, { caked: false, half: false, left: 0 });
       for (const o of s.shards) o.wear = 0;

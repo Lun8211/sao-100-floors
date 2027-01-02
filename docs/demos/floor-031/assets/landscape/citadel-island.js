@@ -97,7 +97,7 @@ const BANK = 170;
 const around = (n) => Array.from({ length: n }, (_, k) => (k / n) * Math.PI * 2);
 
 /** Where the ground ends, by direction. */
-const rimAt = (a) => 339 + (lumps(Math.cos(a) * 5 + 20, Math.sin(a) * 5 + 20, 63) - 0.5) * 10 + (lumps(Math.cos(a) * 26 + 40, Math.sin(a) * 26 + 40, 64) - 0.5) * 4;
+export const rimAt = (a) => 339 + (lumps(Math.cos(a) * 5 + 20, Math.sin(a) * 5 + 20, 63) - 0.5) * 10 + (lumps(Math.cos(a) * 26 + 40, Math.sin(a) * 26 + 40, 64) - 0.5) * 4;
 const onRim = (a) => [Math.cos(a) * rimAt(a), Math.sin(a) * rimAt(a)];
 
 /** The edge of the water as one line: from the end of the floor along one bank, round the lake and back along the other bank. */

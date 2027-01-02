@@ -14,14 +14,16 @@ import { createBag as mkBag } from '../docs/demos/floor-085/drops.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { freeSpot } from '../docs/demos/floor-085/hud-layout.js';
-import { Collider } from '../docs/demos/floor-085/collide.js';
-import { PlayerCombat, PLAYER, COMBO, SKILLS, GUARD, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD } from '../docs/demos/floor-085/combat.js';
+import { Collider, nearestFree } from '../docs/demos/floor-085/collide.js';
+import { EarlyTap, EARLY, PlayerCombat, PLAYER, COMBO, SKILLS, GUARD, DODGE, rollShare, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD } from '../docs/demos/floor-085/combat.js';
+import { dodgeStep } from '../docs/demos/floor-024/mover.js';
 import { SIDE } from '../docs/demos/floor-085/quest.js';
 import { journalHTML } from '../docs/demos/floor-085/journal.js';
 import { stepSurface, SFX_KINDS } from '../docs/demos/floor-085/sfx.js';
 import { Quest, parseSave, freshState, SAVE_KEY, SAVE_VERSION, STEPS, SPOTS, SLUICE, onRidge, FLAGS } from '../docs/demos/floor-085/quest.js';
 import { zoneTrack, TRACKS } from '../docs/demos/floor-085/audio.js';
 import { FLOOR, NODES, LAKE, RIDGE, ROUTE, heightAt, walkable, inDisc, pointInPoly, signedDist, routeDist, routeLength, lanternSpots, nearestNode, WATER_LEVEL } from '../docs/demos/floor-085/data.js';
+import { canClimb, groundAt } from '../docs/demos/floor-085/ground.js';
 
 const DIR = 'docs/demos/floor-085';
 let n = 0;
@@ -137,15 +139,29 @@ await test('模型大小：每個 glb ≤ 3MB、內嵌貼圖 ≤ 500KB', () => {
     for (const im of j.images || []) assert.ok(j.bufferViews[im.bufferView].byteLength <= 500 * 1024, `${f} texture`);
   }
 });
-await test('環境套件：兩級打包含樹（含遠景卡）、草花卡、道具與岩洞模組，不內嵌貼圖', () => {
-  const need = ['tree_pine', 'tree_oak', 'tree_twist', 'tree_willow', 'tree_pine_card', 'card_grass', 'card_fern', 'street_lamp', 'fence_wood', 'stall', 'shore_stones', 'cave_straight'];
+await test('環境套件：兩級打包含樹（含遠景卡）、草花卡與道具，不內嵌貼圖；石頭改用 field-props', () => {
+  const need = ['tree_pine', 'tree_oak', 'tree_twist', 'tree_pine_card', 'card_grass', 'card_fern', 'street_lamp', 'fence_wood', 'stall', 'shore_stones', 'curb_straight', 'rock_spire'];
   for (const f of ['env.glb', 'env_low.glb']) {
     const j = glbJson(join(DIR, 'models', 'env', f));
     const roots = j.scenes[0].nodes.map((i) => j.nodes[i].name);
     for (const n of need) assert.ok(roots.includes(n), `${f} ${n}`);
+    assert.ok(!roots.some((n) => /^(rock_(boulder|mossy|slab|cluster)|cave_|tree_willow)/.test(n)), f);
     assert.equal((j.images || []).length, 0, f);
   }
   assert.ok(tris(glbJson(join(DIR, 'models', 'env', 'env_low.glb'))) < tris(glbJson(join(DIR, 'models', 'env', 'env.glb'))));
+});
+await test('燈籠花、石頭、導板與拉桿的模型零件齊全', () => {
+  const names = (f) => glbJson(join(DIR, 'models', 'props', f)).nodes.map((n) => n.name);
+  for (const n of ['rock_large', 'rock_medium', 'rock_small', 'lantern_flower', 'lantern_flower_far']) assert.ok(names('field-props.glb').includes(n), n);
+  for (const n of ['guide_plate', 'guide_plate_turn', 'return_lever', 'return_lever_arm']) assert.ok(names('sluice-gear.glb').includes(n), n);
+});
+await test('任務藍花放大的只有花鈴：兩段三角面都掛在莖上，不含葉子', () => {
+  const buf = readFileSync(join(DIR, 'models', 'props', 'field-props.glb')), n = buf.readUInt32LE(12), j = JSON.parse(buf.subarray(20, 20 + n)), bin = buf.subarray(28 + n);
+  const p = j.meshes[j.nodes.find((q) => q.name === 'lantern_flower').mesh].primitives[0], at = (i) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView]; return (v.byteOffset || 0) + (a.byteOffset || 0); };
+  const src = readFileSync(join(DIR, 'lantern-flowers.js'), 'utf8'), bells = JSON.parse(src.match(/BELLS = (\[\[.*?\]\])/)[1]), pos = at(p.attributes.POSITION), idx = at(p.indices), stride = j.bufferViews[j.accessors[p.attributes.POSITION].bufferView].byteStride || 12;
+  const low = Array.from({ length: j.accessors[p.indices].count / 3 }, (_, t) => Math.min(...[0, 1, 2].map((k) => bin.readFloatLE(pos + bin.readUInt16LE(idx + (t * 3 + k) * 2) * stride + 4))));
+  for (const [a, b] of bells) assert.ok(low.slice(a, b).every((y) => y > 0.6), `${a}-${b}`);
+  assert.ok(low.slice(bells[1][1]).every((y) => y < 0.6));
 });
 await test('建築有 COL_* 碰撞盒與 P_* 互動點；魔物與 Boss 動作齊全', () => {
   for (const b of ['gate', 'shop', 'inn', 'house-a', 'house-b', 'grotto', 'bridge', 'stele']) {
@@ -188,7 +204,20 @@ await test('連擊三段倍率遞增，第三段後重新起手；劍技耗 SP �
   p.tick(SKILLS.arc.cd); p.sp = 10; assert.equal(p.skill('leap'), null, 'SP 不足');
   assert.equal(dealDamage(40, 1.5), 60);
 });
-await test('格擋三成傷害且免異常；0.35 秒內起防或 0.2 秒內出刀為彈開；閃避無敵', () => {
+await test('早按的攻擊與閃避會在能動時補出一次；太早的閃避與暈眩會說明原因', () => {
+  const step = (p, e, sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { p.tick(1 / 60); e.tick(); } };
+  const make = () => { const p = new PlayerCombat(), done = [], e = new EarlyTap(p); return { p, e, done, tap: (act) => { const ok = p[act](); if (ok) { e.drop(); return ok; } return e.press(act, () => { p[act](); done.push(act); }); } }; };
+  // 每 0.5 秒點一次攻擊：第三段 0.6 秒，早 0.1 秒的那一下也要算
+  let k = make(), hits = 0;
+  for (let i = 0; i < 12; i++) { if (k.tap('attack')?.hits) hits++; step(k.p, k.e, 0.5); }
+  assert.equal(hits + k.done.length, 12);
+  k = make(); k.tap('dodge'); step(k.p, k.e, 0.6); assert.equal(k.tap('dodge'), ''); step(k.p, k.e, 0.15); assert.equal(k.done.length, 0, '冷卻沒有縮短');
+  step(k.p, k.e, 0.1); assert.deepEqual(k.done, ['dodge']); step(k.p, k.e, 2); assert.equal(k.done.length, 1, '只補一次');
+  k = make(); k.tap('dodge'); step(k.p, k.e, 0.8 - EARLY - 0.1); assert.equal(k.tap('dodge'), '閃避冷卻中'); step(k.p, k.e, 1); assert.equal(k.done.length, 0);
+  k = make(); k.p.fx.apply('stun'); assert.equal(k.tap('attack'), '暈眩中，無法行動'); step(k.p, k.e, 2); assert.equal(k.done.length, 0);
+  k = make(); k.tap('attack'); step(k.p, k.e, 0.2); k.tap('attack'); k.p.hurt(9999); step(k.p, k.e, 1); assert.equal(k.done.length, 0, '倒下就作廢');
+});
+await test('格擋三成傷害且免異常；0.35 秒內起防或 0.2 秒內出刀為彈開；翻滾全程無敵', () => {
   const p = new PlayerCombat();
   p.guard(true); p.tick(0.5);
   let r = p.incoming({ dmg: 100, status: 'bleed', facingDiff: 0.2 });
@@ -207,15 +236,22 @@ await test('格擋三成傷害且免異常；0.35 秒內起防或 0.2 秒內出�
   const w = new PlayerCombat(); w.tick(1); w.attack(); w.tick(0.1);
   assert.ok(w.incoming({ dmg: 100, facingDiff: 0 }).parried, '出刀彈開');
   assert.ok(!w.incoming({ dmg: 100, facingDiff: 0, parryable: false }).parried);
-  const d = new PlayerCombat(); d.dodge(); assert.ok(d.incoming({ dmg: 999 }).dodged);
+  // 翻滾：30 步 3.6 公尺，每一步都無敵；結束到下一次之間約 0.35 秒會受傷
+  assert.deepEqual([DODGE.dist, DODGE.dur], [3.6, 0.5]); assert.ok(Math.abs(DODGE.cd - DODGE.dur - 0.35) < 1e-9);
+  assert.equal(rollShare(0), 0); assert.ok(Math.abs(rollShare(1) - 1) < 1e-9 && rollShare(0.1) > 1 - rollShare(0.9), '開頭最快');
+  for (let i = 0; i < 30; i++) assert.ok(Math.abs(DODGE.dist * (rollShare((i + 1) / 30) - rollShare(i / 30)) - dodgeStep(i)) < 1e-9, `第 ${i} 步與第 24 層同距離`);
+  const d = new PlayerCombat(); assert.ok(d.dodge());
+  for (let i = 0; i < 29; i++) { d.tick(1 / 60); assert.ok(d.incoming({ dmg: 999 }).dodged, `第 ${i} 步`); assert.equal(d.dodge(), null); }
+  d.tick(2 / 60); assert.equal(d.incoming({ dmg: 100 }).dmg, 100, '滾完會受傷'); assert.equal(d.dodge(), null, '冷卻中');
+  d.tick(0.36); assert.ok(d.dodge(), '可以再滾');
   const u = new PlayerCombat(); u.guard(true); u.tick(1); assert.equal(u.incoming({ dmg: 700, guardable: false, parryable: false }).dmg, 700, '捲浪不能格擋');
 });
 await test('異常：出血與中毒持續扣血、緩速與孢子降速、暈眩不能行動；HP 歸零為死亡', () => {
   const p = new PlayerCombat();
   p.incoming({ dmg: 0, status: 'bleed' }); p.tick(1);
   assert.ok(Math.abs(p.hp - (PLAYER.hp - STATUS.bleed.dps)) < 1e-6);
-  p.status.slow = 2; p.status.spore = 2; assert.ok(Math.abs(p.speedMul() - STATUS.slow.mul * STATUS.spore.mul) < 1e-9);
-  p.status.stun = 1; assert.ok(!p.canAct()); assert.equal(p.attack(), null);
+  p.fx.apply('slow'); p.fx.apply('spore'); assert.ok(Math.abs(p.speedMul() - STATUS.slow.mul * STATUS.spore.mul) < 1e-9);
+  p.fx.apply('stun'); assert.ok(!p.canAct()); assert.equal(p.attack(), null);
   p.incoming({ dmg: 99999 }); assert.ok(p.dead); p.reset(); assert.ok(!p.dead && p.hp === PLAYER.hp);
 });
 await test('魔物：毒蟹正面格擋、側背弱點；樹人慢而重、蕈菇範圍附加中毒與孢子', () => {
@@ -223,7 +259,7 @@ await test('魔物：毒蟹正面格擋、側背弱點；樹人慢而重、蕈�
   assert.equal(foeDamageMul('crab', Math.PI / 2), 1.5);
   assert.equal(foeDamageMul('crab', Math.PI), 1.5);
   assert.equal(foeDamageMul('crab', 0.2, true), 1, '出招中正面不擋');
-  assert.equal(foeDamageMul('treefolk', 0), 1);
+  assert.equal(foeDamageMul('treefolk', 0), 1); assert.equal(FOE_STATS.treefolk.exp, FOE_STATS.crab.exp, '樹人的經驗和蟹一樣多');
   const { treefolk: t, mushroom: m, crab: c } = FOE_STATS;
   assert.ok(t.atk > c.atk && t.atk > m.atk && t.tele > c.tele && t.chase < c.chase && !t.stagger);
   assert.ok(m.aoe && m.status.includes('poison') && m.status.includes('spore'));
@@ -290,6 +326,13 @@ await test('任務：第一、二章流程與旗標；看完三處才可改圖�
   const bad = q.choose('lights', 0); assert.ok(!bad.ok && bad.retry); assert.ok(!q.flag('flag_f085_lights_read'));
   assert.ok(q.choose('lights', 1).ok); assert.ok(q.flag('flag_f085_lights_read')); assert.equal(q.step.id, 'flow');
 });
+await test('導板轉到人站的地方時，讓到最近的空位；站得住就不動', () => {
+  const c = new Collider(), before = c.addBox(0, 0, 1.3, 0.15, 0), after = c.addBox(0, 0, 1.3, 0.15, 1.1), ok = (x, y) => !c.blocked(x, y);
+  after.off = true; assert.ok(ok(-0.3, -0.6)); assert.equal(nearestFree(-0.3, -0.6, ok), null);
+  before.off = true; after.off = false; assert.ok(!ok(-0.3, -0.6));
+  const to = nearestFree(-0.3, -0.6, ok); assert.ok(ok(to.x, to.y)); assert.ok(Math.hypot(to.x + 0.3, to.y + 0.6) < 0.8);
+  assert.equal(nearestFree(0, 0, () => false), null);
+});
 await test('任務：第三、四章石釘、走錯回岔口、導板與拉桿；人在石脊上不復位', () => {
   const q = new Quest(null); q.s.step = 3; q.set('flag_f085_lights_read'); q.set('flag_f085_route_taken');
   assert.ok(!q.available().includes('inlet'));
@@ -328,7 +371,7 @@ await test('互動點在可行走地面；配樂對應區域且檔案存在', ()
   for (const [k, p] of Object.entries(SPOTS)) assert.ok(walkable(p.x, p.y), k);
   assert.equal(STEPS.at(-1).id, 'done');
   assert.equal(zoneTrack('nidrat'), 'town'); assert.equal(zoneTrack('maze'), 'forest'); assert.equal(zoneTrack('lake'), 'lake'); assert.equal(zoneTrack('hall'), 'cave');
-  for (const f of Object.values(TRACKS)) { const st = statSync(join(DIR, 'audio', `${f}.ogg`)); assert.ok(st.size > 1000 && st.size < 500 * 1024, f); }
+  for (const f of Object.values(TRACKS)) for (const type of ['ogg', 'mp3']) { const st = statSync(join(DIR, 'audio', `${f}.${type}`)); assert.ok(st.size > 1000 && st.size < 500 * 1024, `${f}.${type}`); }
 });
 await test('支線「兩隻左腳鞋」：第二章後接取，依序查看鞋印、找右鞋、送回整備鋪，獎勵只領一次', () => {
   const q = new Quest(null);
@@ -369,7 +412,7 @@ await test('任務日誌：主線與已接支線列出步驟；進行中排前�
 });
 await test('音效：地面種類對應區域與涉水', () => {
   assert.equal(stepSurface('nidrat', false), 'step-stone'); assert.equal(stepSurface('shroud', false), 'step-grass');
-  assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 9);
+  assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 10); // 多了土路的腳步 step-mud
 });
 await test('NPC：第 85 層專屬模型與手機低模都在，單檔 ≤ 3MB，不再借第 24 層村民', async () => {
   const { NPCS, FOLK } = await import('../docs/demos/floor-085/quest.js');
@@ -420,7 +463,8 @@ await test('掉落：四種掉落表皆有稀有度與說明；擲骰依機率�
   const boss = rollDrops('boss', () => 0.5); assert.deepEqual(boss.map((d) => d.item), ['trihead_scale', 'clearflow_crystal']); assert.equal(boss[0].n, 3);
   let seq = 0; const lcg = () => (seq = (seq * 1103515245 + 12345) % 2147483648) / 2147483648; let rare = 0, common = 0;
   for (let i = 0; i < 4000; i++) for (const d of rollDrops('mushroom', lcg)) { if (d.item === 'glade_gold') rare++; if (d.item === 'frenzy_spore') common++; }
-  assert.ok(rare > 120 && rare < 300 && common > 2800 && common < 3200, `rare ${rare} common ${common}`);
+  // 掉落表寫幾成就掉幾成（誤差 3 個百分點內）；蕈菇打得比原本久，機率與份數照體力的比例放大
+  const p = Object.fromEntries(DROPS.mushroom); assert.ok(Math.abs(rare / 4000 - p.glade_gold) < 0.03 && Math.abs(common / 4000 - p.frenzy_spore) < 0.03, `rare ${rare} common ${common}`);
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
   const bag = createBag(store); assert.ok(bag.add('wet_leaf', 2)); assert.ok(bag.add('clearflow_crystal')); assert.ok(!bag.add('nope')); assert.ok(!bag.add('wet_leaf', 0));
   assert.equal(createBag(store).count('wet_leaf'), 2, '讀檔保留'); assert.equal(bag.list()[0].id, 'clearflow_crystal', '稀有度高者在前');
@@ -468,8 +512,13 @@ await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次�
   const q = new Quest(store); assert.ok(!q.unlocked('monsters', 'crab'));
   assert.ok(q.unlock('monsters', 'crab')); assert.ok(!q.unlock('monsters', 'crab'), '只解鎖一次'); q.unlock('zones', 'lake'); q.unlock('drops', 'wet_leaf');
   const q2 = new Quest(store); assert.ok(q2.unlocked('monsters', 'crab') && q2.unlocked('zones', 'lake') && q2.unlocked('drops', 'wet_leaf'), '讀檔保留');
-  const html = codexHTML((k, id) => q2.unlocked(k, id));
-  assert.ok(html.includes('毒蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 8, '每類一列尚未發現'); assert.ok(html.includes('尚未發現 5 項') && html.includes('尚未發現 8 項') && !html.includes('???'));
+  const page = (want, has = (k, id) => q2.unlocked(k, id)) => codexHTML(has, undefined, want), html = page(), shown = (h) => /id="cx-(\w+)"/.exec(h)[1];
+  assert.ok(html.includes('毒蟹') && !html.includes('霧樹人</b>')); assert.ok(html.includes('尚未發現 5 項') && page('zones').includes('尚未發現 8 項') && !html.includes('???'));
+  for (const k of Object.keys(CODEX)) assert.equal((page(k).match(/class="locked"/g) || []).length, 1, '每類一列尚未發現');
+  // 打開時就看得到第一個發現的東西，不是一片空白；選過的那一類優先
+  const only = (kind, id) => (k, e) => k === kind && e === id;
+  assert.equal(shown(html), 'monsters'); assert.equal(shown(page(undefined, only('zones', 'nidrat'))), 'zones'); assert.equal(shown(page('fish')), 'fish'); assert.equal(shown(page('nope')), 'monsters'); assert.equal(shown(page(undefined, () => false)), 'monsters');
+  assert.equal((page('fish').match(/aria-pressed="true"/g) || []).length, 1); assert.match(page('fish'), /data-jump="fish" aria-pressed="true"/);
   assert.equal((html.match(/data-jump=/g) || []).length, 8);
   assert.ok(html.includes('1 / 6'));
   const bad = parseSave(JSON.stringify({ v: SAVE_VERSION, codex: { monsters: { crab: true, 'x<y': true, mushroom: 1 }, zones: [1] } }));
@@ -540,12 +589,12 @@ await test('生活與商品圖鑑：41 項涵蓋全部生活物品與商品；�
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
   const q = new Quest(store);
   assert.equal(q.unlocked('fish', 'f085_fish_01'), false);
-  assert.ok(!cxHTML((k, id) => q.unlocked(k, id)).includes('fish:f085_fish_01'));
+  assert.ok(!cxHTML((k, id) => q.unlocked(k, id), undefined, 'fish').includes('fish:f085_fish_01'));
   assert.equal(q.unlock('fish', 'f085_fish_01'), true); assert.equal(q.unlock('fish', 'f085_fish_01'), false);
   q.unlock('goods', 'f085_vendor_dew');
   const q2 = new Quest(store); assert.ok(q2.unlocked('fish', 'f085_fish_01') && q2.unlocked('goods', 'f085_vendor_dew'));
-  const html = cxHTML((k, id) => q2.unlocked(k, id), (id) => `src="./icons/${id}.webp"`);
-  assert.match(html, /<h3 id="cx-fish">魚<small>1 \/ 9<\/small>/); assert.match(html, /<h3 id="cx-goods">商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
+  const page = (kind) => cxHTML((k, id) => q2.unlocked(k, id), (id) => `src="./icons/${id}.webp"`, kind), html = page('fish');
+  assert.match(html, /<h3 id="cx-fish">魚<small>1 \/ 9<\/small>/); assert.match(page('goods'), /<h3 id="cx-goods">商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
 });
 const memStore = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 await test('藥水：1,000→1,300（12 秒）、共用 30 秒冷卻、用不了時不扣不進冷卻、倒下停止回復、手機鍵先晨露', () => {
@@ -688,12 +737,12 @@ await test("鮮蟹漁獲：湖畔傍晚到清晨可釣、有價、有圖示與�
 await test("審查修正：H 熱鍵限 ?debug、希爾文卸載釋放、播放重試節流、Bloom 尺寸夾限", async () => {
   const rd = (f) => readFileSync(join(DIR, f), "utf8");
   assert.match(rd("world.js"), /params\.has\('debug'\) && e\.code === 'KeyH'/);
-  const sy = rd("sylvern.js"); assert.match(sy, /this\.shadow\.material\.dispose\(\)/); assert.match(sy, /uncacheRoot\(this\.g\)/); assert.match(sy, /clearTimeout\(this\.perchT\)/); assert.match(sy, /catch \(err\) \{ this\.loading = false/);
+  const sy = rd("sylvern.js"); assert.match(sy, /this\.shadow\.material\.dispose\(\)/); assert.match(sy, /uncacheRoot\(this\.g\)/); assert.match(sy, /clearTimeout\(this\.perchT\)/); assert.match(sy, /catch \(err\) \{ this\.askAt = performance\.now\(\) \+ AGAIN/);
   const au = rd("audio.js"); assert.match(au, /if \(this\.blocked\) return/); assert.doesNotMatch(au, /a\.paused\) a\.play\(\)/);
   assert.match(rd("post.js"), /qW = Math\.max\(1, W >> 2\)/);
 });
 await test('合照（S37）：共用模組與第 24 層相同、姿勢 A/C/D、樓層名浮水印、P 鍵與頂列相機鈕、戰鬥與手機面數檢查', async () => {
-  const { groupPoses, poseFor } = await import('../docs/demos/floor-085/group-poses.js');
+  const { groupPoses, poseFor } = await import('../docs/demos/floor-024/group-poses.js');
   assert.deepEqual(groupPoses.map((p) => p.id), ['cross', 'peace', 'signature']);
   for (const set of groupPoses) for (const [id, slot] of [['kirito', 'center'], ['asuna', 'left'], ['yuuki', 'right']]) assert.ok(poseFor(set, id, slot), `${set.id} ${id}`);
   const { watermarkText, readiness } = await import('../docs/shared/group-photo/group-photo-core.js');
@@ -702,7 +751,7 @@ await test('合照（S37）：共用模組與第 24 層相同、姿勢 A/C/D、�
   assert.ok(w.includes(`floorName: '第 85 層 ${name}'`), '浮水印用樓層名');
   assert.match(watermarkText({ floor: `第 85 層 ${name}`, date: false }), /^SAO 100 Floors · 第 85 層 尼德拉特與清流石窟/);
   assert.equal(readiness({ busy: false, canShoot: () => true, budget: () => 'solo' }).solo, true);
-  assert.match(w, /photo\.button\(\{ className: 'round gp-desk', title: '合照（P）' \}\)/);
+  assert.match(w, /photo\.button\(\{ className: 'round gp-desk', title: byDevice\('合照（P）', '合照'\) \}\)/);
   assert.match(w, /頭目戰中無法合照/); assert.match(w, /戰鬥中無法合照/); assert.match(w, /d < 15\) near = true/);
   assert.match(w, /PHONE_TRIS = 50000/); assert.match(w, /'solo'/);
   assert.match(w, /const photoTrim = /); assert.match(w, /photoTrim\.update\(\)/); assert.match(w, /function countView\(cam\)/);
@@ -746,5 +795,32 @@ test('介面擺放：空位時放在原位，被擋住就移到最近的空位�
   const wall = box(0, 0, 400, 60), s = freeSpot(100, 40, [wall], 400, 300, 12);
   assert.ok(s.hit === 0 && s.x === 150 && s.y > 60 && s.y < 70);
   assert.ok(freeSpot(100, 40, [box(0, 0, 400, 300)], 400, 300, 12).hit > 0);
+});
+
+// 穿模：腳下高度與碰撞（實際畫面的比對在 browser_floor_085_clip.py）
+await test('隔著格線的牆也擋得住，每個方向都一樣', () => {
+  for (const edge of [4, 16, -32, 48]) for (const flip of [false, true]) {
+    const c = new Collider(), at = (u, v) => (flip ? [v, u] : [u, v]);
+    c.addBox(...at(edge + 0.5, 2), ...at(0.499, 3)); // 牆面貼著格線，站的人在鄰格
+    assert.ok(c.blocked(...at(edge - 0.2, 2), 0.4), `格線 ${edge}`); assert.ok(!c.blocked(...at(edge - 0.5, 2), 0.4));
+  }
+  const c = new Collider(); c.addCircle(16.3, 16.3, 0.25, 'a'); assert.ok(c.blocked(15.9, 15.9)); assert.equal(c.hit(15.9, 15.9, 0.4, new Set(['b'])), null);
+});
+await test('腳站在地坪上，不沉進地形', () => {
+  const at = (id) => NODES.find((n) => n.id === id), hall = at('hall'), hh = heightAt(hall.x, hall.y), room = at('sluice');
+  assert.ok(Math.abs(groundAt(hall.x + 5, hall.y) - hh - 0.65) < 1e-6); assert.ok(Math.abs(groundAt(hall.x, hall.y + 25) - hh - 0.42) < 1e-6);
+  assert.ok(Math.abs(groundAt(room.x + 10, room.y) - heightAt(room.x, room.y) - 0.35) < 1e-6); assert.equal(groundAt(0, 0), 0.96);
+  assert.ok(groundAt(88, -110) < -4, '離湖的低地不墊高到水面');
+});
+await test('陡坡走不上去；主線來回都走得過', () => {
+  let steep = 0;
+  for (const low of [false, true]) { globalThis.__f085LowSpec = low;
+    for (let x = -230; x < 120; x += 7.3) for (let y = 1180; y < 1500; y += 7.1) for (const [dx, dy] of [[0.1, 0], [0, 0.1]]) {
+      if (!canClimb(x, y, x + dx, y + dy) || !canClimb(x + dx, y + dy, x, y)) steep++;
+    }
+    for (let i = 0; i + 1 < ROUTE.length; i++) { const a = ROUTE[i], b = ROUTE[i + 1], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.2);
+      for (let k = 0; k < n; k++) { const p = [a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n], q = [a.x + (b.x - a.x) * (k + 1) / n, a.y + (b.y - a.y) * (k + 1) / n]; assert.ok(canClimb(...p, ...q) && canClimb(...q, ...p), `主線 (${p.map(Math.round)}) 走得過`); } }
+  }
+  delete globalThis.__f085LowSpec; assert.ok(steep > 50);
 });
 console.log(`# ${n} tests passed`);

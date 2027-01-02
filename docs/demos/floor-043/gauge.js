@@ -10,7 +10,8 @@ import { inRing, plugs } from './rail-plan.js';
 import { ice, inSea, rescue } from './tide-plan.js';
 import { pattens } from './quarry-plan.js';
 import { zoneOf } from './walk.js';
-import { createRaidHud } from './raid-hud.js';
+import { createRaidHud, put } from './raid-hud.js';
+import { cueOf, dialOf } from './carry-plan.js';
 import { towerHints, towerWords } from './spire-words.js';
 
 const { min, max, round, abs, hypot, PI, exp } = Math;
@@ -33,6 +34,8 @@ const glyphs = {
   pattens: '<path d="M5 7h14v3H5Z"/><path d="M8 10v6m8-6v6M6 16h4m4 0h4"/><path d="M9 7q3-4 6 0" opacity=".55"/>',
   straps: '<path d="M4 9q8-5 16 0v6q-8 5-16 0Z"/><path d="M8 7v10m4-11v12m4-11v10" opacity=".55"/>',
   douse: '<path d="M12 3q6 7 6 11a6 6 0 0 1-12 0q0-4 6-11Z"/><path d="M4 21h16" opacity=".55"/>',
+  cure: '<path d="M12 2 17 8 12 22 7 8Z"/><path d="M9.5 11h5M12 8.5v5"/>',
+  nut: '<path d="M5 10q7-7 14 0v2q-1 8-7 9-6-1-7-9Z"/><path d="M4 11h16M12 3v3m-1 9h2" opacity=".55"/>',
   vent: '<path d="M3 9h8l3 3-3 3H3Z"/><path d="M16 8l5-3m-4 7h5m-6 4 5 3" opacity=".55"/>',
   crystal: '<path d="M12 2 17 8 12 22 7 8Z"/><path d="M7 8h10M12 2v20" opacity=".55"/>',
 };
@@ -81,9 +84,11 @@ export function createGauge(host) {
     aside = el('div', 'aside'),
     // 護目鏡：下一次噴氣還有幾秒，以及白灰後面的管子和閥門。
     steam = el('section', 'steam', '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><circle class="run" cx="32" cy="32" r="28" pathLength="100"/></svg><b></b><p><span></span><small></small></p>'),
-    sights = el('div', 'sights');
+    sights = el('div', 'sights'),
+    // 節拍懷表：錶面和一句提醒。
+    watch = el('div', 'watch', '<i></i><b></b>');
   vital.setAttribute('aria-label', 'HP');
-  for (const n of [crowd, marks, rose, cry, word, edge, keys, lord]) n.setAttribute('aria-hidden', 'true');
+  for (const n of [watch, crowd, marks, rose, cry, word, edge, keys, lord]) n.setAttribute('aria-hidden', 'true');
   zone.setAttribute('role', 'status');
   spoils.setAttribute('role', 'status');
   voice.setAttribute('role', 'status');
@@ -93,7 +98,7 @@ export function createGauge(host) {
   ward.type = 'button';
   const root = el('div', 'duel');
   veil.setAttribute('aria-hidden', 'true');
-  root.append(veil, edge, sights, marks, crowd, cry, word, vital, rose, belt, ward, keys, zone, rank, lord, steam, voice, aside, spoils);
+  root.append(veil, edge, sights, marks, crowd, cry, word, vital, rose, belt, ward, keys, zone, rank, lord, steam, watch, voice, aside, spoils);
   document.body.append(root, fall);
   const q = (n, s) => n.querySelector(s);
 
@@ -117,7 +122,7 @@ export function createGauge(host) {
     clearTimeout(timers[key]);
     timers[key] = setTimeout(fn, ms);
   }
-  const words = { ...towerWords, parry: ['彈反', 'PARRY'], broken: ['破招', 'BREAK'], crushed: ['格擋崩潰', 'GUARD BREAK'], evade: ['閃開', 'EVADE'], doom: ['處決', 'EXECUTED'], heal: ['Heal!', 'Heal!'], oiled: ['上油', 'OILED'], freed: ['掙脫', 'FREED'], seized: ['被樹根鎖住', 'ROOT-BOUND'], reeled: ['紅線收盡', 'THREADS REELED'], yank: ['反向收線', 'REELED BACK'], burl: ['斷根', 'SEVERED'], hedge: ['藤牆枯落', 'WALL DOWN'], final: ['終極彈反', 'PERFECT PARRY'], slain: ['Congratulations!!', 'Congratulations!!'], pipe: ['分流管斷開', 'PIPE CUT'], jammed: ['齒輪卡死', 'JAMMED'], blown: ['冷氣沖擊', 'BLOWN BACK'], mirror: ['釉面折射', 'DEFLECTED'], hush: ['報信中斷', 'SILENCED'], cooled: ['抹上冷卻膏', 'COOLED'], uncork: ['藥瓶撬掉', 'VIAL PRIED OFF'], clog: ['藥瓶糊死', 'VIAL CLOGGED'], deafened: ['晶裂震暈', 'DEAFENED'], plugged: ['塞好耳栓', 'EARS PLUGGED'], caged: ['關進鐵籠', 'CAGED'], loaded: ['冷鹽裝好', 'SALT LOADED'], refrozen: ['重新結冰', 'REFROZEN'], strapped: ['綁好綁帶', 'STRAPPED'], pillar: ['冰柱掩體', 'ICE PILLAR'], sheltered: ['擋下水爆', 'SHELTERED'], skid: ['打滑', 'SKID'], quenched: ['爐火澆滅', 'DOUSED'], tripped: ['咬住槍桿', 'TRIPPED'], buried: ['落石砸中', 'CRUSHED'], quaked: ['震得站不穩', 'QUAKED'], spared: ['沙浪從腳下過去', 'HIGH GROUND'], level: ['橋面放平', 'BRIDGE LEVEL'], pinned: ['插銷卡死', 'PIN SET'], shod: ['木屐板綁好', 'PATTENS ON'] };
+  const words = { ...towerWords, cured: ['Cure!', 'Cure!'], shrugged: ['抵住了', 'RESISTED'], brittle: ['熱震脆化', 'THERMAL SHOCK'], gapped: ['凍開缺口', 'FROZEN GAP'], hooked: ['勾住浮樁', 'HOOKED'], parry: ['彈反', 'PARRY'], broken: ['破招', 'BREAK'], crushed: ['格擋崩潰', 'GUARD BREAK'], evade: ['閃開', 'EVADE'], doom: ['處決', 'EXECUTED'], heal: ['Heal!', 'Heal!'], oiled: ['上油', 'OILED'], freed: ['掙脫', 'FREED'], seized: ['被樹根鎖住', 'ROOT-BOUND'], reeled: ['紅線收盡', 'THREADS REELED'], yank: ['反向收線', 'REELED BACK'], burl: ['斷根', 'SEVERED'], hedge: ['藤牆枯落', 'WALL DOWN'], final: ['終極彈反', 'PERFECT PARRY'], slain: ['Congratulations!!', 'Congratulations!!'], pipe: ['分流管斷開', 'PIPE CUT'], jammed: ['齒輪卡死', 'JAMMED'], blown: ['冷氣沖擊', 'BLOWN BACK'], mirror: ['釉面折射', 'DEFLECTED'], hush: ['報信中斷', 'SILENCED'], cooled: ['抹上冷卻膏', 'COOLED'], uncork: ['藥瓶撬掉', 'VIAL PRIED OFF'], clog: ['藥瓶糊死', 'VIAL CLOGGED'], deafened: ['晶裂震暈', 'DEAFENED'], plugged: ['塞好耳栓', 'EARS PLUGGED'], caged: ['關進鐵籠', 'CAGED'], loaded: ['冷鹽裝好', 'SALT LOADED'], refrozen: ['重新結冰', 'REFROZEN'], strapped: ['綁好綁帶', 'STRAPPED'], pillar: ['冰柱掩體', 'ICE PILLAR'], sheltered: ['擋下水爆', 'SHELTERED'], skid: ['打滑', 'SKID'], quenched: ['爐火澆滅', 'DOUSED'], tripped: ['咬住槍桿', 'TRIPPED'], buried: ['落石砸中', 'CRUSHED'], quaked: ['震得站不穩', 'QUAKED'], spared: ['沙浪從腳下過去', 'HIGH GROUND'], level: ['橋面放平', 'BRIDGE LEVEL'], pinned: ['插銷卡死', 'PIN SET'], shod: ['木屐板綁好', 'PATTENS ON'] };
   // 一句話的系統提示。同一句短時間內不重複。
   const hints = {
     ...towerHints,
@@ -128,8 +133,17 @@ export function createGauge(host) {
     spring: ['壓簧彈開了，快退開', 'The spring is loose. Get back'],
     silence: ['地底的聲音停了。祭壇那邊有動靜', 'The ground falls silent. Something stirs at the altar'],
     hiss: ['白灰揚起來了。快躲到磚墩後面', 'White ash is rising. Get behind a brick pier'],
+    sear: ['熔岩踏不得。沿著岸走，從結了殼的黑岩橋過去', 'The lava will not hold you. Follow the bank and cross where it has crusted over'],
     sealed: ['蒸汽停了。頭頂有東西俯衝下來', 'The steam stops. Something is diving from above'],
     salve: ['身上沒有冷卻膏', 'You have no cooling salve'],
+    cureNone: ['身上沒有全解毒結晶', 'You have no antidote crystal'],
+    cureIdle: ['身上沒有異常狀態', 'Nothing to cure right now'],
+    nutNone: ['身上沒有空心果。和拱廊的松鼠混熟了，牠會給你', 'You have no rattle-shell nuts. The arcade squirrel gives them to friends'],
+    nutWait: ['手上這顆的鐵砂還沒搖勻，再等一下', 'The grit in the next one hasn’t settled yet. Wait a moment'],
+    nutHere: ['空心果要在城外丟', 'Throw the nut outside the city'],
+    nutHeard: ['牠回頭去看空心果了', 'It turns to look at the nut'],
+    nutLost: ['空心果響著，附近沒有小怪聽見', 'The nut rattles, but nothing small is near enough to hear'],
+    stride: ['踩上舊運料道，跑得更快，也不費體力', 'On the old freight road you run faster and spend no stamina'],
     well: ['星盤在把人往中心拉。跑出圈外', 'The dial drags you in. Run out of the circle'],
     brace: ['牠橫戟守著。正面砍會被還擊', 'It is bracing. A frontal cut will be answered'],
     call: ['幼鹿在報信。趁現在打斷牠', 'The fawn is calling. Interrupt it now'],
@@ -153,7 +167,7 @@ export function createGauge(host) {
     unstrapped: ['綁帶的冷鹽用完了', 'The strap has run out of salt'],
     reserve: ['主倉見底，換靴跟的備用夾層。四十五秒內找到落腳處', 'The main chamber is empty. The heel reserve lasts 45 seconds. Find footing'],
     saltFull: ['藥倉還是滿的', 'The chamber is still full'],
-    saltNone: ['身上沒有冷鹽晶補充包', 'You have no salt refills'],
+    saltNone: ['身上沒有冷鹽晶補充包。三十二公尺內有點亮的浮樁，落水後可以用鉤爪勾回去', 'No salt refills. After a fall you can hook a lit buoy within 32 m'],
     strapOn: ['腳上的綁帶還有冷鹽', 'The strap still has salt in it'],
     strapNone: ['沒有踏潮靴，也沒有踏冰綁帶', 'You have neither tide boots nor ice straps'],
     probe: ['遠處有水刃掠過來。閃開，或舉劍擋下', 'A blade of water is coming from afar. Dodge or block it'],
@@ -191,11 +205,11 @@ export function createGauge(host) {
     const now = performance.now();
     if (now - (told[key] ?? -1e9) < 7000) return;
     told[key] = now;
-    aside.textContent = say(hints[key]);
+    put(aside, say(hints[key]));
     again(aside, 'on');
   }
   function speak(key) {
-    word.textContent = say(words[key]);
+    put(word, say(words[key]));
     word.dataset.kind = key;
     again(word, 'on');
   }
@@ -204,14 +218,14 @@ export function createGauge(host) {
     const t0 = performance.now();
     (function tick(t) {
       const k = clamp((t - t0) / 700);
-      node.textContent = round(to * (1 - (1 - k) ** 3)).toLocaleString('en-US');
+      put(node, round(to * (1 - (1 - k) ** 3)).toLocaleString('en-US'));
       if (k < 1) requestAnimationFrame(tick);
     })(t0);
   }
   function tally() {
     const g = hoard;
     hoard = null;
-    q(spoils, 'h3').textContent = say(['戰鬥結果', 'RESULT']);
+    put(q(spoils, 'h3'), say(['戰鬥結果', 'RESULT']));
     const dl = q(spoils, 'dl'),
       rows = [['EXP', g.exp], ['COL', g.col], ...[...g.items].map(([id, n]) => [say([loot[id].name_zh, loot[id].name_en]), n, 'item'])];
     dl.replaceChildren(
@@ -220,8 +234,8 @@ export function createGauge(host) {
           dt = document.createElement('dt'),
           dd = document.createElement('dd');
         row.style.setProperty('--i', i);
-        dt.textContent = name;
-        if (kind) dd.textContent = '×' + n;
+        put(dt, name);
+        if (kind) put(dd, '×' + n);
         else count(dd, n);
         if (kind) row.className = kind;
         row.append(dt, dd);
@@ -230,7 +244,7 @@ export function createGauge(host) {
     );
     const note = q(spoils, 'p');
     note.hidden = !g.last;
-    note.textContent = say(['最後一擊　經驗 +15%', 'LAST ATTACK　EXP +15%']);
+    put(note, say(['最後一擊　經驗 +15%', 'LAST ATTACK　EXP +15%']));
     spoils.hidden = false;
     spoils.classList.remove('shut');
     again(spoils, 'open');
@@ -282,9 +296,9 @@ export function createGauge(host) {
     if (f && f.state === 'dead') king = null;
     if (!on) return;
     settle(king, f.hp / f.max, dt);
-    q(lord, 'b').textContent = say(f.plan.name);
-    q(lord, 'small').textContent = host.en ? '' : f.plan.name[1];
-    q(lord, 'em').textContent = 'Lv.' + f.level;
+    put(q(lord, 'b'), say(f.plan.name));
+    put(q(lord, 'small'), host.en ? '' : f.plan.name[1]);
+    put(q(lord, 'em'), 'Lv.' + f.level);
     const n = f.plan.bars,
       [now, late] = [barsOf(king.share, n), barsOf(king.late, n)];
     // 守層頭目一共六條。上面空的是前一個形態打掉的，下面整條的是還壓著的。
@@ -316,8 +330,8 @@ export function createGauge(host) {
       if (!on) continue;
       t.box.style.scale = min(1.15, max(0.62, 7.5 / away)).toFixed(3);
       t.box.classList.toggle('lock', locked);
-      q(t.box, 'span').textContent = say(f.plan.name);
-      q(t.box, 'small').textContent = 'Lv.' + f.level;
+      put(q(t.box, 'span'), say(f.plan.name));
+      put(q(t.box, 'small'), 'Lv.' + f.level);
       const n = f.plan.bars,
         [now, late] = [barsOf(share, n), barsOf(t.late, n)];
       t.groups.forEach((g, i) => {
@@ -351,7 +365,8 @@ export function createGauge(host) {
       let n = pins.get(m.id);
       if (!n) {
         n = document.createElement('i');
-        n.textContent = m.done ? '?' : '!';
+        put(n, m.done ? '?' : '!');
+        n.classList.toggle('side', !!m.side);
         marks.append(n);
         pins.set(m.id, n);
       }
@@ -368,19 +383,34 @@ export function createGauge(host) {
     if (on) {
       const safe = kiln.phase !== 'calm' && !!kiln.shelter,
         key = kiln.phase + safe + host.en;
-      q(steam, 'b').textContent = Math.ceil(kiln.left);
+      put(q(steam, 'b'), Math.ceil(kiln.left));
       q(steam, '.run').style.strokeDashoffset = 100 * (1 - clamp(kiln.left / whole));
       if (key !== steamed) {
         steamed = key;
         steam.dataset.phase = safe ? 'safe' : kiln.phase;
-        q(steam, 'span').textContent = say({ calm: ['平息', 'Calm'], warn: ['即將噴氣', 'Blast incoming'], blow: ['噴氣中', 'Blasting'] }[kiln.phase]);
-        q(steam, 'small').textContent = safe ? say(['已在掩體後', 'Sheltered']) : say(kiln.phase === 'calm' ? ['趁現在前進', 'Move now'] : ['躲到磚墩後面', 'Get behind a pier']);
+        put(q(steam, 'span'), say({ calm: ['平息', 'Calm'], warn: ['即將噴氣', 'Blast incoming'], blow: ['噴氣中', 'Blasting'] }[kiln.phase]));
+        put(q(steam, 'small'), safe ? say(['已在掩體後', 'Sheltered']) : say(kiln.phase === 'calm' ? ['趁現在前進', 'Move now'] : ['躲到磚墩後面', 'Get behind a pier']));
       }
     }
     pin(sightings, sights, host.goggles() ? host.sights() : [], camera, (m) => `<span></span><small></small>`, (n, m) => {
-      q(n, 'span').textContent = say(m.name);
-      q(n, 'small').textContent = round(m.away) + (host.en ? ' m' : ' 公尺');
+      put(q(n, 'span'), say(m.name));
+      put(q(n, 'small'), round(m.away) + (host.en ? ' m' : ' 公尺'));
     });
+  }
+  // 吊橋落下以後倒數八秒，雙梯對拍時看哪一下踩得齊。
+  let ticked = '';
+  function pocket(timing) {
+    const dial = timing?.bridge !== undefined ? dialOf(timing.bridge) : null,
+      cue = timing?.stairs !== undefined ? cueOf(timing.stairs) : null,
+      key = dial ? dial.phase + Math.ceil(dial.left) : cue ? 'c' + cue.tight + Math.ceil(cue.left) : '';
+    watch.classList.toggle('on', !!key);
+    if (!key) return void (ticked = '');
+    watch.style.setProperty('--left', dial ? dial.share : cue.tight ? 1 : clamp(cue.left / 2.4));
+    if (key + host.en === ticked) return;
+    ticked = key + host.en;
+    watch.dataset.phase = dial ? dial.phase : cue.tight ? 'now' : 'count';
+    put(q(watch, 'i'), Math.ceil(dial ? dial.left : cue.left));
+    put(q(watch, 'b'), say(dial ? { drop: ['配重正在下墜', 'The weight is falling'], bar: ['橫桿掃過來', 'The bar is sweeping'], run: ['現在過橋', 'Cross now'] }[dial.phase] : cue.tight ? ['踩！', 'Step!'] : ['等第三下', 'Wait for the third beat']));
   }
   // 踏潮靴的藥量：五格，一格正好是一次急排。後面那一小格是焊在靴跟的備用夾層。
   const brine = q(vital, '.brine');
@@ -394,10 +424,10 @@ export function createGauge(host) {
     if (sinking) {
       steam.classList.add('on');
       steam.dataset.phase = 'blow';
-      q(steam, 'b').textContent = Math.ceil(tide.left);
+      put(q(steam, 'b'), Math.ceil(tide.left));
       q(steam, '.run').style.strokeDashoffset = 100 * (1 - clamp(tide.left / rescue.time));
-      q(steam, 'span').textContent = say(['落水', 'Overboard']);
-      q(steam, 'small').textContent = hero.kit.salt || hero.kit.straps ? say(host.pad ? ['點冷鹽重新結冰', 'Tap the salt to refreeze'] : ['按 B 重新結冰', 'Press B to refreeze']) : say(['暗潮要把你捲走', 'The undertow has you']);
+      put(q(steam, 'span'), say(['落水', 'Overboard']));
+      put(q(steam, 'small'), hero.kit.salt || hero.kit.straps ? say(host.pad ? ['點冷鹽重新結冰', 'Tap the salt to refreeze'] : ['按 B 重新結冰', 'Press B to refreeze']) : say(['暗潮要把你捲走', 'The undertow has you']));
       steamed = '';
     }
     if (!on) return;
@@ -405,11 +435,11 @@ export function createGauge(host) {
       key = [thin, strap, tide.loading > 0, host.en].join();
     brine.style.setProperty('--now', strap ? tide.strap / ice.strap.seconds : tide.salt / ice.salt);
     brine.style.setProperty('--heel', tide.reserve / ice.reserve);
-    q(brine, 'b').textContent = Math.ceil(strap ? tide.strap : thin ? tide.reserve : tide.salt) + (host.en ? ' s' : ' 秒');
+    put(q(brine, 'b'), Math.ceil(strap ? tide.strap : thin ? tide.reserve : tide.salt) + (host.en ? ' s' : ' 秒'));
     if (key === salted) return;
     salted = key;
     brine.dataset.kind = strap ? 'strap' : thin ? 'thin' : tide.loading > 0 ? 'load' : 'boots';
-    q(brine, 'span').textContent = say(strap ? ['綁帶', 'STRAP'] : thin ? ['備用', 'RESERVE'] : tide.loading > 0 ? ['裝填', 'LOADING'] : ['冷鹽', 'SALT']);
+    put(q(brine, 'span'), say(strap ? ['綁帶', 'STRAP'] : thin ? ['備用', 'RESERVE'] : tide.loading > 0 ? ['裝填', 'LOADING'] : ['冷鹽', 'SALT']));
   }
   const sightings = new Map();
   function pin(kept, holder, list, camera, html, fill) {
@@ -441,8 +471,8 @@ export function createGauge(host) {
     beam.style.setProperty('--late', mine.late);
     beam.style.setProperty('--rise', hero.heal ? clamp(share + (hero.heal.left * hero.heal.rate) / hero.max) : 0);
     vital.dataset.tone = toneOf(share);
-    q(vital, '.who').textContent = host.name();
-    q(vital, '.hp small').textContent = '/ ' + hero.max;
+    put(q(vital, '.who'), host.name());
+    put(q(vital, '.hp small'), '/ ' + hero.max);
     const sp = duel.stamina;
     q(vital, '.spirit i').style.scale = clamp(sp.now / sp.max) + ' 1';
     vital.classList.toggle('spent', !!sp.spent);
@@ -454,16 +484,19 @@ export function createGauge(host) {
         hero.scald > 0 ? [{ id: 'scald', name: say(['熱浪灼傷', 'Heat']), glyph: '熱', left: 0, share: 1, text: say(['生命持續減少', 'Losing HP']) }] : [],
         hero.plugs > 0 ? [{ id: 'plugs', name: say(['耳栓', 'Earplugs']), glyph: '栓', left: Math.ceil(hero.plugs), share: hero.plugs / plugs.seconds, text: say(['礦晶共鳴不會震暈', 'Resonance can’t stun you']), good: true }] : [],
         hero.pattens > 0 ? [{ id: 'pattens', name: say(['木屐板', 'Pattens']), glyph: '屐', left: Math.ceil(hero.pattens), share: hero.pattens / pattens.seconds, text: say(['流沙陷不住腳', 'Quicksand can’t hold you']), good: true }] : [],
+        host.mess().map((o) => ({ ...o, name: say(o.name), text: say(o.text) })),
       ),
       quick: [
         { id: 'potion', slot: host.pad ? '' : 'Z', name: host.pad ? '' : say(hero.kit.high ? ['高階藍蓮藥水', 'High Potion'] : ['回復藥水', 'Potion']), count: hero.kit.potion + hero.kit.mid + hero.kit.high, left: hero.heal ? Math.ceil(hero.heal.left) : 0 },
         { id: 'crystal', slot: host.pad ? '' : 'X', name: host.pad ? '' : say(['治癒結晶', 'Heal Crystal']), count: hero.kit.crystal + hero.kit.gem, left: 0 },
+        ...(hero.kit.cure ? [{ id: 'cure', slot: host.pad ? '' : 'Y', name: host.pad ? '' : say(['全解毒結晶', 'Antidote']), count: hero.kit.cure, left: 0 }] : []),
+        ...(hero.kit.nut && !tall ? [{ id: 'nut', slot: host.pad ? '' : 'N', name: host.pad ? '' : say(['空心果', 'Rattle Nut']), count: hero.kit.nut, left: Math.ceil(hero.toss) }] : []),
         ...(host.flask() ? [{ id: 'coat', slot: host.pad ? '' : 'T', name: host.pad ? '' : say(['鋸刃油', 'Blade Oil']), count: hero.kit.oil, left: Math.ceil(hero.oil) }] : []),
         ...(tall ? (hero.kit.water && duel.tide.boots ? [{ id: 'douse', slot: host.pad ? '' : 'G', name: host.pad ? '' : say(['潑水結冰', 'Splash Ice']), count: hero.kit.water, left: 0 }] : []) : afloat ? (duel.tide.boots ? [{ id: 'salt', slot: host.pad ? '' : 'B', name: host.pad ? '' : say(['冷鹽晶', 'Cryo-Salt']), count: hero.kit.salt, left: Math.ceil(duel.tide.loading) }, { id: 'vent', slot: host.pad ? '' : 'G', name: host.pad ? '' : say(['急排', 'Vent']), count: Math.floor(duel.tide.salt / (ice.salt * ice.vent)), left: 0 }] : hero.kit.straps || duel.tide.strap > 0 ? [{ id: 'straps', slot: host.pad ? '' : 'B', name: host.pad ? '' : say(['踏冰綁帶', 'Ice Strap']), count: hero.kit.straps, left: Math.ceil(duel.tide.strap) }] : []) : ringing ? (hero.kit.plugs && !hero.bracers ? [{ id: 'salve', slot: host.pad ? '' : 'B', name: host.pad ? '' : say(['耳栓', 'Earplugs']), count: hero.kit.plugs, left: Math.ceil(hero.plugs) }] : []) : sandy ? (!hero.treads && (hero.kit.pattens || hero.pattens > 0) ? [{ id: 'pattens', slot: host.pad ? '' : 'B', name: host.pad ? '' : say(['木屐板', 'Pattens']), count: hero.kit.pattens, left: Math.ceil(hero.pattens) }] : []) : hero.kit.salve || hero.salve > 0 ? [{ id: 'salve', slot: host.pad ? '' : 'B', name: host.pad ? '' : say(['冷卻膏', 'Salve']), count: hero.kit.salve, left: Math.ceil(hero.salve) }] : []),
       ],
     });
     // 觸控時只剩圖示和數量，名稱留給朗讀軟體。
-    if (host.pad) for (const b of belt.querySelectorAll('button')) b.ariaLabel = say({ potion: ['回復藥水', 'Potion'], crystal: ['治癒結晶', 'Heal Crystal'], coat: ['鋸刃油', 'Blade Oil'], vent: ['急排', 'Vent'], douse: ['潑水結冰', 'Splash Ice'], salt: ['冷鹽晶補充包', 'Cryo-Salt Refill'], straps: ['踏冰綁帶', 'Ice Strap'], pattens: ['綁腳寬木屐板', 'Wooden Pattens'], salve: ringing ? ['耳栓', 'Earplugs'] : ['冷卻膏', 'Cooling Salve'] }[b.dataset.item]) + ' ' + b.textContent.trim();
+    if (host.pad) for (const b of belt.querySelectorAll('button')) b.ariaLabel = say({ potion: ['回復藥水', 'Potion'], crystal: ['治癒結晶', 'Heal Crystal'], cure: ['全解毒結晶', 'Antidote Crystal'], nut: ['空心果', 'Rattle Nut'], coat: ['鋸刃油', 'Blade Oil'], vent: ['急排', 'Vent'], douse: ['潑水結冰', 'Splash Ice'], salt: ['冷鹽晶補充包', 'Cryo-Salt Refill'], straps: ['踏冰綁帶', 'Ice Strap'], pattens: ['綁腳寬木屐板', 'Wooden Pattens'], salve: ringing ? ['耳栓', 'Earplugs'] : ['冷卻膏', 'Cooling Salve'] }[b.dataset.item]) + ' ' + b.textContent.trim();
     // 手機上位置有限，用完的就不佔地方。
     if (host.pad) for (const b of belt.querySelectorAll('button')) b.hidden = b.dataset.item !== 'potion' && /×0$/.test(b.textContent.trim());
     belt.classList.toggle('oiled', hero.oil > 0);
@@ -471,6 +504,7 @@ export function createGauge(host) {
     root.classList.toggle('low', share <= 0.2 && !hero.dead);
     root.classList.toggle('scald', hero.scald > 0 && !hero.dead);
     gauges(duel, camera);
+    pocket(host.watch() && !hero.dead ? duel.spire.timing() : null);
     boots(duel, afloat);
     enemies(dt, view);
     crown(dt, duel);
@@ -482,8 +516,8 @@ export function createGauge(host) {
       rose.en = host.en;
       const s = skillOf(pose);
       for (const n of rose.querySelectorAll('[data-id]')) n.classList.toggle('on', n.dataset.id === pose);
-      q(rose, 'p b').textContent = say(s.name);
-      q(rose, 'p small').textContent = host.en ? '' : s.name[1];
+      put(q(rose, 'p b'), say(s.name));
+      put(q(rose, 'p small'), host.en ? '' : s.name[1]);
       rose.dataset.look = s.look;
     }
     if (host.pad && pose !== toldPose) {
@@ -525,8 +559,8 @@ export function createGauge(host) {
     },
     // 劍技名稱：起手時亮出來。
     cry(s) {
-      q(cry, 'b').textContent = say(s.name);
-      q(cry, 'small').textContent = host.en ? '' : s.name[1];
+      put(q(cry, 'b'), say(s.name));
+      put(q(cry, 'small'), host.en ? '' : s.name[1]);
       cry.dataset.look = s.look;
       again(cry, 'on');
     },
@@ -542,8 +576,8 @@ export function createGauge(host) {
     lord: hail,
     // 木傀的語音，配字幕。
     voice(name, text, sec) {
-      q(voice, 'b').textContent = say(name);
-      q(voice, 'p').textContent = say(text);
+      put(q(voice, 'b'), say(name));
+      put(q(voice, 'p'), say(text));
       voice.classList.add('on');
       later('voice', sec * 1000, () => voice.classList.remove('on'));
     },
@@ -571,28 +605,28 @@ export function createGauge(host) {
         tower: [['孤塔', 'The Lone Tower'], ['迷宮區', 'LABYRINTH'], 'WARNING'],
         field: [place ?? ['第 43 層', 'Floor 43'], ['圈外', 'OUTER FIELD'], 'WARNING'],
       }[kind];
-      q(zone, 'b').textContent = say(title);
-      q(zone, 'span').textContent = say(tag);
-      q(zone, 'small').textContent = code;
+      put(q(zone, 'b'), say(title));
+      put(q(zone, 'span'), say(tag));
+      put(q(zone, 'small'), code);
       zone.dataset.kind = kind === 'camp' ? 'safe' : kind === 'tower' ? 'field' : kind;
       again(zone, 'on');
     },
     // 城裡出不了招，彈出一面紫色的系統訊息。
     shield() {
-      word.textContent = say(['安全區內不能戰鬥', 'No combat in the safe zone']);
+      put(word, say(['安全區內不能戰鬥', 'No combat in the safe zone']));
       word.dataset.kind = 'code';
       again(word, 'on');
     },
     rank(lv) {
-      q(rank, 'span').textContent = 'LV ' + lv;
+      put(q(rank, 'span'), 'LV ' + lv);
       rank.hidden = false;
       again(rank, 'on');
       later('rank', 2600, () => (rank.hidden = true));
     },
     fall() {
       hoard = null;
-      q(fall, 'p').textContent = say(['在艾恩葛朗特，倒下就再也回不來。這裡是試玩，可以從最近的據點重新開始。', 'In Aincrad there is no coming back. This is a trial, so you may start again from the nearest safe point.']);
-      q(fall, 'button').textContent = say(host.haven());
+      put(q(fall, 'p'), say(['在艾恩葛朗特，倒下就再也回不來。這裡是試玩，可以從最近的據點重新開始。', 'In Aincrad there is no coming back. This is a trial, so you may start again from the nearest safe point.']));
+      put(q(fall, 'button'), say(host.haven()));
       fall.showModal();
     },
     begin() {

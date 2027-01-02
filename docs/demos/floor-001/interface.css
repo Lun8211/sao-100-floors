@@ -237,7 +237,9 @@ dialog[open] { display:flex; gap:16px; align-items:center }
 }
 #menu-overlay .weapon-btn svg { stroke:#845d1e }
 #menu-overlay .weapon-meta,#menu-overlay .mode-btn span { color:#445362; font-size:12px }
-#menu-overlay .modal-footer { margin-top:15px; gap:12px }
+/* 畫面放不下整張卡時，開始鈕留在下緣，不必先捲動。 */
+#menu-overlay .modal-card { padding-bottom:0 }
+#menu-overlay .modal-footer { margin-top:15px; gap:12px; position:sticky; bottom:0; margin-inline:-28px; padding:12px 28px 16px; background:#edf1f5 }
 #menu-overlay .glb-note a { color:var(--mute); font:14px var(--ui); padding:10px }
 #btn-start { background:#263f52; color:white; min-height:48px; font:600 15px var(--ui); letter-spacing:.12em }
 #btn-start:hover { background:#166e91 }
@@ -271,13 +273,13 @@ dialog[open] { display:flex; gap:16px; align-items:center }
   #hud-layer .boss-title-row { gap:3px }
   #hud-layer .player-hp-readout { font-size:10px }
   #hud-layer .switch-track { width:26px }
-  #menu-overlay .modal-card { padding:18px }
+  #menu-overlay .modal-card { padding:18px 18px 0 }
   #menu-overlay .weapon-grid { grid-template-columns:1fr; gap:6px }
   #menu-overlay .weapon-en,#menu-overlay .weapon-meta br,#menu-overlay .weapon-meta { display:none }
   #menu-overlay .w-top { margin:0 }
   #menu-overlay .mode-row { gap:6px }
   #menu-overlay .modal-title { font-size:21px }
-  #menu-overlay .modal-footer { flex-wrap:wrap }
+  #menu-overlay .modal-footer { flex-wrap:wrap; margin-inline:-18px; padding-inline:18px }
   #btn-start { padding:8px 14px }
   #cinematic-banner { top:36%; width:95%; min-width:0 }
   #banner-title { font-size:17px }
@@ -345,6 +347,9 @@ body:has(dialog[open]) :is(#waypoint,.horizon) { visibility:hidden }
   #hud-layer #notice { bottom:58px }
   #interact-prompt { bottom:25px }
   #cinematic-banner { display:none }
+  /* 橫向手機的勝利結算比畫面高，按鈕留在下緣，不必先捲動。 */
+  #victory-overlay .modal-card { padding-block:18px 0 }
+  #victory-overlay .modal-footer { position:sticky; bottom:0; padding-block:12px; background:#0b0e14 }
 }
 
 /* 畫質與開服練習 */
@@ -457,7 +462,8 @@ body:has(dialog[open]) :is(#waypoint,.horizon) { visibility:hidden }
 @media (max-width:1050px) {
   #game-canvas ~ #hud-layer #skill-bar { bottom:calc(var(--bottom) + 10px) }
   #guide { bottom:calc(var(--bottom) + 88px) }
-  #notice { bottom:calc(var(--bottom) + 132px) }
+  /* 互動按鈕的上緣在 144px，通知要排在它上面。 */
+  #notice { bottom:calc(var(--bottom) + 154px) }
 }
 @media (any-pointer:coarse), (max-width:600px) {
   #skill-bar { gap:9px; right:max(86px,env(safe-area-inset-right)); bottom:calc(var(--bottom) + 24px) }

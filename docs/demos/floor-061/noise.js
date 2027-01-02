@@ -1,4 +1,4 @@
-// 乱数花纹的小图（2026-12-24 用户「开启的时候加载太慢 浏览器以为崩了」）
+// 乱数花纹的小图（2026-12-24）
 //   地面、修道院、铺路、草地的着色器里到处要「这一格的乱数」。以前每次都现场算 sin、fract，一支着色器里叫一百多次，
 //   编译器要全部摊开：地面那支单独就要编 5 秒，修道院 3.6 秒 → 现在开机时用同一个算式画一张 289×289 的小图，之后全部查它（编译快一倍、画起来也省）
 //   花纹跟以前一样：同一个算式（sin 点积）、同一个周期 289、同一个平滑公式
@@ -38,11 +38,12 @@ export function bakeNoise(renderer) {
 
 // 小着色器先送去编（编译是显卡驱动的另外几条线在做，不卡画面）：list＝[[顶点, 片段, 其他设定], …]。回一个「用完了」的函式
 //   画家（renderer）用「文字＋设定」认着色器，所以后面真的材质一建出来就直接拿到编好的那一支
+//   bare: true＝真的那份三角面没有法线（three.js 会多写一行 HAS_NORMAL，差一行就是另一支、等于白编）
 export function earlyCompile(renderer, list) {
-  const rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), s = new THREE.Scene(), g = new THREE.PlaneGeometry(2, 2), M = [];
-  for (const [vertexShader, fragmentShader, o] of list) { const m = new THREE.ShaderMaterial({ vertexShader, fragmentShader, depthTest: false, depthWrite: false, ...o }); M.push(m); s.add(new THREE.Mesh(g, m)); }
+  const rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), s = new THREE.Scene(), g = new THREE.PlaneGeometry(2, 2), gb = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)), M = [];
+  for (const [vertexShader, fragmentShader, o] of list) { const { bare, ...p } = o || {}, m = new THREE.ShaderMaterial({ vertexShader, fragmentShader, depthTest: false, depthWrite: false, ...p }); M.push(m); s.add(new THREE.Mesh(bare ? gb : g, m)); }
   const old = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.compile(s, new THREE.Camera()); renderer.setRenderTarget(old);
-  return () => { for (const m of M) m.dispose(); g.dispose(); rt.dispose(); M.length = 0; };
+  return () => { for (const m of M) m.dispose(); g.dispose(); gb.dispose(); rt.dispose(); M.length = 0; };
 }
 
 // 拍完就不会再画的图：多重取样用的四倍大画布放掉，只留拍好的那张（2026-12-24 手机内存；一张 1024² 的草皮要 32 MB）
