@@ -100,7 +100,7 @@ export function segmentFill(hp, i, cfg = BOSS_CFG) {
   return Math.max(0, Math.min(1, v));
 }
 
-/** 圓形判定（落點圈 / 砸擊圈 / 安全區共用） */
+/** 圓形判定（落點圈 / 砸擊圈 / 安全判定共用） */
 export function inCircle(px, pz, cx, cz, r) {
   const dx = px - cx, dz = pz - cz;
   return dx * dx + dz * dz <= r * r;

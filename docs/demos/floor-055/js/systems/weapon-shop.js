@@ -389,14 +389,14 @@ function buy(id) {
     return { ok: false, msg: "商店不賣" };
   }
   if (p.col < w.price) {
-    kernel.toast("柯爾不足", `${w.name} 需要 ${w.price.toLocaleString("en-US")} 柯爾，目前 ${p.col.toLocaleString("en-US")}。`, 3);
+    kernel.toast("珂爾不足", `${w.name} 需要 ${w.price.toLocaleString("en-US")} 珂爾，目前 ${p.col.toLocaleString("en-US")}。`, 3);
     return { ok: false };
   }
   p.col -= w.price;
   state.ownedWeapons.push(id); save();
   kernel.persistCol?.(); // 扣款同步寫入 sao055-expansion-v1，重整不免費
   kernel.refreshHUD?.(); kernel.sfx?.("chime");
-  kernel.toast("購買完成 · " + w.name, `-${w.price.toLocaleString("en-US")} 柯爾 · 鍛造師 ${w.smith}`, 3.2);
+  kernel.toast("購買完成 · " + w.name, `-${w.price.toLocaleString("en-US")} 珂爾 · 鍛造師 ${w.smith}`, 3.2);
   equip(id, true);
   return { ok: true };
 }
@@ -416,7 +416,7 @@ function renderShop() {
   const body = document.getElementById("xWeaponBody");
   const cur = byId(state.equippedWeapon);
   body.innerHTML = `<p style="color:#5d7484;font-size:12px">布洛克的武器架：買下即裝備，之後在選單「裝備」頁切換。
-    Boss 戰中不可切換。持有柯爾 <b>${fmt(kernel.player.col)}</b></p>`;
+    Boss 戰中不可切換。持有珂爾 <b>${fmt(kernel.player.col)}</b></p>`;
   WEAPONS.filter(w => !w.shopRemoved || state.ownedWeapons.includes(w.id)).forEach(w => {
     const owned = state.ownedWeapons.includes(w.id);
     const equipped = state.equippedWeapon === w.id;
@@ -425,7 +425,7 @@ function renderShop() {
     b.disabled = equipped || (!owned && kernel.player.col < w.price);
     b.innerHTML = `<span><b>${w.name}</b><small>${w.category} · ${w.weight_kg}kg · 耐久 ${w.durability_max} · ${w.balance} · 鍛造師 ${w.smith}<br>
       ${w.desc}<br>與目前（${cur.name}）相比：單發 ${pct(w.dmgMul / cur.dmgMul)} · 攻速 ${pct(w.speedMul / cur.speedMul)} · 距離 ${pct(w.rangeMul / cur.rangeMul)}</small></span>
-      <span class="tag">${equipped ? "裝備中" : owned ? "已持有 · 裝備" : fmt(w.price) + " 柯爾"}</span>`;
+      <span class="tag">${equipped ? "裝備中" : owned ? "已持有 · 裝備" : fmt(w.price) + " 珂爾"}</span>`;
     b.addEventListener("click", () => { buy(w.id); renderShop(); });
     body.appendChild(b);
   });

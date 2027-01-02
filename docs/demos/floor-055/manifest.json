@@ -90,7 +90,7 @@
     },
     {
       "file": "js/world/teleport-gate.js",
-      "title": "傳送門",
+      "title": "轉移門",
       "desc": "傳送廣場與跨層傳送演出",
       "lines": 72,
       "from": 1138,

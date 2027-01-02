@@ -31,7 +31,7 @@ export const DAILY_EVENTS55 = [
     descEn: "Gather 4 times (herbs, resin or crystal shards)." },
   { id: "kitchen-day", counter: "cook", need: 2, rewardCol: 500,
     zh: "食堂幫廚日", en: "Kitchen Helper Day",
-    descZh: "烹飪 2 道料理，艾瑪請你吃員工餐（獎勵柯爾）。",
+    descZh: "烹飪 2 道料理，艾瑪請你吃員工餐（獎勵珂爾）。",
     descEn: "Cook 2 dishes for Emma's kitchen." },
   { id: "patrol-day", counter: "caravan", need: 1, rewardCol: 400,
     zh: "巡邏商隊護送", en: "Caravan Escort",

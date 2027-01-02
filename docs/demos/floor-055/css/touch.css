@@ -7,7 +7,7 @@ body.touch #btns{display:grid}
    依 pointer:coarse / 首次觸控加上，不再用 media query 直接顯示，
    避免混合裝置（觸控筆電）桌面模式疊出圓鈕。 */
 body:not(.touch) #btns,body:not(.touch) #joy{display:none!important}
-#inv{right:16px;transition:opacity .25s,visibility .25s} /* 桌面無觸控鈕，柯爾欄貼右下 */
+#inv{right:16px;transition:opacity .25s,visibility .25s} /* 桌面無觸控鈕，珂爾欄貼右下 */
 #help,#topbtns,#joy{transition:opacity .25s,visibility .25s}
 /* modal-open（地圖/面板/小遊戲/對話/介紹，由 dialogue.js syncModalUI 切換，
    ui-modal 為舊名別名）：隱藏周邊操作列、鍵盤提示、觸控鈕與搖桿 */

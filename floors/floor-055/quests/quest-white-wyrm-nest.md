@@ -9,7 +9,7 @@ estimated_duration_min: 60
 cross_floor_thread: "鍛造素材長線（水晶鑄塊與第 48 層琳達斯鍛造街的關係，僅建議接力）"
 prerequisites:
   - "抵達北方無名小村並與長老托瑪斯對話"
-  - "建議等級 Lv.72–76，建議組隊並備防寒裝備與轉移水晶"
+  - "建議等級 Lv.72–76，建議組隊並備防寒裝備與轉移結晶"
 world_flags_set:
   - "flag_f055_wyrm_nest_truth_known"
   - "flag_f055_wyrm_spared"
@@ -82,7 +82,7 @@ quest_state_machine:
     - {from: "S3_nest_truth", to: "S4_resolved", when: "取得鑄塊並回村", set_flag: "flag_f055_crystallite_ingot_obtained"}
   failure_rules:
     - "寒壓不直接致死；失敗代價為時間、補給與窗口錯失"
-    - "巢穴內轉移水晶無法直接脫困（依原作事件），任務提供繩索撤離路線，不把玩家永久困死"
+    - "巢穴內轉移結晶無法直接脫困（依原作事件），任務提供繩索撤離路線，不把玩家永久困死"
 ```
 
 ## 4. 世界狀態變更、獎勵與跨層伏筆

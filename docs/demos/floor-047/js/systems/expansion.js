@@ -24,10 +24,10 @@ state = L.mergeSave(raw);
 try { localStorage.setItem(L.SAVE_KEY, JSON.stringify(state)); } catch (e) {}
 } catch (e) { state = kernel.ExpansionLogic.defaultSave();}
 kernel.expansionState = state;
-if (Number.isFinite(state.col) && kernel.player) kernel.player.col = state.col; // 讀回持久化柯爾
+if (Number.isFinite(state.col) && kernel.player) kernel.player.col = state.col; // 讀回持久化珂爾
 }
 function saveExpansion() {
-if (kernel.player) state.col = kernel.player.col; // 每次存檔同步柯爾，購買扣款不因重整回復
+if (kernel.player) state.col = kernel.player.col; // 每次存檔同步珂爾，購買扣款不因重整回復
 try { localStorage.setItem(kernel.ExpansionLogic.SAVE_KEY, JSON.stringify(state));} catch (e) {}
 }
 

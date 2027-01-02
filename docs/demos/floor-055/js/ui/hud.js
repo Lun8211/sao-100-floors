@@ -119,7 +119,7 @@ function applyHit(){
       kernel.burst(m.x,1.3,m.z,64,0x9fd4f0,6,3.5);
       var col=kernel.addCol?kernel.addCol(Math.round(kernel.rr(330,550)),{repeat:true}):0;
       if(kernel.addMaterial)kernel.addMaterial(m.def.xp,1);
-      kernel.toast("擊破　"+m.def.name,"素材 "+m.def.xp+" 入庫　·　"+col.toLocaleString("en-US")+" 柯爾"+(col?"":"（今日上限，素材照掉）"),2.4);
+      kernel.toast("擊破　"+m.def.name,"素材 "+m.def.xp+" 入庫　·　"+col.toLocaleString("en-US")+" 珂爾"+(col?"":"（今日上限，素材照掉）"),2.4);
       kernel.refreshHUD();
     }
   });
@@ -139,7 +139,7 @@ function applyHit(){
       kernel.player.ingot+=2;
       var dragonFirst=kernel.claimDragonFirst?kernel.claimDragonFirst():true;
       var dragonCol=kernel.addCol?kernel.addCol(dragonFirst?8800:2200,{repeat:!dragonFirst}):0;
-      kernel.toast("白龍 X'rphan　討伐完成","水晶錠 ×2　·　"+dragonCol.toLocaleString("en-US")+" 柯爾"+(dragonFirst?"（首次）":"（再打，計入每日上限）")+"　·　拿去 48 層琳達斯吧。",5);
+      kernel.toast("白龍 X'rphan　討伐完成","水晶錠 ×2　·　"+dragonCol.toLocaleString("en-US")+" 珂爾"+(dragonFirst?"（首次）":"（再打，計入每日上限）")+"　·　拿去 48 層琳達斯吧。",5);
       kernel.gainRep(3,1);
       kernel.setObjective("白龍已退。帶著水晶錠回城，或從轉移門前往 56 層帕尼村完成護衛委託。");
       kernel.refreshHUD();
