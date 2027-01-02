@@ -1,7 +1,8 @@
 // ai_assisted: true · human_reviewed: false
 // The second playable hero: a swordswoman with long black hair, a long black coat and a longsword. Original design by the floor owner.
 // She stands on the same bone names and rest pose as the first hero, so the shared clip library drives her as it is.
-// Colour, roughness, metal and occlusion are kept per vertex; one image carries the face and the woven patterns.
+// Colour, roughness, metal and occlusion are kept per vertex. Her head is a surface of its own, built in loops round eyes and mouth,
+// with a blink, a smile and an open mouth; one small image carries the iris.
 import * as THREE from 'three';
 import { finish } from './surface-finish.js';
 import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
@@ -34,28 +35,9 @@ const FAR = /* glsl */ `
 
 const PAINT = /* glsl */ `
   float painted = 0.;
-  if (vInk.x > 0.) {
-    // Sweep the lid over the iris in the face island of this 4096px atlas.
-    vec2 px = vInk*4096.;
-    float x = abs(px.x-768.)-337.;
-    float eyes = (1.-smoothstep(178.,214.,abs(x))) * smoothstep(491.,529.,px.y)
-               * (1.-smoothstep(743.,762.,px.y)) * step(1.43,vBindHeight);
-    float iris = (1.-smoothstep(72.,117.,abs(x+12.))) * smoothstep(568.,608.,px.y)
-               * (1.-smoothstep(693.,723.,px.y));
-    vec4 ink = texture2D(uSkin, vInk-vec2(eyes*iris*uEyes.y*(13./4096.),0.));
-    float aa = max(2.,fwidth(px.y));
-    if (eyes>0. && uEyes.x>0.) {
-      float t = clamp(x/165.,-1.,1.);
-      float line = mix(546.+61.*t*t-42.*t, 702.-68.*t*t-28.*t, uEyes.x);
-      float edge = 13.*(1.-.62*t*t);
-      float stroke = 1.-smoothstep(edge-aa,edge+aa,abs(px.y-line));
-      float swept = 1.-smoothstep(line-aa,line+aa,px.y);
-      float weight = eyes*smoothstep(0.,.18,uEyes.x);
-      ink.a *= 1.-weight*max(swept,smoothstep(.70,.97,uEyes.x));
-      ink = mix(ink,vec4(.033,.012,.009,1.),stroke*weight);
-    }
-    diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb, ink.a);
-    painted = ink.a;
+  if (vInk.x > 0.) { // only the eyeballs carry coordinates: the iris slides under the lids
+    diffuseColor.rgb = texture2D(uSkin, vInk - vec2(uEyes.y*.03,0.)).rgb;
+    painted = 1.;
   }
   // Warm the lower face, keep a soft wedge of shadow under the fringe.
   float brow = smoothstep(1.509,1.555,vBindHeight) * vMatter.z;
@@ -115,7 +97,7 @@ function material(kind, skin, limbs) {
 }` : ` // skin lets some light through: warmer in the shade, never grey
 float flesh = vMatter.z * (1. - .85 * painted); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.14, 1.02, .98), flesh); reflectedLight.directDiffuse *= mix(vec3(1.), vec3(1.10, 1.02, .96), flesh); reflectedLight.indirectSpecular *= mix(.5, 1., vMatter.y) * (1. - .7 * flesh); reflectedLight.directSpecular *= 1. - .6 * flesh;`));
   };
-  m.customProgramCacheKey = () => `f015-swordswoman-4-${kind}`;
+  m.customProgramCacheKey = () => `f015-swordswoman-5-${kind}`;
   finish(m, kind);
   return m;
 }
@@ -173,9 +155,9 @@ export async function loadSwordswoman(clips) {
     await Promise.all(jobs);
     return f;
   };
-  const [skin, sword, ...files] = await Promise.all([
+  const [skin, sword, face, ...files] = await Promise.all([
     withFileUrl(SKIN, u => new THREE.TextureLoader().loadAsync(u), {now:true}),
-    read('swordswoman_sword.glb'), ...rig.files.map(loadPart)
+    read('swordswoman_sword.glb'), read('swordswoman_head.glb'), ...rig.files.map(loadPart)
   ]).finally(queue.stop);
   skin.colorSpace = THREE.SRGBColorSpace; skin.flipY = false; skin.anisotropy = 8; skin.needsUpdate = true;
   for (const f of files) f.scene.traverse(n => {
@@ -188,6 +170,14 @@ export async function loadSwordswoman(clips) {
     const mesh = new THREE.SkinnedMesh(join(list, kind), material(kind, skin, limbs)); mesh.name = kind; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
     mesh.bind(skeleton, frames[kind]); model.add(mesh); return mesh; // the bind matrix also undoes the 16-bit packing
   });
+  let head = null;
+  face.scene.updateMatrixWorld(true); face.scene.traverse((n) => { if (n.isMesh) { // one piece, so its expressions stay with it
+    const g = n.geometry; if (g.attributes.uv) { g.setAttribute('ink', g.attributes.uv); g.deleteAttribute('uv'); }
+    head = new THREE.SkinnedMesh(g, material('head', skin, limbs)); head.name = 'head'; head.frustumCulled = false; head.castShadow = head.receiveShadow = true;
+    head.bind(skeleton, n.matrixWorld.clone()); n.material.dispose();
+  } });
+  model.add(head); meshes.push(head);
+  const mood = head.morphTargetInfluences; // blink, smile, ah
   const weapon = new THREE.Group(); weapon.name = 'swordswoman_sword';
   sword.scene.updateMatrixWorld(true); sword.scene.traverse((n) => { if (n.isMesh) { const g = join([n.geometry], 'sword'), m = new THREE.Mesh(g, material('steel', skin, limbs)); m.applyMatrix4(n.matrixWorld); m.castShadow = m.receiveShadow = true; weapon.add(m); } });
   const bone = (n) => byName.get(n);
@@ -234,6 +224,7 @@ export async function loadSwordswoman(clips) {
     /** Right hand closed round the grip while `holding`; the left one follows the clip. */
     clench(dt, holding = true, motion) {
       limbs.eyes.value.set(motion.blink,motion.gaze);
+      mood[0] = motion.blink; mood[1] = motion.smile*(1-motion.voice); mood[2] = motion.voice;
       for (const f of fists) {
         const bend = Math.acos(THREE.MathUtils.clamp(y.set(0, 1, 0).applyQuaternion(f.all.quaternion).y, -1, 1)), want = f.full && holding ? 1 : THREE.MathUtils.clamp((bend - 0.35) / 1.25, 0, 0.92);
         f.now += (want - f.now) * (1 - Math.exp(-dt * 16));

@@ -27,7 +27,7 @@ export function createYorinMotion(bone, still) {
   }).map(([name, r]) => ({ joint: bone(name), r }));
   const e = new Euler(0, 0, 0, 'YXZ'), desired = new Quaternion();
   let clock = 0, gain = 0, roll = 0;
-  let strideLoad=0, gaze=0, fingerCurl=0, lid=0, airTime=0;
+  let strideLoad=0, gaze=0, fingerCurl=0, lid=0, airTime=0, voice=0, smile=0, calm=0;
   const rests = [3.37,4.83,2.79,5.07];
   let blinkAt=2.15, restIndex=0;
   function drive(name, x, y, z) {
@@ -46,7 +46,7 @@ export function createYorinMotion(bone, still) {
     gain = 1 - Math.exp(-dt * (name ? 54 : 23));
     let pitch = 0, twist = 0, bank = 0, chin = 0, aim = 0, reach = 0, lift = 0;
     let open = 0, elbow = 0, wrist = 0, guard = 0, tuck = 0, split = 0;
-    let focus=0, curl=0, glance=0;
+    let focus=0, curl=0, glance=0, shout=0;
     const speed = MathUtils.clamp(state.speed || 0,0,1.2);
     const push = MathUtils.clamp((speed-strideLoad)*1.55,-1,1);
     strideLoad += (speed-strideLoad)*(1-Math.exp(-dt*7));
@@ -130,6 +130,7 @@ export function createYorinMotion(bone, still) {
       // Pick up the next line before the chest turns and relax the free hand.
       glance = side*(.68*load - .43*flick);
       focus = .36*load + .22*cut;
+      shout = (playing?.move.heavy ? .8 : .45)*cut*(1 - smooth(u,.7,.95));
       curl = .25*load - .43*cut + .28*recoil;
       chin += .052*load - .045*recoil;
       if (name === 'SkillVertical') {
@@ -188,6 +189,11 @@ export function createYorinMotion(bone, still) {
       if (clock>blinkAt+.206) blinkAt=clock+rests[restIndex++%rests.length];
       lid = Math.max(blink,MathUtils.clamp(focus,0,1)*.38);
       gaze += (glance-gaze)*(1-Math.exp(-dt*36));
+      // A short breath on the stroke. Left alone for a while she smiles faintly.
+      voice += (MathUtils.clamp(shout,0,1)-voice)*(1-Math.exp(-dt*26));
+      calm = name || speed>.05 || !state.grounded ? 0 : calm+dt;
+      const pleased = calm>7 ? .55*pulse((calm-7)%16,0,1.2,5) : 0;
+      smile += (pleased-smile)*(1-Math.exp(-dt*5));
       fingerCurl += (curl-fingerCurl)*(1-Math.exp(-dt*25));
     }
     drive('Spine',pitch*.46,twist*.42,bank*.5);
@@ -208,6 +214,8 @@ export function createYorinMotion(bone, still) {
     get blink() { return lid; },
     get gaze() { return gaze; },
     get curl() { return fingerCurl; },
+    get voice() { return voice; },
+    get smile() { return smile; },
     get rolling() { return roll > 0; },
     // Match the support point as it moves from shoulder to back to boots.
     // Never displace the collision body or pin airborne feet to the ground.
