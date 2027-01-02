@@ -16,7 +16,7 @@ const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 /**
  * 建立一間店。
  * shelf: { [itemId]: { price, stock?:number|null } }   stock 省略或 null 代表無限供應
- * restock: null | { mode:'daily', dayOf?(ms)=>string } | { mode:'interval', everyMs }
+ * restock: null | { mode:'daily', dayOf?(ms)=>string } | { mode:'interval', everyMs }；加 forward:true 時時鐘往回調不補貨（dayOf 的文字要能依先後排序，如 2026-01-31）
  * sellRatio: 收購倍率；basePrice(id) 查基準價（建議接 #409 物品索引）；isKey(id) 關鍵物品拒收
  * buyBackBudget: 每個補貨週期可付出的收購總額（省略為不限）
  * persist(state): 成交後同步呼叫；丟出錯誤、回傳 false 或回傳 Promise（第一版不支援非同步）時整筆還原
@@ -53,7 +53,9 @@ export function createShop({
 
   function tick() {
     const p = periodOf(now());
-    if (p !== period) { period = p; stock = full(); paidOut = 0; subsidized = 0; }
+    if (p === period) return;
+    const back = restock?.mode === 'interval' ? Number(p) < Number(period) : p < period;
+    if (!(restock?.forward && back)) { period = p; stock = full(); paidOut = 0; subsidized = 0; }
   }
   const left = (item) => (item in stock ? stock[item] : Infinity);
   const priceOfBase = (item) => {

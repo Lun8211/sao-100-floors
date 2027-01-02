@@ -122,6 +122,21 @@ test('hints fold after the set seconds of fighting and unfold when it ends', () 
   assert.equal(hud.nodes.hints.classList.contains('folded'),false);
 });
 
+test('with foldRead the hints stay folded once they have been read, and the fold key opens them for good', () => {
+  const keys = [], d = Object.assign(doc(),{defaultView:{addEventListener:(type,call) => keys.push(call),removeEventListener() {}}});
+  const hud = createStatusHud({document:d,foldRead:3}), folded = () => hud.nodes.hints.classList.contains('folded');
+  hud.tick(9);
+  assert.equal(folded(),false,'loading does not count');
+  hud.render({ready:true,hints:['WASD']});
+  hud.tick(2); assert.equal(folded(),false);
+  hud.tick(1.5); assert.equal(folded(),true);
+  const fight = on => { hud.render({combat:on ? {foes:[{id:'a',name:'x',level:1,share:1,x:0,y:0}]} : null}); hud.tick(.1); };
+  fight(true); fight(false); assert.equal(folded(),true,'the end of a fight does not open them');
+  keys[0]({code:'KeyH'}); assert.equal(folded(),false);
+  fight(true); assert.equal(folded(),false,'opened by hand they stay open');
+  keys[0]({code:'KeyH'}); assert.equal(folded(),true);
+});
+
 test('menu pages build the bag and the log and send menu events', () => {
   const d = doc(), sent = [];
   const pages = createMenuPages({document:d,send:e => sent.push(e)});

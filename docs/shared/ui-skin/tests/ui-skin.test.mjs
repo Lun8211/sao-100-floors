@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SKINS, KEY, skinKey, DEFAULT_ACCENT, isSkin, inkOn, firstSkin, createUiSkin } from '../skin.js';
 import { glyph, glyphNames } from '../glyphs.js';
 
-import { filled, parseColour, shows, worstContrast } from '../check.js';
+import { filled, parseColour, shows, slides, taller, worstContrast } from '../check.js';
 const css = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 // Just enough of a page: <html>, its links, and the buttons the switch writes.
@@ -304,6 +304,24 @@ test('the page check also sees what shows where checkVisibility() is missing', (
   assert.equal(shows(el({ visibility: 'hidden' }), styleOf), false);
   assert.equal(shows(el({}, el({ opacity: '0' })), styleOf), false);
   assert.equal(shows({ checkVisibility: () => false }), false);
+});
+
+test('the page check leaves the slider of a switch to the eye, and measures what the skin adds to a height', () => {
+  const s = { content: '""', position: 'absolute', zIndex: '-1', backgroundColor: 'rgb(1, 2, 3)', backgroundImage: 'none' };
+  assert.equal(slides(s), true);
+  for (const other of [{ content: 'none' }, { zIndex: 'auto' }, { position: 'static' }, { backgroundColor: 'rgba(0, 0, 0, 0)' }]) assert.equal(slides({ ...s, ...other }), false, JSON.stringify(other));
+  const root = { dataset: { uiSkin: 'holo' } }, bar = { getBoundingClientRect: () => ({ height: root.dataset.uiSkin ? 54 : 43 }) };
+  assert.equal(taller(bar, root), 11); assert.equal(root.dataset.uiSkin, 'holo', 'the look is back');
+  delete root.dataset.uiSkin; assert.equal(taller(bar, root), 0);
+});
+
+test('a boss bar is as tall on phones as without a skin, and its words have a ground that moves nothing', () => {
+  const plain = readFileSync(new URL('../../status-hud/boss-bar.css', import.meta.url), 'utf8'), text = css('skin.css');
+  const phone = /@media \(pointer: coarse\), \(max-width: 640px\) \{ \[data-ui-skin\] \.sh-boss-line \{ box-sizing: content-box; height: (\d+)px; padding: 1px; \} \}/.exec(text);
+  assert.ok(phone && phone.index > text.indexOf('.sh-boss-line { height: 15px'), 'after the rule for wide screens, which it replaces');
+  assert.match(plain, new RegExp(`\\.sh-boss-line[^{]*\\{[^}]*height: ?${phone[1]}px`), 'the height of boss-bar.css on phones');
+  const ground = /\[data-ui-skin\] \.sh-boss :is\(\.sh-boss-name[^{]*\{([^}]*)\}/.exec(text)[1];
+  assert.doesNotMatch(ground, /padding|margin|border|font/);
 });
 
 test('holo: an open menu on a narrow window has one even ground, the fade is for wide ones', () => {

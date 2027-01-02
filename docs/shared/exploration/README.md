@@ -50,6 +50,23 @@ if (map.flush()) completePurchase();          // 已確認寫入
 else showWarning(map.warning || '地圖未能保存，本次不收費'); // 可稍後再 flush() 重試
 ```
 
+## 存在樓層自己的存檔裡
+
+樓層已經有自己的存檔（例如 `aincrad-save/floor-save.js`）時，用 `in-save.js` 把紀錄放進去，匯出、匯入、重新開始都會帶到它，不另外佔 localStorage 的鍵：
+
+```js
+import { exploreInSave } from '../../shared/exploration/in-save.js';
+const map = exploreInSave({store, key:'floor-024:explored', floor:24, hub:'panareze', zones, routes,
+  old:() => 舊紀錄});                        // {visited, walked, charted} 或 null
+map.visit('dawn-harbor'); map.walk('panareze--dawn-harbor'); map.chart(['reed-shore']);
+map.level('reed-shore'); map.walked('panareze--dawn-harbor'); map.known();
+```
+
+- `store` 只需要 `getItem`、`setItem`；有 `setItems(entries)` 時，舊紀錄一次寫完。
+- `zones`、`routes` 給本層全部的 ID，只讀這些。單筆損壞，或這個版本不認得的地點，不影響其他筆，原文留在存檔裡。
+- `old()` 每次開啟都讀一次，只補不減，也不改它；還開著舊版頁面的分頁繼續寫舊紀錄時，下次開啟會補進來。用不到的筆數在 `skipped`。
+- 主城一律算到過，第一次有新發現時才一起寫入。讀不到存檔（`problem` 為 `unread`）或紀錄版本較新（`newer`）時不寫入，`warning` 是給玩家看的說明。
+
 ## 存檔安全
 
 - 分筆紀錄：每筆一個鍵 `aincrad-exploration.v1/<樓層>/<種類>/<ID>` = `'1'`，版本記在 `aincrad-exploration.v1` = `{"version":1}`。寫入只新增自己的鍵，從不讀取後改寫整份資料，兩個分頁交錯寫入不會互相覆蓋。
@@ -70,6 +87,6 @@ else showWarning(map.warning || '地圖未能保存，本次不收費'); // 可�
 node --test docs/shared/exploration/tests/*.test.mjs
 ```
 
-共 17 項，涵蓋 #415 的驗收：首次只亮主城；探索一條路再買鄰區地圖兩區都保留、迷宮深處仍隱藏；切換樓層後同名區域不會一起解鎖；快捷傳送只認親自到訪；另含強制交錯寫入、結構損壞不覆寫、批次驗證不留局部變更、唯讀模式。
+共 28 項，涵蓋 #415 的驗收：首次只亮主城；探索一條路再買鄰區地圖兩區都保留、迷宮深處仍隱藏；切換樓層後同名區域不會一起解鎖；快捷傳送只認親自到訪；另含強制交錯寫入、結構損壞不覆寫、批次驗證不留局部變更、唯讀模式；`in-save.js` 的舊紀錄搬移、單筆損壞、第二次開啟、空間不足與兩個分頁。
 
 _AI 協作聲明：使用 Claude Code 協助撰寫，依第 24 層層主指示，待人工審閱。_

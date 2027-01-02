@@ -38,6 +38,19 @@ export function filled({ backgroundImage, backgroundSize }) {
   return layers.some((l, i) => l.trim() !== 'none' && !/^\s*[\d.]+px [\d.]+px\s*$/.test(sizes[i % sizes.length]));
 }
 
+/** Whether a ::before or ::after is a ground under the words (z-index below 0), such as the slider of a switch. */
+export const slides = (s) => s.content !== 'none' && s.content !== 'normal' && /^(absolute|fixed)$/.test(s.position) && Number(s.zIndex) < 0 && (!!parseColour(s.backgroundColor)?.[3] || s.backgroundImage !== 'none');
+
+/** How many pixels taller the skin makes an element. 0 is wanted for what a floor measures, such as the boss bar on phones. */
+export function taller(el, root = document.documentElement) {
+  const id = root.dataset.uiSkin, high = () => el.getBoundingClientRect().height, on = high();
+  if (!id) return 0;
+  delete root.dataset.uiSkin;
+  const off = high();
+  root.dataset.uiSkin = id;
+  return on - off;
+}
+
 /** Whether an element shows, also in browsers without checkVisibility() (Safari before 17.4). */
 export function shows(el, styleOf = (e) => getComputedStyle(e)) {
   if (el.checkVisibility) return el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
@@ -59,6 +72,7 @@ export function checkPage({ root, min = 4.5, max = 40 } = {}) {
     let picture = false;
     for (let at = el; at; at = at.parentElement) {
       const s = getComputedStyle(at), c = parseColour(s.backgroundColor);
+      if (['::before', '::after'].some((p) => slides(getComputedStyle(at, p)))) { picture = true; break; } // the picked side of a switch: look yourself
       if (filled(s)) { picture = grounds.reduce((bare, g) => bare * (1 - g[3]), 1) > 0.5; break; } // under a pane it counts as scene
       if (c?.[3]) grounds.push(c);
       if (c?.[3] === 1 || at === root) break;

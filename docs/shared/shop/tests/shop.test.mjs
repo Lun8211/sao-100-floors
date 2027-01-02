@@ -208,3 +208,18 @@ test('interval 補貨的 everyMs 必須為正數', () => {
     assert.throws(() => createShop({ id: 's', restock: { mode: 'interval', everyMs }, now: () => 0, ...p }), /everyMs/);
   assert.doesNotThrow(() => createShop({ id: 's', restock: { mode: 'interval', everyMs: H }, now: () => 0, ...p }));
 });
+
+test('forward：時鐘往回調不補貨也不還收購額度，再往前過一天才補；預設維持每次換日都補', () => {
+  const DAY = 24 * H, bags = [{ mode: 'daily' }, { mode: 'interval', everyMs: DAY }];
+  for (const restock of bags) for (const forward of [true, undefined]) {
+    const p = player(100, { herb: 9 }); let t = 10 * DAY;
+    const s = createShop({ id: 's', shelf: { potion: { price: 1, stock: 3 } }, restock: { ...restock, forward }, basePrice: () => 10, buyBackBudget: 20, now: () => t, ...p });
+    s.buy('potion'); s.sell('herb');
+    t = 9 * DAY;   // 間隔編號 9 < 10，不能當文字比較
+    assert.deepEqual([s.stock('potion'), s.budgetLeft()], forward ? [2, 15] : [3, 20]);
+    t = 10 * DAY;
+    if (forward) assert.equal(s.stock('potion'), 2, '回到原本那天也不補');
+    t = 11 * DAY;
+    assert.deepEqual([s.stock('potion'), s.budgetLeft()], [3, 20]);
+  }
+});

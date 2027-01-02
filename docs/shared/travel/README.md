@@ -23,6 +23,7 @@ const travel = createTravel({
   prepare: id => loadArea(id),                  // 選填：遠處場景載好前維持全黑，最多 10 秒
   store: localStorage, key: 'floor-024:stops',  // 只存 visit 路石
   all: allOpen(location.search),                // ?travel=all：測試用，全部開放且不存檔
+  record: false,                                // 選填：全部開放時仍記下走到的 visit 路石
 });
 
 travel.request('harbor');   // '' 代表出發，否則是給玩家的原因
@@ -38,12 +39,13 @@ const { dark, notice, points } = travel.view();
 | `visit` | 玩家走到路石 `remember`（預設 6 m）內，記在 `store` 的 `key` |
 | 其他 | `open` 且 `unlocked(place)` 為真，由樓層決定（地圖紀錄、任務） |
 
-`review` 或 `all` 為真時全部可用，且不寫入任何紀錄。首次可用時 `notice` 顯示「路石記住你了：名稱」。
+`review` 或 `all` 為真時全部可用，且不寫入任何紀錄；`record: true` 時仍記下走近的 `visit` 路石。首次可用時 `notice` 顯示「路石記住你了：名稱」。
 
 ## 其他
 
 - `board(id)`、`canBoard(id)`：渡船等載具，可去任何 `open` 路石，不需先到訪。
-- `warp()`：傳送水晶，回到最近站過的路石；`recall()` 無視限制回去（如倒下後）。
+- `warp()`：傳送水晶，回到最近站過的路石（`visit` 路石走到 `remember` 公尺內就算）；`recall()` 無視限制回去（如倒下後），`recall(place)` 改到指定的地點。`was(id)`：頁面重新載入後，指定最近站過的路石。
+- `home()`：無視限制回到轉移門（`gate`，沒有時為第一個路石），用在所在地點的檔案沒有下載完時。
 - `near()`：玩家在路石 2.6 m 內時回傳提示，給 S14 互動目標。
 - 正在傳送時所有新請求回「正在傳送」，畫面全黑時才移動一次，任何影格率下總長約 0.5 秒。
 - 文字可用 `texts`、`reasons` 換成其他語言；時間與距離用 `timing` 調整（見 `TIMING`）。
