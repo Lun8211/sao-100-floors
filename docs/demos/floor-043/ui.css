@@ -1,0 +1,900 @@
+/* 接上共用介面風格（S54）以後，本層只決定位置、大小和自己才有的東西。
+   元件的樣子在 docs/shared/ui-skin/ 的 skin.css、holo.css、talk.css；顏色一律用 --us-*，換款時跟著變。 */
+:root {
+  --rim: clamp(16px, 2.4vw, 36px);
+  --l: calc(var(--rim) + env(safe-area-inset-left, 0px));
+  --r: calc(var(--rim) + env(safe-area-inset-right, 0px));
+  --t: calc(var(--rim) + env(safe-area-inset-top, 0px));
+  --b: calc(var(--rim) + env(safe-area-inset-bottom, 0px));
+}
+/* ---- 進場 ---- */
+/* 角色在轉移門前站好以前，不露出觀測鏡頭的畫面。 */
+#loading {
+  font: 600 16px/1.6 var(--us-font);
+  color: var(--us-light);
+  text-shadow: var(--us-shade);
+}
+body.landing #loading {
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: radial-gradient(ellipse at 50% 42%, #f4f1ff, #cfc8f2 46%, #8f86c9);
+  color: #2c2556;
+  text-shadow: none;
+}
+body.landing > :is(header, nav, aside, footer, #modes, #info, #coord, #compass, #pins) {
+  visibility: hidden;
+}
+
+/* ---- 左上：名字、生命、體力 ---- */
+#duel #vital {
+  left: var(--l);
+  top: var(--t);
+  width: clamp(330px, 27vw, 470px);
+}
+#vital .who {
+  flex: none;
+}
+#vital .beam > i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+}
+#vital .late {
+  transform: scaleX(var(--late));
+  transition: none;
+}
+#vital .now {
+  transform: scaleX(var(--now));
+  transition: none;
+}
+/* 喝了藥水以後會補到哪裡。 */
+#vital .rise {
+  background: #fff;
+  opacity: 0.34;
+  transform: scaleX(var(--rise));
+}
+#vital .us-plate-tag > div {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+#vital .us-plate-tag :is(.lv small, .hp span) {
+  display: none;
+}
+#duel #vital .us-plate-tag :is(b, small) {
+  font: inherit;
+  text-shadow: inherit;
+}
+/* 經驗：等級底下的一條細線。 */
+#vital .lv {
+  position: relative;
+}
+#vital .lv i {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: linear-gradient(var(--us-glint), var(--us-glint)) 0 / calc(var(--left, 0) * 100%) 100% no-repeat #ffffff40;
+  transition: background-size 0.8s var(--us-out);
+}
+#vital .spirit i {
+  display: block;
+}
+#vital.jolt .us-plate {
+  animation: f43-jolt 0.3s;
+}
+#vital.tug .ills span {
+  animation: f43-jolt 0.3s;
+}
+#vital.gasp .spirit {
+  animation: f43-gasp 0.5s;
+}
+#vital.heal .beam {
+  animation: f43-heal 0.7s var(--us-out);
+}
+
+/* ---- 目標：血條下面 ---- */
+#goal {
+  position: fixed;
+  left: var(--l);
+  top: calc(var(--t) + 108px);
+  z-index: 41;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  transition: opacity 0.2s;
+}
+#goal .us-quest {
+  display: block;
+  place-items: normal;
+  height: auto;
+  text-align: left;
+  max-width: min(360px, 60vw);
+  margin: 0;
+}
+#goal :is(i, em, span) {
+  vertical-align: baseline;
+}
+/* 箭頭指著要去的方向。 */
+#goal i {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-right: 7px;
+  border: 5px solid transparent;
+  border-top-width: 0;
+  border-bottom: 10px solid var(--us-glint);
+}
+#goal :is(em, small) {
+  margin-left: 7px;
+  font: inherit;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+/* 支線是藍色。 */
+#errand.us-quest::before {
+  background: #6fc3ff;
+}
+#errand i {
+  border-bottom-color: #8fd6ff;
+}
+[data-ui-skin='holo'] #goal i {
+  border-bottom-color: var(--us-pale);
+}
+
+/* ---- 右上：圓形小地圖、地名和兩顆圓鈕 ---- */
+#duel #chart {
+  right: var(--r);
+  top: var(--t);
+  opacity: 0;
+  transition: opacity 0.24s;
+}
+#duel #chart.on {
+  opacity: 1;
+}
+#chart i {
+  display: block;
+}
+body.afoot > nav {
+  top: var(--t);
+  right: var(--r);
+  left: auto;
+  bottom: auto;
+  z-index: 42;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 9px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+body.afoot:has(#chart.on) > nav {
+  right: calc(var(--r) + 192px);
+}
+body.afoot > nav #walk {
+  display: none;
+}
+/* 觀測模式的兩顆鈕和旁邊的一樣大。 */
+body:not(.afoot) > nav .us-orb {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  color: var(--on-glass);
+  background: none;
+  box-shadow: none;
+}
+
+/* ---- 左下：補給 ---- */
+#duel #belt {
+  left: var(--l);
+  bottom: var(--b);
+}
+#belt button {
+  pointer-events: auto;
+}
+#belt .ic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#belt .ic svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* 還有幾秒，蓋在圖示上。 */
+#belt [data-left]:not([data-left=''])::before {
+  content: attr(data-left);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 22px/1 var(--us-font);
+  color: #fff;
+  background: rgba(8, 13, 18, 0.6);
+}
+#belt.oiled [data-item='coat'] {
+  box-shadow: 0 0 0 2px #ffb155, 0 0 16px #ff9d2e80;
+}
+#keys {
+  left: 0;
+  right: 0;
+  bottom: var(--b);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  padding: 0 clamp(200px, 27vw, 420px);
+  font: 500 14px/1.5 var(--us-font);
+  text-shadow: var(--us-shade);
+  opacity: 0;
+}
+#keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+#keys.on {
+  animation: f43-zone 11s;
+}
+
+/* ---- 互動提示和系統訊息 ---- */
+#prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 21vh;
+  z-index: 41;
+  max-width: min(460px, 80vw);
+  translate: -50% 0;
+  animation: f43-rise 0.3s var(--us-out);
+}
+/* 找人說話的提示站在回答會出現的地方。 */
+#prompt.talk {
+  left: auto;
+  right: clamp(26px, 6vw, 110px);
+  bottom: max(36vh, 280px);
+  translate: none;
+}
+@keyframes f43-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+#notice {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: 46;
+  max-width: 88vw;
+  margin: 0;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: f43-rise 0.3s var(--us-out);
+}
+body.afoot #notice {
+  left: auto;
+  right: var(--r);
+  top: calc(var(--t) + 226px);
+  bottom: auto;
+  max-width: min(370px, 60vw);
+  translate: none;
+}
+body.afoot:has(#lines.on) #notice {
+  top: calc(var(--t) + 390px);
+}
+/* 說話時訊息改到上方中央，不擋回答。 */
+body.afoot:has(#talk.talking) #notice {
+  left: 50%;
+  right: auto;
+  top: calc(var(--t) + 76px);
+  translate: -50% 0;
+}
+
+/* ---- 對話：台詞在下面，回答在右邊 ---- */
+#talk {
+  pointer-events: auto;
+}
+#talk .us-talk-line small {
+  margin-left: 0.7em;
+  font-size: 0.82em;
+  font-weight: 500;
+  opacity: 0.8;
+}
+#talk .us-answer.on:focus-visible {
+  outline: none;
+}
+body:has(#talk.talking) :is(#goal, #prompt, .th-root),
+body.afoot:has(#talk.talking) > nav,
+body:has(#talk.talking) #duel > :not(#vital) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* 戰鬥裡的台詞和小劇場的字幕，和對話同一種字。 */
+#voice {
+  left: 50%;
+  bottom: 27%;
+  width: min(820px, 86vw);
+  translate: -50% 0;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.32s;
+}
+#voice.on {
+  opacity: 1;
+}
+#duel #voice p,
+#reel {
+  font: 600 clamp(17px, 1.4vw, 23px) / 1.7 var(--us-serif);
+  text-wrap: balance;
+  white-space: normal;
+  color: var(--us-light);
+  text-shadow: 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.75);
+}
+#duel #voice b,
+#reel b {
+  display: block;
+  font: 600 16px/1.7 var(--us-font);
+  color: var(--us-glint);
+}
+#reel {
+  position: fixed;
+  left: 50%;
+  bottom: 20vh;
+  z-index: 41;
+  display: block;
+  width: max-content;
+  max-width: min(820px, calc(100vw - 32px));
+  height: auto;
+  padding: 4px 12px;
+  translate: -50% 0;
+  text-align: center;
+  background: none;
+  border: 0;
+  touch-action: manipulation;
+}
+#reel span {
+  display: block;
+}
+body:has(#reel:not([hidden])) #prompt:not(.talk) {
+  bottom: 34vh;
+}
+
+/* ---- 選單分頁 ---- */
+body:has(#window[open]) :is(#duel, #goal, #prompt, .th-root),
+body:has(#window[open]) > :is(header, nav, aside, footer, #modes, #info, #coord, #compass, #pins) {
+  visibility: hidden;
+}
+#window dl {
+  margin: 0;
+}
+.f43-note {
+  margin: 14px 2px;
+  white-space: pre-line;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--us-light);
+  text-shadow: var(--us-shade);
+}
+#body-panel > .f43-note:first-child {
+  margin-top: 0;
+}
+.f43-note:empty {
+  display: none;
+}
+#window .us-status dt,
+#window .us-status dd {
+  margin: 0;
+}
+.us-status-title {
+  display: block;
+}
+.f43-quest {
+  margin: 0;
+  font: 600 19px/1.4 var(--us-font);
+}
+.f43-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.f43-steps li {
+  position: relative;
+  padding: 4px 0 4px 24px;
+  color: var(--us-ink-2);
+}
+.f43-steps li::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 12px;
+  width: 8px;
+  height: 8px;
+  rotate: 45deg;
+  border: 1.5px solid var(--us-ink-2);
+}
+.f43-steps .past::before {
+  background: var(--us-ink-2);
+}
+.f43-steps li[aria-current] {
+  font-weight: 600;
+  color: var(--us-ink);
+}
+.f43-steps li[aria-current]::before {
+  border-color: var(--us-mark-ink);
+  background: var(--us-accent);
+}
+.f43-places,
+.f43-moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.ac-menu :is(.f43-places, .f43-moves) button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  min-height: 46px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 0;
+  font: 600 15px/1.35 var(--us-font);
+  text-align: left;
+  color: var(--us-ink);
+  background: var(--us-sheet);
+  transition: background-color 0.14s, color 0.14s;
+}
+.f43-places b {
+  font: 600 13px/1 var(--us-font);
+  color: var(--us-ink-2);
+}
+.f43-places i {
+  margin-left: auto;
+  font-size: 10px;
+  font-style: normal;
+  color: var(--us-mark-ink);
+}
+.ac-menu :is(.f43-places, .f43-moves) button:is(:hover, [aria-current], [aria-pressed='true']) {
+  color: var(--us-on);
+  background: var(--us-hot);
+}
+.f43-places button:is(:hover, [aria-current]) :is(b, i) {
+  color: inherit;
+}
+.f43-arts video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b1016;
+}
+.f43-arts p {
+  margin: 10px 2px;
+  font-size: 15px;
+  color: var(--us-light);
+  text-shadow: var(--us-shade);
+}
+.f43-arts p:empty {
+  margin: 4px;
+}
+.f43-arts select {
+  width: 100%;
+  height: 48px;
+  margin-bottom: 5px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  font: 600 16px/1 var(--us-font);
+  color: var(--us-ink);
+  background: var(--us-sheet);
+}
+
+/* ---- 店鋪、工作檯、隨身小包 ---- */
+:is(#counter, #bench, #satchel) {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(640px, 94vw);
+  height: fit-content;
+  max-height: 82dvh;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  font: 500 15px/1.5 var(--us-font);
+  color: var(--us-ink);
+  background: var(--us-window);
+  box-shadow: 0 18px 60px #0006;
+  backdrop-filter: none;
+  clip-path: var(--us-shape);
+}
+#bench {
+  width: min(720px, 94vw);
+}
+:is(#counter, #bench, #satchel)[open] {
+  animation: f43-open 0.42s var(--us-out);
+}
+:is(#counter, #bench, #satchel)::backdrop {
+  background: #06121c66;
+}
+:is(#counter, #bench, #satchel) :is(header, footer) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 24px;
+}
+:is(#counter, #bench, #satchel) header {
+  border-bottom: 1px solid var(--us-rule);
+}
+:is(#counter, #bench, #satchel) footer {
+  justify-content: space-between;
+  border-top: 1px solid var(--us-rule);
+  color: var(--us-ink-2);
+}
+:is(#counter, #bench, #satchel) :is(h2, h3, p) {
+  margin: 0;
+  font: inherit;
+}
+:is(#counter, #bench, #satchel) h2 {
+  font-size: 21px;
+  font-weight: 600;
+}
+:is(#counter, #bench, #satchel) header > span {
+  margin-left: auto;
+  color: var(--us-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+:is(#counter, #bench, #satchel) header > span b {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--us-mark-ink);
+}
+:is(#counter, #bench, #satchel) ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 14px 18px;
+  list-style: none;
+}
+:is(#counter, #bench, #satchel) button {
+  height: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 20px;
+  border: 0;
+  border-radius: 0;
+  font: 600 15px/1.35 var(--us-font);
+  color: var(--us-ink);
+  background: var(--us-inset);
+  transition: background-color 0.14s, color 0.14s;
+}
+:is(#counter, #satchel) li button {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  place-items: center stretch;
+  gap: 4px 16px;
+  width: 100%;
+  padding: 11px 18px 11px 12px;
+  text-align: left;
+}
+:is(#counter, #bench, #satchel) button:is(:hover, :focus-visible):not(:disabled) {
+  outline: 0;
+  color: var(--us-on);
+  background: var(--us-hot);
+}
+:is(#counter, #bench, #satchel) button:is(:hover, :focus-visible):not(:disabled) :is(small, em) {
+  color: inherit;
+}
+:is(#counter, #bench, #satchel) button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.55;
+}
+:is(#counter, #bench, #satchel) kbd {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  border: 0;
+  font: 700 13px/1 var(--us-font);
+  color: var(--us-on);
+  background: var(--us-hot);
+}
+:is(#counter, #bench, #satchel) button:is(:hover, :focus-visible) kbd {
+  color: var(--us-ink);
+  background: #fff;
+}
+:is(#counter, #bench, #satchel) strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+}
+:is(#counter, #bench, #satchel) small {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--us-ink-2);
+}
+:is(#counter, #bench, #satchel) em {
+  font-style: normal;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+:is(#counter, #bench, #satchel) .done {
+  animation: f43-bought 0.6s var(--us-out);
+}
+#counter [hidden] {
+  display: none;
+}
+/* 買和賣。 */
+#counter .side {
+  display: flex;
+  width: max-content;
+  margin: 14px 18px 0;
+  background: var(--us-inset);
+}
+#counter .side button {
+  min-width: 92px;
+  background: none;
+}
+#counter .side button[aria-pressed='true'] {
+  color: var(--us-on);
+  background: var(--us-hot);
+}
+#counter .none {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--us-ink-2);
+}
+#counter .armed button {
+  background: var(--us-mark);
+}
+#counter .armed em {
+  color: var(--us-mark-ink);
+}
+#bench li {
+  display: grid;
+  gap: 10px;
+  padding: 14px 6px;
+}
+#bench li + li {
+  border-top: 1px solid var(--us-rule);
+}
+#bench li.held {
+  padding-inline: 14px;
+  background: var(--us-mark);
+}
+#bench li > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+#bench li > div:first-child span {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--us-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+#bench li i {
+  font-style: normal;
+  color: #a5341b;
+}
+#bench li .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#satchel header {
+  flex-wrap: wrap;
+}
+#satchel h3 {
+  padding: 14px 24px 4px;
+  border-top: 1px solid var(--us-rule);
+  font-size: 16px;
+  font-weight: 600;
+}
+#satchel kbd:empty {
+  visibility: hidden;
+}
+#satchel .none {
+  padding: 10px 6px;
+  color: var(--us-ink-2);
+}
+#satchel .sets {
+  display: grid;
+  gap: 5px;
+  padding: 6px 18px 12px;
+}
+#satchel .sets section {
+  display: grid;
+  grid-template-columns: 128px 1fr 1fr;
+  gap: 5px;
+}
+#satchel .sets button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+#satchel .sets .on button {
+  background: var(--us-mark);
+}
+#satchel label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 24px 16px;
+}
+#satchel label input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--us-accent);
+}
+
+/* ---- 操作說明和機位清單 ---- */
+#panel {
+  border: 0;
+  border-radius: 0;
+  font: 500 15px/1.7 var(--us-font);
+  color: var(--us-ink);
+  background: var(--us-window);
+  box-shadow: 0 18px 60px #0006;
+  backdrop-filter: none;
+}
+#panel h2 {
+  font: 600 22px/1.4 var(--us-font);
+  color: inherit;
+}
+#panel button {
+  border: 0;
+  border-radius: 0;
+  color: var(--us-ink);
+  background: var(--us-inset);
+}
+#panel button:is(:hover, :focus-visible, [aria-pressed='true'], .current) {
+  color: var(--us-on);
+  background: var(--us-hot);
+}
+#panel :is(select, input) {
+  border: 1px solid var(--us-rule);
+  border-radius: 0;
+  color: var(--us-ink);
+  background: var(--us-sheet);
+}
+#panel .filters {
+  color: var(--us-ink-2);
+  background: var(--us-window);
+}
+/* 觀測模式的圓角玻璃鈕。全息款的玻璃是淺色，字要深。 */
+[data-ui-skin='holo'] {
+  --on-glass: var(--us-ink);
+}
+body:not(.afoot) > :is(nav, aside, footer, #modes),
+body:not(.afoot) > :is(nav, aside, footer, #modes) :is(button, select),
+#pins button {
+  color: var(--on-glass);
+}
+
+body > header small,
+#info {
+  color: var(--us-light-2);
+  text-shadow: var(--us-shade);
+}
+
+/* ---- 頭目戰 ---- */
+body:has(#duel.raid) #goal {
+  opacity: 0;
+  pointer-events: none;
+}
+/* 首領的血條橫跨畫面時，小地圖和目標先讓開。 */
+@media (max-width: 1100px) {
+  #duel:has(#lord.on) #chart,
+  body:has(#lord.on) #goal {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* ---- 手機 ---- */
+@media (max-width: 760px), (max-height: 520px) {
+  #duel #vital {
+    width: min(330px, calc(100vw - 196px));
+  }
+  #goal {
+    top: calc(var(--t) + 84px);
+  }
+  #goal .us-quest {
+    max-width: calc(100vw - 160px);
+  }
+  body.afoot:has(#chart.on) > nav {
+    right: calc(var(--r) + 112px);
+  }
+  body.afoot #notice {
+    top: calc(var(--t) + 148px);
+  }
+  #chart .us-zone {
+    white-space: nowrap;
+  }
+  .f43-places {
+    grid-template-columns: 1fr;
+  }
+  :is(#counter, #bench, #satchel) :is(header, footer) {
+    padding: 12px 16px;
+  }
+  :is(#counter, #bench, #satchel) ul {
+    padding: 10px;
+  }
+  #satchel .sets section {
+    grid-template-columns: 1fr 1fr;
+  }
+  #satchel .sets section > :first-child {
+    grid-column: 1 / -1;
+  }
+  #keys {
+    display: none;
+  }
+}
+/* 觸控：拇指在下面兩角，補給移到小地圖下面直排。 */
+body.pad {
+  --rim: 12px;
+}
+body.pad #duel #belt {
+  left: auto;
+  bottom: auto;
+  right: var(--r);
+  top: calc(var(--t) + 146px);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 0;
+}
+body.pad #belt .us-slot {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  translate: none;
+}
+body.pad #belt .us-slot .nm,
+body.pad #belt .us-slot kbd {
+  display: none;
+}
+body.pad #belt [hidden] {
+  display: none;
+}
+body.pad #keys {
+  display: none;
+}
+body.pad #prompt {
+  bottom: 34vh;
+}
+@media (max-height: 540px) {
+  body.pad #duel #belt {
+    top: var(--t);
+    right: calc(var(--r) + 168px);
+    flex-direction: row;
+  }
+}
+/* 減少動態。 */
+#duel.calm :is(.jolt .us-plate, .tug span) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #prompt,
+  #notice,
+  :is(#counter, #bench, #satchel)[open] {
+    animation: none;
+  }
+}

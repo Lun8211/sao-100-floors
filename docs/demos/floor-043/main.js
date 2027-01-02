@@ -472,7 +472,7 @@ const text = {
   clock: ['跟隨塔鐘（日本時間）', 'Follow the tower clock (JST)'],
   weather: ['天氣：自動、下雨、放晴', 'Weather: automatic / rain / clear'],
   names: ['地圖標記', 'Map labels'],
-  walk: ['步行（V）', 'Walk (V)'],
+  walk: ['從這裡步行（V）', 'Walk from here (V)'],
   help: ['操作說明', 'Controls'],
   system: ['系統選單', 'System menu'],
   plus: ['放大', 'Zoom in'],
@@ -486,8 +486,8 @@ const text = {
   inspect: ['自由鏡頭　·　拖曳環視', 'Free camera　·　Drag to look'],
   afoot: ['步行', 'Walking'],
   instructions: [
-    '地圖環境瀏覽　·　Esc 開系統選單\n從首頁進入且已有共用存檔時，只記錄去過的機位。\n選擇下方地名切換機位。五梭城可查門牌、商店、後巷及樹木。\n\n拖曳環視，滾輪或雙指縮放。全景可右鍵拖移。WASD 移動，Q / E 升降，Shift 加速。\n花海按 N 賞花。花海和五境按 G 喚起陣風。P 暫停或播放環境動畫。\n方向鍵左右切換機位，R 重設鏡頭，H 隱藏介面。\n\n按 V 或上方的人形按鈕開始步行，再按一次回到地圖。WASD 走動，Shift 疾跑，拖曳轉鏡頭，滾輪調整遠近，R 回到起點。走近人或物件按 F 互動，J 查看任務。\n\n戰鬥在淺紫花海。左鍵攻擊，E 劍技，Q 水平四方斬，Space 跳躍（拔劍後是閃避），按住右鍵或 C 格擋，Tab 鎖定，Z 藥水，X 結晶。按 E 時的方向鍵決定用哪一招。刀落下前一瞬格擋就是彈反。\n城裡、五境和五片花海都走得進去，五境打通以後孤塔也會打開。過橋先等鋼桿掃完。圓廳裡按 1 換手，2 代釘銅楔，3 全員總攻或敲音叉，G 潑水皮囊。\n下海沒有踏潮靴就只能游泳，拔不了劍。穿上靴子可以踏冰，B 裝冷鹽，G 急排。\n\n塔頂圓廳可選黑蛋與黑白蛋，按 P 預覽孵化或暫停。\n自由鏡頭沒有碰撞限制。',
-    'Environment viewer · Esc opens the system menu\nFrom the entry page, visited views are recorded if you already have a shared save.\nChoose a view below. Open the city to inspect shops, back lanes and trees.\n\nDrag to look, pinch or scroll to zoom. Right-drag to pan the atlas. Move with WASD, Q / E for height, Shift for speed.\nUse N for a meadow close-up and G for wind in meadows and realms. P pauses or resumes motion.\nArrows change views. R resets, H hides controls.\n\nPress V or the figure button to walk, and again to return to the map. WASD moves, Shift sprints, drag turns the camera, scroll changes its distance and R returns to the start. Press F near people or objects, and J for quests.\n\nFight in the lilac meadow. Click to attack, E for a sword skill, Q for Horizontal Square, Space to dodge, hold the right button or C to guard, Tab to lock on, Z for a potion and X for a crystal. The direction held when you press E picks the skill. Guard the instant a blow lands to parry.\nThe city, all five realms and five meadows are walkable. The Lone Tower opens once all five realms are clear. Wait for the steel bar before crossing a bridge. In the Crown Hall, 1 calls a switch, 2 sends someone to drive a wedge, 3 calls an all-out attack or strikes the fork, and G splashes a water skin.\nWithout tide boots you can only swim, and a blade cannot be drawn in the water. With them you walk on ice: B loads cold salt, G vents.\n\nIn the Crown Hall select an egg and press P to preview or pause hatching.\nFree camera without collision.',
+    'Esc 開系統選單，J 看任務，I 開隨身小包。\nWASD 走動，Shift 疾跑，拖曳轉鏡頭，滾輪調整遠近，R 回到起點。走近人或物件按 F 互動。對話時 F 或 Enter 繼續，上下鍵或數字鍵選回答，Esc 離開。\n\n戰鬥在淺紫花海。左鍵攻擊，E 劍技，Q 水平四方斬，Space 跳躍（拔劍後是閃避），按住右鍵或 C 格擋，Tab 鎖定，Z 藥水，X 結晶。按 E 時的方向鍵決定用哪一招。刀落下前一瞬格擋就是彈反。\n城裡、五境和五片花海都走得進去，五境打通以後孤塔也會打開。過橋先等鋼桿掃完。圓廳裡按 1 換手，2 代釘銅楔，3 全員總攻或敲音叉，G 潑水皮囊。\n下海沒有踏潮靴就只能游泳，拔不了劍。穿上靴子可以踏冰，B 裝冷鹽，G 急排。\n\n觀測模式在設定頁開關，用自由鏡頭看全層。選擇下方地名切換機位，五梭城可查門牌、商店、後巷及樹木。拖曳環視，滾輪或雙指縮放，全景可右鍵拖移。WASD 移動，Q / E 升降，Shift 加速。花海按 N 賞花，花海和五境按 G 喚起陣風，P 暫停或播放環境動畫。方向鍵左右切換機位，R 重設鏡頭，H 隱藏介面。按 V 或上方的人形按鈕從眼前的地方走起。\n塔頂圓廳可選黑蛋與黑白蛋，按 P 預覽孵化或暫停。\n自由鏡頭沒有碰撞限制。',
+    'Esc opens the system menu, J the quests and I the satchel.\nWASD moves, Shift sprints, drag turns the camera, scroll changes its distance and R returns to the start. Press F near people or objects. In a talk, F or Enter goes on, the arrows or digits pick an answer and Esc leaves.\n\nFight in the lilac meadow. Click to attack, E for a sword skill, Q for Horizontal Square, Space to dodge, hold the right button or C to guard, Tab to lock on, Z for a potion and X for a crystal. The direction held when you press E picks the skill. Guard the instant a blow lands to parry.\nThe city, all five realms and five meadows are walkable. The Lone Tower opens once all five realms are clear. Wait for the steel bar before crossing a bridge. In the Crown Hall, 1 calls a switch, 2 sends someone to drive a wedge, 3 calls an all-out attack or strikes the fork, and G splashes a water skin.\nWithout tide boots you can only swim, and a blade cannot be drawn in the water. With them you walk on ice: B loads cold salt, G vents.\n\nObserver mode is a switch on the settings page: a free camera over the whole floor. Choose a view below, or open the city to inspect shops, back lanes and trees. Drag to look, pinch or scroll to zoom, right-drag to pan the atlas. Move with WASD, Q / E for height, Shift for speed. N is a meadow close-up, G brings wind, P pauses motion. Arrows change views, R resets and H hides controls. Press V or the figure button to walk from where you are looking.\nIn the Crown Hall select an egg and press P to preview or pause hatching.\nFree camera without collision.',
   ],
 };
 let en = new URLSearchParams(location.search).get('lang') === 'en',
@@ -528,8 +528,8 @@ marker('M02', 0, 0, '#ffe2a1');
 function wording() {
   modes();
   document.documentElement.lang = en ? 'en' : 'zh-Hant';
-  document.title = '043 · ' + t('title') + (en ? ' · Environment viewer' : ' · 地圖瀏覽');
-  by('kind').textContent = en ? 'MAP VIEWER' : '地圖瀏覽';
+  document.title = '043 · ' + t('title') + (landing || afoot() ? '' : en ? ' · Observer mode' : ' · 觀測模式');
+  by('kind').textContent = en ? 'OBSERVER' : '觀測模式';
   $('h1').textContent = t('title');
   by('lang').textContent = en ? '繁' : 'EN';
   for (const el of document.querySelectorAll('[data-i]')) {
@@ -864,7 +864,9 @@ function render(waterOnly) {
     crowd.refine();
     window.dispatchEvent(new CustomEvent('floor43-open'));
   }
-  by('loading').hidden = true;
+  by('loading').hidden = !landing;
+  if (!landing) document.body.classList.remove('landing');
+  if (placing) placing--;
   if (later) {
     const rest = later;
     later = null;
@@ -903,6 +905,14 @@ function render(waterOnly) {
 }
 // ---- 步行 ----
 let boarding = false,
+  // 正式進場：登入後直接以角色站在中央轉移門前。角色就緒以前不露出觀測鏡頭的畫面。
+  landing = arrival.formal,
+  // 登入畫面底下還要畫幾幀，揭開時人已經站好。
+  placing = 0,
+  // 角色的著色器備妥、現身以後完成。
+  embodied = null,
+  // 進觀測模式以前角色站的地方。
+  parted = null,
   journey = null,
   glide = null,
   stones = null,
@@ -1233,6 +1243,7 @@ async function board() {
     },
     release,
     focus: () => canvas.focus({ preventScroll: true }),
+    journal: () => systems.then((s) => s.open('journal')).catch(() => {}),
     tell,
     pay: async (name) => (await systems).pay(name),
     check: async () => (await systems).check(),
@@ -1350,11 +1361,19 @@ async function board() {
       { hour, whole: !!shared?.spire.cleared, near: Math.hypot(fluted.x - foot.x, fluted.z - foot.z) < 46 },
     );
   };
+  // 小地圖下面的地名。
+  const whereNow = (at) => {
+    const zone = indoors(at) ? 'tower' : zoneOf(at),
+      place = views.find((o) => o.id === zone);
+    if (zone === 'city') return { name: en ? 'City of Five Shuttles' : '五梭城', kind: '' };
+    if (zone === 'tower') return { name: en ? 'The Lone Tower' : '孤塔', kind: 'danger' };
+    return { name: place ? name(place) : en ? 'Inner Sea' : '內海', kind: place ? 'field' : 'danger' };
+  };
   survey = (dt) => {
     const { at, facing } = made,
       { stage } = meet;
     // 領到五境工圖才有小地圖。直達網址不走劇情，直接給。
-    chart.draw(dt, prefs.radar && !within(at) && (!arrival.formal || stage === 'ready' || pastAct1(stage)), at, facing, () => ({ ground: made.ground, folk: people, foes: crowd(at), aim: meet.aim(at), errand: errands.goal(at)?.spot, pins: daily.flags, stashes: [...(errands.charted ? deeds.stashes() : []), ...daily.spots] }));
+    chart.draw(dt, prefs.radar && !within(at) && (!arrival.formal || stage === 'ready' || pastAct1(stage)), at, facing, () => ({ ground: made.ground, folk: people, foes: crowd(at), place: whereNow(at), aim: meet.aim(at), errand: errands.goal(at)?.spot, pins: daily.flags, stashes: [...(errands.charted ? deeds.stashes() : []), ...daily.spots] }));
     errands.update(dt, at);
     trek.folk.appear('runner', errands.lurking);
     daily.update(dt, zoneOf(at) === 'city', housing.room ? null : at, zoneOf(at), ['swim', 'ice'].includes(clash.duel.tide.mode) ? clash.duel.tide.mode : null);
@@ -1392,7 +1411,7 @@ async function board() {
     orchestra(at);
   };
   // 先備妥著色器再現身，走動途中不會停住。
-  arrivals.push([made.root, () => ((dirty = true), made.appear())]);
+  embodied = new Promise((seen) => arrivals.push([made.root, () => ((dirty = true), made.appear(), seen())]));
   return made;
 }
 // 現在算哪一境。塔裡不自動換裝。
@@ -1440,7 +1459,7 @@ async function walk(spot = null) {
   if (boarding || !opened) return;
   boarding = true;
   by('walk').disabled = true;
-  if (!trek) tell('正在載入角色', 'Loading the character');
+  if (!trek && !landing) tell('正在載入角色', 'Loading the character');
   try {
     trek ??= await board();
     const located = !!address || shop >= 0,
@@ -1462,6 +1481,17 @@ async function walk(spot = null) {
     deeds.resume();
     errands.resume();
     gauge.root.classList.toggle('calm', !motion);
+    if (landing) {
+      // 載入畫面蓋到角色現身。最多多等十五秒，免得卡在門口。
+      placing = Infinity;
+      settle();
+      await Promise.race([embodied, new Promise((next) => setTimeout(next, 15000))]);
+      // 人站好以後再畫三幀，等登入畫面揭開才亮出血條和按鍵說明。
+      landing = false;
+      placing = 3;
+      dirty = true;
+      await arrival.done;
+    }
     gauge.begin();
     document.body.classList.remove('clean');
     if (matchMedia('(pointer: coarse)').matches) {
@@ -1484,11 +1514,18 @@ async function walk(spot = null) {
     if (afoot()) halt();
     tell('角色載入失敗，仍可瀏覽地圖', 'The character failed to load. The map still works');
   } finally {
-    boarding = false;
+    boarding = landing = false;
+    if (placing === Infinity) placing = 0;
     by('walk').disabled = false;
+    // 進場途中不畫幕後的畫面，由下一幀收起載入畫面。
+    dirty = true;
   }
 }
-// 回到地圖瀏覽，鏡頭留在原地。
+// 中央轉移門前的落腳處，離門二十一公尺，整座門和人都看得到。
+const doorstep = () => ({ x: -20.07, y: 0, z: 6.51, yaw: Math.atan2(-20.07, 6.51) });
+// 觀測模式由設定頁開關。收起時回到角色原本站的地方，沒走過就從轉移門出發。
+const observe = (on) => (on ? afoot() && halt() : !afoot() && walk(parted ?? doorstep()));
+// 換成觀測模式，鏡頭留在原地。
 function halt() {
   journey?.quit();
   carillon?.finish();
@@ -1501,7 +1538,8 @@ function halt() {
   meet.leave();
   gauge.leave();
   if (document.pointerLockElement) document.exitPointerLock();
-  shared?.walked(housing?.street ?? trek.at);
+  parted = { ...(housing?.street ?? trek.at) };
+  shared?.walked(parted);
   trek.end();
   leftovers?.hide();
   theatre?.dismiss(true);
@@ -1627,7 +1665,8 @@ function snap(who, name, id) {
 }
 const actions = {
   help: () => show(true),
-  walk: () => (afoot() ? halt() : walk()),
+  // 步行時這個鍵不作用。要看全景，從設定頁開觀測模式。
+  walk: () => !afoot() && walk(),
   system: () => systems.then((s) => s.open()).catch(() => {}),
   pick: () => show(false),
   close: () => panel.close(),
@@ -1869,7 +1908,7 @@ function frame(now) {
     dt = Math.min(0.05, frameDt);
   last = now;
   // 登入動畫還在播時，場景先搭好第一幕，然後停下讓路。
-  if (panel.open || sheet.open || document.hidden || (arrival.pending && opened)) {
+  if (panel.open || sheet.open || document.hidden || (arrival.pending && opened && !placing)) {
     last = 0;
     requestAnimationFrame(frame);
     return;
@@ -2066,6 +2105,7 @@ const host = {
     return afoot();
   },
   walk,
+  observe,
   bag: () => (release(), satchel?.show()),
   // 讀到存檔以後補上等級，打開聲音時順便解鎖音效。
   ranked: () => clash?.level(shared?.rank.level ?? 56),
@@ -2137,12 +2177,13 @@ const located = args.has('lot') && visit(args.get('lot'), args.get('view') || 's
 if (!located) {
   if (Number.isInteger(storeNumber) && storeNumber >= 1 && storeNumber <= shopLots.length)
     inspect(storeNumber - 1);
-  else go(location.hash.slice(1) || 'F01');
+  else go(location.hash.slice(1) || 'C01');
 }
 if (entryField >= 0 && args.get('macro') === '1') closely();
 if (args.get('time') === 'live') actions.clock();
 if (['clear', 'clouds', 'shower'].includes(args.get('weather'))) rain.force(args.get('weather'));
 if (args.get('time') === 'night') turn(2);
+window.addEventListener('floor43-open', () => landing && walk(doorstep()), { once: true });
 requestAnimationFrame(frame);
 // 塔鐘走動時，靜止的畫面也定期更新天色。
 setInterval(() => {

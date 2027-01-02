@@ -7,9 +7,9 @@
   max-height: 84dvh;
   padding: 0;
   overflow: hidden auto;
-  font: 400 14px/1.4 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', sans-serif;
-  color: #3b4249;
-  background: #f7f9fbf0;
+  font: 400 14px/1.4 var(--us-font, system-ui, sans-serif);
+  color: var(--us-ink);
+  background: var(--us-window);
   border: 0;
   box-shadow: 0 16px 48px #06121c66;
 }
@@ -63,12 +63,12 @@
   width: 11px;
   height: 11px;
   rotate: 45deg;
-  border: 2px solid #a9b3bc;
+  border: 2px solid var(--us-rule);
   transition: all 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 #chimes .pips .on {
-  border-color: #f5a623;
-  background: #f5a623;
+  border-color: var(--us-accent);
+  background: var(--us-hot);
   scale: 1.15;
 }
 /* 橫樑下掛著五根銅管，長的低音，短的高音。 */
@@ -97,11 +97,11 @@
   transition: background 0.2s;
 }
 #chimes .rack button:hover {
-  background: #e6ebef80;
+  background: var(--us-inset);
 }
 #chimes .rack button:focus-visible {
   outline: 0;
-  box-shadow: inset 0 0 0 2px #f5a623;
+  box-shadow: inset 0 0 0 2px var(--us-accent);
 }
 #chimes .rack i {
   width: 18px;
@@ -117,17 +117,17 @@
   min-width: 22px;
   font: 600 12px/20px inherit;
   text-align: center;
-  color: #66717b;
-  border: 1px solid #a9b3bc;
+  color: var(--us-ink-2);
+  border: 1px solid var(--us-rule);
 }
 #chimes footer button {
   flex: none;
   height: 40px;
   padding: 0 20px;
-  color: #3b4249;
-  background: #e6ebef;
+  color: var(--us-ink);
+  background: var(--us-inset);
   border: 0;
-  border-radius: 20px;
+  border-radius: 0;
 }
 #chimes.off .pips {
   animation: f43-jolt 0.3s;

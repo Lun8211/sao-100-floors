@@ -14,6 +14,9 @@ const entry = entryOf(location),
   known = attempt(() => store.getItem('sao_player_id')) || '';
 export const arrival = { formal: entry.formal, pending: needsLogin(entry, prefs, known), playerId: known, done: null };
 
+// 正式進場直接以角色站在轉移門前。就緒以前由載入畫面蓋住，不露出觀測鏡頭。
+document.body.classList.toggle('landing', arrival.formal);
+
 async function login() {
   // 登入期間底下的介面不收焦點和按鍵，場景照常在背景搭建。
   const page = [...document.body.children].filter((el) => !el.inert);

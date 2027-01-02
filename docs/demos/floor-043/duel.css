@@ -1,10 +1,10 @@
 /* 步行和戰鬥時的介面，樣子取自刀劍神域：白色半透明的系統面板、橘色重點、斜切的長血條。
    間距以四像素為一格，外緣留白 --rim。動效分三段：出現 .32 秒、停留、離開 .2 秒。 */
 #duel {
-  --ui: 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', system-ui, sans-serif;
-  --ink: #3b4249;
-  --sheet: #f7f9fbe8;
-  --amber: #f5a623;
+  --ui: var(--us-font, var(--us-font, system-ui, sans-serif));
+  --ink: var(--us-ink);
+  --sheet: var(--us-sheet);
+  --amber: var(--us-accent);
   --rim: clamp(16px, 2.4vw, 36px);
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   position: fixed;
@@ -37,144 +37,12 @@
 #duel kbd {
   font: 600 11px/1 var(--ui);
   color: var(--ink);
-  background: #f7f9fbd9;
+  background: var(--us-sheet);
   border: 0;
   border-radius: 3px;
   padding: 4px 6px;
   min-width: 20px;
   text-align: center;
-}
-
-/* ---- 自己的血條 ---- */
-#vital {
-  left: calc(var(--rim) + env(safe-area-inset-left));
-  top: calc(var(--rim) + env(safe-area-inset-top));
-  width: min(460px, 43vw);
-  display: block;
-  line-height: 1;
-  filter: drop-shadow(0 2px 6px #06121c66);
-}
-#vital .plate {
-  display: flex;
-  align-items: stretch;
-  height: 34px;
-  padding: 4px;
-  gap: 4px;
-  background: linear-gradient(90deg, #f4f7f9d6, #f4f7f980 34%, #f4f7f952);
-  clip-path: polygon(0 0, 100% 0, 100% 52%, calc(100% - 12px) 76%, 55% 76%, calc(55% - 9px) 100%, 0 100%);
-}
-#vital .who {
-  flex: 0 0 auto;
-  max-width: 38%;
-  padding: 0 14px 0 12px;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 26px;
-  color: var(--ink);
-  border-right: 2px solid #ffffffb0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#vital .beam {
-  --shape: polygon(0 0, 100% 0, 100% 48%, calc(100% - 8px) 66%, 47% 66%, calc(47% - 9px) 100%, 0 100%);
-  position: relative;
-  flex: 1;
-  clip-path: var(--shape);
-  background: linear-gradient(#0f171ecc, #26313ab3);
-}
-#vital .beam i {
-  position: absolute;
-  inset: 0;
-  transform-origin: 0 50%;
-}
-#vital .late {
-  background: linear-gradient(#ffd9cf, #ff5a4a);
-  transform: scaleX(var(--late));
-}
-#vital .rise {
-  background: linear-gradient(90deg, #d8ffc0, #f4ffe9);
-  opacity: 0.45;
-  transform: scaleX(var(--rise));
-}
-#vital .now {
-  z-index: 1;
-  background:
-    linear-gradient(#ffffff8c, #ffffff14 38%, #0000 40%, #00000026),
-    linear-gradient(90deg, var(--from), var(--to));
-  transform: scaleX(var(--now));
-  transition: background 0.4s;
-  box-shadow: 1px 0 0 #ffffffcc;
-}
-#vital {
-  --from: #7cc51f;
-  --to: #b9ea4c;
-}
-#vital[data-tone='hurt'] {
-  --from: #e2a40e;
-  --to: #ffdc4d;
-}
-#vital[data-tone='dire'] {
-  --from: #c21f22;
-  --to: #ff5b4a;
-}
-#vital .sum {
-  display: flex;
-  justify-content: flex-end;
-  gap: 4px;
-  margin: -6px 12px 0 0;
-}
-#vital .sum > div {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  height: 24px;
-  padding: 0 12px;
-  line-height: 24px;
-  background: #1a242ccc;
-  font-variant-numeric: tabular-nums;
-}
-#vital .hp b {
-  font-size: 15px;
-  font-weight: 600;
-}
-#vital .hp :is(span, small) {
-  font-size: 11px;
-  opacity: 0.75;
-}
-#vital .lv {
-  position: relative;
-}
-#vital .lv b {
-  font-size: 13px;
-  font-weight: 600;
-}
-/* 經驗條：等級底下的一條細線。 */
-#vital .lv i {
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-  background: linear-gradient(var(--amber), var(--amber)) 0 / calc(var(--left, 0) * 100%) 100% no-repeat #ffffff2e;
-  transition: background-size 0.8s var(--out);
-}
-#vital .lv small {
-  display: none;
-}
-#vital .spirit {
-  width: 45%;
-  height: 4px;
-  margin: -17px 0 0 4px;
-  background: #101a2299;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
-}
-#vital .spirit i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #7cc8ff, #dcf4ff);
-  transform-origin: 0 50%;
-}
-#vital.spent .spirit i {
-  background: #ff9a3c;
 }
 /* 踏潮靴的藥量。五格各是一次急排，後面分開的一小格是靴跟的備用夾層。 */
 #vital .brine {
@@ -275,18 +143,6 @@
     radial-gradient(closest-side, #8d1420 80%, #0000 82%),
     conic-gradient(#ffd0c4 calc(var(--left) * 360deg), #ffffff26 0);
   animation: f43-pop 0.32s var(--out);
-}
-#vital.jolt .plate {
-  animation: f43-jolt 0.3s;
-}
-#vital.tug .ills span {
-  animation: f43-jolt 0.3s;
-}
-#vital.gasp .spirit {
-  animation: f43-gasp 0.5s;
-}
-#vital.heal .beam {
-  animation: f43-heal 0.7s var(--out);
 }
 @keyframes f43-pop {
   from {
@@ -573,50 +429,6 @@
 [data-look='blue'] {
   --look: #2a68dd;
 }
-
-/* ---- 補給 ---- */
-#belt {
-  left: calc(var(--rim) + env(safe-area-inset-left));
-  bottom: calc(var(--rim) + env(safe-area-inset-bottom));
-  display: flex;
-  gap: 8px;
-}
-#duel #belt button {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 44px;
-  padding: 0 16px 0 6px;
-  border: 0;
-  border-radius: 22px;
-  font: 600 13px/1 var(--ui);
-  color: var(--ink);
-  background: var(--sheet);
-  box-shadow: 0 2px 8px #06121c4d;
-  transition: scale 0.12s, opacity 0.2s;
-}
-#duel #belt button:active {
-  scale: 0.95;
-}
-#duel #belt em {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  color: #fff;
-  background: #d5445f;
-}
-#duel #belt [data-item='crystal'] em {
-  background: #d65fa8;
-}
-#duel #belt em svg {
-  width: 20px;
-}
-#duel #belt button.wait {
-  opacity: 0.6;
-}
 #ward {
   display: none;
 }
@@ -841,7 +653,7 @@
   text-align: center;
   letter-spacing: 0.24em;
   text-indent: 0.24em;
-  border-bottom: 1px solid #c9d1d8;
+  border-bottom: 1px solid var(--us-rule);
   box-shadow: 0 1px 0 #fff;
 }
 #spoils > div {
@@ -863,7 +675,7 @@
 }
 #duel #spoils dt {
   font-size: 13px;
-  color: #6c7680;
+  color: var(--us-ink-2);
 }
 #spoils dd {
   font-size: 20px;
@@ -885,7 +697,7 @@
   line-height: 32px;
   text-align: center;
   color: #fff;
-  background: linear-gradient(90deg, #f5a62300, var(--amber) 18% 82%, #f5a62300);
+  background: linear-gradient(90deg, transparent, var(--amber) 18% 82%, transparent);
 }
 #spoils.open {
   animation: f43-open 0.42s var(--out);
@@ -978,12 +790,12 @@
   background: #14090cd9;
   border: solid #e23c3c;
   border-width: 1px 0;
-  font-family: 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
+  font-family: var(--us-font, system-ui, sans-serif);
   text-align: center;
   animation: f43-open 0.6s 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 #fall h2 {
-  font: 300 clamp(26px, 5.6vw, 44px) / 1.1 'Segoe UI', sans-serif;
+  font: 300 clamp(26px, 5.6vw, 44px) / 1.1 var(--us-font, system-ui, sans-serif);
   letter-spacing: 0.16em;
   text-indent: 0.16em;
   color: #ff5650;
@@ -1013,29 +825,6 @@
   }
 }
 
-/* ---- 按鍵說明 ---- */
-#keys {
-  left: 0;
-  right: 0;
-  bottom: calc(var(--rim) + 64px);
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  padding: 0 10vw;
-  font-size: 13px;
-  text-shadow: 0 1px 4px #000d;
-  opacity: 0;
-}
-#keys span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-#keys.on {
-  animation: f43-zone 11s;
-}
-
 /* 開打以後讓位給架勢盤。 */
 .hot #keys {
   visibility: hidden;
@@ -1046,35 +835,6 @@ body.afoot > :is(header, footer),
 body.afoot :is(aside, #modes, #compass, #info, #coord, #home, #sun, #clock, #weather, #names, #lang) {
   /* 直式版面另有顯示說明列的規則。 */
   display: none !important;
-}
-body.afoot > nav {
-  top: calc(clamp(16px, 2.4vw, 36px) + env(safe-area-inset-top));
-  right: calc(clamp(16px, 2.4vw, 36px) + env(safe-area-inset-right));
-  left: auto;
-  gap: 8px;
-  z-index: 42;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-body.afoot > nav button {
-  min-width: 40px;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 50%;
-  color: #3b4249;
-  background: #f7f9fbd9;
-  box-shadow: 0 2px 8px #06121c4d;
-  transition: scale 0.12s, background 0.2s;
-}
-body.afoot > nav button:is(:hover, :focus-visible, [aria-pressed='true']) {
-  color: #fff;
-  background: #f5a623;
-}
-body.afoot > nav button:active {
-  scale: 0.92;
 }
 body.afoot #edge {
   background: linear-gradient(#07141e66, transparent 16%, transparent 84%, #07141e66);
@@ -1087,158 +847,6 @@ body.scoped #duel {
 #duel > * {
   transition: opacity 0.2s;
 }
-body:has(#talk[open]) #duel > :not(#vital),
-body:has(#talk[open]) #goal {
-  opacity: 0;
-}
-
-/* 目標：血條下面的小面板。 */
-body.afoot #goal {
-  left: calc(clamp(16px, 2.4vw, 36px) + env(safe-area-inset-left));
-  top: calc(clamp(16px, 2.4vw, 36px) + 116px + env(safe-area-inset-top));
-  max-width: min(360px, 60vw);
-  padding: 10px 16px 12px 14px;
-  font-family: 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', sans-serif;
-  text-shadow: none;
-  color: #3b4249;
-  background: #f7f9fbd9;
-  border-left: 3px solid #f5a623;
-  box-shadow: 0 2px 10px #06121c33;
-}
-#goal b {
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: #a86a00;
-}
-#goal i {
-  border-bottom-color: #f5a623;
-}
-#goal small {
-  display: inline-block;
-  margin-left: 6px;
-  font-size: 13px;
-  white-space: nowrap;
-  color: #6c7680;
-  font-variant-numeric: tabular-nums;
-}
-#goal em {
-  color: #6c7680;
-  font-variant-numeric: tabular-nums;
-}
-/* 支線接在主線下面，同樣是藍色。 */
-#goal [hidden] {
-  display: none;
-}
-#goal div:not([hidden]) + #errand {
-  margin-top: 9px;
-  padding-top: 8px;
-  border-top: 1px solid #3b424926;
-}
-#errand b {
-  color: #1f6d9c;
-}
-#errand i {
-  border-bottom-color: #3a9bd0;
-}
-body.afoot #notice {
-  bottom: 21%;
-  padding: 11px 24px;
-  color: #3b4249;
-  background: #f7f9fbeb;
-  border: 0;
-  border-bottom: 2px solid #f5a623;
-  border-radius: 0;
-  box-shadow: 0 6px 24px #06121c40;
-  animation: f43-pop 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-}
-#prompt {
-  height: 44px;
-  padding: 0 20px 0 8px;
-  gap: 12px;
-  border: 0;
-  border-radius: 22px;
-  font-family: 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
-  font-weight: 600;
-  color: #3b4249;
-  background: #f7f9fbeb;
-  box-shadow: 0 4px 16px #06121c4d;
-  animation: f43-pop 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-}
-#prompt:is(:hover, :focus-visible) {
-  color: #3b4249;
-  background: #fff;
-}
-#prompt kbd,
-#talk kbd {
-  display: grid;
-  place-items: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
-  font: 600 13px 'Segoe UI', sans-serif;
-  color: #fff;
-  background: #f5a623;
-  border: 0;
-  border-radius: 14px;
-}
-/* 對話：白色系統視窗。 */
-#talk {
-  padding: 0;
-  overflow: visible;
-  font-family: 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', sans-serif;
-  color: #3b4249;
-  background: #f7f9fbf2;
-  border: 0;
-  border-radius: 0;
-  box-shadow: 0 16px 48px #06121c66;
-  backdrop-filter: blur(12px);
-}
-#talk[open] {
-  animation: f43-open 0.42s cubic-bezier(0.16, 1, 0.3, 1);
-}
-#talk h2 {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 14px 28px 12px;
-  font: 600 18px/1.3 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
-  color: #3b4249;
-  border-bottom: 1px solid #c9d1d8;
-}
-#talk h2 small {
-  margin: 0;
-  font: 400 13px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
-  letter-spacing: 0;
-  color: #7a848d;
-}
-#talk p {
-  margin: 0;
-  padding: 20px 28px 16px;
-  min-height: 92px;
-  font-size: 17px;
-  line-height: 1.7;
-}
-#talk > div {
-  padding: 0 20px 20px;
-  gap: 4px;
-}
-#talk button {
-  gap: 14px;
-  padding: 6px 12px 6px 8px;
-  color: inherit;
-  background: none;
-  border: 0;
-  border-radius: 24px;
-  transition: background 0.16s, translate 0.16s;
-}
-#talk button:is(:hover, :focus-visible) {
-  color: #3b4249;
-  background: #f5a6232e;
-  outline: 0;
-  translate: 4px 0;
-}
 
 /* ---- 觸控 ---- */
 body.pad .th-root :is(.th-attack, .th-skill) {
@@ -1250,30 +858,8 @@ body.pad :is(#rose, #keys) {
 body.pad #duel {
   --rim: 12px;
 }
-body.pad #vital {
-  width: min(330px, calc(100vw - 168px));
-}
-body.pad #vital .who {
-  padding: 0 8px;
-  font-size: 13px;
-}
-body.pad #belt {
-  left: auto;
-  bottom: auto;
-  right: calc(12px + env(safe-area-inset-right));
-  top: calc(72px + env(safe-area-inset-top));
-  flex-direction: column;
-  align-items: flex-end;
-}
-body.pad #duel #belt button[hidden] {
-  display: none;
-}
-body.pad #duel #belt button {
-  gap: 6px;
-  padding-right: 12px;
-}
 .th-root small {
-  font: 600 11px/1.2 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
+  font: 600 11px/1.2 var(--us-font, system-ui, sans-serif);
   letter-spacing: 0;
   color: #fff;
   text-shadow: 0 1px 3px #000c;
@@ -1303,60 +889,20 @@ body.pad #ward:active {
   background: #f5ab326b;
   border-color: #f5ab32;
 }
-body.pad #goal {
-  left: calc(12px + env(safe-area-inset-left));
-  top: calc(114px + env(safe-area-inset-top));
-}
-body.pad > nav {
-  top: calc(12px + env(safe-area-inset-top));
-  right: calc(12px + env(safe-area-inset-right));
-}
 body.pad #cry {
   bottom: 38%;
 }
 @media (max-width: 660px) {
-  #vital {
-    width: calc(100vw - 172px);
-  }
-  #vital .who {
-    padding: 0 8px;
-    font-size: 13px;
-  }
-  #vital .sum > div {
-    padding: 0 8px;
-  }
-  #vital .hp small,
-  #vital .hp span {
-    display: none;
-  }
   #duel #zone b {
     font-size: 25px;
   }
-  body.afoot #goal {
-    max-width: calc(100vw - 130px);
-  }
 }
 @media (max-height: 540px) {
-  body.afoot #goal {
-    top: calc(96px + env(safe-area-inset-top));
-    max-width: 260px;
-    padding: 6px 12px 8px;
-  }
   #zone {
     top: 26%;
   }
   #spoils {
     top: 8%;
-  }
-  #talk h2 {
-    padding: 8px 20px;
-  }
-  #talk p {
-    padding: 8px 20px;
-    min-height: 0;
-  }
-  #talk > div {
-    padding: 0 12px 10px;
   }
 }
 
@@ -1375,8 +921,8 @@ body.pad #cry {
 /* ---- 首領的血條 ---- */
 #lord {
   /* 左邊讓開玩家血條，右邊讓開圓鈕。寬螢幕才置中。 */
-  --wide: min(560px, calc(100vw - 710px));
-  left: max(526px, calc(50% - var(--wide) / 2));
+  --wide: min(560px, calc(100vw - 800px));
+  left: max(500px, calc(50% - var(--wide) / 2));
   top: calc(var(--rim) + env(safe-area-inset-top));
   width: var(--wide);
   display: block;
@@ -1496,34 +1042,6 @@ body.pad #cry {
 #duel.calm #veil.flash {
   animation: none;
 }
-
-/* ---- 字幕和系統提示 ---- */
-#voice {
-  left: 50%;
-  bottom: 27%;
-  width: min(560px, 86vw);
-  margin-left: calc(min(560px, 86vw) / -2);
-  display: block;
-  padding: 12px 24px 14px;
-  text-align: center;
-  background: linear-gradient(90deg, #0a141c00, #0a141cb8 16% 84%, #0a141c00);
-  opacity: 0;
-  transition: opacity 0.32s;
-}
-#voice.on {
-  opacity: 1;
-}
-#duel #voice b {
-  font-size: 13px;
-  font-weight: 600;
-  color: #8fe3a4;
-}
-#duel #voice p {
-  margin-top: 4px;
-  font-size: 16px;
-  line-height: 1.6;
-  white-space: normal;
-}
 #aside {
   left: 0;
   right: 0;
@@ -1576,12 +1094,6 @@ body.pad #cry {
 #word[data-kind='slain'].on {
   animation-duration: 3s;
 }
-#duel #belt [data-item='douse'] em {
-  background: #2f86c0;
-}
-#duel #belt [data-item='coat'] em {
-  background: #b9742a;
-}
 #belt.oiled [data-item='coat'] {
   box-shadow: 0 2px 8px #06121c4d, 0 0 0 2px #ffb155, 0 0 16px #ff9d2e80 !important;
 }
@@ -1590,210 +1102,9 @@ body.pad #cry {
     radial-gradient(closest-side, #b0661b 80%, #0000 82%),
     conic-gradient(#ffe0a8 calc(var(--left) * 360deg), #ffffff26 0);
 }
-
-/* ---- 店鋪 ---- */
-:is(#counter, #bench, #satchel) {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(620px, 94vw);
-  max-height: 82dvh;
-  padding: 0;
-  overflow: auto;
-  font-family: 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', sans-serif;
-  color: #3b4249;
-  background: #f7f9fbf5;
-  border: 0;
-  box-shadow: 0 16px 48px #06121c66;
-}
-:is(#counter, #bench, #satchel)[open] {
-  animation: f43-open 0.42s cubic-bezier(0.16, 1, 0.3, 1);
-}
-:is(#counter, #bench, #satchel)::backdrop {
-  background: #06121c40;
-}
-:is(#counter, #bench, #satchel) :is(header, footer) {
-  inset: auto;
-  width: auto;
-  height: auto;
-  margin: 0;
-  transform: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: none;
-  backdrop-filter: none;
-  text-shadow: none;
-  letter-spacing: 0;
-}
-:is(#counter, #bench, #satchel) footer p {
-  margin: 0;
-  font: 14px/1.4 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
-}
-:is(#counter, #bench, #satchel) header {
-  position: static;
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 16px 28px 14px;
-  border-bottom: 1px solid #c9d1d8;
-}
-:is(#counter, #bench, #satchel) h2 {
-  margin: 0;
-  font: 600 18px/1.3 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
-  color: inherit;
-}
-:is(#counter, #bench, #satchel) header span {
-  margin-left: auto;
-  font-size: 14px;
-  color: #6c7680;
-  font-variant-numeric: tabular-nums;
-}
-:is(#counter, #bench, #satchel) header b {
-  font-size: 18px;
-  color: #a86a00;
-}
-:is(#counter, #bench, #satchel) ul {
-  margin: 0;
-  padding: 12px 16px;
-  list-style: none;
-  display: grid;
-  gap: 4px;
-}
-:is(#counter, #bench, #satchel) li button {
-  display: grid;
-  grid-template-columns: 28px 1fr auto;
-  place-items: center stretch;
-  letter-spacing: 0;
-  gap: 4px 16px;
-  width: 100%;
-  height: auto;
-  padding: 12px 16px 12px 12px;
-  text-align: left;
-  color: inherit;
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  transition: background 0.16s, translate 0.16s;
-}
-:is(#counter, #bench, #satchel) li button:is(:hover, :focus-visible) {
-  background: #f5a6232e;
-  outline: 0;
-  translate: 4px 0;
-}
-:is(#counter, #bench, #satchel) li button:disabled {
-  opacity: 0.5;
-  translate: 0;
-}
-:is(#counter, #bench, #satchel) kbd {
-  display: grid;
-  place-items: center;
-  height: 28px;
-  font: 600 13px 'Segoe UI', sans-serif;
-  color: #fff;
-  background: #f5a623;
-  border: 0;
-  border-radius: 14px;
-}
-:is(#counter, #bench, #satchel) strong {
-  display: block;
-  font-size: 16px;
-  font-weight: 600;
-}
-:is(#counter, #bench, #satchel) small {
-  display: block;
-  letter-spacing: 0;
-  margin-top: 3px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #6c7680;
-}
-:is(#counter, #bench, #satchel) em {
-  font-style: normal;
-  font-weight: 600;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-:is(#counter, #bench, #satchel) footer {
-  position: static;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 28px 16px;
-  min-height: 44px;
-  background: none;
-  border-top: 1px solid #c9d1d8;
-  color: #6c7680;
-  font-size: 14px;
-}
-:is(#counter, #bench, #satchel) footer button {
-  height: 40px;
-  padding: 0 22px;
-  color: #3b4249;
-  background: #e6ebef;
-  border: 0;
-  border-radius: 20px;
-}
-:is(#counter, #bench, #satchel) .done {
-  animation: f43-bought 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
-#bench {
-  width: min(720px, 94vw);
-}
-#bench li {
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px;
-  border-radius: 6px;
-}
-#bench li + li {
-  border-top: 1px solid #dde3e8;
-}
-#bench li.held {
-  background: #f5a6231c;
-}
-#bench li > div:first-child {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-#bench li > div:first-child span {
-  margin-left: auto;
-  font-size: 14px;
-  color: #6c7680;
-  font-variant-numeric: tabular-nums;
-}
-#bench li i {
-  font-style: normal;
-  color: #b0452a;
-}
-#bench li .acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-#bench li button {
-  display: inline-flex;
-  align-items: center;
-  width: auto;
-  min-height: 40px;
-  padding: 0 18px;
-  font-size: 14px;
-  background: #e6ebef;
-  border-radius: 20px;
-}
-#bench li button:is(:hover, :focus-visible) {
-  background: #f5a623;
-  color: #fff;
-  translate: 0;
-}
-#bench li button[aria-disabled='true'] {
-  opacity: 0.55;
-}
 @keyframes f43-bought {
   20% {
-    background: #f5a62370;
+    background: var(--us-mark);
   }
 }
 @media (max-width: 1100px) {
@@ -1936,9 +1247,6 @@ body.pad #cry {
     radial-gradient(closest-side, #25768f 80%, #0000 82%),
     conic-gradient(#c5f3ff calc(var(--left) * 360deg), #ffffff26 0);
 }
-#duel #belt [data-item='salve'] em {
-  background: #2c86a3;
-}
 #word:is([data-kind='cooled'], [data-kind='blown'], [data-kind='mirror'], [data-kind='hush']) {
   --tint: #8fe0f5;
 }
@@ -1954,9 +1262,9 @@ body.pad #cry {
   width: min(560px, 92vw);
   padding: 0;
   overflow: hidden;
-  font: 400 14px/1.4 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', sans-serif;
-  color: #3b4249;
-  background: #f7f9fbf0;
+  font: 400 14px/1.4 var(--us-font, system-ui, sans-serif);
+  color: var(--us-ink);
+  background: var(--us-window);
   border: 0;
   box-shadow: 0 16px 48px #06121c66;
 }
@@ -2008,12 +1316,12 @@ body.pad #cry {
   width: 11px;
   height: 11px;
   rotate: 45deg;
-  border: 2px solid #a9b3bc;
+  border: 2px solid var(--us-rule);
   transition: all 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 #valve .pips .on {
-  border-color: #f5a623;
-  background: #f5a623;
+  border-color: var(--us-accent);
+  background: var(--us-hot);
   scale: 1.15;
 }
 #valve .bar {
@@ -2035,12 +1343,12 @@ body.pad #cry {
 }
 #valve .bar:focus-visible {
   outline: 0;
-  box-shadow: inset 0 0 0 2px #f5a623;
+  box-shadow: inset 0 0 0 2px var(--us-accent);
 }
 #valve .zone {
   position: absolute;
   inset-block: 0;
-  background: linear-gradient(#ffe3a8, #f5a623);
+  background: linear-gradient(#fff, var(--us-accent));
   box-shadow: 0 0 16px #ffb648;
   transition: left 0.32s cubic-bezier(0.16, 1, 0.3, 1), width 0.32s;
 }
@@ -2066,10 +1374,10 @@ body.pad #cry {
   flex: none;
   height: 40px;
   padding: 0 22px;
-  color: #3b4249;
-  background: #e6ebef;
+  color: var(--us-ink);
+  background: var(--us-inset);
   border: 0;
-  border-radius: 20px;
+  border-radius: 0;
 }
 @media (max-width: 1100px) {
   #duel #steam {
@@ -2095,84 +1403,26 @@ body.pad #cry {
     bottom: 16px;
   }
 }
-
-/* ---- 小地圖 ---- */
-#chart {
-  top: calc(var(--rim) + 56px + env(safe-area-inset-top));
-  right: calc(var(--rim) + env(safe-area-inset-right));
-  width: 148px;
-  height: 148px;
-  opacity: 0;
-  scale: 0.9;
-  transition: opacity 0.24s, scale 0.4s var(--out);
-}
-/* 小地圖一直在重畫。影子用 filter 的話每次都要跟著重算，所以另外墊一圈固定的。 */
-#chart::before {
-  content: '';
-  position: absolute;
-  inset: 3.2%;
-  border-radius: 50%;
-  box-shadow: 0 3px 10px #06121c66;
-}
-#chart.on {
-  opacity: 1;
-  scale: 1;
-}
-#chart canvas {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-@media (max-width: 760px), (max-height: 480px) {
-  #chart {
-    width: 104px;
-    height: 104px;
-  }
-}
 @media (max-width: 660px) {
   #zone {
     top: 30%;
-  }
-  /* 四樣道具放不下一排時換行。 */
-  body:not(.pad) #belt {
-    right: var(--rim);
-    flex-wrap: wrap;
-    white-space: nowrap;
-  }
-  body.afoot #goal {
-    max-width: calc(100vw - 148px);
   }
 }
 /* 首領的血條橫跨畫面時，小地圖和任務面板先讓開。 */
 @media (max-width: 1100px) {
   #lord.on ~ #chart,
-  #duel:has(#lord.on) #chart,
-  body:has(#lord.on) #goal {
+#duel:has(#lord.on) #chart {
     opacity: 0;
   }
 }
-/* 觸控：小地圖在圓鈕下面，道具和格擋接在小地圖下面。 */
-body.pad #chart {
-  top: calc(62px + env(safe-area-inset-top));
-  width: 96px;
-  height: 96px;
-}
 body.pad #lord {
   top: calc(84px + env(safe-area-inset-top));
-}
-body.pad #belt {
-  top: calc(168px + env(safe-area-inset-top));
 }
 body.pad #ward {
   top: calc(380px + env(safe-area-inset-top));
 }
 /* 橫放時高度不夠，道具改排在小地圖左邊，血條移到兩側面板中間。 */
 @media (max-height: 540px) {
-  body.pad #belt {
-    top: calc(62px + env(safe-area-inset-top));
-    right: calc(118px + env(safe-area-inset-right));
-  }
   body.pad #ward {
     top: calc(166px + env(safe-area-inset-top));
   }
@@ -2475,72 +1725,5 @@ body.pad #ride .way {
   #ride .cue {
     animation: none !important;
     transition-duration: 0.01s;
-  }
-}
-#counter .beside {
-  position: static;
-  width: auto;
-  height: auto;
-  min-height: 32px;
-  padding: 4px 14px;
-  font: 14px/1.3 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
-  letter-spacing: 0;
-  color: #3b4249;
-  background: #e6ebef;
-  border: 0;
-  border-radius: 16px;
-}
-#counter .beside:is(:hover, :focus-visible) {
-  background: #f5a6234d;
-  outline: 0;
-}
-#counter .beside[hidden],
-#counter .side[hidden] {
-  display: none;
-}
-#counter .side {
-  display: flex;
-  gap: 4px;
-  width: max-content;
-  margin: 14px 28px 0;
-  padding: 3px;
-  background: #e6ebef;
-  border-radius: 19px;
-}
-#counter .side button {
-  min-width: 76px;
-  height: 32px;
-  padding: 0 18px;
-  font: 600 14px/1 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
-  letter-spacing: 0;
-  color: #6c7680;
-  background: none;
-  border: 0;
-  border-radius: 16px;
-  transition: background 0.18s, color 0.18s;
-}
-#counter .side button:is(:hover, :focus-visible) {
-  color: #3b4249;
-  outline: 0;
-  box-shadow: inset 0 0 0 2px #f5a62380;
-}
-#counter .side button[aria-pressed='true'] {
-  color: #fff;
-  background: #f5a623;
-}
-#counter .none {
-  padding: 28px 16px;
-  text-align: center;
-  color: #6c7680;
-}
-#counter .armed button {
-  background: #f5a62338;
-}
-#counter .armed em {
-  color: #a86a00;
-}
-@media (pointer: coarse) {
-  #counter .side button {
-    height: 40px;
   }
 }
