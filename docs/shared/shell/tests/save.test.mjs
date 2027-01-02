@@ -5,6 +5,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSaveService } from '../services/save.js';
 import { memoryAdapter, openSave, createDefault } from '../../aincrad-save/save.js';
+import { newCrystalOperation } from '../../items/crystals.mjs';
 
 // 每個測試最多 5 秒：卡住的測試要變成失敗，不能拖住整批
 const t = (name, fn) => test(name, { timeout: 5000 }, fn);
@@ -34,6 +35,112 @@ function hookedAdapter() {
 }
 
 const stored = (adapter) => JSON.parse(adapter.map.get('main'));
+
+const routeFrom = { floor: 10, scene: 'town', safePoint: 'town-gate' };
+const routeTo = { floor: 80, scene: 'town', safePoint: 'gate' };
+const teleport = { item_id: 'item-crystal-teleport', crystal_kind: 'teleport', legacy_crystal_slot: true, status: 'active' };
+const crystalCatalog = { items: { [teleport.item_id]: teleport }, aliases: {} };
+
+async function paidRoute(adapter) {
+  const save = createSaveService({ adapter, channel: null });
+  opened.push(save);
+  const unlock = openSave({ floor: 79, adapter, channel: null, legacy: null });
+  try {
+    const result = await unlock.patch(w => {
+      w.clearBoss();
+      w.addCrystals('teleport', 2);
+      w.addItem('legacy-armor', 1, { category: 'equipment', durability: 17, durability_max: 39 });
+      w.equip('coat_armor', 'legacy-armor');
+      w.addKeyItem({ item_id: 'legacy-quest-key' });
+    });
+    assert.equal(result.ok, true, result.reason);
+  } finally { unlock.close(); }
+  return save;
+}
+
+t('付費換層確認到訪和解鎖，並在同一筆寫下結晶、續玩點與防重回執', async () => {
+  const adapter = memoryAdapter();
+  const save = await paidRoute(adapter);
+  assert.equal(await save.crystalRoute(routeFrom, routeTo, crystalCatalog), null);
+  assert.equal((await save.commitTravel(80, 'town', 'gate', true)).ok, true);
+  assert.equal((await save.commitTravel(10, 'town', 'town-gate', true)).ok, true);
+  const before = stored(adapter);
+  const route = await save.crystalRoute(routeFrom, routeTo, crystalCatalog);
+  const payment = { ...route, catalog: crystalCatalog, operation: newCrystalOperation() };
+  const settle = () => save.commitCrystalTravel(routeTo, routeFrom, payment);
+  assert.equal((await settle()).ok, true);
+  const after = stored(adapter);
+  assert.equal(after.inventory.crystals.teleport, 1);
+  assert.equal(after.save_meta.rev, before.save_meta.rev + 1);
+  assert.deepEqual(after.progression.resume, { floor: 80, scene: 'town', safe_point: 'gate' });
+  assert.deepEqual(after.inventory.items, before.inventory.items);
+  assert.deepEqual(after.inventory.equipped, before.inventory.equipped);
+  assert.deepEqual(after.key_items, before.key_items);
+  assert.equal((await settle()).ok, true); // 即使已到達，同一票據重送只回已提交結果
+  assert.deepEqual(stored(adapter), after);
+});
+
+t('付費寫入連續失敗時，不能在記憶體扣結晶或回報已進場', async () => {
+  const base = memoryAdapter();
+  const adapter = {
+    ...base,
+    update(fn, key, also) {
+      if (Array.isArray(also)) throw new Error('disk fault');
+      return base.update(fn, key, also);
+    },
+  };
+  const save = await paidRoute(adapter);
+  assert.equal((await save.commitTravel(80, 'town', 'gate', true)).ok, true);
+  assert.equal((await save.commitTravel(10, 'town', 'town-gate', true)).ok, true);
+  const before = stored(adapter);
+  const route = await save.crystalRoute(routeFrom, routeTo, crystalCatalog);
+  const result = await save.commitCrystalTravel(routeTo, routeFrom, { ...route, catalog: crystalCatalog, operation: newCrystalOperation() });
+  assert.equal(result.ok, false);
+  assert.equal(result.uncertain, true);
+  assert.deepEqual(stored(adapter), before);
+  assert.equal(adapter.map.has('op_dedup'), false);
+});
+
+t('場景不能自行登記已到訪，載入途中被別的分頁換層也不扣物', async () => {
+  const adapter = memoryAdapter();
+  const save = await paidRoute(adapter);
+  const town = save.forMount(routeTo);
+  const resp = await town.api.request('flag.set', { name: 's40_crystal_town', value: true });
+  town.revoke();
+  assert.equal(resp.ok, false);
+  assert.equal(await save.crystalRoute(routeFrom, routeTo, crystalCatalog), null);
+  assert.equal((await save.commitTravel(80, 'town', 'gate', true)).ok, true);
+  assert.equal((await save.commitTravel(10, 'town', 'town-gate', true)).ok, true);
+  const route = await save.crystalRoute(routeFrom, routeTo, crystalCatalog);
+  const peer = createSaveService({ adapter, channel: null });
+  opened.push(peer);
+  assert.equal((await peer.commitTravel(80, 'yard', 'yard-gate')).ok, true);
+  const before = stored(adapter);
+  const result = await save.commitCrystalTravel(routeTo, routeFrom, { ...route, catalog: crystalCatalog, operation: newCrystalOperation() });
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /出發地已變動/);
+  assert.deepEqual(stored(adapter), before);
+});
+
+t('持久後端在出發與提交之間換檔（沿用 save_id 且出發條件不變），轉移結晶仍拒扣', async () => {
+  const adapter = { ...memoryAdapter(), durable: true };
+  const save = await paidRoute(adapter);
+  assert.equal((await save.commitTravel(80, 'town', 'gate', true)).ok, true);
+  assert.equal((await save.commitTravel(10, 'town', 'town-gate', true)).ok, true);
+  const route = await save.crystalRoute(routeFrom, routeTo, crystalCatalog);
+  assert.equal(Number.isSafeInteger(route.expectedSwap), true);
+  const replacer = openSave({ floor: 10, adapter, channel: null, legacy: null });
+  try {
+    const exported = await replacer.exportJSON();
+    assert.equal((await replacer.replace(exported, { confirmed: true })).ok, true);
+  } finally { replacer.close(); }
+  const before = stored(adapter);
+  assert.equal(before.save_meta.save_id, route.saveId);
+  const result = await save.commitCrystalTravel(routeTo, routeFrom, { ...route, catalog: crystalCatalog, operation: newCrystalOperation() });
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /存檔或出發地已變動/);
+  assert.deepEqual(stored(adapter), before);
+});
 
 // 假的頻道：同一個 bus 上的頻道互相收得到訊息（不含自己），訊息非同步送達
 function fakeBus() {

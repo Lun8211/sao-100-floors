@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>N03 結晶執行期測試台 · 艾恩葛朗特</title>
+  <link rel="stylesheet" href="./test-gym.css">
+  <script type="module" src="./test-gym.mjs"></script>
+</head>
+<body>
+<div class="ambient-bg" aria-hidden="true">
+  <div class="ambient-grid"></div>
+  <div class="ambient-orb orb-a"></div>
+  <div class="ambient-orb orb-b"></div>
+</div>
+
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="./test-gym.html">
+      <span class="emblem" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2.2 19.2 9.4 12 21.8 4.8 9.4Z" fill="url(#cr-fill)" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M4.8 9.4h14.4M12 2.2l2.9 7.2L12 21.8 9.1 9.4Z" stroke="currentColor" stroke-opacity=".55" stroke-width="1.2" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="cr-fill" x1="5" y1="3" x2="19" y2="21" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#ffefc2"/>
+              <stop offset=".55" stop-color="#f7b538" stop-opacity=".75"/>
+              <stop offset="1" stop-color="#d98210" stop-opacity=".85"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <strong>艾恩葛朗特</strong>
+        <small>N03 · S55 CRYSTAL RUNTIME</small>
+      </span>
+    </a>
+    <nav class="top-nav" aria-label="相關頁面">
+      <a class="nav-pill" href="../shell/?floor=10&amp;linkstart=0">S40 主程式</a>
+      <a class="nav-pill" href="../../dictionary/">遊戲詞典</a>
+    </nav>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="glass-panel hero" aria-labelledby="page-title">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>SAO OPTICAL SANDBOX · N03 / S55</p>
+      <h1 id="page-title">結晶執行期測試台</h1>
+      <p class="hero-lead">操作隔離記憶體存檔與模擬目的城鎮，即時驗證兩階段轉移、載入失敗回滾、連點防護與操作重送。</p>
+    </div>
+    <div class="hero-meta">
+      <span class="meta-chip">
+        <span class="meta-dot" aria-hidden="true"></span>
+        <span>隔離記憶體存檔</span>
+      </span>
+      <span class="meta-chip meta-chip-ice">S06 × S16 契約實測</span>
+    </div>
+  </section>
+
+  <div id="notice" class="notice" role="status" aria-live="polite" data-tone="info">正在讀取物品目錄…</div>
+
+  <section class="glass-panel panel-snapshot" aria-labelledby="snapshot-title">
+    <div class="panel-head">
+      <div>
+        <h2 id="snapshot-title">即時狀態快照</h2>
+        <p class="panel-sub">所有數值直接讀自隔離 S06 交易存檔。</p>
+      </div>
+      <span class="panel-tag">TELEMETRY</span>
+    </div>
+    <dl class="snapshot">
+      <div class="kpi">
+        <dt>目前場景</dt>
+        <dd id="scene">—</dd>
+      </div>
+      <div class="kpi kpi-amber">
+        <dt><span class="gem gem-amber" aria-hidden="true"></span>轉移結晶</dt>
+        <dd id="stock" class="num">—</dd>
+      </div>
+      <div class="kpi kpi-emerald">
+        <dt><span class="gem gem-emerald" aria-hidden="true"></span>回復結晶</dt>
+        <dd id="heals" class="num">—</dd>
+      </div>
+      <div class="kpi kpi-hp">
+        <dt>角色生命</dt>
+        <dd id="health" class="num">—</dd>
+        <div class="hp-meter" aria-hidden="true"><span id="hp-fill" class="hp-fill"></span></div>
+      </div>
+      <div class="kpi">
+        <dt>續玩位置</dt>
+        <dd id="resume" class="mono">—</dd>
+      </div>
+      <div class="kpi">
+        <dt>存檔修訂號</dt>
+        <dd id="revision" class="mono num">—</dd>
+      </div>
+    </dl>
+  </section>
+
+  <div class="workspace">
+    <section class="glass-panel" aria-labelledby="controls-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="controls-title">測試操作</h2>
+          <p class="panel-sub">切換模擬情境後發起請求，觀察提交與回滾行為。</p>
+        </div>
+        <span class="panel-tag">CONTROLS</span>
+      </div>
+
+      <div class="settings">
+        <label class="field">
+          <span>轉移情境</span>
+          <span class="select-wrap">
+            <select id="scenario">
+              <option value="ok">成功載入</option>
+              <option value="failure">載入失敗（驗證不扣物）</option>
+              <option value="slow">載入超時（> 1s 自動中止）</option>
+              <option value="forbidden">結晶無效區（anti_crystal_zone）</option>
+              <option value="unvisited">未曾到訪目的地</option>
+              <option value="locked">麻痺狀態（S16 動作鎖定）</option>
+            </select>
+          </span>
+        </label>
+        <label class="field field-compact">
+          <span>初始轉移結晶（顆）</span>
+          <input id="seed" type="number" min="0" max="20" step="1" value="2" inputmode="numeric">
+        </label>
+      </div>
+
+      <div class="action-group" role="group" aria-label="主要結晶動作">
+        <button id="use" class="btn btn-amber" type="button" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 2.5 18.8 9.3 12 21.5 5.2 9.3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+          <span>使用轉移結晶</span>
+        </button>
+        <button id="burst" class="btn btn-secondary" type="button" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M13 2 4.5 13H11l-1 9 9.5-11H13Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+          </svg>
+          <span>連點 10 次</span>
+        </button>
+        <button id="heal" class="btn btn-emerald" type="button" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          <span>使用回復結晶</span>
+        </button>
+      </div>
+
+      <div class="action-group action-group-sub" role="group" aria-label="請求控制與重設">
+        <button id="replay" class="btn btn-ghost" type="button" disabled>重送上一筆請求</button>
+        <button id="cancel" class="btn btn-warn" type="button" disabled>取消載入</button>
+        <button id="reset" class="btn btn-ghost btn-reset" type="button" disabled>重設測試</button>
+      </div>
+
+      <p class="hint">
+        <span class="hint-mark" aria-hidden="true"></span>
+        <span>本頁使用隔離記憶體存檔及模擬目的地；實際扣物、防重回執（<code>op_dedup</code>）與續玩點仍透過 S06 共用交易寫入。</span>
+      </p>
+    </section>
+
+    <section class="glass-panel panel-log" aria-labelledby="log-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="log-title">操作紀錄</h2>
+          <p class="panel-sub">最新結果置頂，最多保留 30 筆。</p>
+        </div>
+        <span id="log-count" class="count-pill num">0 筆</span>
+      </div>
+      <ol id="log" class="log-list">
+        <li class="log-empty">尚未執行操作，點擊左側按鈕開始驗證。</li>
+      </ol>
+    </section>
+  </div>
+
+  <details class="glass-panel catalog-panel" open>
+    <summary class="catalog-summary">
+      <span class="catalog-summary-left">
+        <span class="catalog-title">全塔物品目錄查詢</span>
+        <span id="catalog-count" class="count-pill num">讀取中…</span>
+      </span>
+      <span class="catalog-chevron" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+    </summary>
+    <div class="catalog-body">
+      <div class="catalog-toolbar">
+        <label class="search-field">
+          <span class="sr-only">輸入 item_id 或名稱</span>
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+            <path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <input id="search" type="search" placeholder="搜尋 item_id、繁中／英文／日文名稱（例：f024_crystal、teleport）">
+        </label>
+        <div class="filter-pills" role="group" aria-label="物品狀態篩選">
+          <button class="filter-pill" type="button" data-status-filter="all" aria-pressed="true">全部</button>
+          <button class="filter-pill" type="button" data-status-filter="active" aria-pressed="false">active</button>
+          <button class="filter-pill" type="button" data-status-filter="draft" aria-pressed="false">draft</button>
+          <button class="filter-pill" type="button" data-status-filter="deprecated" aria-pressed="false">deprecated</button>
+          <button class="filter-pill" type="button" data-status-filter="unclassified" aria-pressed="false">unclassified</button>
+        </div>
+      </div>
+      <p id="results-meta" class="results-meta num"></p>
+      <ul id="results" class="results-grid"></ul>
+    </div>
+  </details>
+</main>
+</body>
+</html>

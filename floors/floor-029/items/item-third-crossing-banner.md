@@ -2,7 +2,7 @@
 item_id: "item-f029-third-crossing-banner"
 name_zh: "第三渡隊的旗"
 name_en: "Banner of the Third Crossing"
-category: "consumable"
+category: "key_item"
 sub_category: "劇情信物"
 strata_act: 3
 rarity: "Uncommon"

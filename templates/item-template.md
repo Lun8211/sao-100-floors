@@ -1,5 +1,6 @@
 ---
 item_id: "item-weapon-example"
+status: "draft" # 測試時用 draft；發布後改 active，停用時用 deprecated 並保留 ID
 name_zh: "道具／裝備中文名"
 name_en: "Item English Name"
 category: "weapon / armor / crystal / material / consumable"

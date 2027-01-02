@@ -73,6 +73,7 @@ status: integration_guide
 |S52|顯示卡的貼圖記憶體：看不到的地方放掉貼圖、走近之前放回，陰影貼圖只留一份深度|可用|docs/shared/texture-rest/README.md docs/shared/texture-rest/texture-rest.js#createPlaceRest,createRest,onlyOf docs/shared/texture-rest/lean-shadow.js#leanShadow|
 |S53|大場景首幀慢、切區時著色器與貼圖第一次上傳卡頓，要背景預熱並顯示進度|可用|docs/shared/preheat/README.md docs/shared/preheat/preheat.js#createPreheat,PREHEAT_DEFAULTS|
 |S54|介面風格：共用選單、狀態層與觸控鍵的兩款外觀（白色浮列、全息投影）與切換開關，另附 HUD、選單頁與 NPC 對話的外觀元件|可用|docs/shared/ui-skin/README.md docs/shared/ui-skin/skin.js#createUiSkin,SKINS,KEY,skinKey,DEFAULT_ACCENT,isSkin,inkOn,firstSkin docs/shared/ui-skin/glyphs.js#glyph,glyphNames,paintGlyphs docs/shared/ui-skin/skin.css docs/shared/ui-skin/holo.css docs/shared/ui-skin/talk.css docs/shared/ui-skin/bridge.css docs/shared/ui-skin/check.js#checkPage,tryPage,shows,slides,taller,worstContrast,parseColour,filled docs/shared/ui-skin/example.html|
+|S55|N03：讀全塔物品定義，或在存檔交易中使用回復、解毒及轉移結晶|可用+原型|systems/items/README.md systems/items/id-history.json systems/items/legacy-issued.json docs/shared/items/README.md scripts/build_item_catalog.py scripts/browser_n03_crystal_travel.py docs/shared/items/catalog.mjs#loadItemCatalog,resolveItem,resolveFloorItem docs/shared/items/crystals.mjs#createCrystalEngine,crystalCount,consumeCrystal,newCrystalOperation docs/shared/items/test-gym.html docs/shared/items/test-gym.mjs docs/shared/items/test-gym.css|
 |S57|野外擊殺獎勵：經驗、Col、材料與裝備，同次重送防重、重生可重領|可用|docs/shared/field-rewards/README.md docs/shared/field-rewards/rewards.mjs#createFieldRewards,advanceFieldGrowth|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
@@ -403,6 +404,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S54　介面風格
 
 適用：樓層要換介面外觀，或讓玩家在兩款之間切換。來源：第 15 層。版本 1。先讀 `docs/shared/ui-skin/README.md`。`createUiSkin({accent,floor,fallback,skins,panel,lean,lang,onChange})` 載入樣式並套到 S02 選單、S36 狀態層（`frame.js` 外框由 S36 的 `frame-skin.css` 換色）與 S08 觸控鍵，也替 S24 生活技能面板與 S37 合照按鈕換色，這些模組的程式、位置與按鍵不變；`control()` 產生設定頁的一列切換開關，`use(id)`、`next()` 換款，`dispose()` 還原。每層各有開關並分開記住，存在 `aincrad-ui.skin.v1.樓層`，`floor` 省略時從網址的 `/floor-NNN/` 或 `?floor=N` 判斷；`?skin=holo` 只預覽、不儲存。樓層負責主色、元件位置，以及把頁面內寫死的字色與底色改成 `--us-*` 變數，否則卡片上寫死的淺色字會看不清楚；`#window` 這類 ID 選擇器的外觀規則會蓋過本模組，要先移除。`skins:['white']` 可以先只開放一款；沿用 `floor-001/interface.css` 的樓層加選用的 `bridge.css`；`check.js` 在主控台列出自己頁面上看不清楚的字，`taller(元素)` 量換款後高了多少。NPC 對話要一起換外觀時加選用的 `talk.css`，它只有樣式，開關、按鍵與焦點仍由樓層或之後的 N06 處理。替代路徑：不接入就維持原本的 `menu.css`；`skin.css` 載入失敗時也會保留原外觀，`ready` 為 `false`。驗兩款下每個選單分頁都讀得到、重新整理後記得選擇、換款不影響其他樓層、擋掉樣式表時選單照常可用，並看手機直式、橫式與鍵盤焦點，執行 `node --test docs/shared/ui-skin/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S55　共用物品目錄與結晶
+
+目錄適用於道具名稱、翻譯、分類與樓層命名對照。先讀 [維護規則](../items/README.md#n03-共用物品目錄)，確認正式發放 ID 和樓層草稿。結晶先讀 [S06/S40 接入與驗證](../../docs/shared/items/README.md)。S40 第 10、80 層城鎮在實際進場就緒後，同一筆存檔寫入扣物、回執和續玩位置。其他玩法可接共用執行期傳入 S16 狀態和目的地載入接點；一般路石仍可用 S29。執行 `python scripts/test_build_item_catalog.py`、`node --test docs/shared/items/tests/*.test.mjs` 和 `python scripts/browser_n03_crystal_travel.py`，驗證失敗、連點、雙向轉移與重新載入。
 
 ### S57　野外擊殺獎勵
 

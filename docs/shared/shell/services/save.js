@@ -3,7 +3,9 @@
 // 原型用自己的資料庫（TRIAL_DB_NAME），不碰玩家真正的存檔。
 
 import { BOOT_CONFLICT_TEXT } from '../boot-destination.js';
-import { openSave, idbAdapter, memoryAdapter, itemsByTab, resumePoint, SLOT } from '../../aincrad-save/save.js';
+import { openSave, idbAdapter, memoryAdapter, itemsByTab, resumePoint, isUnlocked, SLOT } from '../../aincrad-save/save.js';
+import { consumeCrystal, crystalCount } from '../../items/crystals.mjs';
+import { resolveItem } from '../../items/catalog.mjs';
 
 export const TRIAL_DB_NAME = 'aincrad-shell-trial';
 // 通知頻道也用自己的名稱。共用存檔預設的 aincrad-save 是正式存檔在用的，不能串在一起
@@ -103,6 +105,7 @@ const deepFreeze = (v) => {
 
 const flagKey = (floor, name) => `flag_f${String(floor).padStart(3, '0')}_${name}`;
 const FLAG_PREFIX_RE = /^flag_f\d{3}_/;
+const CRYSTAL_VISIT_PREFIX = 's40_crystal_';
 
 // 旗標名稱可以寫短名稱，也可以帶本層的完整前綴（不再加一次）。別層的前綴不行
 const shortFlagName = (floor, name) => {
@@ -122,6 +125,7 @@ const shortFlagName = (floor, name) => {
 const HANDLERS = {
   'flag.set'(w, { name, value }, { floor }) {
     const short = shortFlagName(floor, name);
+    if (short.startsWith(CRYSTAL_VISIT_PREFIX)) throw new Error('到訪城鎮的記錄由主程式更新');
     const allowed = typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);
     if (!allowed) throw new Error('旗標值只接受字串、布林或有限的數字');
     w.setFlag(flagKey(floor, short), value);
@@ -134,6 +138,17 @@ const HANDLERS = {
 // 以前版本寫在 floorNNN_world.shell 的值不再更新，也不讀、不清。網址沒寫樓層時，開機用目前樓層和 progression.resume 決定場景
 const commitTravel = (w, { scene, safePoint }) => {
   w.enterFloor({ scene, safePoint });
+};
+
+const townVisit = ({ floor, scene }) => flagKey(floor, CRYSTAL_VISIT_PREFIX + scene.replaceAll('-', '_'));
+const canLandWithCrystal = (doc, dest) => isUnlocked(doc, dest.floor) && doc.world_flags?.[townVisit(dest)] === true;
+const atOrigin = (doc, origin) => {
+  const point = resumePoint(doc);
+  return point?.floor === origin.floor && point.scene === origin.scene;
+};
+const namedTeleport = (catalog) => {
+  const item = resolveItem(catalog, 'item-crystal-teleport');
+  return item?.status === 'active' && item.crystal_kind === 'teleport' ? item : null;
 };
 
 // 給真人驗收物品頁用的測試物品
@@ -169,30 +184,40 @@ function sharedBackend(real, onFallback) {
     onFallback(err);
   };
   return {
+    get atomicKeys() { return !memory && real?.atomicKeys === true; },
     get memory() { return memory; },
     get bootConflict() { return bootConflict; },
     get bootWritePending() { return bootBase !== undefined; },
     protectFirstWrite(readOK) {
       bootBase = readOK && known.has(SLOT) ? (known.get(SLOT) ?? null) : null;
     },
-    async read(key = SLOT) {
-      if (memory) return memory.read(key);
+    async read(key = SLOT, also) {
+      if (memory) return also === undefined ? memory.read(key) : memory.read(key, also);
       try {
-        const text = await real.read(key);
-        known.set(key, text ?? null);
-        return text;
+        const paired = also !== undefined && real?.atomicKeys === true;
+        const got = paired ? await real.read(key, also) : await real.read(key);
+        if (paired && Array.isArray(got)) {
+          known.set(key, got[0] ?? null);
+          if (Array.isArray(also)) also.forEach((k, i) => known.set(k, got[1]?.[i] ?? null));
+          else known.set(also, got[1] ?? null);
+          return got;
+        }
+        known.set(key, got ?? null);
+        return got;
       } catch (err) {
         fallBack(err);
-        return memory.read(key);
+        return also === undefined ? memory.read(key) : memory.read(key, also);
       }
     },
-    async update(fn, key = SLOT) {
+    async update(fn, key = SLOT, also) {
+      const paid = Array.isArray(also);
       // 一旦確認有衝突，這一頁的重試也要拒絕，不因儲存後端失效而放行。
       if (key === SLOT && bootConflict) return denied();
+      if (paid && (memory || real?.atomicKeys !== true)) throw new Error('operation-backend');
       if (memory) return memory.update(fn, key);
       let ran = null;   // 回呼在真的後端上跑過：它讀到的內容和算出的結果
       let threw = null; // 回呼自己丟的錯，不是儲存的問題
-      const wrapped = (current) => {
+      const wrapped = (current, extra) => {
         // 在 update 的同一筆交易裡比對。回拒絕結果，不丟儲存例外，也不執行原寫入回呼。
         if (key === SLOT && bootBase !== undefined && (current ?? null) !== bootBase) {
           bootConflict = true;
@@ -200,10 +225,10 @@ function sharedBackend(real, onFallback) {
           ran = { current, out };
           return out;
         }
-        try { return (ran = { current, out: fn(current) }).out; } catch (err) { threw = { err }; throw err; }
+        try { return (ran = { current, out: fn(current, extra) }).out; } catch (err) { threw = { err }; throw err; }
       };
       try {
-        const result = await real.update(wrapped, key);
+        const result = await real.update(wrapped, key, paid ? also : undefined);
         // 後端可以在算出新內容後拒絕提交。此時原文與第一次寫入的保護都不能更新。
         if (ran && result?.ok !== false) {
           known.set(key, ran.current ?? null);
@@ -215,6 +240,8 @@ function sharedBackend(real, onFallback) {
         return result;
       } catch (err) {
         if (threw) throw threw.err;
+        // 付費交易由 S06 核對並重試，不能在記憶體補做或假裝成功。
+        if (paid) throw err;
         fallBack(err);
         if (!ran) return memory.update(fn, key); // 回呼還沒跑過，在記憶體上跑一次
         // 回呼已經算出結果（例如交易提交時才失敗）：把它讀到的內容和結果放進記憶體，不再跑一次
@@ -405,10 +432,13 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
       return { api, open: () => { writable = true; }, revoke: () => { live = false; } };
     },
     // 只有主程式本身會呼叫（換層提交）。失敗用回傳值告訴呼叫端
-    commitTravel(floor, scene, safePoint) {
+    commitTravel(floor, scene, safePoint, crystalTown = false) {
       return enqueue(async () => {
         try {
-          const r = await patchOn(floor, (w) => commitTravel(w, { scene, safePoint }));
+          const r = await patchOn(floor, (w) => {
+            commitTravel(w, { scene, safePoint });
+            if (crystalTown) w.setFlag(townVisit({ floor, scene }), true);
+          });
           // persistent：和存檔請求成功時一樣，底層已經回報 false 就是 false，否則以服務目前的狀態為準
           if (r.ok) return { ok: true, persistent: r.persistent };
           warn('[shell] 安全點保存失敗', r.detail);
@@ -420,13 +450,64 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
         }
       });
     },
+    crystalRoute(origin, dest, catalog) {
+      return enqueue(async () => {
+        const loaded = await loadFor(origin.floor);
+        const { status, doc } = loaded;
+        const item = namedTeleport(catalog);
+        if (!persistent() || !shared.atomicKeys || status !== 'ok' || !doc?.save_meta?.save_id
+            || !Number.isSafeInteger(loaded.swap) || loaded.swap < 0 || !atOrigin(doc, origin)
+            || doc.player.hp <= 0
+            || !item || !crystalCount(doc, item, catalog) || !canLandWithCrystal(doc, dest)) return null;
+        return { saveId: doc.save_meta.save_id, expectedSwap: loaded.swap };
+      });
+    },
+    commitCrystalTravel(dest, origin, payment) {
+      return enqueue(async () => {
+        const { catalog, operation, saveId, expectedSwap } = payment;
+        const item = namedTeleport(catalog);
+        if (!item || !persistent() || !shared.atomicKeys) return { ok: false, reason: '現在無法保存轉移，結晶未使用。' };
+        if (!Number.isSafeInteger(expectedSwap) || expectedSwap < 0) return { ok: false, reason: '存檔或出發地已變動，結晶未使用。' };
+        const intent = JSON.stringify([item.item_id, dest.floor, dest.scene, dest.safePoint]);
+        const r = await saveFor(dest.floor).patchOnce({ ...operation, intent, expectedSwap }, w => {
+          const doc = w.get();
+          if (doc.save_meta?.save_id !== saveId || !atOrigin(doc, origin)) {
+            throw new Error('存檔或出發地已變動，結晶未使用。');
+          }
+          if (doc.player.hp <= 0) throw new Error('角色目前無法使用結晶。');
+          if (!canLandWithCrystal(doc, dest)) throw new Error('目的地未到訪或未解鎖，結晶未使用。');
+          if (!crystalCount(doc, item, catalog)) throw new Error('轉移結晶不足。');
+          consumeCrystal(w, item, doc, catalog);
+          commitTravel(w, dest);
+        });
+        if (r.ok) return { ok: true, persistent: true };
+        if (r.reason === 'save-changed') return { ok: false, reason: '存檔或出發地已變動，結晶未使用。' };
+        return r.reason === 'operation-unconfirmed'
+          ? { ok: false, uncertain: true, reason: '未能確認轉移是否完成。請重新讀取存檔。' }
+          : { ok: false, reason: refused(r).reason };
+      });
+    },
     // ── 以下只給主程式用，不放進樓層拿到的 api ──
     // 背包內容給系統選單的物品頁看。回傳的都是副本
     // 讀取都排在已經送出的寫入後面
-    inventory(floor) {
+    inventory(floor, { destinations = [], catalog } = {}) {
       return enqueue(async () => {
         const { status, doc } = await loadFor(floor);
-        return { status, col: doc?.player?.col ?? 0, equipped: clone(doc?.inventory?.equipped ?? {}), tabs: itemsByTab(doc) };
+        const item = namedTeleport(catalog);
+        const crystalRoutes = status === 'ok' && doc?.player?.hp > 0 && persistent() && shared.atomicKeys && item && crystalCount(doc, item, catalog)
+          ? destinations.filter(dest => canLandWithCrystal(doc, dest)) : [];
+        const tabs = itemsByTab(doc);
+        for (const [category, rows] of Object.entries(tabs)) {
+          if (category === 'crystals') continue;
+          for (const row of rows) {
+            const definition = resolveItem(catalog, row.item_id);
+            if (!row.name_zh && definition) row.name_zh = definition.name_zh ?? definition.name;
+          }
+        }
+        return {
+          status, col: doc?.player?.col ?? 0, equipped: clone(doc?.inventory?.equipped ?? {}), tabs,
+          ...(crystalRoutes.length ? { crystalRoutes } : {}),
+        };
       });
     },
     // 角色頁用：只交出 player 和 save_meta 兩段的副本，不把整份存檔（物品、旗標）交出去。

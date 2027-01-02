@@ -53,6 +53,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Validate item IDs and the crystal runtime
+        run: |
+          python scripts/test_build_item_catalog.py
+          if git rev-parse -q --verify HEAD^1 >/dev/null; then
+            python scripts/build_item_catalog.py --check --base HEAD^1
+          else
+            python scripts/build_item_catalog.py --check
+          fi
+          node --test docs/shared/items/tests/crystals.test.mjs docs/shared/shell/tests/save.test.mjs docs/shared/shell/tests/registry.test.mjs
       - name: Validate the game dictionary and locale runtime
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}

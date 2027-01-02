@@ -15,7 +15,7 @@ test('第 80 層三個場景都查得到', () => {
     assert.deepEqual(resolveDestination(80, scene), { floor: 80, scene });
     assert.deepEqual(resolveDestination('80', scene), { floor: 80, scene });
   }
-  assert.deepEqual(listDestinations().map((d) => d.scene), ['town', 'arena', 'yard']);
+  assert.deepEqual(scenesOf(80), ['town', 'arena', 'yard']);
 });
 
 test('沒給場景 ID：用這一層的預設場景', () => {
@@ -39,10 +39,10 @@ test('第 80 層的描述檔通過掛載前檢查', () => {
   assert.equal(result.ok, true, result.detail);
 });
 
-// 用假的框架和子頁掛載第 80 層城鎮。elements 是子頁裡找得到的元素。
-async function mountTown(t, elements) {
+// 用假的框架和子頁掛載已登錄的城鎮。elements 是子頁裡找得到的元素。
+async function mountTown(t, elements, { floor = 80, winProps = {} } = {}) {
   let onLoad;
-  const win = { document: { getElementById: (id) => elements[id] ?? null, querySelectorAll: () => [] } };
+  const win = { document: { getElementById: (id) => elements[id] ?? null, querySelectorAll: () => [] }, ...winProps };
   const frame = {
     contentWindow: win,
     contentDocument: win.document,
@@ -60,7 +60,7 @@ async function mountTown(t, elements) {
   });
   const services = { input: { attachDocument: () => () => {} }, ui: { splash() {} } };
   const context = { signal: abort.signal, scope: createScope('test', { warn() {} }), log: { warn() {} } };
-  const mod = await FLOORS[80].scenes.town.load();
+  const mod = await FLOORS[floor].scenes.town.load();
   return mod.mount({ appendChild: () => queueMicrotask(() => onLoad()) }, services, context);
 }
 
@@ -80,6 +80,31 @@ test('城鎮：失敗但沒有說明文字，一樣丟錯', LIMIT, async (t) => 
 test('城鎮：沒有失敗標記、載入畫面收起，照常就緒', LIMIT, async (t) => {
   const page = { f80Loading: classes('done'), f80LoadingText: { textContent: '進場' } };
   assert.equal((await mountTown(t, page)).status, 'ready');
+});
+
+test('竹取町：使用原頁就緒標記、實際角色位置與 HUD 生命值', LIMIT, async (t) => {
+  const position = { x: 0, z: 47 };
+  const health = { textContent: 'HP 100 / 100　SP 100 / 100' };
+  const town = await mountTown(t, {}, {
+    floor: 10,
+    winProps: {
+      document: {
+        documentElement: { dataset: { floor010Demo: 'ready' } },
+        querySelector: () => health,
+        querySelectorAll: () => [],
+      },
+      __demo: { scene: { getObjectByName: (name) => name === 'floor010-player' ? { position } : null } },
+    },
+  });
+  assert.equal(town.status, 'ready');
+  assert.equal(town.crystalAllowed(), true);
+  position.z = 60;
+  assert.equal(town.crystalAllowed(), false);
+  position.z = 47;
+  health.textContent = 'HP 0 / 100';
+  assert.equal(town.crystalAllowed(), false);
+  await town.unmount();
+  assert.equal(town.crystalAllowed(), false);
 });
 
 // 暫時在登錄表多放一層壞掉的描述檔
@@ -119,7 +144,9 @@ test('清單：scenes 壞掉的樓層整層略過，好的照樣在', (t) => {
 test('清單：樓層本身不是物件也略過', (t) => {
   for (const entry of [null, undefined, 'x']) {
     withFloor(t, 81, entry);
-    assert.deepEqual(listDestinations().map((d) => d.scene), GOOD_80, String(entry));
+    assert.deepEqual(scenesOf(81), [], String(entry));
+    assert.deepEqual(scenesOf(80), GOOD_80, String(entry));
+    assert.deepEqual(scenesOf(10), ['town'], String(entry));
   }
 });
 
@@ -155,10 +182,14 @@ test('loginTitleFor：title 不是字串、缺 title、樓層壞掉或沒登錄�
   assert.equal(registry.loginTitleFor(99), '');
 });
 
-// ── 登錄表只有提案人自己的樓層 ──
+// ── 已登錄的結晶城鎮 ──
 
-test('登錄表只有第 80 層', () => {
-  assert.deepEqual(Object.keys(FLOORS), ['80']);
+test('結晶轉移由第 10、80 層城鎮接入', () => {
+  assert.deepEqual(resolveDestination(10), { floor: 10, scene: 'town' });
+  assert.deepEqual(listDestinations().filter(({ floor, scene }) => FLOORS[floor].scenes[scene].crystal_town)
+    .map(({ floor, scene }) => [floor, scene]), [[10, 'town'], [80, 'town']]);
+  const check = checkFloorEntry(FLOORS[10], { available: ['input', 'ui'] });
+  assert.equal(check.ok, true, check.detail);
 });
 
 // ── 有第二層時的一般行為（用假的登錄表，不依賴真的登錄表放了哪些樓層）──
@@ -188,7 +219,7 @@ test('第二層：預設場景和指定場景都查得到，沒登錄的場景�
 
 test('第二層：目的地清單照樓層編號由小到大，名稱是「NF 標題」，第 80 層的三筆還在', (t) => {
   withFloor(t, 7, fakeFloor(7));
-  assert.deepEqual(listDestinations().map((d) => `${d.floor}/${d.scene}`), ['7/main', '7/side', '80/town', '80/arena', '80/yard']);
+  assert.deepEqual(listDestinations().map((d) => `${d.floor}/${d.scene}`), ['7/main', '7/side', '10/town', '80/town', '80/arena', '80/yard']);
   assert.deepEqual(listDestinations().filter((d) => d.floor === 7).map((d) => d.title), ['7F 主場景', '7F 側場景']);
 });
 

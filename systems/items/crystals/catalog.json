@@ -1,0 +1,74 @@
+{
+  "items": [
+    {
+      "item_id": "item-crystal-healing",
+      "name_zh": "回復結晶",
+      "name_en": "Healing Crystal",
+      "name_ja": "回復結晶",
+      "category": "crystal",
+      "status": "active",
+      "crystal_kind": "healing",
+      "legacy_crystal_slot": true,
+      "origin_floor": 0,
+      "world_exclusive": true,
+      "key_item": false,
+      "description_zh": "瞬間回復生命。實際回復量由樓層提供。"
+    },
+    {
+      "item_id": "item-crystal-antidote",
+      "name_zh": "解毒結晶",
+      "name_en": "Antidote Crystal",
+      "name_ja": "解毒結晶",
+      "category": "crystal",
+      "status": "active",
+      "crystal_kind": "antidote",
+      "legacy_crystal_slot": true,
+      "origin_floor": 0,
+      "world_exclusive": true,
+      "key_item": false,
+      "description_zh": "解除樓層指定的可解毒異常。"
+    },
+    {
+      "item_id": "item-crystal-teleport",
+      "name_zh": "轉移結晶",
+      "name_en": "Teleport Crystal",
+      "name_ja": "転移結晶",
+      "category": "crystal",
+      "status": "active",
+      "crystal_kind": "teleport",
+      "legacy_crystal_slot": true,
+      "origin_floor": 0,
+      "world_exclusive": true,
+      "key_item": false,
+      "description_zh": "可前往已到訪且開放的主城。"
+    },
+    {
+      "item_id": "item-crystal-corridor",
+      "name_zh": "迴廊結晶",
+      "name_en": "Corridor Crystal",
+      "name_ja": "回廊結晶",
+      "category": "crystal",
+      "status": "active",
+      "crystal_kind": "corridor",
+      "legacy_crystal_slot": true,
+      "origin_floor": 0,
+      "world_exclusive": true,
+      "key_item": false,
+      "description_zh": "使用樓層明確允許的迴廊目的地。"
+    },
+    {
+      "item_id": "item-crystal-recording",
+      "name_zh": "錄影結晶",
+      "name_en": "Recording Crystal",
+      "name_ja": "録画結晶",
+      "category": "crystal",
+      "status": "draft",
+      "crystal_kind": "recording",
+      "legacy_crystal_slot": false,
+      "origin_floor": 0,
+      "world_exclusive": true,
+      "key_item": false,
+      "description_zh": "錄影效果及消耗方式由專案另行定義。"
+    }
+  ]
+}

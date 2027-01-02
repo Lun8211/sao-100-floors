@@ -73,6 +73,7 @@ const realClock = {
 export function createLegacyFrameModule({
   url, params = {}, forward = [], title = '', readyWhen = null, failedWhen = null, progress = null,
   readyMessage = false, readyTimeoutMs = READY_TIMEOUT_MS, clock = realClock,
+  crystalAllowed = null,
 }) {
   async function waitUntilReady(frame, services, context, isolation, messages, readyMsg) {
     const { signal, scope, log } = context;
@@ -225,6 +226,7 @@ export function createLegacyFrameModule({
         return {
           kind: 'legacy-frame', // 主程式用它認得出這是嵌入的舊頁（收不到主程式的設定）
           status,
+          crystalAllowed: () => status === 'ready' && !scope.closed && crystalAllowed?.(frame.contentWindow) === true,
           focus: () => frame.focus(),
           unmount: () => scope.close(),
         };
