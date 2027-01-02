@@ -357,6 +357,38 @@ class DictionaryTests(unittest.TestCase):
         hits = glossary_lint.scan_file(sample, self.root, rules)
         self.assertEqual([(h["id"], h["found"]) for h in hits], [("common.item.teleport", "傳送結晶")])
 
+    def test_inventory_extracts_source_summaries_without_polluting_description(self):
+        npc = self.root / "floors/floor-001/npcs/npc-soup.md"
+        npc.parent.mkdir(parents=True)
+        npc.write_text(
+            '---\ncharacter_id: npc-f001-soup\nname_zh: "湯店常客"\nrole: "每天猜湯少了什麼"\n---\n',
+            encoding="utf-8",
+        )
+        boss = self.root / "floors/floor-001/boss.md"
+        boss.write_text(
+            '---\nboss_id: boss-f001-illfang\nname_zh: "伊爾方"\narchetype: "狗頭人領主"\n---\n',
+            encoding="utf-8",
+        )
+        quest = self.root / "floors/floor-001/quests/quest-tea.md"
+        quest.parent.mkdir(parents=True)
+        quest.write_text(
+            '---\nquest_id: quest-f001-tea\ntitle_zh: "茶杯"\nquest_type: "支線任務"\nestimated_duration_min: 10\n---\n',
+            encoding="utf-8",
+        )
+        floors = {1: {
+            "name": "起點之鎮", "keeper": "", "canon_anchor": True,
+            "biome": "草原與石砌王都", "diameter_km": 10.0, "recommended_level": "1-10",
+        }}
+        with patch.object(dictionary, "parse_index", return_value=floors), patch.object(dictionary, "enrich_from_floor_dirs"):
+            catalog = dictionary.build_catalog({})
+        by_id = {r["id"]: r for r in catalog["sources"]}
+        self.assertEqual(by_id["npc-f001-soup"]["summary"], "每天猜湯少了什麼")
+        self.assertEqual(by_id["boss-f001-illfang"]["summary"], "狗頭人領主")
+        self.assertEqual(by_id["quest-f001-tea"]["summary"], "支線任務 · 預估 10 分鐘")
+        self.assertEqual(by_id["floor001.floor"]["summary"], "草原與石砌王都（直徑 10.0 km，建議 Lv.1-10）")
+        for key in ("npc-f001-soup", "boss-f001-illfang", "quest-f001-tea", "floor001.floor"):
+            self.assertNotIn("description", by_id[key])
+
 
 if __name__ == "__main__":
     unittest.main()

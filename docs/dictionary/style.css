@@ -982,6 +982,30 @@ button.kpi-card:hover {
 .locale-term.is-empty { font-size: 0.86rem; font-weight: 600; color: var(--amber-text); }
 .locale-desc { font-size: 0.82rem; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* Read-only Repository Source Summary */
+.summary-box {
+  margin-bottom: 1rem;
+  padding: 0.72rem 0.88rem;
+  background: rgba(233, 242, 251, 0.68);
+  border: 1px solid var(--ice-line);
+  border-left: 3px solid var(--ice);
+  border-radius: 9px;
+  display: grid;
+  gap: 0.2rem;
+}
+.summary-label {
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ice);
+}
+.summary-text {
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
 /* Code Integration Snippet */
 .snippet-box {
   margin-bottom: 1rem;
@@ -1287,6 +1311,7 @@ button.kpi-card:hover {
 .cat-table .miss { color: var(--amber-text); font-size: 0.75rem; font-weight: 600; }
 .cat-floor-chip { font-family: var(--font-mono); font-size: 0.73rem; white-space: nowrap; text-decoration: none; color: var(--amber-text); background: var(--amber-soft); padding: 0.1rem 0.42rem; border-radius: 4px; }
 .cat-src { font-family: var(--font-mono); font-size: 0.72rem; max-width: 18rem; overflow-wrap: anywhere; }
+.cat-summary { margin-top: 0.22rem; font-size: 0.74rem; color: var(--ink-2); line-height: 1.4; max-width: 26rem; overflow-wrap: anywhere; }
 .cat-edit { font-weight: 650; white-space: nowrap; text-decoration: none; }
 
 /* ——— Optical Floating Dialogs (Scope Picker & Command Palette) ——— */

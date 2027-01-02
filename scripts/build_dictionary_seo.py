@@ -874,8 +874,11 @@ def _category_html(kind: str, rows: list[dict], catalog: dict, valid_floors: set
             if src else "—"
         )
         propose_href = f"../../?scope={quote(scope, safe='')}&kind={quote(kind, safe='')}&q={quote(r['id'], safe='')}"
-        hay = html.escape(f"{r['id']} {zh} {en} {ja} {scope_disp} {src}".lower(), quote=True)
+        summary = r.get("summary") or ""
+        hay = html.escape(f"{r['id']} {zh} {en} {ja} {scope_disp} {src} {summary}".lower(), quote=True)
         zh_cell = html.escape(zh) if zh else '<span class="miss">待譯</span>'
+        if summary:
+            zh_cell += f'<div class="cat-summary">{html.escape(summary)}</div>'
         en_cell = html.escape(en) if en else '<span class="miss">Missing</span>'
         ja_cell = html.escape(ja) if ja else '<span class="miss">待譯</span>'
         tr_rows.append(
@@ -998,14 +1001,15 @@ def _category_md(kind: str, rows: list[dict]) -> str:
         f"Canonical URL: {page_url}",
         f"Interactive Dictionary: {DICT_URL}/?kind={kind}",
         "",
-        "| ID | 繁體中文 | English | 日本語 | Scope | Source |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| ID | 繁體中文 | English | 日本語 | Scope | Source | Summary |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
     for r in rows:
         t = r.get("text") or {}
         src = f"[{_md_cell(r['source'])}]({_source_url(r['source'])})" if r.get("source") else "—"
+        summary = _md_cell(r.get("summary") or "—")
         lines.append(
-            f"| {_md_code_span(r['id'])} | {_md_cell(t.get('zh-Hant', '—'))} | {_md_cell(t.get('en', '—'))} | {_md_cell(t.get('ja', '—'))} | {_md_cell(_scope_label(r['scope'], 'zh-Hant'))} | {src} |"
+            f"| {_md_code_span(r['id'])} | {_md_cell(t.get('zh-Hant', '—'))} | {_md_cell(t.get('en', '—'))} | {_md_cell(t.get('ja', '—'))} | {_md_cell(_scope_label(r['scope'], 'zh-Hant'))} | {src} | {summary} |"
         )
     return "\n".join(lines) + "\n"
 
