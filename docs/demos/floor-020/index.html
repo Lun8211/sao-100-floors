@@ -87,7 +87,7 @@ padding:6px 12px;text-align:right}
 border:1px solid rgba(150,200,255,.5);border-radius:4px;padding:6px 12px;
 font-size:12px;letter-spacing:.15em;font-family:inherit}
 #sysbtns button:hover{background:rgba(60,110,180,.45)}
-#note{right:12px;bottom:56px;/* 避開右下觀測塔浮動連結 */font-size:11px;opacity:.78;text-align:right;line-height:1.6;
+#note{right:12px;bottom:56px;/* 避開右下觀測塔浮動連結 */font-size:11px;background:rgba(8,14,28,.62);padding:5px 9px;border-radius:4px;text-align:right;line-height:1.6;
 text-shadow:0 1px 3px #000;max-width:46vw}
 #banner{top:40%;left:50%;transform:translate(-50%,-50%);text-align:center;opacity:0;
 transition:opacity .45s;white-space:normal;width:min(92vw,760px);padding:6px 12px;z-index:7;pointer-events:none}
@@ -97,13 +97,13 @@ background:linear-gradient(90deg,transparent,rgba(170,215,255,.95),transparent)}
 text-shadow:0 0 20px rgba(120,190,255,.95),0 2px 6px #000}
 #bannerSub{font-size:14px;line-height:1.55;margin-top:8px;letter-spacing:.22em;text-indent:.22em;opacity:.95;overflow-wrap:anywhere;
 text-shadow:0 1px 5px #000}
-#gateCount{top:19%;left:50%;transform:translate(-50%,-50%);text-align:center;z-index:6;
+#gateCount{top:27%;left:50%;transform:translate(-50%,-50%);text-align:center;z-index:8;
 font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:64px;color:#fff3c4;
 text-shadow:0 0 26px rgba(255,190,70,.95),0 3px 8px #000;opacity:0;transition:opacity .25s}
 #gateCount small{display:block;font-size:14px;letter-spacing:.45em;text-indent:.45em;font-weight:600}
 #gateCount.urgent{color:#ffb37a;animation:pulse .5s infinite alternate}
 @keyframes pulse{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-50%) scale(1.09)}}
-#bossbars{top:138px;left:50%;transform:translateX(-50%);width:min(560px,92vw);
+#bossbars{top:138px;left:50%;transform:translateX(-50%);width:min(460px,92vw);
 text-align:center;opacity:0;transition:opacity .5s;z-index:6}
 #bossName{font-size:15px;letter-spacing:.5em;text-indent:.5em;font-weight:700;
 text-shadow:0 0 12px rgba(255,120,60,.8),0 2px 5px #000;margin-bottom:3px}
@@ -114,7 +114,7 @@ border:1px solid rgba(255,205,160,.9);box-shadow:0 1px 5px rgba(0,0,0,.55);trans
 background:linear-gradient(90deg,#ff5a2e,#ffb03a 60%,#ffe29a);
 box-shadow:inset 0 1px 0 rgba(255,255,255,.65)}
 #flash{position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;background:#fff}
-#pauseTag{top:50%;left:50%;transform:translate(-50%,-50%);z-index:9;display:none;
+#pauseTag{top:38%;left:50%;transform:translate(-50%,-50%);z-index:9;display:none;
 padding:18px 44px;font-size:24px;letter-spacing:.5em;text-indent:.5em;text-align:center}
 #pauseTag small{display:block;font-size:12px;letter-spacing:.25em;margin-top:8px;opacity:.85}
 .overlay{position:absolute;inset:0;z-index:10;display:none;
@@ -242,7 +242,7 @@ const srand=()=>{_seed=(_seed*1664525+1013904223)>>>0;return _seed/4294967296;};
 
 /* ---------- 世界常數 ---------- */
 const WORLD={w:1600,h:1000};
-const TOWN={x:210,y:790},GATE={x:1420,y:300};
+const TOWN={x:210,y:790},SPAWN={x:262,y:706},GATE={x:1420,y:300}; /* 出生點在廣場空地，不與房屋重疊 */
 const STONES=[[420,300,34],[640,210,28],[860,330,40],[1080,220,30],[1250,430,36],
 [520,560,30],[780,620,42],[1020,580,32],[300,470,26],[1180,720,30],
 [680,830,28],[920,850,34]];
@@ -271,6 +271,9 @@ SAVE.data.stage=clamp(SAVE.data.stage|0,0,2);
 SAVE.data.markIdx=clamp(SAVE.data.markIdx|0,0,3);
 SAVE.data.bossHits=clamp(SAVE.data.bossHits|0,0,3);
 if(!Array.isArray(SAVE.data.titles))SAVE.data.titles=[];
+const _b=SAVE.data.best; /* best 損壞時重置，避免結算/存檔資訊 NaN（與 3D 一致） */
+if(!_b||typeof _b!=='object'||typeof _b.time!=='number'||!isFinite(_b.time)||_b.time<0)SAVE.data.best=null;
+else{_b.clears=Math.max(0,_b.clears|0);_b.maxHeat=isFinite(_b.maxHeat)?clamp(_b.maxHeat,0,5):0;}
 if(!['auto','high','mid','low'].includes(SAVE.data.quality))SAVE.data.quality='auto';
 }catch(e){SAVE.data=saveDefault();}
 return SAVE.data;
@@ -466,18 +469,19 @@ if(typeof BGM.bgm.setMasterVolume==='function')BGM.bgm.setMasterVolume(BGM.vol);
 /* ---------- 遊戲狀態 ---------- */
 const S={started:false,intro:true,paused:false,playerId:'GUEST',scene:'field',
 t:6,elapsed:0,wall:0,stage:0,markIdx:0,markHold:0,gateDrift:0,prevGateOpen:false,
-px:TOWN.x,py:TOWN.y,vx:0,vy:0,face:1,walk:0,stepAcc:0,moving:false,sprinting:false,
-camX:TOWN.x,camY:TOWN.y,hp:100,stamina:100,heat:0,maxHeat:0,inShade:false,
+px:SPAWN.x,py:SPAWN.y,vx:0,vy:0,face:1,walk:0,stepAcc:0,moving:false,sprinting:false,
+camX:SPAWN.x,camY:SPAWN.y,heatGrace:0,hp:100,stamina:100,heat:0,maxHeat:0,inShade:false,
 boss:{wedge:0,dir:1,hits:0,timer:0,sweep:-1,sweepAng:0,overload:0,hurtCd:0,trail:[]},
-bannerT:0,shake:0,flash:0,heartT:0,windT:0,gateAnnounced:false};
+bannerT:0,shake:0,flash:0,heartT:0,windT:0,gateAnnounced:false,atkCd:0};
 const particles=[],afterimages=[];
 function spawnP(p){if(particles.length<420)particles.push(p);}
 function burst(x,y,n,color,spd=160,life=.8,size=3,grav=140){
 for(let i=0;i<n;i++){const a=Math.random()*6.283,v=spd*(.3+Math.random()*.9);
 spawnP({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-spd*.35,life:life*(.5+Math.random()*.8),
 maxLife:life,color,size:size*(.6+Math.random()*.9),grav});}}
-function banner(main,sub=''){ $('bannerMain').textContent=main;$('bannerSub').textContent=sub;
-$('banner').style.opacity=1;S.bannerT=2.4;}
+function banner(main,sub='',dur=2.4){ $('bannerMain').textContent=main;$('bannerSub').textContent=sub;
+$('banner').style.top=S.scene==='boss'?'74%':'40%'; /* Boss 戰橫幅下移，不壓血條/核心 */
+$('banner').style.opacity=1;S.bannerT=dur;}
 function flashScreen(a,color='#ffffff'){const f=$('flash');f.style.background=color;
 f.style.opacity=a;S.flash=a;}
 
@@ -494,8 +498,10 @@ $('bossbars').style.opacity=(S.scene==='boss')?1:0;}
 /* ---------- 輸入 ---------- */
 const keys={};
 window.addEventListener('keydown',e=>{
-const k=e.key.toLowerCase();keys[k]=true;audioInit();
+const k=e.key.toLowerCase();keys[k]=true;
 if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+if(e.repeat)return; /* 長按 Space/P/M 不連發（原會連打核心、暫停/靜音抖動）；與 3D 一致 */
+audioInit();
 if(k===' ')tryAttack();
 if(k==='p'||k==='escape')togglePause();
 if(k==='m')setMuted(!AU.muted);});
@@ -549,7 +555,8 @@ return{x:GATE.x,y:GATE.y};}
 
 /* ---------- 流程 ---------- */
 function tryAttack(){
-if(!S.started||S.intro||S.paused||S.scene!=='boss')return;
+if(!S.started||S.intro||S.paused||S.scene!=='boss'||S.atkCd>0)return;
+S.atkCd=0.46; /* 攻擊冷卻對齊 3D swingCd，避免過載窗口連點瞬間三連命中 */
 const b=S.boss,dCore=Math.hypot(S.px-ARENA.x,S.py-ARENA.y);
 if(b.overload>0&&dCore<150){
 b.hits++;S.shake=.5;flashScreen(.35,'#ffd9a0');sfx.core();
@@ -565,7 +572,7 @@ if(b.hits>=3)setTimeout(winGame,650);
 function die(){banner('⚠ HP 歸零','於影鐘鎮重生 — 校準進度保留');sfx.die();
 flashScreen(.4,'#ff5a4d');S.hp=100;S.heat=0;S.stamina=100;S.vx=S.vy=0;
 if(S.scene==='boss'){S.scene='field';S.stage=1;S.boss.hits=0;updateBossBars();}
-S.px=TOWN.x;S.py=TOWN.y;S.camX=S.px;S.camY=S.py;saveProgress();}
+S.px=SPAWN.x;S.py=SPAWN.y;S.camX=S.px;S.camY=S.py;S.heatGrace=5;saveProgress();}
 function winGame(){if(S.scene==='win')return;S.scene='win';S.stage=3;updateBossBars();sfx.victory();
 const mm=String(Math.floor(S.elapsed/60)).padStart(2,'0');
 const ss=String(Math.floor(S.elapsed%60)).padStart(2,'0');
@@ -592,6 +599,7 @@ burst(S.px,S.py-40,70,'#ffd76a',260,1.4,3.5,160);}
 $('ov-btn').addEventListener('click',()=>location.reload());
 $('startBtn').addEventListener('click',()=>{audioInit();startBgm();sfx.motif(.13);
 $('intro').style.display='none';S.intro=false;
+S.t=6;S.heat=0;S.heatGrace=5; /* 進場晨影起步＋5 秒熱壓寬限（存檔進度不受影響） */
 const pend=SAVE.pending;SAVE.pending=null;
 if(pend&&(pend.stage>0||pend.markIdx>0)){
 S.markIdx=clamp(pend.markIdx,0,3);
@@ -626,7 +634,7 @@ for(let i=afterimages.length-1;i>=0;i--){afterimages[i].life-=dt;
 if(afterimages[i].life<=0)afterimages.splice(i,1);}
 if(S.flash>0){S.flash=Math.max(0,S.flash-dt*2.2);$('flash').style.opacity=S.flash;}
 if(!S.started||S.intro||S.paused||S.scene==='win')return;
-S.elapsed+=dt;S.t=(S.t+dt)%120;
+S.elapsed+=dt;S.t=(S.t+dt)%120;S.atkCd=Math.max(0,S.atkCd-dt);
 SAVE.autosaveT+=dt;if(SAVE.autosaveT>=10){SAVE.autosaveT=0;saveProgress();}
 const pal=paletteAt(S.t),sun=sunAt(S.t),night=pal.night;
 const phaseName=pal.name.replace(' ','');
@@ -653,8 +661,14 @@ if(S.sprinting&&Math.random()<.75&&afterimages.length<26)
 afterimages.push({x:S.px,y:S.py,face:S.face,life:.32});}
 S.stamina=clamp(S.stamina+(S.sprinting?-34:22)*dt,0,100);
 S.px=clamp(S.px,36,WORLD.w-36);S.py=clamp(S.py,36,WORLD.h-36);
-for(const[sx,sy,r]of STONES){const d=Math.hypot(S.px-sx,S.py-sy);
-if(d<r*.8&&d>0){S.px=sx+(S.px-sx)/d*r*.8;S.py=sy+(S.py-sy)/d*r*.8;}}
+for(const[sx,sy,r]of STONES){const d=Math.hypot(S.px-sx,S.py-sy),cr=r*.92;
+if(d<cr){if(d>0.01){S.px=sx+(S.px-sx)/d*cr;S.py=sy+(S.py-sy)/d*cr;}else S.py=sy+cr;}}
+/* 房屋/攤位矩形碰撞（與 drawTown 座標一致），不可走進建築 */
+for(const[hx,hy,hw,hh]of[[112,714,96,68],[224,740,78,56],[132,802,86,60],[238,812,64,48],[316,758,58,30],[316,826,58,30]]){
+if(S.px>hx-14&&S.px<hx+hw+14&&S.py>hy-10&&S.py<hy+hh+16){
+const pl=S.px-(hx-14),pr=(hx+hw+14)-S.px,pt=S.py-(hy-10),pb=(hy+hh+16)-S.py;
+const m=Math.min(pl,pr,pt,pb);
+if(m===pl)S.px=hx-14;else if(m===pr)S.px=hx+hw+14;else if(m===pt)S.py=hy-10;else S.py=hy+hh+16;}}
 
 /* 鏡頭平滑跟隨＋速度前瞻 */
 const ck=1-Math.exp(-4.2*dt);
@@ -662,8 +676,9 @@ S.camX=lerp(S.camX,S.px+S.vx*.22,ck);S.camY=lerp(S.camY,S.py+S.vy*.22,ck);
 
 /* 熱壓（統一數值 HEAT，與 3D 版一致） */
 if(S.scene==='field')S.inShade=inAnyShadow(S.px,S.py,sun,night);
+S.heatGrace=Math.max(0,(S.heatGrace||0)-dt);
 if(night||S.inShade)S.heat=Math.max(0,S.heat-(night?HEAT.nightDecay:HEAT.decay)*dt);
-else S.heat=Math.min(5,S.heat+(S.scene==='boss'?HEAT.boss:
+else if(S.heatGrace<=0)S.heat=Math.min(5,S.heat+(S.scene==='boss'?HEAT.boss:
 (phaseName==='正午'?HEAT.noon:HEAT.edge))*dt);
 S.maxHeat=Math.max(S.maxHeat,S.heat);
 if(S.heat>=4.999)S.hp-=HEAT.drain*dt;
@@ -717,7 +732,7 @@ S.py=ARENA.y+(S.py-ARENA.y)/dC*(ARENA.r-24);}
 const cyclePos=b.timer%BOSS_CYCLE;
 const wasOverload=b.overload>0;
 b.overload=cyclePos>=BOSS_OVERLOAD_AT?BOSS_CYCLE-cyclePos:0;
-if(b.overload>0&&!wasOverload){banner('⚡ 機關過載 — Switch 窗口','靠近核心按 Space 攻擊');sfx.overload();}
+if(b.overload>0&&!wasOverload){banner('⚡ 機關過載 — Switch 窗口','靠近核心按 Space 攻擊',4.2);sfx.overload();}
 if(b.overload<=0){
 if(b.hits>=2&&b.dir>0){b.dir=-1;banner('影楔反轉','PHASE 3 — 旋轉方向逆轉');}
 b.wedge+=b.dir*(.38+.07*b.hits)*dt; /* 轉速隨命中遞增 .38/.45/.52，對齊 3D .31→.40 節奏（2D 場地較大） */
@@ -738,10 +753,12 @@ if(cyc<.2)b.sweep=-1;
 }
 if(S.bannerT>0){S.bannerT-=dt;if(S.bannerT<=0)$('banner').style.opacity=0;}
 S.shake=Math.max(0,S.shake-dt);
-updateHUD(pal,sun);
+updateHUD(pal,sun,dt);
 }
 
-function updateHUD(pal,sun){
+let _hudT2=0;
+function updateHUD(pal,sun,dt){
+_hudT2-=dt||0;if(_hudT2>0)return;_hudT2=0.066; /* HUD DOM 節流約15Hz（與 3D 第九輪一致）；dt 未傳時立即更新 */
 $('phase').textContent=pal.name;$('phaseIcon').textContent=pal.icon;
 $('phaseIcon').style.color=pal.night?'#a9c6ff':'#ffd76a';
 $('cyclefill').style.width=(S.t/120*100)+'%';
@@ -753,15 +770,15 @@ $('stfill').style.width=S.stamina+'%';
 let obj='';
 if(S.stage===0)obj=`站進第 ${S.markIdx+1} 座刻痕石的影線尖端（金色光圈）校準 ${S.markIdx}/3 — 沿影子走，避開熱壓`;
 else if(S.stage===1){const g=gateState();
-obj=g.open?`校準石門開啟中！剩 ${g.remain.toFixed(0)} 秒 — 衝進東側石門`
-:`石門窗口 ${g.remain.toFixed(0)} 秒後開啟（錯過不失敗）— 先躲進影子降熱壓`;
+obj=g.open?`校準石門開啟中！剩 ${Math.ceil(g.remain)} 秒 — 衝進東側石門`
+:`石門窗口 ${Math.ceil(g.remain)} 秒後開啟（錯過不失敗）— 先躲進影子降熱壓`;
 const gc=$('gateCount');
 if(g.open){gc.style.opacity=1;$('gateNum').textContent=Math.ceil(g.remain);
 gc.classList.toggle('urgent',g.remain<=5);}
 else gc.style.opacity=0;}
 else $('gateCount').style.opacity=0;
 if(S.stage===2){const b=S.boss;
-obj=b.overload>0?`Switch 窗口 ${b.overload.toFixed(0)} 秒 — 靠近核心按 Space 攻擊（${b.hits}/3）`
+obj=b.overload>0?`Switch 窗口 ${Math.ceil(b.overload)} 秒 — 靠近核心按 Space 攻擊（${b.hits}/3）`
 :`站在旋轉影楔內避熱壓與刃影（${b.hits}/3）${b.dir<0?' — 注意：旋轉已反轉！':''}`;}
 $('objective').textContent=obj;
 }
@@ -892,8 +909,10 @@ for(const[sx,sy,r]of STONES)drawSoftShadow(sx,sy,r,sun,pal);
 drawSoftShadow(GATE.x,GATE.y,46,sun,pal);
 
 drawTown(pal,night);
+drawGate(pal,night);
+for(let i=0;i<STONES.length;i++)drawStone(i,pal,sun,night);
 
-/* 刻痕石目標：影線尖端光圈＋校準進度環 */
+/* 刻痕石目標：影線尖端光圈＋校準進度環（最後畫，標籤不被石頭切字） */
 if(S.stage===0){const tip=markTip(MARKS[S.markIdx],sun);
 const pulse=34+Math.sin(S.wall*4.6)*5;/* 金環半徑與判定 36 對齊 */
 const beam=ctx.createRadialGradient(tip.x,tip.y,0,tip.x,tip.y,pulse*1.9);
@@ -907,13 +926,17 @@ ctx.beginPath();ctx.arc(tip.x,tip.y,pulse+9+Math.sin(S.wall*4.6)*3,0,7);ctx.stro
 if(S.markHold>0){ctx.strokeStyle='#fff6d8';ctx.lineWidth=6;ctx.lineCap='round';
 ctx.beginPath();ctx.arc(tip.x,tip.y,pulse,-Math.PI/2,
 -Math.PI/2+Math.PI*2*clamp(S.markHold/CAL_HOLD,0,1));ctx.stroke();
+/* 百分比移到金環上方深底 pill，不被站在環內的角色遮住 */
+const pct=Math.min(100,Math.round(S.markHold/CAL_HOLD*100))+'%';
+ctx.fillStyle='rgba(8,14,28,.85)';ctx.strokeStyle='rgba(255,215,106,.9)';ctx.lineWidth=1;
+ctx.beginPath();ctx.roundRect(tip.x-30,tip.y-pulse-46,60,24,12);ctx.fill();ctx.stroke();
 ctx.fillStyle='#fff6d8';ctx.font='700 15px sans-serif';ctx.textAlign='center';
-ctx.fillText(Math.min(100,Math.round(S.markHold/CAL_HOLD*100))+'%',tip.x,tip.y+5);}
+ctx.fillText(pct,tip.x,tip.y-pulse-29);}
+/* 刻痕標籤移到金環下方深底 pill */
+ctx.fillStyle='rgba(8,14,28,.78)';
+ctx.beginPath();ctx.roundRect(tip.x-34,tip.y+pulse+10,68,23,11);ctx.fill();
 ctx.fillStyle='#ffd76a';ctx.font='700 15px sans-serif';ctx.textAlign='center';
-ctx.fillText(`刻痕 ${S.markIdx+1}`,tip.x,tip.y-pulse-14);}
-
-drawGate(pal,night);
-for(let i=0;i<STONES.length;i++)drawStone(i,pal,sun,night);
+ctx.fillText(`刻痕 ${S.markIdx+1}`,tip.x,tip.y+pulse+27);}
 }
 function rivet(x,y,pal){
 ctx.fillStyle=rgb(mixC([150,160,172],[70,88,124],pal.nightF));
@@ -1002,7 +1025,7 @@ ctx.lineWidth=open?3.4:3;ctx.beginPath();ctx.moveTo(-58,y);ctx.lineTo(58,y);ctx.
 ctx.restore();
 ctx.fillStyle='rgba(255,255,255,.96)';ctx.font='600 17px sans-serif';ctx.textAlign='center';
 ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=5;
-ctx.fillText(open?`校準石門 OPEN ${g.remain.toFixed(0)}s`:'校準石門',GATE.x,GATE.y-136);
+ctx.fillText(open?`校準石門 OPEN ${Math.ceil(g.remain)}s`:'校準石門',GATE.x,GATE.y-136);
 ctx.shadowBlur=0;
 }
 
@@ -1076,13 +1099,14 @@ b.trail.forEach((ang,i)=>{ctx.fillStyle=rgb(pal.shadow,.028*(i+1));
 ctx.beginPath();ctx.moveTo(ARENA.x,ARENA.y);
 ctx.arc(ARENA.x,ARENA.y,ARENA.r,ang-.42,ang+.42);ctx.closePath();ctx.fill();});
 /* 安全影楔（柔邊三層） */
-[[.5,.13],[.46,.2],[.42,.3]].forEach(([half,a])=>{
+const wedgeHalf=.48-.06*b.hits; /* 視覺三層隨命中收窄（hits0 與原 .50/.46/.42 相同），與判定半角同步 */
+[[wedgeHalf+.02,.13],[wedgeHalf-.02,.2],[wedgeHalf-.06,.3]].forEach(([half,a])=>{
 ctx.fillStyle=rgb(pal.shadow,a+.14);
 ctx.beginPath();ctx.moveTo(ARENA.x,ARENA.y);
 ctx.arc(ARENA.x,ARENA.y,ARENA.r,b.wedge-half,b.wedge+half);ctx.closePath();ctx.fill();});
 ctx.strokeStyle='rgba(170,216,255,.9)';ctx.lineWidth=2;
 ctx.beginPath();ctx.moveTo(ARENA.x,ARENA.y);
-ctx.arc(ARENA.x,ARENA.y,ARENA.r,b.wedge-(.48-.06*b.hits),b.wedge+(.48-.06*b.hits));ctx.closePath();ctx.stroke();
+ctx.arc(ARENA.x,ARENA.y,ARENA.r,b.wedge-wedgeHalf,b.wedge+wedgeHalf);ctx.closePath();ctx.stroke();
 /* 刃影前搖/掃擊＋拖尾 */
 const cyc=b.timer%6;
 if(b.sweep===1){ctx.strokeStyle=`rgba(255,70,50,${.55+.4*Math.sin(S.wall*16)})`;
@@ -1223,6 +1247,10 @@ mctx.lineTo((sx+Math.cos(sun.ang)*r*sun.len)*kx,(sy+Math.sin(sun.ang)*r*sun.len)
 mctx.fillStyle='#e8dcc2';
 for(const[sx,sy]of STONES){mctx.beginPath();mctx.arc(sx*kx,sy*ky,4.4,0,7);mctx.fill();}
 mctx.fillStyle='#7fd0ff';mctx.fillRect(TOWN.x*kx-7,TOWN.y*ky-6,14,12);
+mctx.font='700 15px sans-serif';mctx.textAlign='center';mctx.fillStyle='#dceeff';
+mctx.shadowColor='rgba(0,0,0,.8)';mctx.shadowBlur=3;
+mctx.fillText('影鐘鎮',TOWN.x*kx,TOWN.y*ky-12);
+mctx.fillText('校準石門',GATE.x*kx,GATE.y*ky-16);mctx.shadowBlur=0;
 const g=gateState();
 mctx.fillStyle=S.stage>=1&&g.open?'#ffe9a8':'#c9a45c';
 mctx.fillRect(GATE.x*kx-6,GATE.y*ky-10,12,20);
@@ -1267,7 +1295,7 @@ floorSubtitle:'FLOOR 020 // SUN PLAIN & ANCIENT STONE ARRAY',
 allowCustomId:true,onComplete:({playerId})=>startGame(playerId)});
 }catch(e){
 /* 本地預覽 fallback：正式部署於 docs/demos/floor-020/ 時上方路徑正確 */
-$('note').innerHTML+='<br>（本地預覽：共用登入模組未載入，以訪客 ID 開始）';
+$('note').innerHTML+='<br>（訪客模式）';
 startGame('GUEST-'+Math.floor(1000+Math.random()*9000));
 }
 </script>

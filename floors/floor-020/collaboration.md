@@ -61,6 +61,7 @@ human_curator: "@SYZBZ"
 | ✅ Cardinal The Seed NPC 接入（已完成，PR #519 合併、Issue #514 關閉） | 四張 NPC 卡 persona.knowledge_scope 改 knows/does_not_know、daily_routine 改 Seed 四時段 morning/afternoon/evening/night（對應晨影/正午/昏影/夜幕），不改劇情；schedules.md 轉換器端待辦不在本層範圍 | `npcs/npc-*.md` | YAML 可解析；knows 為原卡既有已知、does_not_know 為卡面明示盲區；與 schedules.md 對齊 |
 | ✅ NPC 排程實機（已完成） | 讓 3D Demo 的三位 NPC 依日程在影鐘鎮移動、換位、依時段換對話（搬攤鈴聲報時可一併做） | `docs/demos/floor-020/3d.html` | 移動不穿牆不擋主路線；對話泡泡與時段一致；FPS 不明顯下降 |
 | ✅ 空間音訊（已完成） | Web Audio HRTF／混響：石磬報時的方向感、工坊敲擊聲的距離衰減、石門開啟的低頻共鳴 | `docs/demos/floor-020/3d.html` | 戴耳機可分辨方位；M 靜音一併控制；效能可降級關閉 |
+| 🔶 S54 共用介面風格（PR #1130 已合併，本層待評估接入） | 共用 UI 雙風格（白色浮列／全息投影）已合併進 main；本層立場已於 PR #1130 表達：兩款都保留、白天高亮太陽平原預設白色浮列（入夜全息更貼氛圍）、切換先每層獨立記住、之後再擴充全域預設＋單層覆寫。本層目前自有 HUD，未用到 `#window`、`.ac-settings` 或 S36 frame.js，接入應較乾淨；待本輪修訂穩定後評估接入，並一併評估 #958 N06 共用 NPC 對話介面試接（影鐘鎮 3 位具名 NPC 已有對話，認同先定清動作事件、開窗輸入鎖定、關窗焦點回復與換場景清理） | `docs/demos/floor-020/3d.html`＋`index.html`（相對路徑引用，不複製） | 亮場景（正午平原）白色浮列可讀、夜幕全息不刺眼；切換每層記住；與現有 HUD/選單不重疊、不雙開；失敗 fallback 自有 HUD 不白屏 |
 | 🔶 系統選單接入（漸進載入＋fallback 已完成，正式 API 待公布） | 接入全站共用系統選單（`../../shared/aincrad-ui/menu.css`／`menu.js`）：浮動導覽、設定面板、畫質與音量，綁本層遊戲狀態 | `docs/demos/floor-020/3d.html`（相對路徑引用，不複製） | API 以實際檔案為準；載入失敗不影響遊戲；與現有 HUD 不重疊 |
 | ✅ 存檔系統（已完成，2D/3D 共用） | localStorage 保存校準進度、最佳通關時間、稱號與設定（音量／畫質），2D/3D 共用鍵名設計 | `docs/demos/floor-020/index.html`＋`3d.html` | 重新整理可續玩；存檔損壞自動重置不白屏；不存敏感資料 |
 
@@ -103,7 +104,7 @@ human_curator: "@SYZBZ"
 
 情報傳聞 `rumors/rumors.md`（8 則、標真偽）、lore 四條（`lore/sundial-history.md`、`lore/surveyors-guild.md`、`lore/thermal-slab.md`、`lore/cross-floor.md` 草稿）、NPC 日程表 `npcs/schedules.md`、怪物圖鑑 `bestiary.md`、地圖 `assets/map.svg`、成就／稱號 `achievements.md`、英／日摘要 `README.en.md`／`README.ja.md`、`audio.md` 四階段動態 stem 設計（第 5 節）、README 檔案索引與授權／AI 揭露段。跨檔一致性已審查（12 旗標、數值、石磬報時 1/2/3/4 聲、動機 D4→G4→D5 與移調規則）。
 
-**仍需社群**：真人一鏡到底通關簽核、英／日翻譯母語校對、真人試玩回報、46 骨動畫升級、手機效能測試、S04 runtime 時間/天氣覆寫 API（上游提案，見任務清單），以及上表未勾選的實作任務（stem 音檔拆分、sao-vfx/aincrad-ui 正式 API 接入、鐵律攻堅）。NPC 排程實機、空間音訊、存檔、共用 BGM 已完成；共用天空夜幕已接、preset 已上游登記（PR #349）；Seed NPC 接入已完成（PR #519）。
+**仍需社群**：真人一鏡到底通關簽核、英／日翻譯母語校對、真人試玩回報、46 骨動畫升級、手機效能測試、S04 runtime 時間/天氣覆寫 API（上游提案，見任務清單），以及上表未勾選的實作任務（stem 音檔拆分、sao-vfx/aincrad-ui 正式 API 接入、S54 共用介面風格接入評估與 #958 N06 試接、鐵律攻堅）。NPC 排程實機、空間音訊、存檔、共用 BGM 已完成；共用天空夜幕已接、preset 已上游登記（PR #349）；Seed NPC 接入已完成（PR #519）。
 
 ## 📜 規則速覽
 
