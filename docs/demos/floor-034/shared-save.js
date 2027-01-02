@@ -196,8 +196,14 @@ export async function createSharedSave({ oldData, askRestart, onNotice, onReplac
   return {
     save, load,
     patch: (local, baseline) => save.patch(w => patchLocal(w, local, baseline)),
-    resetFloor: () => save.patch(w => {
-      w.setWorld({}); // 只清本層；共用 Col/物品/通關/領獎紀錄保留
+    // 本層重置：同一次寫入保留待拾清單（容量回 20），否則畫面保留的待拾
+    // 與存檔不一致、重讀即遺失（Cardinal-git 於 #1191 指出）。
+    resetFloor: keepBag => save.patch(w => {
+      const pending = (Array.isArray(keepBag?.pending) ? keepBag.pending
+        : w.world()?.bag?.pending || [])
+        .filter(p => F034_ITEMS[p?.id] && int(p.n) > 0)
+        .map(p => ({ id: p.id, n: int(p.n) }));
+      w.setWorld({ bag: { capacity: 20, pending } }); // 只清本層；共用 Col/物品/通關/領獎紀錄保留
       for (const k of Object.keys(w.get().world_flags || {}))
         if (k.startsWith("flag_f034_")) w.clearFlag(k);
       w.enterFloor({ scene: null, safePoint: null });

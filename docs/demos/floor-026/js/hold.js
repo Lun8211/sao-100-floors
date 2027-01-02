@@ -1,4 +1,4 @@
-// Your hands in Burr's ruff. The shared character has no movement for pulling a dog, so this starts from
+// Your hands: in Burr's ruff, and round the feet of a lamb across your shoulders. The shared character has no movement for pulling a dog, so this starts from
 // its crouch and moves the hips, the back, the arms and the legs from there. The feet stay where they are.
 import * as THREE from 'three';
 import { groundAt, clamp, mix } from './land.js';
@@ -7,7 +7,8 @@ const { sqrt, max, abs } = Math, SIDES = [['L', 1], ['R', -1]];
 const NAMES = ['Pelvis', 'Spine', 'Chest', 'Neck', 'Head', ...SIDES.flatMap(([s]) => ['Arm', 'Forearm', 'Hand', 'Fingers', 'Thumb', 'Thigh', 'Calf', 'Foot', 'Toe'].map(n => n + s)), 'Side1L', 'Side2L', 'Front1L', 'Front2L', 'Back1L', 'Back2L', 'Back1R', 'Back2R'];
 // In the crouch the coat stands out like boards. Here it hangs down over the knee and lies on the leg behind. Which way each part goes: out, up, ahead.
 const COAT = [['Side1L', 'Side2L', .34, -.90, .22], ['Side2L', 'Side3L', .10, -.98, .12], ['Front1L', 'Front2L', 0, -.72, .60], ['Front2L', 'Front3L', .05, -.98, .10], ['Back1L', 'Back2L', .12, -.84, -.52], ['Back2L', 'Back3L', .10, -.70, -.70], ['Back1R', 'Back2R', -.16, -.70, -.68], ['Back2R', 'Back3R', -.10, -.52, -.84]];
-const ENDS = ['Side3L', 'Front3L', 'Back3L', 'Back3R'];
+const FIST = { in: .9, up: .30, ahead: .05, palm: .07, thick: .022, curl: 1.7, out: .2 }, UP = new THREE.Vector3(0, 1, 0); // a hand closed round something: which way its fingers go, how far the middle of the palm is from the wrist, how thick it is, how far it closes, and how far out the elbow is
+const BACK = ['Spine', 'Chest', 'Neck'], ARMS = SIDES.flatMap(([s]) => ['Arm', 'Forearm', 'Hand', 'Fingers'].map(n => n + s)), ENDS = ['Side3L', 'Front3L', 'Back3L', 'Back3R'];
 
 /** Returns null for the plain stand-in figure, which has too few bones. */
 export function createHold(avatar) {
@@ -59,7 +60,28 @@ export function createHold(avatar) {
         thumbs.set(0, 1, 0).addScaledVector(ahead, .4).addScaledVector(across, -.25 * k); at('Hand' + s, a); at('Fingers' + s, b).sub(a); at('Thumb' + s, spot).sub(a); frame(m[0], b, spot); frame(m[1], fingers[s], thumbs); turn('Hand' + s, q[0].setFromRotationMatrix(m[1].multiply(m[0].transpose())));
         at('Hand' + s, a); at('Thumb' + s, spot).sub(a).normalize(); turn('Fingers' + s, q[0].setFromAxisAngle(spot, -.95 * k)); // they close on it
       }
-      if (much < 1) for (const [b, { turned, place }] of was) { b.quaternion.copy(q[3].copy(turned).slerp(b.quaternion, much)); if (place) b.position.lerpVectors(place, spot.copy(b.position), much); }
+      ready(much);
+    },
+    /** Both hands hold what lies across your shoulders, or what you are lifting. much: 0 to 1. grips: { L, R }, where in the world. bends: you may bend down to reach it.
+     *  firm: 0 to 1, how far your hands have closed round its legs, which run through them from `up` down. */
+    shoulder(body, much, grips, bends = false, firm = 0, up = null) {
+      if (much <= 0) return; for (const n of [...BACK, ...ARMS]) was.set(bone[n], { turned: bone[n].quaternion.clone(), place: null });
+      across.setFromMatrixColumn(body.matrixWorld, 0).normalize(); ahead.setFromMatrixColumn(body.matrixWorld, 2).normalize();
+      if (bends) { let bow = 0; for (let i = 0; i < 5; i++) { let short = 0; for (const [s] of SIDES) { at('Arm' + s, a); at('Forearm' + s, b); at('Hand' + s, c); short += (a.distanceTo(grips[s]) - (a.distanceTo(b) + b.distanceTo(c)) * .94) / 2; } const more = clamp(short * 2, -bow, .48 - bow); bow += more; nod('Spine', more * .55); nod('Chest', more * .45); } nod('Neck', -bow * .25); }
+      for (const [s, k] of SIDES) {
+        fingers[s].copy(ahead).multiplyScalar(.30).addScaledVector(across, -.55 * k); fingers[s].y += .62; thumbs.copy(ahead).multiplyScalar(-.3).addScaledVector(across, -.5 * k); thumbs.y += .5; palms[s].copy(grips[s]);
+        if (firm > 0) { // the back of the hand to the front, the legs across the palm, and the fingers round behind them
+          thumbs.lerp(up[s], firm); fingers[s].lerp(c.copy(across).multiplyScalar(-FIST.in * k).addScaledVector(ahead, FIST.ahead).addScaledVector(UP, FIST.up), firm); fingers[s].addScaledVector(thumbs, -fingers[s].dot(thumbs) / thumbs.lengthSq()); fingers[s].normalize();
+          palms[s].addScaledVector(fingers[s], -FIST.palm * firm).addScaledVector(c.crossVectors(fingers[s], thumbs).normalize(), -FIST.thick * k * firm);
+        } fingers[s].normalize();
+        elbows.copy(across).multiplyScalar(mix(.62, FIST.out, firm) * k).addScaledVector(ahead, -.12); elbows.y -= .8; reach('Arm' + s, 'Forearm' + s, 'Hand' + s, palms[s], elbows);
+        at('Hand' + s, a); at('Fingers' + s, b).sub(a); at('Thumb' + s, spot).sub(a); frame(m[0], b, spot); frame(m[1], fingers[s], thumbs); turn('Hand' + s, q[0].setFromRotationMatrix(m[1].multiply(m[0].transpose())));
+        at('Hand' + s, a); at('Thumb' + s, spot).sub(a).normalize(); turn('Fingers' + s, q[0].setFromAxisAngle(spot, -mix(1.15, FIST.curl, firm) * k));
+      }
+      ready(much);
     },
   };
+  function ready(much) { // part of the way from the ready-made movement to this one
+      if (much < 1) for (const [b, { turned, place }] of was) { b.quaternion.copy(q[3].copy(turned).slerp(b.quaternion, much)); if (place) b.position.lerpVectors(place, spot.copy(b.position), much); }
+  }
 }

@@ -36,12 +36,15 @@ export function leanShadow(T, renderer, { shadow }, { fine = true } = {}) {
   function strip() {
     const target = map && bare !== map && map.depthTexture && properties.get(map).__webglFramebuffer; if (!target) return;
     bare = map; const colour = map.textures[0]; if (colour.format !== T.RedFormat) return;
-    const gl = renderer.getContext(), before = gl.getParameter(gl.FRAMEBUFFER_BINDING);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, before);
-    gl.deleteTexture(properties.get(colour).__webglTexture);
+    const own = properties.get(colour); if (!own.__webglTexture) return;
+    // Only the framebuffer that is drawn to is bound and put back; the one that is read from may be another, and stays as it is.
+    const gl = renderer.getContext(), before = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target);
+    gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, before);
+    gl.deleteTexture(own.__webglTexture); delete own.__webglTexture; // three.js deletes and counts down only what it still has a handle of
+    renderer.info.memory.textures--;
   }
   map = slim(shadow.map);
-  Object.defineProperty(shadow, 'map', { configurable: true, enumerable: true, get: () => (strip(), map), set: t => { map = slim(t); } });
+  Object.defineProperty(shadow, 'map', { configurable: true, enumerable: true, get: () => (strip(), map), set: t => { map = slim(t); bare = null; } });
 }

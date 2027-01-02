@@ -6,7 +6,7 @@ import { items } from './drops-data.js';
 export const reach = 2.2, most = 24, life = 180; // metres, pieces lying about at once, seconds before one goes
 const colors = {common:new T.Color(0xf2d98a),rare:new T.Color(0x8fe8ff)};
 
-export function createLoot(scene, bag) {
+export function createLoot(scene, bag, { claim } = {}) {
   const mesh = new T.InstancedMesh(new T.OctahedronGeometry(.2,0),new T.MeshBasicMaterial({color:0xffffff,fog:true}),most), list = [], zero = new T.Matrix4().makeScale(0,0,0), dummy = new T.Object3D();
   mesh.frustumCulled = false;
   mesh.name = 'loot';
@@ -45,15 +45,39 @@ export function createLoot(scene, bag) {
       while (list.length > most) list.shift();
       place();
     },
+    restore(drops) {
+      for (const drop of drops) {
+        if (list.some(piece => piece.key === drop.key)) continue;
+        const [x, y, z] = drop.position;
+        const item = drop.item;
+        list.push({ id: item.localId ?? item.itemId, key: drop.key, rare: item.rare ?? item.category === 'equipment',
+          name: item.name, x, y, z, expires: drop.expires, left: Math.max(0, (drop.expires - Date.now()) / 1000) });
+      }
+      while (list.length > most) list.shift();
+      place();
+    },
     // The prompt of the nearest piece in reach, or null.
     prompt(p) {
       const piece = nearest(p);
-      return piece ? {target:'loot',label:'拾取 '+(items[piece.id]?.[0] ?? piece.id),item:piece.id} : null;
+      return piece ? {target:'loot',label:'拾取 '+(piece.name ?? items[piece.id]?.[0] ?? piece.id),item:piece.id} : null;
     },
     // Takes it into the bag. {ok, id, name, rare}, or null when nothing is in reach; ok is false when the bag is full.
     take(p) {
       const piece = nearest(p);
       if (!piece) return null;
+      if (piece.key) {
+        if (piece.pending) return null;
+        piece.pending = true;
+        return claim(piece.key).then(receipt => {
+          piece.pending = false;
+          if (receipt.status === 'collected' || receipt.status === 'missing') {
+            const index = list.indexOf(piece);
+            if (index >= 0) list.splice(index, 1);
+            place();
+          }
+          return { receipt, name: piece.name, rare: piece.rare };
+        });
+      }
       const ok = bag.add(piece.id);
       if (ok) { list.splice(list.indexOf(piece),1); place(); }
       return {ok,id:piece.id,name:items[piece.id]?.[0] ?? piece.id,rare:piece.rare};
@@ -61,7 +85,8 @@ export function createLoot(scene, bag) {
     update(dt) {
       clock += dt;
       if (!list.length) return;
-      for (let i=list.length-1;i>=0;i--) if ((list[i].left -= dt) <= 0) list.splice(i,1);
+      const now = Date.now();
+      for (let i=list.length-1;i>=0;i--) if ((list[i].left -= dt) <= 0 || list[i].expires <= now) list.splice(i,1);
       place();
     },
     clear() { list.length = 0; place(); },

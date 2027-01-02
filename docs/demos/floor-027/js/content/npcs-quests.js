@@ -13,16 +13,18 @@ import { t, getLang, onLangChange } from "./i18n.js";
 import { groundY, emitEvent, playSfx, readPosition, PHASE_IDS } from "./breath-system.js";
 
 export const NPC_DEFS = Object.freeze([
-  { id: "shen", zone: "town", spot: "watchtower", x: -24, z: 52, color: 0x3f6b8a, accent: 0xd8b25e, height: 1.74, model: "npc_town_gate_guard" },
+  { id: "shen", zone: "town", spot: "watchtower", x: -24, z: 52, color: 0x3f6b8a, accent: 0xd8b25e, height: 1.74, model: "npc_swordsman_corin" },
   { id: "awu", zone: "town", spot: "thermo", x: 22, z: 56, color: 0x7a5a8a, accent: 0xffb3d9, height: 1.66, model: "npc_intel_ranger" },
-  { id: "tao", zone: "town", spot: "forge", x: -34, z: 84, color: 0x8a4a2e, accent: 0xc9a24d, height: 1.7, model: "npc_female_blacksmith_classic" },
+  { id: "tao", zone: "town", spot: "forge", x: -34, z: 84, color: 0x8a4a2e, accent: 0xc9a24d, height: 1.64, model: "npc_blacksmith_marla" },
   { id: "bai", zone: "town", spot: "inn", x: 30, z: 86, color: 0xe8e0cc, accent: 0xb84a2e, height: 1.66, model: "npc_potion_crystal_merchant" },
   { id: "lu", zone: "town", spot: "guild", x: 8, z: 100, color: 0x3f7a5a, accent: 0x9fd8c8, height: 1.58, model: "npc_intel_ranger" },
-  { id: "gu", zone: "town", spot: "guild", x: -6, z: 104, color: 0x3a3f5a, accent: 0xc7b3ff, height: 1.78, model: "npc_kob_shield_guard" },
+  { id: "gu", zone: "town", spot: "guild", x: -6, z: 104, color: 0x3a3f5a, accent: 0xc7b3ff, height: 1.74, model: "npc_swordsman_corin" },
 ]);
 
 /** Optional shared NPC models (manifest floors_usable checked at runtime by the loader if provided). */
 export const NPC_MODEL_PATHS = Object.freeze({
+  npc_swordsman_corin: "../../shared/models/npcs/npc_swordsman_corin.glb",
+  npc_blacksmith_marla: "../../shared/models/npcs/npc_blacksmith_marla.glb",
   npc_town_gate_guard: "../../shared/models/npcs/npc_town_gate_guard.glb",
   npc_intel_ranger: "../../shared/models/npcs/npc_intel_ranger.glb",
   npc_female_blacksmith_classic: "../../shared/models/npcs/npc_female_blacksmith_classic.glb",
@@ -157,7 +159,7 @@ export class NpcQuestSystem {
     n.marker = marker;
 
     const label = this._makeLabel(() => t("npc." + n.id + ".name") + "・" + t("npc." + n.id + ".role"));
-    if (label) { label.position.y = h + 0.3; g.add(label); n.label = label; }
+    if (label) { label.position.y = h + 0.36; g.add(label); n.label = label; }
 
     const ring = new T.Mesh(new T.RingGeometry(0.55, 0.68, 24), new T.MeshBasicMaterial({ color: n.accent, transparent: true, opacity: 0.55, side: T.DoubleSide }));
     ring.rotation.x = -Math.PI / 2;
@@ -180,7 +182,7 @@ export class NpcQuestSystem {
       c.width = 256; c.height = 64;
       const tex = new T.CanvasTexture(c);
       const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-      spr.scale.set(2.4, 0.6, 1);
+      spr.scale.set(1.8, 0.45, 1);
       spr.userData.f27Text = textFn;
       spr.userData.f27Canvas = c;
       this._paintLabel(spr);
@@ -235,7 +237,7 @@ export class NpcQuestSystem {
       return;
     }
     try {
-      const res = await loader.call(this.ctx.modelLoader || this.ctx, n.model, path);
+      const res = await loader.call(this.ctx.modelLoader || this.ctx, n.model, path, n.id);
       const obj = res && (res.scene || res.object || res);
       if (obj && obj.isObject3D) {
         if (n.body) {
@@ -247,6 +249,43 @@ export class NpcQuestSystem {
         n.group.add(obj);
         n.modelLoaded = n.model;
         n.group.userData.npcModel = n.model;
+        // Bind skeletal AnimationMixer for animated shared NPCs (Idle / Talk / Walk / Wave)
+        const clips = Array.isArray(res?.animations) ? res.animations : [];
+        if (clips.length && this.THREE?.AnimationMixer) {
+          const mixer = new this.THREE.AnimationMixer(obj);
+          const actions = {};
+          for (const clip of clips) {
+            const key = String(clip.name || "").trim().toLowerCase();
+            if (!key) continue;
+            const act = mixer.clipAction(clip);
+            if (key === "wave") {
+              act.setLoop(this.THREE.LoopOnce, 1);
+              act.clampWhenFinished = true;
+            }
+            actions[key] = act;
+          }
+          n.mixer = mixer;
+          n.actions = actions;
+          n.activeAnim = null;
+          n.waveCooldown = 0;
+          n.wavePlayed = false;
+          n.waveElapsed = 0;
+          n.waveDuration = actions.wave ? Math.max(0.8, actions.wave.getClip().duration || 1.6) : 1.6;
+          mixer.addEventListener("finished", (ev) => {
+            if (actions.wave && ev.action === actions.wave && n.activeAnim === "wave") {
+              n.wavePlayed = true;
+              n.waveCooldown = 14.0;
+              this._transitionNpcAnim(n, "idle", 0.3);
+            }
+          });
+          n.group.userData.npcAnimations = Object.keys(actions);
+          if (actions.idle) {
+            actions.idle.play();
+            mixer.update(Math.random() * 1.5);
+            n.activeAnim = "idle";
+            n.group.userData.npcActiveAnim = "idle";
+          }
+        }
       } else {
         console.error("[floor027] NPC model returned empty", n.id, n.model, path);
       }
@@ -264,9 +303,19 @@ export class NpcQuestSystem {
     else if (o.id === "letter_wall") mesh = new T.Mesh(new T.BoxGeometry(2.6, 1.8, 0.1), this._mat(0x6b4a32));
     else if (o.kind === "collect") mesh = new T.Mesh(new T.DodecahedronGeometry(0.45), this._mat(o.color, { metalness: 0.3, roughness: 0.5 }));
     else if (o.id === "hunter_hut") mesh = new T.Mesh(new T.ConeGeometry(2.4, 3, 4), this._mat(o.color));
-    else if (o.id === "boss_gate") mesh = new T.Mesh(new T.BoxGeometry(6, 7, 0.8), this._mat(o.color, { metalness: 0.5 }));
-    else mesh = new T.Mesh(new T.CylinderGeometry(0.35, 0.45, 1.1, 8), this._mat(o.color));
-    mesh.position.y = o.id === "bulletin" ? 1.4 : o.id === "letter_wall" ? 1.6 : o.id === "boss_gate" ? 3.5 : o.id === "hunter_hut" ? 1.5 : 0.55;
+    else if (o.id === "boss_gate") {
+      // Orient double iron-bound stone gate perpendicular to the X-axis Dragon Corridor.
+      const gateGrp = new T.Group();
+      const slab = new T.Mesh(new T.BoxGeometry(0.85, 7.6, 8.2), this._mat(0x4b5c6e, { metalness: 0.42, roughness: 0.62 }));
+      const seam = new T.Mesh(new T.BoxGeometry(0.95, 7.4, 0.22), this._mat(0x283440, { metalness: 0.68, roughness: 0.42 }));
+      const seal = new T.Mesh(new T.BoxGeometry(0.98, 0.35, 3.6), this._mat(0x7fd4ff, { emissive: 0x3b8ec4, emissiveIntensity: 0.9, roughness: 0.25 }));
+      seal.position.y = 0.6;
+      gateGrp.add(slab, seam, seal);
+      mesh = gateGrp;
+    } else if (o.id === "shoal_survey") {
+      mesh = new T.Mesh(new T.OctahedronGeometry(0.32, 0), this._mat(0x8be2ff, { emissive: 0x388ac2, emissiveIntensity: 0.75, roughness: 0.22, metalness: 0.15 }));
+    } else mesh = new T.Mesh(new T.CylinderGeometry(0.35, 0.45, 1.1, 8), this._mat(o.color));
+    mesh.position.y = o.id === "bulletin" ? 1.4 : o.id === "letter_wall" ? 1.6 : o.id === "boss_gate" ? 3.8 : o.id === "hunter_hut" ? 1.5 : o.id === "shoal_survey" ? 0.75 : 0.55;
     mesh.castShadow = true;
     g.add(mesh);
     o.mesh = mesh;
@@ -368,7 +417,7 @@ export class NpcQuestSystem {
     if (s.bellArrayLit) setColor("corridor_bell", 0xffd27a, 0xaa7a20);
     if (s.hotPool === "removed") { const p = this.obj("hot_pool"); if (p && p.group) p.group.scale.set(1, 0.15, 1); setColor("hot_pipe", 0x555555); }
     if (s.hotPool === "regulated") setColor("hot_pipe", 0x7fd4ff, 0x225577);
-    if (s.bossGateOpen) { const g = this.obj("boss_gate"); if (g && g.mesh) { g.mesh.rotation.y = Math.PI / 2; g.mesh.position.x = 3.2; } }
+    if (s.bossGateOpen) { const g = this.obj("boss_gate"); if (g && g.mesh) { g.mesh.rotation.y = Math.PI / 2; g.mesh.position.z = 4.2; } }
     if (s.letterWall === "gap") setColor("letter_wall", 0xc8b08a);
     if (s.letterWall === "sealed") setColor("letter_wall", 0x8a6a4a, 0x332211);
     if (s.hutLamp === false) setColor("hunter_hut", 0x3a3030);
@@ -1177,6 +1226,65 @@ export class NpcQuestSystem {
     return null;
   }
 
+  _transitionNpcAnim(n, wantKey, fade = 0.28) {
+    if (!n || !n.mixer || !n.actions) return;
+    const nextKey = n.actions[wantKey] ? wantKey : (n.actions.idle ? "idle" : null);
+    if (!nextKey || nextKey === n.activeAnim) return;
+    const prev = n.activeAnim ? n.actions[n.activeAnim] : null;
+    const next = n.actions[nextKey];
+    next.reset().setEffectiveWeight(1).fadeIn(fade).play();
+    if (prev) prev.fadeOut(fade);
+    n.activeAnim = nextKey;
+    n.waveElapsed = nextKey === "wave" ? 0 : 0;
+    if (n.group) n.group.userData.npcActiveAnim = nextKey;
+  }
+
+  _updateNpcAnimation(n, dt, d) {
+    if (!n.mixer || !n.actions) return;
+    if (n.waveCooldown > 0) n.waveCooldown = Math.max(0, n.waveCooldown - dt);
+    if (d > 8.5) n.wavePlayed = false;
+
+    const talking = !!(this.dialogue && this.dialogue.speaker === n.id);
+    if (talking) {
+      // Closing dialogue should return smoothly to Idle without immediately re-waving.
+      n.wavePlayed = true;
+      n.waveCooldown = Math.max(n.waveCooldown || 0, 6.0);
+      this._transitionNpcAnim(n, "talk", 0.24);
+    } else if (n.moving) {
+      this._transitionNpcAnim(n, "walk", 0.24);
+    } else if (d < 5.6 && !n.wavePlayed && (n.waveCooldown || 0) <= 0 && n.actions.wave) {
+      this._transitionNpcAnim(n, "wave", 0.26);
+    } else if (n.activeAnim === "wave") {
+      n.waveElapsed = (n.waveElapsed || 0) + dt;
+      if (n.waveElapsed >= (n.waveDuration || 1.6)) {
+        n.wavePlayed = true;
+        n.waveCooldown = 14.0;
+        this._transitionNpcAnim(n, "idle", 0.3);
+      }
+    } else {
+      this._transitionNpcAnim(n, "idle", 0.28);
+    }
+    if (n.group && n.group.visible) n.mixer.update(dt);
+  }
+
+  /** Lightweight update called while dialogue is open so Talk animations keep playing. */
+  updateAnimations(dt, playerOrPos) {
+    if (!this.THREE) return;
+    const pos = readPosition(playerOrPos) || this.breath.playerPos;
+    for (const n of this.npcs) {
+      if (!n.group || !n.mixer) continue;
+      n.group.visible = n.visible;
+      const d = dist2(pos, n.pos);
+      if (d < 9) {
+        const want = Math.atan2(pos.x - n.pos.x, pos.z - n.pos.z);
+        let diff = want - n.group.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        n.group.rotation.y += diff * Math.min(1, dt * 4);
+      }
+      this._updateNpcAnimation(n, dt, d);
+    }
+  }
+
   _updateVisuals(dt, pos) {
     if (!this.THREE) return;
     const time = this.breath.time;
@@ -1192,7 +1300,11 @@ export class NpcQuestSystem {
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         n.group.rotation.y += diff * Math.min(1, dt * 4);
       }
-      if (n.body) n.body.position.y = Math.sin(time * 1.6 + n.phaseOff) * 0.015; // breathing idle
+      if (n.mixer && n.actions) {
+        this._updateNpcAnimation(n, dt, d);
+      } else if (n.body) {
+        n.body.position.y = Math.sin(time * 1.6 + n.phaseOff) * 0.015; // breathing idle
+      }
       if (n.marker) {
         const mk = this._markerFor(n.id);
         n.marker.visible = !!mk;
@@ -1293,8 +1405,16 @@ export class NpcQuestSystem {
   }
 
   restore(data) {
-    if (!data) return;
-    if (data.quests) for (const k of Object.keys(this.quests)) if (data.quests[k]) this.quests[k] = Object.assign(this.quests[k], data.quests[k]);
+    if (!data || typeof data !== "object") return;
+    const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+    if (isObj(data.quests)) for (const k of Object.keys(this.quests)) {
+      const saved = data.quests[k];
+      if (!isObj(saved)) continue;
+      const current = this.quests[k];
+      const merged = Object.assign({}, current, JSON.parse(JSON.stringify(saved)));
+      merged.data = Object.assign({}, current.data, isObj(saved.data) ? JSON.parse(JSON.stringify(saved.data)) : {});
+      this.quests[k] = merged;
+    }
     Object.assign(this.flags, data.flags || {});
     for (const f of Object.keys(this.flags)) this.breath.setFlag(f, this.flags[f]);
     Object.assign(this.sceneState, data.sceneState || {});
@@ -1302,6 +1422,7 @@ export class NpcQuestSystem {
     Object.assign(this.wallet, data.wallet || {});
     if (Array.isArray(data.npcPos)) for (const p of data.npcPos) { const n = this.npc(p.id); if (n && p.pos) n.pos = Object.assign({}, p.pos); }
     if (this.flags.flag_f027_hot_creek_exposed || this.flags.flag_f027_hot_creek_settled) this.breath.anomaly = 0;
+    if (Number.isFinite(this.sceneState.disturbanceRate)) this.breath.disturbanceRate = this.sceneState.disturbanceRate;
     const mb = this.quests.main.branch;
     if (mb) this.breath.setBranch(mb);
     this._applySceneVisuals();

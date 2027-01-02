@@ -4054,3 +4054,104 @@ test('暫存遊玩匯出的存檔匯入後，名字會補上', async () => {
   assert.deepEqual(nameOf(adapter), ['KIRITO', undefined]);
   assert.equal(stored(adapter).player.col, 10);
 });
+
+test('patchOnce：讀取失敗降級至記憶體後重送同一筆操作會被擋下，不會在分頁記憶體多扣一次', async () => {
+  const base = memoryAdapter();
+  let failRead = false;
+  const adapter = {
+    ...base,
+    durable: true,
+    read(key, also) {
+      if (failRead) return Promise.reject(new Error('disk read fault'));
+      return base.read(key, also);
+    },
+  };
+  const s = openSave({ floor: 10, adapter, legacy: null, channel: null, storage: null, dev: false, onStorageIssue() {} });
+  try {
+    assert.equal((await s.patch((w) => w.addCrystals('teleport', 2))).ok, true);
+    const op = { id: 'op-read-fault-1', intent: 'use-teleport', expiresAt: Date.now() + 60_000 };
+    let calls = 0;
+    const spend = (w) => {
+      calls++;
+      if (!w.addCrystals('teleport', -1)) throw new Error('empty');
+      return { left: w.get().inventory.crystals.teleport };
+    };
+    const first = await s.patchOnce(op, spend);
+    assert.equal(first.ok, true);
+    assert.equal(first.value.left, 1);
+    assert.equal(calls, 1);
+
+    failRead = true;
+    const failedLoad = await s.load();
+    assert.equal(failedLoad.persistent, false);
+    assert.equal(failedLoad.doc.inventory.crystals.teleport, 1);
+
+    const retry = await s.patchOnce(op, spend);
+    assert.equal(retry.ok, false);
+    assert.equal(retry.status, 'unavailable');
+    assert.equal(retry.reason, 'operation-unconfirmed');
+    assert.equal(calls, 1);
+    assert.equal((await s.load()).doc.inventory.crystals.teleport, 1);
+    assert.equal(stored(base).inventory.crystals.teleport, 1);
+  } finally { s.close(); }
+});
+
+test('patchOnce：expectedSwap 與換檔序號不符時拒絕（含同 save_id 且已有回執），不影響新開記憶體與暫存模式', async () => {
+  const base = memoryAdapter();
+  const adapter = { ...base, durable: true };
+  const s = openSave({ floor: 10, adapter, legacy: null, channel: null, storage: null, dev: false });
+  const peer = openSave({ floor: 10, adapter, legacy: null, channel: null, storage: null, dev: false, onReplaced() {} });
+  try {
+    assert.equal((await s.patch((w) => w.addCrystals('teleport', 2))).ok, true);
+    const loaded = await s.load();
+    assert.equal(Number.isSafeInteger(loaded.swap), true);
+    const op = { id: 'op-swap-check-1', intent: 'use-teleport', expiresAt: Date.now() + 60_000, expectedSwap: loaded.swap };
+    assert.equal((await s.patchOnce(op, (w) => { w.addCrystals('teleport', -1); return true; })).ok, true);
+
+    const replaced = await peer.replace(await s.exportJSON(), { confirmed: true });
+    assert.equal(replaced.ok, true);
+    const afterSwap = await peer.load();
+    assert.equal(afterSwap.doc.save_meta.save_id, loaded.doc.save_meta.save_id);
+
+    let ran = 0;
+    const staleRetry = await peer.patchOnce(op, () => { ran++; return true; });
+    assert.equal(staleRetry.ok, false);
+    assert.equal(staleRetry.reason, 'save-changed');
+    assert.equal(ran, 0);
+    assert.equal(stored(base).inventory.crystals.teleport, 1);
+
+    // 暫存模式與新開的記憶體實例仍可正常使用 patchOnce 並防重
+    const blocked = { getItem() { throw new Error('denied'); }, setItem() {} };
+    const temp = session(10, { legacy: blocked }).s;
+    await temp.load();
+    assert.equal((await temp.startTemp()).ok, true);
+    const tempOp = { id: 'op-temp-1', intent: 'temp-spend', expiresAt: Date.now() + 60_000 };
+    let tempRuns = 0;
+    assert.equal((await temp.patchOnce(tempOp, (w) => { tempRuns++; w.addCol(5); return 5; })).value, 5);
+    const tempDup = await temp.patchOnce(tempOp, (w) => { tempRuns++; w.addCol(5); return 5; });
+    assert.equal(tempDup.duplicate, true);
+    assert.equal(tempRuns, 1);
+  } finally { s.close(); peer.close(); }
+});
+
+test('patchOnce：未接 onReplaced 的 session 被別頁換檔降級後，重送回 unavailable/replaced 且不重跑回呼', async () => {
+  const base = memoryAdapter();
+  const adapter = { ...base, durable: true };
+  const s = openSave({ floor: 10, adapter, legacy: null, channel: null, storage: null, dev: false, onStorageIssue() {} });
+  const peer = openSave({ floor: 10, adapter, legacy: null, channel: null, storage: null, dev: false, onReplaced() {} });
+  try {
+    assert.equal((await s.patch((w) => w.addCrystals('teleport', 2))).ok, true);
+    const op = { id: 'op-replaced-1', intent: 'use-teleport', expiresAt: Date.now() + 60_000 };
+    let calls = 0;
+    assert.equal((await s.patchOnce(op, (w) => { calls++; w.addCrystals('teleport', -1); return true; })).ok, true);
+    assert.equal((await peer.replace(await s.exportJSON(), { confirmed: true })).ok, true);
+    const degradedLoad = await s.load();
+    assert.equal(degradedLoad.persistent, false);
+    const retry = await s.patchOnce(op, (w) => { calls++; w.addCrystals('teleport', -1); return true; });
+    assert.equal(retry.ok, false);
+    assert.equal(retry.status, 'unavailable');
+    assert.equal(retry.reason, 'replaced');
+    assert.equal(calls, 1);
+    assert.equal(stored(base).inventory.crystals.teleport, 1);
+  } finally { s.close(); peer.close(); }
+});

@@ -129,7 +129,7 @@ export function createPits(scene) {
       mat3 about(vec3 a,float w){float c=cos(w),s=sin(w),t=1.-c;return mat3(t*a.x*a.x+c,t*a.x*a.y+s*a.z,t*a.x*a.z-s*a.y,t*a.x*a.y-s*a.z,t*a.y*a.y+c,t*a.y*a.z+s*a.x,t*a.x*a.z+s*a.y,t*a.y*a.z-s*a.x,t*a.z*a.z+c);}\n` + shader.vertexShader
       .replace('#include <beginnormal_vertex>', `
         vPit=int(rest.w+.5);float time=uFallen[vPit],ride=uRider[vPit].z,under_=ride*(1.-smoothstep(1.6,2.6,distance(mid.xz,uRider[vPit].xy))),since=max(0.,time-turn.w*(1.-ride)),lands=sqrt(rest.x/4.905),share=min(1.,since/lands);
-        mat3 spin=about(normalize(turn.xyz+vec3(.01,0.,.01)),rest.y*mix(share*(1.6-.6*share),share*share*share,ride)*(1.+.10*sin(share*9.)));
+        mat3 spin=about(normalize(turn.xyz+vec3(.01,0.,.01)),rest.y*mix(share*(1.6-.6*share),share*share*share,ride)*(1.+.10*sin(share*9.))*(1.-.92*under_)); // the piece somebody rides stays nearly level
         vec3 objectNormal=spin*normal;`)
       .replace('#include <begin_vertex>', `
         float crumbled=1.-max(rest.z,under_)*smoothstep(-.12*under_,.35-.20*under_,since-lands); // what you land on goes to pieces

@@ -1,7 +1,8 @@
-// 主線裡玩家身上帶的東西：替露米娜揹的花瓣木箱、她給的隨身花燈。走路的地圖都用這一份（core/walk-zone.mjs）。
+// 主線裡玩家身上帶的東西：替露米娜揹的花瓣木箱、她給的隨身花燈、上山裝礦的簍子。走路的地圖都用這一份（core/walk-zone.mjs）。
 import * as THREE from 'three';
 import { fuse } from '../core/fuse.mjs';
 import { buildLamp } from '../models/flower-lamp.mjs';
+import { buildBasket } from './forge-props.mjs';
 import { sin, clamp } from '../core/math.mjs';
 
 // 木箱：六格，格子裡是會亮的花瓣。原點在背後那一面的中央
@@ -38,16 +39,19 @@ export function buildCrate() {
 
 // me：玩家的人形（core/fighter.mjs）。箱子掛在左腰後面，燈掛在右腰前面
 export function createCarry({ me, env }) {
-  const hips = (me.hero?.bones ?? me.bones).Hips ?? me.bones.Hips;
+  const bones = me.hero?.bones ?? me.bones,
+    hips = bones.Hips ?? me.bones.Hips,
+    chest = bones.Chest ?? bones.Spine2 ?? me.bones.Chest;
   let crate = null,
-    lamp = null;
-  const hang = (o, x, y, z, s) => {
+    lamp = null,
+    basket = null;
+  const hang = (o, x, y, z, s, bone = hips) => {
     // 新模型的骨架有自己的縮放，換算回公尺
-    hips.updateWorldMatrix(true, false);
-    const k = new THREE.Vector3().setFromMatrixScale(hips.matrixWorld).x || 1;
+    bone.updateWorldMatrix(true, false);
+    const k = new THREE.Vector3().setFromMatrixScale(bone.matrixWorld).x || 1;
     o.scale.setScalar(s / k);
     o.position.set(x / k, y / k, z / k);
-    hips.add(o);
+    bone.add(o);
   };
   return {
     box(on) {
@@ -66,11 +70,21 @@ export function createCarry({ me, env }) {
       }
       if (lamp) lamp.root.visible = on;
     },
+    // 礦簍揹在背上；ore 是採到幾塊
+    basket(on) {
+      if (on && !basket) {
+        basket = buildBasket({ env });
+        hang(basket.root, 0, 0.02, -0.13, 0.95, chest);
+      }
+      if (basket) basket.root.visible = on;
+    },
+    ore: n => basket?.root.fill(n),
     update(clock, v) {
       if (lamp?.root.visible) lamp.root.rotation.set(0.06 * sin(clock * 1.9) - 0.09 * clamp(v / 4, 0, 1.4), 0, 0.05 * sin(clock * 1.4));
     },
     dispose() {
       lamp?.dispose();
+      basket?.dispose();
     },
   };
 }

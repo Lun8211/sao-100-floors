@@ -236,8 +236,11 @@ function boots(A, tone, { top = 0.37, cuff = true, slim = 1 } = {}) {
       grid(
         14,
         12,
-        (u, v) => {
-          const z = -0.074 + 0.272 * v,
+        (u, t) => {
+          // 前兩圈把後跟收圓（不收的話鞋子是一根後面開口的管子，走開時看得到裡面），其餘沿著腳往前
+          const v = clamp((t - 1 / 6) / (5 / 6)),
+            shut = clamp(t * 6) * (PI / 2),
+            z = -0.074 + 0.272 * v - 0.013 * cos(shut),
             e = u * PI * 2,
             w =
               0.05 *
@@ -246,7 +249,7 @@ function boots(A, tone, { top = 0.37, cuff = true, slim = 1 } = {}) {
                 sqrt(clamp((1 - v) / 0.1)) +
               0.0015,
             h = mix(0.115, 0.045, pow(v, 0.7)) * (v < 0.05 ? 0.85 : 1) * mix(0.4, 1, sqrt(clamp((1 - v) / 0.1)));
-          return [q + cos(e) * w, max(0.012, h * 0.5 + sin(e) * h * 0.56), z];
+          return [q + cos(e) * w * sin(shut), max(0.012, h * 0.5 + sin(e) * h * 0.56 * sin(shut)), z];
         },
         { wrap: true, k: [0.06, 0, 0], out: [q, 0.05, 0.03], tint: (u, v) => dim(tone, 0.8 + 0.3 * v) },
       ),
@@ -257,8 +260,8 @@ function boots(A, tone, { top = 0.37, cuff = true, slim = 1 } = {}) {
         14,
         6,
         (u, v) => {
-          const t = v * 2 - 1,
-            z = -0.077 + 0.28 * (v * 0.5 + 0.5 * v),
+          const t = sin((v - 0.5) * PI), // 兩頭的圈排密一點，後跟才是圓的
+            z = -0.09 + 0.293 * (t * 0.5 + 0.5),
             e = u * PI * 2,
             w = 0.053 * pow(max(0, 1 - pow(abs(t), 3.5)), 0.5) + 0.001;
           return [q + cos(e) * w, sin(e) > 0 ? 0.014 : 0, z];
@@ -270,8 +273,8 @@ function boots(A, tone, { top = 0.37, cuff = true, slim = 1 } = {}) {
   }
 }
 // 皮帶、扣環與一個小包
-function belt(A, { pouch = true, fat = 0.02 } = {}) {
-  const hip = shell(CHEST, { n: 2.2 });
+// hip：繫在什麼形狀外面，(a, y, 往外多少) → [x, y, z]。不給就是身體本身
+function belt(A, { pouch = true, fat = 0.02, hip = shell(CHEST, { n: 2.2 }) } = {}) {
   onShell(A, hip, 'Hips', { top: 1.0, low: 0.966, off: fat, nu: 34, nv: 1, tint: LEATHER, k: [0.12, 0, 0], rim: 0.0024 });
   const b = hip(0.12, 0.983, fat + 0.006);
   A.add(
@@ -917,11 +920,18 @@ const frontHem = (x, y) => {
   ];
 };
 
-const strandMat = (env, tone) =>
-  new THREE.MeshStandardMaterial({
+// fine：一根一根的細毛（models/hair.mjs 的 bristles）。單片的毛從背面看也要照朝外的方向受光，不然翹起來的髮梢會發黑
+const strandMat = (env, tone, fine = false) => {
+  const m = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.52, metalness: 0, envMap: env, envMapIntensity: 0.5, emissive: tone,
     emissiveIntensity: 0.035, side: THREE.DoubleSide,
   });
+  if (fine)
+    m.onBeforeCompile = q => {
+      q.fragmentShader = '#undef DOUBLE_SIDED\n' + q.fragmentShader;
+    };
+  return m;
+};
 // 只換頭：臉、脖子、頭髮。f 是 buildCaptain() 做的人形；eyes 傳 [-1] 就是閉著眼
 export function newHead(f, env, L, { low = false, eyes = [0.5], seed = 5, wide = 1, band = null, share = null } = {}) {
   const sk = f.meshes[0].skeleton,
@@ -943,7 +953,7 @@ export function newHead(f, env, L, { low = false, eyes = [0.5], seed = 5, wide =
         if (band) headband(H, lin(band));
       }),
     );
-  const m = new THREE.SkinnedMesh(share?.hair.geometry ?? H.merge(index), strandMat(env, L.tones[0]));
+  const m = new THREE.SkinnedMesh(share?.hair.geometry ?? H.merge(index), strandMat(env, L.tones[0], L.fine));
   m.name = 'folk.hair';
   m.bind(sk, f.meshes[0].bindMatrix);
   m.frustumCulled = false;

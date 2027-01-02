@@ -546,51 +546,41 @@ export function climate(scene, renderer, camera) {
         }
         return;
       }
-      if (id === 'T01' || id === 'S06') {
-        const inner = id === 'T01',
-          warm = !!dusk.value;
+      if (id === 'T01') {
         const up = new T.Vector3(0, 1, 0);
-        light.target.position
-          .set(0, inner ? 45 : 4, inner ? -tower : -gate + 66)
-          .applyAxisAngle(up, -step);
-        const ray = inner ? new T.Vector3(-76, 135, 173) : new T.Vector3(67, 76, -211);
-        light.position.copy(light.target.position).add(ray.applyAxisAngle(up, -step));
-        light.color.set(inner ? 0xffcb89 : warm ? 0xffb567 : 0xffe4b7);
-        light.intensity = inner ? 2.72 : warm ? 4.31 : 3.85;
-        hemi.color.set(inner ? 0xa2b0d1 : warm ? 0xb5c1fe : 0xe1efff);
-        hemi.groundColor.set(inner ? 0x806454 : warm ? 0xc09482 : 0xb79872);
-        hemi.intensity = inner ? 0.67 : warm ? 0.98 : 1.3;
-        scene.environmentIntensity = inner ? 0.32 : warm ? 0.54 : 0.76;
+        light.target.position.set(0, 45, -tower).applyAxisAngle(up, -step);
+        light.position.copy(light.target.position).add(new T.Vector3(-76, 135, 173).applyAxisAngle(up, -step));
+        light.color.set(0xffcb89);
+        light.intensity = 2.72;
+        hemi.color.set(0xa2b0d1);
+        hemi.groundColor.set(0x806454);
+        hemi.intensity = 0.67;
+        scene.environmentIntensity = 0.32;
         if (scene.fog) {
-          scene.fog.color.set(inner ? 0x302931 : warm ? 0xe3a493 : 0xcadfeb);
-          scene.fog.density = inner ? 0.00195 : 0.00085;
+          scene.fog.color.set(0x302931);
+          scene.fog.density = 0.00195;
         }
         return;
       }
-      if (['C02', 'S02', 'S04'].includes(id)) {
-        const timber = id === 'C02',
-          far = id === 'S04',
+      if (id === 'S02' || id === 'S04') {
+        const far = id === 'S04',
           twilight = dusk.value > 0;
-        const offset = timber ? step * 2 : step;
-        if (scene.fog) scene.fog.density = timber ? 0.0043 : far ? 0.00095 : 0.00067;
+        if (scene.fog) scene.fog.density = far ? 0.00095 : 0.00067;
         light.color.set(twilight ? 0xffb561 : 0xffe7c4);
-        light.intensity = twilight ? 4.26 : timber ? 3.91 : 4.15;
+        light.intensity = twilight ? 4.26 : 4.15;
         hemi.color.set(twilight ? 0xadc1fa : 0xd6e9ff);
         hemi.groundColor.set(twilight ? 0xa87466 : 0xd5b28d);
         hemi.intensity = twilight ? 0.83 : 1.29;
         scene.environmentIntensity = twilight ? 0.49 : 0.75;
-        const at = far
-          ? new T.Vector3(0, 171, -tower)
-          : new T.Vector3(0, 0, timber ? -gate + 18 : -gate - 6);
-        light.target.position.copy(at.applyAxisAngle(new T.Vector3(0, 1, 0), -offset));
-        const dir = twilight
-          ? new T.Vector3(-1, 0.21, 0.31)
-          : new T.Vector3(timber ? 1.16 : 1, timber ? 1.38 : 0.92, timber ? 0.63 : 0.45);
+        const up = new T.Vector3(0, 1, 0),
+          at = far ? new T.Vector3(0, 171, -tower) : new T.Vector3(0, 0, -gate - 6),
+          dir = twilight ? new T.Vector3(-1, 0.21, 0.31) : new T.Vector3(1, 0.92, 0.45);
+        light.target.position.copy(at.applyAxisAngle(up, -step));
         light.position.copy(light.target.position).add(
           dir
             .normalize()
             .multiplyScalar(far ? 780 : 165)
-            .applyAxisAngle(new T.Vector3(0, 1, 0), -offset),
+            .applyAxisAngle(up, -step),
         );
         return;
       }

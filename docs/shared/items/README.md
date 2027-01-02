@@ -20,7 +20,7 @@ python -m http.server 8000 --directory docs
 
 | 模組 | 接入方式 |
 | --- | --- |
-| S06 | `createCrystalEngine` 消費 `openSave` session。使用 `patchOnce(operation, fn)`，同一筆交易寫主檔與有限的 `op_dedup` 旁鍵。旁鍵和存檔修訂號分開，匯出不帶回執，換檔以新 `save_id` 判別。 |
+| S06 | `createCrystalEngine` 消費 `openSave` session。使用 `patchOnce(operation, fn)`，主檔和回執一起寫入（`op_dedup` 旁鍵，與存檔修訂號分開）。匯出不含回執。回執按 `save_id` 區分，換檔時識別碼可能沿用；準備轉移時會一併讀取 `main-swap` 換檔序號，提交時於同一筆交易核對 `expectedSwap`。直接呼叫 `patchOnce` 且未傳 `expectedSwap` 時，換檔後若仍有同 `save_id` 的有效回執，意圖與到期時間相同會回先前結果，其中一項不同則回 `operation-conflict`。 |
 | S16 | 樓層在 `getContext()` 提供當下的區域標籤、樓層、場景，以及角色 `state`、`derived` 與 `rules`。執行期呼叫原有 `explainAction('crystal')`，並在提交時重新核對。 |
 | S17、S19、S20 | 生活技能、商店、鍛造沿用各自的交易與背包接法，可用 `resolveItem` 查靜態道具資料。裝備實例的 `uid`、耐久及 `crafted_by` 仍由原有模組維護。 |
 | S29、S40 | S29 路石維持原本的使用方式。S40 在第 10／80 層的「物品 → 消耗品」提供轉移結晶。城鎮掛載確認 ready 後，由主程式在同一筆 S06 交易寫入扣物、續玩點和回執。只供檢視、載入失敗或取消時，復原原場景而不重寫存檔。 |

@@ -104,6 +104,9 @@ jobs:
           node --test "docs/shared/assets/tests/*.test.mjs" scripts/asset_manifest.test.mjs scripts/asset_index.test.mjs scripts/asset_backup.test.mjs scripts/asset_upload.test.mjs scripts/sync_hf_readme.test.mjs
           node scripts/asset_manifest.mjs --check
 
+      - name: Test shared wild monster rewards and pilot floors
+        run: node --test docs/shared/field-rewards/tests/rewards.test.mjs docs/demos/floor-015/field-loot.test.mjs docs/demos/floor-024/field-loot.test.mjs
+
       - name: List external asset changes for reviewers (never blocks)
         continue-on-error: true
         run: |

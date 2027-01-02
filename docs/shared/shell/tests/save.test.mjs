@@ -122,6 +122,26 @@ t('場景不能自行登記已到訪，載入途中被別的分頁換層也不�
   assert.deepEqual(stored(adapter), before);
 });
 
+t('持久後端在出發與提交之間換檔（沿用 save_id 且出發條件不變），轉移結晶仍拒扣', async () => {
+  const adapter = { ...memoryAdapter(), durable: true };
+  const save = await paidRoute(adapter);
+  assert.equal((await save.commitTravel(80, 'town', 'gate', true)).ok, true);
+  assert.equal((await save.commitTravel(10, 'town', 'town-gate', true)).ok, true);
+  const route = await save.crystalRoute(routeFrom, routeTo, crystalCatalog);
+  assert.equal(Number.isSafeInteger(route.expectedSwap), true);
+  const replacer = openSave({ floor: 10, adapter, channel: null, legacy: null });
+  try {
+    const exported = await replacer.exportJSON();
+    assert.equal((await replacer.replace(exported, { confirmed: true })).ok, true);
+  } finally { replacer.close(); }
+  const before = stored(adapter);
+  assert.equal(before.save_meta.save_id, route.saveId);
+  const result = await save.commitCrystalTravel(routeTo, routeFrom, { ...route, catalog: crystalCatalog, operation: newCrystalOperation() });
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /存檔或出發地已變動/);
+  assert.deepEqual(stored(adapter), before);
+});
+
 // 假的頻道：同一個 bus 上的頻道互相收得到訊息（不含自己），訊息非同步送達
 function fakeBus() {
   const all = [];

@@ -65,4 +65,6 @@ python scripts/build_item_catalog.py --check --base origin/main
 
 CI 阻擋衝突定義、重用失效 ID、把同一層的遊戲用 ID 指向不同道具，以及移除已發布的 ID 卻沒有留下別名或停用紀錄。缺定義的引用列出位置，讓仍在對稿的樓層可逐步補齊。生成目錄會保留來源檔路徑和行號，方便在 GitHub 檢視歷史。結晶轉移、存檔與測試請見 [執行期指南](../../docs/shared/items/README.md)。
 
+若兩個 PR 各自通過檢查、先後合併後仍發生撞號，GitHub Pages 的 `build_item_catalog.py --build` 會中斷發布。遇到時先在本機執行 `python scripts/build_item_catalog.py --build` 找出衝突的 `item_id` 與來源檔行號，對照 `id-history.json` 保留已發布或已登記的 ID，將尚未發放的定義改用新 ID（若兩者都已發放，則依上表以 `aliases` 相容保留原 ID），重跑 `python scripts/build_item_catalog.py --check --base origin/main` 通過後再合併修正。
+
 `published` 初始登記來自已核對的共用存檔發放程式。舊程式才有的定義集中在 `legacy-issued.json`，樓層新增完整規格時可以把定義搬回自己的來源檔，沿用同一 ID。已登記的物品不能改回草稿；已發布的結晶也不能直接改用另一個存檔欄位。S40 讀背包時可從別名補上顯示名稱，保留原背包列、數量、裝備引用與劇情物品。沒有發放的測試物品仍能改名、調整數值、換 ID 或移除。

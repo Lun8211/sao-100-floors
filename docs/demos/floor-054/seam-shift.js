@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 import * as T from 'three';
 import {windAt} from './flowers.js';
 import {makeCoat} from './seam-coat.js';
@@ -44,13 +44,14 @@ function worker(group,actor,side){
   const head=root.getObjectByName('Head'),shawl=root.getObjectByName('HalfShawl');
   const hand=grip(root,side);
   const freeArm=root.getObjectByName(side==='Right'?'LeftArm':'RightArm');
-  function place(t,dt,yaw,speed=0){
+  // `grasp` closes the fingers of a sculpted hand on the collar it carries.
+  function place(t,dt,yaw,speed=0,grasp=0){
     if(root.parent!==offset){group.add(offset);offset.add(root)}
     offset.rotation.y=yaw-root.rotation.y;
     offset.position.copy(root.position).applyQuaternion(offset.quaternion).negate().add(at);
     // Actor.update only sets the X/Y bends of an idle elbow.
     hand.reset();
-    actor.update(t,dt,{speed});
+    actor.update(t,dt,{speed,grasp});
   }
   function release(){
     if(root.parent!==offset)return;
@@ -73,7 +74,7 @@ export function seamShift(group,npcs,journal){
   function reset(){clear();age=0}
   function exchange(t,dt){
     if(!coat){
-      coat=makeCoat(hemo.actor.root.children.find(n=>n.isSkinnedMesh).material);
+      coat=makeCoat(hemo.actor.root.children.find(n=>n.isSkinnedMesh&&n.name!=='Folk_Skin').material);
       group.add(coat);
     }
     coat.visible=true;
@@ -81,8 +82,9 @@ export function seamShift(group,npcs,journal){
     const offer=smoothstep(beat,.25,1.65),accept=smoothstep(beat,2.53,3.92);
     const turn=offer+accept-1;
     const meet=offer-accept,look=smoothstep(beat,1.3,1.93)-smoothstep(beat,2.14,2.84);
-    hemo.place(t,dt,.88+.18*offer);
-    bai.place(t,dt,-1.12+.31*accept);
+    const carried=1-smoothstep(beat,2.54,3.26),taken=smoothstep(beat,.84,1.62);
+    hemo.place(t,dt,.88+.18*offer,0,carried);
+    bai.place(t,dt,-1.12+.31*accept,0,taken);
     hemo.head.rotation.y+=.082+.172*look;
     hemo.head.rotation.x+=.25*(1-look)-.17*look;
     bai.head.rotation.x+=.43-.24*look;
@@ -93,8 +95,8 @@ export function seamShift(group,npcs,journal){
     const wind=windAt(t,coat.position.x,coat.position.z);
     coat.rotation.set(-.052-.024*wind,-.17*turn,.049*wind+.067*turn);
     // Both grips are seated for a full beat. Only then does one let go.
-    hemo.hand.hold(coat,-.145,-.035,.107,1-smoothstep(beat,2.54,3.26));
-    bai.hand.hold(coat,.145,-.035,.107,smoothstep(beat,.84,1.62));
+    hemo.hand.hold(coat,-.145,-.035,.107,carried);
+    bai.hand.hold(coat,.145,-.035,.107,taken);
   }
   function stroll(t,dt,u){
     const glance=smoothstep(age,.15,.62)-smoothstep(age,1.02,1.79)

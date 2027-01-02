@@ -3,7 +3,7 @@
  * 職責：存檔遷移（只換一次）、每日可重複收入上限 8,800、bound 特級結晶、
  *       商人 NPC 交易（買/賣/賣回）、閒聊親密度與殺價、素材庫存閉環。
  * 價格全部引用 economy-config.js。存檔：floor055_world（版本/每日/交易/綁定），
- * 柯爾餘額與既有 sao055-expansion-v1 同寫（addCol/spendCol 一次寫兩邊）。
+ * 珂爾餘額與既有 sao055-expansion-v1 同寫（addCol/spendCol 一次寫兩邊）。
  * 四任務 42,000 核對 3D 頁未發放，本模組不新增發放（避免重複計算）。
  */
 import {
@@ -97,7 +97,7 @@ function affRecord(kind) {
   return s.affDay[kind];
 }
 /**
- * 發放柯爾。repeat=true 計入每日上限（滿額回 0、素材照掉）；
+ * 發放珂爾。repeat=true 計入每日上限（滿額回 0、素材照掉）；
  * 一次性收入 repeat=false 不受上限。回傳實際發放額。
  */
 function addCol(amount, opts = {}) {
@@ -110,7 +110,7 @@ function addCol(amount, opts = {}) {
     if (grant < amount && capToastDay !== daily.date) {
       capToastDay = daily.date;
       kernel.toast?.("今日收入已達上限",
-        `可重複收入每日上限 ${ECO55.dailyCap.toLocaleString("en-US")} 柯爾（4 晚）；素材照樣掉落，明天再來。`, 4);
+        `可重複收入每日上限 ${ECO55.dailyCap.toLocaleString("en-US")} 珂爾（4 晚）；素材照樣掉落，明天再來。`, 4);
     }
   }
   kernel.player.col += grant;
@@ -207,7 +207,7 @@ function firstBuyLine(npcName) {
 }
 function noMoney(npcName, price) {
   const t = TRADERS55[npcName];
-  kernel.toast?.("柯爾不夠",
+  kernel.toast?.("珂爾不夠",
     `${t ? t.noMoney + " " : ""}需要 ${price.toLocaleString("en-US")}，持有 ${kernel.player.col.toLocaleString("en-US")}`, 3.4);
 }
 function buyGoods(npcName, goodsId, qty = 1) {
@@ -218,12 +218,12 @@ function buyGoods(npcName, goodsId, qty = 1) {
   if (!spendCol(unit * qty)) { noMoney(npcName, unit * qty); return false; }
   if (g.kind === "service") {
     const msg = applyGoodsEffect(g.id);
-    kernel.toast?.(g.name, `${msg}（-${unit.toLocaleString("en-US")} 柯爾）`, 3.4);
+    kernel.toast?.(g.name, `${msg}（-${unit.toLocaleString("en-US")} 珂爾）`, 3.4);
   } else {
     const s = st();
     s.inventory[g.name] = (s.inventory[g.name] || 0) + qty;
     kernel.toast?.(`買入 ${g.name} ×${qty}`,
-      `-${(unit * qty).toLocaleString("en-US")} 柯爾 · 在交易面板「持有」使用`, 3);
+      `-${(unit * qty).toLocaleString("en-US")} 珂爾 · 在交易面板「持有」使用`, 3);
   }
   kernel.sfx?.("chime"); firstBuyLine(npcName); persist();
   return true;
@@ -236,7 +236,7 @@ function buyArmor(npcName, armorId) {
   if (!spendCol(price)) { noMoney(npcName, price); return false; }
   s.ownedArmors.push(armorId);
   kernel.sfx?.("chime");
-  kernel.toast?.(`買入防具「${a.name}」`, `-${price.toLocaleString("en-US")} 柯爾 · 點「裝備」穿上`, 3.2);
+  kernel.toast?.(`買入防具「${a.name}」`, `-${price.toLocaleString("en-US")} 珂爾 · 點「裝備」穿上`, 3.2);
   firstBuyLine(npcName); persist();
   return true;
 }
@@ -301,7 +301,7 @@ function sellMaterial(npcName, name, qty = 1) {
   if (s.materials[name] <= 0) delete s.materials[name];
   kernel.sfx?.("chime");
   kernel.toast?.(`賣出 ${name} ×${plan.qty}`,
-    `+${grant.toLocaleString("en-US")} 柯爾` +
+    `+${grant.toLocaleString("en-US")} 珂爾` +
     (plan.qty < want ? `（今日額度只收 ${plan.qty} 件，其餘保留）` : ""), 3);
   persist();
   return true;
@@ -354,7 +354,7 @@ function sellBack(npcName, kind, idOrName) {
   const grant = addCol(price, { repeat: false, source: "sell-back" });
   if (grant <= 0) return false;
   kernel.sfx?.("chime");
-  kernel.toast?.(`賣回 ${label}`, `+${grant.toLocaleString("en-US")} 柯爾`, 2.8);
+  kernel.toast?.(`賣回 ${label}`, `+${grant.toLocaleString("en-US")} 珂爾`, 2.8);
   persist();
   return true;
 }
@@ -433,7 +433,7 @@ function migrateOnce() {
   persist();                                 // 版本標記與新餘額同寫兩邊
   if (oldCol !== null)
     kernel.toast?.("Cardinal 定價遷移",
-      `舊餘額 ${oldCol.toLocaleString("en-US")} → ${kernel.player.col.toLocaleString("en-US")} 柯爾（扣起始 128,400、上限 110,000，只換一次；已購武器保留）`, 5);
+      `舊餘額 ${oldCol.toLocaleString("en-US")} → ${kernel.player.col.toLocaleString("en-US")} 珂爾（扣起始 128,400、上限 110,000，只換一次；已購武器保留）`, 5);
   return { migrated: true, oldCol, col: kernel.player.col };
 }
 

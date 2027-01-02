@@ -2,7 +2,7 @@
 
 第 1～99 層共用的存檔與背包模組，依 [#386](https://github.com/waterdolphinkiller/sao-100-floors/issues/386) 的定案實作。純 ES module，沒有相依套件，瀏覽器和 Node 18+ 都能跑。存檔格式是 [`systems/save-schema.json`](../../../systems/save-schema.json) v1.0 加上選填欄位；等 #315 的欄位就緒後，再統一升到 v1.1。v1.0 的必填結構不變；已經帶著同名欄位的舊存檔，也要符合新增的欄位限制（例如 `category` 只能是三個分頁之一），不符合時模組回報 `unusable`、保留原文不寫。
 
-- 存放在 IndexedDB：資料庫 `aincrad-save`，store `saves`，鍵 `main`。
+- 存放在 IndexedDB：資料庫 `aincrad-save`，store `saves`，鍵 `main`。S40 主程式原型使用自己的資料庫 `aincrad-shell-trial`，並關閉舊鍵匯入與鏡像（`legacy: null`、`mirror: false`）。
 - 舊鍵 `localStorage['sao_save_state']` 單向匯入、單向鏡像：
   - 只在**確認**正式主檔是空的時匯入一次。`load()` 會在同一個交易裡把匯入結果寫成主檔（dev／唯讀 session 只顯示、不寫）；`patch()` 則和第一次寫入一起寫。
   - 舊鍵存在但不能匯入（無法解析、主版本較新、缺必填欄位）時，`load()`／`patch()` 回報 `unusable` 或 `readonly`，並帶 `source: 'legacy'`；不寫主檔、不鏡像，舊鍵原文不動。玩家確認後才能用 `replace()`／`importFile()` 重新開始或匯入，舊鍵原文會在同一個交易裡先存進隔離區（`quarantine-legacy-<時間>`）。在那之前，`exportFile()`、`exportJSON()` 可以拿到舊鍵原文。
@@ -362,6 +362,24 @@ const worn = await save.patch((w) => {
   - 預設在一般讀寫即核對本機換檔序號，且平常一般存檔仍合併差額；從未 `load()` 過、每次新開連線直接 `patch()` 的短命寫入會以當下主檔為準，不誤擋。使用舊模組或未支援本機序號的後端，本機序號遺失、損壞或整庫重建後剛好重號，或讀取成功卻繼續傳入舊遊戲資料，都可能失去保護。`localStorageAdapter` 僅適合單一分頁。
   - 本機序號存在同一個資料庫的 `main-swap`，每次換檔在同一筆交易裡更新，不進存檔和匯出檔。自己寫的後端要支援時，`read`、`update` 的寫法見 `save.js` 的「儲存後端」。
 - `openSave({ floor, adapter: localStorageAdapter() })`：改存 `localStorage['aincrad-save.main']`（例如沒有 IndexedDB 的測試環境），API 不變。不能拿舊鍵 `sao_save_state` 當主鍵。**只給單一分頁或測試用，不要用在正式樓層**：兩個分頁共用同一份主檔時，存檔可能少一筆，而且兩邊都回報成功（預設的 IndexedDB 沒有這個問題）。另外，localStorage 的多個鍵**不是** IndexedDB 那樣的原子交易。模組先寫隔離副本，主檔最後寫；隔離副本寫不進去（例如空間不足）時主檔不變、回報失敗，但可能留下一份多餘的隔離副本。
+
+## 防重交易（`patchOnce`）
+
+`save.patchOnce(operation, fn)` 供付費消耗或跨層提交等不可重複執行的操作使用；在同一個交易裡讀寫主檔（`main`）、換檔序號（`main-swap`）與有限的回執旁鍵（`op_dedup`）。匯出與舊鍵鏡像只取主檔，不含回執；主程式 S40 使用自己的資料庫並關閉舊鍵同步。
+
+- **後端需求**：後端須宣告 `atomicKeys: true` 並支援原子多鍵讀寫，否則回 `{ ok: false, status: 'rejected', reason: 'operation-backend' }`。
+- **操作參數**：
+  - `id`：長度 1–96 字元，首字限英數（`A-Z`、`a-z`、`0-9`），後續可用英數、底線 `_`、句點 `.`、冒號 `:` 和連字號 `-`。
+  - `intent`：非空字串，最多 400 個 UTF-16 碼元。
+  - `expiresAt`：整數毫秒時間戳，須晚於現在且最多往後 5 分鐘。
+  - `expectedSwap`（選填）：從 `load()` 取得之非負安全整數（`main-swap` 換檔序號）。若傳入，會在比對回執與執行回呼前於同一筆交易核對；序號不符或後端無法提供序號時，拒絕並回傳 `save-changed`（防止持久後端換檔沿用 `save_id` 時誤扣新存檔）。
+- **回執與上限**：最多保留 **256** 筆有效回執；回呼回傳值經 `JSON.stringify(value ?? null)` 序列化後最多 **1,024** 個 UTF-16 碼元（否則回 `operation-result-invalid`）。回執依 `save_id` 區分（持久後端換檔時可能沿用 `save_id`）；已到期列不參與比對，於下一次成功寫入新回執時一併移除。若既有 `op_dedup` 內容損壞，模組會回報 `operation-ledger-invalid` 並保留原資料，不把無法辨識的紀錄當成從未執行。
+- **常見結果與錯誤代碼**：
+  - `duplicate: true`：同一 `save_id` 已有未到期的相同 `id`、`intent` 與 `expiresAt`，直接回傳先前保存的結果，不重跑回呼。
+  - `operation-conflict`：同 `id` 但 `intent` 或 `expiresAt` 不同。
+  - `operation-limit`：有效回執已達 256 筆上限。
+  - `operation-expired-or-invalid`：`id`、`intent`、`expiresAt` 或 `expectedSwap` 格式／期限不合法。
+  - `operation-unconfirmed`：正式交易結果不明，或正式 session 在儲存故障降級至記憶體後已無法確認回執是否與主檔同版。收到時請先重新讀取持久主檔確認，避免換一個新編號重送。從一開始就使用記憶體後端（如 `memoryAdapter()`）或暫存模式（`startTemp()`）的 session 仍可照常使用 `patchOnce`。
 
 ## 防止存檔遺失
 

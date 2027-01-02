@@ -575,6 +575,7 @@ export class PantongBoss {
           tele.show(area);
           this.telegraphs.push(tele);
           this.current = { skill: s, t: s.windup, total: s.windup, area, telegraph: tele, stage: "windup", hits: c.hits, interrupt: 0 };
+          this._push("land", { skill: s.id, area: Object.assign({}, c.area), pos: { x: this.pos.x, y: this.pos.y, z: this.pos.z } });
           return;
         }
         this.state = "recover"; this.timer = 3.0;
@@ -585,6 +586,8 @@ export class PantongBoss {
         v.cooldown = 60; v.closed = 0;
       }
     }
+    // Landed skill, for the visual layer (shared boss-fx impact effects). Gameplay is unchanged.
+    this._push("land", { skill: s.id, area: Object.assign({}, c.area), pos: { x: this.pos.x, y: this.pos.y, z: this.pos.z } });
     this.current = null;
   }
 

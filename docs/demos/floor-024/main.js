@@ -13,6 +13,7 @@ import { ruler as rulerData } from './ruler-data.js';
 import { createPets } from './pets.js';
 import { createPetView } from './pet-view.js';
 import { createGrowth } from './growth.js';
+import { connectFieldLoot } from './field-loot.js';
 import { reserveCount } from './skill-slots.js';
 import { createLoot } from './loot.js';
 import { createProgress } from './progress.js';
@@ -456,7 +457,11 @@ const nearLayer = createNearLayer({scene,camera});
   const charts = createMapView(map,miniCanvas,fullCanvas,city,travel.points,() => [...serviceMarks(id => questOffers(id),life.marks()),...stairsMark(name => readFlags(store,{review,listed:params.get('flag')}).has(name))]);
   hud.setMinimap(miniCanvas);
   hud.setMap(fullCanvas);
-  const sfxSpecs = await loadSfx(undefined,async url => new Response(await spareBytes(url))), sfx = createSfx(() => sound.line,sfxSpecs), loot = createLoot(scene,bag), wallet = createWallet(store), progress = createProgress({growth,vitals,bag,loot,sfx,wallet,cheer:() => hero.face.smile()});
+  const sfxSpecs = await loadSfx(undefined,async url => new Response(await spareBytes(url))), sfx = createSfx(() => sound.line,sfxSpecs);
+  const wallet = createWallet(store), field = connectFieldLoot(store,growth,vitals,bag);
+  const loot = createLoot(scene,bag,{claim:field?.collect});
+  if (field) loot.restore(field.ground());
+  const progress = createProgress({growth,vitals,bag,loot,sfx,wallet,field,cheer:() => hero.face.smile()});
   const gear = createGear({store,bag,wallet,sfx,level:() => growth.level,fighting:() => Boolean(foes.engaged || fight?.trouble),claimed:() => (dayBoard?.claimed?.length ?? 0) > 0});
   const smithy = createSmithy({gear,bag,wallet,sfx,teach:who => (life.on ? (who ? life.teach(who) : true) : false),chat:() => (life.on ? life.chat('mining_smithy',clock.time.hours) : null)});
   const herbs = createHerbs({store,bag,wallet,sfx,hours:() => clock.time.hours,winter:() => Boolean(winter?.open),low:() => true,busy:() => paused(),hurt:() => vitals.now,say:text => progress.say(text),picked:(item,info) => dayBoard?.picked(item,info),
@@ -490,14 +495,18 @@ const nearLayer = createNearLayer({scene,camera});
   }});
   const stallDesk = createStallDesk({store,bag,wallet,sfx,free:gear.free});
   const shop = createShop({desk:stallDesk,free:gear.free,store,bag,wallet,vitals,sfx,hours:() => clock.time.hours,rest() { vitals.restore(); items.clear(); status.clear(); }});
-  const menu = createMenu({gear,save:store.exportText ? store : null,reload:() => setTimeout(() => location.reload(),400),bag,items,settings,sfx,story:quest.story,get board() { return dayBoard; },objective:() => quest.view().objective ?? '',go:to => to === 'map' ? toggleMap() : book.toggle(active())});
+  async function reloadAfterSave() {
+    if (store.flush && !await store.flush()) { progress.say('存檔未寫入，請再試一次'); return; }
+    setTimeout(() => location.reload(), 400);
+  }
+  const menu = createMenu({gear,save:store.exportText ? store : null,reload:reloadAfterSave,bag,items,settings,sfx,story:quest.story,get board() { return dayBoard; },objective:() => quest.view().objective ?? '',go:to => to === 'map' ? toggleMap() : book.toggle(active())});
   const ambient = createAmbient({line:() => sound.line,specs:sfxSpecs,voice,noise:() => sfx.noise()}), steps = createFootsteps({play:(id,options) => sfx.play(id,options)}), foeSound = createFoeSound({play:id => sfx.play(id),fell:() => sound.line && playCombat(sound.line,'kill')});
   const festival = () => Boolean(winter?.open);
   dayBoard = createBoard({store,bag,sfx,festival,bossDown,games:() => life.on,grant:reward => progress.reward(reward),owed:reward => progress.owed(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
   questOffers = id => id === 'board' ? dayBoard.cards.some(c => c.state === 'open') : id.startsWith('pet:') ? pets.state(id.slice(4)) === 'idle' : false;
   const crabLead = createCrab();
   winter = createWinter({store,bag,wallet,sfx,mode:photo ? 'preview' : params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});
-  const wilds = arena ? null : createWilds({scene,ground:{land},chamber,store,ecology:createEcology({store}),hours:() => clock.time.hours,line:() => sound.line,seasonal:pack => {
+  const wilds = arena ? null : createWilds({scene,ground:{land},chamber,store,life:field?.life,ecology:createEcology({store}),hours:() => clock.time.hours,line:() => sound.line,seasonal:pack => {
     if (pack.id !== 'reed-shore' || !winter.open || crabLead.gone) return null;
     // The frost crab takes the place of the last sea crab, so the shallows keep their six.
     const list = [...pack.places], last = list.map(p => p.kind).lastIndexOf('crab');

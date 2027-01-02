@@ -71,7 +71,7 @@ function pages(id){
  if(id==='storage')return caption('隨身物品・武器（點擊切換，Boss 戰中鎖定）')
    +(kernel.weaponShop?kernel.weaponShop.menuRows(esc,row):row('storage',esc(CFG.weapon),'已裝備','check',true))
    +row('skills','回復結晶','快捷鍵依本層既有設定')
-   +row('journal','柯爾',txt('colnum')||txt('invCol')||'—')
+   +row('journal','珂爾',txt('colnum')||txt('invCol')||'—')
    +'<p>武器於花冠工坊櫃台購買；耐久只顯示不損壞，強化待共用規則。</p>';
  if(id==='skills')return caption('技能快捷欄　/　1 · 2 · 3')
    +SKILLS.map(([n,l,k,c])=>`<button type="button" class="row" data-action="skill-${n}"><span class="skill-name">${slash(k,c)}${n}　${l}</span><small>三段劍技第${'一二三'[n-1]}段</small></button>`).join('')

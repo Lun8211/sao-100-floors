@@ -326,9 +326,12 @@ body:has(#dialog.meeting[open]) #hud{visibility:hidden}
   #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #handle{max-width:none;min-width:0}
   #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #level{flex:none;white-space:nowrap}
 }
-/* Narrower still, the numbers need the room the slanted end was using. */
+/* At 320px the five tools leave 116px for the scaled plaque. Reclaim
+   the crest margin before ellipsizing saved names. Keep the level and
+   HP clear of the slanted edge without shrinking text or touch targets. */
 @media(max-width:340px){
-  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #plaque{padding-right:6px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #crest{width:48px;height:48px;top:10px;padding:7px}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #plaque{margin-left:10px;padding-right:6px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
   #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #plaque>div:first-child{gap:8px}
   #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #vitals{margin-right:8px;letter-spacing:.2px}
 }
@@ -414,6 +417,10 @@ dialog.trial-gate[open]{display:flex;flex-direction:column;inset:0;margin:auto;w
 #trial-body:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 /* Keep the cue in the dialog gutter. It never overlays text or catches a tap. */
 .trial-gate:has(#trial-body[data-more="yes"])::after{content:"";position:absolute;right:clamp(4px,1.4vw,12px);top:50%;width:7px;height:7px;border:solid var(--gold);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+/* 一命挑戰出發後的對話框。說明太長時只捲說明，標題與選項留在畫面上。只有挑戰中才加這個 class。 */
+dialog.trial-run[open]{display:flex;flex-direction:column}
+.trial-run>*{flex:none}
+.trial-run #text{flex:0 1 auto;min-height:3.2em;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#9ac2cf #122634;scrollbar-width:thin}
 .trial-gate #text{line-height:1.5}
 .trial-gate #answers{margin-top:14px;gap:8px}
 .trial-gate #answers button{min-height:42px}

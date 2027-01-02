@@ -54,6 +54,7 @@ createShop({ id: 'smithy', sellRatio: 0.4, now, wallet, inventory,
 ## 未定事項
 
 - 每日補貨預設以 UTC 日期切換，樓層可用 `restock.dayOf(ms)` 換成塔鐘或本地時間。
+- `restock.forward: true`：時鐘往回調時不補貨；`dayOf` 的文字要能依先後排序（如 `2026-01-31`）。預設換成任何不同的一天都補。
 - #386 定案前不寫入共用存檔，由樓層自己保存 `toJSON()`。
 - 物品基準價來源待 #409 物品索引，暫由樓層的 `basePrice` 提供。
 - 預設收購倍率 0.5 取 #410 例子 0.4 與 0.6 的中間值，可討論。

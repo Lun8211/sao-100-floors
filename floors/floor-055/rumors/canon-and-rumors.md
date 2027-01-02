@@ -34,7 +34,7 @@ human_curator: "@roblox01011"
 
 - 守層 Boss「裂谷鑄鐵君主・巴爾幹」全套設計與 LA 獎勵：**原作未描寫第 55 層守層 Boss**。
 - 格朗札姆街道分區、商店、旅店、物價；北麓小村村名；四名 NPC；四個任務分支與 World Flags；迷宮內部結構；新增怪物與生態鏈；音樂與環境參數。
-- 建議等級 Lv.72–76、Boss 7 條血、攻略隊 36–48 人：依專案 Act VI 與 progression curve，非原作數值。
+- 建議等級 Lv.72–76、Boss 7 條血、討伐隊 36–48 人：依專案 Act VI 與 progression curve，非原作數值。
 
 ## 4. 異聞辨偽（查無原作依據，不採用）
 

@@ -737,9 +737,11 @@ export function localStorageAdapter(ls = globalThis.localStorage, mainKey = `${D
   };
 }
 
+const validExpectedSwap = (value) => value === undefined || (Number.isSafeInteger(value) && value >= 0);
 const validOperation = (op, now) => typeof op?.id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,95}$/.test(op.id)
   && typeof op.intent === 'string' && op.intent.length > 0 && op.intent.length <= 400
-  && Number.isSafeInteger(op.expiresAt) && op.expiresAt > now && op.expiresAt <= now + MAX_OPERATION_MS;
+  && Number.isSafeInteger(op.expiresAt) && op.expiresAt > now && op.expiresAt <= now + MAX_OPERATION_MS
+  && validExpectedSwap(op.expectedSwap);
 
 function operationReceipts(raw, saveId, now) {
   if (raw == null) return [];
@@ -1058,7 +1060,8 @@ export function openSave(options = {}) {
   };
   const LEGACY_UNREADABLE = () => (legacyBlocked = true, { ok: false, status: 'unavailable', reason: 'legacy-unreadable', source: 'legacy', doc: null, notice: LEGACY_NOTICE });
   const RO = () => ({ ok: false, status: 'readonly', reason: replacedDegraded ? 'replaced' : 'storage', notice: curNotice() });
-  const UNAVAILABLE = (reason = 'storage') => ({ ok: false, status: 'unavailable', reason, notice: STORAGE_NOTICE });
+  const UNAVAILABLE = (reason = 'storage', notice = STORAGE_NOTICE) => ({ ok: false, status: 'unavailable', reason, notice });
+  const opUnavailable = () => UNAVAILABLE(replacedDegraded ? 'replaced' : 'operation-unconfirmed', curNotice());
 
   // 決定這次的基準存檔（純函式，不丟例外，可以在交易裡執行）。
   // 只有在正式後端上確認主檔是空的時，才看舊鍵。
@@ -1083,7 +1086,11 @@ export function openSave(options = {}) {
     if (lr.kind === 'error') return { raw: null, blocked: true };
     return lr.kind === 'found' ? { raw: lr.raw, source: 'legacy' } : { raw: null };
   };
-  const view = (r, t = target()) => ({ status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc), ...modeOf(t), ...(r.notice ? { notice: r.notice } : {}) });
+  const view = (r, t = target(), swap) => ({
+    status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc),
+    ...modeOf(t), ...(r.notice ? { notice: r.notice } : {}),
+    ...(swap !== undefined && !degraded && (r.status === 'ok' || r.status === 'empty') ? { swap } : {}),
+  });
 
   // 有序號時一併核對；空主檔的舊鍵由同一次 pick 提供。
   const matches = (raw, no, basis, legacyRaw) => !basis || (raw === basis.raw &&
@@ -1111,6 +1118,7 @@ export function openSave(options = {}) {
       if (operation) {
         const now = Date.now();
         if (!validOperation(operation, now)) throw new Error('operation-expired-or-invalid');
+        if (operation.expectedSwap !== undefined && no !== operation.expectedSwap) throw new Error('save-changed');
         receipts = operationReceipts(opRaw, before.save_meta?.save_id, now);
         const old = receipts.find(row => row[0] === operation.id);
         if (old) {
@@ -1181,7 +1189,7 @@ export function openSave(options = {}) {
       newest = 0;
       const [raw, x] = await readWith(SLOT, SWAP_KEY);
       const no = x === undefined ? x : swapNo(x);
-      const read = (r, t, loadedRaw = raw) => {
+      const read = (r, t, loadedRaw = raw, swap = no) => {
         if (how !== PEEK && (r.status === 'ok' || r.status === 'empty')) {
           // 已有故障待核對時，重讀發現不同就拒絕先前排入的寫入。
           // 若之前沒有故障，只記住畫面換過，等遇到故障時再判斷；若主檔已被整份換掉，同樣拒絕重讀前已排入的舊寫入。
@@ -1203,7 +1211,7 @@ export function openSave(options = {}) {
             else settle();
           }
         }
-        return view(r, t);
+        return view(r, t, swap);
       };
       if (degraded && !tempMode && raw == null) return { ...view({ status: 'unavailable', reason: replacedDegraded ? 'replaced' : 'storage' }), notice: curNotice() };
       const r = pick(raw);
@@ -1238,8 +1246,9 @@ export function openSave(options = {}) {
       if (check?.left && --check.left === 0) pendingCheck = null; // 最後一筆。之後的新操作照常合併
       if (readOnly) return { ok: false, status: 'readonly', reason: 'session' };
       if (typeof fn !== 'function') return { ok: false, status: 'rejected', reason: 'patch needs a function' };
-      if (operation && operationUnconfirmed) return UNAVAILABLE('operation-unconfirmed');
+      if (operation && (operationUnconfirmed || (degraded && !tempMode))) return opUnavailable();
       await S();
+      if (operation && (operationUnconfirmed || (degraded && !tempMode))) return opUnavailable();
       if (backend === 'readonly') return RO();
       if (turn !== turns) return REPLACED();
       if (operation && store.atomicKeys !== true) return { ok: false, status: 'rejected', reason: 'operation-backend' };
@@ -1320,7 +1329,7 @@ export function openSave(options = {}) {
         // 正式交易結果不明時，不在記憶體補做同一筆付費操作。
         if (operation) {
           operationUnconfirmed = !failed.replaced;
-          return UNAVAILABLE(failed.replaced ? 'replaced' : 'operation-unconfirmed');
+          return UNAVAILABLE(failed.replaced ? 'replaced' : 'operation-unconfirmed', curNotice());
         }
         if (backend === 'readonly') return RO();
         wrote = target(); // 改寫記憶體

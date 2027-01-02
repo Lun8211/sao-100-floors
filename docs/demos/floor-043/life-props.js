@@ -240,8 +240,10 @@ function halt(scene, o, y) {
   for (const x of [-0.1, 0.1]) b.add(ring, metal, iron, x, 1.7, 0.1, 0.05, 0.05, 0.4);
   b.b(matte, hue, 0, 1.56, 0.094, 0.56, 0.045, 0.008);
   b.beam(metal, iron, [0, 2.24, 0], [0, 2.24, 0.34], 0.026);
-  for (const dy of [0.11, -0.12]) b.add(round, metal, iron, 0, 2.06 + dy, 0.32, 0.08, 0.03, 0.08);
-  b.finish(pole, true);
+  // 紫藤城的站牌在 wisteria-market.js，這裡只留會亮的燈。
+  const c0 = new Batch();
+  for (const dy of [0.11, -0.12]) c0.add(round, metal, iron, 0, 2.06 + dy, 0.32, 0.08, 0.03, 0.08);
+  c0.finish(pole, true);
   const dark = group(pole),
     lit = group(pole);
   for (const [home, mat, tint] of [[dark, matte, 0x6d675c], [lit, lantern, 0xffcf8a]]) {
@@ -257,14 +259,6 @@ function halt(scene, o, y) {
 function dropBox(scene, o, y) {
   const root = group(scene, o.yaw, o.x, y, o.z),
     b = new Batch();
-  for (const x of [-0.28, 0.28]) for (const z of [-0.18, 0.18]) b.b(wood, DARK, x, 0.2, z, 0.06, 0.4, 0.06);
-  for (let k = 0; k < 4; k++) b.b(wood, k % 2 ? OAK : 0x8d6239, 0, 0.44 + k * 0.13, 0, 0.7, 0.125, 0.48);
-  b.b(wood, 0x7d9a68, 0, 0.985, 0, 0.78, 0.045, 0.6, 0, 0.18);
-  for (const x of [-0.33, 0.33]) b.b(metal, iron, x, 0.64, 0.245, 0.04, 0.52, 0.012);
-  b.b(matte, 0x2b1c10, 0, 0.84, 0.245, 0.34, 0.045, 0.01);
-  b.add(ring, metal, brass, 0, 0.62, 0.25, 0.12, 0.12, 0.4);
-  for (let k = 0; k < 3; k++) b.b(metal, brass, 0, 0.62, 0.25, 0.22, 0.016, 0.012, 0, 0, (k * PI) / 3);
-  b.finish(root, true);
   return { root };
 }
 // 交給 side-props.js 的清單。daily 是 life-run.js 的狀態。

@@ -43,9 +43,12 @@ export function getTerrainHeight(x, z) {
     + Math.cos(z * 0.047 + x * 0.011) * 0.45
     + Math.sin(x * 0.083 + z * 0.061) * 0.18;
 
-  // valley walls
-  const az = Math.abs(z);
-  h += smooth(40, 64, az) * 16;
+  // valley walls (organically warped rim so the crest meanders naturally instead of forming a straight line)
+  const rawAz = Math.abs(z);
+  const wallWarp = Math.sin(x * 0.041 + (z >= 0 ? 0.7 : 2.3)) * 5.5
+    + Math.cos(x * 0.089 - (z >= 0 ? 1.2 : 0.4)) * 2.8;
+  const az = rawAz + wallWarp * smooth(36, 56, rawAz);
+  h += smooth(40, 76, az) * 16;
   h += smooth(-26, -46, x) * 14;
 
   // creek carve (deep enough so the continuous icy stream never clips under terrain)

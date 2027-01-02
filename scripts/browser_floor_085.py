@@ -116,7 +116,7 @@ def phase3(page, out):
     page.locator("#dskip").click()
     assert ev("__f085.quest.flag('flag_f085_lights_read')")
     # 石脊：未開時主槽擋路
-    assert ev("(() => { const S = __f085.story; return __f085.blocked(S.blockFull.cx, S.blockFull.cy); })()"), "channel not blocking"
+    assert ev("(() => { const S = __f085.story.channel; return __f085.blocked(S.full.cx, S.full.cy); })()"), "channel not blocking"
     # 擊倒一隻蕈菇
     ev("(() => { const f = __f085, o = f.foes.list.find((q) => q.kind === 'mushroom'); f.place(o.x, o.y - 2.5, 0); f.state.camYaw = 0; f.state.pitch = .3; f.state.dist = 8; })()")
     k0 = ev("__f085.fight.kills")

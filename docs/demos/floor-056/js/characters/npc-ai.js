@@ -182,7 +182,7 @@ function updateLabels(){
       shown.push({label:c.label,d:d,pri:c.tame?3:2});
   });
   const ds=kernel.P.pos.distanceTo(kernel.snake.headPos);
-  /* Gemini：村內安全區（牆內 WALL_R）隱藏 Geocrawler 名牌/血條；
+  /* Gemini：村內安全圈（牆內 WALL_R）隱藏 Geocrawler 名牌/血條；
      距離近（<26m）、仇恨（alert>.18）或戰鬥中（attack/受擊）才顯示 */
   const inVillage=Math.hypot(kernel.P.pos.x,kernel.P.pos.z)<(kernel.WALL_R||36);
   const inCombat=!!kernel.snake.attack||kernel.snake.hitT>0;

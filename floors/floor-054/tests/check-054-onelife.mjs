@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {initial,check,step,arbitrate,DB} from '../../../docs/demos/floor-054/one-life-core.js';
+import {initial,check,step,arbitrate,DB,TROPHIES,FINDS,outlook,lossNotice} from '../../../docs/demos/floor-054/one-life-core.js';
 
 test('收藏地點、趟次與剩餘計數空間必須有效，舊檔可以沒有 first',()=>{
   const valid={...initial(),stage:'cleared',serial:3,rev:6,trophies:['post-pin']};
@@ -204,4 +204,114 @@ test('同一筆結算重送不會重複入帳',()=>{
   assert.equal(done.shards,1);
   assert.throws(()=>step(done,cmd),/stale/,'舊頁面重送同一筆');
   assert.throws(()=>step(done,{...cmd,rev:done.rev}),/closed/,'補上新的 rev 也不能再結一次');
+});
+
+// 01-PRESSURE：選單、王房門前、撤退確認共用的唯讀摘要。對所有收藏 × 鱗片 × 本趟見證 × 兩種語言窮舉，
+// 每一句都拿 step() 的實際入帳結果來對，不另寫一份期望值。
+test('門前摘要和入帳規則逐條對應：空手不虛報損失，已有的不暗示重領，抽取結果不外露',()=>{
+  const subsets=xs=>xs.reduce((a,x)=>a.concat(a.map(s=>[...s,x])),[[]]);
+  const changed=(a,b)=>b.shards!==a.shards||b.trophies.length!==a.trophies.length;
+  let cases=0;
+  for(const trophies of subsets(TROPHIES))for(const shards of trophies.includes('moon-clasp')?[0]:[0,1,2,3])
+  for(const found of subsets(['beetle','elite','hook'])){
+    const live=direct=>({...initial(),serial:2,rev:3,stage:'live',shards,trophies,direct,
+      first:Object.fromEntries(trophies.map(t=>[t,{serial:1,at:'boss'}]))});
+    const end=(direct,type)=>step(check(live(direct)),{type,rev:3,serial:2,at:type==='clear'?'boss':'doors',
+      found:type==='clear'?found:found.filter(e=>e!=='hook')});
+    const own=id=>trophies.includes(id),has=e=>found.includes(e);
+    for(const lang of [0,1]){
+      const text=(at,direct=false,potions=3)=>outlook(live(direct),found,potions,at).map(s=>s[lang]).join('\n');
+      const door=text('doors'),menu=text('menu'),retreat=text('retreat'),where=JSON.stringify({trophies,shards,found,lang});
+      cases++;
+      // 同一份摘要：撤退確認的每一行都原樣出現在選單與門前。
+      for(const line of retreat.split('\n'))assert.ok(menu.includes(line)&&door.includes(line),where);
+      assert.ok(door.startsWith(menu),where);
+      // 出發時抽好的結果不影響任何一個字。
+      for(const at of ['doors','menu','retreat'])assert.equal(text(at,true),text(at,false),where);
+      assert.doesNotMatch(door,/direct|true|false|undefined|NaN|null/,where);
+      assert.doesNotMatch(door,lang?/[\u3400-\u9fff]/:/[A-Za-z]/,where);
+      // 藥水數來自呼叫端。撤退確認不列藥水。
+      for(const n of [0,4]){
+        assert.ok(text('doors',false,n).includes(lang?'Potions left: '+n:'剩 '+n+' 瓶')&&text('menu',false,n).includes(lang?'Potions left: '+n:'剩 '+n+' 瓶'),where);
+        assert.equal(text('retreat',false,n),retreat,where);
+      }
+      const says=(zh,en)=>door.includes(lang?en:zh);
+      // 桂花：沒有壓片時帶回才會多一枚。
+      const petal=has('beetle')&&!own('pressed-petal');
+      assert.equal(end(false,'retire').trophies.includes('pressed-petal')&&!own('pressed-petal'),petal,where);
+      assert.equal(says('帶回就成為桂花壓片','it becomes the pressed osmanthus'),petal,where);
+      assert.equal(says('桂花壓片已經有了','already own the pressed osmanthus'),has('beetle')&&own('pressed-petal'),where);
+      // 月痕鱗：兩種抽取結果都成扣才說必成。已有扣飾不再累積。其餘只說算一份，不說這一趟會不會中。
+      const clasp=direct=>end(direct,'retire').trophies.includes('moon-clasp')&&!own('moon-clasp');
+      assert.equal(says('必成月痕鱗扣','certain to make the clasp'),clasp(true)&&clasp(false),where);
+      assert.equal(says('帶回算一份','a return counts once'),clasp(true)&&!clasp(false),where);
+      assert.equal(says('帶回也不再累積','no more scales are kept'),has('elite')&&own('moon-clasp'),where);
+      if(clasp(true)&&!clasp(false))assert.equal(end(false,'retire').shards,shards+1,where);
+      assert.equal(says('現有 '+shards+'／3','you hold '+shards+' of 3'),has('elite')&&!own('moon-clasp')&&shards<3,where);
+      // 柱針：這一趟有槍尖、而且還沒有柱針，擊倒才會多一枚。撤退帶不走。
+      const pin=has('hook')&&!own('post-pin');
+      assert.equal(end(false,'clear').trophies.includes('post-pin')&&!own('post-pin'),pin,where);
+      assert.ok(!end(false,'retire').trophies.includes('post-pin')||own('post-pin'),where);
+      assert.equal(says('擊倒阿斯特才帶得走','only if you defeat Aster'),pin,where);
+      assert.equal(says('折槍柱針只有門後拿得到','only won beyond these doors'),!own('post-pin'),where);
+      assert.equal(says('擊倒阿斯特不會多一枚','adds no second one'),own('post-pin')&&trophies.length<3,where);
+      // 損失：帳本真的會因帶回而改變時才說會失去。倒下與放棄本來就不加不扣。
+      const stake=[true,false].some(d=>changed(live(d),end(d,'clear')));
+      assert.equal(says('倒下或放棄會失去','Falling or abandoning loses'),stake,where);
+      assert.equal(says('還沒有東西可失去','has nothing to lose yet'),!found.length,where);
+      assert.equal(says('倒下不會再少什麼','a fall costs nothing more'),!stake&&found.length>0,where);
+      for(const type of ['defeat','abandon'])assert.ok(!changed(live(false),step(live(false),{type,rev:3,serial:2})),where);
+      assert.ok(says('不能撤退','no retreat'),where);
+      assert.equal(says('三件收藏都已帶回','All three keepsakes are already yours'),trophies.length===3,where);
+      assert.equal(says('身上還沒有這一趟的收穫','You carry nothing from this run yet'),!found.length,where);
+    }
+  }
+  assert.equal(cases,(4*4+4)*8*2,'收藏 8 種（有扣飾時鱗片只能是 0）× 鱗片 × 見證 8 種 × 兩種語言');
+});
+
+test('放棄確認、倒下與放棄的損失清單只列帶得回且能入帳的物件，與門前逐件一致',()=>{
+  const subsets=xs=>xs.reduce((a,x)=>a.concat(a.map(s=>[...s,x])),[[]]);
+  let cases=0;
+  for(const trophies of subsets(TROPHIES))for(const shards of trophies.includes('moon-clasp')?[0]:[0,1,2,3])
+  for(const found of subsets(['beetle','elite','hook'])){
+    const a={...initial(),stage:'live',serial:2,rev:3,trophies,shards,direct:false};
+    const clear=items=>step(a,{type:'clear',serial:2,rev:3,at:'boss',found:items});
+    // 逐件拿掉見證，直接看通關帳本是否改變。只檢查件數會漏掉新舊混雜的情況。
+    const all=clear(found);
+    const lost=found.filter(e=>{
+      const without=clear(found.filter(x=>x!==e));
+      return without.shards!==all.shards||without.trophies.length!==all.trophies.length;
+    });
+    for(const ask of [true,false]){
+      const notices=lossNotice(a,found,ask);
+      assert.deepEqual(notices,lossNotice({...a,direct:true},found,ask),'抽取結果不得影響提示');
+      for(const lang of [0,1]){
+        const text=notices[lang],where=JSON.stringify({trophies,shards,found,ask,lang});
+        assert.doesNotMatch(text,lang?/[\u3400-\u9fff]/:/[A-Za-z]/,where);
+        const prefix=ask?['會失去　','You would lose: ']:['失去　本趟撿到的','Lost from this run: '];
+        if(lost.length){
+          const names=lost.map(e=>FINDS[e][lang]).join(lang?', ':'、');
+          assert.equal(text,prefix[lang]+names,where);
+          if(!found.includes('hook')){
+            const door=outlook(a,found,3,'doors').map(line=>line[lang]).join('\n');
+            assert.ok(door.includes((lang?'Falling or abandoning loses ':'倒下或放棄會失去　')+names+(lang?'.':'。')),where);
+          }
+        }else{
+          assert.doesNotMatch(text,/會失去|失去　本趟撿到的|You would lose|Lost from this run/,where);
+          assert.match(text,found.length?/都已收藏|already own/:/沒有東西可失去|空手|nothing to lose|carried nothing/,where);
+        }
+        cases++;
+      }
+    }
+  }
+  assert.equal(cases,640);
+});
+
+test('三個畫面都從 one-life.js 的同一份摘要取字',()=>{
+  assert.equal(source('story.js').split("g.trial.outlook('doors')").length,2);
+  assert.equal(source('game.js').split("trial.outlook('menu')").length,2);
+  const own=source('one-life.js');
+  assert.equal(own.split("view('retreat')").length,2);
+  assert.equal(own.split('outlook(state,[...found],potions(),at)').length,2);
+  assert.doesNotMatch(own,/state\.direct|\.direct\b/,'畫面不讀抽取結果');
 });

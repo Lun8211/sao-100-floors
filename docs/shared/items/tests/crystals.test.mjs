@@ -14,8 +14,8 @@ const heal = 'item-crystal-healing';
 const gate = { floor: 2, scene: 'town', safePoint: 'gate', town: true, visited: true, unlocked: true };
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { resolve, promise }; };
 
-async function fixture({ quantity = 2, statuses = [], zoneTags = ['field'], timeoutMs = 1000 } = {}) {
-  const adapter = memoryAdapter();
+async function fixture({ quantity = 2, statuses = [], zoneTags = ['field'], timeoutMs = 1000, durable = false } = {}) {
+  const adapter = durable ? { ...memoryAdapter(), durable: true } : memoryAdapter();
   const makeSave = floor => openSave({ floor, adapter, legacy: null, channel: null, mirror: false, storage: null, dev: false });
   const origin = makeSave(1);
   const destination = makeSave(2);
@@ -148,6 +148,27 @@ test('a zone change or replaced save during loading cannot spend an item', async
     const observer = f.makeSave(1);
     assert.equal((await observer.load()).doc.inventory.crystals.teleport, 2);
   }
+});
+
+test('a replaced durable save keeping save_id still rejects the pending crystal transfer', async () => {
+  const f = await fixture({ durable: true });
+  const before = await f.snapshot();
+  const savedJson = await f.origin.exportJSON();
+  const e = f.engine(async () => {
+    const replaced = await f.destination.replace(savedJson, { confirmed: true });
+    assert.equal(replaced.ok, true);
+    return f.stage();
+  });
+  const result = await e.use(teleport, { destinationId: 'gate' });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'save-changed');
+  assert.equal(f.calls.arrived, 0);
+  assert.equal(f.calls.discarded, 1);
+  const after = (await f.makeSave(1).load()).doc;
+  assert.equal(after.save_meta.save_id, before.save_meta.save_id);
+  assert.equal(after.inventory.crystals.teleport, 2);
+  assert.deepEqual(after.progression.resume, before.progression.resume);
+  assert.equal(after.save_meta.rev, before.save_meta.rev);
 });
 
 test('healing and antidote update gameplay data atomically without consuming on no effect', async () => {

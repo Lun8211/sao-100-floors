@@ -1,4 +1,4 @@
-// The shapes of a sheep and a goat, each in three sizes: close, middling and far away.
+// The shapes of a sheep, a goat and a lamb, each in three sizes: close, middling and far away.
 // Nobody had made either as an animal that moves, so they are built here with Floor 1's
 // shaping code (wilds/beasts). Metres, facing +z, feet on y = 0.
 import * as THREE from 'three';
@@ -38,7 +38,17 @@ const SHEEP = {
     Hind: { hip: [.100, .53, -.34], knee: [.116, .38, -.245], hock: [.116, .225, -.40], toe: [.116, .028, -.372], parent: 'hips', bend: 1 },
   },
 };
-for (const animal of [GOAT, SHEEP]) animal.joints = jointsOf(animal);
+// A lamb of a few weeks. It is drawn at two thirds of these numbers (lamb.js), so that its head is a sheep's head
+// with the same face, and everything else is what is small about a lamb: a short, slight body on long legs.
+const LAMB = {
+  young: true,
+  spine: { hips: [0, .575, -.24], chest: [0, .575, .02], neck: [0, .565, .155], nape: [0, .672, .300], head: [0, .765, .43], jaw: [0, .73, .47], ear: [.05, .800, .425], horns: [0, .84, .43], tail: [0, .612, -.372], bell: [0, .56, .43] },
+  legs: {
+    Front: { hip: [.064, .535, .165], knee: [.070, .395, .080], hock: [.072, .222, .132], toe: [.074, .028, .146], parent: 'chest', bend: -1 },
+    Hind: { hip: [.064, .565, -.245], knee: [.080, .420, -.160], hock: [.082, .250, -.302], toe: [.084, .028, -.276], parent: 'hips', bend: 1 },
+  },
+};
+for (const animal of [GOAT, SHEEP, LAMB]) animal.joints = jointsOf(animal);
 export const BONES = Object.keys(GOAT.joints), boneIndex = createSkeleton(GOAT.joints).boneIndex;
 
 // ---- Flesh ----
@@ -62,6 +72,15 @@ SHEEP.body = [
   pair({ from: [.098, .46, .215], to: [.108, .335, .165], radius: [.100, .050], flat: .85, bone: 'FrontUpper', blend: .07 }),
   pair({ from: [.092, .47, -.34], to: [.118, .335, -.275], radius: [.135, .058], flat: .80, bone: 'HindUpper', blend: .08 }),
 ];
+LAMB.body = [
+  { from: [0, .555, .125], to: [0, .548, -.04], radius: [.118, .126], flat: .80, bone: 'chest', blend: .08 },
+  { from: [0, .548, -.04], to: [0, .566, -.235], radius: [.128, .116], flat: .86, bone: 'hips', blend: .08 },
+  { from: [0, .566, -.240], to: [0, .530, -.300], radius: [.106, .088], flat: .98, bone: 'hips', blend: .07 },
+  { from: [0, .505, .120], to: [0, .550, .200], radius: [.088, .080], flat: .88, bone: 'chest', blend: .07 },
+  { from: [0, .585, .165], to: [0, .738, .395], radius: [.094, .068], flat: .84, bone: 'neck', blend: .08 },
+  pair({ from: [.060, .505, .150], to: [.072, .375, .095], radius: [.064, .034], flat: .82, bone: 'FrontUpper', blend: .05 }),
+  pair({ from: [.056, .520, -.240], to: [.080, .385, -.180], radius: [.088, .038], flat: .78, bone: 'HindUpper', blend: .06 }),
+];
 GOAT.head_ = [
   { from: [0, .990, .438], to: [0, .972, .492], radius: [.057, .052], flat: .95, bone: 'head', blend: .04 },
   { from: [0, 1.018, .455], to: [0, .998, .500], radius: [.030, .028], flat: 1.2, bone: 'head', blend: .04 },
@@ -83,6 +102,7 @@ SHEEP.head_ = [
 ];
 SHEEP.jaw_ = [{ from: [0, .716, .470], to: [0, .668, .566], radius: [.038, .025], flat: .92, bone: 'jaw', blend: .01 }];
 SHEEP.eye = { x: .0505, y: .781, z: .492 };
+Object.assign(LAMB, { head_: SHEEP.head_, jaw_: SHEEP.jaw_, eye: SHEEP.eye });
 
 // ---- Which bones move a point ----
 // The back and neck bend along their whole length, so their skin follows a line from tail to head.
@@ -167,20 +187,20 @@ export const twice = make => [make(), mirror(make(), true)];
 
 // A leg from inside the body down to the hoof. thick: how stout, 1 is a goat.
 function leg(animal, which, detail, thick) {
-  const { hip, knee, hock, toe } = animal.legs[which], front = which === 'Front', U = which + 'UpperL', L = which + 'LowerL', F = which + 'FootL', at = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), rings = [];
+  const { hip, knee, hock, toe } = animal.legs[which], knob = animal.young ? 1.16 : 1, front = which === 'Front', U = which + 'UpperL', L = which + 'LowerL', F = which + 'FootL', at = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), rings = [];
   const put = (p, r, s, bones) => rings.push({ p, r: [r * thick, s * thick], bones });
   put(at(hip, knee, .62), .036, .046, { [U]: 1 });
   put(at(knee, hock, .02), .031, .040, { [U]: .5, [L]: .5 });
   if (detail < 2) put(at(knee, hock, .30), .025, .032, { [L]: 1 });
   if (detail < 1) put(at(knee, hock, .62), .019, .022, { [L]: 1 });
-  put(at(knee, hock, .90), front ? .0195 : .0175, front ? .021 : .024, { [L]: .75, [F]: .25 });
-  if (detail < 1) put(at(hock, toe, .06), front ? .0195 : .0175, front ? .0215 : .023, { [L]: .3, [F]: .7 });
+  put(at(knee, hock, .90), (front ? .0195 : .0175) * knob, (front ? .021 : .024) * knob, { [L]: .75, [F]: .25 }); // a lamb is all knees
+  if (detail < 1) put(at(hock, toe, .06), (front ? .0195 : .0175) * knob, (front ? .0215 : .023) * knob, { [L]: .3, [F]: .7 });
   if (detail < 2) put(at(hock, toe, .30), .0140, .0155, { [F]: 1 });
   if (detail < 1) put(at(hock, toe, .58), .0135, .0150, { [F]: 1 });
   if (detail < 2) put(at(hock, toe, .76), .0175, .0195, { [F]: 1 }); // the joint above the hoof
   const [x, , z] = toe;
   put([x, .043, z + .002], .0165, .019, { [F]: 1 });
-  const sides = [8, 4, 3][detail], coat = t => [mix(1, .78, t), smooth(t, .04, .26), 0];
+  const sides = [8, 4, 3][detail], coat = t => [mix(1, .78, t), smooth(t, .04, .26), animal.young && front ? smooth(t, .22, .36) : 0]; // brown stockings in front
   const parts = [loft(rings, sides, HAIR, coat)];
   // Two toes with a gap between them; one block when seen from further off.
   const hoof = (dx, w) => loft([{ p: [x + dx, .046, z + .001], r: [w * .92, .018], bones: { [F]: 1 } }, { p: [x + dx, .020, z + .008], r: [w * 1.02, .025], bones: { [F]: 1 } }, { p: [x + dx, .002, z + .012], r: [w * 1.08, .029], bones: { [F]: 1 } }, { p: [x + dx, 0, z + .012], r: [.0001, .0001], bones: { [F]: 1 } }], detail ? 4 : 7, HORN, fixed('#2b2520'));
@@ -189,17 +209,17 @@ function leg(animal, which, detail, thick) {
   return parts;
 }
 
-function ear(animal, detail, { long, wide, droop, ahead }) {
+function ear(animal, detail, { long, wide, droop, ahead, brown = 0 }) {
   const [x, y, z] = animal.spine.ear, rings = [], n = detail ? 3 : 7;
   for (let i = 0; i <= n; i++) {
     const t = i / n, w = wide * sin(PI * mix(.16, 1, t) ** .85) + .0006;
     rings.push({ p: [x + long * t * .93, y - droop * long * t * t, z + ahead * long * t], r: [max(.0010, .0060 * (1 - t * .8)), w], bones: { earL: 1 } });
   }
   // The hollow of the ear is bare and pink.
-  return loft(rings, detail ? 4 : 8, HAIR, (t, a) => { const inside = cos(a) > .5 && t > .1 && t < .86 ? 1 : 0; return [1 - .2 * inside, animal === GOAT ? smooth(t, .55, 1) * (1 - inside) : 1 - inside, inside ? 2 : 0]; });
+  return loft(rings, detail ? 4 : 8, HAIR, (t, a) => { const inside = cos(a) > .5 && t > .1 && t < .86 ? 1 : 0; return [1 - .2 * inside, animal === GOAT ? smooth(t, .55, 1) * (1 - inside) : 1 - inside, inside ? 2 : brown]; });
 }
-function eye(animal, detail) {
-  const { y, z } = animal.eye, goat = animal === GOAT, much = goat ? 1 : .88, skull = animal.skull ??= expandMirrored(animal.head_); let x = .09; while (x > .02 && blendedDistance(skull, x, y, z) > 0) x -= .0005;
+function eye(animal, detail, brown = 0) {
+  const { y, z } = animal.eye, goat = animal === GOAT, much = goat ? 1 : animal.young ? 1.12 : .88, skull = animal.skull ??= expandMirrored(animal.head_); let x = .09; while (x > .02 && blendedDistance(skull, x, y, z) > 0) x -= .0005;
   const ball = (r, dx, sx, sy, sz, hex, stuff, up = 0) => {
     const g = new THREE.SphereGeometry(r * much, detail ? 5 : 12, detail ? 4 : 9), rings = g.attributes.position.count; g.scale(sx, sy, sz); g.rotateY(-.32); g.translate(x + dx, y + up, z);
     g.deleteAttribute('uv'); const c = typeof hex === 'string' ? fixed(hex)() : hex; g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: rings }, () => c).flat(), 3));
@@ -207,7 +227,7 @@ function eye(animal, detail) {
     return madeOf(g, stuff);
   };
   if (detail) return [ball(.0150, -.004, .8, 1, 1.1, '#17110c', EYE)];
-  return [ball(.0165, -.0062, .75, .98, 1.18, '#17110c', SKIN), ball(.0138, -.0022, .75, .90, 1.1, goat ? '#c08d2c' : '#80602a', EYE), ball(.01, -.0022, 1.13, .72, 1.55, '#060505', EYE), ball(.0172, -.0050, .80, .60, 1.16, [.86, goat ? 0 : 1, 0], HAIR, .0118 * much)]; // a flat pupil, as goats and sheep have, under a heavy lid
+  return [ball(.0165, -.0062, .75, .98, 1.18, '#17110c', SKIN), ball(.0138, -.0022, .75, .90, 1.1, goat ? '#c08d2c' : '#80602a', EYE), ball(.01, -.0022, 1.13, .72, 1.55, '#060505', EYE), ball(.0172, -.0050, .80, .60, 1.16, [.86, goat ? 0 : 1, brown], HAIR, .0118 * much)]; // a flat pupil, as goats and sheep have, under a heavy lid
 }
 
 // ---- Paint. Coat colours differ between animals, so the skin only says how to mix them:
@@ -225,6 +245,9 @@ const paintGoatHead = (color, { x, y, z }, [, ny]) => {
   color.setRGB(speck(x, y, z) * (1 - .25 * smooth(ny, -.3, -.9)) * (1 - .35 * nose), clamp(smooth(z, .55, .61) * .9 + blaze), smooth(hypot((y - .985) * 1.4, z - .515), .022, .010) * .5);
 };
 const paintSheepHead = (color, { x, y, z }, [, ny]) => { const pink = smooth(z, .592, .606); color.setRGB(speck(x, y, z) * (1 - .25 * smooth(ny, -.3, -.9)) * (1 - .18 * pink), 1, 0); };
+
+// The lamb has one brown eye patch, on its left.
+const paintLambHead = (color, p, n) => { paintSheepHead(color, p, n); color.b = smooth(hypot(p.y - .784 + .010 * roll(p.z * 60, p.y * 60), (p.z - .478) * .82), .056, .038) * smooth(p.x, .006, .020); };
 
 // ---- Hair and wool that stands out from the body ----
 function goatHair(at, up, n) {
@@ -266,17 +289,18 @@ function collar(detail) {
 }
 function tail(animal, detail) {
   const [x, y, z] = animal.spine.tail, goat = animal === GOAT, n = detail ? 2 : 5;
-  const line = goat ? t => [x, y + .01 + .100 * t, z - .015 - .050 * t + .01 * t * t] : t => [x, y - .02 - .20 * t, z + .03 - .045 * sin(t * 2.2)];
-  return loft(Array.from({ length: n + 1 }, (_, i) => { const t = i / n, r = goat ? .031 * (1 - t ** 2.4) ** .7 + .004 : .040 * (1 - t * .55) * (t === 1 ? .3 : 1); return { p: line(t), r: [r * 1.15, r * .8], bones: { tail: 1 } }; }), detail ? 5 : 8, goat ? HAIR : WOOL, t => goat ? [1, 1 - smooth(t, .1, .5), 0] : [.92, 0, 0]);
+  const long = animal.young ? .30 : .20, thick = animal.young ? .86 : 1; // nobody has docked the lamb's tail
+  const line = goat ? t => [x, y + .01 + .100 * t, z - .015 - .050 * t + .01 * t * t] : t => [x, y - .02 - long * t, z + .03 - .045 * sin(t * 2.2)];
+  return loft(Array.from({ length: n + 1 }, (_, i) => { const t = i / n, r = goat ? .031 * (1 - t ** 2.4) ** .7 + .004 : .040 * thick * (1 - t * .55) * (t === 1 ? .3 : 1); return { p: line(t), r: [r * 1.15, r * .8], bones: { tail: 1 } }; }), detail ? 5 : 8, goat ? HAIR : WOOL, t => goat ? [1, 1 - smooth(t, .1, .5), 0] : [.92, 0, 0]);
 }
 
 // ---- Putting an animal together ----
 function build(animal, detail) {
-  const goat = animal === GOAT, parts = [], swell = [0, .004, .010][detail];
-  const body = bindFlesh(sculpt(animal.body, { cell: [goat ? .028 : .026, goat ? .060 : .068, .130][detail], swell, boneIndex, paint: goat ? paintGoat : paintSheep }), animal);
+  const goat = animal === GOAT, { young = false } = animal, face = goat ? paintGoatHead : young ? paintLambHead : paintSheepHead, parts = [], swell = [0, .004, .010][detail];
+  const body = bindFlesh(sculpt(animal.body, { cell: [goat ? .028 : young ? .020 : .026, goat ? .060 : young ? .050 : .068, young ? .100 : .130][detail], swell, boneIndex, paint: goat ? paintGoat : paintSheep }), animal);
   if (!goat && detail < 2) { // a fleece is lumpy
     const p = body.attributes.position, n = body.attributes.normal;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = lumps(x, y, z) * (detail ? 1 : 1.3); p.setXYZ(i, x + n.getX(i) * h, y + n.getY(i) * h, z + n.getZ(i) * h); body.attributes.color.setX(i, body.attributes.color.getX(i) * (1 + h * 9)); }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = lumps(x, y, z) * (detail ? 1 : 1.3) * (young ? .42 : 1); p.setXYZ(i, x + n.getX(i) * h, y + n.getY(i) * h, z + n.getZ(i) * h); body.attributes.color.setX(i, body.attributes.color.getX(i) * (1 + h * 9)); }
     body.computeVertexNormals();
   }
   if (goat && detail < 2) {
@@ -284,7 +308,7 @@ function build(animal, detail) {
     if (locks.attributes.position.count) parts.push(madeOf(locks, HAIR));
   }
   parts.push(madeOf(body, goat ? HAIR : WOOL));
-  const head = sculpt(animal.head_, { cell: [.0135, .031, .058][detail], swell: [0, .001, .004][detail], boneIndex, paint: goat ? paintGoatHead : paintSheepHead });
+  const head = sculpt(animal.head_, { cell: [.0135, .031, .058][detail], swell: [0, .001, .004][detail], boneIndex, paint: face });
   { // the back of the jaw belongs to the neck, or it bulges when the head tips up
     const { position: p, skinIndex, skinWeight } = head.attributes, [, hy, hz] = animal.spine.head;
     for (let i = 0; i < p.count; i++) { const k = smooth(p.getY(i), hy - .012, hy - .058) * smooth(p.getZ(i), hz + .040, hz - .015); putWeights(skinIndex, skinWeight, i, { head: 1 - k, nape: k }); }
@@ -292,12 +316,13 @@ function build(animal, detail) {
   parts.push(madeOf(head, HAIR));
   if (detail < 2) parts.push(madeOf(sculpt(animal.jaw_, { cell: detail ? .024 : .0115, boneIndex, paint: (c, p) => (goat ? paintGoatHead : paintSheepHead)(c, p, [0, -.4]) }), HAIR));
   for (const which of ['Front', 'Hind']) { const make = leg(animal, which, detail, goat ? 1 : 1.02); parts.push(...make, ...leg(animal, which, detail, goat ? 1 : 1.02).map(g => mirror(g, true))); }
-  if (detail < 2) parts.push(...twice(() => ear(animal, detail, goat ? { long: .118, wide: .024, droop: .20, ahead: .16 } : { long: .108, wide: .025, droop: .34, ahead: .10 })));
-  if (detail < 2) for (const e of [0, 1]) parts.push(...eye(animal, detail).map(g => mirror(g, !!e)));
+  if (detail < 2 && young) for (const brown of [1, 0]) parts.push(mirror(ear(animal, detail, { long: .136, wide: .031, droop: .30, ahead: .12, brown }), !brown)); // and one brown ear
+  else if (detail < 2) parts.push(...twice(() => ear(animal, detail, goat ? { long: .118, wide: .024, droop: .20, ahead: .16 } : { long: .108, wide: .025, droop: .34, ahead: .10 })));
+  if (detail < 2) for (const e of [0, 1]) parts.push(...eye(animal, detail, young && !e ? 1 : 0).map(g => mirror(g, !!e)));
   parts.push(tail(animal, detail));
   if (goat) { parts.push(...twice(() => horn(detail)), ...beard(animal, detail)); if (detail < 2) parts.push(...collar(detail)); }
   else if (detail < 2) { // wool on the forehead
-    const cap = sculpt([{ from: [0, .818, .388], to: [0, .830, .452], radius: [.056, .034], flat: 1.08, bone: 'head' }], { cell: detail ? .034 : .016, boneIndex, paint: c => c.setRGB(1, 0, 0) }), p = cap.attributes.position;
+    const cap = sculpt([{ from: [0, .818, .388], to: [0, .830, young ? .436 : .452], radius: young ? [.050, .026] : [.056, .034], flat: 1.08, bone: 'head' }], { cell: detail ? .034 : .016, boneIndex, paint: c => c.setRGB(1, 0, 0) }), p = cap.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 3.2 * lumps(x * 1.6, y * 1.6 + 3, z * 1.6); p.setXYZ(i, x * k, .826 + (y - .826) * k, .428 + (z - .428) * k); }
     cap.computeVertexNormals();
     parts.push(madeOf(cap, WOOL));
@@ -308,4 +333,5 @@ function build(animal, detail) {
 export const shapes = {
   goat: { ...GOAT, make: detail => build(GOAT, detail) },
   sheep: { ...SHEEP, make: detail => build(SHEEP, detail) },
+  lamb: { ...LAMB, make: detail => build(LAMB, detail) },
 };

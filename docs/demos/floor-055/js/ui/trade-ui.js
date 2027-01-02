@@ -953,7 +953,7 @@ function render(){
     name + " · 親密度 " + aff + "（折扣 " + offPct + "%" +
     (haggle > 0 ? "，含殺價成功 -" + Math.round(haggle * 100) + "%" : "") + "）"));
   head.appendChild(titleBox);
-  const coinsEl = el("div", "trCoins", "柯爾 " + (s.coins || 0));
+  const coinsEl = el("div", "trCoins", "珂爾 " + (s.coins || 0));
   head.appendChild(coinsEl);
   head.appendChild(btn("×", close, "trClose"));
   panelEl.appendChild(head);
@@ -975,7 +975,7 @@ function render(){
   body.appendChild(preview);
   panelEl.appendChild(body);
   panelEl.appendChild(el("div", "trFoot",
-    "Cardinal 定價 v" + ECO55.version + " · 1 晚 " + ECO55.innNight.toLocaleString("en-US") + " 柯爾 · 今日可重複收入 " + (kernel.dailyColState ? kernel.dailyColState().earned.toLocaleString("en-US") + "/" + ECO55.dailyCap.toLocaleString("en-US") : "") +
+    "Cardinal 定價 v" + ECO55.version + " · 1 晚 " + ECO55.innNight.toLocaleString("en-US") + " 珂爾 · 今日可重複收入 " + (kernel.dailyColState ? kernel.dailyColState().earned.toLocaleString("en-US") + "/" + ECO55.dailyCap.toLocaleString("en-US") : "") +
     " · Esc 關閉"));
 
   let items = [];
@@ -989,7 +989,7 @@ function render(){
       .map(m => ({ kind:"material", id:m, name:m, base:MATERIAL_PRICES55[m],
         price: materialPrice(m, aff), icon:MATERIAL_ICON[m] || "shard",
         hue:"#c8b88a", desc:"野外素材，" + name + "收購中。",
-        effect:"單價 " + materialPrice(m, aff) + " 柯爾（親密度加成後）",
+        effect:"單價 " + materialPrice(m, aff) + " 珂爾（親密度加成後）",
         stats:{ 持有:s.materials[m] }, cat:"素材" }));
     if(!items.length)
       list.appendChild(el("div", "trHint",
@@ -1049,11 +1049,11 @@ function render(){
     if(cur.tab === "buy" && it.price < it.base){
       const strike = el("s", null, it.base + "");
       priceLine.appendChild(strike);
-      priceLine.appendChild(document.createTextNode(" " + it.price + " 柯爾"));
+      priceLine.appendChild(document.createTextNode(" " + it.price + " 珂爾"));
     }else if(cur.tab === "bag" && it.base === 0){
       priceLine.textContent = "起始裝備";
     }else{
-      priceLine.textContent = it.price + " 柯爾" +
+      priceLine.textContent = it.price + " 珂爾" +
         (cur.tab === "bag" ? "（賣回）" : cur.tab === "sell" ? " / 個" : "");
     }
     info.appendChild(priceLine);
@@ -1083,7 +1083,7 @@ function render(){
   const own = sel.kind === "material" ? (s.materials[sel.name] || 0) : ownedCount(sel);
   preview.appendChild(el("div", "trPrevOwn",
     "持有 ×" + own + (isEquipped(sel) ? " · 裝備中" : "") +
-    (cur.tab === "bag" && sel.base > 0 ? " · 賣回價 " + sel.price + " 柯爾" +
+    (cur.tab === "bag" && sel.base > 0 ? " · 賣回價 " + sel.price + " 珂爾" +
       (sel.legacy ? "（舊價四成）" : "") : "")));
 
   const actions = el("div", "trActions");
@@ -1097,7 +1097,7 @@ function render(){
     }
     const total = sel.price * (sel.kind === "goods" ? cur.qty : 1);
     const already = (sel.kind === "weapon" || sel.kind === "armor") && own > 0;
-    const buyBtn = btn(already ? "已持有" : "買入 · " + total + " 柯爾", ev => {
+    const buyBtn = btn(already ? "已持有" : "買入 · " + total + " 珂爾", ev => {
       let ok = false;
       if(sel.kind === "goods") ok = kernel.buyGoods(name, sel.id, cur.qty);
       else if(sel.kind === "armor") ok = kernel.buyArmor(name, sel.id);
@@ -1113,7 +1113,7 @@ function render(){
     }, "trBuy");
     if(already || (s.coins || 0) < total) buyBtn.disabled = true;
     if(!already && (s.coins || 0) < total)
-      buyBtn.textContent = "柯爾不夠 · " + total;
+      buyBtn.textContent = "珂爾不夠 · " + total;
     actions.appendChild(buyBtn);
     if(already && (sel.kind === "weapon" || sel.kind === "armor") && !isEquipped(sel)){
       actions.appendChild(btn("裝備", () => {

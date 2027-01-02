@@ -323,7 +323,7 @@ function buildArena() {
   gateLight.position.set(gx + 4, A.y + 9, A.z); arenaGroup.add(gateLight);
 }
 
-/* 可控戰術機關：風箱×2 / 吊鉤重物×2 / 熔爐閥門×2 / 鑄錠堆×4 / 安全區鐵砧×3 */
+/* 可控戰術機關：風箱×2 / 吊鉤重物×2 / 熔爐閥門×2 / 鑄錠堆×4 / 避熱鐵砧×3 */
 function buildGadgets(add, RB, ironDark) {
   const T = kernel.THREE, MAT = kernel.MAT;
   /* 巨型風箱（西北/東南）：拉桿互動，冷風壓爐心 */
@@ -413,7 +413,7 @@ function buildGadgets(add, RB, ironDark) {
     valves.push({ g, jet, wheel, x: vx, z: vz, yaw: a + Math.PI, cd: 0, onT: 0,
       status: kernel.bossPolish.makeStatusLight(arenaGroup, vx, A.y + 4.7, vz) });
   });
-  /* 鑄錠堆（可擊碎，掉柯爾/回復結晶） */
+  /* 鑄錠堆（可擊碎，掉珂爾/回復結晶） */
   for (let i = 0; i < 4; i++) {
     const a = i / 4 * Math.PI * 2 + Math.PI / 4 + 0.5;
     const px = A.x + Math.sin(a) * 15.5, pz = A.z + Math.cos(a) * 15.5;
@@ -431,7 +431,7 @@ function buildGadgets(add, RB, ironDark) {
     const col = kernel.solid(px, pz, 2.2, 1.8, A.y, A.y + 1.4, a);
     piles.push({ g, x: px, z: pz, alive: true, timer: 0, col });
   }
-  /* 安全區鐵砧（熱浪排氣時站圈內） */
+  /* 避熱鐵砧（熱浪排氣時站圈內） */
   for (let i = 0; i < 3; i++) {
     const a = i / 3 * Math.PI * 2 + 0.6;
     const px = A.x + Math.sin(a) * 12, pz = A.z + Math.cos(a) * 12;
@@ -704,7 +704,7 @@ function breakPile(pile) {
   if (Math.random() < C.gadgets.ingotPile.healChance) {
     kernel.addBoundPremium?.(1); extra = " · 特級回復結晶（綁定）×1";
   }
-  kernel.toast("鑄錠堆擊碎", `${col.toLocaleString("en-US")} 柯爾${extra}`, 2.4);
+  kernel.toast("鑄錠堆擊碎", `${col.toLocaleString("en-US")} 珂爾${extra}`, 2.4);
   kernel.refreshHUD();
 }
 
@@ -716,7 +716,7 @@ function breakSlag(slag) {
   kernel.burst(slag.x, A.y + 1.2, slag.z, 34, 0xff8a30, 5, 3);
   if (B.active && !B.overheated) B.heat = Math.max(0, B.heat - C.arenaProps.slagPillar.heatCut);
   const slagCol = kernel.addCol ? kernel.addCol(C.arenaProps.slagPillar.col, { repeat: true }) : C.arenaProps.slagPillar.col;
-  kernel.toast("熔渣柱擊碎", `蒸汽噴湧壓低爐心熱量 · ${slagCol} 柯爾`, 2.4);
+  kernel.toast("熔渣柱擊碎", `蒸汽噴湧壓低爐心熱量 · ${slagCol} 珂爾`, 2.4);
   kernel.refreshHUD(); refreshBossBar();
 }
 function useBuff() {
@@ -736,7 +736,7 @@ function killMinion(m) {
   kernel.sfx("shatter");
   kernel.burst(m.x, A.y + 1.2, m.z, 56, 0x9fd4f0, 6, 3.6);
   const minionCol = kernel.addCol ? kernel.addCol(C.minion.col, { repeat: true }) : C.minion.col;
-  kernel.toast("鑄鐵蠍擊破", `${minionCol.toLocaleString("en-US")} 柯爾`, 2);
+  kernel.toast("鑄鐵蠍擊破", `${minionCol.toLocaleString("en-US")} 珂爾`, 2);
   kernel.refreshHUD();
 }
 
@@ -858,7 +858,7 @@ function startVictory() {
       ? `Last Attack Bonus：${C.reward.la}` : "再次討伐完成（LA 已領取）";
     ui.congrats.querySelector("#bcDetail").textContent =
       `討伐時間 ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} · ` +
-      `${col.toLocaleString("en-US")} 柯爾${first ? ` · 水晶錠 ×${C.reward.ingot}` : ""} · ` +
+      `${col.toLocaleString("en-US")} 珂爾${first ? ` · 水晶錠 ×${C.reward.ingot}` : ""} · ` +
       `累計討伐 ${record.clears} 次 · 最佳 ${record.best} 秒` + (droppedWeapon ? " · 獲得武器「鑄鐵君主之錘」" : "");
     ui.congrats.classList.add("on");
     kernel.sfx("chime"); // 勝利 stinger（既有介面）
@@ -914,7 +914,7 @@ function startMove(move) {
     kernel.toast("君主召喚", "鑄鐵蠍從熔爐溝渠爬出——先清小怪，或用吊鉤重物一鍋端。", 2.8);
   } else if (move === "moltenRain") {
     kernel.sfx("roar"); kernel.shake = Math.max(kernel.shake, 0.5);
-    showSwitch("全場熔雨！離開紅色落點圈——鐵砧藍圈是安全區", 3.2);
+    showSwitch("全場熔雨！離開紅色落點圈——鐵砧藍圈是安全位置", 3.2);
     kernel.toast("熔心狂怒", "君主引爆爐心，熔鐵將覆蓋全場。", 2.8);
     /* 落點生成：避開鐵砧安全圈與 Boss 本體，落點間保持間隔留走位縫 */
     const drops = kernel.bossPolish.rainPool;

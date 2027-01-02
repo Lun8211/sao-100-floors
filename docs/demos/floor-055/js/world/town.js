@@ -49,7 +49,7 @@ function furnish(opt,L,w,d,h,ry,dx){
     B("cabinetWood",lx,0.55,lz,len,1.1,0.92);B("darkWood",lx,1.16,lz,len+0.18,0.12,1.06);
     B("red",lx,0.62,lz+0.48,len*0.7,0.5,0.05,{nouv:1});S(lx,lz,len,1.0,1.25);
     var p=L(lx,lz);if(kernel.addFurniture)kernel.addFurniture("cabinet",p[0],0,p[1],ry,"櫃台",
-      {desc:"櫃台抽屜裡是找零的柯爾與今日的訂單，別亂動店家的帳。"});}
+      {desc:"櫃台抽屜裡是找零的珂爾與今日的訂單，別亂動店家的帳。"});}
   var type=opt.interior||"generic",back=-d/2+0.95;
   if(type==="diner"){
     counter(w*0.14,back,w*0.62);

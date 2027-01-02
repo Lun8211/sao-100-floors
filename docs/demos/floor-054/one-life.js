@@ -2,7 +2,7 @@
 // 一命挑戰（試驗，只在 ?onelife=1）。入口、單一持有者鎖與結算。
 // 這個檔案不匯入也不開啟共用存檔。挑戰檔是獨立的 IndexedDB，鎖不可用就關閉入口。
 import {L,$} from './hud.js';
-import {DB,STORE,KEY,TROPHIES,initial,check,step,arbitrate} from './one-life-core.js';
+import {DB,STORE,KEY,TROPHIES,ITEMS,FINDS,initial,check,step,arbitrate,outlook,lossNotice} from './one-life-core.js';
 
 const LOCK=DB+':live';
 // 三件收藏的圖示。原創向量圖，直接寫在程式裡，不載入外部素材。
@@ -12,15 +12,12 @@ const ICONS={
   'moon-clasp':`<defs><linearGradient id="f054moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3e58c8"/><stop offset=".55" stop-color="#27b7c4"/><stop offset="1" stop-color="#5fd487"/></linearGradient></defs><path d="M46 37H60" stroke="#b9a77a" stroke-width="2.4"/><path d="M36 8A25 25 0 1 0 54 47 19 19 0 1 1 36 8Z" fill="url(#f054moon)" stroke="#d5dde2" stroke-width="2.2"/><path d="M34 44C39 38 41 31 40 23" fill="none" stroke="#d9b45c" stroke-width="1.8"/><g fill="#e6c670"><ellipse cx="42.5" cy="27" rx="2.4" ry="4.6" transform="rotate(38 42.5 27)"/><ellipse cx="37" cy="32" rx="2.4" ry="4.6" transform="rotate(-42 37 32)"/><ellipse cx="41.5" cy="36.5" rx="2.4" ry="4.6" transform="rotate(48 41.5 36.5)"/></g>`,
   'post-pin':`<path d="M18 52H58" stroke="#b9a77a" stroke-width="2.4"/><path d="M10 26 24 20 32 50 18 56Z" fill="#efe6d2" stroke="#c9bfa6" stroke-width="1.6"/><path d="M15 27 22 53M21 24 28 51" stroke="#c9bfa6" stroke-width="1.2"/><path d="M27 50 49 14 56 6 53 20 45 22 35 52Z" fill="#56627c" stroke="#aeb8cc" stroke-width="1.6"/><path d="M12 42C22 36 30 40 36 44M14 46C22 41 29 44 34 48" fill="none" stroke="#c0483c" stroke-width="2.6"/>`
 };
-const ITEMS={'pressed-petal':['桂花壓片','Pressed osmanthus'],'moon-clasp':['月痕鱗扣','Moon-scale clasp'],'post-pin':['折槍柱針','Broken-spear pin']};
-const FINDS={beetle:['花庭甲殼間的桂花','the osmanthus from a beetle’s shell'],elite:['月痕鱗','a moon scale'],hook:['柱角崩下的槍尖','the spear chip from the post']};
 const PLACE={gate:['北門內','inside the north gate'],doors:['王房門前','at the boss doors'],boss:['擊倒阿斯特之後','after defeating Aster']};
 const HOW={
   'pressed-petal':['在花徑看穿花庭甲的直撲，擊破牠，再帶回。','Read a garden beetle’s charge on the cliff walk, defeat it, and bring it back.'],
   'moon-clasp':['擊破東側帶月痕的展殼甲，帶回一次算一份。一成機率直接成品，沒中留一片鱗，已有三片時下一次必成。','Defeat the moon-scaled beetle on the east side and bring it back. One return in ten yields the clasp. Otherwise you keep a scale, and with three scales the next return is certain.'],
   'post-pin':['同一趟裡把阿斯特的鉤誘進柱角，並擊倒牠。','In one run, lure Aster’s hook into a post and defeat him.']
 };
-const list=names=>names.map(n=>L(...n)).join(L('、',', '));
 const tag=s=>'ONE LIFE   /   '+s;
 
 async function openLedger(){
@@ -115,7 +112,7 @@ const MOVES={
 };
 
 function controller(ledger,state,rules){
-  let ui,reset,calm,intent=null,sealed=false,writing=false;
+  let ui,reset,calm,potions,intent=null,sealed=false,writing=false;
   // 本趟見證到的事只留在這一頁。帶回或擊倒時隨唯一的終局指令一起入帳。
   const found=new Set();
   ledger.listen(()=>{
@@ -123,7 +120,8 @@ function controller(ledger,state,rules){
     if(ui){reset();ui.say(lostTitle(),lostText(),lostOptions(),tag(L('請重讀','RELOAD')),true)}
     else location.reload();
   });
-  const carried=()=>[...found].filter(e=>e!=='hook').map(e=>FINDS[e]);
+  // 選單、王房門前與撤退確認讀同一份摘要。只讀帳本與本趟見證，不寫任何東西。
+  const view=at=>outlook(state,[...found],potions(),at).map(s=>L(...s)).join('\n');
   async function finish(type,detail,at){
     // 一次只送一筆。連點或重複呼叫不會再寫，也不會蓋掉正在等的結果。
     if(writing||ledger.expired)return;
@@ -145,22 +143,23 @@ function controller(ledger,state,rules){
     }
     if(ledger.expired)return;
     ledger.listen(()=>{});
-    const kept=L('以前帶回的收藏都還在。','Everything you brought back before is still yours.');
+    const kept=L('以前帶回的收藏和鱗片都還在。','Your previous keepsakes and scales are unchanged.');
     // 寫入成功之後才算獲得。以帳本前後的差異為準，不看畫面上的暫存。
     const news=state.trophies.filter(t=>!before.trophies.includes(t)).map(t=>L('\n新收藏　','\nNew keepsake: ')+L(...ITEMS[t]));
-    if(keeps&&found.has('elite')&&!news.some(s=>s.includes(L(...ITEMS['moon-clasp']))))news.push(before.trophies.includes('moon-clasp')?
+    if(keeps&&found.has('elite')&&(before.trophies.includes('moon-clasp')||state.shards>before.shards))news.push(before.trophies.includes('moon-clasp')?
       L('\n月痕鱗扣已經有了，不再累積鱗片。','\nYou already own the clasp. No more scales are kept.'):
       L('\n月痕鱗　多一片（'+state.shards+'／3'+(state.shards===3?'，下一次帶回必成扣飾':'')+'）','\nMoon scale +1 ('+state.shards+' of 3'+(state.shards===3?', the next return is certain':'')+')'));
     if(keeps&&found.has('beetle')&&before.trophies.includes('pressed-petal'))news.push(L('\n桂花壓片已經有了，不會多一枚。','\nYou already own the pressed osmanthus.'));
+    if(type==='clear'&&found.has('hook')&&before.trophies.includes('post-pin'))news.push(L('\n折槍柱針已經有了，不會多一枚。','\nYou already own the broken-spear pin. No second pin is awarded.'));
     const gain=keeps?news.join('')||L('\n這一趟沒有帶回新的收藏。','\nNo new keepsake from this run.'):
-      found.size?L('\n失去　本趟撿到的','\nLost from this run: ')+list([...found].map(e=>FINDS[e])):'';
+      '\n'+L(...lossNotice(before,[...found],false));
     const [title,text,kicker]=type==='defeat'?[L('倒下了　這一趟到此為止','Defeated. This run ends here'),
         L('最後一招　','Last hit: ')+L(...MOVES[detail?.move]??['不明','unknown'])+(detail?.damage?'　−'+detail.damage.toLocaleString('en'):'')+
-        L('\n本趟還沒帶回的東西都失去了。','\nAnything not yet brought back is lost.')+gain+'\n'+kept,L('倒下','DEFEATED')]:
+        gain+'\n'+kept,L('倒下','DEFEATED')]:
       type==='retire'?[L('安全撤退','Safe retreat'),L('你回到安全的地方，這一趟結束。','You are back in safety and the run is over.')+gain,L('已帶回','KEPT')]:
       type==='clear'?[L('王街槍騎・阿斯特　擊倒','Aster defeated'),L('這一趟走到了最後。','You saw this run through.')+gain+L('\n這是挑戰的紀錄，不會解鎖樓層，也不給 Col、EXP 或護腕。',
         '\nThis is a trial record. It unlocks no floor and gives no Col, EXP or cuffs.'),L('已帶回','KEPT')]:
-      [L('已放棄這一趟','Run abandoned'),L('本趟的收穫沒有帶回。','Nothing from this run was kept.')+gain+'\n'+kept,L('未帶回','NOT KEPT')];
+      [L('已放棄這一趟','Run abandoned'),L('這一趟沒有帶回新收穫。','Nothing from this run was kept.')+gain+'\n'+kept,L('未帶回','NOT KEPT')];
     ui.say(title,text,[[L('回挑戰整備','Back to the trial gate'),()=>location.reload()],
       [L('回到一般遊戲','Back to the normal game'),leave]],tag(kicker),true);
   }
@@ -168,7 +167,8 @@ function controller(ledger,state,rules){
     rules,
     get sealed(){return sealed},
     get finds(){return [...found]},
-    attach(hooks){({ui,reset,calm}=hooks)},
+    attach(hooks){({ui,reset,calm,potions}=hooks)},
+    outlook:view,
     // 模擬中只記下終局意圖。等這一幀算完，才由 settle 送出唯一的一筆。
     propose(type,detail){if(!sealed)intent=arbitrate(intent,{type,detail})},
     settle(){if(intent&&!sealed)finish(intent.type,intent.detail)},
@@ -178,16 +178,16 @@ function controller(ledger,state,rules){
       if(sealed)return;
       if(!calm())return ui.note(L('戰鬥中不能撤退。先退回北門內或王房門前。','Not while fighting. Fall back inside the north gate or to the boss doors.'));
       ui.say(L('安全撤退　帶回本趟收穫','Retreat safely and keep your finds'),
-        L('結束這一趟，並留下本趟到目前為止的收穫。這一趟不能再繼續。','End this run and keep what you found so far. This run cannot continue afterwards.')+
-        (carried().length?L('\n身上有　','\nYou carry: ')+list(carried()):L('\n身上還沒有撿到東西。','\nYou carry nothing yet.')),
+        L('結束這一趟，並留下本趟到目前為止的收穫。這一趟不能再繼續。','End this run and keep what you found so far. This run cannot continue afterwards.')+'\n'+view('retreat'),
         [[L('再想想','Not yet')],[L('確認撤退，帶回','Retreat and keep'),()=>{if(calm())finish('retire',null,at)}]],tag(L('撤退','RETREAT')));
     },
-    abandon(){
+    abandon(inBoss){
       if(sealed)return;
       ui.say(L('主動放棄　不帶回','Abandon and keep nothing'),
-        L('結束這一趟，本趟的收穫全部不帶回。以前帶回的收藏不受影響。\n想留下本趟收穫，請改到北門內或王房門前安全撤退。',
-          'End this run and keep nothing from it. Earlier finds are unaffected.\nTo keep this run’s finds, retreat at the north gate or the boss doors instead.')+
-        (found.size?L('\n會失去　','\nYou would lose: ')+list([...found].map(e=>FINDS[e])):''),
+        L('放棄就會結束這一趟。以前帶回的收藏和鱗片不受影響。','Abandoning ends the run. Your previous keepsakes and scales stay safe.')+'\n'+
+        (inBoss?L('王房內不能撤退。要帶回收穫，必須擊倒阿斯特。','There is no retreat inside the boss room. Defeat Aster to bring back any finds.'):
+          L('要安全撤退，先脫離戰鬥，再到北門內或王房門前。','To retreat safely, leave combat and go to the north gate or the boss doors.'))+
+        '\n'+L(...lossNotice(state,[...found],true)),
         [[L('繼續挑戰','Keep going')],[L('確定放棄，不帶回','Abandon, keep nothing'),()=>finish('abandon')]],tag(L('放棄','ABANDON')));
     }
   };

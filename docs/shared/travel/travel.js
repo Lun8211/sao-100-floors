@@ -17,12 +17,13 @@ const gap = (a, b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
 
 // `stones`: [{id, name, stone:[x,y], arrive:[x,y], open, always?, visit?, gate?}]. A stone with `visit` unlocks when the player
 // comes within `remember` metres and is kept in `store` under `key`; any other open stone asks `unlocked(place)` (e.g. the floor's
-// map record). `always` stones (a training yard) are usable from the start. `review` or `all` opens everything and never saves.
+// map record). `always` stones (a training yard) are usable from the start. `review` or `all` opens everything and never saves,
+// unless `record` asks to keep the `visit` stones walked to even then.
 // `at()` is the player's map point, `move(place)` puts him at place.arrive, `busy()` a code of `reasons` or ''.
 // `prepare(id)` may return a promise that settles when the far ground is ready; the screen stays black up to `patience` seconds.
 export function createTravel({
   stones, at, move, busy = () => '', prepare = () => {}, unlocked = () => false, store = null, key = 'travel:visited',
-  all = false, review = false, reasons = REASONS, texts = TEXTS, timing = {}
+  all = false, review = false, record = false, reasons = REASONS, texts = TEXTS, timing = {}
 }) {
   const {fade,black,patience,reading,reach,close,remember} = {...TIMING,...timing}, say = {...TEXTS,...texts};
   const visited = new Set(), open = all || review;
@@ -32,7 +33,8 @@ export function createTravel({
   } catch { /* starts empty */ }
   const usable = p => open || p.always || (p.visit ? visited.has(p.id) : p.open && unlocked(p));
   const known = new Set(stones.filter(usable));
-  let phase = 'idle', t = 0, trip = null, notice = '', left = 0, last = stones.find(p => p.gate) ?? stones[0];
+  const main = stones.find(p => p.gate) ?? stones[0];
+  let phase = 'idle', t = 0, trip = null, notice = '', left = 0, last = main;
   const tell = text => { notice = text; left = reading; };
   const blocked = () => { const code = busy(); return code ? reasons[code] ?? say.busy : ''; };
   const go = place => { trip = {place,state:'loading'}; phase = 'out'; t = 0; };
@@ -85,8 +87,12 @@ export function createTravel({
       const place = stones.find(p => p.id === id && p.open);
       return place ? start(place) : say.route;
     },
-    // Back to the last stone whatever stands against travelling (after a defeat, say).
-    recall() { if (phase === 'idle') go(last); },
+    // The page was loaded again on the way from this stone: it is still the last one.
+    was(id) { last = stones.find(p => p.id === id && usable(p)) ?? last; },
+    // Back to the last stone whatever stands against travelling (after a defeat, say), or to `place`, a spot with `arrive` like a stone.
+    recall(place = null) { if (phase === 'idle') go(place ?? last); },
+    // To the gate (or the first stone), whatever stands against travelling: out of a place whose files are missing.
+    home() { if (phase === 'idle') go(main); },
     // A transfer crystal: to the last stone, under the usual limits.
     warp() { return start(last,p => gap(at(),p.arrive) < close ? say.here : ''); },
     // Prompt for the stone within reach, or null.
@@ -97,11 +103,11 @@ export function createTravel({
     step(dt) {
       left -= dt;
       if (left <= 0) notice = '';
-      if (!open) for (const s of stones) if (s.visit && !visited.has(s.id) && gap(at(),s.stone) <= remember) {
+      if (!open || record) for (const s of stones) if (s.visit && !visited.has(s.id) && gap(at(),s.stone) <= remember) {
         visited.add(s.id);
         try { store?.setItem(key,JSON.stringify([...visited])); } catch { /* kept for this visit */ }
       }
-      last = stones.find(p => usable(p) && Math.min(gap(at(),p.stone),gap(at(),p.arrive)) <= reach) ?? last;
+      last = stones.find(p => usable(p) && Math.min(gap(at(),p.stone),gap(at(),p.arrive)) <= (p.visit ? remember : reach)) ?? last;
       for (const place of stones) {
         if (known.has(place) || !usable(place)) continue;
         known.add(place);

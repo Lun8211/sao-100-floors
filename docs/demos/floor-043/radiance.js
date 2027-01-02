@@ -260,7 +260,7 @@ export function probes(scene, footY = () => 0) {
     const gate = id === 'S03' || id === 'S05',
       plaza = id === 'C01';
     const local = new T.Matrix4().makeRotationY(
-      free ? 0 : plaza ? 0 : id === 'C02' ? step * 2 : step,
+      free || plaza ? 0 : step,
     );
     const range =
       id === 'W02'
@@ -276,11 +276,7 @@ export function probes(scene, footY = () => 0) {
       ? [range, range * 0.62, range]
       : id === 'T01'
           ? [96, 114, 88]
-          : id === 'S06'
-            ? [64, 29, 118]
-            : id === 'C02'
-              ? [44, 21, 54]
-              : id === 'S02'
+          : id === 'S02'
                 ? [32, 16, 34]
                 : id === 'S04'
                   ? [194, 410, 190]
@@ -296,11 +292,7 @@ export function probes(scene, footY = () => 0) {
       ? [anchor.x - range / 2, anchor.y - range * 0.23, anchor.z - range / 2]
       : id === 'T01'
           ? [-48, -4, -tower - 44]
-          : id === 'S06'
-            ? [-32, -2, -waterGate]
-            : id === 'C02'
-              ? [-22, -2, -waterGate - 12]
-              : id === 'S02'
+          : id === 'S02'
                 ? [-16, -5, -waterGate - 24]
                 : id === 'S04'
                   ? [-97, -12, -tower - 51]
@@ -486,12 +478,8 @@ export function probes(scene, footY = () => 0) {
               wake();
             }),
         );
-      // 廣場日間、黃昏已有高密度烘焙資料。只有在內圈且光源相符時才直接採用。
-      const p = camera.position, city = id === 'C01' && roamed;
-      const baked = city && scene.userData.townBaked && Math.abs(p.x) <= 16 &&
-        p.z >= -35 && p.z <= 5 && p.y >= 0 && p.y < 7 && ready.has(onShelf(camera, id));
-      if (baked && !cache.has(key)) adopt(key, camera, id);
-      const own = (roamed && !baked) || bare(id) ? null : cache.get(key);
+      const city = id === 'C01' && roamed;
+      const own = roamed || bare(id) ? null : cache.get(key);
       let next = null;
       if (own) own.seat ??= camera.position.clone();
       if (own && (inBox(own, camera.position) || own.seat.distanceTo(camera.position) < 12)) {

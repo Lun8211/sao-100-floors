@@ -472,10 +472,10 @@ async function start(){
         (trial.rules.call?L('生命偏低時，先退出紅區再按 Q 求援。換手和誘鉤優先。\n','At low health, leave the red zone and press Q for help. Switching and luring take priority.\n'):''):
       L('WASD 移動，拖曳轉視角，R 朝北，Tab 或 C 鎖定。\nV 合照或翻旅店相簿，B 生活，G 揮手，F 或 E 互動，方向鍵選答，Enter 確認。\n點左鍵輕斬、按住半秒蓄力、J 連斬、L 重斬、K 格擋、空白鍵閃避，長按 Shift 跑步。Q 叫同伴換手，H 喝藥。\n觸控用左搖桿移動，右側按住劍鍵可重斬。\n',
         'WASD Move · Drag to look · R North · Tab / C Lock on\nV Photo / inn album · B Activities · G Wave · F or E Interact · Arrows select · Enter confirm\nClick / hold to charge · J Slash · L Heavy · K Guard · Space Dodge · Hold Shift to run · Q Switch · H Potion\nTouch: move with the stick, hold the sword to strike hard.\n'))+
-      (trial?L('一命挑戰 · 不讀寫正式存檔','One-life trial · Your normal save is untouched'):(journal.practice?L('練習模式，關閉後進度不保留','Practice · Progress is temporary'):L('共用存檔 · 自動記錄任務與入口','Shared save · Quest and zone checkpoints'))+'    '+journal.col+' Col'),
+      (trial?trial.outlook('menu')+'\n'+L('一命挑戰 · 不讀寫正式存檔','One-life trial · Your normal save is untouched'):(journal.practice?L('練習模式，關閉後進度不保留','Practice · Progress is temporary'):L('共用存檔 · 自動記錄任務與入口','Shared save · Quest and zone checkpoints'))+'    '+journal.col+' Col'),
       [[L('繼續','Resume')],[L('畫質 · ','Quality · ')+qp[quality],()=>{quality=(quality+1)%3;resize();mood='';menu()}],
        ...gearButton(),
-       trial?[L('主動放棄這一趟（不帶回）','Abandon this run (keep nothing)'),trial.abandon]:[L('行跡與委託　M','Map & errands  M'),showMap],
+       trial?[L('主動放棄這一趟（不帶回）','Abandon this run (keep nothing)'),()=>trial.abandon(g.zone==='boss')]:[L('行跡與委託　M','Map & errands  M'),showMap],
        [shakeOn?L('鏡頭震動 · 開','Shake · On'):L('鏡頭震動 · 關','Shake · Off'),()=>{
          shakeOn=!shakeOn;feel.setReducedMotion(!shakeOn);feel.clear();menu();
        }],
@@ -917,7 +917,13 @@ async function start(){
     if(!visiting&&!disposed)raf=requestAnimationFrame(frame);
   }
   canvas.focus();frame(last);$('#loading').hidden=true;
-  trial?.attach({ui,reset:()=>{input.reset();pick.clear()},calm:()=>!battle.closest()&&(g.zone==='tower'||g.zone==='outside'&&safe())});
+  trial?.attach({ui,reset:()=>{input.reset();pick.clear()},potions:()=>journal.world.potions??4,calm:()=>!battle.closest()&&(g.zone==='tower'||g.zone==='outside'&&safe())});
+  if(trial){
+    // 挑戰中的對話框：說明太長時只捲說明，選項留在畫面上。焦點在選項上時，翻頁鍵照樣捲得到說明。
+    const box=$('#dialog'),copy=$('#text'),page={PageDown:.8,PageUp:-.8,End:99,Home:-99};
+    box.classList.add('trial-run');
+    box.addEventListener('keydown',e=>{if(page[e.code])copy.scrollBy(0,page[e.code]*copy.clientHeight)});
+  }
   if(trial)ui.note(L('一命挑戰 · 倒下就結束這一趟。北門內可安全撤退。','One life · Defeat ends the run. Retreat safely inside the north gate.'),6);
   else if(journal.practice)ui.note(L('練習模式 · 進度僅保留到關閉頁面','Practice · Progress is temporary'),5);
   window.addEventListener('pagehide',e=>{

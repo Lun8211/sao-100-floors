@@ -44,8 +44,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #bossBox .name{font-size:15px;letter-spacing:.3em;text-shadow:0 2px 12px rgba(0,0,0,.7)}
 #bossBox .sub{font-size:10px;letter-spacing:.34em;color:#ffb3b3;font-family:ui-monospace,monospace;margin-top:2px}
 #bossBarWrap{position:relative;height:12px;background:rgba(10,10,16,.65);border:1px solid rgba(255,120,120,.55);border-radius:4px;margin-top:7px;overflow:hidden}
-#bossBar{height:100%;width:100%;background:linear-gradient(180deg,#ff6b6b,#d92b2b);transition:width .3s}
-#bossBarWrap::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 2px),rgba(10,10,16,.9) calc(12.5% - 2px) 12.5%);pointer-events:none}
+#bossBar{position:relative;z-index:1;height:100%;width:100%;background:linear-gradient(180deg,#ff6b6b,#d92b2b);transition:width .3s}
+#bossBarGhost{position:absolute;left:0;top:0;height:100%;width:100%;background:linear-gradient(180deg,#ffe3b3,#ffb35c);transition:width .9s ease .45s} /* 傷害殘影（v3.45）：延遲收縮，看清剛打掉多少 */
+#bossBarWrap::after{content:'';position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 2px),rgba(10,10,16,.9) calc(12.5% - 2px) 12.5%);pointer-events:none}
+#bossBarWrap::before{content:'';position:absolute;left:calc(50% - 1px);top:0;bottom:0;width:2px;z-index:3;background:rgba(255,255,255,.85);pointer-events:none} /* 半血刻度（v3.45）：兩短一長觸發點 */
+@media(prefers-reduced-motion:reduce){#bossBarGhost{transition:none}}
 #dmgFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,transparent 46%,rgba(255,40,40,.5) 100%)}
 #lowHpFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at center,transparent 42%,rgba(190,10,10,.42) 88%,rgba(120,0,0,.62) 100%)}
 #lowHpFx.on{opacity:1;animation:lowHpPulse 1.15s ease-in-out infinite}
@@ -128,7 +131,7 @@ button:focus-visible{outline:2px solid var(--arc);outline-offset:3px;box-shadow:
 <div id="dmgFx"></div><div id="lowHpFx" aria-hidden="true"></div>
 <div id="bossDir" title="遠征旗艦方向">▲</div>
 <div id="movePlate" aria-hidden="true"></div>
-<div class="hud" id="bossBox"><div class="name">失控的遠征旗艦</div><div class="sub">FLOOR BOSS // RUNAWAY EXPEDITION FLAGSHIP</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
+<div class="hud" id="bossBox"><div class="name">失控的遠征旗艦</div><div class="sub">FLOOR BOSS // RUNAWAY EXPEDITION FLAGSHIP</div><div id="bossBarWrap"><div id="bossBarGhost"></div><div id="bossBar"></div></div></div>
 <div class="hud" id="hpBox"><div class="row"><span>HP</span><span id="hpNum">100 / 100</span><span id="crystalNum">蒼穹風晶 0 / 18</span></div><div id="hpBarWrap"><div id="hpBar"></div></div></div>
 <canvas class="hud" id="minimap" width="256" height="256" role="img" aria-label="小地圖：爐心市、名冊牆、風晶山、迷宮塔位置與目前任務目標"></canvas>
 <button id="dashBtn" inert>閃避</button>
@@ -3316,11 +3319,15 @@ function loadGame(){
     updateObjective();
   }catch(e){/* 存檔損毀或無法存取：當無存檔 */}
 }
+function setBossBar(pct){ /* 主條即時、殘影延遲跟上（v3.45） */
+  document.getElementById('bossBar').style.width=pct+'%';
+  document.getElementById('bossBarGhost').style.width=pct+'%';
+}
 function startBossFight(){
   if(bossFight.active||flags.bossDown)return;
   bossFight.active=true;bossFight.state='descend';bossFight.t=0;
   bossFight.maxHp=bossFight.hp=Math.round(18+bossPower()*20); /* 血量 38 → 18 */
-  document.getElementById('bossBar').style.width='100%';
+  setBossBar(100);
   boss.scale.setScalar(.95+bossPower()*.45);                  /* 體型隨力量膨脹 */
   if(crystalCount>=18)showBanner('遠征旗艦・畏縮','十八枚風晶的光讓它顫抖——力量大幅衰弱');
   else if(crystalCount>=9)showBanner('遠征旗艦・動搖',`風晶 ${crystalCount} / 18——它的力量已被削弱一部分`);
@@ -3337,7 +3344,7 @@ function bossHitCheck(){
   const facing=new THREE.Vector3(-Math.sin(fy),0,-Math.cos(fy));
   if(d<15&&vulnerable&&facing.dot(toBoss)>.5){
     const hpBefore=bossFight.hp;bossFight.hp-=weaponForged?2:1;bossFight.flash=1;ringBell(523);spawnDmgNum();
-    document.getElementById('bossBar').style.width=Math.max(0,bossFight.hp/bossFight.maxHp*100)+'%';
+    setBossBar(Math.max(0,bossFight.hp/bossFight.maxHp*100));
     if(hpBefore>bossFight.maxHp/2&&bossFight.hp<=bossFight.maxHp/2){
       showBanner('遠征旗艦','艦橋閃出兩短一長——和工廠測試燈一樣的節奏。船上的系統還在等人回來');
       showMovePlate('兩短一長・回航訊號');bossMusicHalfHp(); /* 音樂鼓點加密（v3.43） */

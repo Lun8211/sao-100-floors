@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="../../shared/ui-skin/skin.css?v=3" />
   <link rel="stylesheet" href="../../shared/ui-skin/holo.css?v=3" />
   <link rel="stylesheet" href="../../shared/ui-skin/talk.css?v=2" />
+  <link rel="stylesheet" href="../../shared/status-hud/field-xp.css" />
   <link rel="stylesheet" href="./ui-base.css?v=1" />
   <link rel="stylesheet" href="./world-ui.css?v=11" />
   <link rel="stylesheet" href="./place-titles.css" />
@@ -100,8 +101,11 @@
         </div></div>
         <div class="us-plate-under">
           <div class="us-sp" id="hud-sp" role="img"><div class="us-sp-fill" id="hud-sp-fill"></div></div>
-          <div class="us-plate-tag"><span id="hud-hp-text">1200 / 1200</span><span id="hud-lv">LV 27</span></div>
+          <div class="us-plate-tag"><span id="hud-hp-text">1200 / 1200</span></div>
         </div>
+      </div>
+      <div class="field-xp" data-field-xp id="field-xp" hidden>
+        <b>Lv.27</b><span class="field-xp-track" role="progressbar" aria-label="EXP" aria-valuemin="0" aria-valuemax="100"><i></i></span><small></small>
       </div>
       <div class="us-state">
         <span class="us-chip" id="hud-dur" hidden></span>

@@ -65,6 +65,24 @@ test('?travel=all and review open every stone and never save', async () => {
   assert.equal(moves.length,0);
 });
 
+test('with record the stones walked to are kept even while all are open', () => {
+  const store = memory(), g = setup({all:true,record:true,store,key:'f:stops'});
+  g.player.point = [100,100];
+  g.travel.step(.1);
+  assert.equal(store.items.get('f:stops'),'["bank"]');
+  assert.equal(g.travel.view().notice,'');
+});
+
+test('home leads to the gate whatever stands against travelling, also from another stone', async () => {
+  const g = setup({busy:() => 'boss'});
+  g.player.point = [50,-48];
+  g.travel.step(.1);
+  g.travel.home();
+  g.travel.recall();
+  await run(g.travel,.6);
+  assert.deepEqual(g.moves,['town']);
+});
+
 test('a trip lasts half a second at any frame rate and moves once in full darkness', async () => {
   for (const rate of [30,60,144]) {
     const {travel,moves,walked} = setup();

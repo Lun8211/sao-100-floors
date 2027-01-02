@@ -141,6 +141,7 @@ export function createCrystalEngine({
       if (abort.signal.aborted) return rejected('cancelled');
       if (loaded.status !== 'ok' || !loaded.doc) return rejected('save-unavailable');
       const expected = loaded.doc.save_meta?.save_id ?? null;
+      const expectedSwap = loaded.swap;
       if (target) {
         try {
           stage = await prepareWithTimeout(prepareTravel, { ...destination, id: destinationId }, abort, timeoutMs);
@@ -155,7 +156,8 @@ export function createCrystalEngine({
       if (abort.signal.aborted) return rejected('cancelled');
       flight.phase = 'committing';
       const writer = stage?.save ?? save;
-      const saved = await writer.patchOnce(request, w => {
+      const commitRequest = expectedSwap === undefined ? request : { ...request, expectedSwap };
+      const saved = await writer.patchOnce(commitRequest, w => {
         const doc = w.get();
         if (!sameSave(doc, expected)) throw new Error('save-changed');
         const active = getContext();

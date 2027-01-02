@@ -191,15 +191,22 @@ function sharedBackend(real, onFallback) {
     protectFirstWrite(readOK) {
       bootBase = readOK && known.has(SLOT) ? (known.get(SLOT) ?? null) : null;
     },
-    async read(key = SLOT) {
-      if (memory) return memory.read(key);
+    async read(key = SLOT, also) {
+      if (memory) return also === undefined ? memory.read(key) : memory.read(key, also);
       try {
-        const text = await real.read(key);
-        known.set(key, text ?? null);
-        return text;
+        const paired = also !== undefined && real?.atomicKeys === true;
+        const got = paired ? await real.read(key, also) : await real.read(key);
+        if (paired && Array.isArray(got)) {
+          known.set(key, got[0] ?? null);
+          if (Array.isArray(also)) also.forEach((k, i) => known.set(k, got[1]?.[i] ?? null));
+          else known.set(also, got[1] ?? null);
+          return got;
+        }
+        known.set(key, got ?? null);
+        return got;
       } catch (err) {
         fallBack(err);
-        return memory.read(key);
+        return also === undefined ? memory.read(key) : memory.read(key, also);
       }
     },
     async update(fn, key = SLOT, also) {
@@ -445,21 +452,24 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
     },
     crystalRoute(origin, dest, catalog) {
       return enqueue(async () => {
-        const { status, doc } = await loadFor(origin.floor);
+        const loaded = await loadFor(origin.floor);
+        const { status, doc } = loaded;
         const item = namedTeleport(catalog);
-        if (!persistent() || !shared.atomicKeys || status !== 'ok' || !doc?.save_meta?.save_id || !atOrigin(doc, origin)
+        if (!persistent() || !shared.atomicKeys || status !== 'ok' || !doc?.save_meta?.save_id
+            || !Number.isSafeInteger(loaded.swap) || loaded.swap < 0 || !atOrigin(doc, origin)
             || doc.player.hp <= 0
             || !item || !crystalCount(doc, item, catalog) || !canLandWithCrystal(doc, dest)) return null;
-        return { saveId: doc.save_meta.save_id };
+        return { saveId: doc.save_meta.save_id, expectedSwap: loaded.swap };
       });
     },
     commitCrystalTravel(dest, origin, payment) {
       return enqueue(async () => {
-        const { catalog, operation, saveId } = payment;
+        const { catalog, operation, saveId, expectedSwap } = payment;
         const item = namedTeleport(catalog);
         if (!item || !persistent() || !shared.atomicKeys) return { ok: false, reason: '現在無法保存轉移，結晶未使用。' };
+        if (!Number.isSafeInteger(expectedSwap) || expectedSwap < 0) return { ok: false, reason: '存檔或出發地已變動，結晶未使用。' };
         const intent = JSON.stringify([item.item_id, dest.floor, dest.scene, dest.safePoint]);
-        const r = await saveFor(dest.floor).patchOnce({ ...operation, intent }, w => {
+        const r = await saveFor(dest.floor).patchOnce({ ...operation, intent, expectedSwap }, w => {
           const doc = w.get();
           if (doc.save_meta?.save_id !== saveId || !atOrigin(doc, origin)) {
             throw new Error('存檔或出發地已變動，結晶未使用。');
@@ -471,6 +481,7 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
           commitTravel(w, dest);
         });
         if (r.ok) return { ok: true, persistent: true };
+        if (r.reason === 'save-changed') return { ok: false, reason: '存檔或出發地已變動，結晶未使用。' };
         return r.reason === 'operation-unconfirmed'
           ? { ok: false, uncertain: true, reason: '未能確認轉移是否完成。請重新讀取存檔。' }
           : { ok: false, reason: refused(r).reason };

@@ -3,7 +3,7 @@
  * 職責：本層專屬武器目錄、購買（花冠工坊櫃台）、持有/裝備存檔、
  * 程序化武器外觀變體、劍光顏色、攻速/距離/單發/斬擊弧倍率供戰鬥判定讀取。
  * 依專案武器規範：大類落於允許清單、無元素魔法、耐久只顯示不損壞（等共用規則）。
- * Boss 武器「繁花女王之冠」可商店購買（12,800 柯爾），也可由 Boss 掉落取得。
+ * Boss 武器「繁花女王之冠」可商店購買（12,800 珂爾），也可由 Boss 掉落取得。
  * 依賴（kernel 共享）：THREE, player, anim, openChoices, toast, updateHUD, Snd, bossState
  * 匯出（kernel 共享）：weaponShop
  */
@@ -32,7 +32,7 @@ const WEAPONS = [
     weight_kg: 0.8, durability_max: 620, balance: '後重靈活', smith: '繁花女王・維奧拉的冠冕之刃',
     enhance_level: 0, trail: 0xffc4dc, blade: 0xffe9f2, emissive: 0xc24a86,
     speed: 1.15, dmg: 1.1, range: 1.1, arc: 1.2, plantMul: 1.0, whirlMul: 1.1,
-    desc: '攻速 +15%、單發 +10%；花瓣旋風附近傷害 +10%。Boss 掉落或 12,800 柯爾購買。' },
+    desc: '攻速 +15%、單發 +10%；花瓣旋風附近傷害 +10%。Boss 掉落或 12,800 珂爾購買。' },
 ];
 const byId = id => WEAPONS.find(w => w.id === id) || WEAPONS[0];
 

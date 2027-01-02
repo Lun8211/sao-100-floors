@@ -1,6 +1,7 @@
 // 深夜街上的兩種人：巡夜衛兵，和水門暗巷裡一閃而過的灰袍。只有規則和路線，不碰畫面。
 import { step } from './layout.js';
 import { routes as walks } from './passers-plan.js';
+import { lane as middle } from './city2-plan.js';
 
 const { atan2, hypot, max, min, sin, cos } = Math;
 const along = (i, r, x) => ({ x: r * sin(i * step) + x * cos(i * step), z: x * sin(i * step) - r * cos(i * step) });
@@ -10,7 +11,8 @@ const models = '../../shared/models/npcs/';
 
 // ---- 巡夜衛兵 ----
 // 各走各的一圈：廣場、望塔街口、水門前、火街。路中間走去，另一側走回來。
-const beat = (i, from, to, x) => [along(i, from, x), along(i, to, x), along(i, to, -x), along(i, from, -x)];
+// 街窄，貼著街心兩側走；火街的中線不在軸上。
+const beat = (i, from, to, x) => ((a, b, w) => [along(i, a, middle(i, a) + w), along(i, b, middle(i, b) + w), along(i, b, middle(i, b) - w), along(i, a, middle(i, a) - w)])(from < 300 ? 98 : 750, from < 300 ? 205 : to, from < 300 ? 1.6 : x);
 export const PACE = 1.25;
 export const rounds = [
   { id: 'guard-0', path: walks.find((o) => o.id === 'plaza-ring').points.map(([x, z]) => ({ x, z })) },

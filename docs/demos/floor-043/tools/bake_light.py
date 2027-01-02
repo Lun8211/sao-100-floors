@@ -1,10 +1,10 @@
-"""預先計算廣場、望塔街、五片花海和五境入口的間接光，存成 light/*.bin.gz。
+"""預先計算五片花海和五境入口的間接光，存成 light/*.bin.gz。
 
   python docs/demos/floor-043/tools/bake_light.py          重新產生
   python docs/demos/floor-043/tools/bake_light.py --check  只核對，內容過期時以 1 結束
   兩者都可以在後面列出機位，例如 F01 W03，只處理這幾個。
 
-改動這些地方的建築、地形、大型植物、擺設、材質顏色、日照或入口鏡頭後要重新產生，否則回光仍是舊的。
+改動這些地方的地形、大型植物、材質顏色、日照或入口鏡頭後要重新產生，否則回光仍是舊的。
 計算沿用網頁本身的程式，所以存檔與當場計算逐位相同。
 """
 import base64
@@ -17,7 +17,7 @@ from ab_gate import ROOT, serve
 from playwright.sync_api import sync_playwright
 
 OUT = Path(__file__).resolve().parent.parent / 'light'
-VIEWS = ['C01', 'S01', 'F01', 'F06', 'F07', 'F08', 'F09', 'W01', 'W02', 'W03', 'W04', 'W05']
+VIEWS = ['F01', 'F06', 'F07', 'F08', 'F09', 'W01', 'W02', 'W03', 'W04', 'W05']
 SINGLE = ['W04', 'W05']
 HOOK = '''(()=>{window.__light=[];window.floor43Bake=(key,o)=>{let s='';
 for(const k of ['smooth','moment','daylight'])for(const b of o[k])s+=String.fromCharCode(b);

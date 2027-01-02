@@ -1,10 +1,12 @@
 // 雕塑模型的載入、材質與脊椎彎曲。第 16、33 層共用同一份。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { lampLit } from './glow.js';
 
 /** 讀入 GLB，回傳 {部位名稱: 幾何}；座標還原成公尺，頂點色保留 8 位元 */
 export async function loadParts(url) {
-  const { scene } = await new GLTFLoader().loadAsync(url), out = {}, v = new THREE.Vector3(); scene.updateMatrixWorld(true);
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), out = {}, v = new THREE.Vector3(); scene.updateMatrixWorld(true);
   scene.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(a, i * 3); o.geometry.setAttribute('position', new THREE.BufferAttribute(a, 3)); o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); o.geometry.userData.shared = true; out[o.name] = o.geometry; });
   for (const n in out) if (out[n + '_lo']) out[n].userData.lo = out[n + '_lo'], out[n + '_lo'].userData.hi = out[n];
   return out;
@@ -32,14 +34,15 @@ export function sculptMat({ micro: kind = 'pore', bump = .012, rep = 3, metal = 
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj, vObjN; uniform sampler2D tMicro; uniform vec4 uMic; float microH;')
       .replace('#include <color_fragment>', `vec4 vc = clamp(vColor, 0., 1.); // MSAA 邊緣像素的內插值會外推成負數，直接取次方會得到 NaN
         vec3 w3 = abs(vObjN) + 1e-3; w3 *= w3; w3 *= w3; w3 /= w3.x + w3.y + w3.z; vec3 q3 = vObj * uMic.x;
-        microH = texture2D(tMicro, q3.zy).r * w3.x + texture2D(tMicro, q3.xz).r * w3.y + texture2D(tMicro, q3.xy).r * w3.z; microH = mix(microH, .72, smoothstep(.5, .66, min(vc.r, min(vc.g, vc.b * 1.12))) * .85); diffuseColor.rgb *= pow(vc.rgb, vec3(2.2)) * mix(.72, 1.12, microH);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vc.a + (.5 - microH) * .18 - uMic.w, .08, 1.);')
+        microH = texture2D(tMicro, q3.zy).r * w3.x + texture2D(tMicro, q3.xz).r * w3.y + texture2D(tMicro, q3.xy).r * w3.z; microH = mix(microH, .72, smoothstep(.5, .66, min(vc.r, min(vc.g, vc.b * 1.12))) * .85); diffuseColor.rgb *= pow(vc.rgb, vec3(2.2)) * mix(.72, 1.12, microH);
+        { float pl = smoothstep(.957, .966, vc.a), nn = length(vObj.xz) > .085 ? 19. : 6.; vec2 g = vec2(atan(vObj.x, vObj.z) * nn / 6.2832, vObj.y / .053), w = fwidth(g) + .02, f = abs(fract(g) - .5); if (w.x > .6) w.x = .02; vec2 band = 1. - smoothstep(vec2(.17) - w, vec2(.17) + w, f), line = 1. - smoothstep(vec2(.03) - w * .5, vec2(.03) + w * .5, abs(f - .36)); diffuseColor.rgb *= mix(vec3(1.), mix(vec3(1.), vec3(.3, .32, .36), band.x * .55 + band.y * .55), pl); diffuseColor.rgb += pl * max(line.x, line.y) * vec3(.16, .12, .06); } // 格紋布`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(min(vc.a, .92) + (.5 - microH) * .18 - uMic.w, .08, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uMic.z * (1. - smoothstep(.45, .66, vc.a));')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (!(dot(normal, normal) > .5)) normal = normalize(vViewPosition);
         { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float fade = clamp(1.6 - length(vViewPosition) * .03, 0., 1.); vec2 dh = vec2(dFdx(microH), dFdy(microH)) * uMic.y * fade; vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 bn = abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2); float bl = length(bn); if (bl > 0.) normal = bn / bl; }`);
   };
-  m.customProgramCacheKey = () => 'sculpt' + (spine ? 1 : 0); return m;
+  m.customProgramCacheKey = () => 'sculpt' + (spine ? 1 : 0); return lampLit(m, true);
 }
 /** 可彎曲的軀幹：31 節脊椎以 uniform 傳入，陰影用同一套變形 */
 export function spineMesh(geo, matOptions) {

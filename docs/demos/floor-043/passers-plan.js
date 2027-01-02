@@ -1,40 +1,30 @@
 // 街上的路人走哪裡、何時多何時少、嘴裡說什麼。不碰畫面，Node 可以直接測。
-import { gate, point, step } from './layout.js';
+import { point, step } from './layout.js';
 import { index } from './town-plan.js';
-import { homes, plain, stoop } from './rooms-plan.js';
-import { doors } from './life-plan.js';
+import { alleyAt, lane, OUTER, world } from './city2-plan.js';
 
-const { abs, hypot } = Math;
+const { abs, cos, hypot, sin } = Math;
 const at = (i, r, x) => {
   const [e, , s] = point(i * step, r, x, 0);
   return [e, s];
 };
-// 每條街被兩個路口的水池和階梯隔成三段。
-const spans = [[140, 330], [350, 630], [650, Math.floor(gate) - 42]];
-// 大街兩側的走道，和店舖後面、住家前面的那條巷子。都離街心多少公尺。
-export const FRONT = 5.3;
-export const BACK = 45.5;
 
-// 三十六扇會有人進出的工坊屋門，兩扇一組。掛鈴鐺的門和出租的小屋不算。
-// H3R19-01 的門口堆著貨，兩個人錯不開身。
-const taken = new Set([...[...doors, ...homes].map((o) => o.lot), 'H3R19-01']);
+// 敞開的工坊、指揮所和染坊院子不當作回家的門。
+const busy = new Set(['S4R01', 'S2R11', 'S2R04', 'S2R13']);
+// 店屋的門開在正面正中間，off 是離門面多遠。
+export const doorstep = (q, off) => ({ x: q.east + (q.depth / 2 + off) * sin(q.angle), z: q.south + (q.depth / 2 + off) * cos(q.angle) });
+// 會有人進出的店門，同一側相鄰的兩家一組，路人從一家走到另一家。
 export const thresholds = [0, 1, 2, 3, 4].flatMap((i) => {
-  const lots = [...index.values()].filter((q) => q.i === i && q.type === 1 && q.col === 0 && plain(q) && !taken.has(q.id)).sort((a, b) => a.r - b.r),
-    pairs = [];
-  for (const s of [-1, 1])
-    for (const [from, to] of spans) {
-      const row = lots.filter((q) => q.r > from + 4 && q.r < to - 4 && side(q) === s);
-      // 同一段巷子裡離得夠遠的兩戶。
-      if (row.length > 1 && row.at(-1).r - row[0].r > 40) pairs.push([row[0], row.at(-1)]);
-    }
+  const pairs = [],
+    row = [...index.values()].filter((q) => q.i === i && !q.ghost && !q.original && q.type === 0 && !busy.has(q.id)).sort((a, b) => a.side - b.side || a.r - b.r);
+  for (let k = 1; k < row.length; k++) if (row[k].side === row[k - 1].side) (pairs.push([row[k - 1], row[k]]), k++);
   return pairs;
-}).slice(0, 18);
-function side(q) {
-  const p = stoop(q, 1.8),
-    a = q.i * step;
-  return Math.sign(p.x * Math.cos(a) + p.z * Math.sin(a));
-}
+});
 
+// 走法：街心兩側各一條，店後的巷子一條。
+const strip = (i, s) => [50, 94, OUTER.to].map((r) => ((p) => [p.x, p.z])(world(i, r, lane(i, r) + s * (i === 1 ? 1.5 : 1.7))));
+const behind = (i, s) => [OUTER.from, OUTER.to].map((r) => at(i, r, alleyAt(i, s)));
+const inward = [[0, -27], [26, -8], [16, 22], [-16, 22], [-26, -8]];
 // 廣場上繞開花壇和噴泉的走法。
 const plaza = [
   { id: 'plaza-0', points: [[-5, -136], [0, -126], [0, -27]] },
@@ -45,22 +35,26 @@ const plaza = [
   { id: 'plaza-ring', points: [[0, -27], [13, -9], [23, -4], [26, -8], [16, 22], [-16, 22], [-26, -8], [-18, -22]], loop: true },
   { id: 'plaza-across', points: [[57, -19], [-35, 49]] },
 ];
+for (const o of plaza) {
+    const i = +o.id.at(-1);
+    // 紫藤城的廣場擺回了測繪台、日晷和長椅，路人繞開走。
+    if (o.id === 'plaza-across') o.points = [[34, -8], [10, 11.5], [-4, 15.5], [-20, 28]];
+    else if (o.id === 'plaza-ring') o.points.splice(4, 2, [17, 26], [-17, 26]);
+    else if (!o.loop) o.points = [at(i, 50, lane(i, 50)), inward[i]];
+  }
 // points 是場景座標 [x, z]。wide 是可以往兩旁偏多少。
 export const routes = [
   ...plaza.map((o) => ({ ...o, wide: 0.6, dense: true })),
   ...[0, 1, 2, 3, 4].flatMap((i) =>
-    spans.flatMap(([from, to], k) =>
-      [-1, 1].flatMap((s) => [
-        { id: `front-${i}${k}${s}`, points: [at(i, from, s * FRONT), at(i, to, s * FRONT)], wide: 1.6, dense: true },
-        { id: `back-${i}${k}${s}`, points: [at(i, from, s * BACK), at(i, to, s * BACK)], wide: 1.4 },
-      ]),
-    ),
+    [-1, 1].flatMap((s) => [
+      { id: `front-${i}0${s}`, points: strip(i, s), wide: 0.6, dense: true },
+      { id: `back-${i}0${s}`, points: behind(i, s), wide: 0.8 },
+    ]),
   ),
   // 起點和終點在門板後面，走進去就看不見了。
   ...thresholds.map(([a, b], k) => {
-    const s = side(a),
-      out = (q, d) => ((p) => [p.x, p.z])(stoop(q, d));
-    return { id: 'home-' + k, points: [out(a, -0.9), out(a, 2), at(a.i, a.r + 6, s * BACK), at(b.i, b.r - 6, s * BACK), out(b, 2), out(b, -0.9)], wide: 0.3, home: true };
+    const out = (q, d) => ((p) => [p.x, p.z])(doorstep(q, d));
+    return { id: 'home-' + k, points: [out(a, -0.9), out(a, 4.2), out(b, 4.2), out(b, -0.9)], wide: 0.3, home: true };
   }),
 ];
 
