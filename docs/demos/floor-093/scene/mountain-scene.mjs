@@ -30,12 +30,14 @@ import {
   wall,
   tall,
   ceiling,
+  fenceLine,
 } from './mountain-map.mjs';
 import { GOLEM } from '../field/golem.mjs';
 import { GL, LAMP } from '../core/look.mjs';
 import { createFarCity } from './far-city.mjs';
 import { createCloudSea } from './cloud-sea.mjs';
 import { hillMaterial } from './far-hill.mjs';
+import { ropeFence } from './rope-fence.mjs';
 import { CITY } from './castle-map.mjs';
 import { quality } from '../core/env.mjs';
 
@@ -680,6 +682,8 @@ export function buildMountain({ env, dawn = false }) {
     put(o);
     return o;
   });
+  // 山路兩側的繩欄：走得到的邊界看得見
+  const fence = ropeFence({ lines: [-1, 1].map(s => fenceLine(s)), ground, mats, env, put, low: quality.low });
   const steel = put(k.mesh(black, 'steel'));
   steel.frustumCulled = false;
   const crystal = new THREE.OctahedronGeometry(0.16).scale(1, 1.75, 1),
@@ -967,6 +971,7 @@ export function buildMountain({ env, dawn = false }) {
       uT.value = clock;
       uDim.value = dawn ? dim * 0.05 : dim;
       uFocus.value.copy(focus);
+      fence.update(p);
       closest(near, lamps, l => hypot(l[0] - p.x, l[2] - p.z));
       for (let i = 0; i < pool.length; i++) {
         const { d, q } = near[i];

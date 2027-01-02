@@ -479,6 +479,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   const windmillRotors = [];
   const mooredBoats = [];
   let mooredBoatsIm = null;
+  let _boatsNeedSync = false;
   const _animDummy = new THREE.Object3D();
   const floatingCrystals = [];
   let crystalIm = null;
@@ -1052,7 +1053,19 @@ export function buildExpandedWorldDistricts(scene, mats, {
         if (op) op.visible = isOpen;
       });
     },
+    /** 開場遮罩還在時就把延後載入的模型全部叫齊，進場後不會再一件件冒出來、也不必反覆重建城鎮 */
+    loadAll() {
+      for (const job of deferredLoads) if (!job.started) { job.started = true; deferredRemaining--; job.fn(); }
+    },
     update(dt, elapsed, waterY, playerPos, camPos) {
+      if (!root.visible) return;
+      const isHighOrbit = !!camPos && camPos.y > 160;
+      const pFar = !playerPos || (playerPos.x * playerPos.x + playerPos.z * playerPos.z) > 520 * 520;
+      const cFar = !camPos || (camPos.x * camPos.x + camPos.z * camPos.z) > 520 * 520;
+      if (!isHighOrbit && pFar && cFar) {
+        _boatsNeedSync = true;
+        return;
+      }
       // Trigger deferred off-spawn GLBs on player/camera proximity or post-boot idle (O(1) once drained)
       if (deferredRemaining > 0) {
         for (let i = 0; i < deferredLoads.length; i++) {
@@ -1075,7 +1088,6 @@ export function buildExpandedWorldDistricts(scene, mats, {
         }
       }
       // Distance-cull heavy hero landmarks, weapon racks, quest boards, chests & bud-hares every frame!
-      const isHighOrbit = !!camPos && camPos.y > 160;
       detailLayer.visible = !isHighOrbit;
       for (let i = 0; i < detailGroups.length; i++) {
         const g = detailGroups[i];
@@ -1108,6 +1120,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
       }
       // Gently bob moored fjord boats on active tide level (1 InstancedMesh DC!)
       if (mooredBoats.length) {
+        _boatsNeedSync = false;
         for (let i = 0; i < mooredBoats.length; i++) {
           const b = mooredBoats[i];
           _animDummy.position.set(b.x, waterY - 0.14 + Math.sin(elapsed * 1.45 + b.phase) * 0.10, b.z);

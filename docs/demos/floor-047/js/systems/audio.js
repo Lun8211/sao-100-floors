@@ -445,10 +445,10 @@ let panel=null,statusEl=null;
 function buildPanel(){
 if(panel||typeof document==="undefined")return;
 panel=document.createElement("div");panel.id="saoAudioPanel";
-panel.style.cssText="position:fixed;right:10px;bottom:10px;z-index:60;display:flex;gap:8px;align-items:center;background:rgba(10,16,28,.72);color:#e8f2ff;padding:6px 10px;border-radius:10px;font:12px system-ui;backdrop-filter:blur(4px)";
+panel.style.cssText="position:fixed;right:10px;bottom:10px;z-index:60;display:flex;gap:8px;align-items:center;background:var(--us-sheet,rgba(10,16,28,.72));color:var(--us-ink,#e8f2ff);border:1px solid var(--us-rule,transparent);padding:6px 10px;border-radius:10px;font:12px system-ui;backdrop-filter:blur(4px)";
 panel.innerHTML='<span id="saoAudStatus">🔊</span>'+
 '<label>音量 <input id="saoAudVol" type="range" min="0" max="100" value="'+Math.round(volume*100)+'" style="width:70px;vertical-align:middle"></label>'+
-'<button id="saoAudVoice" style="background:none;border:1px solid #5b7aa6;color:#e8f2ff;border-radius:6px;padding:2px 8px;cursor:pointer"></button>';
+'<button id="saoAudVoice" style="background:var(--us-inset,none);border:1px solid var(--us-rule,#5b7aa6);color:var(--us-ink,#e8f2ff);border-radius:6px;padding:2px 8px;cursor:pointer"></button>';
 document.body.appendChild(panel);
 statusEl=panel.querySelector("#saoAudStatus");
 panel.querySelector("#saoAudVol").addEventListener("input",e=>setVolume(e.target.value/100));

@@ -106,8 +106,9 @@ function clickMove(e){
     var dd=Math.hypot(m.x-gx,m.z-gz);if(dd<fd&&Math.hypot(m.x-p.x,m.z-p.z)<8){fd=dd;foe=m;}});
   (kernel.dummies||[]).forEach(function(m){
     var dd=Math.hypot(m.x-gx,m.z-gz);if(dd<fd&&Math.hypot(m.x-p.x,m.z-p.z)<8){fd=dd;foe=m;}});
-  if(foe){kernel.player.yaw=Math.atan2(foe.x-p.x,foe.z-p.z);setClickTarget(null);kernel.startAttack();return;}
-  setClickTarget({x:gx,z:gz});
+  if(foe){kernel.player.yaw=Math.atan2(foe.x-p.x,foe.z-p.z);kernel.setClickTarget(null);kernel.startAttack();return;}
+  /* 走 kernel.setClickTarget：nav-guide 包裝它做 A* 規劃/引導線，本地函數會繞過 */
+  kernel.setClickTarget({x:gx,z:gz});
 }
 
 export function register(context) {

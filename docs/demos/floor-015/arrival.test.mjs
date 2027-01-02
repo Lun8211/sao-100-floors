@@ -1,6 +1,7 @@
 // ai_assisted: true · human_reviewed: true
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { assetsIdle, assetTicket, prepareWorld, prepareHall, trackAsset } from './arrival.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -52,6 +53,27 @@ test('arrival waits for a slow weapon, nearby scenes, inhabitants, nested callba
   assert.equal(marks.at(-1)[0],96);
   assert.equal(e.menuDirty,true);
   assert.equal(e.drawn,true);
+});
+
+test('models which came in late get their place, with their textures, before the world is compiled and opened',async()=>{
+  const {e}=world(), order=[], leaves=wait();
+  e.buildShaders=async()=>{order.push('compile');};
+  const result=prepareWorld(e,async()=>{
+    e.disc={core:{done:0,tick(now){assert.equal(now,true);if(!this.done){this.done=1;order.push('place');trackAsset(leaves.promise).then(()=>setTimeout(()=>{this.done=2;order.push('place late');},5));}}},peopleReady:Promise.resolve(),arrivalScenes:async()=>{}};
+    return e.disc;
+  },tick);
+  await new Promise(resolve=>setTimeout(resolve,80));
+  assert.deepEqual(order,['place']);
+  leaves.resolve();
+  assert.equal((await result).limited,false);
+  assert.deepEqual(order,['place','place late','compile']);
+});
+
+test('the explorable world is opened by the same rule: no town, no entry',()=>{
+  const source=readFileSync(new URL('./world-engine.js',import.meta.url),'utf8');
+  const start=source.slice(source.indexOf('  _startWhenCompiled() {'),source.indexOf('  _ensurePostPipeline() {'));
+  assert.match(start,/return prepareWorld\(this,/);
+  assert.doesNotMatch(start,/background/i);
 });
 
 test('rejected optional jobs release their ticket and one callback cannot end another job',async()=>{

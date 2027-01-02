@@ -52,11 +52,11 @@ function syncAudioPanel(){ // 對話/探索手冊開啟時隱藏 BGM 音量/語�
     kernel.AudioSys.setPanelHidden(!!kernel.dlgState||!!kernel.exploreOpen);
 }
 function openDialogue(name,title,lines,onDone,npc,opts){
+  if(kernel.dlgState&&kernel.dlgState.npc)kernel.dlgState.npc.talking=false; /* 事件中途覆寫對話時先重置舊 NPC，防永遠卡 talking */
   kernel.dlgState={name,title,lines:lines.slice(),i:0,chars:0,onDone,npc,
     autoClose:(opts&&opts.autoClose)||null,openedAt:performance.now()/1000};
   kernel.$("dlgname").innerHTML=name+(title?"<span>"+title+"</span>":"");
-  kernel.$("dlg").classList.remove("fading");
-  kernel.$("dlg").classList.add("on");
+  const dlgEl=kernel.$("dlg");dlgEl.classList.remove("fading");dlgEl.hidden=false;dlgEl.classList.add("on","talking");
   syncAudioPanel();
   kernel.$("dlgtext").textContent="";
   kernel.Snd.ui();
@@ -72,7 +72,7 @@ function advanceDialogue(){
   if(kernel.dlgState.i>=kernel.dlgState.lines.length){
     const cb=kernel.dlgState.onDone;kernel.dlgState=null;
     if(kernel.AudioSys)kernel.AudioSys.stopVoice();
-    kernel.$("dlg").classList.remove("on");syncAudioPanel();
+    const dlgEl=kernel.$("dlg");dlgEl.classList.remove("on","talking");dlgEl.hidden=true;syncAudioPanel();
     if(cb)cb();
   }
 }
@@ -83,15 +83,15 @@ function cancelDialogue(fade){ /* Esc/自動關閉：不執行 onDone；fade=淡
   kernel.dlgState=null;
   if(kernel.AudioSys)kernel.AudioSys.stopVoice();
   const el=kernel.$("dlg");
-  if(fade){el.classList.add("fading");setTimeout(()=>{el.classList.remove("on","fading")},380);}
-  else el.classList.remove("on");
+  if(fade){el.classList.add("fading");setTimeout(()=>{el.classList.remove("on","talking","fading");el.hidden=true},380);}
+  else{el.classList.remove("on","talking");el.hidden=true}
   syncAudioPanel();
 }
 
 function toggleLore(force){ /* 考據分層面板：開啟時 movement/tryJump/tryAttack/doInteract 依 loreOpen 鎖輸入 */
   const el=kernel.$("lore47");if(!el)return;
   const next=force!==undefined?!!force:!kernel.loreOpen;
-  if(next&&(kernel.dlgState||kernel.choiceEl))return; /* 對話/選單中不疊考據（與手冊/共用選單一致） */
+  if(next&&(kernel.dlgState||kernel.choiceEl||kernel.tradeOpen))return; /* 對話/選單/交易中不疊考據 */
   kernel.loreOpen=next;
   if(!next&&el.contains(document.activeElement))document.activeElement.blur(); /* 防 Space 殘留焦點誤觸關閉鈕 */
   if(kernel.loreOpen){ /* 單一面板狀態：開考據先關手冊/共用選單 */
@@ -168,6 +168,7 @@ kernel.dlgState = null;
   const dlgAdvance=type=>{const now=performance.now();
     if(type!==_dlgType&&now-_dlgT<500)return;_dlgT=now;_dlgType=type;kernel.advanceDialogue()};
   kernel.$("dlg").addEventListener("pointerdown",e=>{e.stopPropagation();dlgAdvance("pointer")});
+  kernel.$("dlgContinue").addEventListener("click",e=>{if(e.detail===0){e.currentTarget.blur();dlgAdvance("key")}});
   kernel.$("dlg").addEventListener("touchstart",e=>{e.preventDefault();e.stopPropagation();dlgAdvance("touch")},{passive:false});
 }
 kernel.loreOpen=false;

@@ -131,7 +131,11 @@ export function fitStill(camera,marks,{safe=SAFE,room=Infinity}={}){
 export function marksOf(object){
   object.updateMatrixWorld(true);
   const tall=object.scale.y,list=[];
-  const at=name=>object.getObjectByName(name).getWorldPosition(new THREE.Vector3());
+  // Frame the visible double. The original controller still has its own hands.
+  const rig=object.getObjectByName('SwordsmanV4')?.skeleton;
+  const names={Head:'Head',RightHand:'HandR',LeftHand:'HandL',RightForeArm:'ForearmR',LeftForeArm:'ForearmL'};
+  const at=name=>(rig?.getBoneByName(names[name])??object.getObjectByName(name))
+    .getWorldPosition(new THREE.Vector3());
   const head=at('Head');
   head.y+=.13*tall;
   list.push({at:head,r:.19*tall,head:true});
@@ -294,9 +298,13 @@ export function createPortrait({renderer,scene,camera,ball=false,hero,english=()
         keep.setAttribute('aria-disabled','true');
         keep.textContent=L('收藏中…','Saving…');
         try{
-          const result=await onKeep(shot.blob,title);
-          keep.textContent=result||L('已收藏','Saved');
-          state='done';
+          const result=await onKeep(shot.blob,title,{receipt:true});
+          keep.textContent=result?.message||result||L('已收藏','Saved');
+          if(result?.saved===false){
+            // A second tab can free a slot while this preview stays open.
+            keep.removeAttribute('aria-disabled');
+            state='idle';
+          }else state='done';
         }catch{
           keep.removeAttribute('aria-disabled');
           keep.textContent=L('無法收藏，重試','Retry saving');

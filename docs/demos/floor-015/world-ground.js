@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { skylight, LAMP_GLSL } from './world-skylight.js';
-import { sendLayer } from './disc/tex-array.js';
+import { loadTextureArray } from './disc/tex-array.js';
 import { readBytesNow } from './disc/files.js';
 
 /**
@@ -56,41 +56,12 @@ function flatArray(pixel, colorSpace) {
 }
 
 /**
- * Decodes and block-compresses all layers in the outer disc's texture worker. Jobs are queued as their files arrive, so
- * decoding goes on while the main thread is busy building the world and compiling shaders.
+ * Decodes and block-compresses all layers via the shared texture-array cache, so the 11 ground layers
+ * are decoded and BC3/BC5-encoded once and reused directly by the outer disc.
  */
 async function loadLayers(renderer, base) {
-  const ext = renderer.extensions, n = LAYERS.length;
-  const bc = ['WEBGL_compressed_texture_s3tc', 'WEBGL_compressed_texture_s3tc_srgb', 'EXT_texture_compression_rgtc'].every((x) => ext.has(x));
-  const size = 512, count = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 4) - 2)), out = new Array(n);
-  const build = (key, format, colorSpace) => {
-    const mips = out[0][key].map((first, level) => {
-      const data = new Uint8Array(first.length * n), side = Math.max(1, size >> level);
-      out.forEach((o, i) => data.set(o[key][level], first.length * i));
-      return { data, width: side, height: side };
-    });
-    const t = bc ? new THREE.CompressedArrayTexture(mips, size, size, n, format, THREE.UnsignedByteType) : new THREE.DataArrayTexture(mips[0].data, size, size, n);
-    if (!bc) t.generateMipmaps = true;
-    return finish(t, colorSpace, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
-  };
-  const workers = Array.from({ length: count }, () => new Worker(new URL('./disc/tex-worker.js', import.meta.url), { type: 'module' }));
-  try {
-    await new Promise((resolve, reject) => {
-      let left = n;
-      workers.forEach((w) => {
-        w.onerror = (e) => reject(new Error(e.message || 'texture worker failed'));
-        w.onmessage = ({ data }) => {
-          if (data.err) { reject(new Error(data.err)); return; }
-          out[data.id] = data;
-          if (--left === 0) resolve();
-        };
-      });
-      LAYERS.forEach((name, id) => sendLayer(workers[id % count], { id, size, bc }, base, name).catch(reject));
-    });
-  } finally {
-    workers.forEach((w) => w.terminate());
-  }
-  return [build('ma', THREE.RGBA_S3TC_DXT5_Format, THREE.SRGBColorSpace), build('mn', THREE.RED_GREEN_RGTC2_Format, THREE.NoColorSpace)];
+  const tx = await loadTextureArray({ renderer, base, names: LAYERS, size: 512, anisotropy: 8, threads: 2 });
+  return [tx.albedo, tx.normal];
 }
 
 /** Uniforms are shared by reference: every material that uses them switches when the images arrive. */

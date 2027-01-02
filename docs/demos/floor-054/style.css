@@ -155,7 +155,7 @@ dialog h1{margin:5px 0 10px;font:600 24px/1.35 Georgia,"Noto Serif TC",serif;let
 #boss em{font:600 .74em var(--sans);letter-spacing:.05em;border:1px solid currentColor;padding:1px 5px;margin-left:8px;color:var(--metal);white-space:nowrap}
 #boss .bar{position:relative;overflow:hidden;border-color:var(--metal);box-shadow:0 0 0 2px #172336a8}
 #boss .bar:before{content:'';position:absolute;top:0;bottom:0;left:33.333%;width:33.333%;border-inline:solid 2px var(--metal);z-index:1;box-sizing:border-box}
-#boss span{display:inline-block;line-height:1.5;background:#081829dc;color:#fff4d6}
+#boss span{display:inline-block;line-height:1.5;background:#081829dc;color:#fff4d6;text-wrap:balance}
 @media(max-width:790px) and (orientation:landscape){#boss em{font-size:10px;padding:1px 3px;margin-left:4px}}
 @media(max-width:610px) and (orientation:landscape){#boss{top:61px;width:61vw}}
 
@@ -222,6 +222,21 @@ dialog h1{margin:5px 0 10px;font:600 24px/1.35 Georgia,"Noto Serif TC",serif;let
 }
 @media(min-width:921px) and (max-width:1024px) and (min-height:561px){
   #boss{width:min(41vw,100vw - 600px)}
+}
+/* Keep the knight's visor visible at the default boss-room entrance.
+   Compact the compass and the boss stack together, leaving the field HUD intact. */
+@media(min-width:921px) and (min-height:561px) and (orientation:landscape){
+  #hud:has(> #boss:not([hidden])) #compass{top:1px;height:28px}
+  #hud:has(> #boss:not([hidden])) #scale{top:17px}
+  #hud:has(> #boss:not([hidden])) #scale span{top:-17px;font-size:12px}
+  #hud:has(> #boss:not([hidden])) #scale span:after{top:14px;height:3px}
+  #hud:has(> #boss:not([hidden])) #pin{top:12px}
+  #hud:has(> #boss:not([hidden])) #compass:after{top:17px;border-width:4px}
+  #boss{top:30px;line-height:1.2}
+  #boss:before{top:-3px}
+  #boss strong{font-size:clamp(15px,2.5vh,19px)}
+  #boss .bar{height:clamp(8px,1.4vh,12px);margin:3px 0 4px}
+  #boss span{line-height:1.3;font-size:clamp(13px,2.08vh,16px)}
 }
 #hud:has(#boss:not([hidden])) #toast{top:auto;bottom:24%;font-size:14px}
 /* The bottom cue and retreat button have priority over transient messages.
@@ -302,6 +317,21 @@ body:has(#dialog.meeting[open]) #hud{visibility:hidden}
   #hud nav{gap:4px}
   #hud nav button{width:30px;height:30px;padding:5px}
 }
+/* Five 30px tools take 166px. Under 376px the plaque cannot sit beside them
+   with both 16px edges and a 6px gap, so where the flower or camera is offered
+   it takes the width that is left. Field and boss room keep the full bars. */
+@media(max-width:380px){
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #player{width:min(260px,calc((100vw - 204px)/.66))}
+  /* Keep the level intact and let the name take the remaining space. */
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #handle{max-width:none;min-width:0}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #level{flex:none;white-space:nowrap}
+}
+/* Narrower still, the numbers need the room the slanted end was using. */
+@media(max-width:340px){
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #plaque{padding-right:6px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #plaque>div:first-child{gap:8px}
+  #hud:has(nav>:is(#pastime,#portrait):not([hidden])) #vitals{margin-right:8px;letter-spacing:.2px}
+}
 
 /* South window. One mark lights up for each tap, even with audio muted. */
 #south-reply{display:flex;align-items:center;gap:10px;color:#ffe2a2;font:600 16px/1.6 Georgia,"Noto Serif TC",serif}
@@ -328,6 +358,18 @@ body:has(#dialog.meeting[open]) #hud{visibility:hidden}
 }
 @media(min-width:568px) and (max-height:480px){
   #hud:has(#south-reply) #toast{top:14px;padding-inline:16px}
+}
+/* The two short landscape layouts have different controls at 610px.
+   Keep the quest above the camera and the reply below the quest. */
+@media(min-width:491px) and (max-width:610px) and (max-height:340px){
+  #quest.street{top:60px}
+}
+@media(min-width:611px) and (max-width:740px) and (max-height:359px){
+  #controls>#south-reply{margin-bottom:5px;padding-block:3px;line-height:1.4}
+}
+/* From 601px the flower button shows its name and reaches the centred reward. */
+@media(min-width:601px) and (max-width:630px) and (max-height:480px){
+  #hud:has(#south-reply) #toast{left:calc(50% - 22px)}
 }
 /* At the steps Hemo and the lake guide coexist. Keep the guide below the
    button so it cannot push the subtitle back over the quest or beacon. */
@@ -365,3 +407,25 @@ body:has(#dialog.meeting[open]) #hud{visibility:hidden}
 }
 
 body:has(#dialog.linen[open]) #hud{visibility:hidden}
+/* 一命挑戰（試驗）的收藏箱。只出現在挑戰入口的對話框。 */
+dialog.trial-gate[open]{display:flex;flex-direction:column;inset:0;margin:auto;width:min(760px,94vw);max-height:92dvh;padding:clamp(12px,2vh,24px) clamp(14px,4vw,30px)}
+.trial-gate #eyebrow,.trial-gate h1,.trial-gate #answers{flex:none}
+#trial-body{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#9ac2cf #122634;scrollbar-width:thin}
+#trial-body:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* Keep the cue in the dialog gutter. It never overlays text or catches a tap. */
+.trial-gate:has(#trial-body[data-more="yes"])::after{content:"";position:absolute;right:clamp(4px,1.4vw,12px);top:50%;width:7px;height:7px;border:solid var(--gold);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.trial-gate #text{line-height:1.5}
+.trial-gate #answers{margin-top:14px;gap:8px}
+.trial-gate #answers button{min-height:42px}
+@media(max-height:480px){
+  .trial-gate #eyebrow{display:none}
+  .trial-gate h1{margin-top:0;font-size:18px}
+  .trial-gate #answers{margin-top:7px}
+}
+#trophies{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+#trophies figure{margin:0;padding:9px 8px;border:1px solid #8bafbd66;background:#101f29;text-align:center}
+#trophies svg{width:58px;height:58px}
+#trophies b{display:block;font-weight:500;letter-spacing:1px;margin-block:3px}
+#trophies small{display:block;color:#cfe3ea;line-height:1.5;text-align:left}
+#trophies .locked svg{filter:grayscale(1);opacity:.42}
+@media(max-width:560px){#trophies{grid-template-columns:1fr;gap:6px}#trophies figure{display:grid;grid-template-columns:50px 1fr;gap:9px;align-items:center;text-align:left;padding:6px 8px}#trophies svg{width:50px;height:50px}}

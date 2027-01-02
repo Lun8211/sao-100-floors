@@ -219,6 +219,7 @@ export function createNpcRegistry() {
       order.push(a);
       dirtyOrder = true;
     } else {
+      const oldX = a.x;
       if (data.x !== undefined) a.x = data.x;
       if (data.y !== undefined) a.y = data.y;
       if (data.z !== undefined) a.z = data.z;
@@ -233,7 +234,12 @@ export function createNpcRegistry() {
       if (data.active !== undefined) a.active = data.active;
       if (data.interactId !== undefined) a.interactId = data.interactId;
       if (data.ref !== undefined) a.ref = data.ref;
-      dirtyOrder = true;
+      if (a.x !== oldX) {
+        const oi = a.ordIdx;
+        if ((oi > 0 && a.x < order[oi - 1].x) || (oi + 1 < order.length && a.x > order[oi + 1].x)) {
+          dirtyOrder = true;
+        }
+      }
     }
     return a;
   }
@@ -274,12 +280,13 @@ export function createNpcRegistry() {
     if (dirtyOrder) sortByX();
     outList.length = 0;
     const r2 = radius * radius;
+    const breakX = radius + 0.5;
     for (let i = 0; i < order.length; i++) {
       const o = order[i];
       if (!o.active || o.id === excludeId) continue;
       const dx = o.x - x;
-      if (dx < -radius) continue;
-      if (dx > radius) break;
+      if (dx < -breakX) continue;
+      if (dx > breakX) break;
       const dz = o.z - z;
       if (dz < -radius || dz > radius) continue;
       if (Math.abs(o.y - y) > FLOOR_SEP_Y) continue;
@@ -333,6 +340,7 @@ export function createNpcRegistry() {
     remove,
     setActive,
     sortByX,
+    beginFrame: sortByX,
     queryNeighbors,
     hasOverlap,
     fillS28Others,
@@ -1077,7 +1085,7 @@ export function stepWalker(w, dt, ctx) {
     }
   }
 
-  // Update registry entry in-place (zero GC)
+  // Update registry entry in-place (zero GC); sortByX() runs once per frame via beginFrame()
   if (w.actor) {
     w.actor.x = w.x;
     w.actor.y = w.y;
@@ -1087,7 +1095,6 @@ export function stepWalker(w, dt, ctx) {
     w.actor.yaw = w.yaw;
     w.actor.moving = w.wantMove && w.speed > 0.05;
     w.actor.waitTimer = w.waitTimer;
-    registry.markDirty();
   }
 
   return w;

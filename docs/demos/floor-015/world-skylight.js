@@ -9,29 +9,29 @@
 import * as THREE from 'three';
 
 const SIZE = 1024, HIGH = 420, DEPTH = 520;
-export const skylight = { uSkyH: { value: null }, uSkyBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uSkySun: { value: new THREE.Vector2() }, uTownLamp: { value: 0 } }; // uTownLamp: how strongly the lanterns light ground and people
+export const skylight = { uEvening: { value: 0 }, uSkyH: { value: null }, uSkyBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uSkySun: { value: new THREE.Vector2() }, uTownLamp: { value: 0 } }; // uTownLamp: how strongly the lanterns light ground and people
 
 /** `skyOpen`: x = share of the sky seen (0–1), y = share of sunlit ground in front, z = height above the ground in front (m) */
 export const SKYLIGHT_GLSL = /* glsl */`
-uniform sampler2D uSkyH; uniform vec4 uSkyBox; uniform vec2 uSkySun; uniform float uTownLamp; float skyLamp = 0.0, skyWall = 0.0;
-float lampCurve(float s) { return s * s / (0.7 + 0.5 * s); }
+uniform sampler2D uSkyH; uniform vec4 uSkyBox; uniform vec2 uSkySun; uniform float uTownLamp, uEvening; float skyLamp = 0.0, skyWall = 0.0;
+float lampCurve(float s) { return s * s / mix(0.7 + 0.5 * s, 0.60 + 0.84 * s, uEvening); }
 vec3 skyOpen(vec3 p, vec3 n) {
   vec2 uv = (p.xz - uSkyBox.xy) / uSkyBox.z + 0.5, e = abs(uv - 0.5);
   float on = uSkyBox.w * (1.0 - smoothstep(0.44, 0.49, max(e.x, e.y))); if (on <= 0.0) return vec3(1.0, 0.5, 9.0);
   float open = 1.0, cell = uSkyBox.z / ${SIZE.toFixed(1)}, lit = 0.0;
-  for (int i = 0; i < 5; i++) {
-    float l = 1.0 + float(i) * 1.1, r = cell * exp2(l); vec2 q = textureLod(uSkyH, uv + n.xz * (r * 0.9 + 0.6) / uSkyBox.z, l).rg;
-    float rise = clamp((q.x - p.y - 0.35) / (r * 1.25), 0.0, 2.0); open *= 1.0 - 0.50 * rise / (1.0 + 0.50 * rise);
-    lit += q.y * (i > 0 ? 0.25 : 0.0);
+  for (int i = 0; i < 3; i++) {
+    float l = 1.2 + float(i) * 2.0, r = cell * exp2(l); vec2 q = textureLod(uSkyH, uv + n.xz * (r * 0.9 + 0.6) / uSkyBox.z, l).rg;
+    float rise = clamp((q.x - p.y - 0.35) / (r * 1.25), 0.0, 2.0); open *= 1.0 - 0.85 * rise / (1.0 + 0.85 * rise);
+    lit += q.y * (i == 0 ? 0.20 : 0.40);
   }
   vec4 at = textureLod(uSkyH, uv + n.xz * 1.6 / uSkyBox.z, 0.0); float ground = at.r;
   // Measured from the lanterns themselves: the paving of the town casts no shadow, so the map knows no ground under a street.
   float over = p.y - at.a / max(at.b, 1e-4), under = max(-over - 4.5, 0.0) * 0.35; skyLamp = at.b * exp(-max(over - 0.4, 0.0) * 0.45) / (1.0 + under * under) * on;
   // Walls that look towards the sun stand on the far side of this point; if the ground at their feet is lit, so are they.
   float wallK = 1.0 - smoothstep(70.0, 115.0, distance(cameraPosition, p));
-  if (wallK > 0.0) for (int i = 0; i < 4; i++) {
-    float r = 2.5 * exp2(float(i)); vec2 w = textureLod(uSkyH, uv - uSkySun * r / uSkyBox.z, float(i) * 0.7).rg; float foot = textureLod(uSkyH, uv - uSkySun * r * 0.6 / uSkyBox.z, 1.0).g;
-    skyWall += clamp((w.x - p.y) / (r * 0.8), 0.0, 1.0) * foot * (0.75 + 0.25 * dot(n.xz, -uSkySun)) * 0.34 * on * wallK;
+  if (wallK > 0.0) for (int i = 0; i < 2; i++) {
+    float r = i == 0 ? 4.0 : 14.0; vec2 w = textureLod(uSkyH, uv - uSkySun * r / uSkyBox.z, i == 0 ? 0.8 : 2.0).rg;
+    skyWall += clamp((w.x - p.y) / (r * 0.8), 0.0, 1.0) * w.y * (0.75 + 0.25 * dot(n.xz, -uSkySun)) * 0.68 * on * wallK;
   }
   return mix(vec3(1.0, 0.5, 9.0), vec3(open, lit, p.y - ground), on);
 }
@@ -40,8 +40,8 @@ vec3 lampPool() { return vec3(1.0, 0.56, 0.24) * (uTownLamp * lampCurve(skyLamp)
 
 /** The same lantern light for grounds that do not use `skyOpen`: one texture read at the world position `p`. */
 export const LAMP_GLSL = /* glsl */`
-uniform sampler2D uSkyH; uniform vec4 uSkyBox; uniform float uTownLamp;
-float lampCurve(float s) { return s * s / (0.7 + 0.5 * s); }
+uniform sampler2D uSkyH; uniform vec4 uSkyBox; uniform float uTownLamp, uEvening;
+float lampCurve(float s) { return s * s / mix(0.7 + 0.5 * s, 0.60 + 0.84 * s, uEvening); }
 vec3 lampAt(vec3 p) {
   vec2 uv = (p.xz - uSkyBox.xy) / uSkyBox.z + 0.5, e = abs(uv - 0.5);
   float on = uSkyBox.w * (1.0 - smoothstep(0.44, 0.49, max(e.x, e.y))); if (on * uTownLamp <= 0.0) return vec3(0.0);
@@ -73,7 +73,7 @@ export class Skylight {
     // Every lantern leaves a soft pool in the third channel: hundreds of lamps for one texture read.
     this.pools = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       vertexShader: `attribute float tall; varying float k, h; void main() { k = position.z; h = tall; gl_Position = vec4(position.xy, 0.0, 1.0); gl_PointSize = ${(22 * SIZE / 860).toFixed(1)}; }`,
-      fragmentShader: 'varying float k, h; void main() { float d = length(gl_PointCoord - 0.5) * 2.0, e = max(0.0, 1.0 - d * d); float w = k * e * e / (1.0 + 9.0 * d * d); gl_FragColor = vec4(0.0, 0.0, w, w * h); }' })); this.pools.frustumCulled = false; this.pools.renderOrder = 1; this.scene.add(this.pools);
+      uniforms: { uEvening: skylight.uEvening }, fragmentShader: 'uniform float uEvening; varying float k, h; void main() { float d = length(gl_PointCoord - 0.5) * 2.0, e = max(0.0, 1.0 - d * d); float w = k * e * e / (1.0 + mix(9.0, 12.0, uEvening) * d * d); gl_FragColor = vec4(0.0, 0.0, w, w * h); }' })); this.pools.frustumCulled = false; this.pools.renderOrder = 1; this.scene.add(this.pools);
   }
   /** Ask for a new map around a point; the work is spread over the next frames. */
   request(x, z, half, lamps = []) {

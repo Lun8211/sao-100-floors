@@ -50,10 +50,12 @@ function give(w, item) {
 
 export function createFieldRewards({
   floor, tables, patch, read, need, cap = 150, growHp, beforeGrant, project,
+  shareGrowth = true, shareItems = true, readGrowth,
   now = Date.now, random = Math.random, pickup = false, lootMs = 90_000,
 }) {
   validTables(tables);
   if (!whole(floor, 1) || floor > 100 || !whole(cap, 1) || cap > 150 || !whole(lootMs, 1)) throw new RangeError('Field rewards options');
+  if (!shareGrowth && typeof readGrowth !== 'function') throw new TypeError('Field rewards needs readGrowth when shareGrowth is false');
   const worldKey = `floor${String(floor).padStart(3, '0')}_world`;
   const current = () => field(read()?.[worldKey]);
   const rolls = new WeakMap();
@@ -81,13 +83,17 @@ export function createFieldRewards({
       if (ticket.number <= (last?.number ?? 0)) return { status: 'duplicate' };
       if (ticket.number !== (last?.number ?? 0) + 1 || (last && at < last.readyAt)) return { status: 'cooldown' };
       beforeGrant?.(w);
-      const player = w.get().player;
+      const player = shareGrowth ? w.get().player : readGrowth(w);
+      if (!player) throw new RangeError('Growth state missing');
       const granted = typeof row.exp === 'function' ? row.exp(player.level) : row.exp;
       const growth = advanceFieldGrowth(player, granted, need, cap);
-      if (!w.addExp(growth.exp - player.exp) || !w.addCol(row.col ?? 0)) throw new RangeError('Reward balance');
-      if (growth.level > player.level) {
-        w.raiseLevel(growth.level);
-        growHp?.(w, player, growth);
+      if (!w.addCol(row.col ?? 0)) throw new RangeError('Reward balance');
+      if (shareGrowth) {
+        if (!w.addExp(growth.exp - player.exp)) throw new RangeError('Reward balance');
+        if (growth.level > player.level) {
+          w.raiseLevel(growth.level);
+          growHp?.(w, player, growth);
+        }
       }
       const drops = {};
       for (const [key, drop] of Object.entries(state.drops)) if (drop.expires > at) drops[key] = drop;
@@ -102,7 +108,7 @@ export function createFieldRewards({
           drops[key] = drop;
           ground.push(drop);
         }
-      } else for (const item of items) give(w, item);
+      } else if (shareItems) for (const item of items) give(w, item);
       const receipt = { status: 'paid', growth, col: row.col ?? 0, items, ground };
       const spawns = { ...state.spawns, [ticket.spawnId]: { number: ticket.number, readyAt: at + row.respawnMs } };
       w.setWorld({ ...w.world(), fieldRewards: { version: 1, spawns, drops } });
@@ -118,7 +124,7 @@ export function createFieldRewards({
       const drop = Object.hasOwn(state.drops, key) ? state.drops[key] : null;
       if (!drop || drop.expires <= now()) return { status: 'missing' };
       if (allow && !allow(drop.item)) return { status: 'full' };
-      give(w, drop.item);
+      if (shareItems) give(w, drop.item);
       const drops = { ...state.drops };
       delete drops[key];
       w.setWorld({ ...w.world(), fieldRewards: { ...state, drops } });

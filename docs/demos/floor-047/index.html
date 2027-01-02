@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-ui-skin="white" data-ui-panel="sheet">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -61,7 +61,16 @@
 <link rel="modulepreload" href="./js/world/ambient-animation.js" />
 <link rel="modulepreload" href="./js/world/art-polish.js" />
 <link rel="modulepreload" href="./js/world/beautify-047.js" />
+<link rel="modulepreload" href="./js/config/trade-config.js" />
+<link rel="modulepreload" href="./js/ui/trade-ui.js" />
+<link rel="modulepreload" href="./js/systems/trade.js" />
+<link rel="modulepreload" href="./js/world/wild-expansion.js" />
+<link rel="modulepreload" href="./js/characters/wild-monsters.js" />
 <link rel="modulepreload" href="./js/characters/npc-toon.js" />
+<link rel="modulepreload" href="./js/systems/ext-data.js" />
+<link rel="modulepreload" href="./js/systems/ext-life.js" />
+<link rel="modulepreload" href="./js/ui/ext-ui.js" />
+<link rel="modulepreload" href="./js/systems/nav-guide.js" />
 <link rel="modulepreload" href="./js/world/assemble.js" />
 <link rel="modulepreload" href="./js/world/buildings.js" />
 <link rel="modulepreload" href="./js/world/expansion-props.js" />
@@ -100,8 +109,14 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"SAO 第47層繁花之城 3D 原型","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-047/","description":"SAO 100 Floors 第 47 層「回憶之丘與繁花之城（Floria）」瀏覽器實機世界（層主：@jimmy77733（初稿：@roblox01011））：繁花草丘、情侶主街區、回憶之丘、巨大花之森與東北迷宮塔。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css" />
 <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css" />
+<!-- S54 正式接入（PR #1130 已合併上游 main；本地 ui-skin 待同步新版）：兩款介面風格，樓層樣式在其後 -->
+<link rel="stylesheet" href="../../shared/ui-skin/skin.css" />
+<link rel="stylesheet" href="../../shared/ui-skin/holo.css" />
+<link rel="stylesheet" href="../../shared/ui-skin/talk.css" />
 <link rel="stylesheet" href="./css/shared-hud.css" />
 <link rel="stylesheet" href="./css/shared-menu.css" />
+<link rel="stylesheet" href="./css/s54-hud.css" />
+<link rel="stylesheet" href="./css/s54-talk.css" />
 </head>
 <body>
 <div id="gl"></div>
@@ -130,8 +145,12 @@
   </aside>
   <div id="zoneflash"><small id="zfsub">47TH FLOOR</small><h2 id="zfname">弗洛莉亞</h2><div class="rule"></div></div>
   <div id="prompt"><span class="key">E</span><span id="promptt">互動</span></div>
-  <div id="dlg"><div id="dlgname"></div><div id="dlgtext"></div><div id="dlgnext">▼ 繼續</div></div>
 </div>
+<!-- S54 talk.css：NPC 對話外觀（底部橫幅），開關/按鍵仍由 hud.js 處理 -->
+<section id="dlg" class="us-talk us-talk-panel" aria-label="對話" hidden>
+  <p class="us-talk-line" aria-live="polite"><b id="dlgname"></b><span id="dlgtext"></span><small id="dlgnext">▼ 繼續</small></p>
+  <div class="us-talk-answers" role="group"><button type="button" class="us-answer quiet" id="dlgContinue">繼續 ▸</button></div>
+</section>
 <aside id="lore47" class="scrollable" data-scrollable="1" aria-label="第47層考據分層" aria-hidden="true">
   <button class="close" id="loreClose" aria-label="關閉考據分層">×</button>
   <h2>繁花之城與回憶之丘</h2>

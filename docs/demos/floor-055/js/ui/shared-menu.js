@@ -6,7 +6,7 @@
  * 任務版查證：上游無共用 quest UI，journal 分頁為容器，內容由本層既有任務狀態填入。
  * 二段跳/空中衝刺不改（本模組不攔 Space/Shift）。
  */
-let kernel;
+let kernel; let skin=null; /* S54 介面風格（white/holo，每層獨立） */
 const CFG={"name": "格朗札姆", "title": "鋼鐵之城", "lv": "74", "weapon": "鑄鐵君主之錘", "quest": "商隊補給線與白龍水晶錠", "attack": "startAttack", "exploreTotal": 41};
 const TABS={profile:['角色','STATUS'],storage:['裝備','EQUIPMENT'],skills:['技能','SKILLS'],journal:['日誌','JOURNAL'],map:['地圖','MAP'],settings:['設定','SETTINGS']};
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -86,7 +86,7 @@ function pages(id){
    +row('journal','探索地圖','按 M 開啟既有地圖')
    +row('profile','跨層','轉移門依本層既有連結','seal')
    +'<p>新地標需先步行抵達。</p>';
- return caption('SYSTEM　/　設定')
+ return (skin?skin.control():'')+caption('SYSTEM　/　設定')
    +row('profile','BGM／音效','沿用本層既有聲音開關','skills')
    +row('profile','畫質','沿用既有自適應畫質','seal')
    +row('journal','共用介面','?nomenu 可關閉本面板','journal');
@@ -110,6 +110,12 @@ export async function init(context){
    const t=e.target; if(t&&(t.isContentEditable||t.closest?.('input,textarea,select')))return;
    if(!e.repeat&&['Digit1','Digit2','Digit3'].includes(e.code)&&!document.getElementById('ac-sheet')?.open)attack(Number(e.code.slice(-1)));
  });
+ /* S54 正式接入（PR #1130）：主色暫定白款鋼藍 #2e6da8、全息款冰青 #63cdf2，待 Jimmy 定；
+    floor:55 使選擇只存本層（aincrad-ui.skin.v1.055），不影響其他樓層。載入失敗保留原外觀。 */
+ try{const sm=await import('../../../../shared/ui-skin/skin.js');
+   skin=sm.createUiSkin({floor:55,accent:{white:'#2e6da8',holo:'#63cdf2'}});
+   kernel.uiSkin=skin; await skin.ready;
+ }catch(e){console.info('[shared] ui-skin 未就緒，保留原外觀',e);}
  let menu;
  try{
    const mod=await import('../../../../shared/aincrad-ui/menu.js');

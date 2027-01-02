@@ -87,7 +87,7 @@ export function limbs(add,atlas) {
       const reach=ease(1.055,1.145,y);
       return {[arm]:reach,[elbow]:1-reach};
     };
-    shell('indigo sleeve',sleeve,12,[
+    shell('indigo sleeve',sleeve,9,[
       [190,1401,0,25,26,333,334,12,0,.65],
       [209,1376,0,48,51,331,333,16,0,.78],
       [218,1314,0,46,52,332,328,17,0,.72],
@@ -110,7 +110,7 @@ export function limbs(add,atlas) {
     const scallop=(l,f)=>19*(1-l)-27*ease(.01,.43,l)+27*ease(.57,1,l)+3*f;
     for(let k=0;k<(s>0?2:1);k++){
       const h=1274-34*k,rad=80-9*k;
-      shell('shoulder lame '+k,{[side+'Shoulder']:.37,[arm]:.63},24,[
+      shell('shoulder lame '+k,{[side+'Shoulder']:.37,[arm]:.63},18,[
         [68,-9,2,.42],[29,-2,72,.72],[12,1,96,.92],[9,4,104,1.12],[3,5,121,.92],[0,3,129,.49],[5,-17,139,.23]
       ],([dy,r,v,c],l,f,j,a,t)=>{
         const form=1-.28*Math.max(0,-l);
@@ -127,7 +127,7 @@ export function limbs(add,atlas) {
       const follow=.51-.33*ease(1.30,1.45,y);
       return {[side+'Shoulder']:1-follow,[arm]:follow};
     };
-    shell('pauldron',strap,32,[
+    shell('pauldron',strap,24,[
       [1444,169,2,2,0,0,.83],[1435,185,39,44,0,52,.97],
       [1415,199,65,67,.08,101,1],[1388,205,80,80,.32,157,1.03],
       [1357,207,89,86,.69,218,1],[1324,208,93,88,1,271,.97],
@@ -151,7 +151,7 @@ export function limbs(add,atlas) {
         (d+3+6*ridge-6*turn)*f,(s>0?12:1036)+grain*1000,12+row,c];
     },-PI*.5,PI*1.5,true);
     const guardSection=([x,y,z,w,d,u,v,du,shade=1],l,f)=>[x+w*l,y,z+d*f,u+du*l,v,shade];
-    shell('bracer lining',elbow,8,[
+    shell('bracer lining',elbow,6,[
       [237,1101,2,46,49,344,393,9,.63],
       [238,1082,4,50,52,343,402,10],
       [239,1070,7,54,54,343,409,8],
@@ -163,7 +163,7 @@ export function limbs(add,atlas) {
     ],guardSection);
     // Brush-gold ridges on the outside of the forearm. Face of the plate
     // wraps over the arm and ends on the inner face above the glove.
-    shell('vambrace',elbow,10,[
+    shell('vambrace',elbow,8,[
       [237,1103,2,57,55,583,375,19,.48,1.1],
       [238,1095,4,59,58,584,379,24,.4,1.22],
       [239,1085,5,58,57,584,384,25,.32,1],
@@ -180,7 +180,7 @@ export function limbs(add,atlas) {
       return [x+l*w*ridge,y+tilt*53*l-5*edge,z+f*d*ridge,u-f*du,
         v+(hi?edge*6:0),c*(edge>.47?.82:1)];
     },.03,PI-.03);
-    shell('gilt wrist binding',elbow,10,[
+    shell('gilt wrist binding',elbow,8,[
       [256,907,31,37,43,565,469,16,.9],
       [257,901,32,46,50,565,474,18,1.13],
       [258,889,33,45,49,565,478,18,1],
@@ -198,7 +198,7 @@ export function limbs(add,atlas) {
       }
       return {[thigh]:reach,[leg]:1-reach};
     };
-    shell('breeches',breeches,9,[
+    shell('breeches',breeches,8,[
       [88,933,0,69,72,311,635,21,0,.61],
       [92,886,0,83,90,309,636,27,0,.64],
       [93,676,7,74,78,309,634,26,-3,.74],
@@ -219,7 +219,7 @@ export function limbs(add,atlas) {
       const a=ease(.105,.184,y);
       return {[foot]:1-a,[leg]:a};
     };
-    shell('boot shaft',bootBone,12,[
+    shell('boot shaft',bootBone,10,[
       [93,397,5,68,73,981,762,18,.72],
       [93,382,5,72,75,980,765,22,.94],
       [93,363,3,70,71,979,776,23,.84],
@@ -246,7 +246,7 @@ export function limbs(add,atlas) {
       const k=abs(l),crest=1+.075*(1-k);
       return [93+w*l,y-14*k*j,z+d*f*crest,u+du*l,v+j*5*k];
     },-1.47,1.47);
-    shell('lower poleyn',leg,10,[
+    shell('lower poleyn',leg,8,[
       [467,57,73,319,739,17,.56],
       [449,63,79,319,741,22,.95],
       [418,72,83,319,746,26,1.1],
@@ -258,7 +258,7 @@ export function limbs(add,atlas) {
       const crease=abs(l),top=ease(0,3,j),peak=(1-crease);
       return [93+l*w,y+top*(-30*peak+12*crease),12+d*f*(1+.09*peak),u+l*du*(1-.08*top),v+top*(15*peak-7*crease),c];
     },-1.35,1.35);
-    shell('upper poleyn',breeches,10,[
+    shell('upper poleyn',breeches,8,[
       [558,57,71,663,24,1.12],
       [554,62,76,666,25,1.18],
       [539,62,78,673,26,1],
@@ -308,7 +308,7 @@ export function limbs(add,atlas) {
     }
     for(const [y,z,w,d,u,v] of [[492,14,61,65,979,700],[388,5,71,76,979,767],[201,-2,50,55,988,864]]){
       const link=y>450?breeches:leg;
-      shell('leather fastening',link,10,[
+      shell('leather fastening',link,8,[
         [16,-5,-8,.64],[14,2,-7,1.04],[-13,2,6,1],[-16,-4,7,.59]
       ],([dy,r,dv,c],l,f)=>[93+(w+r)*l,y+dy,z+(d+r)*f*(1-.28*ease(.18,.42,f)),u+12*l,v+dv,c]);
       // Brass clasp on the outside of the calf, modelled over the strap.
@@ -319,7 +319,7 @@ export function limbs(add,atlas) {
     }
     // The vamp is broad at the ball, then rounds inwards to meet the
     // toe spring. The foot stays flat at the ball and at the separate heel.
-    shell('riding boot',bootBone,28,[
+    shell('riding boot',bootBone,20,[
       [179,49,-56,56,885,566,615,.83,.7],
       [166,51,-55,58,887,602,615,.82,.65],
       [158,55,-60,62,892,602,616,.81,1.22],
@@ -376,7 +376,7 @@ export function limbs(add,atlas) {
     });
     // One brass frame on the outside of each ankle. The turned inner lip
     // catches light even in profile, and the stud passes through the strap.
-    shell('boot clasp',bootBone,12,[
+    shell('boot clasp',bootBone,10,[
       [24,13,-6,.22],[24,13,2,.44],[22,11,5,1.32],[19,8,5,.96],[18,7,3,.36],[18,7,-5,.24]
     ],([w,h,d,c],l,f)=>[
       148+d-3*l*l,150+h*round(f,.48),2+w*round(l,.48),352,270-2*f,c
@@ -385,7 +385,7 @@ export function limbs(add,atlas) {
       [5,-3,.34],[5,2,.35],[3.5,5,1.4],[.25,6,1.2]
     ],([r,d,c],l,f)=>[148+d,150+r*f,12+r*l,352,270-2*f,c]);
     // The heel ends abruptly under the arch and lands flat on the floor.
-    shell('stacked heel',foot,12,[
+    shell('stacked heel',foot,10,[
       [24,46,39,.50],[18,47,40,1],[3,46,39,.80],[0,44,37,.36],[0,1,1,.24]
     ],([y,w,d,c],l,f,j)=>[93+w*round(l,.51),y,-26+d*round(f,.50),
       609-14*f,965+3*j,c]);

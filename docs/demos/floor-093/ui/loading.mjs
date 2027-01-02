@@ -16,6 +16,8 @@ function start() {
     go = document.querySelector('#go'),
     note = document.querySelector('#stage'),
     left = new Map();
+  // 卡住時的那一行由 index.html 控制，這裡只管語言
+  for (const e of document.querySelectorAll('#stuck [data-i18n], #fail [data-i18n]')) e.textContent = t(e.dataset.i18n);
   let all = 0,
     got = 0,
     step = 'files',

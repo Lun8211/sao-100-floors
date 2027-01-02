@@ -338,6 +338,9 @@ function buildSeabirdGeo() {
  * MAIN FLOOR 015 ECOLOGY SYSTEM BUILDER
  * ============================================================================ */
 export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flora }) {
+  const root = new THREE.Group();
+  root.name = 'floor015_ecology';
+  scene.add(root);
   const rng = createSeededRng(15015);
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
@@ -375,7 +378,7 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
     im.userData.skipBloomOcclusion = skipBloomOcclusion;
     im.matrixAutoUpdate = false;
     im.updateMatrix();
-    scene.add(im);
+    root.add(im);
     return im;
   }
 
@@ -625,7 +628,7 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
   crabIm.castShadow = false;
   crabIm.receiveShadow = true;
   crabIm.userData.skipBloomOcclusion = true;
-  scene.add(crabIm);
+  root.add(crabIm);
 
   // Upgrade Intertidal Shore Crabs from procedural fallback to Cycles-baked tidal_shore_crab_baked.glb when visible or post-boot idle
   let _crabGlbStarted = false;
@@ -718,7 +721,7 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
   birdIm.castShadow = false;
   birdIm.receiveShadow = false;
   birdIm.userData.skipBloomOcclusion = true;
-  scene.add(birdIm);
+  root.add(birdIm);
 
   // --------------------------------------------------------------------------
   // 5. GPU-ADVECTED SEA-BREEZE SALT SPRAY & MIST PARTICLES (1 Points Draw Call!)
@@ -791,12 +794,14 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
   });
   const sprayPoints = new THREE.Points(sprayGeo, sprayMat);
   sprayPoints.frustumCulled = false;
-  scene.add(sprayPoints);
+  root.add(sprayPoints);
 
   // --------------------------------------------------------------------------
   // 6. ZERO-ALLOCATION PER-FRAME UPDATE (CRABS, SEABIRDS, WIND & SALT SPRAY)
   // --------------------------------------------------------------------------
   function update(dt, elapsed, waterY, windSpeed, playerPos, fenFactor = 0, surgeFactor = 0, camY = 0) {
+    if (!root.visible) return;
+    if (playerPos && (playerPos.x * playerPos.x + playerPos.z * playerPos.z) > 520 * 520) return;
     windUniforms.uTime.value = elapsed;
     windUniforms.uWindMult.value = Math.max(0.45, windSpeed / 8.1);
 
@@ -863,6 +868,7 @@ export function buildFloor15Ecology(scene, mats, { addCircleCollider = null, flo
   reflectedDetails.push(crabIm, birdIm, sprayPoints);
 
   return {
+    root,
     update,
     reflectedDetails,
     stats: {

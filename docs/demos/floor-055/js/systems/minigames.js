@@ -102,12 +102,12 @@ export function createMinigames(env) {
     const hits = game.hits, best = game.best;
     game = null; kernel.xUI.hideTiming();
     if (abandoned) { kernel.toast("訓練挑戰中止", `命中 ${hits} 次。教官：收得回來才算你的。`, 3); return; }
-    kernel.player.col += r.col;
+    const granted = kernel.addCol ? kernel.addCol(r.col, { repeat: true }) : r.col;
     kernel.quest.trained = true;
     if (r.buff) env.addBuff("training", "訓練熱身 攻擊+10%", { atk: EXP_CFG.training.mul }, EXP_CFG.training.buffSec);
     kernel.toast(`訓練結算 · ${r.rank} 級`,
       `命中 ${hits} 次　最高連段 ${best}　得分 ${r.score}` +
-      (r.col ? `　獎勵 ${r.col.toLocaleString("en-US")} 柯爾` : "") +
+      (granted ? `　獎勵 ${granted.toLocaleString("en-US")} 柯爾` : (r.col ? "　今日收入已達上限" : "")) +
       (r.buff ? "　攻擊 +10%（150 秒）" : ""), 4.4);
     kernel.sfx("chime"); kernel.refreshHUD(); env.applyBuffs();
   }
@@ -125,9 +125,9 @@ export function createMinigames(env) {
     const got = env.iceSession().size;
     game = null; kernel.xUI.hideTiming();
     if (!abandoned && got >= 10) {
-      kernel.player.col += 8000;
+      const iceCol = kernel.addCol ? kernel.addCol(800, { repeat: true }) : 800;
       env.addBuff("ice", "冰湖疾風 移動+14%", { speed: 1.14 }, 180);
-      kernel.toast("冰晶挑戰完成！", `10/10 全收集　獎勵 8,000 柯爾　移動 +14%（180 秒）`, 4.2);
+      kernel.toast("冰晶挑戰完成！", `10/10 全收集　獎勵 ${iceCol.toLocaleString("en-US")} 柯爾　移動 +14%（180 秒）`, 4.2);
       kernel.sfx("chime"); kernel.refreshHUD(); env.applyBuffs();
     } else {
       kernel.toast(abandoned ? "冰晶挑戰中止" : "時間到", `收集 ${got} / 10 顆冰晶。再試一次，記得提早煞車——雖然冰上煞不住。`, 3.6);
@@ -177,10 +177,11 @@ export function createMinigames(env) {
     const night = kernel.nightT > 0.5;
     const fish = rollFish(score, night, Math.random());
     env.state().fish[fish.id] = (env.state().fish[fish.id] || 0) + 1;
-    kernel.player.col += fish.col;
+    kernel.extFishCaught?.(fish); /* ext55：魚獲庫存/烹飪/每日計數 */
+    const fishCol = kernel.addCol ? kernel.addCol(fish.col, { repeat: true }) : fish.col;
     const stars = "★".repeat(fish.rarity + 1);
     kernel.toast(`釣到了 · ${fish.name} ${stars}`,
-      `${fish.desc}　反應 ${game.reaction} · 張力控制 +${control}　賣出 ${fish.col.toLocaleString("en-US")} 柯爾（圖鑑 ×${env.state().fish[fish.id]}）`, 4.6);
+      `${fish.desc}　反應 ${game.reaction} · 張力控制 +${control}　賣出 ${fishCol.toLocaleString("en-US")} 柯爾（圖鑑 ×${env.state().fish[fish.id]}）`, 4.6);
     kernel.sfx(fish.rarity >= 2 ? "crit" : "chime");
     kernel.burst(game.target.x, 0.7, game.target.z, 26, 0x9fd4f0, 2.6, 2.6);
     env.save(); kernel.refreshHUD();

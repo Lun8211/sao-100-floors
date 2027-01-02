@@ -746,17 +746,23 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
         if (n.mesh?.userData?.procBody) n.mesh.userData.procBody.visible = !showWalkRig;
       }
 
-      // Update walkRig pose ONLY when visible & close enough (N7: off-screen skips animation)
+      // Update walkRig pose ONLY when visible & close enough (N7: off-screen skips animation; 30Hz throttle when idle or >7m)
       if (n.walkRig?.updatePose && n.mesh.visible && n.glbVisual?.visible) {
-        const g = gaitFor(moving ? walker.speed : 0, CORE_WALK_ROLES[e.id]?.height, _gait);
-        e.walkPhase += dt * g.rate;
-        e.stride = (e.stride || 0) + (g.blend - (e.stride || 0)) * Math.min(1, dt * 9);
-        n.walkRig.updatePose({
-          speed: e.stride,
-          walkPhase: e.walkPhase,
-          time: engine.elapsed + i * 1.7,
-          combatReady: false
-        });
+        const throttlePose = !moving || distSqP > 49;
+        e._poseDt = (e._poseDt || 0) + dt;
+        if (!throttlePose || e._poseDt >= 1 / 30) {
+          const pdt = throttlePose ? e._poseDt : dt;
+          e._poseDt = 0;
+          const g = gaitFor(moving ? walker.speed : 0, CORE_WALK_ROLES[e.id]?.height, _gait);
+          e.walkPhase += pdt * g.rate;
+          e.stride = (e.stride || 0) + (g.blend - (e.stride || 0)) * Math.min(1, pdt * 9);
+          n.walkRig.updatePose({
+            speed: e.stride,
+            walkPhase: e.walkPhase,
+            time: engine.elapsed + i * 1.7,
+            combatReady: false
+          });
+        }
       }
     }
   }

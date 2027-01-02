@@ -77,7 +77,10 @@ export function leafGeometry(tree) {
   });
   for (const [name, a] of [['seat', seat], ['turn', turn], ['look', look], ['away', out]]) g.setAttribute(name, new THREE.InstancedBufferAttribute(a, 4));
   g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 46, 0), 80);
-  return { geometry: g, cloud, count: n };
+  // From the town, a kilometre away: the same sprays in the same places, each one flat square instead of a folded one.
+  const flat = new THREE.InstancedBufferGeometry(), corners = [0, 2, 3, 5]; flat.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(i => position.slice(i * 3, i * 3 + 3)), 3)); flat.setAttribute('uv', new THREE.Float32BufferAttribute(corners.flatMap(i => uv.slice(i * 2, i * 2 + 2)), 2)); flat.setIndex([0, 1, 3, 0, 3, 2]);
+  for (const name of ['seat', 'turn', 'look', 'away']) flat.setAttribute(name, g.attributes[name]); flat.instanceCount = n; flat.boundingSphere = g.boundingSphere;
+  return { geometry: g, far: flat, cloud, count: n };
 }
 
 // ---- Wood ----
@@ -232,5 +235,6 @@ export function woodGeometry(tree, cloud) {
   const tubes = skin.index.length / 3 - thick, spots = nests(skin, tree, cloud), g = new THREE.BufferGeometry();
   for (const [name, a, n] of [['position', skin.position, 3], ['normal', skin.normal, 3], ['grain', skin.grain, 4], ['side', skin.side, 3], ['about', skin.about, 4]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(a), n));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(skin.index), 1)); g.computeBoundingSphere(); g.computeBoundingBox();
-  return { geometry: g, nests: spots, triangles: { thick, tubes, nests: skin.index.length / 3 - thick - tubes } };
+  const far = new THREE.BufferGeometry(); for (const name in g.attributes) far.setAttribute(name, g.attributes[name]); far.setIndex(g.index); far.setDrawRange(0, (thick + tubes) * 3); far.boundingSphere = g.boundingSphere; far.boundingBox = g.boundingBox; // without the nests, which nobody can see from there
+  return { geometry: g, far, nests: spots, triangles: { thick, tubes, nests: skin.index.length / 3 - thick - tubes } };
 }

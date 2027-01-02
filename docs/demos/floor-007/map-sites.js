@@ -61,6 +61,12 @@ export function brookInfo(x, z) {
   return { d: Math.sqrt(q), y };
 }
 
+// ── 白崖瀑布：崖線西段的崖壁泉。s 為離崖緣的水平距離（往海為正），落點是一池淺水 ──
+export const CLIFF_FALL = { x: -136.7, z: 120.04, s0: 3.5, s1: 7.4, top: 18.5, foot: .1, half: 1.5 };
+// ── 樹宮擴展帶：未拍板，只保留地。庭院、路牌、裝飾都不得進入（tests/zone-dressing.test.mjs 把關）──
+export const TREE_PALACE_BAND = Object.freeze({ x: -60, z: -152, hw: 24, hd: 20, status: 'reserved' });
+export const inTreePalaceBand = (x, z, pad = 0) => Math.abs(x - TREE_PALACE_BAND.x) < TREE_PALACE_BAND.hw + pad && Math.abs(z - TREE_PALACE_BAND.z) < TREE_PALACE_BAND.hd + pad;
+
 // ── 整地：[x, z, 半寬, 半長, 轉角, 漸變, 高度] ──
 export const SALT = { x: -60, z: 104, hw: 17, hd: 10, ry: -.12, y: .42 };
 export const QUAY = { x: 111, z: 91.5, hw: 13, hd: 4.6, ry: 0, y: 1.75, pierZ: 111 };

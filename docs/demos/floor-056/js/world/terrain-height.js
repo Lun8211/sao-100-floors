@@ -35,6 +35,22 @@ function rawGroundH(x,z){
   h=kernel.lerp(h,10.5,fortFlat*.94);
   // canyon floor stays a road
   if(x<-34){const f=kernel.sstep(11,5,dC)*kernel.sstep(-34,-46,x);h=kernel.lerp(h,-1.4+ (kernel.fbm(x*.1,z*.1)-.5)*.5,f*.9)}
+  /* 2026-12-30 野外擴充地形：南水車溪谷剖面＋梯田階＋對角平台壓平。
+     溪谷中心線 x=30+6sin(z*.03)（與 wild-expansion.js streamCenterX 同式），
+     谷底由 z40 的 +0.5 降至 z160 的 -2.5，兩側梯田每 9m 抬 .95m；
+     東北瞭望/東南遺跡/西南獸穴平台半徑 34→18m 平滑壓平。 */
+  if(z>26&&z<196){
+    const cx=30+6*Math.sin(z*.03), dx=Math.abs(x-cx);
+    const t=kernel.clamp((z-40)/120,0,1), prof=0.5-3.0*(t*t*(3-2*t));
+    const terrace=dx>7?Math.min(3,Math.floor((dx-7)/9)+1)*.95:0;
+    const w=(1-kernel.sstep(17,44,dx))*kernel.sstep(28,46,z)*(1-kernel.sstep(172,194,z));
+    if(w>0)h=kernel.lerp(h,prof+terrace,w*.94);
+  }
+  for(const pl of [[96,-84,9.2],[104,86,5.2],[-96,84,4.4]]){
+    const d=Math.hypot(x-pl[0],z-pl[1]);
+    const w=1-kernel.sstep(17,36,d);
+    if(w>0)h=kernel.lerp(h,pl[2]+(kernel.fbm(x*.06,z*.06)-.5)*.7,w*.92);
+  }
   /* 2026-12-29b 建築地基壓平：岩屋室內再擴大（深14.2/內寬+1.2）後，
      後段地形最高 +0.54m 會穿進室內地板；footprint 內壓到地板下
      （岩鑿屋 -0.06、驛站 0.35），邊緣 1.8m 平滑過渡成裙座 apron，

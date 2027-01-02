@@ -1,0 +1,168 @@
+{
+  "canon.term.aincrad": {
+    "avoid": [
+      "艾茵葛朗特",
+      "艾恩格朗特",
+      "埃因克拉德",
+      "アインクラット"
+    ],
+    "note": "原著錨點統一採用「艾恩葛朗特 / アインクラッド / Aincrad」。"
+  },
+  "canon.term.anti-crystal-zone": {
+    "avoid": [
+      "水晶無效化空間",
+      "禁晶區",
+      "反水晶區"
+    ],
+    "note": "核心規格統一採用「結晶無效化空間 / 結晶無効化空間 / Anti-Crystal Zone」。"
+  },
+  "canon.term.anti-teleport-zone": {
+    "avoid": [
+      "禁傳送區",
+      "反傳送領域",
+      "禁止傳送區"
+    ],
+    "note": "核心規格統一採用「反轉移領域 / 転移阻害エリア / Anti-Teleport Zone」。"
+  },
+  "canon.term.black-iron-palace": {
+    "avoid": [
+      "黑鐵城",
+      "黑色鐵宮",
+      "黑铁宫"
+    ],
+    "note": "原著錨點統一採用「黑鐵宮 / 黒鉄宮 / Black Iron Palace」。"
+  },
+  "canon.term.cardinal": {
+    "avoid": [
+      "卡蒂納爾",
+      "卡迪那爾",
+      "卡爾迪納爾",
+      "卡迪纳尔"
+    ],
+    "note": "核心系統名稱統一採用「卡迪納爾 / カーディナル / Cardinal」。"
+  },
+  "canon.term.clearers": {
+    "avoid": [
+      "攻略隊",
+      "開荒組",
+      "拓荒組",
+      "攻略组"
+    ],
+    "note": "原著錨點統一採用「攻略組 / 攻略組 / Clearers」。"
+  },
+  "canon.term.col": {
+    "avoid": [
+      "柯爾",
+      "科爾",
+      "珂尔"
+    ],
+    "note": "貨幣單位統一採用「珂爾 / コル / Col」；專有名詞人名或家族（如「柯爾羅伊」）不受此限。"
+  },
+  "canon.term.floor-boss": {
+    "avoid": [
+      "樓層王",
+      "樓層首領",
+      "關底 Boss"
+    ],
+    "note": "核心規格統一採用「守層 Boss / フロアボス / Floor Boss」。"
+  },
+  "canon.term.info-broker": {
+    "avoid": [
+      "情報販子",
+      "資訊商"
+    ],
+    "note": "核心規格統一採用「情報商 / 情報屋 / Info Broker」。"
+  },
+  "canon.term.monument-of-life": {
+    "avoid": [
+      "生死碑",
+      "亡者之碑"
+    ],
+    "note": "原著錨點統一採用「生命之碑 / 命の碑 / Monument of Life」。"
+  },
+  "canon.term.orange-player": {
+    "avoid": [
+      "橙名"
+    ],
+    "note": "台灣角川譯名與核心規格統一採用「橘名 / オレンジプレイヤー / Orange Player」。"
+  },
+  "canon.term.outside-system-skill": {
+    "avoid": [
+      "系統外技巧",
+      "超系統技能"
+    ],
+    "note": "核心規格統一採用「系統外技能 / システム外スキル / Outside System Skill」。"
+  },
+  "canon.term.ruby-palace": {
+    "avoid": [
+      "紅寶石宮",
+      "紅寶宮",
+      "赤玉宮",
+      "红玉宫"
+    ],
+    "note": "原著錨點統一採用「紅玉宮 / 紅玉宮 / Ruby Palace」。"
+  },
+  "canon.term.safe-zone": {
+    "avoid": [
+      "安全區",
+      "セーフゾーン",
+      "Safe Area"
+    ],
+    "note": "原著錨點統一採用「安全圈 / 圏内 / Safe Zone」。"
+  },
+  "canon.term.starting-town": {
+    "avoid": [
+      "起始之城",
+      "初始之鎮",
+      "開始之鎮",
+      "起点之镇"
+    ],
+    "note": "本專案索引統一採用「起點之鎮 / はじまりの街 / Town of Beginnings」；「起始之鎮」因台角譯本亦使用，暫不列入警告。"
+  },
+  "canon.term.sword-skill": {
+    "avoid": [
+      "劍術技能",
+      "ソード・スキル",
+      "剑技"
+    ],
+    "note": "原著錨點統一採用「劍技 / ソードスキル / Sword Skill」。"
+  },
+  "canon.term.teleport-gate": {
+    "avoid": [
+      "傳送門",
+      "テレポートゲート",
+      "Warp Gate",
+      "转移门",
+      "传送门"
+    ],
+    "note": "原著錨點統一採用「轉移門 / 転移門 / Teleport Gate」。"
+  },
+  "common.item.antidote": {
+    "avoid": [
+      "解毒水晶"
+    ],
+    "note": "共用道具名稱統一採用「解毒結晶 / 解毒結晶 / Antidote Crystal」。"
+  },
+  "common.item.corridor": {
+    "avoid": [
+      "迴廊水晶",
+      "回廊水晶"
+    ],
+    "note": "共用道具名稱統一採用「迴廊結晶 / 回廊結晶 / Corridor Crystal」；日文「回廊結晶」屬正確寫法，不列入警告。"
+  },
+  "common.item.healing": {
+    "avoid": [
+      "回復水晶",
+      "治療水晶",
+      "恢復水晶"
+    ],
+    "note": "共用道具名稱統一採用「回復結晶 / 回復結晶 / Healing Crystal」。"
+  },
+  "common.item.teleport": {
+    "avoid": [
+      "傳送結晶",
+      "轉移水晶"
+    ],
+    "note": "共用道具名稱統一採用「轉移結晶 / 転移結晶 / Teleport Crystal」；不禁用「傳送水晶」以免誤傷場景地標裝飾。"
+  }
+}

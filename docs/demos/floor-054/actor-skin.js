@@ -35,6 +35,35 @@ function shade(m,part){
 // gives its irises in a `gaze` attribute, for the full travel of the native
 // pupil joints.
 export const gazeReach=.0068;
+// Cubic uniform splines have a second derivative interpolated from
+// successive second differences of their guides. Divide by accumulated
+// sqrt(curvature error) so a bend gets more rings than a straight taper.
+// Keep the texture phase in the original spline coordinate, not ring order.
+export function strandStations(path,segments){
+  const length=path.length-1,weights=[];
+  let total=0;
+  for(let i=0;i<length;i++){
+    const a=path[Math.max(0,i-1)],b=path[i],c=path[i+1],d=path[Math.min(i+2,length)];
+    let energy=0;
+    for(let k=0;k<4;k++){
+      const left=i?a[k]-2*b[k]+c[k]:0;
+      const right=i+1<length?b[k]-2*c[k]+d[k]:0;
+      energy+=left*left+right*right;
+    }
+    weights.push(total+=Math.sqrt(9+Math.sqrt(energy*.5)));
+  }
+  const times=[0];
+  let i=0;
+  for(let j=1;j<segments;j++){
+    const target=total*j/segments;
+    while(weights[i]<target)i++;
+    const start=i?weights[i-1]:0;
+    times.push((i+(target-start)/(weights[i]-start))/length);
+  }
+  times.push(1);
+  return times;
+}
+
 const sheets=new Map();
 function pack(prefix,maps){
   const id=prefix+maps.map(t=>t.uuid);

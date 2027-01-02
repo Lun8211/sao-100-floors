@@ -11,8 +11,10 @@ import { createSfxBank } from "./sfx.js";
 import { buildField } from "./field.js";
 import { buildBossLair, LAIR_GATE, CAVE, BOSS_NAME } from "./boss.js";
 import { groundHeightAt } from "./ground.js";
-import { SAVE_VERSION, SAVE_MAX_BYTES, readSave, writeSave, deleteSave, formatSaveTime,
-  cleanupLegacyKeys, storageUsage, formatBytes, isStaleSave, saveAgeDays } from "./save.js";
+import { SAVE_VERSION, readSave,
+  cleanupLegacyKeys, storageUsage, formatBytes,
+  readLocalPrefs, writeLocalPrefs } from "./save.js";
+import { createSharedSave, docToLocal, snapshotLocal } from "./shared-save.js";
 const sfxBank = createSfxBank(); // SoundForge 全塔共用音效（相對路徑引用，零二進位）
 
 const $ = id => document.getElementById(id);
@@ -380,7 +382,7 @@ async function loadSharedModel(relPath, targetHeight, castShadow = true) {
   model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
   const group = new THREE.Group();
   group.add(model);
-  return { group, tris: Math.round(tris), size: { x: size.x * s, y: size.y * s, z: size.z * s } };
+  return { group, tris: Math.round(tris), animations: gltf.animations || [], size: { x: size.x * s, y: size.y * s, z: size.z * s } };
 }
 async function loadNpcGlbs() {
   // 只有使用者明確選「流暢」才跳過下載；auto 自動降檔不跳過（LOD 會隱藏，升回即顯示）
@@ -623,7 +625,7 @@ function setObjective(text) { $("objective-text").textContent = text; }
 const SAVE_DISABLED = params.get("save") === "off";
 const SAVE_DEFAULTS = {
   player: { x: 0, z: 14, yaw: Math.PI, camYaw: Math.PI, hp: PLAYER_MAX_HP, maxHp: PLAYER_MAX_HP },
-  inventory: { col: 5000, leather: 6, "earth-dragon-scale": 2, "highland-mithril": 1, "ancient-amber-resin": 1 },
+  inventory: { col: 0 }, // 新玩家跟共用預設：Col 0、無起始素材（層主定案）
   ecology: { pop: { A: 62, B: 68, C: 44, D: 55, E: 71 },
              kills: { A: 85, B: 90, C: 80, D: 80, E: 0 } }
 };
@@ -631,10 +633,13 @@ const saveStorage = (() => { try { return window.localStorage; } catch (_) { ret
 // 啟動清理：只刪本層舊備份/暫存/舊版 key，主存檔與其他前綴一律不碰
 const saveBootCleanup = !SAVE_DISABLED && saveStorage
   ? cleanupLegacyKeys(saveStorage) : { removed: [], freedBytes: 0 };
-let saveInfo = SAVE_DISABLED || !saveStorage
+const oldSaveInfo = SAVE_DISABLED || !saveStorage
   ? { state: SAVE_DISABLED ? "disabled" : "unavailable", reason: SAVE_DISABLED ? "存檔已停用（?save=off）" : "localStorage 不可用" }
-  : readSave(saveStorage, SAVE_DEFAULTS);
-let pendingForgeData = saveInfo.state === "ok" ? saveInfo.data.forge : null;
+  : readSave(saveStorage, SAVE_DEFAULTS); // 舊本地存檔：只讀供 once 遷移，之後保留備份不寫
+let saveInfo = { state: SAVE_DISABLED ? "disabled" : "loading",
+  reason: SAVE_DISABLED ? "存檔已停用（?save=off）" : "共用存檔載入中…" };
+let pendingForgeData = null;
+let sharedSave = null, sharedBaseline = null, sharedReplaced = false, sharedReady = null;
 let emptyForgeData = null;
 let saveLoadedAtBoot = false;
 let autosaveTimer = 0;
@@ -1003,10 +1008,12 @@ function interact() {
 
 /* ---------- 配樂 ---------- */
 const audio = createTownAudio(msg => notice(msg));
-if (saveInfo.state === "ok") {
-  audio.setMuted(saveInfo.data.settings.musicMuted);
-  sfxBank.setMuted(saveInfo.data.settings.sfxMuted);
-  reduceFlicker = saveInfo.data.settings.reduceFlicker;
+const bootSettings = readLocalPrefs(saveStorage)?.settings ||
+  (oldSaveInfo.state === "ok" ? oldSaveInfo.data.settings : null);
+if (bootSettings) {
+  audio.setMuted(bootSettings.musicMuted);
+  sfxBank.setMuted(bootSettings.sfxMuted);
+  reduceFlicker = bootSettings.reduceFlicker;
   $("music-btn").textContent = audio.muted ? "♪ 配樂：關" : "♪ 配樂：開";
 }
 $("music-btn").onclick = async () => {
@@ -1022,8 +1029,7 @@ const QUALITY = {
   low:    { pr: 0.85, shadow: 0, veg: false, pipe: false }
 };
 let qualityMode = paramQuality ||
-  (saveInfo.state === "ok" && QUALITY_MODES.includes(saveInfo.data.settings.quality)
-    ? saveInfo.data.settings.quality : "auto");
+  (bootSettings && QUALITY_MODES.includes(bootSettings.quality) ? bootSettings.quality : "auto");
 let qualityLevel = "high";
 function applyQuality(level) {
   if (!QUALITY[level]) level = "high"; // H3: 未知檔位不查表崩潰
@@ -2145,7 +2151,7 @@ const MATERIALS = {
   "cracked-hoof-shard": { name: "裂蹄碎片", price: 5600, noBuy: true } // Boss 掉落，圖克不販售
 };
 const LA_ITEM = { id: "cracked-hoof-throwers", name: "裂蹄投擲刃組" }; // LA 獎勵（收藏呈現，投擲後續批）
-const inventory = { col: 5000, leather: 6, "earth-dragon-scale": 2, "highland-mithril": 1, "ancient-amber-resin": 1 };
+const inventory = { col: 0 }; // 共用存檔載入後填入；新玩家 Col 0
 function invCount(id) { return inventory[id] || 0; }
 const invAdapter = {
   count: id => invCount(id),
@@ -2495,7 +2501,7 @@ function onMonsterKilled(m) {
   const roll = Math.random();
   if (m.zone === "D" && roll < 0.2) dropId = "highland-mithril";
   else if (m.zone === "D" && roll < 0.62) dropId = "earth-dragon-scale";
-  else if (m.kind === "wolf" && roll < 0.32) dropId = "earth-dragon-scale";
+  else if ((m.kind === "wolf" || m.kind === "reedwolf") && roll < 0.32) dropId = "earth-dragon-scale";
   else if (m.kind === "flytrap" && roll < 0.38) dropId = "ancient-amber-resin";
   else if (m.kind === "boar" && roll < 0.3) dropN = 2;
   const got = bagAdd(dropId, dropN); // 自動入包；滿格餘量進待拾暫存不遺失
@@ -2573,7 +2579,7 @@ function updateBossHud() {
    參考 SAO：菱形游標＋名稱/Lv＋細長血條貼在魔物旁，隨移動與鏡頭每幀投影更新。
    Boss 5 段弧形疊條（上長下短）；一般魔物單條微弧，仇恨/受傷才顯示（滿血未戰隱藏）；距離淡出、螢幕外隱藏、
    近右緣自動翻到左側。頂部 Boss HUD 降為底部小資訊條（Phase/路線/哨冷卻），血量以旁邊為主。 */
-const MOB_LEVEL = { boar: 48, wolf: 52, flytrap: 54 };
+const MOB_LEVEL = { boar: 48, wolf: 52, reedwolf: 51, flytrap: 54 };
 const hpBarPool = [];
 let hpBarState = [];
 /* 弧形血條（層主參考圖）：多段弧帶環繞魔物側邊，第一條最長、往下逐條變短，
@@ -2852,27 +2858,35 @@ function serializeSave() {
       sfxMuted: sfxBank.muted, reduceFlicker }
   };
 }
-function saveNow(reason = "手動", { force = false } = {}) {
+async function saveNow(reason = "手動", { force = false } = {}) {
   if (inCave && boss && boss.fight && !force)
     return { ok: false, reason: "Boss 戰中不存檔", silent: true };
-  if (SAVE_DISABLED || !saveStorage) return { ok: false, reason: "存檔已停用" };
+  if (SAVE_DISABLED) return { ok: false, reason: "存檔已停用" };
+  if (sharedReplaced) return { ok: false, reason: "存檔已被其他分頁換掉，請重新整理" };
   if (saveInfo.state === "corrupt" && !force)
-    return { ok: false, reason: "存檔損壞，自動存檔已暫停（選單設定頁可刪除重置或手動覆寫）" };
+    return { ok: false, reason: "共用存檔損壞，自動存檔已暫停（選單設定可匯出原文或全塔重新開始）" };
   if (!started && !force) return { ok: false, reason: "尚未進場" };
-  if (autosavePausedAfterDelete && !force) return { ok: false, reason: "刪檔後自動存檔暫停" };
+  if (autosavePausedAfterDelete && !force) return { ok: false, reason: "本層重置後自動存檔暫停" };
+  await sharedReady;
+  if (!sharedSave) return { ok: false, reason: saveInfo.reason || "共用存檔不可用" };
   const data = serializeSave();
-  const r = writeSave(saveStorage, data); // 內含清舊 key、壓縮與 64KB 上限檢查
+  writeLocalPrefs(saveStorage, { playerId, settings: data.settings,
+    player: { x: data.player.x, z: data.player.z, yaw: data.player.yaw,
+      camYaw: data.player.camYaw, camPitch: data.player.camPitch, camDist: data.player.camDist } });
+  const r = await sharedSave.patch(data, sharedBaseline);
   if (r.ok) {
-    saveInfo = { state: "ok", data };
+    sharedBaseline = snapshotLocal(data);
+    saveInfo = { state: "ok", data, persistent: r.persistent };
+    if (r.persistent === false) notice("共用存檔只存在本頁暫存——請至選單設定匯出備份", true);
     renderSavePanel();
-  } else if (!r.silent) {
-    notice("存檔失敗：" + r.reason, true); // 超限拒存等：提示但不崩，舊存檔保留
+  } else {
+    notice("存檔失敗：" + (r.reason || r.status), true);
     renderSavePanel();
   }
-  return { ...r, trigger: reason };
+  return { ...r, savedAt: Date.now(), trigger: reason };
 }
 function scheduleSave(reason = "自動") {
-  if (SAVE_DISABLED || !started || saveInfo.state === "corrupt") return;
+  if (SAVE_DISABLED || !started || saveInfo.state === "corrupt" || sharedReplaced) return;
   autosavePausedAfterDelete = false; // 關鍵事件代表新進度，恢復自動存
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(() => saveNow(reason), 800); // 關鍵事件 debounce 合併
@@ -2939,25 +2953,43 @@ function applySaveData(data) {
   if ($("menu-panel").classList.contains("open")) renderMenu();
   renderSavePanel();
 }
-function loadSaveManual() {
-  if (SAVE_DISABLED || !saveStorage) { toast("存檔已停用"); return saveInfo; }
-  saveInfo = readSave(saveStorage, SAVE_DEFAULTS);
-  if (saveInfo.state === "ok") {
-    applySaveData(saveInfo.data);
-    toast(`已讀取存檔（${formatSaveTime(saveInfo.data.savedAt)}）`);
+async function loadSaveManual() {
+  if (SAVE_DISABLED) { toast("存檔已停用"); return saveInfo; }
+  await sharedReady;
+  if (!sharedSave) { toast("共用存檔不可用：" + (saveInfo.reason || ""), 6000); return saveInfo; }
+  const r = await sharedSave.load();
+  if (r.status === "ok") {
+    const data = docToLocal(r.doc, { ...SAVE_DEFAULTS, playerId,
+      settings: serializeSave().settings });
+    applyLocalPrefs(data);
+    applySaveData(data);
+    sharedBaseline = snapshotLocal(serializeSave());
+    saveInfo = { state: "ok", data, persistent: r.persistent };
+    toast("已讀取共用存檔");
     if (!sfxBank.play("confirm", { gain: 0.5 })) sfx(660, 990, 0.12, 0.04);
-  } else if (saveInfo.state === "empty") toast("尚無存檔——先手動存檔或等自動存檔");
-  else toast("存檔損壞：" + saveInfo.reason + "（可刪除重置）", 6000);
+  } else {
+    saveInfo = { state: "corrupt", reason: r.notice?.zh || r.reason || r.status };
+    toast("共用存檔無法使用：" + saveInfo.reason + "（未覆寫，可匯出原文）", 7000);
+  }
   renderSavePanel();
   return saveInfo;
+}
+function applyLocalPrefs(data) { // 位置/設定留本地；無本地鍵時用舊存檔位置
+  const prefs = readLocalPrefs(saveStorage);
+  const src = prefs?.player || (oldSaveInfo.state === "ok" ? oldSaveInfo.data.player : null);
+  if (src) Object.assign(data.player, { x: src.x, z: src.z, yaw: src.yaw,
+    camYaw: src.camYaw, camPitch: src.camPitch, camDist: src.camDist });
+  if (prefs?.settings) data.settings = prefs.settings;
+  else if (oldSaveInfo.state === "ok") data.settings = oldSaveInfo.data.settings;
+  return data;
 }
 function resetGameToDefaults() {
   applySaveData({
     version: SAVE_VERSION, savedAt: 0, playerId,
     player: { x: 0, z: 14, yaw: Math.PI, camYaw: Math.PI, camPitch: 0.34, camDist: 9.5,
       hp: PLAYER_MAX_HP, weaponIdx: 0, objectiveStage: 0, objectiveText: "", gameMinutes: 480 },
-    inventory: { ...SAVE_DEFAULTS.inventory },
-    bag: { capacity: 20, pending: [] },
+    inventory: { ...inventory }, // 共用 Col/物品保留，只重本層進度
+    bag: { capacity: 20, pending: bag.pending.map(p => ({ ...p })) },
     forge: emptyForgeData ? structuredClone(emptyForgeData) : null,
     ecology: { day: 0, pop: { ...SAVE_DEFAULTS.ecology.pop },
       kills: { ...SAVE_DEFAULTS.ecology.kills },
@@ -2970,58 +3002,73 @@ function resetGameToDefaults() {
 }
 function renderSavePanel() {
   const el = $("save-status"); if (!el) return;
-  const loadBtn = $("save-load-btn"), delBtn = $("save-delete-btn"), nowBtn = $("save-now-btn");
+  const loadBtn = $("save-load-btn"), delBtn = $("save-delete-btn"),
+    nowBtn = $("save-now-btn"), expBtn = $("save-export-btn");
   const usage = !SAVE_DISABLED && saveStorage ? storageUsage(saveStorage) : null;
   const sizeLine = usage
-    ? `<br>存檔大小 ${formatBytes(usage.totalBytes)} / 上限 ${formatBytes(SAVE_MAX_BYTES)}` +
-      `・本層 key ${usage.keyCount} 個（只保留最新一筆，舊備份/暫存自動清除）`
-    : "";
+    ? `<br>本地鍵 ${usage.keyCount} 個・${formatBytes(usage.totalBytes)}` +
+      `（舊存檔保留備份不再寫入；位置/設定存本地鍵）` : "";
   const cleanupLine = saveBootCleanup.removed.length
-    ? `<br>啟動時已清理本層舊暫存/舊版 key ${saveBootCleanup.removed.length} 個` +
-      `（釋放 ${formatBytes(saveBootCleanup.freedBytes)}），主存檔未動。`
-    : "";
+    ? `<br>啟動時已清理本層舊暫存 key ${saveBootCleanup.removed.length} 個` +
+      `（釋放 ${formatBytes(saveBootCleanup.freedBytes)}）。` : "";
+  const oldLine = oldSaveInfo.state === "corrupt"
+    ? `<br><span class="bad">⚠ 舊本地存檔損壞（${escapeHtml(oldSaveInfo.reason)}），原文保留未刪、未遷移。</span>` : "";
   if (saveInfo.state === "ok") {
     const d = saveInfo.data;
-    const staleLine = isStaleSave(d.savedAt)
-      ? `<br><span class="bad">⚠ 久未遊玩：此存檔已超過 30 天（${saveAgeDays(d.savedAt)} 天前）。` +
-        "主存檔不會自動刪除，可直接繼續遊玩。</span>"
-      : "";
-    el.innerHTML = `存檔：<b>${escapeHtml(d.playerId)}</b>・${formatSaveTime(d.savedAt)}<br>` +
+    el.innerHTML = `共用存檔（aincrad-save）：<b>${escapeHtml(d.playerId)}</b><br>` +
       `HP ${Math.ceil(d.player.hp)}・Col ${(d.inventory.col || 0).toLocaleString()}・` +
       `生態第 ${d.ecology.day} 天（C ${d.ecology.pop.C.toFixed(1)}）・` +
       `獵照 ${d.flags.flag_f034_hunting_license_issued ? "已領" : "未領"}` +
-      staleLine + sizeLine + cleanupLine;
-    loadBtn.disabled = false; delBtn.disabled = false; nowBtn.disabled = false;
-  } else if (saveInfo.state === "empty") {
-    el.innerHTML = "尚無存檔。新玩家照常遊玩，進場後自動存檔。" + sizeLine + cleanupLine;
-    loadBtn.disabled = true; delBtn.disabled = true; nowBtn.disabled = false;
+      (saveInfo.persistent === false ? `<br><span class="bad">⚠ 只存在本頁暫存，請匯出備份。</span>` : "") +
+      (sharedReplaced ? `<br><span class="bad">⚠ 存檔已被其他分頁換掉，本頁已停寫，請重新整理。</span>` : "") +
+      oldLine + sizeLine + cleanupLine;
+    loadBtn.disabled = false; delBtn.disabled = false; nowBtn.disabled = sharedReplaced;
+    if (expBtn) expBtn.disabled = false;
+    delBtn.textContent = "本層重置";
   } else if (saveInfo.state === "corrupt") {
-    el.innerHTML = `<span class="bad">⚠ 存檔損壞：${escapeHtml(saveInfo.reason)}</span><br>` +
-      "自動存檔已暫停，不會覆寫。刪除存檔可重置，或手動存檔覆寫壞檔。" +
-      sizeLine + cleanupLine;
-    loadBtn.disabled = true; delBtn.disabled = false; nowBtn.disabled = false;
+    el.innerHTML = `<span class="bad">⚠ 共用存檔無法使用：${escapeHtml(saveInfo.reason)}</span><br>` +
+      "自動存檔已暫停，不會覆寫原文。可匯出原文救援，或全塔重新開始（清掉所有樓層進度）。" +
+      oldLine + sizeLine + cleanupLine;
+    loadBtn.disabled = false; delBtn.disabled = false; nowBtn.disabled = true;
+    if (expBtn) expBtn.disabled = false;
+    delBtn.textContent = "全塔重新開始";
   } else {
-    el.textContent = saveInfo.reason || "存檔不可用";
+    el.textContent = saveInfo.reason || "共用存檔載入中…";
     loadBtn.disabled = true; delBtn.disabled = true; nowBtn.disabled = true;
+    if (expBtn) expBtn.disabled = true;
   }
 }
-$("save-now-btn").onclick = () => {
-  if (saveInfo.state === "corrupt" &&
-      !confirm("現有存檔已損壞，手動存檔將覆寫壞檔。確定？")) return;
-  const r = saveNow("手動", { force: true });
-  toast(r.ok ? `已存檔（${formatSaveTime(r.savedAt)}）` : "存檔失敗：" + r.reason);
+$("save-now-btn").onclick = async () => {
+  const r = await saveNow("手動", { force: true });
+  toast(r.ok ? "已存入共用存檔" : "存檔失敗：" + r.reason);
   if (r.ok && !sfxBank.play("confirm", { gain: 0.5 })) sfx(660, 990, 0.12, 0.04);
 };
 $("save-load-btn").onclick = () => loadSaveManual();
-$("save-delete-btn").onclick = () => {
-  if (!confirm("刪除存檔並重置進度（位置/背包/生態/任務/設定回初始）？此動作無法復原。")) return;
-  const r = deleteSave(saveStorage);
-  if (!r.ok) { toast("刪除失敗：" + r.reason); return; }
-  saveInfo = { state: "empty" };
+$("save-export-btn").onclick = async () => {
+  await sharedReady;
+  if (!sharedSave) { toast("共用存檔不可用，無法匯出"); return; }
+  const r = await sharedSave.exportFile();
+  toast(r.ok ? (r.restorable ? "備份已匯出（可匯回）" : "已匯出原文（目前無法匯回，請保留原存檔）")
+    : "匯出失敗：" + (r.reason || ""), 6000);
+};
+$("save-delete-btn").onclick = async () => {
+  await sharedReady;
+  if (!sharedSave) { toast("共用存檔不可用"); return; }
+  if (saveInfo.state === "corrupt") {
+    if (!confirm("全塔重新開始會清掉所有樓層的共用進度（舊內容進隔離區）。確定？")) return;
+    const r = await sharedSave.replaceAll();
+    if (!r.ok) { toast("重新開始失敗：" + (r.reason || r.status)); return; }
+    location.reload(); return;
+  }
+  if (!confirm("本層重置：生態/任務/旗標/鍛造回初始。共用 Col、物品、Boss 通關與其他樓層進度保留。確定？")) return;
+  const r = await sharedSave.resetFloor();
+  if (!r.ok) { toast("重置失敗：" + (r.reason || r.status)); return; }
   autosavePausedAfterDelete = true;
   resetGameToDefaults();
+  sharedBaseline = snapshotLocal(serializeSave());
+  saveInfo = { state: "ok", data: serializeSave(), persistent: r.persistent };
   renderSavePanel();
-  toast("存檔已刪除，進度已重置");
+  toast("本層已重置（共用 Col/物品保留）");
   if (!sfxBank.play("cancel", { gain: 0.5 })) sfx(520, 260, 0.16, 0.04);
 };
 // 自動存：間隔 15 秒＋離開頁面/切背景
@@ -3031,11 +3078,40 @@ addEventListener("beforeunload", () => { if (started) saveNow("離開頁面"); }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden" && started) saveNow("切至背景");
 });
-// 進場自動讀檔（場景/獵區已建置，鍛造防具待模組載入後還原）
-if (saveInfo.state === "ok") {
-  applySaveData(saveInfo.data);
-  saveLoadedAtBoot = true;
-}
+// 共用存檔非同步載入（含舊檔 once 遷移）；進場 begin() 會等它完成
+sharedReady = (async () => {
+  if (SAVE_DISABLED) { renderSavePanel(); return saveInfo; }
+  try {
+    sharedSave = await createSharedSave({
+      oldData: oldSaveInfo.state === "ok" ? oldSaveInfo.data : null,
+      askRestart: async () => confirm(
+        "你曾全塔重新開始。要帶入第 34 層以前的本地進度（Col/素材/生態）嗎？"),
+      onNotice: msg => notice(msg, true),
+      onReplaced: () => { sharedReplaced = true;
+        notice("存檔已被其他分頁換掉，本頁已停寫，請重新整理。", true);
+        renderSavePanel(); }
+    });
+    const r = await sharedSave.load();
+    if (r.status === "ok") {
+      const data = docToLocal(r.doc, { ...SAVE_DEFAULTS, playerId: "PLAYER",
+        settings: { quality: "auto", musicMuted: false, sfxMuted: false, reduceFlicker: false } });
+      applyLocalPrefs(data);
+      applySaveData(data);
+      sharedBaseline = snapshotLocal(serializeSave());
+      saveInfo = { state: "ok", data, persistent: r.persistent };
+      saveLoadedAtBoot = true;
+      if (r.migrated) toast("舊存檔已遷移至共用存檔（Col/素材全額搬入，舊鍵保留備份）", 7000);
+    } else {
+      saveInfo = { state: "corrupt", reason: r.notice?.zh || r.reason || r.status };
+      notice("共用存檔無法使用，未覆寫：" + saveInfo.reason, true);
+    }
+  } catch (e) {
+    saveInfo = { state: "corrupt", reason: "共用存檔模組載入失敗：" + e.message };
+    notice(saveInfo.reason, true);
+  }
+  renderSavePanel();
+  return saveInfo;
+})();
 renderSavePanel();
 
 /* Shared Sky v0.3：JST 同步天空＋上層天幕投影＋夜間補光下限（保證可玩）
@@ -3148,6 +3224,7 @@ function begin(pid) { // M8: 冪等——重複/併發呼叫回同一 promise，
   return beginPromise;
 }
 async function beginOnce(pid) {
+  await sharedReady; // 共用存檔（含遷移）完成才進場，避免預設值覆寫
   started = true;
   playerId = (pid || "PLAYER").toUpperCase();
   $("start-overlay").style.display = "none";
@@ -3164,9 +3241,9 @@ async function beginOnce(pid) {
   initSharedSky(); initForge();
   await audio.start();
   if (saveLoadedAtBoot)
-    toast(`歡迎回來，${playerId}。已讀取存檔（${formatSaveTime(saveInfo.data.savedAt)}），生態第 ${ecology.day} 天。`, 5600);
+    toast(`歡迎回來，${playerId}。已讀取共用存檔，生態第 ${ecology.day} 天。`, 5600);
   else if (saveInfo.state === "corrupt")
-    toast("⚠ 存檔損壞：" + saveInfo.reason + "。自動存檔已暫停，請至選單→設定刪除重置或手動覆寫。", 7000);
+    toast("⚠ 共用存檔無法使用：" + saveInfo.reason + "。未覆寫，請至選單→設定匯出原文或全塔重新開始。", 7000);
   else toast("歡迎來到哨站鎮。告示板在廣場東北側，哈洛通常在那附近。", 5200);
   // 首幀後延遲載入共用資產
   // 循序延遲載入：建築＋轉移門石拱先行，NPC 共用模型逐隻跟上，不平行搶頻寬
@@ -3223,10 +3300,30 @@ window.__f034 = {
   get saveUsage() { return saveStorage ? storageUsage(saveStorage) : null; },
   get saveInfo() { return saveInfo; },
   get saveLoadedAtBoot() { return saveLoadedAtBoot; },
+  get sharedReady() { return sharedReady; }, get sharedBaseline() { return sharedBaseline; },
   get contextLost() { return contextLost; },
   get contextLossCount() { return contextLossCount; },
   get mapLabelStats() { return mapLabelStats; },
   nearestInteract, nearestInteractHint, keyFeedback,
   get boss() { return boss; }, get inCave() { return inCave; },
   enterLair, exitLair, blowWhistle, updateBossHud, updateHpBars, get hpBarState() { return hpBarState; }
+};
+
+/* acceptance S22 驗收口（docs/shared/acceptance）：固定機位量 draw/tris/texture。
+   跟隨鏡頭每幀重設，必須提供 setView 瞬移角色＋鏡頭。 */
+window.__demo = {
+  renderer, scene, camera,
+  setView(view) {
+    const pos = view?.camera?.position, tgt = view?.camera?.target;
+    if (!pos || !tgt) return;
+    if (inCave) exitLair();
+    player.pos.set(tgt[0], groundHeightAt(tgt[0], tgt[2]), tgt[2]);
+    player.vy = 0; player.grounded = true;
+    const dx = pos[0] - tgt[0], dy = pos[1] - tgt[1], dz = pos[2] - tgt[2];
+    camDist = Math.max(3, Math.min(30, Math.hypot(dx, dz)));
+    camYaw = Math.atan2(-dx, -dz); // 鏡頭位 = 玩家 - (sin,cos)(camYaw)*dist
+    camPitch = Math.max(0.05, Math.min(1.2, Math.atan2(dy, Math.hypot(dx, dz))));
+    player.yaw = camYaw;
+    renderer.shadowMap.needsUpdate = true;
+  }
 };

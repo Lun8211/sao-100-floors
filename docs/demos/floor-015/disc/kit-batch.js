@@ -144,20 +144,19 @@ export class KitLibrary {
 const texSize = (n) => { let s = Math.ceil(Math.sqrt(n * 4) / 4) * 4; return Math.max(s, 4); };
 const _m = new THREE.Matrix4(), _q = new THREE.Matrix4(), _v = new THREE.Vector3(), fr = new THREE.Frustum(), _pv = new THREE.Matrix4();
 /** 介面與 BatchedMesh 相同的繪製物件；項目於建立時固定，matrix 可逐項更新（dynamic）。 */
-// 推遠一點點，正式上色時的深度比較才不會因捨入而落空
-const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 // Houses are hollow. With back faces alone in the shadow map the sun shines through the near wall onto doors, reveals and the floor
 // inside. Front faces cast as well, but from 0.45 m behind themselves, so that a coarse model never shades the fine wall in front of it.
 // The top-down height map uses the same pass and must stay exact.
+// Omit gl_FragDepth so hardware Early-Z / Hi-Z remains active on the shadow pass while RGBA depth packing keeps the front-face bias.
 const shadowDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 shadowDepth.onBeforeCompile = (sh) => {
   sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying float vSink;\nvoid main() {\n  vSink = abs((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).z) < 0.97 ? 0.225 * abs(projectionMatrix[2][2]) : 0.0;');
-  sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float vSink;\nvoid main() {').replace(/(float fragCoordZ = [^;]+;)/, '$1\n  if (gl_FrontFacing) fragCoordZ += vSink;\n  gl_FragDepth = clamp(fragCoordZ, 0.0, 1.0);');
+  sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float vSink;\nvoid main() {').replace(/(float fragCoordZ = [^;]+;)/, '$1\n  if (gl_FrontFacing) fragCoordZ = clamp(fragCoordZ + vSink, 0.0, 1.0);');
 };
 export class KitBatch extends THREE.Mesh {
   /** items: [{ m: Matrix4|number[16], n: label, cls, ao, lamp }] */
   constructor(lib, material, items, { cell = 80, cast = true, minPx = 2.6, dynamic = false, name = 'disc-batch' } = {}) {
-    super(lib.geometry, material); this.lib = lib; this.name = name; this.isBatchedMesh = true; if (material?.side === THREE.FrontSide && material.shadowSide === null && !dynamic) material.shadowSide = THREE.DoubleSide; if (material?.shadowSide === THREE.DoubleSide) this.customDepthMaterial = shadowDepth; this.depthFirst = !dynamic; this.frustumCulled = false; this.castShadow = cast; this.receiveShadow = true; this.matrixAutoUpdate = false; this.dynamic = dynamic; this.minPx = minPx; this.quality = 1; this.shadowR = 90; this.lodBias = 0.5; this._dirty = true; this._inited = false; this._shadowInited = false;
+    super(lib.geometry, material); this.lib = lib; this.name = name; this.isBatchedMesh = true; if (material?.side === THREE.FrontSide && material.shadowSide === null && !dynamic) material.shadowSide = THREE.DoubleSide; if (material?.shadowSide === THREE.DoubleSide) this.customDepthMaterial = shadowDepth; this.depthFirst = false; this.frustumCulled = false; this.castShadow = cast; this.receiveShadow = true; this.matrixAutoUpdate = false; this.dynamic = dynamic; this.minPx = minPx; this.quality = 1; this.shadowR = 90; this.lodBias = 0.5; this._dirty = true; this._inited = false; this._shadowInited = false;
     const n = this.count = items.length, S = texSize(Math.max(1, n)), M = new Float32Array(S * S * 4), cs = Math.ceil(Math.sqrt(Math.max(1, n))), col = new Float32Array(cs * cs * 4);
     this._matricesTexture = new THREE.DataTexture(M, S, S, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture = new THREE.DataTexture(col, cs, cs, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture.colorSpace = THREE.ColorManagement.workingColorSpace;
     this.cx = new Float32Array(n); this.cy = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n); this.st = new Uint32Array(n * 3); this.ct = new Uint32Array(n * 3); this.plain = Uint8Array.from(items, (it) => it.n.startsWith('th_') ? 1 : 0); this.items = dynamic ? items : null; this.pre = dynamic ? new Array(n) : null;
@@ -259,9 +258,6 @@ export class KitBatch extends THREE.Mesh {
   }
   onBeforeRender(renderer, scene, camera, geometry) {
     this.lib.watch(renderer); this._bind(this.lists.main); if (camera !== this.main) { this._multiDrawCount = 0; return; }
-    // 先只畫深度：材質很貴，被別棟房屋擋住的牆面就不再上色
-    if (!this.depthFirst || !this._multiDrawCount) return;
-    this.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, this.matrixWorld); renderer.renderBufferDirect(camera, scene, geometry, depthOnly, this, null);
   }
   /** 遠距陰影專用清單：以 (x, z) 為中心、半徑 R 內的構件，全用最粗的模型；只在遠距陰影重畫時建立。 */
   listFar(x, z, R, minR = 0.9) {

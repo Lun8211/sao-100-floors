@@ -20,19 +20,23 @@ export const DEFAULTS = {
   secondSoft: 0.3,
   secondFront: 1.2, // whole again from this share of the way to the hero's depth on, gone below 0.85 of it
   above: null,      // only parts at least this high over the hero's feet dissolve (keeps the floor of a merged room); null: all
+  step: 0.4,        // for geometry marked 'step' (a platform): only what rises this much over the hero's feet dissolves
+  stepEnd: 0.985,   // and the tube goes closer to him: he may stand right against its side
 };
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // How much of a point stays visible (0 gone, 1 whole). Same formula as the shader, for tests and CPU-side checks.
-export function keptAt(camera, hero, point, o = DEFAULTS, strength = 1) {
+// `step`: the point belongs to geometry marked 'step'.
+export function keptAt(camera, hero, point, o = DEFAULTS, strength = 1, step = false) {
+  if (step && point.y <= hero.y - o.heroLift + o.step) return 1;
   if (o.above != null && point.y <= hero.y - o.heroLift + o.above) return 1;
   const wx = hero.x - camera.x, wy = hero.y - camera.y, wz = hero.z - camera.z;
   const ox = point.x - camera.x, oy = point.y - camera.y, oz = point.z - camera.z;
   const along = (ox * wx + oy * wy + oz * wz) / (wx * wx + wy * wy + wz * wz || 1);
   const bx = ox - wx * along, by = (oy - wy * along) * o.squashY, bz = oz - wz * along;
   let kept = smooth(o.nearGone, o.nearWhole, Math.hypot(ox, oy, oz));
-  if (along > 0 && along < o.alongEnd) {
+  if (along > 0 && along < (step ? o.stepEnd : o.alongEnd)) {
     const tube = o.tubeBase + o.tubeGrow * along;
     kept = Math.min(kept, smooth(tube * (1 - o.tubeSoft), tube * (1 + o.tubeSoft), Math.hypot(bx, by, bz)));
   }
@@ -81,23 +85,23 @@ export function createSeeThrough(options = {}) {
     sightAt = instanceMatrix*sightAt;
   #endif
   vSight = (modelMatrix*sightAt).xyz;`;
-  const dissolve = `
+  const dissolve = marked => `
   #include <clipping_planes_fragment>
-  if (vThin > .5 && sightStrength > 0.${o.above == null ? '' : ` && vSight.y > sightHero.y+(${glsl(o.above - o.heroLift)})`}) {
+  if (vThin > .5 && sightStrength > 0.${o.above == null ? '' : ` && vSight.y > sightHero.y+(${glsl(o.above - o.heroLift)})`}${marked ? ` && (vThin < 1.5 || vSight.y > sightHero.y+(${glsl(o.step - o.heroLift)}))` : ''}) {
     vec3 way = sightHero-cameraPosition, off = vSight-cameraPosition;
     float along = dot(off,way)/max(dot(way,way),1e-6);
     vec3 beside = off-way*along;
     beside.y *= ${glsl(o.squashY)};
     float tube = ${glsl(o.tubeBase)}+${glsl(o.tubeGrow)}*along;
     float kept = smoothstep(${glsl(o.nearGone)},${glsl(o.nearWhole)},length(off));
-    if (along > 0. && along < ${glsl(o.alongEnd)}) kept = min(kept,smoothstep(tube*${glsl(1 - o.tubeSoft)},tube*${glsl(1 + o.tubeSoft)},length(beside)));
+    if (along > 0. && along < ${marked ? `(vThin > 1.5 ? ${glsl(o.stepEnd)} : ${glsl(o.alongEnd)})` : glsl(o.alongEnd)}) kept = min(kept,smoothstep(tube*${glsl(1 - o.tubeSoft)},tube*${glsl(1 + o.tubeSoft)},length(beside)));
     kept = 1.-(1.-kept)*sightStrength;
     // Threshold spans [.004,1): fully kept pixels never drop, fully gone ones always do.
     if (kept < fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*.996+.004) discard;
   }${other}`;
   const tag = `see-through ${JSON.stringify(o)}`;
 
-  // Opt in one material. With marked=true only vertices whose `thin` attribute is 1 dissolve.
+  // Opt in one material. With marked=true only vertices whose `thin` attribute is set dissolve (see markThin).
   function patch(material, marked = false) {
     const before = material.onBeforeCompile, key = material.customProgramCacheKey;
     // three's own key is the text of onBeforeCompile, which is about to be replaced: keep the old text, or two materials
@@ -111,7 +115,7 @@ export function createSeeThrough(options = {}) {
       shader.vertexShader = `${marked ? 'attribute float thin;\n' : ''}varying vec3 vSight; varying float vThin;\n`
         + shader.vertexShader.replace('#include <fog_vertex>', `${place}\nvThin = ${marked ? 'thin' : '1.'};`);
       shader.fragmentShader = `${o.second ? 'uniform vec3 sightFoe; uniform float sightFoeStrength; ' : ''}uniform vec3 sightHero; uniform float sightStrength; varying vec3 vSight; varying float vThin;\n`
-        + shader.fragmentShader.replace('#include <clipping_planes_fragment>', dissolve);
+        + shader.fragmentShader.replace('#include <clipping_planes_fragment>', dissolve(marked));
     };
     material.customProgramCacheKey = () => `${tag} ${marked} ${own ?? (key ? key.call(material) : '')}`;
     material.needsUpdate = true;
@@ -152,11 +156,12 @@ export function createSeeThrough(options = {}) {
   }
 
   return { patch, patchFigure, update, options: o, uniforms: { sightHero, sightStrength, sightFoe, sightFoeStrength },
-    kept: (camera, point) => keptAt(camera, sightHero.value, point, o, sightStrength.value) };
+    kept: (camera, point, step = false) => keptAt(camera, sightHero.value, point, o, sightStrength.value, step) };
 }
 
-// For merged or batched meshes: mark a whole geometry thin (1) or solid (0) so `patch(material, true)` can share one material.
+// For merged or batched meshes: mark a whole geometry so `patch(material, true)` can share one material:
+// true dissolves, false stays, 'step' is ground he may stand on or beside, of which only what rises over his feet dissolves.
 export function markThin(geometry, thin, BufferAttribute) {
   const n = geometry.attributes.position.count;
-  geometry.setAttribute('thin', new BufferAttribute(new Uint8Array(n).fill(thin ? 1 : 0), 1));
+  geometry.setAttribute('thin', new BufferAttribute(new Uint8Array(n).fill(thin === 'step' ? 2 : thin ? 1 : 0), 1));
 }

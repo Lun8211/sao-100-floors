@@ -1,6 +1,7 @@
 // MIT · ai_assisted: true · human_reviewed: true
 // Model coordinates follow knight-head.js. +Z faces the viewer, Y starts at the chin.
 import * as T from 'three';
+import {strandStations} from './actor-skin.js';
 const {PI,sin,cos,max,min,abs,exp}=Math;
 const tau=2*PI;
 const V=(...p)=>new T.Vector3(...p);
@@ -63,18 +64,22 @@ export function coiffure({grid,C}){
   const f=clip((-.084-z)/.08);
   return {Head:1-f,KnightTail:f};
  };
- function lock(points,normal=[0,0,1],sections=12,sides=6,hang=false){
+ function lock(points,normal=[0,0,1],sections=12,sides=6,hang=false,nape=false){
    const curve=strand(points),dir=V(...normal).normalize(),line=[],s=count++;
    const tied=hang&&points[0][2]>-120;
    const phase=.37+.09*sin(2.85*s),brightness=1.06+.15*sin(s*5);
    // A second, interrupted highlight follows the reverse bend below the tie.
    // Use the same texture and bone weights on the fine, tapered outer strands.
-   if(hang&&sections>10)sections+=6;
-   if(!hang&&points.length>=6&&sections<12)sections+=4;
+   // Keep the original rings at the nape, where three overlapping
+   // strands on each side barely clear the dark underlayer.
+   const extra=hang ? (sections>10 ? 6 : 0) : (points.length>=6&&sections<12 ? 4 : 0);
+   const original=sections+extra;
+   sections=nape?original:max(5,Math.round(sections*(hang ? .56 : .58)));
+   const times=nape?Array.from({length:sections+1},(_,i)=>i/sections):strandStations(points,sections);
    // Parallel transport keeps the flattened section from flipping as the tip curls.
    let previous;
    for(let j=0;j<=sections;j++){
-     const t=j/sections,[x,y,z,w,d]=curve(t),P=V(x,y,z);
+     const t=times[j],[x,y,z,w,d]=curve(t),P=V(x,y,z);
      const D=V(...curve(min(1,t+.0001))).sub(V(...curve(max(0,t-.0001)))).normalize();
      const ideal=V().crossVectors(D,dir),len=ideal.length();
      if(len<.01)ideal.copy(previous?.X||V(1,0,0));
@@ -83,7 +88,8 @@ export function coiffure({grid,C}){
      if(previous){
        X.copy(previous.X).applyQuaternion(new T.Quaternion().setFromUnitVectors(previous.D,D));
        if(X.dot(ideal)<0)ideal.negate();
-       X.lerp(ideal,.30*len).normalize();
+       // Scale the angular correction by distance in the original guide.
+       X.lerp(ideal,1-(1-.30*len)**((t-times[j-1])*original)).normalize();
      }
      const Z=V().crossVectors(X,D).normalize();
      line.push(previous={P,w,d,X,Z,D});
@@ -99,16 +105,17 @@ export function coiffure({grid,C}){
     const glint=exp(-(((v-.72-.06*cos(s))/.071)**2))*clip(cos(a+.6));
     c.lerp(wine[3],high*(hang?.42:.57)+glint*(hang?.21:.085)).multiplyScalar(brightness*(.6+.33*sin(v*PI)));
     return [p.x,p.y,p.z,c];
-   },'Locks',false,hang?tail:'Head',ribbon,.07*sin(s*6.898));
+   },'Locks',false,hang?tail:'Head',ribbon,.07*sin(s*6.898),times);
  }
 
  // Lower hairline and the overlapping sweeps drawn up from behind the ears.
  for(const s of [1,-1]){
    const side=[s,.12,-.15],front=[s*.65,.05,.8];
    const sweep=(path,n=10,r=5,norm=side)=>lock(path.map(([x,...p])=>[s*x,...p]),norm,n,r);
-   sweep([[9,218,-82,5],[25,158,-118,24],[36,102,-115,30],[44,63,-90,23],[42,35,-58,16],[37,20,-46,6],[44,0,-41,.12]],8,4,[s*.3,0,-1]);
-   sweep([[20,219,-81,2],[63,186,-91,26],[81,131,-72,30],[76,82,-53,24],[61,55,-43,15],[49,32,-47,6],[57,15,-50,.12]],8,4);
-   sweep([[18,225,-69,4],[74,182,-56,27],[97,131,-32,26],[88,89,-25,18],[67,61,-28,8],[54,43,-23,5],[54,22,-26,.1]],8,4);
+   const nape=(path,norm=side)=>lock(path.map(([x,...p])=>[s*x,...p]),norm,8,4,false,true);
+   nape([[9,218,-82,5],[25,158,-118,24],[36,102,-115,30],[44,63,-90,23],[42,35,-58,16],[37,20,-46,6],[44,0,-41,.12]],[s*.3,0,-1]);
+   nape([[20,219,-81,2],[63,186,-91,26],[81,131,-72,30],[76,82,-53,24],[61,55,-43,15],[49,32,-47,6],[57,15,-50,.12]]);
+   nape([[18,225,-69,4],[74,182,-56,27],[97,131,-32,26],[88,89,-25,18],[67,61,-28,8],[54,43,-23,5],[54,22,-26,.1]]);
    sweep([[82,154,20,3],[98,113,8,14],[92,121,-42,19],[75,157,-78,18],[48,196,-97,16],[19,219,-85,4]]);
    sweep([[75,172,40,3],[96,133,36,14],[106,135,-15,19],[86,171,-57,17],[57,204,-80,14],[22,221,-75,4]],11);
    sweep([[69,184,52,4],[98,160,38,16],[106,157,-5,17],[86,192,-38,15],[58,219,-64,12],[20,225,-72,3]]);
@@ -208,7 +215,7 @@ export function coiffure({grid,C}){
  spray([[37,201,-238,2],[27,153,-248,11],[15,108,-255,15],[12,66,-245,14],
    [20,29,-238,12],[49,-7,-236,6],[76,-13,-228,.1]],[.1,.15,-1],17,5);
  // Hair beneath the silk fills the gap between the two sets of swept roots.
- grid(16,5,(u,v,i,j)=>{
+ grid(12,5,(u,v,i,j)=>{
    const a=tau*u,h=[-27,-19,-12,12,19,33][j],r=[.68,.94,.91,.91,.94,.71][j];
    const z=knotR*r*cos(a);
    return [knotW*r*sin(a),knotY+z*tilt+h*rise,knotZ+z*rise-h*tilt,
@@ -216,7 +223,7 @@ export function coiffure({grid,C}){
  },'Underhair',false,'Head',ribbon);
  // A bound cylinder with turned-in hems. Both ribbons share the tail weights.
  const silk=[0x57171c,0x982726,0xb9342c,0x9a2926,0x781e20,0xb6332a,0x5c1719];
- grid(24,6,(u,v,i,j)=>{
+ grid(18,6,(u,v,i,j)=>{
    const a=tau*u, r=sin(v*PI)*2+.65*sin(3*a);
    const y=(v-.5)*28+1.8*cos(a*2+v*4),z=(knotR+r)*cos(a);
    return [(knotW+r)*sin(a),knotY+z*tilt+rise*y,knotZ+z*rise-tilt*y,
@@ -239,10 +246,10 @@ export function coiffure({grid,C}){
      return [P.x,P.y,P.z,C(i===0||i===10?0x601520:i===2||i===6?0xb1312c:0x9b2826).multiplyScalar(shade*shine)];
    },'SilkTail',false,tail);
  }
- sash([[-26,232,-76,9],[-48,219,-96,13],[-78,172,-123,14],[-89,125,-135,15],[-94,73,-137,15],[-116,30,-127,15],[-130,-6,-111,16],[-124,-29,-112,16]],[-1,.08,.93],15,1.06);
+ sash([[-26,232,-76,9],[-48,219,-96,13],[-78,172,-123,14],[-89,125,-135,15],[-94,73,-137,15],[-116,30,-127,15],[-130,-6,-111,16],[-124,-29,-112,16]],[-1,.08,.93],12,1.06);
  // Run the trailing ribbon outside the widest ring, following its rear
  // tangent as the locks narrow. Keep the notched tips clear of the curls.
- sash([[8,225,-91,6],[9,238,-141,12],[5,230,-176,15],[-8,205,-198,16],[-20,161,-237,20],[-26,100,-279,24],[-18,38,-273,28],[-11,-14,-266,29],[-15,-63,-245,32]],[-.28,.2,-1],19,.98,true);
+ sash([[8,225,-91,6],[9,238,-141,12],[5,230,-176,15],[-8,205,-198,16],[-20,161,-237,20],[-26,100,-279,24],[-18,38,-273,28],[-11,-14,-266,29],[-15,-63,-245,32]],[-.28,.2,-1],16,.98,true);
 
  // Laurel. The stem follows the temple lock. A raised midrib divides the
  // two gold planes, and the recessed edges read as a thin bronze outline.

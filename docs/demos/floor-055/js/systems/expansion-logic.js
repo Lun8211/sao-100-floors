@@ -10,7 +10,7 @@ export { snowFogAt } from "../utils/fog.js";
 
 export const EXP_CFG = {
   forge: { strikes: 5, perfect: 0.06, good: 0.16, buffSec: 180, mulPerfect: 1.28, mulGood: 1.16, mulOk: 1.08, comboNeed: 3, comboBonus: 30 },
-  training: { sec: 30, rewardCol: 6000, buffSec: 150, mul: 1.1 },
+  training: { sec: 30, rewardCol: 600, buffSec: 150, mul: 1.1 },
   diner: { mealCdSec: 60 },
   fishing: { biteMin: 2.2, biteMax: 6.0, biteWindow: 1.15, reelRate: 0.85, tensionUp: 0.5, tensionDown: 0.95, tensionSafe: 0.86 },
   ice: { accel: 1.35, friction: 0.22, maxSlide: 12.5, streakNeed: 5, streakWindow: 7, dashSec: 6, dashMul: 1.42 },
@@ -44,18 +44,18 @@ export function forgeResult(scores, cfg = EXP_CFG.forge) {
 export function trainingResult(hits, bestCombo, cfg = EXP_CFG.training) {
   const score = hits * 100 + Math.max(0, bestCombo - 3) * 60;
   const rank = hits >= 26 ? "S" : hits >= 19 ? "A" : hits >= 12 ? "B" : hits >= 6 ? "C" : "D";
-  const col = Math.round(cfg.rewardCol * (0.35 + hits / 26) / 100) * 100;
+  const col = Math.min(cfg.rewardCol, Math.round(cfg.rewardCol * (0.35 + hits / 26) / 100) * 100);
   return { score, rank, col: hits >= 6 ? col : 0, buff: hits >= 12 };
 }
 
 /* ---------- 釣魚 ---------- */
 export const FISH = [
-  { id: "trout",  name: "雪原鱒",     rarity: 0, weight: 34, col: 420,  desc: "西山融雪養大的鱒魚，肉質緊實。" },
-  { id: "carp",   name: "鋼鱗鯉",     rarity: 0, weight: 30, col: 380,  desc: "鱗片硬得像重鍛鋼，布洛克說能當磨刀石。" },
-  { id: "koi",    name: "水晶錦鯉",   rarity: 1, weight: 16, col: 1600, desc: "鱗色如水晶柱的冷光，圈內貴婦的最愛。" },
-  { id: "eel",    name: "月光鰻",     rarity: 1, weight: 12, col: 1350, desc: "只在夜裡咬鉤，身體會發出淡淡銀光。" },
-  { id: "bone",   name: "凍骨幼魚",   rarity: 2, weight: 6,  col: 3400, desc: "骨骼外露的怪魚……跟雪原的凍骨有親戚關係？" },
-  { id: "wyrm",   name: "白龍鬚魚",   rarity: 3, weight: 2,  col: 12000, desc: "鬚如龍鬚，傳說沾過白龍的氣息。釣到的人一整年走運。" },
+  { id: "trout",  name: "雪原鱒",     rarity: 0, weight: 34, col: 105,  desc: "西山融雪養大的鱒魚，肉質緊實。" },
+  { id: "carp",   name: "鋼鱗鯉",     rarity: 0, weight: 30, col: 95,  desc: "鱗片硬得像重鍛鋼，布洛克說能當磨刀石。" },
+  { id: "koi",    name: "水晶錦鯉",   rarity: 1, weight: 16, col: 400, desc: "鱗色如水晶柱的冷光，圈內貴婦的最愛。" },
+  { id: "eel",    name: "月光鰻",     rarity: 1, weight: 12, col: 338, desc: "只在夜裡咬鉤，身體會發出淡淡銀光。" },
+  { id: "bone",   name: "凍骨幼魚",   rarity: 2, weight: 6,  col: 850, desc: "骨骼外露的怪魚……跟雪原的凍骨有親戚關係？" },
+  { id: "wyrm",   name: "白龍鬚魚",   rarity: 3, weight: 2,  col: 3000, desc: "鬚如龍鬚，傳說沾過白龍的氣息。釣到的人一整年走運。" },
 ];
 
 /** 依收竿品質 score(0..100) 與夜間加成抽魚種；rand 0..1 可注入測試 */
@@ -151,7 +151,7 @@ export function collectOnce(collected, kind, id) {
 export function canClaimSupply(state, today) {
   if (state.questTaken && state.supplyDay !== today && !state.supplyDay)
     return { ok: false, reason: "quest" };   // 任務流程已在結晶箱領過
-  if (state.supplyDay === today) return { ok: false, reason: "today" };
+  if (state.supplyDay && state.supplyDay >= today) return { ok: false, reason: "today" }; // 未來日序（時鐘倒退）也不可重領
   return { ok: true, reason: "" };
 }
 

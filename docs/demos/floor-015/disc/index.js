@@ -1,3 +1,4 @@
+// human_reviewed: true
 // 外圈圓盤（核心峽谷 338 m 以外到半徑 4300 m）：載入、逐幀更新、行走與碰撞、地點與避潮。
 // 引擎只透過這個類別接觸外圈；載入失敗時引擎維持原本的遠景。
 // ai_assisted: true
@@ -5,7 +6,7 @@ import * as THREE from 'three';
 import { KIT_LAYER_NAMES } from './kit-layers.js';
 import { finishPerimeter } from './perimeter.js';
 import { createKitMaterial, createKitUniforms } from './kit-material.js';
-import { loadTextureArray } from './tex-array.js';
+import { loadTextureArray, clearLayerCache } from './tex-array.js';
 import { loadField, field, fieldHeight, fieldControl, fieldSlope, walkHeight, deckAt, blocked, pushOut, siteAt, DISC_R, CORE_R } from './field.js';
 import { DiscTerrain, buildFieldTextures } from './terrain.js';
 import { DiscWater } from './water.js';
@@ -56,6 +57,7 @@ export class DiscWorld {
     const [, tx, leaves] = await Promise.all([loadField(DATA), loadTextureArray({ renderer: r, base: TEX.href, names: KIT_LAYER_NAMES, size: 512, anisotropy: 4, onProgress: (k) => { this.progress = 0.45 * k; progress(this.progress); } }), loadLeaves(TEX.href, r)]);
     if (e._disposed) return null;
     U.uKitA.value = tx.albedo; U.uKitN.value = tx.normal; this.textures = [tx.albedo, tx.normal, ...leaves]; this._sharp = LITE || !tx.compressed; // 沒有壓縮格式時，換上的會是同樣大小的另一份
+    clearLayerCache();
     step(0.45, '紋理');
     const maps = buildFieldTextures(r);
     this.terrain = new DiscTerrain(r, U, maps); this.textures.push(this.terrain.contact); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
@@ -65,10 +67,13 @@ export class DiscWorld {
     if (e._disposed) return null;
     this.group.add(this.terrain.mesh, this.water.group, this.flora.group, this.placer.group, this.breakables.mesh);
     this.setQuality(e.qualityMode); this._sync(0);
-    for (const cinema of new Set([!!e.useCinemaPipeline, !!e.cinemaWanted])) await e.buildShaders(cinema, this.group); // 依目前畫質的繪製目標先編好著色器
+    await e.buildShaders(!!(e.cinemaWanted ?? e.useCinemaPipeline), this.group); // 依目前目標畫質的繪製目標先編好著色器
     if (e._disposed) return null;
     this.core.tick(true); field.ready = true; // 從這裡開始接管外圈的高度與碰撞
-    { const c = field.meta.scenes.cave; U.uCaveP.value.set(c[0], c[1] + 6, c[2], 52); SCENE_KEYS.forEach((k, i) => { const p = field.meta.scenes[k]; airUniforms.uCloudS.value[i].set(p[0], p[2]); }); } this._registerPlaces(); this._takeOver(); this.ready = true; step(1, '完成'); this.peopleReady = this._people().then(() => this._sharpen()).then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch((err) => console.warn('[Floor015] disc detail pass stopped:', err)); return this;
+    { const c = field.meta.scenes.cave; U.uCaveP.value.set(c[0], c[1] + 6, c[2], 52); SCENE_KEYS.forEach((k, i) => { const p = field.meta.scenes[k]; airUniforms.uCloudS.value[i].set(p[0], p[2]); }); } this._registerPlaces(); this._takeOver(); this.ready = true; step(1, '完成');
+    this.peopleReady = this._people().catch((err) => console.warn('[Floor015] disc people stopped:', err));
+    this.peopleReady.then(() => this._sharpen()).then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch((err) => console.warn('[Floor015] disc detail pass stopped:', err));
+    return this;
   }
 
   // Match the streaming radius. Preload both the title view and the
@@ -104,7 +109,7 @@ export class DiscWorld {
   }
 
   async _loadSharp() {
-    const e = this.engine; if (this._sharp || e._disposed || e.qualityMode === 'fast' || (e.qualityMode !== 'cinema' && (navigator.deviceMemory ?? 8) < 8)) return; this._sharp = true;
+    const e = this.engine; if (this._sharp || e._disposed || e.qualityMode !== 'cinema') return; this._sharp = true;
     try {
       const tx = await loadTextureArray({ renderer: e.renderer, base: TEX.href, names: KIT_LAYER_NAMES, size: 1024, anisotropy: 8, threads: 3 }); if (e._disposed || !this.ready) { tx.albedo.dispose(); tx.normal.dispose(); return; }
       const old = [this.U.uKitA.value, this.U.uKitN.value]; e.renderer.initTexture(tx.albedo); e.renderer.initTexture(tx.normal); this.U.uKitA.value = tx.albedo; this.U.uKitN.value = tx.normal; this.textures.splice(0, 2, tx.albedo, tx.normal); for (const t of old) t.dispose(); performance.mark('disc:高解析'); e.menuDirty = true;
@@ -258,10 +263,28 @@ export class DiscWorld {
   }
 
   // ---- 每幀 ----
-  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.20 : 0.20; b.minPx = mode === 'fast' ? 5 : 3.2; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); this.U.uRelief.value = LITE || mode === 'fast' ? 0 : 1; if (mode !== 'fast' && this.ready && !this._sharp && !this.sharpening) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
+  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.20 : 0.20; b.minPx = mode === 'fast' ? 5 : 3.2; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); this.herd?.setQuality(mode); this.U.uRelief.value = LITE || mode !== 'cinema' ? 0 : 1; if (mode === 'cinema' && this.ready && !this._sharp && !this.sharpening) this._sharpen().then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch(() => {}); }
 
   _sync() {
-    const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos; aimShelter(nearestShelter(this._shelters(), e.camera.position)); keepRainOut(e.nearWeather?.group); const cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const sky = e.aincradSky?.lighting, dark = e.lightingMood === 'warning' ? 0 : sky?.night ?? 0, L = Math.max(e.lightingMood === 'warning' ? 1.7 : lampLevel(sky?.sunDir.y ?? 0.5, e.aincradClock?.time?.hours ?? 13), inCave ? 1.5 : 0); this._lamps(e.camera.position); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 1.3; skylight.uTownLamp.value = 10 * U.uPool.value * U.uLampPower.value * THREE.MathUtils.smoothstep(U.uLampPower.value, 0.3, 1.2); e.postPipeline?.setLamps?.(U.uLampP.value, (0.008 + 0.022 * dark) * Math.max(0, U.uLampPower.value - 0.5) / 1.5, dark);
+    const e = this.engine, U = this.U, pp = e.playerPos;
+    U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0;
+    aimShelter(nearestShelter(this._shelters(), e.camera.position));
+    keepRainOut(e.nearWeather?.group);
+    const cv = field.meta.scenes.cave;
+    const cave = (1 - THREE.MathUtils.smoothstep(Math.hypot(pp.x - cv[0], pp.z - cv[2]), 36, 56))
+      * (1 - THREE.MathUtils.smoothstep(pp.y, 60, 72));
+    const sky = e.aincradSky?.lighting, warning = e.lightingMood === 'warning';
+    const dark = warning ? 0 : sky?.night ?? 0;
+    const level = warning ? 1.7 : lampLevel(sky?.sunDir.y ?? 0.5, e.aincradClock?.time?.hours ?? 13);
+    this._lamps(e.camera.position);
+    const target = Math.max(level, 1.5 * cave);
+    const dt = this._lampTime == null ? Infinity : Math.max(0, e.elapsed - this._lampTime);
+    this._lampTime = e.elapsed;
+    U.uLampPower.value = target + (U.uLampPower.value - target) * Math.pow(0.92, 60 * dt);
+    const power = U.uLampPower.value;
+    U.uWindowGlow.value = Math.max(0, 0.25 + (power - 0.35) * 1.3);
+    skylight.uTownLamp.value = 10 * U.uPool.value * power * THREE.MathUtils.smoothstep(power, 0.3, 1.2);
+    e.postPipeline?.setLamps?.(U.uLampP.value, (0.008 + 0.014 * dark) * Math.max(0, power - 0.5) / 1.5, dark);
     airUniforms.uAirSun.value.copy(e.sun.position).sub(e.sun.target.position).normalize(); airUniforms.uCloudT.value = e.elapsed * 0.0052; airUniforms.uCloudK.value = e.lightingMood === 'afternoon' ? 1 : 0.5;
   }
 
@@ -299,8 +322,15 @@ export class DiscWorld {
         if (this.placer.disposeScene(k)) e._shadowDirty = true;
       }
     }
-    if (this.crowd) { const dt = Math.min(0.1, Math.max(0, e.elapsed - (this._ce ?? e.elapsed))); this._ce = e.elapsed; this.crowd.update(dt, cam); this.story.update(dt, cam); }
-    { const dt = Math.min(0.1, Math.max(0, e.elapsed - (this._he ?? e.elapsed))); this._he = e.elapsed; this.herd?.update(dt, e.elapsed, cam, e.playerPos); this.breakables.update(dt, e.elapsed, e.playerPos); this.placer.fixtures.tick(); }
+    const pp = e.playerPos, pd2 = pp ? pp.x * pp.x + pp.z * pp.z : d2;
+    const inDeepCore = d2 < 260 * 260 && pd2 < 260 * 260;
+    if (inDeepCore) {
+      this._ce = e.elapsed; this._he = e.elapsed;
+      this.placer.fixtures.tick();
+    } else {
+      if (this.crowd) { const dt = Math.min(0.1, Math.max(0, e.elapsed - (this._ce ?? e.elapsed))); this._ce = e.elapsed; this.crowd.update(dt, cam); this.story.update(dt, cam); }
+      { const dt = Math.min(0.1, Math.max(0, e.elapsed - (this._he ?? e.elapsed))); this._he = e.elapsed; this.herd?.update(dt, e.elapsed, cam, e.playerPos); this.breakables.update(dt, e.elapsed, e.playerPos); this.placer.fixtures.tick(); }
+    }
     this._core(d2); this._veil();
   }
 
@@ -316,12 +346,19 @@ export class DiscWorld {
     this.veil.visible = true; this.veil.material.uniforms.k.value = Math.min(1, k * 1.15);
   }
 
-  /** 走遠後收起核心區的小物件，只留地形與大建築的輪廓 */
+  /** 走遠後收起核心區的小物件；離核心超過 400 m 且非高空俯瞰時一併收起核心地形與水面 */
   _core(d2) {
-    const far = d2 > (this._far ? 560 : 640) ** 2; if (far === this._far) return; this._far = far; const e = this.engine;
+    const e = this.engine;
+    const hideCoreBase = d2 > 400 * 400 && e.camMode !== 'orbit' && e.camera.position.y < 160;
+    if (hideCoreBase !== this._farCore) {
+      this._farCore = hideCoreBase;
+      if (e.terrainMesh) e.terrainMesh.visible = !hideCoreBase;
+      if (e.waterMesh) e.waterMesh.visible = !hideCoreBase;
+    }
+    const far = d2 > (this._far ? 560 : 640) ** 2; if (far === this._far) return; this._far = far;
     for (const o of [e.ecology?.root, e.mapFill?.root, e.expansion?.detailLayer, e.trainingDummies?.root]) if (o) o.visible = !far;
   }
 
   get stats() { return { ...this.placer.stats, nodes: this.terrain.count }; }
-  dispose() { if (this._arrivalTimer) { clearTimeout(this._arrivalTimer); this._arrivalTimer = null; } this._arrivalQueue = null; this.story?.dispose(); this.crowd?.dispose(); this.herd?.dispose(); this.breakables?.dispose(); this.placer?.fixtures.dispose(); this.placer?.disposeScene('saltworks'); for (const mat of Object.values(this.placer?.mats || {})) mat.dispose(); this.group.removeFromParent(); field.ready = false; for (const t of this.textures || []) t.dispose(); for (const b of this.placer?.batches || []) b.dispose(); this.placer?.lib?.dispose(); this.ready = false; }
+  dispose() { clearLayerCache(); if (this._arrivalTimer) { clearTimeout(this._arrivalTimer); this._arrivalTimer = null; } this._arrivalQueue = null; this.story?.dispose(); this.crowd?.dispose(); this.herd?.dispose(); this.breakables?.dispose(); this.placer?.fixtures.dispose(); this.placer?.disposeScene('saltworks'); for (const mat of Object.values(this.placer?.mats || {})) mat.dispose(); this.group.removeFromParent(); field.ready = false; for (const t of this.textures || []) t.dispose(); for (const b of this.placer?.batches || []) b.dispose(); this.placer?.lib?.dispose(); this.ready = false; }
 }

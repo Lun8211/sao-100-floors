@@ -1,26 +1,32 @@
 // 守誓騎士城的場景：黑鋼的尖拱城。青色晶燈、窗台上的粉色花燈；窗內沒有火光，全城只有鍛造區有爐火。
 import * as THREE from 'three';
 import {
-  V, at, merge, limb, kit, canvas, instances, materials, paving, halos, masonry, metric, tiled, shrubs, cherries, auroraRiver,
-  starDust, walkable, NOISE, uN2, gem, barkMap,
+  at, merge, kit, canvas, instances, materials, paving, halos, masonry, metric, tiled, shrubs, cherries, auroraRiver, starDust,
+  walkable, NOISE, uN2, gem,
 } from '../core/build.mjs';
 import { sin, cos, PI, max, abs, hypot, atan2, mix, smooth, lehmer, hash, slots, closest } from '../core/math.mjs';
 import { createFarHill } from './far-hill.mjs';
-import { GL, LAMP } from '../core/look.mjs';
+import { LAMP } from '../core/look.mjs';
 import { stones } from '../core/stone.mjs';
 import { quality } from '../core/env.mjs';
+import { inSteps } from '../core/steps.mjs';
 import { buildHall } from './warm-hall.mjs';
 import { raiseHouses } from './castle-houses.mjs';
+import { LIT, litPanes } from './near-houses.mjs';
+import { streetLight } from './street-light.mjs';
+import { streetProps } from './street-props.mjs';
+import { baked } from '../core/tile.mjs';
 import { gearUp, span } from './castle-gear.mjs';
 import { forgeYard } from './forge-yard.mjs';
 import { plazaInlay } from './plaza-inlay.mjs';
 import { createCloudSea } from './cloud-sea.mjs';
+import { southTerrace, arcPaving } from './south-terrace.mjs';
 import {
-  CITY, SHAPES, BLOCKS, TOMBS, VOWS, PORTAL, ANVIL, FURNACE, LAMPS, TREES, STREET, LANE, LOOK, SPANS,
+  CITY, SHAPES, BLOCKS, TOMBS, VOWS, PORTAL, ANVIL, FURNACE, LAMPS, TREES, STREET, LANE, LOOK, SPANS, TERRACE,
 } from './castle-map.mjs';
 
 // dawn：打贏團長之後的城（environment.yaml 的 flag_f093_boss_cleared）：晶燈與花燈熄滅，櫻花落盡，窗裡有火光
-export function buildCastle({ env, dawn = false }) {
+export const buildCastle = inSteps(function* ({ env, dawn = false }) {
   const scene = new THREE.Group();
   scene.name = 'castle';
   const mats = materials({ env }),
@@ -31,11 +37,15 @@ export function buildCastle({ env, dawn = false }) {
     area = walkable(SHAPES, BLOCKS);
   const black = mats.seeThrough(mats.black()),
     plate = mats.seeThrough(mats.black({ skin: 'plate' })),
-    land = mats.soil('frost');
+    lit = baked(dawn ? 'dawnlit' : 'lamplit'),
+    glow = lit && { map: lit, box: [-8, 200, 16, 104], k: LIT.uRoad, cold: dawn ? 'vec3(1.3, .62, .2)' : 'vec3(.4, .72, 1.12)' },
+    land = mats.soil('frost'),
+    ground = mats.soil('frost', { glow });
 
+  yield;
   /* ---------- 地面 ---------- */
   const slabs = paving(rnd),
-    road = mats.ice(slabs),
+    road = mats.ice(slabs, { glow }),
     strips = [],
     quad = (x0, x1, z0, z1, along) => {
       const w = x1 - x0,
@@ -73,6 +83,7 @@ export function buildCastle({ env, dawn = false }) {
     }
     strips.push({ g });
   }
+  strips.push({ g: arcPaving() }); // 南門外平台，沿著護欄的路
   {
     const g = new THREE.PlaneGeometry(31, 17.4).rotateX(-PI / 2).translate(48.5, LOOK + 0.03, 502.8),
       u = g.attributes.uv,
@@ -86,9 +97,10 @@ export function buildCastle({ env, dawn = false }) {
   }
   {
     const g = new THREE.CircleGeometry(228, 72).rotateX(-PI / 2).translate(0, 0, 320),
-      o = put(new THREE.Mesh(g, land));
+      o = put(new THREE.Mesh(g, ground));
     o.name = 'ground';
   }
+  yield;
   // 城外的地：東、北、西三面往外緩升，擋住地平線下方，不然從城門會看到外緣真實時間的天空；西北方看得到櫻花山
   {
     const g = new THREE.RingGeometry(224, 1500, 72, 8, -PI * 0.12, PI * 1.24).rotateX(-PI / 2).translate(0, 0, 320),
@@ -99,12 +111,32 @@ export function buildCastle({ env, dawn = false }) {
     o.name = 'outland';
     put(createFarHill({ dawn }));
   }
+  yield;
   // 廣場的圖紋：兩圈花環與十二把劍（十二騎士）
   put(plazaInlay({ mats, env }));
+  yield;
 
   // 房屋與花燈在 castle-houses.mjs。亂數接著用同一串，搬出去之後城裡每一棟都還在原位
-  const { lanterns, plan, taken } = raiseHouses({ mats, env, dawn, rnd, area, put });
+  const { lanterns, plan, taken, close } = yield* raiseHouses.steps({ mats, env, dawn, rnd, area, put });
+  yield;
+  const north = ([x, z]) => abs(x) < 7 && z > 200 && z < 304,
+    { benches } = yield* streetProps.steps({
+      mats,
+      put,
+      glow,
+      homes: close, lamps: LAMPS.filter(north),
+      girders: SPANS.filter(north).map(([, z, , y]) => [z, y]),
+      // 旗子吃得到的光：街燈、門口的晶燈、花燈。打贏團長之後都熄了，只剩窗的暖光從下面映上來
+      lights: dawn
+        ? []
+        : [
+            ...LAMPS.filter(north).map(([x, z]) => [x, 3.9, z, 2.4, 0]),
+            ...close.filter(h => h.seed > 0.22).map(h => [h.x + sin(h.ry) * (h.d / 2 + 0.53), 2.4, h.z, 0.9, 0]),
+            ...lanterns.filter(([x, , z]) => north([x * 0.9, z])).map(([x, y, z]) => [x, y, z, 0, 1.1]),
+          ],
+    });
 
+  yield;
   /* ---------- 城牆、城門、望台 ---------- */
   const k = kit(),
     W = 44,
@@ -160,6 +192,7 @@ export function buildCastle({ env, dawn = false }) {
     k.arch(9.4, 12.6, 0.9, 5, 0, 0, z);
     k.arch(7.6, 11.4, 0.4, 5.6, 0, 0, z);
   }
+  yield;
   // 西側門：礦工出入的窄門，外面是渣堆
   for (const e of [-1, 1]) {
     k.box(4, 15, 24, -198, 0, 320 + e * 16.6);
@@ -215,7 +248,7 @@ export function buildCastle({ env, dawn = false }) {
     }
     k.box(0.4, 1.1, 18, 64.2, LOOK, 503);
   }
-  // 南門外的平台：階梯出口的亭子與外圍的護欄
+  // 南門外的平台：階梯出口的亭子。護欄與主根在 south-terrace.mjs
   {
     for (const e of [-1, 1])
       for (const z of [541, 547]) {
@@ -225,23 +258,9 @@ export function buildCastle({ env, dawn = false }) {
     k.arch(6.8, 7, 0.6, 0.7, 0, 0, 541);
     k.arch(6.8, 7, 0.6, 0.7, 0, 0, 547);
     k.box(5.2, 0.3, 7, 0, 0, 544.4);
-    for (let i = 0; i < 90; i++) {
-      const a = PI * 0.2 + (i / 89) * PI * 0.6,
-        x = cos(a) * 236,
-        z = 320 + sin(a) * 236;
-      k.box(0.24, 1.5, 0.24, x, 0, z, -a);
-      if (i < 89) {
-        k.box(5.1, 0.14, 0.14, cos(a + 0.0106) * 236, 1.3, 320 + sin(a + 0.0106) * 236, PI / 2 - a - 0.0106);
-        k.box(5.1, 0.1, 0.1, cos(a + 0.0106) * 236, 0.7, 320 + sin(a + 0.0106) * 236, PI / 2 - a - 0.0106);
-      }
-    }
-  }
-  {
-    const g = new THREE.RingGeometry(200, 238, 72, 1, PI * 1.1, PI * 0.8).rotateX(-PI / 2).translate(0, 0.01, 320),
-      o = put(new THREE.Mesh(g, land));
-    o.name = 'rim';
   }
 
+  yield;
   /* ---------- 燈架 ---------- */
   for (const [x, z] of LAMPS) {
     k.box(0.46, 0.3, 0.46, x, 0, z);
@@ -294,6 +313,14 @@ export function buildCastle({ env, dawn = false }) {
       }),
     );
   }
+  if (!dawn && lit)
+    streetLight({
+      mats,
+      put,
+      homes: close.map(h => ({ ...h, crystal: h.seed > 0.22, panes: litPanes(h.k, h.x, h.z) })),
+      lanterns: lanterns.filter(([x, y, z]) => abs(x) < 8 && z > 200 && z < 304 && y < 2),
+      lamps: LAMPS.filter(([x, z]) => abs(x) < 7 && z > 200 && z < 304),
+    });
   const pool = [0, 1, 2].map(() => {
       const l = new THREE.PointLight(LAMP.light, 0, 15, 1.7);
       put(l);
@@ -301,6 +328,7 @@ export function buildCastle({ env, dawn = false }) {
     }),
     near = slots(pool.length); // 離人最近的幾盞燈
 
+  yield;
   /* ---------- 轉移門：十二根柱齒的石環，門框積著厚霜；第一次有人靠近才亮 ---------- */
   {
     const k = kit(),
@@ -358,6 +386,7 @@ export function buildCastle({ env, dawn = false }) {
   gateLight.position.set(0, 4, 322);
   put(gateLight);
 
+  yield;
   /* ---------- 鍛造區：全城唯一的火 ---------- */
   {
     const { x, z } = FURNACE;
@@ -372,6 +401,7 @@ export function buildCastle({ env, dawn = false }) {
     }
     forgeYard({ mats, env, dawn, low: quality.low, k, put });
   }
+  yield;
   gearUp(k);
   for (const [x, z, axis, y] of SPANS) span(k, x, z, axis, y);
   const fire = put(
@@ -392,6 +422,7 @@ export function buildCastle({ env, dawn = false }) {
   ember.position.set(FURNACE.x + 5, 3, FURNACE.z);
   put(ember);
 
+  yield;
   /* ---------- 墓園：十二座碑、碑後的鎖鏈、守墓人的石屋（沒有人） ---------- */
   const face = carved =>
     canvas(256, 512, (g, w, h) => {
@@ -439,6 +470,7 @@ export function buildCastle({ env, dawn = false }) {
     }
   }
 
+  yield;
   /* ---------- 北門的誓詞板：四條誓約刻在門塔正面，由右往左。立下的那一條會亮，違誓變暗紅 ---------- */
   for (const v of VOWS) {
     k.box(2.05, 2.5, 0.14, v.x, 0.42, 125.56);
@@ -499,9 +531,12 @@ export function buildCastle({ env, dawn = false }) {
   })();
   vows(-1);
 
+  yield;
   const steel = put(k.mesh(plate, 'steel'));
   steel.frustumCulled = false;
+  yield;
   // 街邊的矮叢：貼著房子，不擋路
+  let bushes = null;
   {
     const l = [],
       tuck = (x, z, s) => !area.inside(x, z, 0.05) && l.push([x, 0, z, s]);
@@ -520,89 +555,21 @@ export function buildCastle({ env, dawn = false }) {
       const a = (i / 40) * PI * 2 + rnd() * 0.1;
       tuck(cos(a) * 30.5, 320 + sin(a) * 30.5, rr(0.8, 1.5));
     }
-    if (!dawn) put(shrubs({ mats, rnd, list: l }));
+    if (!dawn) bushes = put(shrubs({ mats, rnd, list: l }));
   }
+  yield;
   put(buildHall({ mats, env, dawn, black }));
+  yield;
   const trees = cherries({ mats, rnd, kinds: 3, low: quality.low });
+  yield;
   for (const [x, z, s] of TREES) trees.grow(x, z, s, 9);
   trees.build(scene);
   trees.setBloom('mid');
+  yield;
 
-  /* ---------- 南門外平台的邊緣：黑鋼護欄、從邊緣垂下去的主根（在南城牆望台看得到） ---------- */
-  {
-    const k = kit(),
-      R = 226,
-      A = i => PI / 2 + (i / 46 - 0.5) * 2.3;
-    for (let i = 0; i <= 46; i++) {
-      const a = A(i),
-        x = cos(a) * R,
-        z = 320 + sin(a) * R,
-        tall = i % 6 === 0;
-      if (abs(x) < 7) continue;
-      k.box(tall ? 0.7 : 0.28, tall ? 3.6 : 1.5, tall ? 0.7 : 0.28, x, 0, z, -a);
-      if (tall) k.spire(0.55, 1.5, x, 3.6, z);
-      if (i < 46) {
-        const b = A(i + 1),
-          X = cos(b) * R,
-          Z = 320 + sin(b) * R;
-        if (abs(X) >= 7)
-          for (const y of [0.62, 1.28]) k.box(hypot(X - x, Z - z), 0.1, 0.12, (x + X) / 2, y, (z + Z) / 2, -atan2(Z - z, X - x));
-      }
-    }
-    const rail = put(k.mesh(black, 'edge-rail'));
-    rail.frustumCulled = false;
-    const roots = [
-      [24, 1.15, 1],
-      [40, 1.6, 2],
-      [57, 1.2, 3],
-      [78, 1.4, 4],
-      [-21, 1.2, 5],
-      [-43, 1.6, 6],
-      [-72, 1.3, 7],
-    ].flatMap(([x, w, n]) =>
-      Array.from({ length: 5 }, (_, i) => {
-        const q = (i / 5) * PI * 2 + n,
-          r = i ? w * 0.42 : w * 0.8,
-          X = x + (i ? cos(q) * w * 1.5 : 0),
-          zc = 320 + Math.sqrt(228 * 228 - X * X),
-          tw = (k, a) => (i ? cos(q + k * 2.4) * w * a : 0),
-          up = i ? max(0, sin(q)) * w * 0.9 : 0;
-        return {
-          g: limb(
-            [
-              V(X * 0.93 + tw(0, 2), -0.9, zc - 20 - i * 1.5),
-              V(X * 0.965 + tw(1, 1.6), w * 0.8 + 1 + up, zc - 11),
-              V(X + tw(2, 1.1), w * 1.1 + 2.2 + up, zc - 3),
-              V(X + tw(3, 1), -w * 0.8, zc + 2.2 + up * 0.5),
-              V(X + tw(4, 1.6), -15, zc + 3.5 + up),
-              V(X + tw(5, 3), -30 - n * 3 - i * 4, zc + 6),
-            ],
-            r,
-            r * 0.3,
-            30,
-            8,
-            n * 3 + i,
-          ),
-        };
-      }),
-    );
-    // 和其他地方的主根同一種黑樹皮；一條根將近五十公尺，沿著長度多鋪幾次
-    const bark = barkMap(lehmer(93551), 2, 11);
-    const o = put(
-      new THREE.Mesh(
-        merge(roots),
-        mats.emit(
-          std('#a39aa6', {
-            map: bark, roughness: 0.95, envMap: env, envMapIntensity: 0.6, emissive: '#2b2a33', emissiveIntensity: 0.5,
-          }),
-          `{ vec3 wn = inverseTransformDirection(normal, viewMatrix); diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost} * .5, smoothstep(.62, .97, wn.y) * smoothstep(.42, .7, n2(vW.xz * 1.1 + vW.y) * .5 + n2(vW.xz * 6.) * .5) * .7); }`,
-          'edge-root',
-        ),
-      ),
-    );
-    o.name = 'edge-roots';
-    o.frustumCulled = false;
-  }
+  // 南門外平台：護欄、樓板的斷面、從邊緣垂下去的主根（在南城牆望台也看得到）
+  yield* southTerrace.steps({ mats, env, black, land, put, low: quality.low, dawn });
+  yield;
 
   /* ---------- 雲海、遠處的北方巨櫻、光幕 ---------- */
   const sea = put(createCloudSea({ uT, low: quality.low, dawn }));
@@ -631,12 +598,24 @@ export function buildCastle({ env, dawn = false }) {
       }),
     );
 
-  return {
+  yield;
+  const stage = {
     scene,
     area,
     mats,
     houses: taken.length,
     plan,
+    // 把一個地方的矮叢拿掉（主線要用的窗前面）
+    prune(x, z, r) {
+      if (!bushes) return;
+      const m = new THREE.Matrix4(),
+        gone = new THREE.Matrix4().makeScale(0, 0, 0);
+      for (let i = 0; i < bushes.count; i++) {
+        bushes.getMatrixAt(i, m);
+        if (hypot(m.elements[12] - x, m.elements[14] - z) < r) bushes.setMatrixAt(i, gone);
+      }
+      bushes.instanceMatrix.needsUpdate = true;
+    },
     kindle: v => {
       uGate.value = v;
     },
@@ -660,6 +639,19 @@ export function buildCastle({ env, dawn = false }) {
         ? 120
         : 900 + 2600 * smooth(1 - (hypot(p.x, p.z - 320) - 18) / 40) + 2400 * smooth(1 - (hypot(p.x - 95, p.z - 198) - 12) / 24),
     eye(E, p, T, y) {
+      // 南門外平台：護欄外面是空的，鏡頭可以退出去；只有城牆那一側要擋
+      const far = hypot(p.x, p.z - 320);
+      if (far > TERRACE.r0 && p.z > 380) {
+        const r = hypot(E.x, E.z - 320);
+        if (r < TERRACE.r0 + 0.6) {
+          const k = max(0.3, (far - TERRACE.r0 - 0.6) / max(0.1, far - r));
+          E.x = p.x + (E.x - p.x) * k;
+          E.z = p.z + (E.z - p.z) * k;
+          E.y = y + (E.y - y) * mix(0.8, 1, k) + (1 - k) * 0.9;
+        }
+        if (E.y < y + 0.5) E.y = y + 0.5;
+        return;
+      }
       const k = area.reach(p.x, p.z, E.x, E.z);
       if (k < 1) {
         E.x = p.x + (E.x - p.x) * k;
@@ -683,4 +675,8 @@ export function buildCastle({ env, dawn = false }) {
       }
     },
   };
-}
+  // 門廊與台階前面的矮叢拿掉
+  for (const { x, z, ry } of close) stage.prune(x + sin(ry) * 5.2, z + cos(ry) * 5.2, 2.1);
+  for (const [x, z] of benches) stage.prune(x, z, 1.15);
+  return stage;
+});

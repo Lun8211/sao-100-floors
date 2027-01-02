@@ -23,6 +23,20 @@ import { NICHES, NICHE_FLOOR_Y, gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, 
 import { coreSwap } from './disc/core-swap.js';
 import { readBytes, withFileUrl } from './disc/files.js';
 import { sight, markVertices, DECK_MODULES, isDeckRail } from './sight.js';
+import { LITE } from './phone-lite.js';
+
+function isOuterDiscEnabled() {
+  try {
+    if (new URLSearchParams(globalThis.location?.search ?? '').get('disc') === 'off') return false;
+  } catch {}
+  if (LITE) {
+    try {
+      const flag = globalThis.sessionStorage?.getItem('f015-outer-loading');
+      if (flag === '1' || flag === 'skip') return false;
+    } catch {}
+  }
+  return true;
+}
 
 const LAYOUT_URL = './scene_layout.json';
 const DEMO_PREFIX = 'docs/demos/floor-015/';
@@ -1104,32 +1118,49 @@ export function buildFloor15Scene({
       });
     });
 
-    const harbour = Promise.all(HARBOUR_ASSETS.map((id) => loadGlb(url(id)))).then(async (glbs) => {
-      const baked = new Map();
-      let material = null;
-      glbs.forEach((g, i) => {
-        const b = g && bakeModelGeometry(g);
-        if (!b) return;
-        baked.set(HARBOUR_ASSETS[i], b.geometry);
-        material ??= b.material;
+    const harbour = isOuterDiscEnabled()
+      ? Promise.resolve().then(() => {
+        const boats = ['boat_row', 'boat_blue'], turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+        const items = [];
+        for (const p of layout.placements) {
+          if (!HARBOUR_ASSETS.includes(p.asset)) continue;
+          const [x, y, z] = p.position;
+          if (p.asset === 'dock_crane') items.push({ n: 'crane_net', x, y, z, ry: p.rotationY - Math.PI / 2 });
+          if (p.floats) {
+            const f = { batch: null, id: -1, p, m: placementMatrix(p, new THREE.Matrix4()), ground: y };
+            const i = floats.length;
+            floats.push(f);
+            items.push({ n: boats[i % 2], live: (out) => { out.copy(f.m); const s = 1 / (f.p.scale?.[0] ?? 1); out.scale(_s.set(s, s, s)).multiply(turn); return true; } });
+          }
+        }
+        if (items.length) coreSwap({ items });
+      })
+      : Promise.all(HARBOUR_ASSETS.map((id) => loadGlb(url(id)))).then(async (glbs) => {
+        const baked = new Map();
+        let material = null;
+        glbs.forEach((g, i) => {
+          const b = g && bakeModelGeometry(g);
+          if (!b) return;
+          baked.set(HARBOUR_ASSETS[i], b.geometry);
+          material ??= b.material;
+        });
+        if (!material) return;
+        material.side = THREE.DoubleSide;
+        const built = buildBatch('f015_harbour_batch', baked, layout.placements, material);
+        if (!built) return;
+        built.instances.forEach(({ id, p }) => {
+          if (p.floats) floats.push({ batch: built.batch, id, p, m: new THREE.Matrix4(), ground: p.position[1] });
+        });
+        await show(built.batch);
+        const boats = ['boat_row', 'boat_blue'], turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+        const items = [];
+        built.instances.forEach(({ p }) => {
+          const [x, y, z] = p.position;
+          if (p.asset === 'dock_crane') items.push({ n: 'crane_net', x, y, z, ry: p.rotationY - Math.PI / 2 });
+        });
+        floats.forEach((f, i) => items.push({ n: boats[i % 2], live: (out) => { out.copy(f.m); const s = 1 / (f.p.scale?.[0] ?? 1); out.scale(_s.set(s, s, s)).multiply(turn); return true; } }));
+        coreSwap({ items, old: [built.batch], done: () => floats.forEach((f) => { f.batch = null; }) });
       });
-      if (!material) return;
-      material.side = THREE.DoubleSide;
-      const built = buildBatch('f015_harbour_batch', baked, layout.placements, material);
-      if (!built) return;
-      built.instances.forEach(({ id, p }) => {
-        if (p.floats) floats.push({ batch: built.batch, id, p, m: new THREE.Matrix4(), ground: p.position[1] });
-      });
-      await show(built.batch);
-      const boats = ['boat_row', 'boat_blue'], turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
-      const items = [];
-      built.instances.forEach(({ p }) => {
-        const [x, y, z] = p.position;
-        if (p.asset === 'dock_crane') items.push({ n: 'crane_net', x, y, z, ry: p.rotationY - Math.PI / 2 });
-      });
-      floats.forEach((f, i) => items.push({ n: boats[i % 2], live: (out) => { out.copy(f.m); const s = 1 / (f.p.scale?.[0] ?? 1); out.scale(_s.set(s, s, s)).multiply(turn); return true; } }));
-      coreSwap({ items, old: [built.batch], done: () => floats.forEach((f) => { f.batch = null; }) });
-    });
 
     const lines = buildCablesAndPlanks(layout.cables);
     const cables = show(lines);

@@ -77,3 +77,35 @@ test('a failed projection rolls back the growth, money, items and spawn marker',
   broken = false;
   assert.equal((await a.rewards.settle(ticket)).status, 'paid');
 });
+
+test('local-only growth and item options keep level, exp and loot out of shared player inventory', async () => {
+  const adapter = newAdapter(), clock = { at: 300 };
+  const local = { level: 38, exp: 90, items: [] };
+  const a = await harness(adapter, clock, {
+    shareGrowth: false,
+    shareItems: false,
+    pickup: true,
+    readGrowth: w => w.world()?.localGrowth ?? { level: local.level, exp: local.exp },
+    project(w, receipt) {
+      const world = w.world() ?? {};
+      const next = { ...world };
+      if (receipt.growth) next.localGrowth = { level: receipt.growth.level, exp: receipt.growth.exp };
+      if (receipt.status === 'collected') next.localBag = [...(world.localBag ?? []), ...receipt.items];
+      w.setWorld(next);
+    },
+  });
+  await a.patch(w => { w.raiseLevel(10); w.addExp(12); });
+  const baseLevel = a.doc().player.level;
+  const ticket = a.rewards.life('reed.crab.1', 'crab');
+  const paid = await a.rewards.settle(ticket, [1, 0, 2]);
+  assert.equal(paid.status, 'paid');
+  assert.equal(paid.growth.level, 39);
+  assert.equal(paid.growth.exp, 30);
+  assert.equal(a.doc().player.level, baseLevel);
+  assert.equal(a.doc().player.exp, 12);
+  assert.equal(a.doc().player.col, 7);
+  const drop = a.rewards.ground()[0];
+  assert.equal((await a.rewards.collect(drop.key)).status, 'collected');
+  assert.deepEqual(a.doc().inventory.items, []);
+  assert.equal(a.doc().floor015_world.localBag.length, 1);
+});

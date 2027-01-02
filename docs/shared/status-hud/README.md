@@ -153,6 +153,7 @@ bar.render(foe && { name: 'Lv.45 首領名', share, count: `×${left}`, note: ''
 fold.set(foe ? 'chief' : fighting ? 'field' : null);
 ```
 
+- `marks: [.6, .25]` 在血條上畫刻度，數字是剩餘血量的比例，例如換階段的位置。不傳就沒有刻度。
 - `parts` 是可以個別破壞的部位，`note` 是血條下的一行字，都可省略。血條太窄時部位會排到血條下面。
 - 收合只在觸控或窄畫面（640px 以下）作用：`field` 列的每場戰鬥都收，`chief` 列的只在首領戰收。戰鬥一結束傳 `null` 就全部回來。`?hud=shared` 時不收。
 - `<html>` 會有 `field-fight` 或 `chief-fight`，樓層可以用來調整自己的版面。攻擊、閃避、選單等操作鍵不要列進去。

@@ -1,5 +1,5 @@
 """F054 desktop outing. Uses only visible controls and renderer diagnostics.
-MIT · ai_assisted: true · human_reviewed: false
+MIT · ai_assisted: true · human_reviewed: true
 """
 import argparse
 import shutil
@@ -81,7 +81,8 @@ def walk_through(page, url, output, slow_welcome):
         snap("one-key-during-parade-save")
         return
     walk("w", "d.z<7.58")
-    walk("a", "d.x<=-2.18")
+    # Stop west of Shuo's collision box (x -2 ± 0.58) at any frame rate.
+    walk("a", "d.x<=-2.62")
     press("g")
     wait("d.greeting>0 && d.greeting<1.6")
     snap("greet")

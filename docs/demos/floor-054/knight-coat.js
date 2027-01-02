@@ -91,7 +91,7 @@ export function coat(add,atlas){
  // The baldric crosses the same shoulder at front and rear. The leather
  // and its brass keeper stand proud of the quilted material beneath.
  for(const side of [1,-1]){
-   cloth('Gambeson',upperWeights,13,jacket.length-1,(u,v,i,j)=>{
+   cloth('Gambeson',upperWeights,10,jacket.length-1,(u,v,i,j)=>{
      const t=sin((u-.5)*PI);
      const top=(side>0?266:270)-45*abs(t);
      const row=jacket[j][0];
@@ -141,7 +141,7 @@ export function coat(add,atlas){
   [1.446,.061,.066,.26,0xd59b59],[1.442,.061,.065,.26,0x242235],
   [1.402,.057,.062,.13,0x262537],[1.369,.076,.08,.06,0x121425]
  ];
- cloth('Standing collar','Neck',16,collar.length-1,(u,v,i,j)=>{
+ cloth('Standing collar','Neck',14,collar.length-1,(u,v,i,j)=>{
    const [y,w,d,opening,h]=collar[j];
    const a=opening+(2*PI-2*opening)*u;
    return [sin(a)*w,y-.015*cos(a),cos(a)*d,null,null,hue(h,.83+.17*cos(a))];
@@ -169,7 +169,7 @@ export function coat(add,atlas){
   [.153,.139,1.299,1.39,1.288,1,.58],
   [.118,.094,1.299,1.367,1.287,1,.36]
  ];
- cloth('Saffron scarf','Chest',32,folds.length-1,(u,v,i,j)=>{
+ cloth('Saffron scarf','Chest',22,folds.length-1,(u,v,i,j)=>{
    const a=(u-.5)*2*PI,s=sin(a),c=cos(a);
    const [w,d,front,side,back,h,k]=folds[j];
    const t=abs(s),slope=fade(0,.8,h);
@@ -180,7 +180,7 @@ export function coat(add,atlas){
    return [x,y,z,24+1460*u,540+(j===11?472:j===10?463:h*460),k*(.94+.06*c)];
  },false,true);
  // Keep the shoulder seams closed during a wave.
- cloth('Shoulder yoke','Chest',12,4,(u,v,i,j)=>{
+ cloth('Shoulder yoke','Chest',10,4,(u,v,i,j)=>{
    const a=u*PI*2;
    const [w,d,y]=[[.049,.05,1.399],[.099,.08,1.382],[.142,.083,1.387],[.17,.084,1.384],[.163,.084,1.335]][j];
    return [w*sin(a),y,d*cos(a),null,null,hue(0x582b2b)];
@@ -239,7 +239,7 @@ export function coat(add,atlas){
   [403,.145,.099,1],[408,.146,.099,.85],[411,.133,.087,.40]
  ];
  for(const side of [1,-1]){
-   cloth('Girdle',upperWeights,14,belt.length-1,(u,v,i,j)=>{
+   cloth('Girdle',upperWeights,10,belt.length-1,(u,v,i,j)=>{
      const a=(u-.5)*PI,[p,w,d,shade]=belt[j];
      return [w*sin(a),py(p),side*d*cos(a),side>0?229-38*abs(sin(a)):911-54*sin(a),side>0?max(383,min(p,406)):p,shade];
    },side<0);
@@ -272,7 +272,7 @@ export function coat(add,atlas){
      return [x,py(pyx),z,296+58*(a-.817),min(407,max(384,pyx)),i>2?occ*.54:occ];
    },s<0);
    for(const outside of [1,-1]){
-     cloth('Belt pouch',hemWeights,8,ribs.length-1,(u,v,i,j)=>{
+     cloth('Belt pouch',hemWeights,6,ribs.length-1,(u,v,i,j)=>{
        const [p,w,d,occl]=ribs[j],a=(u-.5)*PI;
        const center=mix(.110,.132,fade(0,.78,v)),side=w*sin(a),rise=d*cos(a)*outside;
        const x=s*(center+.69*side+.723*rise),z=mix(.081,.105,fade(0,.75,v))-.723*side+.69*rise;

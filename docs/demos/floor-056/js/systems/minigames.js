@@ -25,6 +25,11 @@ function save(){
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       coins:st.coins, inventory:st.inventory, escortDone:st.escortDone,
       ownedWeapons:st.ownedWeapons||["watch-sword"], equippedWeapon:st.equippedWeapon||"watch-sword",
+      materials:st.materials||{}, affinity:st.affinity||{}, chatAt:st.chatAt||{},
+      ownedArmors:st.ownedArmors||["cloth-wrap"], equippedArmor:st.equippedArmor||{body:"cloth-wrap"},
+      tradeSeen:st.tradeSeen||{},
+      lang:st.lang||"zh", daily:st.daily||{}, life:st.life||{},
+      quests:st.quests||{},
       clueLullaby:st.clueLullaby, statueStage:st.statueStage,
       chests:ex.chests.filter(c=>c.opened).map(c=>c.id),
       stelae:ex.stelae.filter(s=>s.done).map(s=>s.id),
@@ -201,14 +206,17 @@ function buyItem(id){
   st.coins -= item.price;
   if(id==="ration"){ kernel.P.hp = Math.min(kernel.P.maxHp, kernel.P.hp+35); kernel.toast("吃下松脂乾糧 · HP +35", 2.6); }
   else if(id==="well-water"){ kernel.P.stamina = kernel.P.maxStamina; kernel.toast("喝下夜井甜水 · 耐力全滿", 2.6); }
-  else { addItem(item.name, 1); kernel.toast("買入 "+item.name, 2.6); }
+  else { addItem(item.name, 1); kernel.toast("買入 "+item.name+"（交易面板「持有物品」可使用）", 2.8); }
   if(kernel.SFX) kernel.SFX.coin();
   save(); refresh();
   return true;
 }
 function sellItem(name){
   const price = kernel.EXP56.sellPrices[name];
-  if(!price || !(kernel.P.loot[name]>0)) return false;
+  const have = (kernel.expState.materials && kernel.expState.materials[name]) ||
+    (kernel.P.loot && kernel.P.loot[name]) || 0;
+  if(!price || !(have>0)) return false;
+  if(kernel.sellMaterial) return kernel.sellMaterial("雲帆商隊領隊", name, 1);
   kernel.P.loot[name]--;
   if(kernel.P.loot[name]<=0) delete kernel.P.loot[name];
   addCoins(price, "賣出 "+name);
@@ -402,7 +410,7 @@ function buildPoints(){
   if(station){
     const counter = station.local(0, -station.d+2.3);
     addPoint({id:"shop", x:counter.x, y:station.floorY, z:counter.z, r:3.4,
-      label:()=>"雲帆櫃台 · 買賣與護送委託", fn:()=>kernel.expUI.showShop()});
+      label:()=>"雲帆櫃台 · 與領隊交易/護送委託", fn:()=>{ if(kernel.openTradeByName&&kernel.openTradeByName("雲帆商隊領隊"))return; kernel.expUI.showShop(); }});
   }
   if(gatekeeper){
     const table = gatekeeper.local(.15,-7.6);
@@ -595,6 +603,9 @@ function expansionKey(code){
   if(code==="Escape" && kernel.telescopeActive){
     kernel.stopTelescope(); return true;
   }
+  if(code==="Escape" && kernel.tradeUI && (kernel.tradeUI.panelOpen() || kernel.tradeUI.choiceOpen())){
+    kernel.tradeUI.close(); return true;
+  }
   if(code==="Escape" && kernel.expUI && kernel.expUI.panelOpen()){
     kernel.expUI.closePanel(); return true;
   }
@@ -649,6 +660,7 @@ export function register(context) {
     return ch;
   };
   kernel.resetExpansionSave = resetExpansionSave;
+  kernel.addInteractPoint = p=>{ points.push(p); return p; }; /* 野外擴充採集點等後加互動點 */
   kernel.saveExpansion = save;
 }
 
@@ -665,6 +677,15 @@ export async function init(context) {
     questText:"自由探索帕尼村（M 開地圖）",
     ownedWeapons:(saved && Array.isArray(saved.ownedWeapons)) ? saved.ownedWeapons : ["watch-sword"],
     equippedWeapon:(saved && saved.equippedWeapon) || "watch-sword",
+    materials:(saved && saved.materials) || {}, affinity:(saved && saved.affinity) || {},
+    chatAt:(saved && saved.chatAt) || {},
+    ownedArmors:(saved && Array.isArray(saved.ownedArmors)) ? saved.ownedArmors : ["cloth-wrap"],
+    equippedArmor:(saved && saved.equippedArmor) || {body:"cloth-wrap"},
+    tradeSeen:(saved && saved.tradeSeen) || {},
+    lang:(saved && saved.lang) || "zh",
+    daily:(saved && saved.daily) || {},
+    life:(saved && saved.life) || {},
+    quests:(saved && saved.quests) || {},
   };
   if(saved){
     kernel.explore.chests.forEach(c=>{ if((saved.chests||[]).includes(c.id)){ c.opened = true; c.open = 1; } });

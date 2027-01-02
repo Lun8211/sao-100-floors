@@ -80,6 +80,6 @@ export function buildMegastructure(THREE, scene, world, { eco = false } = {}) {
   for (const k of ['low', 'high']) { const l = MEGA_LIFTS[k], b = { x: l.x, y: l.y, z: l.z, ry: 0 }, P = (sh, m, off, size, c, ...q) => K.put(sh, m, b, off, size, c, ...q); P('drum', 'marble', [0, 0, 0], [1.3, .16, 1.3], W2); for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * TAU; P('cyl', 'iron', [Math.sin(a) * 1.15, .1, Math.cos(a) * 1.15], [.05, 2.6, .05], 0x6e7f6c); } P('ring', 'gold', [0, 1.2, 0], [1.15, 1, 1.15], GOLD); P('drum', 'iron', [0, 2.7, 0], [1.3, .14, 1.3], 0x6e7f6c); P('dome', 'iron', [0, 2.84, 0], [1.2, .8, 1.2], 0x6e7f6c); P('ball', 'lamp', [0, 2.4, 0], [.18, .18, .18]); }
   // 往南門的石鋪引道
   for (let i = 0; i < 6; i++) box('marble', 258.6 + i * 1.8, 8.12, -92.2 + Math.sin(i) * .1, 1.7, .2, 5.4, i % 2 ? 0xeae4d6 : 0xe0d8c6);
-  K.flush({ reach: 90, bake: true, noShadow: ['pane', 'roundPane', 'arch', 'ring', 'ball', 'balusterLo', 'baluster', 'shell', 'drape', 'finial', 'ribs'] });
+  K.flush({ reach: 90, ecoReach: 100, bake: true, noShadow: ['pane', 'roundPane', 'arch', 'ring', 'ball', 'balusterLo', 'baluster', 'shell', 'drape', 'finial', 'ribs'] });
   return { group, materials: M };
 }

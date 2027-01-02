@@ -650,9 +650,13 @@ try {
     callbacks: {
     onToast: addToast,
     onArrival: report,
-    onFieldReward(receipt) {
+    onFieldReward(receipt, def) {
       const message = fieldRewardText(receipt, lang === 'en');
-      if (message) addToast(message, receipt.ok ? 'good' : 'warn');
+      if (!message) return;
+      const prefix = receipt.status === 'paid' && def
+        ? (lang === 'en' ? `Defeated ${def.en || def.name} Lv.${def.lv}! ` : `擊破 ${def.name} Lv.${def.lv}！`)
+        : '';
+      addToast(prefix + message, receipt.ok ? 'good' : 'warn');
     },
     onDiscProgress: (v) => { if (v === 1) setTimeout(() => { if (sheet.open && page === 'map') show('map', true); }); },
     onFloatingDamage(x, y, text, color) {

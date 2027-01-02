@@ -50,23 +50,34 @@ export function createAlbum(practice){
     return true;
   }
   async function add(blob,title){
-    if(!blob?.size)throw Error('Empty print');
     const ok=await store('add',{title,blob,at:Date.now()});
     const en=document.documentElement.lang==='en';
-    return !ok?(en?'Album full · download instead':'相簿已滿，請下載'):
+    const message=!ok?(en?'Album full · download instead':'相簿已滿，請下載'):
       practice?(en?'Kept for practice only':'僅本次練習保留'):(en?'Kept at the inn':'已收入旅店相簿');
+    return {saved:ok,message};
   }
-  // One print, one row. A second request for the same picture, while the first
-  // write is open or after it, gets the first answer. A refused write may retry.
-  function keep(blob,title){
-    const known=blob&&typeof blob==='object'&&kept.get(blob);
-    if(known)return known;
-    const job=add(blob,title);
-    if(blob&&typeof blob==='object'){
+  // A full album may have a free slot after a removal in a second tab.
+  // Share pending requests, but only memoise a committed print. The photo
+  // UI needs the outcome independently of the current display language.
+  function keep(blob,title,{receipt=false}={}){
+    if(!blob?.size)return Promise.reject(Error('Empty print'));
+    let job=kept.get(blob);
+    if(!job){
+      job={result:add(blob,title)};
       kept.set(blob,job);
-      job.catch(()=>kept.delete(blob));
+      job.result.then(result=>{if(!result.saved)kept.delete(blob)},()=>kept.delete(blob));
     }
-    return job;
+    if(receipt)return job.result;
+    // Preserve the original promise and text interface for other callers.
+    return job.text??=job.result.then(result=>result.message);
+  }
+  function printedAt(item){
+    const at=item.at;
+    // Stored metadata is optional. Never coerce a boolean or arbitrary object
+    // into a date, or let malformed metadata block the original image.
+    if(typeof at!=='number'&&!(typeof at==='string'&&at.trim())&&!(at instanceof Date))return null;
+    const d=new Date(at);
+    return Number.isFinite(d.getTime())?d:null;
   }
   function show(L,done){
     if(modal)return;
@@ -114,15 +125,18 @@ export function createAlbum(practice){
       }
       lastId=item.id;lastTop=entries[0].id;
       url=URL.createObjectURL(item.blob);
-      img.src=url;img.alt=item.title;img.hidden=false;
+      const title=typeof item.title==='string'?item.title:'',date=printedAt(item);
+      img.src=url;img.alt=title;img.hidden=false;
       // The count and the date never break in two. A long title wraps between them.
       const fixed=text=>{
         const span=document.createElement('span');
         span.style.whiteSpace='nowrap';span.textContent=text;
         return span;
       };
-      caption.replaceChildren(fixed((index+1)+' / '+entries.length),'　'+item.title+'　',
-        fixed(new Date(item.at).toLocaleDateString(document.documentElement.lang)));
+      // A print from before titles and dates were stored shows neither.
+      caption.replaceChildren(fixed((index+1)+' / '+entries.length));
+      if(title)caption.append('　'+title);
+      if(date)caption.append('　',fixed(date.toLocaleDateString(document.documentElement.lang)));
     }
     box.onkeydown=e=>{
       if(e.repeat&&['Enter','NumpadEnter','Space'].includes(e.code))e.preventDefault();
@@ -157,7 +171,7 @@ export function createAlbum(practice){
       const item=entries[index];
       if(key==='save'){
         const link=document.createElement('a');
-        link.download='Laurel-054-'+item.at+'.png';link.href=url;link.click();
+        link.download='Laurel-054-'+(printedAt(item)?.getTime()??item.id)+'.png';link.href=url;link.click();
       }else if(key==='delete'){
         ask(!confirm);
       }else if(key==='confirm'&&confirm){

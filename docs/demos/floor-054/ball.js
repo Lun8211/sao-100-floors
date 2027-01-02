@@ -1,4 +1,5 @@
 // ai_assisted: true · human_reviewed: true · MIT
+import {prepareSwordsman} from './swordsman.js';
 import {prepareZhou} from './zhou.js';
 import {selectRain} from './rain.js';
 import {createPortrait} from './photo.js';
@@ -25,7 +26,8 @@ const makeButton=(key,name)=>'<button id="'+key+'">'+name+'</button>';
 export async function start(visit=null){
   if(!visit){
     selectRain(params.get('rain'));
-    await prepareZhou(params.get('zhou')||'knight').catch(() => console.warn('054: using fallback shield bearer'));
+    await Promise.all([prepareSwordsman(params.get('hero')),
+    await prepareZhou(params.get('zhou')||'knight').catch(() => console.warn('054: using fallback shield bearer'))]);
   }
   // A second dance belongs only to an already-cleared replay. Never
   // return a first-dance choice or issue a reward from this performance.

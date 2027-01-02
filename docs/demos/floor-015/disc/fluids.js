@@ -1,5 +1,5 @@
 // 場景水體：滷水池（半透明、鹽殼斑、漣漪）與落水（捲動條紋）。噴泉、水槽、階梯鹽田與崖頂瀑布共用。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 import { applyAir } from './air.js';
 import { FALL_GLSL } from './cataract.js';
@@ -102,10 +102,13 @@ export function createFallMaterial(kitU) {
         if (chute < .5) {
           vec3 c=cataract(uWv,vU.x*1.5+width*3.7,t*run,travel*1.15);
           float dens=c.x+c.y*.42+.14*(1.-t), body=1.-side;
-          float white=smoothstep(.26,1.02,c.x*.95+c.y*.42+t*.16);
+          float white=smoothstep(.31,1.08,c.x*.95+c.y*.42+t*.16);
+          // Break up the dense curtain using the flow samples already in registers.
+          float gaps = (1.-impact) * (1.-ribbon) * (1.-.6*lace);
+          white *= 1.-.46*gaps;
           vec3 water=mix(vec3(.11,.20,.21),vec3(.50,.56,.57),white);
           diffuseColor.rgb=mix(vec3(.10,.22,.22),water,smoothstep(0.,.18,t+(c.x-.5)*.12));
-          diffuseColor.a=smoothstep(.0,.5,body+(c.x-.5)*.95)*mix(.24,.96,smoothstep(.36,.60,dens));
+          diffuseColor.a=smoothstep(.0,.5,body+(c.x-.5)*.95)*mix(.21,.92,smoothstep(.36,.65,dens))*(1.-.29*gaps);
           stream=vec4(.5+(c.x-.5)*.5,.5,0.,0.); beads=stream;
         }
         sprayN=(stream.rg+beads.gr-1.)*(.15+impact*.34);
@@ -114,7 +117,7 @@ export function createFallMaterial(kitU) {
         vec3 upFlow=mat3(viewMatrix)*vec3(0.,1.,0.);
         vec3 across=cross(normal,upFlow);
         normal=normalize(normal+across*sprayN.x+upFlow*(.18+sprayN.y));`);
-  }; m.customProgramCacheKey = () => 'f015-disc-fall-7'; return m;
+  }; m.customProgramCacheKey = () => 'f015-disc-fall-8'; return m;
 }
 
 // One near-only point batch for every receiving pan. Ballistic arcs and

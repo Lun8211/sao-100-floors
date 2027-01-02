@@ -33,9 +33,9 @@ let uiTick = 0, cullTick = 0;
 const _m4 = () => new kernel.THREE.Matrix4();
 let tmpM, tmpQ, tmpE, tmpV, tmpS;
 
-function today() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function today(nowMs = Date.now()) {   // Asia/Taipei 00:00 換日（共用算法）
+  const d = new Date(nowMs + 8 * 3600e3);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
 function loadState() {
   const def = { collected: { crystal: [], badge: [], ice: [], chest: [], view: [] }, fish: {}, supplyDay: null, revealed: false, col: null };
@@ -92,9 +92,11 @@ function openSupply() {
       if (!c2.ok) { kernel.toast("軍需庫", "今天的份額領過了。奧黛特的帳本記得清清楚楚。", 3); return; }
       S.supplyDay = today();
       kernel.quest.supply = true; kernel.quest.supplyTaken = true;
-      p.heal += EXP_CFG.supply.heal; p.col += EXP_CFG.supply.rationCol; save();
+      kernel.addBoundPremium?.(EXP_CFG.supply.heal);
+      const rationCol = kernel.addCol ? kernel.addCol(EXP_CFG.supply.rationCol, { repeat: true }) : EXP_CFG.supply.rationCol;
+      save();
       kernel.sfx("heal"); kernel.refreshHUD(); kernel.checkQuestReady();
-      kernel.toast("軍需領取", `回復結晶 ×${EXP_CFG.supply.heal} ＋ 乾糧折現 ${EXP_CFG.supply.rationCol.toLocaleString("en-US")} 柯爾 · 已登記`, 3.4);
+      kernel.toast("軍需領取", `特級回復結晶（綁定）×${EXP_CFG.supply.heal} ＋ 乾糧折現 ${rationCol.toLocaleString("en-US")} 柯爾 · 已登記（綁定結晶不可賣/不可帶出）`, 3.4);
       openSupply();
     },
     gear() {
@@ -272,15 +274,15 @@ function openChest(c) {
   c.opened = true;
   const first = collectOnce(S.collected, "chest", c.id);
   if (first) {
-    kernel.player.col += c.col;
-    kernel.player.heal += c.heal || 0;
+    if (kernel.addCol) kernel.addCol(c.col); else kernel.player.col += c.col;
+    if (c.heal) kernel.addBoundPremium?.(c.heal);
     if (c.ingot) kernel.player.ingot += c.ingot;
   }
   save(); refreshProgressUI(); kernel.refreshHUD();
   kernel.sfx("chime");
   kernel.burst(c.x, c.y + 1.2, c.z, 42, 0xffd98a, 3.4, 3);
   kernel.toast(`開啟${c.name}`,
-    first ? `${c.col.toLocaleString("en-US")} 柯爾${c.heal ? ` · 回復結晶 ×${c.heal}` : ""}${c.ingot ? ` · 水晶錠 ×${c.ingot}` : ""}`
+    first ? `${c.col.toLocaleString("en-US")} 柯爾${c.heal ? ` · 特級回復結晶（綁定）×${c.heal}` : ""}${c.ingot ? ` · 水晶錠 ×${c.ingot}` : ""}`
       : "空的——寶物已經拿過了。", 4);
 }
 
@@ -347,8 +349,8 @@ function updateCollectibles(t, dt) {
             iceSession.add(it.id);
             const firstAll = collectOnce(S.collected, "ice", it.id);
             if (S.collected.ice.length >= 10 && firstAll) {
-              kernel.player.col += 6000;
-              kernel.toast("冰晶全收集！", "凍結之湖的冰晶集齊了，獎勵 6,000 柯爾。冰晶會慢慢重新凝結。", 4);
+              const iceAllCol = kernel.addCol ? kernel.addCol(2200) : 2200;
+              kernel.toast("冰晶全收集！", `凍結之湖的冰晶集齊了，獎勵 ${iceAllCol.toLocaleString("en-US")} 柯爾。冰晶會慢慢重新凝結。`, 4);
               kernel.refreshHUD();
             } else kernel.toast("冰晶", `滑行收集 ${iceSession.size} / 10`, 1.8);
             if (iceSession.size >= 10 && mg.type() === "ice") mg.finishIce(false);

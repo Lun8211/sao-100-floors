@@ -121,7 +121,6 @@ export class DiscPlacer {
       const o = this.index.scenes[key], d = await this._sceneJson(key), lib = new KitLibrary(await loadPacks(o.files.map((f) => new URL(f, this.models).href)));
       if (S.disposed || this.scenes[key] !== S) { lib.dispose(); return null; }
       S.lib = lib; const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
-      const addLights = !(this._lightsAdded ??= new Set()).has(key); if (addLights) this._lightsAdded.add(key);
       S.cliffs = sceneCliffs(lib, o.at);
       S.poolAt = poolSampler(lib,key,o.at);
       if (key==='saltworks') {
@@ -134,7 +133,7 @@ export class DiscPlacer {
       }
       this.shellVersion++;
       for (const [label, G] of lib.models) for (const cls in G) (cls.startsWith('far-') ? far : items).push({ n: label, cls, m: base.toArray(), dye: dyes[key], ao: 1, lamp: 0 });
-      for (const [n, a, ao, lp] of d.i) { T.fromArray(a); const w = new THREE.Matrix4().multiplyMatrices(base, T), G = this.lib.models.get(n); if (G) for (const cls in G) props.push({ n, cls, m: w.toArray(), dye: dyes[key], ao: ao / 255, lamp: lp / 255 }); if (addLights) for (const e of this.props[n]?.e || []) this.lights.push([...v.set(e[0], e[1], e[2]).applyMatrix4(w).toArray(), e[3]]); }
+      for (const [n, a, ao, lp] of d.i) { T.fromArray(a); const w = new THREE.Matrix4().multiplyMatrices(base, T), G = this.lib.models.get(n); if (G) for (const cls in G) props.push({ n, cls, m: w.toArray(), dye: dyes[key], ao: ao / 255, lamp: lp / 255 }); }
       let hung = 0;
       for (const [n,a] of d.i) if (n==='lamp_post' && hung++<4) {
         const mast = new THREE.Matrix4().multiplyMatrices(base,T.fromArray(a));
@@ -169,7 +168,17 @@ export class DiscPlacer {
   async registerScenes() {
     const [px, , pz, yaw] = this.index.scenes.plaza.at;
     this._solid({ c: abutments }, matOf(px, 0, pz, yaw));
-    for (const key of SCENE_KEYS) { const d = await this._sceneJson(key), [x, , z, ry] = this.index.scenes[key].at; matOf(x, 0, z, ry, 1, M); const base = M.clone(); this._solid({ c: d.c, w: d.w }, base); for (const [n, a] of d.i) this._solid(this.props[n], new THREE.Matrix4().multiplyMatrices(base, T.fromArray(a)), 4);
+    for (const key of SCENE_KEYS) { const d = await this._sceneJson(key), [x, , z, ry] = this.index.scenes[key].at; matOf(x, 0, z, ry, 1, M); const base = M.clone(); this._solid({ c: d.c, w: d.w }, base);
+      // Register permanent emitters before CoreSwap snapshots the fixed light count.
+      // Streaming a mesh in or out must neither duplicate nor erase its lamp.
+      for (const [n, a] of d.i) {
+        const world = new THREE.Matrix4().multiplyMatrices(base, T.fromArray(a));
+        const prop = this.props[n];
+        this._solid(prop, world, 4);
+        for (const [x, y, z, strength] of prop?.e || []) {
+          this.lights.push([...v.set(x, y, z).applyMatrix4(world).toArray(), strength]);
+        }
+      }
       d.s.forEach((s, i) => { v.fromArray(s.p).applyMatrix4(base); const q = { ...s, x: v.x, y: v.y, z: v.z, ry: ry + (s.ry || 0), scene: key, id: `${key}-${i}` }; if (s.kind === 'npc') this.npcs.push({ role: s.role, x: q.x, y: q.y, z: q.z, ry: q.ry, site: key, id: q.id }); else this.spots.push(q); }); }
     this.npcs.push(...southQuay.people.map((p) => ({ ...p })));
     this.npcs.push(...this.farm.folk.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })));

@@ -2,7 +2,7 @@
 import { createFieldRewards } from '../../shared/field-rewards/rewards.mjs';
 import { items, table } from './drops-data.js';
 import { foes, revival } from './foe-data.js';
-import { expToNext, hpMax, killExp, top } from './growth-data.js';
+import { expToNext, killExp, top } from './growth-data.js';
 import { keys } from './store.js';
 import { slots, stack } from './bag.js';
 
@@ -52,34 +52,15 @@ export function connectFieldLoot(store, growth, vitals, bag, options = {}) {
         previous.items.push({ id: localId, section: item.category, count: item.qty });
       }
       kv[keys.bag] = JSON.stringify(previous);
-      const fieldBag = { ...world.fieldBag };
-      const tracked = fieldBag[localId];
-      if (tracked && tracked.itemId !== item.itemId) throw Error('field item id changed');
-      fieldBag[localId] = { itemId: item.itemId, qty: (tracked?.qty ?? 0) + item.qty };
-      w.setWorld({ ...world, kv, fieldBag });
-      return;
     }
     w.setWorld({ ...world, kv });
   }
 
   const service = createFieldRewards({
     floor: 24, tables: fieldTable, patch: store.patchShared, read: store.readShared, need: expToNext, cap: top,
-    pickup: true, lootMs: 180_000, project,
-    beforeGrant(w) {
-      const current = w.get();
-      // 原本的層內存檔中已升過的等級可以接續，同一次交易建立正式的玩家進度。
-      const saved = parse(w.world()?.kv?.[keys.growth], null);
-      if (current.save_meta?.placeholder_player || saved?.level > current.player.level) {
-        const next = saved ?? { level: growth.level, exp: growth.exp };
-        w.raiseLevel(next.level);
-        w.setPlayer({ exp: next.exp });
-      } else if (saved?.level === current.player.level && saved.exp > current.player.exp) {
-        w.addExp(saved.exp - current.player.exp);
-      }
-    },
-    growHp(w, player, next) {
-      const max = Math.max(player.hp_max, hpMax(next.level));
-      w.setPlayer({ hp_max: max, hp: max });
+    pickup: true, lootMs: 180_000, shareGrowth: false, shareItems: false, project,
+    readGrowth(w) {
+      return parse(w.world()?.kv?.[keys.growth], null) ?? { level: growth.level, exp: growth.exp };
     },
     ...options,
   });

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>首領大招特效範例</title>
+<style>body{margin:0;background:#10161c;overflow:hidden}canvas{display:block}#log{position:fixed;left:12px;top:12px;color:#fff;font:14px/1.6 sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}nav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;justify-content:center}nav a{padding:10px 12px;border-radius:8px;background:#000a;color:#fff;font:14px/1.2 sans-serif;text-decoration:none}nav a[aria-current]{background:#e8dcbc;color:#10161c}</style>
+<div id="log"></div>
+<nav aria-label="選一種特效"></nav>
+<script type="module">
+// ?part=ring|front|blade|column|vortex|slam|flood|surge|spout 選一種；?t=0.6 停在指定秒數；?level=phone 或 laptop（預設看裝置）、?calm=1；?three=r170 換第 85 層用的版本；大範圍的水可加 ?swallow=0 到 1。
+import { createBossFx, PATH } from './boss-fx.js';
+import { createBigWater } from './big-water.js';
+const q = new URLSearchParams(location.search), part = q.get('part') ?? 'ring', calm = q.get('calm') === '1', level = q.get('level') ?? (matchMedia('(pointer: coarse)').matches ? 'phone' : 'laptop');
+const T = await import(q.get('three') === 'r170' ? '../../demos/floor-041/three.module.min.js' : '../../demos/floor-061/vendor/three.module.js');
+const names = { ring: '環形浪', front: '直線浪', blade: '水刃', column: '水柱', vortex: '漩渦', slam: '重擊', flood: '滿場的水', surge: '高浪', spout: '水龍捲' };
+if (!q.has('t')) document.querySelector('nav').append(...Object.entries(names).map(([id, name]) => { const a = document.createElement('a'), to = new URLSearchParams(q); to.set('part', id); a.href = '?' + to; a.textContent = name; if (id === part) a.setAttribute('aria-current', 'page'); return a; }));
+const renderer = new T.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(48, 1, .1, 200);
+scene.background = new T.Color('#141b24');
+scene.add(new T.HemisphereLight('#8fa6c8', '#2a2620', 1.6));
+const floor = new T.Mesh(new T.CircleGeometry(24, 60).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#2c3942', roughness: 1 }));
+scene.add(floor, new T.GridHelper(48, 24, '#3a4650', '#33404a').translateY(.01));
+const hero = new T.Mesh(new T.CapsuleGeometry(.28, 1.1, 4, 12), new T.MeshStandardMaterial({ color: '#46517c' }));
+hero.position.set(0, .85, 6);
+scene.add(hero);
+const fx = createBossFx(T, scene, { level, calm, random: (n => () => (n = (n * 16807) % 2147483647) / 2147483647)(24) });
+const big = createBigWater(T, scene, fx, { swallow: Number(q.get('swallow') ?? 0), palette: { sky: '#6d6550' } }), slabs = [{ x: 0, z: 9, half: 1.05, on: true }, { x: -9, z: 0, half: 1.05, on: true }];
+function size() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 74 : 48; camera.updateProjectionMatrix(); }
+addEventListener('resize', size);
+size();
+document.body.append(renderer.domElement); // 先定好大小再放進頁面，否則手機會把整頁縮小
+camera.position.set(0, 3.1, 11.8);
+camera.lookAt(0, 1.4, 0);
+const still = q.has('t') ? Number(q.get('t')) : null, step = 1 / 60, long = { ring: 2.4, front: 4, blade: 1, column: 2, vortex: 6, slam: 3, flood: 6, surge: 2, spout: 3 }[part];
+let t = 0, last = 0;
+const parts = {
+  flood() { fx.slabs(slabs); big.floor(0, .02, 0, { radius: 18, turn: -t * .2, warn: { show: Math.min(1, t / 2), reach: 14.35 } }); },
+  surge() { fx.slabs(slabs); big.floor(0, .02, 0, { radius: 18, warn: { show: 1, reach: 14.35, passed: 3 + t * 6 } }); big.surge(0, 0, 0, { radius: Math.min(14, 3.4 + t * 6), thick: .7, high: 2.2 }); },
+  spout() {
+    const fall = Math.max(0, (t - 2) * 1.2), high = Math.min(1, t * 6), left = Math.max(0, 1 - fall);
+    big.spout(0, 0, 0, { radius: 3.2, high: 14, grow: Math.min(1, t * 5), fall, turn: -t * 2.4, thin: Math.min(1, Math.max(0, (t - .8) * 4)) }); fx.column(0, 0, 0, { radius: 3.2, high: 9 * high, strength: left, seed: 3 });
+    for (const x of [-9, 9]) { big.spout(x, 0, -2, { radius: 2.2, high: 8, grow: high, fall, turn: -t * 2.4, seed: x, small: true }); fx.column(x, 0, -2, { radius: 2.2, high: 6 * high, strength: left, seed: x + 10 }); }
+  },
+  ring() { if (t < .02) fx.ground('foam', 0, 0, 0, { wide: 14, rise: 1.2, life: 2.4 }); for (const at of [0, .8]) if (t > at) fx.ring(0, 0, 0, { radius: (t - at) * 8, thick: .6, high: 1.2, seed: at }); },
+  front() { fx.front(0, 0, -10 + t * 6, { yaw: 0, wide: 36, thick: .4, high: 1.6 }); },
+  blade() {
+    const k = Math.min(1, t / .3), from = -.9, now = from - 3.6 * k;
+    fx.ribbon((i, a, b) => { const w = from + (now - from) * i / (PATH - 1); a.set(Math.sin(w) * 1.6, .3, Math.cos(w) * 1.6); b.set(Math.sin(w) * 4.3, 1.1, Math.cos(w) * 4.3); }, Math.max(0, (t - .3) / .5));
+    fx.lay('arc', 0, 0, 0, { yaw: 0, wide: 8.6, seed: .32, a: now, b: from - now, grown: k });
+  },
+  column() { for (const [i, x] of [-6, 6].entries()) { fx.lay('wet', x, 0, 0, { wide: 6 }); fx.column(x, 0, 0, { radius: 2.2, high: 6 * Math.min(1, t * 6), strength: Math.min(1, (2 - t) * 2), seed: i * 2 + 1 }); fx.jet(x, 0, 0, 5.4, 6.6 * Math.min(1, t * 5), { seed: i }); fx.jet(x, 0, .4, 5, 1.4, { kind: 'low', seed: i + 4 }); } },
+  vortex() { fx.vortex(0, .1, 0, { radius: 12, inner: 3.9, strength: Math.min(1, t), spin: t * .45 }); },
+  slam() { if (t < .02) { fx.ground('wet', 0, 0, 2, { wide: 6, life: 4 }); fx.ground('crack', 0, 0, 2, { wide: 4.4, life: 4, rise: .15 }); fx.ground('foam', 0, 0, 2, { wide: 5, life: 1.5 }); fx.splash('tall', 0, 0, 2, 3.4, 4.2); fx.splash('wide', .4, 0, 2.3, 4, 1.8); fx.splash('low', -.3, 0, 2.6, 4, 1); fx.stones(14, 0, 0, 2); fx.sparks(16, 0, .4, 2); fx.steam(0, .5, 1.6, 2); } }
+};
+function tick(dt) { fx.begin(dt, { x: hero.position.x, y: 0, z: hero.position.z }, camera.position); big.begin(); parts[part](); fx.end(); t += dt; if (t > long && still === null) { t = 0; fx.clear(); } }
+renderer.setAnimationLoop(now => {
+  if (still === null) tick(Math.min(.05, (now - last) / 1000)); else while (t < still) tick(step);
+  last = now;
+  renderer.render(scene, camera);
+  const n = fx.count(), m = big.count(); n.triangles += m.triangles; n.draws += m.draws;
+  document.getElementById('log').textContent = `three.js r${T.REVISION}｜${part}｜${n.triangles} 面、${n.draws} 次繪製`;
+  window.shown = true;
+});
+</script>

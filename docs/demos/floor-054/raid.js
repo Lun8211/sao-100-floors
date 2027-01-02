@@ -284,6 +284,8 @@ export function createRaid(group,g,fx,boss,partnerName){
   let size,team,members,partner,attacker,rescuer,medic,locked,aim;
   let cooldown,red,pending,heals,saves,target,fireTime,latest,wiped;
   let lastVictims,lastHit,contact,supply,escorting;
+  // Trial comparison: no automatic rescue. The player steps clear, then asks.
+  const call=g.trial?.rules.call;let asked=false,told=false;
   const name=m=>m===hero?L('你','You'):m===partner?partnerName():L('第'+m.team+'隊 · '+(m.id%6+1),'Unit '+m.team+' · '+(m.id%6+1));
   function reset(n,ally){
     size=[6,36].includes(n)?n:2;
@@ -326,7 +328,7 @@ export function createRaid(group,g,fx,boss,partnerName){
     fx.play('call');
     fx.note(L('換我！退到紅區外，等同伴掩護。','Switch! Step clear for cover.'),1.6);
   }
-  function recover(){enlist()}
+  function recover(){if(call)asked=true;else enlist()}
   function crystal(){hero.threat+=5000}
   function begin(next,phase,pillar){
     locked=false;
@@ -411,12 +413,23 @@ export function createRaid(group,g,fx,boss,partnerName){
   function step(t,dt,move,elapsed,signal,hitBoss){
     cooldown=max(0,cooldown-dt);
     const low=g.hp>0&&g.hp/g.stats.hp_max<.45;
-    if(low&&!red&&cooldown===0)enlist();
+    if(call){
+      const exposed=locked&&signal.covers(g.p.x,g.p.z);
+      if(asked&&low&&!red&&cooldown===0&&!exposed)enlist();
+      else if(asked&&low&&exposed)fx.note(L('還在紅區裡。先退出去，再按 Q 求援','Still in the red zone. Step clear, then press Q for help'),1.6);
+      else if(low&&!told&&!rescuer)fx.note(L('生命偏低　退出紅區後按 Q 求援','Low health. Step clear of the red zone, then press Q for help'),2.4);
+      told=low;asked=false;
+    }else if(low&&!red&&cooldown===0)enlist();
     red=low&&(!!rescuer||red);
     const decay=Math.exp(-dt*.195);
     hero.threat*=decay;
     recoverWounded(dt);
     if(rescuer&&(rescuer.down||rescuer.ward<=0)){
+      // If the medic never reached us, allow another Q after the cooldown.
+      if(call&&pending){
+        red=false;
+        if(low)fx.note(L('沒有接到救援。靠近同伴，冷卻後再按 Q','Missed the rescue. Move close and press Q again after cooldown.'),2);
+      }
       pending=false;medic=rescuer=null;
     }
     if(move==='stun'&&size>2&&elapsed>=fireTime-.24&&!attacker){

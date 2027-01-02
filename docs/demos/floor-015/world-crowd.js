@@ -112,10 +112,34 @@ export function createBrineholdCrowd(engine) {
   const _others = [];
   const _drawnMembers = [];
   const _listAll = [];
+  const _crowdNeighbors = [];
+  const _castersBuf = [];
   const _prevActiveIds = new Set();
   const _curActiveIds = new Set();
   const _spot = new THREE.Object3D();
   const _binCounts = new Int32Array(BODIES.length);
+
+  // Hoisted zero-closure clearance predicate for followStep
+  let _clrIdx = -1, _clrRad = 0.35, _clrWy0 = 32;
+  function _isClear(cx, cz, fromX, fromZ) {
+    for (let j = 0; j < _drawnMembers.length; j++) {
+      if (j === _clrIdx) continue;
+      const o = _drawnMembers[j];
+      const ox = o._wx, oz = o._wz;
+      const minD = _clrRad + (o.kid ? 0.25 : 0.35) + 0.05;
+      const d2 = (cx - ox) * (cx - ox) + (cz - oz) * (cz - oz);
+      if (d2 < minD * minD && !(d2 > (fromX - ox) * (fromX - ox) + (fromZ - oz) * (fromZ - oz) + 1e-9)) return false;
+    }
+    for (let j = 0; j < _crowdNeighbors.length; j++) {
+      const o = _crowdNeighbors[j];
+      if (o.group === 'town') continue;
+      const ox = o.x, oz = o.z;
+      const minD = _clrRad + o.r + 0.05;
+      const d2 = (cx - ox) * (cx - ox) + (cz - oz) * (cz - oz);
+      if (d2 < minD * minD && !(d2 > (fromX - ox) * (fromX - ox) + (fromZ - oz) * (fromZ - oz) + 1e-9)) return false;
+    }
+    return staticFree(cx, cz);
+  }
 
   const describe = (m) => {
     const list = small ? PHONE : BODIES, b = list[m.kind % list.length];
@@ -188,43 +212,28 @@ export function createBrineholdCrowd(engine) {
       const rad = m.kid ? 0.25 : 0.35;
       const wy0 = m.h ?? 32;
 
-      // A spot is taken if a wall is there, or if it brings him closer to somebody he already touches
-      const clear = (cx, cz, fromX, fromZ) => {
-        if (!staticFree(cx, cz)) return false;
-        const hit = (ox, oz, minD) => {
-          const d2 = (cx - ox) ** 2 + (cz - oz) ** 2;
-          return d2 < minD * minD && !(d2 > (fromX - ox) ** 2 + (fromZ - oz) ** 2 + 1e-9);
-        };
-        for (let j = 0; j < _drawnMembers.length; j++) {
-          const o = _drawnMembers[j];
-          if (j !== i && hit(o._wx, o._wz, rad + (o.kid ? 0.25 : 0.35) + 0.05)) return false;
-        }
-        if (reg) {
-          for (let j = 0; j < reg.list.length; j++) {
-            const o = reg.list[j];
-            if (!o.active || o.group === 'town' || Math.abs(o.y - wy0) > FLOOR_SEP_Y) continue;
-            if (hit(o.x, o.z, rad + o.r + 0.05)) return false;
-          }
-        }
-        return true;
-      };
+      _clrIdx = i;
+      _clrRad = rad;
+      _clrWy0 = wy0;
+      if (reg) reg.queryNeighbors(m._wx, wy0, m._wz, 3.0, null, _crowdNeighbors);
+      else _crowdNeighbors.length = 0;
 
       const rawX = m.x, rawZ = -m.y;
-      if (m._fresh && !clear(rawX, rawZ, NaN, NaN)) {
+      if (m._fresh && !_isClear(rawX, rawZ, NaN, NaN)) {
         // First visible frame on a crowded spot: take the nearest clear one
         search: for (let r = 0.35; r <= 1.8; r += 0.35) {
           for (let k = 0; k < 8; k++) {
             const a = m.yaw + (k * Math.PI) / 4, cx = rawX + Math.sin(a) * r, cz = rawZ + Math.cos(a) * r;
-            if (clear(cx, cz, NaN, NaN)) { m._wx = cx; m._wz = cz; break search; }
+            if (_isClear(cx, cz, NaN, NaN)) { m._wx = cx; m._wz = cz; break search; }
           }
         }
       }
       const held = (m._holdT || 0) > 0;
       if (held) m._holdT -= dt;
       const prevX = m._wx, prevZ = m._wz;
-      followStep(m, held ? prevX : rawX, held ? prevZ : rawZ, dt, clear);
+      followStep(m, held ? prevX : rawX, held ? prevZ : rawZ, dt, _isClear);
       let wx = m._wx, wz = m._wz;
-      if (!staticFree(wx, wz)) {
+      if (wx === prevX && wz === prevZ && !staticFree(wx, wz)) {
         // Something pushed into him (or he appeared inside it): slide out at walking speed
         const out = engine._resolveHorizontalColliders(wx, wz, wy0, 0.34, false);
         const ox = out.x - wx, oz = out.z - wz, ol = Math.hypot(ox, oz);
@@ -353,8 +362,12 @@ export function createBrineholdCrowd(engine) {
         for (const mesh of town.meshes.values()) if (!mesh.customDepthMaterial) castWalk(mesh, FRAMES);
       }
     },
-    /** The drawn bodies, for the live shadows of everyone who moves. */
-    get casters() { return here ? [...town.meshes.values()] : []; },
+    /** The drawn bodies, for the live shadows of everyone who moves (zero-GC reused array). */
+    get casters() {
+      _castersBuf.length = 0;
+      if (here) for (const m of town.meshes.values()) _castersBuf.push(m);
+      return _castersBuf;
+    },
     dispose() {
       deactivateAllRegistry();
       for (const mesh of town.meshes.values()) mesh.customDepthMaterial?.dispose();

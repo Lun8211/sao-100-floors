@@ -580,20 +580,33 @@ export class Floor015BossGame {
     this._queueAction('jump');
   }
 
+  _ensureWeaponGlb(key) {
+    if (key === 'hammer') return Promise.resolve(null);
+    this._weaponGlbs ??= {};
+    if (this._weaponGlbs[key] !== undefined) return Promise.resolve(this._weaponGlbs[key]);
+    this._weaponGlbPending ??= {};
+    if (this._weaponGlbPending[key]) return this._weaponGlbPending[key];
+    let loader = null;
+    if (key === 'sword') loader = loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.20, role: 'weapon_sword' });
+    else if (key === 'rapier') loader = loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.25, role: 'weapon_rapier' });
+    else if (key === 'falchion') loader = loadFloor15Model('tide_cleaver.glb', { targetHeight: 1.25, sinkY: 0, envMapIntensity: 1.38 }).then((w) => (w?.group ? w : null));
+    if (!loader) return Promise.resolve(null);
+    return (this._weaponGlbPending[key] = loader.catch(() => null).then((glb) => {
+      this._weaponGlbs[key] = glb || null;
+      if (!this._disposed && glb && this.weaponKey === key && this.playerGlbRig) this._attachPlayerWeaponToGlb();
+      return glb || null;
+    }));
+  }
+
   async _loadSharedCharacterGlbs() {
-    const [avatar, allyGlb, swordGlb, rapierGlb, falchionGlb] = await Promise.all([
+    this._weaponGlbs ??= {};
+    const needSelected = this.weaponKey !== 'hammer' && this.weaponKey !== 'rapier';
+    const [avatar, allyGlb, rapierGlb] = await Promise.all([
       loadFloor15Kirito({ form: 'combat', targetHeight: 1.74, weaponPreset: 'elucidator', character: this.hero }).catch(() => null),
       loadSharedGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
-      loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.20, role: 'weapon_sword' }),
-      loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.25, role: 'weapon_rapier' }),
-      loadFloor15Model('tide_cleaver.glb', { targetHeight: 1.25, sinkY: 0, envMapIntensity: 1.38 }).catch(() => null),
+      this._ensureWeaponGlb('rapier'),
+      needSelected ? this._ensureWeaponGlb(this.weaponKey) : null
     ]);
-
-    this._weaponGlbs = {
-      sword: swordGlb,
-      rapier: rapierGlb,
-      falchion: falchionGlb?.group ? falchionGlb : null
-    };
 
     if (avatar && avatar.group) {
       this.playerRig.body.visible = false;
@@ -646,6 +659,7 @@ export class Floor015BossGame {
       if (glb) {
         holder.add(glb.group.clone(true));
       } else {
+        if (this._weaponGlbs?.[this.weaponKey] === undefined) this._ensureWeaponGlb(this.weaponKey);
         const fallbackBlade = new THREE.Mesh(
           new THREE.BoxGeometry(0.05, spec.bladeLen, 0.02),
           new THREE.MeshStandardMaterial({ color: spec.bladeCol, roughness: 0.18, metalness: 0.92 })

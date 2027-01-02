@@ -21,11 +21,6 @@ export function createGrowth(store) {
     level = next.level;
     exp = next.exp;
   }
-  const shared = store?.readShared?.();
-  if (shared?.player && !shared.save_meta?.placeholder_player) {
-    const current = Math.min(top, shared.player.level);
-    adopt({ level: current, exp: current < top ? shared.player.exp : 0 });
-  }
   const text = now => JSON.stringify({version:1,level:now.level,exp:now.exp,str:now.str,agi:now.agi});
   // What `amount` makes of the present state, and the levels passed on the way.
   function grown(amount) {

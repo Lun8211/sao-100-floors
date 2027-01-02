@@ -140,10 +140,10 @@ export function portrait(add,ball=false){
    }
    return {point,quad,done};
  }
- function grid(n,m,func,name='Face',morph=false,joint='Head',map=null,phase=0){
+ function grid(n,m,func,name='Face',morph=false,joint='Head',map=null,phase=0,times=null){
    const mesh=batch(name,morph,joint,map);
    for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
-     const u=i/n,v=j/m;
+     const u=i/n,v=times?times[j]:j/m;
      const k=mesh.point(func(u,v,i,j),u,1-(.09+phase+v*.82));
      if(i&&j)mesh.quad(k-n-2,k-n-1,k,k-1);
    }
@@ -173,16 +173,17 @@ export function portrait(add,ball=false){
  }
  // Share the temple vertices with the back of the skull so that there is
  // no unlit seam at the jaw, even when the head turns against the collar.
+ const rearSteps=6;
  let previous;
  for(let j=0;j<profile.length;j++){
    const [y,w,,back,side]=profile[j],arc=[rows[j][X].id];
-   for(let i=1;i<11;i++){
-     const angle=PI*i/11;
+   for(let i=1;i<rearSteps;i++){
+     const angle=PI*i/rearSteps;
      const shade=C(0xffbe95).lerp(C(0xcd6849),.72*sin(angle));
      arc.push(face.point([w*cos(angle),y,mix(side,back,sin(angle)),shade]));
    }
    arc.push(rows[j][-X].id);
-   if(previous)for(let i=0;i<11;i++)face.quad(previous[i],previous[i+1],arc[i+1],arc[i]);
+   if(previous)for(let i=0;i<rearSteps;i++)face.quad(previous[i],previous[i+1],arc[i+1],arc[i]);
    if(!j||j===profile.length-1){
      const center=face.point([0,y+(j?.3:-.35),side,j?0xc8763c:0xfca477]);
      const rim=[...Array.from({length:2*X},(_,i)=>rows[j][i-X].id),...arc.slice(0,-1)];

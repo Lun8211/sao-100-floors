@@ -17,6 +17,8 @@ mark.dispose();
 
 `x`、`y` 是投影後的 -1 到 1（y 向上），`behind` 表示目標在鏡頭後方，`distance` 是公尺。沒有目標時傳 `null`。
 
+`behind` 為真時，`x` 要直接用投影的結果，不要先換算方位：鏡頭後方的點投影後左右相反，所以 `x > 0` 會指向左側，`x <= 0` 指向右側。自己算「左負右正」的樓層，在 `behind` 為真時要把 `x` 反號。
+
 純函式 `placeMark`、`markStrength`、`wayText` 可單獨使用；距離與間距在 `RULE`，可用 `rule` 換掉。
 
 測試：`node --test docs/shared/goal-marker/tests/*.test.mjs`

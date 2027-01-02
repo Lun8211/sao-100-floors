@@ -74,27 +74,34 @@ export function readClips(name) {
 }
 
 // What each monster hits with: the joint it starts from, and its far end as a joint with a place on it or the point of the
-// skin of some joints that is farthest from the start while the clip stands at `t` seconds.
+// skin of some joints that is farthest from the start while the clip stands at `t` seconds. A list has one for each of its arms.
+const claws = ['R','L'].map(side => ({from:'hand'+side,skin:new RegExp(`^(hand|finger)${side}$`),clip:'pinch',t:.8}));
 const weapons = {
-  crab:{from:'handR',skin:/^(hand|finger)R$/,clip:'pinch',t:.8},
-  frostcrab:{from:'handR',skin:/^(hand|finger)R$/,clip:'pinch',t:.8},
+  crab:claws,
+  frostcrab:claws,
   wolf:{from:'head',skin:/^(head|jaw)$/,clip:'bite',t:.667},
   slime:null,
   goblin:{from:'handR',to:'weapon',on:[.5,-.15,.17]},
   guard:{from:'pistonA',skin:/^hammer$/,clip:'punch',t:1.15},
-  perch:{from:'spine3',skin:/^(head|jaw)$/,clip:'leap',t:.8},
+  // Of a leaping fish the whole length, from the tail on.
+  perch:{from:'spine6',skin:/^(head|jaw)$/,clip:'leap',t:.8},
   heron:{from:'head',skin:/^head$/,clip:'dive',t:1.3},
-  snail:{from:'body',skin:/^(body|shell)$/,clip:'ram',t:1.33},
+  // `middle`: the farthest point lies to one side, but the shell is as wide on the other.
+  snail:{from:'body',skin:/^(body|shell)$/,clip:'ram',t:1.33,middle:true},
   moth:null,
-  goldperch:{from:'body',skin:/^(head|jaw)$/,clip:'leap',t:1.4}
+  goldperch:{from:'tail',skin:/^(head|jaw)$/,clip:'leap',t:1.4}
 };
-const others = {slam:{from:'shield',skin:/^shield$/,clip:'slam',t:1.1}};
+const others = {'guard slam':{from:'shield',skin:/^shield$/,clip:'slam',t:1.1},'goldperch bite':{from:'body',skin:/^(head|jaw)$/,clip:'leap',t:1.4}};
 const read = {};
 // The weapon of an attack in every step from the one before it can hit, as [x, y, z] of both ends. The way the whole
 // creature goes is left out, because the rules move it.
 export function weaponPath(kind, file, attack) {
-  const weapon = others[kind === 'guard' && attack.id] ?? weapons[kind];
+  const weapon = others[kind+' '+attack.id] ?? weapons[kind];
   if (!weapon || !attack.strike) return null;
+  const ways = [weapon].flat().map(one => onePath(one, file, attack));
+  return ways[0].map((_, n) => ways.flatMap(rows => rows[n]));
+}
+function onePath(weapon, file, attack) {
   const foe = read[file] ??= readClips(file), span = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
   let nth = -1;
   if (weapon.skin) {
@@ -105,6 +112,7 @@ export function weaponPath(kind, file, attack) {
   for (let step = attack.strike[0] - 1; step <= attack.strike[1]; step++) {
     const [begun, clip] = attack.clips.findLast(([at]) => at <= step), world = foe.pose(clip, (step - begun) / 60);
     const [x, , z] = foe.joint(world, 'root'), end = nth < 0 ? at(foe.matrix(world, weapon.to), weapon.on) : foe.skin(world, n => weapon.skin.test(n))[nth];
+    if (weapon.middle) end[0] = x;
     rows.push([foe.joint(world, weapon.from), end].flatMap(p => [p[0] - x, p[1], p[2] - z]).map(v => Number(v.toFixed(2)) + 0));
   }
   return rows;
@@ -112,13 +120,16 @@ export function weaponPath(kind, file, attack) {
 
 export async function weaponFile() {
   const {foes} = await import('../docs/demos/floor-024/foe-data.js');
+  const made = new Map(), same = [];
   const kinds = Object.entries(foes).map(([kind, spec]) => {
-    const ways = spec.attacks.map(attack => [attack.id, weaponPath(kind, spec.file, attack)]).filter(way => way[1]);
+    const ways = spec.attacks.map(attack => [attack.id, weaponPath(kind, spec.file, attack)]).filter(way => way[1]), text = JSON.stringify(ways);
+    if (ways.length && made.has(text)) { same.push(`// The same body, so the same ways.\nweapons.${kind} = weapons.${made.get(text)};\n`); return ''; }
+    made.set(text, kind);
     return ways.length ? `  ${kind}:{\n${ways.map(([id, rows]) => `    ${id}:[\n${rows.map(r => '      ' + r.join(',')).join(',\n')}\n    ]`).join(',\n')}\n  }` : '';
   }).filter(Boolean);
   return `// Made by scripts/floor_024_foe_clips.mjs from the clips. One row a step, from the step before the weapon can hit: its near end
-// and its far end as x, y, z from the spot the monster stands on.
-export const weapons = {\n${kinds.join(',\n')}\n};\n`;
+// and its far end as x, y, z from the spot the monster stands on. With two arms those of the second follow in the same row.
+export const weapons = {\n${kinds.join(',\n')}\n};\n${same.join('')}`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

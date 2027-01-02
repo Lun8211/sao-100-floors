@@ -9,8 +9,8 @@ export const layerName = (prefix, layer) => `${prefix}_${layer}`;
 export const layerNamesFor = (prefix) => CORE_LAYERS.map((l) => layerName(prefix, l));
 
 // core 參數獨立存：日夜切換只改這張表，body/frame 參數不動。
-// 數值沿用既有天空時間的水晶強度（morning/noon 0、golden .9、night 2.4），行為不變。
-export const CORE_INTENSITY_BY_SKY = { morning: 0, noon: 0, golden: 0.9, night: 2.4 };
+// 數值沿用既有天空時間的水晶強度（morning/noon 0、golden .7、night 1.35）：夜裡是溫光寶石，不做霓虹。
+export const CORE_INTENSITY_BY_SKY = { morning: 0, noon: 0, golden: 0.7, night: 1.35 };
 export const CORE_LEVELS = { low: 0.6, mid: 1.4, high: 2.4 };
 
 export const CRYSTAL_RING = { count: 16, radius: 13.2, y: 9.6, prefix: 'crystal_ring' };

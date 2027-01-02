@@ -14,7 +14,7 @@ export function buildLeisure(THREE, scene, M0, world, { eco = false } = {}) {
   let seed = 4412; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const kits = {}, area = (id) => (kits[id] ??= createStyleKit(THREE, group, M, { eco })); // 北側（馬場、聖堂）與南側（劇場、咖啡館、小屋）各合成一組，離遠關掉細件
   const person = (K, x, y, z, ry, dress, h = 1, sit = false) => { const b = { x, y, z, ry }, P = (sh, off, size, c, ...r) => K.put(sh, 'figure', b, off, size, c, ...r); if (sit) { P('box', [0, .26, .2], [.36, .16, .5], dress); P('taper', [0, .3, 0], [.2, .56, .17], dress); P('ball', [0, 1, .02], [.13, .16, .14], 0xd9a983); P('ball', [0, 1.06, -.03], [.14, .13, .14], 0x3a2a20); return; } P('taper', [0, 0, 0], [.25, .95 * h, .22], dress); P('taper', [0, .86 * h, 0], [.2, .56 * h, .16], dress); P('ball', [0, 1.56 * h, 0], [.13, .16, .14], 0xd9a983); P('ball', [0, 1.63 * h, -.03], [.14, .13, .14], 0x3a2a20); };
-  const CLOTH = [0x23509c, 0x7a1f2b, 0xd9bd84, 0x3f7a66, 0xece4d2, 0x8a6aa0];
+  const CLOTH = [0x24232a, 0x7a1f2b, 0xc9a562, 0x5a2028, 0xece4d2, 0x3a3238];
 
   // ── 1. 潮風馬場 ──
   { const K = area('north'), H = HIPPO, r = H.hd, L = H.hw - r, shape = (q) => { const s = new THREE.Shape(); s.absarc(L, 0, q, -Math.PI / 2, Math.PI / 2, false); s.absarc(-L, 0, q, Math.PI / 2, Math.PI * 1.5, false); return s; };

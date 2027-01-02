@@ -4,7 +4,9 @@
 // 樓梯頂走廊全寬、貼花跟 PALM_LAYOUT、seed 子流隔離、材質鍵穩定。
 import { readFileSync } from 'node:fs';
 import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS, ALLEYS } from '../terrain.js';
-import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
+import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, frontBridgeDeckY, buildAudience } from '../scenery.js';
+import { THEATRE, CHURCH, CAFE, HIPPO } from '../leisure-data.js';
+import { CANAL, CANAL_BRIDGES, canalBlocked, canalBridgeDeckAt } from '../canal-bridge.js';
 import { createCasino, DETERMINISTIC } from '../casino.js';
 import { createLifeSkills } from '../life-skills.js';
 import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_COLLIDERS, CITY2_LOOKOUT, CITY2_ROAD_CONTROL, CITY2_ROAD_BENDS, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, HILL_TOWN, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_RAMPS, CITY2_SEED, city2StairInfo, city2RampInfo, city2LayoutData, CITY2_DENSE_ANNEX, CITY2_VIEWPOINT_RAIL } from '../second-city.js';
@@ -87,11 +89,11 @@ const indexSrc = src('index.html'), scenerySrc = src('scenery.js'),
   check('outer houses terrain flat', worst < 0.5, `worst h=${worst.toFixed(2)}`);
   check('mountain still rises outside plaza', field.heightAt(110, 0) > 5,
     `h(110,0)=${field.heightAt(110, 0).toFixed(1)}`);
-  check('outer houses count 34 eco 23', OUTER_HOUSES.length === 34
-    && OUTER_HOUSES.filter((_, i) => i % 3 !== 2).length === 23,
+  check('outer houses count 31 eco 21 (leisure forecourts cleared)', OUTER_HOUSES.length === 31
+    && OUTER_HOUSES.filter((_, i) => i % 3 !== 2).length === 21,
     `n=${OUTER_HOUSES.length}`);
   const houseR = OUTER_HOUSES.map(([x, z]) => Math.hypot(x, z));
-  const stallR = [...RING_STALLS.map(([x, z]) => Math.hypot(x, z)), 40, Math.hypot(33, 40)]; // 含南排 z40
+  const stallR = [...RING_STALLS.map(([x, z]) => Math.hypot(x, z)), 40, Math.hypot(18, 40)]; // 海邊南排 4 攤 z40 x+-18/+-6
   check('layer order arena<alley<market<alley<houses<mountain',
     35.6 < Math.min(...stallR) && Math.max(...stallR) < Math.min(...houseR)
     && Math.max(...houseR) < 92,
@@ -109,14 +111,20 @@ const indexSrc = src('index.html'), scenerySrc = src('scenery.js'),
     min = Math.min(min, Math.hypot(px - hx, pz - hz));
   check('palm-house trunk clearance', min > 7, `min=${min.toFixed(1)}m`);
   check('veg sample excludes houses', terrainSrc.includes('植被不入房屋 footprint'));
-  check('veg exclusion legacy-only (no seed drift)', terrainSrc.includes('buildings.slice(0, eco ? 10 : 14)'));
+  check('veg exclusion legacy-only (no seed drift)', terrainSrc.includes('buildings.slice(0, eco ? 8 : 12)'));
 }
 
 // 4) 樓梯頂隱形牆：走廊全寬 halfW、高台頂地面全寬、門面仍封
 check('stair-top corridor full width',
   indexSrc.includes('Math.abs(x) < FRONT_STAIR.halfW && z < -63.1 && z > -66.15'));
 check('platform-top ground full width', indexSrc.includes('platformTop'));
-check('stair geometry sane', FRONT_STAIR.halfW === 4.5 && FRONT_STAIR.steps === 18);
+check('casino bridge geometry sane', FRONT_STAIR.halfW === 3.5 && FRONT_STAIR.zTop === -64
+  && FRONT_STAIR.zFlat === -44 && FRONT_STAIR.zBottom === -36
+  && frontBridgeDeckY(0, -64) === 4 && frontBridgeDeckY(0, -44) === 4
+  && Math.abs(frontBridgeDeckY(0, -36) - .55) < 1e-9 && frontBridgeDeckY(4, -50) === null,
+  `deck z-64=${frontBridgeDeckY(0, -64)} z-40=${frontBridgeDeckY(0, -40)} z-36=${frontBridgeDeckY(0, -36)}`);
+check('casino bridge underpass clearance >=3.2', FRONT_STAIR.topY - .45 - .1 >= 3.2,
+  `clear=${(FRONT_STAIR.topY - .45 - .1).toFixed(2)}m`);
 
 // 5) 貼花跟搬：棕櫚貼花讀 PALM_LAYOUT、花槽座標對齊、花園房屋貼花傳入
 check('decals follow PALM_LAYOUT', scenerySrc.includes('...PALM_LAYOUT.map'));
@@ -134,7 +142,7 @@ check('palm colliders follow layout', indexSrc.includes('...PALM_LAYOUT.map(([x,
 }
 
 // 7) 藍毯逐級貼踏面（非斜面埋鼻）
-check('carpet per-tread instanced', scenerySrc.includes('carpetIM') && !scenerySrc.includes('carpet.rotation.x'));
+check('bridge marble inlay, no cobalt carpet', scenerySrc.includes('大理石中線') && !scenerySrc.includes('carpetIM') && !scenerySrc.includes('mat.cobalt, 0, .6, -44'));
 
 // 8) 材質鍵：hall M() 穩定鍵＋函式入鍵；風化鍵含 groundY
 check('hall material key stable', hallSrc.includes('restKey') && hallSrc.includes("k + '=fn:'"));
@@ -165,7 +173,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     if (d < a.r + b.r) hits.push(`${a.id}<->${b.id} ${d.toFixed(2)}<${(a.r + b.r).toFixed(2)}`);
   }
   check('layout footprints no overlap', hits.length === 0, `checked=${items.length} hits=${hits.join(';') || 0}`);
-  check('layout items 62 (white4+palm8+outer34+stall16)', items.length === 62, `n=${items.length}`);
+  check('layout items 43 (white4+palm8+outer31+stall0)', items.length === 43, `n=${items.length}`);
   check('palm layout keeps 8 points', PALM_LAYOUT.length === 8, `n=${PALM_LAYOUT.length}`);
   check('wall stain at platform south face', scenerySrc.includes('-63.92') && !scenerySrc.includes('-43.92'));
   // 地圖 SVG 單一真相：座標查 blockout.json（plan.svg 匯出）與 plan.svg 本體，
@@ -192,22 +200,21 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 
 // 12) 走巷：分層半徑次序、放射道淨空、南北軸線無放射道、地圖同源
 {
-  const stallR = [...RING_STALLS.map(([x, z]) => Math.hypot(x, z)), 40, Math.hypot(33, 40)];
+  const stallR = [...RING_STALLS.map(([x, z]) => Math.hypot(x, z)), 40, Math.hypot(18, 40)];
   const houseR = OUTER_HOUSES.map(([x, z]) => Math.hypot(x, z));
-  // 南角兩攤 r56.4 佔外圈巷帶中段：驗兩側通行寬度，不假裝巷帶全空
-  const encroach = stallR.filter((r) => r > ALLEYS.outer.r0);
-  check('alley layer radii arena<inner<market<outer<houses',
+  // 環圈攤位全撤：水道環帶與內岸無攤位侵入
+  const encroach = stallR.filter((r) => r > ALLEYS.canal.r0 - 0.9);
+  check('alley layer radii arena<inner<market<canal<houses',
     35.6 < ALLEYS.inner.r0 && ALLEYS.inner.r1 <= 44.5
     && ALLEYS.outer.r1 < Math.min(...houseR) - 2.4
-    && encroach.length === 2
-    && encroach.every((r) => r - 0.9 - ALLEYS.outer.r0 >= 1.5 && ALLEYS.outer.r1 - (r + 0.9) >= 1.5),
-    `inner ${ALLEYS.inner.r0}-${ALLEYS.inner.r1} outer ${ALLEYS.outer.r0}-${ALLEYS.outer.r1} encroach=${encroach.map((r) => r.toFixed(1)).join(',')} houseMin=${Math.min(...houseR).toFixed(1)}`);
+    && encroach.length === 0,
+    `inner ${ALLEYS.inner.r0}-${ALLEYS.inner.r1} canal ${ALLEYS.canal.r0}-${ALLEYS.canal.r1} houseMin=${Math.min(...houseR).toFixed(1)}`);
   check('alley widths walkable', ALLEYS.inner.r1 - ALLEYS.inner.r0 >= 4
-    && ALLEYS.outer.r1 - ALLEYS.outer.r0 >= 4 && ALLEYS.spokeWidth >= 3);
+    && ALLEYS.outer.r1 - ALLEYS.canal.r1 >= 1.8 && ALLEYS.spokeWidth >= 3);
   // 放射道淨空：線段距攤位/房屋/白屋/棕櫚/噴泉 footprint 外接圓 > 半寬
   const items = [
     ...RING_STALLS.map(([x, z]) => ({ x, z, r: 1.7 })),
-    ...Array.from({ length: 12 }, (_, i) => ({ x: -33 + i * 6, z: 40, r: 1.7 })),
+    ...Array.from({ length: 4 }, (_, i) => ({ x: -18 + i * 12, z: 40, r: 1.7 })),
     ...OUTER_HOUSES.map(([x, z]) => ({ x, z, r: 5.5 })),
     ...HOUSE_LAYOUT.map((h) => ({ x: h.x, z: h.z, r: Math.hypot(h.w, h.d) / 2 })),
     ...PALM_LAYOUT.map(([x, z]) => ({ x, z, r: 2.2 })),
@@ -236,9 +243,9 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   // 道路分級：主大道 > 環路 > 放射道 > 巷弄（寬度遞減）
   check('road hierarchy widths main>ring>spoke>lane',
     ALLEYS.mainWidth > ALLEYS.inner.r1 - ALLEYS.inner.r0
-    && ALLEYS.outer.r1 - ALLEYS.outer.r0 > ALLEYS.spokeWidth
+    && ALLEYS.inner.r1 - ALLEYS.inner.r0 > ALLEYS.spokeWidth
     && ALLEYS.spokeWidth > ALLEYS.laneWidth && ALLEYS.laneWidth >= 2,
-    `main=${ALLEYS.mainWidth} ring=${(ALLEYS.inner.r1 - ALLEYS.inner.r0).toFixed(1)}/${(ALLEYS.outer.r1 - ALLEYS.outer.r0).toFixed(1)} spoke=${ALLEYS.spokeWidth} lane=${ALLEYS.laneWidth}`);
+    `main=${ALLEYS.mainWidth} ring=${(ALLEYS.inner.r1 - ALLEYS.inner.r0).toFixed(1)} walkway=${(ALLEYS.outer.r1 - ALLEYS.canal.r1).toFixed(1)} spoke=${ALLEYS.spokeWidth} lane=${ALLEYS.laneWidth}`);
   // 巷弄：起點接外圈環路、終點接外圈步道（無斷頭），逐段避房屋 footprint
   const laneItems = [
     ...OUTER_HOUSES.map(([x, z]) => ({ x, z, r: 4.3 })),
@@ -774,6 +781,81 @@ check('overpass crossings reassert road height (not sunk)',
   const distantSrc = src('distant.js');
   check('distant props stay off walkable plain',
     distantSrc.includes('const openLand') && (distantSrc.match(/openLand\(x, z\)/g) || []).length >= 5 && !distantSrc.includes('東北遠景聚落'));
+}
+
+// 18) leisure 前庭淨空＋攤位 4＋水道內環（劇場/聖堂/馬場穿模、水道、橋）
+{
+  // leisure footprint（劇場圓/聖堂盒/咖啡館盒/馬場膠囊含入口外擴）與房屋實際 OBB 不交：
+  // 房屋尺寸複刻 terrain addBuilding 逐棟子種子，邊界取樣求最小間距。
+  const houseOBB = ([x, z, sc = 0.95]) => {
+    const rng = seededRng('f007-aegean01:density:' + x + ',' + z);
+    const w = (6 + rng() * 2.6) * sc, d = (5.4 + rng() * 1.6) * sc, rot = Math.atan2(-x, -z);
+    const pts = [];
+    for (let i = 0; i <= 24; i++) { const t = i / 24;
+      for (const [lx, lz] of [[-w / 2 + w * t, -d / 2], [-w / 2 + w * t, d / 2], [-w / 2, -d / 2 + d * t], [w / 2, -d / 2 + d * t]])
+        pts.push([x + lx * Math.cos(rot) + lz * Math.sin(rot), z - lx * Math.sin(rot) + lz * Math.cos(rot)]);
+    }
+    return pts;
+  };
+  const leisureDist = {
+    theatre: (x, z) => Math.hypot(x - THEATRE.x, z - THEATRE.z) - (THEATRE.r0 + THEATRE.tiers * THEATRE.run),
+    church: (x, z) => Math.hypot(Math.max(Math.abs(x - CHURCH.x) - CHURCH.w / 2, 0), Math.max(Math.abs(z - CHURCH.z) - CHURCH.d / 2, 0)),
+    cafe: (x, z) => Math.hypot(Math.max(Math.abs(x - CAFE.x) - CAFE.d / 2, 0), Math.max(Math.abs(z - CAFE.z) - CAFE.w / 2, 0)),
+    hippo: (x, z) => { const dx = Math.max(Math.abs(x - HIPPO.x) - (HIPPO.hw - HIPPO.hd), 0);
+      return Math.hypot(dx, z - HIPPO.z) - HIPPO.hd; },
+  };
+  const hits = [];
+  for (const [id, dist] of Object.entries(leisureDist))
+    for (const h of OUTER_HOUSES) {
+      const gap = Math.min(...houseOBB(h).map(([x, z]) => dist(x, z)));
+      if (gap < 0.3) hits.push(`${id}<->house(${h[0]},${h[1]}) gap=${gap.toFixed(2)}`);
+    }
+  check('leisure footprints clear of outer houses', hits.length === 0, hits.join(';') || 'clear');
+  check('clip houses removed', !OUTER_HOUSES.some(([x, z]) =>
+    (x === -65 && z === 17) || (x === -40 && z === -66) || (x === 40 && z === -66)));
+  // 攤位只留海邊南排 4 攤
+  check('stalls exactly 4 seaside south row', RING_STALLS.length === 0
+    && terrainSrc.includes('for (let i = 0; i < 4; i++)')
+    && terrainSrc.includes('x: -18 + i * 12, z: 40'));
+  // 水道：參數/橋數/碰撞/橋面高/地形下切
+  check('canal params single source', CANAL.r0 === 53.8 && CANAL.r1 === 57.8
+    && CANAL.r1 - CANAL.r0 === 4 && CANAL.waterY === -0.3
+    && ALLEYS.outer.r1 - CANAL.r1 >= 1.8, `canal ${CANAL.r0}-${CANAL.r1} walkway to ${ALLEYS.outer.r1}`);
+  check('canal bridges 6 spokes + south main', CANAL_BRIDGES.length === 7
+    && CANAL_BRIDGES.slice(0, 6).every((b, i) => b.deg === ALLEYS.spokesDeg[i] && b.halfW * 2 >= 3.2)
+    && CANAL_BRIDGES[6].deg === 90 && CANAL_BRIDGES[6].halfW * 2 === 8);
+  const midR = (CANAL.r0 + CANAL.r1) / 2;
+  check('canal blocked off-bridge, open on bridges',
+    canalBlocked(midR, 0) === true // 東側 0 度無橋
+    && ALLEYS.spokesDeg.every((deg) => { const a = deg * Math.PI / 180;
+      return canalBlocked(Math.cos(a) * midR, Math.sin(a) * midR, .35) === false; })
+    && canalBlocked(0, midR, .35) === false // 南主橋
+    && canalBlocked(0, -midR, .35) === true); // 北軸地面無橋（高架橋跨越，index 依腳高豁免）
+  check('canal bridge deck arch heights',
+    Math.abs(canalBridgeDeckAt(0, midR) - CANAL.deckPeakY) < 1e-9
+    && Math.abs(canalBridgeDeckAt(0, CANAL.r0) - CANAL.bankY) < 1e-9
+    && canalBridgeDeckAt(midR, 0) === null);
+  const field = createTerrainField();
+  let canalMaxH = -Infinity;
+  for (let deg = 0; deg < 360; deg += 5) { const a = deg * Math.PI / 180;
+    canalMaxH = Math.max(canalMaxH, field.heightAt(Math.cos(a) * midR, Math.sin(a) * midR)); }
+  check('canal terrain below waterline', canalMaxH < CANAL.waterY, `maxH=${canalMaxH.toFixed(2)} waterY=${CANAL.waterY}`);
+  // 房屋踏台不入水道：踏台中心 r = houseR-4.1 須在外岸步道或更外
+  check('house aprons clear of canal', OUTER_HOUSES.every(([x, z]) => Math.hypot(x, z) - 4.1 > CANAL.r1),
+    `minApronR=${Math.min(...OUTER_HOUSES.map(([x, z]) => Math.hypot(x, z) - 4.1)).toFixed(1)}`);
+  // 地圖：水道藍圈＋橋口、兩畫法圖例、map.yaml 登記 3D 值
+  check('map canal ring + two-scale legend',
+    ['floor-007-plan.svg', 'floor-007-plan-en.svg'].every((f) => src(f).includes('id="canal-ring"'))
+    && indexSrc.includes('f007PlanScaleBar') && indexSrc.includes('遠景地標淡化示意'));
+  const mapYaml = readFileSync(new URL('../../../../floors/floor-007/map.yaml', import.meta.url), 'utf8');
+  check('map.yaml lectio registered at 3D value', mapYaml.includes('x: 255') && mapYaml.includes('y: 150')
+    && !mapYaml.includes('x: 128'));
+  // 白金化：賭場/府邸圓頂無 cobalt、drape 全域偏移
+  const palazziSrc = src('volupta-palazzi.js');
+  check('domes white-gold, drape clear of facade',
+    !palazziSrc.includes('V.cobalt); Q(\'ribs\'')
+    && palazziSrc.includes('d / 2 + 1.05') && palazziSrc.includes('3.0, d / 2')
+    && !scenerySrc.includes('mat.cobalt, 0, 11.9'));
 }
 console.log('failed=' + failed);
 process.exit(failed ? 1 : 0);

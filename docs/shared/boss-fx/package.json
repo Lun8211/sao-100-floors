@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Water, stone and steam for the big moves of a floor guardian. Tests (from the repository root): node --test \"docs/shared/boss-fx/tests/*.test.mjs\""
+}

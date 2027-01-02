@@ -2,8 +2,9 @@
 // with very thick soles. Floor 1's people kit (wilds/people) gives the body, the face and the walk; this
 // file bends his back and puts his hand on the crook. Shape: halden-shape.js. Colours: halden-look.js.
 import * as THREE from 'three';
-import { openWardrobe, dress } from '../../floor-001/wilds/people/wardrobe.js';
-import { KitBody, openMotion } from '../../floor-001/wilds/people/kit-body.js';
+import { dress } from '../../floor-001/wilds/people/wardrobe.js';
+import { KitBody } from '../../floor-001/wilds/people/kit-body.js';
+import { openPeople } from './people.js';
 import { tailor, SOLE, CROOK } from './halden-shape.js';
 import { haldenMaterial } from './halden-look.js';
 import { groundAt, clamp, mix, smooth } from './land.js';
@@ -27,7 +28,7 @@ function ownWalk({ bones, clips: { walk, walk_old: old } }) {
 
 /** Downloads the kit and makes him. fine: false gives the lighter figure meant for phones. */
 export async function createHalden({ fine = true } = {}) {
-  const [wardrobe, motion] = await Promise.all([openWardrobe(fine ? 'high' : 'low'), openMotion()]);
+  const [wardrobe, motion] = await openPeople(fine);
   motion.clips.halden = ownWalk(motion);
   const outfit = tailor(dress(wardrobe, 'halden', LOOK), wardrobe, { fine }), body = new KitBody({ outfit, motion, material: haldenMaterial(wardrobe.material), seed: .37, name: 'Halden', size: SIZE, stoop: BEND, stance: 'stand_cane', gait: { walk: 'halden' } });
   const { mesh, list, worldQ, worldP, index } = body, bones = outfit.bones, at = name => index.get('J_Bip_' + name), crook = index.get('Crook');

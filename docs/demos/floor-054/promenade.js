@@ -20,7 +20,9 @@ const lanes=[
 ];
 function person(i){
   const [x,z,u,v,height,palette]=lanes[i];
-  const actor=createActor([0,3,4,6].includes(i)?'hemo':'baicen',{palette,phase:i*2.38,height});
+  // Each lane has its own headwear, hem and complexion (see `look` in actors.js).
+  const skin=['#f9d1ad','#e2b08c','#cc8865','#c98f6b','#f3c9a4','#efc4a0','#b8795a','#d9a27c'][i];
+  const actor=createActor([0,3,4,6].includes(i)?'hemo':'baicen',{palette,phase:i*2.38,height,look:i,skin});
   const march=routeFrom([],{id:'lake-'+i,round:1.1,
     points:[[x,-z],[x,-.54*z-.46*v],[u,-v]]});
   const road=routeFrom([],{id:'stall-'+i,points:[[x,-z],[x,-z+(z<-7?-1:1)*1.7]]});

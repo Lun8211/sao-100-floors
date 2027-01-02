@@ -27,6 +27,7 @@ export function createFrame(renderer, camera, sun, detail, mode = 'balanced') {
     shock: v(0), at: v(new THREE.Vector2(0.5, 0.5)), hurt: v(0), flash: v(0), tone: v(new THREE.Vector3(1, 1, 1)), exposure: v(1.15), fade: v(0), dim: v(0), rays: v(0.6)
   };
   let level = LEVELS[mode], main, second, small, small2, chain = [], ripple = 0, w = 0, h = 0, safeMsaa = true;
+  const _size = new THREE.Vector2();
 
   const air = mat({ ...see, uTime: u.time, tShadow: v(null), uShadow: v(new THREE.Matrix4()), uSunDir: u.sunDir, uSunCol: u.sunCol, uBeam: u.beam, uFires: u.fires, uFireCol: u.fireCol, uProj: v(new THREE.Matrix4()), uView: v(new THREE.Matrix4()), uTexel: v(new THREE.Vector2()), uHazeAt: u.hazeAt }, `
     #include <packing>
@@ -45,7 +46,7 @@ export function createFrame(renderer, camera, sun, detail, mode = 'balanced') {
           float k = (float(i) + .5 + dith * .8) / float(AO), an = float(i) * 2.399 + dith * 6.283, z = 1. - k * .85, s = sqrt(1. - z * z); vec3 dir = vec3(cos(an) * s, sin(an) * s, z);
           vec3 t = normalize(abs(n.y) < .9 ? cross(n, vec3(0, 1, 0)) : cross(n, vec3(1, 0, 0))), bt = cross(n, t); vec3 q = q0 + (t * dir.x + bt * dir.y + n * dir.z) * R * k * k * 1.4 + n * .02;
           vec4 c = uProj * uView * vec4(q, 1.); vec2 at = c.xy / c.w * .5 + .5; vec3 hit = worldAt(at, texture2D(tDepth, at).x); float gap = distance(q, uEye) - distance(hit, uEye);
-          occ += step(.015, gap) * smoothstep(R * 1.6, R * .3, distance(hit, p));
+          occ += step(.015, gap) * (1. - smoothstep(R * .3, R * 1.6, distance(hit, p)));
         }
         ao = 1. - occ / float(AO); ao = mix(ao * ao * .55 + ao * .45, 1., smoothstep(60., 90., far));
       }
@@ -64,9 +65,45 @@ export function createFrame(renderer, camera, sun, detail, mode = 'balanced') {
   const blur = mat({ ...see, tMap: v(null), uDir: v(new THREE.Vector2()), uNear: v(new THREE.Vector2()) }, `
     uniform sampler2D tMap, tDepth; uniform vec2 uDir, uNear; float lin(vec2 q){ float d = texture2D(tDepth, q).x; return uNear.x * uNear.y / (uNear.y - d * (uNear.y - uNear.x)); }
     void main(){ float z = lin(uv0), w = 0.; vec4 s = vec4(0.); for (int i = -2; i <= 2; i++) { vec2 q = uv0 + uDir * float(i); float k = exp(-float(i * i) * .3) * (exp(-abs(lin(q) - z) * 1.6 / (1. + z * .04)) + .001); s += texture2D(tMap, q) * k; w += k; } gl_FragColor = s / w; }`);
-  const sea = mat({ ...see, tColor: v(null), tAir: v(null), uTime: u.time, uWater: u.water, uSwell: u.swell, uMurk: u.murk, uFoam: u.foam, uHaze: u.haze, uHazeAt: u.hazeAt, uSunDir: u.sunDir, uSunCol: u.sunCol, uSky: u.sky, uRipples: u.ripples, tDetail: v(detail), uProj: v(new THREE.Matrix4()), uView: v(new THREE.Matrix4()), uFires: u.fires, uFireCol: u.fireCol, uBeam: u.beam }, `
+  const ssrPass = mat({ ...see, tColor: v(null), tDetail: v(detail), uTime: u.time, uWater: u.water, uSwell: u.swell, uProj: v(new THREE.Matrix4()), uView: v(new THREE.Matrix4()) }, `
     ${SPACE}
-    uniform sampler2D tColor, tAir, tDetail; uniform mat4 uProj, uView; uniform float uTime, uWater, uSwell, uFoam, uBeam; uniform vec3 uMurk, uHaze, uSunDir, uSunCol, uSky, uFireCol; uniform vec4 uHazeAt, uRipples[${RIPPLES}], uFires[${FIRES}];
+    uniform sampler2D tColor, tDetail; uniform mat4 uProj, uView; uniform float uTime, uWater, uSwell;
+    void main(){
+      if (uWater <= .05 || uEye.y <= uWater) { gl_FragColor = vec4(0.); return; }
+      float d = texture2D(tDepth, uv0).x; vec3 p = worldAt(uv0, d), ray = p - uEye; float far = length(ray); ray /= far;
+      float hit = (uWater - uEye.y) / ray.y;
+      if (hit <= 0. || hit >= far) { gl_FragColor = vec4(0.); return; }
+      vec3 s = uEye + ray * hit; float near = exp(-hit * .05);
+      vec2 n = (texture2D(tDetail, s.xz * .043 + vec2(uTime * .012, uTime * .008)).xy + texture2D(tDetail, s.xz * .071 - vec2(uTime * .015, -uTime * .01)).xy - 1.) * .55 * uSwell * mix(.35, 1., near);
+      vec3 N = normalize(vec3(n.x, 1., n.y)), R = reflect(ray, N); R.y = abs(R.y);
+      #if SSR > 0
+      float st = .35, t = st * (.4 + h12(gl_FragCoord.xy));
+      for (int i = 0; i < SSR; i++) {
+        vec3 q = s + R * t; vec4 cc = uProj * uView * vec4(q, 1.); if (cc.w <= 0.) break;
+        vec2 at = cc.xy / cc.w * .5 + .5; if (at.x < 0. || at.x > 1. || at.y < 0. || at.y > 1.) break;
+        vec3 w = worldAt(at, texture2D(tDepth, at).x); float gap = distance(q, uEye) - distance(w, uEye);
+        if (gap > 0. && gap < st * 2.2 + .6) { vec2 e = smoothstep(vec2(0.), vec2(.09), at) * smoothstep(vec2(1.), vec2(.91), at); gl_FragColor = vec4(min(texture2D(tColor, at).rgb, vec3(6.)), e.x * e.y); return; }
+        t += st; st *= 1.27;
+      }
+      #endif
+      gl_FragColor = vec4(0.);
+    }`, { defines: { SSR: 0 } });
+  const sea = mat({ ...see, tShadow: air.uniforms.tShadow, uShadow: air.uniforms.uShadow, tColor: v(null), tAir: v(null), tSsr: v(null), uHasSsr: v(0), uTime: u.time, uWater: u.water, uSwell: u.swell, uMurk: u.murk, uFoam: u.foam, uHaze: u.haze, uHazeAt: u.hazeAt, uSunDir: u.sunDir, uSunCol: u.sunCol, uSky: u.sky, uRipples: u.ripples, tDetail: v(detail), uProj: v(new THREE.Matrix4()), uView: v(new THREE.Matrix4()), uFires: u.fires, uFireCol: u.fireCol, uBeam: u.beam }, `
+    ${SPACE}
+    #include <packing>
+    uniform float uBeam; uniform sampler2D tShadow;
+    uniform mat4 uShadow;
+    // Test the actual surface hit, independently of the air pass and its fire glow.
+    float beamAt(vec3 point) {
+      vec4 q = uShadow * vec4(point, 1.);
+      if (q.w <= 0. || uBeam <= 0.) return 0.;
+      vec3 light = q.xyz / q.w;
+      float cone = 1. - smoothstep(.33, .5, length(light.xy - .5));
+      if (cone <= 0. || light.z < 0. || light.z > 1.) return 0.;
+      float z = unpackRGBAToDepth(texture2D(tShadow, light.xy));
+      return cone * (1. - smoothstep(.00025, .0012, light.z - z));
+    }
+    uniform sampler2D tColor, tAir, tSsr, tDetail; uniform float uHasSsr; uniform mat4 uProj, uView; uniform float uTime, uWater, uSwell, uFoam; uniform vec3 uMurk, uHaze, uSunDir, uSunCol, uSky, uFireCol; uniform vec4 uHazeAt, uRipples[${RIPPLES}], uFires[${FIRES}];
     vec2 wave(vec2 p, float near, out float crest){
       vec2 n = (texture2D(tDetail, p * .043 + vec2(uTime * .012, uTime * .008)).xy + texture2D(tDetail, p * .071 - vec2(uTime * .015, -uTime * .01)).xy - 1.) * .55; n += (texture2D(tDetail, p * .19 + vec2(-uTime * .03, uTime * .024)).xy - .5) * near * .7; n *= uSwell; crest = 0.;
       for (int i = 0; i < ${RIPPLES}; i++) { vec4 r = uRipples[i]; float t = uTime - r.z; if (t < 0. || t > 3.4) continue; vec2 d = p - r.xy; float l = length(d) + 1e-3, front = t * (4. + r.w * 5.), x = l - front; float a = r.w * exp(-t * 1.25) * exp(-x * x * (1.2 / (1. + r.w))) / (1. + l * .06); n += d / l * cos(x * 4.2) * a * .75; crest += a * smoothstep(-.6, .5, cos(x * 4.2)); }
@@ -76,23 +113,20 @@ export function createFrame(renderer, camera, sun, detail, mode = 'balanced') {
       float d = texture2D(tDepth, uv0).x; gl_FragDepth = d; vec3 p = worldAt(uv0, d), ray = p - uEye; float far = length(ray); ray /= far; vec4 airy = texture2D(tAir, uv0);
       vec3 c = texture2D(tColor, uv0).rgb; c = d < 1. ? c * mix(airy.a, 1., clamp(dot(c, vec3(.25)), 0., .6)) : c;
       float hit = (uWater - uEye.y) / ray.y;
-      if (hit > 0. && hit < far && uEye.y > uWater) {
+      if (uWater > .05 && hit > 0. && hit < far && uEye.y > uWater) {
         vec3 s = uEye + ray * hit; float near = exp(-hit * .05), crest; vec2 n = wave(s.xz, near, crest); n *= mix(.35, 1., near); float deep = far - hit; vec2 bend = n * .055 * clamp(deep, 0., 1.2) / (1. + hit * .05);
         vec2 uv1 = uv0 + bend; float d1 = texture2D(tDepth, uv1).x; vec3 p1 = worldAt(uv1, d1); if (p1.y > uWater) { uv1 = uv0; p1 = p; } deep = distance(p1, s); float drop = max(0., uWater - p1.y);
         vec3 bed = texture2D(tColor, uv1).rgb * texture2D(tAir, uv1).a; vec3 pass = exp(-deep * vec3(.95, .42, .38)); vec3 lit = uMurk * (1. + 4. * texture2D(tAir, uv0).b); vec3 under = bed * pass + lit * (1. - pass);
         vec3 N = normalize(vec3(n.x, 1., n.y)), R = reflect(ray, N); R.y = abs(R.y); float F = .02 + .98 * pow(1. - max(0., dot(-ray, N)), 5.); vec3 mirror = mix(uHaze * 1.4, uSky * .32, smoothstep(.25, .95, R.y));
-        #if SSR > 0
-        { float st = .35, t = st * (.4 + h12(gl_FragCoord.xy)); for (int i = 0; i < SSR; i++) { vec3 q = s + R * t; vec4 cc = uProj * uView * vec4(q, 1.); if (cc.w <= 0.) break; vec2 at = cc.xy / cc.w * .5 + .5; if (at.x < 0. || at.x > 1. || at.y < 0. || at.y > 1.) break;
-            vec3 w = worldAt(at, texture2D(tDepth, at).x); float gap = distance(q, uEye) - distance(w, uEye); if (gap > 0. && gap < st * 2.2 + .6) { vec2 e = smoothstep(vec2(0.), vec2(.09), at) * smoothstep(vec2(1.), vec2(.91), at); mirror = mix(mirror, min(texture2D(tColor, at).rgb, vec3(6.)), e.x * e.y); break; } t += st; st *= 1.27; } }
-        #endif
-        vec3 H = normalize(uSunDir - ray); float spec = pow(max(0., dot(N, H)), 420.) * 9. * texture2D(tAir, uv0).r; mirror += uSunCol * spec;
+        if (uHasSsr > .5) { vec4 refl = texture2D(tSsr, uv0); mirror = mix(mirror, refl.rgb, refl.a); }
+        vec3 H = normalize(uSunDir - ray); float spec = pow(max(0., dot(N, H)), 420.) * 5.5 * beamAt(s); mirror += uSunCol * spec;
         for (int i = 0; i < ${FIRES}; i++) { vec4 f = uFires[i]; if (f.w <= 0.) continue; vec3 L = normalize(f.xyz - s); mirror += uFireCol * f.w * pow(max(0., dot(R, L)), 90.) * .9; }
         float lace = texture2D(tDetail, s.xz * .23 + n * .2 + uTime * .02).b * .6 + texture2D(tDetail, s.xz * .57 - uTime * .03).b * .4, rim = exp(-drop * 9.) * smoothstep(.02, .07, drop) * uSwell;
-        float foam = smoothstep(.62, .3, lace + .42 - (rim * .5 + crest * .75 + uFoam * (.3 + .35 * texture2D(tDetail, s.xz * .03 + uTime * .006).b))) * clamp(drop * 9., 0., 1.);
+        float foam = (1. - smoothstep(.3, .62, lace + .42 - (rim * .5 + crest * .75 + uFoam * (.3 + .35 * texture2D(tDetail, s.xz * .03 + uTime * .006).b)))) * clamp(drop * 9., 0., 1.);
         float thin = smoothstep(0., .035, drop); vec3 water = mix(under, mirror, F * mix(.75, 1., thin)); water = mix(water, (uHaze * 1.3 + vec3(.2, .24, .25) * (.5 + uBeam * .5)) * (.75 + .5 * lace), foam * .85); c = mix(c, water, thin); far = hit; p = s;
       }
       c = haze(c, d < 1. || far < 150. ? far : 20., mix(uEye.y, p.y, .5)); gl_FragColor = vec4(c + airy.rgb, 1.);
-    }`, { defines: { SSR: 0 }, depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
+    }`, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
   const down = mat({ tMap: v(null), uTexel: v(new THREE.Vector2()), uFirst: v(0) }, `uniform sampler2D tMap; uniform vec2 uTexel; uniform float uFirst; vec3 s(float x, float y){ vec3 c = texture2D(tMap, uv0 + uTexel * vec2(x, y)).rgb; return uFirst > .5 ? min(c, vec3(24.)) / (1. + max(c.r, max(c.g, c.b)) * .16) : c; }
     void main(){ vec3 c = s(0., 0.) * .125 + (s(-1., -1.) + s(1., -1.) + s(-1., 1.) + s(1., 1.)) * .125 + (s(-2., 0.) + s(2., 0.) + s(0., -2.) + s(0., 2.)) * .0625 + (s(-2., -2.) + s(2., -2.) + s(-2., 2.) + s(2., 2.)) * .03125; if (uFirst > .5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(.7, 1.9, l); } gl_FragColor = vec4(c, 1.); }`);
   const up = mat({ tMap: v(null), uTexel: v(new THREE.Vector2()) }, `uniform sampler2D tMap; uniform vec2 uTexel; vec3 s(float x, float y){ return texture2D(tMap, uv0 + uTexel * vec2(x, y)).rgb; }
@@ -111,8 +145,8 @@ export function createFrame(renderer, camera, sun, detail, mode = 'balanced') {
       { vec3 s = (px(uv0 + vec2(uTexel.x, 0.)) + px(uv0 - vec2(uTexel.x, 0.)) + px(uv0 + vec2(0., uTexel.y)) + px(uv0 - vec2(0., uTexel.y))) * .25; c = max(c * .6, c + (c - s) * .28); }
       #endif
       if (uShock > .004) { vec3 s = vec3(0.); for (int i = 0; i < 7; i++) { float k = float(i) / 6. * uShock * .11; s += vec3(px(uv0 - to * k * 1.12).r, px(uv0 - to * k).g, px(uv0 - to * k * .88).b); } c = mix(c, s / 7., smoothstep(.02, .3, length(to))); }
-      c += texture2D(tGlow, uv0).rgb * .085; c *= uExposure * uTone * (1. + uFlash * 1.6); c = aces(c);
-      float l = dot(c, vec3(.3, .6, .1)); c = mix(vec3(l), c, 1.06); c = mix(c * vec3(.93, 1., 1.07), c * vec3(1.05, 1., .94), smoothstep(.1, .75, l));
+      c += texture2D(tGlow, uv0).rgb * .063; c *= uExposure * uTone * (1. + uFlash * 1.6); c = aces(c);
+      float l = dot(c, vec3(.3, .6, .1)); c = mix(vec3(l), c, 1.06); c = mix(c * vec3(.88, 1., 1.14), c * vec3(1.05, 1., .94), smoothstep(.1, .75, l));
       c *= 1. - smoothstep(.42, .95, edge) * .42; c = mix(c, vec3(.32, .01, .015) * (.4 + l), smoothstep(.28, .8, edge) * uHurt); c *= 1. - uDim * smoothstep(.1, .8, edge); c *= 1. - uFade;
       c = mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); c += (h(gl_FragCoord.xy + fract(uTime) * 61.) - .5) * .016; gl_FragColor = vec4(c, 1.);
     }`);
@@ -123,26 +157,28 @@ export function createFrame(renderer, camera, sun, detail, mode = 'balanced') {
     main = new THREE.WebGLRenderTarget(w, h, { type, samples: safeMsaa ? level.samples : 0, depthTexture: depth() }); second = new THREE.WebGLRenderTarget(w, h, { type, depthBuffer: true });
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1); small = new THREE.WebGLRenderTarget(hw, hh, { type, depthBuffer: false }); small2 = small.clone();
     chain = []; for (let i = 0, a = w >> 1, b = h >> 1; i < level.bloom; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); chain.push(new THREE.WebGLRenderTarget(a, b, { type, depthBuffer: false })); }
-    see.tDepth.value = main.depthTexture; for (const m of [air, sea, blur]) m.uniforms.tDepth.value = main.depthTexture;
+    see.tDepth.value = main.depthTexture; for (const m of [air, ssrPass, sea, blur]) m.uniforms.tDepth.value = main.depthTexture;
   }
   const pass = (m, to, clear = true) => { quad.material = m; renderer.setRenderTarget(to); renderer.autoClear = clear; renderer.render(stage, flat); };
 
   const api = {
     u, get size() { return [w, h]; }, get depth() { return main?.depthTexture; }, get second() { return second; },
-    setMode(next) { level = LEVELS[next] || LEVELS.balanced; air.defines.AO = level.ao; air.defines.MARCH = level.march; sea.defines.SSR = level.ssr; if (level.samples) delete film.defines.SOFTEN; else film.defines = { SOFTEN: 1 }; for (const m of [air, sea, film]) m.needsUpdate = true; w = 0; },
+    setMode(next) { level = LEVELS[next] || LEVELS.balanced; air.defines.AO = level.ao; air.defines.MARCH = level.march; ssrPass.defines.SSR = level.ssr; if (level.samples) delete film.defines.SOFTEN; else film.defines = { SOFTEN: 1 }; for (const m of [air, ssrPass, film]) m.needsUpdate = true; w = 0; },
     warm(scene, fx) { // the drawing is prepared for the picture it goes into, not for the screen
-      if (!main) { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); make(s.x, s.y); }
+      if (!main) { const s = renderer.getDrawingBufferSize(_size); make(s.x, s.y); }
       const tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(main); renderer.compile(scene, camera); renderer.setRenderTarget(second); renderer.compile(fx, camera); renderer.setRenderTarget(null); renderer.toneMapping = tone;
     },
     ring(x, z, power = 1) { u.ripples.value[ripple++ % RIPPLES].set(x, z, u.time.value, power); },
     render(scene, fx) {
-      const size = renderer.getDrawingBufferSize(new THREE.Vector2()); if (size.x !== w || size.y !== h) make(size.x, size.y);
+      const size = renderer.getDrawingBufferSize(_size); if (size.x !== w || size.y !== h) make(size.x, size.y);
       const tone = renderer.toneMapping, clear = renderer.autoClear; renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true;
       renderer.setRenderTarget(main); renderer.render(scene, camera); const calls = renderer.info.render.calls, tris = renderer.info.render.triangles;
-      see.uUnproj.value.copy(camera.projectionMatrixInverse); see.uCam.value.copy(camera.matrixWorld); see.uEye.value.setFromMatrixPosition(camera.matrixWorld); for (const m of [air, sea]) { m.uniforms.uProj.value.copy(camera.projectionMatrix); m.uniforms.uView.value.copy(camera.matrixWorldInverse); }
+      see.uUnproj.value.copy(camera.projectionMatrixInverse); see.uCam.value.copy(camera.matrixWorld); see.uEye.value.setFromMatrixPosition(camera.matrixWorld); for (const m of [air, ssrPass, sea]) { m.uniforms.uProj.value.copy(camera.projectionMatrix); m.uniforms.uView.value.copy(camera.matrixWorldInverse); }
       const map = sun?.shadow?.map; air.uniforms.tShadow.value = map?.texture || null; if (sun) air.uniforms.uShadow.value.copy(sun.shadow.matrix); u.beam.value = map ? api.beam : 0; air.uniforms.uTexel.value.set(1 / w, 1 / h);
       pass(air, small); blur.uniforms.uNear.value.set(camera.near, camera.far); blur.uniforms.tMap.value = small.texture; blur.uniforms.uDir.value.set(2.1 / small.width, 0); pass(blur, small2); blur.uniforms.tMap.value = small2.texture; blur.uniforms.uDir.value.set(0, 2.1 / small.height); pass(blur, small);
-      sea.uniforms.tColor.value = main.texture; sea.uniforms.tAir.value = small.texture; pass(sea, second);
+      const useSsr = level.ssr > 0 && u.water.value > 0.05;
+      if (useSsr) { ssrPass.uniforms.tColor.value = main.texture; pass(ssrPass, small2); }
+      sea.uniforms.tColor.value = main.texture; sea.uniforms.tAir.value = small.texture; sea.uniforms.tSsr.value = small2.texture; sea.uniforms.uHasSsr.value = useSsr ? 1 : 0; pass(sea, second);
       renderer.autoClear = false; renderer.setRenderTarget(second); if (fx) renderer.render(fx, camera); renderer.autoClear = true;
       let from = second; chain.forEach((t, i) => { down.uniforms.tMap.value = from.texture; down.uniforms.uTexel.value.set((i ? 1 : 2) / from.width, (i ? 1 : 2) / from.height); down.uniforms.uFirst.value = i ? 0 : 1; pass(down, t); from = t; });
       for (let i = chain.length - 1; i > 0; i--) { up.uniforms.tMap.value = chain[i].texture; up.uniforms.uTexel.value.set(1 / chain[i].width, 1 / chain[i].height); pass(up, chain[i - 1], false); }
@@ -150,7 +186,7 @@ export function createFrame(renderer, camera, sun, detail, mode = 'balanced') {
       renderer.toneMapping = tone; renderer.autoClear = clear; api.calls = calls; api.tris = tris;
     },
     beam: 1, calls: 0, tris: 0,
-    dispose() { for (const t of [main, second, small, small2, ...chain]) t?.dispose(); for (const m of [air, sea, blur, down, up, film]) m.dispose(); quad.geometry.dispose(); }
+    dispose() { for (const t of [main, second, small, small2, ...chain]) t?.dispose(); for (const m of [air, ssrPass, sea, blur, down, up, film]) m.dispose(); quad.geometry.dispose(); }
   };
   api.setMode(mode);
   /** Some drivers hand back an empty depth picture from a smoothed target. Then smoothing is done at the end instead. */

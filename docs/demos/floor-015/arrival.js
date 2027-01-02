@@ -20,6 +20,7 @@ export async function assetsIdle() {
   while (pending.size) await Promise.all([...pending]);
 }
 
+const nextTurn = () => new Promise(resolve => setTimeout(resolve, 20));
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 
 // Weights are milestones, independent of asset size or connection speed.
@@ -38,7 +39,7 @@ export async function prepareWorld(e, startDisc, nextFrame = frame) {
   });
   const core = [
     stage(e.heroReady, 10, 'hero'),
-    stage(e.townReady, 8, 'town'),
+    stage(Promise.resolve(e.townReady).then(result => { e.expansion?.loadAll?.(); return result; }), 8, 'town'),
     stage(e.floraReady, 6, 'flora'),
     stage(e.gorgeScene.ready, 14, 'gorge'),
     stage(Promise.all([e._envReady, e.skyReady, e.mats.ground.ready]), 10, 'sky'),
@@ -61,6 +62,17 @@ export async function prepareWorld(e, startDisc, nextFrame = frame) {
   // and callbacks which install the final materials on the next turn.
   await assetsIdle();
   if (e._disposed) return;
+  // Models that came in after the town was built still wait for their place: put them in now, not in the first seconds of play.
+  // A finished download hands its model on a few turns later, so go on until three turns in a row bring nothing new.
+  for (let still = 0, seen = -1; e.disc?.core && still < 3;) {
+    await nextTurn();
+    await assetsIdle();
+    if (e._disposed) return;
+    e.disc.core.tick(true);
+    const placed = e.disc.core.done;
+    still = placed === seen ? still + 1 : 0;
+    seen = placed;
+  }
   advance(4, 'frame');
   await e.buildShaders(!!e.useCinemaPipeline, null, { shownOnly: true });
   await nextFrame();

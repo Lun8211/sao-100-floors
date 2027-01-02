@@ -1,0 +1,25 @@
+/* nav-guide：任務追蹤 UI 可點引導（#objective 原本 .hud pointer-events:none） */
+#objective.nav-clickable{pointer-events:auto;cursor:pointer;z-index:7} /* 引導標籤不被探索面板(z6)遮 */
+#objective.nav-clickable:hover{border-left-color:#ffd28a}
+#objective.nav-clickable:focus-visible{outline:2px solid #ffb84d;outline-offset:2px}
+#objective .nav-hint{margin-top:5px;font-size:10px;letter-spacing:.14em;color:#ffcf87;opacity:.92}
+#objective .nav-guide-label{margin-top:6px;padding:5px 8px;font-size:12px;line-height:1.5;
+  color:#ffe9c4;background:rgba(64,42,8,.55);border:1px solid rgba(255,184,77,.55);border-radius:3px}
+/* 距離尺標：標記小字（畫面內）與邊緣方向指示（畫面外），小、不礙眼 */
+.nav-marker-label{position:fixed;z-index:6;pointer-events:none;transform:translate(-50%,-130%);
+  font-size:11px;font-weight:600;letter-spacing:.06em;white-space:nowrap;
+  padding:2px 7px;border-radius:999px;background:rgba(10,17,24,.62);
+  text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums}
+.nav-marker-label.quest{color:#ffd28a;border:1px solid rgba(255,184,77,.5)}
+.nav-marker-label.click{color:#bdefff;border:1px solid rgba(111,227,255,.45)}
+.nav-edge{position:fixed;z-index:6;pointer-events:none;transform:translate(-50%,-50%);
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  font-size:11px;font-weight:700;letter-spacing:.05em;text-shadow:0 1px 4px #000;
+  font-variant-numeric:tabular-nums}
+.nav-edge .nav-edge-arrow{width:16px;height:14px;
+  clip-path:polygon(50% 0,100% 100%,50% 72%,0 100%)}
+.nav-edge.quest{color:#ffd28a}
+.nav-edge.quest .nav-edge-arrow{background:rgba(255,184,77,.92)}
+.nav-edge.click{color:#bdefff}
+.nav-edge.click .nav-edge-arrow{background:rgba(111,227,255,.9)}
+.nav-edge .nav-edge-dist{padding:1px 6px;border-radius:999px;background:rgba(10,17,24,.58)}

@@ -208,7 +208,8 @@ test('十三劍：每一劍都彈開，她也不會僵住，節奏不變', () =>
   const gaps = w.swords.slice(1).map((q, i) => q.t - w.swords[i].t),
     every = g.boss.fin.every;
   w.swords.slice(1).forEach((q, i) => {
-    const want = beat13(every, q.n) + (heavy13(q.n - 1) ? FINALE.gap[(q.n - 1) / 4 - 1] : 0);
+    // 每一劍都彈開，她會認真起來，之後的組別拍子換順序（2026-12-29 層主選的加難）。所以比的是這一場真的用的拍子
+    const want = beat13(every, q.n, g.boss.fin.beats) + (heavy13(q.n - 1) ? FINALE.gap[(q.n - 1) / 4 - 1] : 0);
     assert.ok(Math.abs(gaps[i] - want) < 0.06, `第 ${q.n} 劍隔 ${gaps[i].toFixed(2)}，應為 ${want.toFixed(2)}`);
   });
 });

@@ -2,6 +2,7 @@
 // Guides in portrait millimetres. Fourth value is half-width, fifth is relief.
 // The side ponytail and its smaller overlapping curls share a shoulder path.
 import * as T from 'three';
+import {strandStations} from './actor-skin.js';
 const V=(...a)=>new T.Vector3(...a), Y=V(0,1,0), Z=V(0,0,1);
 const {sin,cos,PI,max,min,pow}=Math,turn=2*PI;
 const mix=(a,b,t)=>a*(1-t)+b*t;
@@ -83,18 +84,27 @@ export function coiffure({grid,C,ball}){
    p.x+=34*turnIn;
    p.y+=8*lift+74*collar;
    p.z+=30*turnIn;
+   // Keep the swept waves and loose wisp together as the elbow turns.
+   p.x+=18*smooth(p.z,45,115)*(1-smooth(-p.y,45,100));
  }
  function trail(x,y,z){
   // Follow Chest at the mantle and let the hanging ends swing free again.
   const u=(base-y)/scale,p=smooth(u,-25,50),pull=.16+.46*smooth(u,52,210);
-  return {Head:1-p,Ponytail:pull*p,Chest:(1-pull)*p};
+  // Anchor the lower lengths to the bodice as the head turns. The
+  // tied roots still follow the head and the tips retain their sway.
+  const follow=ball ? .55*smooth(u,-34,-5) : 0;
+  return {Head:(1-p)*(1-follow),Ponytail:pull*p*(1-follow),Chest:follow+(1-pull)*p*(1-follow)};
  }
  let serial=0;
- function strand(name,P,normal=Z,n=6,l=10,light=1,link='Head'){
+ function strand(name,P,normal=Z,n=6,l=10,light=1,link='Head',preserve=false){
   serial++;
+  // Keep full sampling where wraps skim the crown and where short
+  // ends pass over the raised ballroom sleeve.
+  if(!preserve)l=max(6,Math.round(l*.70));
+  const times=preserve?Array.from({length:l+1},(_,i)=>i/l):strandStations(P,l);
   const guide=spline(P.map(([x,y,z,w,h=w*.48])=>[x,y,z,w,h]));
   const samples=Array.from({length:l+1},(_,j)=>{
-   const t=j/l,[x,y,z,r,d]=guide(t);
+   const t=times[j],[x,y,z,r,d]=guide(t);
    const position=v=>V(...guide(v).slice(0,3));
    const tangent=position(min(1,t+.001)).sub(position(max(0,t-.001))).normalize();
    return {point:V(x,y,z),tangent,r:max(.06,r),d:max(.06,d)};
@@ -129,7 +139,7 @@ export function coiffure({grid,C,ball}){
    q.add(point);
    if(link===over)drape(q);
    return [q.x,q.y,q.z,C(0xffffff).multiplyScalar(gloss*(.85+.16*cos(a)))];
-  },'Hair / '+name,false,link,pigment,.077*sin(serial*5.1));
+  },'Hair / '+name,false,link,pigment,.077*sin(serial*5.1),times);
  }
  const brow=V(0,.28,1), browR=V(-.65,.16,.75),browL=V(.65,.16,.75);
  // Fitted hairline. Its lower edge passes through the temples, behind the
@@ -157,7 +167,7 @@ export function coiffure({grid,C,ball}){
  [[-32,212,35,6],[-81,194,29,21],[-98,147,-6,28],[-98,102,-28,21],[-87,65,-25,14],[-88,38,-55,8]],
  [[-37,215,-50,8],[-60,187,-101,13],[-52,140,-110,20],[-66,104,-104,20],[-94,48,-63,10]]
  ];
- occipital.forEach((p,i)=>strand('Wrap '+i,p,scalp,6,12,[.97,.86,.77,1,.78,.61,.91,.76,.87][i]));
+ occipital.forEach((p,i)=>strand('Wrap '+i,p,scalp,6,12,[.97,.86,.77,1,.78,.61,.91,.76,.87][i],'Head',true));
  // A lifted part, a cascade along the right brow and a shorter outward
  // flick on the other temple. The last few guides echo the largest curls.
  const fringe=[
@@ -209,7 +219,7 @@ export function coiffure({grid,C,ball}){
   [-98,-289,154,19,18,.03,-.19,-.06],[-109,-318,143,14,13,-.72,-.64,-.38],
   [-129,-331,108,6,6,-1.2,-1.36,-.51],[-148,-315,97,.24,.14,-1.6,-2.21,-.75]
  ]);
- const ringCount=49;
+ const ringCount=33;
  const rings=Array.from({length:ringCount+1},(_,j)=>{
   const [x,y,z,w,d,pitch,roll,angle]=path(j/ringCount);
   const wide=V(cos(roll),sin(roll),0);
@@ -267,7 +277,7 @@ export function coiffure({grid,C,ball}){
    ]);
    // The shoulder tangent turns through two planes at once. Keep the
    // cross-section level as it bends so the inside edge never creases over.
-   grid(8,45,(u,v)=>{
+   grid(8,32,(u,v)=>{
      const [x,y,z,w,d]=flow(v),a=turn*(u-.5),lift=1-smooth(v,.12,.34);
      const t=w*sin(a),f=d*cos(a);
      const light=.77+.3*sin(PI*v)+.12*cos(5*PI*v);
@@ -288,7 +298,7 @@ export function coiffure({grid,C,ball}){
    ]);
    const sleeve=(x,y)=>along(x,y-.033*(1-smooth(base-y,.055,.125)));
    function ripple(name,n,shade,slice=0){
-    grid(n,54,(u,v)=>{
+    grid(n,34,(u,v)=>{
      const [x,y,z,w,d]=side(v),a=turn*(u-.5),rise=1-smooth(v,.16,.36);
      const bend=.61*cos(5*PI*v-.26)-.17*v;
      const angle=slice?bend+.36*sin(a):a;
@@ -313,7 +323,7 @@ export function coiffure({grid,C,ball}){
  [[-94,42,-54,6],[-123,7,-72,12],[-151,-38,-69,15],[-170,-71,-67,12],[-193,-118,-63,7],[-181,-145,-77,.14]],
  [[-102,38,-55,4],[-139,9,-78,7],[-175,-48,-80,5],[-181,-100,-80,3],[-168,-119,-72,.22]]
  ];
- short.forEach((p,i)=>strand('Short tail '+i,p.map(([x,y,z,w])=>[ball?x:x-8*smooth(-y,0,52),y,z-(ball?136:65)*smooth(-y,-9,100),w]),V(-.41,0,-.92),6,15,.82+.13*i,trail));
+ short.forEach((p,i)=>strand('Short tail '+i,p.map(([x,y,z,w])=>[ball?x:x-8*smooth(-y,0,52),y,z-(ball?136:65)*smooth(-y,-9,100),w]),V(-.41,0,-.92),6,15,.82+.13*i,trail,ball));
 
  // Fine clumps sit on the lofted crown, then lift clear of the part.
  for(const s of [-1,1]){
@@ -384,7 +394,7 @@ function decorations({grid,C,trail,ball}){
    return [...p.toArray(),colour.multiplyScalar(shade+.08*f*sin(a*3))];
   },'Bow / '+name);
  }
- loop('outer silk',V(-73,0,-47),9,28,5);
+ loop('outer silk',V(-73,0,-47),ball ? 21 : 9,28,5);
  loop('inner silk',V(57,0,-48),-9,25,3);
  loop('rolled edge',ball?V(-22,0,61):V(-57,0,82),ball?11:-8,ball?15:19,2);
  // A satin strip crosses the bunched silk on the bias. The doubled

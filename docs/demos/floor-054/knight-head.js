@@ -37,14 +37,15 @@ function depth(x,y){
 export function portrait(add,ball){
  const scale=.00094,origin=1.462+(ball?-.006:0);
  const C=col;
- function grid(n,l,f,name='Face',morph=false,link='Head',map=null,phase=0){
+ function grid(n,l,f,name='Face',morph=false,link='Head',map=null,phase=0,times=null){
   const p=[],c=[],uv=[],idx=[],bl=[],sm=[],gz=[];
   const painted=['Face','Mouth','Smile','Lines','Lids'].includes(name);
   let normals;
   for(let j=0;j<=l;j++)for(let i=0;i<=n;i++){
-   const [x,y,z,color,shut,smile,slide]=f(i/n,j/l,i,j);
+   const t=times?times[j]:j/l;
+   const [x,y,z,color,shut,smile,slide]=f(i/n,t,i,j);
    if(slide)gz.push(...slide.map(t=>t*scale));
-   if(map)uv.push(i/n,1-(.09+phase+j/l*.82));
+   if(map)uv.push(i/n,1-(.09+phase+t*.82));
    // The bridge, nostrils, pigment and lip contours share one light field.
    // The broad, planar highlight stays fixed to the head during a turn.
    if(painted&&z>65&&abs(x)<40&&y>20&&y<100){
@@ -62,7 +63,13 @@ export function portrait(add,ball){
    c.push(...(color?.isColor?color:C(color)).toArray());
    if(morph)for(const [a,buf] of [[shut,bl],[smile,sm]])buf.push(...(a??[0,0,0]).map(t=>t*scale));
    const k=j*(n+1)+i;
-   if(i&&j)idx.push(k-n-2,k-n-1,k,k-n-2,k,k-1);
+   // The innermost ring of a painted spot is a single point. Emit
+   // only its fan, retaining per-sector colours and expression offsets.
+   if(i&&j){
+    const a=k-n-2,b=a+1;
+    if(j>1||p[3*a]!==p[3*b]||p[3*a+1]!==p[3*b+1]||p[3*a+2]!==p[3*b+2])idx.push(a,b,k);
+    idx.push(a,k,k-1);
+   }
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
@@ -88,9 +95,12 @@ export function portrait(add,ball){
   const lift=bell(abs(x)-44,22)*bell(y-85,13);
   return [0,3.2*lift,.52*lift];
  }
- grid(46,skull.length-1,(u,v,i,j)=>{
+ grid(38,skull.length-1,(u,v,i,j)=>{
   // A finer sampling around the nose keeps its profile at oblique angles.
-  const t=2*u-1,a=PI*t*(.53+.47*abs(t));
+  // The front keeps the original 30 intervals, including both temples.
+  // The covered arc behind each ear needs only four intervals.
+  const column=i-19;
+  const t=(column+Math.sign(column)*max(0,abs(column)-15))/23,a=PI*t*(.53+.47*abs(t));
   const r=skull[j],y=r[0],x=r[1]*sin(a),k=cos(a);
   const z=k>0?depth(x,y):r[3]+(r[3]-r[4])*k;
   const xx=abs(x);
@@ -126,7 +136,7 @@ export function portrait(add,ball){
    [.61,.66,88,0x803424],[.76,.79,94,0xe39461],[.95,.96,93,0xda8455],
    [1,1,90,0x6c2a23],[.93,.93,83,0x963f30],[.72,.78,70,0x6b3027]
   ];
-  grid(22,pinna.length-1,(u,v,i,j)=>{
+  grid(16,pinna.length-1,(u,v,i,j)=>{
    const [w,h,r,color]=pinna[j],a=u*tau,t=h*cos(a),q=w*sin(a)*(1+.18*t);
    // Offset the ear canal and pinch the ridge under the tragus.
    const notch=bell(t-.1,.15)*clamp(q*4);

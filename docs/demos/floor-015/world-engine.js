@@ -1,3 +1,4 @@
+// ai_assisted: true · human_reviewed: true
 /**
  * SAO 100 Floors — Floor 015 Full Playable 3D Open-World Engine
  * Combines Floor 001's PBR 3D RPG immersion + Floor 080's full-floor survival & orbit telemetry
@@ -11,6 +12,7 @@ import { surfaceAtFeet, WaterMotion } from './water-motion.js';
 import { guardEye } from './disc/scene-cliffs.js';
 import { liftFor } from './camera-lift.js';
 import { prepareWorld, trackAsset } from './arrival.js';
+import { Tread } from './disc/tread.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -20,7 +22,8 @@ import { createTownKit, createFlames } from './world-town.js';
 import { CORE_SOLIDS } from './core-solids.js';
 import { SPAWN, arrivalSpot } from './town-plan.js';
 import { createFlora } from './world-flora.js';
-import { Skylight } from './world-skylight.js';
+import { skyMoved, weatherBlend, caveWeight, eveningWeight } from './fjord-light.js';
+import { Skylight, skylight } from './world-skylight.js';
 import { WalkerShadows } from './world-walkers.js';
 import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
@@ -76,7 +79,7 @@ import { buildFloor15MapFill } from './world-fill.js';
 import { DiscWorld, WALK_R } from './disc/index.js';
 import { closeFiles, withFileUrl } from './disc/files.js';
 import { PlaceTitles, placeAt } from './place-titles.js';
-import { outside, deckAt, sealField } from './disc/field.js';
+import { outside, deckAt, sealField, field } from './disc/field.js';
 import { castCliff } from './disc/cliff.js';
 import { SoftShadows, calmCasters } from './disc/soft-shadows.js';
 import { WaterSplash } from './disc/splash.js';
@@ -344,10 +347,14 @@ export class Floor015WorldEngine {
     this.aincradClock.setHours(CLEAR_DAY_HOUR);
     this.aincradSky = null;
     this._skyFill = new THREE.Color(0x8fb6ea);
+    this._lateFill = new THREE.Color(0x95bce4);
+    this._mixedFill = new THREE.Color();
     this._overcastFill = new THREE.Color(0xa9b8c4);
     this._clear = 1; // 1 = clear sky, 0 = closed cloud; follows the weather
     this._lowSun = new THREE.Color(1, 0.56, 0.25);
     this._breakSun = new THREE.Color(0xffe9cc);
+    this._lateSun = new THREE.Color(0xffedda);
+    this._mixedSun = new THREE.Color();
     this._shadowDir = new THREE.Vector3();
     this.skySource = null;
     this.nearWeather = null;
@@ -619,21 +626,20 @@ export class Floor015WorldEngine {
   // Keep the render loop and simulation idle behind the cover. A first
   // synchronous draw must succeed before the title controls are enabled.
   startPreview() {
+    this._shown = true;
     this.clock.getDelta();
     this._animate();
   }
 
   _startWhenCompiled() {
-    this.programsReady = this.warmupShaders();
-    return prepareWorld(this, async progress => {
-      await this.programsReady;
-      if (this._disposed) return null;
+    this.programsReady = this.warmupShaders().then(() => {
+      if (this._disposed) return;
       this._running = true;
       this._updateCamera(0);
       this.townCrowd = createBrineholdCrowd(this);
       this.townCrowd.preload();
-      // Stagger ground and disc decoders on memory-constrained devices.
-      await this.mats.ground.ready;
+    });
+    return prepareWorld(this, async progress => {
       if (this._disposed) return null;
       this.disc = new DiscWorld(this);
       const d = await this.disc.load(progress);
@@ -668,9 +674,8 @@ export class Floor015WorldEngine {
     if (!['cinema', 'balanced', 'fast'].includes(mode)) mode = 'cinema';
     this.qualityMode = mode;
     if (!silent) this._qualityPinned = true;
-    const applyShadowConfig = (size, halfExtent) => {
+    const applyShadowConfig = (size, halfExtent, farSize) => {
       if (!this.sun) return;
-      if (FINE && size === 2048) size = 4096;
       if (this.sun.shadow.mapSize.x !== size) {
         this.sun.shadow.mapSize.set(size, size);
         if (this.sun.shadow.map) {
@@ -684,16 +689,24 @@ export class Floor015WorldEngine {
       this.sun.shadow.camera.bottom = -halfExtent;
       this.sun.shadow.camera.updateProjectionMatrix();
       this._shadowHalfExtent = halfExtent;
+      if (this.farSun && farSize && this.farSun.shadow.mapSize.x !== farSize) {
+        this.farSun.shadow.mapSize.set(farSize, farSize);
+        if (this.farSun.shadow.map) {
+          this.farSun.shadow.map.dispose();
+          this.farSun.shadow.map = null;
+        }
+        if (this._farAt) this._farAt.x = 1e9;
+      }
     };
     if (mode === 'cinema') {
       this.drs?.configure(1.25, 2_600_000);
-      applyShadowConfig(4096, 124);
+      applyShadowConfig(FINE ? 4096 : 2048, 124, FINE ? 4096 : 2048);
       this.useMirrorReflection = false;
       this._ensurePostPipeline();
     } else if (mode === 'balanced') {
       // Windows display scaling (125 %, 150 %) makes one CSS pixel cover more than one screen pixel: draw them all, up to 1080p in total.
       this.drs?.configure(1.0, 2_100_000, 2);
-      applyShadowConfig(LITE ? 1024 : 2048, 88);
+      applyShadowConfig(LITE ? 1024 : 2048, 88, LITE ? 1024 : 2048);
       if (!LITE && !this._postTooSlow) this._ensurePostPipeline(); // bloom, light shafts and contact shade are part of the normal picture on a computer
       this.useMirrorReflection = false;
     } else {
@@ -758,9 +771,9 @@ export class Floor015WorldEngine {
 
   /**
    * Builds the shaders `root` (default: the whole floor) needs on one pipeline and resolves when the driver has finished.
-   * In play the work is handed over a few milliseconds per frame, objects on show first.
+   * In play the work is handed over a few milliseconds per frame, objects on show first. Behind the arrival screen the steps are longer.
    */
-  async buildShaders(cinema, root = null, { slice = this._running ? 6 : 1e9, shownOnly = false } = {}) {
+  async buildShaders(cinema, root = null, { slice = this._shown ? 6 : this._running ? 60 : 1e9, shownOnly = false } = {}) {
     const r = this.renderer, shown = [], hidden = [], nothing = () => {};
     const collect = (o, on) => {
       on = on && o.visible;
@@ -976,6 +989,8 @@ export class Floor015WorldEngine {
     this.sun.position.set(110, 96, 148);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.autoUpdate = false;
+    this.sun.shadow.needsUpdate = true;
     this.sun.shadow.camera.near = 20;
     this.sun.shadow.camera.far = 420;
     const d = 124;
@@ -993,7 +1008,7 @@ export class Floor015WorldEngine {
     // drawn again only after a long walk or a change of the sun, never per frame.
     this.farSun = new THREE.DirectionalLight(0x000000, 0);
     this.farSun.castShadow = true;
-    this.farSun.shadow.mapSize.set(LITE ? 1024 : FINE ? 4096 : 2048, LITE ? 1024 : FINE ? 4096 : 2048);
+    this.farSun.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048);
     this.farSun.shadow.autoUpdate = false;
     Object.assign(this.farSun.shadow.camera, { left: -FAR_SHADOW_R, right: FAR_SHADOW_R, top: FAR_SHADOW_R, bottom: -FAR_SHADOW_R, near: 20, far: 1400 });
     this.farSun.shadow.camera.userData.far = true;
@@ -1156,16 +1171,18 @@ export class Floor015WorldEngine {
           float clear = (1.0 - smoothstep(0.25, 2.6, waterDepth)) * min(1.0, abs(V.y) * 1.45 + 0.22);
           ocean = mix(ocean, vec3(0.07, 0.15, 0.14) + sqrt(max(bed, vec3(0.0))) * vec3(0.38, 0.40, 0.33), clear * 0.68);
 
-          // 3. 3x3 Matrix 3-Iteration 3D Dynamic Caustics across shallow tidal flats!
-          vec2 refr = a * 0.48 + q * 0.36;
-          vec3 w = vec3(refr, t * 0.21);
-          mat3 roll = mat3(-2.0, -1.0, 2.0, 3.0, -2.0, 1.0, 1.0, 2.0, 2.0);
-          float caustic = 1.0;
-          for (int k = 0; k < 3; k++) {
-            w = roll * w * (k == 0 ? 0.71 : 1.13);
-            caustic = min(caustic, length(0.5 - fract(w)));
+          // 3. 3x3 Matrix 3-Iteration 3D Dynamic Caustics across shallow tidal flats (early-out in deep/distant water)
+          if (waterDepth < 2.6 && d < 120.0 && clear > 0.005) {
+            vec2 refr = a * 0.48 + q * 0.36;
+            vec3 w = vec3(refr, t * 0.21);
+            mat3 roll = mat3(-2.0, -1.0, 2.0, 3.0, -2.0, 1.0, 1.0, 2.0, 2.0);
+            float caustic = 1.0;
+            for (int k = 0; k < 3; k++) {
+              w = roll * w * (k == 0 ? 0.71 : 1.13);
+              caustic = min(caustic, length(0.5 - fract(w)));
+            }
+            ocean += vec3(0.20, 0.25, 0.21) * pow(max(0.0, 1.0 - caustic), 4.6) * clear * (0.25 + 0.75 * distFade) * (1.0 - 0.55 * uDusk);
           }
-          ocean += vec3(0.20, 0.25, 0.21) * pow(max(0.0, 1.0 - caustic), 4.6) * clear * (0.25 + 0.75 * distFade) * (1.0 - 0.55 * uDusk);
 
           // 4. Real-Time Planar Reflection (mirrorRT) + Fine Capillary Breakup + Fresnel Blend
           vec3 mir;
@@ -1181,15 +1198,15 @@ export class Floor015WorldEngine {
             mir = mix(pow(max(mirA, vec3(0.001)), mirGamma), pow(max(mirB, vec3(0.001)), mirGamma), 0.52);
           } else {
             mir = mix(uHorizonCol, uZenithCol, smoothstep(0.0, 0.6, bounceDir.y));
-            float walk = 2.0, was = 0.0;
-            for (int i = 0; i < 16; i++) {
+            float walk = 4.0;
+            for (int i = 0; i < 7; i++) {
               vec3 at = vWorldPos + bounceDir * walk; vec2 huv = (at.xz + 340.0) / 680.0; if (max(abs(huv.x - 0.5), abs(huv.y - 0.5)) > 0.495) break;
               float top = texture2D(uHeightMap, huv).r;
               if (top > at.y) {
                 float bed = texture2D(uNoise, vec2((at.x + at.z) * 0.004, at.y * 0.045)).r, face = 0.62 + 0.38 * smoothstep(0.0, 24.0, at.y);
                 vec3 rock = mix(vec3(0.40, 0.35, 0.29), vec3(0.72, 0.64, 0.51), smoothstep(0.3, 0.7, bed)) * face; mir = mix(mir, rock, 0.8 * smoothstep(0.0, 30.0, top - at.y) * (1.0 - smoothstep(90.0, 240.0, walk))); break;
               }
-              was = walk; walk *= 1.36;
+              walk *= 1.68;
             }
           }
 
@@ -1522,7 +1539,7 @@ export class Floor015WorldEngine {
     this.scene.add(this.terrainMesh);
     const assetReady = () => { this._shadowDirty = true; this.menuDirty = true; };
     this.town = createTownKit(this.scene, this.mats, {
-      prepare: (obj) => this.buildShaders(!!this.useCinemaPipeline, obj),
+      prepare: (obj) => (this._running ? this.buildShaders(!!(this.cinemaWanted ?? this.useCinemaPipeline), obj) : Promise.resolve()),
       onUpdate: assetReady
     });
     this.flames = createFlames(this.scene, this.mats.noiseField, BLOOM_LAYER);
@@ -1545,7 +1562,7 @@ export class Floor015WorldEngine {
       addCircleCollider: (x, z, r, minY, maxY) => this.colliders.push({ type: 'circle', x, z, r, minY, maxY }),
       addBoxCollider: (x, z, hx, hz, ry, minY, maxY) => this.colliders.push({ type: 'box', x, z, hx, hz, rotY: ry, minY, maxY }),
       addHalo: this.animRefs.addHalo,
-      prepare: (obj) => this.buildShaders(!!this.useCinemaPipeline, obj),
+      prepare: (obj) => (this._running ? this.buildShaders(!!(this.cinemaWanted ?? this.useCinemaPipeline), obj) : Promise.resolve()),
       onUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
     });
     this.animRefs.cages = [this.gorgeScene.cage];
@@ -2564,26 +2581,41 @@ export class Floor015WorldEngine {
    * Light from the shared sky, graded for this floor: a stronger low sun and a greyer fill, so strata and
    * timber keep their relief. The sky module rewrites both intensities on every call.
    */
-  _applySkyLight(withEnvironment = false) {
+  _applySkyLight(withEnvironment = false, dt = 0) {
     this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, ...(withEnvironment ? { scene: this.scene } : null) });
     updateGrade(this.aincradSky.lighting.keyDir, this.waterY);
-    this._followWeather();
+    this._followWeather(dt);
+    const sky = this.aincradSky.lighting;
+    this._caveShade = caveWeight(this.playerPos, field.meta?.scenes?.cave);
+    const w = skylight.uEvening.value = eveningWeight(sky, this._caveShade, this.lightingMood);
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.9, 1.68, w);
+    this._mixedFill.copy(this._skyFill).lerp(this._lateFill, w);
+    this._mixedSun.copy(this._breakSun).lerp(this._lateSun, w);
     if (this.lightingMood === 'dusk' || this.lightingMood === 'dawn') {
       const L = this.aincradSky.lighting, up = L.isMoon ? 0 : THREE.MathUtils.smoothstep(L.keyDir.y, 0.02, 0.12) * (0.25 + 0.75 * this._clear);
       if (up > 0) { // golden hour: a low, strong sun against violet shade
-        this.sun.intensity = Math.max(this.sun.intensity, 5.6 * up);
+        this.sun.intensity = Math.max(this.sun.intensity, 4.75 * up);
         this.sun.color.lerp(this._lowSun, 0.75 * up);
-        this.hemi.intensity = Math.max(this.hemi.intensity, 0.55);
+        this.hemi.intensity = THREE.MathUtils.lerp(1.04, 0.76, up);
+        this.hemi.color.lerp(this._mixedFill, 0.72 * up);
       }
       return;
     }
-    if (this.lightingMood !== 'warning' && this.aincradSky.lighting.night > 0.5) { this.sun.intensity = Math.min(this.sun.intensity, 0.55); this.hemi.intensity = 0.30; return; } if (this.lightingMood !== 'afternoon') return;
+    if (this.lightingMood === 'warning') return;
+    const moon = THREE.MathUtils.smoothstep(sky.night, 0.25, 0.75);
+    const moonKey = Math.min(this.sun.intensity, 0.55);
+    if (this.lightingMood === 'night') {
+      this.sun.intensity = moonKey;
+      this.hemi.intensity = 0.30;
+      return;
+    }
     // Clear sky: strong warm sun, blue shade. Closed sky: the sun fades and grey light comes from everywhere.
     const k = this._clear;
-    this.sun.intensity = (1.1 + 5.5 * k) * THREE.MathUtils.smoothstep(this.aincradSky.lighting.sunDir.y, -0.04, 0.12); // the evening sun fades as it sets
-    this.sun.color.lerp(this._breakSun, 0.8);
-    this.hemi.intensity = 1.25 - 0.45 * k;
-    this.hemi.color.copy(this._overcastFill).lerp(this._skyFill, k);
+    this.sun.intensity = THREE.MathUtils.lerp(1.1 + 5.5 * k, 0.85 + 5.1 * k, w) * THREE.MathUtils.smoothstep(this.aincradSky.lighting.sunDir.y, -0.04, 0.12); // the evening sun fades as it sets
+    this.sun.intensity = THREE.MathUtils.lerp(this.sun.intensity, moonKey, moon);
+    this.sun.color.lerp(this._mixedSun, 0.8 * (1 - moon));
+    this.hemi.intensity = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.25 - 0.45 * k, 1.46 - 0.54 * k, w), 0.30, moon);
+    this.hemi.color.lerp(this._mixedFill.lerp(this._overcastFill, 1 - k), 1 - moon);
   }
 
   /** The hour nearest to `from` at which the sun still stands above the hills; sunrise and sunset move with the season. */
@@ -2597,9 +2629,9 @@ export class Floor015WorldEngine {
   }
 
   /** The clouds of the shared sky and the strength of the sun follow the weather of the floor. */
-  _followWeather() {
+  _followWeather(dt) {
     const want = SKY_CLEAR[WEATHERS[this.weatherIdx]?.id] ?? 1, was = this._clear;
-    this._clear = Math.abs(want - was) < 0.004 || !this._running ? want : was + (want - was) * 0.02;
+    this._clear = Math.abs(want - was) < 0.004 || !this._running ? want : weatherBlend(was, want, dt);
     const u = this.aincradSky.uniforms, k = this._clear;
     if (!u?.uCloudCov || this._cloudK === k) return;
     this._cloudK = k;
@@ -2800,129 +2832,132 @@ export class Floor015WorldEngine {
   _resolveHorizontalColliders(x, z, y, entityRadius, includeActors = false, ignoreMonster = null) {
     let px = x, pz = z;
     let hit = false;
-    if (this.colliders.length !== this._colGridCount) {
-      this._rebuildColGrid();
-    }
-    const grid = this._colGrid;
-    const invCell = 1 / 16;
-    const pad = entityRadius + 1.0;
-
-    for (let pass = 0; pass < 2; pass++) {
-      const stamp = ++this._colStamp;
-      const x0 = Math.floor((px - pad) * invCell);
-      const x1 = Math.floor((px + pad) * invCell);
-      const z0 = Math.floor((pz - pad) * invCell);
-      const z1 = Math.floor((pz + pad) * invCell);
-      for (let gx = x0; gx <= x1; gx++) {
-        for (let gz = z0; gz <= z1; gz++) {
-          const bucket = grid.get(((gx + 512) << 10) | (gz + 512));
-          if (!bucket) continue;
-          for (let bi = 0; bi < bucket.length; bi++) {
-            const c = bucket[bi];
-            if (c._stamp === stamp) continue;
-            c._stamp = stamp;
-            if (y + 1.8 < c.minY || y > c.maxY) continue;
-            if (c.type === 'circle') {
-              const dx = px - c.x;
-              const dz = pz - c.z;
-              const minD = c.r + entityRadius;
-              const dSq = dx * dx + dz * dz;
-              if (dSq < minD * minD) {
-                const d = Math.sqrt(dSq);
-                if (d > 1e-4) {
-                  const push = minD - d;
-                  px += (dx / d) * push;
-                  pz += (dz / d) * push;
-                } else {
-                  px += minD;
-                }
-                hit = true;
-              }
-            } else {
-              // Oriented Box (OBB) in XZ plane (Three.js +Y rotation convention)
-              const cos = c._cos;
-              const sin = c._sin;
-              const rx = px - c.x;
-              const rz = pz - c.z;
-              const lx = rx * cos - rz * sin;
-              const lz = rx * sin + rz * cos;
-              const cx = Math.max(-c.hx, Math.min(c.hx, lx));
-              const cz = Math.max(-c.hz, Math.min(c.hz, lz));
-              const dx = lx - cx;
-              const dz = lz - cz;
-              const dSq = dx * dx + dz * dz;
-              if (dSq < entityRadius * entityRadius) {
-                let nlx = lx, nlz = lz;
-                if (dSq > 1e-6) {
-                  const d = Math.sqrt(dSq);
-                  const push = entityRadius - d;
-                  nlx += (dx / d) * push;
-                  nlz += (dz / d) * push;
-                } else {
-                  // Inside OBB core -> push out along nearest face
-                  const penX = c.hx - Math.abs(lx) + entityRadius;
-                  const penZ = c.hz - Math.abs(lz) + entityRadius;
-                  if (penX < penZ) nlx = (lx >= 0 ? c.hx + entityRadius : -(c.hx + entityRadius));
-                  else nlz = (lz >= 0 ? c.hz + entityRadius : -(c.hz + entityRadius));
-                }
-                px = c.x + (nlx * cos + nlz * sin);
-                pz = c.z + (-nlx * sin + nlz * cos);
-                hit = true;
-              }
-            }
-          }
-        }
+    const rSq = x * x + z * z;
+    if (rSq < 360 * 360) {
+      if (this.colliders.length !== this._colGridCount) {
+        this._rebuildColGrid();
       }
+      const grid = this._colGrid;
+      const invCell = 1 / 16;
+      const pad = entityRadius + 1.0;
 
-      if (includeActors) {
-        // Solid capsule separation against all 5 NPCs
-        for (let i = 0; i < this.npcs.length; i++) {
-          const n = this.npcs[i];
-          if (Math.abs(y - n.y) > 2.2) continue;
-          const dx = px - n.def.x;
-          const dz = pz - n.def.z;
-          const minD = (n.radius || 0.68) + entityRadius;
-          const dSq = dx * dx + dz * dz;
-          if (dSq < minD * minD) {
-            const d = Math.sqrt(dSq);
-            if (d > 1e-4) {
-              const push = minD - d;
-              px += (dx / d) * push;
-              pz += (dz / d) * push;
-            } else {
-              px += minD;
+      for (let pass = 0; pass < 2; pass++) {
+        const stamp = ++this._colStamp;
+        const x0 = Math.floor((px - pad) * invCell);
+        const x1 = Math.floor((px + pad) * invCell);
+        const z0 = Math.floor((pz - pad) * invCell);
+        const z1 = Math.floor((pz + pad) * invCell);
+        for (let gx = x0; gx <= x1; gx++) {
+          for (let gz = z0; gz <= z1; gz++) {
+            const bucket = grid.get(((gx + 512) << 10) | (gz + 512));
+            if (!bucket) continue;
+            for (let bi = 0; bi < bucket.length; bi++) {
+              const c = bucket[bi];
+              if (c._stamp === stamp) continue;
+              c._stamp = stamp;
+              if (y + 1.8 < c.minY || y > c.maxY) continue;
+              if (c.type === 'circle') {
+                const dx = px - c.x;
+                const dz = pz - c.z;
+                const minD = c.r + entityRadius;
+                const dSq = dx * dx + dz * dz;
+                if (dSq < minD * minD) {
+                  const d = Math.sqrt(dSq);
+                  if (d > 1e-4) {
+                    const push = minD - d;
+                    px += (dx / d) * push;
+                    pz += (dz / d) * push;
+                  } else {
+                    px += minD;
+                  }
+                  hit = true;
+                }
+              } else {
+                // Oriented Box (OBB) in XZ plane (Three.js +Y rotation convention)
+                const cos = c._cos;
+                const sin = c._sin;
+                const rx = px - c.x;
+                const rz = pz - c.z;
+                const lx = rx * cos - rz * sin;
+                const lz = rx * sin + rz * cos;
+                const cx = Math.max(-c.hx, Math.min(c.hx, lx));
+                const cz = Math.max(-c.hz, Math.min(c.hz, lz));
+                const dx = lx - cx;
+                const dz = lz - cz;
+                const dSq = dx * dx + dz * dz;
+                if (dSq < entityRadius * entityRadius) {
+                  let nlx = lx, nlz = lz;
+                  if (dSq > 1e-6) {
+                    const d = Math.sqrt(dSq);
+                    const push = entityRadius - d;
+                    nlx += (dx / d) * push;
+                    nlz += (dz / d) * push;
+                  } else {
+                    // Inside OBB core -> push out along nearest face
+                    const penX = c.hx - Math.abs(lx) + entityRadius;
+                    const penZ = c.hz - Math.abs(lz) + entityRadius;
+                    if (penX < penZ) nlx = (lx >= 0 ? c.hx + entityRadius : -(c.hx + entityRadius));
+                    else nlz = (lz >= 0 ? c.hz + entityRadius : -(c.hz + entityRadius));
+                  }
+                  px = c.x + (nlx * cos + nlz * sin);
+                  pz = c.z + (-nlx * sin + nlz * cos);
+                  hit = true;
+                }
+              }
             }
-            hit = true;
           }
         }
-        // Solid capsule separation against moving East villagers & patrols (mapFill)
-        const xNpcs = this.mapFill?.extraNpcs;
-        if (xNpcs) for (let i = 0; i < xNpcs.length; i++) {
-          const n = xNpcs[i];
-          if (Math.abs(y - n.y) > 2.2) continue;
-          const dx = px - n.def.x, dz = pz - n.def.z, minD = 0.65 + entityRadius, dSq = dx * dx + dz * dz;
-          if (dSq < minD * minD) { const d = Math.sqrt(dSq); if (d > 1e-4) { px += (dx / d) * (minD - d); pz += (dz / d) * (minD - d); } else px += minD; hit = true; }
-        }
-        // Solid capsule separation against living ground monsters
-        for (let i = 0; i < this.monsters.length; i++) {
-          const m = this.monsters[i];
-          if (!m.alive || !m.mesh.visible || m.def.flying || m === ignoreMonster) continue;
-          if (Math.abs(y - m.pos.y) > 2.4) continue;
-          const mr = m.def.elite ? 1.65 : (m.def.id === 'hollow_lobster' ? 1.15 : 0.92);
-          const dx = px - m.pos.x;
-          const dz = pz - m.pos.z;
-          const minD = mr + entityRadius;
-          const dSq = dx * dx + dz * dz;
-          if (dSq < minD * minD) {
-            const d = Math.sqrt(dSq);
-            if (d > 1e-4) {
-              const push = minD - d;
-              px += (dx / d) * push;
-              pz += (dz / d) * push;
-            } else {
-              px += minD;
+
+        if (includeActors) {
+          // Solid capsule separation against all 5 NPCs
+          for (let i = 0; i < this.npcs.length; i++) {
+            const n = this.npcs[i];
+            if (Math.abs(y - n.y) > 2.2) continue;
+            const dx = px - n.def.x;
+            const dz = pz - n.def.z;
+            const minD = (n.radius || 0.68) + entityRadius;
+            const dSq = dx * dx + dz * dz;
+            if (dSq < minD * minD) {
+              const d = Math.sqrt(dSq);
+              if (d > 1e-4) {
+                const push = minD - d;
+                px += (dx / d) * push;
+                pz += (dz / d) * push;
+              } else {
+                px += minD;
+              }
+              hit = true;
             }
-            hit = true;
+          }
+          // Solid capsule separation against moving East villagers & patrols (mapFill)
+          const xNpcs = this.mapFill?.extraNpcs;
+          if (xNpcs) for (let i = 0; i < xNpcs.length; i++) {
+            const n = xNpcs[i];
+            if (Math.abs(y - n.y) > 2.2) continue;
+            const dx = px - n.def.x, dz = pz - n.def.z, minD = 0.65 + entityRadius, dSq = dx * dx + dz * dz;
+            if (dSq < minD * minD) { const d = Math.sqrt(dSq); if (d > 1e-4) { px += (dx / d) * (minD - d); pz += (dz / d) * (minD - d); } else px += minD; hit = true; }
+          }
+          // Solid capsule separation against living ground monsters
+          for (let i = 0; i < this.monsters.length; i++) {
+            const m = this.monsters[i];
+            if (!m.alive || !m.mesh.visible || m.def.flying || m === ignoreMonster) continue;
+            if (Math.abs(y - m.pos.y) > 2.4) continue;
+            const mr = m.def.elite ? 1.65 : (m.def.id === 'hollow_lobster' ? 1.15 : 0.92);
+            const dx = px - m.pos.x;
+            const dz = pz - m.pos.z;
+            const minD = mr + entityRadius;
+            const dSq = dx * dx + dz * dz;
+            if (dSq < minD * minD) {
+              const d = Math.sqrt(dSq);
+              if (d > 1e-4) {
+                const push = minD - d;
+                px += (dx / d) * push;
+                pz += (dz / d) * push;
+              } else {
+                px += minD;
+              }
+              hit = true;
+            }
           }
         }
       }
@@ -2931,7 +2966,7 @@ export class Floor015WorldEngine {
     this._colScratch.x = px;
     this._colScratch.z = pz;
     this._colScratch.hit = hit;
-    if (this.disc?.ready) this.disc.collide(px, pz, y, entityRadius, this._colScratch, includeActors);
+    if (this.disc?.ready && rSq > 320 * 320) this.disc.collide(px, pz, y, entityRadius, this._colScratch, includeActors);
     return this._colScratch;
   }
 
@@ -3113,7 +3148,7 @@ export class Floor015WorldEngine {
     }
     const near = (x, z, R) => (x - p.x) ** 2 + (z - p.z) ** 2 < R * R;
     for (const m of this.monsters) if (m.alive && m.mesh?.visible && near(m.pos.x, m.pos.z, 45)) S.add(m.pos.x, m.pos.y, m.pos.z, 0.75, 1.3, k, G);
-    for (const q of this.disc?.crowd?.active || []) if (near(q.wx ?? q.x, q.wz ?? q.z, 42)) S.add(q.wx ?? q.x, q.wy ?? q.y0, q.wz ?? q.z, 0.33, q.milk ? 0.9 : 1.65, k); for (const q of this.townCrowd?.listAll() || []) if (near(q.x, q.z, 42)) S.add(q.x, q.y, q.z, q.kid ? 0.25 : 0.33, q.kid ? 1.15 : 1.65, k);
+    for (const q of this.disc?.crowd?.active || []) if (near(q.wx ?? q.x, q.wz ?? q.z, 42)) S.add(q.wx ?? q.x, q.wy ?? q.y0, q.wz ?? q.z, 0.33, q.milk ? 0.9 : 1.65, k + 0.76 * (this._caveShade || 0)); for (const q of this.townCrowd?.listAll() || []) if (near(q.x, q.z, 42)) S.add(q.x, q.y, q.z, q.kid ? 0.25 : 0.33, q.kid ? 1.15 : 1.65, k);
     for (const q of this.disc?.herd?.live || []) if (near(q.x, q.z, 50)) S.add(q.x, q.y, q.z, q.K.r * q.s, q.K.h * q.s * 0.8, k, G);
     S.end();
   }
@@ -3776,7 +3811,7 @@ export class Floor015WorldEngine {
     settleWorldField(this.state, m.rewardLife).then(receipt => {
       m.rewardPending = false;
       if (receipt.ok) m.respawnTimer = (fieldRewards.life(m.rewardSpawn, m.def.id)?.wait ?? 0) / 1000;
-      this.cb.onFieldReward?.(receipt);
+      this.cb.onFieldReward?.(receipt, m.def);
       if (receipt.growth?.level > receipt.growth?.fromLevel) this.playerAvatar?.smile?.();
       this._emitHud();
     });
@@ -4782,7 +4817,12 @@ export class Floor015WorldEngine {
       this.rainLines.geometry.attributes.position.needsUpdate = true;
     }
 
-    // Animate Cableway Waterwheels, Status Flags & Wooden-Iron Cages
+    // Animate Cableway Waterwheels, Status Flags & Wooden-Iron Cages (skip when >520m out in outer disc)
+    const camX = this.camera.position.x, camZ = this.camera.position.z;
+    const inCoreMachinery = this.camMode === 'orbit' || this.ridingCage || this.waitingForCage
+      || (px * px + pz * pz) < 520 * 520 || (camX * camX + camZ * camZ) < 520 * 520;
+    if (!inCoreMachinery) return;
+
     const maxWind = this.state.world_flags.flag_f015_cableway_reinforced ? 16.0 : 14.0;
     const halted = w.wind > maxWind;
     this.animRefs.cableFlags.forEach(f => {
@@ -5267,16 +5307,22 @@ export class Floor015WorldEngine {
   }
 
   _updateMonstersAndWorld(dt) {
-    // Update Ore & fill_node cooldowns
-    for (const it of this.interactables) {
-      if (it.type === 'ore' && it.cooldown > 0) {
-        it.cooldown = Math.max(0, it.cooldown - dt);
-        if (it.cooldown === 0) this._syncOreVeinScale(it.oreIdx, 1.0);
-      } else if (it.type === 'fill_node' && it.cooldown > 0) {
-        it.cooldown = Math.max(0, it.cooldown - dt);
-        if (it.cooldown === 0) {
-          const nv = this.mapFill?.nodeVisuals?.get(it.id);
-          if (nv) nv.holder.scale.setScalar(1.0);
+    const pxW = this.playerPos.x, pzW = this.playerPos.z;
+    const camX = this.camera.position.x, camZ = this.camera.position.z;
+    const inCore = this.camMode === 'orbit' || (pxW * pxW + pzW * pzW) < 520 * 520 || (camX * camX + camZ * camZ) < 520 * 520;
+
+    if (inCore) {
+      // Update Ore & fill_node cooldowns
+      for (const it of this.interactables) {
+        if (it.type === 'ore' && it.cooldown > 0) {
+          it.cooldown = Math.max(0, it.cooldown - dt);
+          if (it.cooldown === 0) this._syncOreVeinScale(it.oreIdx, 1.0);
+        } else if (it.type === 'fill_node' && it.cooldown > 0) {
+          it.cooldown = Math.max(0, it.cooldown - dt);
+          if (it.cooldown === 0) {
+            const nv = this.mapFill?.nodeVisuals?.get(it.id);
+            if (nv) nv.holder.scale.setScalar(1.0);
+          }
         }
       }
     }
@@ -5290,8 +5336,8 @@ export class Floor015WorldEngine {
       }
     }
 
-    // Update all 5 canonical monster species AI & animation
-    for (const m of this.monsters) {
+    // Update all 5 canonical monster species AI & animation (skip when far out in outer disc)
+    if (inCore) for (const m of this.monsters) {
       if (!m.alive) {
         if (m.rewardPending) continue;
         m.respawnTimer -= dt;
@@ -5557,154 +5603,166 @@ export class Floor015WorldEngine {
 
     // Update NPC Quest Markers + 3-tier Zero-GC Distance LOD (<28m shared GLB / 28-85m proxy / >85m hidden!)
     const isOrbit = this.camMode === 'orbit' || this.camera.position.y > 160;
-    const npcAlwaysNear = this.camMode === 'qa' || this.camMode === 'orbit';
-    for (let idx = 0; idx < this.npcs.length; idx++) {
-      const n = this.npcs[idx];
-      const dSq = (this.playerPos.x - n.def.x) ** 2 + (this.playerPos.z - n.def.z) ** 2;
-      const camDSq = (this.camera.position.x - n.def.x) ** 2 + (this.camera.position.z - n.def.z) ** 2;
-      const bestDSq = npcAlwaysNear ? camDSq : Math.min(dSq, camDSq);
-      if (bestDSq >= 85 * 85 && !isOrbit) {
-        n.mesh.visible = false;
-        continue;
-      }
-      n.mesh.visible = true;
-      const reach = n.rig ? 45 : 28;
-      const showGlb = !!n.glbVisual && !isOrbit && bestDSq < reach * reach;
-      if (showGlb && n.rig) n.rig.update(dt, this.playerPos, this.talkingNpcId === n.def.id);
-      if (n.glbVisual) n.glbVisual.visible = showGlb;
-      if (n.mesh.userData.procBody) n.mesh.userData.procBody.visible = !showGlb;
+    if (inCore) {
+      const npcAlwaysNear = this.camMode === 'qa' || this.camMode === 'orbit';
+      for (let idx = 0; idx < this.npcs.length; idx++) {
+        const n = this.npcs[idx];
+        const dSq = (this.playerPos.x - n.def.x) ** 2 + (this.playerPos.z - n.def.z) ** 2;
+        const camDSq = (this.camera.position.x - n.def.x) ** 2 + (this.camera.position.z - n.def.z) ** 2;
+        const bestDSq = npcAlwaysNear ? camDSq : Math.min(dSq, camDSq);
+        if (bestDSq >= 85 * 85 && !isOrbit) {
+          n.mesh.visible = false;
+          continue;
+        }
+        n.mesh.visible = true;
+        const reach = n.rig ? 45 : 28;
+        const showGlb = !!n.glbVisual && !isOrbit && bestDSq < reach * reach;
+        if (showGlb && n.rig) n.rig.update(dt, this.playerPos, this.talkingNpcId === n.def.id);
+        if (n.glbVisual) n.glbVisual.visible = showGlb;
+        if (n.mesh.userData.procBody) n.mesh.userData.procBody.visible = !showGlb;
 
-      const hasAction = n.def.questIds.some(qid => this.state.quests[qid]?.status !== 'completed');
-      if (n.mesh.userData.nameplate) n.mesh.userData.nameplate.visible = !isOrbit && bestDSq < 36 * 36;
-      if (n.mesh.userData.ring) n.mesh.userData.ring.visible = !isOrbit && bestDSq < 36 * 36;
-      if (n.mesh.userData.questMarker) {
-        n.mesh.userData.questMarker.visible = hasAction && !isOrbit && bestDSq < 48 * 48;
-        n.mesh.userData.questMarker.position.y = 3.65 + Math.sin(this.elapsed * 3.2) * 0.16;
+        const hasAction = n.def.questIds.some(qid => this.state.quests[qid]?.status !== 'completed');
+        if (n.mesh.userData.nameplate) n.mesh.userData.nameplate.visible = !isOrbit && bestDSq < 36 * 36;
+        if (n.mesh.userData.ring) n.mesh.userData.ring.visible = !isOrbit && bestDSq < 36 * 36;
+        if (n.mesh.userData.questMarker) {
+          n.mesh.userData.questMarker.visible = hasAction && !isOrbit && bestDSq < 48 * 48;
+          n.mesh.userData.questMarker.position.y = 3.65 + Math.sin(this.elapsed * 3.2) * 0.16;
+        }
       }
-    }
 
-    // Distance-cull 6 basalt cliff spatial chunks (>175m in play cam!) & distant hero/building groups
-    const cliffChunks = this.animRefs?.cliffChunks;
-    if (cliffChunks?.length) {
-      for (let i = 0; i < cliffChunks.length; i++) {
-        const ch = cliffChunks[i];
+      // Distance-cull 6 basalt cliff spatial chunks (>175m in play cam!) & distant hero/building groups
+      const cliffChunks = this.animRefs?.cliffChunks;
+      if (cliffChunks?.length) {
+        for (let i = 0; i < cliffChunks.length; i++) {
+          const ch = cliffChunks[i];
+          if (isOrbit) {
+            ch.mesh.visible = true;
+          } else {
+            const cx = this.camera.position.x - ch.cx;
+            const cz = this.camera.position.z - ch.cz;
+            ch.mesh.visible = (cx * cx + cz * cz) <= 175 * 175;
+          }
+        }
+      }
+      const nearBossSluice = this._isSluiceShown(camX, camZ);
+      if (this.animRefs?.bossLabyrinth) this.animRefs.bossLabyrinth.visible = nearBossSluice;
+      if (this.animRefs?.sluiceGate) this.animRefs.sluiceGate.visible = nearBossSluice;
+      if (this.animRefs?.saltledgePanIm) {
+        this.animRefs.saltledgePanIm.visible = isOrbit || (((camX - 86) * (camX - 86) + (camZ + 2) * (camZ + 2)) <= 155 * 155);
+      }
+      this.town.update(this.camera);
+      this.flames.update(this.elapsed);
+      this.flora.update(this.camera.position, this.elapsed, false, this.camera);
+
+      // Distance-cull floating 3D landmark sprites in play cam (all visible in Orbit Overview!)
+      for (let i = 0; i < this.landmarkLabels.length; i++) {
+        const lb = this.landmarkLabels[i];
         if (isOrbit) {
-          ch.mesh.visible = true;
+          lb.sprite.visible = true;
         } else {
-          const cx = this.camera.position.x - ch.cx;
-          const cz = this.camera.position.z - ch.cz;
-          ch.mesh.visible = (cx * cx + cz * cz) <= 175 * 175;
+          const lx = camX - lb.x;
+          const lz = camZ - lb.z;
+          lb.sprite.visible = (lx * lx + lz * lz) <= 85 * 85;
         }
       }
-    }
-    const camX = this.camera.position.x;
-    const camZ = this.camera.position.z;
-    const nearBossSluice = this._isSluiceShown(camX, camZ);
-    if (this.animRefs?.bossLabyrinth) this.animRefs.bossLabyrinth.visible = nearBossSluice;
-    if (this.animRefs?.sluiceGate) this.animRefs.sluiceGate.visible = nearBossSluice;
-    if (this.animRefs?.saltledgePanIm) {
-      this.animRefs.saltledgePanIm.visible = isOrbit || (((camX - 86) * (camX - 86) + (camZ + 2) * (camZ + 2)) <= 155 * 155);
-    }
-    this.town.update(this.camera);
-    this.flames.update(this.elapsed);
-    this.flora.update(this.camera.position, this.elapsed);
 
-    // Distance-cull floating 3D landmark sprites in play cam (all visible in Orbit Overview!)
-    for (let i = 0; i < this.landmarkLabels.length; i++) {
-      const lb = this.landmarkLabels[i];
-      if (isOrbit) {
-        lb.sprite.visible = true;
-      } else {
-        const lx = camX - lb.x;
-        const lz = camZ - lb.z;
-        lb.sprite.visible = (lx * lx + lz * lz) <= 85 * 85;
-      }
-    }
-
-    // Refresh cableway station prompts (cached 2-station list instead of scanning all ~107 interactables)
-    const cables = this._cableInteractables ??= this.interactables.filter((it) => it.type === 'cableway');
-    for (let i = 0; i < cables.length; i++) {
-      const it = cables[i];
-      const destLabel = it.side === 'west' ? '東岸索爾特崖' : '西岸布萊恩港';
-      const destEn = it.side === 'west' ? 'Saltledge (East)' : 'Brinehold (West)';
-      const docked = this._findDockedCage(it.side);
-      const waiting = this.waitingForCage?.side === it.side;
-      if (docked) {
-        if (it._cState !== 'docked') {
-          it._cState = 'docked';
-          it.label = `[E] 登上主懸索吊籠前往${destLabel}（進站停靠中）`;
-          it.labelEn = `[E] Board Cable-Cage to ${destEn} (Docked)`;
-        }
-      } else {
-        const eta = this._getMinCageEtaSec(it.side);
-        const etaSec = Number.isFinite(eta) ? Math.max(1, Math.ceil(eta)) : -1;
-        const cState = `${waiting ? 'w' : 'n'}:${etaSec}`;
-        if (it._cState !== cState) {
-          it._cState = cState;
-          const etaTxt = etaSec > 0 ? `約 ${etaSec} 秒進站` : '強風停駛';
-          const etaEn = etaSec > 0 ? `arrives in ~${etaSec}s` : 'halted by high winds';
-          it.label = waiting
-            ? `⏳ 月台候車中（${etaTxt}，自動登籠）`
-            : `[E] 在月台候車前往${destLabel}（${etaTxt}）`;
-          it.labelEn = waiting
-            ? `⏳ Waiting at platform (${etaEn}, auto-boarding)`
-            : `[E] Wait at platform for ${destEn} (${etaEn})`;
+      // Refresh cableway station prompts (cached 2-station list instead of scanning all ~107 interactables)
+      const cables = this._cableInteractables ??= this.interactables.filter((it) => it.type === 'cableway');
+      for (let i = 0; i < cables.length; i++) {
+        const it = cables[i];
+        const destLabel = it.side === 'west' ? '東岸索爾特崖' : '西岸布萊恩港';
+        const destEn = it.side === 'west' ? 'Saltledge (East)' : 'Brinehold (West)';
+        const docked = this._findDockedCage(it.side);
+        const waiting = this.waitingForCage?.side === it.side;
+        if (docked) {
+          if (it._cState !== 'docked') {
+            it._cState = 'docked';
+            it.label = `[E] 登上主懸索吊籠前往${destLabel}（進站停靠中）`;
+            it.labelEn = `[E] Board Cable-Cage to ${destEn} (Docked)`;
+          }
+        } else {
+          const eta = this._getMinCageEtaSec(it.side);
+          const etaSec = Number.isFinite(eta) ? Math.max(1, Math.ceil(eta)) : -1;
+          const cState = `${waiting ? 'w' : 'n'}:${etaSec}`;
+          if (it._cState !== cState) {
+            it._cState = cState;
+            const etaTxt = etaSec > 0 ? `約 ${etaSec} 秒進站` : '強風停駛';
+            const etaEn = etaSec > 0 ? `arrives in ~${etaSec}s` : 'halted by high winds';
+            it.label = waiting
+              ? `⏳ 月台候車中（${etaTxt}，自動登籠）`
+              : `[E] 在月台候車前往${destLabel}（${etaTxt}）`;
+            it.labelEn = waiting
+              ? `⏳ Waiting at platform (${etaEn}, auto-boarding)`
+              : `[E] Wait at platform for ${destEn} (${etaEn})`;
+          }
         }
       }
     }
 
-    // S14 Hysteresis-stabilized Interact Target Selection (pooled zero-GC candidates, radius pre-filtered)
-    const candidates = this._interactCandidates;
-    const pool = this._interactPool;
-    candidates.length = 0;
+    // S14 Hysteresis-stabilized Interact Target Selection (gated on >0.1m player movement or 10Hz timer)
+    this._interactScanT = (this._interactScanT || 0) - dt;
     const pxI = this.playerPos.x, pyI = this.playerPos.y, pzI = this.playerPos.z;
-    const enLang = isEn();
-    let poolN = 0;
-    for (let i = 0; i < this.interactables.length; i++) {
-      const it = this.interactables[i];
-      const r = it.radius;
-      const dx = pxI - it.x;
-      if (dx > r || dx < -r) continue;
-      const dz = pzI - it.z;
-      if (dz > r || dz < -r) continue;
-      const dy = Math.abs(pyI - it.y);
-      if (dy >= 4.5) continue;
-      if (it.type === 'ore' && it.cooldown > 0) continue;
-      const dSq = dx * dx + dz * dz;
-      if (dSq > r * r) continue;
-      const d = Math.sqrt(dSq);
-      const isNamedNpc = it.type === 'npc' && !String(it.npcId || '').startsWith('crowd:');
-      const isQuestObj = it.type === 'disc' || it.type === 'pipe' || it.type === 'winch' || it.type === 'sluice_valve'
-        || it.type === 'boss_portal' || it.type === 'puzzle_device' || it.type === 'vault_decoy'
-        || it.type === 'vault_stele' || it.type === 'ladder_up' || it.type === 'ladder_dn' || it.type === 'cableway';
-      const tier = it.type === 'disc' ? 0 : ((isNamedNpc || isQuestObj) ? 4 : 8);
-      let slot = pool[poolN];
-      if (!slot) {
-        slot = { id: '', distance: 0, range: 0, available: true, prompt: '', _raw: null, use: null };
-        slot.use = () => this._executeInteractable(slot._raw);
-        pool[poolN] = slot;
+    const iDx = pxI - (this._lastInteractX ?? 1e9);
+    const iDy = pyI - (this._lastInteractY ?? 1e9);
+    const iDz = pzI - (this._lastInteractZ ?? 1e9);
+    if (this._interactScanT <= 0 || (iDx * iDx + iDy * iDy + iDz * iDz) > 0.01
+      || this.interactables.length !== this._lastInteractLen
+      || this.talkingNpcId !== this._lastInteractTalk) {
+      this._interactScanT = 0.10;
+      this._lastInteractX = pxI; this._lastInteractY = pyI; this._lastInteractZ = pzI;
+      this._lastInteractLen = this.interactables.length;
+      this._lastInteractTalk = this.talkingNpcId;
+      const candidates = this._interactCandidates;
+      const pool = this._interactPool;
+      candidates.length = 0;
+      const enLang = isEn();
+      let poolN = 0;
+      for (let i = 0; i < this.interactables.length; i++) {
+        const it = this.interactables[i];
+        const r = it.radius;
+        const dx = pxI - it.x;
+        if (dx > r || dx < -r) continue;
+        const dz = pzI - it.z;
+        if (dz > r || dz < -r) continue;
+        const dy = Math.abs(pyI - it.y);
+        if (dy >= 4.5) continue;
+        if (it.type === 'ore' && it.cooldown > 0) continue;
+        const dSq = dx * dx + dz * dz;
+        if (dSq > r * r) continue;
+        const d = Math.sqrt(dSq);
+        const isNamedNpc = it.type === 'npc' && !String(it.npcId || '').startsWith('crowd:');
+        const isQuestObj = it.type === 'disc' || it.type === 'pipe' || it.type === 'winch' || it.type === 'sluice_valve'
+          || it.type === 'boss_portal' || it.type === 'puzzle_device' || it.type === 'vault_decoy'
+          || it.type === 'vault_stele' || it.type === 'ladder_up' || it.type === 'ladder_dn' || it.type === 'cableway';
+        const tier = it.type === 'disc' ? 0 : ((isNamedNpc || isQuestObj) ? 4 : 8);
+        let slot = pool[poolN];
+        if (!slot) {
+          slot = { id: '', distance: 0, range: 0, available: true, prompt: '', _raw: null, use: null };
+          slot.use = () => this._executeInteractable(slot._raw);
+          pool[poolN] = slot;
+        }
+        poolN++;
+        slot.id = it.id;
+        slot.distance = d + tier;
+        slot.range = r + tier;
+        slot.available = true;
+        slot.prompt = enLang ? (it.labelEn || trFrozen(it.label)) : it.label;
+        slot._raw = it;
+        candidates.push(slot);
       }
-      poolN++;
-      slot.id = it.id;
-      slot.distance = d + tier;
-      slot.range = r + tier;
-      slot.available = true;
-      slot.prompt = enLang ? (it.labelEn || trFrozen(it.label)) : it.label;
-      slot._raw = it;
-      candidates.push(slot);
-    }
-    const picked = this.interactTargets.update(candidates);
-    let activeRaw = null;
-    if (picked) {
-      for (let i = 0; i < candidates.length; i++) {
-        if (candidates[i].id === picked.id) { activeRaw = candidates[i]._raw; break; }
+      const picked = this.interactTargets.update(candidates);
+      let activeRaw = null;
+      if (picked) {
+        for (let i = 0; i < candidates.length; i++) {
+          if (candidates[i].id === picked.id) { activeRaw = candidates[i]._raw; break; }
+        }
       }
-    }
-    this.activeInteractable = activeRaw;
-    const promptTxt = picked ? picked.prompt : '';
-    if (promptTxt !== this._lastPromptLabel) {
-      this._lastPromptLabel = promptTxt;
-      this.cb.onInteractPrompt?.(promptTxt, picked);
+      this.activeInteractable = activeRaw;
+      const promptTxt = picked ? picked.prompt : '';
+      if (promptTxt !== this._lastPromptLabel) {
+        this._lastPromptLabel = promptTxt;
+        this.cb.onInteractPrompt?.(promptTxt, picked);
+      }
     }
 
     // Animate VFX particles (zero geometry leak + proper material disposal!)
@@ -5861,40 +5919,52 @@ export class Floor015WorldEngine {
   }
 
   _emitHud() {
+    if (!this.cb.onHudUpdate) return;
     const w = WEATHERS[this.weatherIdx];
     const minToSurge = this.tideHours < 4.0 ? Math.max(0, Math.round((4.0 - this.tideHours) * 60)) : 0;
     const labMinToSurge = Math.max(0, Math.round(minToSurge - 9.25));
-    this.cb.onHudUpdate?.({
-      state: this.state,
-      pos: this.playerPos,
-      yaw: this.playerYaw,
-      surface: this.currentSurface,
-      waterY: this.waterY,
-      tideHours: this.tideHours,
-      tidePhase: this.tidePhase,
-      minToSurge,
-      labMinToSurge,
-      pillarHz: this.pillarHz,
-      weather: w,
-      monsters: this.monsters,
-      npcs: this.npcs,
-      fps: this.currentFps,
-      drawCalls: this._perfStats.mainDrawCalls,
-      totalDrawCalls: this._perfStats.drawCalls,
-      triangles: this._perfStats.triangles,
-      qualityMode: this.qualityMode,
-      stamina: this.staminaState ? { sp: Math.round(this.staminaState.sp), max: this.derivedStats?.sp_max || 100, exhausted: !!this.staminaState.exhausted } : null,
-      loadTier: this.derivedStats?.load_tier || null,
-      avatarMode: this.playerAvatar?.rigMode || (this.playerRig ? 'legacy-11' : 'fallback'),
-      skills: {
-        equipped: this.state.equippedSkills || DEFAULT_EQUIPPED_SKILLS,
-        cooldowns: { ...this.skillCooldowns },
-        burstPct: Math.round(this.burstEnergy),
-        guardActive: this.guardTimer > 0,
-        comboHits: this.comboHits,
-        comboTotalDmg: this.comboTotalDmg
-      }
-    });
+    const cd = this._hudCooldowns ??= { dash: 0, main: 0, guard: 0, burst: 0 };
+    cd.dash = this.skillCooldowns.dash;
+    cd.main = this.skillCooldowns.main;
+    cd.guard = this.skillCooldowns.guard;
+    cd.burst = this.skillCooldowns.burst;
+    const sk = this._hudSkills ??= { equipped: null, cooldowns: cd, burstPct: 0, guardActive: false, comboHits: 0, comboTotalDmg: 0 };
+    sk.equipped = this.state.equippedSkills || DEFAULT_EQUIPPED_SKILLS;
+    sk.burstPct = Math.round(this.burstEnergy);
+    sk.guardActive = this.guardTimer > 0;
+    sk.comboHits = this.comboHits;
+    sk.comboTotalDmg = this.comboTotalDmg;
+    let stOut = null;
+    if (this.staminaState) {
+      stOut = this._hudStamina ??= { sp: 0, max: 100, exhausted: false };
+      stOut.sp = Math.round(this.staminaState.sp);
+      stOut.max = this.derivedStats?.sp_max || 100;
+      stOut.exhausted = !!this.staminaState.exhausted;
+    }
+    const p = this._hudPayload ??= {};
+    p.state = this.state;
+    p.pos = this.playerPos;
+    p.yaw = this.playerYaw;
+    p.surface = this.currentSurface;
+    p.waterY = this.waterY;
+    p.tideHours = this.tideHours;
+    p.tidePhase = this.tidePhase;
+    p.minToSurge = minToSurge;
+    p.labMinToSurge = labMinToSurge;
+    p.pillarHz = this.pillarHz;
+    p.weather = w;
+    p.monsters = this.monsters;
+    p.npcs = this.npcs;
+    p.fps = this.currentFps;
+    p.drawCalls = this._perfStats.mainDrawCalls;
+    p.totalDrawCalls = this._perfStats.drawCalls;
+    p.triangles = this._perfStats.triangles;
+    p.qualityMode = this.qualityMode;
+    p.stamina = stOut;
+    p.loadTier = this.derivedStats?.load_tier || null;
+    p.avatarMode = this.playerAvatar?.rigMode || (this.playerRig ? 'legacy-11' : 'fallback');
+    p.skills = sk;
+    this.cb.onHudUpdate(p);
   }
 
   /**
@@ -5907,8 +5977,8 @@ export class Floor015WorldEngine {
     const p = this.playerPos, f = this._farAt ??= { x: 1e9, z: 1e9, t: -9, sun: new THREE.Vector3() };
     const moved = Math.hypot(p.x - f.x, p.z - f.z) > FAR_SHADOW_R * 0.35;
     const built = this.disc?.placer?.batches.length ?? 0, dir = this._shadowDir;
-    if (!moved && f.built === built && dir.distanceToSquared(f.sun) < 0.0004) return;
-    if (!moved && this.elapsed - f.t < 2) return;
+    if (!moved && f.built === built && !skyMoved(dir, f.sun, this.elapsed - f.t)) return;
+    if (!moved && this.elapsed - f.t < 2 && dir.distanceToSquared(f.sun) < 0.01) return;
     Object.assign(f, { x: p.x, z: p.z, t: this.elapsed, built }); f.sun.copy(dir);
     const base = outside(p.x, p.z) ? p.y : 24;
     this.farSun.target.position.set(p.x, base, p.z);
@@ -6101,6 +6171,7 @@ export class Floor015WorldEngine {
     this.worldAttackFx?.update(simDt, this.camera, this.playerPos.y);
     if (this.started) {
       this.npcRegistry.upsert('player', { group: 'player', x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z, yaw: this.playerYaw || 0, r: 0.38, priority: PRIO.PLAYER, moving: true, active: true });
+      this.npcRegistry.sortByX();
       this.npcCore?.update(simDt);
       this.townCrowd?.update(simDt);
       this._syncTownCrowdInteractables(simDt);
@@ -6128,6 +6199,7 @@ export class Floor015WorldEngine {
     this.mapFill?.update?.(simDt, this.elapsed, this.waterY, this.state, this.playerPos, this.camera.position);
     this.gorgeScene.update(this.elapsed, this.waterY);
     this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
+    this._treadGrass();
     this.disc?.update();
     this.updateFootContact();
     this.expansion?.update?.(simDt, this.elapsed, this.waterY, this.playerPos, this.camera.position);
@@ -6144,8 +6216,9 @@ export class Floor015WorldEngine {
     if (this.aincradSky) {
       const tMs = this.aincradClock.tick(simDt);
       this.aincradSky.update(tMs, dt);
-      this._applySkyLight();
+      this._applySkyLight(false, dt);
     }
+    this.postPipeline?.setWaterline(this.waterY);
     this._syncNearWeather();
     this.nearWeather?.update?.(dt);
 
@@ -6161,25 +6234,34 @@ export class Floor015WorldEngine {
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
     this._updateMirrorReflection();
 
-    // Static-Cached PCFSoftShadowMap (only re-bakes when player moves >5.5m or mood/assets change -> crisp & fast!)
+    // Keep the two cached maps aligned even when the player waits for sunset.
     if (this.sun?.castShadow && this._shadowPass) {
       const moved = Math.hypot(this.playerPos.x - this._lastShadowX, this.playerPos.z - this._lastShadowZ);
-      if (this._shadowDirty || moved > 5.5) {
+      const key = this.aincradSky?.lighting.keyDir ?? this.skyUniforms.uSunDir.value;
+      const drift = skyMoved(key, this._shadowDir, this.elapsed - (this._lastShadowTime ?? -1));
+      if (this._shadowDirty || moved > 5.5 || drift) {
         const halfE = this._shadowHalfExtent || 88;
         const snap = (2 * halfE) / Math.max(512, this.sun.shadow.mapSize.x);
         // The shared sky has just aimed the light: the baked shadow has to fall the same way as the shading.
-        const sd = this.aincradSky ? this._shadowDir.copy(this.sun.position).sub(this.sun.target.position).normalize() : this.skyUniforms.uSunDir.value;
+        const sd = this._shadowDir.copy(key).normalize();
+        this._lastShadowTime = this.elapsed;
         const sx = Math.round(this.playerPos.x / snap) * snap;
         const sz = Math.round(this.playerPos.z / snap) * snap;
         const lift = outside(this.playerPos.x, this.playerPos.z) ? this.playerPos.y - 16 : 0; // follow the highlands
         this.sun.target.position.set(sx, 12 + lift, sz);
         this.sun.target.updateMatrixWorld();
-        this.sun.position.set(sx + sd.x * 210, lift + Math.max(54, sd.y * 230), sz + sd.z * 210);
+        this.sun.position.copy(this.sun.target.position).addScaledVector(sd, 210);
         this._lastShadowX = this.playerPos.x;
         this._lastShadowZ = this.playerPos.z;
         this._shadowDirty = false;
         // Anything that walks keeps out of the cached map, or its shadow stays behind as a ghost until the next bake.
-        calmCasters([this.playerGroup, this.disc?.crowd?.group, ...this.monsters.map((m) => m.mesh)]);
+        const cc = this._calmCasters ??= [];
+        cc.length = 0;
+        cc.push(this.playerGroup);
+        if (this.disc?.crowd?.group) cc.push(this.disc.crowd.group);
+        for (let i = 0; i < this.monsters.length; i++) cc.push(this.monsters[i].mesh);
+        calmCasters(cc);
+        this.sun.shadow.needsUpdate = true;
         this.renderer.shadowMap.needsUpdate = true;
       }
       this._bakeFarShadow();
@@ -6212,8 +6294,17 @@ export class Floor015WorldEngine {
     let mainDrawCalls = 0;
     if (this.useCinemaPipeline && this.postPipeline && !this.postPipeline.isBroken?.()) {
       if (!LITE && this.sun) {
-        const w = this.walkerShadows ??= new WalkerShadows(this.renderer), on = this._shadowPass ? THREE.MathUtils.smoothstep(this.sun.intensity, 0.2, 1.2) : 0;
-        w.draw(this.camera, this.playerPos, this._shadowDir, on, [this.playerGroup, this.disc?.crowd?.group, ...(this.townCrowd?.casters || []), ...this.monsters.map((m) => m.mesh)]);
+        const wSize = this.qualityMode === 'cinema' ? 1024 : 512;
+        const w = this.walkerShadows ??= new WalkerShadows(this.renderer, wSize), on = this._shadowPass ? THREE.MathUtils.smoothstep(this.sun.intensity, 0.2, 1.2) : 0;
+        w.setSize(wSize);
+        const wc = this._walkerCasters ??= [];
+        wc.length = 0;
+        wc.push(this.playerGroup);
+        if (this.disc?.crowd?.group) wc.push(this.disc.crowd.group);
+        const tc = this.townCrowd?.casters;
+        if (tc) for (let i = 0; i < tc.length; i++) wc.push(tc[i]);
+        for (let i = 0; i < this.monsters.length; i++) wc.push(this.monsters[i].mesh);
+        w.draw(this.camera, this.playerPos, this._shadowDir, on, wc, this.qualityMode === 'cinema' ? 1 : 2);
         this.postPipeline.setWalkers(w);
       }
       mainDrawCalls = this.postPipeline.render();
@@ -6279,7 +6370,7 @@ export class Floor015WorldEngine {
           if (this.animRefs?.saltledgePanIm) {
             this.animRefs.saltledgePanIm.visible = isHighV || ((cxV - 86) ** 2 + (czV + 2) ** 2) <= 155 * 155;
           }
-          this.town.update(this.camera, true); this.flora.update(this.camera.position, this.elapsed, true);
+          this.town.update(this.camera, true); this.flora.update(this.camera.position, this.elapsed, true, this.camera);
           for (let i = 0; i < this.landmarkLabels.length; i++) {
             const lb = this.landmarkLabels[i];
             lb.sprite.visible = isHighV || ((cxV - lb.x) ** 2 + (czV - lb.z) ** 2) <= 85 * 85;
@@ -6747,6 +6838,18 @@ export class Floor015WorldEngine {
   }
 
   /** 每 0.25 秒整理主城可見行人互動點（最多 2 個；任務對象與固定設施優先，不搶 E 鍵） */
+  /** 草在主角與身旁路人的腳邊倒下，走過後彈回 */
+  _treadGrass() {
+    const p = this.playerPos, near = (this._treadNear ??= []);
+    near.length = 0;
+    for (const q of this.disc?.crowd?.active || []) {
+      const x = q.wx ?? q.x, z = q.wz ?? q.z, d = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (d < 400) near.push({ x, y: q.wy ?? q.y0, z, d });
+    }
+    near.sort((a, b) => a.d - b.d);
+    (this._tread ??= new Tread()).update(p, this.elapsed, near);
+  }
+
   _syncTownCrowdInteractables(dt) {
     this._townCrowdSyncT = (this._townCrowdSyncT || 0) - dt;
     if (this._townCrowdSyncT > 0) return;

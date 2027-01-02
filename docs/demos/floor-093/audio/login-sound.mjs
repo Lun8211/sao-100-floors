@@ -6,6 +6,7 @@ import { context } from './context.mjs';
 
 const { random, exp, min } = Math,
   RATE = 44100,
+  LATE = 300, // 毫秒
   [A5, B5, D6, E6, FS6, A6, D7] = [880, 987.77, 1174.66, 1318.51, 1479.98, 1760, 2349.32],
   SENSES = [A5, B5, D6, E6, A6],
   // 光柱掠過的叮聲輪流用這幾個音，都在同一個調裡，再密也不會打架
@@ -170,7 +171,8 @@ export function createLoginSound({
 } = {}) {
   const level = muted ? 0 : volume / 100,
     clips = {}; // 名稱 → { buffer, at 第幾秒, sec 幾秒 }
-  let out = null;
+  let out = null,
+    owed = null; // 聲音還沒算好就按了登入：[哪一聲, 最晚補到什麼時候]
   // 分兩張算：按下登入與五感先要用到。每一張只建一次回音，建一次主程式就要卡十幾毫秒
   const bake = async () => {
     const names = Object.keys(CLIPS),
@@ -198,11 +200,17 @@ export function createLoginSound({
       });
       const buffer = await ac.startRendering();
       for (const [k, spot] of spots) clips[k] = { ...spot, buffer };
+      // 晚一點點還來得及，再晚就和下一聲疊在一起
+      if (owed && performance.now() < owed[1]) play(owed[0]);
+      owed = null;
     }
   };
   const play = name => {
     const c = clips[name];
-    if (!c) return;
+    if (!c) {
+      owed = [name, performance.now() + LATE];
+      return;
+    }
     const ac = device(),
       s = ac.createBufferSource();
     if (!out) {
