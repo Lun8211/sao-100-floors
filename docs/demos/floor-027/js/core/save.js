@@ -23,6 +23,16 @@ export const DEFAULT_WORLD = Object.freeze({
   snow: true,
 });
 
+const BOSS_FLAG = 'flag_f027_vigil_handover';
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const isStoryFlag = (k, v) => /^flag_f027_[a-z0-9_]+$/.test(k) && (typeof v === 'boolean' || typeof v === 'string' || Number.isFinite(v));
+
+function contentCleared(content) {
+  const q = isObj(content) && isObj(content.quests) ? content.quests : null;
+  return !!(q && ((isObj(q.flags) && q.flags[BOSS_FLAG]) || (isObj(q.quests) && isObj(q.quests.main) && q.quests.main.status === 'complete')));
+}
+
 export async function createSaveStore({ onNotice } = {}) {
   const save = openSave({ floor: 27, onStorageIssue: info => onNotice?.(info) });
   const loaded = await save.load();
@@ -52,35 +62,127 @@ export async function createSaveStore({ onNotice } = {}) {
         legacyX: Number.isFinite(legacy.x) ? legacy.x : null,
         migratedFromLegacy: true,
       };
+      if (isObj(legacy.content)) world.content = clone(legacy.content);
     }
   }
 
   const resume = loaded.doc ? resumePoint(loaded.doc) : null;
+  const sharedFlags = {};
+  for (const [k, v] of Object.entries(loaded.doc?.world_flags || {})) {
+    if (isStoryFlag(k, v)) sharedFlags[k] = v;
+  }
 
-  async function write(mutator) {
-    const next = { ...world, flags: { ...world.flags } };
-    mutator?.(next);
-    const res = await save.patch(w => {
-      w.setWorld(next);
-      for (const [k, v] of Object.entries(next.flags || {})) {
-        if (/^flag_f027_[a-z0-9_]+$/.test(k) && (typeof v === 'boolean' || typeof v === 'string' || Number.isFinite(v))) w.setFlag(k, v);
+  const progression = loaded.doc?.progression;
+  let bossRecorded = !!(progression?.cleared_bosses?.includes(27) && progression?.unlocked_floors?.includes(28));
+  let bossCleared = !!(
+    progression?.cleared_bosses?.includes(27) || sharedFlags[BOSS_FLAG] ||
+    world.ended || world.flags[BOSS_FLAG] ||
+    (typeof world.bossHp === 'number' && world.bossHp <= 0) ||
+    contentCleared(world.content)
+  );
+
+  // Capture each requested snapshot immediately, then commit writes in call order.
+  let projected = world;
+  let tail = null;
+  let pending = 0;
+
+  function enqueue(forceBoss = false) {
+    const next = clone(projected);
+    const clear = bossCleared || forceBoss;
+    const commit = async () => {
+      const current = clone(next);
+      // A previous queued boss clear must survive a later write as well.
+      if (coreBossCleared) {
+        current.ended = true;
+        current.bossHp = 0;
       }
-    });
-    if (res?.ok !== false) world = next;
-    return res;
+      const settledBoss = clear || committedBoss;
+      const res = await save.patch(w => {
+        const previous = w.world() || {};
+        if (!isObj(current.content) && isObj(previous.content)) current.content = clone(previous.content);
+        w.setWorld(current);
+        const flags = {
+          ...(current.flags || {}),
+          ...(isObj(current.content?.quests?.flags) ? current.content.quests.flags : {}),
+        };
+        for (const [k, v] of Object.entries(flags)) {
+          if (isStoryFlag(k, v)) w.setFlag(k, v);
+        }
+        if (forceBoss || coreBossCleared) w.setFlag(BOSS_FLAG, true);
+        if (settledBoss || current.ended || contentCleared(current.content)) w.clearBoss();
+      });
+      if (res?.ok !== false) {
+        world = coreBossCleared ? { ...current, ended: true, bossHp: 0 } : current;
+        if (settledBoss || current.ended || contentCleared(current.content)) {
+          committedBoss = true;
+          bossRecorded = true;
+        }
+      }
+      return res;
+    };
+
+    pending++;
+    let result;
+    if (tail === null) {
+      // Start idle writes immediately so pagehide can begin saving.
+      try {
+        result = Promise.resolve(commit());
+      } catch (error) {
+        result = Promise.reject(error);
+      }
+    } else {
+      result = tail.then(commit);
+    }
+    const done = () => {
+      pending--;
+      if (pending === 0) {
+        tail = null;
+        projected = world;
+        // Retain a requested clear for the next save if its write failed.
+        bossCleared = bossCleared || committedBoss;
+      }
+    };
+    tail = result.then(done, done);
+    return result;
+  }
+
+  let coreBossCleared = false;
+  let committedBoss = !!(progression?.cleared_bosses?.includes(27));
+  async function write(mutator) {
+    const next = { ...clone(projected), flags: { ...projected.flags } };
+    mutator?.(next);
+    if (!isObj(next.content) && isObj(projected.content)) next.content = projected.content;
+    projected = clone(next);
+    if (projected.ended || contentCleared(projected.content)) bossCleared = true;
+    return enqueue();
   }
 
   return {
     save,
     get world() { return world; },
     get doc() { return loaded.doc; },
+    get savedContent() {
+      const flags = { ...sharedFlags };
+      for (const [k, v] of Object.entries(world.flags || {})) if (isStoryFlag(k, v)) flags[k] = v;
+      const content = isObj(world.content) ? clone(world.content) : null;
+      const quests = isObj(content?.quests) ? content.quests : {};
+      for (const [k, v] of Object.entries(isObj(quests.flags) ? quests.flags : {})) flags[k] = v;
+      const cleared = bossCleared || !!world.ended || contentCleared(content);
+      if (!content && Object.keys(flags).length === 0 && !cleared) return null;
+      if (cleared) flags[BOSS_FLAG] = true;
+      return { ...(content || {}), quests: { ...quests, flags } };
+    },
+    get needsBossSync() { return bossCleared && !bossRecorded; },
     status: loaded.status,
     resume,
     write,
     setFlag: (name, value) => write(n => { n.flags[name] = value; }),
     async markBossCleared() {
+      coreBossCleared = true;
+      bossCleared = true;
+      projected = { ...clone(projected), ended: true, bossHp: 0 };
       world = { ...world, ended: true, bossHp: 0 };
-      return save.patch(w => { w.setWorld(world); w.setFlag('flag_f027_vigil_handover', true); w.clearBoss(); });
+      return enqueue(true);
     },
     close: () => save.close?.(),
   };

@@ -15,11 +15,11 @@
       "EXT_texture_webp"
     ]
   },
-  "model_count": 16,
-  "file_count": 32,
+  "model_count": 18,
+  "file_count": 36,
   "all_pass": true,
-  "total_bytes_full": 6319492,
-  "total_bytes_low": 2994288,
+  "total_bytes_full": 6574904,
+  "total_bytes_low": 3145124,
   "models": [
     {
       "id": "house027_v1",
@@ -2409,6 +2409,194 @@
           "normal": 3,
           "metallicRoughness": 3,
           "emissive": 0,
+          "occlusion": 0
+        },
+        "checks": {
+          "file_le_3mb": true,
+          "textures_le_500kb": true,
+          "grounded_y0": true,
+          "meshopt": true,
+          "webp": true,
+          "pbr_present": true,
+          "gltf2": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "chalet027_a",
+      "embedded_key": null,
+      "upAxis": "Y",
+      "scale": 1,
+      "placements": [],
+      "name_zh": "阿爾卑斯木石斜屋頂民宅 A（陽台／老虎窗）",
+      "name_en": "Alpine timber-and-stone pitched-roof chalet A",
+      "file": "chalet027_a.glb",
+      "low": "chalet027_a_low.glb",
+      "low_file": "chalet027_a_low.glb",
+      "full": {
+        "bytes": 125772,
+        "kb": 122.8,
+        "triangles": 1436,
+        "vertices": 2874,
+        "materials": 6,
+        "images": 19,
+        "max_texture_bytes": 10962,
+        "max_texture_kb": 10.7,
+        "texture_formats": [
+          "webp"
+        ],
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_materials_emissive_strength",
+          "KHR_mesh_quantization"
+        ],
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "pbr_texture_slots": {
+          "baseColor": 6,
+          "normal": 6,
+          "metallicRoughness": 6,
+          "emissive": 1,
+          "occlusion": 0
+        },
+        "checks": {
+          "file_le_3mb": true,
+          "textures_le_500kb": true,
+          "grounded_y0": true,
+          "meshopt": true,
+          "webp": true,
+          "pbr_present": true,
+          "gltf2": true
+        },
+        "pass": true
+      },
+      "low_stats": {
+        "bytes": 70648,
+        "kb": 69.0,
+        "triangles": 968,
+        "vertices": 1938,
+        "materials": 6,
+        "images": 19,
+        "max_texture_bytes": 5254,
+        "max_texture_kb": 5.1,
+        "texture_formats": [
+          "webp"
+        ],
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_materials_emissive_strength",
+          "KHR_mesh_quantization"
+        ],
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "pbr_texture_slots": {
+          "baseColor": 6,
+          "normal": 6,
+          "metallicRoughness": 6,
+          "emissive": 1,
+          "occlusion": 0
+        },
+        "checks": {
+          "file_le_3mb": true,
+          "textures_le_500kb": true,
+          "grounded_y0": true,
+          "meshopt": true,
+          "webp": true,
+          "pbr_present": true,
+          "gltf2": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "chalet027_b",
+      "embedded_key": null,
+      "upAxis": "Y",
+      "scale": 1,
+      "placements": [],
+      "name_zh": "阿爾卑斯交叉山牆公會長屋 B",
+      "name_en": "Grand cross-gabled Alpine guild hall chalet B",
+      "file": "chalet027_b.glb",
+      "low": "chalet027_b_low.glb",
+      "low_file": "chalet027_b_low.glb",
+      "full": {
+        "bytes": 129640,
+        "kb": 126.6,
+        "triangles": 1660,
+        "vertices": 3324,
+        "materials": 6,
+        "images": 19,
+        "max_texture_bytes": 10962,
+        "max_texture_kb": 10.7,
+        "texture_formats": [
+          "webp"
+        ],
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_materials_emissive_strength",
+          "KHR_mesh_quantization"
+        ],
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "pbr_texture_slots": {
+          "baseColor": 6,
+          "normal": 6,
+          "metallicRoughness": 6,
+          "emissive": 1,
+          "occlusion": 0
+        },
+        "checks": {
+          "file_le_3mb": true,
+          "textures_le_500kb": true,
+          "grounded_y0": true,
+          "meshopt": true,
+          "webp": true,
+          "pbr_present": true,
+          "gltf2": true
+        },
+        "pass": true
+      },
+      "low_stats": {
+        "bytes": 80188,
+        "kb": 78.3,
+        "triangles": 1492,
+        "vertices": 2988,
+        "materials": 6,
+        "images": 19,
+        "max_texture_bytes": 5254,
+        "max_texture_kb": 5.1,
+        "texture_formats": [
+          "webp"
+        ],
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_materials_emissive_strength",
+          "KHR_mesh_quantization"
+        ],
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "pbr_texture_slots": {
+          "baseColor": 6,
+          "normal": 6,
+          "metallicRoughness": 6,
+          "emissive": 1,
           "occlusion": 0
         },
         "checks": {

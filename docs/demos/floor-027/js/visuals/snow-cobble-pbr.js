@@ -223,7 +223,18 @@ const COBBLE_PARS = [
   'float f027Noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
   '  return mix(mix(f027Hash(i), f027Hash(i + vec2(1.0, 0.0)), f.x), mix(f027Hash(i + vec2(0.0, 1.0)), f027Hash(i + vec2(1.0, 1.0)), f.x), f.y); }',
   'uniform float uF027HeightInvert;',
-  'float f027StoneH() { float h = texture2D(uF027Height, vF027WP.xz * uF027TexScale).r; return mix(h, 1.0 - h, uF027HeightInvert); }',
+  'float f027StoneH() {',
+  '  vec2 w = vF027WP.xz;',
+  '  vec2 warp = vec2(f027Noise(w * 0.055 + 1.3), f027Noise(w * 0.055 + 9.7)) - 0.5;',
+  '  vec2 warp2 = vec2(f027Noise(w * 0.16 + 4.1), f027Noise(w * 0.16 + 15.3)) - 0.5;',
+  '  vec2 uv1 = (w + warp * 2.1 + warp2 * 0.65) * uF027TexScale;',
+  '  vec2 uv2 = (mat2(0.76, -0.65, 0.65, 0.76) * (w * 0.64) + warp * 1.4) * uF027TexScale;',
+  '  float blend = smoothstep(0.22, 0.78, f027Noise(w * 0.09 + 4.2));',
+  '  float h1 = texture2D(uF027Height, uv1).r;',
+  '  float h2 = texture2D(uF027Height, uv2).r;',
+  '  float h = mix(0.42, mix(h1, h2, blend * 0.55), 0.72);',
+  '  return mix(h, 1.0 - h, uF027HeightInvert);',
+  '}',
   'float f027SnowPatch() { return smoothstep(0.42, 0.72, f027Noise(vF027WP.xz * 0.14 + 3.0) * 0.65 + f027Noise(vF027WP.xz * 0.42 + 11.7) * 0.35); }',
   'float f027Fbm2(vec2 p) { return f027Noise(p) * 0.58 + f027Noise(p * 2.17 + 7.3) * 0.28 + f027Noise(p * 4.43 + 19.1) * 0.14; }',
   'float f027SegDist(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0); return length(pa - ba * h); }',
@@ -340,25 +351,65 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
         'float f027Macro = f027Fbm2(vF027WP.xz * 0.045 + 2.1);',
         'float f027Drift = f027Fbm2(vF027WP.xz * 0.19 + vec2(f027Macro * 2.2, -f027Macro * 1.4));',
         'float f027Fine = f027Noise(vF027WP.xz * 1.7 + 9.4);',
-        // Soften town cobblestone contrast so stones feel carved & frosted instead of stark black/white dots
-        'vec3 f027CobbleTone = mix(vec3(0.24, 0.28, 0.34), diffuseColor.rgb, 0.42);',
+        // Break up plaza/street tile repetition with warped dual-scale stone tint, weathering & radial plaza rings
+        'vec2 f027PlazaRel = vF027WP.xz - vec2(0.0, 20.0);',
+        'float f027PlazaR = length(f027PlazaRel);',
+        'float f027Weather = f027Fbm2(vF027WP.xz * 0.08 + 5.7);',
+        'float f027Warp = (f027Fbm2(vF027WP.xz * 0.22 + 13.1) - 0.5) * 1.15;',
+        'float f027DualMap = f027Noise(vF027WP.xz * 0.38 + f027Warp);',
+        'vec3 f027SlateVar = mix(vec3(0.27, 0.31, 0.37), vec3(0.42, 0.44, 0.48), f027Weather * 0.68 + f027DualMap * 0.32);',
+        'vec3 f027CobbleTone = mix(f027SlateVar, diffuseColor.rgb, 0.22);',
+        // Concentric stone paving rings inside Ronbaru Plaza curb (r < 9.6 m)
+        'float f027InPlaza = 1.0 - smoothstep(9.0, 9.8, f027PlazaR);',
+        'float f027RingSeam = smoothstep(0.90, 0.98, abs(sin(f027PlazaR * 2.15 + f027Warp * 0.12)));',
+        'float f027Ang = atan(f027PlazaRel.y, f027PlazaRel.x);',
+        'float f027RadSeam = smoothstep(0.94, 0.99, abs(sin(f027Ang * 12.0 + floor(f027PlazaR * 0.68) * 1.1)));',
+        'float f027PlazaStone = mix(0.96, 0.78, max(f027RingSeam, f027RadSeam * 0.6));',
+        'f027CobbleTone = mix(f027CobbleTone, f027CobbleTone * f027PlazaStone * vec3(1.06, 1.04, 1.0), f027InPlaza * 0.65);',
+        // Soft irregular wind-blown snow drifts across plaza curb, foreground apron & street borders
+        'float f027CurbDrift = smoothstep(7.0, 9.6, f027PlazaR) * (1.0 - smoothstep(9.6, 12.2, f027PlazaR)) * smoothstep(0.24, 0.64, f027Macro);',
+        'float f027FgDrift = smoothstep(0.38, 0.70, f027Fbm2(vF027WP.xz * 0.12 + vec2(f027Warp * 1.8, 3.8))) * smoothstep(9.5, 24.0, f027PlazaR);',
+        'float f027EdgeDrift = (1.0 - smoothstep(0.18, 0.78, f027Town)) * smoothstep(0.28, 0.64, f027Drift);',
         'float f027WetRim = smoothstep(0.05, 0.35, f027Snow) * (1.0 - smoothstep(0.55, 0.90, f027Snow));',
-        'f027CobbleTone = mix(f027CobbleTone, vec3(0.68, 0.75, 0.84), f027Snow * 0.58 * f027SnowAmt);',
-        'f027CobbleTone *= mix(vec3(1.0), vec3(0.84, 0.88, 0.94), f027WetRim * 0.24);',
+        'float f027CobbleSnowMix = clamp((f027Snow * 0.50 + f027CurbDrift * 0.84 + f027FgDrift * 0.82 + f027EdgeDrift * 0.72) * f027SnowAmt, 0.0, 0.94);',
+        'f027CobbleTone = mix(f027CobbleTone, vec3(0.75, 0.82, 0.89), f027CobbleSnowMix);',
+        'f027CobbleTone *= mix(vec3(1.0), vec3(0.88, 0.92, 0.96), f027WetRim * 0.18);',
         // Wilderness alpine snowfield & stratified cool slate rock on slopes / clear-mode meadow rock
-        'vec3 f027AlpineSnow = mix(vec3(0.58, 0.68, 0.80), vec3(0.84, 0.89, 0.95), f027Drift * 0.72 + f027Fine * 0.28);',
+        'vec3 f027AlpineSnow = mix(vec3(0.64, 0.73, 0.83), vec3(0.82, 0.87, 0.93), f027Drift * 0.68 + f027Fine * 0.32);',
         'float f027Strata = 0.5 + 0.5 * sin(vF027WP.y * 2.6 + f027Macro * 6.0);',
-        'vec3 f027RockCol = mix(vec3(0.18, 0.23, 0.29), vec3(0.32, 0.38, 0.45), f027Strata * 0.55 + f027Drift * 0.45);',
+        'vec3 f027RockCol = mix(vec3(0.20, 0.25, 0.31), vec3(0.34, 0.40, 0.47), f027Strata * 0.55 + f027Drift * 0.45);',
         'vec3 f027ClearMeadow = mix(vec3(0.20, 0.29, 0.24), vec3(0.34, 0.41, 0.33), f027Drift * 0.75 + f027Fine * 0.25);',
         'vec3 f027WildBase = mix(f027ClearMeadow, f027AlpineSnow, f027SnowAmt);',
-        'float f027RockMask = smoothstep(0.14, 0.40, f027Slope + (f027Macro - 0.5) * 0.14);',
-        'vec3 f027WildCol = mix(f027WildBase, f027RockCol, f027RockMask * (0.85 - f027SnowAmt * 0.16));',
+        'float f027RockMask = smoothstep(0.16, 0.42, f027Slope + (f027Macro - 0.5) * 0.14);',
+        'vec3 f027WildCol = mix(f027WildBase, f027RockCol, f027RockMask * (0.82 - f027SnowAmt * 0.22));',
         // Damp darkened riverbank pebbles along the creek
         'float f027CreekZ = sin(vF027WP.x * 0.032) * 5.2 + cos(vF027WP.x * 0.015) * 2.1;',
         'float f027Bank = (1.0 - smoothstep(2.8, 6.2, abs(vF027WP.z - f027CreekZ))) * step(-42.0, vF027WP.x) * step(vF027WP.x, 114.0);',
         'f027WildCol = mix(f027WildCol, vec3(0.20, 0.26, 0.31), f027Bank * 0.62);',
         'float f027SnowDry = mix(f027SnowAmt * (1.0 - f027RockMask * 0.75), smoothstep(0.10, 0.40, f027Snow) * f027SnowAmt, f027Town);',
         'diffuseColor.rgb = mix(f027WildCol, f027CobbleTone, f027Town);',
+      ].join('\n'))
+      // Suppress tiled cobble normalMap outside town streets/plaza and under heavy snow drifts!
+      .replace('#include <normal_fragment_maps>', [
+        'vec3 f027BaseN = normal;',
+        '#include <normal_fragment_maps>',
+        '{',
+        '  float f027TownN = f027TownMask();',
+        '  float f027SnowN = clamp(uF027SnowAmount, 0.0, 1.0);',
+        '  float f027PlazaRN = length(vF027WP.xz - vec2(0.0, 20.0));',
+        '  float f027FgDriftN = smoothstep(0.38, 0.70, f027Fbm2(vF027WP.xz * 0.12 + vec2((f027Fbm2(vF027WP.xz * 0.22 + 13.1) - 0.5) * 2.07, 3.8))) * smoothstep(9.5, 24.0, f027PlazaRN);',
+        '  float f027CobbleNormVis = f027TownN * (1.0 - f027SnowN * 0.52) * (1.0 - f027FgDriftN * f027SnowN * 0.85);',
+        '  normal = normalize(mix(f027BaseN, normal, f027CobbleNormVis * 0.72));',
+        '}',
+      ].join('\n'))
+      // Suppress tiled cobble aoMap crevices outside town streets/plaza so alpine snowfields are silky smooth!
+      .replace('#include <aomap_fragment>', [
+        'vec3 f027PreAo = reflectedLight.indirectDiffuse;',
+        '#include <aomap_fragment>',
+        '{',
+        '  float f027AoMask = f027TownMask() * (1.0 - clamp(uF027SnowAmount, 0.0, 1.0) * 0.45);',
+        '  reflectedLight.indirectDiffuse = mix(f027PreAo, reflectedLight.indirectDiffuse, f027AoMask);',
+        '}',
       ].join('\n'))
       .replace('#include <roughnessmap_fragment>', [
         '#include <roughnessmap_fragment>',
@@ -417,7 +468,7 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
         '}',
       ].join('\n'));
   };
-  mat.customProgramCacheKey = () => 'f027-snow-wet-cobble-biome-v3';
+  mat.customProgramCacheKey = () => 'f027-snow-wet-cobble-biome-v8';
   setCobbleLamps(mat, lamps);
   return mat;
 }

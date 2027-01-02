@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getSmartGltfLoader, loadModelFromUrl } from '../../../../shared/models/rig-loader.js';
+import { loadKiritoAvatar } from '../../../../shared/avatar/kirito-rig.js';
 import { getTerrainHeight } from './zones.js';
 
 const SHARED_PLAYERS = new URL('../../../../shared/models/players/', import.meta.url);
@@ -54,7 +55,28 @@ function loadGltf(url) {
  * On desktop loads full + low and allows switching LOD by camera distance.
  */
 export async function loadHero({ lowPower = false } = {}) {
-  const lowRes = await loadModelFromUrl(HERO_SPEC.lowUrl, { targetHeight: HERO_SPEC.height, role: 'player' });
+  // The generic loader returns native 46-bone models without an animation controller.
+  const loadAnimatedHero = async (playerUrl) => {
+    const avatar = await loadKiritoAvatar({
+      playerUrl,
+      targetHeight: HERO_SPEC.height,
+      role: 'player',
+      form: 'relaxed',
+      weaponPreset: null,
+      offhandPreset: null,
+      enableFallback: false,
+      frustumCulled: false,
+    });
+    if (!avatar) return null;
+    const clips = new Set(avatar.animations.map(clip => clip.name));
+    const missing = ['Idle', 'Walk', 'Run', 'Slash1', 'SkillHorizontal', 'Parry', 'DodgeStep'].filter(name => !clips.has(name));
+    if (missing.length) {
+      avatar.dispose();
+      throw new Error('[floor027] hero_kirito animations missing: ' + missing.join(', '));
+    }
+    return avatar;
+  };
+  const lowRes = await loadAnimatedHero(HERO_SPEC.lowUrl);
   // Gold texture budget: the full hero's 2K maps cost ~48 MB (RGBA8 + mips); the 11.5k-tri
   // hero_kirito_low keeps the same silhouette and 512px maps, so it is the hero on every device.
   const fullRes = null;
@@ -82,9 +104,18 @@ export async function loadHero({ lowPower = false } = {}) {
     group,
     full,
     low,
-    update(_dt, pose = {}) {
+    update(dt, pose = {}) {
       const active = useLow ? lowRes : (fullRes || lowRes);
-      if (typeof active?.updatePose === 'function') active.updatePose(pose);
+      const nextPose = { ...pose, dt };
+      if (typeof active?.updatePose === 'function') active.updatePose(nextPose);
+    },
+    get animated() {
+      const active = useLow ? lowRes : (fullRes || lowRes);
+      return typeof active?.updatePose === 'function';
+    },
+    getState() {
+      const active = useLow ? lowRes : (fullRes || lowRes);
+      return active?.getState?.() ?? null;
     },
     setLod(preferLow) {
       if (lowPower) return;
@@ -484,6 +515,16 @@ export function simplifyGeometryQEM(geometry, targetTris) {
   out.setAttribute('position', new THREE.Float32BufferAttribute(outP, 3));
   out.setAttribute('uv', new THREE.Float32BufferAttribute(outU, 2));
   if (keepSkin) {
+    // Normalize surviving weights so vertex skinning never shrinks or explodes.
+    for (let i = 0; i < outSW.length; i += 4) {
+      const s = outSW[i] + outSW[i + 1] + outSW[i + 2] + outSW[i + 3];
+      if (s > 1e-6) {
+        const inv = 1 / s;
+        outSW[i] *= inv; outSW[i + 1] *= inv; outSW[i + 2] *= inv; outSW[i + 3] *= inv;
+      } else {
+        outSW[i] = 1;
+      }
+    }
     out.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(outSI, 4));
     out.setAttribute('skinWeight', new THREE.Float32BufferAttribute(outSW, 4));
   }
@@ -718,6 +759,69 @@ export function groundObjectByBounds(obj) {
   obj.position.y -= box.min.y;
   obj.updateWorldMatrix(true, true);
   return obj;
+}
+
+/**
+ * Prepare a shared animated SkinnedMesh NPC (e.g. Corin / Marla) for Floor 27 budgets
+ * while preserving the Skeleton, SkinnedMesh bindings, and AnimationClips verbatim.
+ */
+export function prepareBudgetSkinnedModel(gltf, { targetTris = 6200, targetHeight = 1.68, castShadow = true } = {}) {
+  const root = gltf?.scene;
+  if (!root) return null;
+  const skinned = [];
+  let totalTris = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    const t = geometryTris(o.geometry);
+    skinned.push({ mesh: o, tris: t });
+    totalTris += t;
+  });
+  if (totalTris > targetTris && skinned.length) {
+    const ratio = targetTris / totalTris;
+    for (const { mesh, tris } of skinned) {
+      const want = Math.max(120, Math.round(tris * ratio));
+      if (want >= tris * 0.96) continue;
+      const next = simplifyGeometryQEM(mesh.geometry, want);
+      if (next && next !== mesh.geometry) {
+        mesh.geometry.dispose();
+        mesh.geometry = next;
+      }
+    }
+  }
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = castShadow;
+      o.receiveShadow = true;
+      o.frustumCulled = false;
+    }
+  });
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const height = Math.max(0.001, box.max.y - box.min.y);
+  if (targetHeight > 0 && Number.isFinite(height)) {
+    root.scale.multiplyScalar(targetHeight / height);
+    root.updateMatrixWorld(true);
+    box.setFromObject(root);
+  }
+  root.position.y -= box.min.y;
+  root.updateMatrixWorld(true);
+  root.userData.f027Grounded = true;
+  root.userData.f027Tris = countObjectTris(root);
+  return { scene: root, animations: Array.isArray(gltf.animations) ? gltf.animations : [] };
+}
+
+export const CHALET_VARIANTS = ['chalet027_a', 'chalet027_b'];
+
+/** Load the two Alpine timber-and-stone chalet templates (full or _low for phone). */
+export async function loadAlpineChaletTemplates({ low = false } = {}) {
+  const scenes = [];
+  for (const id of CHALET_VARIANTS) {
+    const file = id + (low ? '_low' : '') + '.glb';
+    const gltf = await loadGltf(resolveModelUrl(file));
+    if (!gltf || !gltf.scene) throw new Error('[floor027] ' + file + ' loaded without a scene');
+    scenes.push(gltf.scene);
+  }
+  return scenes;
 }
 
 export const PINE_VARIANTS = ['tree_foliage_v1', 'tree_pine_broad', 'tree_pine_windswept'];

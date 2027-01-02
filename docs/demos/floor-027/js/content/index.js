@@ -116,7 +116,15 @@ export class Floor27Content {
       }
       if (e.type === "scaldDamage") this.combat.hurtPlayer(e.damage, { species: "heat", uid: "heat" });
     }
-    if (paused) return this.getHudState();
+    if (paused) {
+      // Keep NPC AnimationMixers running during dialogue so Talk animations play cleanly
+      // while combat, breath meters, and quest timers stay paused.
+      const animDt = state.animDt != null ? Math.max(0, Math.min(0.1, Number(state.animDt) || 0)) : (state.dialogueOpen ? dt : 0);
+      if (state.dialogueOpen && animDt > 0 && typeof this.quests.updateAnimations === "function") {
+        this.quests.updateAnimations(animDt, this.playerRef || state.player);
+      }
+      return this.getHudState();
+    }
     const sdt = dt * (this.boss.active ? this.boss.timeScale : 1);
     this.quests.update(sdt, state);
     this.combat.update(sdt, Object.assign({}, state, { bossActive }));
@@ -146,6 +154,7 @@ export class Floor27Content {
   operateValve(i) { return this.boss.operateValve(i); }
 
   startBossFight(opts = {}) {
+    if (this.boss.state === "done") return false;
     const branch = opts.branch || this.quests.quests.main.branch || null;
     return this.boss.start(Object.assign({}, opts, { branch }));
   }
@@ -213,6 +222,26 @@ export class Floor27Content {
     if (data.quests) this.quests.restore(data.quests);
     if (data.lang) setLang(data.lang);
     if (typeof data.breathTime === "number") this.breath.time = data.breathTime;
+    const q = this.quests;
+    if (q.flags.flag_f027_vigil_handover || q.quests.main.status === "complete") {
+      const main = q.quests.main;
+      // Older saves can record the boss clear without any quest reward data.
+      // Restore completion without granting a reward that was not recorded.
+      if (main.status !== "complete") {
+        main.status = "complete";
+        main.step = "S4_handover";
+      }
+      q.flags.flag_f027_vigil_handover = true;
+      this.breath.setFlag("flag_f027_vigil_handover", true);
+      q.sceneState.bossGateOpen = true;
+      q.sceneState.upperStairsVisible = true;
+      q.sceneState.ronbaruRole ??= "frontline_supply_and_vigil";
+      this.boss.state = "done";
+      this.boss.active = false;
+      this.boss.hp = 0;
+      if (this.boss.boss) this.boss.boss.visible = false;
+      q._applySceneVisuals();
+    }
   }
 
   dispose() {
