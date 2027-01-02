@@ -3,11 +3,11 @@
 import * as T from '../floor-041/three.module.min.js';
 import { glb } from './glb.js';
 import { image, need } from './files.js';
-import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
+import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, dirtShown, PASSAGE, northPathDist, MAZE_TREES, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
 import { SPOTS } from './quest.js';
 import { blobField } from './kit.js';
 import { surfaceAt } from './nature.js';
-import { terrainAt } from './ground.js';
+import { addShell, addSolid, terrainAt } from './ground.js';
 import { Collider } from './collide.js';
 import { thinProp } from './sight.js';
 import { cloneMaterial, patchMaterial } from '../../shared/anime/patch-material.js';
@@ -46,7 +46,7 @@ export async function loadEnv(lowSpec, one = () => {}) {
   // 每個資產：依材質分組合併成單一幾何（套件節點皆無變換）
   const assets = {};
   for (const root of gltf.scene.children) {
-    const parts = {}, cols = [], points = {};
+    const parts = {}, cols = [], points = {}; let crown = null;
     root.updateMatrixWorld(true);
     root.traverse((o) => {
       if (o.name.startsWith('P_')) { const p = new T.Vector3(); o.getWorldPosition(p); (points[o.name.replace(/_\d+$/, '')] ||= []).push(p); }
@@ -54,11 +54,23 @@ export async function loadEnv(lowSpec, one = () => {}) {
       const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
       if (o.name.startsWith('COL_')) { g.computeBoundingBox(); cols.push(g.boundingBox.clone()); return; }
       const k = /cardglow/.test(o.material.name) ? 'cardglow' : (o.material.name.match(/env85_(\w+?)(\.|$)/) || [])[1] || 'main';
-      (parts[k] ||= []).push(g);
+      (parts[k] ||= []).push(g); if (/^TreeTwist_Crown/.test(o.name)) crown = g;
     });
     assets[root.name] = { parts: Object.fromEntries(Object.entries(parts).map(([k, gs]) => [k, mergeGeos(gs)])), cols, points };
+    if (crown) { const at = parts.main.indexOf(crown), before = parts.main.slice(0, at).reduce((n, g) => n + g.attributes.position.count, 0), main = assets[root.name].parts.main, to = new Float32Array(main.attributes.position.count * 3); to.set(toCores(crown), before * 3); main.setAttribute('toCore', new T.BufferAttribute(to, 3)); }
   }
   return { assets, mats, ground, cards, atlas };
+}
+
+/** 樹冠的內芯是幾團互不相連的實心塊：每個頂點到自己那一團中心的向量 */
+export function toCores(geo) {
+  const P = geo.attributes.position, ix = geo.index, of = Array.from({ length: P.count }, (_, i) => i), top = (i) => { while (of[i] !== i) i = of[i] = of[of[i]]; return i; };
+  const same = new Map(); for (let i = 0; i < P.count; i++) { const k = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => v.toFixed(3)).join(); if (same.has(k)) of[top(i)] = top(same.get(k)); else same.set(k, i); }
+  for (let t = 0; t < ix.count; t += 3) for (const k of [1, 2]) of[top(ix.getX(t + k))] = top(ix.getX(t));
+  const box = new Map(), v = new T.Vector3(), out = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) { const k = top(i); if (!box.has(k)) box.set(k, new T.Box3()); box.get(k).expandByPoint(v.fromBufferAttribute(P, i)); }
+  for (let i = 0; i < P.count; i++) box.get(top(i)).getCenter(v).sub(new T.Vector3().fromBufferAttribute(P, i)).toArray(out, i * 3);
+  return out;
 }
 
 // 目標卡 street P0：攤位前、整備鋪與旅店門口不長草片
@@ -122,6 +134,8 @@ cr *= mix(vec3(0.82, 0.84, 0.86), vec3(0.74, 0.6, 0.53), strata * 0.6); // 目�
 cr = mix(cr, vec3(0.36, 0.5, 0.26), smoothstep(0.72, 0.9, an.y * 3.0 - 1.4) * 0.55 * (1.0 - 0.85 * smoothstep(1180.0, 1230.0, -vW.z))); // 石窟內崖腳不鋪亮綠苔
 // 目標卡 street/bounty P0：土路邊緣以雜訊打散硬邊，邊帶混細砂礫，路心保持清楚
 vec4 sp = vSplat;
+{ float st = (1.0 - smoothstep(0.8, 0.95, normalize(vWN).y)) * (1.0 - smoothstep(34.0, 48.0, distance(q, vec2(-108.0, -1355.0)))); // 機關房牆面：地磚紋在陡面拉成魚鱗，留一半，其餘改岩面，收成冷灰、降對比
+  sp.w += sp.y * st * 0.5; sp.y *= 1.0 - st * 0.5; cr = mix(cr, mix(vec3(dot(cr, vec3(0.3, 0.59, 0.11))), vec3(0.4), 0.45) * vec3(0.92, 0.97, 1.06), st * 0.85); }
 float edge = sp.x * (1.0 - sp.x) * 4.0;
 float en = texture2D(t_grass, q / 3.1 + 0.23).g + 0.5 * texture2D(t_grass, q / 1.3 + 0.71).r - 0.75;
 sp.x = clamp(sp.x + en * edge * 0.85, 0.0, 1.0);
@@ -296,29 +310,42 @@ export class Instancer {
 export const nearSpot = (x, y, r = 3.5) => Object.values(SPOTS).some((p) => Math.hypot(p.x - x, p.y - y) < r + (p.r || 0));
 
 // ── 樹木：四種樹各三級（精模／低模／交叉卡），依鏡頭距離與視錐每次重排實例 ──
-const DARK = new T.Color(0.5, 0.47, 0.45), WHITE = new T.Color(1, 1, 1);
+const DARK = new T.Color(0.5, 0.47, 0.45), WHITE = new T.Color(1, 1, 1), SHADE = new T.Color(0.6, 0.66, 0.74);
 // 近景模型與遠景卡片交接帶（10 公尺）以螢幕抖動交叉淡入，走動時不再整棵跳換
+const BIG = 2; // 放大超過這個倍率的樹（迷樹的地標）看起來近得多，交接的距離跟著倍率拉遠
 const TREE_U = { cam: { value: new T.Vector3() }, near: { value: 70 } };
-export function treeFade(m, near, U = TREE_U, band = 10) {
+export function treeFade(m, near, U = TREE_U, band = 10, cores = false) {
   const c = m.clone(), prev = m.onBeforeCompile;
   c.onBeforeCompile = (sh, r) => {
     prev?.call(c, sh, r);
     sh.uniforms.uTC = U.cam; sh.uniforms.uTN = U.near;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTD; uniform vec3 uTC;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-vTW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+float ts = length(instanceMatrix[0].xyz); vTD = distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz, uTC.xz) / (ts > ${BIG.toFixed(1)} ? ts : 1.0); // 量到樹根，跟 Trees.update 挑近景或遠景的距離同一個算法
 #else
-vTW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vTD = distance((modelMatrix * vec4(transformed, 1.0)).xz, uTC.xz);
 #endif`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; uniform vec3 uTC; uniform float uTN;')
+    if (cores) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 toCore;').replace('float ts = length(instanceMatrix[0].xyz);', `float ts = length(instanceMatrix[0].xyz);
+if (ts > ${BIG.toFixed(1)} && dot(toCore, toCore) > 0.0) { transformed += toCore * 0.75;
+#ifdef USE_INSTANCING_COLOR
+vColor.rgb *= 0.3;
+#endif
+}`); // 放大的樹：葉片之間看得到樹冠的內芯，收小、壓暗成葉隙裡的陰影
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTD; uniform float uTN;')
       .replace('void main() {', `void main() {
-  float tf = smoothstep(uTN - ${band.toFixed(1)}, uTN, distance(vTW.xz, uTC.xz));
+  float tf = smoothstep(uTN - ${band.toFixed(1)}, uTN, vTD);
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (${near ? 'ign < tf' : 'ign >= tf'}) discard;`);
   };
-  c.customProgramCacheKey = () => `treefade${near ? 1 : 0}${band}${m.uuid}`;
+  c.customProgramCacheKey = () => `treefade${near ? 1 : 0}${band}${cores ? 'c' : ''}${m.uuid}`;
   return c;
+}
+/** 固定的樹（迷樹）照身體高度那一段樹幹量碰撞，粗細與斜度都對得上；地標的板根張得開，沿根排小圓 */
+export function standTree(collider, geometry, t) {
+  const m = new T.Matrix4().makeRotationY(t.ry).scale(new T.Vector3(t.s, t.sy, t.s)).setPosition(t.x, t.h, -t.y);
+  if (t.s > 2) addShell(collider, geometry, m, 'tree'); else addSolid(collider, geometry, m, 'tree', { ry: t.ry });
+  return m;
 }
 export class Trees {
   constructor(scene, env, lowSpec, collider, keepOut) {
@@ -347,14 +374,16 @@ export class Trees {
       const sc = 0.85 + r() * 0.5;
       list[kind].push({ x: px, y: py, h: surfaceAt(px, py) - 0.25, s: sc, sy: sc * sy, ry: r() * 6.283, dark: id === 'shroud', maze: id === 'maze' });
     }
+    for (const k of Object.keys(list)) list[k] = list[k].filter((t) => !MAZE_TREES.some((o) => Math.hypot(o.x - t.x, o.y - t.y) < 2.6 * o.s)); // 不跟固定的樹長在一起
+    for (const o of MAZE_TREES) list[o.kind].push({ ...o, h: surfaceAt(o.x, o.y) - 0.25, sy: o.s, maze: true, fixed: true });
     this.kinds = [];
     this.total = 0;
     for (const [kind, arr] of Object.entries(list)) {
       if (!arr.length) continue;
       this.total += arr.length;
-      for (const t of arr) collider.addCircle(t.x, t.y, 0.45 * t.s, 'tree');
+      for (const t of arr) { if (t.fixed) standTree(collider, env.assets[kind].parts.main, t); else collider.addCircle(t.x, t.y, 0.45 * t.s, 'tree'); }
       const lv = (name, nearLv) => Object.entries(env.assets[name].parts).map(([k, g]) => {
-        const im = new T.InstancedMesh(g, nearLv ? thinProp(treeFade(env.mats[k], true)) : treeFade(env.mats[k], false), arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
+        const im = new T.InstancedMesh(g, nearLv ? thinProp(treeFade(env.mats[k], true, TREE_U, 10, !!g.attributes.toCore)) : treeFade(env.mats[k], false), arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
       });
       this.kinds.push({ arr, near: lv(kind, true), far: lv(`${kind}_card`, false) });
     }
@@ -363,7 +392,7 @@ export class Trees {
     { const TINTS = [new T.Color(1.12, 1.08, 0.78), new T.Color(0.78, 0.92, 0.78), new T.Color(1.0, 0.9, 0.74)];
       for (const t of Object.values(list).flat()) if (t.maze) { const z = Math.sin(t.x * 0.045 + Math.cos(t.y * 0.037) * 1.8) + Math.sin(t.y * 0.052 - t.x * 0.02); t.tint = TINTS[z > 0.5 ? 0 : z < -0.5 ? 1 : 2]; } }
     { const mz = Object.values(list).flat().filter((t) => t.maze && routeDist(t.x, t.y) < 40); for (const t of mz) TREE_FERNS.push([t.x, t.y, t.s]);
-      if (!lowSpec && mz.length) scene.add(blobField(mz.map((t) => [t.x, t.y, 4.2 * t.s]), heightAt, 'maze-roots')); }
+      if (!lowSpec && mz.length) scene.add(blobField(mz.filter((t) => t.s <= BIG).map((t) => [t.x, t.y, 4.2 * t.s]), heightAt, 'maze-roots')); }
     // R18：shroud-roots 弧形貼花已移除（pick.py 確認為淺色弧）
     this.last = new T.Vector3(1e9, 0, 0); this.lastDir = new T.Vector3();
     this.frustum = new T.Frustum(); this.pm = new T.Matrix4(); this.sphere = new T.Sphere();
@@ -387,19 +416,23 @@ export class Trees {
       if (only && k !== only) continue;
       let n = 0, f = 0;
       for (const t of k.arr) {
-        const d = Math.hypot(t.x - cx, -t.y - cz);
-        if (d > far + 10) continue;
+        const away = Math.hypot(t.x - cx, -t.y - cz), d = away / (t.s > BIG ? t.s : 1);
+        if (away > far + 10) continue;
         this.sphere.center.set(t.x, t.h + 6, -t.y); this.sphere.radius = 9 * t.sy;
         if (!this.frustum.intersectsSphere(this.sphere)) continue;
         m4.compose(v.set(t.x, t.h, -t.y), q.setFromAxisAngle(up, t.ry), s.set(t.s, t.sy, t.s));
         // 霧林道：樹幹與樹冠壓暗（實例色）
         // 交接帶內兩種都畫，著色器抖動互補
-        if (d < NEAR + 1) { for (const im of k.near) { im.setMatrixAt(n, m4); im.setColorAt(n, t.dark ? DARK : t.tint || WHITE); } n++; }
-        if (d > NEAR - 11) { for (const im of k.far) im.setMatrixAt(f, m4); f++; }
+        if (d < NEAR + 1) { for (const im of k.near) { im.setMatrixAt(n, m4); im.setColorAt(n, t.dark ? DARK : t.shade || t.tint || WHITE); } n++; }
+        if (d > NEAR - 11) { for (const im of k.far) { im.setMatrixAt(f, m4); im.setColorAt(f, t.shade || WHITE); } f++; }
       }
       for (const im of k.near) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
-      for (const im of k.far) { im.count = f; im.visible = f > 0; im.instanceMatrix.needsUpdate = true; }
+      for (const im of k.far) { im.count = f; im.visible = f > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
     }
+  }
+  /** 迷樹的樹人背後（離路更遠的那邊）的樹壓暗一階，樹人的輪廓才分得出來 */
+  shadeBehind(foes) {
+    for (const f of foes) { const road = routeDist(f.hx, f.hy); for (const k of this.kinds) for (const t of k.arr) if (t.maze && Math.hypot(t.x - f.hx, t.y - f.hy) < 18 && routeDist(t.x, t.y) > road) t.shade = SHADE; }
   }
   set shadows(on) { for (const k of this.kinds) for (const im of k.near) im.castShadow = on; }
 }
@@ -470,8 +503,8 @@ vGW = transformed.xz;`);
       if (!inDisc(x, y, 22) || !walkable(x, y)) continue;
       if (Math.hypot(x, y) < 24.5 || caveDist(x, y) < 18 || signedDist(x, y, RIDGE) < -2) continue;
       const rt = routeDist(x, y);
-      if (rt < 2.6 && r() < 0.92) continue;
-      if (rt < 3.6 && y > 960 && y < 1130 && r() < 0.95) continue; // 目標卡 corridor P0：橋頭石徑不長草
+      if (rt < 2.6 && dirtShown(x, y) > 0.5 && r() < 0.92) continue;
+      { const [s, o] = PASSAGE.to(x, y); if ((s > PASSAGE.road - 1 && s < PASSAGE.foot + 0.3 && Math.abs(o) < (s < PASSAGE.stair - 0.5 ? 2.5 : s < PASSAGE.tail ? 6.3 : 3.2)) || northPathDist(x, y) < 2.4) continue; } // 目標卡 corridor P0：引道、踏階與橋下不長草
       // 目標卡 shroud P1：霧林道路心草更少，植被收回路肩、成簇
       if (x < -120 && x > -300 && y > 140 && y < 320) { if (rt < 6 && r() < 0.9) continue; if (Math.sin(x * 0.19 + Math.cos(y * 0.13) * 2) * Math.cos(y * 0.17) < -0.15 && r() < 0.8) continue; }
       if (GRASS_HOLES.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr) && r() < 0.85) continue;

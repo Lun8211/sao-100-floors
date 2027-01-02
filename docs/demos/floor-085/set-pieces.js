@@ -1,12 +1,12 @@
 // 第五階段美術：各區重點場景（廣場花圃與雕紋台階、街道路緣與花籬、石廳、石窟入口峽谷、霧林道、光束）。
 // 依 art-target 各板的 P0／P1 清單；共用 dress.js 的環境套件與材質。
 import * as T from '../floor-041/three.module.min.js';
-import { NODES, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
+import { NODES, PASSAGE, NORTH_PATH, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 import { Instancer, nearSpot, mergeGeos, worldMaterial } from './dress.js';
 import { thinArch, thinHall } from './sight.js';
-import { poolLight, Kit, G, LIFT, glowTexture, blobField, hallDisc, onFloor } from './kit.js';
-import { HALL } from './ground.js';
+import { poolLight, Kit, G, LIFT, glowTexture, blobField, cutStone, hallDisc, onFloor } from './kit.js';
+import { HALL, layDeck, layTreads, terrainAt } from './ground.js';
 import { patchMaterial } from '../../shared/anime/patch-material.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
@@ -369,8 +369,48 @@ export function buildGrottoFerns(scene, env, lowSpec) {
   return out;
 }
 
-// ── 流水迴廊：橋面淺色長石板與橋頭卵石引道 ──
-export function buildPassageDress(scene, bridges) {
+// ── 流水迴廊：橋面淺色長石板、石板引道與橋頭踏階 ──
+/**
+ * 橋兩頭的石板路、四級踏階與兩側矮墩：合成一個網格。南邊的路對準橋心，北邊的彎回土路，兩緣一排一排進退；踏階每級同高，最上一級跟橋面齊，墩子擋住水槽的斷面。
+ * 踏階的腳下高度逐級登記，跟畫出來的一樣；墩子擋路
+ */
+export const STAIR = { steps: 4, tread: 0.38, half: 2.2, pier: 0.7, over: 0.3 };
+export function passagePath(env, collider, lowSpec, south, north) {
+  const { at, road, head, stair, tail, foot, ux, uy } = PASSAGE, k = new Kit(), r = rng(1085), ry = Math.atan2(uy, ux); // Kit 的 x 軸沿橋
+  const pos = [], idx = [], col = [], edge = new T.Color('#8c9a72'), mid = new T.Color('#f4efe2'), row = lowSpec ? 1.8 : 0.9;
+  // line：中線的點，往北走；stairAt：哪一端接踏階，那一端兩緣收齊
+  const pave = (line, stairAt) => {
+    const along = [0]; line.forEach((q, i) => { if (i) along.push(along[i - 1] + Math.hypot(q.x - line[i - 1].x, q.y - line[i - 1].y)); });
+    const L = along.at(-1), n = Math.round(L / row), base = pos.length / 3, spot = (d) => { let i = 1; while (i < line.length - 1 && along[i] < d) i++; const a = line[i - 1], b = line[i], t = (d - along[i - 1]) / (along[i] - along[i - 1]); return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t]; };
+    for (let i = 0; i <= n; i++) {
+      const d = L * i / n, [x, y] = spot(d), p = spot(Math.max(0, d - 0.4)), q = spot(Math.min(L, d + 0.4)), l = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / l, ny = (q[0] - p[0]) / l;
+      const wide = Math.abs(i - (stairAt ? n : 0)) < 2 ? [STAIR.half, STAIR.half] : [1.72 + r() * 0.5, 1.72 + r() * 0.5];
+      for (const [o, c] of [[-wide[0], edge], [-wide[0] + 0.4, mid], [wide[1] - 0.4, mid], [wide[1], edge]]) { const gx = x + nx * o, gy = y + ny * o; pos.push(gx, terrainAt(gx, gy) + 0.08, -gy); col.push(c.r, c.g, c.b); }
+      if (i) for (let t = 0; t < 3; t++) { const a = base + (i - 1) * 4 + t; idx.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); }
+    }
+  };
+  pave([at(road, 0), at(stair + 0.1, 0)], 1); pave([at(foot - 0.1, 0), ...NORTH_PATH.slice(1)], 0);
+  const strip = new T.BufferGeometry(); strip.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); strip.setAttribute('color', new T.Float32BufferAttribute(col, 3)); strip.setIndex(idx); strip.computeVertexNormals();
+  layTreads(strip, new T.Matrix4(), 0.5);
+  for (const [f, deck, top] of [[stair, head, south], [foot, tail, north]]) { // f：踏階腳下，deck：橋面邊緣
+    const g = at(f, 0), low = terrainAt(g.x, g.y) + 0.08, rise = (top - low) / STAIR.steps, sunk = 0.35, up = Math.sign(deck - f); // sunk：埋進地裡，斜坡上也看不到底
+    for (let i = 0; i < STAIR.steps; i++) {
+      const s0 = f + up * i * STAIR.tread, h = low + rise * (i + 1), len = Math.abs(deck - s0), q = at((s0 + deck) / 2, 0);
+      k.add(cutStone(len, h - low + sunk, STAIR.half * 2, 0.025), i % 2 ? '#e6dfcc' : '#d9d1bc', q.x, low - sunk, -q.y, 0, ry);
+      layDeck(q.x, q.y, h, len / 2, STAIR.half, ry);
+    }
+    for (const sg of [-1, 1]) {
+      const len = Math.abs(deck - f) + 0.1, q = at((f + deck - up * 0.1) / 2, sg * (STAIR.half + STAIR.pier / 2));
+      k.add(cutStone(len, top + STAIR.over - low + sunk, STAIR.pier, 0.05), '#cfc7b2', q.x, low - sunk, -q.y, 0, ry);
+      k.add(cutStone(len + 0.12, 0.12, STAIR.pier + 0.12, 0.03), '#e9e3d2', q.x, top + STAIR.over, -q.y, 0, ry);
+      collider?.addBox(q.x, q.y, len / 2, STAIR.pier / 2, ry, 'prop');
+    }
+  }
+  k.parts.push(strip.toNonIndexed());
+  const m = k.mesh(worldMaterial(env.ground.flagstone, 2.2, '#ffffff', { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2 })); m.name = 'passage-path'; m.receiveShadow = true;
+  return m;
+}
+export function buildPassageDress(scene, env, bridges, collider, lowSpec) {
   const lk = node('lake'), pa = node('passage'), L = Math.hypot(pa.x - lk.x, pa.y - lk.y), ux = (pa.x - lk.x) / L, uy = (pa.y - lk.y) / L, nx = -uy, ny = ux;
   const slab = canvasTex(128, 512, (x, w, h) => {
     x.fillStyle = '#e4dcc8'; x.fillRect(0, 0, w, h);
@@ -380,11 +420,6 @@ export function buildPassageDress(scene, bridges) {
     for (let c = 0; c < 3; c++) for (let yy = (c * 57) % 128; yy < h; yy += 128) { x.beginPath(); x.moveTo((c * w) / 3, yy); x.lineTo(((c + 1) * w) / 3, yy); x.stroke(); }
   });
   slab.wrapT = T.RepeatWrapping;
-  const cob = canvasTex(256, 256, (x, w) => {
-    x.fillStyle = '#5e574b'; x.fillRect(0, 0, w, w);
-    for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) { const g = 120 + Math.random() * 55; x.fillStyle = `rgb(${g},${g - 8},${g - 22})`; x.beginPath(); x.ellipse(i * 28 + (j % 2) * 14 + 10, j * 28 + 14, 12 + Math.random() * 2, 10 + Math.random() * 2, Math.random(), 0, 6.29); x.fill(); }
-  });
-  cob.wrapS = cob.wrapT = T.RepeatWrapping;
   const strip = (pts, w, tex, vScale, alphaEdge) => {
     const pos = [], uv = [], idx = [];
     pts.forEach(([x, y, h, s], i) => { for (const o of [-w, w]) { pos.push(x + nx * o, h, -(y + ny * o)); uv.push(o < 0 ? 0 : 1, s / vScale); } if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); } });
@@ -402,13 +437,7 @@ export function buildPassageDress(scene, bridges) {
   float d = fract(s * 0.125 + ax * ax * 0.12); float lit = smoothstep(0.3, 0.42, d) * (1.0 - smoothstep(0.88, 0.98, d)); outgoingLight *= 0.8 * mix(vec3(0.3, 0.32, 0.4), vec3(1.0), lit); } // 拱形影帶（光照後再壓）
 #include <opaque_fragment>`); }; // R11：拱影加深偏冷
     deck.material.customProgramCacheKey = () => 'deck-r11'; }
-  // 引道：第一節橋頭往南 45 公尺
-  const s0 = Math.min(...dp.map((p) => p[3])), ap = [];
-  for (let s = s0 - 45; s <= s0 + 0.3; s += 1.5) { const x = lk.x + ux * s, y = lk.y + uy * s; ap.push([x, heightAt(x, y) + 0.14, -0, s]); ap[ap.length - 1] = [x, y, heightAt(x, y) + 0.14, s]; }
-  const appr = strip(ap, 1.7, cob, 3.4); appr.name = 'bridge-approach'; appr.material.map.repeat.set(1, 1);
-  appr.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float ex = 1.0 - smoothstep(0.02, 0.24, min(vMapUv.x, 1.0 - vMapUv.x) + 0.04 * sin(vMapUv.y * 23.0));
-  outgoingLight *= mix(vec3(1.0), vec3(0.3, 0.4, 0.24), ex); } // R21 卵石引道兩緣壓暗帶苔（光照後），貼著路幾何走
-#include <opaque_fragment>`); }; appr.material.customProgramCacheKey = () => 'appr-r21';
+  const path = passagePath(env, collider, lowSpec, bridges[0].h + 0.9, bridges.at(-1).h + 0.9);
   // 雕花欄板：橋面兩側低欄（壓頂＋雕紋欄板），合併兩次繪製
   const band = carvedBand(); band.wrapS = T.RepeatWrapping;
   const pg = [], ck = new Kit();
@@ -421,8 +450,8 @@ export function buildPassageDress(scene, bridges) {
   }
   const panels = new T.Mesh(mergeGeos(pg), thinArch(new T.MeshLambertMaterial({ map: band, side: T.DoubleSide }))); panels.name = 'bridge-rail-panels';
   const cap = ck.mesh(thinArch(new T.MeshLambertMaterial({ vertexColors: true }))); cap.name = 'bridge-rail-caps';
-  scene.add(deck, appr, panels, cap);
-  return [deck, appr, panels, cap];
+  scene.add(deck, path, panels, cap);
+  return [deck, path, panels, cap];
 }
 
 // ── 霧林道：樹根、積水 ──

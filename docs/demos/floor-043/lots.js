@@ -1,3 +1,5 @@
+import { storeR } from './city2-plan.js';
+
 export const streets = [
   ['金', 'Ore'],
   ['水', 'Sea'],
@@ -64,5 +66,8 @@ for (let i = 0; i < 5; i++)
   for (let j = i === 1 ? 8 : 0; j < 33; j++)
     for (let s of [-1, 1]) {
       const q = lot(i, j, s);
-      if (!blocked(q.r)) shopLots.push(Object.freeze(q));
+      if (blocked(q.r)) continue;
+      // 只留右側有櫃檯的鋪位，離廣場的遠近照新的街道。
+      if ((q.r = storeR(i, s, j)) === null) continue;
+      shopLots.push(Object.freeze(q));
     }

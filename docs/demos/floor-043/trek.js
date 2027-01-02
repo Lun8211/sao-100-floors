@@ -5,8 +5,6 @@ import { T } from './kit.js';
 import { createFigure, tilt } from './figure.js';
 import { createFolk } from './folk.js';
 import { createSheds } from './sheds.js';
-import { placements } from './boulevard.js';
-import { plazaBlocks } from './plaza-props.js';
 import { standing } from './realm-plan.js';
 import { floorAt } from './realm.js';
 import { gate } from './layout.js';
@@ -20,9 +18,7 @@ const wrap = (a) => a - 2 * PI * Math.floor((a + PI) / (2 * PI)),
   ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 export function createScenery() {
-  // 望塔街靠廣場一段走動時不顯示街心擺設，也就不擋路。
-  const furniture = placements().filter((p) => !(p.inner && hypot(p.x, p.z) < 340)),
-    ground = createGround({ footing: floorAt, solids: townSolids(furniture) });
+  const ground = createGround({ footing: floorAt, solids: townSolids() });
   // 廣場的花圃、城外的岩塊和各境主景陸續搭好，到齊一批就補進來。
   const taken = new Map();
   function refresh() {
@@ -34,7 +30,6 @@ export function createScenery() {
       grown = true;
       ground.add(list.slice(from).map(make));
     };
-    take(plazaBlocks, (o) => ({ ...o, top: o.r > 2.2 ? 4 : 0, base: 0, reach: o.r }));
     take(standing, (o) => o);
     return grown;
   }

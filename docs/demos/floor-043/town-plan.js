@@ -1,6 +1,7 @@
 import { shared } from './chance.js';
-import { gate, step, point } from './layout.js';
+import { step, point } from './layout.js';
 import { lot, blocked, shopLots, streets } from './lots.js';
+import { recast } from './city2-plan.js';
 
 // 地籍與繪製分離。對同一門牌重建時，鄰居和其他地塊的隨機序列不變。
 export function seedOf(label) {
@@ -298,7 +299,7 @@ for (let i = 0; i < 5; i++)
         const address = (j, k) => prefix + pad(j + 1) + '-' + pad(k + 1),
           key = address(row, col);
         const tree = layout() < 0.17 || Math.floor(x / 26) % 6 === 0;
-        // 與舊城配置保持同一棵樹或同一棟房的位置。避開牆根和廣場外沿。
+        // 與原始配置保持同一棵樹或同一棟房的位置。避開牆根和廣場外沿。
         for (let skip = 0; skip < (tree ? 1 : 4); skip++) layout();
         const id = (tree ? 'T' : 'H') + key,
           R = random(seedOf(id + 'use'));
@@ -390,32 +391,32 @@ for (let j = 0; j < 50; j++) {
   arcades.push(make(5, 132));
   if (j % 2 === 0) garden.push(make(4, 113));
 }
+// 地籍換成五梭城現在的位置，沒用到的門牌拿掉。
+recast({ town, index, shops, garden, arcades, blocks });
+// 看一棟房子的鏡頭。站遠一點、偏一點，整面門面都進得來；對面有房子就往前挪。
+const inside = (q, x, z, pad) => {
+  const u = x - q.east,
+    v = z - q.south,
+    c = Math.cos(q.angle),
+    s = Math.sin(q.angle);
+  return Math.abs(u * c - v * s) < q.width / 2 + pad && Math.abs(u * s + v * c) < q.depth / 2 + pad;
+};
 export function townView(q, mode = 'street') {
-  const t = q.type === 4;
-  const h = mode === 'roof' ? q.h + 18 : t ? 1.77 : 1.86;
-  const off =
-    mode === 'roof'
-      ? 19
-      : mode === 'back'
-        ? t
-          ? -9.65
-          : -(q.depth / 2 + (q.type === 5 ? 3.67 : q.type === 0 ? 7.35 : 6.6))
-        : t
-          ? 9.65
-          : q.depth / 2 + (q.type === 5 ? 6.3 : q.col === 1 ? 5.75 : 7.31);
-  const work = q.door < q.bays / 2 ? 1 : -1;
-  const lateral = mode === 'roof' ? 13 : t ? 3.11 : -work * 0.56;
-  const x = q.east + Math.cos(q.angle) * lateral + Math.sin(q.angle) * off;
-  const z = q.south - Math.sin(q.angle) * lateral + Math.cos(q.angle) * off;
-  const focus = mode === 'roof' || t ? 0 : (mode === 'back' ? -1 : 1) * q.depth * 0.46;
-  return {
-    eye: [x, h, z],
-    target: [
-      q.east + Math.sin(q.angle) * focus,
-      mode === 'roof' ? q.h * 0.44 : t ? q.h * 0.51 : 3.92,
-      q.south + Math.cos(q.angle) * focus,
-    ],
-  };
+  const way = mode === 'back' ? -1 : 1,
+    side = q.door < q.bays / 2 ? 1 : -1,
+    c = Math.cos(q.angle),
+    s = Math.sin(q.angle);
+  const at = (across, out, y) => [q.east + c * across + s * out, y, q.south - s * across + c * out];
+  if (mode === 'roof') return { eye: at(13, 19, q.h + 18), target: at(0, 0, q.h * 0.44) };
+  const face = way * (q.depth / 2);
+  let out = 17,
+    eye;
+  const crowded = () => town.some((o) => !o.ghost && o !== q && [0.35, 0.7, 1].some((t) => inside(o, q.east + (eye[0] - q.east) * t, q.south + (eye[2] - q.south) * t, 0.9)));
+  do {
+    eye = at(side * out * 0.42, face + way * out, 2.4);
+    out -= 1.5;
+  } while (out > 5 && crowded());
+  return { eye, target: at(0, face, 4.3) };
 }
 // 沿地塊的局部 +Z 造街坊，主街商戶反轉以保留前店展示面。
 export function volumes(q) {
@@ -446,32 +447,6 @@ export function volumes(q) {
     ];
   }
   return [block(0, w, z - (k === 7 ? 1.46 : 0.81), 0, h)];
-}
-
-// 與街坊共用同一座標表。首列因廣場向外退八米，僅容納人行巷。
-export function streetsOfWard() {
-  const result = [];
-  for (let i = 0; i < 5; i++)
-    for (let s of [-1, 1]) {
-      const angle = -i * step;
-      function line(x, r, width, depth, curb = 0) {
-        const [east, , south] = point(-angle, r, x, 0);
-        result.push({ i, x, r, angle, east, south, width, depth, curb });
-      }
-      for (let k = 0; k < 23; k++) {
-        const x = k === 0 ? 46.8 : k === 1 ? 72 : 45 + k * 26;
-        const start = Math.max(137, (x + 4) / Math.tan(Math.PI / 5)),
-          length = gate - start - 9;
-        if (length >= 10) line(s * x, start + length / 2, k ? 5.6 : 7.5, length, 0.24);
-      }
-      for (let d = 146.5; d < 864; d += 27) {
-        if (Math.abs(d - 340) < 12 || Math.abs(d - 640) < 11) continue;
-        const r = d === 146.5 ? 149.27 : d;
-        const len = r * Math.tan(Math.PI / 5) - 46;
-        line(s * (46 + len * 0.5), r, len, d === 146.5 ? 1.18 : 4.68);
-      }
-    }
-  return result;
 }
 
 // 按 96 米分格，只有進入市區才建立。候選仍按原有的各類距離精確判定。

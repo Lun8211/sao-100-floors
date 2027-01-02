@@ -74,7 +74,7 @@ const scripts = {
   doorsill: () => say(['兩扇門中間透出一絲冷風。', 'A thread of cold air comes through between the doors.']),
 };
 export const roomIds = Object.keys(scripts);
-export const roomScript = (id, c) => scripts[id]?.(c) ?? null;
+export const roomScript = (id, c) => (scripts[id] ?? (/^bench-/.test(id) ? () => wait : null))?.(c) ?? null;
 // 每個記號都要有話說。
 export const missing = () => Object.values(rooms).flatMap((r) => r.marks.map((m) => m.id)).filter((id) => !(id in scripts));
 

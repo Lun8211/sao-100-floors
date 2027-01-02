@@ -43,7 +43,7 @@ export function aerial(renderer, scene, shared, full, reading, indirectShader) {
     nightfall: dusk,
     ...wet,
     // 平常就帶水光的路面是一，下雨才濕的是零。
-    always: { value: 1 },
+    always: { value: 0 },
   };
   const material = new T.ShaderMaterial({
     name: 'aerial',
@@ -213,7 +213,7 @@ export function aerial(renderer, scene, shared, full, reading, indirectShader) {
       uniforms.eyeToWorld.value.copy(camera.matrixWorld);
       uniforms.projection.value.copy(camera.projectionMatrix);
       [uniforms.beam.value, uniforms.span.value, uniforms.gloss.value] = row;
-      uniforms.always.value = +!lent;
+      // 紫藤城的石頭平常是乾的，只有下雨才映水光。
       if (lent) uniforms.gloss.value *= Math.min(1, (performance.now() - ready) / 2000);
       uniforms.toSun.value.copy(sun.position).sub(sun.target.position).normalize();
       // 反射不到畫面內的東西時映出霧色。換了天空也會跟著變。

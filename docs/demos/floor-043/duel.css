@@ -1043,7 +1043,7 @@
 
 /* ---- 步行時收起地圖瀏覽的介面 ---- */
 body.afoot > :is(header, footer),
-body.afoot :is(aside, #modes, #compass, #info, #coord, #home, #sun, #clock, #weather, #names, #lens, #lang) {
+body.afoot :is(aside, #modes, #compass, #info, #coord, #home, #sun, #clock, #weather, #names, #lang) {
   /* 直式版面另有顯示說明列的規則。 */
   display: none !important;
 }

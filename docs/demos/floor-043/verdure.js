@@ -441,19 +441,3 @@ function clump(cards, size, seed) {
   return f.build();
 }
 export const crownClump = clump(11, 1.5, 5);
-// 雨篷上、窗台前的一把花。三片交叉，從哪邊看都有厚度。
-function posy(cell) {
-  const f = new Fronds();
-  for (let k = 0; k < 3; k++) {
-    const a = (k * Math.PI) / 3;
-    f.card(cell, new T.Vector3(0, -1, 0), new T.Vector3(sin(a), 0.25, cos(a)), UP, 2.5, 2, 0xffffff, {
-      anchor: 0.5,
-      normal: new T.Vector3(sin(a) * 0.4, 1, cos(a) * 0.4).normalize(),
-      low: 0.55,
-      top: 1.08,
-      sway: 0.25,
-    });
-  }
-  return f.build();
-}
-export const posies = [cells.rose, cells.ivy, cells.white, cells.gold, cells.violet, cells.ember].map(posy);

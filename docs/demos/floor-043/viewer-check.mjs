@@ -8,7 +8,9 @@ import { town, nearbyLots, shops, index, townView } from './town-plan.js';
 import { shopLots } from './lots.js';
 import { cadence, screenBudget, shareGovernor } from './viewer-performance.js';
 
-assert.equal(town.length, 3275);
+// 紫藤的城只留兩百塊門牌，其中五十五塊蓋了房子，其餘是空地。
+assert.equal(town.length, 200);
+assert.equal(town.filter((q) => !q.ghost).length, 55);
 assert.equal(index.size, town.length);
 // 以舊版逐棟查詢為基準，負座標、街角與距離臨界點也不得漏選。
 const near = nearbyLots();
@@ -25,9 +27,8 @@ for (const q of [town[0], ...town.filter((_, i) => i % 41 === 0)]) {
     assert.deepEqual(found.sort((a, b) => a[0] - b[0]), expected);
   }
 }
-assert.equal(town.filter((q) => q.type === 4).length, 851);
-assert.equal(shops.length, 300);
-assert.equal(shopLots.length, 284);
+assert.equal(shops.length, 50);
+assert.equal(shopLots.length, 26);
 for (const q of town) {
   assert.equal(index.get(q.id), q);
   for (const a of ['street', 'back', 'roof']) {

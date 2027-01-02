@@ -1,7 +1,6 @@
 // 步行的規則：哪裡站得住、哪裡會撞到、鏡頭會被什麼擋住。不碰畫面，Node 可以直接測。
 import { R, gate, step, span, point } from './layout.js';
 import { town, volumes } from './town-plan.js';
-import { plazaTrees, plazaBeds, avenueTrees } from './plaza-trees.js';
 import { fields, inside } from './field-plan.js';
 import { worlds, region } from './realm-plan.js';
 import { people, things } from './story.js';
@@ -10,9 +9,9 @@ import { solidAt } from './crater-plan.js';
 import { TOP, foot, spireAt, inHall, inKeep, inward, lane, state as spire, tread } from './spire-plan.js';
 import { LOFT, PILLAR, glance, hollows, pillars, rest as restIn, rooms, stroll as strollIn, within as roomAt } from './rooms-plan.js';
 import { tiles, under } from './roof-plan.js';
-import { ARBOR, BASIN } from './bower-plan.js';
 import { hullCross, hullGap } from './footprint.js';
 import { lavaGap } from './lava-plan.js';
+import { citySolids } from './city2-plan.js';
 import { LEVEL, deckAt, inSea, keep, solids as tideSolids } from './tide-plan.js';
 
 const { sin, cos, abs, min, max, hypot, floor, round, sign, PI } = Math;
@@ -65,44 +64,6 @@ function inset([a, x, z], u, v, hw, hd, top, base = 0) {
   return slab(x + u * cos(a) + v * sin(a), z - u * sin(a) + v * cos(a), a, hw, hd, top, base);
 }
 
-// 廣場北側的樓房與拱廊，數字與 plaza.js 的 workshops() 相同。改動那邊時這裡要一起改。
-function plazaHalls() {
-  const list = [],
-    home = [0, 0, 0],
-    // 樓房向後深十公尺，門前的花盆和木桶再往前佔一公尺多。
-    hall = (g, x, z, w, h) => list.push(inset(g, x, z - 4.2, w / 2 + 0.2, 5.9, h)),
-    arcade = (g, w) => list.push(inset(g, 0, -1.6, w * 0.41 + 0.35, 2.3, 5.8));
-  hall([0.68, -16.85, -31.84], 0, 0, 23, 11.45);
-  hall([-0.52, 13.7, -39.4], 0, 0, 12.16, 11.96);
-  arcade([0.86, -17.08, -10.8], 13.5);
-  arcade([-0.81, 18.35, -10.72], 13.6);
-  arcade([-0.68, 11.68, -26.54], 9.52);
-  for (const [x, w, h] of [[0, 21, 10.7], [-20, 18.7, 9.54], [-39, 18.7, 11.32]]) hall([-2.025, 24.7, -27], x, 0, w, h);
-  for (let j = 0; j < 3; j++) hall([1.093, 26.54, -51], j * 14.6, 0, 14.3, 9.76 + (j % 2) * 2.9);
-  for (const s of [-1, 1]) {
-    hall(home, s * 14, -59, 14, 12.6);
-    hall(home, s * 13.7, -80, 15, 12.9);
-    const side = [-s * 1.43, s * 9.25, -46.31],
-      row = [-s * 1.492, 6.7 * s, -93];
-    hall(side, 0, 0, 17, 8.84);
-    hall(side, -s * 17, 0, 16.5, 11.6);
-    hall(row, 0, 0, 19, 9.72);
-    hall(row, -s * 18.35, 0, 17.34, 11.3);
-    hall(row, -s * 30.24, 0.83, 6.48, 8.7);
-    for (let i = 0; i < 5; i++) {
-      const g = [-s * (1.17 + 0.24 * cos(i)), s * (8.2 - 0.811 * i + 0.39 * sin(4 * i)), -56 - 14.19 * i];
-      for (let k = -1; k <= 1; k++) list.push(inset(g, k * 3.81, 0.12, 0.4, 0.4, 4.2));
-    }
-    // 望塔街口的轉角店和蜜餅、布料攤。
-    const a = -step,
-      local = (x, z) => [x * cos(a) + z * sin(a), -x * sin(a) + z * cos(a)];
-    const corner = [a - (s * PI) / 2, ...local(s * (s < 0 ? 8.29 : 8.48), -125.3)];
-    hall(corner, 0, 0, 8.88, 8.3);
-    hall([a - (s * PI) / 2, ...local(24 * s, 0)], -s * 134.51, 0.37, 8.84, 15);
-    list.push(slab(...local(s * 4.1, -121.35), a, 2.1, 1.1, 3.4));
-  }
-  return list;
-}
 // 朝街敞開的店：後牆、兩側、天花板、門前的柱子和店裡的東西。
 function shopfloor(q, g) {
   const { room, high } = hollows.get(q.id),
@@ -121,10 +82,28 @@ function shopfloor(q, g) {
   for (const o of r.solids) list.push(inset([r.a, r.base.x, r.base.z], o.u, o.v, o.hw, o.hd, o.top));
   return list;
 }
+// 樓房：門前沒有貨台和工作桌，牆就是牆。早市口的兩排底層退進去，樓上照舊壓在街邊。
+function lately(q, g) {
+  const open = hollows.has(q.id);
+  if (open) return shopfloor(q, g).filter((o) => o.top !== 4.6);
+  const w = q.width / 2 + 0.05,
+    d = q.depth / 2;
+  // 過街樓：樓下中間讓環路穿過去。
+  if (q.passage) {
+    const back = -d,
+      foot = d - (q.recess ?? 0),
+      wing = (w - q.passage) / 2;
+    return [...[-1, 1].map((s) => inset(g, s * (w - wing), (back + foot) / 2, wing, (foot - back) / 2, q.h)), inset(g, 0, 0, w, d + 0.02, q.h, 4.6)];
+  }
+  if (q.recess) return [inset(g, 0, -q.recess / 2, w, d - q.recess / 2, q.h), inset(g, 0, d - q.recess / 2, w, q.recess / 2, q.h, 4.6)];
+  if (q.type === 0) return [inset(g, 0, 0, w, d + 0.02, q.h)];
+  return volumes(q).map((v) => inset(g, v.x, (v.front - d) / 2, v.width / 2 + 0.05, (v.front + d) / 2, v.top, v.base));
+}
 // 街坊的樓房。二樓挑出的部分底下走得過去。
 function houses(q) {
   const g = [q.angle, q.east, q.south],
     back = q.depth / 2 + 0.75;
+  if (!q.original) return lately(q, g);
   if (hollows.has(q.id)) return shopfloor(q, g);
   // 臨街店鋪的貨台和雨棚伸到街邊。
   if (q.type === 0)
@@ -149,54 +128,22 @@ function houses(q) {
   if (q.model < 2) for (let k = 0; k <= q.bays; k++) list.push(inset(g, (k / q.bays - 0.5) * (q.width - 0.58), q.depth / 2 - 0.29, 0.4, 0.4, 4.7));
   return list;
 }
-// 街景擺設的佔地。樹冠和街旗都在頭頂，只算樹池和燈柱。
-const kinds = {
-  bed: (p) => disc(p.x, p.z, 1.34 * p.size),
-  bench: (p) => slab(p.x, p.z, p.yaw, 1, 0.45, 1),
-  lamp: (p) => disc(p.x, p.z, 0.4),
-  cafe: (p) => disc(p.x, p.z, 1.25),
-  trade: (p) => disc(p.x, p.z, 1.35),
-  tub: (p) => slab(p.x, p.z, p.yaw, 0.5, 1.65, 1),
-  median: (p) => slab(p.x, p.z, p.yaw, 1.8, 5.1, 1),
-  landmark: (p) => disc(p.x, p.z, 5.65, 4),
-  basin: (p) => disc(p.x, p.z, BASIN + 0.3, 1.3),
-};
-export function furnitureSolids(furniture) {
-  const list = [];
-  for (const p of furniture) {
-    const make = kinds[p.kind.replace(/\d$/, '')];
-    if (make) list.push(make(p));
-    // 花廊只有柱子擋路，中間走得過去。
-    if (p.kind === 'arbor')
-      for (const u of [-1, 1])
-        for (let k = 0; k < 4; k++) list.push(inset([p.yaw, p.x, p.z], (u * ARBOR.wide) / 2, (k / 3 - 0.5) * (ARBOR.long - 0.6), 0.25, 0.25, 3.4));
-    if (p.kind === 'festoon')
-      for (const s of [-15.4, 15.4]) list.push(disc(p.x + s * cos(p.yaw), p.z - s * sin(p.yaw), 0.3));
-  }
-  return list;
-}
-export function townSolids(furniture = []) {
+export function townSolids() {
   // 傳送門的兩根柱腳，中間走得過去。
-  const list = [disc(-1.4, 0, 0.5), disc(1.4, 0, 0.5), ...plazaHalls()];
+  const list = [...[-1, 1].map((s) => disc(s * 1.42 * cos(step), s * 1.42 * sin(step), 0.5)), ...citySolids()];
   // 城裡的人、望遠鏡和工作桌。
   for (const p of people) if (!p.y) list.push(Object.assign(disc(p.x, p.z, 0.36), { who: p.id }));
   list.push(...shedSolids());
   list.push(...tideSolids());
   for (const p of things) list.push(p.r ? disc(p.x, p.z, p.r) : slab(p.x, p.z, p.yaw, p.hw, p.hd, 1));
   for (const q of town) {
+    if (q.ghost) continue;
     if (q.type !== 4) list.push(...houses(q));
     else if (q.id[0] === 'T') {
       list.push(disc(q.east, q.south, 1.1), inset([q.angle, q.east, q.south], 0, -3.47, 2.75, 0.5, 1));
       if (q.bed === 1) for (const s of [-1, 1]) list.push(inset([q.angle, q.east, q.south], s * 2.82, 0, 0.4, 1.8, 0.7));
     }
   }
-  list.push(...furnitureSolids(furniture));
-  for (const [x, z] of avenueTrees) {
-    const [e, , s] = point(step, -z, x);
-    list.push(disc(e, s, 0.55));
-  }
-  for (const [x, z] of plazaTrees) list.push(disc(x, z, 0.75));
-  for (const [x, z] of plazaBeds) list.push(disc(x, z, 1.75));
   for (let i = 0; i < 5; i++) {
     const g = [-i * step, 0, 0];
     for (const s of [-1, 1]) {

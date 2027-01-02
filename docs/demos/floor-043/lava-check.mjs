@@ -151,7 +151,7 @@ const n = { x: 0, z: 0 };
 }
 // 三座航標自己擋人，旁邊的海面沒有看不見的牆。
 {
-  const field = createGround({ footing, solids: townSolids([]) });
+  const field = createGround({ footing, solids: townSolids() });
   for (const o of buoys) {
     const around = [...field.within(o.x, o.z, 1)].filter((s) => s.r === 0.95);
     assert(!field.free(o.x, o.z) && around.length === 1 && hypot(around[0].x - o.x, around[0].z - o.z) < 0.01, '航標沒擋住 ' + o.id);

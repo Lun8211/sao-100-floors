@@ -6,6 +6,7 @@ import { AGAIN, patient } from './files.js';
 import { NODES, heightAt } from './data.js';
 import { groundAt, layTreads } from './ground.js';
 import { NPCS, FOLK, SPOTS, STEPS, SLUICE, onRidge, placeOf } from './quest.js';
+import { Channel } from './channel.js';
 import { gameHour } from './life.js';
 import { createInteractTargets } from '../../shared/interact/target.js';
 
@@ -131,16 +132,7 @@ export class Story {
     n.g.traverse((o) => { if (o.name === 'Shoe_R_Light') o.visible = !done; if (o.name === 'Boot_R') o.visible = done; });
   }
   buildSluice() {
-    const { c, u, p, halfLen, halfW } = SLUICE, h = heightAt(c.x, c.y);
-    const rot = Math.atan2(p.y, p.x);
-    const g = new T.Group(); g.position.set(c.x, h, -c.y); g.rotation.y = rot; this.scene.add(g);
-    const water = new T.Mesh(new T.BoxGeometry(halfLen * 2, 0.2, halfW * 2), new T.MeshLambertMaterial({ color: '#3fa6c8', transparent: true, opacity: 0.85 }));
-    const bed = new T.Mesh(new T.BoxGeometry(halfLen * 2, 0.2, halfW * 2 + 1), new T.MeshLambertMaterial({ color: '#4c5a5e' }));
-    bed.position.y = -0.9;
-    const ridge = new T.Mesh(new T.BoxGeometry(2.2, 0.5, halfW * 2 + 0.8), new T.MeshLambertMaterial({ color: '#e4e8e6', emissive: '#2c3a40' }));
-    const side = new T.Mesh(new T.BoxGeometry(halfLen * 2, 0.15, 1.4), new T.MeshLambertMaterial({ color: '#3fa6c8', transparent: true, opacity: 0.4 }));
-    side.position.set(0, 0.2, -halfW - 1.6);
-    g.add(bed, water, ridge, side);
+    const { c } = SLUICE;
     // 導板與拉桿（models/props/sluice-gear.glb）：板繞中軸轉，桿繞橫軸往走過石脊來的人這邊拉下
     const put = (name, s) => { const o = this.gear.getObjectByName(name); o.position.set(s.x, groundAt(s.x, s.y), -s.y); this.scene.add(o); return o; };
     const base = put('guide_plate', SPOTS.plate), lever = put('return_lever', SPOTS.lever), plate = base.getObjectByName('guide_plate_turn'), arm = lever.getObjectByName('return_lever_arm');
@@ -149,28 +141,22 @@ export class Story {
     // 目標卡 sluice R6：導板、拉桿、石脊三處焦點光暈（導板與拉桿的縮小調淡，不蓋住木板與銅件的紋路）
     { const gt = glowTexture(), mk = (x, y, hy, sc, col, op) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: gt, color: col, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending })); sp.position.set(x, heightAt(x, y) + hy, -y); sp.scale.setScalar(sc); this.scene.add(sp); };
       mk(SPOTS.plate.x, SPOTS.plate.y, 1, 3.6, '#ffb860', 0.2); mk(SPOTS.lever.x, SPOTS.lever.y, 1.4, 3.2, '#ffc870', 0.25); mk(c.x, c.y, 0.8, 5.5, '#9fe0ff', 0.28); } // R10：縮小石脊光暈，避免蓋住岩台上的希爾文
-    this.sl = { water, ridge, plate, arm };
+    this.sl = { plate, arm };
     // 弧形石條與擋石矮，踩得上去；中央石座與手輪（伸出板面 0.3 公尺）、拉桿的石基擋路；桿拉下來以後佔到的地方也擋
     base.updateMatrixWorld(true); layTreads(base.geometry, base.matrixWorld, 0.45, groundAt);
     this.collider.addCircle(SPOTS.plate.x, SPOTS.plate.y, 0.46, 'plate');
     this.platePose = [0, TURN].map((a) => this.collider.addBox(SPOTS.plate.x, SPOTS.plate.y, 1.3, 0.15, a, 'plate'));
     this.collider.addBox(SPOTS.lever.x, SPOTS.lever.y, 0.46, 0.42, 0, 'lever');
     this.armDown = this.collider.addBox(SPOTS.lever.x + 0.7, SPOTS.lever.y, 0.3, 0.37, 0, 'lever');
-    // 碰撞：未退水時整條主槽擋路；退水後只留石脊
-    const C = this.collider;
-    this.blockFull = C.addBox(c.x, c.y, halfLen, halfW, rot, 'channel');
-    const off = (halfLen + 1.4) / 2;
-    this.blockSides = [-1, 1].map((s) => C.addBox(c.x + p.x * s * (off + 0.2), c.y + p.y * s * (off + 0.2), (halfLen - 1.4) / 2, halfW, rot, 'channel'));
+    this.channel = new Channel(this.scene, this.collider); // 水、石脊與擋路的範圍（channel.js）
     this.syncSluice(true);
   }
   syncSluice(instant = false) {
     const open = this.quest.ridgeOpen, fixed = this.quest.flag('flag_f085_ridge_open');
-    this.blockFull.off = open; for (const b of this.blockSides) b.off = !open;
-    this.sl.waterY = open ? -0.7 : 0.15; this.sl.ridgeY = open ? 0.1 : -0.6;
+    this.channel.set(open, instant);
     { const turned = !!(this.quest.s.sluice.plate || fixed); this.sl.plate.rotation.y = turned ? TURN : 0; this.platePose[0].off = turned; this.platePose[1].off = !turned; }
     this.sl.arm.rotation.x = fixed ? PULL : 0; this.armDown.off = !fixed;
     this.onShift?.(); // 導板、拉桿或水槽換了位置，人站在上面就讓開
-    if (instant) { this.sl.water.position.y = this.sl.waterY; this.sl.ridge.position.y = this.sl.ridgeY; }
   }
   // ── 對話 ──
   say(lines, choice = null) {
@@ -293,10 +279,7 @@ export class Story {
     // 固定前離開機關房（往入口方向）→ 導板復位
     const du = (x - SLUICE.c.x) * SLUICE.u.x + (y - SLUICE.c.y) * SLUICE.u.y;
     if (du < -32 && this.quest.leaveSluice(x, y)) { this.syncSluice(); this.paintTracker(); this.hud.flash('離開刻紋石室，導板復位。可從入口重做'); }
-    // 水位與石脊緩動
-    const sl = this.sl;
-    sl.water.position.y += (sl.waterY - sl.water.position.y) * Math.min(1, dt * 1.5);
-    sl.ridge.position.y += (sl.ridgeY - sl.ridge.position.y) * Math.min(1, dt * 1.5);
+    this.channel.update(dt);
   }
 }
 

@@ -1,5 +1,5 @@
 // 全層地圖與小地圖共用的底圖：畫成一張水彩風的手繪地圖。所有位置都來自 data.js 的樓層座標與 map-world.js 的實際地物。
-import { FLOOR, NODES, LAKE, ROUTE, heightAt, inDisc, signedDist, caveDist, lanternSpots, rng } from './data.js';
+import { FLOOR, NODES, LAKE, WAY, heightAt, inDisc, signedDist, caveDist, lanternSpots, rng } from './data.js';
 import { treeLevel } from './map-world.js';
 
 const C = FLOOR.center, R = FLOOR.radius, STEP = 15, N = Math.ceil(2 * R / STEP) + 1; // 地勢每 15 公尺取一點
@@ -105,7 +105,7 @@ export function paintSheet(ctx, view, size, world = null) {
   // 流水迴廊：兩側的水槽跟著橋走
   const span = world?.bridges?.length ? [world.bridges[0], world.bridges.at(-1)] : null;
   // 土路：深色邊、淺色面
-  for (const [add, c] of [[3, '#7d6b45'], [0, INK.road]]) { trace(ROUTE.filter((p) => p.y < 1262), false); ctx.lineWidth = Math.max(3, 5.5 * k) + add; ctx.strokeStyle = c; ctx.stroke(); }
+  for (const [add, c] of [[3, '#7d6b45'], [0, INK.road]]) { trace(WAY.filter((p) => p.y < 1262), false); ctx.lineWidth = Math.max(3, 5.5 * k) + add; ctx.strokeStyle = c; ctx.stroke(); }
   if (span) { ctx.lineCap = 'butt'; for (const [w, c] of [[13.4, INK.wall], [12, INK.water], [5.8, INK.wall], [5, INK.stone]]) { trace(span, false); ctx.lineWidth = Math.max(w * k, w > 10 ? w * 0.75 : w * 0.5); ctx.strokeStyle = c; ctx.stroke(); } ctx.lineCap = 'round'; }
   // 轉移門廣場
   const plaza = node('nidrat'); disc(plaza, 25.5, '#8d7b57'); disc(plaza, 23.9, INK.stone); if (k > 0.5) { disc(plaza, 16, '#ede4ca', 'rgba(120,104,72,.45)', 1); disc(plaza, 9.5, '#f5eedb', 'rgba(120,104,72,.45)', 1); }

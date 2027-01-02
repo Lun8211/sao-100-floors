@@ -1,12 +1,13 @@
 // 尼德拉特城鎮、五個野外區地標、石窟入口與兩個佔位房間（簡化幾何，同材質合併）
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist } from './data.js';
-import { Kit, G, LIFT, onFloor, poolLight, roofGeo, arch } from './kit.js';
-import { HALL } from './ground.js';
+import { Kit, G, LIFT, cutStone, onFloor, poolLight, roofGeo, arch } from './kit.js';
+import { HALL, terrainAt } from './ground.js';
 import { worldMaterial, GRASS_HOLES } from './dress.js';
 import { patchMaterial } from '../../shared/anime/patch-material.js';
 import { thinWall } from './sight.js';
-import { SPOTS } from './quest.js';
+import { SPOTS, SLUICE } from './quest.js';
+import { CHANNEL, CURB, MOUTH, atChannel, channelWalls, culverts, curbs, inChannel, openChannel } from './channel.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const H = (x, y) => heightAt(x, y);
@@ -53,6 +54,24 @@ function stake(k, x, y, rot = 0) {
   for (let i = 0; i < 3; i++) k.add(G.box, '#f5f2ea', x, h + 1.0 + i * 0.28, -y, 0, rot, 0, 0.29, 0.12, 0.29);
 }
 
+// 迷樹往湖畔的淺溝：貼著地面的一條帶子，溝緣濕泥、中間細水；兩端收尖。t 為 0（迷樹）到 1（湖畔）
+export function brookAt(t) {
+  const m = node('maze'), lk = node('lake'), x0 = m.x + 14, y0 = m.y - 16;
+  return { x: x0 + (lk.x - 40 - x0) * t, y: y0 + (lk.y - 30 - y0) * t + Math.sin(t * 9) * 4 };
+}
+export function brook(from = 0, to = 1) {
+  const BANDS = [[-1.25, '#5f6a3c'], [-0.62, '#40392a'], [-0.45, '#3f7f86'], [0.45, '#4a929a'], [0.62, '#40392a'], [1.25, '#5f6a3c']].map(([o, c]) => [o, new T.Color(c)]), LIFT_BY = 0.07;
+  const row = (t) => { const p = brookAt(t), a = brookAt(t - 1e-3), b = brookAt(t + 1e-3), L = Math.hypot(b.x - a.x, b.y - a.y), nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, w = Math.min(1, 0.05 + t * 25, 0.05 + (1 - t) * 25) * (1 + 0.18 * Math.sin(t * 47));
+    return { t, at: BANDS.map(([o]) => { const x = p.x + nx * o * w, y = p.y + ny * o * w; return [x, terrainAt(x, y) + LIFT_BY, -y]; }) }; };
+  // 地形三角面的摺線處才切細，平的地方一段到底
+  const rows = [row(from)], n = Math.round((to - from) * 40), flat = (p, q) => [0.25, 0.5, 0.75].every((u) => p.at.every((v, i) => { const w = q.at[i], x = v[0] + (w[0] - v[0]) * u, z = v[2] + (w[2] - v[2]) * u; return Math.abs(v[1] + (w[1] - v[1]) * u - LIFT_BY - terrainAt(x, -z)) < 0.045; }));
+  const lay = (q, deep) => { const p = rows.at(-1); if (deep && !flat(p, q)) { lay(row((p.t + q.t) / 2), deep - 1); lay(q, deep - 1); } else rows.push(q); };
+  for (let i = 1; i <= n; i++) lay(row(from + (to - from) * i / n), 3);
+  const pos = [], col = [];
+  for (let i = 1; i < rows.length; i++) for (let j = 0; j + 1 < BANDS.length; j++) for (const [r, b] of [[i - 1, j], [i, j], [i - 1, j + 1], [i - 1, j + 1], [i, j], [i, j + 1]]) { pos.push(...rows[r].at[b]); col.push(...BANDS[b][1].toArray()); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+}
+
 export function buildZones(scene, col) {
   const k = new Kit(), r = rng(9);
   // 三道白漆木樁：尼德拉特→湖畔沿路每 30 公尺
@@ -91,32 +110,10 @@ export function buildZones(scene, col) {
     k.add(G.cyl6, '#efe6d2', x, H(x, y) + 0.4, -y, 0, 0, 0, 0.4, 0.8, 0.4);
     k.add(new T.SphereGeometry(0.6, 8, 4, 0, 6.29, 0, 1.6), '#c8502e', x, H(x, y) + 0.8, -y);
   }
-  // 迷樹：三岔根與環狀樹牆、細溝浮葉
-  const m = node('maze');
-  const rx = m.x + 6, ry = m.y + 10, rh = H(rx, ry);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * 6.28 + 0.4;
-    k.add(G.cyl6, '#4a382a', rx + Math.cos(a) * 3, rh + 0.3, -(ry + Math.sin(a) * 3), Math.PI / 2, 0, -a + 1.57, 0.6, 6, 0.5);
-  }
-  k.add(G.cyl10, '#4a382a', rx, rh + 5, -ry, 0, 0, 0.1, 2.6, 10, 2.6);
-  col.addCircle(rx, ry, 1.5, 'tree');
-  k.add(G.ico1, '#3f5e3a', rx, rh + 12, -ry, 0, 0, 0, 14, 8, 14);
-  for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * 6.28 + ring * 0.2; if ((i + ring * 5) % 6 === 0) continue;
-    const d = 36 + ring * 20, x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d;
-    if (Math.hypot(x - m.x, y - m.y) < 10) continue;
-    const near = ROUTE.some((p) => Math.hypot(p.x - x, p.y - y) < 7); if (near) continue;
-    k.add(G.cyl6, '#4d3b2e', x, H(x, y) + 3, -y, 0.2 * Math.sin(i), 0, 0.25 * Math.cos(i), 1.2, 7, 1.2);
-    col.addCircle(x, y, 0.7, 'tree');
-    k.add(G.ico, '#4f6e43', x, H(x, y) + 7, -y, 0, i, 0, 6, 4, 6);
-  }
-  // 細溝：迷樹往湖畔
+  // 迷樹：地標與樹牆是 MAZE_TREES（data.js），跟森林一起畫；這裡是往湖畔的淺溝與浮葉
   const lk = node('lake');
-  for (let i = 0; i <= 30; i++) {
-    const t = i / 30, x = m.x + 14 + (lk.x - 40 - m.x - 14) * t, y = m.y - 16 + (lk.y - 30 - m.y + 16) * t + Math.sin(t * 9) * 4;
-    k.add(G.box, '#3c8aa0', x, H(x, y) + 0.06, -y, 0, Math.atan2(lk.y - m.y, lk.x - m.x), 0, 12, 0.08, 0.9);
-    if (i % 3 === 0) k.add(G.box, '#c99a3a', x, H(x, y) + 0.14, -y, 0, i, 0, 0.5, 0.04, 0.3);
-  }
+  k.parts.push(brook(0, 0.5), brook(0.5, 1)); // 分兩段，手機各跟著自己的區域收放
+  for (let i = 0; i <= 30; i += 3) { const p = brookAt(i / 30); k.add(G.box, '#c99a3a', p.x, terrainAt(p.x, p.y) + 0.11, -p.y, 0, i, 0, 0.5, 0.04, 0.3); }
   // 湖畔：扁石、坡頂斜伸的燈花與半截白漆木樁
   k.add(G.cyl10, '#8d8f8a', lk.x + 30, H(lk.x + 30, lk.y) + 0.2, -(lk.y + 4), 0, 0, 0, 5, 0.6, 3.6);
   const tx = lk.x + 20, ty = lk.y + 46;
@@ -159,7 +156,7 @@ export function buildZones(scene, col) {
   return { troughs, foam, meshes: zones };
 }
 
-export function buildCave(scene, col, ground) {
+export function buildCave(scene, col, ground, cut = []) {
   const k = new Kit(), glow = new Kit(), r = rng(7);
   const [g7, s8, h9] = NODES.slice(6);
   // 石窟入口：岩拱與刻紋石壁、淡色水晶燈
@@ -175,12 +172,24 @@ export function buildCave(scene, col, ground) {
   void arch;
   // 水流機關房：圓形石室（主槽、導板、拉桿與石脊見 story.js）
   const sh = H(s8.x, s8.y), ways = [g7, h9].map((n) => Math.atan2(n.y - s8.y, n.x - s8.x));
-  k.add(new T.CylinderGeometry(20, 20, 0.5, 28), '#d2c9b4', s8.x, sh + 0.1, -s8.y);
+  // 地坪在主槽的範圍開口；槽壁從地坪與岩坡的切口垂到槽底
+  { const floor = [], bed = atChannel(0, 0), top = CHANNEL.rim - 0.02;
+    k.add(openChannel(new T.CylinderGeometry(20, 20, 0.5, 28).translate(s8.x, sh + 0.1, -s8.y), floor), '#d2c9b4');
+    const edges = [...floor.filter(([q, r]) => Math.min(q[1], r[1]) > top), ...cut.filter(([q, r]) => Math.max(q[1], r[1]) > top)];
+    k.add(channelWalls(edges), '#a9a28f'); k.add(channelWalls(edges, true), '#858a92');
+    k.add(G.box, '#7d8078', bed.x, CHANNEL.bed - 0.1, -bed.y, 0, Math.atan2(SLUICE.p.y, SLUICE.p.x), 0, MOUTH * 2, 0.2, SLUICE.halfW * 2);
+    for (const { geo, box } of culverts()) { k.parts.push(geo); col.addBox(...box); }
+    for (const s of curbs()) k.add(cutStone(s.len, CURB.high, CURB.wide), s.tone, s.x, CHANNEL.rim + CURB.up - CURB.high, -s.y, 0, Math.atan2(SLUICE.p.y, SLUICE.p.x)); }
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * 6.28; if (ways.some((w) => Math.abs(Math.atan2(Math.sin(a - w), Math.cos(a - w))) < 0.33)) continue; // 路線進出的兩個方向留門
     // 低矮石欄（原 8 公尺高牆在鏡頭上緣形成深色板塊）
-    k.add(G.box, '#d8cfba', s8.x + Math.cos(a) * 20, sh + 1.2, -(s8.y + Math.sin(a) * 20), 0, a - Math.PI / 2, 0, 6.6, 2.4, 1.2);
-    col.addBox(s8.x + Math.cos(a) * 20, s8.y + Math.sin(a) * 20, 3.3, 0.6, a + Math.PI / 2, 'wall');
+    // 從中間往兩端量，碰到主槽的開口就停；t 沿石欄、w 沿厚度
+    const at = (t, w) => ({ x: s8.x + Math.cos(a) * (20 + w) - Math.sin(a) * t, y: s8.y + Math.sin(a) * (20 + w) + Math.cos(a) * t });
+    const [t0, t1] = [-1, 1].map((s) => { let t = 0; while (t < 3.3 && ![-0.6, 0, 0.6].some((w) => { const q = at(s * (t + 0.05), w), [e, f] = inChannel(q.x, q.y); return Math.abs(e) < SLUICE.halfW && Math.abs(f) < SLUICE.halfLen; })) t += 0.05; return s * Math.min(t, 3.3); });
+    if (t1 - t0 < 1) continue;
+    const m = at((t0 + t1) / 2, 0);
+    k.add(G.box, '#d8cfba', m.x, sh + 1.2, -m.y, 0, a - Math.PI / 2, 0, t1 - t0, 2.4, 1.2);
+    col.addBox(m.x, m.y, (t1 - t0) / 2, 0.6, a + Math.PI / 2, 'wall');
   }
   // 三頭漩渦圓形石廳：地坪基座、中央漩渦池
   const hh = H(h9.x, h9.y);
@@ -195,7 +204,7 @@ export function buildCave(scene, col, ground) {
 vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
 { float d = distance(vW2.xz, vec2(${cx}, ${cz})); float sz = 1.0 - step(21.5, d); float ny = normalize(vN2).y;
   if (sz > 0.0) {
-    float floorF = step(0.6, ny) * (1.0 - step(${fl} + 0.3, vW2.y));
+    float floorF = step(0.6, ny) * (1.0 - step(${fl} + 0.1, vW2.y)) * step(${fl} - 0.3, vW2.y); // 緣石頂面與槽底不算地面
     diffuseColor.rgb *= mix(1.0, mix(1.15, 0.42, smoothstep(3.0, 15.0, d)), floorF);
     diffuseColor.rgb *= 1.0 - 0.45 * floorF * smoothstep(17.0, 19.2, d);
     float pn = sin(vW2.x * 0.55 + sin(vW2.z * 0.37) * 2.0) * sin(vW2.z * 0.61 + sin(vW2.x * 0.29) * 1.8) + 0.18 * sin(vW2.x * 2.1 + vW2.z * 1.7);
@@ -208,23 +217,19 @@ vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
     float al = dot(rel, ax), ac = abs(rel.x * ax.y - rel.y * ax.x) + 0.35 * sin(al * 0.6);
     float wet = (1.0 - smoothstep(0.9, 2.4, ac)) * smoothstep(-14.0, -6.0, al) * floorF;
     sluiceK *= mix(vec3(1.0), vec3(0.42, 0.48, 0.56), wet);
-    sluiceAdd += wet * vec3(0.08, 0.12, 0.16) * (0.6 + 0.4 * sin(al * 1.7 + ac * 3.0)); // 水痕反光（冷色、帶細紋）
-    // R17：閘板前（主槽遠端）細碎水光，靜態閃點
-    float sp = sin(vW2.x * 7.3 + sin(vW2.z * 5.1) * 2.0) * sin(vW2.z * 6.7 + sin(vW2.x * 4.3) * 2.0);
-    sluiceAdd += wet * smoothstep(4.0, 12.0, al) * smoothstep(0.82, 0.95, sp) * vec3(0.55, 0.7, 0.85);
-    // R30 sluice：水痕改成亮的濕反光帶（中央到閘門），水窪沿帶排列；導板、拉桿暖光池與水痕上的暖倒影
+    sluiceAdd += wet * vec3(0.01, 0.03, 0.035) * (0.6 + 0.4 * sin(al * 1.7 + ac * 3.0)); // 水痕反光（冷色、帶細紋）
+    // 地面淺水：從中央流向閘門，水色跟主槽的水同一系、薄而透底，細亮紋順著水流；水窪沿帶排列，導板、拉桿有暖光池與水上的暖倒影
     float band = (1.0 - smoothstep(0.5, 2.0, ac)) * smoothstep(-6.0, 0.0, al) * floorF;
-    sluiceAdd += band * (vec3(0.22, 0.3, 0.38) * (0.7 + 0.3 * sin(al * 2.3 + ac * 4.0)) + vec3(0.6, 0.75, 0.9) * smoothstep(0.7, 0.95, sp));
+    float lt = rel.x * ax.y - rel.y * ax.x, lw = lt + 0.12 * sin(al * 1.1) + 0.05 * sin(al * 2.7 + lt * 2.0);
+    float streak = smoothstep(0.84, 1.0, sin(lw * 8.0 + 0.6 * sin(al * 0.5))) * smoothstep(0.4, 0.95, 0.5 + 0.5 * sin(al * 1.3 + 2.4 * sin(lt * 2.7))); // 與主槽水面同一種亮紋
+    sluiceK *= mix(vec3(1.0), vec3(0.6, 0.85, 0.88), band); sluiceAdd += band * (vec3(0.005, 0.03, 0.035) + vec3(0.14, 0.2, 0.21) * streak);
     float pudL = smoothstep(0.55, 0.8, pn) * (1.0 - smoothstep(2.0, 4.5, ac)) * floorF;
-    sluiceK *= mix(vec3(1.0), vec3(0.45, 0.5, 0.56), pudL); sluiceAdd += pudL * gl * vec3(0.25, 0.3, 0.36);
+    sluiceK *= mix(vec3(1.0), vec3(0.45, 0.5, 0.56), pudL); sluiceAdd += pudL * gl * vec3(0.08, 0.13, 0.15);
     float lp = 1.0 - smoothstep(0.0, 5.5, distance(vW2.xz, vec2(${SPOTS.plate.x.toFixed(1)}, ${(-SPOTS.plate.y).toFixed(1)})));
     float ll = 1.0 - smoothstep(0.0, 5.0, distance(vW2.xz, vec2(${SPOTS.lever.x.toFixed(1)}, ${(-SPOTS.lever.y).toFixed(1)})));
-    float core = (1.0 - smoothstep(0.0, 0.9, ac)) * smoothstep(-6.0, 0.0, al) * floorF; // R31：冷白水芯
-    float gs = pow(max(0.0, 1.0 - V.y), 1.5);
-    sluiceAdd += core * vec3(0.55, 0.7, 0.85) * (0.8 + 0.4 * gs) + band * vec3(0.18, 0.24, 0.3) * (0.6 + 0.4 * sin(al * 5.0 + ac * 7.0));
     float pool = (lp * lp + ll * ll) * floorF;
-    sluiceAdd += band * lp * vec3(0.9, 0.55, 0.2); // 閘板暖光落在水痕上
-    sluiceAdd += pool * vec3(0.55, 0.34, 0.12) * (1.0 + 1.2 * (band + pudL));
+    sluiceAdd += band * lp * vec3(0.4, 0.25, 0.1); // 閘板暖光落在水痕上
+    sluiceAdd += pool * vec3(0.55, 0.34, 0.12) * (1.0 + 1.2 * pudL);
     float cap = step(0.6, ny) * step(${top} - 0.5, vW2.y);
     diffuseColor.rgb *= mix(mix(0.5, 1.0, step(0.6, ny)) * vec3(0.9, 0.95, 1.05), vec3(1.0), cap) * (1.0 - floorF) + floorF;
     sluiceK *= mix(1.0, 0.72, cap * (1.0 - floorF)); // 前景石欄頂壓暗（光照後才看得出）

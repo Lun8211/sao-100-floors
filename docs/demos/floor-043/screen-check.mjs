@@ -317,7 +317,6 @@ try {
   }`;
   register('data:text/javascript,'+encodeURIComponent(map),import.meta.url);
   const { probes } = await import('./radiance.js');
-  const { ready } = await import('./light.js');
   const { W,H,D } = await import('./bounce.js');
   const world = new T.Scene(), lens = new T.PerspectiveCamera(55,1.7,.1,500);
   const lamp = new T.DirectionalLight();
@@ -325,7 +324,6 @@ try {
   const atlas = probes(world), old = globalThis.Worker;
   const volume = () => new Uint8Array(W*H*D*4);
   const data = () => ({smooth:volume(), moment:volume(),daylight:volume()});
-  const bake = data();
   let jobs = 0, released = 0;
   globalThis.Worker = class {
     postMessage({id}) {
@@ -343,29 +341,26 @@ try {
     step(x);
   });
   try {
-    ready.set('C01-day', bake);
-    world.userData.townBaked = true;
     world.userData.townLight = '1/0';
+    await load(0);
     step(0);
-    assert.equal(atlas.uniforms.radianceVolume.value.image.data,bake.smooth);
-    assert.equal(jobs,0);
+    assert.equal(jobs,1);
     await load(25);
     step(25);
     const first = atlas.uniforms.radianceNext.value;
     first.addEventListener('dispose', () => released++);
     step(0);
     step(25);
-    assert.equal(jobs,1);
+    assert.equal(jobs,2);
     assert.equal(atlas.uniforms.radianceNext.value,first);
     world.userData.townLight = '2/0';
     await load(25);
     step(25);
-    assert.equal(jobs,2);
+    assert.equal(jobs,3);
     assert.notEqual(atlas.uniforms.radianceNext.value,first);
     atlas.reset();
     assert.equal(released,1);
   } finally {
-    ready.delete('C01-day');
     if (old === undefined) delete globalThis.Worker;
     else globalThis.Worker = old;
   }

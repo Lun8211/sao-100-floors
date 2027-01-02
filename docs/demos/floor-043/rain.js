@@ -170,6 +170,8 @@ export function rainfall({ renderer, scene, camera, sky }) {
   }
   above.layers.set(0);
   above.layers.disable(LAYER);
+  // 紫藤天幕的雨棚在第六層，只有這台相機看得到。
+  above.layers.enable(6);
   // 風速照環境檔，東北東一點五到四點五公尺。共用的雨一層約六十絲，疊幾層才像一場雨。
   const layers = [],
     source = () => {

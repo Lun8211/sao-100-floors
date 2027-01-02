@@ -1,16 +1,15 @@
-// 路人進出的三十六扇屋門：有人走近就打開，走遠再關上。門洞是一塊深色的底，門板繞著邊轉。
+// 路人進出的店門：有人走近就打開，走遠再關上。門洞是一塊深色的底，門板繞著邊轉。
 // 日暮和夜裡，街上的人手上提一盞燈。
 import * as T from 'three';
 import { lantern } from './joinery.js';
 import { box, iron, metal, wood } from './kit.js';
-import { stoop } from './rooms-plan.js';
-import { swing, thresholds } from './passers-plan.js';
+import { doorstep, swing, thresholds } from './passers-plan.js';
 
 // 尺寸照著 town-mesh.js 的 doorway()：兩扇門板，下緣在石階上。蓋在原本關著的門前面，連門環一起遮住。
 const size = { leaf: 1.24, foot: 0.23, tall: 2.9, out: 0.36 };
 export function createDoorways({ scene, height, small }) {
-  const doors = thresholds.flat().map((q) => {
-    const p = stoop(q, size.out);
+  const doors = thresholds.flat().filter((q) => !q.passage).map((q) => {
+    const p = doorstep(q, size.out);
     return { x: p.x, z: p.z, yaw: q.angle, y: null, open: 0 };
   });
   const make = (mat, n, name) => {

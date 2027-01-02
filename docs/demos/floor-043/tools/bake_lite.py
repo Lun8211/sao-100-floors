@@ -1,4 +1,4 @@
-"""預先計算廣場擺設和小動物的遠處輕量網格，存成 light/lite.bin.gz。
+"""預先計算望遠鏡和小動物的遠處輕量網格，存成 light/lite.bin.gz。
 
   python docs/demos/floor-043/tools/bake_lite.py          重新產生
   python docs/demos/floor-043/tools/bake_lite.py --check  只核對，內容過期時以 1 結束
