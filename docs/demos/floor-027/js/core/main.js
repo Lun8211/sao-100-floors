@@ -1285,11 +1285,9 @@ function simplifyTemplateForPhone(root, targetTris) {
 
   let ridgeMesh = null;
   let ridgeFarMesh = null;
-  let skirtMesh = null;
   world.root.traverse(o => {
     if (o.name === 'distant-alpine-ridge') ridgeMesh = o;
     else if (o.name === 'distant-alpine-ridge-far') ridgeFarMesh = o;
-    else if (o.name === 'outer-snow-skirt') skirtMesh = o;
   });
   const canopyShell = () => visuals?.pbr?.canopy?.getObjectByName?.('f027_canopy_shell') || null;
   let last = performance.now();
@@ -1488,11 +1486,6 @@ function simplifyTemplateForPhone(root, targetTris) {
         ridgeFarMesh.material.emissive.set(0x4b7098);
         ridgeFarMesh.material.emissiveIntensity = 0.66;
       }
-      if (skirtMesh?.material) {
-        skirtMesh.material.color.set(0xc8d8e8);
-        skirtMesh.material.emissive?.set(0x1f2f44);
-        skirtMesh.material.emissiveIntensity = 0.62;
-      }
       const cs = canopyShell();
       if (cs?.material?.uniforms?.uOpacity) cs.material.uniforms.uOpacity.value = 0.36;
     } else {
@@ -1517,11 +1510,6 @@ function simplifyTemplateForPhone(root, targetTris) {
         ridgeFarMesh.material.color.set(0xa4c4e2);
         ridgeFarMesh.material.emissive.set(0x6c96be);
         ridgeFarMesh.material.emissiveIntensity = 0.48;
-      }
-      if (skirtMesh?.material) {
-        skirtMesh.material.color.set(0x8ea88e);
-        skirtMesh.material.emissive?.set(0x1f3024);
-        skirtMesh.material.emissiveIntensity = 0.20;
       }
       const cs = canopyShell();
       if (cs?.material?.uniforms?.uOpacity) cs.material.uniforms.uOpacity.value = 0.06;

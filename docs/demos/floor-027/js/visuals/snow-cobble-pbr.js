@@ -388,12 +388,6 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
         'f027WildCol = mix(f027WildCol, vec3(0.20, 0.26, 0.31), f027Bank * 0.62);',
         'float f027SnowDry = mix(f027SnowAmt * (1.0 - f027RockMask * 0.75), smoothstep(0.10, 0.40, f027Snow) * f027SnowAmt, f027Town);',
         'diffuseColor.rgb = mix(f027WildCol, f027CobbleTone, f027Town);',
-        // Noise-warped feathering of terrain outer rim into outer-snow-skirt (eliminates rectangular border)
-        'float f027EdgeJit = (f027Fbm2(vF027WP.xz * 0.04 + 2.7) - 0.5) * 16.0;',
-        'float f027OuterEdge = max(smoothstep(176.0, 206.0, vF027WP.x + f027EdgeJit), smoothstep(-20.0, -46.0, vF027WP.x + f027EdgeJit));',
-        'f027OuterEdge = max(f027OuterEdge, smoothstep(40.0, 66.0, abs(vF027WP.z) + f027EdgeJit * 0.85));',
-        'vec3 f027SkirtMatch = mix(vec3(0.30, 0.39, 0.33), vec3(0.73, 0.80, 0.88), f027SnowAmt);',
-        'diffuseColor.rgb = mix(diffuseColor.rgb, f027SkirtMatch, f027OuterEdge);',
       ].join('\n'))
       // Suppress tiled cobble normalMap outside town streets/plaza and under heavy snow drifts!
       .replace('#include <normal_fragment_maps>', [
@@ -474,7 +468,7 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
         '}',
       ].join('\n'));
   };
-  mat.customProgramCacheKey = () => 'f027-snow-wet-cobble-biome-v7';
+  mat.customProgramCacheKey = () => 'f027-snow-wet-cobble-biome-v8';
   setCobbleLamps(mat, lamps);
   return mat;
 }

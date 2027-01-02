@@ -135,20 +135,55 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     addStatic(matKey, new THREE.BoxGeometry(w, h, d), x, y, z, 0, ry, 0);
   };
 
-  // ---------- terrain ----------
-  const nx = lowPower ? 60 : 96;
-  const nz = lowPower ? 36 : 56;
-  const w = WORLD.maxX - WORLD.minX + 8, d = WORLD.maxZ - WORLD.minZ + 8;
-  const geo = new THREE.PlaneGeometry(w, d, nx, nz);
+  // ---------- continuous terrain + outer 360° snow basin (single seamless mesh, zero boundary seam) ----------
+  const innerNx = lowPower ? 54 : 90;
+  const innerNz = lowPower ? 32 : 52;
+  const outerRings = lowPower ? [8, 28, 95, 340] : [6, 18, 46, 120, 340];
+  const xMin = WORLD.minX - 4, xMax = WORLD.maxX + 4;
+  const zMin = WORLD.minZ - 4, zMax = WORLD.maxZ + 4;
+  const xs = [];
+  for (let k = outerRings.length - 1; k >= 0; k--) xs.push(xMin - outerRings[k]);
+  for (let i = 0; i <= innerNx; i++) xs.push(xMin + ((xMax - xMin) * i) / innerNx);
+  for (let k = 0; k < outerRings.length; k++) xs.push(xMax + outerRings[k]);
+  const zs = [];
+  for (let k = outerRings.length - 1; k >= 0; k--) zs.push(zMin - outerRings[k]);
+  for (let i = 0; i <= innerNz; i++) zs.push(zMin + ((zMax - zMin) * i) / innerNz);
+  for (let k = 0; k < outerRings.length; k++) zs.push(zMax + outerRings[k]);
+
+  const smoothStep = (a, b, v) => {
+    const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const terrainHeightAt = (x, z) => {
+    const baseH = getTerrainHeight(x, z);
+    const dx = Math.max(0, WORLD.minX - x, x - WORLD.maxX);
+    const dz = Math.max(0, WORLD.minZ - z, z - WORLD.maxZ);
+    const outD = Math.hypot(dx, dz);
+    if (outD <= 0) return baseH;
+    const blend = smoothStep(0, 90, outD);
+    const und = Math.sin(x * 0.017 + z * 0.013) * 4.0
+      + Math.cos(x * 0.029 - z * 0.023) * 2.4
+      + Math.sin(x * 0.009 - z * 0.012) * 3.2;
+    const farRise = smoothStep(30, 280, outD) * 7.5;
+    const eastBasin = smoothStep(WORLD.maxX, WORLD.maxX + 95, x) * (1 - smoothStep(36, 64, Math.abs(z))) * 6.5;
+    return baseH + blend * (und + farRise) + eastBasin;
+  };
+
+  const segX = xs.length - 1;
+  const segZ = zs.length - 1;
+  const geo = new THREE.PlaneGeometry(1, 1, segX, segZ);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const snowCol = new THREE.Color(0xdfe7ee), rockCol = new THREE.Color(0x5d6a6a), bankCol = new THREE.Color(0x7f8d86), bedCol = new THREE.Color(0x4b5a58);
   const tmp = new THREE.Color();
+  const cols = segX + 1;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + (WORLD.minX + WORLD.maxX) / 2;
-    const z = pos.getZ(i) + (WORLD.minZ + WORLD.maxZ) / 2;
-    const h = getTerrainHeight(x, z);
+    const ix = i % cols;
+    const iz = (i - ix) / cols;
+    const x = xs[ix];
+    const z = zs[iz];
+    const h = terrainHeightAt(x, z);
     pos.setXYZ(i, x, h, z);
     const cd = x > CREEK_START && x < CREEK_END ? Math.abs(z - creekCenter(x)) : 99;
     if (cd < 3.6) tmp.copy(bedCol);
@@ -516,77 +551,6 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
   // corridor & arena wall lamps
   for (const lx of [120, 130, 140]) { lamp(lx, CORRIDOR.halfZ - 0.8); lamp(lx, -CORRIDOR.halfZ + 0.8); }
   for (const a of [0.6, 2.5, 4.2]) lamp(BOSS_ARENA.x + Math.cos(a) * (BOSS_ARENA.radius - 2), BOSS_ARENA.z + Math.sin(a) * (BOSS_ARENA.radius - 2));
-
-  // ---------- continuous rectangular-to-radial 360° snow basin (seamless edge + low horizon for mountain silhouettes!) ----------
-  {
-    const segA = lowPower ? 40 : 72;
-    const hw = (WORLD.maxX - WORLD.minX) * 0.5 + 3.0;
-    const hd = (WORLD.maxZ - WORLD.minZ) * 0.5 + 3.0;
-    const cx = (WORLD.minX + WORLD.maxX) * 0.5;
-    const cz = (WORLD.minZ + WORLD.maxZ) * 0.5;
-    // Inner ring tucks gently beneath terrain's noise-feathered edge; outer rings stay low & undulating
-    // so distant snow-capped mountain ridges stand out cleanly above the horizon in every view.
-    const ringSpecs = [
-      { blend: 0.0,  pad: -8.0, rad: 0,   lift: -0.22, amp: 0.0 },
-      { blend: 0.0,  pad: -0.5, rad: 0,   lift: 0.05,  amp: 1.1 },
-      { blend: 0.20, pad: 16,   rad: 175, lift: 1.8,   amp: 4.5 },
-      { blend: 0.58, pad: 70,   rad: 265, lift: 4.6,   amp: 8.5 },
-      { blend: 1.0,  pad: 0,    rad: 410, lift: 9.0,   amp: 12.0 },
-    ];
-    const rectEdge = (a, hx, hz) => {
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const sx = Math.abs(ca) > 1e-6 ? hx / Math.abs(ca) : Infinity;
-      const sz = Math.abs(sa) > 1e-6 ? hz / Math.abs(sa) : Infinity;
-      const k = Math.min(sx, sz);
-      return [cx + ca * k, cz + sa * k];
-    };
-    const sPos = [];
-    const sIdx = [];
-    for (let r = 0; r < ringSpecs.length; r++) {
-      const rs = ringSpecs[r];
-      for (let i = 0; i <= segA; i++) {
-        const a = (i / segA) * Math.PI * 2;
-        const [rx, rz] = rectEdge(a, hw + rs.pad, hd + rs.pad);
-        const ex = cx + Math.cos(a) * rs.rad;
-        const ez = cz + Math.sin(a) * rs.rad;
-        const x = rx * (1 - rs.blend) + ex * rs.blend;
-        const z = rz * (1 - rs.blend) + ez * rs.blend;
-        const [bx, bz] = rectEdge(a, hw - 2.5, hd - 2.5);
-        const baseY = getTerrainHeight(
-          Math.max(WORLD.minX, Math.min(WORLD.maxX, bx)),
-          Math.max(WORLD.minZ, Math.min(WORLD.maxZ, bz)),
-        );
-        const und = Math.sin(a * 5 + 0.35) * 0.45 + Math.cos(a * 9 - 0.7) * 0.35 + Math.sin(a * 14 + r * 0.8) * 0.2;
-        // Carry the valley-wall crest seamlessly outward with organic undulation (no sharp straight crease at z=-66)
-        const targetBase = r <= 2 ? baseY : (baseY * 0.72 + 12.0 * 0.28);
-        const y = targetBase + rs.lift + (r === 0 ? 0 : und * rs.amp);
-        sPos.push(x, y, z);
-      }
-    }
-    const stride = segA + 1;
-    for (let r = 0; r < ringSpecs.length - 1; r++) {
-      for (let i = 0; i < segA; i++) {
-        const a = r * stride + i;
-        const b = a + 1;
-        const c = (r + 1) * stride + i;
-        const d = c + 1;
-        sIdx.push(a, c, b, b, c, d);
-      }
-    }
-    const sg = new THREE.BufferGeometry();
-    sg.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
-    sg.setIndex(sIdx);
-    sg.computeVertexNormals();
-    // Match terrain's snow-night albedo/roughness/SSS so the seam between terrain & basin vanishes
-    const sMat = new THREE.MeshStandardMaterial({
-      color: 0xc8d8e8, roughness: 0.90, metalness: 0.02,
-      emissive: 0x1f2f44, emissiveIntensity: 0.62, side: THREE.DoubleSide,
-    });
-    const skirt = new THREE.Mesh(sg, sMat);
-    skirt.name = 'outer-snow-skirt';
-    skirt.receiveShadow = false;
-    root.add(skirt);
-  }
 
   // ---------- 2-tier 360° distant snow-capped alpine mountain silhouettes (1 draw call each) ----------
   const addRidgeRing = (name, rad, baseY, minPk, amp, phase, baseHex, peakHex, emissive, emiI) => {
