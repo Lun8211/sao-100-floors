@@ -309,10 +309,19 @@ const itemList = (data, category, locale) => {
   const rows = itemRows(data, category, locale);
   if (!rows.length) return '<li class="shell-empty">這一類目前沒有物品</li>';
   const routes = category === 'consumable' ? listed(data.crystalRoutes) : [];
+  const crystalIcon = '<span class="shell-crystal-glyph" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none">'
+    + '<path d="M12 2.5 18.8 9.3 12 21.5 5.2 9.3Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg></span>';
+  const crystalRows = routes.length
+    ? '<li class="shell-crystal-head" aria-hidden="true">轉移結晶傳送</li>'
+      + routes.map((d, index) => `<li class="shell-crystal-item"><button type="button" class="shell-crystal-btn" data-action="crystal-travel" data-index="${index}">`
+        + `${crystalIcon}<span class="shell-crystal-copy"><strong>轉移至 ${esc(d.title)}</strong>`
+        + `<small>就緒後扣除 1 顆並更新續玩點</small></span>`
+        + `<span class="shell-crystal-cost">消耗 ×1</span></button></li>`).join('')
+    : '';
   return rows.map((r) => `<li class="shell-item"><span class="shell-item-name">${esc(r.name)}`
     + `${r.durability != null ? `<small>耐久 ${esc(r.durability)}</small>` : ''}`
     + `${r.equipped ? '<em class="shell-tag">已裝備</em>' : ''}</span><span class="shell-qty">×${esc(r.qty)}</span></li>`).join('')
-    + routes.map((d, index) => `<li>${button('crystal-travel', '轉移至 ' + esc(d.title) + '（消耗 1 顆）', ` data-index="${index}"`)}</li>`).join('');
+    + crystalRows;
 };
 function storagePage(data, category, locale) {
   if (data.status === 'loading') return section('物品', note('讀取中…'));

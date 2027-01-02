@@ -63,6 +63,37 @@
   dialog.shell-menu .shell-tag { margin-left: 8px; padding: 1px 6px; border-radius: 3px; background: #ffe3a9; color: #6a4408; font-size: 11px; font-style: normal; font-weight: 650; }
   dialog.shell-menu .shell-qty { flex: none; font-variant-numeric: tabular-nums; }
   dialog.shell-menu .shell-empty { padding: 14px 10px; color: #53677b; }
+  /* 轉移結晶入口：對齊共用選單珍珠白 × 琥珀金語彙，區隔一般純文字清單列 */
+  dialog.shell-menu .shell-crystal-head { margin: 10px 0 4px; padding: 6px 10px 2px; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: #8c4c04; }
+  dialog.shell-menu .shell-crystal-item { padding: 3px 4px; }
+  dialog.shell-menu .shell-crystal-btn {
+    display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 8px 12px;
+    border: 1px solid #e3b25a; border-left: 3px solid #e59b28; border-radius: 6px;
+    background: linear-gradient(115deg, #fffaf0 0%, #fff2d6 55%, #f7ebd2 100%);
+    color: #243346; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+    box-shadow: inset 0 1px 0 #fff, 0 3px 10px -6px rgba(140, 76, 4, .35);
+    transition: border-color .16s, background-color .16s, transform .16s cubic-bezier(.2, .9, .28, 1.15), box-shadow .18s;
+  }
+  dialog.shell-menu .shell-crystal-btn:active { transform: scale(.985); }
+  dialog.shell-menu .shell-crystal-glyph {
+    flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
+    color: #8c4c04; background: linear-gradient(135deg, #ffefc2, #ffbe4a);
+    box-shadow: inset 0 1px 0 #fff, 0 2px 6px -2px rgba(217, 130, 16, .45);
+  }
+  dialog.shell-menu .shell-crystal-copy { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  dialog.shell-menu .shell-crystal-copy strong { font-size: 14px; font-weight: 680; letter-spacing: .03em; color: #243346; overflow-wrap: anywhere; }
+  dialog.shell-menu .shell-crystal-copy small { font-size: 11px; letter-spacing: .01em; color: #5b6d80; }
+  dialog.shell-menu .shell-crystal-cost {
+    flex: none; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    font-variant-numeric: tabular-nums; color: #6a4408; background: rgba(255, 214, 128, .65);
+    border: 1px solid rgba(214, 146, 26, .45); white-space: nowrap;
+  }
+  @media (hover: hover) {
+    dialog.shell-menu .shell-crystal-btn:hover:not(:disabled) {
+      border-color: #c97f10; background: linear-gradient(115deg, #fffdf7 0%, #ffe9b8 62%, #ffe09e 100%);
+      box-shadow: inset 0 1px 0 #fff, 0 6px 14px -8px rgba(140, 76, 4, .48);
+    }
+  }
   /* 任務頁、地圖頁：內容模組產生的小標題、清單、段落，沿用物品頁的字級和間距；沒有可以按的東西 */
   dialog.shell-menu .shell-content { padding: 4px 10px 10px; font-size: 15px; letter-spacing: .045em; line-height: 1.6; }
   dialog.shell-menu .shell-content h3 { margin: 12px 0 4px; font-size: 12px; font-weight: 650; color: #53677b; }

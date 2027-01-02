@@ -13,17 +13,45 @@ const messages = {
   'action-locked': '角色狀態鎖定結晶', 'already-there': '已經在目的地',
   empty: '沒有可用的結晶', 'no-effect': '目前無須回復',
 };
+const toneLabel = { ok: '成功', info: '資訊', warn: '警告', error: '阻擋' };
 
 let catalog, rules;
-let origin, destination, current, engine, replayEngine, last, actions = 0;
+let origin, destination, current, engine, replayEngine, last, actions = 0, statusFilter = 'all';
 
-function status(text) { $('notice').textContent = text; }
+function status(text, tone = 'info') {
+  const el = $('notice');
+  el.textContent = text;
+  el.dataset.tone = tone;
+}
 
-function log(text) {
+function formatTime() {
+  return new Date().toTimeString().slice(0, 8);
+}
+
+function updateLogCount() {
+  const count = $('log').querySelectorAll('.log-entry').length;
+  $('log-count').textContent = count + ' 筆';
+}
+
+function log(text, tone = 'info', badge = toneLabel[tone] ?? '紀錄') {
+  const list = $('log');
+  list.querySelector('.log-empty')?.remove();
   const entry = document.createElement('li');
-  entry.textContent = text;
-  $('log').prepend(entry);
-  if ($('log').children.length > 30) $('log').lastElementChild.remove();
+  entry.className = 'log-entry';
+  entry.dataset.tone = tone;
+  const time = document.createElement('time');
+  time.className = 'log-time num';
+  time.textContent = formatTime();
+  const chip = document.createElement('span');
+  chip.className = 'log-badge';
+  chip.textContent = badge;
+  const msg = document.createElement('span');
+  msg.className = 'log-msg';
+  msg.textContent = text;
+  entry.append(time, chip, msg);
+  list.prepend(entry);
+  while (list.children.length > 30) list.lastElementChild.remove();
+  updateLogCount();
 }
 
 async function showSave() {
@@ -32,10 +60,17 @@ async function showSave() {
   $('scene').textContent = current === 1 ? 'F001 起點之鎮' : 'F002 主城';
   $('stock').textContent = String(doc.inventory.crystals.teleport ?? 0);
   $('heals').textContent = String(doc.inventory.crystals.healing ?? 0);
-  $('health').textContent = doc.player.hp + ' / ' + doc.player.hp_max;
+  const { hp, hp_max: hpMax } = doc.player;
+  $('health').textContent = hp + ' / ' + hpMax;
+  const pct = hpMax > 0 ? Math.max(0, Math.min(100, (hp / hpMax) * 100)) : 0;
+  const fill = $('hp-fill');
+  if (fill) {
+    fill.style.width = pct.toFixed(1) + '%';
+    fill.dataset.zone = pct <= 25 ? 'danger' : pct <= 55 ? 'warn' : 'ok';
+  }
   const resume = doc.progression.resume;
   $('resume').textContent = resume ? resume.floor + 'F / ' + resume.safe_point : '—';
-  $('revision').textContent = doc.save_meta.rev;
+  $('revision').textContent = '#' + doc.save_meta.rev;
 }
 
 function getContext(floor) {
@@ -76,7 +111,7 @@ function createEngine(save, floor, useLiveContext = true) {
 async function reset() {
   if (actions || !$('seed').reportValidity()) return;
   const qty = Number($('seed').value);
-  if (!Number.isSafeInteger(qty) || qty < 0 || qty > 20) { status('請輸入 0–20 個結晶。'); return; }
+  if (!Number.isSafeInteger(qty) || qty < 0 || qty > 20) { status('請輸入 0–20 個結晶。', 'warn'); return; }
   const adapter = memoryAdapter();
   origin?.close();
   destination?.close();
@@ -96,9 +131,13 @@ async function reset() {
   last = null;
   $('replay').disabled = true;
   $('cancel').disabled = true;
-  $('log').replaceChildren();
+  const empty = document.createElement('li');
+  empty.className = 'log-empty';
+  empty.textContent = '尚未執行操作，點擊左側按鈕開始驗證。';
+  $('log').replaceChildren(empty);
+  updateLogCount();
   await showSave();
-  status('測試就緒。可用「連點 10 次」驗證只受理一筆。');
+  status('測試就緒。可用「連點 10 次」驗證只受理一筆。', 'info');
 }
 
 async function run(item, repeat = false, burst = false) {
@@ -115,18 +154,23 @@ async function run(item, repeat = false, burst = false) {
   const options = { operation, ...(item === teleport ? { destinationId: 'town' } : {}) };
   try {
     const requests = Array.from({ length: burst ? 10 : 1 }, () => e.use(item, options));
-    if (item === teleport && !repeat) status('正在準備目的地…');
+    if (item === teleport && !repeat) status('正在準備目的地…', 'busy');
     const results = await Promise.all(requests);
     const first = results[0];
     const ignored = results.slice(1).filter(result => result.reason === 'busy').length;
+    const tone = first.ok ? (first.duplicate ? 'info' : 'ok')
+      : (first.reason === 'cancelled' || first.reason === 'no-effect' ? 'warn' : 'error');
+    const badge = first.ok ? (first.duplicate ? '防重' : '成功')
+      : (first.reason === 'cancelled' ? '取消' : first.reason === 'no-effect' ? '無效' : '阻擋');
     const message = first.ok ? first.duplicate ? '這筆已結算，沒有再次扣物。' : '成功提交，剩餘 ' + first.remaining + ' 個。'
       : (messages[first.reason] ?? first.reason) + '。';
     const summary = message + (ignored ? ' 擋下 ' + ignored + ' 次連點。' : '');
-    status(summary);
-    log(summary);
+    status(summary, tone);
+    log(summary, tone, badge);
     await showSave();
   } catch (error) {
-    status('測試出錯：' + error.message);
+    status('測試出錯：' + error.message, 'error');
+    log('測試出錯：' + error.message, 'error', '錯誤');
   } finally {
     actions--;
     if (actions === 0) {
@@ -138,12 +182,76 @@ async function run(item, repeat = false, burst = false) {
 
 function renderCatalog() {
   const query = $('search').value.trim().toLowerCase();
-  const results = Object.entries(catalog.items)
-    .filter(([id, item]) => [id, item.name_zh, item.name_en, item.name_ja].some(text => text?.toLowerCase().includes(query)))
-    .slice(0, 25);
-  const entries = results.map(([id, item]) => {
+  const allEntries = Object.entries(catalog.items);
+  const filtered = allEntries.filter(([id, item]) => {
+    if (statusFilter !== 'all' && (item.status ?? 'unclassified') !== statusFilter) return false;
+    if (!query) return true;
+    return [id, item.name_zh, item.name_en, item.name_ja, item.category].some(text => text?.toLowerCase().includes(query));
+  });
+  const shown = filtered.slice(0, 24);
+  $('catalog-count').textContent = allEntries.length + ' 筆';
+  $('results-meta').textContent = '符合 ' + filtered.length + ' / ' + allEntries.length + ' 筆'
+    + (filtered.length > shown.length ? '（顯示前 ' + shown.length + ' 筆，請輸入關鍵字縮小範圍）' : '');
+  if (!shown.length) {
+    const empty = document.createElement('li');
+    empty.className = 'results-empty';
+    empty.textContent = '找不到符合條件的物品，請調整搜尋關鍵字或狀態篩選。';
+    $('results').replaceChildren(empty);
+    return;
+  }
+  const entries = shown.map(([id, item]) => {
     const li = document.createElement('li');
-    li.textContent = (item.name_zh ?? item.name_en ?? id) + ' · ' + id + ' · ' + item.status;
+    li.className = 'item-card';
+
+    const main = document.createElement('div');
+    main.className = 'item-main';
+    const name = document.createElement('span');
+    name.className = 'item-name';
+    name.textContent = item.name_zh ?? item.name_en ?? id;
+    main.append(name);
+    if (item.name_zh && item.name_en) {
+      const sub = document.createElement('span');
+      sub.className = 'item-sub';
+      sub.textContent = item.name_en;
+      main.append(sub);
+    }
+    const tags = document.createElement('div');
+    tags.className = 'item-tags';
+    const idChip = document.createElement('span');
+    idChip.className = 'id-chip';
+    idChip.textContent = id;
+    tags.append(idChip);
+    if (item.category) {
+      const cat = document.createElement('span');
+      cat.className = 'cat-chip';
+      cat.textContent = item.category;
+      tags.append(cat);
+    }
+    main.append(tags);
+
+    const side = document.createElement('div');
+    side.className = 'item-side';
+    const badge = document.createElement('span');
+    const st = item.status ?? 'unclassified';
+    badge.className = 'status-badge';
+    badge.dataset.status = st;
+    badge.textContent = st;
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'copy-btn';
+    copy.textContent = '複製 ID';
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(id);
+        copy.textContent = '已複製';
+        setTimeout(() => { copy.textContent = '複製 ID'; }, 1200);
+      } catch {
+        status('無法存取剪貼簿：' + id, 'warn');
+      }
+    });
+    side.append(badge, copy);
+
+    li.append(main, side);
     return li;
   });
   $('results').replaceChildren(...entries);
@@ -162,12 +270,21 @@ async function main() {
   $('burst').addEventListener('click', () => run(teleport, false, true));
   $('replay').addEventListener('click', () => run(teleport, true));
   $('heal').addEventListener('click', () => run(heal));
-  $('cancel').addEventListener('click', () => { if (engine.cancel()) status('正在取消請求…'); });
-  $('reset').addEventListener('click', () => { reset().catch(error => status(error.message)); });
+  $('cancel').addEventListener('click', () => { if (engine.cancel()) status('正在取消請求…', 'warn'); });
+  $('reset').addEventListener('click', () => { reset().catch(error => status(error.message, 'error')); });
   $('search').addEventListener('input', renderCatalog);
+  for (const pill of document.querySelectorAll('[data-status-filter]')) {
+    pill.addEventListener('click', () => {
+      statusFilter = pill.dataset.statusFilter;
+      for (const other of document.querySelectorAll('[data-status-filter]')) {
+        other.setAttribute('aria-pressed', String(other === pill));
+      }
+      renderCatalog();
+    });
+  }
   await reset();
   for (const id of ['use', 'burst', 'heal', 'reset']) $(id).disabled = false;
   renderCatalog();
 }
 
-main().catch(error => status(error.message + '。請先執行 python scripts/build_item_catalog.py --build。'));
+main().catch(error => status(error.message + '。請先執行 python scripts/build_item_catalog.py --build。', 'error'));
