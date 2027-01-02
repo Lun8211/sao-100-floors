@@ -1,7 +1,7 @@
 // 頭髮：一束一束的扁錐形，由頭頂的分線出發，貼著頭骨往下走，過了耳朵就垂下來。
 // 用法：const { lock, crown } = strands({ hair: '#e3bcc0', shade: '#a1747f' }); crown(A); A.add(lock({ … }), sway)。
 import * as THREE from 'three';
-import { SOFT, V, grid, blend, dim, lin, step, mix, clamp, rnd } from './armour-kit.mjs';
+import { SOFT, V, geo, grid, blend, dim, lin, step, mix, clamp, rnd } from './armour-kit.mjs';
 
 const { sin, cos, PI, pow, abs, exp, max, min, sqrt } = Math,
   FROST = lin('#eef1f6'),
@@ -19,11 +19,72 @@ export function onHead(a, y, lift, puff = 0.0115) {
     r = h > 0 ? sqrt(max(0, 1 - h * h)) : 1 - 0.16 * min(1, h * h * 0.8);
   return V(sin(a) * (RX_ + lift) * r, y, SKULL.z + cos(a) * (RZ_ + lift) * r);
 }
+// 由邊緣 edge(a) 蓋到頭頂的一整片，v 由 0（邊緣）到 1（頭頂），out 再往外多少。頭頂是圓的：高度走正弦，不會收成一個尖
+export const dome =
+  (edge, lift = 0.0015, puff = 0) =>
+  (a, v, out = 0) => {
+    const tall = RY_ + lift,
+      q = mix(Math.asin(clamp((edge(a) - SKULL.y) / tall, -0.99, 0.99)), PI / 2, v),
+      y = SKULL.y + tall * sin(q),
+      side = lift + out + puff * exp(-(((y - 1.578) / 0.078) ** 2)) * step(0.7, 1.35, abs(a)),
+      r = q > 0 ? cos(q) : 1 - 0.16 * min(1, ((y - SKULL.y) / RY_) ** 2 * 0.8);
+    return V(sin(a) * (RX_ + side) * r, y + out * max(0, sin(q)), SKULL.z + cos(a) * (RZ_ + side) * r);
+  };
 // 頭骨表面朝外的方向：頭頂要朝上，不然髮束會立起來互相打架
 const outward = p => {
   const y = max(0, p.y - SKULL.y) / (RY_ * RY_);
   return V(p.x / (RX_ * RX_), y, (p.z - SKULL.z) / (RZ_ * RZ_)).normalize();
 };
+// 一根一根的短毛（鬍子、毛領）。每一根是一片細長的三角形，中間折一下；朝外的方向統一給，遠看是柔的一片，不會一根根反光
+// list：{ p 根部, d 往哪裡長（含長度）, out 朝外的方向, w 半寬, c 根部的顏色, tip 尾端的顏色, rise 中段離開表面多少 }
+// 彎的長毛另外給 mid：中段在哪裡
+export function bristles(list) {
+  const P = [],
+    Q = [],
+    K = [],
+    I = [],
+    N = [];
+  for (const { p, d, out, w, c, tip = c, rise = 0.12, mid = null } of list) {
+    const x = d.clone().cross(out).normalize().multiplyScalar(w),
+      L = d.length(),
+      m =
+        mid ??
+        p
+          .clone()
+          .addScaledVector(d, 0.55)
+          .addScaledVector(out, L * rise),
+      e = p.clone().add(d),
+      n = P.length / 3;
+    for (const [q, k, f] of [
+      [p, 1, 0],
+      [p, -1, 0],
+      [m, 0.8, 0.5],
+      [m, -0.8, 0.5],
+      [e, 0, 1],
+    ]) {
+      P.push(q.x + x.x * k, q.y + x.y * k, q.z + x.z * k);
+      Q.push(...blend(c, tip, f));
+      K.push(...SOFT);
+      N.push(out.x, out.y, out.z);
+    }
+    // x × d 朝內，所以照這個順序正面朝外
+    I.push(n, n + 2, n + 1, n + 1, n + 2, n + 3, n + 2, n + 4, n + 3);
+  }
+  const g = geo(P, Q, K, I),
+    a = g.attributes.normal;
+  // 正面要朝給定的方向：不對的那幾片翻過來
+  const v = (i, o) => o.fromBufferAttribute(g.attributes.position, i),
+    [A, B, D, F] = [V(), V(), V(), V()],
+    q = g.index.array;
+  for (let i = 0; i < q.length; i += 3) {
+    (v(q[i], A), v(q[i + 1], B), v(q[i + 2], D));
+    F.copy(B).sub(A).cross(D.sub(A));
+    const j = q[i] * 3;
+    if (F.x * N[j] + F.y * N[j + 1] + F.z * N[j + 2] < 0) [q[i + 1], q[i + 2]] = [q[i + 2], q[i + 1]];
+  }
+  a.array.set(N);
+  return g;
+}
 export const sway = (x, y) => {
   const k = step(1.55, 1.38, y) * 0.85;
   return [
