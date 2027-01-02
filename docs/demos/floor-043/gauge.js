@@ -55,9 +55,9 @@ export function createGauge(host) {
   const vital = el(
       'section',
       'vital',
-      `<div class="plate"><b class="who"></b><div class="beam"><i class="late"></i><i class="now"></i><i class="rise"></i></div></div>
-       <div class="sum"><div class="hp"><span>HP</span><b></b><i hidden></i><small></small></div><div class="lv"><b></b><i></i><small></small></div></div>
-       <div class="spirit"><i></i></div><div class="brine" aria-hidden="true"><span></span><p><i></i><u></u></p><b></b></div><div class="ills" role="status"></div>`,
+      `<div class="us-plate"><b class="us-name who"></b><div class="us-hp"><div class="us-hp-track beam"><i class="us-hp-trail late"></i><i class="us-hp-fill now"></i><i class="rise"></i></div></div>
+       <div class="us-plate-under"><div class="us-sp spirit"><i class="us-sp-fill"></i></div><div class="us-plate-tag"><div class="lv"><b></b><i></i><small></small></div><div class="hp"><span></span><b></b><i hidden></i><small></small></div></div></div></div>
+       <div class="brine" aria-hidden="true"><span></span><p><i></i><u></u></p><b></b></div><div class="ills" role="status"></div>`,
     ),
     crowd = el('div', 'foes'),
     marks = el('div', 'marks'),
@@ -66,7 +66,7 @@ export function createGauge(host) {
       'rose',
       `<p><b></b><small></small><kbd>E</kbd></p><span class="burst" data-id="horizontal_square">${icon('horizontal_square')}<kbd>Q</kbd></span><div class="dial"><svg class="ring" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="71"/></svg>${skills.slice(0, 4).map((s) => `<span data-id="${s.id}">${icon(s.id)}</span>`).join('')}</div>`,
     ),
-    belt = el('div', 'belt', '<b hidden></b>'),
+    belt = Object.assign(el('div', 'belt', '<b hidden></b>'), { className: 'us-slots us-lean-l' }),
     ward = el('button', 'ward', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v6c0 5-4 8-8 9-4-1-8-4-8-9V6Z"/></svg>'),
     cry = el('div', 'cry', '<b></b><small></small>'),
     word = el('div', 'word'),
@@ -111,7 +111,8 @@ export function createGauge(host) {
     },
     labels: { level: 'LV ' },
     foldKey: '',
-    icon: (id) => Object.assign(document.createElement('em'), { innerHTML: icon(id) }),
+    // 圖示裡順便放按鍵和名稱，數量由共用層填在後面。
+    icon: (id) => Object.assign(document.createElement('em'), { className: 'ic', innerHTML: `${icon(id)}<kbd></kbd><span class="nm"></span>` }),
     // 冷鹽和綁帶跟冷卻膏共用一個鍵，到了海上才換。
     send: (e) => host.press(e.item === 'douse' ? 'vent' : ['salt', 'straps', 'pattens'].includes(e.item) ? 'salve' : e.item),
   });
@@ -310,6 +311,8 @@ export function createGauge(host) {
     });
   }
   function enemies(dt, { duel, foes, camera, at }) {
+    // 走遠收起來的野怪，血條也一起收。
+    if (tags.size > 16) for (const [id, t] of tags) if (!duel.foes.some((f) => f.id === id)) (t.box.remove(), tags.delete(id));
     for (const f of duel.foes) {
       if (f.plan.boss) {
         if (!king && !['bound', 'dead', 'return'].includes(f.state)) hail(f);
@@ -470,12 +473,20 @@ export function createGauge(host) {
     beam.style.setProperty('--now', share);
     beam.style.setProperty('--late', mine.late);
     beam.style.setProperty('--rise', hero.heal ? clamp(share + (hero.heal.left * hero.heal.rate) / hero.max) : 0);
-    vital.dataset.tone = toneOf(share);
+    beam.dataset.zone = { fine: 'ok', hurt: 'warn', dire: 'danger' }[toneOf(share)];
     put(q(vital, '.who'), host.name());
     put(q(vital, '.hp small'), '/ ' + hero.max);
     const sp = duel.stamina;
     q(vital, '.spirit i').style.scale = clamp(sp.now / sp.max) + ' 1';
-    vital.classList.toggle('spent', !!sp.spent);
+    q(vital, '.spirit i').classList.toggle('exhausted', !!sp.spent);
+    const stock = [
+      { id: 'potion', slot: 'Z', name: say(hero.kit.high ? ['高階藍蓮藥水', 'High Potion'] : ['回復藥水', 'Potion']), count: hero.kit.potion + hero.kit.mid + hero.kit.high, left: hero.heal ? Math.ceil(hero.heal.left) : 0 },
+      { id: 'crystal', slot: 'X', name: say(['治癒結晶', 'Heal Crystal']), count: hero.kit.crystal + hero.kit.gem, left: 0 },
+      ...(hero.kit.cure ? [{ id: 'cure', slot: 'Y', name: say(['全解毒結晶', 'Antidote']), count: hero.kit.cure, left: 0 }] : []),
+      ...(hero.kit.nut && !tall ? [{ id: 'nut', slot: 'N', name: say(['空心果', 'Rattle Nut']), count: hero.kit.nut, left: Math.ceil(hero.toss) }] : []),
+      ...(host.flask() ? [{ id: 'coat', slot: 'T', name: say(['鋸刃油', 'Blade Oil']), count: hero.kit.oil, left: Math.ceil(hero.oil) }] : []),
+      ...(tall ? (hero.kit.water && duel.tide.boots ? [{ id: 'douse', slot: 'G', name: say(['潑水結冰', 'Splash Ice']), count: hero.kit.water, left: 0 }] : []) : afloat ? (duel.tide.boots ? [{ id: 'salt', slot: 'B', name: say(['冷鹽晶', 'Cryo-Salt']), count: hero.kit.salt, left: Math.ceil(duel.tide.loading) }, { id: 'vent', slot: 'G', name: say(['急排', 'Vent']), count: Math.floor(duel.tide.salt / (ice.salt * ice.vent)), left: 0 }] : hero.kit.straps || duel.tide.strap > 0 ? [{ id: 'straps', slot: 'B', name: say(['踏冰綁帶', 'Ice Strap']), count: hero.kit.straps, left: Math.ceil(duel.tide.strap) }] : []) : ringing ? (hero.kit.plugs && !hero.bracers ? [{ id: 'salve', slot: 'B', name: say(['耳栓', 'Earplugs']), count: hero.kit.plugs, left: Math.ceil(hero.plugs) }] : []) : sandy ? (!hero.treads && (hero.kit.pattens || hero.pattens > 0) ? [{ id: 'pattens', slot: 'B', name: say(['木屐板', 'Pattens']), count: hero.kit.pattens, left: Math.ceil(hero.pattens) }] : []) : hero.kit.salve || hero.salve > 0 ? [{ id: 'salve', slot: 'B', name: say(['冷卻膏', 'Salve']), count: hero.kit.salve, left: Math.ceil(hero.salve) }] : []),
+    ];
     status.render({
       hp: { now: round(hero.hp), max: hero.max },
       growth: { level: hero.level, exp: host.exp(), need: expToNext(hero.level) },
@@ -486,19 +497,25 @@ export function createGauge(host) {
         hero.pattens > 0 ? [{ id: 'pattens', name: say(['木屐板', 'Pattens']), glyph: '屐', left: Math.ceil(hero.pattens), share: hero.pattens / pattens.seconds, text: say(['流沙陷不住腳', 'Quicksand can’t hold you']), good: true }] : [],
         host.mess().map((o) => ({ ...o, name: say(o.name), text: say(o.text) })),
       ),
-      quick: [
-        { id: 'potion', slot: host.pad ? '' : 'Z', name: host.pad ? '' : say(hero.kit.high ? ['高階藍蓮藥水', 'High Potion'] : ['回復藥水', 'Potion']), count: hero.kit.potion + hero.kit.mid + hero.kit.high, left: hero.heal ? Math.ceil(hero.heal.left) : 0 },
-        { id: 'crystal', slot: host.pad ? '' : 'X', name: host.pad ? '' : say(['治癒結晶', 'Heal Crystal']), count: hero.kit.crystal + hero.kit.gem, left: 0 },
-        ...(hero.kit.cure ? [{ id: 'cure', slot: host.pad ? '' : 'Y', name: host.pad ? '' : say(['全解毒結晶', 'Antidote']), count: hero.kit.cure, left: 0 }] : []),
-        ...(hero.kit.nut && !tall ? [{ id: 'nut', slot: host.pad ? '' : 'N', name: host.pad ? '' : say(['空心果', 'Rattle Nut']), count: hero.kit.nut, left: Math.ceil(hero.toss) }] : []),
-        ...(host.flask() ? [{ id: 'coat', slot: host.pad ? '' : 'T', name: host.pad ? '' : say(['鋸刃油', 'Blade Oil']), count: hero.kit.oil, left: Math.ceil(hero.oil) }] : []),
-        ...(tall ? (hero.kit.water && duel.tide.boots ? [{ id: 'douse', slot: host.pad ? '' : 'G', name: host.pad ? '' : say(['潑水結冰', 'Splash Ice']), count: hero.kit.water, left: 0 }] : []) : afloat ? (duel.tide.boots ? [{ id: 'salt', slot: host.pad ? '' : 'B', name: host.pad ? '' : say(['冷鹽晶', 'Cryo-Salt']), count: hero.kit.salt, left: Math.ceil(duel.tide.loading) }, { id: 'vent', slot: host.pad ? '' : 'G', name: host.pad ? '' : say(['急排', 'Vent']), count: Math.floor(duel.tide.salt / (ice.salt * ice.vent)), left: 0 }] : hero.kit.straps || duel.tide.strap > 0 ? [{ id: 'straps', slot: host.pad ? '' : 'B', name: host.pad ? '' : say(['踏冰綁帶', 'Ice Strap']), count: hero.kit.straps, left: Math.ceil(duel.tide.strap) }] : []) : ringing ? (hero.kit.plugs && !hero.bracers ? [{ id: 'salve', slot: host.pad ? '' : 'B', name: host.pad ? '' : say(['耳栓', 'Earplugs']), count: hero.kit.plugs, left: Math.ceil(hero.plugs) }] : []) : sandy ? (!hero.treads && (hero.kit.pattens || hero.pattens > 0) ? [{ id: 'pattens', slot: host.pad ? '' : 'B', name: host.pad ? '' : say(['木屐板', 'Pattens']), count: hero.kit.pattens, left: Math.ceil(hero.pattens) }] : []) : hero.kit.salve || hero.salve > 0 ? [{ id: 'salve', slot: host.pad ? '' : 'B', name: host.pad ? '' : say(['冷卻膏', 'Salve']), count: hero.kit.salve, left: Math.ceil(hero.salve) }] : []),
-      ],
+      // 名稱、按鍵和倒數寫在圖示那一格，共用層只填數量。
+      quick: stock.map(({ id, count }) => ({ id, name: '', count, left: 0 })),
     });
-    // 觸控時只剩圖示和數量，名稱留給朗讀軟體。
-    if (host.pad) for (const b of belt.querySelectorAll('button')) b.ariaLabel = say({ potion: ['回復藥水', 'Potion'], crystal: ['治癒結晶', 'Heal Crystal'], cure: ['全解毒結晶', 'Antidote Crystal'], nut: ['空心果', 'Rattle Nut'], coat: ['鋸刃油', 'Blade Oil'], vent: ['急排', 'Vent'], douse: ['潑水結冰', 'Splash Ice'], salt: ['冷鹽晶補充包', 'Cryo-Salt Refill'], straps: ['踏冰綁帶', 'Ice Strap'], pattens: ['綁腳寬木屐板', 'Wooden Pattens'], salve: ringing ? ['耳栓', 'Earplugs'] : ['冷卻膏', 'Cooling Salve'] }[b.dataset.item]) + ' ' + b.textContent.trim();
-    // 手機上位置有限，用完的就不佔地方。
-    if (host.pad) for (const b of belt.querySelectorAll('button')) b.hidden = b.dataset.item !== 'potion' && /×0$/.test(b.textContent.trim());
+    for (const o of stock) {
+      const b = belt.querySelector(`[data-item=${o.id}]`),
+        key = [o.slot, o.name, o.count, o.left].join();
+      if (b.dataset.seen === key) continue;
+      b.dataset.seen = key;
+      b.className = 'us-slot' + (o.left > 0 ? ' wait' : '') + (o.count ? '' : ' out');
+      b.lastChild.className = 'n';
+      b.style.setProperty('--i', stock.indexOf(o));
+      put(q(b, 'kbd'), o.slot);
+      // 還有幾秒寫在名稱後面；觸控時名稱留給朗讀軟體。
+      put(q(b, '.nm'), o.name);
+      b.dataset.left = o.left || '';
+      b.setAttribute('aria-label', `${o.name} ×${o.count}`);
+      // 手機上位置有限，用完的就不佔地方。
+      b.hidden = !!host.pad && o.id !== 'potion' && !o.count;
+    }
     belt.classList.toggle('oiled', hero.oil > 0);
     root.classList.toggle('hot', hero.armed || duel.engaged);
     root.classList.toggle('low', share <= 0.2 && !hero.dead);
@@ -638,7 +655,7 @@ export function createGauge(host) {
       toldPose = '';
       keys.innerHTML = (host.pad
         ? []
-        : [['WASD', ['走動', 'Move']], ['Shift', ['疾跑', 'Sprint']], ['Space', ['閃避／跳', 'Dodge / Jump']], [say(['左鍵', 'Click']), ['攻擊', 'Attack']], [say(['右鍵', 'Right']), ['格擋', 'Guard']], ['E', ['劍技', 'Skill']], ...(host.flask() ? [['T', ['上油', 'Oil']]] : []), ['Tab', ['鎖定', 'Lock on']], ['F', ['互動', 'Talk']], ['V', ['地圖', 'Map']]]
+        : [['WASD', ['走動', 'Move']], ['Shift', ['疾跑', 'Sprint']], ['Space', ['閃避／跳', 'Dodge / Jump']], [say(['左鍵', 'Click']), ['攻擊', 'Attack']], [say(['右鍵', 'Right']), ['格擋', 'Guard']], ['E', ['劍技', 'Skill']], ...(host.flask() ? [['T', ['上油', 'Oil']]] : []), ['Tab', ['鎖定', 'Lock on']], ['F', ['互動', 'Talk']], ['Esc', ['選單', 'Menu']]]
       ).map(([k, t]) => `<span><kbd>${k}</kbd>${say(t)}</span>`).join('');
       again(keys, 'on');
     },

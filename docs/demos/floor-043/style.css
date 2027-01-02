@@ -2,9 +2,11 @@
   box-sizing: border-box;
 }
 :root {
-  --gold: #f5d798;
-  --line: #e8cb8538;
-  --glass: #0c1a22e8;
+  /* 顏色跟著共用介面風格（S54）換。沒有載入時用後面的預設值。 */
+  --gold: var(--us-glint, #f5d798);
+  --line: color-mix(in srgb, var(--us-edge, #e8cb85) 45%, transparent);
+  --glass: var(--us-glass, #0c1a22e8);
+  --on-glass: #fff;
   --pad: clamp(14px, 2.5vw, 42px);
   color: #fff7eb;
   font:
@@ -50,40 +52,40 @@ canvas:active {
 #edge {
   background: linear-gradient(#07141eb3, transparent 19%, transparent 80%, #07141ea6);
 }
-header,
-nav,
-aside,
-footer,
-dialog > div,
+body > header,
+body > nav,
+body > aside,
+body > footer,
+#panel > div,
 #pick {
   display: flex;
   align-items: center;
 }
-header,
-nav,
-aside,
-footer,
+body > header,
+body > nav,
+body > aside,
+body > footer,
 #info,
 #coord,
 #compass {
   position: absolute;
 }
-header,
-nav {
+body > header,
+body > nav {
   top: calc(var(--pad) + env(safe-area-inset-top));
 }
-header {
+body > header {
   left: var(--pad);
   gap: 14px;
   text-shadow: 0 2px 5px #07121b;
   pointer-events: none;
 }
-header svg {
+body > header svg {
   width: 54px;
   color: var(--gold);
 }
-small,
-b,
+body > header small,
+#pick b,
 #coord,
 #info {
   font:
@@ -101,17 +103,17 @@ h1 {
   letter-spacing: 0.09em;
   margin: 4px 0 0;
 }
-button,
-nav,
-aside,
-footer,
-dialog {
+:where(button:not([class*='us-'], .ac-menu *)),
+body > nav,
+body > aside,
+body > footer,
+:where(dialog:not(.ac-menu)) {
   background: var(--glass);
   border: 1px solid var(--line);
   color: inherit;
   border-radius: 8px;
 }
-button {
+:where(button:not([class*='us-'], .ac-menu *)) {
   cursor: pointer;
   font: inherit;
   display: grid;
@@ -120,31 +122,29 @@ button {
   height: 42px;
   padding: 0 9px;
 }
-button:hover,
-button:focus-visible,
-button[aria-pressed='true'],
-button.current {
+body > :is(nav, aside, footer, #pins, #modes) button:is(:hover, :focus-visible, [aria-pressed='true']),
+#panel button:is(:hover, :focus-visible, [aria-pressed='true'], .current) {
   background: #d2a75435;
   color: var(--gold);
 }
-nav,
-aside,
-footer,
-dialog {
+body > nav,
+body > aside,
+body > footer,
+:where(dialog:not(.ac-menu)) {
   box-shadow: 0 5px 20px #03101742;
   backdrop-filter: blur(10px);
 }
-nav,
-aside {
+body > nav,
+body > aside {
   right: var(--pad);
 }
-nav button,
-aside button,
-footer button {
+body > nav button,
+body > aside button,
+body > footer button {
   border: none;
   background: transparent;
 }
-button svg {
+:where(button) svg {
   width: 20px;
   height: 20px;
   fill: none;
@@ -153,12 +153,12 @@ button svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-aside {
+body > aside {
   bottom: calc(91px + env(safe-area-inset-bottom));
   flex-direction: column;
   font-size: 20px;
 }
-aside button + button {
+body > aside button + button {
   border-top: 1px solid var(--line);
   border-radius: 0;
 }
@@ -173,12 +173,12 @@ aside button + button {
 #compass i {
   font: 12px Georgia;
 }
-footer,
+body > footer,
 #info,
 #coord {
   bottom: calc(var(--pad) + env(safe-area-inset-bottom));
 }
-footer {
+body > footer {
   left: 50%;
   transform: translateX(-50%);
   padding: 4px 6px;
@@ -250,40 +250,40 @@ footer {
 [hidden] {
   display: none !important;
 }
-dialog {
+:where(dialog:not(.ac-menu)) {
   max-width: min(560px, 94vw);
   width: 100%;
   max-height: 75dvh;
   padding: 20px;
 }
-dialog::backdrop {
+:where(dialog:not(.ac-menu))::backdrop {
   background: #05121b55;
 }
-dialog > div {
+#panel > div {
   justify-content: space-between;
   margin-bottom: 15px;
 }
-h2 {
+#panel h2 {
   font:
     21px Georgia,
     serif;
   color: var(--gold);
   margin: 0;
 }
-section {
+#panel section {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 5px;
   white-space: pre-line;
   line-height: 2;
 }
-section button {
+#panel section button {
   justify-content: start;
   grid-template-columns: 41px auto;
   text-align: left;
   font-size: 14px;
 }
-section:has(p) {
+#panel section:has(p) {
   display: block;
 }
 #loading {
@@ -294,25 +294,25 @@ section:has(p) {
 }
 @media (max-width: 880px) {
   #coord,
-  #info {
+#info {
     display: none;
   }
-  header svg {
+  body > header svg {
     width: 36px;
   }
-  small {
+  body > header small {
     font-size: 10px;
   }
 }
 @media (max-width: 660px) {
-  header {
+  body > header {
     gap: 8px;
   }
   h1 {
     font-size: 17px;
     max-width: 85vw;
   }
-  nav {
+  body > nav {
     top: calc(72px + env(safe-area-inset-top));
     right: auto;
     left: var(--pad);
@@ -320,7 +320,7 @@ section:has(p) {
   #compass {
     top: calc(126px + env(safe-area-inset-top));
   }
-  aside {
+  body > aside {
     bottom: 90px;
   }
   #pick {
@@ -337,26 +337,26 @@ section:has(p) {
     height: 26px;
     gap: 4px;
   }
-  section {
+  #panel section {
     grid-template-columns: 1fr;
   }
 }
 @media (max-height: 540px) {
-  header svg,
-  #compass,
-  #coord,
-  #info {
+  body > header svg,
+#compass,
+#coord,
+#info {
     display: none;
   }
-  nav {
+  body > nav {
     top: 12px;
     right: 12px;
     left: auto;
   }
-  footer {
+  body > footer {
     bottom: 8px;
   }
-  aside {
+  body > aside {
     bottom: 10px;
   }
   #pins button {
@@ -424,7 +424,7 @@ body.atlas #edge {
 }
 
 @media (max-width: 660px) and (min-height: 541px) {
-  html:lang(en) nav {
+  html:lang(en) body > nav {
     top: calc(98px + env(safe-area-inset-top));
   }
   html:lang(en) #compass {
@@ -496,7 +496,7 @@ body.clean #modes:not([hidden]) {
 }
 
 @media (max-width: 850px) and (min-height: 521px) {
-  body:has(#modes:not([hidden])) aside {
+  body:has(#modes:not([hidden])) > aside {
     bottom: calc(162px + env(safe-area-inset-bottom));
   }
 }
@@ -529,7 +529,7 @@ body.clean #modes:not([hidden]) {
 .filters input {
   flex: 1 1 126px;
 }
-dialog section:has(.filters) button {
+#panel section:has(.filters) button {
   font-size: 13px;
   text-align: left;
   height: auto;
@@ -537,11 +537,11 @@ dialog section:has(.filters) button {
   line-height: 1.44;
 }
 
-dialog section:has(.filters) button {
+#panel section:has(.filters) button {
   display: flex;
   min-height: 42px;
 }
-dialog:has(.filters) {
+#panel:has(.filters) {
   max-width: min(650px, 94vw);
 }
 .filters {
@@ -560,7 +560,7 @@ dialog:has(.filters) {
   }
 }
 @media (max-width: 680px) {
-  body:has(#modes select) aside {
+  body:has(#modes select) > aside {
     bottom: 190px;
   }
   #modes select {
@@ -593,7 +593,7 @@ dialog:has(.filters) {
   padding: 10px;
   pointer-events: none;
 }
-section label select {
+#panel section label select {
   background: #12232d;
   color: var(--gold);
   padding: 6px 14px;

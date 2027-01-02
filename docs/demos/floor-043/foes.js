@@ -273,41 +273,89 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
   };
   // 塔裡的怪物用全塔共用的模型，檔案就在站上，不經本層的下載清單。
   const shared = (path) => fetch(new URL(path, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(Error(r.status + ' ' + path))));
+  const mouldOf = (store, { kind, plan }) =>
+    (moulds[kind] ??= (plan.model.startsWith('../') ? shared(plan.model) : store.bytes(plan.model)).then(async (data) => rigOf(plan).bind((await getSmartGltfLoader().parseAsync(data, '')).scene, kind)));
+  // 照模子做出一隻。
+  function embody(q, mould) {
+    const rig = mould.raise(q.plan.tall, q.plan.crowned ? (m) => outline(paint(m)) : paint),
+      group = new T.Group(),
+      mark = cursor('#ff3a3f');
+    group.name = 'floor43_' + q.id;
+    group.add(rig.root);
+    const body = createFigure(group, { wide: q.plan.tall * rigOf(q.plan).wide, tall: q.plan.tall * 1.25 });
+    body.dress();
+    const cuts = Array.from({ length: 4 }, gash);
+    rig.core = rig.bone.torso ?? rig.bone.body;
+    rig.quirk = random() * 6;
+    for (const c of cuts) rig.core.add(c);
+    mark.position.y = crown(rig) + 0.34;
+    if (q.plan.boss) mark.scale.setScalar(2.1);
+    group.add(mark);
+    group.visible = false;
+    root.add(group);
+    const b = { rig, mould, group, body, mark, cuts, age: random() * 9, phase: 0, flash: 0, gone: 0, ready: false, shown: false, cut: 0, at: new T.Vector3(), omens: new Map(), how: rigOf(q.plan) };
+    bodies.set(q.id, b);
+    group.updateMatrixWorld(true);
+    admit(group, () => (b.ready = true));
+  }
+  // 散在野外的怪物共用身體：一群收起來，身體留給下一群同種的用，不必重做。
+  const bench = new Map(),
+    summons = new Map();
+  let crew = '';
+  function recruit(list) {
+    const wild = list.filter((q) => q.herd),
+      key = wild.map((q) => q.id).join();
+    if (key !== crew) {
+      crew = key;
+      for (const [id, b] of bodies) {
+        if (!b.kind || wild.some((q) => q.id === id)) continue;
+        bodies.delete(id);
+        b.warn?.hide();
+        for (const o of b.omens.values()) o.warn.hide();
+        b.omens.clear();
+        for (const c of b.cuts) c.visible = false;
+        b.group.visible = false;
+        bench.set(b.kind, [...(bench.get(b.kind) ?? []), Object.assign(b, { warn: null, shown: false, gone: 0, flash: 0, glint: 0, lift: 0, sat: null })]);
+      }
+    }
+    for (const q of wild) {
+      if (bodies.has(q.id)) continue;
+      const old = bench.get(q.kind)?.pop();
+      if (old) {
+        bodies.set(q.id, old);
+        continue;
+      }
+      const call = summons.get(q.kind);
+      if (call?.mould) {
+        embody(q, call.mould);
+        bodies.get(q.id).kind = q.kind;
+      } else if (!call || (call.failed && performance.now() - call.failed > 20000)) {
+        const o = { mould: null, failed: 0 };
+        summons.set(q.kind, o);
+        mouldOf(createAssets({ base: import.meta.url, manifest: './asset-manifest.json' }), q).then(
+          (m) => (o.mould = m),
+          (e) => {
+            // 下載失敗時花海照常走動，只是沒有怪物。過一陣子再試。
+            console.warn('[floor-043] foes', e);
+            moulds[q.kind] = null;
+            o.failed = performance.now();
+          },
+        );
+      }
+    }
+  }
   async function load(tent, camp) {
     tent.state = 'coming';
     tent.tried = performance.now();
     try {
       const store = createAssets({ base: import.meta.url, manifest: './asset-manifest.json' });
       await Promise.all(
-        camp.map(async ({ kind, plan }) => {
-          moulds[kind] ??= (plan.model.startsWith('../') ? shared(plan.model) : store.bytes(plan.model)).then(async (data) => rigOf(plan).bind((await getSmartGltfLoader().parseAsync(data, '')).scene, kind));
-          // 下載失敗的下次要重新來過。
-          await moulds[kind].catch((e) => ((moulds[kind] = null), Promise.reject(e)));
-        }),
+        // 下載失敗的下次要重新來過。
+        camp.map((q) => mouldOf(store, q).catch((e) => ((moulds[q.kind] = null), Promise.reject(e)))),
       );
       for (const q of camp) {
         if (bodies.has(q.id)) continue;
-        const mould = await moulds[q.kind],
-          rig = mould.raise(q.plan.tall, q.plan.crowned ? (m) => outline(paint(m)) : paint),
-          group = new T.Group(),
-          mark = cursor('#ff3a3f');
-        group.name = 'floor43_' + q.id;
-        group.add(rig.root);
-        const body = createFigure(group, { wide: q.plan.tall * rigOf(q.plan).wide, tall: q.plan.tall * 1.25 });
-        body.dress();
-        const cuts = Array.from({ length: 4 }, gash);
-        rig.core = rig.bone.torso ?? rig.bone.body;
-        rig.quirk = random() * 6;
-        for (const c of cuts) rig.core.add(c);
-        mark.position.y = crown(rig) + 0.34;
-        if (q.plan.boss) mark.scale.setScalar(2.1);
-        group.add(mark);
-        group.visible = false;
-        root.add(group);
-        const b = { rig, mould, group, body, mark, cuts, age: random() * 9, phase: 0, flash: 0, gone: 0, ready: false, shown: false, cut: 0, at: new T.Vector3(), omens: new Map(), how: rigOf(q.plan) };
-        bodies.set(q.id, b);
-        group.updateMatrixWorld(true);
-        admit(group, () => (b.ready = true));
+        embody(q, await moulds[q.kind]);
       }
       tent.state = 'here';
     } catch (e) {
@@ -490,11 +538,12 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
     // ride 是礦車的狀態，water 是主角在水裡的樣子。
     update(dt, { foes: list, traps, kiln: vents, rail: track, tide, quarry: crags, spire: works, raid }, eye, level, camera, clear = false, ride = undefined, water = null) {
       for (const q of list) {
-        if (!q.plan.model || hypot(q.x - eye.x, q.z - eye.z) > 170 || !level43(q, eye)) continue;
+        if (q.herd || !q.plan.model || hypot(q.x - eye.x, q.z - eye.z) > 170 || !level43(q, eye)) continue;
         if (!camps.has(q.zone)) camps.set(q.zone, { state: 'away', tried: 0 });
         const tent = camps.get(q.zone);
         if (tent.state === 'away' || (tent.state === 'missing' && performance.now() - tent.tried > 20000)) load(tent, list.filter((o) => o.zone === q.zone && o.plan.model));
       }
+      recruit(list);
       let astir = shards.update(dt);
       astir = grove.update(dt, eye, list) || astir;
       astir = kiln.update(dt, eye, vents, list) || astir;

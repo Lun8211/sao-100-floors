@@ -9,11 +9,11 @@ human_reviewed: false
 
 # 第 43 層 · 星芒花海與孤塔
 
-本頁供瀏覽地圖、步行、接任務、買東西和戰鬥，可以從進城一路玩到擊破五境的首領，再登上孤塔打贏守層戰。自由鏡頭沒有碰撞限制，步行時有。怪物在五片花海，以及軸木林、鳴汽谷、階硯臺、鳴鉚嶺和鏡堤外海，見[戰鬥](#戰鬥)、[斷根之林](#斷根之林)、[減壓古窯](#減壓古窯)、[階硯鎮楔](#階硯鎮楔)、[空車撞閘](#空車撞閘)和[凝霜踏潮](#凝霜踏潮)。五境都打通後塔門打開，見[登塔](#登塔)與[守層戰](#守層戰)。入口不提供地圖編輯。存檔寫了什麼見[共用系統](#共用系統)。塔頂提供場景切換與孵化動畫預覽。
+登入後直接以角色站在五梭城的中央轉移門前。可以步行、接任務、買東西和戰鬥，從進城一路玩到擊破五境的首領，再登上孤塔打贏守層戰。自由鏡頭沒有碰撞限制，步行時有。怪物在五片花海，以及軸木林、鳴汽谷、階硯臺、鳴鉚嶺和鏡堤外海，見[戰鬥](#戰鬥)、[斷根之林](#斷根之林)、[減壓古窯](#減壓古窯)、[階硯鎮楔](#階硯鎮楔)、[空車撞閘](#空車撞閘)和[凝霜踏潮](#凝霜踏潮)。五境都打通後塔門打開，見[登塔](#登塔)與[守層戰](#守層戰)。想用自由鏡頭看全層，從設定頁打開觀測模式。入口不提供地圖編輯。存檔寫了什麼見[共用系統](#共用系統)。塔頂提供場景切換與孵化動畫預覽。
 
 ## 開啟
 
-從倉庫根目錄執行 `python -m http.server 8043 --bind 127.0.0.1 --directory docs`，開啟 [地圖瀏覽頁](http://127.0.0.1:8043/demos/floor-043/)。使用支援 WebGL 2 的瀏覽器。靜態 ES 模組共用 F041 的 Three.js r170，不需安裝前端套件或連線至 CDN。天空使用全塔[共用天空](../../shared/sky/README.md)，保留方案 A 的取景和日照方向。
+從倉庫根目錄執行 `python -m http.server 8043 --bind 127.0.0.1 --directory docs`，開啟 [第 43 層](http://127.0.0.1:8043/demos/floor-043/)。使用支援 WebGL 2 的瀏覽器。靜態 ES 模組共用 F041 的 Three.js r170，不需安裝前端套件或連線至 CDN。介面字型 Saira、Noto Sans TC 和 Noto Serif TC 從 Google Fonts 下載，和第 15 層相同；連不上時用系統字型，不影響進場。天空使用全塔[共用天空](../../shared/sky/README.md)，保留方案 A 的取景和日照方向。
 
 ## 紫藤五梭城
 
@@ -36,9 +36,9 @@ human_reviewed: false
 
 | 項目 | 接法 |
 | --- | --- |
-| S01 登入 | 直接開首頁網址時播放共用 LINK START。帶機位、`shop`、`lot`、`phase` 或 `macro` 的網址照舊直達，不登入。`?linkstart=0` 略過。設定頁可改為記得名稱後不再登入。 |
-| S02 選單 | 右上 ☰ 或 Esc。有角色、任務、地圖、招式、設定五頁，招式頁見[招式影片](#招式影片)。靜音管全部聲音，音效和音樂各有音量，也可以關掉小地圖。共用面板的「環境音量」在本層改管音樂。 |
-| S03 主角 | 按 V 或右上的人形按鈕開始步行，再按一次回到地圖。使用共用主角、動作和跟隨鏡頭（S21），第一次按下才下載。 |
+| S01 登入 | 直接開首頁網址時播放共用 LINK START，播放時在背景準備角色，結束後站在中央轉移門前。角色現身以前由載入畫面蓋住，載入失敗就退回觀測模式。帶機位、`shop`、`lot`、`phase` 或 `macro` 的網址照舊直達觀測鏡頭，不登入。`?linkstart=0` 略過。設定頁可改為記得名稱後不再登入，同樣從轉移門開始。上次走到的地方在角色頁按「從上次步行的位置繼續」。 |
+| S02 選單 | 右上 ☰ 或 Esc。有角色、任務、地圖、招式、設定五頁，招式頁見[招式影片](#招式影片)。靜音管全部聲音，音效和音樂各有音量，也可以關掉小地圖。觀測模式的開關在這裡：打開後換成自由鏡頭和 34 個機位，關上就回到角色原本站的地方。不存檔，下次進來仍是角色。共用面板的「環境音量」在本層改管音樂。 |
+| S03 主角 | 進場就是步行。觀測模式裡按 V 或上方的人形按鈕，從眼前的地方走起。使用共用主角、動作和跟隨鏡頭（S21）。 |
 | S14 互動 | 步行時走近人或物件會出現提示，按 F、點提示或觸控互動鍵都啟動同一個目標。 |
 | S15 任務 | 第一幕《少一拍的早市》，以及第二幕的《第一壺桐油》（名稱暫定）、《斷根之林》、《減壓古窯》、《階硯鎮楔》、《空車撞閘》和《凝霜踏潮》，第三幕《雙螺旋之誓》，第四幕《五行墮神・第五聲》，另有八條支線，見[支線](#支線)。按 J 或在選單的任務頁查看。進度存在共用任務日誌 `aincrad-quest-log.v1`，與存檔分開。 |
 | S06 存檔 | 使用共用存檔 `aincrad-save`。紀錄放在 `floor043_world.viewer`，有去過的機位、最後機位和上次步行的位置。第一幕另寫兩個旗標和兩件物品，見下方「第一幕」。戰利品寫入經驗、等級、柯爾和材料。軸木林的進度放在 `floor043_world.act2`，鳴汽谷的放在 `floor043_world.kiln`，階硯臺的放在 `floor043_world.quarry`，鳴鉚嶺的放在 `floor043_world.rail`，鏡堤的放在 `floor043_world.tide`，孤塔的放在 `floor043_world.spire`，支線的放在 `floor043_world.side`，武器的放在 `floor043_world.arms`，城裡的日常直接放在 `floor043_world` 下，欄位照手冊。 |
@@ -48,24 +48,25 @@ human_reviewed: false
 | S29 快捷傳送 | 廣場轉移門、孤塔底層和前線營地三處路石互通，見 `stones.js`。 |
 | S16 屬性 | 傷害、攻速和硬直用共用公式 `docs/shared/stats/`。敵我雙方的狀態異常用 `docs/shared/status/`。 |
 | S28 街上的路人 | 走路、讓路和換衣用共用的 `docs/shared/town-life/`，人物模型向第 24 層借，見[城裡的日常](#城裡的日常)。 |
-| S36 狀態列 | 共用模組填血量、等級、經驗、狀態和補給。外觀是本層的，節點由 `gauge.js` 提供。 |
+| S36 狀態列 | 共用模組填血量、等級、經驗、狀態和補給。節點由 `gauge.js` 提供，樣子用 S54。 |
+| S54 介面風格 | 白色浮列和全息投影兩款，在設定頁最上面切換，只影響本層。主色是紫藤的藍紫 `#8582f0`，在 `ui-skin.js`。血條、目標、小地圖、補給、提示、訊息和選單用共用元件，對話用 `talk.css`，和第 15 層同一套。本層的位置、大小和自己的視窗在 `ui.css`，顏色一律用 `--us-*`。怪物頭上的弧形血條、架勢盤和頭目戰的面板是本層的。 |
 | S43 預警圈 | 怪物出手前地上亮起的範圍。另外接了共用劍光、手感和戰鬥音效。 |
 | S44 外置資產 | 木傀、剪娘、蒼骨、幼鹿、鹿神、凱爾薩斯、藥罐蟲、蜂蠍督軍、庚鈞、囚羽雛怪、判罪鴉羽塞壬提斯、戈爾貢、瑟拉菲娜、阿茲拉爾，以及榛婆、阿爾登和洛安的模型依 `asset-manifest.json` 從資產庫下載。本機先找同名檔案，所以主控台每個模型會有一筆 404，屬正常。招式影片也走同一套，點了才下載。 |
 | S08 鍵位 | 預設沿用本頁按鍵。設定頁可自選試行 RFC-0004 共用鍵位，關掉就換回來。 |
 
-- **不自動建檔**：沒有共用存檔的人照樣能看地圖，要在角色頁按「從第 43 層建立存檔」才會建立。
+- **不自動建檔**：沒有共用存檔的人照樣能玩，要在角色頁按「從第 43 層建立存檔」才會建立。
 - **不改別層進度**：直達網址和 `?dev=1` 只讀不寫。玩家目前在別層，或本層其他玩法已留下續玩位置時，不去改它。本頁不解鎖樓層。
 - **載入失敗**：登入模組打不開就直接進場，選單打不開時按鈕停用並註明，地圖照常使用。
-- **檔案**：`passage.js` 是規則，`entry.js` 是登入，`systems.js` 是選單、存檔和鍵位，`systems.css` 還原共用選單的樣式。往後若由主程式掛載（[RFC-0011](https://github.com/waterdolphinkiller/sao-100-floors/pull/630)，仍是草案），替換 `entry.js` 和 `systems.js` 即可。
+- **檔案**：`passage.js` 是規則，`entry.js` 是登入，`systems.js` 是選單、存檔和鍵位，`systems.css` 是觸控和望遠鏡時的版面。往後若由主程式掛載（[RFC-0011](https://github.com/waterdolphinkiller/sao-100-floors/pull/630)，仍是草案），替換 `entry.js` 和 `systems.js` 即可。
 - **步行範圍**：五梭城的街巷、四境山地、鏡堤外海和五片花海。下海時沒有靴子只能游泳，見[凝霜踏潮](#凝霜踏潮)。塔內從塔底到圓廳都能走，五境打通前門關著。俯瞰機位沒有可走的地面，會換到最近的入口。樓房、街邊擺設、大樹和岩柱會擋路，太陡的崖壁要繞過去。
-- **步行操作**：WASD 走動，Shift 疾跑，Space 跳躍（拔劍後是閃避），拖曳轉鏡頭，滾輪調整遠近，R 回到起點。手機出現共用搖桿、攻擊、劍技、閃避和格擋鍵。走近人或物件按 F 互動，對話用 F、數字鍵或方向鍵，Esc 離開。跳躍約九十公分高，只是動作，跳不上屋頂和擺設。手機的閃避鍵在收劍時也是跳躍。
+- **步行操作**：WASD 走動，Shift 疾跑，Space 跳躍（拔劍後是閃避），拖曳轉鏡頭，滾輪調整遠近，R 回到起點。手機出現共用搖桿、攻擊、劍技、閃避和格擋鍵。走近人或物件按 F 互動，對話的台詞寫在畫面下方，回答在右側。F 或 Enter 繼續，數字鍵或上下鍵選回答，Esc 離開；手機點畫面空白處也能繼續。跳躍約九十公分高，只是動作，跳不上屋頂和擺設。手機的閃避鍵在收劍時也是跳躍。
 - **小地圖**：第一幕領到五境工圖後，右上角出現小地圖，上方是鏡頭面向的方向。綠點是人和修好的木傀，紅菱形是四十五公尺內的怪物，橘色是任務目標，虛線是安全區邊界。直達網址不走劇情，一開始就有。窄畫面打首領時先收起來。做法在 `chart.js`。
 - **兩座棚子**：木門內側是阿爾登的車輪工棚，水門邊是曬索亭，四面敞開，直接走進去，沒有載入。軸木林打通以後，工棚的飛輪和車床才會轉。步行走近時才搭起來，地圖瀏覽只有製輪院機位搭車輪工棚。尺寸在 `shed-plan.js`，外觀在 `sheds.js`。
 - **城裡的人**：榛婆在望塔街口的蜜餅攤前，柯林在不遠處，瓦爾在水門曬索亭的簷下，阿爾登在木門工棚前的工作桌旁，染坊的貨台在水街旁，賽琳娜在廣場北側主樓門前，瑪拉在火街第一間刀具鋪，露娜在水街第一間香藥鋪，洛安和他的鐵輪貨車在金街口。洛安接了任務會去礦軌碼頭，撞開閘門後在台地邊等，換地方時只在玩家看不見的時候動。榛婆、阿爾登和洛安的模型從資產庫下載，由 [`floors/floor-043/tools/`](../../../floors/floor-043/tools/README.md) 的腳本產生，其餘用共用 NPC。這三位閒著時偶爾會做自己的習慣動作：掂鍋、扶放大鏡、側耳聽。瓦爾背上的塔盾由 `folk.js` 製作。走近 130 公尺才下載，只在步行時出現。下載失敗時人不出現，對話照常。
 - **第一幕**：榛婆招呼 → 柯林簡報 → 水門望遠鏡看五枚刻紋 → 瓦爾盾上的兩道劍痕 → 向阿爾登領工圖和油壺。直接找柯林也能接任務。
 - **第一幕的存檔**：接到任務時寫入 `flag_f043_arrived`。領到東西時一次寫入 `flag_f043_story_act1`、`key_f043_five_realm_blueprint` 和 `gear_f043_root_oil`，只給一次。還沒有共用存檔時不自動建立，玩家之後建立存檔就會補上。任務日誌屬於這個瀏覽器，不分存檔，所以清掉存檔重建後，做完過的第一幕也會補發。直達網址的進度不保存。
 - **第一幕的簡化**：榛婆請玩家嚐一口，不收錢，也沒有增益，之後可以自己買蜜餅。油壺領到時是空的，要做完《第一壺桐油》才灌滿。
-- **任務檔案**：`story.js` 是站位、台詞和任務資料，`passage.js` 的 `recordAct()` 決定存檔寫什麼，`folk.js` 顯示人和物件，`encounter.js` 是提示、對話和目標，`errand.js` 接任務日誌，`figure.js` 是主角和 NPC 共用的影子與局部重畫。
+- **任務檔案**：`story.js` 是站位、台詞和任務資料，`passage.js` 的 `recordAct()` 決定存檔寫什麼，`folk.js` 顯示人和物件，`encounter.js` 是提示、對話和目標，`talk-box.js` 是對話的分句、選取和按鍵，`errand.js` 接任務日誌，`figure.js` 是主角和 NPC 共用的影子與局部重畫。
 - **步行檔案**：`walk.js` 是規則，不碰畫面。`trek.js` 是角色、影子和鏡頭。城外的障礙由各檔搭景物時以 `realm-plan.js` 的 `stand()` 登記。廣場北側的樓房在 `city2-plan.js` 的 `plazaHalls`。
 - **共用鍵位對應**：WASD 移動，Space 上升，X 下降，左 Shift 長按加速，滾輪縮放，中鍵重設鏡頭，F 互動或播放孵化，J 任務，T 陣風，U 暫停動畫，M 地圖，C 角色，G 操作說明。步行時左鍵攻擊、E 劍技、Q 爆發、左 Shift 點按閃避、Z 藥水。隊伍動作沒有作用，會顯示提示。
 - **未完成**：共用設定頁的文字只有中文。鍵位試行只做過自動與單機操作，未做 RFC 要求的真人盲測。手機只看過模擬版面，沒有實機測試。步行時草叢、樹根和齊腰的小石塊可以穿過。
@@ -160,6 +161,23 @@ video.src = await assets.blobUrl('video/moves/azrael-myriad.mp4'); // 檔名是�
 ```
 
 換新版影片時沿用同一個檔名，放回 `video/moves/`，再執行 `node scripts/asset_upload.mjs docs/demos/floor-043 video/moves`，最後提交清單。`video/` 不要加入 Git。
+
+### 散在花海的野怪
+
+五片花海各有 80 到 100 群，一千三百隻左右，位置由 `spread-plan.js` 的種子算出來，每次進來都一樣。城門外每群隔約 185 公尺，深處約 135 公尺。任務營地的那幾隻照舊，野怪離營地中心至少 150 公尺。
+
+| 花海 | 小怪 | 一群 | 習性 | 精英 |
+| --- | --- | --- | --- | --- |
+| 淺藍 F01 | 囚羽雛怪 | 2–3 | 窩在一起，走不遠 | 判罪鴉羽 |
+| 淺紫 F06 | 線軸木傀 | 1，偶爾 2 | 各自遊蕩 | 紅綢剪娘 |
+| 淺白 F07 | 星盤幼鹿 | 3–5 | 整群慢慢移動 | 蝕星重甲鹿神 |
+| 淺橙 F08 | 白瓷獵犬 | 3 | 排成一隊繞大圈巡邏 | 白瓷王庭槍騎 |
+| 粉色 F09 | 雙針藥罐蟲 | 2–4 | 圍著花叢打轉 | 鎏金蜂蠍督軍 |
+
+- **精英**：只在深處，約每八群一隻，帶一兩隻小怪。倒下五分鐘後才回來，小怪是九十秒。等級比同一片的小怪高兩級，越靠層緣越高，最多再加三級。
+- **不拖慢畫面**：走到 135 公尺內才把一群放進場，走出 175 公尺就收起來，同時最多八隻。收起來的身體留給下一群同種的用。
+- **背後**：花海裡的怪物看不到背後，要走到五公尺內才會發現。招式的距離沒有改。
+- **簡化**：野怪會繞開石頭和大樹，追人的時候不會。
 
 ## 斷根之林
 
@@ -327,11 +345,36 @@ video.src = await assets.blobUrl('video/moves/azrael-myriad.mp4'); // 檔名是�
 
 ## 配樂
 
-十一首，全部由瀏覽器當場合成，沒有音檔。譜在 `score-plan.js`，合成器在 `score.js`。
+二十首，全部借用全塔素材庫裡現成的曲子，不複製檔案。原本由瀏覽器合成的十一首已經拿掉。曲目和規則在 `score-plan.js`，播放在 `score.js`。
 
-- **城裡和野外**：城裡放《少一拍的早市》，每四小節吹四聲，第五聲空著，打贏守層戰才補上。花海和鏡堤放《空車》，傍晚撤掉手鼓，夜裡只剩中提琴。軸木林、山地、塔內和小屋不放。站在榛婆的攤子附近時，配樂不吹笛子，免得和真的笛手疊在一起。
-- **首領**：八位首領各有一首，照 `audio.md` 的拍速、拍號、調式分前後兩段。血量過半後在下一個小節換段，阿茲拉爾是五成五。最後的大招蓄力時音樂悶下去，落下前 0.3 秒全靜。蛋殼階段完全沒有音樂。
-- **沒有測**：程式量過每一首的響度，沒有爆音。好不好聽、和戰鬥音效合不合，還沒有真人聽過。
+| 什麼時候 | 曲名 | 作者 | 授權 | 檔案 |
+| --- | --- | --- | --- | --- |
+| 五梭城・白天 | [Echoes Of Home](https://www.scottbuckley.com.au/library/echoes-of-home/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_day.ogg` |
+| 五梭城・日暮 | [Amberlight](https://www.scottbuckley.com.au/library/amberlight/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_dusk.ogg` |
+| 五梭城・夜晚 | [Cicadas](https://www.scottbuckley.com.au/library/cicadas/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_night.ogg` |
+| 淺藍花海 | [Cirrus](https://www.scottbuckley.com.au/library/cirrus/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_beach.ogg` |
+| 淺紫花海 | [Glow](https://www.scottbuckley.com.au/library/glow/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_conifer.ogg` |
+| 淺白花谷 | [Hymn to the Dawn](https://www.scottbuckley.com.au/library/hymn-to-the-dawn/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_lake.ogg` |
+| 淺橙花海 | [Path Through The Mountains](https://www.scottbuckley.com.au/library/path-through-the-mountains/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_peak.ogg` |
+| 粉色花海 | [Reawakening](https://www.scottbuckley.com.au/library/reawakening/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_lakeside.ogg` |
+| 鏡堤 | [The Great Sea](https://www.scottbuckley.com.au/library/the-great-sea/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_pier.ogg` |
+| 城裡的替補 | 港町 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-harbor.mp3` |
+| 野外的替補 | 低潮鹽灘 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-march.mp3` |
+| 打怪 | 急漲 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-duel.mp3` |
+| 打精英 | 湧潮 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-breach.mp3` |
+| 塞壬提斯前半 | 克萊斯低潮 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-leviathan.mp3` |
+| 塞壬提斯後半 | 孤柱決戰 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-last.mp3` |
+| 塔爾貢、戈爾貢前半 | 撞鐘背甲・水閘之錘 | SAO 100 Floors · 第 24 層 | CC BY-SA 4.0 | `floor-024/music/boss-phase-1.mp3` |
+| 塔爾貢、戈爾貢後半 | 撞鐘背甲・決堤 | SAO 100 Floors · 第 24 層 | CC BY-SA 4.0 | `floor-024/music/boss-phase-2.mp3` |
+| 蒼骨 | 守層 Boss 死鬥 | waterdolphinkiller | CC BY-SA 4.0 | `floor-001/audio/floor-001-boss-illfang.ogg` |
+| 庚鈞、阿茲拉爾前半 | [Colossal Boss Battle Theme](https://opengameart.org/content/colossal-boss-battle-theme) | Matthew Pablo | CC BY 3.0 | `floor-061/audio/king_bgm_a.mp3` |
+| 凱爾薩斯、瑟拉菲娜、阿茲拉爾後半 | [Boss Battle Music](https://opengameart.org/node/55649) | Juhani Junkala (SubspaceAudio) | CC0 1.0 | `floor-061/audio/king_bgm_b.mp3` |
+
+- **署名**：遊戲裡寫在「操作說明」最後。第 61 層的曲子由該層剪短並接成循環，本層照原檔播放，[該層的清單](../floor-061/audio/CREDITS.json)有每一首的出處。換曲或改檔名前要通知第 15、24、61 層。
+- **什麼時候放**：山地、塔內和小屋平時不放，打起來才有戰鬥曲，打完再留 4.5 秒。在兩區交界來回走，要待滿 3 秒才換。三分鐘內走回來，從剛才停下的地方接著放。站在早市笛手旁邊時配樂放小聲，讓他吹那四聲。
+- **首領**：血量過半換第二首，阿茲拉爾是五成五。最後的大招蓄力時音樂悶下去，落下前 0.3 秒全靜。蛋殼階段完全沒有音樂。
+- **下載不到**：第 61 層的曲子放在資產倉，連不上或瀏覽器解不開 ogg 時，改放第 15 層放在站上的替補。
+- **沒有測**：每首解開以後會量一次響度，調到一樣大聲。和場景、音效合不合，還沒有真人聽過。`floors/floor-043/audio.md` 是原創配樂的規格，目前沒有照它製作。
 
 ## 買東西
 
@@ -369,7 +412,7 @@ video.src = await assets.blobUrl('video/moves/azrael-myriad.mp4'); // 檔名是�
 
 ## 導覽
 
-點選下方地名選擇 34 個機位，或在入口網址尾端加上機位代號。預設開啟淺藍花海。
+點選下方地名選擇 34 個機位，或在入口網址尾端加上機位代號。觀測模式從設定頁打開，停在角色站的地方；首頁網址進來是角色，不是觀測鏡頭。
 
 | 機位 | 環境 |
 | --- | --- |
@@ -591,6 +634,7 @@ node arts-check.mjs
 node strikes-check.mjs
 node walk-check.mjs
 node story-check.mjs
+node talk-check.mjs
 node duel-check.mjs
 node grove-check.mjs
 node kiln-check.mjs
@@ -610,6 +654,7 @@ node passers-check.mjs
 node carry-check.mjs
 node mess-check.mjs
 node score-check.mjs
+node spread-check.mjs
 node roof-check.mjs
 node scene-check.mjs
 node night-check.mjs
@@ -621,4 +666,4 @@ node city2-check.mjs
 node screen-check.mjs
 ```
 
-side-check 和 plot-check 把八條支線的每一種選法走完，並檢查獎勵只給一次。arms-check 檢查武器、強化和修理。rooms-check 檢查每個房間的記號都走得到。life-check 檢查補給箱、屋門、攤子、合照和每一句選項。passers-check 檢查路人的路線不穿牆。roof-check 檢查屋頂路線走得通、鐵箱拿得到。scene-check 把十場小劇場演一遍，檢查走位、道具和演員歸還。night-check 檢查巡夜路線、灰袍人影和寄售單子。rain-check 檢查下雨的時間表、比例和哪些地方不下雨。score-check 檢查配樂的長度、拍號、音域和切換條件。lava-check 檢查熔岩走不進去、結殼過得去，以及石頭的擋路外框。peak-check 檢查白石大山的高度、擋路範圍有沒有貼著石面。animals-check 檢查小動物不穿房子、走得回來，小劇場借得到。city2-check 是城的接口契約，也確認改建前的存檔位置不會把人困在樓縫裡。screen-check 用隨機視線核對被大牆擋掉的東西確實看不見。viewer-check 檢查地籍座標、樹木前後視角、轉向裁剪、細節切換、像素預算和自動畫質的升降規則。花田與五境檢查包含生成資料的受損與恢復規則。interaction-check 檢查玩家接觸分區、跨尾上傳和傷痕到期。systems-check 檢查登入規則、偏好、存檔隔離和共用動作對應。duel-check 檢查劍技、怪物招式、狀態和營地打不打得完。grove-check 檢查樹瘤、藤牆、修繕和蒼骨的四招，並讓自動玩家打十場。kiln-check 檢查熱浪和噴氣的範圍、岩墩遮不遮得住、凱爾薩斯和鹿神的招式，也各打十場。rail-check 檢查軌道、關口、庚鈞和督軍。tide-check 檢查游泳、暗潮、踏冰的藥量、落水自救、航標、滑索、塞壬提斯和判罪鴉羽。quarry-check 檢查採石場走不走得通、配重湊不湊得出來、流沙、撬楔、塔爾貢和槍騎的招式，以及五聲塔鐘。spire-check 照指路箭頭從塔底走到圓廳再走下來，並檢查鐵閘、路石和銅鐘的順序。crown-check 檢查三個形態、兩次蛋殼、釘楔、第五聲、黑冰和倒下重來，並讓自動玩家打四場。story-check 另查商店的帳、進度存檔和每個人走不走得到。
+side-check 和 plot-check 把八條支線的每一種選法走完，並檢查獎勵只給一次。arms-check 檢查武器、強化和修理。rooms-check 檢查每個房間的記號都走得到。life-check 檢查補給箱、屋門、攤子、合照和每一句選項。passers-check 檢查路人的路線不穿牆。roof-check 檢查屋頂路線走得通、鐵箱拿得到。scene-check 把十場小劇場演一遍，檢查走位、道具和演員歸還。night-check 檢查巡夜路線、灰袍人影和寄售單子。rain-check 檢查下雨的時間表、比例和哪些地方不下雨。score-check 檢查每一首的檔案、授權和署名，以及什麼時候放哪一首。spread-check 檢查野怪的位置、數量上限、收放、重生、背後接近和巡邏。lava-check 檢查熔岩走不進去、結殼過得去，以及石頭的擋路外框。peak-check 檢查白石大山的高度、擋路範圍有沒有貼著石面。animals-check 檢查小動物不穿房子、走得回來，小劇場借得到。city2-check 是城的接口契約，也確認改建前的存檔位置不會把人困在樓縫裡。screen-check 用隨機視線核對被大牆擋掉的東西確實看不見。viewer-check 檢查地籍座標、樹木前後視角、轉向裁剪、細節切換、像素預算和自動畫質的升降規則。花田與五境檢查包含生成資料的受損與恢復規則。interaction-check 檢查玩家接觸分區、跨尾上傳和傷痕到期。systems-check 檢查登入規則、偏好、存檔隔離和共用動作對應。duel-check 檢查劍技、怪物招式、狀態和營地打不打得完。grove-check 檢查樹瘤、藤牆、修繕和蒼骨的四招，並讓自動玩家打十場。kiln-check 檢查熱浪和噴氣的範圍、岩墩遮不遮得住、凱爾薩斯和鹿神的招式，也各打十場。rail-check 檢查軌道、關口、庚鈞和督軍。tide-check 檢查游泳、暗潮、踏冰的藥量、落水自救、航標、滑索、塞壬提斯和判罪鴉羽。quarry-check 檢查採石場走不走得通、配重湊不湊得出來、流沙、撬楔、塔爾貢和槍騎的招式，以及五聲塔鐘。spire-check 照指路箭頭從塔底走到圓廳再走下來，並檢查鐵閘、路石和銅鐘的順序。crown-check 檢查三個形態、兩次蛋殼、釘楔、第五聲、黑冰和倒下重來，並讓自動玩家打四場。talk-check 檢查長台詞切開以後一字不漏。story-check 另查商店的帳、進度存檔和每個人走不走得到。

@@ -216,7 +216,7 @@ body:has(#duel.raid) #goal {
 /* ---- 五條銅線 ---- */
 #duel #lines {
   right: calc(var(--rim) + env(safe-area-inset-right));
-  top: calc(var(--rim) + 212px + env(safe-area-inset-top));
+  top: calc(var(--rim) + 232px + env(safe-area-inset-top));
   display: grid;
   justify-items: center;
   gap: 8px;

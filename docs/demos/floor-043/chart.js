@@ -3,7 +3,7 @@ import { zoneOf } from './walk.js';
 import { gate } from './layout.js';
 
 const { PI, hypot, cos, sin, atan2, min, max, round } = Math;
-const SIZE = 148;
+const SIZE = 154;
 // 城裡看得近一些，城外看得遠一些。單位為公尺。
 const reachOf = (zone) => (zone === 'city' ? 62 : 96);
 const tints = { city: '#33414d', F01: '#4f7f9f', F06: '#735f9c', F07: '#8d949c', F08: '#a5703f', F09: '#9c5f7c', W01: '#6b5a34', W02: '#2a5a78', W03: '#33573f', W04: '#6d3b2a', W05: '#6e5a44', sea: '#17455f' };
@@ -14,9 +14,14 @@ export function createChart(parent) {
     c = canvas.getContext('2d'),
     dpr = min(2, max(1, globalThis.devicePixelRatio || 1));
   box.id = 'chart';
-  box.setAttribute('aria-hidden', 'true');
+  // 外圈、地名和位置由共用的圓形地圖樣式（S54）畫，這裡只畫裡面的內容。
+  box.className = 'us-map us-lean-r';
+  box.innerHTML = '<div class="us-map-dial" aria-hidden="true"><svg class="us-map-ring" viewBox="0 0 176 176"><circle cx="88" cy="88" r="84"/></svg></div><div class="us-zone"><i class="us-zone-dot"></i><span></span></div>';
+  canvas.className = 'us-map-canvas';
   canvas.width = canvas.height = SIZE * dpr;
-  box.append(canvas);
+  box.firstChild.append(canvas);
+  const label = box.querySelector('.us-zone span'),
+    light = box.querySelector('.us-zone-dot');
   parent.append(box);
   // 地面的底色先畫成對齊世界的一小張，走出一段路才重畫。
   const base = document.createElement('canvas'),
@@ -48,6 +53,9 @@ export function createChart(parent) {
       if (wait > 0 || (now === seen && !list.foes.length)) return;
       wait = 0.05;
       seen = now;
+      // 地名和安全與否：綠色是城裡，黃色是圈外，紅色是海上和塔裡。
+      if (label.textContent !== list.place.name) label.textContent = list.place.name;
+      light.className = 'us-zone-dot ' + list.place.kind;
       const want = reachOf(zoneOf(at));
       if (!reach) reach = want;
       if (Math.abs(want - reach) > 0.5) {
@@ -56,7 +64,7 @@ export function createChart(parent) {
       }
       if (!origin || hypot(at.x - origin.x, at.z - origin.z) > 12) ground(at);
       const half = SIZE / 2,
-        rim = half - 7,
+        rim = half - 1,
         k = rim / reach;
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, SIZE, SIZE);
@@ -163,22 +171,17 @@ export function createChart(parent) {
       c.stroke();
       c.fill();
       c.restore();
-      // 外框和北方。
-      c.strokeStyle = '#f7f9fbe6';
-      c.lineWidth = 2.5;
-      c.beginPath();
-      c.arc(half, half, rim + 1, 0, 2 * PI);
-      c.stroke();
+      // 北方。
       const n = -PI / 2 + at.yaw;
       c.fillStyle = '#f7f9fb';
       c.beginPath();
-      c.arc(half + cos(n) * (rim + 0.5), half + sin(n) * (rim + 0.5), 6.4, 0, 2 * PI);
+      c.arc(half + cos(n) * (rim - 8), half + sin(n) * (rim - 8), 7.5, 0, 2 * PI);
       c.fill();
       c.fillStyle = '#3b4249';
-      c.font = '700 8.5px "Segoe UI",sans-serif';
+      c.font = '700 10px Saira,"Segoe UI",sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText('N', half + cos(n) * (rim + 0.5), half + sin(n) * (rim + 0.5) + 0.4);
+      c.fillText('N', half + cos(n) * (rim - 8), half + sin(n) * (rim - 8) + 0.4);
     },
   };
 }

@@ -3,6 +3,7 @@
 import { createMenu, paintVolume, settingsPanel, syncSettings } from '../../shared/aincrad-ui/menu.js';
 import { entryLevel, openSave, isUnlocked } from '../../shared/aincrad-save/save.js';
 import { arrival, prefs, store } from './entry.js';
+import { skin } from './ui-skin.js';
 import { errand } from './errand.js';
 import { expToNext, loot } from './duel-plan.js';
 import { FILLED, payBill, shortOf, takeLoot, toTake, worthOf } from './purse.js';
@@ -18,8 +19,8 @@ import { FLOOR, actionAdapter, afterOil, grades, lastWalk, owesAct, record, reco
 
 const by = (id) => document.getElementById(id);
 const tabs = { profile: ['角色', 'PLAYER'], journal: ['任務', 'QUESTS'], map: ['地圖', 'MAP'], skills: ['招式', 'MOVES'], settings: ['設定', 'SYSTEM'] };
-// 本層沒有環境音和觀測工具，對應的共用開關不顯示。
-const absent = ['.ac-observe'];
+// 本層沒有另外的觀測工具，那顆按鈕不顯示。
+const absent = ['[data-action=tools]'];
 
 const { min, max } = Math;
 export function connect(host) {
@@ -47,7 +48,7 @@ export function connect(host) {
     if (state.notice) return say(state.notice.zh, state.notice.en);
     if (status === 'empty')
       return arrival.formal
-        ? say('還沒有共用存檔。瀏覽地圖不需要存檔。', 'No shared save yet. The map works without one.')
+        ? say('還沒有共用存檔。不建立也能玩，建立以後收穫才會留下來。', 'No shared save yet. You can play without one, but your finds are kept only once you create it.')
         : say('還沒有共用存檔。', 'No shared save yet.');
     if (status === 'unusable') return say('存檔內容有問題，已保留原檔，本頁不寫入。', 'The save cannot be read. It is kept as is and nothing is written.');
     if (status === 'readonly') return say('存檔的版本較新，本頁只讀不寫。', 'The save is from a newer version. Read only here.');
@@ -55,15 +56,24 @@ export function connect(host) {
     if (!arrival.formal) return say('直達網址只讀存檔，不留下紀錄。', 'Direct links read the save without changing it.');
     return say('去過的地方會自動記錄。', 'Visited places are recorded.');
   }
+  function rankNow() {
+    const p = state.doc?.player,
+      low = entryLevel(FLOOR);
+    // 等級低於本層入場等級時，戰鬥照入場等級算，存檔裡的等級不動。
+    let level = Math.max(low, p?.level ?? 0),
+      exp = (p?.level >= low ? p.exp : 0) + purse.exp;
+    while (exp >= expToNext(level)) exp -= expToNext(level++);
+    return { level, exp, name: p?.handle || arrival.playerId || 'PLAYER' };
+  }
   function profile() {
     const { doc } = state,
       p = doc?.player,
-      rows = [[say('名稱', 'Name'), p?.handle ?? (arrival.playerId || say('訪客', 'Guest'))]];
+      rows = [];
     if (doc)
       rows.push(
-        ...(side.badge ? [[say('稱號', 'Title'), say('星芒校準師', 'Starbloom Calibrator')]] : []),
+        // 存檔等級比本層入場等級低時，兩個數字都寫出來。
+        ...(p.level < entryLevel(FLOOR) ? [[say('存檔等級', 'Saved level'), p.level]] : []),
         [say('武器', 'Weapon'), (() => { const { worn, owned } = rack(); return worn ? say(...arms[worn].name) + (owned[worn].level ? ' +' + owned[worn].level : '') + say('　耐久 ', '  Durability ') + owned[worn].left + ' / ' + arms[worn].wear : say('隨身佩劍', 'Your own sword'); })()],
-        [say('等級', 'Level'), p.level],
         [say('柯爾', 'Col'), p.col ?? 0],
         [say('所在樓層', 'Current floor'), doc.progression.current_floor],
         [say('第 43 層', 'Floor 43'), isUnlocked(doc, FLOOR) ? say('已開通', 'Unlocked') : say('未開通', 'Locked')],
@@ -71,12 +81,20 @@ export function connect(host) {
       );
     menu.render({
       id: 'profile',
-      html: `<dl class="f43-facts">${rows.map(() => '<div><dt></dt><dd></dd></div>').join('')}</dl><p class="f43-note"></p><div class="ac-settings"><div class="ac-links"></div></div>`,
+      html: `<section class="us-status"><div class="us-status-id"><div><strong></strong><span class="us-status-title"></span></div><div class="us-status-lv"><small>LV</small><span></span></div></div><div class="us-status-bars"><div><dt>EXP</dt><dd class="us-meter xp"><b></b></dd><dd></dd></div></div></section><dl class="us-facts">${rows.map(() => '<div><dt></dt><dd></dd></div>').join('')}</dl><p class="f43-note"></p><div class="ac-settings"><div class="ac-links"></div></div>`,
       info: say('共用存檔', 'SHARED SAVE'),
       animate: !prefs.quiet,
     });
     // 名稱來自玩家，只能當純文字放進去。
-    [...sheet.querySelectorAll('.f43-facts > div')].forEach((row, i) => {
+    const { level, exp } = rankNow(),
+      need = expToNext(level),
+      put = (q, text) => (sheet.querySelector(q).textContent = text);
+    put('.us-status strong', p?.handle ?? (arrival.playerId || say('訪客', 'Guest')));
+    put('.us-status-title', side.badge ? say('星芒校準師', 'Starbloom Calibrator') : say('第 43 層　星芒花海與孤塔', 'Floor 43　Starbloom Fields'));
+    put('.us-status-lv span', level);
+    put('.us-status-bars dd:last-child', `${exp} / ${need}`);
+    sheet.querySelector('.us-meter b').style.width = Math.min(100, (exp / need) * 100) + '%';
+    [...sheet.querySelectorAll('.us-facts > div')].forEach((row, i) => {
       row.children[0].textContent = rows[i][0];
       row.children[1].textContent = rows[i][1];
     });
@@ -108,16 +126,20 @@ export function connect(host) {
     const seen = visited(state.doc);
     menu.render({
       id: 'map',
-      html: `<div class="f43-places">${host.views.map((v) => `<button type="button" data-action="go:${v.id}"${v.id === host.current ? ' aria-current="true"' : ''}><b>${v.id}</b><span></span>${seen.includes(v.id) ? '<i>◆</i>' : ''}</button>`).join('')}</div>`,
+      // 地圖是用來看的。點了換成觀測鏡頭，角色留在原地，關掉觀測模式就回來。
+      html: `<p class="f43-note"></p><div class="f43-places">${host.views.map((v) => `<button type="button" data-action="go:${v.id}"${v.id === host.current ? ' aria-current="true"' : ''}><b>${v.id}</b><span></span>${seen.includes(v.id) ? '<i>◆</i>' : ''}</button>`).join('')}</div>`,
       info: say('去過 ', 'VISITED ') + seen.length + ' / ' + host.views.length,
       animate: !prefs.quiet,
     });
+    sheet.querySelector('.f43-note').textContent = host.afoot ? say('點一個地方，用觀測鏡頭看那裡。角色留在原地，到設定頁關掉觀測模式就回來。', 'Pick a place to look at it in observer mode. Your character stays put; switch observer mode off in the settings to return.') : '';
     sheet.querySelectorAll('.f43-places span').forEach((el, i) => (el.textContent = host.name(host.views[i])));
   }
   function settings() {
     prefs.quality = Object.keys(grades).find((k) => grades[k] === host.quality);
     prefs.quiet = !host.motion;
-    menu.render({ id: 'settings', html: settingsPanel(prefs), info: say('本層設定', 'FLOOR SETTINGS'), animate: !prefs.quiet });
+    // 觀測模式不存檔，每次進來都是角色。
+    prefs.show = !host.afoot;
+    menu.render({ id: 'settings', html: skin.control() + settingsPanel(prefs), info: say('本層設定', 'FLOOR SETTINGS'), animate: !prefs.quiet });
     for (const q of absent) sheet.querySelector(q).hidden = true;
     // 共用面板的「環境音量」在本層管配樂。
     const band = sheet.querySelector('[data-level=ambient]'),
@@ -148,7 +170,7 @@ export function connect(host) {
       list = taken.map((t) => ({ ...t, ...[...quests.values(), ...sideQuests.values()].find((q) => q.id === t.id) })).reverse();
     menu.render({
       id: 'journal',
-      html: `${list.map((q) => `<h3 class="f43-quest"></h3><ol class="f43-steps">${q.steps.map((_, i) => `<li${i < q.done ? ' class="past"' : i === q.done ? ' aria-current="step"' : ''}></li>`).join('')}</ol>`).join('') || '<h3 class="f43-quest"></h3>'}<p class="f43-note"></p>`,
+      html: `${list.map((q) => `<section class="us-card"><h3 class="f43-quest"></h3><ol class="f43-steps">${q.steps.map((_, i) => `<li${i < q.done ? ' class="past"' : i === q.done ? ' aria-current="step"' : ''}></li>`).join('')}</ol></section>`).join('') || '<section class="us-card"><h3 class="f43-quest"></h3></section>'}<p class="f43-note"></p>`,
       info: taken.some((q) => q.id === SUMMIT) ? say('第四幕', 'ACT IV') : taken.some((q) => q.id === ASCENT) ? say('第三幕', 'ACT III') : taken.some((q) => ![QUEST, RISE, SLOPE, LOG].includes(q.id)) ? say('第二幕', 'ACT II') : say('第一幕', 'ACT I'),
       animate: !prefs.quiet,
     });
@@ -156,7 +178,7 @@ export function connect(host) {
     const steps = list.flatMap((q) => q.steps);
     sheet.querySelectorAll('.f43-steps li').forEach((el, i) => (el.textContent = say(...(goals[steps[i].id] ?? sideGoals[steps[i].id]).text)));
     sheet.querySelector('.f43-note').textContent = [
-      stage === 'new' && say('按 V 開始步行，到望塔街口的蜜餅攤找榛婆。', 'Press V to walk, then find Granny Hazel at the honey-cake stall.'),
+      stage === 'new' && say('到望塔街口的蜜餅攤找榛婆。', 'Find Granny Hazel at the honey-cake stall on Tower Avenue.'),
       stage === 'done' && say('第一幕已完成，取得 ', 'Act I complete. Received: ') + say(...prize),
       stage === 'done' && kept && (state.doc?.world_flags?.flag_f043_story_act1 ? say('東西已經放進共用存檔。', 'The items are in your shared save.') : state.status === 'empty' && say('還沒有共用存檔。建立存檔後，東西會自動放進去。', 'No shared save yet. The items go in once you create one.')),
       warning,
@@ -242,6 +264,10 @@ export function connect(host) {
       if (act === 'toggle-muted') host.sounding();
       const k = act.slice(7);
       prefs[k] = !prefs[k];
+      if (k === 'show') {
+        sheet.close();
+        return void host.observe(prefs.show);
+      }
       if (k === 'quiet') host.motion = !prefs.quiet;
       if (k === 'desk') prefs.desk ? takeOver() : handBack();
       keep();
@@ -926,13 +952,7 @@ export function connect(host) {
     check,
     // 等級和這一級累積的經驗。還沒有存檔時由本層入場等級起算。
     get rank() {
-      const p = state.doc?.player,
-        low = entryLevel(FLOOR);
-      // 等級低於本層入場等級時，戰鬥照入場等級算，存檔裡的等級不動。
-      let level = Math.max(low, p?.level ?? 0),
-        exp = (p?.level >= low ? p.exp : 0) + purse.exp;
-      while (exp >= expToNext(level)) exp -= expToNext(level++);
-      return { level, exp, name: p?.handle || arrival.playerId || 'PLAYER' };
+      return rankNow();
     },
     walked: (at) => save && keepWalk(at),
     // 換機位後停留一下才記，連續切換只寫最後一處。

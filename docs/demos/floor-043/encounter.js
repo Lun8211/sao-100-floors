@@ -1,6 +1,7 @@
 // 走近人和物件時的互動：提示（S14）、對話和目前的任務目標。按鍵、觸控和滑鼠都走同一個目標。
 import { createInteractTargets } from '../../shared/interact/target.js';
 import { errand } from './errand.js';
+import { createTalkBox } from './talk-box.js';
 import { pastAct1 } from './passage.js';
 import { lead } from './walk.js';
 import { apart } from './spire-plan.js';
@@ -13,26 +14,24 @@ const make = (tag, id, html = '') => Object.assign(document.createElement(tag), 
 // host 由 main.js 提供：en、release()、focus()、tell(zh, en)、pay()。
 export function createEncounter(host) {
   const prompt = make('button', 'prompt', '<kbd>F</kbd><span></span>'),
-    goal = make('div', 'goal', '<b></b><p><i aria-hidden="true"></i><span></span><em></em></p>'),
-    main = make('div', ''),
-    aside = make('div', 'errand', goal.innerHTML),
-    talk = make('dialog', 'talk', '<h2 id="speaker"><span></span><small></small></h2><p aria-live="polite"></p><div></div>');
+    goal = make('div', 'goal'),
+    // 支線的目標接在主線下面。點一下打開任務頁。
+    [main, aside] = ['', 'errand'].map((id) => Object.assign(make('button', id, '<b></b><i aria-hidden="true"></i><span></span><em></em>'), { type: 'button', className: 'us-quest', onclick: () => host.journal() }));
   prompt.type = 'button';
+  prompt.className = 'us-prompt';
   prompt.hidden = goal.hidden = true;
-  // 支線的目標接在主線下面，同一塊面板。
-  main.append(...goal.childNodes);
   goal.append(main, aside);
-  talk.setAttribute('aria-labelledby', 'speaker');
-  document.body.append(goal, prompt, talk);
+  // 按住的滑鼠不搶走畫布的焦點。
+  for (const n of [goal, prompt]) n.addEventListener('mousedown', (e) => e.preventDefault());
+  document.body.append(goal, prompt);
   const say = (pair) => pair[+host.en],
-    part = (q) => talk.querySelector(q);
+    talk = createTalkBox({ labels: () => ({ next: say(['繼續', 'Next']), leave: say(['離開', 'Leave']), answers: say(['回答', 'Answers']) }), onEnd: farewell });
   let trek = null,
     hud = null,
-    // 正在說話的對象、段落和第幾句。
+    // 正在說話的對象和段落。
     who = null,
     script = null,
     node = null,
-    line = 0,
     busy = false;
 
   const pick = createInteractTargets({ margin: 0.5, range: 2.6, blocked: () => talk.open });
@@ -47,7 +46,10 @@ export function createEncounter(host) {
     hud?.clearInteract();
     if (spot && hud) hud.registerInteract({ id: spot.id, label: label(spot), icon: spot.prompt ? 'hand' : 'read' });
     prompt.hidden = !spot || !!hud;
-    if (spot) prompt.lastChild.textContent = say(label(spot));
+    if (!spot) return;
+    prompt.lastChild.textContent = say(label(spot));
+    // 找人說話的提示站在回答會出現的位置。
+    prompt.classList.toggle('talk', !spot.prompt);
   }
   pick.onChange(signpost);
   prompt.onclick = () => pick.dispatch({ id: 'world.interact', target: pick.getInteractTarget() });
@@ -55,29 +57,17 @@ export function createEncounter(host) {
   // ---- 對話 ----
   function show() {
     const spot = spotOf(who),
-      last = line >= node.lines.length - 1,
-      options = last ? (node.choices ?? []) : [];
-    part('h2 span').textContent = say(spot.name);
-    part('h2 small').textContent = spot.role ? say(spot.role) : '';
-    part('p').textContent = say(node.lines[line]);
-    const row = part('div');
-    row.replaceChildren();
-    const offer = (text, act, hint) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const key = document.createElement('kbd');
-      key.textContent = hint;
-      btn.append(key, text);
-      btn.onclick = act;
-      row.append(btn);
-    };
-    if (options.length) options.forEach((o, i) => offer(say(o.text), () => choose(o), options.length > 1 ? i + 1 : 'F'));
-    else offer(last ? say(['離開', 'Leave']) : say(['繼續', 'Next']), next, 'F');
-    row.firstChild.focus({ preventScroll: true });
+      options = node.choices ?? [];
+    talk.say(
+      { name: say(spot.name), role: spot.role && say(spot.role) },
+      node.lines.map(say),
+      // 排在最後、什麼也不做的那一句是道別，按鈕小一些。
+      options.map((o, i) => ({ text: say(o.text), quiet: i === options.length - 1 && !o.do && !o.to, act: () => choose(o) })),
+      host.en ? 150 : 64,
+    );
   }
   function enter(id) {
     node = script[id];
-    line = 0;
     trek.peer(node.view === 'scope' ? sight : null);
     trek.folk.veil(node.view === 'scope' ? who : null);
     const spot = spotOf(who),
@@ -86,19 +76,13 @@ export function createEncounter(host) {
     document.body.classList.toggle('scoped', node.view === 'scope');
     show();
   }
-  function next() {
-    if (line < node.lines.length - 1) {
-      line++;
-      show();
-    } else talk.close();
-  }
   async function choose(option) {
     if (busy) return;
-    busy = true;
+    busy = talk.held = true;
     try {
       for (const [i, deed] of (option.do ?? []).entries()) if (!(await act(deed, i > 0))) return talk.close();
     } finally {
-      busy = false;
+      busy = talk.held = false;
     }
     if (!talk.open) return;
     if (option.to) enter(option.to);
@@ -219,10 +203,9 @@ export function createEncounter(host) {
     pick.clear();
     const spot = spotOf(id);
     trek.face(spot);
-    talk.showModal();
     enter('start');
   }
-  talk.addEventListener('close', () => {
+  function farewell() {
     document.body.classList.remove('scoped');
     trek?.peer(null);
     trek?.face(null);
@@ -230,22 +213,7 @@ export function createEncounter(host) {
     trek?.folk.attend(who, null);
     who = null;
     host.focus();
-  });
-  // 數字選項、F 繼續、上下鍵換選項。Enter、空白鍵和 Esc 由瀏覽器處理。
-  talk.addEventListener('keydown', (e) => {
-    if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
-    const list = [...part('div').children],
-      k = e.key.toLowerCase();
-    // 按住不放時不連續翻頁。
-    if (e.repeat && ['f', 'enter', ' '].includes(k)) return e.preventDefault();
-    if (k === 'f') list.length === 1 && list[0].click();
-    else if (k === 'arrowdown' || k === 'arrowup') {
-      const n = list.indexOf(document.activeElement) + (k === 'arrowdown' ? 1 : -1);
-      list[(n + list.length) % list.length].focus();
-    } else if (/^[1-9]$/.test(k) && list.length > 1) list[k - 1]?.click();
-    else return;
-    e.preventDefault();
-  });
+  }
   // 每張臉和每件東西的候選資料。物件重複使用，不必每幀新建。
   const near = [...spots.values()].map((spot) => ({ id: spot.id, distance: Infinity, prompt: say(label(spot)), use: () => open(spot.id) }));
 

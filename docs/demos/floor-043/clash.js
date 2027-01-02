@@ -7,6 +7,7 @@ import { createSwordTrail } from '../../shared/sword-trail/sword-trail.js';
 import { T } from './kit.js';
 import { createDuel, wrap } from './duel.js';
 import { mend, skillOf, wilds } from './duel-plan.js';
+import { herds } from './spread-plan.js';
 import { createRumble } from './rumble.js';
 import { createFoes, onStage } from './foes.js';
 import { createCrownCues } from './crown-cues.js';
@@ -69,7 +70,7 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
   const { avatar } = trek,
     // 塔裡一百七十五公尺的營地也是安全區。
     safe = (p) => zoneOf(p) === 'city' || inCamp(p),
-    duel = createDuel({ level: host.level(), rules, camp: wilds, safe, solid: (p) => !trek.ground.free(p.x, p.z, 0.3) }),
+    duel = createDuel({ level: host.level(), rules, camp: wilds, herds, safe, solid: (p) => !trek.ground.free(p.x, p.z, 0.3) }),
     foes = createFoes({ scene, sun, ground: trek.ground, admit, calm: host.quiet(), noise: (kind, k) => rumble.water(kind, k), tread: (q, away) => stomp(q, away) }),
     before = new Set(scene.children),
     trail = createSwordTrail({ THREE: T, scene, camera, colors: looks, level: matchMedia('(pointer: coarse)').matches ? 'phone' : 'full' }),
