@@ -292,6 +292,14 @@ button.us-prompt { padding: 7px 24px 7px 12px; color: var(--us-ink); background:
 /* ================================================================ SMALLER WINDOWS */
 /* as tall as without a skin: floors lay out what is under the bar by its height, and a fight camera may measure it. The 2px of padding stand for the border the bar has lost */
 @media (pointer: coarse), (max-width: 640px) { [data-ui-skin] .sh-boss-line { box-sizing: content-box; height: 8px; padding: 1px; } }
+/* nothing a player has to read is under 11px: the experience, the seconds left on a status sign, the parts of a boss. The boxes keep their height */
+[data-ui-skin] #lv small { font-size: 11px; } [data-ui-skin] #lv i { flex: 1 0 20px; }
+[data-ui-skin] #fx span { display: flex; align-items: center; justify-content: center; gap: 2px; width: auto; min-width: 26px; padding: 0 3px; } [data-ui-skin] #fx span::after { position: static; font-size: 11px; }
+@media (pointer: coarse), (max-width: 640px) {
+  [data-ui-skin] #lv { width: max-content; min-width: 148px; }
+  [data-ui-skin] .sh-boss-parts { gap: 2px; font-size: 11px; }
+  @container (max-width: 325px) { [data-ui-skin] .sh-boss-parts { grid-area: 3/1/auto/4; justify-content: flex-start; margin-top: 3px; } [data-ui-skin] .sh-boss-note { grid-row: 4; } }
+}
 @media (max-width: 1080px) { [data-ui-skin] .ac-menu .panel, [data-ui-skin] .ac-menu.solo .panel { flex: 1; width: auto; max-width: 860px; margin-left: 0; } [data-ui-skin] dialog.ac-menu { background: rgba(var(--us-scrim), .8); } }
 @media (max-height: 760px) { [data-ui-skin] .ac-menu nav { --step: 76px; } [data-ui-skin] .ac-menu nav svg { width: 46px; height: 46px; padding: 12px; } }
 @media (max-height: 600px) { [data-ui-skin] .ac-menu nav { --step: min(54px, 15dvh); width: 46px; } [data-ui-skin] .ac-menu nav button { width: 46px; font-size: 0; } [data-ui-skin] .ac-menu nav svg { width: min(44px, 14dvh); height: min(44px, 14dvh); margin: 0; } }
