@@ -311,6 +311,8 @@ export function createGauge(host) {
     });
   }
   function enemies(dt, { duel, foes, camera, at }) {
+    // 走遠收起來的野怪，血條也一起收。
+    if (tags.size > 16) for (const [id, t] of tags) if (!duel.foes.some((f) => f.id === id)) (t.box.remove(), tags.delete(id));
     for (const f of duel.foes) {
       if (f.plan.boss) {
         if (!king && !['bound', 'dead', 'return'].includes(f.state)) hail(f);

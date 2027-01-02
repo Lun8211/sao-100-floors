@@ -1,206 +1,191 @@
-// 配樂的合成器。譜在 score-plan.js，這裡只管把每個音彈出來。
-import { barOf, cell, choose, hertz, measure, songs } from './score-plan.js';
+// 配樂的播放。什麼時候放哪一首在 score-plan.js，這裡只管下載、接成循環、淡入淡出和把音樂悶下去。
+import { createAssets } from '../../shared/assets/assets.js';
+import { choose, roles, songs } from './score-plan.js';
 
-const { max } = Math;
-const AHEAD = 0.3;
-const tones = { full: [1, 18000], low: [0.45, 350], far: [0.4, 900], mute: [0, 350] };
+const { min, max, sqrt, cos, sin, PI } = Math;
+const tones = { full: [1, 18000], soft: [0.45, 18000], low: [0.45, 350], far: [0.4, 900], mute: [0, 350] };
+// 走回三分鐘內聽過的地方，從剛才停下的地方接著放。
+const BACK = 180;
+// 在兩區交界來回走，要待滿幾秒才換探索曲。
+const SETTLE = 3;
+// 各首的錄音大小聲不同，解開以後量一次，調到一樣響。
+const LEVEL = 0.12;
+const phone = matchMedia('(pointer: coarse)').matches;
+
+// 檔頭裡的循環點，一秒 48000 格。
+function marks(data) {
+  const text = new TextDecoder('latin1').decode(new Uint8Array(data, 0, min(8192, data.byteLength))),
+    at = (k) => +(text.match(new RegExp(k + '=(\\d+)'))?.[1] ?? NaN) / 48000,
+    [a, b] = [at('LOOPSTART'), at('LOOPEND')];
+  return b - a > 5 ? [a, b] : null;
+}
+// 把尾巴和開頭疊在一起，第二圈起從疊好的地方接，聽不出接縫。傳回循環的起點和終點。
+function knit(buffer, { end, tail, sum }) {
+  const rate = buffer.sampleRate,
+    from = Math.round(end * rate),
+    n = min(Math.round(tail * rate), buffer.length - from);
+  if (n <= 0) return [0, min(end, buffer.duration)];
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const x = buffer.getChannelData(c);
+    for (let i = 0; i < n; i++) {
+      const a = (((i + 1) / n) * PI) / 2;
+      x[from + i] = sum ? x[from + i] + x[i] : cos(a) * x[from + i] + sin(a) * x[i];
+    }
+  }
+  return [n / rate, (from + n) / rate];
+}
+function loudness(buffer) {
+  const x = buffer.getChannelData(0);
+  let s = 0,
+    n = 0;
+  for (let i = 0; i < x.length; i += 97) ((s += x[i] * x[i]), n++);
+  return sqrt(s / max(1, n));
+}
 
 export function createScore(volume) {
+  const stores = new Map(),
+    files = new Map(),
+    discs = new Map(),
+    // 下載不到或解不開的，這次就不再試，改放替補。
+    dead = new Set(),
+    left = new Map();
   let ctx = null,
     out = null,
-    noise = null,
-    crunch = null,
-    // 正在放的那一首：id、part、bus、lid、bar、next（下一小節何時開始）。
-    now = null;
+    now = null,
+    // 正在準備的那一首。準備好以前原本的繼續放。
+    due = null,
+    // 剛換到的地方，以及什麼時候換的。
+    fresh = { id: null, t: 0 };
   function begin(context) {
     if (ctx) return;
     ctx = context;
     const press = ctx.createDynamicsCompressor();
-    press.threshold.value = -16;
+    press.threshold.value = -12;
     press.ratio.value = 4;
     out = ctx.createGain();
     out.gain.value = 0;
     out.connect(press).connect(ctx.destination);
-    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    crunch = Float32Array.from({ length: 257 }, (_, i) => Math.tanh(((i - 128) / 128) * 5));
   }
-  // 一個音的外形：attack 起音，release 收尾。
-  function env(at, len, gain, attack, release, hold = 0.7) {
-    const g = ctx.createGain(),
-      end = at + max(len, attack + 0.02);
-    g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(gain, at + attack);
-    g.gain.linearRampToValueAtTime(gain * hold, end);
-    g.gain.linearRampToValueAtTime(0, end + release);
-    return [g, end + release];
+  // 借別層的檔案，用那一層自己的清單。沒有清單的檔案就在站上。
+  function store(floor) {
+    if (!stores.has(floor)) stores.set(floor, createAssets({ base: new URL(`../floor-${floor}/`, import.meta.url), manifest: floor === '061' ? './asset-manifest.json' : undefined }));
+    return stores.get(floor);
   }
-  function filter(type, hz, q = 0.7) {
-    const f = ctx.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = hz;
-    f.Q.value = q;
-    return f;
+  const fetchOf = (id) => {
+    if (!files.has(id)) files.set(id, store(songs[id].floor).bytes(songs[id].file).catch((e) => (files.delete(id), Promise.reject(e))));
+    return files.get(id);
+  };
+  async function press(id) {
+    const data = await fetchOf(id),
+      cue = songs[id].cue ?? (songs[id].loop ? null : marks(data)),
+      // 手機解成取樣率低一些的，省記憶體。
+      reader = phone ? new OfflineAudioContext(2, 1, 32000) : ctx,
+      buffer = await reader.decodeAudioData(data);
+    // 解開以後原檔就不能再用了。
+    files.delete(id);
+    return { buffer, loop: songs[id].loop ? knit(buffer, songs[id].loop) : (cue ?? [0, buffer.duration]), gain: min(1.8, max(0.25, LEVEL / max(0.01, loudness(buffer)))) };
   }
-  function osc(type, hz, at, stop, to, detune = 0, vibrato = 0) {
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.value = hz;
-    o.detune.value = detune;
-    if (vibrato) {
-      const v = ctx.createOscillator(),
-        d = ctx.createGain();
-      v.frequency.value = 5.3;
-      d.gain.setValueAtTime(0, at);
-      d.gain.linearRampToValueAtTime(vibrato, at + 0.35);
-      v.connect(d).connect(o.detune);
-      v.start(at);
-      v.stop(stop);
+  // 一首解開以後有幾十 MB，只留最近用的幾首。
+  function disc(id) {
+    const o = discs.get(id) ?? press(id);
+    discs.delete(id);
+    discs.set(id, o);
+    for (const k of discs.keys()) {
+      if (discs.size <= (phone ? 2 : 3)) break;
+      if (k !== id && k !== now?.id) discs.delete(k);
     }
-    o.connect(to);
-    o.start(at);
-    o.stop(stop);
     return o;
   }
-  // 敲下去就慢慢停的聲音。partials：[幾倍頻, 多大聲, 響多久]。
-  function struck(bus, at, hz, gain, partials, type = 'sine') {
-    for (const [k, loud, sec] of partials) {
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(gain * loud, at);
-      g.gain.exponentialRampToValueAtTime(0.0004, at + sec);
-      g.connect(bus);
-      osc(type, hz * k, at, at + sec, g);
-    }
-  }
-  function burst(bus, at, gain, sec, type, hz, q = 0.8) {
-    const n = ctx.createBufferSource(),
-      g = ctx.createGain();
-    n.buffer = noise;
-    n.loop = true;
-    g.gain.setValueAtTime(gain, at);
-    g.gain.exponentialRampToValueAtTime(0.0004, at + sec);
-    n.connect(filter(type, hz, q)).connect(g).connect(bus);
-    n.start(at, Math.random() * 0.8);
-    n.stop(at + sec);
-  }
-  function thump(bus, at, gain, from, to, sec) {
-    const g = ctx.createGain(),
-      o = ctx.createOscillator();
-    g.gain.setValueAtTime(gain, at);
-    g.gain.exponentialRampToValueAtTime(0.0004, at + sec);
-    o.frequency.setValueAtTime(from, at);
-    o.frequency.exponentialRampToValueAtTime(to, at + sec * 0.4);
-    o.connect(g).connect(bus);
-    o.start(at);
-    o.stop(at + sec);
-  }
-  // 拉長的聲音：幾個振盪器疊在一起，過一個濾波器。
-  function held(bus, at, hz, len, gain, { type = 'sawtooth', spread = [-6, 6], cut = 2200, q = 0.7, kind = 'lowpass', attack = 0.06, release = 0.18, vibrato = 0, drive = false }) {
-    const [g, stop] = env(at, len, gain / spread.length, attack, release),
-      f = filter(kind, cut, q);
-    let into = f;
-    if (drive) {
-      into = ctx.createWaveShaper();
-      into.curve = crunch;
-      into.connect(f);
-    }
-    f.connect(g).connect(bus);
-    for (const d of spread) osc(type, hz, at, stop, into, d, vibrato);
-  }
-  const voices = {
-    pluck: (b, at, hz, len, g) => struck(b, at, hz, g, [[1, 1, 0.9], [2, 0.35, 0.4], [3, 0.12, 0.2]], 'triangle'),
-    zither: (b, at, hz, len, g) => struck(b, at, hz, g, [[1, 1, 0.7], [2, 0.5, 0.4], [4, 0.2, 0.15]], 'triangle'),
-    piano: (b, at, hz, len, g) => (struck(b, at, hz, g, [[1, 1, 0.6], [2.02, 0.5, 0.3], [5.4, 0.2, 0.1]], 'triangle'), burst(b, at, g * 0.4, 0.04, 'highpass', 3000)),
-    harpsichord: (b, at, hz, len, g) => struck(b, at, hz, g * 0.6, [[1, 1, 0.35], [2, 0.7, 0.25], [4, 0.4, 0.12]], 'sawtooth'),
-    chime: (b, at, hz, len, g) => struck(b, at, hz, g, [[1, 1, 2.4], [2.76, 0.4, 1.1], [5.4, 0.18, 0.5]]),
-    glass: (b, at, hz, len, g) => held(b, at, hz, len, g, { type: 'sine', spread: [-3, 4], cut: 6000, attack: 0.09, release: 0.7, vibrato: 6 }),
-    bass: (b, at, hz, len, g) => held(b, at, hz, len, g, { type: 'triangle', spread: [0], cut: 700, attack: 0.02, release: 0.2 }),
-    string: (b, at, hz, len, g) => held(b, at, hz, len * 0.7, g, { cut: 1300, attack: 0.015, release: 0.08 }),
-    viola: (b, at, hz, len, g) => held(b, at, hz, len, g, { cut: 1500, attack: 0.16, release: 0.4, vibrato: 12 }),
-    violin: (b, at, hz, len, g) => held(b, at, hz, len * 0.95, g, { cut: 3600, attack: 0.03, release: 0.12, vibrato: 14 }),
-    brass: (b, at, hz, len, g) => held(b, at, hz, len, g, { cut: 900, spread: [-9, 0, 9], attack: 0.09, release: 0.25 }),
-    organ: (b, at, hz, len, g) => (held(b, at, hz, len, g, { type: 'square', spread: [-3, 3], cut: 1500, attack: 0.05, release: 0.3 }), held(b, at, hz * 2, len, g * 0.4, { type: 'sine', spread: [0], cut: 6000, attack: 0.05, release: 0.3 })),
-    choir: (b, at, hz, len, g) => held(b, at, hz, len, g * 2, { cut: 780, q: 2.2, kind: 'bandpass', spread: [-14, -4, 5, 13], attack: 0.28, release: 0.5, vibrato: 9 }),
-    alto: (b, at, hz, len, g) => held(b, at, hz, len, g * 2, { cut: 950, q: 2.4, kind: 'bandpass', attack: 0.12, release: 0.3, vibrato: 18 }),
-    soprano: (b, at, hz, len, g) => held(b, at, hz, len, g * 1.6, { cut: 1250, q: 1.6, kind: 'bandpass', attack: 0.12, release: 0.35, vibrato: 20 }),
-    guitar: (b, at, hz, len, g) => held(b, at, hz, len * 0.85, g * 0.7, { cut: 1700, attack: 0.005, release: 0.06, drive: true }),
-    flute: (b, at, hz, len, g) => (held(b, at, hz, len, g, { type: 'triangle', spread: [0], cut: 2600, attack: 0.05, release: 0.18, vibrato: 10 }), burst(b, at, g * 0.12, 0.09, 'bandpass', hz * 2, 3)),
-    pipe: (b, at, hz, len, g) => (held(b, at, hz, len, g, { type: 'sine', spread: [0, 4], cut: 3000, attack: 0.1, release: 0.3, vibrato: 24 }), burst(b, at, g * 0.3, 0.22, 'bandpass', hz * 1.5, 2)),
-    taiko: (b, at, hz, len, g) => (thump(b, at, g, 130, 46, 0.6), burst(b, at, g * 0.2, 0.05, 'lowpass', 1800)),
-    kick: (b, at, hz, len, g) => thump(b, at, g, 150, 48, 0.16),
-    sub: (b, at, hz, len, g) => thump(b, at, g, 62, 42, 0.7),
-    wheel: (b, at, hz, len, g) => (thump(b, at, g, 95, 60, 0.22), burst(b, at, g * 0.14, 0.05, 'bandpass', 700)),
-    hand: (b, at, hz, len, g) => (thump(b, at, g, 210, 150, 0.14), burst(b, at, g * 0.25, 0.04, 'bandpass', 1500)),
-    snare: (b, at, hz, len, g) => (burst(b, at, g, 0.13, 'highpass', 1500), thump(b, at, g * 0.6, 210, 150, 0.08)),
-    tap: (b, at, hz, len, g) => burst(b, at, g, 0.03, 'bandpass', 2400, 3),
-    knock: (b, at, hz, len, g) => struck(b, at, 1174, g, [[1, 0.5, 0.2], [2.3, 0.4, 0.08]], 'triangle'),
-    wood: (b, at, hz, len, g) => struck(b, at, 620, g, [[1, 1, 0.06], [2.6, 0.5, 0.04]], 'triangle'),
-    bone: (b, at, hz, len, g) => struck(b, at, 1150, g, [[1, 1, 0.05], [1.7, 0.6, 0.04]], 'triangle'),
-    tick: (b, at, hz, len, g) => struck(b, at, 2600, g, [[1, 1, 0.03]], 'square'),
-    shard: (b, at, hz, len, g) => struck(b, at, 3300, g, [[1, 0.7, 0.18], [1.52, 0.5, 0.12]]),
-    chain: (b, at, hz, len, g) => (burst(b, at, g, 0.09, 'bandpass', 3800, 4), burst(b, at + 0.07, g * 0.7, 0.08, 'bandpass', 4600, 4)),
-    anvil: (b, at, hz, len, g) => struck(b, at, 1240, g, [[1, 0.8, 0.5], [1.48, 0.6, 0.35], [2.31, 0.4, 0.2]]),
-    bowl: (b, at, hz, len, g) => struck(b, at, 392, g, [[1, 1, 4], [2.71, 0.4, 2.4]]),
-  };
+  const real = (id) => (dead.has(id) ? (songs[id].spare && !dead.has(songs[id].spare) ? songs[id].spare : null) : id);
   function stop(sec) {
     if (!now) return;
-    const { bus } = now,
-      t = ctx.currentTime;
+    const t = ctx.currentTime,
+      { bus, source, id, disc: d, since, from } = now;
     bus.gain.cancelScheduledValues(t);
     bus.gain.setValueAtTime(bus.gain.value, t);
     bus.gain.linearRampToValueAtTime(0, t + sec);
-    setTimeout(() => bus.disconnect(), sec * 1000 + 400);
+    source.stop(t + sec + 0.05);
+    source.onended = () => bus.disconnect();
+    const [a, b] = d.loop,
+      at = from + t - since;
+    left.set(id, { at: at < b ? at : a + ((at - a) % (b - a)), t });
     now = null;
   }
-  function play({ id, part }, fresh) {
-    const bus = ctx.createGain(),
-      lid = filter('lowpass', 18000, 0.5),
-      t = ctx.currentTime;
+  function start(id, d, tone) {
+    const role = roles[songs[id].role],
+      t = ctx.currentTime,
+      bus = ctx.createGain(),
+      lid = ctx.createBiquadFilter(),
+      hush = ctx.createGain(),
+      source = ctx.createBufferSource(),
+      was = left.get(id),
+      from = songs[id].role === 'calm' && was && t - was.t < BACK ? was.at : 0;
+    stop(role.fall);
+    lid.type = 'lowpass';
+    lid.frequency.value = tones[tone][1];
+    hush.gain.value = tones[tone][0];
+    source.buffer = d.buffer;
+    source.loop = true;
+    [source.loopStart, source.loopEnd] = d.loop;
+    source.connect(lid).connect(hush).connect(bus).connect(out);
     bus.gain.setValueAtTime(0, t);
-    // 首領的第一拍直接炸進來，探索曲慢慢浮上來。
-    bus.gain.linearRampToValueAtTime(songs[id].gain, t + (fresh ? 0.04 : 2.5));
-    lid.connect(bus).connect(out);
-    now = { id, part, bus, lid, tone: null, bar: 0, next: t + 0.08 };
+    bus.gain.linearRampToValueAtTime(role.gain * d.gain, t + role.rise);
+    source.start(t, from);
+    now = { id, bus, lid, hush, source, disc: d, tone, since: t, from };
   }
   return {
     begin,
     get playing() {
-      return now && { id: now.id, part: now.part, tone: now.tone, bar: now.bar };
+      return now && { id: now.id, tone: now.tone, loading: due };
     },
-    // 每一格畫面叫一次。scene 見 choose()，o 見 measure()。
-    update(scene, o) {
+    // 每一格畫面叫一次。scene 見 choose()。
+    update(scene) {
       if (!ctx) return;
       const t = ctx.currentTime,
         loud = volume();
-      out.gain.setTargetAtTime(loud * 0.6, t, 0.08);
-      const want = loud > 0 && ctx.state === 'running' ? choose(scene) : null;
-      if (now && now.id !== want?.id) stop(scene.egg || scene.dead ? 0.08 : 1.4);
-      if (!want) return;
-      const song = songs[want.id];
-      if (!now) play(want, !song.bars);
-      if (now.tone !== want.tone) {
-        const [gain, hz] = tones[(now.tone = want.tone)],
-          fast = want.tone === 'mute' ? 0.01 : 0.05;
-        now.lid.frequency.setTargetAtTime(hz, t, fast);
-        now.bus.gain.cancelScheduledValues(t);
-        now.bus.gain.setTargetAtTime(song.gain * gain, t, song.bars && now.bar < 1 ? 0.9 : fast);
+      out.gain.setTargetAtTime(loud, t, 0.08);
+      const want = loud > 0 && ctx.state === 'running' ? choose(scene) : null,
+        id = want && real(want.id);
+      if (!id) {
+        due = null;
+        if (now) stop(scene.egg || scene.dead ? 0.08 : 1.6);
+        return;
       }
-      // 分頁剛切回來時落後太多，從現在重新起拍。
-      if (now.next < t - 0.1) now.next = t + 0.05;
-      while (now.next < t + AHEAD) {
-        // 轉段等到小節線。
-        if (now.part !== want.part) (now.part = want.part), (now.bar = 0);
-        const part = song.parts[now.part],
-          sec = cell(part);
-        for (const n of measure(song, part, now.bar, o)) voices[n.voice](now.lid, now.next + n.at * sec, n.midi === null ? 0 : hertz(n.midi), n.len * sec, n.gain);
-        now.next += barOf(part, now.bar).reduce((a, b) => a + b, 0) * sec;
-        now.bar++;
+      if (now?.id === id) {
+        due = null;
+        fresh.id = id;
+        if (now.tone !== want.tone) {
+          const [gain, hz] = tones[(now.tone = want.tone)],
+            fast = want.tone === 'mute' ? 0.01 : 0.05;
+          now.lid.frequency.setTargetAtTime(hz, t, fast);
+          now.hush.gain.setTargetAtTime(gain, t, fast);
+        }
+        return;
       }
+      if (due === id) return;
+      if (fresh.id !== id) fresh = { id, t };
+      if (now && [now.id, id].every((k) => songs[k].role === 'calm') && t - fresh.t < SETTLE) return;
+      due = id;
+      disc(id).then(
+        (d) => {
+          // 準備的時候人已經走到別處，就不放了。
+          if (due !== id) return;
+          due = null;
+          start(id, d, want.tone);
+          // 出城以後先把戰鬥曲抓下來，開打才接得上。
+          if (songs[id].role === 'calm' && !['day', 'dusk', 'night', 'harbor'].includes(id)) for (const k of ['battle', 'elite']) if (!discs.has(k) && !dead.has(k)) fetchOf(k).catch(() => {});
+        },
+        (e) => {
+          console.warn('[floor-043] music', id, e);
+          discs.delete(id);
+          dead.add(id);
+          if (due === id) due = null;
+        },
+      );
     },
     quit() {
+      due = null;
       if (now) stop(0.6);
     },
-    names: Object.keys(voices),
   };
 }

@@ -12,6 +12,7 @@ import { arena, coat, feed } from './root-plan.js';
 import { armOf } from './arms-plan.js';
 import { nut, tea } from './carry-plan.js';
 import { createStride, pace as roads } from './way-plan.js';
+import { again, behind, call, centreOf } from './spread-plan.js';
 import { zoneOf } from './walk.js';
 import { arc, createTide, ice, orb, probe, rescue } from './tide-plan.js';
 import { createWarden } from './warden.js';
@@ -39,7 +40,8 @@ export function reaches(p, facing, foe, body, reach, half) {
 // level 是玩家等級，rules 是共用數值規則，camp 是營地，safe(p) 判斷是否在安全區，solid(p) 判斷那裡有沒有岩石或樹。
 // 第五聲・護手扣：格擋時武器少磨這麼多。
 const CLASP = 0.03;
-export function createDuel({ level, rules, camp, safe = () => false, solid = () => false, roll = Math.random }) {
+// herds 是散在花海各處的野怪，走近才進場，見 spread-plan.js。
+export function createDuel({ level, rules, camp, herds = [], safe = () => false, solid = () => false, roll = Math.random }) {
   let events = [];
   const tell = (type, detail) => events.push({ type, ...detail });
   let stats, sp;
@@ -157,6 +159,64 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
   foes.forEach(raise);
   // 逃出城的斷梭客，該出現的時候才現身。
   for (const q of foes) if (q.plan.hunted) Object.assign(q, { state: 'dead', hp: 0, t: 99 });
+  // ---- 散在花海各處的野怪 ----
+  // 一群走到附近才放進 foes，走遠就收起來。收起來的時候倒下多久照樣算。
+  const packs = herds.map((g) => ({ ...g, list: null, here: false, left: 0 }));
+  let clock = 0,
+    tick = 0;
+  const seat = (g, m, c) => {
+    // 剛好落在石頭或樹裡，就往旁邊挪。
+    for (let k = 0; k < 10; k++) {
+      const p = { x: c.x + m.dx + sin(k * 2.4) * k * 0.8, z: c.z + m.dz + cos(k * 2.4) * k * 0.8 };
+      if (!solid(p)) return p;
+    }
+    return { x: c.x + m.dx, z: c.z + m.dz };
+  };
+  function enter(g) {
+    const c = centreOf(g, clock),
+      away = clock - g.left;
+    g.list ??= g.members.map((m) => ({ ...m, herd: g, zone: g.zone, plan: planOf(m.kind), dozy: false, home: null }));
+    for (const q of g.list) {
+      q.home = { ...seat(g, q, c), y: undefined };
+      if (q.state === 'dead' && (q.down += away) < (q.plan.named ? again : respawn.after)) Object.assign(q, q.home);
+      else raise(q);
+      foes.push(q);
+    }
+    g.here = true;
+  }
+  function depart(g) {
+    for (const q of g.list) foes.splice(foes.indexOf(q), 1);
+    g.here = false;
+    g.left = clock;
+  }
+  function muster(dt) {
+    clock += dt;
+    if ((tick -= dt) > 0) return;
+    tick = 0.4;
+    for (const g of packs) {
+      if (!g.here || !g.round || g.list.some((q) => fighting(q) || q.state === 'return')) continue;
+      // 整群一起慢慢移動。前面走不過去就先停在原地。
+      const c = centreOf(g, clock);
+      for (const q of g.list) {
+        const to = { x: c.x + q.dx, z: c.z + q.dz };
+        if (!solid(to)) Object.assign(q.home, to);
+      }
+    }
+    const far = (g) => apart(g, at);
+    // 還在打的先留著。人已經傳送到別處就不等了。
+    for (const g of packs) if (g.here && (far(g) > call.far * 2 || (far(g) > call.far && !g.list.some(fighting)))) depart(g);
+    // 在塔裡或城裡不叫。附近原本就有的也算在上限裡。
+    if (!packs.length || at.y > 60 || safe(at)) return;
+    let room = call.most - foes.filter((q) => q.plan.model && q.state !== 'dead' && (q.herd || apart(q, at) < call.near)).length;
+    for (const g of packs.filter((g) => !g.here && far(g) < call.near).sort((a, b) => far(a) - far(b))) {
+      if (g.members.length > room) break;
+      room -= g.members.length;
+      enter(g);
+    }
+  }
+  // 花海裡的怪物背後看不到人，要很近才聽得見。
+  const meadows = new Set(['meadow', 'white', 'orange', 'pink', 'blue']);
+  const notices = (q, d) => d < (q.nap ? 4.2 : q.plan.sight) && (!(q.herd || meadows.has(q.zone)) || d < behind.near || abs(wrap(headingTo(q, at) - q.facing)) < behind.half);
   // 留在地上的東西：紅線網和替身。
   const traps = [];
   // 同一時間只有一隻出手，其他的在外圈等。
@@ -1165,24 +1225,32 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
   function lookAt(q, a, rate, dt) {
     q.facing = wrap(q.facing + wrap(a - q.facing) * (1 - Math.exp(-rate * dt)));
   }
-  // 平時在花叢裡走走停停。
+  // 平時在花叢裡走走停停。散在野外的照自己那一群的習性走。
   function stroll(q, dt) {
     if (!q.goal) {
       if ((q.rest -= dt) > 0) return;
       const a = roll() * 2 * PI,
-        r = roam.reach * Math.sqrt(roll());
+        r = (q.herd?.reach ?? roam.reach) * Math.sqrt(roll());
       q.goal = { x: q.home.x + sin(a) * r, z: q.home.z + cos(a) * r };
     }
     const a = headingTo(q, q.goal),
       left = apart(q, q.goal);
     if (left < 0.2) {
       q.goal = null;
-      q.rest = roam.rest[0] + roll() * (roam.rest[1] - roam.rest[0]);
+      // 巡邏的隊伍不停下來。
+      q.rest = q.herd?.round > 30 ? 0 : roam.rest[0] + roll() * (roam.rest[1] - roam.rest[0]);
+      return;
+    }
+    // 前面是石頭或樹就換個方向。
+    if (q.herd && solid({ x: q.x + sin(q.facing) * 0.8, z: q.z + cos(q.facing) * 0.8 })) {
+      q.goal = null;
+      q.rest = 0.6;
+      q.facing = wrap(q.facing + (roll() < 0.5 ? -1 : 1) * 1.9);
       return;
     }
     lookAt(q, a, 2.5, dt);
     // 還沒轉過去就先原地轉身。
-    if (abs(wrap(a - q.facing)) < 0.6) walkTo(q, a, min(roam.pace, left / dt), dt);
+    if (abs(wrap(a - q.facing)) < 0.6) walkTo(q, a, min(q.herd?.pace ?? roam.pace, left / dt), dt);
   }
   function stepFoe(q, dt) {
     // 灌了藥液，出手快兩成。
@@ -1206,7 +1274,7 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     if (q.plan.inert) return;
     if (q.state === 'dead') {
       q.down += dt;
-      if (!q.plan.once && q.down > respawn.after && apart(q.home, at) > respawn.beyond) {
+      if (!q.plan.once && q.down > (q.herd && q.plan.named ? again : respawn.after) && apart(q.home, at) > respawn.beyond) {
         raise(q);
         q.state = 'pop';
         tell('pop', { id: q.id });
@@ -1266,7 +1334,7 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
     }
     if (q.state === 'idle') {
       if (calm(q) && !q.seen) return stroll(q, dt);
-      if (!hero.dead && !safe(at) && near(q) && d < (q.nap ? 4.2 : q.plan.sight)) return wake(q);
+      if (!hero.dead && !safe(at) && near(q) && notices(q, d)) return wake(q);
       // 睡著的不動。
       if (q.nap) return;
       return stroll(q, dt);
@@ -1787,6 +1855,7 @@ export function createDuel({ level, rules, camp, safe = () => false, solid = () 
       spire.step(dt, at.y);
       raid.step(dt);
       breather -= dt;
+      muster(dt);
       for (const q of foes) stepFoe(q, dt);
       stepTraps(dt);
       spread();

@@ -57,6 +57,7 @@ import { pebbly } from './whitestone.js';
 import { views } from './views.js';
 import { blossom } from './nectar.js';
 import { arrival, prefs, store } from './entry.js';
+import { LINGER, credits } from './score-plan.js';
 import { actionAdapter, grades, pastAct1, writePrefs } from './passage.js';
 import { people } from './story.js';
 import { setOut, zoneOf } from './walk.js';
@@ -1345,20 +1346,30 @@ async function board() {
     crowd = (at) => clash.duel.foes.filter((q) => !['dead', 'bound'].includes(q.state) && !['hedge', 'pipe', 'relief'].includes(q.kind) && Math.hypot(q.x - at.x, q.z - at.z) < 45).map((q) => ({ x: q.x, z: q.z, mended: q.mended, big: q.plan.boss }));
   // 配樂跟著人在哪裡、和誰打。
   const fluted = people.find((p) => p.id === 'hazel');
+  let brawl = { size: '', until: 0 };
   const orchestra = (at) => {
     if (!clash.audio) return;
     score.begin(clash.audio);
     const { duel } = clash,
       lord = duel.foes.find((q) => q.plan.boss && !['bound', 'dead', 'return'].includes(q.state)),
-      foot = housing.street ?? at;
+      foot = housing.street ?? at,
+      foes = duel.foes.filter((q) => !q.mended && !['idle', 'return', 'rooted', 'bound', 'dead', 'pop'].includes(q.state));
+    if (foes.length) {
+      // 精英加入以後換曲，打到這一場結束。
+      const big = foes.some((q) => q.plan.named) || (performance.now() < brawl.until && brawl.size === 'big');
+      brawl = { size: big ? 'big' : 'small', until: performance.now() + LINGER * 1000 };
+    }
     score.update(
       {
         zone: zoneOf(foot), room: !!housing.room, indoors: indoors(at), dead: clash.dead, egg: duel.raid.stage === 'egg',
         // 小屋裡有銅匣，清晨的鐘、編鐘和小遊戲都要聽得清楚。
         quiet: housing.room === 'cabin' || errands.dawning || chimes.open || pastime.open || !!carillon.pending,
         boss: lord && { kind: lord.kind, share: lord.hp / lord.max, move: lord.move?.plan, t: lord.t },
+        // 打完再留幾秒，怪物一隻接一隻時不會斷斷續續。
+        fight: performance.now() < brawl.until ? brawl.size : '',
+        // 早市的笛手在旁邊吹的時候讓他一些。
+        hour, near: Math.hypot(fluted.x - foot.x, fluted.z - foot.z) < 30,
       },
-      { hour, whole: !!shared?.spire.cleared, near: Math.hypot(fluted.x - foot.x, fluted.z - foot.z) < 46 },
     );
   };
   // 小地圖下面的地名。
@@ -1577,7 +1588,8 @@ function show(help) {
   list.replaceChildren();
   if (help) {
     const p = document.createElement('p');
-    p.textContent = t('instructions');
+    // 配樂是借來的，作者和授權寫在最後。
+    p.textContent = t('instructions') + (en ? '\n\nMusic (looped, some trimmed):\n' : '\n\n配樂（接成循環，部分剪短）：\n') + credits().join('\n');
     const label = document.createElement('label');
     label.textContent = en ? 'Graphics　' : '畫質　';
     const qualityList = document.createElement('select');

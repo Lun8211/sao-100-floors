@@ -162,6 +162,23 @@ video.src = await assets.blobUrl('video/moves/azrael-myriad.mp4'); // 檔名是�
 
 換新版影片時沿用同一個檔名，放回 `video/moves/`，再執行 `node scripts/asset_upload.mjs docs/demos/floor-043 video/moves`，最後提交清單。`video/` 不要加入 Git。
 
+### 散在花海的野怪
+
+五片花海各有 80 到 100 群，一千三百隻左右，位置由 `spread-plan.js` 的種子算出來，每次進來都一樣。城門外每群隔約 185 公尺，深處約 135 公尺。任務營地的那幾隻照舊，野怪離營地中心至少 150 公尺。
+
+| 花海 | 小怪 | 一群 | 習性 | 精英 |
+| --- | --- | --- | --- | --- |
+| 淺藍 F01 | 囚羽雛怪 | 2–3 | 窩在一起，走不遠 | 判罪鴉羽 |
+| 淺紫 F06 | 線軸木傀 | 1，偶爾 2 | 各自遊蕩 | 紅綢剪娘 |
+| 淺白 F07 | 星盤幼鹿 | 3–5 | 整群慢慢移動 | 蝕星重甲鹿神 |
+| 淺橙 F08 | 白瓷獵犬 | 3 | 排成一隊繞大圈巡邏 | 白瓷王庭槍騎 |
+| 粉色 F09 | 雙針藥罐蟲 | 2–4 | 圍著花叢打轉 | 鎏金蜂蠍督軍 |
+
+- **精英**：只在深處，約每八群一隻，帶一兩隻小怪。倒下五分鐘後才回來，小怪是九十秒。等級比同一片的小怪高兩級，越靠層緣越高，最多再加三級。
+- **不拖慢畫面**：走到 135 公尺內才把一群放進場，走出 175 公尺就收起來，同時最多八隻。收起來的身體留給下一群同種的用。
+- **背後**：花海裡的怪物看不到背後，要走到五公尺內才會發現。招式的距離沒有改。
+- **簡化**：野怪會繞開石頭和大樹，追人的時候不會。
+
 ## 斷根之林
 
 灌好油壺後找阿爾登接任務。從頭玩到尾要多久，還沒有真人測過。
@@ -328,11 +345,36 @@ video.src = await assets.blobUrl('video/moves/azrael-myriad.mp4'); // 檔名是�
 
 ## 配樂
 
-十一首，全部由瀏覽器當場合成，沒有音檔。譜在 `score-plan.js`，合成器在 `score.js`。
+二十首，全部借用全塔素材庫裡現成的曲子，不複製檔案。原本由瀏覽器合成的十一首已經拿掉。曲目和規則在 `score-plan.js`，播放在 `score.js`。
 
-- **城裡和野外**：城裡放《少一拍的早市》，每四小節吹四聲，第五聲空著，打贏守層戰才補上。花海和鏡堤放《空車》，傍晚撤掉手鼓，夜裡只剩中提琴。軸木林、山地、塔內和小屋不放。站在榛婆的攤子附近時，配樂不吹笛子，免得和真的笛手疊在一起。
-- **首領**：八位首領各有一首，照 `audio.md` 的拍速、拍號、調式分前後兩段。血量過半後在下一個小節換段，阿茲拉爾是五成五。最後的大招蓄力時音樂悶下去，落下前 0.3 秒全靜。蛋殼階段完全沒有音樂。
-- **沒有測**：程式量過每一首的響度，沒有爆音。好不好聽、和戰鬥音效合不合，還沒有真人聽過。
+| 什麼時候 | 曲名 | 作者 | 授權 | 檔案 |
+| --- | --- | --- | --- | --- |
+| 五梭城・白天 | [Echoes Of Home](https://www.scottbuckley.com.au/library/echoes-of-home/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_day.ogg` |
+| 五梭城・日暮 | [Amberlight](https://www.scottbuckley.com.au/library/amberlight/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_dusk.ogg` |
+| 五梭城・夜晚 | [Cicadas](https://www.scottbuckley.com.au/library/cicadas/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_night.ogg` |
+| 淺藍花海 | [Cirrus](https://www.scottbuckley.com.au/library/cirrus/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_beach.ogg` |
+| 淺紫花海 | [Glow](https://www.scottbuckley.com.au/library/glow/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_conifer.ogg` |
+| 淺白花谷 | [Hymn to the Dawn](https://www.scottbuckley.com.au/library/hymn-to-the-dawn/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_lake.ogg` |
+| 淺橙花海 | [Path Through The Mountains](https://www.scottbuckley.com.au/library/path-through-the-mountains/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_peak.ogg` |
+| 粉色花海 | [Reawakening](https://www.scottbuckley.com.au/library/reawakening/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_lakeside.ogg` |
+| 鏡堤 | [The Great Sea](https://www.scottbuckley.com.au/library/the-great-sea/) | Scott Buckley | CC BY 4.0 | `floor-061/audio/bgm_pier.ogg` |
+| 城裡的替補 | 港町 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-harbor.mp3` |
+| 野外的替補 | 低潮鹽灘 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-march.mp3` |
+| 打怪 | 急漲 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-duel.mp3` |
+| 打精英 | 湧潮 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-breach.mp3` |
+| 塞壬提斯前半 | 克萊斯低潮 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-leviathan.mp3` |
+| 塞壬提斯後半 | 孤柱決戰 | SAO 100 Floors · 第 15 層 | CC BY-SA 4.0 | `floor-015/audio/floor-015-last.mp3` |
+| 塔爾貢、戈爾貢前半 | 撞鐘背甲・水閘之錘 | SAO 100 Floors · 第 24 層 | CC BY-SA 4.0 | `floor-024/music/boss-phase-1.mp3` |
+| 塔爾貢、戈爾貢後半 | 撞鐘背甲・決堤 | SAO 100 Floors · 第 24 層 | CC BY-SA 4.0 | `floor-024/music/boss-phase-2.mp3` |
+| 蒼骨 | 守層 Boss 死鬥 | waterdolphinkiller | CC BY-SA 4.0 | `floor-001/audio/floor-001-boss-illfang.ogg` |
+| 庚鈞、阿茲拉爾前半 | [Colossal Boss Battle Theme](https://opengameart.org/content/colossal-boss-battle-theme) | Matthew Pablo | CC BY 3.0 | `floor-061/audio/king_bgm_a.mp3` |
+| 凱爾薩斯、瑟拉菲娜、阿茲拉爾後半 | [Boss Battle Music](https://opengameart.org/node/55649) | Juhani Junkala (SubspaceAudio) | CC0 1.0 | `floor-061/audio/king_bgm_b.mp3` |
+
+- **署名**：遊戲裡寫在「操作說明」最後。第 61 層的曲子由該層剪短並接成循環，本層照原檔播放，[該層的清單](../floor-061/audio/CREDITS.json)有每一首的出處。換曲或改檔名前要通知第 15、24、61 層。
+- **什麼時候放**：山地、塔內和小屋平時不放，打起來才有戰鬥曲，打完再留 4.5 秒。在兩區交界來回走，要待滿 3 秒才換。三分鐘內走回來，從剛才停下的地方接著放。站在早市笛手旁邊時配樂放小聲，讓他吹那四聲。
+- **首領**：血量過半換第二首，阿茲拉爾是五成五。最後的大招蓄力時音樂悶下去，落下前 0.3 秒全靜。蛋殼階段完全沒有音樂。
+- **下載不到**：第 61 層的曲子放在資產倉，連不上或瀏覽器解不開 ogg 時，改放第 15 層放在站上的替補。
+- **沒有測**：每首解開以後會量一次響度，調到一樣大聲。和場景、音效合不合，還沒有真人聽過。`floors/floor-043/audio.md` 是原創配樂的規格，目前沒有照它製作。
 
 ## 買東西
 
@@ -612,6 +654,7 @@ node passers-check.mjs
 node carry-check.mjs
 node mess-check.mjs
 node score-check.mjs
+node spread-check.mjs
 node roof-check.mjs
 node scene-check.mjs
 node night-check.mjs
@@ -623,4 +666,4 @@ node city2-check.mjs
 node screen-check.mjs
 ```
 
-side-check 和 plot-check 把八條支線的每一種選法走完，並檢查獎勵只給一次。arms-check 檢查武器、強化和修理。rooms-check 檢查每個房間的記號都走得到。life-check 檢查補給箱、屋門、攤子、合照和每一句選項。passers-check 檢查路人的路線不穿牆。roof-check 檢查屋頂路線走得通、鐵箱拿得到。scene-check 把十場小劇場演一遍，檢查走位、道具和演員歸還。night-check 檢查巡夜路線、灰袍人影和寄售單子。rain-check 檢查下雨的時間表、比例和哪些地方不下雨。score-check 檢查配樂的長度、拍號、音域和切換條件。lava-check 檢查熔岩走不進去、結殼過得去，以及石頭的擋路外框。peak-check 檢查白石大山的高度、擋路範圍有沒有貼著石面。animals-check 檢查小動物不穿房子、走得回來，小劇場借得到。city2-check 是城的接口契約，也確認改建前的存檔位置不會把人困在樓縫裡。screen-check 用隨機視線核對被大牆擋掉的東西確實看不見。viewer-check 檢查地籍座標、樹木前後視角、轉向裁剪、細節切換、像素預算和自動畫質的升降規則。花田與五境檢查包含生成資料的受損與恢復規則。interaction-check 檢查玩家接觸分區、跨尾上傳和傷痕到期。systems-check 檢查登入規則、偏好、存檔隔離和共用動作對應。duel-check 檢查劍技、怪物招式、狀態和營地打不打得完。grove-check 檢查樹瘤、藤牆、修繕和蒼骨的四招，並讓自動玩家打十場。kiln-check 檢查熱浪和噴氣的範圍、岩墩遮不遮得住、凱爾薩斯和鹿神的招式，也各打十場。rail-check 檢查軌道、關口、庚鈞和督軍。tide-check 檢查游泳、暗潮、踏冰的藥量、落水自救、航標、滑索、塞壬提斯和判罪鴉羽。quarry-check 檢查採石場走不走得通、配重湊不湊得出來、流沙、撬楔、塔爾貢和槍騎的招式，以及五聲塔鐘。spire-check 照指路箭頭從塔底走到圓廳再走下來，並檢查鐵閘、路石和銅鐘的順序。crown-check 檢查三個形態、兩次蛋殼、釘楔、第五聲、黑冰和倒下重來，並讓自動玩家打四場。talk-check 檢查長台詞切開以後一字不漏。story-check 另查商店的帳、進度存檔和每個人走不走得到。
+side-check 和 plot-check 把八條支線的每一種選法走完，並檢查獎勵只給一次。arms-check 檢查武器、強化和修理。rooms-check 檢查每個房間的記號都走得到。life-check 檢查補給箱、屋門、攤子、合照和每一句選項。passers-check 檢查路人的路線不穿牆。roof-check 檢查屋頂路線走得通、鐵箱拿得到。scene-check 把十場小劇場演一遍，檢查走位、道具和演員歸還。night-check 檢查巡夜路線、灰袍人影和寄售單子。rain-check 檢查下雨的時間表、比例和哪些地方不下雨。score-check 檢查每一首的檔案、授權和署名，以及什麼時候放哪一首。spread-check 檢查野怪的位置、數量上限、收放、重生、背後接近和巡邏。lava-check 檢查熔岩走不進去、結殼過得去，以及石頭的擋路外框。peak-check 檢查白石大山的高度、擋路範圍有沒有貼著石面。animals-check 檢查小動物不穿房子、走得回來，小劇場借得到。city2-check 是城的接口契約，也確認改建前的存檔位置不會把人困在樓縫裡。screen-check 用隨機視線核對被大牆擋掉的東西確實看不見。viewer-check 檢查地籍座標、樹木前後視角、轉向裁剪、細節切換、像素預算和自動畫質的升降規則。花田與五境檢查包含生成資料的受損與恢復規則。interaction-check 檢查玩家接觸分區、跨尾上傳和傷痕到期。systems-check 檢查登入規則、偏好、存檔隔離和共用動作對應。duel-check 檢查劍技、怪物招式、狀態和營地打不打得完。grove-check 檢查樹瘤、藤牆、修繕和蒼骨的四招，並讓自動玩家打十場。kiln-check 檢查熱浪和噴氣的範圍、岩墩遮不遮得住、凱爾薩斯和鹿神的招式，也各打十場。rail-check 檢查軌道、關口、庚鈞和督軍。tide-check 檢查游泳、暗潮、踏冰的藥量、落水自救、航標、滑索、塞壬提斯和判罪鴉羽。quarry-check 檢查採石場走不走得通、配重湊不湊得出來、流沙、撬楔、塔爾貢和槍騎的招式，以及五聲塔鐘。spire-check 照指路箭頭從塔底走到圓廳再走下來，並檢查鐵閘、路石和銅鐘的順序。crown-check 檢查三個形態、兩次蛋殼、釘楔、第五聲、黑冰和倒下重來，並讓自動玩家打四場。talk-check 檢查長台詞切開以後一字不漏。story-check 另查商店的帳、進度存檔和每個人走不走得到。
