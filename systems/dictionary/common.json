@@ -117,6 +117,11 @@
       "en": "Healing Crystal",
       "ja": "回復結晶"
     },
+    "description": {
+      "zh-Hant": "瞬間完全回復 HP 的粉紅色結晶道具。",
+      "en": "A pink crystal that restores HP instantly.",
+      "ja": "瞬時にHPを回復するピンク色の結晶アイテム。"
+    },
     "status": "active"
   },
   {
@@ -126,6 +131,11 @@
       "zh-Hant": "解毒結晶",
       "en": "Antidote Crystal",
       "ja": "解毒結晶"
+    },
+    "description": {
+      "zh-Hant": "解除中毒等異常狀態的綠色結晶道具。",
+      "en": "A green crystal that cures poison and status ailments.",
+      "ja": "毒などの状態異常を解除する緑色の結晶アイテム。"
     },
     "status": "active"
   },
@@ -137,6 +147,11 @@
       "en": "Teleport Crystal",
       "ja": "転移結晶"
     },
+    "description": {
+      "zh-Hant": "詠唱城鎮名後立即轉移至已解鎖主城的水藍色結晶。",
+      "en": "A light-blue crystal that teleports you to an unlocked town when invoked.",
+      "ja": "街の名前を唱えて解放済みの主城へ瞬時に転移できる水色の結晶。"
+    },
     "status": "active"
   },
   {
@@ -146,6 +161,11 @@
       "zh-Hant": "迴廊結晶",
       "en": "Corridor Crystal",
       "ja": "回廊結晶"
+    },
+    "description": {
+      "zh-Hant": "開啟空間通道、供隊伍集體往返指定地點的深藍色結晶。",
+      "en": "A deep-blue crystal that opens a passage for a party to travel to a linked point.",
+      "ja": "空間の通路を開き、仲間とともに指定地点へ移動できる濃青色の結晶。"
     },
     "status": "active"
   },

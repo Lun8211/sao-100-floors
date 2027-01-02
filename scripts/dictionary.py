@@ -25,6 +25,67 @@ CATEGORIES = {
     "quest": ("quest_id",), "skill": ("skill_id",), "guild": ("guild_id",),
     "place": ("area_id", "zone_id", "location_id", "place_id"),
 }
+ITEM_CATEGORY_LABELS = {
+    "weapon": "武器", "armor": "防具", "accessory": "飾品", "consumable": "消耗品",
+    "material": "素材", "key": "關鍵道具", "key_item": "關鍵道具",
+    "quest": "任務道具", "quest_item": "任務道具", "food": "料理／食材", "crystal": "結晶",
+}
+PLACEHOLDER_SUMMARIES = {"", "-", "—", "none", "null", "n/a", "tbd", "待填", "待補"}
+
+
+def clean_summary(parts, limit=200):
+    items = []
+    for part in parts:
+        if not isinstance(part, (str, int, float)) or isinstance(part, bool):
+            continue
+        text = re.sub(r"\s+", " ", str(part)).strip()
+        if text.lower() in PLACEHOLDER_SUMMARIES:
+            continue
+        if text not in items:
+            items.append(text)
+    if not items:
+        return ""
+    joined = " · ".join(items)
+    return joined[: limit - 1].rstrip() + "…" if len(joined) > limit else joined
+
+
+def floor_summary(floor):
+    details = []
+    diameter = floor.get("diameter_km")
+    if diameter:
+        details.append(f"直徑 {diameter} km")
+    level = floor.get("recommended_level")
+    if level:
+        details.append(f"建議 Lv.{level}")
+    biome = re.sub(r"\s+", " ", str(floor.get("biome") or "")).strip()
+    if biome and details:
+        return clean_summary([f"{biome}（{'，'.join(details)}）"])
+    return clean_summary([biome, "，".join(details) if details else ""])
+
+
+def spec_summary(kind, fields):
+    if kind == "npc":
+        return clean_summary([fields.get("role"), fields.get("description")])
+    if kind == "boss":
+        return clean_summary([fields.get("archetype"), fields.get("description")])
+    if kind == "quest":
+        mins = str(fields.get("estimated_duration_min") or "").strip()
+        duration = f"預估 {mins} 分鐘" if mins.isascii() and mins.isdigit() else ""
+        return clean_summary([fields.get("quest_type"), duration, fields.get("summary") or fields.get("description")])
+    if kind == "item":
+        cat = fields.get("sub_category") or ITEM_CATEGORY_LABELS.get(str(fields.get("category") or "").lower(), fields.get("category"))
+        price = str(fields.get("base_price_col") or "").strip()
+        price_label = f"{price} 珂爾" if price.isascii() and price.isdigit() and int(price) > 0 else ""
+        return clean_summary([cat, fields.get("rarity"), price_label, fields.get("effect") or fields.get("description")])
+    if kind == "skill":
+        prof = str(fields.get("required_proficiency") or "").strip()
+        prof_label = f"需熟練度 {prof}" if prof.isascii() and prof.isdigit() else ""
+        hits = str(fields.get("hits") or "").strip()
+        hits_label = f"{hits} 段" if hits.isascii() and hits.isdigit() else ""
+        return clean_summary([fields.get("category"), prof_label, hits_label, fields.get("description")])
+    if kind == "guild":
+        return clean_summary([fields.get("guild_type"), fields.get("member_scale"), fields.get("description")])
+    return clean_summary([fields.get("description"), fields.get("summary")])
 TOKEN = re.compile(r"\{(\w+)\}", re.ASCII)
 KEY = re.compile(r"(?:common|canon|floor(?:00[1-9]|0[1-9][0-9]|100))\.[a-z0-9]+(?:[._-][a-z0-9]+)*")
 CODE_SUFFIXES = {".html", ".js", ".mjs", ".ts", ".json", ".yaml", ".yml", ".md"}
@@ -174,7 +235,7 @@ def inventory():
     for number, floor in sorted(floors.items()):
         directory = ROOT / "floors" / f"floor-{number:03}"
         scope = f"floor{number:03}"
-        yield {
+        floor_row = {
             "id": f"{scope}.floor", "scope": scope, "kind": "floor",
             "text": {key: value for key, value in (
                 ("zh-Hant", floor.get("name_zh") or floor.get("name")),
@@ -183,6 +244,10 @@ def inventory():
             ) if value},
             "source": "floors/INDEX.md", "anchor": floor["canon_anchor"],
         }
+        summary = floor_summary(floor)
+        if summary:
+            floor_row["summary"] = summary
+        yield floor_row
         if directory.exists():
             for path in sorted(directory.rglob("*.md")):
                 yield from spec_entry(path, scope, floor=True)
@@ -200,7 +265,7 @@ def inventory():
                 continue
             match = re.match(r"floors/floor-(\d{3})/", row["source"])
             scope = f"floor{match[1]}" if match else "common"
-            yield {
+            item_row = {
                 "id": key, "scope": scope, "kind": "item",
                 "text": {locale: name for locale, name in (
                     ("zh-Hant", row.get("name_zh") or row.get("name")),
@@ -208,6 +273,11 @@ def inventory():
                 ) if name},
                 "source": row["source"],
             }
+            item_cat = ITEM_CATEGORY_LABELS.get(str(row.get("category") or "").lower(), row.get("category"))
+            summary = clean_summary([item_cat])
+            if summary:
+                item_row["summary"] = summary
+            yield item_row
 
 
 def area_places(directory, scope):
@@ -221,8 +291,12 @@ def area_places(directory, scope):
             ("ja", fields.get("zone_name_ja") or fields.get("name_ja")),
         ) if value}
         if key and translations:
-            yield {"id": key, "scope": scope, "kind": "place", "text": translations,
-                   "source": path.relative_to(ROOT).as_posix()}
+            place_row = {"id": key, "scope": scope, "kind": "place", "text": translations,
+                         "source": path.relative_to(ROOT).as_posix()}
+            summary = clean_summary([fields.get("description"), fields.get("summary"), fields.get("zone_type")])
+            if summary:
+                place_row["summary"] = summary
+            yield place_row
 
 
 def map_places(path, scope):
@@ -265,8 +339,12 @@ def map_places(path, scope):
             ("ja", row.get("name_ja") or row.get("title_ja")),
         ) if value}
         if key and translations:
-            yield {"id": key, "scope": scope, "kind": "place", "text": translations,
-                   "source": path.relative_to(ROOT).as_posix()}
+            place_row = {"id": key, "scope": scope, "kind": "place", "text": translations,
+                         "source": path.relative_to(ROOT).as_posix()}
+            summary = clean_summary([fields.get("description"), fields.get("summary"), fields.get("zone_type")])
+            if summary:
+                place_row["summary"] = summary
+            yield place_row
 
 
 def spec_items():
@@ -290,10 +368,14 @@ def spec_entry(path, scope, *, floor):
             ("ja", fields.get("name_ja") or fields.get("title_ja")),
         ) if name}
         if translations:
-            yield {
+            entry = {
                 "id": key, "scope": scope, "kind": kind, "text": translations,
                 "source": path.relative_to(ROOT).as_posix(),
             }
+            summary = spec_summary(kind, fields)
+            if summary:
+                entry["summary"] = summary
+            yield entry
         return
 
 

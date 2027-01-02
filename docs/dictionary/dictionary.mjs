@@ -229,7 +229,7 @@ function rowMatches(row, query, scopeVal, kindVal, status) {
     }
   }
   if (query) {
-    return [row.id, row.source, ...Object.values(row.text), ...Object.values(row.description ?? {})]
+    return [row.id, row.source, row.summary, ...Object.values(row.text), ...Object.values(row.description ?? {})]
       .some(value => value?.toLowerCase().includes(query));
   }
   return true;
@@ -476,6 +476,16 @@ function showRecord(row, { focus = true } = {}) {
     matrix.append(card);
   }
   frag.append(matrix);
+
+  // Read-only summary extracted from repository specs (kept separate from formal descriptions)
+  if (row.sourceOnly && row.summary) {
+    const sumBox = element('div', '', 'summary-box');
+    sumBox.append(element('span', t('sourceSummary'), 'summary-label'));
+    const sumText = element('p', row.summary, 'summary-text');
+    sumText.lang = 'zh-Hant';
+    sumBox.append(sumText);
+    frag.append(sumBox);
+  }
 
   // Live Interpolation Preview (only when placeholders exist)
   const previewNode = buildPlaceholderPreview(row);

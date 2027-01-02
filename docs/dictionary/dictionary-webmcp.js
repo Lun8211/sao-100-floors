@@ -115,7 +115,7 @@ if (ctx && typeof ctx.registerTool === 'function') {
           if (args.missingLocale && !isMissingLocale(row, args.missingLocale)) return false;
           if (q) {
             const hay = [
-              row.id, row.source,
+              row.id, row.source, row.summary,
               ...Object.values(row.text || {}),
               ...Object.values(row.description || {}),
             ].join(' ').toLowerCase();

@@ -76,6 +76,7 @@ const messages = {
   "note": ["維護備註", "Maintainer note", "メンテナンス用メモ"],
   "reason": ["修改原因", "Reason for change", "変更理由"],
   "source": ["來源", "Source", "出典"],
+  "sourceSummary": ["來源摘要", "Source summary", "出典メモ"],
   "repoPath": ["倉庫來源路徑", "Repository source path", "リポジトリ内の出典パス"],
   "repoPathExample": ["例如 floors/INDEX.md", "For example, floors/INDEX.md", "例: floors/INDEX.md"],
   "notePlaceholder": ["選填：供維護者參考的術語說明或脈絡", "Optional: context or terminology notes for maintainers", "任意：メンテナー向けの補足メモ"],
