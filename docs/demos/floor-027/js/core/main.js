@@ -17,6 +17,10 @@ import { createMenu, settingsPanel, syncSettings, paintVolume } from '../../../.
 import { createFeel, hitStop, browserVibrate } from '../../../../shared/feel/feel.js';
 import { createDynres, enabled as dynresEnabled } from '../../../../shared/dynres/dynres.js';
 import { launchLinkStartLogin } from '../../../../shared/link-start-login.js';
+import { createUiSkin } from '../../../../shared/ui-skin/skin.js';
+import { createWallView } from '../../../../shared/camera/wall-view.js';
+import { createBossBar, barView } from '../../../../shared/status-hud/boss-bar.js';
+import { createPantongFx } from '../visuals/boss-shared-fx.js';
 
 import { ZONES, ZONE_BY_ID, VIEWS, getTerrainHeight, zoneAt, creekCenter, BRIDGES } from './zones.js';
 import { CollisionWorld } from './collision.js';
@@ -290,6 +294,11 @@ function simplifyTemplateForPhone(root, targetTris) {
     cast: (origin, dir, far) => collision.castCamera(origin, dir, far),
   });
   const cam = { yaw: 0, pitch: 0.16, distance: 5.4 };
+  // Shared wall-view: when a wall pushes the camera in behind the hero, look less steeply down and widen the view
+  // so the hero stays in the picture. Only while the arm is shortened; otherwise the camera is unchanged.
+  const wallView = createWallView();
+  let wallAdjust = null;
+  let wallHeading = 0;
   let cinematic = null; // {position, target} when an acceptance view is locked
 
   // ---------- UI ----------
@@ -313,20 +322,21 @@ function simplifyTemplateForPhone(root, targetTris) {
       state.contentDialog = false;
       contentCtl.closeDialogue();
     }
-    ui.dialog.style.display = 'none';
+    ui.dialog.classList.remove('talking');
     input.reset('dialog');
     canvas.focus({ preventScroll: true });
   }
   function say(name, text, buttons) {
     state.dialogOpen = true;
     input.clear();
-    ui.dialog.style.display = 'block';
+    ui.dialog.classList.add('talking');
     ui.dlgName.textContent = name;
     ui.dlgText.textContent = text;
     ui.dlgBtns.replaceChildren();
     for (const [label, fn] of (buttons && buttons.length ? buttons : [['關閉', closeDialog]])) {
       const b = document.createElement('button');
       b.type = 'button';
+      b.className = 'us-answer';
       b.textContent = label;
       b.addEventListener('click', () => { audio.playSfx('ui', { volume: 0.5 }); fn(); });
       ui.dlgBtns.appendChild(b);
@@ -729,6 +739,8 @@ function simplifyTemplateForPhone(root, targetTris) {
   const prefs = { quality: 'auto', show: false, skip: false, quiet: false, radar: true, muted: false, effects: 70, ambient: 50, snow: SNOW_DEFAULT };
   const dialog = $('menu');
   const menu = createMenu(dialog, { settings: ['設定', 'SYSTEM'], progress: ['進度', 'PROGRESS'] }, '27');
+  // S54: two interface skins, remembered per floor (aincrad-ui.skin.v1.027). Snowfield accent for white, ice blue for holo.
+  const uiSkin = createUiSkin({ floor: 27, accent: { white: '#3f86b5', holo: '#5bb8e8' }, lang: 'zh' });
   function openMenu(tab = 'settings') {
     state.menuOpen = true;
     input.clear();
@@ -746,7 +758,7 @@ function simplifyTemplateForPhone(root, targetTris) {
       const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       menu.render({ id: 'progress', html: '<section class="f27-progress"><p>目前區域：' + esc(state.zone.name) + '</p><p>' + esc(objectiveText()) + '</p><p><button type="button" data-action="f27-save">存檔</button></p><p id="menuSaveMsg"></p></section>' });
     } else {
-      menu.render({ id: 'settings', html: settingsPanel(prefs) + '<section class="f27-progress"><button type="button" data-action="toggle-snow" aria-pressed="' + prefs.snow + '">雪景：' + (prefs.snow ? '開' : '關') + '</button></section>' });
+      menu.render({ id: 'settings', html: uiSkin.control() + settingsPanel(prefs) + '<section class="f27-progress"><button type="button" data-action="toggle-snow" aria-pressed="' + prefs.snow + '">雪景：' + (prefs.snow ? '開' : '關') + '</button></section>' });
       syncSettings(dialog, prefs);
     }
   }
@@ -1094,6 +1106,12 @@ function simplifyTemplateForPhone(root, targetTris) {
 
   // ---------- optional visuals module ----------
   setLoad('載入視覺模組…');
+  // Shared boss-fx (S49), physical parts only; see js/visuals/boss-shared-fx.js.
+  const pantongFx = createPantongFx(THREE, scene, { phone: isMobile, calm: still.matches });
+  // Shared boss bar (status-hud) with notches where 磐瞳 changes phase: 70% and 40% of its total HP.
+  const sharedBossBar = createBossBar({ parent: document.body, ids: { bar: 'f027SharedBossBar' } });
+  const BOSS_PHASE_MARKS = [0.7, 0.4];
+
   visuals = await loadVisuals({
     THREE, scene, camera, renderer,
     player: playerRoot,
@@ -1439,19 +1457,36 @@ function simplifyTemplateForPhone(root, targetTris) {
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       cam.yaw += dy * Math.min(1, dt * 4);
     }
+    wallAdjust = null;
     if (cinematic) {
       camera.position.copy(cinematic.position);
       camera.lookAt(cinematic.target);
     } else {
       follow.update(player.pos, cam.yaw, cam.pitch, dt);
       follow.apply(camera, hero ? hero.group : null);
+      wallHeading = camera.rotation.y;
+      const fs = follow.state;
+      const back = Math.hypot(fs.position.x - player.pos.x, fs.position.z - player.pos.z);
+      const high = fs.position.y - player.pos.y;
+      wallAdjust = wallView.step(dt, {
+        back, high,
+        down: Math.atan2(fs.position.y - fs.lookAt.y, Math.max(back, 1e-3)),
+        own: cam.pitch,
+        half: 54 * Math.PI / 360,
+        on: fs.blocked,
+      });
     }
     sight.update(player.pos, dt, !cinematic && !state.menuOpen);
     const fv = feel.step(dt, !!cinematic || state.menuOpen);
     if (!cinematic) {
       camera.position.x += fv.x; camera.position.y += fv.y; camera.position.z += fv.z;
       camera.rotateZ(fv.roll);
-      const fov = 54 - fv.fov;
+      let fov = 54 - fv.fov;
+      if (wallAdjust) {
+        // Keep the follow camera's horizontal heading; only the downward tilt and the field of view change.
+        camera.rotation.set(-wallAdjust.down, wallHeading, 0, 'YXZ');
+        fov = wallAdjust.half * 360 / Math.PI - fv.fov;
+      }
       if (Math.abs(camera.fov - fov) > 0.001) { camera.fov = fov; camera.updateProjectionMatrix(); }
     }
 
@@ -1570,6 +1605,17 @@ function simplifyTemplateForPhone(root, targetTris) {
       else if (type === 'boss:telegraph' || type === 'telegraph') visuals?.handleEvent?.({ type: 'telegraph', area: ev.area, windup: ev.windup });
       else if (type === 'boss:shatter' || type === 'boss:settlement') visuals?.handleEvent?.({ type: 'bossDefeated', position: { x: 174, y: 3, z: 0 }, banner: 'CONGRATULATIONS' });
       else if (type === 'boss:switch') visuals?.handleEvent?.({ type: 'switch', position: { x: player.pos.x, y: player.pos.y + 1.5, z: player.pos.z } });
+      else if (type === 'boss:land' || type === 'land') pantongFx.land(ev.skill, ev.area, ev.pos);
+      else if (type === 'boss:phase' || type === 'phase') pantongFx.phase(contentCtl?.boss?.pos);
+      else if (type === 'boss:start' || type === 'start') pantongFx.warm(ev.pos?.x ?? 174, 0, ev.pos?.z ?? 0);
+    }
+    pantongFx.update(dt, player.pos, camera.position);
+    {
+      const bs = contentCtl?.boss?.getState?.();
+      if (bs?.active && Number.isFinite(bs.hp) && bs.maxHp > 0) {
+        const v = barView({ now: bs.hp, max: bs.maxHp, bars: 5 });
+        sharedBossBar.render({ name: '磐瞳 ' + Math.ceil(bs.hp) + ' / ' + Math.ceil(bs.maxHp), share: bs.hp / bs.maxHp, count: '×' + v.left, marks: BOSS_PHASE_MARKS });
+      } else sharedBossBar.render(null);
     }
     const bossState = contentCtl?.boss?.getState?.();
     visuals?.update?.(dt, {

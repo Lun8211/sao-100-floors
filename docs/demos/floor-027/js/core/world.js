@@ -1,6 +1,7 @@
 // Procedural Ronbaru valley: terrain, creek, bridges, buildings for the seven zones,
 // instanced pines/rocks/lamps and merged static architecture. Registers colliders in CollisionWorld.
 import * as THREE from 'three';
+import { markThin } from '../../../../shared/camera/see-through.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   VIEWS, WORLD, ZONES, BRIDGES, CORRIDOR, BOSS_ARENA, getTerrainHeight, creekCenter,
@@ -109,7 +110,10 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     boss: new THREE.MeshStandardMaterial({ color: 0x4b585f, roughness: 0.78 }),
     ice: new THREE.MeshStandardMaterial({ color: 0x8fd6ff, emissive: 0x3d8ec4, emissiveIntensity: 0.42, roughness: 0.18, metalness: 0.12, transparent: true, opacity: 0.84 }),
   };
-  for (const m of [mats.bark, mats.pine, mats.wood, mats.iron]) { sight.patch(m); thinMaterials.push(m); }
+  for (const m of [mats.bark, mats.pine, mats.iron]) { sight.patch(m); thinMaterials.push(m); }
+  // Bridge and watchtower decks are platforms the hero stands on: marked 'step', so the camera only dissolves the part
+  // that rises over his feet (shared see-through, docs/shared/camera). Wood is used by these decks only.
+  sight.patch(mats.wood, true); thinMaterials.push(mats.wood);
 
   // ---------- static geometry batcher (1 draw call per material) ----------
   const buckets = new Map();
@@ -314,6 +318,7 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     bg.name = b.id;
     bg.position.set(b.x, b.deckY, cz);
     const deck = new THREE.Mesh(new THREE.BoxGeometry(b.halfW * 2, 0.35, b.halfL * 2), mats.wood);
+    markThin(deck.geometry, 'step', THREE.BufferAttribute);
     deck.receiveShadow = true;
     bg.add(deck);
     for (const s of [-1, 1]) {
@@ -394,6 +399,7 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
       post.position.set(sx, 3.8, sz); wt.add(post);
     }
     const deck = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 3.8), mats.wood);
+    markThin(deck.geometry, 'step', THREE.BufferAttribute);
     deck.position.y = 5.4; wt.add(deck);
     const wtRoof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.8, 4), mats.roof);
     wtRoof.position.y = 8.4; wtRoof.rotation.y = Math.PI / 4; wt.add(wtRoof);
