@@ -86,8 +86,16 @@ export const createStreet = inSteps(function* ({ zone, env, scene, stand, ctx, l
     heard = false,
     leg = -1;
   // 席格那一幕，這次遊玩看過就不再演
-  const turn = () =>
-      story.next === 'light-windows' ? 'meet' : !story.passed('light-windows') ? 'off' : w.seen.has('dusk') ? 'over' : 'gate',
+  // 先去找了布蘭特（第 3 章）也算過了那個傍晚
+  const later3 = () => !!w.ch3?.asked || story.passed('bring-ore'),
+    turn = () =>
+      story.next === 'light-windows'
+        ? 'meet'
+        : !story.passed('light-windows')
+          ? 'off'
+          : w.seen.has('dusk') || later3()
+            ? 'over'
+            : 'gate',
     here = () => !w.cleared && phase !== 'off' && phase !== 'over',
     lumina = () => cast.lumina,
     // 露米娜走到窗的左邊；換燈的時候玩家站右邊，中間空出來給燈和記號
@@ -439,6 +447,7 @@ export const createStreet = inSteps(function* ({ zone, env, scene, stand, ctx, l
       }
       // 從大地圖選了「從頭再走一次」
       if (phase !== 'off' && !story.passed('read-petals') && !stage.busy) T.reset();
+      if (phase === 'gate' && later3()) phase = 'over';
       const L = lumina();
       for (const A of Object.values(cast)) A.update(dt, clock, p);
       for (const W of windows) W.far(hypot(p.x - W.spot.x, p.z - W.spot.z));

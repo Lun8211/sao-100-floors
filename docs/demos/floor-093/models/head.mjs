@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { retire } from '../core/retire.mjs';
 import { SOFT, grid, blend, dim, lin, step, mix, clamp, rnd, neckW } from './armour-kit.mjs';
 
-const { sin, cos, PI, pow, abs, exp, max, min, sign } = Math;
+const { sin, cos, PI, pow, abs, exp, max, min, sign, hypot } = Math;
 
 /* ---------- 臉的形狀 ---------- */
 // [高, 半寬, 往前, 往後]。比例量自分鏡的正面（4-07、4-13）：眼到下巴 10.2 公分，鼻尖在 6.7、嘴在 4 公分。
@@ -47,8 +47,8 @@ function ringAt(y, { jaw = 1, chin = 1 } = {}) {
     .map((v, k) => (k ? v : v * mix(jaw, 1, step(0.03, 0.115, y)) * mix(chin, 1, step(0, 0.05, y))));
 }
 const bell = (x, at, w) => exp(-(((x - at) / w) ** 2));
-// 五官的起伏：正面往前、往後推多少
-function relief(x, y) {
+// 五官的起伏：正面往前、往後推多少。rugged：粗獷的人眉骨、鼻樑、顴骨更突出，臉頰凹一點
+function relief(x, y, rugged = 0) {
   const q = abs(x);
   let z = 0;
   z += 0.0038 * bell(x, 0, 0.0058) * step(0.064, 0.076, y) * step(0.119, 0.1, y); // 鼻樑
@@ -61,8 +61,38 @@ function relief(x, y) {
     0.0021 * bell(x, 0, 0.0115) * bell(y, 0.0432, 0.0028) +
     0.0026 * bell(x, 0, 0.0095) * bell(y, 0.0372, 0.0033) -
     0.0017 * bell(x, 0, 0.0135) * bell(y, 0.0404, 0.0011); // 上唇、下唇、唇縫
-  z += -0.0013 * bell(x, 0, 0.012) * bell(y, 0.0295, 0.0045) + 0.0018 * bell(x, 0, 0.0125) * bell(y, 0.0135, 0.008);
-  return z; // 唇下的凹、下巴
+  z += -0.0013 * bell(x, 0, 0.012) * bell(y, 0.0295, 0.0045) + 0.0018 * bell(x, 0, 0.0125) * bell(y, 0.0135, 0.008); // 唇下的凹、下巴
+  if (rugged)
+    z +=
+      rugged *
+      (0.0034 * bell(q, 0.026, 0.02) * bell(y, 0.1225, 0.0062) +
+        0.0026 * bell(x, 0, 0.0066) * step(0.066, 0.082, y) * step(0.122, 0.1, y) +
+        0.0026 * bell(q, 0.049, 0.012) * bell(y, 0.079, 0.0095) -
+        0.0024 * bell(q, 0.042, 0.011) * bell(y, 0.052, 0.012));
+  return z;
+}
+// 臉的表面：a 是方向（0 正前方），y 由下巴量起。回傳 [x, z, 半寬, 往前]
+function faceAt(L, a, y) {
+  const [w, front, back] = ringAt(y, L),
+    s = sin(a),
+    c = cos(a),
+    k = pow(pow(abs(s), 2.2) + pow(abs(c), 2.2), -1 / 2.2),
+    x = s * k * w;
+  return [x, c > 0 ? c * k * front + relief(x, y, L.rugged) * clamp(c * 2.2) : -c * k * back, w, front];
+}
+// 同一點在站直時的座標，再往外 lift 公尺。鬍子、耳朵要貼著臉長，用這個找位置
+export const CHIN = 1.47;
+export function onFace(L, a, y, lift = 0) {
+  const [x, z, w, front] = faceAt({ ...LOOK, ...L }, a, y),
+    [nx, nz] = [x / w ** 2, z / front ** 2],
+    n = hypot(nx, nz) || 1;
+  return [x + (nx / n) * lift, CHIN + y, z + (nz / n) * lift];
+}
+// 鬍子長在哪裡（0～1）：兩鬢往下接到下顎、下巴，繞過嘴，再到上唇。q 是離臉中線多遠
+export function beardAt(q, y) {
+  const line = 0.029 + 0.018 * step(0.0165, 0.027, q) + 0.013 * step(0.03, 0.05, q) + 0.05 * step(0.05, 0.063, q),
+    lip = step(0.0238, 0.019, q) * step(0.0462, 0.0485, y) * step(0.0605, 0.0575, y + q * 0.1);
+  return max(step(line + 0.004, line - 0.004, y), lip);
 }
 
 /* ---------- 臉的畫面 ---------- */
@@ -78,6 +108,8 @@ export const LOOK = {
   eye: 1, // 眉上的霜、下顎的根痕、鬍渣、煤灰、下顎與下巴的寬度、眼睛大小
   burn: 0, // 左臉凍傷的紅
   calm: 0, // 眉頭抬高多少（公尺）：0 是團長那種往內壓的眉，抬高就不兇了
+  rugged: 0, age: 0,
+  beard: null, // 眉骨與顴骨多突出、皺紋多深、短鬍子的顏色 [亮, 暗]（'r,g,b'）
 };
 // open：-1 閉著、0 眼瞼半垂、1 完全睜開。scale 是畫布大小（手機用一半）
 function paint(L, open, scale = 1) {
@@ -422,6 +454,110 @@ function paint(L, open, scale = 1) {
       g.fillRect(X(x), Y(y), 1.6 * scale, 2.6 * scale);
     }
   }
+  if (L.beard) {
+    // 短鬍子：貼著臉往下、往外的短毛，亮的和暗的交錯。兩側的貼圖是拉長的，那裡只鋪底色，形狀交給模型上的鬍子
+    for (const [x, y, a, b, k] of [
+      [0, 0.012, 0.044, 0.02, 0.5],
+      [0.046, 0.03, 0.02, 0.034, 0.5],
+      [-0.046, 0.03, 0.02, 0.034, 0.5],
+      [0, 0.0525, 0.022, 0.007, 0.42],
+      [0.07, 0.066, 0.016, 0.05, 0.6],
+      [-0.07, 0.066, 0.016, 0.05, 0.6],
+    ])
+      soft(x, y, a, b, L.beard[1], k);
+    for (let i = 0; i < 9000 * scale; i++) {
+      const x = (rnd() - 0.5) * 0.15,
+        y = rnd() * 0.112 - 0.002,
+        light = rnd() < 0.66,
+        t = 0.0022 + 0.0022 * rnd();
+      if (rnd() > beardAt(abs(x), y) * step(0.056, 0.044, abs(x))) continue;
+      const lean = x * 9 * t + (rnd() - 0.5) * 0.0012;
+      line(
+        [
+          [x, y],
+          [x + lean * 0.3, y - t * 0.3],
+          [x + lean * 0.7, y - t * 0.7],
+          [x + lean, y - t],
+        ],
+        `rgba(${L.beard[light ? 0 : 1]},${light ? 0.62 : 0.5})`,
+        0.00042,
+      );
+    }
+  }
+  if (L.age) {
+    // 皺紋：眉間兩道、額頭三道、眼尾、眼袋、鼻翼到嘴角。先一道暗的，下緣再一道亮的，看起來才是凹下去
+    const crease = (p, k, w = 0.0011) => {
+      line(
+        p.map(([x, y]) => [x, y - w * 0.9]),
+        `rgba(255,232,214,${0.2 * k * L.age})`,
+        w,
+      );
+      line(p, `rgba(84,46,38,${0.62 * k * L.age})`, w);
+    };
+    for (const [y, half, k] of [
+      [0.1465, 0.034, 0.6],
+      [0.1565, 0.04, 0.7],
+      [0.1665, 0.034, 0.5],
+    ])
+      crease(
+        [
+          [-half, y - 0.002],
+          [-half * 0.4, y + 0.0022],
+          [half * 0.3, y - 0.0012],
+          [half, y - 0.001],
+        ],
+        k,
+      );
+    for (const s of [-1, 1]) {
+      const m = p => p.map(([x, y]) => [s * x, y]);
+      crease(
+        m([
+          [0.0062, 0.1165],
+          [0.0052, 0.121],
+          [0.0058, 0.126],
+          [0.0078, 0.1305],
+        ]),
+        1,
+        0.0012,
+      );
+      for (const [dy, up, k] of [
+        [0.0045, 0.0052, 0.8],
+        [0.0005, 0.0004, 0.9],
+        [-0.0038, -0.0058, 0.7],
+      ])
+        crease(
+          m([
+            [0.0555, 0.1012 + dy],
+            [0.0585, 0.1012 + dy + up * 0.2],
+            [0.0615, 0.1012 + dy + up * 0.6],
+            [0.0645, 0.1012 + dy + up],
+          ]),
+          k,
+          0.0009,
+        );
+      crease(
+        m([
+          [0.02, 0.0905],
+          [0.028, 0.0862],
+          [0.04, 0.0862],
+          [0.049, 0.0915],
+        ]),
+        0.85,
+      );
+      crease(
+        m([
+          [0.0138, 0.0672],
+          [0.0186, 0.0625],
+          [0.0232, 0.054],
+          [0.0238, 0.0455],
+        ]),
+        1,
+        0.0013,
+      );
+      soft(s * 0.0215, 0.056, 0.006, 0.014, '110,66,56', 0.26 * L.age);
+      soft(s * 0.045, 0.056, 0.014, 0.018, '104,66,58', 0.3 * L.age);
+    }
+  }
   if (L.soot)
     for (const [x, y, a, b] of [
       [0.034, 0.068, 0.02, 0.009],
@@ -444,15 +580,9 @@ function shapeFace(L, eyes, low) {
     I = [],
     U = [];
   for (let j = 0; j <= nv; j++) {
-    const y = (TOP * j) / nv,
-      [w, front, back] = ringAt(y, L);
+    const y = (TOP * j) / nv;
     for (let i = 0; i < nu; i++) {
-      const a = (i / nu) * PI * 2,
-        s = sin(a),
-        c = cos(a),
-        k = pow(pow(abs(s), 2.2) + pow(abs(c), 2.2), -1 / 2.2),
-        x = s * k * w,
-        z = c > 0 ? c * k * front + relief(x, y) * clamp(c * 2.2) : -c * k * back;
+      const [x, z] = faceAt(L, (i / nu) * PI * 2, y);
       P.push(x, y, z);
       U.push(z > -0.01 ? clamp(x / 0.16 + 0.5, 0.02, 0.98) : sign(x || 1) > 0 ? 0.97 : 0.03, y / 0.236);
     }
@@ -506,6 +636,36 @@ export function refineFace(cap, env, { low = false, look = {}, eyes = [0], name 
       for (const t of looks) t.dispose();
     },
   };
+}
+
+// 耳朵：斜斜貼在頭側的一片，外圈捲起來、中間凹下去、下面是耳垂。前緣貼著臉，後緣離開頭。頭髮短、露得出耳朵的人才加
+export function ears(A, L, inner = '#a4584a') {
+  const skin = lin(L.skin),
+    red = lin(inner);
+  for (const s of [-1, 1]) {
+    const [cx, cy, cz] = onFace(L, s * 1.66, 0.096);
+    A.add(
+      grid(
+        14,
+        7,
+        (u, v) => {
+          const up = cos(u * PI * 2),
+            fwd = sin(u * PI * 2),
+            tall = (up > 0 ? 0.0305 : 0.031) * v,
+            deep = mix(0.0098, 0.0182, step(-0.95, 0.35, up)) * v,
+            rim = 0.0088 * step(0.4, 0.84, v) - 0.0052 * step(0.86, 1, v), // 耳輪捲起來，邊緣再收回去
+            off = mix(rim, rim * 0.25, step(0.2, 0.95, fwd * v)) + 0.0125 * step(0.35, -1, fwd * v) * v;
+          return [cx + s * (0.0004 + off), cy + up * tall, cz + fwd * deep - 0.2 * up * tall];
+        },
+        {
+          wrap: true, k: SOFT, out: [0, cy, cz],
+          tint: (u, v) =>
+            blend(dim(skin, 0.6 + 0.42 * step(0.25, 0.8, v)), red, 0.42 * step(0.75, 0.2, v) + 0.16 * step(0.8, 1, v)),
+        },
+      ),
+      'Head',
+    );
+  }
 }
 
 // 脖子。大約是臉寬的 0.56（分鏡的比例）；wide 是粗細

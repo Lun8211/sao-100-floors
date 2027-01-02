@@ -38,6 +38,27 @@ export function mitts(A, tone, skin, sides = SIDES) {
   }
 }
 
+// 左手腕的方向。骨架只讓左手順著前臂，要握著東西、用手背碰東西時再轉過去。
+// 回傳 turn(往哪裡, 幾成)：給一個函式，吃前臂的方向（人自己的座標：+z 是前面、+x 是左手邊），填好手的三個軸
+export function leftWrist(f) {
+  const q = new THREE.Quaternion(),
+    r = new THREE.Quaternion(),
+    want = new THREE.Quaternion(),
+    m = new THREE.Matrix4(),
+    [x, y, z, low] = [V(), V(), V(), V()];
+  return (axes, k = 1) => {
+    const arm = f.bones.LeftForeArm,
+      hand = f.bones.LeftHand;
+    arm.updateWorldMatrix(true, false);
+    arm.getWorldQuaternion(q);
+    f.root.getWorldQuaternion(r);
+    q.premultiply(r.invert()); // 換成人自己的座標
+    axes({ x, y, z, low: low.set(0, -1, 0).applyQuaternion(q) });
+    want.setFromRotationMatrix(m.makeBasis(x, y, z)).premultiply(q.invert());
+    hand.quaternion.slerp(want, k);
+  };
+}
+
 // L：長相 { hair, tones, face }（同 folk.mjs 的 newHead）。以下都收到一個 Soup，自己往裡面加：
 //   wear 身上的衣服　held 拿在右手的東西（握著的地方在原點，往 +y 是劍尖那一頭）　rest 沒拿東西時才有的（放鬆的右手、掛在腰間的劍）
 // 回傳人形 f：pose、update 同骨架；draw(true) 換成拿著 held，draw(false) 換成 rest
