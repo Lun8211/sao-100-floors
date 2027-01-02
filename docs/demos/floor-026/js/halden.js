@@ -33,7 +33,7 @@ export async function createHalden({ fine = true } = {}) {
   const outfit = tailor(dress(wardrobe, 'halden', LOOK), wardrobe, { fine }), body = new KitBody({ outfit, motion, material: haldenMaterial(wardrobe.material), seed: .37, name: 'Halden', size: SIZE, stoop: BEND, stance: 'stand_cane', gait: { walk: 'halden' } });
   const { mesh, list, worldQ, worldP, index } = body, bones = outfit.bones, at = name => index.get('J_Bip_' + name), crook = index.get('Crook');
   mesh.castShadow = mesh.receiveShadow = true; mesh.rotation.order = 'YXZ'; body.holds = true;
-  const SPINE = ['C_Spine', 'C_Chest', 'C_UpperChest'].map(at), NECK = [['C_Neck', .38], ['C_Head', .34]].map(([n, k]) => [at(n), k]), ARM = ['R_Shoulder', 'R_UpperArm', 'R_LowerArm', 'R_Hand'].map(at), LEFT = ['L_Shoulder', 'L_UpperArm'].map(at);
+  const SPINE = ['C_Spine', 'C_Chest', 'C_UpperChest'].map(at), NECK = [['C_Neck', .38], ['C_Head', .34]].map(([n, k]) => [at(n), k]), ARM = ['R_Shoulder', 'R_UpperArm', 'R_LowerArm', 'R_Hand'].map(at), LEFT = ['L_Shoulder', 'L_UpperArm', 'L_LowerArm', 'L_Hand'].map(at);
 
   // Where a bone is now, worked out from the one it hangs on; and turning it, as seen from the body.
   const carry = i => { const p = bones[i].p; worldQ[i].copy(worldQ[p]).multiply(list[i].quaternion); worldP[i].copy(list[i].position).applyQuaternion(worldQ[p]).add(worldP[p]); };
@@ -72,10 +72,19 @@ export async function createHalden({ fine = true } = {}) {
     const step = walking ? cos(2 * PI * body.phase) : 0, w = smooth(body.pace, .2, .8); hand.set(mix(mix(-.30, -.285, S), -.31, w), 0, mix(mix(.375, .43, S), .27 + .075 * step, w));
   }
   function bend() {
-    const much = BEND + .42 * sin(PI * him.seated) * (him.seated < 1 ? 1 : 0); // leaning forward to sit down and to get up
+    const much = BEND + .42 * sin(PI * him.seated) * (him.seated < 1 ? 1 : 0) + (.20 + .50 * him.touches) * smooth(him.low, .3, 1); // leaning forward to sit down and to get up, and over what he kneels by
     for (const i of SPINE) { carry(i); turn(i, q[0].setFromAxisAngle(X, much / 3)); }
     for (const [i, k] of NECK) { carry(i); turn(i, q[0].setFromAxisAngle(X, -much * k)); }
     carry(LEFT[0]); carry(LEFT[1]); turn(LEFT[1], q[0].setFromAxisAngle(X, -BEND * .9 * (1 - him.seated))); // his other hand stays on the small of his back
+  }
+  /** His left hand goes down to what he is looking at. */
+  const target = new THREE.Vector3(), felt = Array.from({ length: 6 }, () => new THREE.Vector3());
+  function touch(floor, toBody) {
+    if (him.touches <= 0) return; LEFT.forEach(carry); const [, upper, lower, palm] = LEFT, S = worldP[upper], E = worldP[lower], W = worldP[palm], [goal, along, bent, joint, a, b] = felt;
+    const [x, z] = toBody(target); goal.copy(W).lerp(a.set(x, (target.y - floor) / SIZE, z), smooth(him.touches, 0, 1)); const l1 = S.distanceTo(E), l2 = E.distanceTo(W); along.subVectors(goal, S); const far = clamp(along.length() - .07, abs(l1 - l2) + .001, l1 + l2 - .004); along.normalize(); // the wrist stops a hand's length short
+    const u = (l1 * l1 - l2 * l2 + far * far) / (2 * far); bent.set(.8, -.1, -.5); bent.addScaledVector(along, -bent.dot(along)).normalize(); joint.copy(S).addScaledVector(along, u).addScaledVector(bent, sqrt(max(0, l1 * l1 - u * u)));
+    turn(upper, q[0].setFromUnitVectors(a.subVectors(E, S).normalize(), b.subVectors(joint, S).normalize())); carry(lower); carry(palm);
+    turn(lower, q[0].setFromUnitVectors(a.subVectors(W, E).normalize(), b.copy(S).addScaledVector(along, far).sub(E).normalize())); carry(palm);
   }
   /** Close his right hand round the crook. */
   function hold() {
@@ -101,20 +110,22 @@ export async function createHalden({ fine = true } = {}) {
 
   const him = {
     // x, z: where his feet are. sits: 0 standing, 1 sitting. seat: the stone he sits on { up: how high its top is }.
-    mesh, body, staff, x: 0, z: 0, y: 0, facing: 0, r: .34, pace: 0, lying: 0, kind: 'halden', triangles: outfit.geometry.index.count / 3, sits: 0, seated: 0, wantsSeat: null, speaks: 0,
+    mesh, body, staff, x: 0, z: 0, y: 0, facing: 0, r: .34, pace: 0, lying: 0, kind: 'halden', triangles: outfit.geometry.index.count / 3, sits: 0, seated: 0, wantsSeat: null, speaks: 0, kneels: false, low: 0, touch: null, touches: 0, // kneels: he wants to. low: how far down he is. touch: { x, y, z }, where his left hand goes
     /** Look toward a point { x, y, z }, or null to look about by himself. */
     watching: null,
-    put(x, z, facing) { Object.assign(him, { x, z, facing, pace: 0, sits: 0, seated: 0, wantsSeat: null }); staff.at = null; staff.swing = 0; body.pace = 0; body.posed = 0; },
+    put(x, z, facing) { Object.assign(him, { x, z, facing, pace: 0, sits: 0, seated: 0, wantsSeat: null, kneels: false, low: 0, touch: null, touches: 0 }); staff.at = null; staff.swing = 0; body.pace = 0; body.posed = 0; },
     update(dt) {
-      him.sits = clamp(him.sits + (him.wantsSeat ? dt / 2.3 : -dt / 1.9)); him.seated = smooth(him.sits, .04, .96); if (him.wantsSeat) him.seat = him.wantsSeat;
+      him.sits = clamp(him.sits + (him.wantsSeat ? dt / 2.3 : -dt / 1.9)); him.seated = smooth(him.sits, .04, .96); if (him.wantsSeat) him.seat = him.wantsSeat; him.low = clamp(him.low + (him.kneels && him.sits <= 0 ? dt / 1.9 : -dt / 1.8));
+      if (him.touch) { const e = him.touches > 0 ? 1 - exp(-dt * 7) : 1; target.x += (him.touch.x - target.x) * e; target.y += (him.touch.y - target.y) * e; target.z += (him.touch.z - target.z) * e; } him.touches = clamp(him.touches + (him.touch ? dt / .9 : -dt / .8));
       const s = sin(him.facing), c = cos(him.facing), back = .375 * him.seated, ox = him.x - s * back, oz = him.z - c * back; // he sits back; his feet stay where they were
       const toHill = (x, z) => ({ x: ox + (c * x + s * z) * SIZE, z: oz + (-s * x + c * z) * SIZE }), toBody = ({ x, z }) => [(c * (x - ox) - s * (z - oz)) / SIZE, (s * (x - ox) + c * (z - oz)) / SIZE], ground = (x, z) => { const p = toHill(x, z); return groundAt(p.x, p.z); };
       him.y = groundAt(him.x, him.z); const floor = him.y + SOLE * SIZE; mesh.position.set(ox, floor, oz); mesh.rotation.y = him.facing;
-      if (him.watching) { const dx = him.watching.x - ox, dz = him.watching.z - oz, yaw = atan2(dx, dz) - him.facing; body.glance.yaw = clamp(atan2(sin(yaw), cos(yaw)), -1.1, 1.1) || 1e-4; body.glance.tilt = clamp(-atan2(him.watching.y - him.y - mix(1.58, 1.15, him.seated), hypot(dx, dz)), -.5, .5); } else { body.glance.yaw = 0; body.glance.tilt = 0; }
+      if (him.watching) { const dx = him.watching.x - ox, dz = him.watching.z - oz, yaw = atan2(dx, dz) - him.facing; body.glance.yaw = clamp(atan2(sin(yaw), cos(yaw)), -1.1, 1.1) || 1e-4; body.glance.tilt = clamp(-atan2(him.watching.y - him.y - mix(mix(1.58, 1.15, him.seated), 1.05, him.low), hypot(dx, dz)), -.5, .5); } else { body.glance.yaw = 0; body.glance.tilt = 0; }
       if (him.speaks > 0) { him.speaks -= dt; body.glance.tilt += .15 * sin(him.speaks * 10.5) * min(1, him.speaks * 2); } // his head moves a little with the words
       const sitting = him.sits > 0 && him.seat; if (sitting) { const e = 1 - exp(-dt * 6); body.poseName = 'sit'; body.posed = (him.seated - e) / (1 - e); } // the kit sits down in half a second; he takes his time
-      body.update(dt, him.pace, sitting ? 'sit' : 'stand', { groundUnder: (x, z) => (ground(x, z) - him.y) / SIZE, seat: sitting ? { up: (him.seat.up - floor) / SIZE } : null });
-      moveCrook(dt, toHill, toBody); bend(); staff.tip.y = (ground(staff.tip.x, staff.tip.z) - him.y) / SIZE - SOLE + staff.high; hold(); plantCrook();
+      const knelt = !sitting && him.low > 0; if (knelt) { const e = 1 - exp(-dt * 6); body.poseName = 'tend'; body.posed = (smooth(him.low, .03, .97) - e) / (1 - e); }
+      body.update(dt, him.pace, sitting ? 'sit' : knelt ? 'tend' : 'stand', { groundUnder: (x, z) => (ground(x, z) - him.y) / SIZE, seat: sitting ? { up: (him.seat.up - floor) / SIZE } : null });
+      moveCrook(dt, toHill, toBody); bend(); touch(floor, toBody); staff.tip.y = (ground(staff.tip.x, staff.tip.z) - him.y) / SIZE - SOLE + staff.high; hold(); plantCrook();
     },
     dispose() { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); mesh.skeleton.dispose(); },
   };

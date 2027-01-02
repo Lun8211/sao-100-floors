@@ -25,21 +25,22 @@ export function createBirds(scene) {
   };
   const mesh = new THREE.Mesh(g, material); mesh.name = 'Birds'; mesh.frustumCulled = false; scene.add(mesh);
   let n = 0; const chance = () => hash(++n, 811), birds = Array.from({ length: COUNT }, (_, i) => ({ i, x: 0, y: -99, z: 0, face: 0, sheep: 6 + (i * 7) % 40, state: 'gone', wait: 0, wings: 0, beat: 0, nose: 0, size: 1.15 + .3 * hash(i, 9) }));
-  const beside = (b, flock) => { const s = flock[b.sheep], a = chance() * 6.28, r = .8 + 2.4 * chance(); return { x: s.x + r * sin(a), z: s.z + r * cos(a) }; };
+  const beside = (b, s) => { const a = chance() * 6.28, r = .8 + 2.4 * chance(); return { x: s.x + r * sin(a), z: s.z + r * cos(a) }; };
   function fly(b, to, high, speed) { b.state = 'fly'; b.from = { x: b.x, y: b.y, z: b.z }; b.to = { ...to, y: to.y ?? groundAt(to.x, to.z) }; b.long = max(.35, hypot(to.x - b.x, to.z - b.z) / speed); b.t = 0; b.high = high; b.gone = false; }
   let still = 0;
-  /** scared: { x, z } while the birds have to leave, or null. */
-  function update(dt, { flock, camera, player, awake, scared }) {
+  /** scared: { x, z } while the birds have to leave, or null. few: a part of the flock that is close by; then the birds are with them. */
+  function update(dt, { flock, camera, player, awake, scared, few }) {
+    const mine = b => flock[few ? few[b.i % few.length] : b.sheep];
     if (scared) still = 55; else still = max(0, still - dt); // nobody comes back for a while
     let seen = 0;
     for (const b of birds) {
-      const s = flock[b.sheep], near = hypot(s.x - camera.position.x, s.z - camera.position.z) < 130 && awake;
-      if (b.state === 'gone') { if (near && !still && (b.wait -= dt) < 0) { const p = beside(b, flock); Object.assign(b, p, { y: groundAt(p.x, p.z), state: 'ground', wait: chance() * 2, face: chance() * 6.28 }); if (hypot(p.x - camera.position.x, p.z - camera.position.z) < 45) { b.x += 40 * (chance() - .5); b.y += 22; b.z -= 40 * chance(); fly(b, p, 2, 9); } } }
+      const s = mine(b), near = hypot(s.x - camera.position.x, s.z - camera.position.z) < 130 && awake;
+      if (b.state === 'gone') { if (near && !still && (b.wait -= dt) < 0) { const p = beside(b, s); Object.assign(b, p, { y: groundAt(p.x, p.z), state: 'ground', wait: chance() * 2, face: chance() * 6.28 }); if (hypot(p.x - camera.position.x, p.z - camera.position.z) < 45) { b.x += 40 * (chance() - .5); b.y += 22; b.z -= 40 * chance(); fly(b, p, 2, 9); } } }
       else if (b.state === 'ground') {
         b.wings = max(0, b.wings - dt * 6); b.nose = .5 * max(0, sin(b.wait * 9)) * (b.i % 2); b.y = groundAt(b.x, b.z);
         if (scared) { if ((b.fright = (b.fright ?? .1 + .9 * chance()) - dt) < 0) { const dx = b.x - scared.x, dz = b.z - scared.z, a = atan2(dx, dz) + 1.4 * (chance() - .5), far = 90 + 60 * chance(); fly(b, { x: b.x + sin(a) * far, z: b.z + cos(a) * far, y: b.y + 26 + 16 * chance() }, 9, 8.5 + 3 * chance()); b.gone = true; b.fright = undefined; } }
         else if (hypot(player.x - b.x, player.z - b.z) < 4.2) { const a = atan2(b.x - player.x, b.z - player.z) + chance() - .5, r = 7 + 6 * chance(); fly(b, { x: b.x + sin(a) * r, z: b.z + cos(a) * r }, 2.2, 6.5); }
-        else if (!near || hypot(s.x - b.x, s.z - b.z) > 6 + b.i % 5) { if (!near) { b.state = 'gone'; b.wait = 3 * chance(); } else if ((b.wait -= dt) < 0) { fly(b, beside(b, flock), 1.2 + chance(), 6); b.wait = chance() * 2; } }
+        else if (!near || hypot(s.x - b.x, s.z - b.z) > 6 + b.i % 5) { if (!near) { b.state = 'gone'; b.wait = 3 * chance(); } else if ((b.wait -= dt) < 0) { fly(b, beside(b, s), 1.2 + chance(), 6); b.wait = chance() * 2; } }
         else if ((b.wait -= dt) < 0) { b.wait = .4 + 2.6 * chance(); b.face += 2.4 * (chance() - .5); const r = .12 + .3 * chance(); fly(b, { x: b.x + sin(b.face) * r, z: b.z + cos(b.face) * r }, .06, 1.1); b.hop = true; }
       } else {
         b.t += dt / b.long; const t = min(1, b.t), e = b.gone ? t : t * t * (3 - 2 * t), f = b.from, o = b.to, py = b.y, px = b.x, pz = b.z;

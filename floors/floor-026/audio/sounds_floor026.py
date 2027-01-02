@@ -260,6 +260,17 @@ def sheep():
     return distance(y, 3000, .45, rng, low=110)
 
 
+def lamb(seed, cries, small=1.40):
+    """The lamb that goes missing, close enough to touch. cries: (when, pitch, how long, how loud). small: 1.04 is its mother"""
+    def make():
+        rng = np.random.default_rng(seed)
+        y = np.zeros(int((cries[-1][0] + cries[-1][2] + .25) * SR))
+        for at, f0, seconds, loud in cries:
+            put(y, at, bleat(f0, seconds, small, rng), loud, False)
+        return edges(distance(y, 8500, .15, rng, False, low=170 if small > 1.2 else 110), .004, .15)
+    return make
+
+
 # The goats' bells are tuned to notes of the floor's music, so a flock never clashes with it
 BELLS = [midi(p) for p in ('D5', 'G5', 'A5', 'B5', 'D6', 'E6')]
 
@@ -698,6 +709,9 @@ SOUNDS = {  # name: (how to make it, peak in dB)
     'tower-creak-1': (creak(20, 1.5, 24, 62), -6), 'tower-creak-2': (creak(21, .9, 40, 95), -7), 'tower-creak-3': (creak(22, 2.2, 14, 38), -6),
     'tower-steel-1': (steel_groan(23, 1.0), -4), 'tower-steel-2': (steel_groan(24, 1.32), -5),
     'goat-bells-few': (few_bells, -8.3), 'fence-mending': (fence_mending, -8), 'shutter-1': (shutter(100), -8), 'shutter-2': (shutter(103), -8),
+    'lamb-bleat-1': (lamb(111, [(.02, 338, .44, 1)]), -8), 'lamb-bleat-2': (lamb(112, [(.02, 356, .62, 1)]), -8), 'lamb-bleat-3': (lamb(113, [(.02, 322, .30, .7), (.46, 345, .52, 1)]), -8),
+    'ewe-call-1': (lamb(121, [(.02, 186, 1.05, 1)], 1.04), -7), 'ewe-call-2': (lamb(122, [(.02, 198, .55, .8), (.86, 178, 1.15, 1)], 1.04), -7),
+    'lamb-lost-1': (lamb(114, [(.02, 384, .98, 1)]), -7), 'lamb-lost-2': (lamb(115, [(.02, 366, .66, .8), (1.05, 402, 1.12, 1)]), -7),
     'burr-whine-1': (burr(71, [], [(.02, 820, .42, .75), (.56, 900, .66, 1)]), -8),
     'burr-whine-2': (burr(72, [.02, .20], [(.50, 790, .30, .6), (.88, 850, .34, .8), (1.32, 930, .70, 1)]), -8),
     'burr-whine-3': (burr(73, [], [(.02, 870, 1.05, 1)]), -8),
