@@ -24,6 +24,7 @@ A flooded rainforest covers about 90% of the floor, and 60–70% of it is water 
 - **Three old sluices**: open all of them to raise the gate to the Drowned Throne.
 - **Salt outcrop** (west): home of the Strike Hermit, now a [field elite](./field-elite-strike-hermit.md).
 - **Drowned Throne** (far north): the floor boss arena.
+- **Stair exit** (arriving from Floor 15; AI draft, pending the floor keeper's review): `(0.2, 3.2)`, as `(east, north)` in km from the floor centre. A stone stair pavilion in the silent deep, about 0.8 km south of the Drowned Throne and outside its gate. It sits above Floor 15's labyrinth tower at `(0, 3.4)`, radius 0.36 km.
 
 In deep water you can only swim: no attacks and no parries. Every sluice can be reached along logs without getting wet.
 
