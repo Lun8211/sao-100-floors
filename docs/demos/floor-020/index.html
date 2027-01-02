@@ -271,6 +271,9 @@ SAVE.data.stage=clamp(SAVE.data.stage|0,0,2);
 SAVE.data.markIdx=clamp(SAVE.data.markIdx|0,0,3);
 SAVE.data.bossHits=clamp(SAVE.data.bossHits|0,0,3);
 if(!Array.isArray(SAVE.data.titles))SAVE.data.titles=[];
+const _b=SAVE.data.best; /* best 損壞時重置，避免結算/存檔資訊 NaN（與 3D 一致） */
+if(!_b||typeof _b!=='object'||typeof _b.time!=='number'||!isFinite(_b.time)||_b.time<0)SAVE.data.best=null;
+else{_b.clears=Math.max(0,_b.clears|0);_b.maxHeat=isFinite(_b.maxHeat)?clamp(_b.maxHeat,0,5):0;}
 if(!['auto','high','mid','low'].includes(SAVE.data.quality))SAVE.data.quality='auto';
 }catch(e){SAVE.data=saveDefault();}
 return SAVE.data;
@@ -469,7 +472,7 @@ t:6,elapsed:0,wall:0,stage:0,markIdx:0,markHold:0,gateDrift:0,prevGateOpen:false
 px:TOWN.x,py:TOWN.y,vx:0,vy:0,face:1,walk:0,stepAcc:0,moving:false,sprinting:false,
 camX:TOWN.x,camY:TOWN.y,hp:100,stamina:100,heat:0,maxHeat:0,inShade:false,
 boss:{wedge:0,dir:1,hits:0,timer:0,sweep:-1,sweepAng:0,overload:0,hurtCd:0,trail:[]},
-bannerT:0,shake:0,flash:0,heartT:0,windT:0,gateAnnounced:false};
+bannerT:0,shake:0,flash:0,heartT:0,windT:0,gateAnnounced:false,atkCd:0};
 const particles=[],afterimages=[];
 function spawnP(p){if(particles.length<420)particles.push(p);}
 function burst(x,y,n,color,spd=160,life=.8,size=3,grav=140){
@@ -494,8 +497,10 @@ $('bossbars').style.opacity=(S.scene==='boss')?1:0;}
 /* ---------- 輸入 ---------- */
 const keys={};
 window.addEventListener('keydown',e=>{
-const k=e.key.toLowerCase();keys[k]=true;audioInit();
+const k=e.key.toLowerCase();keys[k]=true;
 if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+if(e.repeat)return; /* 長按 Space/P/M 不連發（原會連打核心、暫停/靜音抖動）；與 3D 一致 */
+audioInit();
 if(k===' ')tryAttack();
 if(k==='p'||k==='escape')togglePause();
 if(k==='m')setMuted(!AU.muted);});
@@ -549,7 +554,8 @@ return{x:GATE.x,y:GATE.y};}
 
 /* ---------- 流程 ---------- */
 function tryAttack(){
-if(!S.started||S.intro||S.paused||S.scene!=='boss')return;
+if(!S.started||S.intro||S.paused||S.scene!=='boss'||S.atkCd>0)return;
+S.atkCd=0.46; /* 攻擊冷卻對齊 3D swingCd，避免過載窗口連點瞬間三連命中 */
 const b=S.boss,dCore=Math.hypot(S.px-ARENA.x,S.py-ARENA.y);
 if(b.overload>0&&dCore<150){
 b.hits++;S.shake=.5;flashScreen(.35,'#ffd9a0');sfx.core();
@@ -626,7 +632,7 @@ for(let i=afterimages.length-1;i>=0;i--){afterimages[i].life-=dt;
 if(afterimages[i].life<=0)afterimages.splice(i,1);}
 if(S.flash>0){S.flash=Math.max(0,S.flash-dt*2.2);$('flash').style.opacity=S.flash;}
 if(!S.started||S.intro||S.paused||S.scene==='win')return;
-S.elapsed+=dt;S.t=(S.t+dt)%120;
+S.elapsed+=dt;S.t=(S.t+dt)%120;S.atkCd=Math.max(0,S.atkCd-dt);
 SAVE.autosaveT+=dt;if(SAVE.autosaveT>=10){SAVE.autosaveT=0;saveProgress();}
 const pal=paletteAt(S.t),sun=sunAt(S.t),night=pal.night;
 const phaseName=pal.name.replace(' ','');
@@ -738,10 +744,12 @@ if(cyc<.2)b.sweep=-1;
 }
 if(S.bannerT>0){S.bannerT-=dt;if(S.bannerT<=0)$('banner').style.opacity=0;}
 S.shake=Math.max(0,S.shake-dt);
-updateHUD(pal,sun);
+updateHUD(pal,sun,dt);
 }
 
-function updateHUD(pal,sun){
+let _hudT2=0;
+function updateHUD(pal,sun,dt){
+_hudT2-=dt||0;if(_hudT2>0)return;_hudT2=0.066; /* HUD DOM 節流約15Hz（與 3D 第九輪一致）；dt 未傳時立即更新 */
 $('phase').textContent=pal.name;$('phaseIcon').textContent=pal.icon;
 $('phaseIcon').style.color=pal.night?'#a9c6ff':'#ffd76a';
 $('cyclefill').style.width=(S.t/120*100)+'%';
@@ -1076,13 +1084,14 @@ b.trail.forEach((ang,i)=>{ctx.fillStyle=rgb(pal.shadow,.028*(i+1));
 ctx.beginPath();ctx.moveTo(ARENA.x,ARENA.y);
 ctx.arc(ARENA.x,ARENA.y,ARENA.r,ang-.42,ang+.42);ctx.closePath();ctx.fill();});
 /* 安全影楔（柔邊三層） */
-[[.5,.13],[.46,.2],[.42,.3]].forEach(([half,a])=>{
+const wedgeHalf=.48-.06*b.hits; /* 視覺三層隨命中收窄（hits0 與原 .50/.46/.42 相同），與判定半角同步 */
+[[wedgeHalf+.02,.13],[wedgeHalf-.02,.2],[wedgeHalf-.06,.3]].forEach(([half,a])=>{
 ctx.fillStyle=rgb(pal.shadow,a+.14);
 ctx.beginPath();ctx.moveTo(ARENA.x,ARENA.y);
 ctx.arc(ARENA.x,ARENA.y,ARENA.r,b.wedge-half,b.wedge+half);ctx.closePath();ctx.fill();});
 ctx.strokeStyle='rgba(170,216,255,.9)';ctx.lineWidth=2;
 ctx.beginPath();ctx.moveTo(ARENA.x,ARENA.y);
-ctx.arc(ARENA.x,ARENA.y,ARENA.r,b.wedge-(.48-.06*b.hits),b.wedge+(.48-.06*b.hits));ctx.closePath();ctx.stroke();
+ctx.arc(ARENA.x,ARENA.y,ARENA.r,b.wedge-wedgeHalf,b.wedge+wedgeHalf);ctx.closePath();ctx.stroke();
 /* 刃影前搖/掃擊＋拖尾 */
 const cyc=b.timer%6;
 if(b.sweep===1){ctx.strokeStyle=`rgba(255,70,50,${.55+.4*Math.sin(S.wall*16)})`;
