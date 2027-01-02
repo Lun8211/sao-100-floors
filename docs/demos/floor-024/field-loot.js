@@ -2,7 +2,7 @@
 import { createFieldRewards } from '../../shared/field-rewards/rewards.mjs';
 import { items, table } from './drops-data.js';
 import { foes, revival } from './foe-data.js';
-import { expToNext, killExp, top } from './growth-data.js';
+import { expToNext, killExp, start, top } from './growth-data.js';
 import { keys } from './store.js';
 import { slots, stack } from './bag.js';
 
@@ -34,7 +34,7 @@ export function connectFieldLoot(store, growth, vitals, bag, options = {}) {
     const kv = { ...world.kv };
     if (receipt.growth) {
       const g = receipt.growth;
-      const before = parse(kv[keys.growth], { level: growth.level, str: growth.str, agi: growth.agi });
+      const before = parse(kv[keys.growth], { level: start, str: 0, agi: 0 });
       const steps = Math.max(0, g.level - before.level);
       kv[keys.growth] = JSON.stringify({ version: 1, level: Math.min(top, g.level), exp: g.exp,
         str: before.str + steps, agi: before.agi + steps });
@@ -56,34 +56,32 @@ export function connectFieldLoot(store, growth, vitals, bag, options = {}) {
     w.setWorld({ ...world, kv });
   }
 
+  // 存檔寫好的當下，把經驗和背包換成合併後的內容。
+  function adopt() {
+    const old = growth.level;
+    const saved = parse(store.getItem(keys.growth), null);
+    if (saved) growth.adopt(saved);
+    if (growth.level > old) vitals.grow(growth.hp);
+    const held = parse(store.getItem(keys.bag), null);
+    if (held) bag.adopt(held.items);
+  }
+
   const service = createFieldRewards({
-    floor: 24, tables: fieldTable, patch: store.patchShared, read: store.readShared, need: expToNext, cap: top,
+    floor: 24, tables: fieldTable, patch: fn => store.patchShared(fn, adopt), read: store.readShared, need: expToNext, cap: top,
     pickup: true, lootMs: 180_000, shareGrowth: false, shareItems: false, project,
     readGrowth(w) {
-      return parse(w.world()?.kv?.[keys.growth], null) ?? { level: growth.level, exp: growth.exp };
+      // 還沒有紀錄時從起點算。畫面上可能已有尚未寫入的經驗，算進來會重複。
+      return parse(w.world()?.kv?.[keys.growth], null) ?? { level: start, exp: 0 };
     },
     ...options,
   });
 
-  function update(receipt) {
-    if (receipt.status === 'paid') {
-      const old = growth.level;
-      const saved = parse(store.getItem(keys.growth), null);
-      if (saved) growth.adopt(saved);
-      if (growth.level > old) vitals.grow(growth.hp);
-    } else if (receipt.status === 'collected') {
-      bag.adopt(parse(store.getItem(keys.bag), { items: [] }).items);
-    }
-    return receipt;
-  }
-
   return {
     ...service,
-    settle: (ticket, where) => service.settle(ticket, where).then(update),
     collect: key => service.collect(key, item => {
       if (item.category !== 'material' || !item.localId) return true;
       const current = bag.count(item.localId);
       return current ? current + item.qty <= stack : bag.items(item.category).length < slots;
-    }).then(update),
+    }),
   };
 }

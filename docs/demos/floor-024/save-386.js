@@ -11,8 +11,11 @@
 // - 舊鍵 sao_save_state 被當成「另一份完整副本」，若時間戳較新就整份蓋過 IndexedDB，連帶把較新的 key_items 蓋回舊的。
 //   這裡預設 legacy:null 開啟 session，不讓舊快照參與挑選；呼叫端硬要傳 legacy 時 info().warning 會記下。
 // - 開啟時若讀到的 key_items 比上次見到的少（另一分頁或舊快照造成），本次只讀並記 warning，不再寫入。
+// - 獎勵寫入途中本機又改了同一筆（經驗、背包）時，兩邊的增減都要算：patchShared 完成時合併進 data，
+//   排隊中的寫入輪到時才取 data 的現值，不帶著排隊當下的舊內容回去蓋掉獎勵。
 // - 共用寫入是非同步的：setItem 先改記憶體、再排隊寫入；失敗不丟例外（無法同步丟），記在 info().error，flush() 可等結果。
 import * as local from './save.js';
+import { settleText } from './save-merge.js';
 
 export const { saveKey, format, version, problem } = local;
 const prefix = 'floor-024';
@@ -93,12 +96,13 @@ export async function openSave({floor = 24, storage, now = () => new Date(), sha
     readOnly = true; warning = '共用存檔的關鍵物品比上次少，疑被舊快照覆蓋，本次只讀';
   }
 
-  let queue = Promise.resolve(true);
-  const push = (key, before) => {
+  let queue = Promise.resolve(true), whole = 0;
+  const push = key => {
     if (readOnly || replaced) throw new Error(warning || '共用存檔只讀');
-    const snap = {...data};
+    if (key === undefined) whole++;
     queue = queue.then(async () => {
       try {
+        const snap = {...data}, before = kvOf(doc)[key];
         const r = await session.patch(w => {
           const world = w.world() ?? {};
           const kv = key === undefined ? snap : { ...world.kv };
@@ -115,6 +119,7 @@ export async function openSave({floor = 24, storage, now = () => new Date(), sha
         savedAt = doc?.saved_at_iso ?? now().toISOString(); error = '';
         return true;
       } catch (e) { error = String(e?.message || e); return false; }
+      finally { if (key === undefined) whole--; }
     });
     return queue;
   };
@@ -158,18 +163,26 @@ export async function openSave({floor = 24, storage, now = () => new Date(), sha
   const own = key => { if (!String(key).startsWith(prefix) || key === saveKey) throw new Error('不屬於本層的鍵：'+key); };
   return {
     getItem:key => data[key] ?? null,
-    setItem(key, value) { own(key); if (readOnly || replaced) throw new Error(warning); const before = data[key]; data[key] = String(value); push(key, before); },
-    removeItem(key) { if (readOnly || replaced) throw new Error(warning); if (key in data) { const before = data[key]; delete data[key]; push(key, before); } },
+    setItem(key, value) { own(key); if (readOnly || replaced) throw new Error(warning); data[key] = String(value); push(key); },
+    removeItem(key) { if (readOnly || replaced) throw new Error(warning); if (key in data) { delete data[key]; push(key); } },
     readShared: () => doc,
-    patchShared(fn) {
+    // onCommit 在寫入成功、data 更新之後馬上同步執行，讓遊戲裡的經驗和背包跟上，中間不留空檔。
+    patchShared(fn, onCommit) {
       const enqueued = queue.then(async () => {
         if (readOnly || replaced) return { ok: false, status: replaced ? 'replaced' : 'readonly' };
-        const shown = { ...data };
         const r = await session.patch(fn);
         if (!r.ok) return r;
+        const base = kvOf(doc);
         doc = r.doc;
         savedAt = doc?.saved_at_iso ?? savedAt;
-        for (const [key, value] of Object.entries(kvOf(doc))) if (data[key] === shown[key]) data[key] = value;
+        // 匯入或重設還在排隊，整份以本機為準。
+        if (whole) return r;
+        for (const [key, value] of Object.entries(kvOf(doc))) {
+          const next = settleText(key, base[key], data[key], value);
+          if (next !== undefined) data[key] = next;
+        }
+        // 已經存好了。畫面沒跟上只記下來，不能回報成寫入失敗。
+        try { onCommit?.(); } catch (e) { error = String(e?.message || e); }
         return r;
       }).catch(error => ({ ok: false, status: 'rejected', reason: String(error) }));
       queue = enqueued.then(r => r.ok);
