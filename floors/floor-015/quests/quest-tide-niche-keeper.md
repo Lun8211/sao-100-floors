@@ -4,6 +4,7 @@ floor: 15
 strata_act: 2
 title_zh: "鐘響之前，先把梯子修好"
 title_en: "Before the Bell, Mend the Ladder"
+title_ja: "鐘が鳴る前に、まず梯子を"
 quest_type: "支線任務"
 estimated_duration_min: 35
 cross_floor_thread: "雲帆商隊經濟史（F008 ↔ F015 ↔ F022）"

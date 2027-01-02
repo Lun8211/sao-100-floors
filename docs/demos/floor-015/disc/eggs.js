@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // B5: 12 Floor-015 dialogue easter eggs (pure ES module, no Three.js).
 // Zero Col/EXP/item rewards. Discovering all 12 awards title 「閒聊也是攻略」 / "Chatter Is Strategy Too".
 
@@ -41,9 +41,9 @@ export const EASTER_EGGS = Object.freeze([
   {
     id: 'f008_air',
     flag: 'flag_f015_egg_f008_air',
-    titleZh: '第八層的空氣（一柯爾）',
+    titleZh: '第八層的空氣（一珂爾）',
     titleEn: 'Floor 8 Air (1 Col)',
-    hintZh: '向攤商買兩次那瓶只要一柯爾的怪商品。',
+    hintZh: '向攤商買兩次那瓶只要一珂爾的怪商品。',
     hintEn: 'Buy that suspiciously cheap 1-Col novelty from a vendor twice.'
   },
   {
@@ -246,7 +246,7 @@ export function eggFloor8AirAction(state, memory, lang = 'zh') {
         triggered: false,
         text: en
           ? '“Not even 1 Col for genuine Floor 8 Air? Come back when you find a stray coin.”'
-          : '「連一柯爾都掏不出來買正宗第八層的空氣？路上撿枚硬幣再來吧。」'
+          : '「連一珂爾都掏不出來買正宗第八層的空氣？路上撿枚硬幣再來吧。」'
       };
     }
     state.col -= 1;

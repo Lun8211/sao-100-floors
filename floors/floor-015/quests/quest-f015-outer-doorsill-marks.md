@@ -4,13 +4,14 @@ floor: 15
 strata_act: 2
 title_zh: "門檻上的刻痕"
 title_en: "Marks on the Doorsill"
+title_ja: "敷居の刻み目"
 quest_type: "調查支線"
 demo_quest_key: "disc_doorsill_marks"
 prerequisites: []
 world_flags_set:
   - "flag_f015_outer_doorsill_marks_done"
 ai_assisted: true
-human_reviewed: true
+human_reviewed: false
 ai_workflow: "依本層潮汐、鐘聲與聚落設定由 AI 起草，已在 3D Demo 實作並自動跑完；經層主逐字審校"
 ---
 

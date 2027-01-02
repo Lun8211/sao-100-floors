@@ -1,0 +1,1014 @@
+[
+  {
+    "id": "floor015.place.brinehold",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "布萊恩港",
+      "en": "Brinehold",
+      "ja": "ブラインホールド"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.saltledge",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "索爾特崖",
+      "en": "Saltledge",
+      "ja": "ソルトレッジ"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.seagate-fortress",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "海門要塞",
+      "en": "Seagate Fortress",
+      "ja": "海門要塞"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.cliffline-walk",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "斷崖棧道",
+      "en": "Cliffline Walk",
+      "ja": "断崖桟道"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.fjord-landing",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "峽灣碼頭",
+      "en": "Fjord Landing",
+      "ja": "フィヨルド船着き場"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.anchorpost",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "錨石站",
+      "en": "Anchorpost",
+      "ja": "アンカーポスト"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.seawind-bazaar",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "海風市集",
+      "en": "Seawind Bazaar",
+      "ja": "海風市場"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.west-bank-ward",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "西岸街區",
+      "en": "West Bank Ward",
+      "ja": "西岸街区"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.east-bank-ward",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "東岸街區",
+      "en": "East Bank Ward",
+      "ja": "東岸街区"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.tidelamp-hall",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "潮燈騎士團據點",
+      "en": "Order of the Tidelamp",
+      "ja": "潮灯騎士団本部"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.tidebell-chapel",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "潮鐘禮拜堂",
+      "en": "Tidebell Chapel",
+      "ja": "潮鐘礼拝堂"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.west-cape-light",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "西岬燈塔",
+      "en": "West Cape Light",
+      "ja": "西岬灯台"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.pinecrest-hamlet",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "松嶺聚落",
+      "en": "Pinecrest Hamlet",
+      "ja": "松嶺の集落"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.old-sluice-ruins",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "古閘遺跡",
+      "en": "Old Sluice Ruins",
+      "ja": "古水門遺跡"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.reefcove-village",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "礁灣漁村",
+      "en": "Reefcove Village",
+      "ja": "礁湾の漁村"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.windmill-saltern",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "風車鹽田鎮",
+      "en": "Windmill Saltern",
+      "ja": "風車塩田の町"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.vanguard-camp",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "攻略組前進營",
+      "en": "Vanguard Camp",
+      "ja": "攻略組前進キャンプ"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.highland-pinewood",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "高地松林村",
+      "en": "Highland Pinewood",
+      "ja": "高地の松林村"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.great-lighthouse",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "大燈塔",
+      "en": "The Great Lighthouse",
+      "ja": "大灯台"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.tidebell-atoll",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "潮鐘環礁",
+      "en": "Tidebell Atoll",
+      "ja": "潮鐘環礁"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.highcliff-hunting-ground",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "高崖獵場",
+      "en": "Highcliff Hunting Ground",
+      "ja": "高崖の狩場"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.brine-mist-fen",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "海霧鹽沼",
+      "en": "Brine-Mist Fen",
+      "ja": "海霧の塩沼"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.quench-vault",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "沉鐵淬火室",
+      "en": "The Quench-Vault",
+      "ja": "沈鉄の焼入れ室"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.sunken-sluice-tower",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "沉潮海閘塔",
+      "en": "Sunken Sluice Tower",
+      "ja": "沈潮の水門塔"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.rivet-pillar-hollow",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "鋼柱潮穴",
+      "en": "Rivet-Pillar Hollow",
+      "ja": "鋼柱の潮穴"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.white-crustflat",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "白殼鹽灘",
+      "en": "White Crustflat",
+      "ja": "白殻の塩浜"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.tide-bell-tower",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "青銅潮鐘樓",
+      "en": "Tide Bell Tower",
+      "ja": "青銅の潮鐘楼"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.brine-smithy-row",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "鹽崖鍛造街",
+      "en": "Brine-Smithy Row",
+      "ja": "塩崖鍛冶通り"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.cable-ferry",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "懸索渡口",
+      "en": "The Cable Ferry",
+      "ja": "懸索の渡し場"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.training-grounds",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "劍技訓練場",
+      "en": "Training Grounds",
+      "ja": "ソードスキル訓練場"
+    },
+    "source": "docs/demos/floor-015/place-titles.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.market",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "索爾特崖外港市集",
+      "en": "Saltledge Outer Wharf Market",
+      "ja": "ソルトレッジ外港市場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.plaza",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "布萊恩港噴泉圓環",
+      "en": "Brinehold Fountain Square",
+      "ja": "ブラインホールド噴水広場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.saltworks",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "白殼階梯鹽場",
+      "en": "White-Crust Terraced Saltworks",
+      "ja": "白殻の段々塩田"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.cave",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "錨石站鹽晶窟市",
+      "en": "Anchorpost Amber Salt Cavern",
+      "ja": "アンカーポスト塩晶洞市"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.whitefold",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "白褶牧場",
+      "en": "Whitefold Pasture",
+      "ja": "ホワイトフォールド牧場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.oatrow",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "燕麥丘農莊",
+      "en": "Oatrow Farm",
+      "ja": "燕麦の丘農場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.ebbchapel",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "退潮禮拜堂",
+      "en": "Ebbtide Chapel",
+      "ja": "引き潮の礼拝堂"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.charcoal",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "燒炭人營地",
+      "en": "Charcoal Burners’ Camp",
+      "ja": "炭焼きの野営地"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.oldsluice",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "古閘外環遺跡",
+      "en": "Outer Old Sluice Ruins",
+      "ja": "古水門外環遺跡"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.windrow",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "風車坡",
+      "en": "Windrow Mills",
+      "ja": "風車坂"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.bellstones",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "潮鐘石陣",
+      "en": "Tide-Bell Standing Stones",
+      "ja": "潮鐘の立石群"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.northpass",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "北隘瞭望塔",
+      "en": "North Pass Watchtower",
+      "ja": "北峠の見張り塔"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.shepherd",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "牧羊人小屋",
+      "en": "High Shepherd’s Hut",
+      "ja": "羊飼いの小屋"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.basaltpit",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "玄武採石場",
+      "en": "Basalt Quarry",
+      "ja": "玄武岩採石場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.ropewalk",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "製繩坊",
+      "en": "The Ropewalk",
+      "ja": "製縄工房"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.fenstilt",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "霧沼高腳村",
+      "en": "Fenstilt Village",
+      "ja": "霧沼の高床村"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.reedhut",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "割蘆人小屋",
+      "en": "Reed-Cutter’s Hut",
+      "ja": "葦刈りの小屋"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.quenchyard",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "沉鐵匠舍",
+      "en": "Sunken-Iron Forge",
+      "ja": "沈鉄の鍛冶場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.orchard",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "鹽風果園",
+      "en": "Salt-Wind Orchard",
+      "ja": "塩風の果樹園"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.apiary",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "蜂箱坡",
+      "en": "Heather Apiary Slope",
+      "ja": "養蜂の坂"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.swbeacon",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "西南岬燈",
+      "en": "SW Cape Beacon",
+      "ja": "南西岬の灯台"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.herring",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "鯡魚灣",
+      "en": "Herring Bay",
+      "ja": "ニシン湾"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.tidegraves",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "潮亡者墓園",
+      "en": "Tide-Claimed Graveyard",
+      "ja": "潮に呑まれた者の墓地"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.rivetpost",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "鉚釘哨所",
+      "en": "Rivet Post",
+      "ja": "リベット哨所"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.southgate",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "南海門要塞",
+      "en": "South Seagate Fortress",
+      "ja": "南海門要塞"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.selight",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "南東大燈塔",
+      "en": "SE Great Lighthouse",
+      "ja": "南東の大灯台"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.pinevale",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "高地松林村",
+      "en": "Pinevale Hamlet",
+      "ja": "高地の松林村"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.sawmill",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "水輪鋸木場",
+      "en": "Waterwheel Sawmill",
+      "ja": "水車製材所"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.hunters",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "獵人營地",
+      "en": "Hunters’ Camp",
+      "ja": "狩人の野営地"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.saltinn",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "鹽道驛站",
+      "en": "Salt-Road Coaching Inn",
+      "ja": "塩の道の宿場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.terracefarm",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "梯田農莊",
+      "en": "Terraced Farmstead",
+      "ja": "段々畑の農場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.barrow",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "古塚丘",
+      "en": "First Settlers’ Barrow",
+      "ja": "古墳の丘"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.gullcliff",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "海鳥崖",
+      "en": "Seabird Cliff",
+      "ja": "海鳥の崖"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.eastmill",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "東風磨坊",
+      "en": "Eastwind Mill",
+      "ja": "東風の製粉所"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.pineshrine",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "松影祠",
+      "en": "Pine-Shadow Shrine",
+      "ja": "松影の祠"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.cliffwalk",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "斷崖棧道口",
+      "en": "Cliffline Trailhead",
+      "ja": "断崖桟道口"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.saltmine",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "鹽岩礦口",
+      "en": "Luminous Salt Mine",
+      "ja": "岩塩鉱口"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.vanguard",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "攻略組前進營",
+      "en": "Raid Vanguard Camp",
+      "ja": "攻略組前進キャンプ"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.lakewatch",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "迷宮湖觀測所",
+      "en": "Labyrinth Lake Watch",
+      "ja": "迷宮湖観測所"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.labferry",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "迷宮渡頭",
+      "en": "Labyrinth Ferry Landing",
+      "ja": "迷宮の渡し場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.eastfold",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "東崖牧場",
+      "en": "Eastcliff Pasture",
+      "ja": "東崖牧場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.beaconhill",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "烽火丘",
+      "en": "Beacon Hill",
+      "ja": "烽火の丘"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.tidegauge",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "量潮站",
+      "en": "Old Tide-Gauge Station",
+      "ja": "量潮所"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.westlookout",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "西岸懸索塔",
+      "en": "West Cable Tower",
+      "ja": "西岸懸索塔"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.southfarm",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "南崖農莊",
+      "en": "Southcliff Farm",
+      "ja": "南崖農場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.cloudfarm",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "雲腳農莊",
+      "en": "Cloudfoot Farm",
+      "ja": "雲脚農場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.driftcamp",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "漂木營地",
+      "en": "Driftwood Camp",
+      "ja": "流木の野営地"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.saltersrow",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "鹽工聚落",
+      "en": "Salters’ Row",
+      "ja": "塩職人の集落"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.rimfold",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "崖緣牧場",
+      "en": "Rimfold Pasture",
+      "ja": "崖縁牧場"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.windgap",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "風口磨坊",
+      "en": "Windgap Mill",
+      "ja": "風口の製粉所"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.cragshrine",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "懸崖小祠",
+      "en": "Cragside Shrine",
+      "ja": "断崖の小祠"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.eastrim",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "東岸瞭望台",
+      "en": "East Rim Lookout",
+      "ja": "東岸展望台"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.place.outer.ambermine",
+    "kind": "place",
+    "text": {
+      "zh-Hant": "琥珀鹽坑",
+      "en": "Amber Salt Pit",
+      "ja": "琥珀の塩坑"
+    },
+    "source": "floors/floor-015/outer-disc.md",
+    "status": "active"
+  },
+  {
+    "id": "floor015.creature.brine-hermit",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "鹽殼寄居蟹",
+      "en": "Brine-Crust Hermit",
+      "ja": "塩殻ヤドカリ"
+    },
+    "source": "docs/demos/floor-015/world-data.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.creature.reef-monitor",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "礁霧蜥",
+      "en": "Reef-Mist Monitor",
+      "ja": "礁霧トカゲ"
+    },
+    "source": "docs/demos/floor-015/world-data.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.creature.cable-osprey",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "斷崖索翼鶚",
+      "en": "Cable-Osprey",
+      "ja": "断崖の索翼ミサゴ"
+    },
+    "source": "docs/demos/floor-015/world-data.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.creature.hollow-lobster",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "潮穴巨螯蝦",
+      "en": "Tide-Hollow Lobster",
+      "ja": "潮穴の大鋏エビ"
+    },
+    "source": "docs/demos/floor-015/world-data.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.creature.sluice-guard",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "海閘重裝蟹衛（菁英）",
+      "en": "Sluice Armored Guard",
+      "ja": "水門の重装蟹衛兵（エリート）"
+    },
+    "source": "docs/demos/floor-015/world-data.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.creature.fjord-perch",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "裂帆潮鱸",
+      "en": "Sailfin Fjord Perch",
+      "ja": "裂帆の潮スズキ"
+    },
+    "source": "docs/demos/floor-015/world-data.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.creature.sluice-scavenger",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "拾閘地精",
+      "en": "Sluice Scavenger",
+      "ja": "水門漁りのゴブリン"
+    },
+    "source": "docs/demos/floor-015/world-data.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.creature.highland-wolf",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "松嶺霜狼",
+      "en": "Highland Salt-Wolf",
+      "ja": "松嶺の霜狼"
+    },
+    "source": "docs/demos/floor-015/world-data.js",
+    "status": "active"
+  },
+  {
+    "id": "floor015.creature.ruin-sentinel",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "古閘重甲哨兵（菁英）",
+      "en": "Ancient Sluice Heavy Knight",
+      "ja": "古水門の重装哨兵（エリート）"
+    },
+    "source": "docs/demos/floor-015/world-data.js",
+    "status": "active"
+  }
+]

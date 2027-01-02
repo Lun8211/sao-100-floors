@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // B4 Role-specific interactive dialogue helpers (pure ES module, no Three.js).
 // Covers: guard (live tide/bell/safe zone), walk/townsfolk (nearest unvisited direction),
 // elder/matron (place rumor), kid (8 original Floor-15 riddles, zero reward),
@@ -25,7 +25,7 @@ export function formatDistance(dist, lang = 'zh') {
   return lang === 'en' ? `${m} m` : `${m} 公尺`;
 }
 
-/** 衛兵：即時潮位、下一次鐘聲倒數（45／20／5 分）、最近安全區／高處石龕 */
+/** 衛兵：即時潮位、下一次鐘聲倒數（45／20／5 分）、最近安全地點／高處石龕 */
 export function guardTideReport({
   waterY = 1.2,
   tideHours = 1.2,
@@ -355,13 +355,13 @@ export function workStatusReply({
 /** 客人：問這攤值不值得買（每種攤位說法不同，偶爾說壞話） */
 const BUYER_OPINIONS_ZH = {
   stall_general: [
-    '這家雜貨攤的魚排比前線便宜幾枚柯爾，順路補一兩份還算划算。',
-    '老實說，他家防鏽油跟主城比貴了十柯爾，不過省得你再爬回懸索站。',
+    '這家雜貨攤的魚排比前線便宜幾枚珂爾，順路補一兩份還算划算。',
+    '老實說，他家防鏽油跟主城比貴了十珂爾，不過省得你再爬回懸索站。',
     '偷偷跟你說，上週我買他家餌筐，蓋子差點沒蓋緊，拿之前自己壓一壓。'
   ],
   stall_fish: [
     '這漁攤的燻魚排是整圈最便宜的幾家之一，香氣也足，值得買。',
-    '他只收鮮魚不賣鮮魚，如果你剛釣完魚，拿來換柯爾比背回主城省事多了。',
+    '他只收鮮魚不賣鮮魚，如果你剛釣完魚，拿來換珂爾比背回主城省事多了。',
     '說句公道話，魚排不錯，但老闆秤魚的時候手腳快得像在變戲法，自己盯著點。'
   ],
   stall_ore: [
@@ -370,7 +370,7 @@ const BUYER_OPINIONS_ZH = {
     '講難聽點，這攤老闆把鹽殼碎片賣得像寶石一樣貴——不急的話自己去鹽場撿吧。'
   ],
   stall_rope: [
-    '那雙防滑縛鞋雖然要一千四百五十柯爾，但走濕石道真能救命，值得存錢買。',
+    '那雙防滑縛鞋雖然要一千四百五十珂爾，但走濕石道真能救命，值得存錢買。',
     '沼澤韌革跟肌腱品質夠硬，比自己跑去霧沼淋一身泥划算多了。',
     '我跟你說，他嘴上說每天限量，其實只是懶得多縫幾條皮帶而已。'
   ],

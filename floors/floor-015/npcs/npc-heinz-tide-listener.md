@@ -2,6 +2,7 @@
 character_id: "char-f015-heinz"
 name_zh: "測潮人・海因茨"
 name_en: "Heinz the Tide-Listener"
+name_ja: "測潮師ハインツ"
 role: "常駐測繪師與情報測潮人（第 15 層層主 @Lun8211 代表角色）"
 home_floor: 15
 faction_or_guild: "無所屬獨行生活玩家（兼任布萊恩港測繪公證人）"

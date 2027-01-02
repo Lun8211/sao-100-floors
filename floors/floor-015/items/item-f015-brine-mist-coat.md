@@ -2,6 +2,7 @@
 item_id: "item-f015-brine-mist-coat"
 name_zh: "礁霧韌革防潮大衣"
 name_en: "Brine-Mist Slicker Coat"
+name_ja: "礁霧の防潮コート"
 category: "armor"
 sub_category: "輕甲長大衣"
 strata_act: 2
