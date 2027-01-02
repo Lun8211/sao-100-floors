@@ -1,0 +1,6 @@
+// 用法：node squeeze.mjs in.glb out.glb   重排頂點並以 EXT_meshopt_compression 壓縮；節點名稱、部位與量化方式都不變
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'; import { reorder } from '@gltf-transform/functions'; import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer'; import fs from 'node:fs';
+await MeshoptEncoder.ready; await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+const [, , a, b] = process.argv, d = await io.read(a), at = new Set(); let v = 0, t = 0; for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) { p.listSemantics().forEach(s => at.add(s + ':' + p.getAttribute(s).getComponentType() + 'x' + p.getAttribute(s).getElementSize())); v += p.getAttribute('POSITION').getCount(); t += p.getIndices().getCount() / 3; }
+await d.transform(reorder({ encoder: MeshoptEncoder, target: 'size' })); d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE }); await io.write(b, d);
+console.log(a.split('/').at(-1), [...at].join(' '), 'verts', v, 'tris', t, fs.statSync(a).size, '→', fs.statSync(b).size);

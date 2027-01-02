@@ -106,11 +106,27 @@ export function createVfx(scene, { quality = 'medium', reduce = () => false } = 
     });
     for (const a of Object.values(attr)) { a.clearUpdateRanges(); a.addUpdateRange(0, draw.length * a.itemSize); a.needsUpdate = true; } geo.instanceCount = draw.length; mesh.visible = draw.length > 0;
     for (let i = arcs.length - 1; i >= 0; i--) { const a = arcs[i]; a.t += dt; const k = a.t / a.life; a.m.material.uniforms.uT.value = k; if (k >= 1) { scene.remove(a.m); a.m.geometry.dispose(); a.m.material.dispose(); arcs.splice(i, 1); } }
+    updateRibbon(dt);
     for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) >= waves[i].life) waves.splice(i, 1);
   }
   /** 每幀跟上場景光線，夜裡的水花與塵土才不會自己發亮 */
   function light(sun, hemi, ambient, fog) { const s = Math.min(1.15, sun.intensity * .3); U.uSun.value.copy(sun.color).multiplyScalar(s); U.uAmb.value.copy(hemi.color).multiplyScalar(Math.min(.62, .12 + hemi.intensity * .13 + ambient * .035)); if (fog) { U.uFogC.value.copy(fog.color); U.uFog.value = fog.density || 0; } }
 
+  // 劍身殘影的光帶：控制點之間以 Catmull-Rom 補間，低幀率也不會折角
+  const SUB = 4, RMAX = 14 * SUB, rgeo = new THREE.BufferGeometry(), rpos = new THREE.BufferAttribute(new Float32Array(RMAX * 6), 3).setUsage(THREE.DynamicDrawUsage), ruv = new THREE.BufferAttribute(new Float32Array(RMAX * 4), 2).setUsage(THREE.DynamicDrawUsage);
+  rgeo.setIndex(Array.from({ length: RMAX - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat()).setAttribute('position', rpos).setAttribute('uv', ruv);
+  const ribbon = { now: [], on: 0, mat: new THREE.ShaderMaterial({ uniforms: { uMarks: { value: marks }, uCol: { value: new THREE.Color(0xffffff) }, uK: { value: 1 } }, vertexShader: ARC_V, fragmentShader: /* glsl */`uniform sampler2D uMarks; uniform vec3 uCol; uniform float uK; varying vec2 vUv;
+void main() { float age = clamp(vUv.x, 0., 1.), v = vUv.y, n = texture2D(uMarks, vec2(age * .5 + .02, .505 + clamp(v, .01, .99) * .485)).r, edge = smoothstep(.78, .96, v) * smoothstep(1., .97, v), a = (smoothstep(.1, .85, v) * (.25 + n * .5) + edge * .9) * pow(1. - age, 1.7) * smoothstep(0., .04, age) * uK * .62;
+  gl_FragColor = vec4(mix(uCol, vec3(1.), edge * .7) * (1. + edge * 1.4), 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  a = clamp(a, 0., 1.); gl_FragColor = vec4(gl_FragColor.rgb * a, a * .25); }`, ...blend }) };
+  const rmesh = new THREE.Mesh(rgeo, ribbon.mat); rmesh.frustumCulled = false; rmesh.renderOrder = 7; rmesh.visible = false; scene.add(rmesh); const LIFE = .19, cr = (a, b, c, d, t, k) => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
+  function updateRibbon(dt) {
+    const c = ribbon.now; if (ribbon.on) ribbon.on--; for (const p of c) p.t += dt; while (c.length && c[c.length - 1].t > LIFE) c.pop(); const n = c.length; rmesh.visible = n > 1; if (n < 2) return; let w = 0;
+    for (let i = 0; i < n - 1; i++) for (let s = 0; s < SUB; s++) { const t = s / SUB, P0 = c[Math.max(0, i - 1)], P1 = c[i], P2 = c[i + 1], P3 = c[Math.min(n - 1, i + 2)]; for (const q of ['a', 'b']) { rpos.setXYZ(w, cr(P0[q], P1[q], P2[q], P3[q], t, 'x'), cr(P0[q], P1[q], P2[q], P3[q], t, 'y'), cr(P0[q], P1[q], P2[q], P3[q], t, 'z')); ruv.setXY(w++, (P1.t + (P2.t - P1.t) * t) / LIFE, q === 'a' ? 0 : 1); } }
+    rgeo.setDrawRange(0, Math.max(0, (w / 2 - 1) * 6)); rpos.needsUpdate = ruv.needsUpdate = true;
+  }
   const WATER = 0xd9e8df, some = n => Math.max(1, Math.round(n * (cap / MAX.high) ** .6));
   const api = {
     K, add, update, light, arcs, get count() { return live.length; }, waves,
@@ -147,15 +163,23 @@ export function createVfx(scene, { quality = 'medium', reduce = () => false } = 
     /** 重擊落地：地面震波 */
     slam(x, y, z, r = 4) { add(K.shock, x, y + .08, z, { life: .45, size: r * 2.4, color: 0xfff4e2, add: .8, alpha: .13, aux: 1, in: .01, hold: .1 }); api.shock(x, y + .6, z, r * 1.6, 1.3, .55); },
     /** 刀光：筆絲沿刀路掃出，從尾端溶解 */
-    arc(pos, yaw, { heavy = false, combo = 0, color = null } = {}) {
+    arc(pos, yaw, { heavy = false, combo = 0, color = null, steep = false } = {}) {
       const r = heavy ? 3.1 : 2.3, w = heavy ? 1.75 : 1.05, sweep = heavy ? 4.4 : 2.9, n = 44, ps = [], uv = [], ix = [];
       for (let i = 0; i <= n; i++) { const u = i / n, a = (u - .5) * sweep, th = w * (.25 + .75 * Math.sin(Math.min(1, u * 1.12) * Math.PI) ** .7); for (const v of [0, 1]) { const q = r - th * (1 - v); ps.push(Math.sin(a) * q, (1 - v) * -.06, Math.cos(a) * q); uv.push(u, v); } if (i < n) { const b = i * 2; ix.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
       const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uMarks: { value: marks }, uT: { value: 0 }, uSeed: { value: R() }, uCol: { value: new THREE.Color(color ?? (heavy ? 0x49b4ff : 0xbfe0ee)) } }, vertexShader: ARC_V, fragmentShader: ARC_F, ...blend }));
-      m.rotation.order = 'YXZ'; m.position.set(pos.x, pos.y + (heavy ? 1.05 : 1.2), pos.z); m.rotation.set(heavy ? -.42 : -.34, yaw, heavy ? -.2 : [.62, -.68, 1.15][combo % 3]); if (combo % 2) m.scale.x = -1; m.renderOrder = 7; m.frustumCulled = false; scene.add(m); arcs.push({ m, t: 0, life: heavy ? .46 : .3 });
+      m.rotation.order = 'YXZ'; m.position.set(pos.x, pos.y + (heavy ? 1.05 : 1.2), pos.z); m.rotation.set(heavy ? -.42 : -.34, yaw, heavy ? -.2 : steep ? 1.5 : [.62, -.68, 1.15, -.25][combo % 4]); if (combo % 2) m.scale.x = -1; m.renderOrder = 7; m.frustumCulled = false; scene.add(m); arcs.push({ m, t: 0, life: heavy ? .46 : .3 });
     },
+    /** 突刺：一道收束的光錐加上沿線火花 */
+    pierce(pos, yaw, color = 0xcfe8f2) { const sx = Math.sin(yaw), cz = Math.cos(yaw), y = pos.y + 1.15; for (let i = some(20); i--;) { const t = R(), a = R() * TAU, q = .28 * (1 - t); add(K.spark, pos.x + sx * (1 + t * 2.6) + Math.cos(a) * q, y + Math.sin(a) * q, pos.z + cz * (1 + t * 2.6) + Math.cos(a) * q, { vx: sx * rr(9, 17), vz: cz * rr(9, 17), vy: rr(-.4, .4), drag: 5, life: rr(.12, .26), size: rr(.04, .1), aux: 1.6, color, add: 1, in: .01, hold: .4 }); } add(K.shock, pos.x + sx * 3, y, pos.z + cz * 3, { life: .22, size: 1.9, color, add: 1, alpha: .45, in: .01, hold: .1 }); api.shock(pos.x + sx * 3, y, pos.z + cz * 3, 1.8, .6, .28); },
+    /** 劍技蓄光：光點往劍身收攏 */
+    charge(at, yaw, color) { const p = at(); for (let i = some(22); i--;) { const a = R() * TAU, r = rr(.7, 1.5), h = rr(.4, 2), l = rr(.16, .28); add(K.spark, p.x + Math.sin(a) * r, p.y + h, p.z + Math.cos(a) * r, { vx: -Math.sin(a) * r / l, vz: -Math.cos(a) * r / l, vy: (1.2 - h) / l, life: l, size: rr(.03, .055), aux: .5, color, add: 1, in: .2, hold: .8 }); } },
+    /** 盾牌格擋 */
+    guard(x, y, z) { add(K.flash, x, y, z, { life: .1, size: 1.1, color: 0xfff0cf, add: 1, rot: R(), in: .01 }); for (let i = some(12); i--;) { v3.set(R() - .5, R() - .2, R() - .5).normalize().multiplyScalar(rr(3, 8)); add(K.spark, x, y, z, { vx: v3.x, vy: v3.y, vz: v3.z, g: 13, drag: 3, life: rr(.12, .3), size: .035, aux: 1.3, color: 0xffd9a0, add: 1, in: .01 }); } },
+    /** 劍身殘影：每幀記下劍根與劍尖的實際位置，連成光帶 */
+    blade(base, tip, color, k = 1) { const c = ribbon.now; if (!ribbon.on) c.length = 0; ribbon.on = 2; c.unshift({ a: base.clone(), b: tip.clone(), t: 0 }); if (c.length > 14) c.pop(); ribbon.mat.uniforms.uCol.value.set(color); ribbon.mat.uniforms.uK.value = k; },
     /** 地面預警：填滿即判定。形狀與判定範圍一致 */
-    marker(r, arc) { const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uMarks: { value: marks }, uK: { value: 0 }, uArc: { value: arc }, uTime: { value: R() * 9 }, uR: { value: r } }, vertexShader: ARC_V, fragmentShader: MARK_F, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 })); m.renderOrder = 3; scene.add(m); return m; },
+    marker(r, arc) { const seg = Math.min(26, Math.ceil(r * 3)), m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2, seg, seg).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uMarks: { value: marks }, uK: { value: 0 }, uArc: { value: arc }, uTime: { value: R() * 9 }, uR: { value: r } }, vertexShader: ARC_V, fragmentShader: MARK_F, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 })); m.renderOrder = 3; scene.add(m); return m; },
     /** 常駐霧氣或沙塵。每次呼叫丟一團 */
     drift(x, y, z, size, color, { alpha = .2, life = 5, wind = [.5, 0], ground = y - size * .35, rise = .05 } = {}) { return add(K.mist, x, y, z, { vx: wind[0] * rr(.7, 1.3), vz: wind[1] * rr(.7, 1.3), vy: rise, life, size, grow: 1.35, color, alpha, ground, rot: R() * TAU, spin: rr(-.05, .05), in: .3, hold: .5 }); },
   };
@@ -165,26 +189,37 @@ export function createVfx(scene, { quality = 'medium', reduce = () => false } = 
 const FULL = /* glsl */`varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 /** 無效值（NaN）與極端亮點先擋下，避免單一壞像素被光暈放大。
  *  後製：四階降採樣光暈、最多三道折射震波、輕度調色與暗角。低畫質不啟用。 */
-export function createPost(renderer, { warm = [1, 1, 1], shade = [1, 1, 1], bloom = .5, contrast = 1.05, saturation = 1 } = {}) {
-  const rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, ...o }), main = rt({ samples: 4 }), down = [0, 1, 2, 3].map(() => rt({ depthBuffer: false })), up = [0, 1, 2].map(() => rt({ depthBuffer: false }));
+export function createPost(renderer, { warm = [1, 1, 1], shade = [1, 1, 1], bloom = .5, contrast = 1.05, saturation = 1, water = false } = {}) {
+  const rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, ...o }), main = rt({ samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }), aoA = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), aoB = aoA.clone(), down = [0, 1, 2, 3].map(() => rt({ depthBuffer: false })), up = [0, 1, 2].map(() => rt({ depthBuffer: false }));
   const quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); quad.frustumCulled = false; const cam = new THREE.Camera();
   const mat = (f, u) => new THREE.ShaderMaterial({ vertexShader: FULL, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false }), tx = () => ({ value: null }), px = () => ({ value: new THREE.Vector2() });
   const dm = mat(`uniform sampler2D a; uniform vec2 p; uniform float first; varying vec2 vUv; vec3 ok(vec3 c){ return vec3(c.r > 0. ? min(c.r, 64.) : 0., c.g > 0. ? min(c.g, 64.) : 0., c.b > 0. ? min(c.b, 64.) : 0.); } vec3 s(vec2 o){ return min(ok(texture2D(a, vUv + o * p).rgb), vec3(9.)); } void main(){ vec3 c = s(vec2(0.))*.25 + (s(vec2(1.))+s(vec2(-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.)))*.125 + (s(vec2(2.,0.))+s(vec2(-2.,0.))+s(vec2(0.,2.))+s(vec2(0.,-2.)))*.0625; if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.95,2.1,l); } gl_FragColor=vec4(c,1.); }`, { a: tx(), p: px(), first: { value: 0 } });
   const um = mat(`uniform sampler2D a, b; uniform vec2 p; varying vec2 vUv; void main(){ vec3 c=vec3(0.); for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) c+=texture2D(a,vUv+vec2(x,y)*p).rgb*(x==0?2.:1.)*(y==0?2.:1.); gl_FragColor=vec4(c/16.*.8+texture2D(b,vUv).rgb,1.); }`, { a: tx(), b: tx(), p: px() });
-  const fm = mat(`uniform sampler2D a, b; uniform vec4 w[3]; uniform float ws[3]; uniform float asp, bl, con, sat; uniform vec3 warm, shade; varying vec2 vUv; vec3 ok(vec3 c){ return vec3(c.r > 0. ? min(c.r, 64.) : 0., c.g > 0. ? min(c.g, 64.) : 0., c.b > 0. ? min(c.b, 64.) : 0.); }
+  // 環境光遮蔽：由深度還原位置與法線，半解析度取樣後做保邊模糊；只在精細與均衡畫質啟用
+  const Z = 'uniform sampler2D d; uniform vec2 nf, tanF; varying vec2 vUv; float lin(vec2 u){ float z = texture2D(d, u).r * 2. - 1.; return 2. * nf.x * nf.y / (nf.y + nf.x - z * (nf.y - nf.x)); } vec3 pos(vec2 u){ float z = lin(u); return vec3((u * 2. - 1.) * tanF * z, -z); }';
+  const am = mat(`${Z} uniform vec2 p; uniform vec4 wy; float ign(vec2 q){ return fract(52.9829189 * fract(dot(q, vec2(.06711056, .00583715)))); }
+    void main(){ vec3 P = pos(vUv); float z = -P.z; if (z > 60. || (wy.w > 0. && dot(wy, vec4(P, 1.)) < -.03)) { gl_FragColor = vec4(1.); return; } /* 水面以下的東西已經被水色蓋住，不再加遮蔽 */
+      vec3 r = pos(vUv + vec2(p.x, 0.)) - P, l = P - pos(vUv - vec2(p.x, 0.)), u = pos(vUv + vec2(0., p.y)) - P, w = P - pos(vUv - vec2(0., p.y)); vec3 N = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(w.z) ? u : w));
+      float R = .85, rad = clamp(R / (z * tanF.y) * .5, .004, .16), a0 = ign(gl_FragCoord.xy) * 6.283, o = 0.; for (int i = 0; i < 11; i++) { float k = (float(i) + .5) / 11., a = a0 + float(i) * 2.39996; vec2 q = vUv + vec2(cos(a) * tanF.y / tanF.x, sin(a)) * rad * sqrt(k); vec3 v = pos(q) - P; float L = length(v) + 1e-4; o += max(0., dot(v / L, N) - .12) * smoothstep(R * 1.7, R * .3, L); }
+      float ao = clamp(1. - o / 11. * 2.7, 0., 1.); gl_FragColor = vec4(mix(ao, 1., smoothstep(32., 58., z))); }`, { d: tx(), nf: px(), tanF: px(), p: px(), wy: { value: new THREE.Vector4() } });
+  const bm = mat(`${Z} uniform sampler2D a; uniform vec2 dir; void main(){ float z = lin(vUv), s = 0., w = 0.; for (int i = -3; i <= 3; i++) { vec2 q = vUv + dir * float(i); float g = exp(-float(i * i) * .16) * exp(-abs(lin(q) - z) * 3.5 / (1. + z * .06)); s += texture2D(a, q).r * g; w += g; } gl_FragColor = vec4(s / max(w, 1e-4)); }`, { a: tx(), d: tx(), nf: px(), tanF: px(), dir: px() });
+  const fm = mat(`uniform sampler2D ao; uniform float aoK; uniform sampler2D a, b; uniform vec4 w[3]; uniform float ws[3]; uniform float asp, bl, con, sat; uniform vec3 warm, shade; varying vec2 vUv; vec3 ok(vec3 c){ return vec3(c.r > 0. ? min(c.r, 64.) : 0., c.g > 0. ? min(c.g, 64.) : 0., c.b > 0. ? min(c.b, 64.) : 0.); }
     void main(){ vec2 uv=vUv, off=vec2(0.); float tint=0.; for(int i=0;i<3;i++){ if(ws[i]<=0.) continue; vec2 d=(vUv-w[i].xy)*vec2(asp,1.); float l=length(d)+1e-5, q=(l-w[i].z)/w[i].w, r=exp(-q*q*3.); off+=d/l*r*ws[i]*vec2(1./asp,1.); tint+=r*ws[i]; }
-    vec3 c=ok(vec3(texture2D(a,uv-off*1.12).r,texture2D(a,uv-off).g,texture2D(a,uv-off*.88).b))+texture2D(b,uv-off).rgb*bl; c+=tint*.35; float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,sat); c*=mix(shade,warm,smoothstep(.02,.8,l)); vec2 v=vUv-.5; c*=1.-dot(v,v)*.42; gl_FragColor=vec4(max(c,0.),1.);
+    vec3 c=ok(vec3(texture2D(a,uv-off*1.12).r,texture2D(a,uv-off).g,texture2D(a,uv-off*.88).b)); { float o = mix(1., texture2D(ao, uv - off).r, aoK), lum = dot(c, vec3(.2126, .7152, .0722)); o = mix(o, 1., smoothstep(.7, 1.6, lum)); c *= mix(vec3(o), vec3(1.), vec3(.02, .06, .05) * (1. - o)); } c += texture2D(b,uv-off).rgb*bl; c+=tint*.35; float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,sat); c*=mix(shade,warm,smoothstep(.02,.8,l)); vec2 v=vUv-.5; c*=1.-dot(v,v)*.42; gl_FragColor=vec4(max(c,0.),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    gl_FragColor.rgb=clamp((gl_FragColor.rgb-.5)*con+.5,0.,1.); }`, { a: tx(), b: tx(), w: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, ws: { value: [0, 0, 0] }, asp: { value: 1 }, bl: { value: bloom }, con: { value: contrast }, sat: { value: saturation }, warm: { value: new THREE.Vector3(...warm) }, shade: { value: new THREE.Vector3(...shade) } });
+    gl_FragColor.rgb=clamp((gl_FragColor.rgb-.5)*con+.5,0.,1.); }`, { ao: tx(), aoK: { value: .85 }, a: tx(), b: tx(), w: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, ws: { value: [0, 0, 0] }, asp: { value: 1 }, bl: { value: bloom }, con: { value: contrast }, sat: { value: saturation }, warm: { value: new THREE.Vector3(...warm) }, shade: { value: new THREE.Vector3(...shade) } });
   const size = new THREE.Vector2(), q = new THREE.Vector3(), pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(quad, cam); };
-  function fit() { renderer.getDrawingBufferSize(size); if (main.width === size.x && main.height === size.y) return; main.setSize(size.x, size.y); down.forEach((t, i) => t.setSize(Math.max(2, size.x >> (i + 1)), Math.max(2, size.y >> (i + 1)))); up.forEach((t, i) => t.setSize(down[i].width, down[i].height)); }
+  function fit() { renderer.getDrawingBufferSize(size); if (main.width === size.x && main.height === size.y) return; main.setSize(size.x, size.y); down.forEach((t, i) => t.setSize(Math.max(2, size.x >> (i + 1)), Math.max(2, size.y >> (i + 1)))); up.forEach((t, i) => t.setSize(down[i].width, down[i].height)); for (const t of [aoA, aoB]) t.setSize(Math.max(2, size.x >> 1), Math.max(2, size.y >> 1)); }
   return {
+    /** 主畫面的深度圖：水面拿去算混濁 */
+    get depth() { return main.depthTexture; },
     render(scene, camera, waves = []) {
       fit(); const shadow = renderer.shadowMap.autoUpdate; renderer.setRenderTarget(main); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = false;
       let src = main; down.forEach((t, i) => { dm.uniforms.a.value = src.texture; dm.uniforms.p.value.set(1 / src.width, 1 / src.height); dm.uniforms.first.value = i ? 0 : 1; pass(dm, t); src = t; });
       for (let i = 2; i >= 0; i--) { um.uniforms.a.value = src.texture; um.uniforms.b.value = down[i].texture; um.uniforms.p.value.set(1 / src.width, 1 / src.height); pass(um, up[i]); src = up[i]; }
-      const f = fm.uniforms; f.a.value = main.texture; f.b.value = src.texture; f.asp.value = camera.aspect; const focal = camera.projectionMatrix.elements[5] * .5;
+      { const pm = camera.projectionMatrix.elements; for (const m of [am, bm]) { m.uniforms.d.value = main.depthTexture; m.uniforms.nf.value.set(camera.near, camera.far); m.uniforms.tanF.value.set(1 / pm[0], 1 / pm[5]); } am.uniforms.p.value.set(1 / main.width, 1 / main.height); { const e = camera.matrixWorld.elements; am.uniforms.wy.value.set(e[1], e[5], e[9], water ? e[13] : 0); } pass(am, aoA); bm.uniforms.a.value = aoA.texture; bm.uniforms.dir.value.set(1 / aoA.width, 0); pass(bm, aoB); bm.uniforms.a.value = aoB.texture; bm.uniforms.dir.value.set(0, 1 / aoA.height); pass(bm, aoA); }
+      const f = fm.uniforms; f.ao.value = aoA.texture; f.a.value = main.texture; f.b.value = src.texture; f.asp.value = camera.aspect; const focal = camera.projectionMatrix.elements[5] * .5;
       for (let i = 0; i < 3; i++) { const o = waves[i]; f.ws.value[i] = 0; if (!o) continue; q.copy(o.p).applyMatrix4(camera.matrixWorldInverse); const z = -q.z; if (z < .5) continue; const k = o.t / o.life, r = o.r * (1 - (1 - k) ** 2.4) * focal / z; q.copy(o.p).project(camera); f.w.value[i].set(q.x * .5 + .5, q.y * .5 + .5, r, Math.max(.012, r * .28)); f.ws.value[i] = o.s * (1 - k) * Math.min(.028, .16 / z); }
       pass(fm, null); renderer.shadowMap.autoUpdate = shadow;
     },

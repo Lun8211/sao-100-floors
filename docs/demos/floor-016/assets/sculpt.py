@@ -11,6 +11,7 @@ def noise(shape, beta, seed):
 def euler(rx, ry, rz):
     a, b, c = np.cos([rx, ry, rz]); d, e, f = np.sin([rx, ry, rz]); return np.array([[1, 0, 0], [0, a, -d], [0, d, a]]) @ np.array([[b, 0, e], [0, 1, 0], [-e, 0, b]]) @ np.array([[c, -f, 0], [f, c, 0], [0, 0, 1]])
 class Clay:
+    crisp = 3.
     def __init__(s, lo, hi, h):
         s.lo, s.h = np.array(lo, float), h; s.n = np.ceil((np.array(hi) - s.lo) / h).astype(int) + 1; s.D = np.full(s.n, 9., f32); s.C = np.zeros((*s.n, 4), f32); s.C[..., 3] = .6
     def box(s, lo, hi):
@@ -21,7 +22,7 @@ class Clay:
         d, D = np.broadcast_to(f(*p), s.D[sl].shape), s.D[sl]
         if cut: h = np.clip(.5 - .5 * (D + d) / k, 0, 1); s.D[sl] = D * (1 - h) - d * h + k * h * (1 - h)
         else: h = np.clip(.5 + .5 * (D - d) / k, 0, 1); s.D[sl] = D * (1 - h) + d * h - k * h * (1 - h)
-        if col is not None: c = np.append(rgb(col), rough).astype(f32); s.C[sl] += (c - s.C[sl]) * h[..., None]
+        if col is not None: c = np.append(rgb(col), rough).astype(f32); s.C[sl] += (c - s.C[sl]) * np.clip((h - .5) * s.crisp + .5, 0, 1)[..., None] # 顏色交界比形體交界更利落
         return s
     def ell(s, c, r, col, k=.03, rot=None, **o):
         c, r = np.array(c, float), np.array(r, float); R = euler(*rot) if rot else np.eye(3); e = np.abs(R) @ r
@@ -76,7 +77,7 @@ class Clay:
         for i, st in enumerate((2, 4, 8, 15)): k = .5 ** i; A += k * np.clip(1 - at(D, v + N * st) / (st * s.h), 0, 1); w += k
         occ = 1 - np.clip(A / w * 1.5 * ao, 0, .85); C = np.stack([at(s.C[..., i], v) for i in range(4)], 1); P = v * s.h + s.lo
         for f in getattr(s, '_paint', []): C = f(P, N, C, occ)
-        C[:, :3] *= (occ ** .75)[:, None]; fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]);
+        C[:, :3] *= occ[:, None] ** np.array([.6, .8, .88], f32); fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]);
         if (fn * N[t[:, 0]]).sum() < 0: t = t[:, ::-1]
         return P.astype(f32), N.astype(f32), np.clip(C, 0, 1).astype(f32), t.astype(np.uint32)
 def write_glb(path, parts):
