@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getSmartGltfLoader, loadModelFromUrl } from '../../../../shared/models/rig-loader.js';
+import { loadKiritoAvatar } from '../../../../shared/avatar/kirito-rig.js';
 import { getTerrainHeight } from './zones.js';
 
 const SHARED_PLAYERS = new URL('../../../../shared/models/players/', import.meta.url);
@@ -54,7 +55,28 @@ function loadGltf(url) {
  * On desktop loads full + low and allows switching LOD by camera distance.
  */
 export async function loadHero({ lowPower = false } = {}) {
-  const lowRes = await loadModelFromUrl(HERO_SPEC.lowUrl, { targetHeight: HERO_SPEC.height, role: 'player' });
+  // The generic loader returns native 46-bone models without an animation controller.
+  const loadAnimatedHero = async (playerUrl) => {
+    const avatar = await loadKiritoAvatar({
+      playerUrl,
+      targetHeight: HERO_SPEC.height,
+      role: 'player',
+      form: 'relaxed',
+      weaponPreset: null,
+      offhandPreset: null,
+      enableFallback: false,
+      frustumCulled: false,
+    });
+    if (!avatar) return null;
+    const clips = new Set(avatar.animations.map(clip => clip.name));
+    const missing = ['Idle', 'Walk', 'Run', 'Slash1', 'SkillHorizontal', 'Parry', 'DodgeStep'].filter(name => !clips.has(name));
+    if (missing.length) {
+      avatar.dispose();
+      throw new Error('[floor027] hero_kirito animations missing: ' + missing.join(', '));
+    }
+    return avatar;
+  };
+  const lowRes = await loadAnimatedHero(HERO_SPEC.lowUrl);
   // Gold texture budget: the full hero's 2K maps cost ~48 MB (RGBA8 + mips); the 11.5k-tri
   // hero_kirito_low keeps the same silhouette and 512px maps, so it is the hero on every device.
   const fullRes = null;
@@ -82,9 +104,18 @@ export async function loadHero({ lowPower = false } = {}) {
     group,
     full,
     low,
-    update(_dt, pose = {}) {
+    update(dt, pose = {}) {
       const active = useLow ? lowRes : (fullRes || lowRes);
-      if (typeof active?.updatePose === 'function') active.updatePose(pose);
+      const nextPose = { ...pose, dt };
+      if (typeof active?.updatePose === 'function') active.updatePose(nextPose);
+    },
+    get animated() {
+      const active = useLow ? lowRes : (fullRes || lowRes);
+      return typeof active?.updatePose === 'function';
+    },
+    getState() {
+      const active = useLow ? lowRes : (fullRes || lowRes);
+      return active?.getState?.() ?? null;
     },
     setLod(preferLow) {
       if (lowPower) return;

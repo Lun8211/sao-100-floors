@@ -136,6 +136,17 @@ async function boot() {
 
   setLoad('載入主角 hero_kirito…');
   let hero = await loadHero({ lowPower: isMobile });
+  let heroTime = 0;
+  let heroWalkPhase = 0;
+  let heroPoseSpeed = 0;
+  let heroSkill = false;
+  let heroAttackStarted = false;
+  let heroAttackConsumed = false;
+  function resetHeroAttack(skill = false) {
+    heroSkill = skill;
+    heroAttackStarted = false;
+    heroAttackConsumed = false;
+  }
   if (hero) {
     if (isMobile) downscaleObjectMaps(hero.group, 512);
     playerRoot.add(hero.group);
@@ -444,6 +455,7 @@ function simplifyTemplateForPhone(root, targetTris) {
     if (modalOpen() || player.attackCd > 0 || state.ended) return 'rejected';
     if (contentCtl) {
       player.attackCd = 0.5;
+      resetHeroAttack();
       audio.playSfx('swing', { volume: 0.6 });
       const res = contentCtl.playerAttack?.({ facing: player.yaw });
       visuals?.handleEvent?.({ type: 'skill', position: { x: player.pos.x, y: player.pos.y, z: player.pos.z }, trail: { yaw: player.yaw, color: 'kirito', radius: 1.7 } });
@@ -451,6 +463,7 @@ function simplifyTemplateForPhone(root, targetTris) {
       return 'accepted';
     }
     player.attackCd = 0.5;
+    resetHeroAttack();
     audio.playSfx('swing', { volume: 0.6 });
     const toBoss = new THREE.Vector3().subVectors(boss.pos, player.pos);
     const dist = Math.hypot(toBoss.x, toBoss.z);
@@ -487,6 +500,7 @@ function simplifyTemplateForPhone(root, targetTris) {
     if (modalOpen() || player.attackCd > 0 || state.ended) return 'rejected';
     if (contentCtl?.playerSkill) {
       player.attackCd = 0.7;
+      resetHeroAttack(true);
       audio.playSfx('swing', { volume: 0.75 });
       const res = contentCtl.playerSkill({ facing: player.yaw });
       visuals?.handleEvent?.({ type: 'skill', position: { x: player.pos.x, y: player.pos.y, z: player.pos.z }, name: { zh: '水平四方斬', en: 'Horizontal Square' }, trail: { yaw: player.yaw, color: '#ffb347', radius: 2.2, life: 0.26 } });
@@ -1412,9 +1426,39 @@ function simplifyTemplateForPhone(root, targetTris) {
     playerRoot.position.copy(player.pos);
     playerRoot.rotation.y = player.yaw;
     if (hero) {
-      hero.update(simDt);
-      const bob = speedNow > 0.1 ? Math.abs(Math.sin(now * 0.012)) * 0.05 : 0;
-      hero.group.position.y = bob;
+      // Hold the current locomotion state while dialogue, menus, or hitstop pause the simulation.
+      if (simDt > 0) {
+        // Kirito rig: Walk >= 0.06, Run >= 0.48, Sprint >= 0.96. Avoid the hunched Sprint clip.
+        if (speedNow <= 0.1) heroPoseSpeed = 0;
+        else if (input.held.sprint || player.dodge > 0 || speedNow > 4.4 + 1e-6) heroPoseSpeed = 0.76;
+        else heroPoseSpeed = 0.35;
+        heroTime += simDt;
+        if (heroPoseSpeed > 0) {
+          heroWalkPhase = (heroWalkPhase + simDt * Math.PI * 2 / (heroPoseSpeed >= 0.48 ? 0.75 : 1.0)) % (Math.PI * 2);
+        }
+      }
+      let attackType = 'none';
+      if (player.parry > 0) attackType = 'parry';
+      else if (player.dodge > 0) attackType = 'dodge';
+      else if (player.attackCd > 0.25 && !heroAttackConsumed) attackType = heroSkill ? 'skill' : 'attack';
+      if (attackType === 'attack' || attackType === 'skill') heroAttackStarted = true;
+      else if ((attackType === 'parry' || attackType === 'dodge') && heroAttackStarted) {
+        // Do not replay an attack that was interrupted by a parry or dodge.
+        heroAttackConsumed = true;
+      }
+      hero.update(simDt, {
+        dt: simDt,
+        speed: heroPoseSpeed,
+        walkPhase: heroWalkPhase,
+        time: heroTime,
+        combatReady: Boolean(state.bossOn || player.attackCd > 0),
+        attackType,
+      });
+      if (hero.animated) {
+        hero.group.position.y = 0;
+      } else {
+        hero.group.position.y = speedNow > 0.1 ? Math.abs(Math.sin(now * 0.012)) * 0.05 : 0;
+      }
       const camDist = camera.position.distanceTo(player.pos);
       hero.setLod(camDist > 28 ? 'low' : 'high');
     }
