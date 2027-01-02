@@ -2,6 +2,7 @@
 import {articulate,shieldCentre,gripSpecs} from './knight-hands.js';
 import {styleRain,enabledRain} from './rain.js';
 import {styleZhou} from './zhou.js';
+import {folkRole,enabledFolk,rigFolk,styleFolk} from './folk.js';
 // Original F054 characters. Garment patterns and the skeleton share bind-space
 // coordinates (metres, forward +Z). Bind-space grain follows the skin.
 import * as T from 'three';
@@ -1026,7 +1027,10 @@ export function createActor(kind='hero',guest=null) {
   }
   const newRain=rain&&!guest&&enabledRain();
   if(newRain)locks.position.set(-.083,-.012,-.098);
-  const controls=(kind==='zhou'&&!guest)||newRain?articulate(limbs,bone,false,newRain):null;
+  // Residents with a pattern sheet get finger joints and their own hanging joints.
+  const folk=enabledFolk()?folkRole(kind,guest):null;
+  if(folk)rigFolk(folk,{bone,limbs,hips,chest});
+  const controls=(kind==='zhou'&&!guest)||newRain||folk?articulate(limbs,bone,false,newRain):null;
   const fingers=newRain?(args={})=>{
     look?.carry?.(!!args.weapon);
     controls({...args,shield:false});
@@ -1100,7 +1104,8 @@ export function createActor(kind='hero',guest=null) {
   const mount=limbs[1].hand.userData.mount;
   mount?.scale.setScalar(.78);
   const social=hero?gestures({limbs,chest,head,kind}):null;
-  const look=newRain?styleRain({root,head,eyes,mouth,body}):kind==='zhou'&&!guest?styleZhou({root,head,eyes,mouth,body}):null;
+  const look=newRain?styleRain({root,head,eyes,mouth,body}):kind==='zhou'&&!guest?styleZhou({root,head,eyes,mouth,body}):
+    folk?styleFolk({root,head,eyes,mouth,body,role:folk}):null;
   let gait=0, movement=0, wave=0, parry=0;
   // Attention. The root stays with its single writer: a turn commanded there
   // is replayed below it as eyes, head, chest, then hips. `turn` is the hips
@@ -1289,6 +1294,7 @@ export function createActor(kind='hero',guest=null) {
       elbow.rotation.x=-.21-.52*walk-.18*dip;
       hand.rotation.set(0,0,0);
       elbow.rotation.y=0;
+      if(root.userData.rain)elbow.rotation.z=0;
       if(hero) {
         arm.rotation.z+=rest*(right?-.097:-.077);
         if(!right) elbow.rotation.x-=rest*(.31+.056*breath);
@@ -1374,16 +1380,24 @@ export function createActor(kind='hero',guest=null) {
       const easeOut=rest*(1-reach);
       limbs[0].arm.rotation.z-=.10*(easeOut-quiet*(1-reach));
       limbs[1].arm.rotation.z+=.14*(rest-quiet);
-      fingers({time:t,left:{open:.48+.12*walk,grip:0},right:{open:Math.max(.48*rest,reach),grip:blade.visible?.81:.08*walk},weapon:blade.visible});
-      limbs[0].hand.rotation.y=1.15*reach+.71*quiet*(1-reach);
-      limbs[1].hand.rotation.y=-.71*quiet;
-      limbs[0].hand.rotation.z-=.103*quiet*(1-reach);
-      limbs[1].hand.rotation.z+=.103*quiet;
+      fingers({time:t,left:{open:.48+.12*walk-.05*quiet,grip:0},right:{open:Math.max(.48*rest-.05*quiet,reach),grip:blade.visible?.81:.08*walk},weapon:blade.visible});
+      // Turn the resting palms out from the skirt, retaining the original
+      // raised hand, drawn blade and formal dance trajectories.
+      const relax=quiet*(1-reach);
+      limbs[0].arm.rotation.z+=0.09*relax;
+      limbs[1].arm.rotation.z-=0.09*relax;
+      limbs[0].elbow.rotation.z=-0.217*relax;
+      limbs[1].elbow.rotation.z=0.217*relax;
+      limbs[0].hand.rotation.y=1.15*reach+0.92*relax;
+      limbs[1].hand.rotation.y=-quiet;
+      limbs[0].hand.rotation.z-=0.203*relax;
+      limbs[1].hand.rotation.z+=0.192*quiet;
       head.rotation.z+=.048*quiet*(1-reach);
-      head.rotation.x-=.065*quiet*(1-reach);
+      head.rotation.x-=0.131*quiet*(1-reach);
       limbs[0].arm.rotation.z-=.27*reach;
       limbs[0].arm.rotation.x+=.18*reach;
     }
+    if(folk)look?.hands?.({fingers:controls,t,gesture:weight,walk,rest,state,limbs});
     const lowest=Math.min(soleHeight(limbs[0].foot),soleHeight(limbs[1].foot));
     hips.position.y+=.002-lowest+(lead?0:.03*walk*stride*stride);
     if(kind==='zhou'){
@@ -1425,6 +1439,7 @@ export function createActor(kind='hero',guest=null) {
         }
       }
     }
+    look?.sweep?.(limbs[0].arm.rotation.x);
     suit?.update(clock,dt,gait,walk,state,wave,faceWeights,lunge,parry,dip);
   }
   // Gear collapses at its own attachment in bind space. This does not

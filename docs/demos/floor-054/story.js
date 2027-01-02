@@ -352,8 +352,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
         if(!journal.world.lift||!journal.world.brake)return ui.note(L('先通過兩座金扉','Pass both gates first'));
         if(!party.decided())return party.speak(brief);
         if(journal.trial)return ui.say(L('王街盡頭 · 最後撤退點','End of Kingsway · Last retreat'),
-          L('門後是阿斯特。進門之後不能撤退，倒下就失去本趟還沒帶回的東西。現在撤退可以把本趟收穫帶回去。',
-            'Aster waits behind these doors. There is no retreat inside, and defeat loses whatever this run has not brought back. Retreat now to keep this run’s finds.'),
+          L('門後是阿斯特。','Aster waits behind these doors. ')+g.trial.outlook('doors'),
           [[L('再想想','Not yet')],[L('推門迎戰 · 雙人','Open the doors · Duo'),()=>{g.raidSize=2;visit('boss','entry')}],
            [L('從這裡撤退，帶回','Retreat here and keep'),()=>g.trial.retreat('doors')]],'ONE LIFE   /   054');
         const ally=has('raid')?L('小雨','Rain'):L('樫','Oak');
@@ -422,15 +421,15 @@ export function story(g,journal,ui,sfx,save,visit,attend){
        ...(party.decided()?[[L('看第二支舞','Watch the second dance'),()=>attend(null,true,has('raid')?'raid':'teach')]]:[])],L('主線完成　／　退後一步','QUEST COMPLETE   /   ONE STEP BACK'));
   }
   function area(){
-    if(g.zone==='lake')return [L('星降湖','Starfall Lake'),L('安全區　／　宮苑石階','SAFE ZONE · LAKE')];
-    if(g.zone==='shop'||g.zone==='inn')return [g.zone==='shop'?L('花冠鋪','Florist'):inn(),L('安全區　／　月桂城','SAFE ZONE · LAUREL CITY')];
+    if(g.zone==='lake')return [L('星降湖','Starfall Lake'),L('安全圈　／　宮苑石階','SAFE ZONE · LAKE')];
+    if(g.zone==='shop'||g.zone==='inn')return [g.zone==='shop'?L('花冠鋪','Florist'):inn(),L('安全圈　／　月桂城','SAFE ZONE · LAUREL CITY')];
     if(g.zone==='tower')return [L('王冠迴廊','Crown Gallery'),L('迷宮區　／　雙扉廊','LABYRINTH')];
     if(g.zone==='boss')return [L('王街盡頭','End of Kingsway'),L('守層區','BOSS CHAMBER')];
     if(g.p.z<-21)return [L('雲崖花徑','Cliffside Walk'),L('野外　／　星降湖畔','WILDERNESS')];
-    if(g.p.z<-11)return [L('月桂城','Laurel City'),L('安全區　／　北門','SAFE ZONE · NORTH')];
+    if(g.p.z<-11)return [L('月桂城','Laurel City'),L('安全圈　／　北門','SAFE ZONE · NORTH')];
     if(Math.abs(g.p.z-LAKE_TURN.z)<LAKE_TURN.halfWidth&&g.p.x>-2)
-      return [L('月桂城','Laurel City'),L('安全區　／　宮苑石階','SAFE ZONE · GARDEN STEPS')];
-    return [L('月桂城','Laurel City'),L('安全區　／　花冠鋪','SAFE ZONE')];
+      return [L('月桂城','Laurel City'),L('安全圈　／　宮苑石階','SAFE ZONE · GARDEN STEPS')];
+    return [L('月桂城','Laurel City'),L('安全圈　／　花冠鋪','SAFE ZONE')];
   }
   function dispose(){relay?.dispose();runner?.dispose();rails?.dispose();steps?.dispose()}
   return {get relayActive(){return !!relay?.moving()},

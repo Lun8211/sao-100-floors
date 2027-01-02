@@ -12,29 +12,35 @@ function calfskin(){
   const ctx=image.getContext('2d');if(!ctx)return null;
   ctx.setTransform(3,0,0,3,160,30);
   const base=ctx.createLinearGradient(-44,0,44,0);
-  for(const [t,c] of [[0,'#562b23'],[.26,'#884c35'],[.59,'#955139'],[.85,'#7f4133'],[1,'#612d22']])base.addColorStop(t,c);
-  ctx.fillStyle=base;ctx.fillRect(-54,-10,108,172);
+  for(const [t,c] of [[0,'#41201c'],[.24,'#73402c'],[.44,'#91553c'],[.7,'#76412e'],[1,'#4b261f']])base.addColorStop(t,c);
+  ctx.fillStyle=base;ctx.fillRect(-54,-10,108,182);
   const line=(points,width,c,dash=[])=>{
     ctx.beginPath();ctx.moveTo(...points[0]);
     for(const p of points.slice(1))ctx.lineTo(...p);
     ctx.strokeStyle=c;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();
   };
   ctx.lineJoin=ctx.lineCap='round';
-  // Bound cuff and double saddle-stitched darts. Creases stay in bind space.
-  const band=[[-50,8],[-24,9],[0,12],[24,9],[50,8]];
-  line(band,8,'#54261c');line(band,5,'#88422b');line(band,.95,'#ffce81',[2,1.6]);
-  for(const k of [1]){
-    const seam=[[k*8,17],[k*13,36],[k*17,55]];
-    line(seam,2,'#57231a9c');line(seam,.74,'#efa96f',[1.45,1.72]);
+  // The leather is cut from a single chart. Three darts lead from the
+  // rolled wrist to the arc over the knuckles, as on the travel sheet.
+  const band=[[-51,2],[-25,3],[0,5],[25,3],[51,2]];
+  line(band,10,'#361a16');line(band,7,'#673625');line(band,1,'#c58154');
+  const knuckles=[[-44,61],[-28,65],[-9,66],[10,64],[30,60],[45,58]];
+  line(knuckles,2.5,'#48221b');line(knuckles,.93,'#f9c07f',[1.8,1.5]);
+  for(const k of [-1,0,1]){
+    const seam=[[k*12,14],[k*16,37],[k*20,63-k*2]];
+    line(seam,2.4,'#582e22');line(seam,.93,'#e9b47d',[1.8,1.7]);
+    line(seam.map(([x,y])=>[x+1.75,y]),1.3,'#eea56a44');
   }
-  for(let i=0;i<2;i++){
-    const z=[30,10,-10,-29][i];
-    const y=[103,106,104,100][i];
-    for(const [a,w] of [[y,6],[y+4,4],[y+20,3]]){
-      line([[z-w,a],[z,a+1.4],[z+w,a-.6]],1.1,'#451f1999');
-      line([[z-w,a+1.35],[z,a+2.5],[z+w,a+.75]],.67,'#eda46799');
+  for(let i=0;i<4;i++){
+    const z=[30,10,-10,-29][i],y=[103,106,104,100][i];
+    // Shade both edges to separate relaxed fingers at play distance.
+    line([[z-9,70],[z-9,y],[z-8,y+23],[z-6,y+40]],3.6,'#32151488');
+    line([[z+9,70],[z+9,y],[z+8,y+23],[z+6,y+40]],2.8,'#32151477');
+    line([[z-2,73],[z-2,y-4],[z-3,y+21]],3.6,'#efb37840');
+    for(const [a,w] of [[y-1,6],[y+3,4],[y+20,3]]){
+      line([[z-w,a],[z,a+1.4],[z+w,a-.6]],1.2,'#451f1999');
+      line([[z-w,a+1.35],[z,a+2.5],[z+w,a+.75]],.77,'#eda46799');
     }
-    line([[z-6,71],[z-5,y-4],[z-5,y+16],[z-3,y+28]],.64,'#f4b785ac',[1.7,1.3]);
   }
   kit=new T.CanvasTexture(image);kit.colorSpace=T.SRGBColorSpace;kit.name='Glove';
   return kit;
@@ -51,14 +57,39 @@ export function rainGloves(add,ball){
       // Formal fingers shorten around the knuckle, not around the wrist.
       // The thumb pivot is 26 mm from the palm heel, versus 61–64 for fingers.
       const pivot=digit<0?26+36*T.MathUtils.smoothstep(y,41,60):[61,63,63,64,26][digit];
-      pos.push(s*((ball?182:258)+x*scale)*.001,((ball?835:868)-y*scale-pivot*(1-scale))*.001,
-        ((ball?0:35)+z*scale)*.001);
+      if(ball){
+        pos.push(s*(182+x*scale)*.001,(835-y*scale-pivot*(1-scale))*.001,z*scale*.001);
+      }else{
+        // Leave the cuff inside the sleeve as the wrist turns. Taper
+        // the palm over the metacarpals, preserving the finger webs.
+        const taper=T.MathUtils.smoothstep(y,0,50);
+        let reach=y-.085*Math.max(0,y-36);
+        let outward=x*(1-.15*taper);
+        let along=z*(1-.145*taper);
+        // Turn each relaxed fingertip towards the palm. Ramp in below the
+        // webs, where the neighbouring fingers no longer share vertices.
+        if(digit>=0){
+          const thumb=digit===4;
+          const free=T.MathUtils.smoothstep(y,thumb?44:70,thumb?85:104);
+          const distal=Math.max(0,y-(thumb?56:92));
+          const bend=[.0021,.0027,.0037,.0043,.0015][digit]*distal*distal*0.6;
+          const centerX=[10,11,9,6,-12][digit],centerZ=[30,10,-10,-29,32][digit];
+          outward-=bend+.11*free*(x-centerX);
+          along-=.11*free*(z-centerZ);
+          if(thumb){
+            const pad=T.MathUtils.smoothstep(y,31,73);
+            outward+=7*pad;
+            along-=5*pad;
+          }
+          reach-=free*[5,-2,1.5,4,4][digit]+.23*bend;
+        }
+        pos.push(s*(258+outward)*.001,(868-reach)*.001,
+          (35+along)*.001);
+      }
       if(map){
-        // Fold a symmetric UV chart along the back of the glove. The palm
-        // has no darts; keep the wrist band and finger creases continuous.
-        const palm=(1-T.MathUtils.smoothstep(x,0,10))*(1-T.MathUtils.smoothstep(y,56,72));
-        const u=T.MathUtils.lerp(Math.abs(z),49,palm);
-        uv.push((160+3*u)/320,1-(30+3*y)/512);
+        // Signed Z unfolds all four fingers. Keep the chart inside the
+        // packed atlas even for the hidden, overlapping wrist vertices.
+        uv.push((160+3*z)/320,1-(30+3*Math.max(-9,y))/512);
       }
       colour.set(ball?0xf7b993:map?0xffffff:0x783c29).multiplyScalar(leather[j+6]/1000);
       tint.push(colour.r,colour.g,colour.b);
@@ -86,6 +117,13 @@ export function fitHilt(g,from=0){
   const support=[[10,104,15,22],[11,106,15,22],[9,104,15,22],[6,100,15,20]];
   for(let i=0;i<leather.length/7;i++){
     const k=leather[i*7+3];
+    // Re-seat the thumb pad and the curled fingertips about the unchanged
+    // radial section of the hilt. Retain the slim width along its shaft.
+    wrap[i*3]=-(258+leather[i*7]/100)*.001;
+    wrap[i*3+1]=(868-leather[i*7+1]/100)*.001;
+    // Preserve the checked hilt profile, including the shaft axis.
+    const travelZ=leather[i*7+2]/100;
+    wrap[i*3+2]=(35+travelZ*(k===4?1:1-.105*T.MathUtils.smoothstep(leather[i*7+1]/100,0,50)))*.001;
     // Cup the heel and the thenar pad toward the grip. Hold the wrist
     // edge still and keep the finger webs in contact with the palm.
     if(k===-1){
