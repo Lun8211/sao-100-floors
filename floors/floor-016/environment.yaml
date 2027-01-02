@@ -81,7 +81,15 @@ zones:
     canon_status: "AI 依層主構想擴寫，已由層主審閱"
     temp_c_range: [23.0, 29.0]
     humidity_percent_range: [90, 99]
-    note: "巨根圍成的圓形淺沼，三座水閘全開後鐵閘升起"
+    note: "巨根圍成的圓形淺沼，從迷根林的獸道游進去"
+  - zone_id: "floor-016-rootmaze"
+    name_zh: "迷根林"
+    zone_tag: labyrinth
+    spawn: false
+    canon_status: "AI 新增，待層主審閱"
+    temp_c_range: [22.0, 27.0]
+    humidity_percent_range: [92, 99]
+    note: "北邊鐵閘後面的活根迷宮，三座水閘全開後才進得去；聽不到鳥叫，只有滴水和鱷魚翻身的聲音"
   - zone_id: "floor-016-salt-mirror-heatplain"
     name_zh: "鹽鏡熱原"
     zone_tag: field
