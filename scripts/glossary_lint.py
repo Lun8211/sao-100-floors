@@ -2,10 +2,11 @@
 """Data-driven Glossary Consistency Linter for SAO 100 Floors (stdlib only, UTF-8).
 
 Single source of truth:
-  - Canonical terms are loaded dynamically from systems/dictionary/canon.json.
+  - Canonical terms are loaded dynamically from systems/dictionary/canon.json
+    and shared UI/item terms from systems/dictionary/common.json.
   - Optional mistranslation / variant rules are loaded from
-    systems/dictionary/glossary-rules.json (entries removed from canon.json are
-    automatically skipped so early-stage edits never break CI).
+    systems/dictionary/glossary-rules.json (entries removed from canon.json /
+    common.json are automatically skipped so early-stage edits never break CI).
 
 Usage:
   python scripts/glossary_lint.py --warn                 # scan repo, non-blocking
@@ -24,6 +25,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 CANON_PATH = Path("systems/dictionary/canon.json")
+COMMON_PATH = Path("systems/dictionary/common.json")
 RULES_PATH = Path("systems/dictionary/glossary-rules.json")
 SCAN_DIRS = ("floors", "docs/demos")
 SCAN_SUFFIXES = {".md", ".yaml", ".yml", ".js", ".mjs", ".html"}
@@ -32,15 +34,18 @@ FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 
 
 def load_rules(root: Path) -> list[dict]:
-    """Load active canon entries joined with optional avoid-variant rules."""
-    canon_file = root / CANON_PATH
-    if not canon_file.is_file():
+    """Load active canon and common entries joined with optional avoid-variant rules."""
+    entries: list[dict] = []
+    for rel_path in (CANON_PATH, COMMON_PATH):
+        source_file = root / rel_path
+        if source_file.is_file():
+            entries.extend(json.loads(source_file.read_text(encoding="utf-8")))
+    if not entries:
         return []
-    canon_entries = json.loads(canon_file.read_text(encoding="utf-8"))
     rules_file = root / RULES_PATH
     extra_rules = json.loads(rules_file.read_text(encoding="utf-8")) if rules_file.is_file() else {}
     compiled = []
-    for entry in canon_entries:
+    for entry in entries:
         if entry.get("status") != "active":
             continue
         term_id = entry["id"]

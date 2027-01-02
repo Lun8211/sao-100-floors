@@ -136,5 +136,33 @@
       "传送门"
     ],
     "note": "原著錨點統一採用「轉移門 / 転移門 / Teleport Gate」。"
+  },
+  "common.item.antidote": {
+    "avoid": [
+      "解毒水晶"
+    ],
+    "note": "共用道具名稱統一採用「解毒結晶 / 解毒結晶 / Antidote Crystal」。"
+  },
+  "common.item.corridor": {
+    "avoid": [
+      "迴廊水晶",
+      "回廊水晶"
+    ],
+    "note": "共用道具名稱統一採用「迴廊結晶 / 回廊結晶 / Corridor Crystal」；日文「回廊結晶」屬正確寫法，不列入警告。"
+  },
+  "common.item.healing": {
+    "avoid": [
+      "回復水晶",
+      "治療水晶",
+      "恢復水晶"
+    ],
+    "note": "共用道具名稱統一採用「回復結晶 / 回復結晶 / Healing Crystal」。"
+  },
+  "common.item.teleport": {
+    "avoid": [
+      "傳送結晶",
+      "轉移水晶"
+    ],
+    "note": "共用道具名稱統一採用「轉移結晶 / 転移結晶 / Teleport Crystal」；不禁用「傳送水晶」以免誤傷場景地標裝飾。"
   }
 }
