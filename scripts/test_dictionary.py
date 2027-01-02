@@ -330,6 +330,33 @@ class DictionaryTests(unittest.TestCase):
         self.assertIn("<loc>https://waterdolphinkiller.github.io/sao-100-floors/dictionary/</loc>", sitemap)
         self.assertNotIn('hreflang="en" href="https://waterdolphinkiller.github.io/sao-100-floors/dictionary/en/"', sitemap)
 
+    def test_glossary_lint_loads_common_item_rules_and_skips_inactive_entries(self):
+        shared = self.root / "systems/dictionary"
+        shared.mkdir(parents=True)
+        (shared / "common.json").write_text(json.dumps([
+            {
+                "id": "common.item.teleport", "kind": "item",
+                "text": {"zh-Hant": "轉移結晶", "en": "Teleport Crystal", "ja": "転移結晶"},
+                "status": "active",
+            },
+            {
+                "id": "common.item.old", "kind": "item",
+                "text": {"zh-Hant": "舊道具"},
+                "status": "deprecated",
+            },
+        ], ensure_ascii=False), encoding="utf-8")
+        (shared / "glossary-rules.json").write_text(json.dumps({
+            "common.item.teleport": {"avoid": ["傳送結晶", "轉移水晶"]},
+            "common.item.old": {"avoid": ["過時道具"]},
+        }, ensure_ascii=False), encoding="utf-8")
+        sample = self.root / "floors/floor-001/items.md"
+        sample.parent.mkdir(parents=True)
+        sample.write_text("使用傳送結晶或過時道具。\n", encoding="utf-8")
+        rules = glossary_lint.load_rules(self.root)
+        self.assertEqual([r["id"] for r in rules], ["common.item.teleport"])
+        hits = glossary_lint.scan_file(sample, self.root, rules)
+        self.assertEqual([(h["id"], h["found"]) for h in hits], [("common.item.teleport", "傳送結晶")])
+
 
 if __name__ == "__main__":
     unittest.main()
