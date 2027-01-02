@@ -2,7 +2,7 @@
 大秤房《第九砝碼》ninth-weight.mp3 為本層使用 OpenAI Sound 生成的原創器樂，非官方原聲帶。
 
 1. 人形角色與鏽秤衛的底模：SAO 100 Floors 共用模型（CC BY-SA 4.0），已減面並重新綁骨架，懸穀城的居民改了顏色；臉部由第 29 層的做法重雕
-2. 主角：SAO 100 Floors 共用模型 hero_kirito（CC BY-SA 4.0），原檔沒有改動，載入後換成本層的動作骨架；跟第 29 層同一個主角
+2. 主角使用 SAO 100 Floors Contributors 的 hero_kirito 與 hero_kirito_low（CC BY-SA 4.0），直接引用 docs/shared/models/players 的原檔，按照第 29 層的方式在記憶體內調整骨架與權重，保留 46 根骨骼。
 3. 走路、跑步動作：ACCAD／俄亥俄州立大學 Open Motion Project（CC BY 3.0），真人動作捕捉，已轉到本作骨架並改成循環
 4. 站立、拄杖、後退與側走：The 100STYLE Dataset - Ian Mason（CC BY 4.0），真人動作捕捉，已剪輯並轉到本作骨架
 5. 劍技、翻滾、受擊、倒下、手勢：Quaternius Universal Animation Library 1 與 2（CC0）
@@ -18,12 +18,15 @@
 15. 光影和順暢度：場景間接光學 SAO 100 Floors 第 61 層（MIT），由第 29 層整理成共用的烘焙程式和著色器，這一層重烘；路燈光霧和底片顆粒參考第 68 層（MIT）；合批和影子分層學第 74 層（MIT），讓步順序學第 61 層。只學做法，沒有搬那幾層的模型和貼圖
 16. 自動調整解析度：共用模組 dynres（MIT），原檔沒有改動
 17. 幀率顯示、手機轉向與縮放修正：SAO 100 Floors 共用模組 fps-meter、phone（MIT），原檔沒有改動
-18. 動作系統與戰鬥手感沿用同一位樓主準備中的第 29 層
+18. 動作系統與戰鬥手感沿用同一位樓主的第 29 層；js/floormap.js、js/lang.js、js/wayfind.js 和 js/tales.js 的流程改寫自那一層 v0.55.0（MIT），文字和內容全部重寫
 19. 字型：Noto Serif TC、Barlow Condensed（SIL OFL）
 20. 王戰招式特效：vendor/vfx/burst.js 取自 00GameDevs VFX Library（MIT，Copyright (c) 2026 00GameDevs @00vchannel）
     https://github.com/00vchannel/00GameDevs-VFX-Library，commit 43f679ec2d98a37c4ede64426d8ac6e55c3757fb。
     使用 Shattering Frostburst、Dust-Raising Shockwave、Weapon Smear。Changes: 刪除用不到的分支；顏色、大小與時機由 js/strike.js 決定。授權全文在該檔開頭。
+22. 六種野外怪、麥秧雞、石磨牛、風鳶、街上的人、八個村子、十六處路站與連續地面：本作原創，形狀全部由程式做出（js/fauna.js、critters.js、throng.js、hamlets.js、waystops.js、expanse.js）
 21. 日麥大輪、糧倉井、千糧成衡、全身護甲、場地破壞與觀賞分鏡：本作原創，彩窗圖案由程式畫出；場景做法沿用同一位樓主的第 29 層
+
+23. 《懸穀城》《黑麥高原》《歇秤》《司秤塔》四首錄音：本作原創，用程式作曲和彈奏，CC BY-SA 4.0
 
 CC BY-SA 4.0：https://creativecommons.org/licenses/by-sa/4.0/
 動作捕捉的出處在 CREDITS-motion.txt。

@@ -62,7 +62,15 @@ export class FX {
   shatter(p, h = 1.4, n = 60) { const R = Math.random; for (let i = 0; i < n; i++) { const a = R() * TAU, d = R() * h * .5; this.add(2, p.x + Math.cos(a) * d, p.y + R() * h, p.z + Math.sin(a) * d, Math.cos(a) * (1 + R() * 2.6), 1.2 + R() * 3.4, Math.sin(a) * (1 + R() * 2.6), .8 + R() * .9, .10 + R() * .20, ['#ffd9a0', '#fff3dc', '#9fd0e8', '#ffffff'][(R() * 4) | 0], .95, 1.2, 1.4); } this.add(1, p.x, p.y + h * .5, p.z, 0, 0, 0, .25, h * 2.4, '#ffe0b0', .9); }
   chunk(p, n, sp, size = .35, up = 4) { const R = Math.random; for (let i = 0; i < n; i++) { const c = this.chunks[this.ci = (this.ci + 1) % this.M], a = R() * TAU, s = sp * (.3 + R()); Object.assign(c, { x: p.x + Math.cos(a) * .3, y: (p.y || 0) + .1, z: p.z + Math.sin(a) * .3, vx: Math.cos(a) * s, vy: up * (.4 + R()), vz: Math.sin(a) * s, rx: R() * 6, ry: R() * 6, w: (R() - .5) * 14, l: 1.6 + R() * .9, s: size * (.4 + R() * 1.1), fy: p.fy || 0 }); } }
   ring(p, r, col = '#bfe4ff', d = .5) { const q = this.rings[this.ri = (this.ri + 1) % this.rings.length]; q.m.position.set(p.x, (p.y || 0) + .09, p.z); q.m.scale.setScalar(r); q.u.uC.value.set(col); q.t = 0; q.d = d; q.m.visible = true; }
-  telegraph({ x, y = 0, z, a = 0, r = 3, w = 0, ang = 0, d = 1, col = '#ff4a38' }) { const t = this.tele.find(t => !t.on); if (!t) return { end() { } }; t.on = true; t.t = 0; t.d = d; t.fade = 0; t.m.visible = true; t.m.position.set(x, y + .07, z); t.m.rotation.y = a; if (w) { t.m.scale.set(w, 1, r / 2); t.m.position.x += Math.sin(a) * r / 2; t.m.position.z += Math.cos(a) * r / 2; t.u.uM.value = -1; } else { t.m.scale.setScalar(r); t.u.uM.value = ang; } t.u.uC.value.set(col); t.u.uA.value = 1; t.end = () => { t.fade = t.fade || .001; }; return t; }
+  telegraph({ x, y = 0, z, a = 0, r = 3, w = 0, ang = 0, d = 1, col = '#ff4a38' }, floorY) { const t = this.tele.find(t => !t.on); if (!t) return { end() { } }; t.on = true; t.t = 0; t.d = d; t.fade = 0; t.m.visible = true; t.m.position.set(x, y + .07, z); t.m.rotation.y = a; if (w) { t.m.scale.set(w, 1, r / 2); t.m.position.x += Math.sin(a) * r / 2; t.m.position.z += Math.cos(a) * r / 2; t.u.uM.value = -1; } else { t.m.scale.setScalar(r); t.u.uM.value = ang; } // 預警物件可重用。只有需要貼坡的技能才配置網格，每次起手取樣一次。
+    t.flat??=t.m.geometry;
+    if(floorY){
+      t.grid??=new THREE.PlaneGeometry(2,2,20,20).rotateX(-Math.PI/2);
+      t.m.geometry=t.grid;
+      conformWarning(t.m,floorY);
+      t.t=-1; // 首幀從零開始，與下一次技能倒數同步
+    }else t.m.geometry=t.flat;
+    t.u.uK.value=0;t.u.uC.value.set(col); t.u.uA.value = 1; t.end = () => { t.fade = t.fade || .001; }; return t; }
   footprints(player, env, place) { this.plant(this.contact, this.feet, player.h, player.p, env, place); }
   // 由近到遠補上旁人的腳下陰影，超過數量或太遠的不畫
   others(list, eye, env, place) {
@@ -97,8 +105,19 @@ export class FX {
     let i = 0; for (const p of this.p) { const o = i * 3; if (p.l > 0) { p.l -= dt; const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy = p.vy * d + p.grav * dt; p.vz *= d; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.s += p.grow * dt; const f = clamp(p.l / p.L), q = i * 4; this.pos[o] = p.x; this.pos[o + 1] = p.y; this.pos[o + 2] = p.z; this.colr[q] = p.r; this.colr[q + 1] = p.g; this.colr[q + 2] = p.b; this.colr[q + 3] = p.a * (p.k === 0 ? f : Math.min(1, f * 1.8)); this.siz[i * 2] = p.s; this.siz[i * 2 + 1] = p.k; } else if (this.siz[i * 2]) { this.siz[i * 2] = 0; this.pos[o + 1] = -999; } i++; } const a = this.pg.attributes; a.position.needsUpdate = a.col.needsUpdate = a.sz.needsUpdate = true;
     i = 0; const O = this.o; for (const c of this.chunks) { if (c.l > 0) { c.l -= dt; c.vy -= 16 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.y < c.fy + .06) { c.y = c.fy + .06; c.vy *= -.35; c.vx *= .8; c.vz *= .8; c.w *= .7; } c.rx += c.w * dt; c.ry += c.w * .7 * dt; O.position.set(c.x, c.y, c.z); O.rotation.set(c.rx, c.ry, 0); O.scale.setScalar(c.s * .85 * Math.min(1, c.l * 3)); } else { O.position.set(0, -99, 0); O.scale.setScalar(.0001); } O.updateMatrix(); this.cm.setMatrixAt(i++, O.matrix); } this.cm.instanceMatrix.needsUpdate = true;
     for (const r of this.rings) if (r.m.visible) { r.t += dt / r.d; r.u.uT.value = r.t; if (r.t >= 1) r.m.visible = false; }
-    for (const t of this.tele) if (t.on) { t.t += dt; t.u.uK.value = Math.min(1, t.t / t.d); if (t.t > t.d + .08) t.fade = t.fade || .001; if (t.fade) { t.fade += dt; t.u.uA.value = 1 - t.fade / .18; if (t.fade > .18) { t.on = false; t.m.visible = false; } } }
+    for (const t of this.tele) if (t.on) { t.t = t.t<0?0:t.t+dt; t.u.uK.value = Math.min(1, t.t / t.d); if (t.t > t.d + .08) t.fade = t.fade || .001; if (t.fade) { t.fade += dt; t.u.uA.value = 1 - t.fade / .18; if (t.fade > .18) { t.on = false; t.m.visible = false; } } }
     for (const i of [0, 1]) if (this.pen[i] && !--this.pen[i]) this.swing.end(i); this.swing.update(dt, this.cam);
   }
   clear() { this.p.forEach(p => p.l = 0); this.chunks.forEach(c => c.l = 0); this.tele.forEach(t => { t.on = false; t.m.visible = false; }); this.swing.clear(); }
+}
+
+export function conformWarning(mesh,floorY){
+ const {position:p,scale:s,geometry}=mesh,v=geometry.attributes.position;
+ const a=mesh.rotation.y,c=Math.cos(a),b=Math.sin(a);
+ for(let j=0;j<v.count;j++){
+  const x=v.getX(j)*s.x,z=v.getZ(j)*s.z;
+  const y=floorY(p.x+c*x+b*z,p.z-b*x+c*z);
+  v.setY(j,(y+.11-p.y)/s.y)
+ }
+ v.needsUpdate=true;geometry.computeBoundingSphere()
 }

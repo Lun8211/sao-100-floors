@@ -58,7 +58,7 @@ float fN(float x){ float i=floor(x),t=x-i; t=t*t*(3.-2.*t); return mix(fract(sin
           float th=mix(.040,.155,smoothstep(-1.,.5,u))*(1.-smoothstep(1.0,1.20,u)); float l1=smoothstep(-aa,aa,e.y-top+.045*smoothstep(-1.1,-.4,u))*smoothstep(-aa,aa,top+th-e.y)*smoothstep(-1.06,-.92,u);
           float t2=.012+.030*smoothstep(-.2,.75,u)*(1.-smoothstep(.95,1.1,u)); float l2=smoothstep(-aa,aa,t2-abs(e.y-bot+.01))*smoothstep(-.55,.35,u)*(1.-smoothstep(1.,1.08,u))*.78; float ln=max(l1*.97,l2); sk=mix(sk,mix(${C(d.lash)},${C(d.lash)}*2.6+vec3(.03,.01,.0),l2*(1.-l1)),ln); fEye*=1.-ln; fSkin=1.-max(ln,fEye); fGlow*=1.-ln; } }
       diffuseColor.rgb*=sk; diffuseColor.a=1.;`)
-      .replace('#include <color_fragment>', 'if(vColor.a>.9) diffuseColor.rgb*=mix(vColor.rgb,vec3(1.),fEye);')
+      .replace('#include <color_fragment>', mesh.userData.eyeTint ? 'if(vColor.a>.9) diffuseColor.rgb*=vColor.rgb;' : 'if(vColor.a>.9) diffuseColor.rgb*=mix(vColor.rgb,vec3(1.),fEye);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.7,roughness,fSkin),.10,fEye);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=fGlow;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

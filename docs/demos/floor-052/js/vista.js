@@ -14,7 +14,7 @@ const RIVER=-31;
 function river(W){
   const n=150,P=[],Q=[],I=[];for(let i=0;i<=n;i++){const x=-420+840*i/n,c=gz(x),w=gw(x)*1.02+4;for(let j=0;j<=6;j++){const t=j/3-1;P.push(x,0,c+w*t);Q.push(t,x);}if(i)for(let j=0;j<6;j++){const a=(i-1)*7+j,b=a+7;I.push(a,a+1,b,b,a+1,b+1);}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('bank',new T.Float32BufferAttribute(Q,2));g.setIndex(I);const F=W.firm.u;
-  const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{uN:{value:W.noise},uT:W.su.uT,sun:F.sun,key:F.key,amb:F.amb,air:F.air,dusk:F.dusk,low:F.low,night:F.night},
+  const m=new T.Mesh(g,W.riverMat=new T.ShaderMaterial({uniforms:{uN:{value:W.noise},uT:W.su.uT,uO:W.landO,sun:F.sun,key:F.key,amb:F.amb,air:F.air,dusk:F.dusk,low:F.low,night:F.night},
     vertexShader:'attribute vec2 bank;varying vec3 w;varying vec2 b;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;b=bank;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader:`varying vec3 w;varying vec2 b;uniform sampler2D uN;uniform float uT,low,night;uniform vec3 sun,key,amb,air,dusk;
     float h(vec2 p){return texture2D(uN,p*vec2(.030,.055)+vec2(-uT*.020,uT*.003)).a*.5+texture2D(uN,p*vec2(.085,.13)+vec2(-uT*.045,-uT*.010)).r*.32+texture2D(uN,p*vec2(.31,.40)+vec2(-uT*.10,uT*.03)).a*.18;}

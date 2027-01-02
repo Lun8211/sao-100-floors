@@ -9,10 +9,10 @@ const V=()=>new T.Vector3(),TAU=Math.PI*2,lerp=(a,b,k)=>a+(b-a)*k;
 // 開始秒數、標題、取景（open 開場、head 頭、body 全身、end 歸零）、[角度, 距離, 機高]×2、視角、選項
 // 角度以牠的正面為 0。lift 是主體在畫面中往下放多少，dark 是遠處壓暗的程度
 const shots=[
- [0,'大秤房','open',[1.9,1.0,15.5],[.6,1.5,6.5],46,{dark:.45}],
- [2.3,'','body',[.10,16,3.2],[0,13.6,2.7],38,{halo:1,dark:.55,lift:.24}],
- [3.5,'司秤獸・鐵頷','head',[-.95,9.6,5.6],[-.72,8.4,4.6],38,{dark:.7}],
- [4.52,'','body',[.45,12,.8],[.62,14.5,2.4],40,{dark:.5}],
+ [0,'大秤房','open',[1.9,1.0,13.5],[.7,1.5,8.5],46,{dark:.45}],
+ [2.1,'','body',[.10,16,3.2],[0,13.6,2.7],38,{halo:1,dark:.55,lift:.24}],
+ [3.12,'司秤獸・鐵頷','head',[-.34,9.8,5.6],[-.16,8.8,4.9],38,{dark:.7}],
+ [4.30,'','body',[.45,12,.8],[.62,14.5,2.4],40,{dark:.5}],
  [5.6,'頷剷','head',[.62,8.6,1.3],[.30,8.0,1.8],36,{dark:.8,rate:14}],
  [6.75,'','body',[-.30,13.5,1.2],[-.62,14.5,2.0],42,{dark:.5}],
  [7.7,'秤鏈迴旋','head',[-.72,9.0,1.7],[-.55,9.4,2.2],36,{dark:.75}],
@@ -58,7 +58,8 @@ export class View {
     if(this.u){for(const k in this.base)this.u[k].value=this.base[k];this.u.stage.value=0;}
   }
   frame(b,t){
-    const g=this.g,c=g.camera,calm=!g.ui.set.shake||g.ui.set.brief,i=Math.max(0,shots.findIndex(s=>s[0]>t)-1);
+    t=Math.min(34.999,Math.max(0,t));
+    const g=this.g,c=g.camera,calm=g.ui.set.calm||!g.ui.set.shake||g.ui.set.brief,i=Math.max(0,shots.findIndex(s=>s[0]>t)-1);
     const [start,,kind,from,to,fov,o]=shots[i],end=shots[i+1][0],cut=i!==this.shot,dt=Math.max(0,t-this.last);this.last=t;
     // 標題跟著招式走，同一招的後續鏡位沿用
     let j=i;while(!shots[j][1])j--;let e=i+1;while(shots[e][1]==='')e++;const info={name:shots[j][1],start:shots[j][0],end:shots[e][0]};
@@ -92,10 +93,15 @@ export class View {
   }
   // 歸零：退到場中央，讓九枚銅印排開（tally.js 以這個鏡位計算位置）
   end(b,k,from,to,fov,t){
-    const c=this.g.camera,at=j=>lerp(from[j],to[j],k),angle=at(0),d=at(1)*Math.min(1.48,Math.max(1,.8/c.aspect)),reset=smooth(32,35,t);
-    const x=(b.p.x+Math.sin(b.yaw)*at(4))*(1-reset),z=(b.p.z+Math.cos(b.yaw)*at(4))*(1-reset);
-    c.position.set(x+Math.sin(angle)*d,at(2),z+Math.cos(angle)*d);const r=Math.min(1,23.6/Math.hypot(c.position.x,c.position.z));c.position.x*=r;c.position.z*=r;
-    const reach=Math.hypot(c.position.x-x,c.position.z-z);this.zoom(Math.min(83,Math.atan(Math.max(.404,.31/Math.max(.38,c.aspect))*Math.max(1,d/Math.max(1,reach)))*360/Math.PI));c.lookAt(x,at(3),z);c.updateMatrixWorld();
+    // 收尾沿中央走道退鏡，避開兩側秤斗。銅印落在 z = -4 至 -2。
+    const c=this.g.camera,portrait=c.aspect<1.2,calm=this.g.ui.set.calm||this.g.ui.set.brief;
+    const u=calm?1:smooth(31.7,34.74,t);
+    const x=lerp(b.p.x,0,u),z=lerp(b.p.z,-3,u);
+    c.position.set(lerp(-3.6,0,u),lerp(2.5,6.7,u),lerp(11.4,15.2,u));
+    c.lookAt(x,lerp(2.25,4.16,u),z);
+    const halfWidth=portrait?6.36:11.35;
+    const fit=2*Math.atan(halfWidth/(17*c.aspect))*180/Math.PI;
+    this.zoom(lerp(54,Math.max(44,fit),u));c.updateMatrixWorld();this.focus.set(x,4,z);
   }
   // 大輪就在正後方附近時讓它當背景，否則找離想要的角度最近的一扇彩窗；回傳要多轉幾度
   halo(b,want){
@@ -113,4 +119,28 @@ export class View {
     }
     if(!this.u)return;const u=this.u;u.stage.value=o.dark;u.king.value.copy(b.p);u.exposure.value=this.base.exposure*(o.expose||1.02);u.haze.value=this.base.haze*.35;u.bloom.value=this.base.bloom*(o.glow||1.7);
   }
+}
+
+// 實戰入場比照第 29 層的三段軌道。接手前將相機拉回玩家這側，不改戰鬥燈光。
+export const arrivalDuration=6.2;
+export function arrival(g,b,t){
+ const c=g.camera,portrait=c.aspect<1,calm=g.ui.set.calm||g.ui.set.brief||!g.ui.set.shake;
+ const x=b.p.x,z=b.p.z,size=b.size||1;
+ if(t<2.62){
+  const k=calm?.55:smooth(.4,2.62,t);
+  c.position.set(-3*k,3.15+k,18-7*k);
+  c.lookAt(x,3.25*size,z+2*size);c.fov=portrait?66:56
+ }else if(t<5.2){
+  // 仰視頷甲，吼叫後隨前蹄落地。直向留出獠牙兩側空間。
+  const k=calm?.52:smooth(2.62,5.65,t),a=1.03-.70*k,r=(15-k)*(portrait?1.28:1)*Math.sqrt(size);
+  const q=calm||t<4.45?0:Math.exp(-8*(t-4.45));
+  const aim=z+(1+k)*size;
+  c.position.set(x+Math.sin(a)*r,5.5-3.2*k+.13*q*Math.sin(92*t),aim+Math.cos(a)*r);
+  c.lookAt(x,(6.55-3.25*k)*size,aim);c.fov=portrait?65:53
+ }else{
+  const k=calm?1:smooth(5.2,arrivalDuration,t);
+  c.position.set(-2+2*k,1.9+.44*k,9+9*k);
+  c.lookAt(x,(4-k)*size,z+2*size);c.fov=portrait?65:54
+ }
+ c.updateProjectionMatrix()
 }

@@ -132,7 +132,7 @@ export function visit(G,j,i){
   if(s.step[j.id]!==i)return false;
   const lack=need&&Object.entries(need).filter(([m,n])=>G.p.mat[m]<n);
   if(lack?.length){
-    s.track='job-'+j.id;G.ui.quest(G);G.save();
+    G.solo?.('book');s.track='job-'+j.id;G.ui.quest(G);G.save();
     G.ui.toast('還缺　'+lack.map(([m,n])=>MAT[m]+' '+G.p.mat[m]+'/'+n).join('　')+'　已標出採集點',4);
     return false;
   }
@@ -167,10 +167,11 @@ export function visit(G,j,i){
   });
   return true;
 }
-export function page(ui,h,forge=false){
+export function page(ui,h,section='jobs'){
+  const forge=section==='forge';
   const G=ui.G,s=G.book;
   const btn=(t,fn)=>h('button',{on:fn},t);
-  const track=id=>{s.track=id;ui.quest(G);ui.close();G.save();};
+  const track=id=>{if(id)G.solo?.('book');s.track=id;ui.quest(G);ui.close();G.save();};
   const cards=gear.map(([k,name,effect])=>{
     const lvl=k==='wlv'?G.p.wlv:s[k],u=recipe(G,k),lock=blocked(G,k),far=forge&&u&&!enough(G,u);
     const b=btn(far?'追蹤缺料':forge?'強化':enough(G,u)?'找希格':'追蹤缺料',()=>{
@@ -195,5 +196,5 @@ export function page(ui,h,forge=false){
       q?h('small',{},'報酬　'+loot({...j.items,col:j.fee})+(j.ends?'，另依選擇加給':'')):null,
       q?btn(s.track===id?'停止追蹤':'追蹤委託',()=>track(s.track===id?'':id)):null);
   });
-  return [top,h('p',{},'王戰　'+readiness(G)),...(forge?[]:[h('h3',{},'備料委託'),h('div',{cls:'waycards'},errand),h('h3',{},'糧運委託'),h('div',{cls:'waycards'},log)]),h('h3',{},'鍛鏈坊 · 裝備強化'),h('div',{cls:'waycards'},cards)];
+  return [top,h('p',{},'王戰　'+readiness(G)),...(section==='jobs'?[h('h3',{},'備料委託'),h('div',{cls:'waycards'},errand),h('h3',{},'糧運委託'),h('div',{cls:'waycards'},log)]:[h('h3',{},forge?'選擇要強化的裝備':'裝備強化 · 備料清單'),h('div',{cls:'waycards'},cards)])];
 }

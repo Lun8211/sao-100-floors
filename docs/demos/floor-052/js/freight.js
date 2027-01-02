@@ -12,7 +12,7 @@ const plots=rows.flatMap(([x,z,,lots])=>lots.map(n=>[x+n*11,z])).concat(mills);
 const spots=[...nodes,...Object.values(stations)];
 export const reserved=(x,z)=>plots.some(([a,b])=>Math.abs(x-a)<5.3&&Math.abs(z-b)<5.3)||spots.some(p=>Math.hypot(x-p.x,z-p.z)<2.3);
 const gold='#e5b454',oak='#633e2c',wine='#ac3540',jade='#188486';
-function mill(W,g,k,x,z,i){
+export function mill(W,g,k,x,z,i){
   const y=W.ground(x,z);
   k.at(M(x,y,z),()=>{
     k.cyl('stone',4.4,3.6,8,M(0,1,0),'#b5a793',12);
