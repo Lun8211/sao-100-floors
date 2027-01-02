@@ -55,6 +55,8 @@ export function createPlaceRest({scene, places, up, lead = 20, slack = 8, after 
   const all = places.map(p => ({...p, away: 0, resting: false}));
   const named = new Set(), can = t => named.has(t) || again(t) && size(t) >= least; // a table of numbers only when the floor names it: three.js reads it again as well
   let wearers = new Map(), wanted = [], asked = [];
+  const card = new WeakMap(); // texture -> true: put on the card here, false: let go here. Nothing for one this file never touched
+  const release = t => { card.set(t, false); t.dispose(); };
   /** Who wears what now: texture -> its places, or null when it has to stay. */
   function look() {
     const by = new Map(), of = new Map(), seen = new Set();
@@ -72,9 +74,9 @@ export function createPlaceRest({scene, places, up, lead = 20, slack = 8, after 
   const held = t => asked.some(a => a.mine.has(t)), idle = t => wearers.get(t) && !held(t) && [...wearers.get(t)].every(p => p.resting);
   function letGo() {
     wearers = look(); wanted = wanted.filter(t => !idle(t));
-    for (const t of wearers.keys()) if (can(t) && idle(t)) t.dispose();
+    for (const t of wearers.keys()) if (can(t) && idle(t)) release(t);
   }
-  const want = list => { for (const t of list) if (can(t) && !wanted.includes(t)) wanted.push(t); };
+  const want = list => { for (const t of list) if (card.get(t) === false && !wanted.includes(t)) wanted.push(t); }; // one that was never let go is still there
   return {
     /** How many places are let go, and how many textures wait for their turn. */
     get resting() { return all.filter(p => p.resting).length; },
@@ -86,8 +88,15 @@ export function createPlaceRest({scene, places, up, lead = 20, slack = 8, after 
      * of it is there. After `ms` it is kept anyway, so nobody waits for good when no pictures are drawn: three.js puts back what is missing.
      */
     bring(object, ms = 300) {
-      const mine = new Set(); worn(object, t => { if (can(t)) mine.add(t); }); wanted = [...mine, ...wanted.filter(t => !mine.has(t))];
-      return new Promise(done => { const one = {mine, done}; asked.push(one); setTimeout(() => { asked = asked.filter(a => a !== one); done(); }, ms); });
+      const mine = new Set(); worn(object, t => { if (can(t) && !card.get(t)) mine.add(t); }); wanted = [...mine, ...wanted.filter(t => !mine.has(t))];
+      return new Promise(done => { const one = {object, mine, done}; asked.push(one); setTimeout(() => { asked = asked.filter(a => a !== one); done(); }, ms); });
+    },
+    /** `object` is not going to be shown after all: what `bring` still had to do for it is dropped, and what is on the card for it alone is let go. */
+    drop(object) {
+      for (const a of asked) if (a.object === object) a.done();
+      asked = asked.filter(a => a.object !== object); letGo();
+      const alone = new Set(); worn(object, t => { if (can(t) && !wearers.has(t) && !held(t)) alone.add(t); }); // worn by nobody the floor knows of
+      wanted = wanted.filter(t => !alone.has(t)); for (const t of alone) release(t);
     },
     /** Once a picture. */
     update(dt) {
@@ -98,7 +107,7 @@ export function createPlaceRest({scene, places, up, lead = 20, slack = 8, after 
         else if ((p.away += dt) >= after) p.resting = leaving = true;
       }
       if (leaving) letGo();
-      for (let left = most; wanted.length && left > 0;) { const t = wanted.shift(); left -= size(t); up(t); }
+      for (let left = most; wanted.length && left > 0;) { const t = wanted.shift(); left -= size(t); card.set(t, true); up(t); }
       asked = asked.filter(a => { const wait = wanted.some(t => a.mine.has(t)); if (!wait) a.done(); return wait; });
     }
   };

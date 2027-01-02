@@ -72,19 +72,23 @@ async function loadOne(entry, low, get) {
 }
 
 // player：第 85 層的玩家 Group（world.js 設定位置與 rotation.y = -yaw）
-export async function createHero(player, { low = false, prefer = 'kirito', before = () => {} } = {}) {
+export async function createHero(player, { low = false, prefer = 'kirito', before = () => {}, cancel = () => {} } = {}) {
   fit();
   const cache = new Map();
   let cur = null, last = null, move = null, moveT = 0, narrow = 0, grade = 0, loose = 0, owed = 0, combo = 0, want = null, rolled = null;
-  let self = null;
+  let self = null, coming = null; // coming：貼圖正在放上顯示卡、還沒上場的那位
   const listeners = new Set();
   const fetch = (entry) => { let p = cache.get(entry.id); if (!p) { p = loadOne(entry, low, cur || want !== entry.id ? (file, read) => read(file) : need); cache.set(entry.id, p); p.catch(() => cache.delete(entry.id)); } return p; };
   // 切換：新角色載入完成前畫面維持原角色；連按時只換到最後選的那位。位置與朝向在 player 上，血量在 fight.pc，都不受影響。
   async function use(id) {
     const entry = ROSTER.find((r) => r.id === id) || ROSTER[0];
     want = entry.id;
-    const h = await fetch(entry); if (cur && cur !== h) await before(h.holder); // 貼圖先分幾幀放上顯示卡，換人那一刻不停頓
+    if (coming && coming.entry !== entry) { const { holder } = coming; coming = null; cancel(holder); } // 又改選別人：前一位的貼圖不必再放
+    const h = await fetch(entry);
     if (want !== entry.id || cur === h) return cur;
+    if (cur) { coming = h; await before(h.holder); } // 貼圖先分幾幀放上顯示卡，換人那一刻不停頓
+    if (want !== entry.id || cur === h) return cur;
+    coming = null;
     if (cur) { settle(); cur.holder.removeFromParent(); }
     player.add(h.holder); cur = h; last = null; move = null; combo = 0;
     h.gait.reset({ ...bodyOf(), mode: 'walk' });

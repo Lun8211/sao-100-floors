@@ -7,10 +7,10 @@ const map = (T, format = T.RGBAFormat) => new T.WebGLRenderTarget(64, 64, { form
 /** The few WebGL calls the module makes, written down in `calls`. */
 const renderer = () => {
   const all = new WeakMap(), calls = [], gl = {
-    FRAMEBUFFER_BINDING: 'bound', FRAMEBUFFER: 'fb', COLOR_ATTACHMENT0: 'c0', TEXTURE_2D: '2d', getParameter: () => 'screen',
-    bindFramebuffer: (_, f) => calls.push(['bind', f]), framebufferTexture2D: (_, slot, _2, t) => calls.push(['attach', slot, t]), deleteTexture: (t) => calls.push(['delete', t]),
+    DRAW_FRAMEBUFFER_BINDING: 'bound', DRAW_FRAMEBUFFER: 'draw', COLOR_ATTACHMENT0: 'c0', TEXTURE_2D: '2d', getParameter: (what) => ({ bound: 'screen' })[what],
+    bindFramebuffer: (which, f) => { assert.equal(which, 'draw'); calls.push(['bind', f]); }, framebufferTexture2D: (_, slot, _2, t) => calls.push(['attach', slot, t]), deleteTexture: (t) => calls.push(['delete', t]),
   };
-  return { calls, getContext: () => gl, properties: { get: (o) => all.get(o) ?? all.set(o, {}).get(o) } };
+  return { calls, info: { memory: { textures: 9 } }, getContext: () => gl, properties: { get: (o) => all.get(o) ?? all.set(o, {}).get(o) } };
 };
 
 test('three.js that reads the depth (r187): the unread colour gets one small channel', () => {
@@ -53,11 +53,23 @@ test('the unread colour is taken off once, after three.js has made the target', 
   assert.equal(light.shadow.map, target);
   const once = [['bind', 'made'], ['attach', 'c0', null], ['bind', 'screen'], ['delete', 'colour']];
   assert.deepEqual(gl.calls, once);
+  assert.equal(gl.properties.get(target.textures[0]).__webglTexture, undefined); // three.js would delete it and count it down once more
+  assert.equal(gl.info.memory.textures, 8);
   void light.shadow.map;
   assert.deepEqual(gl.calls, once);
   light.shadow.map = null; // a new size: the next target is stripped as well
-  const next = map(r170); light.shadow.map = next; gl.properties.get(next).__webglFramebuffer = 'made 2'; void light.shadow.map;
+  const next = map(r170); light.shadow.map = next; Object.assign(gl.properties.get(next), { __webglFramebuffer: 'made 2' }); gl.properties.get(next.textures[0]).__webglTexture = 'colour 2'; void light.shadow.map;
   assert.equal(gl.calls.length, 8);
+  assert.equal(gl.info.memory.textures, 7);
+  light.shadow.map = null; light.shadow.map = target; void light.shadow.map; // the first one again: nothing left to take off
+  assert.equal(gl.calls.length, 8);
+});
+
+test('a colour three.js has no handle of is left alone', () => {
+  const gl = renderer(), light = new r170.DirectionalLight();
+  leanShadow(r170, gl, light);
+  const target = map(r170); light.shadow.map = target; gl.properties.get(target).__webglFramebuffer = 'made'; void light.shadow.map;
+  assert.deepEqual([gl.calls, gl.info.memory.textures], [[], 9]);
 });
 
 test('a map whose colour is read (VSM) keeps it', () => {

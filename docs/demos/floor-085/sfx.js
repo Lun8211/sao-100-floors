@@ -1,16 +1,16 @@
-// 原創 WebAudio 合成音效：草地腳步、拾取、介面點擊、希爾文、雨聲；第一次操作後才建立 AudioContext。
+// 原創 WebAudio 合成音效：草地腳步、拾取、介面點擊、希爾文、雨聲、流水聲；第一次操作後才建立 AudioContext。
 // 石、泥、水的腳步與揮劍、命中、彈開、格擋、受傷用第 24 層的音效檔（floor-024/sfx/），兩層聽起來一樣；檔案還沒到時先用這裡合成的。
 // 跟配樂共用靜音開關（Music.muted）。
 import { voice } from '../floor-024/sfx.js';
 import { createStrikeSound } from '../floor-024/strike-sound.js';
 import { bankOf, play as playTake } from '../floor-024/combat-sfx.js';
-import { heightAt, routeDist, signedDist, LAKE, WATER_LEVEL } from './data.js';
+import { heightAt, routeDist, dirtShown, onPaving, PASSAGE, signedDist, LAKE, WATER_LEVEL } from './data.js';
 import { groundAt } from './ground.js';
 
 export const SFX_KINDS = ['step-grass', 'step-mud', 'step-stone', 'step-water', 'hit', 'pickup', 'click', 'syl-whoosh', 'syl-flap', 'syl-call'];
 
 export class Sfx {
-  constructor(music = null) { this.music = music; this.ctx = null; this.noise = null; this.count = 0; this.steps = {}; this.lastStep = 0; this.strike = createStrikeSound(() => this.line()); }
+  constructor(music = null) { this.music = music; this.ctx = null; this.noise = null; this.count = 0; this.steps = {}; this.loops = {}; this.lastStep = 0; this.strike = createStrikeSound(() => this.line()); }
   // 現在可以發聲的 AudioContext；靜音或切到背景時是 null
   line() { if (this.music?.muted || this.music?.away) return null; const c = this.ensure(); if (!c || c.state === 'closed') return null; this.wake(c); return c; }
   ensure() {
@@ -76,19 +76,34 @@ export class Sfx {
     this.count++;
   }
   fell() { const c = this.line(); if (c) playTake(c, 'kill'); }
-  // 雨聲：amount 0..1，每幀給一次；沒下雨時不發聲
-  rain(amount) {
-    const on = amount > 0.02 && !!this.ctx && !!this.line();
-    if (!on && !this.wet) return;
-    if (!this.wet) {
-      const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.35; g.gain.value = 0;
-      s.connect(f).connect(g).connect(this.out); s.start(); this.wet = { s, g };
+  // 雨聲與流水聲：amount 0..1，每幀給一次；沒下雨、離橋遠時不發聲
+  rain(amount) { this.hold('rain', amount, RAIN, [[1, 2400, 0.35, 1]]); }
+  flow(amount) { this.hold('flow', amount, FLOW, WATER); }
+  // 持續的聲音：同一段雜訊濾出幾個音域。bands：[播放速度, 頻率, Q, 比重, 起伏]；起伏讓頻率慢慢上下，聽起來才像流動的水。
+  // 停下約 240 幀後整組拆掉，不留在背景繼續算
+  hold(name, amount, volume, bands) {
+    const on = amount > 0.02 && !!this.ctx && !!this.line(); let l = this.loops[name];
+    if (!on && !l) return;
+    if (!l) {
+      const c = this.ctx, g = c.createGain(), run = []; g.gain.value = 0; g.connect(this.out);
+      for (const [rate, freq, q, share, sway] of bands) {
+        const s = c.createBufferSource(), f = c.createBiquadFilter(), w = c.createGain(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = rate; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; w.gain.value = share;
+        s.connect(f).connect(w).connect(g); s.start(); run.push(s);
+        if (sway) { const o = c.createOscillator(), d = c.createGain(); o.frequency.value = sway; d.gain.value = freq * 0.3; o.connect(d).connect(f.frequency); o.start(); run.push(o); }
+      }
+      l = this.loops[name] = { g, run, quiet: 0 };
     }
-    this.wet.g.gain.setTargetAtTime(on ? amount * RAIN : 0, this.ctx.currentTime, 0.4);
-    if (on) this.wet.quiet = 0; else if ((this.wet.quiet = (this.wet.quiet || 0) + 1) > 240) { this.wet.s.stop(); this.wet.g.disconnect(); this.wet = null; }
+    l.g.gain.setTargetAtTime(on ? amount * volume : 0, this.ctx.currentTime, 0.4);
+    if (on) l.quiet = 0; else if (++l.quiet > 240) { for (const n of l.run) n.stop(); l.g.disconnect(); delete this.loops[name]; }
   }
 }
-const RAIN = 0.16, TAKES = 0.5, STEP_GAIN = { 'step-stone': 2.2, 'step-mud': 1.7, 'step-water': 0.6 };
+export const RAIN = 0.16, FLOW = 0.07;
+const WATER = [[0.61, 420, 0.9, 1, 0.23], [0.83, 1300, 1.4, 0.5, 0.41]]; // 低沉的水流與上面的細碎聲；播放速度不同，雜訊的接縫不會疊在一起
+// 流水迴廊的水聲：橋旁 6 公尺內最大，往外漸小，40 公尺外沒有
+export function flowAt(x, y) {
+  const [s, o] = PASSAGE.to(x, y), d = Math.hypot(Math.max(PASSAGE.head - s, 0, s - PASSAGE.tail), Math.max(Math.abs(o) - 6, 0)); return Math.max(0, 1 - d / 34) ** 2;
+}
+const TAKES = 0.5, STEP_GAIN = { 'step-stone': 2.2, 'step-mud': 1.7, 'step-water': 0.6 };
 // 第 24 層按魔物種類分材質；這裡挑質地最像的：樹人是木頭（不給種類）、蕈菇是軟的、蟹是甲殼、三頭漩渦是濕的
 const MATTER = { treefolk: undefined, mushroom: 'slime', crab: 'crab', freshcrab: 'crab', boss: 'perch' };
 
@@ -101,8 +116,8 @@ export function stepSurface(nodeId, inWater) {
 // 腳下這一點的地面。廣場、橋面、石窟與圓廳是石面，土路與湖岸是泥沙，其餘是草地
 export function stepAt(x, y, nodeId) {
   if (heightAt(x, y) < WATER_LEVEL - 0.1 && signedDist(x, y, LAKE) < 4) return 'step-water'; // 別處的低地沒有水
-  if (nodeId === 'passage' && groundAt(x, y) - heightAt(x, y) > 0.3) return 'step-stone'; // 橋面與石階
+  if (onPaving(x, y) || (nodeId === 'passage' && groundAt(x, y) - heightAt(x, y) > 0.3)) return 'step-stone'; // 引道、踏階與橋面
   const open = nodeId === 'nidrat' ? Math.hypot(x, y) > 27 : nodeId === 'passage';
   if (!open && stepSurface(nodeId, false) === 'step-stone') return 'step-stone';
-  return routeDist(x, y) < 2.6 || Math.abs(signedDist(x, y, LAKE)) < 6 ? 'step-mud' : 'step-grass';
+  return (routeDist(x, y) < 2.6 && dirtShown(x, y) > 0.5) || Math.abs(signedDist(x, y, LAKE)) < 6 ? 'step-mud' : 'step-grass';
 }

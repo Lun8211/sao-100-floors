@@ -24,7 +24,7 @@ import { Kit, LIFT, heroPool, blobShadow, hallDisc, onFloor } from './kit.js';
 import { loadModels, modelFiles, placeBuildings, Foes, Boss } from './models.js';
 import { sideGoals } from './goals.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
-import { Sfx, stepAt } from './sfx.js';
+import { Sfx, flowAt, stepAt } from './sfx.js';
 import { startSound } from './phone.js';
 import { createRollDust } from '../../shared/roll/roll-dust.js';
 import { Journal } from './journal.js';
@@ -184,15 +184,15 @@ const pieces = [
   { at: [0, 0], r: 260, list: [...buildPlazaDress(scene, env, lowSpec), ...buildStreetDress(scene, env, lowSpec), ...p12.town] },
   { at: [NODES[1].x, NODES[1].y], r: 260, list: buildShroudDress(scene, trees, env, lowSpec) },
   { at: [NODES[2].x, NODES[2].y], r: 220, list: [...buildBountyDress(scene, lowSpec, terrain), p12.bounty[0]] },
-  { at: [NODES[5].x, NODES[5].y], r: 240, list: buildPassageDress(scene, blds.bridges || []) },
+  { at: [NODES[5].x, NODES[5].y], r: 240, list: buildPassageDress(scene, env, blds.bridges || [], collider, lowSpec) },
 ];
 const hallSet = buildHallDress(scene, env, lowSpec, collider);
 // 濕石地坪：桌機以天空全景作反射貼圖（手機維持高光假反射）
 if (!lowSpec) {
   const fl = hallSet.meshes.find((m) => m.name === 'hall-floor'), env = picture(T, './textures/sky-night-1024.webp', ['#0a1330', '#1c2c55', '#33466e']);
   env.mapping = T.EquirectangularReflectionMapping;
-  // 圖到了就自己轉成立方貼圖（three.js 也會這樣轉，但會多留原圖與六份深度，共 8.7 MB）
-  env.ready.then(() => { const cube = new T.WebGLCubeRenderTarget(env.image.height, { depthBuffer: false }).fromEquirectangularTexture(renderer, env); env.dispose(); fl.material.envMap = cube.texture; });
+  // 圖到了就自己轉成立方貼圖（three.js 也會這樣轉，但會多留原圖與六份深度，共 8.7 MB）。每面的邊長讓正中央和原圖一樣細；再大只是把同一張圖放大，佔的記憶體卻多出一倍以上
+  env.ready.then(() => { const cube = new T.WebGLCubeRenderTarget(Math.ceil(env.image.width / Math.PI), { depthBuffer: false }).fromEquirectangularTexture(renderer, env); env.dispose(); fl.material.envMap = cube.texture; });
   Object.assign(fl.material, { envMap: env, reflectivity: 0.35, combine: T.MixOperation, shininess: 140 });
   fl.material.color.set('#5d6c74'); fl.material.needsUpdate = true;
 }
@@ -289,7 +289,7 @@ const moonStreak = (() => {
   return m;
 })();
 const zones = buildZones(scene, collider);
-const cave = buildCave(scene, collider, env.ground);
+const cave = buildCave(scene, collider, env.ground, terrain.userData.cut);
 solidify(scene, collider, blds.placed.filter((b) => b.kind !== 'grotto'), () => new T.Matrix4()); // 魔物擺放之前
 const flowers = new LanternFlowers(scene, field, lowSpec, collider);
 pieces.push({ at: [QSPOTS.flowers.x, QSPOTS.flowers.y], r: 90, list: flowers.quest.all });
@@ -328,6 +328,7 @@ const farBuildings = lowSpec && !params.has('nofar') ? new FarBuildings(blds.pla
 let farFolk = null;
 const foes = new Foes(scene, gl, collider, lowSpec);
 for (const f of foes.list) if (f.kind === 'mushroom' || f.kind === 'treefolk') GRASS_HOLES.push([f.hx, f.hy, f.kind === 'treefolk' ? 4 : 3.2]); // maze/shroud：樹人腳下也壓草
+trees.shadeBehind(foes.list.filter((f) => f.kind === 'treefolk'));
 const boss = new Boss(scene, gl, collider);
 // 雙面透明材質預設會分背面、正面兩次繪製；卡片類不需要，改單次（城鎮街景省下十餘次繪製呼叫）
 scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.side === T.DoubleSide && m.transparent) m.forceSinglePass = true; });
@@ -367,7 +368,7 @@ scene.add(player);
 // 正式角色：沿用第 24 層的英雄模型（hero.js）；載入失敗時保留上面的簡化人形
 // 主角預設桐人，可切換亞絲娜、有紀（Tab 依序、Shift+1/2/3 指定、選單「主角」鈕、手機共用介面的隊伍頭像）；預設開啟（桌機 hero_kirito.glb，手機 hero_kirito_phone.glb）；?hero=off 退回簡化人形
 await loading.next('主角');
-const hero = params.get('hero') === 'off' ? null : await createHero(player, { low: lowSpec, prefer: params.get('hero') || store.getItem(KEYS.hero) || 'kirito', before: (holder) => rest?.bring(holder) }).catch((e) => { console.warn('hero', e); return null; });
+const hero = params.get('hero') === 'off' ? null : await createHero(player, { low: lowSpec, prefer: params.get('hero') || store.getItem(KEYS.hero) || 'kirito', before: (holder) => rest?.bring(holder), cancel: (holder) => rest?.drop(holder) }).catch((e) => { console.warn('hero', e); return null; });
 if (hero) player.userData.rig.visible = false;
 
 const state = { x: 0, y: 14, yaw: Math.PI, camYaw: Math.PI, pitch: 0.32, dist: 9, night: false, lastNode: 'nidrat' };
@@ -379,8 +380,12 @@ const music = new Music(document.getElementById('mutebtn'), store);
 const ok = (x, y) => walkable(x, y) && !collider.blocked(x, y, 0.4);
 const step = (nx, ny) => ok(nx, ny) && canClimb(state.x, state.y, nx, ny);
 // 保險：不管什麼原因站在東西裡（街坊換位置、讀檔），一移動就慢慢滑到最近能站的地方，鏡頭才不會跟著跳。機關轉動時當下就讓開（story.onShift）
+function wayOut() { // 站不住時該去哪裡：落在機關房主槽裡就上岸，其他地方找最近的空位
+  const { x, y } = state; if (ok(x, y)) return null;
+  const to = story.channel.bank(x, y); return to && ok(to.x, to.y) ? to : nearestFree(x, y, ok);
+}
 function unstick(dt) {
-  const to = nearestFree(state.x, state.y, ok); if (!to) return;
+  const to = wayOut(); if (!to) return;
   const k = Math.min(1, 6 * dt / Math.hypot(to.x - state.x, to.y - state.y)); state.x += (to.x - state.x) * k; state.y += (to.y - state.y) * k;
 }
 function tryMove(nx, ny) {
@@ -446,7 +451,7 @@ const gear = (await glb.loadAsync(gearFile)).scene;
 // 室內暗：加一點自己的亮度，木板與銅件才看得出來
 gear.traverse((o) => { if (o.isMesh) { o.material = new T.MeshLambertMaterial({ map: o.material.map, emissive: '#ffffff', emissiveMap: o.material.map, emissiveIntensity: 0.3 }); o.receiveShadow = true; o.castShadow = !lowSpec; } });
 const story = new Story({ gear, scene, quest, hud, collider, state, lowSpec, onTravel: (id) => travel(NODES.find((n) => n.id === id)), fight });
-story.onShift = () => { const to = nearestFree(state.x, state.y, ok); if (to) Object.assign(state, to); };
+story.onShift = () => { const to = wayOut(); if (to) Object.assign(state, to); };
 await loading.next('街坊');
 await story.loadNpcs();
 for (const n of [...Object.values(story.npcs), ...story.folk]) lightPeople(n.g);
@@ -1044,7 +1049,7 @@ function frame() {
     skyset.sky.material.color.setRGB(mx(acc.sky[0], 1), mx(acc.sky[1], 1), mx(acc.sky[2], 1)); // R31：迷樹天空偏藍、提亮
     // 天氣（weather.js）：洞裡、圓廳與石窟谷道有岩頂，不下雨
     const by = (id, r) => { const n = NODES.find((m) => m.id === id); return Math.max(0, Math.min(1, (r - Math.hypot(state.x - n.x, state.y - n.y)) / 40)); };
-    weather.update(dt, { hour: gameHour(state.night), covered: inTunnel || by('hall', 60) > 0 || by('sluice', 60) > 0, mist: by('shroud', 110), light: { fog: scene.fog, sun, hemi, sky: skyset.sky.material.color, ridges: skyset.ridges.children } }); sfx.rain(weather.rain);
+    weather.update(dt, { hour: gameHour(state.night), covered: inTunnel || by('hall', 60) > 0 || by('sluice', 60) > 0, mist: by('shroud', 110), light: { fog: scene.fog, sun, hemi, sky: skyset.sky.material.color, ridges: skyset.ridges.children } }); sfx.rain(weather.rain); sfx.flow(flowAt(state.x, state.y));
   }
   if (dist < 40) hud.discover(node.id);
   if (dist < 40) quest.unlock('zones', node.id);

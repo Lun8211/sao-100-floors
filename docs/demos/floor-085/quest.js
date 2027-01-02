@@ -11,7 +11,7 @@ const L = Math.hypot(h9.x - s8.x, h9.y - s8.y);
 export const SLUICE = {
   u: { x: (h9.x - s8.x) / L, y: (h9.y - s8.y) / L },
   c: { x: s8.x + ((h9.x - s8.x) / L) * 12, y: s8.y + ((h9.y - s8.y) / L) * 12 },
-  halfLen: 22, halfW: 3,
+  halfLen: 14, halfW: 3, // 看得見的槽口（channel.js 照這個範圍裁開地面），也是擋路的範圍
 };
 SLUICE.p = { x: SLUICE.u.y, y: -SLUICE.u.x }; // 垂直谷道（主槽方向）
 const at = (a, b) => ({ x: SLUICE.c.x + SLUICE.u.x * a + SLUICE.p.x * b, y: SLUICE.c.y + SLUICE.u.y * a + SLUICE.p.y * b });

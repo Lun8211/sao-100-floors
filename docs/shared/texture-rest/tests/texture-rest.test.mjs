@@ -122,6 +122,34 @@ test('an object that is asked for goes ahead of a place that is being put back',
   assert.equal(f.up[0], 'mine');
 });
 
+test('somebody who is asked for and then not shown is taken back: his turns are dropped, what is up already is let go', async () => {
+  const wear = (...n) => n.map((k) => picture(k)), a = wear('a1', 'a2', 'a3'), b = wear('b1', 'b2'), both = picture('both'), guest = wear('g1', 'g2');
+  const [one, two, third] = [[...a, both], [...b, both], guest].map((l) => mesh(null, ...l.map((t) => mesh({ map: t }))));
+  const f = line([[]], { places: [one, two].map((o) => ({ list: () => [o], near: () => false })) }); f.rest.settle(); // `third` is unknown to the floor
+  let ended = 0; const wait = f.rest.bring(one).then(() => ended++);
+  f.rest.update(.1); assert.deepEqual(f.up, ['a1']);
+  f.rest.drop(one); await wait; assert.equal(ended, 1);
+  assert.equal(a[0].let, 2); const kept = b[0].let; const next = f.rest.bring(two); for (let i = 0; i < 6; i++) f.rest.update(.1); await next;
+  assert.deepEqual(f.up, ['a1', 'b1', 'b2', 'both']);
+  assert.equal(b[0].let, kept);
+  const last = f.rest.bring(third); f.rest.update(.1); f.rest.drop(third); await last; for (let i = 0; i < 3; i++) f.rest.update(.1);
+  assert.deepEqual([f.up.length, guest[0].let, f.rest.waiting], [5, 1, 0]);
+});
+
+test('dropping one of two who wait keeps what the other needs', async () => {
+  const both = picture('both'), mine = picture('mine'), one = mesh({ map: both }), two = mesh(null, mesh({ map: mine }), mesh({ map: both }));
+  const f = line([[]], { places: [one, two].map((o) => ({ list: () => [o], near: () => false })) }); f.rest.settle();
+  const waits = [f.rest.bring(one), f.rest.bring(two)]; f.rest.drop(one); f.rest.update(.1); f.rest.update(.1); await Promise.all(waits);
+  assert.deepEqual([f.up.sort(), both.let], [['both', 'mine'], 1]);
+});
+
+test('coming back to a place only asks for what was let go: a picture that stayed for another place takes no turn', () => {
+  const both = picture('both'), own = picture('own'), f = line([[both], [both, own]], { set: { slack: 60 } }); // the first place stays near while the second is let go
+  f.walk(-65); assert.deepEqual([both.let, own.let], [0, 1]);
+  f.up.length = 0; f.walk(60);
+  assert.deepEqual(f.up, ['own']);
+});
+
 test('the wait for an object ends by itself when no pictures are drawn', async () => {
   const other = mesh({ map: picture('mine') }), f = line([[picture('far')]], { places: [{ list: () => [other], near: () => false }] }); f.rest.settle();
   const t = Date.now(); await f.rest.bring(other, 30);

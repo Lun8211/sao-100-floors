@@ -87,9 +87,9 @@ const partFile = (p, lowSpec) => `./models/cliff/${p}${lowSpec ? '_low' : ''}.gl
 export const cliffFiles = (lowSpec) => [...PARTS.map((p) => partFile(p, lowSpec)), gateFile(lowSpec)];
 
 /** 同一種材質，貼圖換成一半大小的一份；瀏覽器不能縮圖時照用原來的 */
-async function halved(mat) {
+export async function halved(mat) {
   const { image } = mat.map, small = await createImageBitmap(image, { resizeWidth: image.width / 2, resizeHeight: image.height / 2, resizeQuality: 'high', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).catch(() => null);
-  if (!small || small.width !== image.width / 2) return mat;
+  if (small?.width !== image.width / 2) { small?.close(); return mat; }
   const own = Object.assign(mat.clone(), { onBeforeCompile: mat.onBeforeCompile, customProgramCacheKey: mat.customProgramCacheKey });
   own.map = mat.map.clone(); own.map.source = new T.Source(small); own.map.needsUpdate = true; return own;
 }
@@ -163,7 +163,8 @@ function chain(P, path, s0, s1, faceSign, r, { scale = 1.6, types, base, col }) 
 // 舊瀑布與水晶保留，改貼新牆面（reanchor）。
 // 不同的零件檔帶著同一張圖（模型檔裡一位元組不差）；流動的水要自己捲動，所以貼圖分開、像素共用
 const SAME = { cliff85_card: 'card', cliff85_cardwater: 'card', cliff85_main: 'main', cliff85_glow: 'main', cliff85_falls: 'water', GrottoGate_Water: 'water' };
-export const shareCliff = (cache) => shareSources(cache.values(), (m) => SAME[m.name]);
+// 底色與發光用的是同一張圖，算同一類；其他用途（法線、粗糙度……）各自分開，以後加了也不會被底色蓋掉
+export const shareCliff = (cache) => shareSources(cache.values(), (m, slot) => SAME[m.name] && `${SAME[m.name]}:${/^(map|emissiveMap)$/.test(slot) ? 'colour' : slot}`);
 
 export async function loadGateKit(lowSpec, cache) {
   const g = await glb.loadAsync(gateFile(lowSpec));

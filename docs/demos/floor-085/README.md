@@ -58,7 +58,7 @@ python -m http.server 3000 --bind localhost --directory docs
 - **戰鬥**（`combat.js`）：HP／SP、三段連擊、兩個劍技、翻滾、格擋與彈開；異常狀態出血、暈眩、緩速、中毒、孢子（計時用共用 `docs/shared/status`，HP 旁有圖示）；樹人掃中緩速、蕈菇噴孢子、毒蟹帶毒、鮮蟹只舉鉗格擋。魔物攻擊前地面有紅色預兆（`ground-mark.js`，共用 `docs/shared/ground-warn`）：蕈菇是圓，樹人與蟹是正面的扇形，三個頭是圓；畫出來的範圍就是會受傷的範圍，貼著地面、在鞋底下。
 - **街上的人**（`townsfolk.js`）：尼德拉特的廣場與往霧林道的街上有人走動，桌機最多同時畫 12 人、手機 4 人，入夜變少。只走石板與土路，遇到主角、鎮民與彼此會讓開。
 - **天氣**（`weather.js`）：和釣魚用同一個時段天氣，每 15 分鐘一段，頭尾 40 秒漸變。雨天有雨絲、天色壓暗；霧天霧變近；洞裡與圓廳不下雨。手機不畫鏡頭前的近霧。
-- **音效**（`sfx.js`）：腳步依腳下分石面、泥沙、草地與水；揮劍、命中（木、甲殼、軟的、濕的）、彈開、格擋、受傷與石泥水腳步用第 24 層的音效檔。雨天有雨聲。都不需要新的音檔。
+- **音效**（`sfx.js`）：腳步依腳下分石面、泥沙、草地與水；揮劍、命中（木、甲殼、軟的、濕的）、彈開、格擋、受傷與石泥水腳步用第 24 層的音效檔。雨天有雨聲，流水迴廊附近有水聲（都是即時合成，沒有音檔）。都不需要新的音檔。
 - **劍光**（`blade-light.js`）：揮劍的軌跡、突刺的直光與命中處的斬痕，顏色和時機同第 24 層；手機沒有火花。沒在揮劍時不佔繪製次數。
 - **翻滾**（`fight.js`、`hero.js`）：數值與姿勢取自共用模組 `docs/shared/roll`，身體由第 24 層 `poses.js` 擺，長 0.5 秒、3.6 公尺、全程無敵，冷卻 0.85 秒。偏後 100 度以上用後滾翻。旁邊有牆時劍貼身直立。長髮只在翻滾時擺動。量測與連續畫面：`python scripts/browser_floor_085_roll.py --shots 目錄`。
 - **早按補出**（`combat.js` 的 `EarlyTap`）：攻擊、翻滾、劍技早按 0.3 秒內會記住最後一次，能動就做一次；補出的翻滾往當時推的方向。進入特寫、換人、重生、開啟對話、選單或合照後作廢。檢查：`python scripts/browser_floor_085_taps.py`。
@@ -164,6 +164,8 @@ node scripts/test_floor_085_phone.mjs    # 走跑步態、聲音啟用與背景�
 python scripts/browser_floor_085_phone.py --part turn      # 手機轉向；另有 panels（橫式各面板點得到）、walk（實際速度），--browser webkit|chromium
 node --test scripts/test_floor_085_map.mjs    # 全層地圖的標記與地物
 python scripts/browser_floor_085_map.py       # 全層地圖：四種畫面大小的縮放、拖動、雙指、地名不重疊、關閉鈕與傳送
+node --test scripts/test_floor_085_channel.mjs scripts/test_floor_085_scenes.mjs   # 機關房主槽、迴廊踏階、迷宮樹幹：畫出來的跟擋路、腳下的高度比對
+python scripts/browser_floor_085_scenes.py --part pictures --size laptop   # 三個場景改動前後對照；另有 walk（實走槽邊、石脊、踏階、樹幹，量迴廊水聲），--size 可選 portrait、landscape
 python scripts/bake_floor_085_far.py     # 改過 bld_*_low.glb 後重算遠處建築的可見三角形
 python scripts/validate_demos.py
 python scripts/validate_floors.py

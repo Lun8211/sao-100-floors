@@ -88,6 +88,48 @@ export function routeDist(x, y) {
   return d;
 }
 
+// 流水迴廊：湖畔到迴廊的直線上鋪橋（models.js，每 8 公尺一節）。head、tail 是橋的兩端，road 是石板引道的起點；
+// s 沿橋、o 橫向（公尺，從湖畔節點量）。這一段土路偏在橋旁，會被當成正路，不畫；可走範圍與地形高低仍照 ROUTE
+export const PASSAGE = (() => {
+  const a = NODES.find((n) => n.id === 'lake'), b = NODES.find((n) => n.id === 'passage'), L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+  const head = (b.y - 76 - a.y) / uy - 4, tail = (b.y + 4 - a.y) / uy + 4;
+  return { ux, uy, head, tail, road: head - 45, stair: head - 1.52, foot: tail + 1.52, join: tail + 12, to: (x, y) => [(x - a.x) * ux + (y - a.y) * uy, (y - a.y) * ux - (x - a.x) * uy], at: (s, o) => ({ x: a.x + ux * s - uy * o, y: a.y + uy * s + ux * o }) };
+})();
+/** 北邊踏階腳下彎向土路的石板路：中線的點，最後一點落在土路上 */
+export const NORTH_PATH = (() => {
+  const { foot, join, to, at } = PASSAGE, on = ROUTE.map((p) => to(p.x, p.y)), i = on.findIndex(([s, o], k) => k && on[k - 1][0] < join && s >= join && Math.abs(o) < 60), [s0, o0] = on[i - 1], [s1, o1] = on[i], L = Math.hypot(s1 - s0, o1 - o0), u = (s1 - s0) / L, v = (o1 - o0) / L, end = o0 + (o1 - o0) * (join - s0) / (s1 - s0);
+  const S = [foot, foot + 4, join - u * 4, join], O = [0, 0, end - v * 4, end], mix = (q, t) => q[0] * (1 - t) ** 3 + 3 * q[1] * t * (1 - t) ** 2 + 3 * q[2] * t * t * (1 - t) + q[3] * t ** 3;
+  return Array.from({ length: 13 }, (_, k) => at(mix(S, k / 12), mix(O, k / 12)));
+})();
+export function northPathDist(x, y) {
+  const s = PASSAGE.to(x, y)[0]; if (s < PASSAGE.tail || s > PASSAGE.join + 4) return Infinity;
+  return Math.min(...NORTH_PATH.slice(1).map((b, i) => { const a = NORTH_PATH[i], dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(a.x + dx * t - x, a.y + dy * t - y); }));
+}
+const ramp = (e0, e1, v) => Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
+/** 這裡的土路畫幾分：1 照畫，0 是草地 */
+export function dirtShown(x, y) {
+  const [s, o] = PASSAGE.to(x, y); if (Math.abs(o) > 60) return 1;
+  return Math.max(1 - ramp(PASSAGE.road - 3, PASSAGE.road + 5, s), ramp(PASSAGE.join - 4, PASSAGE.join, s));
+}
+/** 站在石板引道、踏階或橋面上 */
+export function onPaving(x, y) { const [s, o] = PASSAGE.to(x, y); return (s > PASSAGE.road && s < PASSAGE.foot && Math.abs(o) < 2.3) || northPathDist(x, y) < 1.9; }
+/** 看得到的路：ROUTE 過橋那段拉到橋中央，下了踏階沿石板路回到土路。地圖與目標標記照這條走 */
+export const WAY = (() => {
+  const on = ROUTE.map((p) => { const [s, o] = PASSAGE.to(p.x, p.y); return Math.abs(o) < 20 && s > PASSAGE.road && s < PASSAGE.join; }), last = on.lastIndexOf(true);
+  return ROUTE.flatMap((p, i) => { const s = PASSAGE.to(p.x, p.y)[0]; return !on[i] ? [p] : [...(s < PASSAGE.tail ? [PASSAGE.at(s, 0)] : []), ...(i === last ? NORTH_PATH : [])]; });
+})();
+
+/** 迷樹一帶固定的樹：第一棵是中央地標，其餘是外圈兩環樹牆。正路上不種；扭樹往外斜，離路 16 公尺外才種，不在路上搭成拱門。s 為模型倍率，ry 為模型 +x（扭樹斜出去的那邊）的朝向 */
+export const MAZE_TREES = (() => {
+  const m = NODES.find((n) => n.id === 'maze'), out = [{ x: m.x + 6, y: m.y + 10, kind: 'tree_twist', s: 2.2, ry: Math.atan2(10, 6) }];
+  for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * 6.28 + ring * 0.2, d = 36 + ring * 20, x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d, road = routeDist(x, y);
+    if ((i + ring * 5) % 6 === 0 || road < 5) continue;
+    out.push({ x, y, kind: road < 16 || i % 5 === 0 ? 'tree_oak' : 'tree_twist', s: 1.15 + (i % 4) * 0.08, ry: a + Math.sin(i * 2.4) * 0.6 });
+  }
+  return out;
+})();
+
 export const routeLength = () => {
   let s = 0;
   for (let i = 0; i < NODES.length - 1; i++) s += Math.hypot(NODES[i + 1].x - NODES[i].x, NODES[i + 1].y - NODES[i].y);

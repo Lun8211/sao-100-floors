@@ -37,6 +37,6 @@ test('far away fewer trees stay, spread evenly; close by every tree is drawn', (
 });
 test('the sheet is drawn from the floor data, with no picture and no letters or signs of its own', () => {
   const src = readFileSync(new URL('../docs/demos/floor-085/map-sheet.js', import.meta.url), 'utf8');
-  assert.ok(!/\.(png|jpe?g|webp)|new Image|fillText|strokeText/.test(src)); for (const k of ['LAKE', 'ROUTE', 'heightAt', 'caveDist']) assert.ok(src.includes(k), k);
+  assert.ok(!/\.(png|jpe?g|webp)|new Image|fillText|strokeText/.test(src)); for (const k of ['LAKE', 'WAY', 'heightAt', 'caveDist']) assert.ok(src.includes(k), k);
   assert.ok(routeDist(NODES[3].x, NODES[3].y) < 1);
 });
