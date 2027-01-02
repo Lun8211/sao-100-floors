@@ -1,4 +1,4 @@
-import { T, pi, tau, sin, cos, random, canvas, Batch, metal, ball, round, mesh, unframe } from './kit.js';
+import { T, pi, tau, sin, cos, random, canvas, Batch, ball, round, mesh, unframe } from './kit.js';
 import { shared, positions, resume } from './chance.js';
 import { ask } from './crew.js';
 import { N, sheet, grainDraws, draws, slab } from './sheets.js';
@@ -203,34 +203,13 @@ export const intarsia = paint('marquetry', 6.15, 0.73, 0.057, {
   depth: 0.074,
 });
 export const bronze = paint('bronze', 6.8, 0.48, 0.82, { depth: 0.047 });
-export const azur = paint('verdigris', 3.5, 0.53, 0.62, { depth: 0.044 });
 export const quay = paint('quay', 19, 0.45, 0.13, { nx: 8, ny: 12, depth: 0.25 });
 export const disk = new T.CylinderGeometry(1, 1, 1, 128);
 // 圓台層層相疊，頂面先寫深度，下面的銅板和地磚就不用反覆著色。
 disk.userData.wide = true;
 export const sphere = new T.SphereGeometry(1, 16, 10);
-export const hoop = new T.TorusGeometry(1, 0.025, 8, 64);
 export const brass = 0xecaf62,
-  teal = 0x51afa1,
   ebony = 0x473127;
-const pipes = new Map();
-export function pipe(parent, path, r, color, mat = metal, segments = 42) {
-  const curve = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)));
-  // 同色的管件共用一份材質，之後可以併成一次繪製。
-  const key = mat.uuid + new T.Color(color).getHex();
-  if (!pipes.has(key)) {
-    const own = mat.clone();
-    own.color.set(color);
-    own.onBeforeCompile = mat.onBeforeCompile;
-    own.customProgramCacheKey = mat.customProgramCacheKey;
-    pipes.set(key, own);
-  }
-  const material = pipes.get(key);
-  const m = mesh(parent, new T.TubeGeometry(curve, segments, r, 9, false), material);
-  m.castShadow = true;
-  m.userData.weld = true;
-  return m;
-}
 export function shade(parent, x, y, z, w, d, strength = 0.6) {
   const tex = canvas(128, (c) => {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);

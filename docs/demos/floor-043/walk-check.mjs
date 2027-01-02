@@ -7,6 +7,7 @@ import { fields, locate } from './field-plan.js';
 import { worlds, local } from './realm-plan.js';
 import { BODY, PACE, STEEP, createGround, gaitOf, heading, lead, pavementAt, setOut, townSolids, zoneOf } from './walk.js';
 import { LEVEL, buoys, isle, sea } from './tide-plan.js';
+import { approach } from './city2-plan.js';
 import { lastWalk, recordWalk, record } from './passage.js';
 import { openSave, memoryAdapter } from '../../shared/aincrad-save/save.js';
 
@@ -34,10 +35,16 @@ for (let i = 0; i < 5; i++) {
 }
 // 五條大街從街口跑得到城門，也走得出去。水街出了水門是濕階，再往外就浮在海面上。
 for (let i = 0; i < 5; i++) {
-  let p = ground.settle(at(i, 135, 6));
-  const d = at(i, 1);
-  for (let n = 0; n < 9000 && out(p, i) < gate + 60; n++) {
-    const q = ground.move(p, d.x * 0.15, d.z * 0.15);
+  let p = ground.settle(at(i, 50));
+  // 街是彎的，先沿著街心一段一段走到城門，再直直走出去。
+  const d = at(i, 1),
+    bends = approach(i).filter((o) => o.r > 50),
+    goal = () => (bends.length ? bends[0] : { x: p.x + d.x, z: p.z + d.z });
+  for (let n = 0; n < 14000 && out(p, i) < gate + 60; n++) {
+    while (bends.length && hypot(bends[0].x - p.x, bends[0].z - p.z) < 1) bends.shift();
+    const to = goal(),
+      l = hypot(to.x - p.x, to.z - p.z),
+      q = ground.move(p, ((to.x - p.x) / l) * 0.15, ((to.z - p.z) / l) * 0.15);
     if (hypot(q.x - p.x, q.z - p.z) < 0.01) break;
     p = q;
   }
@@ -80,9 +87,11 @@ for (const i of [0, 2, 3, 4]) {
 }
 // 傳送門的台階走得上去。
 {
-  let p = { x: 0, y: pavementAt(0, 11.5), z: 11.5 };
-  for (let n = 0; n < 90; n++) p = ground.move(p, 0, -0.15);
-  assert(Math.abs(p.z + 2) < 0.01 && p.y > 0.6, '走不上傳送門');
+  // 門正對望塔街，從街的反方向走上去，穿過兩根柱腳。
+  const d = at(1, 1);
+  let p = { ...at(1, -11.5), y: pavementAt(0, 11.5) };
+  for (let n = 0; n < 90; n++) p = ground.move(p, d.x * 0.15, d.z * 0.15);
+  assert(Math.abs(out(p, 1) - 2) < 0.01 && p.y > 0.6, '走不上傳送門');
 }
 // 城牆擋得住，貼牆斜走會滑開。
 for (const i of [0, 3]) {

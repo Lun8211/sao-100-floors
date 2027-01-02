@@ -1,5 +1,4 @@
 import { gate, step, R, tower, center } from './layout.js';
-import { streetAt } from './boulevard.js';
 import { fields } from './field-plan.js';
 import { worlds } from './realm-plan.js';
 import { inward } from './spire-plan.js';
@@ -10,6 +9,15 @@ import { inward } from './spire-plan.js';
 const HOME = { C01: 126, C02: 48, S02: 40, S03: 150, S04: 260, S05: 150, S06: 60, T01: 110, T02: 40, T03: 40, E01: 90, F02: 260, F03: 120, F04: 260, F05: 260 };
 const turnOf = (p) => (Math.atan2(p.x, -p.z) / step + 5) % 5;
 export const outward = (p, i) => p.x * Math.sin(i * step) - p.z * Math.cos(i * step);
+
+// 鏡頭在哪條大街上。不在街上時為 -1。
+function streetAt(p) {
+  const d = Math.hypot(p.x, p.z);
+  if (d < 130 || d > gate || p.y > 60) return -1;
+  const i = ((Math.round(Math.atan2(p.x, -p.z) / step) % 5) + 5) % 5,
+    a = i * step;
+  return Math.abs(p.x * Math.cos(a) + p.z * Math.sin(a)) < 46 ? i : -1;
+}
 
 function region(p) {
   // 孤塔裡面分兩處：樓梯和過橋，還有塔頂的天坑。

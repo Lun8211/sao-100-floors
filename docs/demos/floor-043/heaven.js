@@ -81,7 +81,6 @@ const day = {
   F09: [5, 7, 17, 0],
   T01: [6, 22, 16, 10],
   E01: [4, 25, 16, 0],
-  S06: [4, 19, 7, 0],
   W01: [6, 22, 7, 10],
   W02: [6, 22, 7, 30],
   W03: [4, 4, 12, 20],
@@ -90,11 +89,13 @@ const day = {
 };
 Object.assign(day, { S04: day.S02, S05: day.S03, F06: day.F01, T02: day.T01, T03: day.T01 });
 // 孤塔的暮色要有霞光落在塔後。塔在東邊，借用日出前後的天色。
-const dusk = { S02: [6, 16, 5, 2], S04: [6, 16, 5, 2], S06: day.S06 };
+const dusk = { S02: [6, 16, 5, 2], S04: [6, 16, 5, 2] };
 // 正午不分機位，太陽都在最高的地方。
 const zenith = [6, 22, 12, 10];
+// 紫藤城的清晨：太陽剛離開地平線。只有 main.js 選了清晨才打開。
+export const early = { on: false };
 const moment = (id, hour, high) => {
-  const at = high ? zenith : hour === 2 ? [9, 22, 21, 0] : (hour ? dusk[id] : day[id]) ?? (hour ? [10, 28, 16, 36] : [9, 7, 14, 10]);
+  const at = early.on && !hour && !high ? [6, 16, 5, 20] : high ? zenith : hour === 2 ? [9, 22, 21, 0] : (hour ? dusk[id] : day[id]) ?? (hour ? [10, 28, 16, 36] : [9, 7, 14, 10]);
   return jstToMs(2026, ...at);
 };
 
@@ -177,7 +178,7 @@ export function heaven(renderer, scene, camera) {
       // 雲量分四十級換，慢慢聚攏時看不出跳動，也不必每一幀重設。
       const veil = id ? Math.round(cloud * 40) / 40 : shade;
       if (id && (worn !== presetOf(id, hour) || veil !== shade)) sky.setPreset(overcast((worn = presetOf(id, hour)), (shade = veil)));
-      const key = live ? 'live' : id + hour + (high ? 'noon' : '');
+      const key = live ? 'live' : id + hour + (high ? 'noon' : early.on ? 'early' : '');
       if (live) ms = clock.tick(dt);
       else if (key !== stage) ms = moment(id, hour, high);
       else ms += dt * 1000;

@@ -7,25 +7,7 @@ import { mend } from './mend.js';
 // 每個配方的參數和種子不變，成品與在主執行緒製作時相同。
 // 各物件的程式用到才載入，每個執行緒不必把全部物件讀一遍。
 const recipes = {
-  fountain: async () => (await import('./props/fountain.js')).createOctagonalArtisanFountain({ seed: 4301 }),
-  gazebo: async () => (await import('./props/gazebo.js')).createArtisanGazebo({ textureSize: 256, segments: 8 }),
-  planterBench: async () => (await import('./props/planter-bench.js')).createArtisanPlanterBench({ seed: 4303, castShadow: true }),
-  parkBench: async () => (await import('./props/park-bench.js')).createArtisanParkBench({ seed: 4304, castShadow: true }),
-  streetlamp: async () => (await import('./props/streetlamp.js')).createArtisanStreetlamp({ enableLights: false, castShadow: true }),
-  handcart: async () => (await import('./props/handcart.js')).createArtisanHandcart({ useInstancing: true }),
-  pushcart: async () => (await import('./props/pushcart.js')).createMarketPushcart({ seed: 4305 }),
-  noticeBoard: async () => (await import('./props/notice-board.js')).createQuestNoticeBoard({ seed: 4306 }),
-  signpost: async () => (await import('./props/signpost.js')).createFantasySignpost({ seed: 4307 }),
-  marketProps: async () => (await import('./props/market-props.js')).createArtisanMarketProps({ textureSize: 256 }),
-  planterUrn: async () => (await import('./props/planter-urn.js')).createPlanterUrnAsset({ detail: 'low', seed: 4309 }),
-  mapLectern: async () => (await import('./props/map-lectern.js')).createMapLecternAsset({ seed: 4310 }),
-  bistroSet: async () => (await import('./props/bistro-set.js')).createBistroSetAsset({ detail: 'low', seed: 4311 }),
-  bollard: async () => (await import('./props/bollard.js')).createStoneBollardAsset({ detail: 'low', seed: 4312 }),
-  wishingWell: async () => (await import('./props/wishing-well.js')).createWishingWellAsset({ detail: 'low', seed: 4313 }),
-  sundial: async () => (await import('./props/sundial.js')).createArmillarySundialAsset({ detail: 'low', seed: 4314 }),
   telescope: async () => (await import('./props/telescope.js')).createLookoutTelescopeAsset({ detail: 'low', seed: 4315 }),
-  mailbox: async () => (await import('./props/mailbox.js')).createPillarMailboxAsset({ detail: 'low', seed: 4316 }),
-  musicianCorner: async () => (await import('./props/musician-corner.js')).createMusicianCornerAsset({ detail: 'low', seed: 4317 }),
   ...herd,
 };
 

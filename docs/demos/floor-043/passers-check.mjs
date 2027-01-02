@@ -7,8 +7,10 @@ import { createGround, townSolids, zoneOf } from './walk.js';
 import { createCrowd, routeFrom, sample } from '../../shared/town-life/walk.js';
 
 const ground = createGround({ footing: () => 0, solids: [...townSolids(), ...lifeSolids()] });
-assert.equal(thresholds.length * 2, 36);
-assert.equal(new Set(thresholds.flat().map((q) => q.id)).size, 36);
+// 房子只留五十五棟，路人回其中九對店屋。每一棟都真的蓋在那裡。
+assert.equal(thresholds.length, 9);
+assert.equal(new Set(thresholds.flat().map((q) => q.id)).size, 18);
+assert(thresholds.flat().every((q) => !q.ghost));
 const lines = routes.map((o) => Object.assign(routeFrom([], { ...o, points: o.points.map(([x, z]) => [x, -z]) }), { limit: o.wide, home: o.home }));
 assert.equal(new Set(lines.map((r) => r.id)).size, lines.length);
 // 整條路和它的兩側都走得過去。進屋的路只有門口那一段可以穿牆。
@@ -66,4 +68,4 @@ const m = createMurmurs(() => 0);
 assert.equal(m.update(0.1, { x: 0, z: 0 }, [{ x: 1, y: 0, fade: 1 }, { x: 0, y: 1, fade: 1 }], () => base).text, talkOf(base)[0]);
 for (let k = 0; k < 30; k++) m.update(0.1, { x: 0, z: 0 }, [], () => base);
 assert.equal(m.now, null);
-console.log(`PASS passers: ${lines.length} routes, ${(lines.reduce((n, r) => n + r.length, 0) / 1000).toFixed(1)} km, 36 house doors, ${noon}/${day}/${dusk}/${night} people out`);
+console.log(`PASS passers: ${lines.length} routes, ${(lines.reduce((n, r) => n + r.length, 0) / 1000).toFixed(1)} km, 18 house doors, ${noon}/${day}/${dusk}/${night} people out`);

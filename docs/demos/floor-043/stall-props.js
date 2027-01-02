@@ -3,22 +3,11 @@ import { Batch, ball, group, iron, matte, metal, post, round, wood, sin, cos, pi
 import { brass } from './artisan.js';
 import { booths, desk } from './stall-plan.js';
 
-const OAK = 0x9a6b3f,
-  DARK = 0x5d3f26,
+const DARK = 0x5d3f26,
   LINEN = 0xece0c6;
 // 每一攤的布色，跟著各自的街：火、木、水。
-const cloths = [0xa8402c, 0x5f8a4e, 0x3d6f96];
+const cloths = [0xe0606e, 0x7ab878, 0x5f8fe0];
 
-// 廊柱間的木台：四腳、檯面、前擋板，垂一條布。
-function counter(b, w, cloth) {
-  for (const x of [-1, 1]) for (const z of [-1, 1]) b.b(wood, DARK, x * (w / 2 - 0.06), 0.42, z * 0.2, 0.07, 0.84, 0.07);
-  for (let k = 0; k < 3; k++) b.b(wood, k % 2 ? OAK : 0x8c5f36, 0, 0.86, -0.18 + k * 0.18, w, 0.05, 0.17);
-  for (let k = 0; k < 6; k++) b.b(wood, k % 2 ? 0x855a33 : 0x7b522d, -w / 2 + (k + 0.5) * (w / 6), 0.5, 0.2, w / 6 - 0.012, 0.6, 0.03);
-  b.b(matte, cloth, 0, 0.888, 0.02, w * 0.72, 0.008, 0.5);
-  // 垂在前面的布，下緣剪成一排尖角。
-  b.b(matte, cloth, 0, 0.78, 0.262, w * 0.72, 0.22, 0.012);
-  for (let k = 0; k < 6; k++) b.b(matte, cloth, (k - 2.5) * w * 0.12, 0.665, 0.262, w * 0.085, w * 0.085, 0.011, 0, 0, pi / 4);
-}
 // 立在台上的小木牌。
 function board(b, x, z, turn = 0) {
   b.b(wood, DARK, x, 1.05, z, 0.34, 0.26, 0.03, turn, -0.16);
@@ -49,23 +38,22 @@ function booth(scene, o, y, k) {
   const root = group(scene, o.yaw, o.x, y, o.z),
     b = new Batch(),
     w = 1.26;
-  counter(b, w, cloths[k]);
   board(b, 0.46, -0.05, -0.2);
   b.finish(root, true);
   // 開張以後，台後兩支細桿拉一條三角旗。
   const gala = group(root),
     f = new Batch();
-  for (const x of [-1, 1]) f.add(post, wood, DARK, x * (w / 2 - 0.05), 1.3, -0.2, 0.018, 0.88, 0.018);
+  for (const x of [-1, 1]) f.add(post, wood, DARK, x * (w / 2 - 0.05), 1.3, -0.2, 0.012, 0.88, 0.012);
   f.beam(matte, LINEN, [-w / 2 + 0.05, 1.72, -0.2], [w / 2 - 0.05, 1.72, -0.2], 0.012);
   for (let j = 0; j < 7; j++) f.b(matte, j % 2 ? LINEN : cloths[k], (j - 3) * 0.165, 1.66, -0.2, 0.09, 0.09, 0.008, 0, 0, pi / 4);
   f.finish(gala, false);
   // 還沒開張：一塊麻布罩著，兩道繩子。
   const shut = group(root),
     s = new Batch();
-  s.b(matte, 0xcfc0a0, 0, 1.0, 0, w + 0.06, 0.32, 0.6);
-  s.b(matte, 0xc6b694, 0, 0.72, 0.3, w + 0.07, 0.5, 0.03);
-  for (const x of [-1, 1]) s.b(matte, 0xc2b18e, x * (w / 2 + 0.03), 0.74, 0, 0.03, 0.46, 0.6);
-  for (const x of [-0.3, 0.3]) (s.b(matte, 0x7d5c3a, x, 1.165, 0, 0.022, 0.02, 0.64), s.b(matte, 0x7d5c3a, x, 0.82, 0.32, 0.022, 0.7, 0.02));
+  // 紫藤城用一塊薄布蓋著，底下的東西頂出幾個圓。
+    for (const [x, r] of [[-0.36, 0.17], [0, 0.24], [0.34, 0.19]]) s.add(ball, matte, 0xe4d6ea, x, 0.93, 0, 0.27, r, 0.27);
+    s.b(matte, 0xd6c5e0, 0, 0.925, 0, w - 0.12, 0.022, 0.54);
+    for (const x of [-0.24, 0.24]) s.b(matte, 0x8a6fb8, x, 1.02, 0.02, 0.018, 0.18, 0.56);
   s.finish(shut, false);
   const lots = [0, 1, 2].map((n) => {
     const at = group(root),
@@ -89,7 +77,6 @@ function office(scene, y) {
   const root = group(scene, desk.yaw, desk.x, y, desk.z),
     b = new Batch(),
     w = 1.3;
-  counter(b, w, 0x6a4a78);
   for (const s of [-1, 1]) {
     b.b(matte, 0xf4ead2, -0.12 + s * 0.115, 0.915, 0.06, 0.225, 0.03, 0.3, 0, 0, -s * 0.09);
     for (let k = 0; k < 6; k++) b.b(matte, k === 2 ? 0xa33a2a : 0x54473a, -0.12 + s * 0.115, 0.934 + 0.001 * k, -0.05 + k * 0.042, 0.17 - 0.02 * (k % 3), 0.003, 0.007, 0, 0, -s * 0.09);
@@ -108,13 +95,7 @@ function office(scene, y) {
   b.add(ball, metal, iron, 0.2, 0.944, 0.17, 0.01, 0.01, 0.01);
   b.beam(matte, 0xf3efe6, [-0.42, 0.9, 0.16], [-0.34, 1.05, 0.06], 0.012);
   b.add(round, matte, 0x24201e, -0.44, 0.92, 0.14, 0.028, 0.05, 0.028);
-  // 台後的招牌：一對相扣的圓環，是玩家市集的記號。
-  for (const x of [-0.36, 0.36]) b.add(post, wood, DARK, x, 1.28, -0.21, 0.02, 0.86, 0.02);
-  b.b(wood, DARK, 0, 1.7, -0.21, 0.92, 0.38, 0.045);
-  for (const s of [1, -1]) {
-    b.b(matte, 0xe9dcc0, 0, 1.7, -0.21 + s * 0.026, 0.84, 0.3, 0.008);
-    for (const q of [-1, 1]) for (let k = 0; k < 16; k++) b.b(metal, brass, q * 0.06 + 0.095 * cos((k * pi) / 8), 1.7 + 0.095 * sin((k * pi) / 8), -0.21 + s * 0.034, 0.04, 0.018, 0.008, 0, 0, (k * pi) / 8 + pi / 2);
-  }
+  // 台後的招牌：一對相扣的圓環，是玩家市集的記號。紫藤城的掛在花廊正中。
   b.finish(root, true);
   // 交出去的貨先堆在台子旁邊，一批三包。
   const lots = [0, 1, 2, 3, 4].map((n) => {

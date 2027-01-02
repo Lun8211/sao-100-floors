@@ -1,7 +1,7 @@
 import { W, H, D } from './bounce.js';
 
-// 廣場、望塔街、五片花海和五境入口的間接光已預先算好存檔，由 tools/bake_light.py 產生，內容與當場計算逐位相同。
-const BAKED = ['C01', 'S01', 'F01', 'F06', 'F07', 'F08', 'F09', 'W01', 'W02', 'W03', 'W04', 'W05'],
+// 五片花海和五境入口的間接光已預先算好存檔，由 tools/bake_light.py 產生，內容與當場計算逐位相同。
+const BAKED = ['F01', 'F06', 'F07', 'F08', 'F09', 'W01', 'W02', 'W03', 'W04', 'W05'],
   files = new Map();
 export const ready = new Map();
 // 火境和土境的陽光白天就偏橘，晝夜共用先算好的那份，存檔也只有一份。值是存檔時的陽光顏色。
