@@ -3074,6 +3074,13 @@ $("save-delete-btn").onclick = async () => {
   }
   if (!confirm("本層重置：生態/任務/旗標/鍛造回初始。共用 Col、物品、待拾清單、Boss 通關與其他樓層進度保留。確定？")) return;
   const r = await enqueueSaveOp(async () => {
+    // 重置前先在同一佇列強制存一次：剛領完待拾/賺到 Col 還沒自動存檔
+    // （800ms debounce，Boss 戰中更拉長到整場）就重置，重置後基準會把
+    // 畫面數字當已存、差額永遠不寫回，重讀即掉物/掉 Col
+    // （Cardinal-git 於 #1210 指出）。存檔失敗就不重置。
+    const saved = await saveNowInner("本層重置前", { force: true });
+    if (!saved.ok) return { ...saved,
+      reason: "重置前存檔失敗，已取消重置：" + (saved.reason || saved.status) };
     // 待拾清單同一次寫入保留（容量回 20），與畫面狀態一致、重讀不遺失
     const rr = await sharedSave.resetFloor(
       { capacity: 20, pending: bag.pending.map(p => ({ ...p })) });
