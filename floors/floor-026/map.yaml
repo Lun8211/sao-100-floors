@@ -8,7 +8,7 @@ name_zh: "第 26 層：大樹之丘與領頭羊鎮"
 name_en: "Floor 26: The Great Tree and Bellwether"
 strata_act: 3
 ai_assisted: true
-ai_role: "地點與距離依 README.md；路線、高度、村內地標與空洞帶範圍由 AI 補上，層主已讀完英文版說明；中文註解由 @Lun8211 校對（讀完全文）"
+ai_role: "地點與距離依 README.md；路線、高度、村內地標與空洞帶範圍由 AI 補上，層主已讀完英文版說明；中文註解由 @Lun8211 校對（讀完全文）；2027-01-02 補上的走丟小羊細節，中文待真人核對"
 human_curator: "@justatipfromthedeadsequoiatree"
 human_reviewed: true
 
@@ -213,7 +213,7 @@ npc_anchors:                            # 依本層兩小時循環（清晨／�
   char-f026-halden:
     morning: { x: -1812.0, y: -382.0, note: "帶羊出門，沿羊走的路上北坡" }
     afternoon: { x: 50.0, y: -55.0, note: "樹冠外的東南側，看著東坡；刺果趴在旁邊，不往東坡走" }
-    evening: { x: -160.0, y: -880.0, note: "繞過鎮外石牆回村" }
+    evening: { x: -160.0, y: -880.0, note: "繞過鎮外石牆回村；小羊還沒帶回來的話，留在午後的位置等，夜裡也一樣" }
     night: { x: -1925.0, y: -430.0, note: "睡覺；刺果可以出門" }
   char-f026-wren:
     morning: { x: -28.0, y: -992.0, note: "旅店門口" }
@@ -231,7 +231,7 @@ npc_anchors:                            # 依本層兩小時循環（清晨／�
 
 quest_points:
   - { id: "first-meeting-halden", quest: "quest-f026-walk-where-they-walk", rule: "玩家第一次上山時，在所走的坡上、離樹冠 80–150 m 處" }
-  - { id: "lamb-hole", quest: "quest-f026-walk-where-they-walk", pos: { x: 560.0, y: 160.0 }, radius_m: 8.0, note: "第一次塌陷；羊群在 60 m 內吃草" }
+  - { id: "lamb-hole", quest: "quest-f026-walk-where-they-walk", pos: { x: 300.0, y: 20.0 }, radius_m: 7.2, note: "第一次塌陷；羊群在 60 m 內吃草" }
   - { id: "halden-shown-root", quest: "quest-f026-walk-where-they-walk", rule: "任何一個還沒填的坑邊" }
   - { id: "seat-first", quest: "quest-f026-walk-where-they-walk", rule: "記住玩家第一次坐下的位置，尾聲用同一個位置；沒坐過就用玩家當時坐的地方" }
   - { id: "sinking-field", quest: "quest-f026-the-sinking-field", ref: "field-grandparents" }

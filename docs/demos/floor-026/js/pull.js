@@ -1,7 +1,7 @@
 // The button for pulling Burr along. It shows when he has dug himself in and you can reach him.
 // Pull as hard and as often as you like.
 export function createPull({ shepherd, player, canvas, button }) {
-  const { stubborn, burr } = shepherd, can = () => stubborn.inReach && player.pulling < 0 && !player.falling && !player.hole;
+  const { stubborn, burr } = shepherd, can = () => stubborn.inReach && player.pulling < 0 && !player.carrying && !player.lifting && !player.falling && !player.hole;
   function go() { if (button.hidden || !can() || !player.pull(burr, stubborn.place)) return false; button.hidden = true; canvas.focus({ preventScroll: true }); return true; }
   button.addEventListener('click', go);
   return {

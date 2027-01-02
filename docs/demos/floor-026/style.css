@@ -57,6 +57,18 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #questions kbd { font: inherit; font-size: 14px; min-width: 26px; text-align: center; padding: 1px 0; border: 1px solid var(--line); border-radius: 4px; color: var(--gold); }
 .touch #questions kbd { display: none; }
 .touch #questions button { padding-left: 18px; }
+/* A name for the lamb. On a touch screen the box goes to the top, because the keyboard covers the rest. */
+#naming { position: fixed; left: 50%; bottom: calc(max(var(--foot), env(safe-area-inset-bottom)) + 48px); transform: translateX(-50%); display: grid; gap: 10px; width: 400px; max-width: calc(100vw - 40px); box-sizing: border-box; padding: 14px 18px 16px; background: rgba(17, 23, 15, .92); border: 1px solid var(--line); border-radius: 8px; }
+#naming[hidden] { display: none; }
+#naming label { font-size: 17px; }
+#naming input { font: inherit; font-size: 20px; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 6px 12px; color: inherit; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 4px; }
+#naming div { display: flex; flex-wrap: wrap; gap: 8px; }
+#naming button { flex: 1 1 auto; min-height: 44px; font-size: 16px; }
+.naming #words, .naming #building { visibility: hidden; }
+.touch #naming { top: max(12px, env(safe-area-inset-top)); bottom: auto; }
+.touch.naming .sign, .touch.naming .buttons, .touch.naming #controls { visibility: hidden; }
+#tag { position: fixed; left: 0; top: 0; margin: 0; padding: 2px 10px; max-width: 60vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; background: var(--plate); border-radius: 4px; pointer-events: none; opacity: 0; transition: opacity .4s ease; }
+#tag.on { opacity: 1; }
 /* Sitting under the tree: everything fades. Tabbing to the button, or a tap on the view, brings it back alone. */
 #hud, #rest { transition: opacity 1.6s ease; }
 .resting #hud { opacity: 0; }
@@ -66,7 +78,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #sao-seo-backlink { transition: opacity 1.6s ease; }
 .resting #sao-seo-backlink:not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
 #sao-seo-backlink:focus-visible { transition-duration: .15s; }
-.still #hud, .still #rest, .still #speech, .still #sao-seo-backlink { transition-duration: .01s; }
+.still #hud, .still #rest, .still #speech, .still #tag, .still #sao-seo-backlink { transition-duration: .01s; }
 /* On a small screen, while someone speaks, their words take the bottom line, clear of the controls list. */
 @media (max-width: 640px), (max-height: 520px) {
   .talking #building { visibility: hidden; }
@@ -79,6 +91,12 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   body:has(#questions:not([hidden])) #controls { visibility: hidden; }
   body:has(#controls:not([hidden])) .act { left: 38%; } /* clear of the list */
   #questions { grid-template-columns: auto auto; }
+  /* With the keyboard up, only a strip along the top is left to see: everything for the name goes into one row there. */
+  .touch #naming { top: 0; grid-template-columns: auto minmax(150px, 1fr) auto; align-items: start; width: max-content; max-width: calc(100vw - 2 * max(20px, env(safe-area-inset-left), env(safe-area-inset-right))); padding: 0 12px 4px; border-top: 0; border-radius: 0 0 8px 8px; }
+  .touch #naming label { line-height: 25px; }
+  .touch #naming input { height: 26px; min-height: 0; padding: 0 10px; font-size: 17px; }
+  .touch #naming div { flex-wrap: nowrap; }
+  .touch #naming button { white-space: nowrap; padding-top: 2px; align-items: flex-start; line-height: 20px; padding-bottom: 20px; }
   #speech { font-size: 18px; padding: 5px 18px 8px; }
 }
 @media (max-width: 640px) {

@@ -5,11 +5,12 @@ import { createLife, turnTo } from './flock-life.js';
 import { clamp, mix, hash } from './land.js';
 
 const { sin, cos, atan2, hypot, exp, min, max, abs, ceil, floor } = Math;
-const LEAD = 0, FRIEND = 1, CLIMBERS = [2, 3];
+const LEAD = 0, FRIEND = 1, CLIMBERS = [2, 3], FEW = [4, 5, 10, 14, 18, 26, 30, 34, 38, 42]; // FEW: two goats and eight sheep that graze apart when something needs them to
 const TREE_FROM = 35, TREE_AT = 39.6, CLIMB_DOWN = 63.5, FRIEND_GOES = 72; // minutes
 const COMES_AFTER = 45; // seconds of sitting, from environment.yaml (tree_rest)
 const TO_TREE = [[150, -44], [96, -30], [66, -14], [47, -8]], TO_FRIEND = [[150, -44], [96, -30], [72, 2], [50, 24], [20, 30]], FROM_TREE = [[46, -3], [56, 22]];
 const HOME = { x: -4, z: 20, r: 4 }; // where the friendly goat grazes, near the seat
+const EWE_FROM = 36, EWE_THERE = 41, EWE_GOES = 71.5, EWE_HOME = { x: 9, z: 19, r: 4.5 }; // the same for the mother, once her lamb is back
 
 // Looks: which coat, how big, how long the horns. The leader is pale, so you can pick it out from far away.
 const GOAT_LOOKS = [{ look: 1, size: 1.10, horns: 1.16 }, { look: 0, size: 1 }, { look: 2, size: .96, horns: .86 }, { look: 3, size: 1.02, horns: 1.05 }, { look: 4, size: .98, horns: .92 }, { look: 5, size: 1.04 }];
@@ -20,7 +21,8 @@ export function createFlockDay({ flock, solid, tree }) {
   solid.push(...beasts);
   const life = createLife({ beasts, solid }), route = createRoute({ open: life.open }), P = { x: 0, z: 0, tx: 0, tz: 1 };
   const friend = beasts[FRIEND], heart = { x: 0, y: 0, z: 0 };
-  let last = null, asleep = false, going = false, stands = 0;
+  let last = null, asleep = false, going = false, stands = 0, apart = null; // apart: { x, z, from, until }, where the few graze, and between which minutes
+  const out = minute => apart && minute > apart.from && minute < apart.until && !asleep, among = { x: 0, y: 0, z: 0 }, own = k => { const r = 1.6 + 8.2 * Math.sqrt((k + .5) / FEW.length), a = k * 2.39996 + .8; return { x: apart.x + r * sin(a), z: apart.z + r * cos(a) }; };
 
   // ---- The bough and the branch: a line the climbers keep to. ----
   const ways = CLIMBERS.map((_, k) => {
@@ -72,7 +74,8 @@ export function createFlockDay({ flock, solid, tree }) {
   }
   function face(b, angle, dt) { const off = turnTo(angle - b.facing); b.facing += clamp(off, -1, 1) * min(1, dt * 1.7); b.pace += ((abs(off) > .12 ? .16 : 0) - b.pace) * (1 - exp(-dt * 6)); if (b.pace < .02) b.pace = 0; return abs(off); }
 
-  // ---- The goat that keeps you company ----
+  // ---- The goat that keeps you company, unless the lamb you brought back does (lamb.js) ----
+  let lambComes = false;
   function beside(player) { // a good place to lie, close enough to touch
     const seat = tree.seatNear(player.at.x, player.at.z); if (!seat) return null; const [ox, oz] = seat.out; let best = null;
     for (const [ahead, side] of [[1.75, 1.15], [1.45, 1.35], [2.2, 1.3], [1.2, 1.5], [2.9, .9]]) {
@@ -85,8 +88,8 @@ export function createFlockDay({ flock, solid, tree }) {
     if (minute >= FRIEND_GOES || minute < TREE_FROM) { b.role = 'back'; b.way = null; return; }
     const sat = rest.seconds;
     if (b.role === 'tree') {
-      if (sat > COMES_AFTER - 4 && b.liesDown) life.begin(b, 'look', 3); // wake up in time
-      if (sat > COMES_AFTER && !b.lying) { const place = beside(player); if (place) { b.role = 'comes'; b.bed = place; b.way = wayTo(b, place); return; } }
+      if (!lambComes && sat > COMES_AFTER - 4 && b.liesDown) life.begin(b, 'look', 3); // wake up in time
+      if (!lambComes && sat > COMES_AFTER && !b.lying) { const place = beside(player); if (place) { b.role = 'comes'; b.bed = place; b.way = wayTo(b, place); return; } }
       b.home = HOME; if (hypot(b.x - HOME.x, b.z - HOME.z) > 12) { b.way ??= wayTo(b, HOME); if (follow(b, dt, 1.05, you)) b.way = null; } else { b.way = null; life.live(b, dt, { player: you, asleep: false }); }
     } else if (b.role === 'comes') {
       if (!sat) { b.role = 'tree'; b.way = null; return; }
@@ -104,9 +107,16 @@ export function createFlockDay({ flock, solid, tree }) {
   /** Put everyone where they belong at this minute, at once. */
   function settle(minute) {
     const h = route.head(minute); asleep = !h.moving && (h.stop === 0 || h.stop === route.stops.length - 1); beasts.forEach((b, i) => put(b, i, h));
+    if (visits(minute) && minute >= EWE_THERE) Object.assign(beasts[nearby], { x: EWE_HOME.x, z: EWE_HOME.z, role: 'seat' });
+    if (out(minute)) FEW.forEach((n, k) => Object.assign(beasts[n], own(k), { role: 'apart' }));
     const between = (line, t) => { const n = line.length - 1, i = min(n - 1, floor(t * n)), f = t * n - i; return { x: mix(line[i][0], line[i + 1][0], f), z: mix(line[i][1], line[i + 1][1], f), rest: line.slice(i + 1).map(([x, z]) => ({ x, z })) }; };
     CLIMBERS.forEach((n, k) => { const b = beasts[n]; b.climbs = k; if (minute >= TREE_AT && minute < CLIMB_DOWN) { b.role = 'perch'; b.u = mix(ways[k].from, ways[k].end, .75); b.aim = b.u; const p = ways[k].at(b.u); Object.assign(b, { x: p.x, z: p.z, facing: atan2(p.tx, p.tz), floor: ways[k].top, left: 2 }); } else if (minute >= TREE_FROM && minute < TREE_AT) { const p = between([[b.x, b.z], ...TO_TREE], (minute - TREE_FROM) / (TREE_AT - TREE_FROM)); Object.assign(b, { x: p.x, z: p.z, role: 'toTree', way: p.rest }); } });
     if (minute >= TREE_AT && minute < FRIEND_GOES) Object.assign(friend, { x: HOME.x, z: HOME.z, role: 'tree' }); else if (minute >= TREE_FROM && minute < TREE_AT) { const p = between([[friend.x, friend.z], ...TO_FRIEND], (minute - TREE_FROM) / (TREE_AT - TREE_FROM)); Object.assign(friend, { x: p.x, z: p.z, role: 'toTree', way: p.rest }); }
+  }
+  function grazeApart(b, k, dt, you) {
+    if (alarm && warned(b, FEW[k], dt)) return; const p = own(k), far = hypot(p.x - b.x, p.z - b.z);
+    if (far > (b.act === 'travel' ? 1.5 : 7)) return void life.travel(b, dt, { ...p, speed: clamp(.8 + far * .03, 1, 2.2) }, you);
+    b.home = { ...p, r: 3.4 }; life.live(b, dt, { player: you, asleep: false });
   }
   // ---- When the ground is about to go ----
   // Every goat looks up, turns the same way and takes one step, toward the side that will hold. Then they all run.
@@ -145,11 +155,27 @@ export function createFlockDay({ flock, solid, tree }) {
     b.home = { x: P.x, z: P.z, r: 4.2 }; life.live(b, dt, { player: you, asleep });
   }
 
+  // ---- One of them goes to something by herself: the mother, to her lamb (lamb.js). ----
+  let nearby = -1; // the one that grazes near the seat with her lamb, or -1
+  const visits = minute => nearby >= 0 && minute >= EWE_FROM && minute < EWE_GOES && !asleep;
+  function byTheSeat(b, dt) {
+    if (alarm && (b.fright || hypot(b.x - alarm.x, b.z - alarm.z) < 100) && warned(b, nearby, dt)) return; b.role = 'seat'; b.snack = 60; // no mouthfuls on the way
+    if (hypot(b.x - EWE_HOME.x, b.z - EWE_HOME.z) > (b.way ? 2 : 11)) { b.way ??= [...(hypot(b.x, b.z) > 120 ? TO_FRIEND.slice(0, 4).map(([x, z]) => ({ x, z })) : []), EWE_HOME]; if (b.way.length === 1 && hypot(b.x, b.z) < HALF + 4 && !b.near) { b.near = true; b.way = wayTo(b, EWE_HOME); } if (follow(b, dt, 1.35, you)) b.way = null; return; }
+    b.way = null; b.near = false; b.home = EWE_HOME; life.live(b, dt, { player: you, asleep: false });
+  }
+  let seek = null; // { i, x, z, near, most, stays, grazes, lies }: who, where to, how close, how fast at most, whether she stays where she is now, and what she does there
+  function seeks(b, dt) {
+    if (b.role !== 'seeks') { b.role = 'seeks'; b.way = null; b.again = 0; b.fright = null; b.mute = false; b.goal = null; b.act = 'seeks'; }
+    const far = hypot(seek.x - b.x, seek.z - b.z), on = !seek.stays && far > seek.near + (b.pace > .1 ? 0 : .9); b.watching = far < 14 && !seek.grazes && !seek.lies ? seek : null; b.liesDown = !on && !!seek.lies; b.wants = !on ? seek.grazes ? 'graze' : seek.lies ? 'stand' : 'look' : 'stand'; if (!on) { b.way = null; return void life.stir(b, dt, null); }
+    if (hypot(b.x, b.z) < HALF + 4 && (b.again = (b.again ?? 0) - dt) < 0) { b.again = 1.5; b.way = wayTo(b, seek); } const goal = b.way?.length ? b.way[0] : seek;
+    if (life.stir(b, dt, { x: goal.x, z: goal.z, speed: clamp(.5 + (far - seek.near) * .6, .7, seek.most ?? 4.3) }) < 1 && b.way?.length > 1) b.way.shift();
+  }
+
   const you = { x: 0, y: 0, z: 0, speed: 0 };
   /** Called every frame with the place that is about to fall, or null. Only an awake flock close by can tell. */
   function warn(spot) {
     if (!spot || spot.t > 20 || !spot.stop || asleep) { if (alarm) for (const b of beasts) if (b.fright || b.mute) { b.fright = null; b.mute = false; b.twist = 0; b.watching = null; if (b.act === 'warned') life.begin(b, 'look', 2); } alarm = null; return; }
-    if (!alarm) { const dx = heart.x - spot.x, dz = heart.z - spot.z, l = hypot(dx, dz) || 1; alarm = { x: spot.x, z: spot.z, wx: dx / l, wz: dz / l }; } alarm.t = spot.t; alarm.y = (spot.floor ?? 0) + 5;
+    if (!alarm) { const c = spot.lamb ? among : heart, dx = c.x - spot.x, dz = c.z - spot.z, l = hypot(dx, dz) || 1; alarm = { x: spot.x, z: spot.z, wx: dx / l, wz: dz / l }; } alarm.t = spot.t; alarm.y = (spot.floor ?? 0) + 5;
   }
   function update(dt, { player, rest, day }) {
     const minute = day.minute, passed = last === null ? 99 : abs(minute - last - (minute < last - 60 ? -120 : 0)); if (passed > .6) settle(minute); last = minute;
@@ -159,7 +185,11 @@ export function createFlockDay({ flock, solid, tree }) {
     beasts.forEach((b, i) => {
       if (i === FRIEND && minute >= TREE_FROM && minute < FRIEND_GOES && !b.role) { b.role = 'toTree'; b.way = TO_FRIEND.map(([x, z]) => ({ x, z })); }
       if (CLIMBERS.includes(i) && minute >= TREE_FROM && minute < TREE_AT + 3 && !b.role) { b.role = 'toTree'; b.way = TO_TREE.map(([x, z]) => ({ x, z })); }
-      if (i === FRIEND && b.role && b.role !== 'back') {
+      const few = FEW.indexOf(i); if (few >= 0 && out(minute)) { b.role = 'apart'; b.way = null; } else if (b.role === 'apart') { b.role = 'back'; b.way = null; }
+      if (seek && i === seek.i) return seeks(b, dt); if (b.role === 'seeks') { b.role = 'back'; b.way = null; b.watching = null; }
+      if (i === nearby && visits(minute)) return byTheSeat(b, dt); if (b.role === 'seat') { b.role = 'back'; b.way = null; b.near = false; }
+      if (b.role === 'apart') grazeApart(b, few, dt, you);
+      else if (i === FRIEND && b.role && b.role !== 'back') {
         if (b.role === 'toTree') { if (follow(b, dt, 1.35, you)) { b.role = 'tree'; b.way = null; } } else keepCompany(b, dt, { you, player, rest, minute });
       } else if (CLIMBERS.includes(i) && b.role && b.role !== 'back') {
         const way = ways[b.climbs], foot = way.at(0);
@@ -172,6 +202,7 @@ export function createFlockDay({ flock, solid, tree }) {
       if (!b.role) { x += b.x; z += b.z; y += b.y ?? 0; n++; }
     });
     heart.x = x / n; heart.z = z / n; heart.y = y / n + .7;
+    among.x = among.z = 0; for (const n of FEW) { among.x += beasts[n].x / FEW.length; among.z += beasts[n].z / FEW.length; } among.y = (beasts[FEW[0]].y ?? 0) + .7;
   }
-  return { update, settle, warn, route, life, heart, friend, beasts, get asleep() { return asleep; }, get going() { return going; } };
+  return { update, settle, warn, route, life, heart, friend, beasts, among, /** Which of them graze apart now, or null. */ get few() { return last !== null && out(last) ? FEW : null; }, set apart(v) { apart = v; }, set seek(v) { seek = v; }, set nearby(v) { nearby = v; }, set lambComes(v) { lambComes = v; }, wayTo, /** How far one of them is from its place among the others. */ strayed(i) { route.place(i, route.head(last ?? 46), P); return hypot(P.x - beasts[i].x, P.z - beasts[i].z); }, /** Back among the others at once; only when nobody can see it. */ send(i) { seek = null; beasts[i].role = null; beasts[i].way = null; }, get asleep() { return asleep; }, get going() { return going; } };
 }

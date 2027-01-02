@@ -7,6 +7,7 @@ import { Dog } from './dog.js';
 import { groundAt, clamp, mix, hash } from './land.js';
 import { createPlan, wayRound, offSlope, toSlope, reach, BRANCHES } from './shepherd-day.js';
 import { createStubborn } from './stubborn.js';
+import { createWelcome } from './welcome.js';
 
 const { sin, cos, atan2, hypot, max, min, abs } = Math;
 const MEETS = 145; // metres from the trunk: 85 m outside the branches (map.yaml: 80 to 150)
@@ -62,10 +63,26 @@ export async function createShepherd({ scene, camera, flock, herd, solid, stone,
 
   // ---- Talking. To you only once; after that to Burr, loud enough for you to hear. ----
   let talk = null, heard = 0; // talk: { line, t, first }; heard: seconds left in which Burr looks at you to see if you got it
-  function speak(line, toBurr) { speech.say('halden', line); H.speaks = 1.8; if (toBurr) heard = 4.4; }
+  function speak(line, toBurr, then = null) { speech.say('halden', line, then); H.speaks = 1.8; if (toBurr) heard = 4.4; }
   const alone = () => near(H, B.x, B.z) > 14; // Burr is off with you somewhere, so there is nobody to say it to
-  function tell(line) { if (talk || greeting >= 0 || H.home || alone()) return false; talk = { line, t: 0, first: line === 'bootsWet' ? 1.4 : .5, said: false }; return true; }
+  function tell(line) { if (welcome.on || talk || greeting >= 0 || H.home || alone()) return false; talk = { line, t: 0, first: line === 'bootsWet' ? 1.4 : .5, said: false }; return true; }
+  // From one of the flock to the next with a small nod each, then down to the dog. He doesn't look at you at all.
+  function count(missing) {
+    if (welcome.on || talk || greeting >= 0 || H.home || (H.sits > 0 && H.sits < 1) || alone()) return false;
+    const toward = H.sits > 0 ? H.facing : atan2(herd.heart.x - H.x, herd.heart.z - H.z), seen = herd.beasts.map(b => ({ b, a: turnTo(atan2(b.x - H.x, b.z - H.z) - toward) })).filter(({ b, a }) => abs(a) < 1.3 && near(H, b.x, b.z) < 190).sort((p, q) => q.a - p.a), n = min(9, seen.length);
+    // Where his eyes go, left to right: toward nine of them if he can see enough, a little wider apart than they are, so that you can tell he is counting.
+    const ways = n > 3 ? Array.from({ length: n }, (_, i) => seen[Math.round(i * (seen.length - 1) / (n - 1))].a) : [.5, .33, .16, 0, -.16, -.33, -.5], middle = (ways[0] + ways.at(-1)) / 2, wide = max(1, .55 / max(.05, abs(ways[0] - middle))), sheep = ways.map(a => toward + clamp(middle + (a - middle) * wide, -1.05, 1.05));
+    talk = { line: 'oneMissing', t: 0, first: 6.2, said: false, sheep, missing, toward }; return true;
+  }
+  function counting(dt) {
+    const { sheep, missing, first } = talk, i = Math.floor(talk.t / (first - 1) * sheep.length); talk.t += dt;
+    if (talk.t < first) { const u = talk.t / (first - 1) * sheep.length - i, a = sheep[min(i, sheep.length - 1)], nod = i < sheep.length && u > .35 && u < .80 ? 2.6 : 0; at(H.x + sin(a) * 20, H.y - .2 - nod, H.z + cos(a) * 20); return; }
+    if (!talk.said) { talk.said = true; speak(talk.line, true); }
+    if (talk.t < first + 2.8) at(B.x, (B.y ?? H.y) + .45, B.z); else at(missing.x, H.y + 1, missing.z); // and then away over the slope, for a while
+    if (talk.t > first + 8) { talk = null; idle = null; idles = 6; since = 99; close = true; again = 25; }
+  }
   function talking(dt) { // a look at your boots, or at you; then down to the dog; then back to the sheep
+    if (talk.sheep) return counting(dt);
     talk.t += dt; if (talk.t < talk.first) { at(you.x, talk.line === 'bootsWet' ? you.y + .05 : you.y + 1.5, you.z); return; }
     if (!talk.said) { talk.said = true; speak(talk.line, true); } at(B.x, (B.y ?? H.y) + .45, B.z);
     if (talk.t > talk.first + 3.4) { talk = null; idle = 'flock'; idles = 9; since = 99; close = true; again = 25; }
@@ -80,6 +97,7 @@ export async function createShepherd({ scene, camera, flock, herd, solid, stone,
     B.does = 'stand'; if (B.sitting < .05 && B.lying < .05) go(B, dt, to.x, to.z, clamp(.6 + far * .8, .7, 3.6)); else halt(B, dt);
   }
   const stubborn = createStubborn({ dog: B, you, go, halt, face, bed, beside, says });
+  const welcome = createWelcome({ H, B, you, halt, face, settle, look: at, speak: (line, then) => speak(line, true, then) }); // you come back with the lamb
   function company(dt, how) {
     if (stubborn.update(dt, how, heard <= 0 && !talk && greeting < 0)) { if (heard > 0) { heard -= dt; B.tilts = heard > 2.1 ? .50 : heard > .3 ? -.42 : 0; } return; }
     if (heard > 0) { // he has just been told something about you: he turns to you, and his head goes to one side, then to the other
@@ -87,6 +105,7 @@ export async function createShepherd({ scene, camera, flock, herd, solid, stone,
       if (behind) { B.does = 'stand'; if (B.sitting < .1 && B.lying < .1) face(B, dt, a, 2.6); } else if (how === 'flock' || how === 'walk') B.does = 'stand';
       B.tilts = behind || heard < .3 ? 0 : heard > 2.1 ? .50 : -.42; B.wags = .4; B.pants = 0; B.errand = null; halt(B, dt); tilt = 5; return;
     }
+    if (welcome.on) { welcome.dog(dt); act = 'sit'; actFor = 8; return; }
     clock += dt; const far = near(B, you.x, you.z), friendly = far < 7 && !(how === 'walk' && far > 3.5);
     if (friendly) { B.watching = Object.assign(dogFace, { x: you.x, y: you.y + 1.5, z: you.z }); if ((tilt -= dt) < 0) { tilt = between(4, 9); B.tilts = B.tilts ? 0 : (chance() < .5 ? -1 : 1) * .42; } } else { B.watching = null; B.tilts = 0; }
     B.wags = friendly ? far < 3 ? .8 : .45 : how === 'walk' ? .25 : .10; B.pants = B.does === 'lie' && far > 3 && day.minute > 30 && day.minute < 75 ? .75 : 0;
@@ -107,6 +126,8 @@ export async function createShepherd({ scene, camera, flock, herd, solid, stone,
   }
 
   // ---- The first time ----
+  let waits = false; // he has seen the ground go, with the lamb on it: he stays by his stone, whatever the hour, until somebody brings it back
+  const today = minute => waits ? { how: 'sit', ...plan.front } : plan.at(minute);
   let known = met, greeting = -1, stands = 0, by = 0, gap = Infinity, spoke = false; const wait = { x: 0, z: 0 }; // by: seconds you have been close to him; gap: metres between you a moment ago
   /** Running up to him, or already going past: he can't wait until you stop. */
   const inHurry = close => (you.speed > 3.2 && close < 12) || (you.speed > .6 && close < 9 && close > gap + .01);
@@ -147,24 +168,25 @@ export async function createShepherd({ scene, camera, flock, herd, solid, stone,
 
   let last = null;
   return {
-    halden: H, burr: B, stubborn, plan, seen, how: 'wait', get known() { return known; }, set known(v) { known = v; greeting = -1; spoke = false; talk = null; heard = 0; }, get greeting() { return greeting; },
-    tell, /** Is he in the middle of something, or not here at all? */ get busy() { return !!talk || greeting >= 0 || !!H.home || speech.on || alone(); }, farFrom: p => H.home ? Infinity : near(H, p.x, p.z),
+    halden: H, burr: B, stubborn, welcome, plan, seen, how: 'wait', get known() { return known; }, set known(v) { known = v; greeting = -1; spoke = false; talk = null; heard = 0; }, get greeting() { return greeting; },
+    tell, count, set waits(v) { waits = v; }, /** Is he in the middle of something, or not here at all? */ get busy() { return welcome.on || !!talk || greeting >= 0 || !!H.home || speech.on || alone(); }, farFrom: p => H.home ? Infinity : near(H, p.x, p.z),
     /** Where he is now, for checking. */
     get place() { return H.home ? 'home' : `${H.x.toFixed(0)}, ${H.z.toFixed(0)}`; },
     /** For checking: put you a few steps from him, or on the path below the place where you first meet. slope: beside his stone, on your way to the east slope. */
     visit(player, slope = false) {
       if (slope) { const s = toSlope(stone.x, stone.z), x = stone.x + s.x * 3.6, z = stone.z + s.z * 3.6; player.place(x, z, atan2(s.x, s.z)); player.look(atan2(-s.x, -s.z), .16); return; }
-      const P = known ? plan.at(day.minute) : { x: 0, z: MEETS, facing: 0 }; if (P.x === undefined) return; const f = P.facing ?? atan2(P.tx, P.tz), a = !known ? 0 : P.how === 'flock' ? f + 2.7 : f + .6, far = known ? 8 : 26, x = P.x + sin(a) * far - (known ? 0 : 1.6), z = P.z + cos(a) * far;
+      const P = known ? today(day.minute) : { x: 0, z: MEETS, facing: 0 }; if (P.x === undefined) return; const f = P.facing ?? atan2(P.tx, P.tz), a = !known ? 0 : P.how === 'flock' ? f + 2.7 : f + .6, far = known ? 8 : 26, x = P.x + sin(a) * far - (known ? 0 : 1.6), z = P.z + cos(a) * far;
       player.place(x, z, atan2(P.x - x, P.z - z)); player.look(atan2(x - P.x, z - P.z) + (known ? .22 : 0), .06);
     },
     update(dt, { player, rest }) {
       const minute = day.minute, jumped = last === null || abs(minute - last - (minute < last - 60 ? -120 : 0)) > .6; last = minute; Object.assign(you, { x: player.at.x, y: player.at.y, z: player.at.z, speed: player.speed });
-      const P = plan.at(minute); if (jumped) { greeting = -1; H.home = false; if (!known) { const to = whereYouClimb(); put({ ...to, facing: atan2(to.x, to.z) }); stands = 1; } else if (P.how === 'home') H.home = true; else put(P); }
-      const met = known || greeting >= 0, how = greeting >= 0 ? (greet(dt), 'meet') : met ? keepToDay(dt, P) : beforeMeeting(dt); this.how = how;
+      const P = today(minute); if (jumped) { greeting = -1; welcome.end(); H.home = false; if (!known) { const to = whereYouClimb(); put({ ...to, facing: atan2(to.x, to.z) }); stands = 1; } else if (P.how === 'home') H.home = true; else put(P); }
+      if (!welcome.on && known && greeting < 0 && !talk && !H.home && player.carrying && welcome.sees && !speech.on) { welcome.begin(); way = null; }
+      const met = known || greeting >= 0, counts = talk?.sheep && talk.t < talk.first + 3 && H.sits <= 0, how = greeting >= 0 ? (greet(dt), 'meet') : welcome.on && welcome.update(dt) ? 'meet' : counts ? (way = null, halt(H, dt), face(H, dt, talk.toward), 'wait') : met ? keepToDay(dt, P) : beforeMeeting(dt); this.how = how;
       const close = near(H, you.x, you.z); by = close < 5.6 ? by + dt : 0; if (!known && greeting < 0 && (close < 3.5 || by > 1.6 || inHurry(close)) && H.sits <= 0 && !rest.seconds) { greeting = 0; way = null; stands = 1; } gap = close;
       const home = !!H.home; if (home) { H.x = B.x = HOUSE.x; H.z = B.z = HOUSE.z; B.y = undefined; stubborn.reset(); }
-      const away = hypot(H.x - camera.position.x, H.z - camera.position.z); H.mesh.visible = !home && away < 420; flock.appear(B, !home); // farther off he is only a speck
-      if (home) return; company(dt, how === 'meet' ? 'wait' : how); if (greeting >= 0) act = 'sit', actFor = 8; if (talk) talking(dt); else if (greeting < 0) notice(dt); if (H.mesh.visible) H.update(dt); else { H.sits = clamp(H.sits + (H.wantsSeat ? dt / 2.3 : -dt / 1.9)); H.staff.at = null; }
+      const away = hypot(H.x - camera.position.x, H.z - camera.position.z); H.mesh.visible = !home && away < 420; H.mesh.castShadow = away < 26; flock.appear(B, !home); // farther off he is only a speck
+      if (home) return; company(dt, how === 'meet' ? 'wait' : how); if (greeting >= 0) act = 'sit', actFor = 8; if (talk) talking(dt); else if (greeting < 0 && !welcome.on) notice(dt); if (H.mesh.visible) H.update(dt); else { H.sits = clamp(H.sits + (H.wantsSeat ? dt / 2.3 : -dt / 1.9)); H.staff.at = null; }
     },
   };
 }
