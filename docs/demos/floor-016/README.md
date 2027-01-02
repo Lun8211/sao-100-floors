@@ -40,6 +40,12 @@
 
 > One square 2x2 grayscale VFX density-mask atlas, four equal precisely aligned quadrants, no borders, no text. Pure black background, white = full density, smooth density gradients, fine capillary detail. Top-left: horizontal brushed sword-slash filaments running left to right, brighter toward the lower part, touching both side edges. Top-right: sharp radial impact burst with uneven thin rays, centered. Bottom-left: top-down ring of splashing water with ragged droplets, hollow center. Bottom-right: soft wispy mist cloud fading out before the quadrant edge. Black, grey and white only.
 
+### 存檔
+
+- 本層進度存在瀏覽器的 `sao_floor016_v2`。讀不出來時不會覆寫，由玩家選重試、先玩不儲存，或在選單重來本層。
+- 擊敗琦利克時先在本層進度留下 `pendingClear`，確定寫進共用存檔才清掉。沒寫成的話，下次進入本層會補寫；共用存檔若已換成別份，會先問玩家。
+- 測試：`node --test docs/demos/floor-016/progress.test.mjs`。
+
 尚未實作：四個支線、店家買賣、室內。難度尚未經真人試玩調整。
 
 AI 協作：場景、角色、程式與合成音效由 AI 協助製作，`human_reviewed: false`。設定見 [`floors/floor-016/`](../../../floors/floor-016/README.md)。

@@ -23,7 +23,7 @@
   <section id="plate"><b id="pid">PLAYER</b><span id="plv">Lv.32</span>
     <div class="bar"><i id="hp"></i></div><small id="hpn"></small><span id="poison" hidden></span></section>
   <section id="top"><canvas id="map" width="220" height="220"></canvas><button id="menu-btn" type="button"></button></section>
-  <section id="quest"><b id="q-title"></b><p id="q-text"></p></section>
+  <section id="quest"><b id="q-title"></b><p id="q-text"></p><p id="save-note" role="status" hidden></p></section>
   <section id="boss" hidden><b id="boss-name"></b><div id="boss-bars"></div><small id="boss-phase"></small></section>
   <section id="items"><span id="i-crystal"></span><span id="i-antidote"></span></section>
   <div id="prompt" hidden></div>
@@ -35,6 +35,7 @@
 <div id="hurt"></div>
 <section id="over" hidden><h2 id="over-title"></h2><p id="over-text"></p><button id="over-ok" type="button"></button></section>
 <dialog id="menu" aria-label="選單"></dialog>
+<dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title"></h2><p id="ask-text"></p><div id="ask-row" class="row"></div></dialog>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

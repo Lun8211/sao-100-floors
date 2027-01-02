@@ -14,6 +14,7 @@ import { buildWorld, height, floorAt, DEEP } from './world.js';
 import { createCroc, createGuard, createFrog, createQilike, createTownsfolk } from './creatures.js';
 import { setDetail } from './sculpted.js';
 import { createSound } from './sound.js';
+import { openRun, syncClear } from './progress.js';
 import { LANG, tr, ZONES, SPAWN, TOWN, ARENA, NPCS, LINES, QUEST, NEED, MOBS, MOB_DEF, BOSS, isSafe } from './data.js';
 
 const $ = id => document.getElementById(id), L = (zh, en) => (LANG === 'en' ? en : zh), Q = new URLSearchParams(location.search);
@@ -22,8 +23,8 @@ document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-Hant';
 const read = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } };
 const write = (k, v) => { if (!DEV) try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 私密瀏覽：只留在記憶體 */ } };
 const prefs = read(PREF, { quality: 'auto', volume: .6, reduce: false, hour: document.documentElement.dataset.hour || 'live' });
-const save = DEV ? { step: 0, croc: 0, frog: 0, gates: [], salve: 0, cleared: false } : read(KEY, { step: 0, croc: 0, frog: 0, gates: [], salve: 0, cleared: false });
-const persist = () => write(KEY, save);
+const run = openRun(KEY, { dev: DEV }), save = run.data;
+const persist = () => { const ok = run.save(); drawNote(); return ok; };
 
 // ── 渲染 ──
 const touch = matchMedia('(pointer:coarse)').matches; if (touch) document.body.classList.add('touch');
@@ -47,7 +48,7 @@ const HP = hpMax(32), ATK = .64, sound = createSound(), clock = new AincradClock
 const P = { pos: new THREE.Vector3(SPAWN.x, 0, SPAWN.z), yaw: Math.PI, hp: HP, speed: 0, phase: 0, air: 0, vy: 0, base: TOWN.deck, act: 0, busy: '', combo: 0, comboT: 0, inv: 0, parry: 0, dodge: 0, dir: new THREE.Vector3(), bleed: 0, crystals: 3, dead: false, combat: 0, sprint: false, swim: false, wade: 0, wet: 0 };
 const cam = { yaw: Math.PI, pitch: .2, dist: touch ? 7.2 : 6.2, shake: 0 }; cam.yaw = 0;
 const input = { f: 0, b: 0, l: 0, r: 0, charge: 0 };
-let running = false, paused = true, talking = null, T = 0, zone = null, lock = null, avatar = null, playerId = 'KIRITO', target = null, ended = false;
+let syncing = false, running = false, paused = true, talking = null, T = 0, zone = null, lock = null, avatar = null, playerId = 'KIRITO', target = null, ended = false;
 const mobs = [], npcs = [], fx = [];
 
 const toast = (() => { let h; return s => { const e = $('toast'); e.textContent = s; e.classList.add('on'); clearTimeout(h); h = setTimeout(() => e.classList.remove('on'), 2600); }; })();
@@ -73,6 +74,20 @@ function drawQuest() {
   $('q-title').textContent = L('主線《沉默的雨林》', 'Main: The Silent Rainforest');
   $('q-text').textContent = tr(QUEST[save.step]) + (save.step === 1 ? L(`：沼澤鱷 ${save.croc}/${NEED.croc}、蛙兵 ${save.frog}/${NEED.frog}`, `: crocs ${save.croc}/${NEED.croc}, frogs ${save.frog}/${NEED.frog}`) : save.step === 3 ? ` ${save.gates.length}/3` : '');
   $('i-crystal').textContent = L('回復結晶 ', 'Crystal ') + P.crystals + (touch ? '' : ' [F]'); $('i-antidote').textContent = L('止血膏 ', 'Salve ') + save.salve + (touch ? '' : ' [G]');
+}
+/** 存檔有狀況時，任務下方一直留著一行說明；沒事就收起來 */
+function drawNote() {
+  const s = run.blocked ? L('讀不到本層的舊進度，這次遊玩不會儲存', 'Your saved progress could not be read. This session is not being saved') : run.failed ? L('這個瀏覽器存不了本層進度，關掉分頁就會消失', 'This browser cannot save floor progress. It will be lost when you close the tab') : save.pendingClear && !syncing ? L('通關還沒寫進共用存檔，重新進入本層會再試一次', 'Your clear is not in the shared save yet. Reopen this floor to retry') : '';
+  $('save-note').textContent = s; $('save-note').hidden = !s;
+}
+/** 要玩家決定才能繼續的存檔問題。按 Esc 等於選最後一個（不動存檔） */
+function ask(title, text, options) {
+  return new Promise(done => {
+    paused = true; stopInput(); const d = $('ask'); let pick = options.length - 1;
+    $('ask-title').textContent = title; $('ask-text').textContent = text;
+    $('ask-row').replaceChildren(...options.map((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { pick = i; d.close(); }; return b; }));
+    d.addEventListener('close', () => { paused = false; canvas.focus({ preventScroll: true }); done(pick); }, { once: true }); d.showModal();
+  });
 }
 function advance(n) { save.step = n; persist(); drawQuest(); toast(L('任務更新：', 'Quest: ') + tr(QUEST[n])); sound.play('ui'); }
 function talk(n) {
@@ -165,7 +180,7 @@ const boss = (() => {
   $('boss-name').textContent = tr(BOSS.name); $('boss-bars').innerHTML = '<div><i></i></div>'.repeat(BOSS.bars);
   const clearMark = () => { if (b.mark) b.mark.t = b.mark.life; b.mark = null; }, clearGuards = () => mobs.filter(m => m.summoned).forEach(removeMob);
   b.reset = () => { clearMark(); clearGuards(); Object.assign(b, { hp: BOSS.hp, active: false, dead: false, under: false, sink: 0, phase: 1, fall: 0, queue: null, yaw: 0, combo: 0, last: '' }); setMode('sleep'); b.pos.copy(home); Object.assign(s, { mode: '', coil: 0, bite: 0, tail: 0, stun: 0, roll: 0 }); $('boss').hidden = true; bars(); };
-  function win() { freeze(.16); b.dead = true; ended = true; lock = null; clearMark(); mobs.filter(m => m.summoned && !m.dead).forEach(kill); Object.assign(s, { mode: '', coil: 0, bite: 0, tail: 0, stun: 0 }); sound.play('roar'); after(1, () => sound.play('win')); cam.shake = .6; save.cleared = true; if (save.step === 4) save.step = 5; persist(); drawQuest(); recordClear();
+  function win() { freeze(.16); b.dead = true; ended = true; lock = null; clearMark(); mobs.filter(m => m.summoned && !m.dead).forEach(kill); Object.assign(s, { mode: '', coil: 0, bite: 0, tail: 0, stun: 0 }); sound.play('roar'); after(1, () => sound.play('win')); cam.shake = .6; save.cleared = true; if (save.step === 4) save.step = 5; if (!DEV) save.pendingClear = { save: null }; syncing = !DEV; persist(); drawQuest(); recordClear(true);
     after(3.6, () => { $('boss').hidden = true; showOver('Congratulations!!', L(`鱷魚王琦利克倒下，雨停了，鳥叫從林子深處傳回來。Last Attack 獎勵：${BOSS.la.zh}。回汲脈鎮向塔莉亞回報吧。`, `The Crocodile King has fallen. The rain stops and birds call again. Last Attack bonus: ${BOSS.la.en}. Report back to Talia.`), L('繼續', 'Continue'), () => { ended = false; b.active = false; }); }); }
   const local = (r, a = 0) => [b.pos.x + Math.sin(b.yaw + a) * r, b.pos.z + Math.cos(b.yaw + a) * r], angle = () => Math.abs(((Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z) - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI), dist = () => Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
   function summon() { for (const k of [-1, 1]) { const m = spawnMob({ kind: 'guard', x: ARENA.x + k * 22, z: ARENA.z + 4, summoned: true }); m.aggro = true; puff(m.pos.x, .1, m.pos.z, 14, .8); } }
@@ -212,10 +227,19 @@ const boss = (() => {
   b.bars = bars; bars(); return b;
 })();
 
-// 正常擊破才寫入共用存檔；?dev=1 或存檔狀態不明時只留在本層。
-async function recordClear() {
-  if (DEV) return;
-  try { const store = openSave({ floor: 16 }), st = await store.load(); if (st.status === 'ok' || st.status === 'empty') await store.patch(w => { w.enterFloor(); w.setFlag('flag_f016_labyrinth_sluice_open', true); w.setFlag('flag_f016_water_ledger_to_f017', true); w.clearBoss(); w.addLastAttackBonus(BOSS.la.id); if (!w.count(BOSS.la.id)) w.addItem(BOSS.la.id, 1, { category: 'material', name_zh: BOSS.la.zh, name_en: BOSS.la.en }); }); store.close(); } catch (e) { console.warn('[floor-016] 共用存檔未寫入', e); }
+// 正常擊破才寫入共用存檔；?dev=1 只留在本層。沒寫成就留著 save.pendingClear，下次進入本層再補。
+async function recordClear(fresh) {
+  if (DEV || !save.pendingClear) return; syncing = true; let store;
+  try {
+    store = openSave({ floor: 16 });
+    const r = await syncClear(store, run, BOSS.la, { fresh, confirm: () => ask(L('把通關記到這份存檔？', 'Add your clear to this save?'), L('你在本層擊敗過琦利克，但當時沒能寫進共用存檔。現在的共用存檔可能不是當時那一份。', 'You defeated Qilike here, but it never reached the shared save. The current shared save may not be the one you were using.'), [L('記上通關', 'Add the clear'), L('先不要', 'Not now')]).then(i => i === 0) });
+    if (r !== 'done') console.warn('[floor-016] 共用存檔未寫入', r); else if (!fresh) toast(L('上次的通關已補寫進共用存檔', 'Your earlier clear is now in the shared save'));
+  } catch (e) { console.warn('[floor-016] 共用存檔未寫入', e); } finally { store?.close(); syncing = false; drawNote(); }
+}
+/** 本層進度讀不出來：先不覆寫，讓玩家決定。重新開始要到選單按「重來本層」兩次 */
+async function askUnreadable() {
+  if (!run.blocked) return; drawNote();
+  if (await ask(L('讀不到本層的舊進度', 'Saved progress could not be read'), L('舊進度沒有被刪除，也不會被蓋掉。可以重試，或先玩但不儲存。想放棄舊進度，請在選單選「重來本層」。', 'It has not been deleted and will not be overwritten. Retry, or play without saving. To give it up, choose Restart floor in the menu.'), [L('重試', 'Retry'), L('先玩，不儲存', 'Play without saving')]) === 0) location.reload();
 }
 
 // ── 輸入 ──
@@ -224,7 +248,7 @@ function stopInput() { input.f = input.b = input.l = input.r = 0; input.charge =
 const typing = e => e.isComposing || e.target.closest?.('input,select,textarea,[contenteditable]');
 const DIR = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r' };
 addEventListener('keydown', e => {
-  if (!running || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!running || $('ask').open || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape') { if ($('menu').open) return; e.preventDefault(); openMenu(); return; }
   if (paused || talking) return; if (e.target.closest?.('button') && ['Space', 'Enter', 'Tab'].includes(e.code)) return;
   if (DIR[e.code]) { input[DIR[e.code]] = 1; e.preventDefault(); return; }
@@ -267,7 +291,7 @@ function openMenu() {
   m.showModal();
 }
 $('menu').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; prefs[k] = k === 'reduce' ? e.target.checked : k === 'volume' ? +e.target.value : e.target.value; write(PREF, prefs); if (k === 'quality') applyQuality(); if (k === 'volume') sound.setVolume(prefs.volume); if (k === 'hour') applyHour(); if (k === 'reduce') sky?.setReduceFlicker(prefs.reduce ? true : 'auto'); });
-$('menu').addEventListener('click', e => { const a = e.target.dataset.a; if (!a) return; if (a === 'gate') respawn(); if (a === 'reset') { if (e.target.dataset.sure !== '1') { e.target.dataset.sure = '1'; e.target.textContent = L('再按一次，清除本層任務', 'Press again to clear this floor'); return; } Object.assign(save, { step: 0, croc: 0, frog: 0, gates: [], salve: 0, cleared: false }); persist(); world.gates.forEach(b => b.reset()); world.door.open = false; respawn(); } $('menu').close(); });
+$('menu').addEventListener('click', e => { const a = e.target.dataset.a; if (!a) return; if (a === 'gate') respawn(); if (a === 'reset') { if (e.target.dataset.sure !== '1') { e.target.dataset.sure = '1'; e.target.textContent = L('再按一次，清除本層任務', 'Press again to clear this floor'); return; } Object.assign(save, { step: 0, croc: 0, frog: 0, gates: [], salve: 0, cleared: false }); run.restart(); persist(); world.gates.forEach(b => b.reset()); world.door.open = false; respawn(); } $('menu').close(); });
 $('menu').addEventListener('close', () => { paused = false; canvas.focus({ preventScroll: true }); });
 
 // ── 小地圖 ──
@@ -353,7 +377,7 @@ async function boot() {
   avatar.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); scene.add(avatar.group);
   P.base = P.pos.y = floorAt(P.pos.x, P.pos.z); avatar.group.position.copy(P.pos); avatar.group.rotation.y = P.yaw; camera.position.set(P.pos.x, P.pos.y + 3, P.pos.z + 7); look3.copy(P.pos).y += 1.5; last = performance.now(); requestAnimationFrame(frame);
   if (!(DEV && Q.get('skip') === '1')) { const login = launchLinkStartLogin({ floorNumber: 16, floorTitle: L('濕木雨林與鱷魚王', 'The Drowned Wetwood'), allowCustomId: true, muted: true }); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 800); playerId = (await login).playerId || playerId; } else $('loading').remove();
-  $('pid').textContent = playerId; $('plv').textContent = 'Lv.32'; $('hud').hidden = false; mountTouch(); running = true; paused = false; canvas.focus({ preventScroll: true }); sound.start(); addEventListener('pointerdown', () => sound.start(), { once: true });
+  $('pid').textContent = playerId; $('plv').textContent = 'Lv.32'; $('hud').hidden = false; mountTouch(); running = true; paused = false; canvas.focus({ preventScroll: true }); sound.start(); addEventListener('pointerdown', () => sound.start(), { once: true }); askUnreadable().then(() => recordClear(false));
   if (DEV) window.__f016 = { HP,  vfx, post, freeze, ambience, camera, P, cam, save, mobs, boss, world, prefs, clock, renderer, scene, sun, npcs, step, attack, parry, dodge, jump, interact, advance, drawQuest, get lock() { return lock; }, set lock(x) { lock = x; }, get target() { return target; }, set paused(x) { paused = x; }, get danger() { return danger; }, spawnMob, kill };
 }
 boot().catch(e => { console.error(e); $('load-text').textContent = L('載入失敗，請重新整理再試一次：', 'Loading failed. Please reload: ') + e.message; });
