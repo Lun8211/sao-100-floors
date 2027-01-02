@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { blow } from '../../floor-001/vegetation/wind.js';
 import { CELL, NEAR, grid, hash, groundAt } from './land.js';
+import { TOWN_MAP } from './town-plan.js';
 import { landUniforms, toneGLSL, pitGLSL, PATH_REACH } from './ground.js';
 
 const shared = { uWalker: { value: new THREE.Vector3(0, -999, 0) }, uLies: { value: new THREE.Vector4() }, uAmbient: { value: new THREE.Color() } };
@@ -39,7 +40,7 @@ function material(kind) {
     shader.vertexShader = /* glsl */ `
       attribute vec4 seat;
       uniform float uSpan; uniform vec4 uBand; uniform vec2 uGrow; uniform vec2 uMiddle; uniform vec3 uWalker; uniform vec4 uLies;
-      uniform highp sampler2D uHeight; uniform sampler2D uMask;
+      uniform highp sampler2D uHeight; uniform sampler2D uMask,uTown;
       varying vec2 vHead; varying float vBlade; varying vec3 vRoot; varying vec3 vHue; varying float vShade;
       uniform vec4 uPitNear[2],uPitNearMore[2];
       ${toneGLSL}${pitGLSL}
@@ -59,6 +60,11 @@ function material(kind) {
         float room=worn.r<.01?1.:smoothstep(.55,1.75,(1.-worn.r)*${PATH_REACH.toFixed(1)}+stray);
         room*=1.-.62*(worn.g<.01?0.:1.-smoothstep(1.,4.5,(1.-worn.g)*${PATH_REACH.toFixed(1)}));
         room*=1.-smoothstep(.45,.8,worn.b);
+        vec2 inTown=(root-vec2(${TOWN_MAP.left.toFixed(1)},${TOWN_MAP.top.toFixed(1)}))/${TOWN_MAP.size.toFixed(1)};
+        if(inTown.x>0.&&inTown.x<1.&&inTown.y>0.&&inTown.y<1.){ // none on the streets or where people tread, and short beside them
+          vec4 town=texture2D(uTown,inTown);float off=(128.-town.r*255.)/48.;
+          room*=smoothstep(.10,.55,off+stray*.35)*(1.-smoothstep(.25,.7,town.b+stray*.2))*mix(.62,1.,smoothstep(.6,2.5,off));
+        }
         for(int i=0;i<2;i++)if(uPitNear[i].w>0.){ // nothing grows on air
           float k=pitOut(root,uPitNear[i],uPitNearMore[i].x);
           vec2 d=root-uPitNear[i].xy;float turn=atan(d.y,d.x)-uPitNearMore[i].y; // and it parts along the crack

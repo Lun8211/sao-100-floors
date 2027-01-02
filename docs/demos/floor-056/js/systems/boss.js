@@ -505,18 +505,19 @@ function bossTryPlayerHit(heavy) {
   if (!S.active) return false;
   const P = kernel.P, cfg = C();
   const ws = kernel.weaponStats ? kernel.weaponStats() : {rangeMul:1,dmgMul:1,colossusMul:1};
+  const atkMul = kernel.atkBuffMul ? kernel.atkBuffMul() : 1;   // 雜貨/料理攻擊 Buff（與野怪戰一致）
   const fwd = new kernel.V3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
   const reach = P.pos.clone().addScaledVector(fwd, 1.9); reach.y += 1.35;
   /* 小巨像優先 */
   for (const mn of S.minions) {
     if (mn.hp > 0 && dist2D(P.pos, mn.pos) < 3.4 * ws.rangeMul) {
-      mn.hp -= Math.round((heavy ? 210 : 140) * ws.dmgMul * ws.colossusMul);
+      mn.hp -= Math.round((heavy ? 210 : 140) * ws.dmgMul * ws.colossusMul * atkMul);
       kernel.SFX.clang(heavy);
       kernel.hitstop = Math.max(kernel.hitstop, heavy ? cfg.hitstop.heavy : cfg.hitstop.hit);
       kernel.burst(mn.pos.clone().add(new kernel.V3(0, 1.4, 0)), 26,
         { cols: [0xffd9a0, 0x8d867c, 0xffffff], s0: 2.5, s1: 8, g: 8, life: .7 });
       kernel.damageNum(mn.pos.clone().add(new kernel.V3(0, 2.4, 0)),
-        String(Math.round((heavy ? 210 : 140) * ws.dmgMul * ws.colossusMul)), heavy); // 傷害數字=實際扣血
+        String(Math.round((heavy ? 210 : 140) * ws.dmgMul * ws.colossusMul * atkMul)), heavy); // 傷害數字=實際扣血
       if (mn.hp <= 0) killMinion(mn);
       return true;
     }
@@ -528,7 +529,7 @@ function bossTryPlayerHit(heavy) {
   if (rel > 1.25 && d > 2.2) return false;
   const weak = S.weakT > 0, counter = S.counterT > 0;
   const lit = A.braziers.filter(b => b.lit).length;
-  const dmg = playerDamage(heavy, { weak, counter, braziersLit: lit }, cfg) * ws.dmgMul * ws.colossusMul * kernel.rr(.92, 1.1);
+  const dmg = playerDamage(heavy, { weak, counter, braziersLit: lit }, cfg) * ws.dmgMul * ws.colossusMul * atkMul * kernel.rr(.92, 1.1);
   if (counter) S.counterT = 0;
   kernel.SFX.clang(heavy || weak);
   kernel.hitstop = Math.max(kernel.hitstop,

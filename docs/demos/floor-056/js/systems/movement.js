@@ -40,6 +40,7 @@ function respawnPlayer(){
 
 function damagePlayer(amount,from,knock){
   if(!kernel.P.started||kernel.P.invuln>0||kernel.P.hp<=0)return false;
+  amount=kernel.armorDamageMul?kernel.armorDamageMul(amount):amount; /* 防具減傷（trade.js） */
   kernel.P.hp=Math.max(0,kernel.P.hp-amount);kernel.P.invuln=.62;kernel.P.lastDamage=kernel.perfTime;kernel.P.hurtT=1;
   kernel.P.shake=Math.max(kernel.P.shake,kernel.clamp(amount*.045,.22,.68));
   kernel.SFX.hurt(amount>10);
@@ -63,7 +64,7 @@ function movePlayerPhysics(dt){
     const prevY=kernel.P.pos.y;
     kernel.P.pos.x+=kernel.P.vel.x*h;kernel.P.pos.z+=kernel.P.vel.z*h;
     const rr2=Math.hypot(kernel.P.pos.x,kernel.P.pos.z);
-    if(rr2>168&&!kernel.bossInArena){kernel.P.pos.x*=168/rr2;kernel.P.pos.z*=168/rr2}
+    if(rr2>196&&!kernel.bossInArena){kernel.P.pos.x*=196/rr2;kernel.P.pos.z*=196/rr2} /* 2026-12-30 野外擴充：邊界 168→196m（南溪谷+對角區） */
     if(!kernel.P.grounded){
       kernel.P.vy-=(kernel.P.dashT>0?5.2:21)*h;       // hang time through the dash
       kernel.P.pos.y+=kernel.P.vy*h;
@@ -213,11 +214,14 @@ function updatePlayer(dt,time){
     if(kernel.P.atkIdle>1.1)kernel.P.atkIdx=0;
   }
   kernel.movePlayerPhysics(dt);
-  /* 點擊移動受阻偵測：想走卻幾乎沒動 1.2s → 取消並提示（不原地磨牆） */
+  /* 點擊移動受阻偵測：想走卻幾乎沒動 1.2s → 先改道繞行（nav-guide），
+     改道失敗/次數用完才取消並提示（不原地磨牆） */
   if(kernel.clickMove&&mag>.05){
     if(kernel.P.speed<.3){kernel.P._cmStuck=(kernel.P._cmStuck||0)+dt;
-      if(kernel.P._cmStuck>1.2){kernel.clickMove=null;kernel.P._cmStuck=0;
-        kernel.toast("前方受阻 · 點擊移動已取消",1.8);}}
+      if(kernel.P._cmStuck>1.2){kernel.P._cmStuck=0;
+        if(!(kernel.navGuide&&kernel.navGuide.onStuck())){
+          kernel.clickMove=null;
+          kernel.toast("前方受阻 · 找不到繞行路線，點擊移動已取消",2.2);}}}
     else kernel.P._cmStuck=0;
   }else kernel.P._cmStuck=0;
   if(kernel.clickMarker&&kernel.clickMarker.visible){

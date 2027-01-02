@@ -64,10 +64,11 @@ export function createDistanceGate(THREE, camera) {
   const items = [], p = new THREE.Vector3();
   let frame = 0;
   return {
-    add(object, near = 45, proxy = null) { if (object && flag('glbdist')) items.push({ object, near, proxy }); },
+    add(object, near = 45, proxy = null, when = null) { if (object && flag('glbdist')) items.push({ object, near, proxy, when }); }, // when: skip while it returns false
     update() {
       if (frame++ % 15) return;
-      for (const { object, near, proxy } of items) {
+      for (const { object, near, proxy, when } of items) {
+        if (when && !when()) continue;
         const d = camera.position.distanceTo(object.getWorldPosition(p));
         if (d > near + 5) object.visible = false; else if (d < near) object.visible = true;
         if (proxy) proxy.visible = !object.visible; // simple stand-in while the model is hidden

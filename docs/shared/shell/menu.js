@@ -4,6 +4,7 @@
 
 import { createMenu, settingsPanel, syncSettings, paintVolume } from '../aincrad-ui/menu.js';
 import { SETTING_KEYS } from './descriptor.js';
+import { COMMON_LOCALES } from '../i18n/common.mjs';
 
 // 共用選單的名稱 → 主程式的設定名稱
 export const MENU_TO_SETTING = Object.freeze({
@@ -38,7 +39,10 @@ const SWITCHES = new Set(['show', 'skip', 'quiet', 'radar', 'muted']);
 const QUALITIES = new Set(['auto', 'detail', 'smooth']);
 
 const CATEGORIES = [['equipment', '裝備'], ['consumable', '消耗品'], ['material', '素材'], ['key', '關鍵物品'], ['uncategorized', '未分類']];
-const CRYSTALS = [['healing', '回復結晶'], ['antidote', '解毒結晶'], ['teleport', '轉移結晶'], ['corridor', '迴廊結晶']];
+const CRYSTALS = [
+  ['healing', '回復結晶', 'common.item.healing'], ['antidote', '解毒結晶', 'common.item.antidote'],
+  ['teleport', '轉移結晶', 'common.item.teleport'], ['corridor', '迴廊結晶', 'common.item.corridor'],
+];
 const TAB_PAGES = ['profile', 'storage', 'journal', 'map', 'settings', 'dev'];
 // 角色頁、任務頁、地圖頁：標題和向主程式要內容的處理函式。內容是產生好的 HTML，這裡原樣放進去
 const CONTENT_PAGES = { profile: ['角色', 'loadCharacter'], journal: ['任務', 'loadJournal'], map: ['地圖', 'loadMap'] };
@@ -127,8 +131,14 @@ const lines = (...texts) => `<p class="shell-row shell-info">${texts.map((t) => 
 const button = (action, text, extra = '') => `<button type="button" class="shell-row" data-action="${action}"${extra}>${text}</button>`;
 
 // 接在共用設定項目後面。不能用 role="switch" 和 ac-choice，syncSettings 會把它們當成自己的項目
-function shellSettings(state, volatile) {
+function shellSettings(state, volatile, locale) {
+  const choices = locale ? Object.entries(COMMON_LOCALES).map(([code, label]) =>
+    `<option value="${esc(code)}" lang="${esc(code)}"${locale.locale === code ? ' selected' : ''}>${esc(label)}</option>`).join('') : '';
+  const language = locale ? `<label class="shell-row"><span data-i18n="common.settings.language">介面語言</span>
+    <select data-shell-language>${choices}</select></label>
+    <a class="shell-row" data-i18n="common.settings.dictionary" href="../../dictionary/?lang=${encodeURIComponent(locale.locale)}" target="_blank" rel="noopener">遊戲詞典</a>` : '';
   return section('主程式',
+    language,
     note('這些設定會交給樓層，要不要照做由各層決定。嵌入的舊頁用它自己的設定。'),
     `<p class="shell-row shell-info"><span>目前位置　${esc(state.where)}</span><span data-save-line>存檔　${esc(saveNoteOf(state, volatile))}</span></p>`,
     button('backup-export', '匯出備份', ' data-backup-button hidden'), // 讀到存檔狀態才顯示
@@ -275,34 +285,35 @@ export function guardedSave(create, warn = () => {}) {
 
 // 物品頁。data 是存檔服務回的背包，或 { status: 'loading' }
 const listed = (v) => (Array.isArray(v) ? v : []);
-function itemRows(data, category) {
+function itemRows(data, category, locale) {
   const tabs = data.tabs ?? {};
   const equipped = new Set(Object.values(data.equipped ?? {}).filter(Boolean));
+  const localizedName = { en: 'name_en', ja: 'name_ja' }[locale?.locale];
   const rows = listed(tabs[category]).map((item) => ({
-    name: item.name_zh || item.item_id,
+    name: (localizedName && item[localizedName]) || item.name_zh || item.item_id,
     qty: item.qty ?? 1,
     durability: category === 'equipment' ? item.durability : undefined,
     equipped: category === 'equipment' && equipped.has(item.item_id),
   }));
   if (category === 'consumable') {
     const crystals = tabs.crystals ?? {};
-    const known = Object.fromEntries(CRYSTALS);
+    const known = Object.assign(Object.create(null), Object.fromEntries(CRYSTALS.map(([id, label, translation]) => [id, locale?.t(translation) || label])));
     for (const key of [...CRYSTALS.map(([id]) => id), ...Object.keys(crystals).filter((id) => !Object.hasOwn(known, id))]) {
       const qty = Number(crystals[key]);
-      if (qty > 0) rows.push({ name: known[key] ?? key, qty });
+      if (qty > 0) rows.push({ name: Object.hasOwn(known, key) ? known[key] : key, qty });
     }
   }
   return rows;
 }
-const itemList = (data, category) => {
-  const rows = itemRows(data, category);
+const itemList = (data, category, locale) => {
+  const rows = itemRows(data, category, locale);
   if (!rows.length) return '<li class="shell-empty">這一類目前沒有物品</li>';
   // 這一輪物品只能看：用 li，不用按鈕
   return rows.map((r) => `<li class="shell-item"><span class="shell-item-name">${esc(r.name)}`
     + `${r.durability != null ? `<small>耐久 ${esc(r.durability)}</small>` : ''}`
     + `${r.equipped ? '<em class="shell-tag">已裝備</em>' : ''}</span><span class="shell-qty">×${esc(r.qty)}</span></li>`).join('');
 };
-function storagePage(data, category) {
+function storagePage(data, category, locale) {
   if (data.status === 'loading') return section('物品', note('讀取中…'));
   if (data.status !== 'ok' && data.status !== 'empty') return section('物品', note(data.status === 'missing' ? '存檔還沒接上' : '現在讀不到存檔'));
   const shown = CATEGORIES.filter(([id]) => id !== 'uncategorized' || itemRows(data, id).length);
@@ -311,7 +322,7 @@ function storagePage(data, category) {
     `<p class="shell-row shell-info"><span>珂爾　${col}</span></p>`,
     `<div class="shell-cats" role="group" aria-label="分類">${shown.map(([id, label]) =>
       `<button type="button" class="shell-cat" data-action="inv-cat" data-cat="${id}" aria-pressed="${id === category}">${label}</button>`).join('')}</div>`,
-    `<ul class="shell-items" data-inv-list>${itemList(data, category)}</ul>`);
+    `<ul class="shell-items" data-inv-list>${itemList(data, category, locale)}</ul>`);
 }
 
 const contentPage = (label, content) => section(label, content.status === 'loading' ? note('讀取中…')
@@ -406,6 +417,7 @@ export function createShellMenu({
   lib = { createMenu, settingsPanel, syncSettings, paintVolume },
   doc = globalThis.document,
   userAgent = globalThis.navigator?.userAgent,
+  locale,
   timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (id) => clearTimeout(id) },
 }) {
   const dialog = doc.createElement('dialog');
@@ -469,7 +481,25 @@ export function createShellMenu({
     }
   };
   // 畫內容的地方都走這裡：換頁、重新讀取之後，狀態列要跟著對
-  const draw = (options) => { menu.render(options); paintStatus(); };
+  const draw = (options) => { menu.render(options); locale?.apply(dialog); paintStatus(); };
+  const refreshLocale = () => {
+    if (!menu || !locale) return;
+    const labels = {
+      nav: locale.t('common.menu.label'), back: locale.t('common.action.back'), close: locale.t('common.action.close'),
+      profile: locale.t('common.menu.profile'), storage: locale.t('common.menu.storage'),
+      journal: locale.t('common.menu.journal'), map: locale.t('common.menu.map'),
+      settings: locale.t('common.menu.settings'), dev: locale.t('common.menu.dev'),
+    };
+    menu.setLabels?.(labels);
+    const chooser = dialog.querySelector('[data-shell-language]');
+    if (chooser) chooser.value = locale.locale;
+    const dictionary = dialog.querySelector('[data-i18n="common.settings.dictionary"]');
+    if (dictionary) dictionary.href = '../../dictionary/?lang=' + encodeURIComponent(locale.locale);
+    const inventoryList = dialog.querySelector('[data-inv-list]');
+    if (inventoryList) inventoryList.innerHTML = itemList(inventory, category, locale);
+    locale.apply(dialog);
+  };
+  locale?.subscribe(refreshLocale);
   // 畫面大小改變（手機轉向、視窗拉矮）時，頁尾可能被藏起來或回來，位置要跟著換。只在選單開著時聽
   const win = doc.defaultView;
   const onResize = () => { if (isOpen) paintStatus(); };
@@ -517,7 +547,7 @@ export function createShellMenu({
   };
   const stale = (mine, loads, where) => mine !== loads || page !== where || !isOpen;
 
-  const renderStorage = (animate) => draw({ id: 'storage', html: storagePage(inventory, category), nav: true, info: footerText(), animate });
+  const renderStorage = (animate) => draw({ id: 'storage', html: storagePage(inventory, category, locale), nav: true, info: footerText(), animate });
   const loadInventory = async () => {
     const mine = ++inventoryLoads;
     inventory = { status: 'loading' };
@@ -604,7 +634,7 @@ export function createShellMenu({
     if (!CATEGORIES.some(([key]) => key === id) || (inventory.status !== 'ok' && inventory.status !== 'empty')) return;
     category = id;
     const list = dialog.querySelector('[data-inv-list]');
-    if (list) list.innerHTML = itemList(inventory, id);
+    if (list) list.innerHTML = itemList(inventory, id, locale);
     for (const b of dialog.querySelectorAll('[data-cat]')) b.setAttribute('aria-pressed', String(b.dataset.cat === id));
   };
 
@@ -622,7 +652,7 @@ export function createShellMenu({
     else {
       const unused = unusedSettings(state.usesSettings, state.legacyFrame);
       const legacyNote = unused.note === null ? '' : `<p class="shell-note shell-legacy-note">${esc(unused.note)}</p>`;
-      draw({ ...common, id: 'settings', html: legacyNote + lib.settingsPanel(prefs) + shellSettings(state, volatile), nav: true });
+      draw({ ...common, id: 'settings', html: legacyNote + lib.settingsPanel(prefs, { localized: !!locale }) + shellSettings(state, volatile, locale), nav: true });
       markUnused(unused.keys);
     }
     hideExtras();
@@ -686,6 +716,10 @@ export function createShellMenu({
   });
 
   const onLevel = (e) => {
+    if (e.target?.matches?.('[data-shell-language]')) {
+      if (e.type === 'change') locale?.setLocale(e.target.value);
+      return;
+    }
     const slider = e.target.closest?.('[data-level]');
     const key = slider?.dataset.level;
     if (!LEVELS.has(key)) return;
@@ -715,6 +749,7 @@ export function createShellMenu({
           ...(state.dev ? { dev: ['開發', 'DEV'] } : {}),
         };
         menu = lib.createMenu(dialog, tabs, state.floorLabel);
+        refreshLocale();
         // 共用選單的標題用固定的 id，樓層自己也用共用選單時同一頁會有兩個，換成主程式專用的。
         // body-panel 這個 id 樣式表有用到，不能改
         const heading = dialog.querySelector('#heading');

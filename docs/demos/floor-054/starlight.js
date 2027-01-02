@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 // Light belongs to the architecture. Floor projections use metres, not the
 // screen, so they stay put while the camera or the player passes through.
 import * as T from 'three';
@@ -173,6 +173,9 @@ function pollen(group,zone,clock){
   return dust;
 }
 
+// 同機位量測與「只動霧／只動高光／兩者都動」的比較見 town 包交件資料夾。
+const CINEMA_REACH=1.55;
+
 export function starlight(sites){
   const sky=eastWater(sites.outside.group);
   const clock={value:0},field=pollen(sites.outside.group,'outside',clock);
@@ -189,11 +192,19 @@ export function starlight(sites){
     shafts(group,zone);pollen(group,zone,clock);
   }
   return {
-    light(g,c,sun,hemi,fog,street){
+    light(g,c,sun,hemi,fog,street,cinemaDay){
       if(g.zone==='outside'){
         if(street.manual)sky.sync({ms:Date.UTC(2026,2,4,3),weather:'clear'},false);
         else if(street.active)sky.sync(c,false);
-        else sky.light(c,false,sun,hemi,fog);
+        else{
+          sky.light(c,false,sun,hemi,fog);
+          // 電影畫質白天：霧在線性緩衝裡混色，再被共用調色提亮，同樣距離比標準畫質濃、偏白。
+          // 只把霧的終點推遠（晴 110→170.5，陰雨 90→139.5），霧色、曝光、燈光都不動。相機遠裁面 175。
+          if(cinemaDay)fog.far*=CINEMA_REACH;
+        }
+      }else if(g.zone==='lake'){
+        // 星降湖白天沿用同一組霧（game.js 的戶外預設），對岸在電影畫質一樣被洗白。
+        if(cinemaDay)fog.far*=CINEMA_REACH;
       }else if(g.zone==='tower'||g.zone==='boss'){
         sun.color.set(0xffd49f);sun.position.set(-17,21,6);sun.intensity=2.32;
         hemi.color.set(0x97bcff);hemi.intensity=1.21;

@@ -23,8 +23,9 @@ function applySky(){
   // 本函數只保留本層夜間燈光與發光材質。
   if(kernel.SkySystem)kernel.SkySystem.frame();
   var k=kernel.smooth(kernel.nightT);
-  kernel.nightLights.forEach(function(l){l.intensity=k*52});
-  kernel.MAT.lampGlow.emissiveIntensity=1.3+k*1.8;
+  var lampMul=(kernel.lampBuffActive55&&kernel.lampBuffActive55())?1.4:1; /* 要塞燈油 +40% */
+  kernel.nightLights.forEach(function(l){l.intensity=k*52*lampMul});
+  kernel.MAT.lampGlow.emissiveIntensity=(1.3+k*1.8)*lampMul;
   kernel.MAT.glass.emissiveIntensity=0.08;              /* #2A3B4C 玻璃夜間不自亮 */
   if(kernel.MAT.winLit)kernel.MAT.winLit.emissiveIntensity=k*0.65; /* #FFBA66 × .65（約 60% 窗） */
 }

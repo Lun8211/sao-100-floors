@@ -15,7 +15,7 @@ export const LOTS=PREDICTION_LOTS; // read-only compatibility; no odds/payout fi
 export const GEAR=[{id:'cloak',name:'抗火披風',price:800},{id:'cloak_tribra',name:'耐熱披風・特里布拉製',price:0,hidden:true},{id:'sword',name:'破勢劍',price:1500},{id:'crystal',name:'回復水晶',price:300}];
 export const DETERMINISTIC=[
   {id:'tutorial',name:'潮汐教學委託',amount:100,hint:'可直接領取'},
-  {id:'chamber',name:'密室查扣',amount:300,hint:'密室查扣籌碼箱後自動入帳'},
+  {id:'chamber',name:'密室查扣',amount:300,hint:'密室查扣積分箱後自動入帳'},
   {id:'arena_quest',name:'鬥技場委託',amount:400,hint:'首次完成預測三籤'},
   {id:'explore',name:'驛站探索',amount:300,hint:'探索山路驛站與骸骨草原共 6 處後可領'},
   {id:'life',name:'生活技能委託',amount:300,hint:'完成生活技能烹調後可領'},
@@ -88,7 +88,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,onPre
  function reachableDeterministic(){ return DETERMINISTIC.filter(x=>claimUnlocked(x.id)).reduce((a,x)=>a+x.amount,0); }
  function buyTellHint(){ beginOp();
    if(infoUsed>=DAILY_INFO_CAP) return {ok:false,msg:'今日前搖提示已達上限，明日再來。'};
-   if(chipsNow()<INFO_COST) return {ok:false,msg:'籌碼不足買前搖提示。'};
+   if(chipsNow()<INFO_COST) return {ok:false,msg:'積分不足買前搖提示。'};
    const lot=PREDICTION_LOTS[infoUsed%PREDICTION_LOTS.length]; infoUsed++; tellHint=lot.tell; pay(-INFO_COST);
    return {ok:true,lot:lot.id,hint:tellHint,msg:`對手前搖提示：${tellHint}（不改勝率）`}; }
  function registerPrediction(lotId){ beginOp(); const lot=PREDICTION_LOTS.find(l=>l.id===lotId);
@@ -131,12 +131,12 @@ export function createCasino({getChips,onChips,onStatus,grantGear,onBroker,onPre
    const p=document.createElement('section'); p.id='casinoPanel'; panel=p;
    p.setAttribute('role','dialog'); p.setAttribute('aria-modal','true'); p.setAttribute('aria-label','沃爾普塔委託與情報');
    p.style.cssText='position:fixed;top:calc(64px + env(safe-area-inset-top));right:12px;left:auto;bottom:auto;width:min(400px,calc(100vw - 24px));box-sizing:border-box;z-index:60;background:#10201cee;color:#f4f3d6;border-radius:16px;padding:0 16px 16px;max-height:calc(100dvh - 140px);overflow:auto;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';
-   p.innerHTML=`<style>#casinoPanel button{min-height:44px;padding:8px 12px;margin:4px;touch-action:manipulation}#casinoPanel button[aria-pressed="true"]{outline:3px solid #ffd60a;font-weight:700}#casinoPanel button:disabled{opacity:.45}#casinoPanel button:focus-visible{outline:3px solid #7be0a3;outline-offset:2px}</style><div style="position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#10201c;padding:12px 0"><h2 style="margin:0">🏮 沃爾普塔委託與情報</h2><button id="cCloseTop" type="button" aria-label="關閉面板" style="flex:0 0 auto;font-weight:700">✕ 關閉</button></div><p>籌碼 <b id="cBal">${chipsNow()}</b> VC｜確定收入目前可達 ${reachableDeterministic()}／總額 1900｜抗火套裝 2300（回復水晶另計 300）</p><p>預測三籤只登記判讀：不下注、不扣資源、不派彩。首次完成解鎖鬥技場委託 +400；每日登記不另發獎勵。遊戲幣僅供遊戲內使用，不可兌換現金或實體獎品。</p>
+   p.innerHTML=`<style>#casinoPanel button{min-height:44px;padding:8px 12px;margin:4px;touch-action:manipulation}#casinoPanel button[aria-pressed="true"]{outline:3px solid #ffd60a;font-weight:700}#casinoPanel button:disabled{opacity:.45}#casinoPanel button:focus-visible{outline:3px solid #7be0a3;outline-offset:2px}</style><div style="position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#10201c;padding:12px 0"><h2 style="margin:0">🏮 沃爾普塔委託與情報</h2><button id="cCloseTop" type="button" aria-label="關閉面板" style="flex:0 0 auto;font-weight:700">✕ 關閉</button></div><p>競技積分 <b id="cBal">${chipsNow()}</b> VC｜確定收入目前可達 ${reachableDeterministic()}／總額 1900｜抗火套裝 2300（回復水晶另計 300）</p><p>預測三籤只登記判讀：不下注、不扣資源、不派彩。首次完成解鎖鬥技場委託 +400；每日登記不另發獎勵。遊戲幣僅供遊戲內使用，不可兌換現金或實體獎品。</p>
    <div>${PREDICTION_LOTS.map(l=>`<button data-lot="${l.id}" aria-pressed="false">${l.name}・判讀評級 ${predictionRating(l)}</button>`).join('')}</div>
    <p><button id="cPrediction" type="button">登記預測</button><button id="cTell" type="button">買前搖提示 ${INFO_COST} VC</button><button id="cClose" type="button">關閉</button></p>
    <p id="cMsg">先選一支預測籤，再登記；前搖提示只揭露觀察線索，不改勝率。</p>
    <h3>確定收入（目前可達 ${reachableDeterministic()} VC；完成對應委託後解鎖）</h3>${DETERMINISTIC.map(s=>`<button data-claim="${s.id}">${s.name} +${s.amount}</button>`).join('')}
-   <h3>🕵️ 情報販子</h3><button id="cBroker" type="button">🕵️ 找情報販子</button><h3>兌換櫃</h3>${GEAR.filter(g=>!g.hidden).map(g=>`<button data-gear="${g.id}">${g.name} ${g.price}</button>`).join('')}<p id="cGate">${(owned.has('cloak')||owned.has('cloak_tribra'))&&owned.has('sword')?'✅ 抗火裝集齊，可挑戰火龍。':'未集齊抗火裝，Boss 打不贏。'}</p>`;
+   <h3>🕵️ 情報販子</h3><button id="cBroker" type="button">🕵️ 找情報販子</button><h3>🏆 競技積分櫃</h3>${GEAR.filter(g=>!g.hidden).map(g=>`<button data-gear="${g.id}">${g.name} ${g.price}</button>`).join('')}<p id="cGate">${(owned.has('cloak')||owned.has('cloak_tribra'))&&owned.has('sword')?'✅ 抗火裝集齊，可挑戰火龍。':'未集齊抗火裝，Boss 打不贏。'}</p>`;
    document.body.append(p); let selectedLot=null;
    const msg=t=>{p.querySelector('#cMsg').textContent=t;p.querySelector('#cBal').textContent=chipsNow();onStatus&&onStatus(t);refresh();};
    const refresh=()=>{ p.querySelector('#cBal').textContent=chipsNow();

@@ -63,6 +63,6 @@ export function buildRococoCity(THREE, group, data, { eco = false, surfaceAt } =
   for (let q = 0; q < 4; q++) for (const r of [28, 38.6, 54]) for (const s of [-1, 1]) { const a = q * TAU / 4; lamp(city.x + Math.cos(a) * r - Math.sin(a) * s * 3.3, city.z + Math.sin(a) * r + Math.cos(a) * s * 3.3); }
   for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * TAU, b = { x: city.x + Math.cos(a) * 8.1, y: CY, z: city.z + Math.sin(a) * 8.1, ry: -a - Math.PI / 2 }; K.put('urn', 'pearl', b, [0, 0, 0], [2, 1.5, 2], C.pearl); K.put('shell', 'gold', b, [0, .5, .72], [.4, .42, .3], C.rose); K.put('cyl', 'dark', b, [0, 1.1, 0], [.07, .9, .07], 0x8a7258); K.put('leaf', 'leaf', b, [0, 2.3, 0], [.72, .7, .72], 0x8fbf98); K.put('leaf', 'leaf', b, [0, 3.3, 0], [.48, .46, .48], 0xf0b4c2); }
   M.glow = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffcf98, emissiveIntensity: .8 });
-  K.flush({ reach: 70, bake: true, noShadow: ['pane', 'roundPane', 'shell', 'rocaille', 'swag', 'bombe', 'ribs', 'volute', 'arch', 'segment', 'finial', 'leaf'] });
+  K.flush({ reach: 70, far: 90, bake: true, noShadow: ['pane', 'roundPane', 'shell', 'rocaille', 'swag', 'bombe', 'ribs', 'volute', 'arch', 'segment', 'finial', 'leaf'] });
   return { group: sub, setNight(n) { M.glow.emissiveIntensity = .6 + n * 1.8; } };
 }

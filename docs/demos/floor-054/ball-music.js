@@ -2,17 +2,31 @@
 // Starfin Waltz · original instrumental · 130 quarter notes/min, 32 bars, 3/4.
 import {BgmCrossfader} from '../../shared/audio/bgm-player.js';
 const rate=130/60;
+// play() can reject after the hall has been disposed. The crossfader then
+// queues another attempt and asks to bind window listeners. Only a live
+// hall owns that retry, for either codec.
+class HallMixer extends BgmCrossfader {
+  _bindGestureUnlock(){
+    if(this.closed){this.pending=null;return}
+    super._bindGestureUnlock();
+  }
+  destroy(){
+    this.closed=true;
+    super.destroy();
+    this.pending=null;
+  }
+}
 // Older WebKit can play MPEG audio but cannot decode Vorbis. The shared
 // crossfader gates _ensureElement through this one codec probe.
-class MpegMixer extends BgmCrossfader {
+class MpegMixer extends HallMixer {
   _detectOggSupport(){return !!document.createElement('audio').canPlayType('audio/mpeg')}
 }
 
 export function waltz(button,language,signal,quiet=false) {
   let started=false, muted=quiet, suspended=false, failed=false,disposed=false;
-  let beats=0, lastSound=null;
+  let beats=0, lastSound=null, shown=false, offered=false;
   const supportsVorbis=document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"');
-  const Mixer=supportsVorbis?BgmCrossfader:MpegMixer;
+  const Mixer=supportsVorbis?HallMixer:MpegMixer;
   const track=supportsVorbis?new URL('./ball-waltz.ogg',import.meta.url).href
                             :new URL('./ball-waltz.mp3',import.meta.url).href;
   const mixer=new Mixer({
@@ -26,13 +40,16 @@ export function waltz(button,language,signal,quiet=false) {
     console.warn('F054 · Starfin Waltz unavailable');
     label();
   }
+  // The button states what is sounding now. A refused or unfinished start still offers “Play”.
+  const live=()=>started&&!muted&&!failed&&mixer.isPlaying();
   function label(){
+    shown=live();
     const name=failed?language('音樂無法播放','Audio unavailable'):
-      muted?language('開啟音樂','Unmute'):!started?language('奏樂','Play music'):language('靜音','Mute');
+      muted?language('開啟音樂','Unmute'):!shown?language('奏樂','Play music'):language('靜音','Mute');
     button.textContent=(failed?'':muted?'♩ ':'♫ ')+name;
     button.setAttribute('aria-label',name);
-    button.setAttribute('aria-pressed',String(started&&!muted&&!failed));
-    button.classList.toggle('playing',started&&!muted&&!failed);
+    button.setAttribute('aria-pressed',String(shown));
+    button.classList.toggle('playing',shown);
     button.disabled=failed;
     button.title=language('候鯨圓舞曲','Starfin Waltz');
   }
@@ -44,13 +61,18 @@ export function waltz(button,language,signal,quiet=false) {
     if(!mixer.play('ball'))failure();
     label();
   }
+  // The shared mixer retries a refused start on the same press, before the click arrives.
+  // Remember what the button offered when it was pressed, so “Play” never turns into “Mute”.
+  for(const type of ['pointerdown','keydown'])
+    button.addEventListener(type,()=>{offered=started&&!muted&&!shown},{signal});
   button.addEventListener('click',()=>{
     if(!started){muted=false;begin()}
+    else if(offered){if(!mixer.isPlaying())mixer.setMuted(suspended,140)}
     else {
       muted=!muted;
       mixer.setMuted(muted||suspended,140);
-      label();
     }
+    offered=false;label();
     document.getElementById('world').focus({preventScroll:true});
   },{signal});
   function pause(hidden){
@@ -90,6 +112,7 @@ export function waltz(button,language,signal,quiet=false) {
         step+=Math.max(-.18*step,Math.min(.18*step,phase*dt*1.4));
       }else lastSound=null;
       beats+=step;
+      if(live()!==shown)label();
       return beats;
     },
     inspect(){
@@ -97,6 +120,7 @@ export function waltz(button,language,signal,quiet=false) {
       return {started,muted,suspended,failed,playing:mixer.isPlaying(),seconds:el?.currentTime??0,
         volume:el?.volume??0,count:mixer.elements.size,beats};
     },
-    destroy(){disposed=true;mixer.stop({fadeMs:50});mixer.destroy()}
+    // A start that is refused after leaving would be queued for the next key press. Leave it nothing to play.
+    destroy(){disposed=true;mixer.stop({fadeMs:50});mixer.destroy();mixer.trackUrls={}}
   };
 }

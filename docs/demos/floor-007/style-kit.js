@@ -25,6 +25,7 @@ function ribbon(THREE, pts, depth) {
 const curl = (cx, cy, r0, r1, a0, turns, w, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = a0 + turns * TAU * t, r = r0 + (r1 - r0) * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r, w * (1 - .45 * t)]; });
 const mirror = (THREE, g) => { const c = g.clone(), p = c.attributes.position, n = c.attributes.normal; for (let i = 0; i < p.count; i++) { p.setX(i, -p.getX(i)); n.setX(i, -n.getX(i)); } for (const a of [p, n]) for (let i = 0; i < a.count; i += 3) for (let k = 0; k < 3; k++) { const t = a.array[(i + 1) * 3 + k]; a.array[(i + 1) * 3 + k] = a.array[(i + 2) * 3 + k]; a.array[(i + 2) * 3 + k] = t; } return c; };
 
+import { faceShade } from './world-patina.js';
 export function styleShapes(THREE, lo = false) { // lo：省電檔與手機的低面數版，輪廓相同
   const lathe = (pts, seg = 10) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
   const slab = (draw, depth, seg = 10) => { const s = new THREE.Shape(); draw(s); return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: seg }).translate(0, 0, -depth / 2); };
@@ -94,7 +95,20 @@ const gates = [];
 // 合併網格用的材質：複製一份開頂點色；自發光材質維持原件，閃爍動畫才接得到
 const tintedOf = new WeakMap();
 const tinted = (m) => { if (m.emissive?.getHex() && m.emissiveIntensity > 0) return m; let t = tintedOf.get(m); if (!t) { t = m.clone(); t.vertexColors = true; t.onBeforeCompile = m.onBeforeCompile; t.customProgramCacheKey = () => m.customProgramCacheKey() + '-baked'; tintedOf.set(m, t); } return t; };
-export function updateStyleGates(camera) { for (const g of gates) { const d = Math.hypot(camera.position.x - g.x, camera.position.z - g.z) - g.r; g.node.visible = d < (g.node.visible ? g.reach + 12 : g.reach); } }
+const massGates = []; // 遠景量體：手機幾何檔離城區很遠時，整城只畫一張只剩大塊與大窗的網格
+const rectGap = (b, x, z) => Math.hypot(Math.max(b.lo[0] - x, 0, x - b.hi[0]), Math.max(b.lo[1] - z, 0, z - b.hi[1]));
+/** 遠看仍讀得出輪廓的件才進遠景量體：夠厚的大塊，或夠大的單面窗。tris 為該形狀面數。 */
+export function readsFar([a, b, c], tris) { const s = [a, b, c].map(Math.abs).sort((p, q) => q - p); return tris <= 2 ? s[1] >= 1.1 && s[2] >= .8 : tris <= 90 && s[0] * s[1] >= 6 && s[2] >= .9; }
+export function updateStyleGates(camera) {
+  for (const g of massGates) { const far = rectGap(g.box, camera.position.x, camera.position.z) > (g.mass.visible ? g.far - 12 : g.far); if (far === g.mass.visible) continue; g.mass.visible = far; g.near.visible = !far; }
+   for (const g of gates) { const d = Math.hypot(camera.position.x - g.x, camera.position.z - g.z) - g.r; g.node.visible = d < (g.node.visible ? g.reach + 12 : g.reach); } }
+
+const itemBounds = (items, b = { lo: [1e9, 1e9], hi: [-1e9, -1e9] }) => { for (const { p } of items) for (const [k, v] of [[0, p[0]], [1, p[2]]]) { b.lo[k] = Math.min(b.lo[k], v); b.hi[k] = Math.max(b.hi[k], v); } return b; };
+/** 把零件依位置分成四區（0–3，以整批中心為界），回傳分組函式；件件都在、不重複。 */
+export function quadrants(items) {
+  const { lo, hi } = itemBounds(items), cx = (lo[0] + hi[0]) / 2, cz = (lo[1] + hi[1]) / 2;
+  return (list) => { const out = [[0, []], [1, []], [2, []], [3, []]]; for (const it of list) out[(it.p[0] >= cx ? 1 : 0) + (it.p[2] >= cz ? 2 : 0)][1].push(it); return out; };
+}
 
 export function createStyleKit(THREE, group, mats, { eco = false } = {}) {
   const lists = new Map(), shapes = styleShapes(THREE, eco), dummy = new THREE.Object3D(), col = new THREE.Color();
@@ -120,24 +134,31 @@ export function createStyleKit(THREE, group, mats, { eco = false } = {}) {
      * 單件少、種類多的建物用：同材質的所有零件合併成一張頂點色網格。
      * 每種材質最多三張：投影的主體、不投影的薄件、近看才開的細雕；draw call 由「形狀 × 材質」降為「材質」。
      */
-    bake({ reach = 0, noShadow = [], receive = true, cast = true } = {}) {
-      const buckets = new Map(), geos = {}, v = new THREE.Vector3(), nm = new THREE.Matrix3(), lo = [1e9, 1e9], hi = [-1e9, -1e9]; let calls = 0, detail = null;
-      for (const [key, items] of lists) { const [shape, mat] = key.split('|'), fine = reach > 0 && DETAIL.has(shape), slim = noShadow.includes(shape), id = `${mat}|${fine ? 'fine' : slim ? 'slim' : 'body'}`; let b = buckets.get(id); if (!b) buckets.set(id, b = { mat, fine, slim: slim || fine, list: [], nv: 0, ni: 0 }); const g = geos[shape] ??= shapes[shape](), n = g.attributes.position.count, k = g.index ? g.index.count : n; b.list.push([g, items]); b.nv += n * items.length; b.ni += k * items.length; }
-      for (const b of buckets.values()) {
+    bake({ reach = 0, ecoReach = reach * .18, noShadow = [], receive = true, cast = true, far = 0 } = {}) {
+      const buckets = new Map(), geos = {}, v = new THREE.Vector3(), nm = new THREE.Matrix3(), lo = [1e9, 1e9], hi = [-1e9, -1e9], details = new Map(); let calls = 0;
+      const quads = eco && reach > 0 ? quadrants([...lists].filter(([key]) => DETAIL.has(key.split('|')[0])).flatMap(([, items]) => items)) : null; // 手機幾何檔：細雕分四區，鏡頭背後與較遠的區不畫
+      for (const [key, all] of lists) { const [shape, mat] = key.split('|'), fine = reach > 0 && DETAIL.has(shape), slim = noShadow.includes(shape), g = geos[shape] ??= shapes[shape](), n = g.attributes.position.count, k = g.index ? g.index.count : n;
+        for (const [cell, items] of fine && quads ? quads(all) : [[0, all]]) { if (!items.length) continue; const id = `${mat}|${fine ? 'fine' + cell : slim ? 'slim' : 'body'}`; let b = buckets.get(id); if (!b) buckets.set(id, b = { mat, fine, cell, slim: slim || fine, list: [], nv: 0, ni: 0 }); b.list.push([g, items]); b.nv += n * items.length; b.ni += k * items.length; } }
+      const near = eco && far > 0 ? new THREE.Group() : null, mass = near && { mat: null, list: [], nv: 0, ni: 0, slim: true, cell: 0 };
+      if (near) { near.name = 'style-near'; group.add(near);
+        for (const [key, all] of lists) { const g = geos[key.split('|')[0]], mt = mats[key.split('|')[1]]; if (mt.transparent || (mt.emissiveIntensity > 0 && mt.emissive?.getHex())) continue; const n = g.attributes.position.count, k = g.index ? g.index.count : n, items = all.filter((it) => readsFar(it.s, k / 3)); if (items.length) { mass.list.push([g, items]); mass.nv += n * items.length; mass.ni += k * items.length; } } }
+      for (const b of mass?.nv ? [...buckets.values(), mass] : buckets.values()) {
         const P = new Float32Array(b.nv * 3), N = new Float32Array(b.nv * 3), C = new Float32Array(b.nv * 3), I = b.nv > 65535 ? new Uint32Array(b.ni) : new Uint16Array(b.ni); let o = 0, q = 0;
         for (const [g, items] of b.list) { const gp = g.attributes.position, gn = g.attributes.normal, gi = g.index; for (const it of items) { lo[0] = Math.min(lo[0], it.p[0]); hi[0] = Math.max(hi[0], it.p[0]); lo[1] = Math.min(lo[1], it.p[2]); hi[1] = Math.max(hi[1], it.p[2]);
           dummy.position.set(...it.p); dummy.rotation.set(it.rx, it.ry, it.rz); dummy.scale.set(...it.s); dummy.updateMatrix(); nm.getNormalMatrix(dummy.matrix); const flip = dummy.matrix.determinant() < 0; col.setHex(it.c);
-          for (let i = 0; i < gp.count; i++) { const w = (o + i) * 3; v.fromBufferAttribute(gp, i).applyMatrix4(dummy.matrix); P[w] = v.x; P[w + 1] = v.y; P[w + 2] = v.z; v.fromBufferAttribute(gn, i).applyMatrix3(nm).normalize(); N[w] = v.x; N[w + 1] = v.y; N[w + 2] = v.z; C[w] = col.r; C[w + 1] = col.g; C[w + 2] = col.b; }
+          for (let i = 0; i < gp.count; i++) { const w = (o + i) * 3; v.fromBufferAttribute(gp, i).applyMatrix4(dummy.matrix); P[w] = v.x; P[w + 1] = v.y; P[w + 2] = v.z; v.fromBufferAttribute(gn, i).applyMatrix3(nm).normalize(); N[w] = v.x; N[w + 1] = v.y; N[w + 2] = v.z; const k = it.s[0] < 2.2 && it.s[2] < 2.2 && it.s[1] > .5 && v.x * v.x + v.z * v.z > .3 ? faceShade(v.x, v.z) : 1; C[w] = col.r * k; C[w + 1] = col.g * k; C[w + 2] = col.b * k; } // 柱、墩、小構件：背光面到受光面的明暗倍率
           const n = gi ? gi.count : gp.count; for (let i = 0; i < n; i += 3) { const a = gi ? gi.getX(i) : i, e = gi ? gi.getX(i + 1) : i + 1, f = gi ? gi.getX(i + 2) : i + 2; I[q++] = o + a; I[q++] = o + (flip ? f : e); I[q++] = o + (flip ? e : f); } o += gp.count; } }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+        if (b === mass) { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .85, side: THREE.DoubleSide })); m.name = 'style-far'; m.visible = false; m.matrixAutoUpdate = false; m.userData.noMerge = true; group.add(m); group.updateWorldMatrix(true, false); const e = group.matrixWorld.elements; massGates.push({ near, mass: m, far, box: { lo: [lo[0] + e[12], lo[1] + e[14]], hi: [hi[0] + e[12], hi[1] + e[14]] } }); continue; }
         const m = new THREE.Mesh(g, tinted(mats[b.mat])); m.castShadow = cast && !b.slim && !mats[b.mat].transparent && !(eco && ['gold', 'pearl', 'glass', 'iron', 'stucco', 'figure'].includes(b.mat)); // eco 只留主體材質投陰影 m.receiveShadow = receive; m.name = 'style-baked-' + b.mat; m.matrixAutoUpdate = false; m.userData.noMerge = true;
-        if (b.fine && !detail) { detail = new THREE.Group(); detail.name = 'style-detail'; group.add(detail); } (b.fine ? detail : group).add(m); calls++;
+        if (b.fine && !details.has(b.cell)) { const d = new THREE.Group(); d.name = 'style-detail'; group.add(d); details.set(b.cell, { node: d, box: quads ? itemBounds([]) : { lo, hi } }); }
+        const d = b.fine ? details.get(b.cell) : null; if (d && quads) for (const [, items] of b.list) itemBounds(items, d.box); (d ? d.node : near && !(mats[b.mat].emissiveIntensity > 0 && mats[b.mat].emissive?.getHex()) ? near : group).add(m); calls++; // 會發光的窗燈留在外面，夜景遠看不熄
       }
-      if (detail) { group.updateWorldMatrix(true, false); const e = group.matrixWorld.elements; gates.push({ node: detail, x: (lo[0] + hi[0]) / 2 + e[12], z: (lo[1] + hi[1]) / 2 + e[14], r: Math.hypot(hi[0] - lo[0], hi[1] - lo[1]) / 2, reach: eco ? reach * .18 : reach }); }
+      if (details.size) { group.updateWorldMatrix(true, false); const e = group.matrixWorld.elements; for (const { node, box: { lo: a, hi: z } } of details.values()) gates.push({ node, x: (a[0] + z[0]) / 2 + e[12], z: (a[1] + z[1]) / 2 + e[14], r: Math.hypot(z[0] - a[0], z[1] - a[1]) / 2, reach: !eco ? reach : quads ? Math.max(ecoReach, 30) : ecoReach }); }
       for (const k in geos) geos[k].dispose(); lists.clear(); return calls;
     },
-    flush({ reach = 0, noShadow = ['pane', 'roundPane', 'lancet', 'baluster', 'balusterLo', 'bombe', 'swag'], receive = true, cast = true, bake = false } = {}) {
-      if (bake) return kit.bake({ reach, noShadow, receive, cast });
+    flush({ reach = 0, ecoReach = reach * .18, noShadow = ['pane', 'roundPane', 'lancet', 'baluster', 'balusterLo', 'bombe', 'swag'], receive = true, cast = true, bake = false, far = 0 } = {}) {
+      if (bake) return kit.bake({ reach, ecoReach, noShadow, receive, cast, far });
       let calls = 0, detail = null, lo = [1e9, 1e9], hi = [-1e9, -1e9]; // reach > 0 才啟用裁切
       for (const [key, items] of lists) {
         const [shape, mat] = key.split('|'), m = new THREE.InstancedMesh(shapes[shape](), mats[mat], items.length);
@@ -145,7 +166,7 @@ export function createStyleKit(THREE, group, mats, { eco = false } = {}) {
         items.forEach((it, i) => { for (const [k, v] of [[0, it.p[0]], [1, it.p[2]]]) { lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); } dummy.position.set(...it.p); dummy.rotation.set(it.rx, it.ry, it.rz); dummy.scale.set(...it.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.set(it.c)); });
         m.castShadow = cast && !noShadow.includes(shape) && !mats[mat].transparent && !(eco && DETAIL.has(shape)); m.receiveShadow = receive; m.name = 'style-' + key; m.matrixAutoUpdate = false; m.userData.noMerge = true; (detail && DETAIL.has(shape) ? detail : group).add(m); calls++;
       }
-      if (detail) { group.updateWorldMatrix(true, false); const e = group.matrixWorld.elements; gates.push({ node: detail, x: (lo[0] + hi[0]) / 2 + e[12], z: (lo[1] + hi[1]) / 2 + e[14], r: Math.hypot(hi[0] - lo[0], hi[1] - lo[1]) / 2, reach: eco ? reach * .18 : reach }); }
+      if (detail) { group.updateWorldMatrix(true, false); const e = group.matrixWorld.elements; gates.push({ node: detail, x: (lo[0] + hi[0]) / 2 + e[12], z: (lo[1] + hi[1]) / 2 + e[14], r: Math.hypot(hi[0] - lo[0], hi[1] - lo[1]) / 2, reach: eco ? ecoReach : reach }); }
       lists.clear(); return calls;
     },
   };

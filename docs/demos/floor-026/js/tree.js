@@ -17,10 +17,11 @@ export function createTree(scene, renderer) {
   const uniforms = { uSway: { value: new THREE.Vector3() }, uFlutter: { value: new THREE.Vector2() } };
   const map = paintLeaves(), bark = paintBark(renderer), group = new THREE.Group();
   const parts = [['Great Tree: wood', wood.geometry, woodMaterial(bark, uniforms, shade.depth)], ['Great Tree: leaves', leaves.geometry, leafMaterial(map, uniforms, shade.depth)]];
+  const seenParts = [];
   for (const [name, geometry, { material, plain }] of parts) {
     const seen = new THREE.Mesh(geometry, material), shadow = new THREE.Mesh(geometry, plain);
     seen.name = name; seen.receiveShadow = true; shadow.frustumCulled = false; shadow.position.y = base;
-    group.add(seen); shade.scene.add(shadow);
+    group.add(seen); shade.scene.add(shadow); seenParts.push(seen);
   }
   const petals = createPetals(uniforms); group.add(petals.mesh);
   group.name = 'Great Tree'; group.position.y = base; scene.add(group);
@@ -63,6 +64,7 @@ export function createTree(scene, renderer) {
     return solid.some((s, n) => n && Math.hypot(s.x - spot.x, s.z - spot.z) < s.r + .45) ? null : spot;
   }
 
+  const FAR = 430; let far = false; // metres from the trunk at which it is drawn more simply
   // Wind. The leaves of the whole tree move together, slowly, and then go still.
   const push = new THREE.Vector3(.86, -.10, .51), at = { x: 0, v: 0, stir: 0 }; let clock = windClock.value;
   function breathe(time, dt, heard) {
@@ -75,8 +77,10 @@ export function createTree(scene, renderer) {
   return {
     group, solid, shade, shape, uniforms, triangles: { leaves: leaves.count * 4, ...wood.triangles }, made: performance.now() - began,
     tall, nests: wood.nests, seatNear, goatWay,
-    /** heard: seconds into the wind's loop when there is sound, so the crown moves to the gusts you hear. */
-    update(light, heard = null) {
+    get far() { return far; },
+    /** eye: where the camera is. heard: seconds into the wind's loop when there is sound, so the crown moves to the gusts you hear. */
+    update(light, heard = null, eye = null) {
+      if (eye) { const away = Math.hypot(eye.x, eye.z) > (far ? FAR - 15 : FAR); if (away !== far) { far = away; seenParts[0].geometry = far ? wood.far : wood.geometry; seenParts[1].geometry = far ? leaves.far : leaves.geometry; } }
       const dt = Math.max(0, windClock.value - clock); clock = windClock.value;
       breathe(clock, Math.min(dt, .1), heard); petals.update(light); shade.update(light.keyDir, uniforms.uSway.value, light.mist);
     },

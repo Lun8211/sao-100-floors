@@ -115,7 +115,7 @@ export function buildFortress(THREE, group, { buildings, annexes, lookout, gate,
     bellows = part(new THREE.ConeGeometry(.6, 1.5, 4).rotateX(Math.PI / 2), S({ color: 0x5a2c22, roughness: .9 }), f.x - 2.3, f.y + .8, f.z - 2.7, sub); bellows.rotation.y = Math.PI / 2 * .9;
     const sp = new THREE.InstancedMesh(new THREE.BoxGeometry(.05, .05, .05), M.fire, 18); sp.name = 'forge-sparks'; sp.frustumCulled = false; sub.add(sp); sparks.push(sp); }
   if (inn) { const b = { x: inn.doorX, y: inn.y, z: inn.doorZ, ry: inn.ry }; K.put('box', 'wood', b, [0, 3.1, 0], [3, .8, .14], F.crimson); K.put('box', 'gold', b, [0, 3.1, .08], [2.6, .08, .04], 0xd9bd84); }
-  K.flush({ reach: 70, bake: true, noShadow: ['pane', 'lancet', 'ogive', 'finial', 'ribs', 'volute', 'drape', 'shell', 'ring', 'pyr'] });
+  K.flush({ reach: 70, far: 90, bake: true, noShadow: ['pane', 'lancet', 'ogive', 'finial', 'ribs', 'volute', 'drape', 'shell', 'ring', 'pyr'] });
   const D = new THREE.Object3D();
   return { group: sub, update(t) { for (const w of spin) w.rotation.x = t * .9; const k = (t * .9 * 4 / TAU) % 1, up = k < .78 ? k / .78 : 1 - (k - .78) / .22; hammer.rotation.x = -up * .42 + .06; if (bellows) bellows.scale.y = .75 + .25 * Math.sin(t * 2.1); M.fire.emissiveIntensity = 2.3 + .5 * Math.sin(t * 9) * Math.sin(t * 3.7);
     const s = sparks[0]; for (let i = 0; i < 18; i++) { const q = (k + .22 + i * .013) % 1, a = i * 2.4, v = 1.1 + (i % 5) * .35; D.position.set(FORGE.x + 2.7 + Math.cos(a) * q * v, FORGE.y + 1 + q * v * 1.5 - q * q * 3.2, FORGE.z + .5 + Math.sin(a) * q * v); D.scale.setScalar(q < .7 ? 1 - q : 0); D.updateMatrix(); s.setMatrixAt(i, D.matrix); } s.instanceMatrix.needsUpdate = true; } };

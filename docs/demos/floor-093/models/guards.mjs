@@ -2,6 +2,7 @@
 import { pose } from './captain.mjs';
 import { buildFolk, GUARD_LOOKS } from './folk.mjs';
 import { sin, hypot, atan2, clamp, wrap, ease, PI } from '../core/math.mjs';
+import { inSteps } from '../core/steps.mjs';
 const NEAR = 55;
 // 雙手拄劍：劍尖點地，兩手疊在身前
 const POST = {
@@ -17,19 +18,21 @@ const SALUTE = {
   hy: 0, lean: -0.02, nod: 0.04, rx: -0.05, ry: 1.2, rz: 0.29, dx: 0.02, dy: 1, dz: 0.04, re: 0.2, lx: 0.23, ly: 0.79, lz: 0.02,
   lfx: 0.08, lfz: 0, rfx: -0.08, rfz: 0,
 };
-export function createGuards({ env, scene, spots, stand, low = false }) {
+export const createGuards = inSteps(function* ({ env, scene, spots, stand, low = false }) {
   const kinds = GUARD_LOOKS.length,
     made = [],
-    men = spots.map(([x, z, f], i) => {
-      const b = buildFolk({ env, which: i % kinds, low, share: made[i % kinds]?.parts });
-      made[i] = b;
-      b.root.name = 'guard-' + i;
-      b.root.position.set(x, stand(x, z), z);
-      b.root.rotation.y = f;
-      scene.add(b.root, b.world);
-      b.pose(pose(i % 3 === 2 ? REST : POST), 99, 1);
-      return { b, x, z, f, i, look: 0, t: 1 };
-    });
+    men = [];
+  for (const [i, [x, z, f]] of spots.entries()) {
+    const b = yield* buildFolk.steps({ env, which: i % kinds, low, share: made[i % kinds]?.parts });
+    made[i] = b;
+    b.root.name = 'guard-' + i;
+    b.root.position.set(x, stand(x, z), z);
+    b.root.rotation.y = f;
+    scene.add(b.root, b.world);
+    b.pose(pose(i % 3 === 2 ? REST : POST), 99, 1);
+    men.push({ b, x, z, f, i, look: 0, t: 1 });
+    yield;
+  }
   return {
     count: men.length,
     men,
@@ -56,5 +59,5 @@ export function createGuards({ env, scene, spots, stand, low = false }) {
       for (const m of men) m.b.dispose?.();
     },
   };
-}
+});
 void PI;

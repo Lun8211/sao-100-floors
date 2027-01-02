@@ -11,13 +11,14 @@ const NAME = { 'zh-Hant': '未曉櫻庭與守誓騎士城', en: 'Undawned Sakura
   sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // 過場自己的聲音不吃遊戲的音量，照接入索引關掉，由我們配：畫面走到哪一步，就放哪一聲
-const STEPS = [
-  ['.sao-ls-login-status.ok', s => s.press()],
-  ['.sao-ls-sense-row.locked', (s, e) => s.sense(+e.dataset.idx)],
-  ['.sao-ls-banner.show', s => s.dive()],
-  ['.sao-ls-welcome.show', s => s.welcome()],
-];
-function listen(overlay, sound) {
+const WHITE = 300, // 「歡迎」出現之後幾毫秒，整片都白了
+  STEPS = [
+    ['.sao-ls-login-status.ok', s => s.press()],
+    ['.sao-ls-sense-row.locked', (s, e) => s.sense(+e.dataset.idx)],
+    ['.sao-ls-banner.show', s => s.dive()],
+    ['.sao-ls-welcome.show', s => s.welcome()],
+  ];
+function listen(overlay, sound, arrived) {
   const heard = new Set(),
     ears = new MutationObserver(list => {
       for (const { target: e } of list) {
@@ -25,6 +26,7 @@ function listen(overlay, sound) {
         if (!step) continue;
         heard.add(e);
         step[1](sound, e);
+        if (step === STEPS.at(-1)) arrived();
       }
     });
   ears.observe(overlay, { subtree: true, attributes: true, attributeFilter: ['class'] });
@@ -33,11 +35,16 @@ function listen(overlay, sound) {
 
 // 要不要播，由 index.html 開頭那一小段決定（class="linking"）。回傳的物件：
 //   on：還在播；covered：白畫面完全蓋住，不用畫遊戲；shown：過場已經出現在畫面上；done：播完或略過
+//   room()：背後搭城時，一格可以佔住主程式幾毫秒。畫面在動就只給一點點；最後那片白，字不會動，可以多給
 export function startLogin() {
-  const login = { on: root.classList.contains('linking'), covered: false, shown: Promise.resolve(), done: Promise.resolve() };
+  const login = {
+    on: root.classList.contains('linking'),
+    covered: false, still: false, shown: Promise.resolve(), done: Promise.resolve(),
+    room: beat => (document.hidden ? Infinity : login.still ? 90 : login.on ? Math.max(12, beat * 0.7) : 40),
+  };
   if (!login.on) return login;
   const finish = () => {
-    login.on = login.covered = false;
+    login.on = login.covered = login.still = false;
     root.classList.remove('linking');
   };
   const start = import('../../../shared/link-start-login.js').then(m => {
@@ -50,7 +57,7 @@ export function startLogin() {
         muted: true,
       }),
       overlay = [...document.querySelectorAll('.sao-ls-overlay')].at(-1),
-      ears = overlay && listen(overlay, sound);
+      ears = overlay && listen(overlay, sound, () => setTimeout(() => (login.still = login.on), WHITE));
     // 手機只准在手指放開的當下打開聲音。登入那一下就先開好，過場和標題畫面才有聲音
     playWhenSilent();
     const quiet = unlockOnTap(() =>

@@ -10,7 +10,10 @@ export const CORE_TITLES = {
   '東岸斷崖棧道與高架木橋': ['斷崖棧道', '風大的日子，先聽木板怎麼說', 'Cliffline Walk', 'On windy days, listen to the planks first'],
   '峽灣棧道與碼頭': ['峽灣碼頭', '船跟著潮水進出，人跟著船等', 'Fjord Landing', 'Boats wait for the tide, people wait for the boats'],
   '北岬避潮前哨・錨石站': ['錨石站', '滿潮之上，最後一個能點火的地方', 'Anchorpost', 'The last fire above high water'],
-  '海風市集・西崖貿易廣場': ['海風市集', '叫賣聲順著海風傳過整座崖頂', 'Seawind Bazaar', 'The hawkers’ calls carry clear across the clifftop'],
+  '海風市集・南門市集街': ['海風市集', '叫賣聲順著海風傳過整座崖頂', 'Seawind Bazaar', 'The hawkers’ calls carry clear across the clifftop'],
+  '布萊恩港・西岸街區': ['西岸街區', '炊煙一條條升起來，潮鐘還沒響', 'West Bank Ward', 'Smoke from every chimney, and the tide bell still silent'],
+  '布萊恩港・東岸街區': ['東岸街區', '隔著峽灣，也聽得見對岸的叫賣', 'East Bank Ward', 'You can hear the hawkers from across the fjord'],
+  '潮燈騎士團據點': ['潮燈騎士團據點', '燈不滅，出海的人就找得到路', 'Order of the Tidelamp', 'While the lamp burns, those at sea can find their way'],
   '西崖潮鐘禮拜堂': ['潮鐘禮拜堂', '每一聲鐘，都有人在數', 'Tidebell Chapel', 'Someone is counting every toll'],
   '西岬燈塔崖臺': ['西岬燈塔', '燈亮著，就還有船沒回來', 'West Cape Light', 'While the lamp burns, a ship is still out'],
   '松嶺木工聚落': ['松嶺聚落', '刨花和松脂的味道，下雨也散不掉', 'Pinecrest Hamlet', 'Shavings and resin, even in the rain'],
@@ -58,6 +61,8 @@ export function placeAt(surf, x, z, { places, names = {}, landmarks = {}, isEn =
     }
   }
   const text = CORE_TITLES[bare(surf.zoneZh)];
+  if (text && text[0] === '潮燈騎士團據點') return card('guildfort', text, isEn, 'brinehold');
+  if (text && text[0].endsWith('街區')) return card(text[0], text, isEn, 'brinehold');
   // 同名的兩種地面算同一個地點
   return text ? card(surf.zone === 'brinehold' ? 'brinehold' : text[0], text, isEn) : null;
 }

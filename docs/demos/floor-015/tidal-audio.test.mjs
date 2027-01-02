@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
@@ -97,7 +97,7 @@ test('a cancelled tell silences playing layers, a retry also clears death and fl
   const events=createBossSounds((key,options)=>{calls.push(options.group);return true;},{
     silence:()=>calls.push('silenced'),later:f=>{timers.add(f);return f;},cancel:f=>timers.delete(f)
   });
-  events.tell('pillar_smash');
+  events.tell('fell');
   assert.ok(calls.includes('tell') && timers.size>0);
   events.hush();
   assert.equal(calls.at(-1),'silenced');

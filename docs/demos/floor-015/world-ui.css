@@ -1,4 +1,4 @@
-/* ai_assisted: true · human_reviewed: false
+/* ai_assisted: true · human_reviewed: true
  * Floor 015 world page: title, exploration HUD, conversation, system menu, dialogs. Loaded after the shared skins (S54) and ui-base.css:
  * those hold the looks, this holds places, sizes and what only this floor has. */
 #world-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -74,25 +74,14 @@ body.depart { opacity: 0; transition: opacity .2s; }
 #combo-hud { position: absolute; right: calc(var(--r) + 14px); top: 47vh; }
 
 /* ================================================================ CONVERSATION: subtitles below, answers on the right */
-#talk-view { position: absolute; inset: 0; z-index: 24; pointer-events: none; }
-.talk-line { position: absolute; left: 50%; bottom: 150px; width: min(820px, calc(100vw - 48px)); transform: translateX(-50%); font: 600 clamp(18px, 1.5vw, 25px)/1.75 var(--us-serif); text-align: center; text-wrap: balance; text-shadow: 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, .95), 0 0 14px rgba(0, 0, 0, .75); }
-.talk-line b { display: block; font: 600 17px/1.7 var(--us-font); color: var(--us-glint); }
-.talk-line.in { animation: fade .22s ease-out; }
-@keyframes fade { from { opacity: 0; } }
-.talking .talk-line { bottom: max(7vh, 34px); }
-.talking::before { content: ""; position: absolute; inset: auto 0 0; height: 40vh; background: linear-gradient(transparent, rgba(6, 11, 16, .72)); animation: fade .4s; }
-.talk-side { position: absolute; right: clamp(26px, 6vw, 110px); bottom: max(24vh, 190px); display: flex; flex-direction: column; gap: 5px; width: min(380px, 44vw); max-height: calc(76vh - 78px); padding: 6px 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.talking .talk-side { pointer-events: auto; }
-.talk-pill { flex: none; min-height: 50px; padding: 9px 20px; font-size: 16px; font-weight: 600; line-height: 1.35; text-align: left; color: var(--us-ink); background: var(--us-sheet); box-shadow: 0 3px 12px rgba(0, 0, 0, .2); animation: row-in .34s var(--us-out) backwards; transition: background-color .14s, color .14s; }
-.talk-pill:nth-child(2) { animation-delay: .04s; } .talk-pill:nth-child(3) { animation-delay: .08s; } .talk-pill:nth-child(n+4) { animation-delay: .12s; }
-.talk-pill small { display: block; font-size: 13px; font-weight: 400; color: var(--us-ink-2); }
-.talk-pill.on, .talk-pill:hover:not(:disabled) { color: var(--us-on); background: var(--us-hot); }
-.talk-pill:is(.on, :hover:not(:disabled)) small { color: inherit; }
-.talk-pill:is(.next, .leave) { align-self: flex-end; min-height: 44px; padding: 7px 26px; }
-.talk-pill:disabled { opacity: .55; }
+/* how it looks: docs/shared/ui-skin/talk.css. Here is what makes way for it. */
 body.talking :is(#skill-cluster, .us-slots, .us-hints, #interact-prompt, .us-quest),
-body.talking .th-root :is(.th-btn:not(.th-menu), .th-wheel, .th-interact) { opacity: 0; visibility: hidden; pointer-events: none; }
+body.talking .th-root :is(.th-btn:not(.th-menu), .th-wheel, .th-interact, .th-stick) { opacity: 0; visibility: hidden; pointer-events: none; }
+body.talking .th-zone { pointer-events: none; } /* no walking by a drag nobody can see */
 body.talking #toast-feed > :not(:last-child) { display: none; }
+body.talking #toast-feed { top: 112px; right: auto; bottom: auto; left: 50%; transform: translateX(-50%); } /* clear of the answers */
+/* someone near may say a word in passing: the invitation to talk stands where the answers will, above that line */
+#interact-prompt.talk { left: auto; right: clamp(26px, 6vw, 110px); bottom: max(36vh, 280px); transform: translate(0, 8px); } #interact-prompt.talk.show { transform: none; }
 
 /* ================================================================ SYSTEM MENU */
 /* The world stays in view, with the hero turned to the player on the right; the shared menu floats on the left. */
@@ -130,7 +119,7 @@ dialog { color: var(--us-light); }
 @media (hover: hover) { .f15-shop-btn:hover:not(:disabled) { color: var(--us-on); background: var(--us-pick); filter: brightness(1.08); } }
 .f15-shop-btn.buy:disabled { color: var(--us-mark-ink); background: var(--us-mark); } .f15-shop-btn.is-dim { opacity: .55; }
 .f15-shop-btn.buy:disabled.is-dim { color: var(--us-ink-2); background: var(--us-inset); }
-.f15-npc-role { font-size: 14px; } .f15-quote { white-space: pre-line; }
+.f15-npc-role { font-size: 14px; } .f15-quote { white-space: pre-line; margin-bottom: 5px; padding: 14px 20px; font-size: 15px; line-height: 1.75; color: var(--us-ink); background: var(--us-sheet); overflow-wrap: anywhere; }
 
 /* map: takes the whole width, the chart is the page */
 [data-ui-skin] .ac-menu:has(.f15-worldmap) { background: rgba(var(--us-scrim), .86); }
@@ -184,14 +173,15 @@ body.has-touch :is(.us-slots, #skill-cluster, .us-hints) { display: none; }
 body.has-touch #interact-prompt:not(.talk) { display: none; } /* the touch HUD has its own button for it */
 @media (pointer: coarse), (hover: none) { :is(.us-slots, #skill-cluster, .us-hints) { display: none; } }
 
+@media (max-height: 800px) { body.talking .us-map { opacity: 0; visibility: hidden; } } /* a long column of answers reaches up to it */
+
 /* any phone */
 @media (max-width: 760px), (max-height: 520px) {
   :root { --l: max(14px, env(safe-area-inset-left)); --r: max(14px, env(safe-area-inset-right)); --t: max(12px, env(safe-area-inset-top)); --b: max(14px, env(safe-area-inset-bottom)); }
   .top-orbs { right: calc(var(--r) + 114px); gap: 7px; }
   #hud-layer .tide-bar { font-size: 12px; column-gap: 8px; } #hud-layer .tide-metric.water { display: none; }
-  .talk-line { font-size: 16px; line-height: 1.6; bottom: 210px; width: calc(100vw - 32px); } .talk-line b { font-size: 14px; } .talking .talk-line { bottom: 18px; }
-  .talk-side { right: var(--r); bottom: 150px; width: min(290px, 64vw); max-height: calc(100dvh - 330px); gap: 4px; } .talk-pill { min-height: 44px; padding: 7px 15px; font-size: 14.5px; } .talk-pill small { display: none; }
-  body.talking .us-map { opacity: 0; visibility: hidden; }
+  #interact-prompt.talk { right: var(--r); bottom: 330px; }
+  body.talking :is(.us-map, .top-orbs) { opacity: 0; visibility: hidden; }
   #combo-hud { top: 34vh; }
   .hero-title { margin-bottom: 10px; } .arrival-corners { left: 28px; }
   .cta-row .us-btn.main { min-height: 52px; font-size: 17px; } .cta-row .us-btn { font-size: 14px; padding: 0 14px 0 12px; }
@@ -199,7 +189,8 @@ body.has-touch #interact-prompt:not(.talk) { display: none; } /* the touch HUD h
 /* phone held upright: life across the left, the map in the corner, the menu under it */
 @media (max-width: 760px) and (orientation: portrait) {
   .player-hud { width: calc(100vw - 142px); }
-  .top-orbs { right: calc(var(--r) - 4px); top: calc(var(--t) + 158px); flex-direction: column-reverse; } .top-orbs .main { order: 3; }
+  .top-orbs { right: calc(var(--r) - 4px); top: calc(var(--t) + 174px); flex-direction: column-reverse; } .top-orbs .main { order: 3; }
+  .us-map:has(#hud-coords:not([hidden])) ~ .top-orbs { top: calc(var(--t) + 194px); } #interact-prompt.talk { right: calc(var(--r) + 52px); }
   #hud-layer .tide-bar, .us-zone { margin-left: -90px; width: auto; }
   #hud-layer .us-quest { max-width: 210px; }
   #toast-feed { top: calc(var(--t) + 212px); right: auto; left: var(--l); width: calc(100vw - 92px); align-items: flex-start; }
@@ -217,7 +208,8 @@ body.has-touch #interact-prompt:not(.talk) { display: none; } /* the touch HUD h
   .player-hud { width: min(300px, 38vw); }
   #zone-banner { top: 96px; } #interact-prompt { bottom: 96px; } #combo-hud { left: calc(var(--l) + 4px); right: auto; top: 158px; justify-items: start; }
   #toast-feed { top: calc(var(--t) + 92px); bottom: auto; right: auto; left: var(--l); width: min(320px, 40vw); align-items: flex-start; }
-  .talk-line, .talking .talk-line { left: 150px; right: 310px; bottom: 14px; width: auto; transform: none; font-size: 15px; } .talk-side { bottom: 14px; max-height: calc(100dvh - 78px); }
+  #interact-prompt.talk { right: 310px; bottom: 100px; }
+  body.talking #toast-feed { top: calc(var(--t) + 92px); left: var(--l); transform: none; }
   .hero-box { left: 40px; bottom: 60px; } .hero-title { font-size: 34px; } .arrival-corners { left: 40px; } .cta-row .us-btn.main { flex-basis: auto; }
   [data-ui-skin] .ac-menu:has(.f15-worldmap) .panel { padding: 10px 0 0; }
   .f15-map-view { width: min(calc(100dvh - 84px), 50%); }

@@ -7,9 +7,10 @@ import { min } from './math.mjs';
 // 名稱 → 超過幾公尺就不畫。花燈遠了只看得到光暈，光暈是另外畫的
 // 庭院沒有用：打鬥時鏡頭每格都在動，八百多個鍊環每格重挑重傳，量起來沒有比較快（2026-12-25）
 const FAR = {
-    houses: Infinity, 'flower-lamps': 75, trees: Infinity, chains: Infinity, sleepers: 90, 'slag-heaps': Infinity,
-    rocks: Infinity,
+    houses: Infinity, 'houses-near': Infinity, 'flower-lamps': 75, trees: Infinity, chains: Infinity, sleepers: 90,
+    'slag-heaps': Infinity, rocks: Infinity,
   },
+  HOUSE = 40, // 房子近到幾公尺才用細的那一版；再遠用省掉小零件的（near-houses.mjs 的 plain）。40 公尺換，看得出來的點不到千分之七；28 公尺是千分之十八
   SIMPLE = 56; // 樹超過幾公尺換成簡單的樹形（build.mjs 的 treeShapes 另外做一份，放在 userData.far）
 
 export function createCull(root) {
@@ -18,7 +19,7 @@ export function createCull(root) {
   root.traverse(o => {
     if (!o.isInstancedMesh) return;
     if (o.name === 'blooms') return void clumps.push(o);
-    if (!(o.name in FAR) || o.count < 8) return;
+    if (!(o.name in FAR) || (o.count < 8 && !o.userData.far)) return;
     o.geometry.computeBoundingSphere();
     const ball = o.geometry.boundingSphere,
       n = o.count,
@@ -33,7 +34,18 @@ export function createCull(root) {
       at.set([p.x, p.y, p.z, ball.radius * m.getMaxScaleOnAxis()], i * 4);
     }
     o.frustumCulled = false;
-    sets.push({ n, from, tint, at, far: FAR[o.name], fog: o.material.fog, parts: [{ o }] });
+    const near = o.name.startsWith('houses');
+    if (near) o.renderOrder = o.name === 'houses' ? -1 : -2;
+    sets.push({
+      n,
+      from,
+      tint,
+      at,
+      name: o.name,
+      order: near && Array.from({ length: n }, (_, i) => i),
+      dist: near && new Float32Array(n),
+      far: FAR[o.name], fog: o.material.fog, parts: [{ o }],
+    });
   });
   for (const { parts, n } of sets) {
     const [{ o }] = parts,
@@ -41,7 +53,9 @@ export function createCull(root) {
     if (!simple) continue;
     const t = new THREE.InstancedMesh(simple, o.material, n);
     t.name = o.name + '-far';
+    if (o.instanceColor) t.instanceColor = o.instanceColor.clone();
     t.frustumCulled = false;
+    t.renderOrder = o.renderOrder;
     o.parent.add(t);
     parts.push({ o: t });
   }
@@ -69,11 +83,17 @@ export function createCull(root) {
       const { center, radius } = o.boundingSphere;
       o.visible = ball.copy(center).distanceTo(camera.position) - radius <= reach;
     }
-    for (const { n, from, at, tint, parts, far: most, fog } of sets) {
+    for (const { n, from, at, tint, parts, name, order, dist, far: most, fog } of sets) {
       const far = min(most, fog ? reach : Infinity);
       for (const q of parts) q.k = q.now = 0;
-      for (let i = 0; i < n; i++) {
-        const j = i * 4,
+      // 房子大、又會互相擋住：近的先畫，被擋住的像素就不用算
+      if (order) {
+        for (let i = 0, j = 0; i < n; i++, j += 4) dist[i] = (at[j] - ex) ** 2 + (at[j + 1] - ey) ** 2 + (at[j + 2] - ez) ** 2;
+        order.sort((a, b) => dist[a] - dist[b]);
+      }
+      for (let e = 0; e < n; e++) {
+        const i = order ? order[e] : e,
+          j = i * 4,
           x = at[j],
           y = at[j + 1],
           z = at[j + 2],
@@ -83,7 +103,7 @@ export function createCull(root) {
         let out = false;
         for (let q = 0; q < 24 && !out; q += 4) out = planes[q] * x + planes[q + 1] * y + planes[q + 2] * z + planes[q + 3] < -r;
         if (out) continue;
-        const q = parts.length > 1 && d > SIMPLE * SIMPLE && !step.whole ? parts[1] : parts[0],
+        const q = parts.length > 1 && d > (step.near[name] ?? SIMPLE) ** 2 && !step.whole ? parts[1] : parts[0],
           to = q.o.instanceMatrix.array;
         // 先抄過去再比對：同一批的話，內容本來就一樣
         for (let e = 0, a = i * 16, b = q.k * 16; e < 16; e++) to[b + e] = from[a + e];
@@ -107,5 +127,6 @@ export function createCull(root) {
     }
   };
   step.whole = false;
+  step.near = { 'houses-near': HOUSE };
   return step;
 }

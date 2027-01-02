@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // The interface of both pages: what the scripts reach for is on the page, and both looks of the shared skins hold.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,15 +44,26 @@ test('each look has a colour, each pictogram exists, and both pages have a switc
 });
 
 test('every colour name the floor sheets use is one the skins or the floor define', () => {
-  const skins = read('../../shared/ui-skin/skin.css') + read('../../shared/ui-skin/holo.css');
+  // One look at a time: a name only holo.css sets would leave the white look without it
+  const skins = read('../../shared/ui-skin/skin.css'), onlyHolo = read('../../shared/ui-skin/holo.css').split('[data-ui-skin="holo"] {')[1].split('}')[0];
   const mine = ['ui-base.css', 'world-ui.css', 'boss-ui.css', 'place-titles.css'].map(read).join('\n');
   const set = (text) => new Set([...text.matchAll(/(--us-[\w-]+)\s*:/g)].map((m) => m[1]));
-  const known = new Set([...set(skins), ...set(mine), '--us-accent', '--us-on-accent', '--us-ring']);
-  assert.deepEqual([...new Set([...mine.matchAll(/var\((--us-[\w-]+)/g)].map((m) => m[1]))].filter((v) => !known.has(v)), []);
+  const known = new Set([...set(skins), ...set(mine), '--us-accent', '--us-on-accent']), holo = set(onlyHolo);
+  const used = [...mine.matchAll(/var\((--us-[\w-]+)\s*(,)?/g)].filter(([, v, rest]) => !known.has(v) && !(rest && holo.has(v)));
+  assert.deepEqual(used.map((m) => m[1]), []);
 });
 
 test('the boss page buttons, the skin switch among them, lie above its start and end screens', () => {
   const css = read('boss-ui.css'), z = (sel) => Number(new RegExp(`^\\${sel} \\{[^}]*z-index: (\\d+)`, 'm').exec(css)?.[1]);
   assert.ok(boss.indexOf('class="util-bar"') > boss.indexOf('</main>'), 'inside <main> the touch controls would cover them');
   assert.ok(z('.util-bar') > z('.modal-backdrop'), `${z('.util-bar')} over ${z('.modal-backdrop')}`);
+});
+
+test('conversations wear the shared looks, and what stands near them makes way', () => {
+  const css = read('world-ui.css'), talk = read('../../shared/ui-skin/talk.css');
+  assert.ok(world.indexOf('ui-skin/talk.css') > world.indexOf('ui-skin/holo.css'));
+  for (const [, names] of read('talk-view.js').matchAll(/class(?:Name = `|=")(us-[\w -]+)/g)) assert.ok(talk.includes(`.${names.trim().split(' ')[0]}`), names);
+  // on a phone the stick leaves with the buttons, and the thumb on it lets go
+  assert.match(css, /body\.talking \.th-root :is\([^{]*\.th-stick\) \{[^}]*visibility: hidden/); assert.match(css, /body\.talking \.th-zone \{[^}]*pointer-events: none/); assert.match(read('world-ui.js'), /classList\.add\('talking'\);\s*if \([^\n]*has-touch[^\n]*touchHud\?\.reset\('talk'\)/);
+  assert.match(css, /#interact-prompt\.talk \{[^}]*bottom/); assert.match(css, /body\.talking #toast-feed \{[^}]*top/);
 });

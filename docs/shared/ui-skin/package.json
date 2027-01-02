@@ -1,5 +1,5 @@
 {
   "private": true,
   "type": "module",
-  "description": "Shared interface skins (S54): two looks, white bars and hologram, over the shared menu, status layer and touch HUD, with a switch each floor remembers for itself. Tests (from the repository root): node --test \"docs/shared/ui-skin/tests/*.test.mjs\""
+  "description": "Shared interface skins (S54): two looks, white bars and hologram, over the shared menu, status layer and touch HUD, plus the looks of a conversation, with a switch each floor remembers for itself. Tests (from the repository root): node --test \"docs/shared/ui-skin/tests/*.test.mjs\""
 }

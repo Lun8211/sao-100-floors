@@ -47,6 +47,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #bossBar{height:100%;width:100%;background:linear-gradient(180deg,#ff6b6b,#d92b2b);transition:width .3s}
 #bossBarWrap::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 2px),rgba(10,10,16,.9) calc(12.5% - 2px) 12.5%);pointer-events:none}
 #dmgFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,transparent 46%,rgba(255,40,40,.5) 100%)}
+#lowHpFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at center,transparent 42%,rgba(190,10,10,.42) 88%,rgba(120,0,0,.62) 100%)}
+#lowHpFx.on{opacity:1;animation:lowHpPulse 1.15s ease-in-out infinite}
+@keyframes lowHpPulse{0%,100%{opacity:.45}50%{opacity:1}}
+#hpBox.low{border-color:rgba(255,110,90,.85);animation:hpBoxPulse 1.15s ease-in-out infinite}
+#hpBox.low #hpNum{color:#ffb3a3;font-weight:700}
+@keyframes hpBoxPulse{0%,100%{box-shadow:0 0 0 rgba(255,80,60,0)}50%{box-shadow:0 0 18px rgba(255,80,60,.55)}}
+@media(prefers-reduced-motion:reduce){#lowHpFx.on,#hpBox.low{animation:none}#lowHpFx.on{opacity:.7}}
 #movePlate{position:fixed;z-index:12;left:50%;top:118px;transform:translateX(-50%);padding:7px 22px 7px 28px;border:1px solid rgba(255,140,120,.65);border-left:3px solid #ff6a4a;border-right:3px solid #ff6a4a;background:rgba(24,8,8,.66);color:#ffe3d9;font-size:16px;letter-spacing:.42em;pointer-events:none;display:none;backdrop-filter:blur(6px);white-space:nowrap}
 #bossDir{position:fixed;z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;line-height:1;color:#ffb35c;text-shadow:0 0 14px rgba(255,90,60,.9),0 2px 6px #000;pointer-events:none;display:none}
 @media(max-width:760px){#hpBox{bottom:118px;width:min(220px,52vw)}}
@@ -118,7 +125,7 @@ button:focus-visible{outline:2px solid var(--arc);outline-offset:3px;box-shadow:
   <div id="chargeRow"><span>積電</span><span class="dia"></span><span class="dia"></span><span class="dia"></span><span class="dia"></span><span class="dia"></span><span id="chargeHint">銅柱旁可洩電</span></div>
 </div>
 
-<div id="dmgFx"></div>
+<div id="dmgFx"></div><div id="lowHpFx" aria-hidden="true"></div>
 <div id="bossDir" title="遠征旗艦方向">▲</div>
 <div id="movePlate" aria-hidden="true"></div>
 <div class="hud" id="bossBox"><div class="name">失控的遠征旗艦</div><div class="sub">FLOOR BOSS // RUNAWAY EXPEDITION FLAGSHIP</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
@@ -2796,6 +2803,8 @@ function startBossMusic(){
   bossMusic.nextTime=audioCtx.currentTime+.08;
   bossMusic.timer=setInterval(()=>{
     if(!bossMusic.on)return;
+    /* 背景分頁節流守護（v3.44，採納 PR #1148 審查建議）：切回分頁時跳過過期步數，不一次補排重疊出聲 */
+    if(bossMusic.nextTime<audioCtx.currentTime-.5)bossMusic.nextTime=audioCtx.currentTime+.05;
     while(bossMusic.nextTime<audioCtx.currentTime+.14){
       bmScheduleStep(bossMusic.step,bossMusic.nextTime);
       bossMusic.step=(bossMusic.step+1)%64;
@@ -3190,7 +3199,10 @@ function updateChargeUI(){
 let playerHP=100;let PLAYER_MAXHP=100; /* 鐵心支線補甲後 120 */
 function updateHP(){
   document.getElementById('hpBar').style.width=Math.max(0,playerHP/PLAYER_MAXHP*100)+'%';
-  document.getElementById('hpBar').className=playerHP<=30?'low':'';
+  const low=playerHP>0&&playerHP<=PLAYER_MAXHP*.3; /* 低血量警示（v3.44）：以比例判定，補甲 120 上限同樣適用 */
+  document.getElementById('hpBar').className=low?'low':'';
+  document.getElementById('hpBox').classList.toggle('low',low);
+  document.getElementById('lowHpFx').classList.toggle('on',low);
   document.getElementById('hpNum').textContent=Math.ceil(Math.max(0,playerHP))+' / '+PLAYER_MAXHP;
 }
 let hurtCd=0;

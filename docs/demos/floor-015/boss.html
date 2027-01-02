@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors</title>
-  <meta name="description" content="SAO 100 Floors 第 15 層瀏覽器 Three.js PBR 3D 守層 Boss 戰：在直徑 64 公尺的沉潮海蝕石閘廳迎戰「斷潮重螯・克萊斯」，親歷 0.2m → 0.9m → 4.2m 三段水位劇變、結晶鹽甲破甲、+5.5m 鐵索懸台決戰與《斷柱撞擊》3.2 秒卡柱破防。" />
+  <meta name="description" content="SAO 100 Floors 第 15 層瀏覽器 Three.js PBR 3D 守層 Boss 戰：在直徑 88 公尺、會被打垮的沉潮海蝕石閘廳迎戰「斷潮重螯・克萊斯」：石板翻起、石柱倒塌、海閘決堤，最後整片地板塌進十五公尺深的潮井。" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Floor 015 3D 實機試玩 — 斷潮重螯・克萊斯 | SAO 100 Floors" />
-  <meta property="og:description" content="推開沉潮海閘門：體驗三段物理潮位劇變、結晶鹽柱破防、AI 隊友 Switch! 與 Last Attack Bonus《碎潮曲刃》。" />
+  <meta property="og:description" content="推開沉潮海閘門：體驗會被打垮的 Boss 廳、引牠撞柱破防、AI 隊友 Switch! 與 Last Attack Bonus《碎潮曲刃》。" />
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,8 +25,8 @@
   </script>
   <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css?v=1" />
 
-  <link rel="stylesheet" href="../../shared/ui-skin/skin.css?v=1" />
-  <link rel="stylesheet" href="../../shared/ui-skin/holo.css?v=1" />
+  <link rel="stylesheet" href="../../shared/ui-skin/skin.css?v=3" />
+  <link rel="stylesheet" href="../../shared/ui-skin/holo.css?v=3" />
   <link rel="stylesheet" href="./ui-base.css?v=1" />
   <link rel="stylesheet" href="./boss-ui.css?v=2" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -35,6 +35,8 @@
   <meta name="twitter:description" content="SAO 100 Floors 第 15 層「潮汐鹽峽與懸索渡口（Brinehold）」守層 Boss 3D 實機決戰廳（層主：@Lun8211）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html","description":"SAO 100 Floors 第 15 層「潮汐鹽峽與懸索渡口（Brinehold）」守層 Boss 3D 實機決戰廳（層主：@Lun8211）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+  <link rel="stylesheet" href="./arrival.css">
+  <script type="module" src="./arrival-screen.js"></script>
 </head>
 <body>
   <main>
@@ -87,7 +89,7 @@
             <span class="us-boss-name">斷潮重螯・克萊斯</span>
             <span class="boss-name-en">Crassus the Tide-Breaker</span>
           </div>
-          <span class="us-boss-phase" id="boss-phase-tag">PHASE I · 低潮鹽灘</span>
+          <span class="us-boss-phase" id="boss-phase-tag">第一階段　沉睡鹽岩</span>
         </div>
 
         <div class="us-boss-frame">
@@ -137,7 +139,7 @@
         <span class="key-pair"><span class="us-key">LMB</span>連擊・按住蓄力</span>
         <span class="key-pair"><span class="us-key">E</span>劍技</span><span class="key-pair"><span class="us-key">R</span>第二劍技</span>
         <span class="key-pair"><span class="us-key">RMB</span>彈反</span>
-        <span class="key-pair"><span class="us-key">SHIFT</span>閃避</span><span class="key-pair"><span class="us-key">SPACE</span>跳躍／攀梯</span>
+        <span class="key-pair"><span class="us-key">SHIFT</span>閃避</span><span class="key-pair"><span class="us-key">SPACE</span>跳躍</span>
         <span class="key-pair"><span class="us-key">Q</span>SWITCH</span>
         <span class="key-pair"><span class="us-key">F</span>回復結晶</span>
         <span class="key-pair"><span class="us-key">TAB</span>鎖敵</span>
@@ -149,10 +151,10 @@
     <!-- Pre-Battle Loadout Dialog -->
     <div class="modal-backdrop" id="menu-overlay" role="dialog" aria-modal="true" aria-labelledby="loadout-title">
       <div class="modal-card">
-        <div class="eyebrow">FLOOR 015 // SUNKEN SLUICE CHAMBER · Ø 64M 3D BOSS DEMO</div>
+        <div class="eyebrow">FLOOR 015 // SUNKEN SLUICE CHAMBER · Ø 88M 3D BOSS DEMO</div>
         <h1 class="modal-title" id="loadout-title">斷潮重螯・克萊斯</h1>
         <p class="modal-desc">
-          推開沉潮海閘塔頂層的青銅巨門，步入直徑 64 公尺的海蝕石閘廳。嚴守無魔法純物理法則——面對 5 條血條與三段海閘水位劇變（0.2m → 0.9m → 4.2m）：Phase 1 擊碎結晶鹽甲；Phase 2 應對湧潮齊膝與拍水浪牆；Phase 3 撤上 +5.5m 鐵索懸台，誘使克萊斯撞塌鹽柱卡住右螯（3.2 秒破防窗口）！
+          推開沉潮海閘塔頂層的青銅巨門，步入直徑 88 公尺的海蝕石閘廳。嚴守無魔法純物理法則，而這座廳撐不過這場戰鬥——Phase 1 擊碎結晶鹽甲，引他撞上石柱；Phase 2 海閘決堤，躲在石柱後避開大浪；Phase 3 地板塌進潮井，克萊斯蛻去舊殼，動作更快，也更怕痛！
         </p>
 
         <div class="sec-head">
@@ -217,7 +219,7 @@
         <div class="eyebrow">FLOOR 015 CLEARED // CONGRATULATIONS</div>
         <h2 class="modal-title" id="victory-title">斷潮重螯・克萊斯已化為多邊形消散</h2>
         <p class="modal-desc">
-          北壁半崩的海閘奇蹟般止住湧潮，4.2 公尺深水順著底閥迅速排退，乾燥的灰石螺旋階梯與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。<span id="progress-note">進度已寫入艾恩葛朗特共用存檔。</span>
+          北壁半崩的海閘奇蹟般止住湧潮，潮井裡的海水順著底閥排退，井底升起石階與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。<span id="progress-note">進度已寫入艾恩葛朗特共用存檔。</span>
         </p>
 
         <div class="reward-strip">
@@ -249,7 +251,7 @@
         <div class="eyebrow" style="color: #fb7185;">SYSTEM ALERT // HP DEPLETED</div>
         <h2 class="modal-title defeat-title" id="defeat-title">YOU ARE DEAD</h2>
         <p class="modal-desc" id="defeat-desc">
-          虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 45° 橫切閃避拍水浪牆，並在 Phase 3 善用繩梯（SPACE）登上 +5.5m 懸台誘使克萊斯撞柱卡螯。
+          虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 躲到石柱後或翻滾穿過大浪，Phase 3 看準螯落下的瞬間翻滾，等他收招再還手。
         </p>
         <div class="modal-footer">
           <a class="us-btn" data-world-return href="./index.html">← 返回布萊恩港整補裝備</a>
@@ -295,7 +297,8 @@
     import { paintGlyphs } from '../../shared/ui-skin/glyphs.js';
     import { floorSkin } from './floor-skin.js';
     import { phoneReady } from './phone-ready.js';
-    import { Floor015BossGame } from './game.js?v=8';
+    import { report, openWhenReady, showFailure } from './arrival-screen.js';
+    import { Floor015BossGame } from './game.js?v=9';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
     import { createTouchHud } from '../../shared/aincrad-hud/hud.js?v=1';
     import { createActionBridge, bindKeyboard } from '../../shared/aincrad-hud/action-bridge.js?v=1';
@@ -399,14 +402,14 @@
       zh: {
         title: 'Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors',
         loadoutTitle: '斷潮重螯・克萊斯',
-        loadoutDesc: '推開沉潮海閘塔頂層的青銅巨門，步入直徑 64 公尺的海蝕石閘廳。嚴守無魔法純物理法則——面對 5 條血條與三段海閘水位劇變（0.2m → 0.9m → 4.2m）：Phase 1 擊碎結晶鹽甲；Phase 2 應對湧潮齊膝與拍水浪牆；Phase 3 撤上 +5.5m 鐵索懸台，誘使克萊斯撞塌鹽柱卡住右螯（3.2 秒破防窗口）！',
+        loadoutDesc: '推開沉潮海閘塔頂層的青銅巨門，步入直徑 88 公尺的海蝕石閘廳。嚴守無魔法純物理法則，而這座廳撐不過這場戰鬥——Phase 1 擊碎結晶鹽甲，引他撞上石柱；Phase 2 海閘決堤，躲在石柱後避開大浪；Phase 3 地板塌進潮井，克萊斯蛻去舊殼，動作更快，也更怕痛！',
         backWorld: '← 返回第 15 層完整 3D 世界',
         startBtn: '推開海閘門',
         victoryTitle: '斷潮重螯・克萊斯已化為多邊形消散',
-        p1: '第一階段　低潮鹽灘', p2: '第二階段　湧潮齊膝', p3: '第三階段　滿潮孤柱',
+        p1: '第一階段　沉睡鹽岩', p2: '第二階段　湧潮齊膝', p3: '第三階段　潮井蛻殼',
         tele: { water: '水位', armor: '鹽甲', pillars: '石柱', elev: '高度' },
         climbWarn: (cd) => `⚠ 滿潮 4.2m${cd} — 按 C 鍵抓繩梯急攀（或走南側石階／按 SPACE）登上 +5.5m 懸台！`,
-        controls: '<span class="key-pair"><span class="us-key">WASD</span>移動</span><span class="key-pair"><span class="us-key">LMB</span>連擊・按住蓄力</span><span class="key-pair"><span class="us-key">E</span>劍技</span><span class="key-pair"><span class="us-key">R</span>第二劍技</span><span class="key-pair"><span class="us-key">RMB</span>彈反</span><span class="key-pair"><span class="us-key">SHIFT</span>閃避</span><span class="key-pair"><span class="us-key">SPACE</span>跳躍／攀梯</span><span class="key-pair"><span class="us-key">Q</span>SWITCH</span><span class="key-pair"><span class="us-key">F</span>回復結晶</span><span class="key-pair"><span class="us-key">TAB</span>鎖敵</span>',
+        controls: '<span class="key-pair"><span class="us-key">WASD</span>移動</span><span class="key-pair"><span class="us-key">LMB</span>連擊・按住蓄力</span><span class="key-pair"><span class="us-key">E</span>劍技</span><span class="key-pair"><span class="us-key">R</span>第二劍技</span><span class="key-pair"><span class="us-key">RMB</span>彈反</span><span class="key-pair"><span class="us-key">SHIFT</span>閃避</span><span class="key-pair"><span class="us-key">SPACE</span>跳躍</span><span class="key-pair"><span class="us-key">Q</span>SWITCH</span><span class="key-pair"><span class="us-key">F</span>回復結晶</span><span class="key-pair"><span class="us-key">TAB</span>鎖敵</span>',
         langBtn: 'EN',
         bossNameBar: '斷潮重螯・克萊斯',
         sec01L: '武器',
@@ -426,7 +429,7 @@
           false: ['探索模式 · Explorer', '標準攻略練習，陣亡後可立即於海閘門前重戰。'],
           true: ['鐵人一命模式 · Ironman', '原著死亡遊戲儀式：HP 歸零時觸發多邊形碎裂與黑鐵宮劃線。']
         },
-        victoryDesc: '北壁半崩的海閘奇蹟般止住湧潮，4.2 公尺深水順著底閥迅速排退，乾燥的灰石螺旋階梯與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。',
+        victoryDesc: '北壁半崩的海閘奇蹟般止住湧潮，潮井裡的海水順著底閥排退，井底升起石階與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。',
         progressNote: '進度已寫入艾恩葛朗特共用存檔。',
         rewardTitle: 'LAST ATTACK BONUS · 碎潮曲刃（Tide-Cleaver Falchion）',
         rewardSub: '單手曲刀 · 抗鹽氧化膜免疫腐蝕 · 對甲殼／岩裝 +10% 物理破甲',
@@ -436,7 +439,7 @@
         loseBack: '← 返回布萊恩港整補裝備',
         replayLose: '重新推開沉潮海閘門',
         defeatIron: '【鐵人一命模式】你的名字已在黑鐵宮生命之碑劃上橫線，角色碎裂為多邊形消散。是否開啟新輪迴再次挑戰第 15 層守層 Boss？',
-        defeatNorm: '虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 45° 橫切閃避拍水浪牆，並在 Phase 3 沿石階或按 SPACE 爬繩梯登上 +5.5m 懸台誘使克萊斯撞柱卡螯。',
+        defeatNorm: '虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 躲到石柱後或翻滾穿過大浪，Phase 3 看準螯落下的瞬間翻滾，等他收招再還手。',
         qualNames: { cinema: '電影 4×AO', balanced: '平衡 60fps', fast: '極速省電' },
         qualTitle: (n) => `畫質模式：${n}（點擊切換）`,
         webglErr: '⚠ 3D WebGL 畫面初始化失敗，可能是裝置 GPU 資源暫時滿載。請點擊「重新載入」或返回第 15 層主世界。',
@@ -445,11 +448,11 @@
       en: {
         title: 'Floor 015 3D Boss Demo: Crassus the Tide-Breaker | SAO 100 Floors',
         loadoutTitle: 'Crassus the Tide-Breaker',
-        loadoutDesc: 'Push open the bronze sluice doors into the 64m Sunken Sluice Chamber. Strictly magic-free physics — 5 HP bars across 3 flooding water levels (0.2m → 0.9m → 4.2m): Phase 1 shatters crystal salt chest armor; Phase 2 battles knee-deep water drag & wave walls; Phase 3 climbs to +5.5m suspended cable platforms to trap Crassus’s claw in shattered pillars (3.2s Break window)!',
+        loadoutDesc: 'Push open the bronze sluice doors into the 88m Sunken Sluice Chamber. Strictly magic-free physics, and the hall will not survive the fight: Phase 1, shatter the salt armor and lure him into the columns; Phase 2, the sea gate bursts, so shelter from the waves behind the stone; Phase 3, the floor falls into the tidal well and Crassus sheds his old shell, faster and softer!',
         backWorld: '← Return to Floor 015 Full 3D World',
         startBtn: 'Open the sluice gate',
         victoryTitle: 'Crassus the Tide-Breaker Shattered!',
-        p1: 'Phase 1, low tide', p2: 'Phase 2, knee-deep', p3: 'Phase 3, high tide',
+        p1: 'Phase 1, sleeping salt', p2: 'Phase 2, knee-deep surge', p3: 'Phase 3, tidal well moult',
         tele: { water: 'Water', armor: 'Salt armour', pillars: 'Pillars', elev: 'Height' },
         climbWarn: (cd) => `⚠ HIGH TIDE 4.2m${cd} — Press C / SPACE or take South Ramp to climb +5.5m Platforms!`,
         controls: '<span class="key-pair"><span class="us-key">WASD</span>Move</span><span class="key-pair"><span class="us-key">LMB</span>Combo · hold to charge</span><span class="key-pair"><span class="us-key">E</span>Skill</span><span class="key-pair"><span class="us-key">R</span>Skill 2</span><span class="key-pair"><span class="us-key">RMB</span>Parry</span><span class="key-pair"><span class="us-key">SHIFT</span>Dodge</span><span class="key-pair"><span class="us-key">SPACE</span>Jump/Climb</span><span class="key-pair"><span class="us-key">Q</span>Switch</span><span class="key-pair"><span class="us-key">F</span>Crystal</span><span class="key-pair"><span class="us-key">TAB</span>Lock</span>',
@@ -472,7 +475,7 @@
           false: ['Explorer Mode', 'Standard raid practice; retry right at the sluice doors on defeat.'],
           true: ['Ironman Mode', 'Classic death-game rules: zero HP shatters your avatar into polygons.']
         },
-        victoryDesc: 'The cracked north sluice miraculously halts the surge. Four meters of brine drain through the floor valves, revealing dry spiral stairs and the cobalt Teleport Gate to Floor 16: Salt Veins, Wetwood, and The Strike Hermit. ',
+        victoryDesc: 'The cracked north sluice miraculously halts the surge. The well drains through its floor valves, and stone steps rise with the cobalt Teleport Gate to Floor 16: Salt Veins, Wetwood, and The Strike Hermit. ',
         progressNote: 'Progress saved to the shared Aincrad save.',
         rewardTitle: 'LAST ATTACK BONUS · Tide-Cleaver Falchion',
         rewardSub: 'One-Handed Falchion · Rust-Proof Oxide Coating · +10% Physical Shell Break',
@@ -482,7 +485,7 @@
         loseBack: '← Return to Brinehold to Regroup',
         replayLose: 'Push Open the Sluice Gate Again',
         defeatIron: '[IRONMAN] Your name has been struck through on the Monument of Life as your avatar shatters into polygons. Begin a new run against the Floor 15 Boss?',
-        defeatNorm: 'Your avatar shattered inside the Sunken Sluice Chamber. Break the crystal salt armor with the warhammer, cut 45° sideways past Phase 2 wave walls, and climb to the +5.5m platforms in Phase 3 to trap Crassus’s claw in a pillar.',
+        defeatNorm: 'Your avatar shattered inside the Sunken Sluice Chamber. Break the crystal salt armor with the warhammer, shelter behind a column or roll through the Phase 2 waves, and in Phase 3 roll as the claw falls, then answer while he recovers.',
         qualNames: { cinema: 'Cinema 4×AO', balanced: 'Balanced 60fps', fast: 'Fast / Battery' },
         qualTitle: (n) => `Quality: ${n} (click to switch)`,
         webglErr: '⚠ Failed to initialize 3D WebGL (GPU memory may be busy). Click Reload or return to the Floor 15 world.',
@@ -587,6 +590,7 @@
     }
 
     const hud = {
+      onArrival: report,
       onQualityChange(mode) {
         const icons = { cinema: '🎬', balanced: '⚡\uFE0E', fast: '🪶' };
         const T = BOSS_I18N[lang];
@@ -751,11 +755,11 @@
           DOM.tArmorWrap.classList.toggle('broken', !!boss.saltBroken);
         }
 
-        setText('tPillars', DOM.tPillars, `${env.intactPillars ?? 4}/4`);
-        setText('tElev', DOM.tElev, `+${player.y.toFixed(1)}m`);
+        setText('tPillars', DOM.tPillars, `${env.intactPillars ?? 12}/12`);
+        setText('tElev', DOM.tElev, `${player.y < 0 ? '' : '+'}${player.y.toFixed(1)}m`);
 
         // Phase 3 Climb Warning Badge
-        const showClimb = boss.phase === 3 && boss.state !== 'dead' && player.y < 4.5;
+        const showClimb = env.climbCountdown > 0;
         if (showClimb) {
           const cd = env.climbCountdown > 0.1 ? ` (${env.climbCountdown.toFixed(1)}s)` : '';
           setText('climbTxt', climbAlertEl, T.climbWarn(cd));
@@ -809,8 +813,10 @@
         canvas: $('game-canvas'),
         hud
       });
+      openWhenReady(game);
     } catch (err) {
       initError = err;
+      showFailure(err);
       console.error('[Floor015Boss] Init failed:', err);
       const T = BOSS_I18N[lang];
       cardNotice(T.webglErr);

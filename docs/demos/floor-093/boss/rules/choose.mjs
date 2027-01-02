@@ -37,10 +37,11 @@ export function read(g, r, k) {
   const H = CFG.boss.heat,
     m = CFG.moves[k];
   g.heat = max(0, min(1, g.heat + (H[r] || 0) * (r !== 'hit' && (m.then || m.of) ? H.chain : 1)));
+  // 認真過一次就到底：步調之後還是會跟著對手起落，但大招不會再變回慢的
   if (!g.keen && g.heat >= H.keen) {
     g.keen = true;
     say2(g, 'keen');
-  } else if (g.heat < H.start) g.keen = false;
+  }
 }
 
 export function rest(g, chained) {

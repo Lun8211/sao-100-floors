@@ -240,7 +240,7 @@ button.us-prompt { padding: 7px 24px 7px 12px; color: var(--us-ink); background:
 /* ---------------------------------------------------------------- parts for menu pages */
 .us-label { display: flex; align-items: center; gap: 14px; margin: 24px 0 9px; font: 600 15px/1.4 var(--us-font); color: #fff; text-shadow: var(--us-shade); } .us-label::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, .32); } #body-panel > .us-label:first-child { margin-top: 0; }
 [data-ui-panel="sheet"] .us-label { color: inherit; text-shadow: none; } [data-ui-panel="sheet"] .us-label::after { background: var(--us-rule); }
-.us-card { margin-bottom: 5px; padding: 18px 22px; color: var(--us-ink); background: var(--us-sheet); }
+.us-card { margin-bottom: 5px; padding: 18px 22px; overflow-wrap: anywhere; color: var(--us-ink); background: var(--us-sheet); }
 .us-card-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 5px; } .us-card-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .us-card-head strong { font-size: 19px; font-weight: 600; }
 .us-card small { font-size: 14px; color: var(--us-ink-2); } .us-card p { font-size: 15.5px; line-height: 1.75; } .us-card p + * { margin-top: 10px; }
 .us-badge { padding: 2px 10px; font-size: 13px; font-weight: 600; color: #fff; background: #66727b; } .us-badge.active { color: var(--us-on); background: var(--us-hot); } .us-badge.done { background: #41790f; }
@@ -303,4 +303,4 @@ button.us-prompt { padding: 7px 24px 7px 12px; color: var(--us-ink); background:
 }
 @media (max-height: 520px) and (orientation: landscape) { [data-ui-skin] dialog.ac-menu[open] { gap: 18px; padding-left: max(14px, env(safe-area-inset-left)); } [data-ui-skin] .ac-menu .panel { padding: 10px 0 0; } }
 @media (prefers-reduced-motion: reduce) { [data-ui-skin] :is([class^="us-"], [class*=" us-"], .ac-menu, .ac-menu *)::before, [data-ui-skin] :is([class^="us-"], [class*=" us-"], .ac-menu, .ac-menu *) { transition: none !important; animation: none !important; } }
-[data-ui-skin] body.still :is([class^="us-"], [class*=" us-"], .ac-menu, .ac-menu *) { transition: none !important; animation: none !important; }
+[data-ui-skin] body.still :is([class^="us-"], [class*=" us-"], .ac-menu, .ac-menu *)::before, [data-ui-skin] body.still :is([class^="us-"], [class*=" us-"], .ac-menu, .ac-menu *) { transition: none !important; animation: none !important; }

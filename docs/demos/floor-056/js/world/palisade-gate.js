@@ -53,10 +53,10 @@ function buildPalisade(){
       if(prevWalk)kernel.supportRamp(prevWalk[0],prevWalk[1],prevWalk[2],wx,wz,wy,1.28,{kind:"wallwalk"});
       prevWalk=[wx,wz,wy];}
     if(i%6===0){const ix=Math.cos(a)*(kernel.WALL_R-2.2),iz=Math.sin(a)*(kernel.WALL_R-2.2);
-      if(!inHouse(ix,iz,.5))kernel.beam("log",[ix,kernel.groundH(ix,iz),iz],[x,y+3.9,z],.09); // 2026-12-30 HD: 斜撐不插室內
+      kernel.beam("log",[ix,kernel.groundH(ix,iz),iz],[x,y+3.9,z],.09);
       const px=Math.cos(a)*(kernel.WALL_R-1.5),pz=Math.sin(a)*(kernel.WALL_R-1.5);
-      if(!inHouse(px,pz,.5)){kernel.put("log",kernel.CYL(.09,.11,4.1,8),px,y+2,pz);
-      kernel.collide(px,pz,.17,{y1:y+4.1,kind:"wallpost",los:false})}}
+      kernel.put("log",kernel.CYL(.09,.11,4.1,8),px,y+2,pz);
+      kernel.collide(px,pz,.17,{y1:y+4.1,kind:"wallpost",los:false})}
     prev=[x,z,y]}
   // stone footing ring
   for(let i=0;i<150;i++){const a=i/150*kernel.TAU;if(Math.abs(((a-Math.PI+Math.PI*3)%kernel.TAU)-Math.PI)<.17)continue; /* 村口淨空：門洞兩側 ±6m 無基腳巨石 */

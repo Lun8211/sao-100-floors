@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 /**
  * SAO 100 Floors — Floor 015 gorge scene: continuous cliffs, sea gate, ferry towers, decks and cables.
  *
@@ -13,21 +13,34 @@
  * is missing the analytic terrain stays, and decks / towers are drawn as simple timber and stone blocks.
  */
 
-import { stitchSections } from './disc/rock-seams.js';
+import { NOISE_GLSL, noiseUniform } from './disc/noise-texture.js';
+import { buildTurfRim } from './disc/turf-rim.js';
 import { rockSurface } from './disc/rock-surface.js';
 import * as THREE from 'three';
+import { SKYLIGHT_GLSL, skylight } from './world-skylight.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import {
-  NICHES, NICHE_FLOOR_Y,
-  gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, noise2, ANCHOR, DECKS, GORGE_MESH_Z, SALT_PILLARS, stairY, filledShore, setDrawnGround
-} from './world-gorge.js';
+import { NICHES, NICHE_FLOOR_Y, gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, noise2, ANCHOR, DECKS, GORGE_MESH_Z, SALT_PILLARS, stairY, CLIFF_LEDGES, OLD_STAIR_PRINT, filledShore, setDrawnGround, restackMesh, drawnGroundHeight } from './world-gorge.js';
 import { coreSwap } from './disc/core-swap.js';
 import { readBytes, withFileUrl } from './disc/files.js';
 import { sight, markVertices, DECK_MODULES, isDeckRail } from './sight.js';
+import { LITE } from './phone-lite.js';
+
+function isOuterDiscEnabled() {
+  try {
+    if (new URLSearchParams(globalThis.location?.search ?? '').get('disc') === 'off') return false;
+  } catch {}
+  if (LITE) {
+    try {
+      const flag = globalThis.sessionStorage?.getItem('f015-outer-loading');
+      if (flag === '1' || flag === 'skip') return false;
+    } catch {}
+  }
+  return true;
+}
 
 const LAYOUT_URL = './scene_layout.json';
 const DEMO_PREFIX = 'docs/demos/floor-015/';
-const CLIFF_ASSETS = ['gorge_west_cliff', 'gorge_east_cliff', 'gorge_seabed_plateaus'];
+const CLIFF_ASSETS = ['gorge_seabed_plateaus', 'gorge_cliff_0', 'gorge_cliff_1', 'gorge_cliff_2', 'gorge_cliff_3']; // the last ones hold all rock in its final shape
 const TRIM_ASSETS = [
   'sea_gate_fortress', 'ferry_winch_tower_west', 'ferry_winch_tower_east', 'cliff_stilt_house',
   'boardwalk_stilt_curved', 'trestle_bridge_cave', 'cliff_stone_stairs', 'wood_jetty_dock', 'ferry_stage', 'cliff_stair_house'
@@ -91,7 +104,7 @@ export function cablePoint(c, t, out = new THREE.Vector3()) {
  * Rock that faces away from the sun stays dark. Without this the normal map lights single pixels of such a
  * face, which then flicker against the face's own entry in the shadow map.
  */
-const SUN_FACING_LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
+const sunFacingLights = () => THREE.ShaderChunk.lights_fragment_begin.replace(
   'getDirectionalLightInfo( directionalLight, directLight );',
   `getDirectionalLightInfo( directionalLight, directLight );
   directLight.color *= smoothstep(0.0, 0.18, dot(nonPerturbedNormal, directLight.direction));`
@@ -132,7 +145,7 @@ export function dressAsGorgeRock(material) {
 }
 
 /** Rock, sand and shingle shared with the outer disc, so the gorge and the land around it are one geology. */
-const GROUND_TEXTURES = { uRockA: 'cliff_pale_a', uRockN: 'cliff_pale_n', uSandA: 'sand_wet_a', uSandN: 'sand_wet_n', uStoneA: 'shingle_beach_a', uStoneN: 'shingle_beach_n', uSaltA: 'salt_flat_a', uSaltN: 'salt_flat_n' };
+const GROUND_TEXTURES = { uRockA: 'cliff_pale_a', uRockN: 'cliff_pale_n', uSandA: 'sand_wet_a', uSandN: 'sand_wet_n', uStoneA: 'shingle_beach_a', uStoneN: 'shingle_beach_n', uSaltA: 'salt_flat_a', uSaltN: 'salt_flat_n', uTurfA: 'grass_turf_a' };
 
 async function loadGroundTextures(fallbackMap, fallbackNormal) {
   const loader = new THREE.TextureLoader();
@@ -182,22 +195,26 @@ async function loadGroundTextures(fallbackMap, fallbackNormal) {
 function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.9, side: THREE.FrontSide });
   mat.name = slabOnTop ? 'f015_gorge_rock' : 'f015_gorge_shore';
-  mat.customProgramCacheKey = () => `f015-gorge-v6-${slabOnTop ? 'rock' : 'shore'}`;
+  mat.customProgramCacheKey = () => `f015-gorge-v26-${slabOnTop ? 'rock' : 'shore'}`;
   mat.onBeforeCompile = (sh) => {
     for (const key in ground) sh.uniforms[key] = { value: ground[key] };
+    Object.assign(sh.uniforms, skylight);
+    sh.uniforms.uNoiseT = noiseUniform;
     sh.uniforms.uWaterLevel = uniforms.uWaterLevel;
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uRainWet = uniforms.uRainWet;
     sh.vertexShader = `
       attribute vec2 uv1;
       attribute vec2 uv2;
+      attribute vec2 aRock;
+      varying vec2 vRock;
       varying vec4 vMask;
       varying vec3 vWp;
       varying vec3 vWn;
       ${sh.vertexShader}`.replace(
       '#include <project_vertex>',
       `#include <project_vertex>
-      vMask = vec4(uv1, uv2);
+      vMask = vec4(uv1, uv2); vRock = aRock.x + aRock.y < 0.001 ? vec2(0.5) : aRock;
       vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
       vWn = normalize(mat3(modelMatrix) * objectNormal);`
     );
@@ -205,14 +222,16 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
       uniform sampler2D ${Object.keys(GROUND_TEXTURES).join(', ')};
       uniform float uWaterLevel, uTime, uRainWet;
       varying vec4 vMask;
+      varying vec2 vRock;
       varying vec3 vWp;
       varying vec3 vWn;
       const vec3 F15_LUM = vec3(0.2126, 0.7152, 0.0722);
+      const float ROCK_LUM = 0.224; // mean of cliff_pale_a
       ${rockSurface}
+      ${SKYLIGHT_GLSL}
       float f15Tide = 0.0, f15Rough = 0.93;
       vec3 f15N = vec3(0.0, 1.0, 0.0);
-      float f15h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-      float f15n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(f15h(i), f15h(i + vec2(1.0, 0.0)), f.x), mix(f15h(i + vec2(0.0, 1.0)), f15h(i + 1.0), f.x), f.y); }
+      ${NOISE_GLSL}#define f15n valueNoise
       ${sh.fragmentShader}`
       .replace(
         '#include <map_fragment>',
@@ -224,22 +243,29 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
           float m1 = f15n(w / 61.0), m2 = f15n(w / 17.0), m3 = f15n(w / 4.3), m4 = f15n(w * 1.1);
           float along = w.x + w.y;
 
-          // Bedded cliff rock on three planes: joints at 9 m, broad tone at 43 m.
-          vec3 b = pow(abs(N0), vec3(4.0)); b /= b.x + b.y + b.z;
+          // Bedded cliff rock on three planes: joints at 5.5 m, broad tone at 43 m.
+          // Project along the real face: with smoothed normals the beds smear over broken blocks.
+          vec3 fN = cross(dFdx(vWp), dFdy(vWp)); fN = dot(fN, fN) > 0.0 ? normalize(fN) : N0; if (dot(fN, N0) < 0.0) fN = -fN;
+          vec3 b = pow(abs(normalize(mix(N0, fN, 0.75))), vec3(4.0)); b /= b.x + b.y + b.z;
           vec3 jp = bendJoints(vWp);
-          vec3 A = texture2D(uRockA, jp.zy / 9.0).rgb * b.x + texture2D(uRockA, w / 9.0).rgb * b.y + texture2D(uRockA, jp.xy / 9.0).rgb * b.z;
+          float blur = 0.0; // the joints in the picture are brick sized: from afar the carved beds carry the wall instead
+          vec3 A = texture2D(uRockA, jp.zy / 9.0, blur).rgb * b.x + texture2D(uRockA, w / 9.0, blur).rgb * b.y + texture2D(uRockA, jp.xy / 9.0, blur).rgb * b.z;
           vec3 F = texture2D(uRockA, vWp.zy / 43.0).rgb * b.x + texture2D(uRockA, w / 43.0).rgb * b.y + texture2D(uRockA, vWp.xy / 43.0).rgb * b.z;
           vec2 ex = texture2D(uRockN, jp.zy / 9.0).rg * 2.0 - 1.0, ey = texture2D(uRockN, w / 9.0).rg * 2.0 - 1.0, ez = texture2D(uRockN, jp.xy / 9.0).rg * 2.0 - 1.0;
           vec3 pn = vec3(0.0, -ex.y, ex.x) * b.x + vec3(ey.x, 0.0, -ey.y) * b.y + vec3(ez.x, -ez.y, 0.0) * b.z;
+          if (dist < 170.0) { vec3 D = texture2D(uRockA, vWp.zy / 1.7).rgb * b.x + texture2D(uRockA, w / 1.7).rgb * b.y + texture2D(uRockA, vWp.xy / 1.7).rgb * b.z; A *= mix(vec3(1.0), vec3(clamp(dot(D, F15_LUM) / ROCK_LUM, 0.45, 1.7)), 0.18 * (1.0 - smoothstep(35.0, 95.0, dist))); }
+          // A fine-grained rock picture gives grain only; the pale sandstone colour is set here and the cracks are modelled.
+          A *= rockHue(vWp); F *= 0.27 / ROCK_LUM;
           float lum = dot(A, F15_LUM);
-          vec3 rock = mix(A, A * F / 0.27, 0.6);
-          // Harder and softer beds, with water stains running down from the ledges.
-          float bed = f15n(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)), run = jp.x + jp.z, stain = f15n(vec2(run * 0.31, h * 0.045)) * 0.42 + f15n(vec2(run * 0.83 + 5.0, h * 0.07)) * 0.33 + f15n(vec2(run * 2.3, h * 0.11)) * 0.25;
-          rock *= (0.72 + 0.52 * bed) * (0.84 + 0.30 * m2);
-          rock = mix(rock, rock * vec3(0.46, 0.49, 0.53), smoothstep(0.50, 0.86, stain) * 0.62 * (1.0 - b.y));
-          rock = mix(rock, rock * vec3(0.55, 0.57, 0.60), smoothstep(0.46, 0.86, m1 * 0.45 + f15n(vec2(run * 0.09, h * 0.03)) * 0.30 + m2 * 0.25) * 0.6);
-          f15Rough = 0.96;
-          weatherRock(vWp, N0, dist, uRainWet, rock, f15Rough);
+          vec3 rock = mix(A, A * dot(F, F15_LUM) / 0.27, 0.22 + 0.30 * smoothstep(60.0, 160.0, dist));
+          // The model carries beds, joints and blocks. Colour follows them: every bed has its own tone (vRock.x),
+          // worn edges are pale and corners hold dirt (vRock.y).
+          float run = jp.x + jp.z, stain = f15n(vec2(run * 0.23, h * 0.030)) * 0.6 + f15n(vec2(run * 0.9 + 5.0, h * 0.05)) * 0.4, tone = vRock.x - 0.5, edge = vRock.y - 0.5;
+          rock *= (1.0 + 0.95 * tone) * (0.82 + 0.36 * m2);
+          rock = mix(rock, rock * vec3(1.16, 0.90, 0.66), smoothstep(0.50, 0.78, stain * 0.55 + m1 * 0.45) * 0.30 * (1.0 - b.y)); // iron stains
+          rock *= mix(vec3(1.0), vec3(1.14, 1.13, 1.11), smoothstep(0.06, 0.40, edge)) * mix(vec3(1.0), vec3(0.76, 0.74, 0.72), smoothstep(0.04, 0.42, -edge));
+          rock = mix(rock, rock * vec3(0.66, 0.68, 0.70), smoothstep(0.60, 0.84, stain) * 0.40 * (1.0 - b.y) * smoothstep(0.75, 0.35, vMask.w + 0.25 * m1)); // seepage below the ledges
+          f15Rough = 0.93 - 0.10 * smoothstep(0.60, 0.84, stain);
           pn -= N0 * dot(N0,pn);
           ${slabOnTop ? `
           // Baked masks are per vertex: a steep triangle must not inherit the turf of its flat neighbour.
@@ -249,7 +275,8 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
           float up = clamp((vWn.y - 0.62) * 4.0, 0.0, 1.0) * flat01;
           // Salt spray dries in broad patches on the open rims, turf holds in the hollows between.
           // The high-tide line carries on from the outer cliffs: algae below, bare rock above.
-          rock = mix(rock, rock * vec3(0.52, 0.57, 0.44), (1.0 - smoothstep(18.2, 20.4, h + ((m3 - 0.5) * 0.5 + (m4 - 0.5) * 0.3) * 3.0)) * (1.0 - up) * 0.48);
+          rock = mix(rock, rock * vec3(0.36, 0.38, 0.32), (1.0 - smoothstep(4.2, 7.6, h + ((m3 - 0.5) * 0.7 + (m4 - 0.5) * 0.4) * 3.0)) * (1.0 - up) * 0.80); // wet foot with weed
+          rock = mix(rock, rock * vec3(0.66, 0.66, 0.60), (1.0 - smoothstep(18.2, 20.4, h + ((m3 - 0.5) * 0.5 + (m4 - 0.5) * 0.3) * 3.0)) * (1.0 - up) * 0.48);
           float patchy = m2 * 0.5 + m3 * 0.35 + m4 * 0.15;
           salt = max(salt, up * smoothstep(0.50, 0.72, patchy) * 0.7 * step(2.5, h));
           salt *= smoothstep(16.5, 21.5, h + (m3 - 0.5) * 3.0); // rinsed off twice a day below the high-tide line
@@ -272,8 +299,19 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
           salt *= 0.55;`}
           float crust = clamp((salt * 1.25 + (lum - 0.2) * 1.2 + m3 * 0.7 + m4 * 0.3 - 1.02) * 1.5, 0.0, 1.0) * clamp(salt * 2.2, 0.0, 1.0) * 0.50;
           vec3 c = mix(rock, vec3(0.62, 0.61, 0.585) * clamp(0.45 + lum * 2.1, 0.0, 1.08), crust);
+          float tide = (1.0 - smoothstep(2.6, 4.6, h + (m3 - 0.5) * 1.6 + (m4 - 0.5) * 0.8)) * (1.0 - smoothstep(0.80, 0.95, b.y));
+          c *= mix(vec3(1.0), vec3(0.36, 0.40, 0.31), tide * 0.85); f15Rough = mix(f15Rough, 0.42, tide * 0.7); // wet band with weed, over the salt
+          // Short turf with bare earth showing where it is trodden thin.
+          vec3 blade = texture2D(uTurfA, w / 2.3).rgb, sward = texture2D(uTurfA, w.yx / 7.9 + 0.37).rgb; float turfH = blade.g;
+          vec3 turfC = mix(blade, sward, 0.35 + 0.5 * (1.0 - nearK)) * mix(vec3(0.84, 0.80, 0.58), vec3(1.12, 0.88, 0.66), m3);
+          turfC = mix(vec3(dot(turfC, F15_LUM)) * vec3(1.05, 1.0, 0.72), turfC, 0.62) * 0.82;
+          turfC = mix(turfC, vec3(0.115, 0.088, 0.060) * (0.55 + 2.2 * dot(blade, F15_LUM)), smoothstep(0.62, 0.80, m4 * 0.45 + m2 * 0.55 + (0.12 - blade.g) * 0.8));
           float tb = clamp((turf * 1.6 + m4 * 0.45 + lum - 0.95) * 2.4, 0.0, 1.0) * clamp(turf * 2.0, 0.0, 1.0);
-          c = mix(c, mix(vec3(0.045, 0.047, 0.016), vec3(0.170, 0.150, 0.068), clamp(m4 * 0.6 + m3 * 0.4, 0.0, 1.0)), tb);
+          c = mix(c, turfC, tb);
+          pn = mix(pn, vec3(turfH - texture2D(uTurfA, w / 2.3 + vec2(0.006, 0.0)).g, 0.0, turfH - texture2D(uTurfA, w / 2.3 + vec2(0.0, 0.006)).g) * 9.0 * nearK, tb);
+          ${slabOnTop ? `// Where the turf breaks off, earth with roots and buried stones shows before the rock begins.
+          float bank = smoothstep(0.10, 0.5, vMask.y) * (1.0 - flat01) * smoothstep(19.0, 23.0, h) * (1.0 - smoothstep(0.50, 0.66, f15n(vec2(along * 1.7, h * 2.1)) * 0.6 + f15n(vec2(along * 4.1, h * 5.0)) * 0.4));
+          c = mix(c, vec3(0.120, 0.086, 0.055) * (0.5 + 0.9 * f15n(vec2(along * 9.0, h * 7.0))), bank * 0.9);` : ''}
           c = mix(c, vec3(0.022, 0.025, 0.017), wet * 0.34);
 
           // Live tide: rock below and 1.6 m above the water line is damp, with a thin line of foam.
@@ -283,9 +321,9 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
           c *= mix(vec3(1.0), vec3(0.50, 0.54, 0.56), f15Tide);
           c *= mix(1.0, 0.74, uRainWet * (1.0 - f15Tide));
           float foam = (1.0 - smoothstep(0.0, 0.34, abs(above - 0.10 - lap))) * smoothstep(0.35, 0.75, f15n(w * 2.3 + uTime * 0.12));
-          c = mix(c, vec3(0.78, 0.84, 0.86), foam * 0.62 * (1.0 - smoothstep(0.60, 0.84, vWn.y)));
+          c = mix(c, vec3(0.62, 0.68, 0.70), foam * (0.25 + 0.75 * smoothstep(0.45, 0.70, f15n(w * 7.0))) * 0.34 * (1.0 - smoothstep(0.60, 0.84, vWn.y)));
           f15N = normalize(N0 + pn * mix(0.95, 0.35, tb) * (1.0 - smoothstep(180.0, 420.0, dist)));
-          diffuseColor.rgb = c * ao;
+          diffuseColor.rgb = c * mix(1.0, ao, 0.35);
         }`
       )
       .replace(
@@ -294,11 +332,17 @@ function createGorgeMaterial({ ground, uniforms, slabOnTop }) {
         roughnessFactor = mix(roughnessFactor, ${slabOnTop ? '0.46' : '0.34'}, max(f15Tide, uRainWet * 0.45));`
       )
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(f15N, 0.0)).xyz);')
-      .replace('#include <lights_fragment_begin>', SUN_FACING_LIGHTS)
+      .replace('#include <lights_fragment_begin>', sunFacingLights()) // read late: world-grade.js has patched the chunk by now
       .replace(
         '#include <aomap_fragment>',
         `#include <aomap_fragment>
-        reflectedLight.indirectDiffuse *= mix(1.0, vMask.w, 0.55);
+        { // Look out from in front of the wall: a hollow under the rim still sees the gorge, and the sunlit beach and far side light it.
+          vec3 wn = normalize(vWn), so = skyOpen(vWp + vec3(wn.x, 0.0, wn.z) * 2.2, wn); float open = max(so.x, 0.62 * vMask.w * (1.0 - 0.5 * max(wn.y, 0.0)));
+          reflectedLight.indirectDiffuse *= mix(1.0, vMask.w, 0.55) * mix(0.34, 1.0, open); reflectedLight.indirectDiffuse += diffuseColor.rgb * lampPool() * max(wn.y, 0.0);
+          #if NUM_DIR_LIGHTS > 0
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * (vec3(0.080, 0.070, 0.058) * so.y * (1.0 - 0.72 * max(wn.y, 0.0)) + vec3(0.200, 0.172, 0.140) * min(skyWall, 0.8) * (0.4 + 0.6 * open)) * mix(0.35, 1.0, vMask.w);
+          #endif
+        }
         reflectedLight.indirectSpecular *= vMask.w;`
       );
   };
@@ -377,6 +421,18 @@ function sinkTerrainUnderGorge(terrain, ramps) {
  * GEOMETRY HELPERS
  * -------------------------------------------------------------------------- */
 
+/** Rock next to a stair, a deck or a bridge keeps its modelled shape: people walk there. */
+function besideWay(ramps, room = 2.4) {
+  const ways = ramps.map((r) => [r.ax, stairY(r, 0), r.az, r.bx, stairY(r, 1), r.bz, r.halfW + room]);
+  for (const l of CLIFF_LEDGES) ways.push([l.a[0], l.y, l.a[1], l.b[0], l.y, l.b[1], l.half + room]);
+  for (const d of DECKS) for (let k = 0; k < d.pts.length - 1; k++) ways.push([...d.pts[k].slice(0, 3), ...d.pts[k + 1].slice(0, 3), d.half + room]);
+  return (x, y, z) => ways.some(([ax, ay, az, bx, by, bz, reach]) => {
+    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const h = y - ay - (by - ay) * t;
+    return h > -1.6 && h < 4.5 && Math.hypot(x - ax - dx * t, z - az - dz * t) < reach;
+  });
+}
+
 /**
  * Clears rock out of the walkways: tops that bulge over a stair or deck are pressed below it,
  * faces that lean into the way are moved back to its edge.
@@ -396,8 +452,11 @@ function clearWalkways(parts, ramps) {
     return keys;
   });
   const ways = ramps.map((r) => ({
-    ax: r.ax, az: r.az, bx: r.bx, bz: r.bz, at: (t) => stairY(r, t), reach: r.halfW + 0.9, headroom: 60, sink: 0.8, t0: 0.03, t1: 0.97
+    ax: r.ax, az: r.az, bx: r.bx, bz: r.bz, at: (t) => stairY(r, t), reach: r.halfW + 0.9, headroom: r.cut ? 60 : 5, sink: 0.8, t0: 0.03, t1: 0.97
   }));
+  for (const l of CLIFF_LEDGES) ways.push({ ax: l.a[0], ay: l.y, az: l.a[1], bx: l.b[0], by: l.y, bz: l.b[1], reach: l.half + 0.6, headroom: 60, sink: 0.6, t0: 0, t1: 1 });
+  // In the gully the measured ground holds the rock as it was pressed under the old stairs; keep that shape.
+  for (const o of OLD_STAIR_PRINT) ways.push({ ...o, t0: 0.03, t1: o.t1, reach: 4.7, headroom: 60, sink: 0.8, at: (t) => t < o.t0 ? o.y0 + (o.y1 - o.y0) * t / o.t0 : t < o.t1 ? o.y1 : o.y1 + (o.y2 - o.y1) * (t - o.t1) / (1 - o.t1) });
   for (const d of DECKS) {
     for (let k = 0; k < d.pts.length - 1; k++) {
       const a = d.pts[k], b = d.pts[k + 1];
@@ -445,6 +504,13 @@ function bakeMesh(o, masks = false) {
   }
   const index = o.geometry.index;
   g.setIndex(index ? Array.from(index.array) : Array.from({ length: count }, (_, i) => i));
+  return g;
+}
+
+/** One section of the finished cliffs. Masks: uv1 = salt / turf, uv2 = wet / open to the sky, aRock = tone of the bed / worn edge. */
+function bakeRock(o) {
+  const g = bakeMesh(o, true), { uv, uv1, uv2 } = g.attributes;
+  g.deleteAttribute('uv'); g.setAttribute('uv1', uv); g.setAttribute('uv2', uv1); g.setAttribute('aRock', uv2);
   return g;
 }
 
@@ -824,6 +890,7 @@ function addSceneColliders(layout, circle, box) {
   // Ferry towers on their stone bases.
   box(-61.55, 0, 6.05, 3.25, 0, 30, 46); box(60.7, 0, 5.8, 3.55, 0, 26, 42);
   if (!layout) return;
+  for (const [x, z, r, y0, y1] of layout.fallenRocks ?? []) circle(x, z, r, y0, y1); // fallen blocks at the foot, part of the cliff models
   for (const p of layout.placements) {
     const [x, y, z] = p.position, c = Math.cos(p.rotationY || 0), s = Math.sin(p.rotationY || 0);
     if (p.asset === 'cliff_stilt_house') {
@@ -851,7 +918,7 @@ function addSceneColliders(layout, circle, box) {
  * @param {(object: THREE.Object3D) => Promise<void>} o.prepare compiles shaders before a model is shown
  */
 export function buildFloor15Scene({
-  heightAt,
+  heightAt, planAt = heightAt,
   scene, terrain, mats, loader, ramps, terrainUniforms, decorateTrim, bloomLayer,
   addCircleCollider, addBoxCollider, addHalo, prepare = async () => {}, onUpdate = () => {}
 }) {
@@ -926,8 +993,8 @@ export function buildFloor15Scene({
         return m;
       };
       const at = new THREE.Vector3(), inv = new THREE.Matrix4();
-      glbs[2].scene.updateMatrixWorld(true);
-      glbs[2].scene.traverse((o) => { // the same filling as in the height field
+      glbs[0].scene.updateMatrixWorld(true);
+      glbs[0].scene.traverse((o) => { // the same filling as in the height field
         if (!o.isMesh) return;
         const p = o.geometry.attributes.position, n = o.geometry.attributes.normal;
         inv.copy(o.matrixWorld).invert();
@@ -941,7 +1008,7 @@ export function buildFloor15Scene({
           n?.setXYZ(i, 0, 1, 0);
         }
       });
-      const rockSrc = find(glbs[0], 'gorge_rock'), shoreSrc = find(glbs[2], 'gorge_shore');
+      const shoreSrc = find(glbs[0], 'gorge_shore'), rockSrc = find(glbs[0], 'gorge_rock') ?? shoreSrc;
       for (const t of [rockSrc.map, rockSrc.normalMap, shoreSrc.map, shoreSrc.normalMap]) {
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.anisotropy = 8;
@@ -953,14 +1020,14 @@ export function buildFloor15Scene({
       const rock = createGorgeMaterial({ slabOnTop: true, ...shared });
       const shore = createGorgeMaterial({ slabOnTop: false, ...shared });
       const rockParts = [], shoreParts = [];
-      for (const g of glbs) {
+      glbs.forEach((g, k) => {
         g.scene.updateMatrixWorld(true);
         g.scene.traverse((o) => {
           if (!o.isMesh) return;
-          if (o.material.name.startsWith('gorge_shore')) shoreParts.push(bakeMesh(o, true));
-          else rockParts.push(bakeMesh(o, true));
+          if (k > 0) rockParts.push(bakeRock(o));
+          else if (o.material.name.startsWith('gorge_shore')) shoreParts.push(restackMesh(bakeMesh(o, true)));
         });
-      }
+      });
       // Dispose temporary GLB source geometries and unused embedded textures once baked into BatchedMeshes
       const keptTex = new Set(Object.values(ground));
       const disposedMats = new Set();
@@ -979,10 +1046,10 @@ export function buildFloor15Scene({
           }
         });
       }
-      stitchSections(rockParts);
-      clearWalkways(rockParts, ramps);
       // last section: bakeh.py leaves it out of the height field
-      rockParts.push(buildSaltPillars(heightAt));
+      const pillars = buildSaltPillars(heightAt); pillars.deleteAttribute('uv'); // the rock is textured by place
+      pillars.setAttribute('aRock', new THREE.BufferAttribute(new Float32Array(pillars.attributes.position.count * 2), 2));
+      rockParts.push(pillars);
       const stacks = buildRefugeStacks(heightAt); // stands until the masonry refuge replaces it
       const group = new THREE.Group();
       group.name = 'f015_gorge_cliffs';
@@ -998,6 +1065,8 @@ export function buildFloor15Scene({
       }
       await show(group);
       sinkTerrainUnderGorge(terrain, ramps);
+      const rim = buildTurfRim(heightAt, planAt, drawnGroundHeight, besideWay(ramps, 0.4), [[-96, -44, -300, 300], [44, 96, -300, 300]], terrain.material);
+      if (rim) group.add(rim);
       status.cliffs = true;
       onUpdate();
     });
@@ -1024,7 +1093,7 @@ export function buildFloor15Scene({
       const solidMat = material;
       const solidBaked = new Map(), deckBaked = new Map();
       for (const [id, g] of baked) (DECK_MODULES.has(id) ? deckBaked : solidBaked).set(id, g);
-      const solidPlace = layout.placements.filter((p) => !DECK_MODULES.has(p.asset));
+      const solidPlace = layout.placements.filter((p) => !DECK_MODULES.has(p.asset) && p.asset !== 'cliff_stone_stairs'); // the first stairs are gone
       const deckPlace = layout.placements.filter((p) => DECK_MODULES.has(p.asset));
       const builtSolid = buildBatch('f015_trim_batch', solidBaked, solidPlace, solidMat);
       const builtDecks = buildBatch('f015_trim_decks', deckBaked, deckPlace, deckMat);
@@ -1033,48 +1102,65 @@ export function buildFloor15Scene({
       if (builtSolid) await show(builtSolid.batch);
       if (builtDecks) await show(builtDecks.batch);
       status.trim = true;
-      // The great stairs with their landings: simple modules first, the carved ones once the parts library is there.
-      const landings = ramps.map((r) => {
-        const t = (r.t0 + r.t1) / 2, h = 5;
-        const slab = new THREE.Mesh(new THREE.BoxGeometry(r.halfW * 2 + 0.9, h, (r.t1 - r.t0) * r.run), mats.basalt);
-        slab.position.set(r.ax + (r.bx - r.ax) * t, r.landingY - h / 2, r.az + (r.bz - r.az) * t);
-        slab.rotation.y = Math.atan2(r.bx - r.ax, r.bz - r.az);
-        root.add(slab);
-        return slab;
-      });
+      // The rock-cut stairs: plain sloping slabs first, the carved flights once the parts library is there.
+      const slab = (ax, ay, az, bx, by, bz, half) => {
+        const run = Math.hypot(bx - ax, bz - az), m = new THREE.Mesh(new THREE.BoxGeometry(half * 2, 0.8, Math.hypot(run, by - ay)), mats.basalt);
+        m.position.set((ax + bx) / 2, (ay + by) / 2 - 0.4, (az + bz) / 2);
+        m.rotation.set(-Math.atan2(by - ay, run), Math.atan2(bx - ax, bz - az), 0, 'YXZ');
+        root.add(m);
+        return m;
+      };
+      const plain = ramps.flatMap((r) => [[0, r.t0], [r.t0, r.t1], [r.t1, 1]].map(([s, e]) => slab(r.ax + (r.bx - r.ax) * s, stairY(r, s), r.az + (r.bz - r.az) * s, r.ax + (r.bx - r.ax) * e, stairY(r, e), r.az + (r.bz - r.az) * e, r.halfW)));
+      for (const l of CLIFF_LEDGES) plain.push(slab(l.a[0], l.y, l.a[1], l.b[0], l.y, l.b[1], l.half));
       coreSwap({
-        items: ramps.map((r) => ({ n: r.id === 'ramp_west' ? 's_cliffstair_w' : 's_cliffstair_e', x: r.ax, y: 0, z: r.az, ry: Math.atan2(r.bx - r.ax, r.bz - r.az) })),
-        old: landings,
-        done: () => builtSolid?.instances.forEach(({ id, p }) => { if (p.asset === 'cliff_stone_stairs') builtSolid.batch.setVisibleAt(id, false); })
+        items: ramps.filter((r) => r.cut).map((r) => ({ n: r.id === 'ramp_west' ? 's_rockstair_w' : 's_rockstair_e', x: r.ax, y: 0, z: r.az })),
+        old: plain
       });
     });
 
-    const harbour = Promise.all(HARBOUR_ASSETS.map((id) => loadGlb(url(id)))).then(async (glbs) => {
-      const baked = new Map();
-      let material = null;
-      glbs.forEach((g, i) => {
-        const b = g && bakeModelGeometry(g);
-        if (!b) return;
-        baked.set(HARBOUR_ASSETS[i], b.geometry);
-        material ??= b.material;
+    const harbour = isOuterDiscEnabled()
+      ? Promise.resolve().then(() => {
+        const boats = ['boat_row', 'boat_blue'], turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+        const items = [];
+        for (const p of layout.placements) {
+          if (!HARBOUR_ASSETS.includes(p.asset)) continue;
+          const [x, y, z] = p.position;
+          if (p.asset === 'dock_crane') items.push({ n: 'crane_net', x, y, z, ry: p.rotationY - Math.PI / 2 });
+          if (p.floats) {
+            const f = { batch: null, id: -1, p, m: placementMatrix(p, new THREE.Matrix4()), ground: y };
+            const i = floats.length;
+            floats.push(f);
+            items.push({ n: boats[i % 2], live: (out) => { out.copy(f.m); const s = 1 / (f.p.scale?.[0] ?? 1); out.scale(_s.set(s, s, s)).multiply(turn); return true; } });
+          }
+        }
+        if (items.length) coreSwap({ items });
+      })
+      : Promise.all(HARBOUR_ASSETS.map((id) => loadGlb(url(id)))).then(async (glbs) => {
+        const baked = new Map();
+        let material = null;
+        glbs.forEach((g, i) => {
+          const b = g && bakeModelGeometry(g);
+          if (!b) return;
+          baked.set(HARBOUR_ASSETS[i], b.geometry);
+          material ??= b.material;
+        });
+        if (!material) return;
+        material.side = THREE.DoubleSide;
+        const built = buildBatch('f015_harbour_batch', baked, layout.placements, material);
+        if (!built) return;
+        built.instances.forEach(({ id, p }) => {
+          if (p.floats) floats.push({ batch: built.batch, id, p, m: new THREE.Matrix4(), ground: p.position[1] });
+        });
+        await show(built.batch);
+        const boats = ['boat_row', 'boat_blue'], turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+        const items = [];
+        built.instances.forEach(({ p }) => {
+          const [x, y, z] = p.position;
+          if (p.asset === 'dock_crane') items.push({ n: 'crane_net', x, y, z, ry: p.rotationY - Math.PI / 2 });
+        });
+        floats.forEach((f, i) => items.push({ n: boats[i % 2], live: (out) => { out.copy(f.m); const s = 1 / (f.p.scale?.[0] ?? 1); out.scale(_s.set(s, s, s)).multiply(turn); return true; } }));
+        coreSwap({ items, old: [built.batch], done: () => floats.forEach((f) => { f.batch = null; }) });
       });
-      if (!material) return;
-      material.side = THREE.DoubleSide;
-      const built = buildBatch('f015_harbour_batch', baked, layout.placements, material);
-      if (!built) return;
-      built.instances.forEach(({ id, p }) => {
-        if (p.floats) floats.push({ batch: built.batch, id, p, m: new THREE.Matrix4(), ground: p.position[1] });
-      });
-      await show(built.batch);
-      const boats = ['boat_row', 'boat_blue'], turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
-      const items = [];
-      built.instances.forEach(({ p }) => {
-        const [x, y, z] = p.position;
-        if (p.asset === 'dock_crane') items.push({ n: 'crane_net', x, y, z, ry: p.rotationY - Math.PI / 2 });
-      });
-      floats.forEach((f, i) => items.push({ n: boats[i % 2], live: (out) => { out.copy(f.m); const s = 1 / (f.p.scale?.[0] ?? 1); out.scale(_s.set(s, s, s)).multiply(turn); return true; } }));
-      coreSwap({ items, old: [built.batch], done: () => floats.forEach((f) => { f.batch = null; }) });
-    });
 
     const lines = buildCablesAndPlanks(layout.cables);
     const cables = show(lines);

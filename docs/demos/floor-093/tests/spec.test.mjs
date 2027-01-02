@@ -221,6 +221,55 @@ test('反英雄與四招連擊，和 boss.md 一樣', late, () => {
   assert.equal(due(3, 'endgame').at, 1);
 });
 
+// 步調、受到的傷害、Switch、變拍與四十八人的編制，是層主 2026-12-28 到 12-31 定的。規格還沒有那幾節時略過
+const lately = { skip: opt.skip || (!boss.includes('### 變拍') && 'boss.md 還沒有 Switch、變拍與四十八人的編制') };
+test('步調、受到的傷害、Switch、變拍與編制，和 boss.md 一樣', lately, () => {
+  const H = CFG.boss.heat,
+    R = CFG.relay,
+    Q = CFG.raid,
+    name = k => CFG.moves[k].name;
+  same(boss, [
+    [/傷害（約 ([\d.]+)–([\d.]+) 倍，接得普通時幾乎不變）/, H.dmg[0], H.dmg[1]],
+    [/劍技收完之前被打中，那一下的傷害是 ([\d.]+) 倍/, CFG.player.greed],
+    [/隊友彈開她的那一劍時，有 ([\d.]+) 秒可以接回來/, R.cue],
+    [/第四次兩個人一起斬，之後隔 (\d+) 秒才能再來。沒接到，或隔超過 (\d+) 秒，次數就從頭算/, R.rest, R.keep],
+    [/頂住一次就換下一組，換手約 ([\d.]+) 秒/, Q.shield.swap],
+    [/重劍之前至少留 ([\d.]+) 秒/, CFG.sway.heavy],
+  ]);
+  // 用字寫的數字
+  assert.match(boss, /從開場算，大約是連續彈開三招/);
+  assert.equal(Math.ceil((H.keen - H.start) / H.parry), 3);
+  assert.match(boss, /玩家的血只恢復平常的七成/);
+  assert.equal(H.rest, 0.7);
+  assert.match(boss, /一劍最多打掉八成血/);
+  assert.deepEqual([CFG.player.most, CFG.player.bare], [0.8, 1]);
+  assert.equal(R.most, 4);
+  assert.match(boss, /第一階段是拒步，第二、第三階段是舉劍致意，第四階段是直劈/);
+  assert.deepEqual(R.first.map(name), ['拒步', '舉劍致意', '舉劍致意', '直劈']);
+  assert.match(boss, /四十八人，八組/);
+  assert.deepEqual([Q.squads.length, Q.squads.reduce((n, s) => n + s.n, 3), Q.shield.holds], [8, 48, 1]);
+  assert.match(boss, /三個人割一個/);
+  assert.equal(Q.rescue.hands, 3);
+  // 哪幾招接得住、哪幾招靠盾衛、哪幾招盾衛也擋不住
+  const kind = f => Object.entries(Q.brunt).filter(([, q]) => f(q)).map(([k]) => name(k)).sort(),
+    said = re => re.exec(boss)?.[1].split(/、|與/).sort();
+  assert.deepEqual(said(/接住她的劍\*\*：(.+?)，目標格擋或彈開/), kind(q => !q.wide));
+  assert.deepEqual(said(/身後的人就沒事。(.+?)照樣會掃到旁邊的人/), kind(q => q.wide && q.shield));
+  assert.deepEqual(said(/靠前排的盾衛頂住。(.+?)，盾衛也擋不住/), kind(q => q.wide && !q.shield));
+  // 變拍：圈與圈之間短了幾成（取到半成）、最密隔幾秒
+  const cut = [];
+  for (const [k, spans] of Object.entries(CFG.sway.art))
+    CFG.moves[k].strings.slice(1).forEach(([t], i) => {
+      const from = CFG.moves[k].strings[i][0],
+        less = w => spans.reduce((n, q) => n + (Math.max(0, Math.min(t, q[1]) - Math.max(from, q[0])) / (q[1] - q[0])) * q[w], 0);
+      for (const w of [2, 3]) cut.push([less(w) / (t - from), t - from - less(w)]);
+    });
+  assert.match(boss, /縮短約一成半到四成五，短多少每次不一樣，最密約 0\.6 秒/);
+  const half = v => Math.round(v * 20) / 2;
+  assert.deepEqual([half(Math.min(...cut.map(c => c[0]))), half(Math.max(...cut.map(c => c[0])))], [1.5, 4.5]);
+  assert.equal(Math.min(...cut.map(c => c[1])).toFixed(1), '0.6');
+});
+
 test('六具空甲：招式的名字、順序與前兆，和 monsters.md 一樣', opt, () => {
   const parts = wild.split(/^### 第 (?=\d 具)/m).slice(1);
   assert.equal(parts.length, FOES.length);

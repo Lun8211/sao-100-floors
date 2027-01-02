@@ -1,0 +1,34 @@
+[
+  {
+    "id": "canon.term.safe-zone",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "安全圈",
+      "en": "Safe Zone",
+      "ja": "圏内"
+    },
+    "description": {
+      "zh-Hant": "城鎮內的保護區。",
+      "en": "A protected area inside a settlement.",
+      "ja": "街などに設けられた保護区域。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L85",
+    "status": "active"
+  },
+  {
+    "id": "canon.term.teleport-gate",
+    "kind": "term",
+    "text": {
+      "zh-Hant": "轉移門",
+      "en": "Teleport Gate",
+      "ja": "転移門"
+    },
+    "description": {
+      "zh-Hant": "供玩家往返已解鎖樓層的設施。",
+      "en": "A facility for travel between unlocked floors.",
+      "ja": "解放済みの層を行き来するための施設。"
+    },
+    "source": "systems/CORE_MECHANICS_SPEC.md#L92",
+    "status": "active"
+  }
+]

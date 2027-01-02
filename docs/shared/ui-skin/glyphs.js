@@ -17,7 +17,7 @@ const GLYPHS = {
 };
 
 export const glyphNames = Object.keys(GLYPHS);
-export const glyph = (name) => `<svg class="glyph" viewBox="0 0 32 32" aria-hidden="true">${GLYPHS[name] || GLYPHS.burst}</svg>`;
+export const glyph = (name) => `<svg class="glyph" viewBox="0 0 32 32" aria-hidden="true">${Object.hasOwn(GLYPHS, name) ? GLYPHS[name] : GLYPHS.burst}</svg>`;
 
 /** Fills every element that names its pictogram in `data-glyph`. */
 export function paintGlyphs(root = document) {

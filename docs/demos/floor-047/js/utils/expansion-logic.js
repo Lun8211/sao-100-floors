@@ -166,6 +166,8 @@ export function mergeSave(raw) {
             equipped: typeof raw.innSave.weapons.equipped === 'string'
               ? raw.innSave.weapons.equipped : '' }
         : null,
+      trade: (raw.innSave.trade && typeof raw.innSave.trade === 'object' && !Array.isArray(raw.innSave.trade))
+        ? raw.innSave.trade : null, /* 內容由 trade.restore 清理未知 id/數值 */
       at: raw.innSave.at || '' };
   return base;
 }

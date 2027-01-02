@@ -17,6 +17,7 @@ export function barView({now, max, bars = 1}) {
  * render(view) every frame, null hides it. view:
  *   name        with the level if wanted, 'Lv.45 …'
  *   share       0 to 1 of the bar
+ *   marks       shares of the bar at which he changes, each a notch: [.6, .25]
  *   count       a short text at the right, '×7'
  *   parts       [{id, text, color, off}] what else can be broken, between name and count
  *   note        one line below: what just happened or what to do
@@ -32,7 +33,13 @@ export function createBossBar({document:doc = globalThis.document, parent = doc.
   root.append(name,parts,count,line,note);
   parent.append(root);
   const text = (node, value = '') => { value = String(value ?? ''); if (node.textContent !== value) node.textContent = value; };
-  let drawn = '';
+  let drawn = '', notched = '';
+  function notches(list) {
+    const key = list.join();
+    if (key === notched) return;
+    notched = key;
+    line.replaceChildren(fill,...list.map(at => { const node = doc.createElement('em'); node.style.setProperty('--at',at); return node; }));
+  }
   function chips(list) {
     const key = JSON.stringify(list);
     if (key === drawn) return;
@@ -55,6 +62,7 @@ export function createBossBar({document:doc = globalThis.document, parent = doc.
       text(name,view.name);
       text(count,view.count);
       chips(view.parts ?? []);
+      notches(view.marks ?? []);
       text(note,view.note);
       root.classList.toggle('weak',Boolean(view.weak));
       const share = clamp01(view.share ?? 0).toFixed(4);

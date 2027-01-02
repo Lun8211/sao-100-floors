@@ -58,9 +58,9 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
   const doc = env.document ?? globalThis.document, root = doc.documentElement, view = doc.defaultView;
   const store = env.storage === undefined ? page() : env.storage, key = skinKey(floor ?? floorOf(view?.location));
   const before = { skin: root.dataset.uiSkin, panel: root.dataset.uiPanel, lean: root.dataset.uiLean, style: ['--us-accent', '--us-on-accent'].map((k) => [k, root.style.getPropertyValue(k)]) };
-  const added = [], muted = [], looks = offered(skins), has = (name) => looks.some((s) => s.id === name);
+  const added = [], muted = [], has = (name) => looks.some((s) => s.id === name);
   let id = firstSkin({ search: env.search ?? view?.location?.search ?? '', saved: read(store, key), fallback, skins });
-  let on = false, disposed = false, lost = false, plain = false; // plain: holo.css did not come, white is all there is
+  let looks = offered(skins), on = false, disposed = false, lost = false, plain = null; // plain: why holo.css did not come
 
   const colour = () => (typeof accent === 'string' ? accent : accent?.[id]) || DEFAULT_ACCENT;
   function paint() {
@@ -85,6 +85,7 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
 
   // A failed sheet of this site has no rules, or none that can be read; another site's can never be read.
   const empty = (s) => { try { return s.cssRules?.length === 0; } catch { return new URL(s.href ?? '', view.location.href).origin === view.location.origin; } };
+  const came = (link) => !!link.sheet && !empty(link.sheet);
   // The page may already carry the two links, which spares its HUD a first moment without looks.
   function sheet(name) {
     const href = new URL(`./${name}`, import.meta.url).href;
@@ -92,11 +93,11 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
     return new Promise((done, fail) => {
       const gone = () => fail(new Error(`ui-skin: ${name} did not load`));
       // A module script runs after the page's own sheets have come or failed. A failed one has no .sheet, or in Chrome a hollow one.
-      if (there) return there.sheet && !empty(there.sheet) ? done() : gone();
+      if (there) return came(there) ? done() : gone();
       const link = doc.createElement('link');
       link.rel = 'stylesheet';
       link.href = href;
-      link.onload = () => done();
+      link.onload = () => (came(link) ? done() : gone()); // an empty answer, or one that is no style sheet, also "loads"
       link.onerror = gone;
       added.push(link);
       doc.head.append(link);
@@ -109,11 +110,12 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
       if (/\/aincrad-ui\/menu\.css$/.test(l.href.split('?')[0]) && !l.disabled) { l.disabled = true; muted.push(l); }
     }
   }
+  const dropLines = () => { for (const l of doc.querySelectorAll('.us-skin-line')) l.remove(); };
   function undo() {
     on = false;
     menuSheet(false);
     for (const l of added.splice(0)) l.remove();
-    for (const l of doc.querySelectorAll('.us-skin-line')) l.remove(); // it has no look and nothing to switch now
+    dropLines(); // they have no look and nothing to switch now
     for (const [key, was] of [['uiSkin', before.skin], ['uiPanel', before.panel], ['uiLean', before.lean]]) {
       if (was === undefined) delete root.dataset[key]; else root.dataset[key] = was;
     }
@@ -125,17 +127,17 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
   const ready = Promise.all([base, holo]).then(() => {
     if (disposed) return false;
     on = true;
-    if (plain) { id = 'white'; console.warn(`${plain.message}. Only the white look is available.`); }
+    if (plain) { looks = SKINS.filter((s) => s.id === 'white'); id = 'white'; dropLines(); console.warn(`${plain.message}. Only the white look is available.`); }
     menuSheet(true);
     paint();
     return true;
   }).catch((e) => {
-    if (!disposed) { lost = true; undo(); console.warn(`${e.message}. The page keeps its own look.`); }
+    if (!disposed) { lost = true; deaf(); undo(); console.warn(`${e.message}. The page keeps its own look.`); }
     return false;
   });
 
   function change(next) {
-    if (!has(next) || next === id || (plain && next !== 'white')) return false;
+    if (!has(next) || next === id) return false;
     id = next;
     paint();
     onChange?.(id);
@@ -143,15 +145,15 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
   }
   /** Changes the look and remembers it. Returns false for the skin already on, or a name there is none for. */
   function use(next) {
-    if (disposed || !has(next) || (plain && next !== 'white')) return false;
+    if (disposed || lost || !has(next)) return false;
     write(store, key, next);
     return change(next);
   }
-  const next = () => use(looks[(place() + 1) % looks.length].id);
+  const next = () => looks.length > 1 && use(looks[(place() + 1) % looks.length].id);
 
   /** The switch, one line for the settings page: trusted HTML for menu.render(). Its clicks are handled here.
    *  It borrows no .ac-* class: floors and syncSettings() take the first one they find for the shared settings.
-   *  Empty when there is one look only, and once the sheets have failed or the skin is disposed. */
+   *  Empty when there is one look only (also when holo.css did not load), and once skin.css has failed or the skin is disposed. */
   function control() {
     if (lost || disposed || looks.length < 2) return '';
     const en = lang === 'en';
@@ -168,7 +170,11 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
   };
   const elsewhere = (e) => { if (e.key === key && has(e.newValue)) change(e.newValue); }; // the same floor in another tab
   doc.addEventListener('click', press);
-  view?.addEventListener('storage', elsewhere);
+  if (store) view?.addEventListener('storage', elsewhere); // one that keeps nothing takes nothing from other tabs either
+  function deaf() {
+    doc.removeEventListener('click', press);
+    view?.removeEventListener('storage', elsewhere);
+  }
 
   return {
     get id() { return id; },
@@ -178,8 +184,7 @@ export function createUiSkin({ accent = DEFAULT_ACCENT, fallback = 'white', pane
     dispose() {
       if (disposed) return;
       disposed = true;
-      doc.removeEventListener('click', press);
-      view?.removeEventListener('storage', elsewhere);
+      deaf();
       undo();
     }
   };

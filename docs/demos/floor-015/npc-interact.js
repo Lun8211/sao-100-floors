@@ -36,9 +36,14 @@ export const STORY_PAIRS = Object.freeze([
 ]);
 
 // Forbidden pairs: Ivo & Nerys care for each other silently and NEVER walk over to meet.
-const FORBIDDEN_PAIRS = new Set(['core:ivo|core:nerys', 'core:nerys|core:ivo']);
+const isForbiddenPair = (aId, bId) =>
+  (aId === 'core:ivo' && bId === 'core:nerys') || (aId === 'core:nerys' && bId === 'core:ivo');
 
-const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+const greetPairKey = (a, b) => {
+  const sa = a.actor?.slot, sb = b.actor?.slot;
+  if (sa && sb) return sa < sb ? (sa * 65536 + sb) : (sb * 65536 + sa);
+  return a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+};
 
 function findWalkableNear(tx, tz, y, r, isWalkable, registry, ignoreA, ignoreB) {
   const test = (x, z) => {
@@ -75,7 +80,8 @@ export function createInteractDirector({ seed = 15060 } = {}) {
   const rng = createSeededRng(seed);
   const active = []; // active interactions
   const cooldownUntil = new Map(); // walkerId -> simTime when next interaction allowed
-  const greetSeen = new Map(); // pairKey -> simTime
+  const greetSeen = new Map(); // integer slot key (or string fallback) -> simTime
+  const byId = new Map(); // reused per-scan lookup (zero GC)
   let nextSeq = 1;
   let scanTimer = 0.6;
 
@@ -260,7 +266,7 @@ export function createInteractDirector({ seed = 15060 } = {}) {
       if (w.actor) w.actor.interactId = id;
       if (w._host) w._host._interactId = id;
     }
-    greetSeen.set(pairKey(a.id, b.id), now);
+    greetSeen.set(greetPairKey(a, b), now);
     active.push(it);
     return true;
   }
@@ -447,31 +453,33 @@ export function createInteractDirector({ seed = 15060 } = {}) {
     if (scanTimer > 0 || walkers.length < 2) return;
     scanTimer = 0.85;
 
-    // Build quick lookup by id
-    const byId = new Map();
+    // Build quick lookup by id (reused Map, zero GC)
+    byId.clear();
     for (let i = 0; i < walkers.length; i++) byId.set(walkers[i].id, walkers[i]);
 
-    // 2a. Priority STORY_PAIRS first!
+    // 2a. Priority STORY_PAIRS first! (zero temporary array allocations)
+    const tryStoryPair = (idA, idB, kind) => {
+      const wa = byId.get(idA);
+      const wb = byId.get(idB);
+      if (!wa || !wb || !canParticipate(wa, now, playerPos) || !canParticipate(wb, now, playerPos)) return false;
+      if (Math.abs(wa.y - wb.y) > 1.4) return false;
+      const d = Math.hypot(wa.x - wb.x, wa.z - wb.z);
+      if (d > 17.5) return false;
+      if (!underQuota((wa.x + wb.x) * 0.5, (wa.z + wb.z) * 0.5, walkers, 2)) return false;
+      if (kind === 'greet' && d <= 3.5) {
+        startPassingGreet(wa, wb, now);
+        return true;
+      }
+      if (d <= 17.0) {
+        return startMeeting(wa, wb, kind === 'greet' ? 'chat' : kind, now, isWalkable, registry);
+      }
+      return false;
+    };
     for (let i = 0; i < STORY_PAIRS.length; i++) {
       const sp = STORY_PAIRS[i];
-      const candidates = [[sp.a, sp.b]];
-      if (sp.proxyA) candidates.push([sp.a, sp.proxyA]);
-      if (sp.proxyB) candidates.push([sp.b, sp.proxyB]);
-      for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
-        const wa = byId.get(candidates[cIdx][0]);
-        const wb = byId.get(candidates[cIdx][1]);
-        if (!wa || !wb || !canParticipate(wa, now, playerPos) || !canParticipate(wb, now, playerPos)) continue;
-        if (Math.abs(wa.y - wb.y) > 1.4) continue;
-        const d = Math.hypot(wa.x - wb.x, wa.z - wb.z);
-        if (d > 17.5) continue;
-        if (!underQuota((wa.x + wb.x) * 0.5, (wa.z + wb.z) * 0.5, walkers, 2)) continue;
-        if (sp.kind === 'greet' && d <= 3.5) {
-          startPassingGreet(wa, wb, now);
-          break;
-        } else if (d <= 17.0) {
-          if (startMeeting(wa, wb, sp.kind === 'greet' ? 'chat' : sp.kind, now, isWalkable, registry)) break;
-        }
-      }
+      if (tryStoryPair(sp.a, sp.b, sp.kind)) continue;
+      if (sp.proxyA && tryStoryPair(sp.a, sp.proxyA, sp.kind)) continue;
+      if (sp.proxyB) tryStoryPair(sp.b, sp.proxyB, sp.kind);
     }
 
     // 2b. Nearby walkers: kids chasing, unrigged named visits, stall shopping, porter handoffs, chats, passing greets
@@ -481,7 +489,7 @@ export function createInteractDirector({ seed = 15060 } = {}) {
       for (let j = i + 1; j < walkers.length; j++) {
         const b = walkers[j];
         if (!canParticipate(b, now, playerPos)) continue;
-        if (FORBIDDEN_PAIRS.has(pairKey(a.id, b.id))) continue;
+        if (isForbiddenPair(a.id, b.id)) continue;
         if (Math.abs(a.y - b.y) > 1.4) continue;
         const d = Math.hypot(a.x - b.x, a.z - b.z);
         if (d > 12.5) continue;
@@ -518,7 +526,7 @@ export function createInteractDirector({ seed = 15060 } = {}) {
 
         // Passing greeting when two moving walkers pass close by (1.5..2.8m)
         if (!a.stationary && !b.stationary && a.speed > 0.3 && b.speed > 0.3 && d >= 1.4 && d <= 2.8) {
-          const lastG = greetSeen.get(pairKey(a.id, b.id)) ?? -1e9;
+          const lastG = greetSeen.get(greetPairKey(a, b)) ?? -1e9;
           if (now - lastG >= INTERACT_COOLDOWN && rng() < 0.45) {
             startPassingGreet(a, b, now);
             break;

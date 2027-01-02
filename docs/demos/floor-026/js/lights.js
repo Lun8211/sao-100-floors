@@ -2,33 +2,37 @@
 // nightly round, and the railing at the rim, which catches the sunset as one thin line.
 import * as THREE from 'three';
 import { FLOOR_RADIUS, LANTERN_ROUTE } from './map.js';
+import { FORMS } from './town-plan.js';
+import { WINDOWS } from './windows.js';
 import { shape, groundAt, randomFrom, curve, clamp, smooth } from './land.js';
 
 export function createLights(scene, houses) {
-  const random = randomFrom(71), at = [], who = [];
+  const random = randomFrom(71), at = [], who = [], close = []; // close: a lamp in the town, where you can walk up to it
   for (const h of houses) {
-    const w = [9, 11, 8][h.form], d = [6.4, 7, 6][h.form], c = Math.cos(h.turn), s = Math.sin(h.turn), y = shape(h.x, h.z);
+    if (h.form > 2) continue; const { w, d } = FORMS[h.form], town = h.name === 'bellwether', c = Math.cos(h.turn), s = Math.sin(h.turn), y = shape(h.x, h.z);
     const wake = random(); // everyone in a house goes to bed at about the same time
     for (const [x, z] of [[-w * .32, d / 2 + .35], [w * .34, d / 2 + .35], [-w * .32, -d / 2 - .35], [w * .34, -d / 2 - .35], [w / 2 + .35, 0], [-w / 2 - .35, 0]]) {
       if (random() < .42) continue;
-      at.push(h.x + (x * c + z * s) * h.size, y + 1.85 * h.size, h.z + (z * c - x * s) * h.size); who.push(clamp(wake * .9 + .1 * random()), .8 + .5 * random(), 0, random());
+      const one = [clamp(wake * .9 + .1 * random()), .8 + .5 * random(), 0, random()]; if (town) continue; // Bellwether's windows are its own; it takes its turn so that the villages stay as they were
+      at.push(h.x + (x * c + z * s) * h.size, y + 1.85 * h.size, h.z + (z * c - x * s) * h.size); who.push(...one); close.push(0);
     }
   }
-  for (const [x, z] of [[-6, 994], [6, 994], [-14, 1010], [14, 1010]]) { at.push(x, shape(x, z) + 3.2, z); who.push(.02, 1.5, 0, random()); } // lamps on the gate square
-  const lantern = at.length / 3; at.push(0, -500, 0); who.push(0, 1.7, 1, .5);
+  for (const [x, z] of [[-6, 994], [6, 994], [-14, 1010], [14, 1010]]) { at.push(x, shape(x, z) + 3.2, z); who.push(.02, 1.5, 0, random()); close.push(0); } // lamps on the gate square
+  for (const w of WINDOWS) if (w.lamp < 1) { at.push(w.x, w.y, w.z); who.push(w.lamp, w.size, 0, w.luck); close.push(1); }
+  const lantern = at.length / 3; at.push(0, -500, 0); who.push(0, 1.7, 1, .5); close.push(0);
 
   const geometry = new THREE.BufferGeometry(), place = new THREE.Float32BufferAttribute(at, 3).setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('position', place); geometry.setAttribute('who', new THREE.Float32BufferAttribute(who, 4)); // when they go dark, size, lantern?, luck
+  geometry.setAttribute('position', place); geometry.setAttribute('close', new THREE.Float32BufferAttribute(close, 1)); geometry.setAttribute('who', new THREE.Float32BufferAttribute(who, 4)); // when they go dark, size, lantern?, luck
   const uniforms = { uLamps: { value: 0 }, uLantern: { value: 0 }, uTime: { value: 0 }, uFar: { value: .0002 }, uPixels: { value: 1000 } };
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `
-    attribute vec4 who;uniform float uLamps,uLantern,uTime,uFar,uPixels;varying vec3 vGlow;
+    attribute float close;attribute vec4 who;uniform float uLamps,uLantern,uTime,uFar,uPixels;varying vec3 vGlow;
     void main(){
       vec4 v=viewMatrix*vec4(position,1.);float far=-v.z,on=mix(smoothstep(who.x-.03,who.x+.03,uLamps),uLantern,who.z);
       // A window a kilometre away is smaller than a dot on the screen, so it is drawn as a small soft dot.
       float size=mix(2.2,3.4,who.z)*who.y*uPixels/far,least=mix(3.2,8.,who.z)*uPixels/1100.;
       gl_PointSize=clamp(size,least,60.);
       float flame=1.+.10*sin(uTime*(2.1+who.w*2.)+who.w*50.)+.06*sin(uTime*5.3+who.w*90.);
-      vGlow=mix(vec3(1.,.44,.12),vec3(1.,.60,.23),who.w)*on*flame*mix(4.6,7.5,who.z)*exp(-pow(far*uFar,2.))*mix(.55,1.,clamp(size/least,0.,1.));
+      vGlow=mix(vec3(1.,.44,.12),vec3(1.,.60,.23),who.w)*on*flame*mix(4.6,7.5,who.z)*exp(-pow(far*uFar,2.))*mix(.55,1.,clamp(size/least,0.,1.))*mix(1.,smoothstep(85.,170.,far),close); // close by, the window itself shines (house-look.js)
       gl_Position=on<.01?vec4(2.,2.,2.,1.):projectionMatrix*v;
     }`, fragmentShader: `
     varying vec3 vGlow;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4(vGlow*(pow(1.-r,2.2)+.9*(1.-smoothstep(.20,.42,r))),1.);}` }));
@@ -60,10 +64,12 @@ export function createLights(scene, houses) {
   const total = long.at(-1), light = new THREE.Vector3();
   return {
     lantern: light, get lit() { return uniforms.uLantern.value; },
-    update(time, lit, fog, camera, height, day, player) {
+    /** scout: whoever carries the lantern (scout.js); without them it goes its round alone. */
+    update(time, lit, fog, camera, height, day, player, scout) {
       uniforms.uTime.value = time; uniforms.uLamps.value = lit.lamps; uniforms.uFar.value = fog.density * .7; uniforms.uPixels.value = height * camera.projectionMatrix.elements[5] / 2;
-      points.visible = lit.lamps > .01 || day.phase === 'night';
-      if (day.phase === 'night') {
+      points.visible = lit.lamps > .01 || day.phase === 'night' || scout?.lit > 0;
+      if (scout) { light.set(scout.lamp.x, scout.lamp.y - .17, scout.lamp.z); uniforms.uLantern.value = scout.lit; place.setXYZ(lantern, light.x, light.y, light.z); place.clearUpdateRanges(); place.addUpdateRange(lantern * 3, 3); place.needsUpdate = true; }
+      else if (day.phase === 'night') {
         const gone = day.night * total; let i = 1; while (i < long.length - 1 && long[i] < gone) i++;
         const t = clamp((gone - long[i - 1]) / (long[i] - long[i - 1])), x = route[i - 1][0] + (route[i][0] - route[i - 1][0]) * t, z = route[i - 1][1] + (route[i][1] - route[i - 1][1]) * t;
         light.set(x, groundAt(x, z) + 1.6 + .05 * Math.sin(time * 3.4), z); place.setXYZ(lantern, light.x, light.y, light.z); place.clearUpdateRanges(); place.addUpdateRange(lantern * 3, 3); place.needsUpdate = true;

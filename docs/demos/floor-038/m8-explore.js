@@ -260,6 +260,7 @@ export function createExplore(api) {
   // ---------------------------------------------------------------- 狀態
   const st = { mode: 'walk', x: 0, n: 0, y: 0, layer: 'ground', eyeY: 0, yaw: 0, pitch: 0, fx: 0, fn: 0, fy: 400, flySpeed: 60, block: '', blockAt: 0 };
   let active = false, inited = false, lastSafe = null, tour = null, devOn = false, alwaysRun = false, helpOn = true, shadowPending = false, skyOk = !!api.skyRef, skyErr = '';
+  const fast = () => keys.has('ShiftLeft') || keys.has('ShiftRight') || !!(api.phone && alwaysRun); // 加速：Shift，手機是「跑步」鍵
   const keys = new Set(), stick = { x: 0, y: 0, id: null }, home = { walk: 'w-mouth', fly: 'f-bridge' };
   const fog = new THREE.FogExp2(api.skyRef ? api.skyRef.fog.color.getHex() : 0xb4c4d2, 0.00016);
   const bearing = () => (((-st.yaw * R2D) % 360) + 360) % 360;
@@ -277,7 +278,7 @@ export function createExplore(api) {
   function setMode(mode) {
     st.mode = mode === 'fly' ? 'fly' : 'walk';
     $('m8-mode-tag').textContent = st.mode === 'fly' ? '飛行（開發檢視）' : '步行';
-    $('m8-mode').textContent = st.mode === 'fly' ? '切回步行（F）' : '切到飛行（F）';
+    $('m8-mode').textContent = (st.mode === 'fly' ? '切回步行' : '切到飛行') + (api.phone ? '' : '（F）');
     $('m8-land').disabled = st.mode !== 'fly';
     renderHelp(); syncUrl();
   }
@@ -344,7 +345,7 @@ export function createExplore(api) {
     tour = { id: t.id, name: t.name, pts, i: 1, len: 0, time: 0, stuck: 0, total, dir: -st.yaw, speed: o.speed || xt.speed || 18, ctl: typeof xt.ctl === 'function' ? xt.ctl : null };
     st.pitch = -2 * D2R;
     $('m8-tour-go').textContent = '■ 停止導覽';
-    toast(`導覽：${t.name}（圖上 ${total.toFixed(0)} m；按住 Shift 加速，WASD 接管）`);
+    toast(api.phone ? '導覽開始，推搖桿就由你走' : `導覽：${t.name}（圖上 ${total.toFixed(0)} m；按住 Shift 加速，WASD 接管）`); // 手機只留一行；路線名稱在面板的選單裡
     return true;
   }
   function endTour(msg, warn) {
@@ -352,7 +353,7 @@ export function createExplore(api) {
     if (msg) toast(msg, warn);
   }
   function tourStep(dt) {
-    const U = tour, C = U.ctl ? U.ctl(U, st, dt) : null, speed = ((C && C.speed) || U.speed) * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3 : 1);
+    const U = tour, C = U.ctl ? U.ctl(U, st, dt) : null, speed = ((C && C.speed) || U.speed) * (fast() ? 3 : 1);
     let budget = C && C.hold ? 0 : speed * dt;
     U.time += dt;
     while (budget > 0 && U.i < U.pts.length) {
@@ -383,7 +384,7 @@ export function createExplore(api) {
 
   // ---------------------------------------------------------------- 輸入
   let drag = null, urlTimer = 0;
-  canvas.addEventListener('pointerdown', (e) => { if (!active) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', (e) => { if (!active || (api.mobile && drag)) return; /* 觸控：兩指時只跟先按下的那一根 */ drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => {
     if (!active || !drag || e.pointerId !== drag.id) return;
     const k = (WALK.fov * D2R) / Math.max(1, canvas.clientHeight);
@@ -394,6 +395,7 @@ export function createExplore(api) {
   const endDrag = (e) => { if (drag && e.pointerId === drag.id) { drag = null; syncUrl(); } };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+  if (api.mobile) canvas.addEventListener('lostpointercapture', endDrag);
   canvas.addEventListener('wheel', (e) => { if (active && st.mode === 'fly') st.flySpeed = clamp(st.flySpeed * Math.exp(-Math.sign(e.deltaY) * 0.2), 5, 600); }, { passive: true });
   const HOLD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
   addEventListener('keydown', (e) => {
@@ -411,10 +413,11 @@ export function createExplore(api) {
     const el = $('m8-stick'), knob = el.firstElementChild;
     el.hidden = false;
     const move = (e) => { const r = el.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), l = Math.max(1, Math.hypot(dx, dy) / 42); stick.x = dx / 42 / l; stick.y = -dy / 42 / l; knob.style.transform = `translate(${stick.x * 32}px, ${-stick.y * 32}px)`; };
-    const end = () => { stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; };
-    el.addEventListener('pointerdown', (e) => { stick.id = e.pointerId; el.setPointerCapture(e.pointerId); move(e); });
+    const end = (e) => { if (e.pointerId !== stick.id) return; stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; syncUrl(); }; // 只用搖桿走也要記下位置
+    el.addEventListener('pointerdown', (e) => { if (stick.id !== null) return; stick.id = e.pointerId; el.setPointerCapture(e.pointerId); move(e); });
     el.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) move(e); });
-    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, end); // 只認按住搖桿的那根手指；失去捕捉也算放開，搖桿才不會卡死
+    if (api.phone) api.phone.onTurn(() => end({ pointerId: stick.id })); // 轉手機時搖桿換了位置，先放開
   }
   $('m8-back').onclick = () => api.exitExplore();
   $('m8-mode').onclick = toggleMode;
@@ -423,7 +426,7 @@ export function createExplore(api) {
   $('m8-safe').onclick = safe;
   $('m8-land').onclick = land;
   $('m8-dev').onclick = () => setDev(!devOn);
-  $('m8-run').onclick = () => { alwaysRun = !alwaysRun; $('m8-run').setAttribute('aria-pressed', String(alwaysRun)); };
+  $('m8-run').onclick = () => { alwaysRun = !alwaysRun; $('m8-run').setAttribute('aria-pressed', String(alwaysRun)); if (api.phone) api.phone.setRun(alwaysRun); };
   $('m8-copy').onclick = () => { history.replaceState(null, '', `?${urlParams()}`); navigator.clipboard.writeText(location.href).then(() => toast('已複製可重現的網址'), () => toast(location.href)); };
   { const vs = $('m8-view'), groups = {};
     for (const v of [...M8.VIEWS, ...M8.EXTRA.views]) { const og = (groups[v.grp] ||= vs.appendChild(Object.assign(document.createElement('optgroup'), { label: v.grp }))); og.append(Object.assign(document.createElement('option'), { value: v.id, textContent: `${v.mode === 'fly' ? '✈ ' : '🚶 '}${v.name}` })); }
@@ -436,6 +439,12 @@ export function createExplore(api) {
     const h = $('m8-help');
     h.hidden = !helpOn;
     if (!helpOn) return;
+    if (api.phone) { // 手機沒有鍵盤：只寫觸控操作
+      h.innerHTML = st.mode === 'fly'
+        ? '<b>飛行（開發檢視）</b><br><b>左下搖桿</b> 平移　<b>拖曳畫面</b> 環視　<b>跑步</b> 加速 ×5<br><b>切回步行</b> 會落回最後安全路面'
+        : '<b>步行</b>（眼高 1.62 m、視角 60°）<br><b>左下搖桿</b> 走路　<b>拖曳畫面</b> 轉頭　<b>右下「跑步」</b> 按一下切換<br>平緩野地可離開道路；陡崖、深水、建物、洞壁會擋住';
+      return;
+    }
     h.innerHTML = st.mode === 'fly'
       ? '<b>飛行（開發檢視）</b><br><b>拖曳</b> 環視　<b>WASD</b> 平移　<b>Q／E</b> 降／升<br><b>Shift</b> 加速 ×5　<b>滾輪</b> 調速<br><b>空白</b> 停止　<b>R</b> 重置　<b>F</b> 切回步行（落回最後安全路面）<br><b>L</b> 鏡頭下方落地　<b>G</b> 最近安全點<br><b>M</b> 開發圖層　<b>C</b> 複製網址　<b>H</b> 收合提示　<b>Esc</b> 返回地形圖'
       : '<b>步行</b>（眼高 1.62 m、視角 60°）<br><b>拖曳／方向鍵</b> 轉頭　<b>WASD</b> 行走　<b>Shift</b> 跑步<br>平緩野地可離開道路；陡崖、深水、建物、洞壁會擋住<br><b>T</b> 沿路導覽　<b>空白</b> 停止　<b>R</b> 重置　<b>G</b> 回最近安全點<br><b>F</b> 切到飛行　<b>V</b> 常跑　<b>M</b> 開發圖層<br><b>C</b> 複製網址　<b>H</b> 收合提示　<b>Esc</b> 返回地形圖';
@@ -447,6 +456,7 @@ export function createExplore(api) {
     p.set('az', bearing().toFixed(1)); p.set('el', (-st.pitch * R2D * -1).toFixed(1));
     if (devOn) p.set('dev', 1);
     if (q.get('sky') === '0') p.set('sky', 0);
+    if (q.get('dynres') === '0') p.set('dynres', 0);
     if (q.get('grid')) p.set('grid', q.get('grid'));
     if (M13) p.set('m13', M13.mode);
     if (M13 && M13.city) { p.set('count', M13.city.want); if (q.get('near')) p.set('near', q.get('near')); }
@@ -488,7 +498,7 @@ export function createExplore(api) {
   function frame(ts) {
     const iv = lastTs === null ? null : ts - lastTs, dt = Math.min(iv === null ? 0 : iv / 1000, 0.05), c0 = probe ? performance.now() : 0;
     lastTs = ts;
-    const turn = 1.3 * dt, shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const turn = 1.3 * dt, shift = fast();
     if (keys.has('ArrowLeft')) st.yaw += turn;
     if (keys.has('ArrowRight')) st.yaw -= turn;
     if (keys.has('ArrowUp')) st.pitch = Math.min(1.45, st.pitch + turn);

@@ -12,7 +12,7 @@ What counts as a definition / reference:
   - Markdown under systems/items/ or floors/*/items/ with frontmatter item_id
     -> definition.
   - YAML / JSON under floors/ or systems/items/: a mapping with item_id plus a
-    name field (name_zh, name_en, name) -> definition; item_id alone -> reference.
+    name field (name_zh, name_en, name_ja, name) -> definition; item_id alone -> reference.
     An inline `la_item: {id: x, name_zh: y}` is read the same way.
   - Any key ending in _item_id (la_item_id, linked_item_id ...) in YAML / JSON,
     or written as `la_item_id: x` in floor Markdown -> reference.
@@ -35,8 +35,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NAME_KEYS = ("name_zh", "name_en", "name")
-COMPARE_KEYS = ("name_zh", "name_en", "name", "category")
+NAME_KEYS = ("name_zh", "name_en", "name_ja", "name")
+COMPARE_KEYS = (*NAME_KEYS, "category")
 FRONTMATTER = re.compile(r"^\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|$)", re.S)
 KEY_LINE = re.compile(r"^(\s*)(-\s+)?([A-Za-z_][\w]*)\s*:\s*(.*?)\s*$")
 FLOW_MAP = re.compile(r"\{([^{}]*\bitem_id\s*:[^{}]*)\}")

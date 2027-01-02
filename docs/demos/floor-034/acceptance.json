@@ -1,0 +1,84 @@
+{
+  "demo": "docs/demos/floor-034/index.html",
+  "ready_timeout_ms": 60000,
+  "settle_ms": 4000,
+  "sample_ms": 2000,
+  "budgets": {
+    "desktop": {
+      "draw_calls": 450,
+      "triangles": 1100000,
+      "texture_mb": 320
+    },
+    "phone": {
+      "draw_calls": 450,
+      "triangles": 1100000,
+      "texture_mb": 320
+    }
+  },
+  "views": [
+    {
+      "name": "plaza",
+      "query": "skipLogin=1&skyHour=10",
+      "camera": {
+        "position": [
+          0,
+          8,
+          32
+        ],
+        "target": [
+          0,
+          2,
+          14
+        ]
+      }
+    },
+    {
+      "name": "commercial",
+      "query": "skipLogin=1&skyHour=10",
+      "camera": {
+        "position": [
+          46,
+          9,
+          58
+        ],
+        "target": [
+          58,
+          3,
+          40
+        ]
+      }
+    },
+    {
+      "name": "field-b-wolf",
+      "query": "skipLogin=1&skyHour=10",
+      "camera": {
+        "position": [
+          0,
+          9,
+          -212
+        ],
+        "target": [
+          0,
+          2,
+          -228
+        ]
+      }
+    },
+    {
+      "name": "field-c-cub",
+      "query": "skipLogin=1&skyHour=10",
+      "camera": {
+        "position": [
+          208,
+          8,
+          -168
+        ],
+        "target": [
+          222,
+          2,
+          -186
+        ]
+      }
+    }
+  ]
+}

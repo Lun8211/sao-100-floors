@@ -21,7 +21,8 @@ import { createClash, between } from './clash.mjs';
 import { createFx } from './fx.mjs';
 import { createSkillFx } from './skill-fx.mjs';
 import { createProps } from './props.mjs';
-import { fill } from './prime.mjs';
+import { createPrimer, fill, pictures } from './prime.mjs';
+import { inSteps, within } from './steps.mjs';
 import { oathEvents } from '../ui/oath.mjs';
 import { createCull } from './cull.mjs';
 import { createSlices } from './slice.mjs';
@@ -29,6 +30,8 @@ import { disposeTree } from './dispose.mjs';
 import { createSteady, dodgeBy, steerBy } from './steady.mjs';
 import { sin, cos, min, max, PI, atan2, hypot, round, abs, clamp, mix, smooth, ease, wrap } from './math.mjs';
 import { frostPetals } from './petal-frost.mjs';
+import { orbit, tilted } from './orbit.mjs';
+import { createCarry } from '../quest/carry.mjs';
 D.setup(CFG);
 const { RULE } = D,
   WALK = RULE.walk,
@@ -36,7 +39,7 @@ const { RULE } = D,
 const SLOW = { time: 0.55, rate: 0.18, push: 0.2, fov: 0.16 }; // 彈反慢動作：數值同眠櫻庭
 const FALL = { low: 0.4, mid: 1, high: 1.35 }; // 選單的花瓣密度
 
-export function createWalkZone(ctx, def) {
+export const createWalkZone = inSteps(function* (ctx, def) {
   const { renderer, scene, camera, sky, sound, hud, t, prefs, flash, SKY, skyFog } = ctx;
   const root = new THREE.Group();
   root.name = 'zone-' + def.id;
@@ -48,12 +51,16 @@ export function createWalkZone(ctx, def) {
   const hemi = new THREE.HemisphereLight('#9ccfd2', '#2b2f48', 2.1),
     key = new THREE.DirectionalLight('#bcd4ee', 2.2);
   root.add(hemi, key, key.target);
-  const env = makeEnv(renderer),
-    stage = def.build({ env, ctx });
+  yield;
+  const env = makeEnv(renderer);
+  yield;
+  const stage = yield* within(def.build, { env, ctx });
   root.add(stage.scene);
+  yield;
   const cull = createCull(stage.scene), // 只畫鏡頭裡的房子、樹、花燈
-    slices = createSlices(stage.scene); // 大網格只畫鏡頭裡的那幾段
-  const me = createFighter({ role: 'player', env });
+    slices = yield* createSlices.steps(stage.scene); // 大網格只畫鏡頭裡的那幾段
+  yield;
+  const me = yield* createFighter.steps({ role: 'player', env });
   root.add(me.root, me.world);
   // 劍尖下面的地面多高（core/motion.mjs：劍尖碰到地就停住）
   me.ground = (x, z) => stage.stand(x, z);
@@ -64,15 +71,17 @@ export function createWalkZone(ctx, def) {
   U.uFrost = frostPetals(petals.mesh);
   root.add(petals.mesh);
   U.uLit.value = 0;
+  yield;
   const fx = createFx({ parent: root, camera, calm: () => flash.calm }),
     arc = createSkillFx({ scene: root, camera, CFG, phone: !!ctx.touch, calm: () => flash.calm });
   const S = {
     on: false, paused: false, yaw: 0, cx: 0, cz: 0, cy: 0, t: 0, dist: 0, clock: 0, sec: [], slowT: 0, freeze: 0, shake: 0,
     zoom: 0, tx: 0, mx: 0, my: 0, run: false, look: 0, cf: 0, cr: 8, fx: 0, fz: 0, face: PI, glint: '', gone: false, north: false,
-    eye: null, shot: null, dense: 0, slow: null, act: null, lens: 1,
+    eye: null, shot: null, dense: 0, slow: null, act: null, lens: 1, pitch: 0, tilt: 0, lift: 0,
   };
   const V = new THREE.Vector3(),
     E = { x: 0, y: 0, z: 0 },
+    O = { eye: { x: 0, y: 0, z: 0 }, aim: { x: 0, y: 0, z: 0 } },
     focus = new THREE.Vector3(),
     aim = new THREE.Vector3();
   let G = fresh(),
@@ -110,7 +119,11 @@ export function createWalkZone(ctx, def) {
     say,
     home: () => home(),
   };
-  actors = def.actors?.({ zone, env, scene: root, ctx, stage }) ?? null;
+  // 主線裡身上帶的東西（quest/carry.mjs）：隨身花燈在每張走路的地圖都看得到
+  const carry = (zone.carry = createCarry({ me, env }));
+  yield;
+  if (def.actors) actors = (yield* within(def.actors, { zone, env, scene: root, ctx, stage })) ?? null;
+  yield;
   setDensity();
   const props = (zone.props = createProps({ list: stage.props ?? [], CFG, fx, arc, sfx, height, calm: () => flash.calm }));
 
@@ -179,6 +192,7 @@ export function createWalkZone(ctx, def) {
       Object.assign(S, { cx: a.from.x, cz: a.from.z });
     }
     if (a.spin) S.yaw = a.spin[0];
+    S.pitch = 0; // 演完回到平常的角度
     S.act = { ...a, t: 0, i: 0, from: { x: G.player.x, z: G.player.z } };
     G.buf = null;
     ctx.input?.reset();
@@ -201,6 +215,7 @@ export function createWalkZone(ctx, def) {
   function home(name = ctx.spawn) {
     const s = spawnAt(name);
     S.yaw = s.yaw;
+    S.pitch = S.tilt = 0;
     S.north = false;
     S.face = G.player.f;
     S.cx = G.player.x;
@@ -212,10 +227,11 @@ export function createWalkZone(ctx, def) {
     G = fresh();
     const s = spawnAt(ctx.spawn);
     Object.assign(G.player, { x: s.x, z: s.z, f: PI + s.yaw });
+    carry.lamp(!!ctx.story?.passed('light-windows'));
     actors?.begin?.(G);
     Object.assign(S, {
       on: true, paused: false, tx: 0, slowT: 0, freeze: 0, shake: 0, zoom: 0, t: 0, dist: 0, glint: '', sec: [], gone: false,
-      eye: null, shot: null, act: null, mx: 0, my: 0, run: false, look: 0, slow: { n: 0, code: 0, worst: 0 },
+      eye: null, shot: null, act: null, mx: 0, my: 0, run: false, look: 0, lift: 0, slow: { n: 0, code: 0, worst: 0 },
     });
     me.reset();
     // 進地圖時劍已經收著，不用每次都從頭收一遍
@@ -302,6 +318,7 @@ export function createWalkZone(ctx, def) {
     me.root.rotation.y = S.face + spin;
     me.update(dt);
     me.root.visible = me.world.visible = p.state !== 'down' || p.t < 0.12;
+    carry.update(S.clock, p.v);
     me.sword.glow(k ? (p.t < last + 0.08 ? 0.4 + 0.6 * smooth(p.t / k.hits[0][0]) : max(0, 1 - (p.t - last - 0.08) / 0.15)) : 0);
     arc.update(dt, p, me, foe);
   }
@@ -331,21 +348,21 @@ export function createWalkZone(ctx, def) {
       // 減少動態效果開著時不震
       sh = flash.calm ? 0 : S.shake * S.shake * 0.5,
       cr = S.cr * (1 - SLOW.push * S.zoom),
-      sx = sin(S.yaw),
-      cx = cos(S.yaw),
       fov = mix(tall ? 68 : 55, (tall ? 66 : 50) * (1 - SLOW.fov * S.zoom), T);
     if (abs(camera.fov - fov) > 0.01) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
-    // 鏡頭在背後幾公尺（層主 2026-12-25：太靠近，視野偏小。原本走路 5.4、打鬥 8）
-    E.x = mix(S.cx + sx * 6.9, S.fx + sin(S.cf) * cr, T);
-    E.y = S.cy + mix(3.3, (tall ? 5.3 : 4.35) * S.lens + max(0, S.cr - 9.8) * 0.1, T);
-    E.z = mix(S.cz + cx * 6.9, S.fz + cos(S.cf) * cr, T);
+    // 走路時繞著他轉（core/orbit.mjs）；打鬥時在對手和他的延長線上，抬頭低頭的角度慢慢收回來
+    S.tilt += (S.pitch - S.tilt) * ease(16, real);
+    orbit(S.yaw, S.tilt * (1 - T), O, tall);
+    E.x = mix(S.cx + O.eye.x, S.fx + sin(S.cf) * cr, T);
+    E.y = S.cy + mix(O.eye.y, (tall ? 5.3 : 4.35) * S.lens + max(0, S.cr - 9.8) * 0.1, T);
+    E.z = mix(S.cz + O.eye.z, S.fz + cos(S.cf) * cr, T);
     stage.eye(E, p, T, S.cy);
     camera.position.set(E.x + sin(S.clock * 71) * sh, E.y + sin(S.clock * 83) * sh, E.z);
     // S.gaze：站著看天上的東西時，鏡頭往上抬幾成（season/xmas.mjs）
-    aim.set(mix(S.cx - sx * 5, S.fx, T), S.cy + mix(1.9, 1.3, T) + (S.gaze ?? 0) * 2.6, mix(S.cz - cx * 5, S.fz, T));
+    aim.set(mix(S.cx + O.aim.x, S.fx, T), S.cy + mix(O.aim.y, 1.3, T) + (S.gaze ?? 0) * 2.6, mix(S.cz + O.aim.z, S.fz, T));
     if (S.act?.view) {
       const a = S.act,
         k = smooth(min(a.cut ? 1 : a.t / 0.9, a.leave ? 1 - a.t / a.leave : (a.dur - a.t) / 0.8));
@@ -442,14 +459,18 @@ export function createWalkZone(ctx, def) {
       z = p.z;
     if (S.on && !S.gone) {
       S.yaw += S.look * 1.9 * real;
+      S.pitch = tilted(S.pitch + S.lift * 1.1 * real + (ctx.touch?.tilt?.(real) ?? 0));
       const turn = ctx.touch?.yaw(real) ?? 0,
         busy = D.locked(G);
       if (!busy) S.yaw += turn;
-      if (busy || S.look || abs(turn) > 0.002) S.north = false;
+      // 開打之後抬頭低頭歸零：打完回到平常的角度
+      if (busy) S.pitch = 0;
+      if (busy || S.look || S.lift || abs(turn) > 0.002) S.north = false;
       if (S.north) {
         const w = wrap(S.yaw - (def.ahead?.(p) ?? 0));
         S.yaw -= w * ease(9, real);
-        S.north = abs(w) > 0.01;
+        S.pitch -= S.pitch * ease(9, real);
+        S.north = abs(w) > 0.01 || abs(S.pitch) > 0.01;
       }
       // 打鬥時前後左右以對手為準；鏡頭還沒轉到時，先換算成畫面上的方向
       if (S.act?.skip && (S.mx || S.my)) S.act.hurry = true;
@@ -576,10 +597,21 @@ export function createWalkZone(ctx, def) {
       look: v => {
         S.look = v;
       },
+      // 抬頭（-1）、低頭（1）
+      lift: v => {
+        S.lift = v;
+      },
+      // 拖曳轉視角：往右、往下各多少弧度
+      drag: (x, y) => {
+        if (S.paused || S.act || D.locked(G)) return;
+        S.yaw -= x;
+        S.pitch = tilted(S.pitch + y);
+        S.north = false;
+      },
       north: () => {
         S.north = true;
       },
-      facing: () => abs(wrap(S.yaw - (def.ahead?.(G.player) ?? 0))) > 0.35,
+      facing: () => abs(wrap(S.yaw - (def.ahead?.(G.player) ?? 0))) > 0.35 || abs(S.pitch) > 0.2,
     },
     // 標題畫面：鏡頭照 v 擺，世界照常動。v = [鏡頭, 看向, 花瓣與霧以哪裡為中心]。開始玩就解除
     shot(v) {
@@ -602,28 +634,37 @@ export function createWalkZone(ctx, def) {
       view(0, 0);
     },
     warm() {
-      const off = [],
-        cull = [];
-      root.traverse(o => {
-        if (!o.visible && !o.isLight) {
-          off.push(o);
-          o.visible = true;
-        }
-        if (o.isMesh && o.frustumCulled) {
-          cull.push(o);
-          o.frustumCulled = false;
-        }
-      });
-      const empty = fill(root);
-      slices.whole = true;
-      slices(camera);
+      const undo = bare();
       renderer.compile(scene, camera);
       renderer.render(scene, camera);
-      slices.whole = false;
-      empty();
-      for (const o of off) o.visible = false;
-      for (const o of cull) o.frustumCulled = true;
-      view(0, 0);
+      undo();
+    },
+    // 同一件事分段做（core/steps.mjs）。著色器先全部交給顯示卡在背後編，這時一張一張送貼圖；編好了再一次畫幾件。
+    // 沒編好就畫，主程式會停在那裡等。只畫在角落的兩個點上，畫面上看不到
+    *warmBit() {
+      const undo = bare(),
+        primer = createPrimer({ renderer, scene, camera }),
+        list = [];
+      scene.traverse(o => (o.isMesh || o.isPoints || o.isLine || o.isSprite) && list.push(o));
+      for (const [i, o] of list.entries()) {
+        renderer.compile(o, camera, scene);
+        if (i % 4 === 3) yield;
+      }
+      for (const map of pictures(renderer, list)) {
+        renderer.initTexture(map);
+        yield;
+      }
+      for (let n = 0; n < 300 && !renderer.info.programs.every(p => p.isReady()); n++) yield new Promise(r => setTimeout(r, 10));
+      primer.add(root);
+      renderer.setScissor(0, 0, 2, 2);
+      renderer.setScissorTest(true);
+      while (primer.left) {
+        primer.step(6);
+        yield;
+      }
+      renderer.setScissorTest(false);
+      renderer.render(scene, camera);
+      undo();
     },
     dev: {
       force() {},
@@ -640,6 +681,7 @@ export function createWalkZone(ctx, def) {
     skip: () => actors?.skip?.(),
     dispose() {
       clash.dispose();
+      carry.dispose();
       actors?.dispose?.();
       arc.dispose();
       me.dispose();
@@ -652,9 +694,34 @@ export function createWalkZone(ctx, def) {
   function give(o) {
     return Object.defineProperties(zone, Object.getOwnPropertyDescriptors(o));
   }
+  // 暖機之前：藏著的、在畫面外的、現在是空的，全部攤開來。回傳收回去的函式
+  function bare() {
+    const off = [],
+      cull = [];
+    root.traverse(o => {
+      if (!o.visible && !o.isLight) {
+        off.push(o);
+        o.visible = true;
+      }
+      if (o.isMesh && o.frustumCulled) {
+        cull.push(o);
+        o.frustumCulled = false;
+      }
+    });
+    const empty = fill(root);
+    slices.whole = true;
+    slices(camera);
+    return () => {
+      slices.whole = false;
+      empty();
+      for (const o of off) o.visible = false;
+      for (const o of cull) o.frustumCulled = true;
+      view(0, 0);
+    };
+  }
   function home2() {
     S.cx = G.player.x;
     S.cz = G.player.z;
     S.cy = height(S.cx, S.cz);
   }
-}
+});

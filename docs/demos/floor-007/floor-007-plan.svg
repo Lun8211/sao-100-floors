@@ -23,8 +23,7 @@
 <g id="streets" fill="none">
 <circle cx="0" cy="0" r="42.5" stroke="#c9bfa6" stroke-width="7" fill="none"/>
 <circle cx="0" cy="0" r="42.5" stroke="#ffffff" stroke-width="5" fill="none"/>
-<circle cx="0" cy="0" r="56.7" stroke="#c9bfa6" stroke-width="7" fill="none"/>
-<circle cx="0" cy="0" r="56.7" stroke="#ffffff" stroke-width="5" fill="none"/>
+<g id="canal-ring" data-name="水道內環"><circle cx="0" cy="0" r="55.8" stroke="#3f9db8" stroke-width="4" fill="none"/><circle cx="0" cy="0" r="53.8" stroke="#c2a368" stroke-width=".8" fill="none"/><circle cx="0" cy="0" r="57.8" stroke="#c2a368" stroke-width=".8" fill="none"/><rect x="-1.6" y="-2.6" width="3.2" height="5.2" fill="#f4f1ea" stroke="#c2a368" stroke-width=".7" transform="translate(55.6 -4.9) rotate(445)"/><rect x="-1.6" y="-2.6" width="3.2" height="5.2" fill="#f4f1ea" stroke="#c2a368" stroke-width=".7" transform="translate(45.7 32.0) rotate(125)"/><rect x="-1.6" y="-2.6" width="3.2" height="5.2" fill="#f4f1ea" stroke="#c2a368" stroke-width=".7" transform="translate(-45.7 32.0) rotate(235)"/><rect x="-1.6" y="-2.6" width="3.2" height="5.2" fill="#f4f1ea" stroke="#c2a368" stroke-width=".7" transform="translate(-55.6 -4.9) rotate(275)"/><rect x="-1.6" y="-2.6" width="3.2" height="5.2" fill="#f4f1ea" stroke="#c2a368" stroke-width=".7" transform="translate(-50.6 -23.6) rotate(295)"/><rect x="-1.6" y="-2.6" width="3.2" height="5.2" fill="#f4f1ea" stroke="#c2a368" stroke-width=".7" transform="translate(50.6 -23.6) rotate(425)"/><rect x="-4.0" y="-2.6" width="8.0" height="5.2" fill="#f4f1ea" stroke="#c2a368" stroke-width=".7" transform="translate(0.0 55.8) rotate(180)"/><rect x="-3.5" y="-2.6" width="7.0" height="5.2" fill="#f4f1ea" stroke="#c2a368" stroke-width=".7" transform="translate(-0.0 -55.8) rotate(360)"/></g>
 <path d="M39.8 -3.5L94.6 -8.3" stroke="#ffffff" stroke-width="4" fill="none"/>
 <path d="M32.8 22.9L77.8 54.5" stroke="#ffffff" stroke-width="4" fill="none"/>
 <path d="M-32.8 22.9L-77.8 54.5" stroke="#ffffff" stroke-width="4" fill="none"/>
@@ -235,7 +234,7 @@
 <g id="key">
 <rect x="-438" y="-438" width="330" height="74" rx="12" fill="#ffffff" fill-opacity=".92"/>
 <text x="-420" y="-404" font-size="27" font-weight="700" fill="#26313c">第 7 層全層地圖</text>
-<text x="-420" y="-376" font-size="17" fill="#5b6b7a">900m 規劃圖・框外座標暫定，非 canon</text>
+<text x="-420" y="-376" font-size="17" fill="#5b6b7a">900m 規劃圖・可玩區/商路 1:1・遠景示意只方向不公尺</text>
 <g transform="translate(405 -400)"><circle r="26" fill="#ffffff" fill-opacity=".92"/><path d="M0 -20L7 6L0 1L-7 6Z" fill="#d9534f"/><text y="-32" text-anchor="middle" font-size="20" font-weight="700" fill="#26313c">N</text></g>
 <g stroke="#37424e" stroke-width="3"><path d="M-420 405H-320"/></g>
 <text x="-420" y="392" font-size="17" fill="#37424e">100m</text>

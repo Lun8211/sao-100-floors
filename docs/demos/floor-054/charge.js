@@ -39,7 +39,7 @@ export function charge(m,p,dt,fx){
       const u=Math.max(0,Math.min(1,-(x*dx+z*dz)/(dx*dx+dz*dz||1)));
       const along=(p.x-v.area.x)*v.dx+(p.z-v.area.z)*v.dz;
       if((!v.wall||along<=v.area.length+.55)&&Math.hypot(x+dx*u,z+dz*u)<=v.area.width*.5){
-        v.hit=true;fx.hurt(1100);
+        v.hit=true;fx.hurt(1100,'charge');
       }
     }
     if(d<v.area.length)status.speed=1;

@@ -8,6 +8,7 @@
 // ink（0～1）是暗部的濃度：0 只會加亮，1 會先把背景壓暗再發光，刀光才有份量。
 import * as THREE from 'three';
 import { VEIL } from './aurora.mjs';
+import { PETAL_EDGE } from './petal-shape.mjs';
 
 const { PI, min, max, sin, cos, atan2, hypot } = Math;
 const u = value => ({ value });
@@ -93,8 +94,8 @@ const DUST = {
     void main(){ float d = length(v), n = noise(v * 2.2 + vS * 20. + uT * .6), a = smoothstep(1., .1, d + (n - .5) * .7) * vA * .3 * uA; gl_FragColor = vec4(uC * a * (.75 + .5 * n), a); }`,
 };
 
-/* ---------- 碎片：0 石屑、1 霜晶、2 黑羽、3 花瓣 ---------- */
-const CHIP = { stone: 0, frost: 1, feather: 2, petal: 3 };
+/* ---------- 碎片：0 石屑、1 霜晶、2 夜色的花瓣（她翼上的）、3 花瓣 ---------- */
+const CHIP = { stone: 0, frost: 1, dusk: 2, petal: 3 };
 const CHIPS = {
   life: 1.7,
   count: phone => (phone ? 16 : 34),
@@ -103,13 +104,13 @@ const CHIPS = {
     attribute vec4 aR; uniform float uT, uKind, uR, uH, uUp, uSome; varying vec2 v; varying float vA, vS;
     void main(){ v = uv * 2. - 1.; vS = aR.w; float light = step(1.5, uKind), a = mix(-uH, uH, aR.x), t = max(0., uT - aR.y * .07), go = 1. - exp(-t * mix(2.6, 3.6, light)), r = uR * (.22 + go * mix(.35, 1.05, aR.z)), fall = mix(8.5, 1.5, light);
       float y = .12 + aR.w * .35 * (1. + light) + uUp * mix(2., 4.2, aR.y) * (light > .5 ? go * .42 : t) - .5 * fall * t * t, land = max(.03, y); vec3 c = vec3(sin(a) * r, land, cos(a) * r); c.x += light * sin(t * 4. + aR.w * 9.) * .16;
-      float flying = step(.031, y), w = aR.w * 40. + t * mix(16., 5., light) * (aR.x - .5) * 2. * mix(.15, 1., flying), size = mix(mix(.06, .15, aR.z * aR.z), mix(.07, .11, aR.z), light); vec2 p = vec2(position.x * mix(.8, .5, light), position.y * mix(1., 1.9, light * step(uKind, 2.5))) * size * (uKind > .5 && uKind < 1.5 ? vec2(.5, 2.1) : vec2(1.));
+      float flying = step(.031, y), w = aR.w * 40. + t * mix(16., 5., light) * (aR.x - .5) * 2. * mix(.15, 1., flying), size = mix(mix(.06, .15, aR.z * aR.z), mix(.07, .11, aR.z), light); vec2 p = vec2(position.x * (light < .5 ? .8 : uKind < 2.5 ? .8 : .5), position.y) * size * (uKind > 1.5 && uKind < 2.5 ? 1.25 : 1.) * (uKind > .5 && uKind < 1.5 ? vec2(.5, 2.1) : vec2(1.));
       p = vec2(p.x * cos(w) - p.y * sin(w), p.x * sin(w) + p.y * cos(w)); vec4 e = modelViewMatrix * vec4(c, 1.); e.xy += p * smoothstep(.5, 3.5, -e.z); vA = smoothstep(0., .03, t) * smoothstep(1.7, .9, uT + aR.z * .35) * step(fract(aR.x * 7.7 + aR.w * 3.1), uSome); gl_Position = projectionMatrix * e; if (vA < .01) gl_Position = vec4(2., 2., 2., 1.); }`,
   fragment: `
-    uniform float uKind, uA; uniform vec3 uC; varying vec2 v; varying float vA, vS;
+    uniform float uKind, uA; uniform vec3 uC; varying vec2 v; varying float vA, vS; ${PETAL_EDGE}
     void main(){ float a = vA * uA; if (uKind < .5) { if (abs(v.x) * (1.1 + vS) + abs(v.y) > 1.) discard; gl_FragColor = vec4(mix(vec3(.09, .11, .15), vec3(.42, .5, .6), step(v.x * .6 + .1, v.y)) * a, a); }
       else if (uKind < 1.5) { float d = abs(v.x) + abs(v.y); if (d > 1.) discard; gl_FragColor = vec4(mix(uC, vec3(1.), smoothstep(.55, 0., d)) * a * 1.2, a * .3); }
-      else if (uKind < 2.5) { float x = abs(v.x) / max(.05, sqrt(1. - v.y * v.y)); if (x > 1.) discard; gl_FragColor = vec4((vec3(.02, .02, .045) + uC * (smoothstep(.62, 1., x) * .8 + smoothstep(.1, 0., abs(v.x)) * .25)) * a, a * .92); }
+      else if (uKind < 2.5) { float e = petalEdge(vec2(v.x * .44, v.y * .51 + .51)); if (e > 0.) discard; float rim = smoothstep(-.6, 0., e); gl_FragColor = vec4((mix(vec3(.05, .03, .08), vec3(.4, .24, .34), rim * .7 + .2 * smoothstep(0., 1., v.y)) + uC * smoothstep(-.3, 0., e) * .45) * a, a * .92); }
       else { float x = abs(v.x) / max(.05, 1. - pow(abs(v.y), 1.6)); if (x > 1. || v.y > .86 + .1 * abs(v.x)) discard; gl_FragColor = vec4(uC * (.65 + .4 * vS) * a, a * .9); } }`,
 };
 

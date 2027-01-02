@@ -1,8 +1,9 @@
 // You: the shared character, walking on the hill, and the camera behind them.
 import * as THREE from 'three';
 import { createFollowCamera } from '../../../shared/camera/follow-camera.js';
-import { groundAt, pits, clamp, mix, smooth } from './land.js';
+import { groundAt, pits, clamp, mix, smooth, distanceTo, southPath } from './land.js';
 import { START, WALK_LIMIT } from './map.js';
+import { TOWN } from './town-plan.js';
 import { createStick } from './touch.js';
 import { createHold } from './hold.js';
 
@@ -13,15 +14,18 @@ export const WALK = 2.1, RUN = 5.2; // metres a second. The town is 8 minutes fr
 const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', ShiftLeft: 'run', ShiftRight: 'run' };
 const typing = e => [e.target, document.activeElement].some(n => n && (/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName) || n.isContentEditable));
 
-export function createPlayer({ canvas, camera, solid, tall = [], still = { matches: false }, onEdge, onKey, onStep, onFall }) {
+/** town: what stops you there (town-solid.js). */
+export function createPlayer({ canvas, camera, solid, town, tall = [], still = { matches: false }, onEdge, onKey, onStep, onFall }) {
   const body = new THREE.Group(); body.rotation.order = 'YXZ';
   const held = new Set(), at = new THREE.Vector3(START[0], groundAt(START[0], -START[1]), -START[1]);
   let avatar = null, yaw = 0, pitch = .16, heading = Math.PI, speed = 0, phase = 0, on = false, drag = null, zoom = 4.6, want = 4.6, walked = 0, bank = 0, rest = null, low = 0, wide = 0;
-  const cast = (o, d, far) => { // stop where the camera arm would enter the hill
+  const cast = (o, d, far) => { // stop where the camera arm would enter the hill or a house
+    const wall = town.cast(o, d, far); far = Math.min(far, wall);
     for (let t = .4; t <= far; t += .4) if (o.y + d.y * t < groundAt(o.x + d.x * t, o.z + d.z * t) + .32 + (hole && hole.k(o.x + d.x * t, o.z + d.z * t) > .4 ? .45 : 0)) return Math.max(.3, t - .4);
-    return Infinity;
+    return wall;
   };
   let drop = null, dazed = 0, climb = null, hole = null; // falling, getting your breath back, climbing out, and the hole you are in
+  let regard = null; // turning toward somebody you talk with, and the view easing to the side so you don't stand in front of them
   let tug = null, hold = null; // pulling Burr by the ruff, and what moves your arms while you do
   const follow = createFollowCamera({ distance: zoom, height: TALL, follow: 14, cast, capsules: tall });
   const stick = createStick(canvas), stop = () => { held.clear(); stick.still(); drag = null; canvas.classList.remove('dragging'); };
@@ -31,7 +35,7 @@ export function createPlayer({ canvas, camera, solid, tall = [], still = { match
     [window, 'blur', stop],
     [document, 'visibilitychange', () => document.hidden && stop()],
     [canvas, 'pointerdown', e => { if (!on || e.button > 0 || e.ctrlKey) return; if (!rest && !climb && stick.down(e)) { canvas.setPointerCapture(e.pointerId); canvas.focus({ preventScroll: true }); return; } if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging'); canvas.focus({ preventScroll: true }); }],
-    [canvas, 'pointermove', e => { if (stick.move(e)) return; if (!drag || drag.id !== e.pointerId) return; if (e.pointerType === 'mouse' && !e.buttons) { drag = null; canvas.classList.remove('dragging'); return; } yaw -= (e.clientX - drag.x) * .0045; pitch = clamp(pitch + (e.clientY - drag.y) * .0035, rest ? -1.3 : -.42, 1.1); if (rest?.swing) { rest.swing = null; rest.eyes = true; } if (tug) tug.swing = null; drag.x = e.clientX; drag.y = e.clientY; }],
+    [canvas, 'pointermove', e => { if (stick.move(e)) return; if (!drag || drag.id !== e.pointerId) return; if (e.pointerType === 'mouse' && !e.buttons) { drag = null; canvas.classList.remove('dragging'); return; } yaw -= (e.clientX - drag.x) * .0045; pitch = clamp(pitch + (e.clientY - drag.y) * .0035, rest ? -1.3 : -.42, 1.1); if (rest?.swing) { rest.swing = null; rest.eyes = true; } if (tug) tug.swing = null; if (regard) regard.swing = 0; drag.x = e.clientX; drag.y = e.clientY; }],
     [canvas, 'pointerup', e => { if (stick.up(e) || drag?.id !== e.pointerId) return; drag = null; canvas.classList.remove('dragging'); }],
     [canvas, 'pointercancel', e => { if (stick.up(e) || drag?.id !== e.pointerId) return; drag = null; canvas.classList.remove('dragging'); }],
     [canvas, 'wheel', e => { if (!on) return; e.preventDefault(); if (rest) { // sitting, the wheel steps back out of your own eyes, and in again
@@ -42,8 +46,8 @@ export function createPlayer({ canvas, camera, solid, tall = [], still = { match
   for (const [node, type, run, options] of listen) node.addEventListener(type, run, options);
 
   function blocked(x, z) {
-    if (Math.hypot(x, z) > WALK_LIMIT.radius || -z < WALK_LIMIT.south) return onEdge?.(), true;
-    return false;
+    if (Math.hypot(x, z) < WALK_LIMIT.hill || Math.hypot(x - TOWN.x, z - TOWN.z) < WALK_LIMIT.town || (z > 0 && z < TOWN.z - 70 && distanceTo(southPath, x, z) < WALK_LIMIT.slope)) return false;
+    return onEdge?.(), true;
   }
   // Through your own eyes the view is a little wider, enough to see the blossom overhead.
   function widen(dt, open) {
@@ -148,9 +152,14 @@ export function createPlayer({ canvas, camera, solid, tall = [], still = { match
     /** How hard you are pulling him, 0 to 1; or -1 when you aren't holding him at all. */
     get pulling() { return tug ? tug.strain : -1; }, letGo() { if (!tug) return; const since = tug.time - tug.path.seconds; if (since < .2) giveUp(); else tug.end = Math.min(tug.end, since); },
     body, at, follow, stop,
+    /** Turn to someone at (x, z), and let the view show them beside you. */
+    face(x, z) {
+      if (rest || drop || climb || tug) return; const to = Math.atan2(x - at.x, z - at.z), off = Math.atan2(Math.sin(yaw + Math.PI - to), Math.cos(yaw + Math.PI - to)), far = Math.max(1, Math.hypot(x - at.x, z - at.z)), beside = Math.min(.20, Math.atan(Math.tan(VIEW * Math.PI / 360) * camera.aspect) * .60), side = Math.min(.95, beside + Math.asin(Math.min(.95, zoom * Math.sin(beside) / far))); // beside: how far from the middle of the picture they should be, less on a narrow screen
+      regard = { to, time: 0, yaw, swing: Math.abs(off) < side ? (off < 0 ? -side : side) - off : 0 };
+    },
     get yaw() { return yaw; }, get speed() { return speed; }, get walked() { return walked; },
     look(y, p) { yaw = y; if (p !== undefined) pitch = p; },
-    place(x, z, facing) { if (rest || drop || climb || tug) { hold?.free(); rest = drop = climb = tug = null; low = 0; body.rotation.set(0, heading, 0); avatar?.setEmote(null, { fadeIn: 0 }); follow.setOptions({ capsules: tall, height: TALL, minDistance: .35, wallGap: .25, probeRadius: .2 }); } hole = null; dazed = 0; at.set(x, groundAt(x, z), z); if (facing !== undefined) heading = facing; follow.reset(); },
+    place(x, z, facing) { regard = null; if (rest || drop || climb || tug) { hold?.free(); rest = drop = climb = tug = null; low = 0; body.rotation.set(0, heading, 0); avatar?.setEmote(null, { fadeIn: 0 }); follow.setOptions({ capsules: tall, height: TALL, minDistance: .35, wallGap: .25, probeRadius: .2 }); } hole = null; dazed = 0; at.set(x, groundAt(x, z), z); if (facing !== undefined) heading = facing; follow.reset(); },
     enable(v) { on = v; if (!v) stop(); },
     wear(a) { avatar = a; hold = createHold(a); body.add(a.group); a.group.traverse(o => { if (o.isMesh) o.castShadow = !!o.isSkinnedMesh; }); /* the sword is finely made, and its shadow would only fall on your own back */ },
     get resting() { return rest && !rest.up ? rest.time : -1; }, // seconds since you sat down, or -1
@@ -178,7 +187,10 @@ export function createPlayer({ canvas, camera, solid, tall = [], still = { match
       const { way } = stick, running = held.has('run') || way.run, much = x || z ? 1 : way.much; if (!x && !z) { x = way.x; z = way.z; }
       const moving = on && (x || z) && dazed < .25, goal = moving ? (running ? RUN : WALK * much) : 0;
       speed = mix(speed, goal, 1 - Math.exp(-dt * (goal ? 6 : 9))); if (speed < .02) speed = 0;
-      let turn = 0;
+      let turn = 0; if (moving) regard = null;
+      if (regard) {
+        regard.time += dt; const gap = Math.atan2(Math.sin(regard.to - heading), Math.cos(regard.to - heading)); heading += gap * (1 - Math.exp(-dt * 5)); if (regard.swing) yaw = regard.yaw + regard.swing * (still.matches ? 1 : ease(regard.time / 1.1)); if (regard.time > 1.4) regard = null; // with less movement it is a cut
+      }
       if (moving) {
         const aim = Math.atan2(x, z) + yaw, gap = Math.atan2(Math.sin(aim - heading), Math.cos(aim - heading));
         turn = gap * (1 - Math.exp(-dt * 9)); heading += turn;
@@ -191,6 +203,7 @@ export function createPlayer({ canvas, camera, solid, tall = [], still = { match
         if (!hole && !running) for (const p of pits) if (p.open && p.k(at.x, at.z) >= 1) { // you stop at the edge, unless you run
           const k = p.k(nx, nz), lip = 1 + .38 / p.r; if (k < lip) { nx = p.x + (nx - p.x) * lip / k; nz = p.z + (nz - p.z) * lip / k; }
         }
+        [nx, nz] = town.step(at.x, at.z, nx, nz);
         if (!blocked(nx, nz)) { walked += Math.hypot(nx - at.x, nz - at.z); at.x = nx; at.z = nz; } else speed = 0;
       }
       if (hole) keepIn(hole);

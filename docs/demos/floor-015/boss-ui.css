@@ -1,4 +1,4 @@
-/* ai_assisted: true · human_reviewed: false
+/* ai_assisted: true · human_reviewed: true
  * Floor 015 boss page: fight HUD, preparation and result screens. Loaded after the shared skins (S54) and ui-base.css. */
 main, #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #game-canvas { touch-action: none; }
@@ -75,14 +75,15 @@ body:has(.modal-backdrop:not(.hidden)) .th-root:not(.th-editing) { display: none
   :root { --l: max(14px, env(safe-area-inset-left)); --r: max(14px, env(safe-area-inset-right)); --t: max(12px, env(safe-area-inset-top)); --b: max(14px, env(safe-area-inset-bottom)); }
   .fps-badge { display: none; } .timer-readout { font-size: 18px; } .util-row a:not(#link-world-top) { display: none; }
   .tide-telemetry { gap: 12px; font-size: 12px; }
-  .belt { bottom: auto; top: calc(var(--t) + 52px); gap: 14px; } .crystal-gem { width: 16px; height: 21px; } .switch-meter { width: 104px; font-size: 12px; } .lock-pill { display: none; }
+  .belt { bottom: auto; top: calc(var(--t) + 52px); gap: 14px; } .crystal-gem { width: 16px; height: 21px; } .switch-meter { width: auto; min-width: 104px; font-size: 12px; white-space: nowrap; } .lock-pill { display: none; }
   #callout-toast { font-size: 17px; padding: 4px 34px; bottom: 34vh; } .modal-card { padding: 18px 0; margin: 0; } .modal-desc { font-size: 14.5px; line-height: 1.65; }
 }
 @media (max-width: 760px) and (orientation: portrait) {
-  .player-hud { width: calc(100vw - 28px); } .util-bar { top: calc(var(--t) + 44px); } .us-boss { top: calc(var(--t) + 118px); width: calc(100vw - 28px); } #climb-alert { top: 248px; font-size: 14px; } .switch-meter { width: 56px; } .util-bar { gap: 6px; }
+  .player-hud { width: calc(100vw - 28px); } .util-bar { top: calc(var(--t) + 44px); gap: 10px; } .belt { top: calc(var(--t) + 90px); } .us-boss { top: calc(var(--t) + 126px); width: calc(100vw - 28px); } #climb-alert { top: 256px; font-size: 14px; } /* buttons, then crystals and clock, then the boss: one row each */
   .modal-backdrop { background: rgba(var(--us-scrim), .82); padding: 0 14px; align-items: flex-start; } .weapon-grid, .mode-row { grid-template-columns: 1fr; } .stats-grid { grid-template-columns: 1fr 1fr; } .modal-footer { flex-direction: column-reverse; } .weapon-meta br { display: none; }
 }
-@media (max-height: 520px) and (orientation: landscape) { .player-hud { width: 28vw; } .us-boss { top: var(--t); width: 38vw; } .util-row { flex-direction: row; } #climb-alert { top: 104px; font-size: 14px; } .modal-backdrop { align-items: flex-start; } }
+@media (max-height: 520px) and (orientation: landscape) { .player-hud { width: 28vw; } .us-boss { top: var(--t); left: calc(var(--l) + 28vw + 14px); right: calc(var(--r) + 236px); width: auto; transform: none; } /* between the life bar and the five buttons */ .util-row { flex-direction: row; } #climb-alert { top: 104px; font-size: 14px; } .modal-backdrop { align-items: flex-start; } }
+@media (max-height: 520px) and (max-width: 760px) and (orientation: landscape) { .us-boss { white-space: nowrap; } .us-boss-name { font-size: 14px; } .us-boss-phase { font-size: 11px; } .us-boss-foot { font-size: 12px; } .us-tooth { width: 18px; } }
 /* small screens: the buttons get a strip of their own above the start and end screens, and what scrolls passes under it */
 @media (max-width: 760px), (max-height: 520px) {
   .modal-backdrop { padding-top: calc(max(10px, env(safe-area-inset-top)) + 56px); }

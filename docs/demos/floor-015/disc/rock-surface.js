@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // One bedding field for the gorge, displaced terrain and hand-placed cliff
 // pieces. Project through world space so that rotated pieces share strata.
 export const rockSurface = /* glsl */`
@@ -11,8 +11,33 @@ vec3 bendJoints(vec3 p) {
                   .80*sin(a*1.5+.6) + .28*sin(b*3.7),
                   .85*sin(.11*p.y+b*1.6+2.));
 }
+// One colour for all the sandstone of the floor: golden where the face broke
+// recently, grey where it has weathered. Patches run along the wall and change
+// from bed to bed, so gorge, stairs and outer cliffs meet without a seam.
+vec3 rockHue(vec3 p) {
+  vec3 q = bendJoints(p); float run = q.x + q.z;
+  float age = .5 + .24*sin(run*.047+1.3*sin(p.y*.11)) + .16*sin(run*.131+q.y*.21+2.) + .16*sin(q.y*1.9+1.1*sin(run*.027));
+  return mix(vec3(1.13,1.03,.88), vec3(.92,.955,.975), smoothstep(.2,.8,age));
+}
 void weatherRock(vec3 p, vec3 n, float range, float rain,
                  inout vec3 colour, inout float roughness) {
+  colour *= rockHue(p);
+  // Thick beds, the undercut line below each of them and the upright joints between: these carry the wall from far away.
+  float far = 1.-smoothstep(170.,460.,range), side = 1.-smoothstep(.45,.85,abs(n.y));
+  if (far*side>0.) {
+    float px = range*.0012, at = abs(n.x)>abs(n.z) ? p.z : p.x;
+    float mb = p.y*.27 + .20*sin(at*.071+p.y*.05) + .09*sin(at*.23+1.7), row = floor(mb), f = fract(mb);
+    float jt = at*(.13+.05*sin(row*2.4)) + 3.7*sin(row*5.1) + .07*sin(p.y*1.3+row), block = fract(sin(row*17.3+floor(jt)*41.7)*437.5);
+    float gap = f/.27, lip = (1.-f)/.27, split = min(fract(jt),1.-fract(jt))/.15;
+    float torn = .5+.5*sin(at*.9+3.*sin(at*.31+row));
+    float under = (1.-smoothstep(.10+px,.34+px*1.5,gap))*(.45+.55*torn), crack = (1.-smoothstep(.03+px*.5,.12+px*1.2,split))*smoothstep(.25,.6,block);
+    float k = far*side;
+    colour *= 1.+k*(.26*(block-.5));
+    colour *= mix(vec3(1.),vec3(.42,.43,.47),k*under*.80); colour *= mix(vec3(1.),vec3(.46,.47,.50),k*crack*.70);
+    colour *= 1.+k*.20*(1.-smoothstep(.05,.45,lip));
+    float grow = (1.-smoothstep(.25,1.15,gap-.35*torn))*smoothstep(.46,.72,.5+.5*sin(at*.37+row*3.3+1.2*sin(at*.11)))*step(20.,p.y);
+    colour = mix(colour,vec3(.060,.082,.026)*(.6+.8*torn),k*grow*.75);
+  }
   float detail = 1.-smoothstep(38.,170.,range);
   if (detail<=0.) return;
   vec2 w = p.xz;

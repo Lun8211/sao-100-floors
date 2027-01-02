@@ -38,7 +38,7 @@ cam.removeBody(boss);
 來源：第 24 層。鏡頭與英雄之間的欄杆、燈柱、蘆葦等，以螢幕網點方式挖空，英雄保持可見。用 `discard` 而非半透明混色，不多一次繪製、不需排序，適合手機。陰影用另一個材質，不受影響。`see-through.js` 不匯入 three.js（r170 的 `onBeforeCompile` 注入）。
 
 1. 建立一次：`const sight = createSeeThrough();`（參數見 `DEFAULTS`：近鏡頭消失距離、視線管粗細、淡入淡出秒數）。
-2. 逐材質選用：`sight.patch(material)`。整併或批次網格共用一個材質時用 `sight.patch(material, true)`，並對每個幾何呼叫 `markThin(geometry, 是否可變透, THREE.BufferAttribute)`，只有標記的部分會挖空。牆、地板等大型物件不建議選用；牆與地板合成一個網格的室內，可用 `createSeeThrough({above:.4})` 只挖空高過英雄腳底 0.4 公尺的部分。
+2. 逐材質選用：`sight.patch(material)`。整併或批次網格共用一個材質時用 `sight.patch(material, true)`，並對每個幾何呼叫 `markThin(geometry, 是否可變透, THREE.BufferAttribute)`，只有標記的部分會挖空。平台這種人會站上去的東西標成 `'step'`：只挖空高過英雄腳底 0.4 公尺（`step`）的部分，站在上面時地面不會破洞，站在旁邊時也不會被它擋住。牆、地板等大型物件不建議選用；牆與地板合成一個網格的室內，可用 `createSeeThrough({above:.4})` 只挖空高過英雄腳底 0.4 公尺的部分。
 3. 每幀在鏡頭更新後：`sight.update(player.position, dt, on)`。`on` 為 `false`（過場、選單）時效果在 `fadeOut` 秒內淡出。不配置新物件。
 
 走動的人（路人、NPC）用 `sight.patchFigure(material)`：整個人離鏡頭 1.9 公尺起變淡，0.9 公尺內消失，不會在身上挖洞，也不會讓衣服貼滿畫面。材質的模型原點要在腳底；英雄自己的材質不要選用。CPU 端用 `figureKept(camera, root)` 判斷，距離見 `FIGURE`。

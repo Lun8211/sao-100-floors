@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: true
 import * as T from 'three';
 import {createGroundWarn} from '../../shared/ground-warn/ground-warn.js';
 import {onBluff} from './lake-landmarks.js';
@@ -80,6 +80,12 @@ export function createBattle(g,sites,journal,fx){
   const roller=createPetalRun(sites.outside,g.p,fx);
   let hp,phase,move,time,duration,hit,partner,ally,origin,order,landed,misses,passes;
   let lured,caught,bonus,aim=0,brakePose=0;
+  // Trial comparison B only: a 3.2 s opening, and a hook lured into the post adds 2.4 s.
+  const brisk=g.trial?.rules.short;
+  const then=()=>{
+    const rest=sequences[phase].slice(order);
+    return brisk&&rest.length?L('　→ 接 ','   → then ')+rest.map(m=>m==='thrust'?L('直刺','thrust'):phase===2?L('左鉤','left hook'):L('右鉤','right hook')).join(L('、',', ')):'';
+  };
   const pillar=()=>({x:phase===2?-4.65:4.65,z:-1.08});
   const nearPost=()=>move==='hook'&&!landed&&!lured&&dist(g.p,pillar())<=2.4&&signal.covers(g.p.x,g.p.z);
   const alive=()=>g.zone==='boss'&&hp>0&&!journal.has('cleared');
@@ -138,14 +144,18 @@ export function createBattle(g,sites,journal,fx){
     note(who()+hint,2);
     enter('cancel',1.45);
   }
-  function swap(){
+  function swap(requestAid=false){
     if(!alive())return note(L('進入王房後可換手','Switch in the boss room'));
     if(nearPost()){
       lured=true;play('call');
       note(who()+L('「退！」離開扇形，讓鉤咬住柱角！',' “Back!” Draw the hook into the post!'),1.25);
       return;
     }
-    if(move!=='ready'||dist(center,g.p)>1.43)return note(cue(),1);
+    // On Q an available switch or lure takes precedence. F only interacts.
+    if(move!=='ready'||dist(center,g.p)>1.43||raid.ally.down){
+      if(requestAid===true&&g.trial?.rules.call&&g.hp>0&&g.hp<g.stats.hp_max*.45)return raid.recover();
+      if(move!=='ready'||dist(center,g.p)>1.43)return note(cue(),1);
+    }
     if(raid.ally.down)return note(L('同伴撤下了，等後衛接應','Wait for relief'),1);
     origin={x:g.p.x,z:g.p.z};play('call');
     enter('yield',2.6);
@@ -202,7 +212,7 @@ export function createBattle(g,sites,journal,fx){
         if(!exposed&&move==='hook'&&lured){
           // A clean retreat pins the hook and cancels follow-up thrusts.
           // The armor remains locked until a real sword handoff.
-          caught++;if(phase===2)bonus=1;play('parry');mark(pillar(),true,false);
+          caught++;if(brisk)bonus=2.4;else if(phase===2)bonus=1;play('parry');mark(pillar(),true,false);
           enter('caught',phase===2?1.65:1.12);
         }
       }
@@ -214,7 +224,7 @@ export function createBattle(g,sites,journal,fx){
       // Closing the lane before the swing also interrupts the partner.
       if(laneBlocked(g.p))cancel();
       else if(time>=duration){
-        passes++;mark(pos,true,false);play('parry');hit=1;enter('stun',5.6+bonus);bonus=0;
+        passes++;mark(pos,true,false);play('parry');hit=1;enter('stun',(brisk?3.2:5.6)+bonus);bonus=0;
       }
     }else if(time>=duration){
       if(move==='dead'){
@@ -245,14 +255,15 @@ export function createBattle(g,sites,journal,fx){
       case 'yield':return L('斜退 ↙ 或 ↘ 讓出劍路　','Step back ↙ or ↘   ')+seconds+' s';
       case 'dash':return L('留在側面 · 箭頭向內再攻','Wait for inward arrows');
       case 'cancel':return L('劍路受阻 · 攻勢取消','Blocked · Attack cancelled');
-      case 'thrust':return L('貫街直刺 · 避開紅線','Long thrust · Sidestep');
+      case 'thrust':return L('貫街直刺 · 避開紅線','Long thrust · Sidestep')+then();
       case 'hook':return lured?L('退到紅區外！','Leave the red zone!'):
-        nearPost()?(phase===2?L('Q 誘左鉤 · 延長破甲','Q · Left hook extends break'):L('Q 誘右鉤 · 截斷連刺','Q · Right hook stops thrusts')):
-        phase===2?L('左鉤 · 退開，或在左柱喊退','Hook · Dodge or bait at left post'):
-          L('右鉤 · 退開，或在右柱喊退','Hook · Dodge or bait at right post');
-      case 'caught':return bonus?L('鉤住左柱 · 下次破甲多 1 秒','Left post · Next break +1 s'):L('鉤住右柱 · 連刺中斷','Right post · Twin thrusts stopped');
-      case 'guard':return L('槍尖抬起 · 準備閃避','Spear ready · Get clear');
-      case 'stun':return (duration>6?L('誘鉤 +1 秒　','Hook +1 s   '):'')+(dist(pos,g.p)>4.95?L('衝上前，靠近槍騎　','Close in   '):L('出劍！J 連斬 / L 重斬　','Strike! J / L   '))+seconds+' s';
+        nearPost()?(phase===2?L('Q 誘左鉤 · 延長破甲','Q · Left hook extends break'):brisk?L('Q 誘右鉤 · 截斷連刺並延長破甲','Q · Right hook stops thrusts, extends break'):L('Q 誘右鉤 · 截斷連刺','Q · Right hook stops thrusts')):
+        (phase===2?L('左鉤 · 退開，或在左柱喊退','Hook · Dodge or bait at left post'):
+          L('右鉤 · 退開，或在右柱喊退','Hook · Dodge or bait at right post'))+then();
+      case 'caught':return brisk?(phase===2?L('鉤住左柱','Left post'):L('鉤住右柱 · 連刺中斷','Right post · Twin thrusts stopped'))+L(' · 下次破甲多 2.4 秒',' · Next break +2.4 s'):
+        bonus?L('鉤住左柱 · 下次破甲多 1 秒','Left post · Next break +1 s'):L('鉤住右柱 · 連刺中斷','Right post · Twin thrusts stopped');
+      case 'guard':return L('槍尖抬起 · 準備閃避','Spear ready · Get clear')+then();
+      case 'stun':return (brisk?duration>3.3?L('誘鉤 +2.4 秒　','Hook +2.4 s   '):'':duration>6?L('誘鉤 +1 秒　','Hook +1 s   '):'')+(dist(pos,g.p)>4.95?L('衝上前，靠近槍騎　','Close in   '):L('出劍！J 連斬 / L 重斬　','Strike! J / L   '))+seconds+' s';
       default:return '';
     }
   }

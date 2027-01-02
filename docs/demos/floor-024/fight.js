@@ -433,7 +433,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     for (const foe of foes.strikers) {
       if (foe.glint) fx.warn(foe.sign);
       if (!foe.striking || spared || down || foes.safe) continue;
-      for (const {point} of sweep(foe.blade,[body],foe.struck,foe.reach)) {
+      // A crab closes both claws: the first that meets him counts. A parry ends the attack, and with it this loop.
+      for (let arm = 0; arm < (foe.plan?.arms ?? 1); arm++) for (const {point} of sweep(k => foe.blade(k,arm),[body],foe.struck,foe.reach)) {
         meet(foe,point);
         if (blow !== 'dodge') foe.landed();
       }

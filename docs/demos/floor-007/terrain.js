@@ -96,29 +96,27 @@ function distToPolyline(x, z, line) {
 // blend 依高差放寬，避免切出垂直崖面。台地只改高度場，建築仍零碰撞、不可達。
 export const LANDMARK_PADS = [
   { id: 'labyrinth_tower', x: -150, z: -30, core: 20, blend: 26, y: -0.15 },
-  { id: 'lexio', x: 128, z: -118, core: 34, blend: 28, y: -0.15 },
+  { id: 'lexio', x: 255, z: -150, core: 34, blend: 28, y: -0.15 },
   { id: 'tribra_village', x: -107, z: -98, core: 17, blend: 34, y: -0.15 },
   { id: 'harin_tree_palace', x: -60, z: -150, core: 16, blend: 32, y: -0.15 },
 ];
 
 // 佈局單一真相源（建模／碰撞／layout-audit 共用，避免測試硬寫漂移）
-export const RING_STALLS = [
-  [21, -42], [30, -36], [40, -26], [-21, -42], [-30, -36], [-40, -26],
-  [47, -12], [48, 2], [47, 16], [-47, -12], [-48, 2], [-47, 16],
-  [23, 47], [34, 45], [-23, 47], [-34, 45],
-];
+// 市集只留海邊南排 4 攤（見 buildTerrain 南排）；環圈攤位全撤，水道內岸淨空。
+export const RING_STALLS = [];
 // 外圈住宅帶（分層次序：鬥技場 r<=35.6 → 內/外圈走巷 → 市集 r~40-52
 // → 房屋 r62-90 → 山體 r118+；南北入口軸線清空，賭場貼山不動）。
-// 前 14 間為既有佈局（順序不動，逐棟子種子/藤蔓/貼片序列不漂移）；
-// 後 20 間為加密雙排：內排 r62-73（東/西/東北/西北，市集外側留走巷）、
+// 前 12 間為既有佈局（原 14 間刪馬場/聖堂前庭 2 間，逐棟子種子不漂移）；
+// 後 19 間為加密雙排（原 20 間刪劇場看台上 1 間）：內排 r62-73（東/西/東北/西北，市集外側留走巷）、
 // 外排 r82-90（四象限聚落，山體之前），第三欄為尺度（高低/屋頂色由逐棟子種子）。
 export const OUTER_HOUSES = [
-  [56, -52], [72, -44], [40, -66], [-56, -52], [-72, -44], [-40, -66],
+  [56, -52], [72, -44], [-56, -52], [-72, -44], // [40,-66]/[-40,-66] 刪：馬場入口/聖堂前庭淨空
   [56, 52], [72, 44], [40, 68], [-56, 52], [-72, 44], [-40, 68],
   [82, 6], [-82, 6],
   [84, -30, 1.02], [-85, -28, .9], [88, 19, .96], [-87, 20, 1.05],
   [64, -63, .88], [-63, -64, 1.0], [64, -24, .92], [-65, -22, 1.04],
-  [66, 18, .86], [-65, 17, .98], [52, 64, .94], [-53, 63, .9],
+  [68, 22, .86], [52, 64, .94], [-53, 63, .9],
+  // [66,18] 牆角切咖啡館 footprint 故移至 [68,22]；[-65,17] 刪（壓半月劇場看台）
   [58, -34, 1.05], [-57, -35, .88], [62, 38, .97], [-61, 39, 1.03],
   [44, -44, .85], [-45, -43, .93], [70, -8, 1.0], [-71, -7, .89],
 ];
@@ -128,8 +126,7 @@ export const OUTER_HOUSES = [
 // 內圈 r36.8-44.5：看台外緣 r35.6 與石地廣場內緣 r44.5 之間整圈鋪面
 // （南排攤位 z40 立面朝此巷、村民環圈路線 r42.5 走此巷）。
 // 外圈 r53.8-59.6：市集外緣之外、房屋內面 r~59 之前，貼房屋門前。
-// 南角兩攤 [±34,45] r56.4 立面朝巷、攤身佔巷帶中段，兩側各留 ≥1.7m 通行
-// （layout-audit 驗），不搬攤免佈局漂移。
+// 環圈攤位已全撤（只留海邊 4 攤），水道內岸與環路淨空。
 // 放射連接道 6 條（角度 deg，atan2(z,x)，90=南、270=北）寬 3.2m，
 // 選位避攤位/房屋/棕櫚/噴泉（layout-audit 逐條驗淨空）；南北軸線已有
 // 迎賓大道與南棧道，不另開放射道、軸線不放物件的既有規則不變。
@@ -137,6 +134,9 @@ export const OUTER_HOUSES = [
 export const ALLEYS = {
   inner: { r0: 36.8, r1: 44.5 },
   outer: { r0: 53.8, r1: 59.6 },
+  // 水道內環（單一真相源：鋪面/水面/橋/碰撞/地圖/audit 共用）：
+  // 水面佔外圈環路內半 r53.8-57.8（寬 4m），外岸步道保留 r57.8-59.6。
+  canal: { r0: 53.8, r1: 57.8, waterY: -0.3, bedY: -0.55, bankY: 0.14, deckPeakY: 0.55, spokeBridgeHalfW: 1.6, southBridgeHalfW: 4 },
   spokeWidth: 3.2,
   spokesDeg: [355, 35, 145, 185, 205, 335],
   // 道路分級（寬度遞減、色階遞淡）：主大道 8m（北迎賓大道既有 12m 高台＋
@@ -150,12 +150,12 @@ export const ALLEYS = {
   // 起點在外圈環路、終點在步道環，兩端都接環路、無斷頭；選線避房屋/
   // 白屋/棕櫚 footprint（layout-audit 逐段驗淨空），轉角放木箱/燈籠。
   lanes: [
-    [[56, -5], [80, 0], [93, -6], [94, -7]],
-    [[46, 33], [67, 32], [76, 40], [78, 42], [78, 54]],
-    [[-46, 33], [-67, 33], [-76, 40], [-78, 42], [-78, 54]],
-    [[-56, -5], [-79, 1], [-93, -6], [-94, -7]],
-    [[-51, -24], [-86, -39]],
-    [[51, -24], [80, -38], [86, -39]],
+    [[58.7, -4.4], [80, 0], [93, -6], [94, -7]],
+    [[48.9, 32.9], [67, 32], [76, 40], [78, 42], [78, 54]],
+    [[-48.8, 33.0], [-67, 33], [-76, 40], [-78, 42], [-78, 54]],
+    [[-58.7, -4.3], [-79, 1], [-93, -6], [-94, -7]],
+    [[-53.3, -25.0], [-86, -39]],
+    [[53.3, -25.1], [80, -38], [86, -39]],
   ],
 };
 
@@ -256,6 +256,12 @@ export function createTerrainField(seed = TERRAIN_SEED) {
       h = lerp(h, p.y, w);
       deposition = Math.max(deposition, w * 0.85);
     }
+
+    // 5b) 水道內環下切：環帶 r53.8-57.8 壓到渠底之下，水面 y=-0.3 不被地形穿出；
+    // 邊緣 1m 漸變藏在渠壁之後。橋面踏面由 canal-bridge.js deckAt 提供，不讀地形。
+    { const cr = Math.hypot(x, z);
+      const cw = smoothstep(52.8, 53.8, cr) * (1 - smoothstep(57.8, 58.8, cr));
+      if (cw > 0) h = lerp(h, -0.7, cw); }
 
     // 6) 步行路廊切山：之字山路（往 Lectio）與西北山路（往 Tribula）穿過
     // 山環，路心壓到路面高、兩側漸入山體作切坡（舊版路口被 18m 山體埋住，
@@ -486,6 +492,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null, sur
       const steps = Math.max(2, Math.round(Math.hypot(bx - ax, bz - az) / 3.2));
       for (let k = 0; k < steps; k++) {
         const x = ax + (bx - ax) * k / steps, z = az + (bz - az) * k / steps;
+        if (x < -80 && z < -93) continue; // 接合處：村口鋪面由 tribula.js 接手，這裡再鋪會浮出地面半公尺
         slabPts.push({ x, z, h: grounded(x, z, field.fieldsAt(x, z)).height, rot: Math.atan2(bx - ax, bz - az) });
       }
     }
@@ -519,19 +526,14 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null, sur
   group.add(postIM, boardIM);
   scatterStats.signposts = signPts.length;
 
-  // 圈內市集：南排一列 + 東／西／四象限加攤（uyu：圈內市集多一些）。
-  // 全部在鬥技場看台 (r<=35.6) 外、石地廣場圈內；避南北入口通道、北大道 (|x|<12,z<-33)、
-  // 南棧道 (z>59)、噴泉 (16,46) 與推車／長椅。攤位朝場心，碰撞經 stallPlacements 同步 index。
+  // 市集只留 4 攤集中海邊南排：z40、x=-18/-6/6/18（步距 12m，南軸 |x|<6 淨空），
+  // eco 同 4 攤不分級；環圈攤位全撤（RING_STALLS=[]），水道內岸淨空。
+  // 攤位朝場心，碰撞經 stallPlacements 同步 index。
   const stallRng = seededRng(TERRAIN_SEED + ':stalls'); // 市集攤位獨立流，唔受 scatter 物種數量影響
   const stallPts = [];
-  for (let i = 0; i < (eco ? 6 : 12); i++) {
-    const x = -33 + i * 6 + (stallRng() - 0.5) * 1.6;
-    stallPts.push({ x, z: 40 + (stallRng() - 0.5) * 2, rot: Math.PI, jitter: (stallRng() - 0.5) * 0.12 });
+  for (let i = 0; i < 4; i++) {
+    stallPts.push({ x: -18 + i * 12, z: 40, rot: Math.PI, jitter: (stallRng() - 0.5) * 0.12 });
   }
-  RING_STALLS.forEach(([x, z], i) => {
-    if (eco && i % 2 === 1) return; // eco 減半：16->8，總數 12->20（eco 6->14）
-    stallPts.push({ x, z, rot: Math.atan2(-x, -z), jitter: (stallRng() - 0.5) * 0.12 });
-  });
   const stallIM = new THREE.InstancedMesh(
     new THREE.BoxGeometry(2.6, 1.1, 1.8),
     new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.95 }), stallPts.length);
@@ -549,7 +551,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null, sur
     goodsIM.setColorAt(i, new THREE.Color().setHSL([0.08, 0.33, 0.58, 0.95][i % 4], 0.6, 0.5));
     dummy.rotation.set(0, pt.rot + pt.jitter - Math.PI / 4, 0);
     dummy.position.set(pt.x, 1.85, pt.z); dummy.updateMatrix(); canopyIM2.setMatrixAt(i, dummy.matrix);
-    canopyIM2.setColorAt(i, new THREE.Color().setHSL([0.02, 0.58, 0.13, 0.75][i % 4], 0.55, 0.55));
+    canopyIM2.setColorAt(i, new THREE.Color([0x7a1f2b, 0xece4d2, 0xc9a562, 0x34323a][i % 4]));
   });
   stallIM.castShadow = canopyIM2.castShadow = true;
   group.add(stallIM, canopyIM2, goodsIM);
@@ -577,12 +579,12 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null, sur
   // 房子主要在外圈（uyu 定案）：分層由中心向外＝鬥技場 → 內/外圈走巷
   // → 市集（r~40-52）→ 房屋住宅帶（r62-90，市集外側、山體之前）→ 山體。
   // 內圈鬥技場（看台 r<=35.6＋南北通道）不可有別建築，舊貼看台雙排全撤。
-  // 外圈 34 間雙排（內排 r62-73、外排 r82-90）立面朝場心，石地廣場 y=0 落地；
+  // 外圈 31 間雙排（內排 r62-73、外排 r82-90）立面朝場心，石地廣場 y=0 落地；
   // 避南北入口軸線 |x|<24、迎賓大道/正面樓梯、賭場高台 z<-44&|x|<34、
   // 南棧道 z59-65&|x|<46、噴泉 (16,46)；與白屋/棕櫚/攤位 footprint 無重疊
   // （layout-audit 兩兩外接圓驗證）。碰撞/貼花經 densityPlacements 同步。
   OUTER_HOUSES.forEach(([x, z, s = 0.95], i) => {
-    if (eco && i % 3 === 2) return; // eco 減密：34->23（既有 14 間 eco 10 不變）
+    if (eco && i % 3 === 2) return; // eco 減密：31->21
     addBuilding(x, z, 0, 0, s, 0);
   });
 
@@ -624,7 +626,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null, sur
     globePts.push({ x, y: y + 3.55, z, sx: 1, sy: 1, sz: 1 });
   };
   for (const side of [-1, 1]) for (let z = -44; z <= 30; z += 12.3) addLamp(side * 11, z);
-  for (const [x, z] of [[-36, 64], [-48, 69], [-60, 69], [-71, 62], [38, 62], [48, 66], [26, 40], [20, 60], [-24, 60], [-36, -44], [-58, -70]]) addLamp(x, z);
+  for (const [x, z] of [[-36, 64], [-48, 69], [-60, 69], [-71, 62], [38, 62], [48, 66], [26, 40], [20, 60], [-24, 60], [-34, -40], [-58, -70]]) addLamp(x, z);
   makeIM(new THREE.CylinderGeometry(0.07, 0.1, 1, 6),
     new THREE.MeshStandardMaterial({ color: 0x4a4238, roughness: 0.8 }), lampPts, { shadow: false });
   const lampMat = new THREE.MeshStandardMaterial({
@@ -752,7 +754,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null, sur
       // 植被不入房屋 footprint：既有密度房屋＋白屋 (81,32)/(89,-11) 鏡像，棕櫚穿屋修。
       // 加密新屋不入排除清單：其 footprint 地形 h<0.25，植被高度門檻本來不入；
       // 排除清單不變，植被 seed 序列零漂移（加屋不令其他物種整體漂移）。
-      if (buildings.slice(0, eco ? 10 : 14).some((b) => Math.hypot(x - b.x, z - b.z) < 9)
+      if (buildings.slice(0, eco ? 8 : 12).some((b) => Math.hypot(x - b.x, z - b.z) < 9)
         || [[81, 32], [89, -11], [-81, 32], [-89, -11]].some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 10)) continue;
       const f = field.fieldsAt(x, z);
       const slope = field.slopeAt(x, z);

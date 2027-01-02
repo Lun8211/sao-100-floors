@@ -68,7 +68,10 @@ function stationBase(x, z) {
 }
 // 本區面片範圍與漸入權重（world-height.js 合成用；權重 0 處完全等於底層地形）
 export const WAYSTATION_PATCH = { x0: 88, x1: 168, z0: -148, z1: -76 };
+const BRANCH_BOX = [...WAYSTATION_BRANCH.map(([x, z]) => [x, z, 13]), [128 - 31 * 1.3, -114 - 25 * 1.3, 0], [128 + 31 * 1.3, -114 + 25 * 1.3, 0]]
+  .reduce((b, [x, z, m]) => [Math.min(b[0], x - m), Math.max(b[1], x + m), Math.min(b[2], z - m), Math.max(b[3], z + m)], [1e9, -1e9, 1e9, -1e9]);
 export function waystationMaskAt(x, z) {
+  if (x < BRANCH_BOX[0] || x > BRANCH_BOX[1] || z < BRANCH_BOX[2] || z > BRANCH_BOX[3]) return 0; // 框外權重必為 0，不必逐段量路
   const m = Math.max(1 - smoothstep(0.92, 1.3, ellipseE(x, z)), 1 - smoothstep(6, 13, waystationBranchInfo(x, z).d));
   return m > 0 ? m * smoothstep(3, 8, eastRoadInfo(x, z).d) : 0; // 主山路優先：驛站漸變層不把路面往下拉
 }

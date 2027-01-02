@@ -2,7 +2,7 @@
 // The full-scale walk uses the existing batched primitives. Local x is to
 // the traveller's left, local z follows the outbound tangent (+s).
 import {links,pose,places} from './country.js';
-const {sin,cos,PI}=Math;
+const {sin,cos,PI,floor}=Math;
 const gold=0xeab357,light=0xffd581,iron=0x203d53,navy=0x18475d,
  cream=0xe5d4b2,slate=0x445463,umber=0x663e31,glass=0xffbc69,teal=0x047a8a;
 const masonry=[0xd6be95,0xead7b1,0xc4af96,0xe7c894,0xceaf80];
@@ -174,9 +174,163 @@ function bridgeGate(add){
  compass(add,0,10.1,0,1.97,teal);
  swag(add,4.84,9.32,0,2.16);
 }
+// Whale wheel from the transom of the near south gate. One drum runs through
+// the wall so both faces share it. The amber flukes light with the lamps.
+function whaleWheel(add,y,half,size){
+ for(const [w,c,t] of [[1,0x25303a,0],[.92,gold,.12],[.84,0x205474,.24]]){
+  add('shaft',c,0,y,0,size*w,2*half+t,size*w,0,PI/2);
+ }
+ for(const face of [-1,1]){
+  const z=face*(half+.2);
+  add('box',glass,0,y-.2*size,z,.07*size,.34*size,.1);
+  for(const s of [-1,1]){
+   add('rock',glass,s*.17*size,y+.06*size,z,.36*size,.15*size,.12,0,0,s*.6);
+   add('rock',light,s*.27*size,y+.15*size,z,.2*size,.1*size,.12,0,0,s*.25);
+  }
+ }
+}
+// Laurel City's south gate at the scale of the outer road. Twin lantern
+// towers stand above the low amber wings, as they do from the main street.
+// The arch is open scenery. The plaza keeps the only entrance.
+function cityGate(add){
+ const W=4.62,spring=5.9,R=W+.55,granite=0x887d76,ash=0xc7b49d,pale=0xf3ddba;
+ for(const s of [-1,1]){
+  add('box',granite,s*5.55,2.75,0,1.9,13.5,3.3);
+  for(const [y,h,c] of [[.4,.8,pale],[spring-.25,.5,pale],[spring+.1,.2,gold]])add('box',c,s*5.55,y,0,2.1,h,3.5);
+  add('box',ash,s*4.9,10.5,0,3.2,2.2,3);
+  for(const z of [-1.72,1.72])add('box',0x1c5463,s*5.55,7.6,z,1.3,2.71,.09);
+  const x=s*8.2;
+  add('shaft',granite,x,-1.4,0,5.7,5.2,5.7);
+  add('shaft',ash,x,5.1,0,5.1,8.2,5.1);
+  for(const y of [1.4,4.1,8.3]){
+   add('shaft',iron,x,y,0,5.4,.3,5.4);
+   add('shaft',gold,x,y+.2,0,5.48,.09,5.48);
+  }
+  add('shaft',pale,x,9.3,0,6.1,.45,6.1);
+  add('shaft',0xc5ae91,x,11.3,0,5.6,3.6,5.6);
+  for(let i=0;i<8;i++){
+   const a=i*PI/4;
+   add('box',iron,x+sin(a)*2.78,11.2,cos(a)*2.78,1.3,2.2,.14,a);
+   add('box',glass,x+sin(a)*2.82,11.2,cos(a)*2.82,.9,1.8,.14,a);
+  }
+  add('shaft',pale,x,13.2,0,6.2,.34,6.2);
+  // The lantern galleries share the near gate's cornice. A taller roof
+  // on the lake side gives the distant pair a directional silhouette.
+  const rise=s>0?2.6:0;
+  add('spire',0x2b5a70,x,16.4+rise/2,0,6.9,6.1+rise,6.9);
+  add('sphere',gold,x,19.6+rise,0,.6,.6,.6);
+  add('shaft',gold,x,20.3+rise,0,.1,1.4,.1);
+  // Amber gallery against the tower, a third of its height.
+  const u=s*14.1;
+  add('box',granite,u,-.4,0,7,7.2,3);
+  add('box',pale,u,3.3,0,7.2,.25,3.2);
+  add('box',glass,u,4.55,0,6.4,2.3,2.7);
+  for(let j=-2;j<=2;j++)add('box',ash,u+1.6*j,4.55,0,.5,2.4,3);
+  add('box',0xf0dab1,u,6.2,0,7,1,2.9);
+  add('box',0x235663,u,6.95,0,7.5,.5,3.8);
+  add('box',0x235663,u,7.4,0,7.1,.5,2.2);
+ }
+ for(let j=0;j<15;j++){
+  const a=PI*(j+.5)/15,length=PI/15*(R+.55)+.05;
+  add('box',j===7?pale:masonry[j%5],R*cos(a),spring+R*sin(a),0,1.1,length,3.4,0,0,a);
+  add('box',pale,(W-.03)*cos(a),spring+(W-.03)*sin(a),0,.1,length*.8,3.5,0,0,a);
+ }
+ add('box',ash,0,11.35,0,13,1.5,3);
+ add('box',gold,0,12.16,0,13.2,.12,3.2);
+ add('box',pale,0,12.36,0,13.4,.3,3.4);
+ for(const x of [-6,-4.6,-3.2,3.2,4.6,6])add('box',ash,x,12.9,0,.9,.8,3.2);
+ whaleWheel(add,13,1.75,4);
+}
+// Two street fronts at the compass, facing each other as on the main street.
+// Local z points at the plaza. Each is a few dozen boxes, not the near model.
+function innMark(add){
+ const h=7.2,f=3.5,timber=0x57322b,stucco=0xe9d3a8,ink=0x182e43;
+ add('box',0xbda993,0,-.4,0,9,7.2,7);
+ add('box',stucco,0,5.2,0,8.8,4,6.8);
+ add('box',timber,0,3.25,0,9.3,.3,7.3);
+ // A square set on its corner closes the gable behind the two roof slopes.
+ add('box',stucco,0,h,0,6.2,6.2,6.7,0,0,PI/4);
+ for(const s of [-1,1]){
+  add('box',timber,s*4.3,5.2,f,.4,4,.3);
+  add('box',0x23505a,s*2.37,h+2.37,0,7.4,.4,8,0,0,-s*PI/4);
+  add('box',glass,s*2.6,1.9,f+.05,1.6,1.5,.15);
+  add('box',glass,s*2.6,5.3,f-.05,1.3,1.6,.15);
+  add('shaft',0x8a4b32,s*3.9,.4,f+2.3,.22,5.6,.22);
+ }
+ // Attic rose window in both gables, so the landing road reads it too.
+ for(const s of [-1,1]){
+  for(const [w,c,t] of [[2.9,timber,.5],[2.5,gold,.62],[2.1,glass,.74]])add('shaft',c,0,8.7,s*(f-.2),w,t,w,0,PI/2);
+  for(let j=0;j<4;j++)add('box',ink,0,8.7,s*(f+.19),.08,2.1,.06,0,0,j*PI/4);
+ }
+ add('box',0x2d5969,0,3.75,f+1.25,8.6,.2,2.7,0,.3);
+ add('box',gold,0,3.37,f+2.52,8.6,.1,.1);
+ add('box',0x8a4b32,0,1.3,f+.05,1.6,2.6,.2);
+ // The round sign hangs across the pavement, towards the compass.
+ add('box',timber,3.2,5.75,f+1.3,.14,.14,2.6);
+ add('shaft',gold,3.2,4.85,f+2,1.5,.16,1.5,0,0,PI/2);
+ add('shaft',ink,3.2,4.85,f+2,1.25,.22,1.25,0,0,PI/2);
+}
+function floristMark(add){
+ const h=6.6,f=3.5,jade=0x196355,lime=0xd6ba94,blue=0x254a57;
+ add('box',lime,0,(h-4)/2,0,9,h+4,7);
+ add('box',0xfbe4b9,0,3.3,0,9.2,.3,7.2);
+ add('box',blue,0,h+.15,0,9.5,.3,7.5);
+ add('box',lime,0,h,0,8.8,4.95,4.95,0,PI/4);
+ for(const s of [-1,1]){
+  add('box',blue,0,h+1.95,s*1.95,9.6,.35,5.6,0,s*PI/4);
+  add('box',jade,s*1.25,1.5,f+.03,.25,3,.2);
+  add('box',glass,s*2.9,1.7,f,1.9,1.6,.12);
+  // Split canopies leave the fanlight and the green door in view.
+  for(let i=0;i<6;i++)add('box',i%2?0xffdfbc:0xb63053,s*(1.65+.5*i),3.55,f+1.05,.5,.12,2.3,0,.38);
+ }
+ for(const [w,c,t] of [[2.9,0xfbe4b9,.25],[2.5,jade,.3],[2.1,glass,.4]])add('shaft',c,0,3,f-.1,w,t,w,0,PI/2);
+ add('box',jade,0,1.5,f+.06,2.2,3,.2);
+ add('box',gold,0,1.5,f+.17,.06,3,.04);
+ for(const x of [-2.6,0,2.6])add('box',glass,x,5.2,f,1.2,1.5,.12);
+}
+// The lawn lies three metres below the plaza. Each front gets a terrace at
+// its threshold and a lane that runs in under the top course of the compass
+// plinth. Toward is the sign of local x on the plaza side.
+function forecourt(add,toward){
+ const f=3.5,stone=0xaa8464,paving=0x68838a,u=toward*6.08;
+ add('box',stone,0,-2.2,f+1.6,9.4,3.6,3.2);
+ add('box',paving,0,-.18,f+1.6,9.6,.3,3.4);
+ add('box',stone,u,-2.2,6.08,3.6,3.6,3.6,toward*PI/4);
+ add('box',paving,u,-.2,6.08,3.8,.3,3.8,toward*PI/4);
+}
+// Kerb finials between the city and the lake, every 48 m and twice at each
+// mouth. Fluke and teal flag stand on the right going to the lake, laurel
+// medal and claret flag on the right coming back. d is a multiple of four.
+export const kerbMark=(d,length,lakeward)=>lakeward?d%48===20||d===36
+ :d%48===44||[5,7].includes(floor((length-d)/4));
+export function waymark(add,x,lakeward,post){
+ const out=Math.sign(x),c=lakeward?teal:claret;
+ if(post){
+  add('box',cream,x,.31,0,.45,1.52,.54);
+  add('box',umber,x,1.04,0,.53,.14,.59);
+ }
+ // Taller than the stall canopies and the lamps beside it.
+ add('shaft',iron,x,2.6,0,.13,3,.13);
+ add('box',c,x+out*.62,3.3,0,1.1,.8,.07);
+ add('box',gold,x+out*.62,3.74,0,1.14,.08,.09);
+ add('sphere',gold,x,4.15,0,.26,.26,.26);
+ if(lakeward){
+  add('box',light,x,4.5,0,.12,.5,.1);
+  for(const s of [-1,1])add('rock',light,x+s*.42,4.85,0,.95,.32,.16,0,0,s*.55);
+ }else{
+  add('shaft',gold,x,4.85,0,1.15,.1,1.15,0,PI/2);
+  add('shaft',0x2d6752,x,4.85,0,.9,.16,.9,0,PI/2);
+ }
+}
+// Closing post where a parapet meets a plaza. The last rails ended in the air.
+export function newel(add,x,colour=cream){
+ add('box',colour,x,.45,0,.62,1.8,.72);
+ add('box',umber,x,1.4,0,.74,.16,.8);
+ add('sphere',gold,x,1.68,0,.4,.52,.4);
+}
 export function coast(put){
  const road=links[0];
- const twin=base(put,road,53);
+ const [near,...slender]=shore.rampart,twin=base(put,road,near);
  for(const side of [-1,1]){
   tower(twin,side*11.63,0,10.1,3.73,navy);
   tower(twin,side*26.2,27,21,5.72,slate);
@@ -184,16 +338,26 @@ export function coast(put){
  // A succession of increasingly slender ramparts at the western end
  // remains visible on the return journey, past the immediate shop fronts.
  for(const s of [-1,1]){
-  tower(base(put,road,86),s*14.6,0,26,4.35,navy);
-  tower(base(put,road,158),s*15,0,18,3.21,teal);
+  tower(base(put,road,slender[0]),s*14.6,0,26,4.35,navy);
+  tower(base(put,road,slender[1]),s*15,0,18,3.21,teal);
  }
- for(const d of [337,434]){
+ for(const d of shore.lighthouse){
   const light=base(put,road,d);
   tower(light,11,0,11.83,2.55,slate);
   tower(light,-42,29,14.9,3.47,teal);
  }
- for(const d of [520,619,774])bridgeGate(base(put,road,d));
+ for(const d of shore.bridgeGate)bridgeGate(base(put,road,d));
  breakwater(put);
+ // The far batch carries the gate and both fronts, so the skyline is the
+ // same from the lake road as from the compass.
+ const south=links[1],[x,y,z]=places.hall,north=pose(links[3],0).yaw;
+ cityGate(base(put,south,south.length-28));
+ // Left and right of a walker who faces the north road, as at the compass
+ // in town. Both fronts open half way towards the north and lake roads.
+ const front=side=>framed(put,x+21*sin(north+side*PI/2),y,z+21*cos(north+side*PI/2),north-side*PI/4);
+ floristMark(front(1));
+ innMark(front(-1));
+ for(const side of [1,-1])forecourt(front(side),-side);
 }
 // Each procession has its own roofline. Place the decorations at the
 // tangent of their own post, even on the rising bends of the spiral.
@@ -279,18 +443,40 @@ function crown(add,tint,spiral){
 }
 const rose=0xd45166,claret=0x9c3447;
 const routeTints=[teal,claret,0xc35824,0xb32b3e,0x206748,rose,navy,iron,0x653979];
+// The lake road carries three kinds of mark, in order from the city. coast()
+// builds from this table and survey() names from it.
+const shore={rampart:[53,86,158],lighthouse:[337,434],bridgeGate:[520,619,774]};
+// Readable in both directions; tighten spacing for the two garden tunnels.
+const landmarks=[[],[132,143,154,439,684],[129,318,451,463],[128,140,435,622,839],
+ [128,276,530,664],[128,136,144,384,665,827,852,867],[131,413,679,904],
+ [126,268,421,573,715],[131,423,711,977,1229,1408,1717]];
+const kinds=['','arcade','lanterns','lanterns','trellis','trellis','crown','crown','crown'];
+// Survey table: the first two things a walker can name from either end of
+// each road, with the kerb finials of the lake road listed separately.
+export function survey(){
+ return links.map((r,i)=>{
+  const named=i?landmarks[i].map(d=>[d,kinds[i]]):Object.entries(shore).flatMap(([kind,ds])=>ds.map(d=>[d,kind]));
+  const marks=[[28,'arch'],...named,[r.length-28,i===1?'cityGate':'arch']];
+  const at=(d,kind,forward)=>{const q=pose(r,d);return {kind,d:forward?d:r.length-d,x:q.x,y:q.y,z:q.z}};
+  const row={id:i,a:r.a,b:r.b,length:r.length,tint:routeTints[i],
+   forward:marks.slice(0,2).map(m=>at(...m,true)),reverse:marks.slice(-2).reverse().map(m=>at(...m,false))};
+  if(i===0){
+   const ds=[];for(let d=16;d<=r.length-16;d+=4)ds.push(d);
+   row.kerb={forward:at(ds.find(d=>kerbMark(d,r.length,true)),'fluke',true),
+    reverse:at(ds.findLast(d=>kerbMark(d,r.length,false)),'laurel',false)};
+  }
+  return row;
+ });
+}
 export function portico(put,r,from,to){
  station(put,r,from,to);
  const i=links.indexOf(r),tint=routeTints[i];
  // The map marker and all arches use the same road tangent at 28 m.
- for(const d of [28,r.length-28])if(d>=from&&d<to){
+ // The landing road ends at the city gate in the far batch instead.
+ for(const d of [28,r.length-28])if(d>=from&&d<to&&(i!==1||d===28)){
   gateway(base(put,r,d),r.spiral?3.56:4.62,tint);
  }
  if(i===0)return;
- // Readable in both directions; tighten spacing for the two garden tunnels.
- const landmarks=[[],[132,143,154,439,684],[129,318,451,463],[128,140,435,622,839],
-  [128,276,530,664],[128,136,144,384,665,827,852,867],[131,413,679,904],
-  [126,268,421,573,715],[131,423,711,977,1229,1408,1717]];
  for(const d of landmarks[i])if(d>=from&&d<to){
   const add=base(put,r,d);
   if(i===1)arcade(add,tint);

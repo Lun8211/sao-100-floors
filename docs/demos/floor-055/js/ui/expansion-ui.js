@@ -117,7 +117,7 @@ function openSupply(view, cb) {
   body.innerHTML = `<p style="color:#5d7484;font-size:12px">奧黛特的帳本：領用要登記，同一天不可重複領。
     目前持有：回復結晶 <b>${view.heal}</b>　水晶錠 <b>${view.ingot}</b>　柯爾 <b>${view.col.toLocaleString("en-US")}</b></p>`;
   body.append(
-    rowBtn("領取今日補給", "回復結晶 ×2 ＋ 乾糧折現 1,500 柯爾（每日一次）",
+    rowBtn("領取今日補給", "特級回復結晶（綁定）×2 ＋ 乾糧折現 1,500 柯爾（每日一次，綁定不可賣）",
       view.canClaim ? "可領取" : "已領取", !view.canClaim, cb.claim),
     rowBtn("整理裝備", view.gearDesc, view.forgeLabel || "", false, cb.gear),
     rowBtn("修理武器", "花 2,000 柯爾過火研磨，攻擊 +6%（150 秒）", "2,000 柯爾", view.col < 2000, cb.repair),

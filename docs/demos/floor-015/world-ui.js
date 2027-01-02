@@ -18,6 +18,7 @@ import { HEROES } from './hero-cast.js';
 import { glyph, paintGlyphs } from '../../shared/ui-skin/glyphs.js';
 import { floorSkin } from './floor-skin.js';
 import { createCraftDialog, enhanceLevel, enhanceMult, yieldOf, HAND_BONUS, MAX_ENHANCE } from './world-crafts.js';
+import { report, openWhenReady, showFailure } from './arrival-screen.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { initSaoVfx } from '../../sao-vfx.js';
 import { Floor015WorldEngine } from './world-engine.js';
@@ -100,6 +101,7 @@ const radarCtx = $('radar-canvas').getContext('2d');
 const damageLayer = $('damage-layer');
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const roomBeside = matchMedia('(min-width: 1081px)'); // an open menu leaves part of the scene free
 const PREFS_KEY = 'f015.ui.prefs.v1';
 let savedPrefs = {};
 try { savedPrefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch {}
@@ -307,14 +309,14 @@ function makeRadarBase(flooded) {
   // Outer circular district soft pads
   ctx.fillStyle = 'rgba(214, 168, 90, 0.22)';
   [
-    [-198, 0, 32], [-115, -212, 26], [-195, 165, 28],
+    [-208, 0, 88], [-115, -212, 26], [-195, 165, 28],
     [216, 10, 34], [225, 212, 24], [166, -140, 22], [0, 212, 22]
   ].forEach(([dx, dz, dr]) => {
     ctx.beginPath(); ctx.arc(rx(dx), ry(dz), dr * scale, 0, Math.PI * 2); ctx.fill();
   });
   // Brine-Mist Fen
   ctx.fillStyle = 'rgba(38, 118, 102, 0.56)';
-  ctx.beginPath(); ctx.arc(rx(-96), ry(102), 14, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(rx(-96), ry(158), 14, 0, Math.PI * 2); ctx.fill();
   // Subtle inner concentric ring (r=160m)
   ctx.strokeStyle = 'rgba(226, 200, 148, 0.16)';
   ctx.lineWidth = 0.8;
@@ -646,6 +648,7 @@ try {
     canvas: $('world-canvas'),
     callbacks: {
     onToast: addToast,
+    onArrival: report,
     onDiscProgress: (v) => { if (v === 1) setTimeout(() => { if (sheet.open && page === 'map') show('map', true); }); },
     onFloatingDamage(x, y, text, color) {
       const el = dmgPoolNodes[dmgPoolCursor];
@@ -846,8 +849,10 @@ try {
     }
   }
   });
+  openWhenReady(engine);
 } catch (err) {
   engineInitError = err;
+  showFailure(err);
   console.error('[Floor015World] Engine init failed:', err);
   const heroBox = titleOverlay?.querySelector('.hero-box');
   if (heroBox) {
@@ -1240,7 +1245,7 @@ function gorgeChartSvg() {
   const names = [
     ['布萊恩港', -94, 2], ['鍛造街', -98, -30], ['潮鐘樓', -88, 24], ['西渡口', -66, 9], ['東渡口', 66, 14],
     ['索爾特崖採鹽村', 88, -6], ['高架木橋', 61, -72], ['錨石站', 58, -124], ['海門要塞', 0, -124],
-    ['沉潮海閘塔', 0, -170], ['鋼柱潮穴', 0, 82], ['淬火窖', -50, 50], ['鹽沼', -100, 92],
+    ['沉潮海閘塔', 0, -170], ['鋼柱潮穴', 0, 82], ['淬火窖', -50, 50], ['鹽沼', -100, 122], ['北崖上城', -92, -112], ['東岸街區', 160, 92], ['潮燈騎士團', 96, 192],
     ['西崖棧道', -62, -58], ['東崖棧道', 62, 24], ['低潮堤道', -4, 26]
   ].map(([t, x, z]) => mapLabel(mapX(x), mapY(z), en ? (GORGE_LABEL_EN[t] || t) : t, en ? 7.6 : 8.4)).join('');
   return `<svg class="fjord-chart fjord-chart-gorge" viewBox="0 0 ${W} ${H + 40}" role="img" aria-label="${en ? 'Core gorge roads and landmarks chart' : '峽灣核心區道路與據點詳圖'}">
@@ -1248,7 +1253,7 @@ function gorgeChartSvg() {
     <g clip-path="url(#f15-gorge-clip)">
       <rect width="${W}" height="${H}" fill="#3a4f45"/>
       ${L.gorge}
-      <ellipse cx="${mapX(-96)}" cy="${mapY(102)}" rx="44" ry="32" fill="#2c7a72" opacity=".5"/>
+      <ellipse cx="${mapX(-96)}" cy="${mapY(158)}" rx="44" ry="32" fill="#2c7a72" opacity=".5"/>
       ${L.roads}
       <rect x="${mapX(-42)}" y="${mapY(-121.2)}" width="${74 * k}" height="${6.4 * k}" fill="#a8a294" stroke="#2b2f33" stroke-width=".8"/>
       <rect x="${mapX(-15.1)}" y="${mapY(-122.5)}" width="${8.2 * k}" height="${9 * k}" fill="#c4beae" stroke="#2b2f33" stroke-width=".8"/>
@@ -1348,9 +1353,9 @@ function renderTools() {
     [0, '暫停'], [1, '1× 即時'], [30, '30× 預設'], [60, '60× 探索'], [300, '300× 觀潮']
   ];
   const moods = en ? [
-    ['afternoon', 'Nordic Sun'], ['dawn', 'Dawn Mist'], ['dusk', 'Amber Dusk'], ['warning', 'Crimson Alert']
+    ['afternoon', 'Nordic Sun'], ['dawn', 'Dawn Mist'], ['dusk', 'Amber Dusk'], ['night', 'Lantern Night'], ['warning', 'Crimson Alert']
   ] : [
-    ['afternoon', '北歐晴日'], ['dawn', '晨曦薄霧'], ['dusk', '黃昏金雲'], ['warning', '紅蓮警戒']
+    ['afternoon', '北歐晴日'], ['dawn', '晨曦薄霧'], ['dusk', '黃昏金雲'], ['night', '入夜燈火'], ['warning', '紅蓮警戒']
   ];
   const qualModes = en ? [
     ['cinema', 'Cinema 4×AO'], ['balanced', 'Balanced 60fps'], ['fast', 'Fast / Battery']
@@ -1382,7 +1387,7 @@ function renderTools() {
       `<button type="button" data-action="mood-${id}" aria-pressed="${engine.lightingMood === id}">${label}</button>`
     ).join('')}</div>
     ${caption(en ? 'Render quality' : '進階畫質')}
-    <div class="us-picks cols-3">${qualModes.map(([id, label]) =>
+    <div class="us-picks">${qualModes.map(([id, label]) =>
       `<button type="button" data-action="rawqual-${id}" aria-pressed="${engine.qualityMode === id}">${label}</button>`
     ).join('')}</div>
     ${caption(en ? 'Shortcuts' : '捷徑')}
@@ -1765,6 +1770,7 @@ function openTalk() {
   engine.audio.playUiPing(first ? 780 : 920);
   if (!first) return;
   document.body.classList.add('talking');
+  if (document.body.classList.contains('has-touch')) touchHud?.reset('talk'); // the stick goes away under the thumb: let go of it, or he walks on by himself
   engine.talkingNpcId = activeNpcId;
   interactBtn.disabled = true;
   let hp = engine.state.hp;
@@ -2827,8 +2833,9 @@ function lockEngine() {
   const paused = sheet.open || ask.open || !!puzzleDialog?.open || crafts.open || !!touchHud?.editing;
   if (paused) unbindKeyboard?.release?.();
   engine?.setPaused?.(paused);
-  engine?.setMenuShot?.(sheet.open && matchMedia('(min-width: 1081px)').matches ? 0.52 : 0); // narrower, the panel covers the hero
+  engine?.setMenuShot?.(sheet.open && roomBeside.matches ? 0.52 : 0); // narrower, the panel covers the hero
 }
+roomBeside.addEventListener('change', () => { if (sheet.open) lockEngine(); });
 
 // The shared menu writes its rail and settings in Chinese only; these are the same words for English players.
 const MENU_EN = {
@@ -3222,12 +3229,12 @@ function useAction(action) {
   }
   if (action === 'toggle-pov') {
     engine.toggleFirstPerson();
-    if (sheet.open) show(page, true);
+    if (sheet.open) { show(page, true); lockEngine(); }
     return;
   }
   if (action === 'toggle-cam') {
     engine.toggleCameraMode();
-    if (sheet.open) show(page, true);
+    if (sheet.open) { show(page, true); lockEngine(); }
     return;
   }
   if (action === 'edit-hud') {
@@ -3445,7 +3452,6 @@ function enterWorldDirect(orbit = false) {
   titleOverlay.inert = true;
   hudLayer.inert = false;
   hudLayer.classList.add('visible');
-  engine.warmupShaders?.();
   engine.startWorld();
   syncPrefs({ applyQuality: false });
   if (orbit) engine.toggleCameraMode('orbit');
@@ -3453,8 +3459,6 @@ function enterWorldDirect(orbit = false) {
 
 $('btn-enter-world').addEventListener('click', () => {
   if (!engine) { location.reload(); return; }
-  // Pre-compile all world/combat shaders during LINK START overlay to eliminate first-slash stutter!
-  engine.warmupShaders?.();
   if (prefs.skip || !motion()) {
     enterWorldDirect(false);
     return;

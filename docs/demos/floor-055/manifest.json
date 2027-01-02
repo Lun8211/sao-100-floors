@@ -188,7 +188,7 @@
       "file": "js/characters/monsters.js",
       "title": "怪物",
       "desc": "霜狼、白狼、鑄鐵蠍等怪物建模與智能",
-      "lines": 334,
+      "lines": 336,
       "from": 3317,
       "to": 3521
     },
@@ -220,7 +220,7 @@
       "file": "js/ui/hud.js",
       "title": "HUD 與任務",
       "desc": "血條、提示、任務介面",
-      "lines": 179,
+      "lines": 182,
       "from": 3972,
       "to": 4033
     },
@@ -228,7 +228,7 @@
       "file": "js/systems/dialogue.js",
       "title": "對話系統",
       "desc": "SAO 風對話窗與打字機",
-      "lines": 189,
+      "lines": 191,
       "from": 4088,
       "to": 4197
     },
@@ -236,7 +236,7 @@
       "file": "js/systems/interaction.js",
       "title": "互動系統",
       "desc": "水晶錠採集與互動點",
-      "lines": 153,
+      "lines": 157,
       "from": 4206,
       "to": 4269
     },
@@ -260,15 +260,21 @@
       "file": "js/systems/loop.js",
       "title": "主迴圈",
       "desc": "每幀更新、戰鬥、相機、驗收掛鉤 window.__game",
-      "lines": 535,
+      "lines": 550,
       "from": 4437,
       "to": 4773
+    },
+    {
+      "file": "js/systems/nav-guide.js",
+      "title": "導航引導",
+      "desc": "點擊移動淡引導線+箭頭、A*繞行waypoint/卡住重規劃或停止提示、點任務追蹤顯示目標標記+引導線+方向距離、標記小字與邊緣方向距離尺標(m/cm)；createNavGuide({THREE,scene})可抽共用介面",
+      "lines": 702
     },
     {
       "file": "js/systems/weapon-shop.js",
       "title": "武器選擇與購買",
       "desc": "鍛造鋪武器架商店、已持有/裝備存檔、武器模型與攻速/距離/單發倍率",
-      "lines": 469
+      "lines": 476
     },
     {
       "file": "js/systems/furniture.js",
@@ -299,6 +305,66 @@
       "title": "精緻化共用資產",
       "desc": "winter-christmas-pack 雪松/燈柱/火盆/雪堆/攤位、env_fountain 噴泉、castle_stone CC0 PBR 城牆、城門衛兵、紅旗風吹 shader；程序 fallback 先行、GLB 非同步升級、InstancedMesh 合批、LOD1/距離隱藏",
       "lines": 444
+    },
+    {
+      "file": "js/systems/economy-config.js",
+      "title": "Cardinal 定價集中表",
+      "desc": "1晚2200/武器/一次性/每日上限8800/交易目錄/純函數",
+      "lines": 243
+    },
+    {
+      "file": "js/systems/trade.js",
+      "title": "經濟與交易",
+      "desc": "遷移只換一次/每日上限/bound結晶/買賣/親密度殺價",
+      "lines": 404
+    },
+    {
+      "file": "js/systems/armor.js",
+      "title": "防具系統",
+      "desc": "三欄位彙總、減傷上限45%、包裝damagePlayer",
+      "lines": 38
+    },
+    {
+      "file": "js/ui/trade-ui.js",
+      "title": "交易介面",
+      "desc": "閒聊/交易選擇、買入/賣出/持有、程序化多層材質圖示預覽",
+      "lines": 1214
+    },
+    {
+      "file": "js/characters/wild-monsters.js",
+      "title": "野外新怪",
+      "desc": "灰狼/冰元素/禿鷹/凍骨將軍 rig 與動畫",
+      "lines": 204
+    },
+    {
+      "file": "js/world/wild-expansion.js",
+      "title": "野外擴充",
+      "desc": "南松林伐木營/北無名村、InstancedMesh、採集、距離剔除",
+      "lines": 337
+    },
+    {
+      "file": "js/systems/ext55-logic.js",
+      "title": "延伸純邏輯",
+      "desc": "每日事件/特價牌/商隊時刻/食譜/技能等級/親密度支線（Node可測）",
+      "lines": 171
+    },
+    {
+      "file": "js/systems/i18n55.js",
+      "title": "S07 雙語字典",
+      "desc": "UI字串＋物品名中英對照",
+      "lines": 107
+    },
+    {
+      "file": "js/systems/ext55.js",
+      "title": "延伸玩法",
+      "desc": "巡邏商隊車/特價牌/烹飪/使魔小鋼/每日領獎/支線交付",
+      "lines": 479
+    },
+    {
+      "file": "js/ui/ext55-ui.js",
+      "title": "延伸面板",
+      "desc": "今日/生活技能/NPC日程支線三頁＋雙語切換套用",
+      "lines": 289
     }
   ],
   "css": [
@@ -336,6 +402,21 @@
       "file": "css/responsive-055.css",
       "desc": "fix29b 小螢幕左欄/右欄響應式不重疊",
       "lines": 64
+    },
+    {
+      "file": "css/trade.css",
+      "desc": "交易面板與商人選擇彈窗",
+      "lines": 81
+    },
+    {
+      "file": "css/ext55.css",
+      "desc": "延伸面板樣式",
+      "lines": 29
+    },
+    {
+      "file": "css/nav-guide.css",
+      "desc": "任務追蹤可點引導、距離尺標小字與邊緣方向指示",
+      "lines": 25
     }
   ]
 }

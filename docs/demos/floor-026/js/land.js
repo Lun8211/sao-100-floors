@@ -32,7 +32,7 @@ function rise(place, share, long, wide, high) {
 const RISES = [
   rise('longfold', .38, 560, 175, 63), rise('eastfallow', .38, 560, 175, 63), rise('beamwright', .60, 300, 165, 34),
 ];
-const FLATS = Object.values(PLACES).filter(p => p !== PLACES.northRidge).map(p => ({ x: p.at[0], z: -p.at[1], r: p.radius, y: p.level }));
+const FLATS = Object.values(PLACES).filter(p => p !== PLACES.northRidge).map(p => ({ x: p.at[0], z: -p.at[1], r: p.radius, y: p.level, paved: p === PLACES.bellwether })); // paved: a level square in the middle
 
 export function shape(x, z) {
   const r = hypot(x, z);
@@ -57,7 +57,7 @@ export function shape(x, z) {
   }
   for (const p of FLATS) {
     const d = hypot(x - p.x, z - p.z);
-    if (d < p.r * 2.6 + 60) h = mix(p.y + .5 * roll(x / 40, z / 40), h, smooth(d, p.r * .95, p.r * 2.6 + 60));
+    if (d < p.r * 2.6 + 60) h = mix(p.y + .5 * roll(x / 40, z / 40) * (p.paved ? smooth(d, 12, 40) : 1), h, smooth(d, p.r * .95, p.r * 2.6 + 60));
   }
   // Bare rock along the northern rim.
   const [ne, nn] = PLACES.northRidge.at, dn = hypot((x - ne) / 520, (z + nn) / 170);
@@ -87,7 +87,7 @@ export const flockTrail = curve(FLOCK_TRAIL, { loop: true });
 // The part you walk on is measured once on a grid. Feet, grass and ground all read this grid,
 // so nothing floats or sinks.
 export const CELL = 2.5;
-export const NEAR = { left: -700, right: 700, front: -700, back: 1050 }; // x from left to right, z from north to south
+export const NEAR = { left: -700, right: 700, front: -700, back: 1200 }; // x from left to right, z from north to south
 const columns = (NEAR.right - NEAR.left) / CELL + 1, rows = (NEAR.back - NEAR.front) / CELL + 1;
 export const grid = { columns, rows, height: new Float32Array(columns * rows), hollow: new Float32Array(columns * rows) };
 export function measureLand() {
@@ -102,8 +102,12 @@ export function measureLand() {
 }
 // Where the turf has sagged or fallen in (hollows.js). Each one says how high the ground is there now.
 export const pits = [];
+// Steps and floors you can walk up on (town.js): { x, z, reach, under(d, dx, dz) }: how far above the land you
+// stand there, d metres from the middle.
+export const raised = [];
 export function groundAt(x, z) {
   const h = landAt(x, z);
+  if (z > 860) for (const s of raised) { const dx = x - s.x, dz = z - s.z, d = hypot(dx, dz); if (d < s.reach) { const up = s.under(d, dx, dz); if (up > 0) return h + up; } }
   for (const p of pits) { const dx = x - p.x, dz = z - p.z, d = dx * dx + dz * dz; if (d < p.far) return p.under(x, z, h, sqrt(d), Math.atan2(dz, dx)); }
   return h;
 }

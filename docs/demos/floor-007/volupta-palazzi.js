@@ -5,7 +5,7 @@ import { createStyleKit } from './style-kit.js';
 import { VOLUPTA } from './volupta-piazza.js';
 
 const rngOf = (x, z) => { let s = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; return () => (s = (s * 9301 + .49297) % 1); };
-const WALLS = [0xf4f0e6, 0xefe8d8, 0xf6f3ec, 0xeae2d0], AWN = [0x23509c, 0x7a1f2b, 0x4f6b41];
+const WALLS = [0xf4f0e6, 0xefe8d8, 0xf6f3ec, 0xeae2d0], AWN = [0x24232a, 0x7a1f2b, 0xc9a562]; // 雨棚：黑、酒紅、古金（點綴色，建物不動）
 export const FAMILY = { nachtoy: { name_zh: '那庫特伊', dark: 0x1f3a34, light: 0x3f7a66 }, corloy: { name_zh: '柯爾羅伊', dark: 0x6a1620, light: 0xb0404a } }; // 旗色為本層設計，非原作設定
 
 /** 一棟府邸。b：{x,y,z,w,d,h,rot}；grade 0–1 決定裝飾密度。 */
@@ -33,9 +33,9 @@ export function putPalazzo(K, b0, { eco = false, sicilian = false, dome = false,
   const top = H + .33, k = (x, z) => K.at(b, x * w / 2, top, z * d / 2), rail = { h: .8, gap: eco ? 2.2 : .7, lo: true, pier: 3.4, color: V.marble, r: .24, urn: eco ? null : 2, urnColor: V.marble };
   for (const [p, q] of [[[-1, 1], [1, 1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]], [[1, 1], [1, -1]]]) { if (eco && !(p[1] === 1 && q[1] === 1)) continue; if (sicilian && p[1] === 1 && q[1] === 1) continue; K.balustrade('marble', k(...p), k(...q), rail); } // eco 屋頂欄杆只留正面
   if (sicilian) { const z = d / 2 - .1; Q('box', 'stucco', [0, top + .9, z], [w * .5, 1.8, .5], W); for (const s of [-1, 1]) { Q('volute', 'marble', [s * (w * .25 + .75), top, z], [-s * 1.7, 1.7, .42], V.marble); Q('urn', 'marble', [s * (w / 2 - .3), top, z], [.8, 1.2, .8], 0xffffff); } Q('box', 'marble', [0, top + 1.86, z], [w * .54, .2, .7], V.marble); Q('segment', 'marble', [0, top + 1.94, z], [w * .27, 2, .5], V.marble); Q('rocaille', 'gold', [0, top + .75, z + .3], [w * .16, .9, .3], V.gold); if (!eco) Q('statue', 'marble', [0, top + 2.6, z], [1.9, 1.9, 1.9], 0xffffff); for (let i = 0; i < 3; i++) Q('shell', 'marble', [(i - 1) * w * .3, base - .5, d / 2 + .2], [.32, .32, .4], 0xffffff); }
-  if (dome) { const r = Math.min(w, d) * .3; Q('drum', 'marble', [0, top - .1, -d * .08], [r * 1.06, 1.1, r * 1.06], V.marble); Q('dome', 'stucco', [0, top + 1, -d * .08], [r, r, r], V.cobalt); Q('ribs', 'gold', [0, top + 1, -d * .08], [r, r, r], V.gold); Q('finial', 'gold', [0, top + 1 + r * .96, -d * .08], [.8, 1.2, .8], V.gold); }
+  if (dome) { const r = Math.min(w, d) * .3; Q('drum', 'marble', [0, top - .1, -d * .08], [r * 1.06, 1.1, r * 1.06], V.marble); Q('dome', 'stucco', [0, top + 1, -d * .08], [r, r, r], V.marble); Q('ribs', 'gold', [0, top + 1, -d * .08], [r, r, r], V.gold); Q('finial', 'gold', [0, top + 1 + r * .96, -d * .08], [.8, 1.2, .8], V.gold); }
   else if (!wing) { Q('box', 'stucco', [w * .18, top + .55, -d * .16], [w * .42, 1.3, d * .4], W); Q('pyr', 'stucco', [w * .18, top + 1.2, -d * .16], [w * .5, .7, d * .5], V.terracotta); }
-  if (!eco && R() < .45) K.put('drape', 'cloth', b, [w * .3, 2.75, d / 2 + .7], [1.5, .95, 1.4], AWN[Math.floor(R() * 3)], 0, -.9);
+  if (!eco && R() < .45) K.put('drape', 'cloth', b, [w * .3, 3.0, d / 2 + 1.05], [1.5, .95, 1.4], AWN[Math.floor(R() * 3)], 0, -.55); // 偏移/傾角加大，棚面不切立面柱列
   return { H, top };
 }
 
@@ -43,11 +43,11 @@ export function buildPalazzi(THREE, scene, M, houses, { eco = false } = {}) {
   const group = new THREE.Group(); group.name = 'volupta-palazzi'; scene.add(group);
   const K = createStyleKit(THREE, group, M, { eco });
   houses.forEach((h, i) => putPalazzo(K, h, { eco, sicilian: i % 3 === 1, dome: i % 7 === 3 }));
-  K.flush({ reach: 80, bake: true, noShadow: ['pane', 'roundPane', 'baluster', 'balusterLo', 'bombe', 'swag', 'drape', 'gable', 'segment', 'shell', 'urn', 'volute', 'arch', 'broken', 'rocaille', 'finial', 'leaf', 'ribs', 'column'] });
+  K.flush({ reach: 80, far: 90, bake: true, noShadow: ['pane', 'roundPane', 'baluster', 'balusterLo', 'bombe', 'swag', 'drape', 'gable', 'segment', 'shell', 'urn', 'volute', 'arch', 'broken', 'rocaille', 'finial', 'leaf', 'ribs', 'column'] });
   return group;
 }
 
-/** 賭場外觀加裝：保留八角主體與鈷藍圓頂地標，加金肋、巨柱門廊、破山花、立像。c 為賭場群組原點 (0,4,-78)。 */
+/** 賭場外觀加裝：保留八角主體與白大理石圓頂地標，加金肋、巨柱門廊、破山花、立像。c 為賭場群組原點 (0,4,-78)。 */
 export function dressCasino(THREE, scene, M, { eco = false } = {}) {
   const group = new THREE.Group(); group.name = 'casino-dress'; scene.add(group);
   const K = createStyleKit(THREE, group, M, { eco }), V = VOLUPTA, b = { x: 0, y: 4, z: -78, ry: 0 }, TAU = Math.PI * 2;
@@ -59,7 +59,7 @@ export function dressCasino(THREE, scene, M, { eco = false } = {}) {
   for (const x of [-7.8, -5.2, -2.6, 2.6, 5.2, 7.8]) { K.put('column', 'marble', b, [x, 1.15, 12.6], [1.06, 8.2, 1.06], 0xffffff); K.put('column', 'gold', b, [x, 8.6, 12.6], [1.1, .76, 1.1], V.gold); }
   // 雙尖塔加金環；高台四緣大理石欄杆與石甕（南面樓梯口留空）
   for (const s of [-1, 1]) { for (const y of [3, 6.6, 9.9]) K.put('ring', 'gold', b, [s * 10.5, y, 0], [1.98, 1.8, 1.98], V.gold); K.put('volute', 'marble', b, [s * 6.4, 0, 13.4], [-s * 3, 3.4, .8], V.marble); }
-  const y = 4.03, rail = { h: 1, gap: eco ? 2.2 : .52, pier: 4.6, color: V.marble, urn: eco ? null : 1, urnColor: 0xffffff }; for (const s of [-1, 1]) { K.balustrade('marble', [s * 14.8, y, -64.3], [s * 5.3, y, -64.3], rail); K.balustrade('marble', [s * 14.8, y, -91.6], [s * 14.8, y, -64.3], { ...rail, urn: 2, lo: true }); }
+  const y = 4.03, rail = { h: 1, gap: eco ? 2.2 : .52, pier: 4.6, color: V.marble, urn: eco ? null : 1, urnColor: 0xffffff }; for (const s of [-1, 1]) { K.balustrade('marble', [s * 14.8, y, -64.3], [s * 3.8, y, -64.3], rail); K.balustrade('marble', [s * 14.8, y, -91.6], [s * 14.8, y, -64.3], { ...rail, urn: 2, lo: true }); }
   for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const x = s * (5.6 + i * 1.05); if (i % 3 === 0) { K.put('roundPane', 'glass', b, [x + s * .3, -3.4, 14.04], [1.3, 2.6, 1], 0x33505c); K.put('arch', 'gold', b, [x + s * .3, -1.6, 14.1], [.85, .8, .16], V.gold); } }
   K.flush({ reach: 80, bake: true, noShadow: ['pane', 'roundPane', 'baluster', 'bombe', 'swag', 'shell', 'ribs', 'ring', 'rocaille', 'arch'] });
   return group;

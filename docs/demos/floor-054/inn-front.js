@@ -1,38 +1,18 @@
 // ai_assisted: true · human_reviewed: true · MIT
 // 餘溫旅店。招牌和門廊行李一起納入 outside.js 的靜態材質批次。
+import {innHouse} from './inn-house.js';
+import {guestTraces,leafMark,bossMark} from './inn-guests.js';
+
 export const innSign=Object.freeze({x:3.65,y:3.2,z:5.33,radius:.942,depth:.5});
 
-export function innFront({box,drum,face,strut,solid}) {
+export function innFront({box,drum,face,strut,solid,groundShadow,lights,part=()=>{}}) {
   const pi=Math.PI, tau=pi*2, brass=0xe4a653, bronze=0x925434, oak=0x754232;
   const ink=0x183451, gold=0xffc553, ivory=0xffe7b5, leather=0x562e2b;
   const {x,y,z}=innSign,beam=4.64;
   const sides=[-1,1];
 
-  // A guest balcony with a carved balustrade and light above the doorway.
-  // The sleeping rooms have a warmer upper storey than the neighbouring homes.
-  box('wood',oak,8.04,3.738,7,1.86,.185,6.27);
-  box('iron',brass,7.1,3.738,7,.073,.059,6.32);
-  for(const y of [3.91,4.438])box('wood',oak,7.19,y,7,.117,.091,6.12);
-  for(let k=-8;k<=8;k++){
-    const v=7+.377*k,high=k%4===0;
-    box('wood',high?leather:oak,7.19,4.136,v,.102,high?.791:.571,.084);
-    if(high){
-      drum('iron',brass,7.19,4.57,v,.154,.075);
-      drum('iron',gold,7.19,4.689,v,.131,.21,'cone');
-    }else box('paint',0x2f7c8f,7.19,4.151,v,.117,.181,.18,pi/4);
-  }
-  for(const s of sides){
-    const v=7+s*3.013;
-    for(const y of [3.91,4.438])box('wood',oak,7.938,y,v,1.49,.09,.089);
-    for(let k=1;k<=3;k++)box('wood',oak,7.19+k*.371,4.154,v,.083,.56,.08);
-    strut('wood',oak,[7.11,3.638,v],[8.95,2.72,v],.134);
-    // Brass pendants on the awning, with their own static gold hem.
-    box('iron',brass,6.092,2.547,7+s*1.504,.047,.045,3.008);
-    for(let j=0;j<7;j++){
-      const u=7+s*(j+.5)*.43;
-      box('glow',j%2?0xfcd592:0xf7b65a,6.087,2.482,u,.052,.057,.057,pi/4);
-    }
-  }
+  innHouse({box,drum,face,strut,solid,groundShadow,lights,part});
+  part('sign');
   // 上拉桿接二樓窗邊的木柱。下方兩條吊索分別鉚在圓框的左右肩。
   box('wood',oak,6.04,beam,z,6.12,.16,.16);
   box('iron',bronze,8.54,4.98,z,.23,1.69,.28);
@@ -103,6 +83,7 @@ export function innFront({box,drum,face,strut,solid}) {
     for(let i=0;i<3;i++)bed('glow',ivory,.046+i*.134,-.292,.218,.054,.054,.022,pi/4);
   }
 
+  part('luggage');
   // Porters' benches. Face the brass clasps west towards the pedestrian lane.
   function bench(cx,cz,h) {
     for(const i of sides) for(const j of sides) {
@@ -117,7 +98,7 @@ export function innFront({box,drum,face,strut,solid}) {
     face('ao',0xebe7df,[[cx-.95,.031,cz+1.34],[cx+.95,.031,cz+1.34],[cx+.95,.031,cz-1.34],[cx-.95,.031,cz-1.34]]);
     solid(cx,cz,.828,1.62,h);
   }
-  function trunk(cx,cz,base,width,height,depth,color) {
+  function trunk(cx,cz,base,width,height,depth,color,mark) {
     const mid=base+height*.5,front=cx-depth*.5;
     box('paint',color,cx,mid,cz,depth,height,width);
     box('paint',leather,cx,base+height*.69,cz,depth+.012,.033,width+.013);
@@ -126,6 +107,7 @@ export function innFront({box,drum,face,strut,solid}) {
       box('paint',leather,cx,mid,u,depth+.038,height+.018,.077);
       box('iron',brass,front-.032,base+height*.69,u,.03,.115,.104);
       box('paint',leather,front-.05,base+height*.69,u,.022,.054,.067);
+      mark(front-.063,base+height*.69,u,1,.045);
       for(const v of sides) {
         const a=base+height*.5+v*(height*.5-.041);
         box('iron',bronze,cx,a,cz+s*(width*.5-.049),depth+.026,.087,.107);
@@ -138,28 +120,35 @@ export function innFront({box,drum,face,strut,solid}) {
     box('linen',0xe8bd80,front-.111,mid-.061,cz+.122,.018,.156,.081,-.28);
     box('iron',bronze,front-.123,mid-.016,cz+.112,.017,.024,.024,pi/4);
   }
-  function blanket(cx,cy,cz,w,r,color) {
+  function blanket(cx,cy,cz,w,r,color,mark) {
     const roll=(mat,c,u,d,len)=>drum(mat,c,cx,cy,cz+u,d,len,'round',pi/2);
     roll('linen',color,0,r*2,w);
     for(const s of sides) {
       roll('linen',0xeace98,s*(w*.5-.055),2*r+.008,.035);
       roll('paint',leather,s*w*.276,2*r+.019,.063);
       box('iron',brass,cx-r-.016,cy,cz+s*w*.276,.032,.069,.071);
-      const seam=i=>{
-        const a=tau*2*i/26,v=r*(.13+.81*i/26);
-        return [cx+v*Math.cos(a),cy+v*Math.sin(a),cz+s*(w*.5+.004)];
+      mark?.(cx-r-.034,cy,cz+s*w*.276,.8,.022);
+      // One continuous raised rib, not 26 intersecting boxes at each end.
+      const seam=(i,edge)=>{
+        const a=tau*2*i/26,v=r*(.13+.81*i/26)+edge*.007;
+        return [cx+v*Math.cos(a),cy+v*Math.sin(a),cz+s*(w*.5+(edge?.001:.009))];
       };
-      for(let j=0;j<26;j++)strut('linen',0xe4c69f,seam(j),seam(j+1),.014);
+      for(let j=0;j<26;j++)for(const edge of sides){
+        face('linen',0xe4c69f,[seam(j,0),seam(j,edge),seam(j+1,edge),seam(j+1,0)]);
+      }
     }
   }
+  // One sign for each party of guests, repeated on every strap and clasp they own.
+  const leaf=(x,y,z,k,lay)=>leafMark(face,x,y,z,.1*k,lay);
+  const boss=(x,y,z,k)=>bossMark(face,x,y,z,.056*k);
   bench(7.08,4.94,1.49);
-  trunk(7.08,4.94,.404,1.29,.444,.68,0xb85f3e);
-  trunk(7.05,5.04,.86,1.01,.337,.568,0x367380);
-  blanket(7.05,1.352,5.04,.906,.145,0xb44540);
+  trunk(7.08,4.94,.404,1.29,.444,.68,0xb85f3e,leaf);
+  trunk(7.05,5.04,.86,1.01,.337,.568,0x367380,leaf);
+  blanket(7.05,1.352,5.04,.906,.145,0xb44540,leaf);
 
   bench(7.54,9.09,1.21);
-  trunk(7.54,9.38,.405,.903,.417,.637,0xad6a40);
-  blanket(7.38,.988,9.37,.794,.155,0x3f8291);
+  trunk(7.54,9.38,.405,.903,.417,.637,0xad6a40,boss);
+  blanket(7.38,.988,9.37,.794,.155,0x3f8291,boss);
   blanket(7.7,.988,9.37,.794,.155,0xd9a16c);
   // A lit storm lantern for the last arrival.
   const lx=7.45,lz=8.606;
@@ -171,4 +160,6 @@ export function innFront({box,drum,face,strut,solid}) {
     for(const t of sides)drum('iron',bronze,lx+s*.102,.691,lz+t*.106,.033,.394);
     strut('iron',brass,[lx,.963,lz+s*.095],[lx,1.16,lz],.025);
   }
+  part('guests');
+  guestTraces({box,drum,face,strut,solid,groundShadow});
 }

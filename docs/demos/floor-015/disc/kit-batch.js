@@ -1,5 +1,5 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { KIT_INDEX as L } from './kit-layers.js';
 import { deepenPan } from './salt-terrace.js';
 import { standardsPack } from './standards.js';
@@ -8,6 +8,7 @@ import { fittings } from './harbor-fittings.js';
 import { LITE } from '../phone-lite.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
+import { stripCrown } from './crowns.js';
 import { THIN_PROPS } from '../sight.js';
 import { snuffCones } from './fixtures.js';
 import { chartFlows, poolContacts } from './brine.js';
@@ -47,14 +48,14 @@ export class KitLibrary {
       nv += part.vertices.length;
       ni += part.indices.length;
     }
-    const P = new Uint16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), C = new Uint8Array(nv * 4), K = new Uint8Array(nv * 4), thin = new Uint8Array(nv), I = new Uint32Array(ni); let v = 0, q = 0; this.models = new Map();
+    const P = new Uint16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), C = new Uint8Array(nv * 4), K = new Uint8Array(nv * 4), thin = new Uint8Array(nv), I = new Uint32Array(ni); let v = 0, q = 0; this.models = new Map(); this.crowns = new Map();
     for (const p of packs) {
       P.set(p.views[0], v * 4); N.set(p.views[1], v * 4); U.set(p.views[2], v * 2); C.set(p.views[3], v * 4); K.set(p.views[4], v * 4);
       for (const m of p.items) {
         if (m.label==='pan_low' && m.cls==='kit') deepenPan(m,P,v+m.v0);
         if (m.label==='s_hullhouse') dressHull(m,v+m.v0,P,U,K);
         const a = v + m.v0, s = q, src = p.views[5], see = THIN_PROPS.has(m.label);
-        for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; } snuffCones(m.label, I, s, q, K);
+        for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; } snuffCones(m.label, I, s, q, K); stripCrown(m, this.crowns, P, K, I, s, q);
         if (m.label==='saltworks' && m.cls.startsWith('waterfall')) {
           chartFlows(m,P,U,K,I,s,q,this.outlets);
         }
@@ -143,13 +144,22 @@ export class KitLibrary {
 const texSize = (n) => { let s = Math.ceil(Math.sqrt(n * 4) / 4) * 4; return Math.max(s, 4); };
 const _m = new THREE.Matrix4(), _q = new THREE.Matrix4(), _v = new THREE.Vector3(), fr = new THREE.Frustum(), _pv = new THREE.Matrix4();
 /** 介面與 BatchedMesh 相同的繪製物件；項目於建立時固定，matrix 可逐項更新（dynamic）。 */
+// Houses are hollow. With back faces alone in the shadow map the sun shines through the near wall onto doors, reveals and the floor
+// inside. Front faces cast as well, but from 0.45 m behind themselves, so that a coarse model never shades the fine wall in front of it.
+// The top-down height map uses the same pass and must stay exact.
+// Omit gl_FragDepth so hardware Early-Z / Hi-Z remains active on the shadow pass while RGBA depth packing keeps the front-face bias.
+const shadowDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+shadowDepth.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying float vSink;\nvoid main() {\n  vSink = abs((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).z) < 0.97 ? 0.225 * abs(projectionMatrix[2][2]) : 0.0;');
+  sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying float vSink;\nvoid main() {').replace(/(float fragCoordZ = [^;]+;)/, '$1\n  if (gl_FrontFacing) fragCoordZ = clamp(fragCoordZ + vSink, 0.0, 1.0);');
+};
 export class KitBatch extends THREE.Mesh {
   /** items: [{ m: Matrix4|number[16], n: label, cls, ao, lamp }] */
   constructor(lib, material, items, { cell = 80, cast = true, minPx = 2.6, dynamic = false, name = 'disc-batch' } = {}) {
-    super(lib.geometry, material); this.lib = lib; this.name = name; this.isBatchedMesh = true; this.frustumCulled = false; this.castShadow = cast; this.receiveShadow = true; this.matrixAutoUpdate = false; this.dynamic = dynamic; this.minPx = minPx; this.quality = 1; this.shadowR = 90; this.lodBias = 0.5; this._dirty = true; this._inited = false; this._shadowInited = false;
+    super(lib.geometry, material); this.lib = lib; this.name = name; this.isBatchedMesh = true; if (material?.side === THREE.FrontSide && material.shadowSide === null && !dynamic) material.shadowSide = THREE.DoubleSide; if (material?.shadowSide === THREE.DoubleSide) this.customDepthMaterial = shadowDepth; this.depthFirst = false; this.frustumCulled = false; this.castShadow = cast; this.receiveShadow = true; this.matrixAutoUpdate = false; this.dynamic = dynamic; this.minPx = minPx; this.quality = 1; this.shadowR = 90; this.lodBias = 0.5; this._dirty = true; this._inited = false; this._shadowInited = false;
     const n = this.count = items.length, S = texSize(Math.max(1, n)), M = new Float32Array(S * S * 4), cs = Math.ceil(Math.sqrt(Math.max(1, n))), col = new Float32Array(cs * cs * 4);
     this._matricesTexture = new THREE.DataTexture(M, S, S, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture = new THREE.DataTexture(col, cs, cs, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture.colorSpace = THREE.ColorManagement.workingColorSpace;
-    this.cx = new Float32Array(n); this.cy = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n); this.st = new Uint32Array(n * 3); this.ct = new Uint32Array(n * 3); this.items = dynamic ? items : null; this.pre = dynamic ? new Array(n) : null;
+    this.cx = new Float32Array(n); this.cy = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n); this.st = new Uint32Array(n * 3); this.ct = new Uint32Array(n * 3); this.plain = Uint8Array.from(items, (it) => it.n.startsWith('th_') ? 1 : 0); this.items = dynamic ? items : null; this.pre = dynamic ? new Array(n) : null;
     let capacity=n;
     if (!dynamic && /^disc-(cave|saltworks)-kit$/.test(name)) {
       const chunks=this.chunks=new Map(), transform=new THREE.Matrix4();
@@ -213,6 +223,7 @@ export class KitBatch extends THREE.Mesh {
     if (needShadow) this._lshr = shr;
     _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(_pv);
     const px = (h / 2) * projY * this.quality, k0 = 34 / this.lodBias, k1 = 7 / this.lodBias, vis = this.vis; vis.length = 0;
+    const high = 1 - 0.28 * Math.max(0, Math.min(1, (p.y - 46) / 16)); // from far above the roofs the whole town is in view: coarser models sooner
     const mainIds = L.ids.image.data, shadowIds = S.ids.image.data;
     let mainChanged = !L.ids.version, shadowChanged = !S.ids.version;
     if (needMain) { L.n = 0; L.tris = 0; }
@@ -231,7 +242,7 @@ export class KitBatch extends THREE.Mesh {
       const dx = this.cx[i] - p.x, dy = this.cy[i] - p.y, dz = this.cz[i] - p.z, r = this.cr[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz), denom = Math.max(r > 6 ? 12 : 1, d), s = r * px / denom;
       if (s < this.minPx) { if (!this.dynamic && d > c.s.radius * 2 + r) break; continue; }
       // 大型場景建築半徑以 18 m 封頂計算 LOD，避免身處建築群內所有遠側翼樓全鎖死 LOD0；視錐剔除維持原半徑零彈跳
-      const sLod = Math.min(r, 18) * px / denom, l = sLod > k0 * 5.5 ? 0 : sLod > k1 * 4.5 ? 1 : 2;
+      const sLod = Math.min(r, 18) * px * high / denom, l = sLod > k0 * 5.5 ? 0 : sLod > k1 * (this.plain[i] ? 6.5 : 4.5) ? 1 : 2; // town houses read well in their far version; stairs and towers need theirs longer
       if (needShadow && d - r < activeShr && s > 9 && S.n < S.cap) { const q = 2; S.starts[S.n] = this.st[i * 3 + q]; S.counts[S.n] = this.ct[i * 3 + q]; if (shadowIds[S.n] !== i) { shadowIds[S.n] = i; shadowChanged = true; } S.n++; }
       if (!c.in || L.n >= L.cap) continue; const P = fr.planes; let ok = true; for (let q = 0; q < 6; q++) { const a = P[q], nn = a.normal; if (nn.x * this.cx[i] + nn.y * this.cy[i] + nn.z * this.cz[i] + a.constant < -r) { ok = false; break; } } if (!ok) continue;
       const chunks=this.chunks?.get(i*3+l);
@@ -245,7 +256,16 @@ export class KitBatch extends THREE.Mesh {
     if (needShadow) { if (shadowChanged && S.n) S.ids.needsUpdate = true; this._shadowInited = true; }
     this._bind(L); this.visible = L.n + S.n > 0;
   }
-  onBeforeRender(renderer, scene, camera) { this.lib.watch(renderer); this._bind(this.lists.main); if (camera !== this.main) this._multiDrawCount = 0; }
-  onBeforeShadow() { this._bind(this.lists.shadow); }
-  dispose() { this._matricesTexture.dispose(); this._colorsTexture.dispose(); for (const l of Object.values(this.lists)) l.ids.dispose(); }
+  onBeforeRender(renderer, scene, camera, geometry) {
+    this.lib.watch(renderer); this._bind(this.lists.main); if (camera !== this.main) { this._multiDrawCount = 0; return; }
+  }
+  /** 遠距陰影專用清單：以 (x, z) 為中心、半徑 R 內的構件，全用最粗的模型；只在遠距陰影重畫時建立。 */
+  listFar(x, z, R, minR = 0.9) {
+    const F = this.lists.far ??= this._list(this.count); F.n = 0; if (this.lib.loading || !this.castShadow || this.off) return 0;
+    const ids = F.ids.image.data;
+    for (let i = 0; i < this.count && F.n < F.cap; i++) { const r = this.cr[i]; if (r < minR || this.gone?.[i] || Math.abs(this.cx[i] - x) > R + r || Math.abs(this.cz[i] - z) > R + r) continue; F.starts[F.n] = this.st[i * 3 + 2]; F.counts[F.n] = this.ct[i * 3 + 2]; ids[F.n++] = i; }
+    F.ids.needsUpdate = true; if (F.n) this.visible = true; return F.n;
+  }
+  onBeforeShadow(renderer, object, camera, shadowCamera) { this._bind(shadowCamera?.userData.far ? this.lists.far || this.lists.shadow : this.lists.shadow); }
+  dispose() { this.dispatchEvent({ type: 'dispose' }); this._matricesTexture.dispose(); this._colorsTexture.dispose(); for (const l of Object.values(this.lists)) l.ids.dispose(); }
 }

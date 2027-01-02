@@ -8,9 +8,11 @@ import { smooth, hash } from '../core/math.mjs';
 const NIGHT = ['vec3(.022, .036, .062)', 'vec3(.125, .175, .285)', 'vec3(.235, .185, .33)', 'vec3(.05, .07, .12)'],
   DAWN = ['vec3(.075, .06, .062)', 'vec3(.3, .24, .22)', 'vec3(.16, .11, .115)', 'vec3(.25, .2, .19)'],
   // uMood：x 天亮了多少，y 天色收暗了多少（和 cloud-sea.mjs 相同）
+  // 給南側缺口的斷崖用（south-terrace.mjs），顏色和遠山同一套
   COLORS = ['rock', 'snow', 'groves', 'haze']
     .map((n, i) => `vec3 ${n} = mix(${NIGHT[i]}, ${DAWN[i]}, uMood.x) * (1. - .88 * uMood.y);`)
     .join(' ');
+export { COLORS as HILL };
 const uT = { value: 0 };
 
 // 夜色裡的岩坡：積霜、一片片櫻林，越遠越融進霧裡。眠櫻庭外圍的地面也用它

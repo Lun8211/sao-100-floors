@@ -8,16 +8,19 @@
 <link rel="stylesheet" href="../aincrad-ui/menu.css">
 <link rel="stylesheet" href="skin.css">
 <link rel="stylesheet" href="holo.css">
+<link rel="stylesheet" href="talk.css">
 <style>
   /* the page's own part: a stand-in for the scene, and where things go */
   body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; background: linear-gradient(#5f86a6, #b9c4c4 46%, #59664f 47%, #2b3329); }
   body > :is(.hp, .map, .hand, .skills, .say, .toasts, .boss, .orbs) { position: absolute; }
   .hp { left: 24px; top: 22px; } .hp .us-plate { width: min(430px, 52vw); }
   .map { right: 24px; top: 22px; } .orbs { right: 216px; top: 22px; display: grid; gap: 10px; justify-items: center; }
-  .boss { left: 50%; top: 26px; width: min(560px, 34vw); transform: translateX(-50%); }
+  .boss { left: 55%; top: 26px; width: min(560px, 34vw); transform: translateX(-50%); }
   .hand { left: 24px; bottom: 24px; } .skills { right: 30px; bottom: 50px; }
   .say { left: 50%; bottom: 22vh; transform: translateX(-50%); }
   .toasts { right: 24px; top: 300px; }
+  .try { position: absolute; left: 24px; bottom: 130px; display: flex; flex-wrap: wrap; gap: 8px; }
+  body:has(.us-talk.talking) :is(.hand, .skills, .say, .try, .toasts) { visibility: hidden; }
   @media (max-width: 1100px) { .boss { display: none; } }
   @media (max-width: 700px) { .hand, .say { display: none; } .orbs { right: 24px; top: 250px; } .toasts { left: 24px; right: auto; top: 250px; } .map { transform: scale(.7); transform-origin: 100% 0; } .hp .us-plate { width: 56vw; } }
 </style>
@@ -40,7 +43,7 @@
 
 <div class="orbs">
   <button type="button" class="us-orb main" data-action="profile" aria-label="主選單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <button type="button" class="us-orb" data-ui-skin-next><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8 12 13 3 8ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></button>
+  <button type="button" class="us-orb" data-ui-skin-next aria-label="切換介面風格"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8 12 13 3 8ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></button>
 </div>
 <div class="map us-map us-lean-r">
   <div class="us-map-dial"><svg class="us-map-ring" viewBox="0 0 176 176" aria-hidden="true"><circle cx="88" cy="88" r="84"/><circle class="left" cx="88" cy="88" r="84" pathLength="100" stroke-dasharray="100" stroke-dashoffset="35"/></svg>
@@ -49,7 +52,7 @@
 </div>
 
 <div class="toasts us-toasts" id="toasts" role="status"></div>
-<button type="button" class="say us-prompt" data-toast><kbd>E</kbd>和守門人交談</button>
+<button type="button" class="say us-prompt" data-talk="line"><kbd>E</kbd>和守門人交談</button>
 <div class="hand us-slots us-lean-l">
   <button type="button" class="us-slot active" style="--i:0"><span class="ic" data-glyph="sword"></span><kbd>1</kbd><span class="nm">單手直劍</span></button>
   <button type="button" class="us-slot" style="--i:1"><span class="ic" data-glyph="rapier"></span><kbd>2</kbd><span class="nm">細劍</span></button>
@@ -61,6 +64,9 @@
   <button type="button" class="us-skill cooling" style="--cd:.6"><span class="ic" data-glyph="main"></span><kbd>R</kbd><span class="us-skill-cd">4</span><span class="us-skill-name">垂直弧斬</span></button>
   <button type="button" class="us-skill"><span class="ic" data-glyph="guard"></span><kbd>X</kbd><span class="us-skill-name">格擋</span></button>
 </div>
+<div class="try"><button type="button" class="us-btn" data-talk="line">對話：字幕</button><button type="button" class="us-btn" data-talk="panel">對話：橫幅</button></div>
+<section class="us-talk" id="talk" aria-label="對話"><img class="us-talk-face" alt="" hidden>
+  <p class="us-talk-line" aria-live="polite" hidden><b></b><span></span></p><div class="us-talk-answers" role="group" aria-label="回答"></div></section>
 <dialog id="window"></dialog>
 
 <script type="module">
@@ -91,16 +97,36 @@ function toast(text) {
   const t = document.createElement('div');
   t.className = 'us-toast good';
   t.textContent = text;
-  t.addEventListener('animationend', () => t.remove());
+  setTimeout(() => t.remove(), 5000); // not animationend: with body.still nothing moves, and it never comes
   document.getElementById('toasts').append(t);
 }
+// A stand-in for the floor's own conversation: talk.css brings the looks, all of this is the floor's work
+const talk = document.getElementById('talk'), [face, line, answers] = talk.children;
+face.src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 148"><path fill="#8b9aa6" d="M0 0h148v148H0z"/><path fill="#46525c" d="M74 26a27 27 0 0 1 27 27c0 18-12 32-27 32S47 71 47 53a27 27 0 0 1 27-27zM18 148c0-34 24-52 56-52s56 18 56 52z"/></svg>')}`;
+let from = null;
+function speak(words, list) {
+  line.hidden = false;
+  line.querySelector('b').textContent = '守門人：';
+  line.querySelector('span').textContent = words;
+  answers.innerHTML = list.map(([what, label, sub = '', cls = ''], i) => `<button type="button" class="us-answer ${cls}${i ? '' : ' on'}" data-say="${what}">${label}${sub && `<small>${sub}</small>`}</button>`).join('');
+  answers.firstChild.focus();
+}
+const lines = {
+  start: ['轉移門今天還沒有人過去。要往上走，先把裝備看一遍，上面的路不好走。', [['way', '上一層是什麼樣子？', '打聽消息'], ['gift', '我帶了你要的東西', '交出 回復結晶 ×1'], ['end', '先告辭了', '', 'quiet']]],
+  way: ['風很大，石階是濕的。走慢一點，別靠著外側。', [['start', '還有別的事想問'], ['end', '先告辭了', '', 'quiet']]],
+  gift: ['幫了大忙。這扇門我會替你留著。', [['end', '先告辭了', '', 'quiet']]]
+};
+function hush() { talk.classList.remove('talking'); line.hidden = true; answers.replaceChildren(); from?.focus(); }
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && talk.classList.contains('talking') && !sheet.open) hush(); });
 addEventListener('click', (e) => {
+  const opener = e.target.closest?.('[data-talk]'), say = e.target.closest?.('[data-say]')?.dataset.say;
+  if (opener) { from = opener; talk.className = `us-talk talking${opener.dataset.talk === 'panel' ? ' us-talk-panel' : ''}`; face.hidden = opener.dataset.talk !== 'panel'; speak(...lines.start); }
+  if (say === 'end') { hush(); toast('守門人點了點頭'); } else if (say) speak(...lines[say]);
   const action = e.target.closest?.('[data-action]')?.dataset.action;
   if (action === 'close') sheet.close(); else if (pages[action]) show(action);
   const [kind, what] = action?.split('-') ?? [];
   if (kind === 'quality') prefs.quality = what; else if (kind === 'toggle') prefs[what] = !prefs[what];
   if (what) syncSettings(sheet, prefs);
-  if (e.target.closest?.('[data-toast]')) toast('守門人點了點頭');
 });
 paintGlyphs(document);
 toast('獲得 回復結晶 ×1');

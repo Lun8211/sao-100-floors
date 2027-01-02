@@ -28,7 +28,7 @@ human_reviewed: false
 | 模組 | 接上之後 |
 | --- | --- |
 | [aincrad-ui](../aincrad-ui/README.md)（S02 選單） | 選單、設定頁、`.row` 換外觀。`menu.css` 會先停用，`dispose()` 或載入失敗時恢復。 |
-| [status-hud](../status-hud/README.md)（S36） | `status-hud.js` 與 `boss-bar.js` 的部分換字型與顏色，位置不變。`frame.js` 的外框與觸控鍵、`menu-frame.js` 不換，用到這個外框的樓層（例如第 24、74、85 層）會只換一部分。 |
+| [status-hud](../status-hud/README.md)（S36） | `status-hud.js` 與 `boss-bar.js` 的部分換字型與顏色，位置不變。`frame.js` 的外框與觸控鍵、`menu-frame.js` 由 S36 自己的 `frame-skin.css` 換色，`frame.css` 會載入它。外框是自己寫的樓層（例如第 24 層）要另外接上，做法見 S36 的說明。 |
 | [aincrad-hud](../aincrad-hud/README.md)（S08 觸控） | 換搖桿與按鈕的外觀，位置與編輯版面不變。 |
 
 這三個模組的程式都沒有改動。沒有接入本模組的樓層不受影響。
@@ -40,6 +40,7 @@ human_reviewed: false
 | `skin.js` | `createUiSkin(config)`、`SKINS`、`KEY`、`skinKey`、`DEFAULT_ACCENT`、`isSkin`、`inkOn`、`firstSkin`。 |
 | `skin.css` | 變數、元件，以及 `white` 的外觀。 |
 | `holo.css` | `holo` 的外觀，要放在 `skin.css` 後面。 |
+| `talk.css` | 選用。NPC 對話的外觀，放在 `holo.css` 後面，見「NPC 對話」。 |
 | `bridge.css` | 選用。給沿用 `floor-001/interface.css` 的樓層，見「既有樓層搬遷」。 |
 | `check.js` | 選用，開發時用：在瀏覽器主控台檢查自己樓層的頁面，見「既有樓層搬遷」。 |
 | `glyphs.js` | 12 個實心圖示：`glyph(名稱)`、`paintGlyphs(根節點)`、`glyphNames`。可以不用。 |
@@ -78,7 +79,7 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 | `lean` | 預設 `true`。`false`：`holo` 在寬螢幕不側傾，適合有影片、canvas 或下拉選單的頁面。 |
 | `lang` | `zh` 或 `en`，影響切換開關的字。 |
 | `onChange(id)` | 換款之後呼叫。畫在 canvas 上的東西可以在這裡重畫。 |
-| `storage` | 預設 `localStorage`；`null` 表示不記住。 |
+| `storage` | 預設 `localStorage`；`null` 表示不記住，也不跟著其他分頁改變。 |
 
 回傳：
 
@@ -114,6 +115,43 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 | `us-confirm`＋`us-confirm-choice` | 確認視窗的內容 |
 | `us-lean-l`、`us-lean-r` | `holo` 在寬螢幕時往內側傾；`white` 沒有作用 |
 
+## NPC 對話
+
+選用。多連結一個檔案，再照下面的結構寫 HTML，對話就會跟著兩款外觀換：
+
+```html
+<link rel="stylesheet" href="../../shared/ui-skin/talk.css">
+
+<section class="us-talk talking">
+  <p class="us-talk-line" aria-live="polite"><b>守門人：</b><span>風很大，走慢一點。</span></p>
+  <div class="us-talk-answers" role="group">
+    <button type="button" class="us-answer on">上一層是什麼樣子？<small>打聽消息</small></button>
+    <button type="button" class="us-answer quiet">先告辭了</button>
+  </div>
+</section>
+```
+
+| class | 用途 |
+| --- | --- |
+| `us-talk` | 外層，鋪滿有定位的上層元素。`talking`：正在對話；沒有時，`us-talk-line` 是路過時的一句話，位置較高。 |
+| `us-talk-line` | 台詞，`<b>` 是說話的人。預設是場景上的字幕，每次換句時重新加上 `in` 會淡入。 |
+| `us-talk-answers`＋`us-answer` | 右側的回答。`on`：目前選到的；`quiet`：繼續、道別這類較小的按鈕；`<small>` 是補充說明，手機上字較小。 |
+| （`holo` 的樣子） | 台詞仍直接放在場景上，四角有光框，名字兩側有細線；回答是帶掃描線的切角玻璃，並依順序編號 01、02…，`quiet` 不編號。樓層若用數字鍵選回答，順序要一致。 |
+| `us-talk-panel` | 加在 `us-talk` 上，台詞改放在底部橫幅。亮場景或長文字比較好讀。 |
+| `us-talk-face` | 選用的頭像，只在 `us-talk-panel` 顯示，放在 `us-talk-line` 前面。沒有頭像就不要放，或加 `hidden`。 |
+
+這裡只有外觀。開關對話、按鍵、焦點、分頁與任務都由樓層處理；之後的共用對話介面（議題 958 的 N06）可以直接沿用這份樣式。`example.html` 有兩種排法可以試。樓層在 `body` 放了別的底部提示時，對話中要自己藏起來。
+
+台詞變長時會把回答往上推，不會互相蓋住；真的放不下時，兩邊各自捲動。沒有套用外觀時（例如 `skin.css` 載入失敗），對話改用內建的素色，仍然看得到、點得到。
+
+接入時檢查：
+
+- **圖層**：預設 `z-index: 45`，高於 S08 觸控鍵（40）與 S36 狀態層（41）。樓層有自己的層級時設 `--us-talk-z`。`us-talk` 要直接放在 `body` 底下；放進本身有 `z-index` 的容器時，只會在那個容器裡比高低。
+- **觸控鍵（S08）**：對話時除了按鈕與輪盤，也要藏起搖桿 `.th-stick`，並停用鋪滿畫面的 `.th-zone`，例如 `body:has(.us-talk.talking) .th-root { visibility: hidden; }`，整組一起藏最簡單。
+- **`talking`**：只加在 `us-talk` 自己身上。有些樓層的 `body` 或其他元素也用這個名字，請先查過。
+- **瀏海手機**：頁面的 viewport 要有 `viewport-fit=cover`，安全區的距離才會生效。
+- **樓層的 ID 規則**：`#ui section` 這類選擇器仍會蓋過這份樣式，要在樓層排除 `.us-talk`。
+
 樓層自訂的東西請用變數上色，換款時才會跟著變：`--us-accent` 主色、`--us-on-accent` 主色上的字、`--us-hot` 選取的純色底、`--us-pick` 選取的漸層底、`--us-on` 這兩種選取底上的字、`--us-sheet` 卡片底、`--us-window` 不透明視窗底、`--us-inset` 凹槽底、`--us-ink`／`--us-ink-2` 卡片上的字、`--us-rule` 分隔線、`--us-light` 場景上的字、`--us-shade` 場景上字的陰影（`holo` 是深色描邊）、`--us-mark`／`--us-mark-ink` 重點底與字、`--us-font`／`--us-serif` 字型。
 
 ## 注意
@@ -123,12 +161,12 @@ const settingsHtml = () => skin.control() + settingsPanel(prefs);
 - 樓層對 `.ac-menu` 的舊樣式若比本模組優先，會留下舊外觀。接入時把只改外觀的規則移除，保留版面規則。
 - **`#window` 之類的 ID 選擇器一定會蓋過本模組**，和樣式表的順序無關。例如 `#window nav button`、`#window .ac-settings .ac-line`。接入前先在樓層的 CSS 搜尋 `#window`，把只改外觀的規則刪掉，或把 `#window` 換成 `.ac-menu`。某個地方換款後沒有變，就用開發者工具看是哪一條規則生效。
 - 選單面板預設寬 `clamp(500px, 45vw, 860px)`，1280 寬的畫面約 576px，扣掉內距剩 528px。有雙欄、表格或地圖的頁面可以在自己的 CSS 加寬：`.ac-menu { --us-panel-w: min(860px, 70vw); }`。視窗寬度在 1080px 以下時面板會自動填滿，不看這個值。
-- **主色太淺或太深時，`white` 要另外選一個**。實測太淺的主色（`#e8f4ff`、`#ffe95c`）用在卡片上的重點字，對比不到 4.5；太深的（`#143a8c`、`#7a1020`）用在場景上的重點字，只有約 2。`holo` 的底色與字色都由主色換算，同樣的顏色在全白和全黑的場景上，面板與選取底上的字都在 4.5 以上。用 `accent: { white, holo }` 分開給，或從下方「主色參考」挑。
+- **主色太淺或太深時，`white` 要另外選一個**。實測太淺的主色（`#e8f4ff`、`#ffe95c`）用在卡片上的重點字，對比不到 4.5；太深的（`#143a8c`、`#7a1020`）用在場景上的重點字，只有約 2。`holo` 的底色與字色都由主色換算，同樣的顏色在全白和全黑的場景上，卡片、視窗與純色選取底上的字都在 4.5 以上；但少數地方仍會低於 4.5：最淺的主色在選取漸層的右端約 4.2，太深的主色在未選取的標籤與卡片裡的凹槽約 3.8～4.4。用 `accent: { white, holo }` 分開給，或從下方「主色參考」挑。
 - **主色偏綠或偏紅時**，選中的東西容易和血量、警示色混淆。除了顏色，請同時用外框、圖示或明暗區分。
 - `us-hp-fill` 可以用 `width` 或 `transform:scaleX()` 更新。
 - 字型用頁面已載入的 Saira 與 Noto Sans TC，本模組不下載字型；沒有時使用系統字型。
 - 顏色混合使用 `color-mix()`，需要 2023 年之後的瀏覽器（Chrome 111、Safari 16.2、Firefox 113）。
-- `prefers-reduced-motion` 或 `<body class="still">` 時停止動畫。樓層若用別的記號減少動態（例如 `.calm`），請同步加上 `still`。
+- `prefers-reduced-motion` 或 `<body class="still">` 時停止動畫，`animationend` 也就不會發生；要自動消失的東西（例如 `us-toast`）請用計時器移除。樓層若用別的記號減少動態（例如 `.calm`），請同步加上 `still`。
 - 不要把 `skin.css` 放進 `@layer`：未分層的樓層樣式一定會贏過它。要分層的是樓層自己的 reset。
 
 ## 主色參考
@@ -189,7 +227,7 @@ s.checkPage();                                           // 換到別的分頁�
 
 ## 失敗時
 
-`skin.css` 載不到時，頁面保留原本的外觀，`menu.css` 不會被停用，`ready` 為 `false`。只有 `holo.css` 載不到時，固定用 `white`，切換沒有作用。兩種情形主控台都有一則警告。瀏覽器不准存資料時仍可切換，只是下次開啟會回到預設。
+`skin.css` 載不到時，頁面保留原本的外觀，`menu.css` 不會被停用，`ready` 為 `false`。檔案有回應但內容是空的也算載不到。只有 `holo.css` 載不到時，固定用 `white`，`control()` 是空字串，玩家原本存的選擇不會被改掉。兩種情形主控台都有一則警告。瀏覽器不准存資料時仍可切換，只是下次開啟會回到預設。
 
 ## 驗法
 

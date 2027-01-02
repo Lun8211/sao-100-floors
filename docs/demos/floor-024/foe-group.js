@@ -33,7 +33,8 @@ export async function createGroup({scene, places, ground, again, refuge, sparing
     draw(dt, rest, camera, aimed, light) {
       view.draw(dt,rest,camera,aimed,light);
       const lurking = foes.all.find(foe => foe.plan?.wave && foe.state === 'warning');
-      fx.wake(lurking,lurking ? lurking.t/lurking.plan.warn : null);
+      // It closes where the front of the leap comes down.
+      fx.wake(lurking,lurking ? lurking.t/lurking.plan.warn : null,lurking ? lurking.bound+.8 : 0);
       fx.update(dt,foes.shots,rest);
     },
     // Name and health of those in the fight, at a share of the picture's width and height.

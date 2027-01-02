@@ -4,8 +4,11 @@
 import { BOULDERS, RIBS, SKULL, BROOK, BROOK_HALF, SALT, QUAY, PIER_HALF, PAVILION, MARKET_STALLS, FLOOR_RIM, brookInfo, terraceRows, site } from './map-sites.js';
 import { SEA_Y, eastRoadInfo, shoreDistance } from './east-plain.js';
 import { addGroundDetail } from './ground-detail.js';
+import { ZONE_ART } from './zone-art.js';
+import { CLIFF_FALL } from './map-sites.js';
+import { cliffInfo } from './white-cliffs.js';
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, SHORE = ZONE_ART.southshore.palette; // 南岸港區：砂岩金＋帆布黃
 const smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const PALE = { white: 0xebe7df, warm: 0xe2dccd, stone: 0xd2ccbd, shade: 0xb4ad9e, cobalt: 0x2456a6, wood: 0x7a6248 };
 export function mulberry(seed) {
@@ -102,6 +105,18 @@ export function buildMapLandmarks(THREE, scene, world, { eco = false } = {}) {
       for (const q of [-1, 1]) K.add('box', K.at(b, q * 1.9, top / 2 - .3, 0), [1.7, top + 1.1, .7], PALE.stone, b.ry); K.add('box', K.at(b, 0, top - .02, 0), [5.6, .5, .8], PALE.warm, b.ry); K.add('box', K.at(b, 0, top + .42, 0), [5.9, .34, .5], PALE.white, b.ry); K.add('pane', K.at(b, 0, .28, s * .02), [2.3, Math.max(.4, top - .3), 1], 0x23302f, b.ry + (s < 0 ? Math.PI : 0)); }
   }
 
+  // ── 白崖瀑布：白堊崖面三分之二高處湧出的泉，落進崖腳潮池。源頭是崖壁裂隙，不改西溪河道 ──
+  {
+    const F = CLIFF_FALL, { nx, nz } = cliffInfo(F.x, F.z), P = [], Q = [], I = [], steps = eco ? 10 : 18; let d = 0, py = F.top, ps = 0;
+    for (let i = 0; i <= steps; i++) { const t = i / steps, s = F.s0 + (F.s1 - F.s0) * t ** 1.6, y = F.top + (F.foot - F.top) * t; if (i) d += Math.hypot(y - py, s - ps); py = y; ps = s; // 拋物線離開崖面
+      for (const k of [-1, -.35, .35, 1]) { const w = k * (F.half * (.62 + .5 * t) + .12 * Math.sin(i * 1.7 + k)), x = F.x + nx * s + nz * w, z = F.z + nz * s - nx * w; P.push(x, Math.max(y, h(x, z) + .25), z); Q.push(k * F.half * 1.6, d * .5, .3 + .35 * t); }
+      if (i) for (let j = 0; j < 3; j++) { const p = (i - 1) * 4 + j, q = p + 4; I.push(p, q, p + 1, p + 1, q, q + 1); } }
+    strip(P, I, { aFlow: [Q, 3] }, flowMat({ deep: [.36, .58, .62], foam: .85, speed: 3.6, opacity: .95 }), 'cliff-fall').renderOrder = 2;
+    for (let i = 0; i < (eco ? 9 : 16); i++) { const a = i * 2.4, r = 1.2 + (i % 4) * .55, x = F.x + nx * F.s1 + Math.cos(a) * r, z = F.z + nz * F.s1 + Math.sin(a) * r, q = .3 + (i % 3) * .22; K.add('ball', [x, h(x, z) + q * .2, z], [q * 1.2, q * .7, q], [0xe4dfd0, PALE.stone, 0xc9c4b2][i % 3], a); }
+    for (let i = 0; i < 7; i++) { const t = i / 6, s = F.s0 - 1.1 + (F.s1 - F.s0) * t * .55, w = (i % 2 ? 1 : -1) * (F.half * .75 + .2 * (i % 3)); K.add('ball', [F.x + nx * s + nz * w, (F.top - 1.6) * (1 - t) + .8, F.z + nz * s - nx * w], [.85 + .3 * (i % 2), 1.5, .5], [0x8c9680, 0x9aa38c, 0x7f8a74][i % 3], Math.atan2(nx, nz)); } // 水痕兩側的濕苔：白崖上靠它襯出水
+    K.add('cyl', [F.x + nx * F.s1, h(F.x + nx * F.s1, F.z + nz * F.s1) + .06, F.z + nz * F.s1], [2.5, .06, 2.1], 0x6fa6a6); // 落點淺池
+  }
+
   // ── 鹽田：引海水 → 蒸發 → 結晶，池色由青轉粉再轉白 ──
   {
     const b = { ...SALT }, cols = 4, rows = 2, w = SALT.hw * 2 / cols, d = SALT.hd * 2 / rows, tones = [[0x7fb9b4, 0x9cc7bd], [0xb9cfc0, 0xd8c7bd], [0xe0b9b2, 0xe8cfc8], [0xefe9e2, 0xf4f1ec]];
@@ -111,6 +126,7 @@ export function buildMapLandmarks(THREE, scene, world, { eco = false } = {}) {
     pans.receiveShadow = true; pans.name = 'salt-pans'; group.add(pans);
     for (let i = 0; i <= cols; i++) K.add('box', K.at(b, -SALT.hw + i * w, .1, 0), [.62, .36, SALT.hd * 2 + .6], PALE.stone, b.ry); for (let j = 0; j <= rows; j++) K.add('box', K.at(b, 0, .11, -SALT.hd + j * d), [SALT.hw * 2 + .6, .36, .62], PALE.warm, b.ry);
     for (const s of [-1, 1]) K.add('box', K.at(b, -SALT.hw - .2 + s * .7, .9, SALT.hd + .2), [.2, 1.8, .2], PALE.wood, b.ry); K.add('box', K.at(b, -SALT.hw - .2, 1.7, SALT.hd + .2), [1.8, .18, .22], PALE.wood, b.ry); K.add('box', K.at(b, -SALT.hw - .2, .62, SALT.hd + .2), [1.2, .9, .1], 0x8b7458, b.ry); // 進水閘
+    for (let i = 0; i < 14; i++) { const s = i % 2 ? 1 : -1, ox = -SALT.hw + (i + .5) * SALT.hw / 7, oz = s * (SALT.hd + 1 + (i % 3) * .3), q = K.at(b, ox, 0, oz); K.add('box', [q[0], h(q[0], q[2]) + .02, q[2]], [2.1 + (i % 3) * .4, .16, 1.3], [0xdcd6c6, 0xd0c9b7, 0xe6e1d5][i % 3], b.ry + i * .7); } // 接合處：鹽殼與踏石蓋住田埂和草地的直切邊
     const s = { x: K.at(b, SALT.hw - 2.2, 0, -SALT.hd - 2.6)[0], y: SALT.y, z: K.at(b, SALT.hw - 2.2, 0, -SALT.hd - 2.6)[2], ry: b.ry }; K.add('box', K.at(s, 0, 1.2, 0), [4.4, 2.6, 2.8], PALE.white, s.ry); K.add('box', K.at(s, 0, 2.6, 0), [4.8, .24, 3.2], PALE.warm, s.ry); K.add('box', K.at(s, .4, .95, 1.42), [1.1, 1.9, .08], PALE.cobalt, s.ry); // 鹽倉
   }
 
@@ -119,14 +135,14 @@ export function buildMapLandmarks(THREE, scene, world, { eco = false } = {}) {
     const front = QUAY.z + QUAY.hd, deep = -4.2;
     for (let x = -QUAY.hw; x < QUAY.hw; x += 2.6) K.add('box', [QUAY.x + x + 1.3, (QUAY.y + deep) / 2, front + .35], [2.56, QUAY.y - deep, 1.1], pick([PALE.stone, 0xc8c2b2, PALE.shade])); K.add('box', [QUAY.x, QUAY.y + .08, front + .3], [QUAY.hw * 2 + .4, .22, 1.4], PALE.white);
     for (let z = front + .6; z < QUAY.pierZ; z += .62) K.add('box', [QUAY.x + (rng() - .5) * .08, QUAY.y + .04, z], [PIER_HALF * 2 + .2, .14, .54], pick([0x9c8262, 0x8f765a, 0xa88d6b])); for (let z = front + 2; z < QUAY.pierZ + .5; z += 3.6) for (const s of [-1, 1]) K.add('cyl', [QUAY.x + s * PIER_HALF, QUAY.y - 2.4, z], [.15, 6.4, .15], PALE.wood);
-    MARKET_STALLS.forEach((s, i) => { const b = { ...s, y: h(s.x, s.z) }, cloth = [PALE.cobalt, 0xf2eee4, 0x3f8f98, 0xf2eee4][i]; K.add('box', K.at(b, 0, .48, 0), [3.2, .96, 1.5], 0xa58a68, b.ry); K.add('box', K.at(b, 0, 1, 0), [3.3, .1, 1.7], 0xd9d5cb, b.ry); // 石檯面
-      for (const sx of [-1.5, 1.5]) for (const sz of [-.8, .8]) K.add('box', K.at(b, sx, 1.35, sz), [.12, 2.7, .12], PALE.wood, b.ry); for (let k = 0; k < 6; k++) K.add('box', K.at(b, -1.5 + k * .6, 2.75, 0), [.6, .07, 2.5], k % 2 ? cloth : 0xf6f3ea, b.ry, .13);
+    MARKET_STALLS.forEach((s, i) => { const b = { ...s, y: h(s.x, s.z) }, cloth = [SHORE.canvas, SHORE.sand, SHORE.canvas, SHORE.sand][i]; K.add('box', K.at(b, 0, .48, 0), [3.2, .96, 1.5], 0xa58a68, b.ry); K.add('box', K.at(b, 0, 1, 0), [3.3, .1, 1.7], 0xd9d5cb, b.ry); // 石檯面
+      for (const sx of [-1.5, 1.5]) for (const sz of [-.8, .8]) K.add('box', K.at(b, sx, 1.35, sz), [.12, 2.7, .12], PALE.wood, b.ry); for (let k = 0; k < 6; k++) K.add('box', K.at(b, -1.5 + k * .6, 2.75, 0), [.6, .07, 2.5], k % 2 ? cloth : SHORE.pale, b.ry, .13);
       for (let k = 0; k < 9; k++) K.add('ball', K.at(b, -1.35 + (k % 5) * .66, 1.12, k > 4 ? -.35 : .35), [.3, .07, .1], pick([0xb9c7cc, 0x9fb3bd, 0xd9a08c]), b.ry + .4 * (rng() - .5)); });
     for (const dx of [-1.5, 1.6]) { const b = { x: QUAY.x + dx * 6 + 5.5 * Math.sign(dx) * 0, y: QUAY.y, z: front - 1.4, ry: 0 }; for (const s of [-1.6, 1.6]) K.add('box', K.at(b, s, 1.05, 0), [.12, 2.1, .12], PALE.wood); for (const y of [1.2, 1.95]) K.add('box', K.at(b, 0, y, 0), [3.4, .07, .07], PALE.wood); for (let k = 0; k < 7; k++) K.add('box', K.at(b, -1.35 + k * .45, 1.62, 0), [.16, .58, .05], pick([0xc9b39a, 0xb99f86])); } // 曬魚架
-    for (let k = 0; k < 12; k++) K.add('box', [QUAY.x - 12 + rng() * 24, QUAY.y + .32, QUAY.z + 2.6 + rng() * 1.2], [.8, .55, .6], pick([0x9c8262, 0x8a7152, 0x4f7f95]), rng() * 3);
+    for (let k = 0; k < 12; k++) K.add('box', [QUAY.x - 12 + rng() * 24, QUAY.y + .32, QUAY.z + 2.6 + rng() * 1.2], [.8, .55, .6], pick([0x9c8262, 0x8a7152, SHORE.canvas]), rng() * 3);
     const hull = new THREE.Shape(); hull.moveTo(0, -3.1); hull.quadraticCurveTo(1.45, -1.3, 1.05, 2.5); hull.lineTo(-1.05, 2.5); hull.quadraticCurveTo(-1.45, -1.3, 0, -3.1);
     const hg = new THREE.ExtrudeGeometry(hull, { depth: .75, bevelEnabled: true, bevelSize: -.28, bevelThickness: .3, bevelSegments: 2, curveSegments: 8 }).rotateX(-Math.PI / 2), boats = new THREE.InstancedMesh(hg, std(0xffffff, { roughness: .7 }), 3), dummy = new THREE.Object3D(), c = new THREE.Color();
-    [[QUAY.x - 4.2, 103, .2, 0xf1ede2], [QUAY.x + 4.1, 106, -.15, PALE.cobalt], [QUAY.x - 9.5, 100.4, 1.45, 0x3f8f98]].forEach(([x, z, ry, k], i) => { dummy.position.set(x, SEA_Y + .06, z); dummy.rotation.set(0, ry, .02); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); boats.setMatrixAt(i, dummy.matrix); boats.setColorAt(i, c.set(k)); const b = { x, y: SEA_Y + .2, z, ry }; K.add('box', K.at(b, 0, .95, 1.2), [1.7, .1, .5], 0xa88d6b, ry); K.add('box', K.at(b, 0, .95, -.7), [1.8, .1, .45], 0xa88d6b, ry); }); boats.castShadow = boats.receiveShadow = true; boats.name = 'fishing-boats'; group.add(boats);
+    [[QUAY.x - 4.2, 103, .2, 0xf1ede2], [QUAY.x + 4.1, 106, -.15, SHORE.canvas], [QUAY.x - 9.5, 100.4, 1.45, 0x3f8f98]].forEach(([x, z, ry, k], i) => { dummy.position.set(x, SEA_Y + .06, z); dummy.rotation.set(0, ry, .02); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); boats.setMatrixAt(i, dummy.matrix); boats.setColorAt(i, c.set(k)); const b = { x, y: SEA_Y + .2, z, ry }; K.add('box', K.at(b, 0, .95, 1.2), [1.7, .1, .5], 0xa88d6b, ry); K.add('box', K.at(b, 0, .95, -.7), [1.8, .1, .45], 0xa88d6b, ry); }); boats.castShadow = boats.receiveShadow = true; boats.name = 'fishing-boats'; group.add(boats);
   }
 
   // ── 走廊涼亭：四柱藍瓦，半路遮陽取水 ──

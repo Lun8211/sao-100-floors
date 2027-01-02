@@ -21,7 +21,7 @@ import { groundTint } from './ground-tint.js';
 
 const SPRING_A = Math.atan2(site('spring').z, site('spring').x) + Math.PI * 2; // 水口方位
 const PLAIN_EDGE = 22; // 平原面片往內多少公尺後，裙邊完全讓位
-export function buildDistant(THREE, scene, { eco = false, blockout = null, heightAt = () => -.55 } = {}) {
+export function buildDistant(THREE, scene, { eco = false, ridges = !eco, blockout = null, heightAt = () => -.55 } = {}) {
   // 可走平原與海面不放遠景物件；其餘物件的 y 都從真實地面算起
   const onPlain = (x, z, pad = 0) => x > PLAIN.x0 - pad && x < PLAIN.x1 + pad && z > PLAIN.z0 - pad;
   const openLand = (x, z) => !onPlain(x, z, 8) && shoreDistance(x, z) > 8;
@@ -175,7 +175,7 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null, heigh
     const skirt = new THREE.Mesh(groundSkirt(), addGroundDetail(THREE, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96 })));
     skirt.receiveShadow = true; skirt.name = 'ground-skirt'; group.add(skirt); stats.calls++; stats.tris += skirt.geometry.index.count / 3;
   }
-  if (eco) return finish(); // eco 只留地面，不建遠山／田野／樹
+  if (eco && !ridges) return finish(); // eco 只留地面，不建遠山／田野／樹
 
   // 遠山脊 r≈405（剪影級）：東面退到平原之外當作本層外牆，向海漸降，不再切過平原與山城
   merged([[ridge({ rCrest: 408, hBase: 22, hAmp: 74, seedPhase: 1.7, east: 520,
@@ -214,13 +214,13 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null, heigh
     const r = 195 + rnd() * 90, x = Math.cos(a) * r, z = Math.sin(a) * r;
     const w = 30 + rnd() * 38;
     const d = w * (0.6 + rnd() * 0.7), hex = fieldCols[(rnd() * fieldCols.length) | 0], ry = rnd() * 3;
-    if (openLand(x, z) && openLand(x + w * .5, z) && openLand(x, z + d * .5)) fields.push(patch(w, d, hex, x, z, ry));
+    if (!eco && openLand(x, z) && openLand(x + w * .5, z) && openLand(x, z + d * .5)) fields.push(patch(w, d, hex, x, z, ry));
   }
   // 道路續段：既有 backdrop 道路終點往外淡出（不畫硬終點，霾化承接）
   for (const [px, pz] of [poi('迷宮塔', -150, -30), poi('特里布拉', -107, -98), poi('哈林樹宮', -60, -150)]) {
     const [x1, z1, x2, z2] = [px * 0.92, pz * 0.92, px * 1.42, pz * 1.42];
     const len = Math.hypot(x2 - x1, z2 - z1);
-    fields.push(patch(7, len, 0xe8dcc0, (x1 + x2) / 2, (z1 + z2) / 2, Math.atan2(x2 - x1, z2 - z1), { lift: .4 }));
+    if (!eco) fields.push(patch(7, len, 0xe8dcc0, (x1 + x2) / 2, (z1 + z2) / 2, Math.atan2(x2 - x1, z2 - z1), { lift: .4 }));
   }
 
   // ---- 哈林森林 NW：樹宮（-60,-150）後方林帶延伸 ----
@@ -247,6 +247,7 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null, heigh
   }
   instanced(new THREE.ConeGeometry(3.4, 11, 6), 0x4d7a52, trees, 0.26);
   instanced(new THREE.ConeGeometry(2.5, 8, 6), 0x5d8a5e, trees2, 0.26);
+  if (eco) return finish(); // 手機幾何檔到此為止：地面、兩道山脊、樹宮後方林帶；田野色塊與碎石灌木帶不建
 
   // ---- 邊界過渡：山腳碎石/灌木帶＋擋土石牆＋林緣陰影帶 ----
   // 城市地面不硬切山體：近山脊內坡腳（r≈232–262）碎石與灌木漸密，
