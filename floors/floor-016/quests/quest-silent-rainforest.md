@@ -10,7 +10,6 @@ estimated_duration_min: 25
 cross_floor_thread: ""
 prerequisites: []
 world_flags_set:
-  - "flag_f016_labyrinth_sluice_open"
   - "flag_f016_water_ledger_to_f017"
 ai_assisted: true
 ai_workflow: "層主指定雨林、鱷魚王與聲音變化，AI 擴寫流程並製作試玩版，已由層主審閱"
@@ -37,7 +36,7 @@ human_reviewed: true
 - **第四幕：沉木王沼**。鐵閘升起，擊敗[鱷魚王琦利克](../boss.md)。
 - **尾聲**：鳥叫回來了。塔莉亞把水位帳本交給往上層的測繪隊，最後一桶清水請玩家喝。
 
-本任務沒有劇情分支。配水制度的抉擇在[《最後一桶清水》](./quest-last-barrel.md)處理，兩條任務可以並行。
+本任務沒有劇情分支。配水制度的抉擇在[《最後一桶清水》](./quest-last-barrel.md)處理，兩條任務可以並行。迷宮水閘的旗標 `flag_f016_labyrinth_sluice_open` 也由那條任務宣告，本任務不重複列出。
 
 ## 4. 獎勵與跨層伏筆
 
