@@ -8,6 +8,7 @@ import { createMenu as createSheet, symbol } from '../../shared/aincrad-ui/menu.
 import { unlockOnTap } from '../../shared/phone/sound.js';
 import { createBossBar, createFightFold } from '../../shared/status-hud/boss-bar.js';
 import { promptWords } from '../../shared/status-hud/keys.js';
+import { mountFieldXp } from '../../shared/status-hud/field-xp.js';
 
 const moves = {KeyW:'move.forward',KeyA:'move.left',KeyS:'move.back',KeyD:'move.right',ArrowUp:'move.forward',ArrowDown:'move.back'};
 const fires = {KeyF:{id:'world.interact'},KeyM:{id:'ui.map'},KeyC:{id:'ui.character'},KeyB:{id:'ui.inventory'},
@@ -821,14 +822,20 @@ export function createPages(canvas, drop) {
     if (order !== box.dataset.order) { box.dataset.order = order; for (const {id} of list) box.append(quickButtons.get(id)); }
   }
   // Level and the bar to the next one. A raised level lights the box once.
+  const xpBox = find('#lv');
+  xpBox.dataset.fieldXp = '';
+  const xpMeter = xpBox.querySelector('i');
+  xpMeter.setAttribute('role', 'progressbar');
+  xpMeter.setAttribute('aria-label', 'EXP');
+  xpMeter.setAttribute('aria-valuemin', '0');
+  xpMeter.setAttribute('aria-valuemax', '100');
+  const paintXp = mountFieldXp(xpBox);
   let was = 0;
   function levels(growth) {
     const box = find('#lv');
     box.hidden = !growth;
     if (!growth) return;
-    text('#lv b','Lv.'+growth.level);
-    text('#lv small',growth.need ? growth.exp+' / '+growth.need : 'MAX');
-    box.querySelector('i').style.setProperty('--left',growth.need ? growth.exp/growth.need : 1);
+    paintXp(growth);
     if (was && growth.level > was) { delete box.dataset.up; void box.offsetWidth; box.dataset.up = ''; }
     was = growth.level;
   }

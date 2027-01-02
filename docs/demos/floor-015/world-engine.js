@@ -62,7 +62,8 @@ import {
 import { Floor015WorldAudio, pursuitActive } from './world-audio.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, TIDE_PHASES, WEATHERS,
-  MONSTER_DEFS, NPC_DEFS, loadPersistedState, persistState, payReward, onRewardRepeat
+  MONSTER_DEFS, NPC_DEFS, loadPersistedState, persistState, payReward, onRewardRepeat,
+  fieldRewards, settleWorldField, worldExpNeed
 } from './world-data.js';
 import {
   isEn, say, WEAPON_EN, MATERIAL_EN, WEATHER_EN, LIGHTING_EN, PHASE_EN, LANDMARK_EN, OUTER_PLACE_NAMES_EN, trFrozen, trShrineLabel
@@ -1921,6 +1922,10 @@ export class Floor015WorldEngine {
     const mesh = buildMonsterRig(sp.type, this.mats);
     const y = getFloor15WalkableHeight(sp.x, sp.z) - 0.08;
     mesh.position.set(sp.x, y, sp.z);
+    const rewardSpawn = `${def.id}.${sp.x}.${sp.z}`;
+    const rewardLife = fieldRewards.life(rewardSpawn, def.id);
+    const respawnTimer = (rewardLife?.wait ?? 0) / 1000;
+    mesh.visible = !respawnTimer;
     this.scene.add(mesh);
     this.monsters.push({
       id: `mob_${idx}`,
@@ -1930,8 +1935,10 @@ export class Floor015WorldEngine {
       home: new THREE.Vector3(sp.x, y, sp.z),
       pos: new THREE.Vector3(sp.x, y, sp.z),
       hp: def.hpMax,
-      alive: true,
-      respawnTimer: 0,
+      alive: !respawnTimer,
+      respawnTimer,
+      rewardSpawn,
+      rewardLife,
       atkTimer: 1.5,
       windupTimer: 0,
       isWindingUp: false,
@@ -3740,13 +3747,14 @@ export class Floor015WorldEngine {
     const s = this.state;
     s.exp += n;
     let up = false;
-    while (s.exp >= s.expNext) {
+    while (s.lv < 150 && s.exp >= s.expNext) {
       s.lv += 1;
       s.exp -= s.expNext;
-      s.expNext = Math.round(s.expNext * 1.28);
+      s.expNext = worldExpNeed(s.lv);
       s.hpMax += 45;
       up = true;
     }
+    if (s.lv >= 150) s.exp = 0;
     if (!up) return;
     s.hp = s.hpMax;
     this.playerAvatar?.smile?.();
@@ -3754,6 +3762,7 @@ export class Floor015WorldEngine {
   }
 
   _killMonster(m) {
+    if (!m.alive) return;
     m.alive = false;
     m.isWindingUp = false;
     m.windupTimer = 0;
@@ -3762,20 +3771,6 @@ export class Floor015WorldEngine {
     m.respawnTimer = 42;
     this.audio.playShatter();
     this._spawnShatterBurst(m.pos);
-
-    this.state.col += m.def.colReward;
-    this.gainExp(m.def.expReward);
-
-    const matKey = m.def.dropMat;
-    if (matKey) {
-      this.state.materials[matKey] = (this.state.materials[matKey] || 0) + 1;
-    }
-    const matName = isEn() ? (MATERIAL_EN[matKey]?.name || 'Material') : (MATERIALS[matKey]?.name || '素材');
-    const mobName = say(m.def.name, m.def.en);
-    this.cb.onToast?.(say(
-      `💎 擊破 ${m.def.name} Lv.${m.def.lv}！獲得 ${m.def.colReward} Col ＆ ${MATERIALS[matKey]?.name || '素材'} ×1`,
-      `💎 Defeated ${mobName} Lv.${m.def.lv}! Gained ${m.def.colReward} Col & ${matName} ×1`
-    ), 'good');
 
     // Quest Progress Hooks!
     // 1. Salt Convoy Branch A (Canyon Convoy Escort kills)
@@ -3812,8 +3807,14 @@ export class Floor015WorldEngine {
       ), 'warn');
     }
 
-    persistState(this.state);
-    this._emitHud();
+    m.rewardPending = true;
+    settleWorldField(this.state, m.rewardLife).then(receipt => {
+      m.rewardPending = false;
+      if (receipt.ok) m.respawnTimer = (fieldRewards.life(m.rewardSpawn, m.def.id)?.wait ?? 0) / 1000;
+      this.cb.onFieldReward?.(receipt, m.def);
+      if (receipt.growth?.level > receipt.growth?.fromLevel) this.playerAvatar?.smile?.();
+      this._emitHud();
+    });
   }
 
   /* ==========================================================================
@@ -5338,8 +5339,14 @@ export class Floor015WorldEngine {
     // Update all 5 canonical monster species AI & animation (skip when far out in outer disc)
     if (inCore) for (const m of this.monsters) {
       if (!m.alive) {
+        if (m.rewardPending) continue;
         m.respawnTimer -= dt;
         if (m.respawnTimer <= 0 && m.respawnTimer > -500) {
+          m.rewardLife = fieldRewards.life(m.rewardSpawn, m.def.id);
+          if (m.rewardLife?.wait) {
+            m.respawnTimer = m.rewardLife.wait / 1000;
+            continue;
+          }
           m.alive = true;
           m.hp = m.def.hpMax;
           m.pos.copy(m.home);
