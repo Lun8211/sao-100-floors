@@ -395,33 +395,6 @@ export function crown(b, x, z, h, flower = false, tree = null) {
   }
 }
 const flower = new T.SphereGeometry(1, 5, 3);
-export function lupins(b, x, y, z, size) {
-  for (let i = 0; i < 13; i++) {
-    const X = x + (rng() - 0.5) * size * 0.86,
-      Z = z + (rng() - 0.5) * size * 0.38,
-      h = size * (0.41 + rng() * 0.52),
-      lean = size * (rng() - 0.5) * 0.25;
-    b.beam(matte, 0x567329, [X, y, Z], [X + lean, y + h, Z], 0.012);
-    for (let j = 0; j < 24; j++) {
-      const f = 0.41 + j * 0.024,
-        r = size * 0.026 * (1.23 - 0.032 * j),
-        angle = j * 2.4;
-      b.add(
-        flower,
-        matte,
-        [0x895591, 0xeb9ef3, 0xca8bdb, 0x7b4aa7][(i + j) % 4],
-        X + lean * f + cos(angle) * r * 1.1,
-        y + h * f,
-        Z + sin(angle) * r * 1.1,
-        r,
-        0.028 * size,
-        r,
-        angle,
-        0.41,
-      );
-    }
-  }
-}
 
 // 葉片的背面散射取決於實際太陽方向、葉脈厚度及陰影貼圖。
 export function thinLeaf(mat, petals = false) {
@@ -452,4 +425,4 @@ export function thinLeaf(mat, petals = false) {
   };
   return mat;
 }
-export { spray, green, barkMap, pink };
+export { spray, green, barkMap };

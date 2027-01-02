@@ -222,6 +222,14 @@ function weld(root) {
 }
 const make = { wheel: wheelShed, rope: ropeShed };
 
+// 地圖瀏覽的製輪院機位：只搭木門旁那一座，靜靜地擺著。
+export function wheelYard(root) {
+  const s = sheds[0],
+    at = place(s),
+    shed = group(root, -s.street * step, at.x, 0, at.z);
+  apartFrom({ artisan: 711309 + s.street }, () => make[s.id](shed, s));
+}
+
 export function createSheds({ scene, admit }) {
   const list = sheds.map((s) => ({ s, at: place(s), state: 'away', root: null, step: null }));
   return {
@@ -250,7 +258,7 @@ export function createSheds({ scene, admit }) {
       }
       return changed;
     },
-    // 地圖瀏覽的構圖不含這兩座棚子。
+    // 離開步行就收起來，地圖瀏覽另外搭。
     hide() {
       for (const o of list) if (o.root) o.root.visible = false;
       scenery.revision++;

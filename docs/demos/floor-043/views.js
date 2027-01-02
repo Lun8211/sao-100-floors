@@ -1,6 +1,7 @@
 import { biomes, habitatIds } from './habitats.js';
 import { step, gate, tower, point } from './layout.js';
 import { height } from './wild.js';
+import { lane } from './city2-plan.js';
 export const views = [];
 function view(id, name_zh, name_en, a, d, x, y, l, z, h, fov, dusk = false) {
   views.push({ id, name_zh, name_en, eye: point(a, d, x, y), target: point(a, l, z, h), fov, dusk });
@@ -101,4 +102,16 @@ for (const [i, [zh, en, , , y]] of biomes.entries()) {
     y + (water ? 1.8 : 0.72),
     water ? 56 : 68,
   );
+}
+// 街道是彎的，這幾個機位照街心線重新站。
+for (const v of views) {
+  const i = +v.id[2] - 1;
+  if (v.id[0] === 'A') Object.assign(v, { eye: point(i * step, 92, lane(i, 92), 1.9), target: point(i * step, 190, lane(i, 190), 5.2) });
+  // 木門旁的製輪院：大木輪、工棚，後面是紫藤。
+  if (v.id === 'C02') Object.assign(v, { eye: [521, 2.3, 700], target: [496, 7, 696], fov: 58, dusk: false });
+  // 從水門的城樓回頭看：花海、水街和整棵大樹。
+  if (v.id === 'S06') Object.assign(v, { eye: point(step, 640, lane(1, 640), 8), target: point(step, 0, 0, 130), fov: 52, dusk: true });
+  if (v.id === 'S01') Object.assign(v, { eye: point(step, 60, 0, 1.9), target: point(step, 1450, 0, 60), fov: 58, dusk: true });
+  // 站在轉移門後二十四公尺，孤塔剛好嵌在門裡。日暮時花瓣透光，進場用這個時段。
+  if (v.id === 'C01') Object.assign(v, { eye: point(step, -24, 0, 2), target: point(step, 60, 0, 15), fov: 64, dusk: true });
 }

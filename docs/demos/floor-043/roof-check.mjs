@@ -5,7 +5,7 @@ import { PACE, createGround, townSolids } from './walk.js';
 import { lifeSolids } from './life-plan.js';
 
 const { hypot, abs, cos, sin, max } = Math;
-const ground = createGround({ footing: () => 0, solids: [...townSolids([]), ...lifeSolids()] });
+const ground = createGround({ footing: () => 0, solids: [...townSolids(), ...lifeSolids()] });
 const at = (q, u, v) => ({ x: q.east + u * cos(q.angle) + v * sin(q.angle), z: q.south - u * sin(q.angle) + v * cos(q.angle) });
 
 assert.equal(routes.length, 4);

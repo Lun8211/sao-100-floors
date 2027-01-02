@@ -17,6 +17,7 @@ import { valve } from './kiln-plan.js';
 import { boarding, caches, court, hoard, landing, plate, rests, stands, upper } from './rail-plan.js';
 import { buoys, court as pool, hoard as saltbox, inSea, winch } from './tide-plan.js';
 import { createTurning, heaves, turns } from './valve.js';
+import { approach, lane } from './city2-plan.js';
 import { baskets, boulder, caches as vaults, court as scaffold, hoard as orangebox, marks, pins, rests as troughs, stones, wedge, wedges } from './quarry-plan.js';
 
 const { hypot, sin, cos, PI } = Math;
@@ -54,23 +55,25 @@ const street = (i, r, x = 0) => {
   const [e, , s] = point(i * step, r, x, 0);
   return { x: e, z: s };
 };
+// 街是彎的：沿著街心走到目的地旁邊，再轉過去。
+const along = (i, r) => [...approach(i).filter((o) => o.r > 24 && o.r < r - 1), street(i, r, lane(i, r))];
 const routes = {
-  hazel: [street(1, 100)],
-  corin: [street(1, 100)],
-  gareth: [street(1, 96, 3)],
+  hazel: along(1, 100),
+  corin: along(1, 100),
+  gareth: along(1, 96),
   selena: [{ x: -4, z: -22 }],
-  marla: [street(3, 60, 8), street(3, 150, 7)],
-  luna: [street(1, 100), street(1, 360, 7)],
-  telescope: [street(1, 100), street(1, gate - 20, 7)],
-  val: [street(1, 100), street(1, gate - 30, 3)],
-  dyer: [street(1, 100), street(1, 140), street(1, 173.6, -7)],
-  silver: [street(0, 32, 0), street(0, 62, -1), street(0, 118, 0), street(0, 172.3, 7)],
-  tackle: [street(1, 100), street(1, 360, 7), street(1, 796.7, 7)],
-  desk: [street(2, 60, 7), street(2, gate - 60, 2)],
-  alden: [street(2, 60, 7), street(2, gate - 60, 2)],
-  rowan: [street(0, 32, 0), street(0, 62, -1), street(0, 118, 0), street(0, 140, 0), street(0, gate - 40, 3)],
+  marla: along(3, 194),
+  luna: along(1, 149),
+  telescope: along(1, gate - 12),
+  val: along(1, gate - 20),
+  dyer: along(1, 174),
+  silver: along(0, 172),
+  tackle: along(1, 797),
+  desk: along(2, gate - 40),
+  alden: along(2, gate - 40),
+  rowan: along(0, gate - 20),
   chimes: [street(1, 40, 4), { x: 50, z: 6 }],
-  wagon: [street(0, 32, 0), street(0, 62, -1), street(0, 118, 0), street(0, 140, 0), street(0, gate - 40, 3)],
+  wagon: along(0, gate - 16),
 };
 for (const [id, stops] of Object.entries(routes)) {
   let p = ground.settle({ x: 0, z: 11.5 });

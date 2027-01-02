@@ -146,12 +146,6 @@ export const forged = (name) => {
   return made.get(name);
 };
 export const animals = () => ['shibaDog', 'redSquirrel', 'tabbyCat', 'cityPigeon'].forEach(forged);
-export const fixtures = () =>
-  [
-    'noticeBoard', 'handcart', 'gazebo', 'planterBench', 'streetlamp', 'signpost', 'marketProps', 'parkBench',
-    'pushcart', 'fountain', 'planterUrn', 'bollard', 'mapLectern', 'sundial', 'bistroSet', 'mailbox',
-    'telescope', 'musicianCorner', 'wishingWell',
-  ].forEach(forged);
 // 不等地圖程式，先開工。間接光有存檔的機位也先讀。
 import('./light.js').then(({ fetchLight, shelf }) => {
   const id = globalThis.location?.hash.slice(1);
@@ -161,7 +155,6 @@ if (!inTown) reliefs();
 else {
   // 柴犬一件就要好幾秒，獨自先開工，才不會最後大家等牠。
   forged('shibaDog');
-  fixtures();
   animals();
 }
 

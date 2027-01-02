@@ -4,7 +4,7 @@ import { createAssets } from '../../shared/assets/assets.js';
 import { T, Batch, ball, canvas, group, matte, metal, ring, round, wood } from './kit.js';
 import { bronze, brass } from './artisan.js';
 import { forged } from './crew.js';
-import { restore } from './plaza-props.js';
+import { restore } from './restore.js';
 import { createFigure } from './figure.js';
 import { wheel } from './yard.js';
 import { people, things } from './story.js';

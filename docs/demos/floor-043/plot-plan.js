@@ -3,6 +3,7 @@
 import { gate, step } from './layout.js';
 import { pastAct1 } from './passage.js';
 import { rooms } from './rooms-plan.js';
+import { benches } from './wisteria-plan.js';
 import { stairAt, threshold, TOP } from './spire-plan.js';
 
 const { sin, cos, max } = Math;
@@ -27,6 +28,8 @@ export const places = [
   spot('pier', along(1, gate - 6.4, -9.2), ['水門釣位', 'Water Gate Fishing Spot'], ['在湖邊下竿', 'Cast a line'], { wide: 1.2 }),
   spot('bench-plaza', along(2.5, 21, 3), ['日晷旁的長椅', 'Bench by the Sundial'], ['坐下等一等', 'Sit and wait']),
   spot('bench-pier', along(1, gate - 13, -8), ['曬索亭的長椅', 'Bench by the Winch Shed'], ['坐下等一等', 'Sit and wait']),
+  // 紫藤城的樹根長椅和河邊長椅。站在椅子前面一公尺就能坐。
+  ...(benches.filter((o) => o.sit).map((o) => spot('bench-' + o.id, { x: o.x + sin(o.yaw) * 1.05, z: o.z + cos(o.yaw) * 1.05 }, /^root/.test(o.id) ? ['樹根長椅', 'Bench among the Roots'] : ['花河長椅', 'Bench by the Flower Stream'], ['坐下等一等', 'Sit and wait']))),
 ];
 export const placeOf = (id) => places.find((o) => o.id === id);
 // 貨棧門外等人的地方。只在夜裡、只有還沒處置的時候才有人。

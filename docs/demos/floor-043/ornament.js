@@ -1,5 +1,5 @@
-import { T, pi, tau, sin, cos, random, round, post, ball, metal, ring } from './kit.js';
-import { bronze, brass, azur, limestone } from './artisan.js';
+import { T, pi, tau, sin, cos, random, post, ball, metal, ring } from './kit.js';
+import { bronze, limestone } from './artisan.js';
 // 依照銅盤和鋪地的葉瓣輪廓塑形，葉脈高起，葉尖向兩側收窄。
 const frond = new T.PlaneGeometry(1, 1, 6, 12);
 for (let i = 0; i < frond.attributes.position.count; i++) {
@@ -47,50 +47,6 @@ export function blossom(b, x, y, z, r, rot, metallic = true) {
     );
   }
   b.add(ball, mat, metallic ? 0xf9bd65 : 0xefdeb9, x, y, z + 0.019 * r, r * 0.23, r * 0.23, r * 0.19);
-}
-export function chasing(b) {
-  for (const s of [-1, 1]) {
-    for (let j = 0; j < 8; j++) {
-      const t = (j + 0.5) / 8,
-        y = 0.86 + 1.66 * t;
-      const x = s * (1.71 + 0.049 * sin(pi * t));
-      b.add(
-        frond,
-        bronze,
-        j % 2 ? 0xd7a65b : 0xab7538,
-        x,
-        y,
-        0.184,
-        0.119,
-        0.221,
-        0.19,
-        0,
-        0,
-        s * (j % 2 ? 0.51 : -0.51),
-      );
-    }
-    for (let j = 0; j < 15; j++) {
-      const a = ((j + 0.5) * pi) / 30;
-      const x = s * (1.688 * cos(a)),
-        y = 2.535 + 1.87 * sin(a);
-      b.add(frond, azur, 0x79bba8, x, y, 0.184, 0.123, 0.231, 0.143, 0, 0, a * s);
-      b.add(ball, bronze, brass, x, y, 0.209, 0.026, 0.028, 0.025);
-    }
-    for (let k = 0; k < 4; k++) {
-      const y = 0.87 + k * 0.48;
-      b.add(round, bronze, 0xb58b4b, 1.707 * s, y, 0, 0.192, 0.053, 0.205);
-    }
-    blossom(b, 1.73 * s, 2.48, 0.202, 0.119, 0.22);
-    b.add(curl, bronze, brass, 1.563 * s, 3.721, 0.19, 0.345, 0.32, 0.38, 0, 0, s * 1.23);
-  }
-}
-export function lintel(b, x, y, z, w) {
-  const end = w * 0.5;
-  for (let i = 0; i < 9; i++) {
-    const u = x + end * (i - 4) * 0.22;
-    b.add(curl, bronze, 0xad8244, u, y, z, w * 0.092, 0.27, 0.29, 0, 0, i % 2 ? pi : 0);
-  }
-  for (const s of [-1, 1]) blossom(b, x + s * (end - 0.064), y, z + 0.017, 0.157, 0.14);
 }
 export function gateRelief(b, s, forge) {
   for (let j = 1; j < 8; j++) {

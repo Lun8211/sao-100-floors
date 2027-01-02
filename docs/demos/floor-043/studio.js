@@ -412,7 +412,7 @@ export function studio(renderer, world, footY, crowd) {
   // 後製各道工序共用的鏡頭與尺寸。
   const measure = (scene, camera, id, source) => {
     uniforms.focusBloom.value = scene.userData.meadowEco ? 0 : scene.userData.flowerFocus || 0;
-    uniforms.skyline.value = ['S01', 'S02', 'S04', 'S06'].includes(id) ? 0 : 1;
+    uniforms.skyline.value = ['S01', 'S02', 'S04'].includes(id) ? 0 : 1;
     uniforms.streetPass.value = id === 'shop' ? 1 : 0;
     uniforms.haze.value = scene.fog?.density ?? 0;
     const viewY = camera.matrixWorld.elements[9];
