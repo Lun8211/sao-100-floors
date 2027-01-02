@@ -31,7 +31,8 @@ export function createSteps({crowd, player}) {
     if (wide > .05) for (let a = -1; a < 2; a++) if (foe.stand(x+Math.sin(angle+a)*wide,z+Math.cos(angle+a)*wide,foe.ground) === null) return false;
     // The fallen are in the way until they are gone.
     for (const other of crowd) if (other !== foe && !other.gone && !clear(room(foe,foe.x,foe.z,other),room(foe,x,z,other))) return false;
-    return clear(toPlayer(foe,foe.x,foe.z),toPlayer(foe,x,z));
+    // In a leap over his head the player does not hold it up.
+    return foe.over || clear(toPlayer(foe,foe.x,foe.z),toPlayer(foe,x,z));
   }
   // One step along a direction, or none.
   function shift(foe, angle, far) {

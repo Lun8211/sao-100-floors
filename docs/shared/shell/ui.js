@@ -16,12 +16,17 @@ const $ = (tag, attrs = {}, ...kids) => {
 
 // menuLib：測試時換掉共用選單；log：訂閱者出錯時記警告，沒給就用 console
 // inertTargets：回傳錯誤畫面顯示時要鎖住的元素（場景的容器、觸控介面…）。每次顯示時才呼叫，所以後來新建的也鎖得到
-export function createShellUi({ root, menuLib, log = console, inertTargets }) {
+export function createShellUi({ root, menuLib, log = console, inertTargets, locale }) {
   const splash = $('div', { class: 'shell-splash', role: 'status' }, $('div', { class: 'ring' }), $('p', { class: 'msg' }, '主程式啟動中…'));
   const toast = $('div', { class: 'shell-toast', 'aria-live': 'polite' });
   const menuBtn = $('button', { class: 'shell-menu-btn', type: 'button', 'aria-label': '系統選單' }, '☰');
+  const labelMenu = () => menuBtn.setAttribute('aria-label', locale.t('common.menu.label'));
+  if (locale) {
+    labelMenu();
+    locale.subscribe(labelMenu);
+  }
   root.append(splash, toast, menuBtn);
-  const shellMenu = createShellMenu({ root, lib: menuLib });
+  const shellMenu = createShellMenu({ root, lib: menuLib, locale });
 
   let handlers = {};
   let errorShown = false; // 有按鈕的畫面現在在畫面上；過場、收起、清掉錯誤都會讓它變假

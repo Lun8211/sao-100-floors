@@ -45,7 +45,7 @@ test('the data agree with the clips of the models and with the design', () => {
   }
   const {crab,perch} = kinds, [charge,pinch] = crab.attacks, [leap] = perch.attacks;
   assert.deepEqual([crab.level,crab.health,charge.damage,pinch.damage,charge.warn,pinch.warn,charge.weak[1]-charge.weak[0]],[38,3400,900,600,120,42,72]);
-  assert.deepEqual([perch.level,perch.health,leap.damage,leap.warn,leap.lock,leap.rush[2],leap.rise,leap.weak[1]-leap.weak[0]],[40,3000,1100,120,96,6,1.8,180]);
+  assert.deepEqual([perch.level,perch.health,leap.damage,leap.warn,leap.lock,leap.rush[2],leap.rise,leap.weak[1]-leap.weak[0]],[40,3000,1100,120,96,6,2.4,180]);
 });
 
 test('every monster notices, comes, warns, strikes, rests, and does so again', () => {
