@@ -2,12 +2,13 @@
 character_id: "char-f015-ivo"
 name_zh: "渡索人・伊沃"
 name_en: "Ivo Sorrel the Rope-Runner"
+name_ja: "渡し綱のイヴォ"
 role: "懸索信差與崖壁搜救手"
 home_floor: 15
 faction_or_guild: "布萊恩港渡口工會（系統原住民）"
 is_ai_npc: true
 ai_assisted: true
-human_reviewed: true
+human_reviewed: false
 human_curator: "@Lun8211"
 ---
 

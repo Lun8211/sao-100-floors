@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // 渡索人伊沃與潮鐘守妮莉絲的台詞（純資料，不依賴 three）。
 // 兩人都是系統原住民：不知道自己在遊戲裡，把冒險者叫作「外鄉劍客」。
 
@@ -52,7 +52,7 @@ export const TIDEFOLK_TALK = Object.freeze({
     {
       key: 'tide', live: true,
       zh: '問下一次鐘聲', en: 'Ask when the next bell is',
-      subZh: '即時水位、鐘聲倒數與最近的安全區', subEn: 'Live water level, bell countdown and nearest safe ground'
+      subZh: '即時水位、鐘聲倒數與最近的安全地點', subEn: 'Live water level, bell countdown and nearest safe ground'
     },
     {
       key: 'fork', sound: 68,

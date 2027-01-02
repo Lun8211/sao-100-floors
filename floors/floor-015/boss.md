@@ -3,13 +3,14 @@ floor: 15
 boss_id: "boss-floor-015"
 name_zh: "斷潮重螯・克萊斯"
 name_en: "Crassus the Tide-Breaker"
+name_ja: "断潮の重螯・クラサス"
 hp_bars: 5
 archetype: "巨型甲殼海獸 / 潮位三段地形劇變 + 鹽晶裝甲物理破甲"
 recommended_raid_size: 30
 weaknesses: ["胸甲鹽晶剝落後的腹縫", "雙螯內側關節", "背甲接縫", "眼柄"]
 last_attack_bonus: "碎潮曲刃（Tide-Cleaver Falchion）"
 ai_assisted: true
-human_reviewed: true
+human_reviewed: false
 human_curator: "@Lun8211"
 ---
 
@@ -146,7 +147,7 @@ HP 跌破 25% 時，克萊斯憤怒撞崩北壁中層海閘，廳內響起長達
   - **鹽漬風蝕精鋼核 ×2–3**：Act II 頂級防鏽冷兵器鍛造素材
   - **斷潮鋸齒螯刃 ×2**：曲刀／短劍強化刃材
   - **高純度海閘結晶鹽塊 ×8–12**：鹽浴回火鍛造輔料與頂級醃漬料理食材
-  - **柯爾（Col）**：攻略團平分基準約 `18,000 Col`
+  - **珂爾（Col）**：攻略團平分基準約 `18,000 Col`
 - **Last Attack Bonus**：**[`《碎潮曲刃》（Tide-Cleaver Falchion）`](./items/item-f015-tide-cleaver-falchion.md)** — 單手曲刀（刃長 `72 cm`、重 `1.35 kg`、耐久 `680`、強化上限 `+8`），具天然抗鹽氧化膜與對甲殼／岩裝 `+10%` 物理破甲修正，完整規格見獨立裝備檔。
 
 ---

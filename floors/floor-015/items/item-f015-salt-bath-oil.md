@@ -2,6 +2,7 @@
 item_id: "item-f015-salt-bath-oil"
 name_zh: "鹽浴回火防鏽油"
 name_en: "Salt-Bath Anti-Rust Oil"
+name_ja: "塩浴焼戻しの防錆油"
 category: "consumable"
 sub_category: "武器保養塗層"
 strata_act: 2
@@ -17,7 +18,7 @@ human_curator: "@Lun8211"
 
 # 🧪 道具規格：鹽浴回火防鏽油（Salt-Bath Anti-Rust Oil）
 
-> 第 15 層前線與鍛造工坊消耗量最高的日常剛需物資——一瓶僅佔半個拳頭大的深琥珀色陶瓶，能替你省下數千柯爾的修劍費與實戰斷刃的生死危機。
+> 第 15 層前線與鍛造工坊消耗量最高的日常剛需物資——一瓶僅佔半個拳頭大的深琥珀色陶瓶，能替你省下數千珂爾的修劍費與實戰斷刃的生死危機。
 
 ## 1. 外觀、材質與觸感（Sensory & Craft）
 

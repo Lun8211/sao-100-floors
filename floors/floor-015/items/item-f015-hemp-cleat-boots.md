@@ -2,6 +2,7 @@
 item_id: "item-f015-hemp-cleat-boots"
 name_zh: "粗麻防滑縛鞋"
 name_en: "Hemp-Cleat Salt Boots"
+name_ja: "荒麻の滑り止め塩靴"
 category: "armor"
 sub_category: "防滑戰靴"
 strata_act: 2

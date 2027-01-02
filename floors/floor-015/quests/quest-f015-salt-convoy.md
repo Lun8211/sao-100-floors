@@ -4,6 +4,7 @@ floor: 15
 strata_act: 2
 title_zh: "鹽道渡口的第一班籠"
 title_en: "First Cage Across the Salt Crossing"
+title_ja: "塩の道、最初の吊り籠"
 quest_type: "支線任務"
 estimated_duration_min: 45
 cross_floor_thread: "長線二：《貫穿百層的「雲帆商隊」經濟史》（F008 ↔ F015 ↔ F022）"

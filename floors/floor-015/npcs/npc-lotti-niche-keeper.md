@@ -2,6 +2,7 @@
 character_id: "char-f015-lotti"
 name_zh: "避潮石龕巡查員・洛緹"
 name_en: "Lotti the Tide-Niche Keeper"
+name_ja: "避潮龕の巡視員ロッティ"
 role: "城鎮 NPC / 避潮石龕巡查員（Tier 2 社群共創 · @bruceko）"
 home_floor: 15
 faction_or_guild: "布萊恩港崖壁巡查站（系統原住民）"

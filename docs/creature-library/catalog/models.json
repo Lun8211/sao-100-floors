@@ -594,7 +594,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5308,
+        "line": 5309,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -616,7 +616,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5308,
+        "line": 5309,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -638,7 +638,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5308,
+        "line": 5309,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -660,7 +660,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5308,
+        "line": 5309,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -682,7 +682,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 5308,
+        "line": 5309,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -770,7 +770,7 @@
       },
       {
         "path": "demos/floor-027/js/content/boss-pantong.js",
-        "line": 1021,
+        "line": 1024,
         "anchor": "_syncVisuals(dt) {"
       }
     ],
@@ -1535,12 +1535,12 @@
     "sources": [
       {
         "path": "demos/floor-020/3d.html",
-        "line": 1439,
+        "line": 1460,
         "anchor": "bossGroup=new THREE.Group()"
       },
       {
         "path": "demos/floor-020/3d.html",
-        "line": 2992,
+        "line": 3055,
         "anchor": "function updateBoss(dt)"
       }
     ],

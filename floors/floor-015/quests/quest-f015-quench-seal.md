@@ -4,6 +4,7 @@ floor: 15
 strata_act: 2
 title_zh: "退潮底谷的鍛造鐵印"
 title_en: "The Forgemaster's Seal in the Low-Tide Vault"
+title_ja: "引き潮の谷底の鍛冶印"
 quest_type: "隱藏事件"
 estimated_duration_min: 35
 cross_floor_thread: "長線一：《無名鍛造大師的五把試作劍》（F014 風切 → F015 鹽浴回火 → F033 沉岩）"

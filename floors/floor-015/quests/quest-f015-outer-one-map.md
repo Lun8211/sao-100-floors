@@ -4,6 +4,7 @@ floor: 15
 strata_act: 2
 title_zh: "同一張地圖"
 title_en: "One Map, Two Guilds"
+title_ja: "一枚の同じ地図"
 quest_type: "攻略組支線"
 demo_quest_key: "disc_one_map"
 prerequisites: []
@@ -12,7 +13,7 @@ world_flags_set:
   - "flag_f015_map_ferry"
   - "flag_f015_map_both"
 ai_assisted: true
-human_reviewed: true
+human_reviewed: false
 ai_workflow: "依本層潮汐、鐘聲與聚落設定由 AI 起草，已在 3D Demo 實作並自動跑完；經層主逐字審校"
 ---
 

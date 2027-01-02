@@ -681,7 +681,7 @@ export const NPC_DEFS = [
     role: '主懸索渡口總管（系統原住民）',
     x: -60.0, z: 5.8, elev: 32, rotY: -1.1,
     coatHex: 0x3b424c, trimHex: 0xc28135, hairHex: 0x8b3a2b,
-    catchphrase: '「紅旗掛上去就是 14 公尺側風，你拿一百萬柯爾來我也不鬆煞車閘！」',
+    catchphrase: '「紅旗掛上去就是 14 公尺側風，你拿一百萬珂爾來我也不鬆煞車閘！」',
     questIds: ['salt_convoy']
   },
   {
@@ -850,7 +850,7 @@ export const QUEST_CATALOG = {
     title: '西崖市集的急件鹽箱',
     en: 'Express Salt Cargo from West Bazaar',
     giver: '市集商人・費利克斯',
-    summary: '把海風市集的封印精鹽急件送交東岸索爾特崖鹽官托比亞斯，賺取豐厚柯爾與防鏽油！',
+    summary: '把海風市集的封印精鹽急件送交東岸索爾特崖鹽官托比亞斯，賺取豐厚珂爾與防鏽油！',
     objectives: ['向西崖海風市集費利克斯接取急件', '前往東岸索爾特崖與托比亞斯交貨', '回報費利克斯領取 650 Col 與防鏽油 ×2']
   },
   windmill_sync: {
