@@ -1,14 +1,15 @@
-// 王戰使用原創管弦曲。音效、野外音樂與解碼失敗時的備援由 Web Audio 合成。
+// 王戰使用原創管弦曲，城裡、高原、夜裡和塔裡用錄好的四首（band.js）。音效、戰鬥曲、起始畫面與載不到錄音時的備援由 Web Audio 合成。
 import {Score} from './score.js';
+import {Band} from './band.js';
 import { clamp, lerp } from './util.js';
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 export class Sound {
   constructor(vol) { this.vol = vol; this.ok = false; this.mode = null; this.heat = 0; }
   unlock() {
     if (this.ok) { this.ac.state !== 'running' && this.ac.resume?.(); return; } const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { }
-    try { const ac = this.ac = new AC(); this.master = ac.createGain(); const cp = ac.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 4; this.master.connect(cp).connect(ac.destination); this.sfx = ac.createGain(); this.mus = ac.createGain(); this.score=new Score(ac,this.mus); this.amb = ac.createGain(); [this.sfx, this.mus, this.amb].forEach(g => g.connect(this.master)); this.setVol();
+    try { const ac = this.ac = new AC(); this.master = ac.createGain(); const cp = ac.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 4; this.master.connect(cp).connect(ac.destination); this.sfx = ac.createGain(); this.mus = ac.createGain(); this.score=new Score(ac,this.mus); this.band=new Band(ac,this.mus,()=>this.lite); this.amb = ac.createGain(); [this.sfx, this.mus, this.amb].forEach(g => g.connect(this.master)); this.setVol();
       const n = ac.sampleRate * 2, nb = this.nb = ac.createBuffer(1, n, ac.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const L = ac.sampleRate * 2.4, ir = ac.createBuffer(2, L, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < L; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 2.6); } this.rv = ac.createConvolver(); this.rv.buffer = ir; const rg = this.rg = ac.createGain(); rg.gain.value = .32; this.rv.connect(rg).connect(this.master); this.send = ac.createGain(); this.send.gain.value = .5; this.send.connect(this.rv); this.mus.connect(this.send);
-      const w = ac.createBufferSource(); w.buffer = nb; w.loop = true; const f = this.wf = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = .7; const g = this.wg = ac.createGain(); g.gain.value = .05; w.connect(f).connect(g).connect(this.amb); w.start();
+      const w = ac.createBufferSource(); w.buffer = nb; w.loop = true; const f = this.wf = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = .7; const g = this.wg = ac.createGain(); g.gain.value = .05; w.connect(f).connect(g).connect(this.amb); w.start(); { const a = ac.createBiquadFilter(), b = ac.createBiquadFilter(), r = this.rainG = ac.createGain(); a.type = 'highpass'; a.frequency.value = 1900; b.type = 'lowpass'; b.frequency.value = 7200; r.gain.value = 0; w.connect(a).connect(b).connect(r).connect(this.amb); }
       // 鋼索的低鳴：風越大越響
       const h = this.hg = ac.createGain(); h.gain.value = 0; h.connect(this.amb); for (const [fr, a] of [[58, .5], [87.4, .3], [116.8, .22], [175.6, .08]]) { const o = ac.createOscillator(), q = ac.createGain(); o.type = 'sine'; o.frequency.value = fr; q.gain.value = a; o.connect(q).connect(h); o.start(); } this.ok = true; this.next = ac.currentTime + .2; this.step = 0; ac.resume?.(); } catch (e) { this.ok = false; }
   }
@@ -35,6 +36,7 @@ export class Sound {
       case 'gust': this.nz(t, 3.2, 240, 780, .7, .30 * k); this.nz(t + .8, 2.6, 900, 1700, 1.6, .09 * k); break;
       case 'cable': this.tn(t, 1.6, 180 + r() * 90, 92, .05 * k, 'sawtooth', 0, B, .3, .9); this.nz(t, .9, 640, 420, 6, .10 * k); break;
       case 'taut': this.tn(t, 1.1, 96, 330, .26 * k, 'sawtooth', 0, B, .01, .9); this.tn(t + .03, 1.4, 1480, 1420, .12 * k, 'sine', 0, B, .001, 1); this.nz(t, .12, 5200, 1700, 1.5, .5 * k); break;
+      case 'caw': for (let i = 0; i < 2; i++) { this.tn(t + i * .24, .17, 620 - i * 60, 380, .10 * k, 'sawtooth'); this.nz(t + i * .24, .16, 1500, 900, 2.4, .11 * k); } break;
       case 'chitter': for (let i = 0; i < 5; i++) this.tn(t + i * .055, .05, 1500 + r() * 600, 1000, .08 * k, 'square'); this.nz(t, .3, 1400, 900, 2, .10 * k); break;
       case 'chime': [1568, 2093, 2637].forEach((f, i) => this.tn(t + i * .16, 1.5 - i * .25, f, f * .999, .055 * k, 'sine', pan, B, .003, .9)); break;
       case 'bell': for (let j = 0; j < 3; j++) [392, 784, 1176, 1568].forEach((f, i) => this.tn(t + j * .85, 2.4 - i * .4, f, f * .998, .12 * k / (1 + i * .7), 'sine', 0, B, .003, 1)); break;
@@ -83,8 +85,8 @@ export class Sound {
   boom(t, k, pan) { const f = 1500 + Math.random() * 900; this.tn(t, 1.1, f, 70, .11 * k, 'sine', pan, this.sfx, .002, 1); this.tn(t + .05, 1.3, f * .7, 48, .10 * k, 'sine', -pan, this.sfx, .002, 1); } // 遠處鋼索的迴響
   // 配樂：每拍排一次
   update(dt, mode, wind = .5, place = 'field', reelTime) {
-    if (!this.ok || this.ac.state !== 'running') return; const ac = this.ac, now = ac.currentTime; this.wg.gain.setTargetAtTime(.02 + .10 * wind, now, .35); this.hg.gain.setTargetAtTime(place === 'king' ? .02 : .012 + .05 * wind, now, .5); if (this.pl !== place) { this.pl = place; this.rg.gain.setTargetAtTime({ field: .20, under: .34, gallery: .46, king: .62 }[place] ?? .3, now, .4); } this.wf.frequency.setTargetAtTime(300 + 380 * wind + 160 * Math.sin(now * .37), now, .6);
-    if(this.score.play(mode,reelTime))mode='orchestra';
+    if (!this.ok || this.ac.state !== 'running') return; const ac = this.ac, now = ac.currentTime; this.wg.gain.setTargetAtTime(.02 + .10 * wind, now, .35); this.rainG?.gain.setTargetAtTime(.055 * (this.rain || 0), now, .8); this.hg.gain.setTargetAtTime(place === 'king' ? .02 : .012 + .05 * wind, now, .5); if (this.pl !== place) { this.pl = place; this.rg.gain.setTargetAtTime({ field: .20, under: .34, gallery: .46, king: .62 }[place] ?? .3, now, .4); } this.wf.frequency.setTargetAtTime(300 + 380 * wind + 160 * Math.sin(now * .37), now, .6);
+    if(this.score.play(mode,reelTime)){mode='orchestra';this.band.stop(1);}else if(this.band.play(mode))mode='band';
     if (mode !== this.mode) {
       const fight = /boss|fight/.test(mode + this.mode), out = fight ? 1.1 : 2.4, into = fight ? .7 : 2.0; this.mode = mode; for (const v of this.voices ??= []) if (!v.end) { v.end = now + out; v.bus.gain.cancelScheduledValues(now); v.bus.gain.setTargetAtTime(0, now, out / 4); }
       if (SONG[mode]) { const bus = ac.createGain(); bus.gain.setValueAtTime(0, now); bus.gain.setTargetAtTime(1, now + .05, into / 4); bus.connect(this.mus); this.voices.push({ M: SONG[mode], step: 0, next: now + .15, bus, end: 0 }); }

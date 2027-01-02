@@ -1,8 +1,15 @@
 // 主角的劍和劍鞘，與第 29 層同一把（該層自製的程式模型，MIT）。別的工具在 rig.js
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LOD } from './build.js';
 const TAU = Math.PI * 2, M = (c, metalness, roughness, o = {}) => new THREE.MeshStandardMaterial({ color: c, metalness, roughness, ...o });
 const mesh = (g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };
-const done = (g, L) => { g.traverse(o => { if (o.isMesh) o.castShadow = true; }); if (L) g.userData.L = L; return g; };
+// 省電畫質：金屬一塊、皮革一塊，顏色寫在頂點上。刀刃要單獨發光，留著不併
+function plain(g, keep) {
+  const B = [[], []], c = new THREE.Color(); for (const o of [...g.children]) { if (o === keep) continue; o.updateMatrix(); const q = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix), n = q.attributes.position.count, a = new Float32Array(n * 3); c.copy(o.material.color); for (let i = 0; i < n; i++) c.toArray(a, i * 3); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); B[o.material.metalness > .5 ? 0 : 1].push(q); g.remove(o); }
+  B.forEach((l, i) => l.length && g.add(new THREE.Mesh(mergeGeometries(l), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: i ? .05 : .9, roughness: i ? .68 : .33 })))); return g;
+}
+const done = (g, L, keep) => { if (LOD.low) plain(g, keep); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); if (L) g.userData.L = L; return g; };
 // 沿 y 放樣：rows = [[y, 半寬, 半厚, x 偏移]]，剖面 pr 是 [x, z] 的單位多邊形；每一片都是硬邊，鋼的反光才會一面一面
 function loft(rows, pr, { hard = true, cap = true } = {}) {
   const p = [], n = pr.length, at = (r, i) => { const [y, w, t, ox = 0] = rows[r], q = pr[(i + n) % n]; return [ox + q[0] * w, y, q[1] * t]; }; for (let r = 0; r < rows.length - 1; r++) for (let i = 0; i < n; i++) { const a = at(r, i), b = at(r, i + 1), c = at(r + 1, i + 1), d = at(r + 1, i); p.push(...a, ...d, ...c, ...a, ...c, ...b); }
@@ -21,7 +28,7 @@ export function swordMesh(_, { col = '#c3ccd6', L = .98 } = {}) {
   // 皮繩纏握柄
   g.add(mesh(loft([[-.150, .0145, .0125], [-.095, .0168, .0142], [-.040, .0152, .0130], [.014, .0165, .0140]], RND(12)), lea)); const hx = []; for (let i = 0; i <= 96; i++) { const t = i / 96, a = t * TAU * 8.5, r = .0162 + .0016 * Math.sin(t * Math.PI); hx.push(new THREE.Vector3(Math.cos(a) * r, -.146 + t * .156, Math.sin(a) * r * .86)); } g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hx), 120, .0026, 4), M('#353640', .05, .7)));
   g.add(mesh(loft([[-.196, .008, .008], [-.186, .021, .017], [-.170, .026, .020], [-.154, .019, .015], [-.146, .016, .013]], RND(10)), gold), mesh(new THREE.CylinderGeometry(.012, .012, .044, 10), red, 0, -.172, 0, Math.PI / 2));
-  done(g, L); g.userData.blade = blade; return g;
+  done(g, L, blade); g.userData.blade = blade; return g;
 }
 // 背在背後的劍鞘；劍抽出來以後鞘還在
 export function scabbardMesh(L = .98) {

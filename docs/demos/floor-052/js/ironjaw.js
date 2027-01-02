@@ -9,8 +9,13 @@ const latin={'大秤房':'THE GREAT ASSAY HALL','司秤獸・鐵頷':'IRONJAW, K
 export function track(g,b,t,v){
   const {name,start,end}=(g.view??=new View(g)).frame(b,t);
   if(!v)return;
-  if(v.name!==name){v.label.textContent=name;if(latin[name]&&v.label.append){const e=document.createElement('em');e.textContent=latin[name];v.label.append(e);}v.name=name;}
-  v.label.style.opacity=Math.max(0,Math.min(1,(t-start)*4,(Math.min(start+2.5,end)-t)*3));
+  if(v.name!==name){v.label.textContent=name;v.name=name;if(v.latin)v.latin.textContent=latin[name]||''}
+  const opacity=Math.max(0,Math.min(1,(t-start)*4,(Math.min(start+2.4,end)-t)*3));
+  v.label.style.opacity=opacity;
+  if(v.latin){
+    v.latin.style.opacity=opacity;
+    v.latin.style.transform=g.ui.set.calm||g.ui.set.brief?'none':'scaleX('+(.86+.14*Math.min(1,(t-start)*1.6))+')'
+  }
   v.line.style.transform='scaleX('+t/35+')';
 }
 function stage(g,H){
@@ -43,16 +48,18 @@ export function watch(g){
   if(g.mode!=='title'||g.reel)return;
   const screen=document.querySelector('.ss'),el=document.createElement('div');
   screen.hidden=true;el.className='ironjaw';
-  el.innerHTML='<div><small>FLOOR 052　 /　 HANGING GRANARIES</small><strong></strong></div><nav><button>暫停</button><button>重播</button><button>返回</button><button title="點畫面恢復介面">淨畫面</button></nav><i></i>';
+  el.innerHTML='<div><small>FLOOR 052　 /　 HANGING GRANARIES</small><strong></strong><em></em></div><nav><button>暫停</button><button>重播</button><button>返回</button><button title="點畫面恢復介面">淨畫面</button></nav><i></i>';
   document.body.append(el);
   const [pause,replay,exit,clean]=el.querySelectorAll('button');
   clean.onclick=()=>{el.classList.add('clean');el.focus();};
   el.tabIndex=-1;
   el.onclick=e=>{if(e.target===el&&el.classList.contains('clean'))el.classList.remove('clean');};
-  const v=g.reel={t:0,i:0,label:el.querySelector('strong'),line:el.querySelector('i'),paused:false};
+  const v=g.reel={t:0,i:0,label:el.querySelector('strong'),latin:el.querySelector('em'),line:el.querySelector('i'),paused:false};
   const H=g.halls.king,visible=g.p.h.root.visible,ally=g.ally.h.root.visible;
   const begin=()=>{
     g.snd.score?.stop(.04);g.snd.score?.load();v.stage?.b.dispose();g.fx.clear();g.room('king');g.mode='reel';
+    // 觀賞跳過一般更新，需主動隱藏高原，避免野外路標穿進王房。
+    g.wild.hide();
     g.p.h.root.visible=g.ally.h.root.visible=false;
     g.view?.done();g.view=null;v.stage=stage(g,H);v.paused=false;v.t=0;v.name=null;pause.disabled=false;pause.textContent='暫停';
     g.W.sunP.set(...H.sun.p);g.W.sunT.set(0,0,0);g.r.toneMappingExposure=g.W.expo;
@@ -72,11 +79,19 @@ export function watch(g){
     screen.hidden=false;el.remove();document.querySelector('.ss-go')?.focus();
   };
   v.tick=dt=>{
-    if(v.paused)return;
+    if(v.paused){
+      if(v.aspect!==g.camera.aspect){
+        v.aspect=g.camera.aspect;
+        g.view.frame(v.stage.b,v.t);
+        H.tally.arrange(v.stage.b)
+      }
+      return
+    }
+    v.aspect=g.camera.aspect;
     v.t=Math.min(34.999,v.t+dt);g.time+=dt;
     const b=v.stage.b;v.stage.step(dt,v.t);g.fx.update(dt);track(g,b,v.t,v);
     g.W.update(dt,g.camera,b.p,true);g.snd.ear={x:b.p.x,z:b.p.z,yaw:b.yaw};g.snd.update(dt,reelCue(v.t)[0],.14,'king',v.t);
-    if(v.t>=34.999){g.snd.score?.stop(.4);el.classList.remove('clean');v.paused=true;pause.disabled=true;pause.textContent='完';v.label.textContent='九批冬糧，重新過秤';v.label.style.opacity=1;}
+    if(v.t>=34.999){g.snd.score?.stop(.4);el.classList.remove('clean');v.paused=true;pause.disabled=true;pause.textContent='完';v.label.textContent='九批冬糧，重新過秤';v.latin.textContent='NINE SHIPMENTS WEIGHED AGAIN';v.latin.style.transform='none';v.latin.style.opacity=v.label.style.opacity=1;}
   };
   begin();pause.focus();
 }

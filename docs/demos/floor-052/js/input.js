@@ -1,7 +1,13 @@
 // 輸入：鍵盤滑鼠、觸控、手把，統一成同一組意圖
 export class Intent {
   constructor() { this.mx = this.my = this.lx = this.ly = 0; this.run = false; this.held = {}; this.buf = {}; this.T = 0; }
-  press(n) { this.buf[n] = this.T + .30; }
+  // 普攻與劍技只保留最後一個意圖，翻滾可以撤回尚未出手的一擊。
+  press(n) {
+    const strike = n === 'atk' || n === 's1' || n === 's2';
+    if (strike || n === 'roll') this.clearStrike();
+    this.buf[n] = this.T + (strike ? .12 : .30);
+  }
+  clearStrike() { this.buf.atk = this.buf.s1 = this.buf.s2 = 0; }
   take(n, ok) { if (!ok || !(this.buf[n] > this.T)) return false; this.buf[n] = 0; return true; }
   clear() { this.buf = {}; this.mx = this.my = 0; this.run = false; }
   poll(dt) { this.T += dt; }
@@ -11,7 +17,7 @@ export class Input extends Intent {
   constructor(cv, ui) {
     super(); this.cv = cv; this.ui = ui; this.k = {}; this.sens = 1; this.invY = false; this.touch = matchMedia('(pointer:coarse)').matches; this.pads = {}; this.stick = null; this.lookId = null; const on = (t, e, f, o) => t.addEventListener(e, f, o);
     on(window, 'keydown', e => { if (e.target.matches?.('input,select,textarea') || e.metaKey || e.ctrlKey) return; if (this.mode('kb')) { } const c = e.code; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(c) && this.playing()) e.preventDefault(); if (e.repeat) return; this.k[c] = true; if (this.ui.key(c)) { e.preventDefault(); return; } if (!this.playing()) return; if (KEY[c]) this.press(KEY[c]); if (c === 'KeyQ') this.held.guard = true; if (c === 'KeyC') this.ui.toggleWalk(); });
-    on(window, 'keyup', e => { this.k[e.code] = false; if (e.code === 'KeyQ') this.held.guard = false; }); on(window, 'blur', () => { this.k = {}; this.held = {}; this.drop(); });
+    on(window, 'keyup', e => { this.k[e.code] = false; if (e.code === 'KeyQ') this.held.guard = false; }); on(window, 'blur', () => { this.k = {}; this.held = {}; this.clear(); this.drop(); });
     on(cv, 'mousedown', e => { if (this.touch && !e.isTrusted) return; if (!this.playing()) return; this.mode('kb'); this.ui.wake(); if (e.button === 0) { if (!this.locked() && !this.noLock && !this.touch) { this.want(); } else this.press('atk'); } if (e.button === 2) this.held.guard = true; if (e.button === 1) { this.press('lock'); e.preventDefault(); } this.drag = true; }); on(window, 'mouseup', e => { this.drag = false; if (e.button === 2) this.held.guard = false; }); on(cv, 'contextmenu', e => e.preventDefault());
     on(window, 'mousemove', e => { if (!this.playing()) return; if (this.locked() || this.drag) { const s = .0024 * this.sens; this.lx += e.movementX * s; this.ly += e.movementY * s * (this.invY ? -1 : 1); } }); on(cv, 'wheel', e => { e.preventDefault(); }, { passive: false });
     // 觸控：左半邊浮動搖桿，右半邊拖曳視角

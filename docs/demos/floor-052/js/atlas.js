@@ -1,3 +1,4 @@
+import {pen} from './lang.js';
 import * as T from 'three';
 import {seals,bins,nodes,jobs,stations,wait,goal} from './ledger.js';
 const places=[['懸穀城',0,124,132],['風篩場',-150,103,120],['斷橋',-205,9,142],['跨谷索道',17,-15,216],['東廢倉',132,96,112],['北崖瞭望台',-65,-21,90],['雙斗糧廊',-92,-78,106],['司秤塔',0,-171,173],['舊秤場',118,-86,114]];
@@ -32,7 +33,7 @@ function lens(g){
 export function atlas(ui,h){
   const G=ui.G,W=G.W,field=G.place==='field',p=field?G.p.p:{x:0,z:128};
   if(!ui.mbase)ui.base(G);
-  const c=h('canvas',{id:'big',width:N,height:N,'aria-label':'糧路地圖，可拖曳、雙指縮放與點選圖示'}),ctx=c.getContext('2d');
+  const c=h('canvas',{id:'big',width:N,height:N,'aria-label':'糧路地圖，可拖曳、雙指縮放與點選圖示'}),ctx=pen(c.getContext('2d'));
   const btn=(t,fn)=>h('button',{on:fn},t);
   const v={x:p.x,z:p.z-10,s:166,side:1};
   let live=field,scenic=false,mode=0,cache=null,hit=[],selected=null,drag=false,timer;
@@ -51,13 +52,13 @@ export function atlas(ui,h){
     const guide=field?goal(G):null;
     const label=q?q.name+' · '+Math.round(Math.hypot(q.x-p.x,q.z-p.z))+' m'+(q.mat&&wait(G,q)?' · '+wait(G,q)+' 秒補貨':''):field?guide?'追蹤 '+guide.name:'點選圖示可追蹤':'室內請看小地圖，回到戶外可賞景';
     action.replaceChildren(h('span',{},label),btn(q?'追蹤':'主線',()=>{
-      G.book.track=q?q.id:'';ui.quest(G);ui.close();G.save();
+      if(q)G.solo?.('book');G.book.track=q?q.id:'';ui.quest(G);ui.close();G.save();
     }));
   }
   const root=h('div',{cls:'survey52'},h('div',{cls:'window52'},c),
     h('div',{cls:'control52'},h('div',{cls:'waybar lens52'},pick,focus,flip),
       h('div',{cls:'waybar scale52'},btn('－',()=>move(v.x,v.z,v.s*1.45)),btn('＋',()=>move(v.x,v.z,v.s/1.45)),btn('定位',()=>move(p.x,p.z,94)),btn('全景',()=>move(0,-10,760))),
-      filters,h('div',{cls:'waybar'},toggle,btn('鍛鏈坊',()=>{G.book.track='forge';ui.quest(G);ui.close();})),action));
+      filters,h('div',{cls:'waybar'},toggle,field&&G.target()?btn('看目標',()=>{const q=G.target();if(q)move(q.x,q.z,110)}):null,btn('鍛鏈坊',()=>{G.solo?.('book');G.book.track='forge';ui.quest(G);ui.close();})),action));
   function move(x,z,s){Object.assign(v,{x:limit(x,-360,360),z:limit(z,-390,370),s:limit(s,42,780)});draw();}
   function draw(){
     const {x,z,s}=v,k=N/s;

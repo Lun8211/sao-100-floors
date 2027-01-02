@@ -14,6 +14,7 @@ export class Avatar {
     model.traverse(o => { const d = o.userData.sw; if (!d) return; const tail = V().fromArray(d.t), A = by[d.a], p = bind(o), pa = bind(A); this.bones.push({ o, A, tail, len: tail.length(), off: p.clone().add(tail).sub(pa), n: V().fromArray(d.n), slack: d.s, k: d.k, d: d.d, g: d.g, la: d.l || 1.25, cur: V(), prev: V(), R: Q(), J: V(), par: null }); });
     for (const b of this.bones) b.par = this.bones.find(e => e.o === b.o.parent) || null; this.fresh = true;
     this.shared = !!by.Human?.userData.shared; // 計畫共用的主角：只有一套大衣，材質照原檔
+    this.cape = !this.mesh.Scout && !this.shared; // 短披肩的主角：沒有第二套衣服，劍背在披肩外面
     if (this.mesh.Scout || this.shared) {
       this.hip = by.Hips;
       this.legs = ['L','R'].map(s => ({ foot: by['Foot'+s], knee: by['LowerLeg'+s], swing: 0 }));

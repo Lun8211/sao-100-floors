@@ -1,8 +1,8 @@
 // 人形角色：動作捕捉片段＋平順銜接＋腳步鎖地。所有角色共用 motion.glb，各自有站姿與走法
 import { swordMesh, scabbardMesh } from './weapons.js';
+import { heroFace } from './hero.js';
 import { setupFace } from './face.js';
 import { figureFace } from './dust.js';
-import { heroFace } from './hero.js';
 import { fuse } from '../../floor-029/vendor/smooth/still.js';
 export { swordMesh };
 import * as THREE from 'three';
@@ -52,7 +52,7 @@ export class Human {
     this.t = Math.random() * 9; this.ph = 0; this.spd = 0; this.mv = 0; this.dir = 0; this.combat = 0; this.talk = 0; this.tw = 0; this.act = null; this.roll = 0; this.armed = false; this.look = 0; this.lookX = 0; this.lean = 0; this.stepSign = 1; this.st = { hy: 0 };
     this.ft = [0, 1].map(() => ({ on: false, x: 0, z: 0, a: 0, ox: 0, oz: 0, oa: 0, st: -1, sx: 0, sz: 0, sa: 0 })); this.pv = V(); this.vel = V(); this.ac = V(); this.pa = 0; this.lx = 0; this.lz = 0; this.kk = V(); this.kv = V(); this.gz = [0, 0, 0, 0, 1]; this.up = 0; this.wa = 0; this.sw = null; this.load = null; this.cw = 0; this.sk0 = [V(), Q()]; this.wl = V();
     const hold = () => { const g = new THREE.Group(); this.b.HandR.add(g); y.gripTo(g, 'R'); return g; };
-    if (weapon) { this.wp = fuse(weapon, [weapon.userData.blade]); this.wpHolder = hold(); this.wpBack = new THREE.Group(); if (y.avatar && !this.pole) y.avatar.sheath(this.wpBack); this.b.Chest.add(this.wpBack); this.wpBack.position.set(-.122, .226, -.123); this.wpBack.rotation.set(.006, 0, -Math.PI + .33); (this.pole ? this.wpHolder : this.wpBack).add(weapon); if (this.pole) this.armed = false; else this.wpBack.add(fuse(scabbardMesh(weapon.userData.L))); }
+    if (weapon) { this.wp = fuse(weapon, [weapon.userData.blade]); this.wpHolder = hold(); this.wpBack = new THREE.Group(); if (y.avatar && !this.pole) y.avatar.sheath(this.wpBack); this.b.Chest.add(this.wpBack); if (y.avatar?.cape) { this.wpBack.position.set(.17, .26, -.215); this.wpBack.rotation.set(.12, 0, Math.PI - .62); } else { this.wpBack.position.set(-.122, .226, -.123); this.wpBack.rotation.set(.006, 0, -Math.PI + .33); } (this.pole ? this.wpHolder : this.wpBack).add(weapon); if (this.pole) this.armed = false; else this.wpBack.add(fuse(scabbardMesh(weapon.userData.L))); }
     if (prop) { this.prop = prop; this.propH = hold(); this.propH.add(fuse(prop)); }
   }
   setArmed(v) { if (!this.wp || v === this.armed) return; this.armed = v; if (this.pole) return; if (v || !this.root.visible) { this.sw = null; (v ? this.wpHolder : this.wpBack).add(this.wp); } else this.sw = 0; }
@@ -105,6 +105,8 @@ export class Human {
   // 上半身改用 T 的姿勢；k 2＝軀幹加雙手，1＝左手與部分軀幹
   upper(P, T, w, k) { q0.fromArray(P, 0).invert(); q1.fromArray(T, 0).premultiply(q0); const s = T0; s.set(T); q0.fromArray(T, 4).premultiply(q1).toArray(s, 4); const tr = k === 2 ? w : w * .5; for (let j = 1; j < 5; j++) mixq(P, s, tr, P, j * 4); for (let j = 5; j < 8; j++) mixq(P, s, w, P, j * 4); if (k === 2) for (let j = 8; j < 11; j++) mixq(P, s, w, P, j * 4); for (let i = 77; i < 83; i++) P[i] = lerp(P[i], s[i], i > 79 && k !== 2 ? 0 : w); }
   add(P, j, x, yy, z) { const p = j * 4; q0.fromArray(P, p).premultiply(euq(x, yy, z, q1)).toArray(P, p); }
+  // 換座標原點：腳印和上一步的位置一起移，不會滑步
+  shift(dx, dy, dz) { this.pv.x += dx; this.pv.y += dy; this.pv.z += dz; for (const f of this.ft) { f.x += dx; f.z += dz; f.ox += dx; f.oz += dz; } this.y.avatar?.reset(); }
   // 瞬移、重生或讀檔不沿用上個場景的腳印與煞車慣性。
   resetStride() {
     this.y.avatar?.reset();

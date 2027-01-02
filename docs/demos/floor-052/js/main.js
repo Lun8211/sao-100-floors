@@ -1,3 +1,4 @@
+import {fieldPace} from './field-pace.js';
 import {watch} from './ironjaw.js';
 // 啟動：載入、建置、彩排、標題、主迴圈
 // 忙的時候先降解析度，再關遮蔽、倒影，最後縮小影子（vendor/smooth/pace.js）
@@ -8,7 +9,8 @@ import { Game } from './game.js';
 import { UI } from './ui.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
-import { screen } from './start.js';
+import { screen, flag, spoken } from './start.js';
+import { lang } from './lang.js';
 import { VER } from './data.js';
 import { createPace } from '../../floor-029/vendor/smooth/pace.js';
 import { createFpsMeter } from '../../../shared/fps-meter/fps-meter.js';
@@ -33,10 +35,13 @@ async function boot(hot) {
     G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); if (G.fx) G.fx.uH.value = cv.height * .9 * k; if (G.W) { G.W.snowU.uP.value = cv.height * k / 620; const sh = G.W.sun.shadow, want = level > 2 ? 512 : full; if (sh.mapSize.x !== want) { sh.mapSize.setScalar(want); sh.map?.dispose(); sh.map = null; G.shade?.resize(); } }
   };
   let full = low ? 1024 : tier === 'high' ? 4096 : 2048;
-  const pace = createPace({ on: new URLSearchParams(location.search).get('dynres') !== '0', apply: (a, b) => { scale = a; level = b; size(); } });
+  const on = new URLSearchParams(location.search).get('dynres') !== '0';
+  const apply = (a,b) => { scale=a;level=b;size() };
+  const pace = fieldPace(createPace({on,apply}),on,apply);
+  let sampling=false;
   let meter = null; ui.onFps = on => { if (on && !meter) meter = createFpsMeter({ search: '?fps=1', getScale: () => scale, position: 'top' }); else if (!on && meter) { meter.dispose(); meter = null; } }; ui.onFps(ui.set.fps || new URLSearchParams(location.search).get('fps') === '1');
   watchOrientation(); stopZoom();
-  addEventListener('resize', size);
+  addEventListener('resize', () => { size();sampling=false;pace.reset(performance.now()) });
   let pr = 0; const msg = t => screen.progress(pr, t), bar = v => screen.progress(pr = v); const frame = () => new Promise(q => { let d = 0; const f = () => { if (!d) { d = 1; q(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
   let A; try { msg('讀取角色與貼圖'); A = await loadAssets('assets/', p => bar(p * .7), low); } catch (e) { return fail('net', e); }
   try {
@@ -50,8 +55,10 @@ async function boot(hot) {
   fromStairs().then(v => { G.up51 = v; });
   // 按 LINK START、跑完進場動畫之後才開始遊戲。滑鼠等玩家點畫面再鎖
   const go = s => { if (s && s.tut) G.tut = s.tut; ui.who(screen.playerId); G.start(s); I.clear(); };
+  ui.onLang = flag; spoken.then(v => { ui.set.lang = v; });
   screen.muted = () => !snd.vol.on || !snd.vol.sfx; screen.calm = () => !!ui.set.brief;
-  screen.on('help', () => { snd.unlock(); ui.open('help'); }).on('settings', () => { snd.unlock(); ui.open('set'); }).on('info', () => ui.open('ver'));
+  screen.on('help', () => { snd.unlock(); ui.open('help'); }).on('settings', () => { snd.unlock(); ui.open('set'); }).on('info', () => ui.open('ver'))
+    .on('lang', () => { ui.set.lang = lang() === 'en' ? 'zh' : 'en'; ui.apply(); ui.speak(); });
   screen.on('press', () => { snd.unlock(); snd.play('quest'); });
   screen.on('enter', ({ choice }) => { go(choice === 'resume' ? save : null); /* 趁白色畫面還沒退掉，先把第一格算好 */ G.update(.016); G.draw(); });
   const reel=document.createElement('button');
@@ -77,7 +84,9 @@ async function boot(hot) {
       const elapsed=Math.min(G.reel?.5:.1,dt),steps=G.reel?Math.max(1,Math.ceil(elapsed*30)):elapsed>.05?2:1;
       for (let i = 0; i < steps; i++) G.update(elapsed / steps);
       G.draw();dirty=false;
-      if (!still && G.mode !== 'menu') pace.sample(t, dt * 1000);
+      const playing = !still && G.mode === 'play' && !G.reel;
+      if(playing !== sampling){sampling=playing;pace.reset(t)}
+      else if(playing)pace.sample(t,dt*1000);
     } catch (e) {
       if (!loop.err) {
         loop.err = 1;

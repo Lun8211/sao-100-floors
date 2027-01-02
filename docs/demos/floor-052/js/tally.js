@@ -47,7 +47,7 @@ export function tally(group,low){
   const reset=()=>{coins.visible=ring.visible=false;coins.count=0;};
   reset();
   return {coins,ring,reset,step(b,u){
-    const age=u.age.value,quiet=b.G.ui.set.brief||!b.G.ui.set.shake;
+    const age=u.age.value;
     ring.visible=age<1.08;
     if(ring.visible){
       const size=.35+(1-Math.exp(-age*3))*(b.G.mode==='play'?5.7:9);
@@ -56,6 +56,11 @@ export function tally(group,low){
       ring.material.uniforms.age.value=age;
       ring.material.uniforms.pin.value=+(b.st==='pin');
     }
+    arrange(b);
+  },arrange};
+  // 旋轉螢幕只重排銅印，不推進傷害、碎片或時間。
+  function arrange(b){
+    const quiet=b.G.ui.set.calm||b.G.ui.set.brief||!b.G.ui.set.shake;
     coins.visible=b.st==='dead'&&b.t>2.15;
     if(!coins.visible)return;
     coins.count=0;
@@ -74,5 +79,5 @@ export function tally(group,low){
       temp.updateMatrix();coins.setMatrixAt(coins.count++,temp.matrix);
     }
     coins.instanceMatrix.needsUpdate=true;
-  }};
+  }
 }
